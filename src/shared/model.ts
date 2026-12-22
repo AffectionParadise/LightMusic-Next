@@ -645,7 +645,7 @@ export type Command =
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
   | import('./downloadCenter').QueueRequest
-  | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[]; recordsOnly?: true }
+  | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
   | import('./playHistory').HistoryAction
   | { type: 'forgetSearch'; kind: string; term: string }
   | import('../core/favorites').FavoriteCommand

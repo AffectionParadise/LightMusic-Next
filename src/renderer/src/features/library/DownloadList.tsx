@@ -68,6 +68,22 @@ import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
 import './downloads.css'
 type Props = Pick<Shared, 's' | 'en' | 'send'>
 
+function jobAction(jobs: Job[], action: JobAction | 'pause' | 'resume', send: Props['send']) {
+  const valid = jobs.filter((job) =>
+    action === 'pause' || action === 'resume' ? canManage(job, action) : acceptsJob(job, action)
+  )
+  return {
+    count: valid.length,
+    run() {
+      if (!valid.length) return
+      const jobIds = valid.map((job) => job.id)
+      return action === 'pause' || action === 'resume'
+        ? send({ type: 'downloadCenter', operation: action, jobIds })
+        : send({ type: 'manageJobs', action, jobIds })
+    }
+  }
+}
+
 function qualityNotice(job: Job, en: boolean) {
   if (job.state !== '已完成' || !job.higherPlaybackQuality) return
   return en
@@ -228,18 +244,18 @@ function JobMenu({
     ? [cn('批量操作', 'Batch actions'), total && describeBytes(total)]
     : [status, j.actualQuality || j.format?.toUpperCase(), total && describeBytes(total)]
   const action = (id: JobAction, text: string, icon: React.ReactNode) => {
-    const valid = jobs.filter((job) => acceptsJob(job, id))
-    if (!valid.length) return null
+    const { count, run } = jobAction(jobs, id, send)
+    if (!count) return null
     return (
       <button
         role="menuitem"
         className={id === 'remove' ? 'recycle dl-delete' : undefined}
         data-tip={id === 'remove' ? settingHelp('removeJob', en) : undefined}
-        onClick={() => send({ type: 'manageJobs', action: id, jobIds: valid.map((job) => job.id) })}
+        onClick={run}
       >
         {icon}
         <span>{text}</span>
-        {many && <b className="dl-menu-count">{valid.length}</b>}
+        {many && <b className="dl-menu-count">{count}</b>}
       </button>
     )
   }
@@ -811,6 +827,7 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
   const virtualItems = rows.getVirtualItems()
   const lastItem = virtualItems.at(-1)
   const selected = jobs.filter((j) => selection.has(j.id))
+  const removeSelected = jobAction(selected, 'remove', send)
   const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
   const inSelection = !!target && selection.has(target.id)
   const all = jobs.length > 0 && selected.length === jobs.length
@@ -945,16 +962,15 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
           }
           return
         }
-        if (!target.matches('.job,.job input[data-multi]') || e.ctrlKey || e.altKey || e.metaKey) return
         if (listDelete(e.nativeEvent)) {
-          const jobIds = selected.filter((job) => acceptsJob(job, 'remove')).map((job) => job.id)
-          if (jobIds.length) {
+          if (removeSelected.count && target.matches('.job, input[data-multi], .dl-group button, .dl-batch button')) {
             e.preventDefault()
             e.stopPropagation()
-            send({ type: 'manageJobs', action: 'remove', jobIds, recordsOnly: true })
+            removeSelected.run()
           }
           return
         }
+        if (!target.matches('.job,.job input[data-multi]') || e.ctrlKey || e.altKey || e.metaKey) return
         const index = pending.current?.source === target
           ? pending.current.index
           : Number(target.closest<HTMLElement>('.dl-slot')?.dataset.index)
@@ -1144,28 +1160,18 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
               <div className="dl-batch">
                 <b>{en ? selected.length + ' selected' : '已选 ' + selected.length + ' 项'}</b>
                 {actions.map(([action, title, glyph]) => {
-                  const valid = selected.filter((j) =>
-                    action === 'pause' || action === 'resume' ? canManage(j, action) : acceptsJob(j, action)
-                  )
+                  const { count, run } = action === 'remove' ? removeSelected : jobAction(selected, action, send)
                   return (
                     <Reveal key={action} mode="inline">
-                      {!!valid.length && (
+                      {!!count && (
                         <button
                           aria-label={title}
-                          data-tip={title + ' · ' + valid.length}
-                          onClick={() =>
-                            action === 'pause' || action === 'resume'
-                              ? send({
-                                  type: 'downloadCenter',
-                                  operation: action,
-                                  jobIds: valid.map((j) => j.id)
-                                })
-                              : send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })
-                          }
+                          data-tip={title + ' · ' + count}
+                          onClick={run}
                         >
                           {glyph}
                           <span>
-                            {title} · {valid.length}
+                            {title} · {count}
                           </span>
                         </button>
                       )}
@@ -1214,7 +1220,13 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
                 else next.add(batch)
                 fold(next)
               }
-              const selectGroup = () => select(new Set(members.map((x) => x.id)))
+              function selectGroup(header: HTMLElement) {
+                if (members.length > limit) return
+                anchor.current = collapsed ? '' : j.id
+                select(new Set(members.map((x) => x.id)))
+                // Folded groups keep their keyboard target on the heading.
+                header.closest('.dl-slot')?.querySelector<HTMLElement>('.job')?.focus({ preventScroll: true })
+              }
               const movable = !order && canManage(j, 'move') && !collapsed
               return (
                 <div
@@ -1234,13 +1246,13 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
                   )}
                   {members.length > 1 && members[0] === j && (
                     <div className="dl-group" {...groupMenu.bind(batch)}>
-                      {groupMenu.render(batch, j.batchName || cn('批量下载', 'Batch'), () => (
+                      {groupMenu.render(batch, j.batchName || cn('批量下载', 'Batch'), (header) => (
                         <>
                           <button role="menuitem" onClick={toggleGroup}>
                             {collapsed ? <ChevronRight /> : <ChevronDown />}
                             <span>{collapsed ? cn('展开分组', 'Expand group') : cn('收起分组', 'Collapse group')}</span>
                           </button>
-                          <Choice icon="selectGroup" disabled={members.length > limit} click={selectGroup}>
+                          <Choice icon="selectGroup" disabled={members.length > limit} click={() => selectGroup(header)}>
                             {cn('选择整组', 'Select group')}
                           </Choice>
                         </>
@@ -1254,7 +1266,7 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
                       </button>
                       <button
                         disabled={members.length > limit}
-                        onClick={selectGroup}
+                        onClick={(e) => selectGroup(e.currentTarget)}
                       >
                         <Icon name="selectGroup" />
                         {cn('选择整组', 'Select group')}

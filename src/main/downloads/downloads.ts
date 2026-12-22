@@ -512,7 +512,7 @@ export class Downloads {
       }
   }
   private removing = new Set<Job>()
-  async remove(selected: Job[], keepFiles = false) {
+  async remove(selected: Job[]) {
     if (selected.some((job) => this.removing.has(job))) return ''
     for (const job of selected) this.removing.add(job)
     try {
@@ -527,7 +527,7 @@ export class Downloads {
           this.lib.s.downloadsUndo = done.length
         }
         this.batch('remove', done)
-      }, keepFiles)
+      })
     } finally {
       for (const job of selected) this.removing.delete(job)
     }

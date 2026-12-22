@@ -76,25 +76,27 @@ it('keeps files on cancellation and on the default records-only path', async () 
   expect(existsSync(path)).toBe(true)
 })
 
-it('requires explicit job IDs and removal when using record-only commands', () => {
-  const base = { type: 'manageJobs', action: 'remove', recordsOnly: true }
+it('requires explicit job IDs for selected removal and reserves clearing for clearJobs', () => {
+  const base = { type: 'manageJobs', action: 'remove' }
   expect(commandSchema.safeParse(base).success).toBe(false)
   expect(commandSchema.safeParse({ ...base, jobIds: [] }).success).toBe(false)
-  expect(commandSchema.safeParse({ ...base, jobIds: ['a'], action: 'cancel' }).success).toBe(false)
+  expect(commandSchema.safeParse({ ...base, jobIds: ['a'], recordsOnly: true }).success).toBe(false)
   expect(commandSchema.safeParse({ ...base, jobIds: ['a'] }).success).toBe(true)
+  expect(commandSchema.safeParse({ type: 'clearJobs' }).success).toBe(true)
 })
 
-it('limits keyboard removal to records, keeps companion files and still allows undo', async () => {
+it('reviews media and lyrics but defaults to keeping both and still allows undo', async () => {
   const { job, path } = download('keyboard')
+  job.lyricFormat = 'lrc'
   const lyric = join(dir, 'keyboard.lrc')
   writeFileSync(lyric, 'lyrics')
   const cancelled = decide('cancel')
-  await downloads.remove([job], true)
-  expect(cancelled()?.files).toBeUndefined()
-  expect(cancelled()?.lyrics ?? []).toEqual([])
+  await downloads.remove([job])
+  expect(cancelled()?.files).toEqual({ count: 1, bytes: 6 })
+  expect(cancelled()?.lyrics).toHaveLength(1)
   expect(lib.s.jobs).toEqual([job])
   decide('confirm')
-  await downloads.remove([job], true)
+  await downloads.remove([job])
   expect(lib.s.jobs).toEqual([])
   expect(lib.s.downloadsUndo).toBe(1)
   expect(trash).not.toHaveBeenCalled()

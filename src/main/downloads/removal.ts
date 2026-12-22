@@ -61,8 +61,7 @@ function currentFile(lib: Source) {
 export async function removeDownloads(
   lib: Source,
   selected: Job[],
-  forget: (records: Job[], recordsOnly?: boolean) => void,
-  keepFiles = false
+  forget: (records: Job[], recordsOnly?: boolean) => void
 ) {
   const en = lib.s.prefs.language === 'en'
   const tr = (cn: string, english: string) => (en ? english : cn)
@@ -86,13 +85,12 @@ export async function removeDownloads(
   for (const row of records) {
     const { job, path, state } = row
     const target =
-      !keepFiles && state === '已完成' && typeof path === 'string'
+      state === '已完成' && typeof path === 'string'
         ? await inspect(path, job).catch(() => undefined)
         : undefined
     const key = target && pathKey(target.file)
     let reason: string | undefined
-    if (keepFiles) reason = tr('仅移除记录，保留文件', 'Record only · files kept')
-    else if (!target || !key)
+    if (!target || !key)
       reason =
         state !== '已完成'
           ? tr('没有已完成的文件', 'No completed file')
@@ -142,11 +140,11 @@ export async function removeDownloads(
               : 'Review the files for ' + count + ' selected records.'
           ),
     items,
-    files: keepFiles ? undefined : { count: targets.size, bytes },
+    files: { count: targets.size, bytes },
     lyrics: companions.lyrics,
     confirm: tr('移除记录', count === 1 ? 'Remove record' : 'Remove records')
   })
-  if (answer === 'cancel' || (keepFiles && answer !== 'confirm')) return ''
+  if (answer === 'cancel') return ''
   const unchanged = ({ job, state, path, name, size, kind, format }: RecordItem) =>
     job.state === state &&
     acceptsJob(job, 'remove') &&

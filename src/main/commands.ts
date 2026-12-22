@@ -262,11 +262,10 @@ export const commandSchema = z.union([
     .object({
       type: z.literal('manageJobs'),
       action: z.enum(['cancel', 'remove', 'retry']),
-      jobIds: z.array(id.min(1)).min(1).max(10000).optional(),
-      recordsOnly: z.literal(true).optional()
+      jobIds: z.array(id.min(1)).min(1).max(10000).optional()
     })
     .strict()
-    .refine((c) => !c.recordsOnly || (c.action === 'remove' && !!c.jobIds)),
+    .refine((c) => c.action !== 'remove' || !!c.jobIds),
   z.object({
     type: z.literal('picture'),
     key: z.enum(scenes),

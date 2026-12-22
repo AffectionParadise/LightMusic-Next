@@ -14,6 +14,13 @@ let app
 try {
   const audio = guideWave(2)
   for (const id of ids) writeFileSync(join(profile.path, id + '.wav'), audio)
+  const jobId = (i) => String(i + 1).padStart(64, '0')
+  const published = {}
+  for (const i of [6, 7]) {
+    published[jobId(i)] = join(profile.path, 'download-' + i + '.wav')
+    writeFileSync(published[jobId(i)], audio)
+    writeFileSync(join(profile.path, 'download-' + i + '.lrc'), 'lyrics')
+  }
   writeFileSync(
     join(profile.path, 'library.json'),
     JSON.stringify({
@@ -39,13 +46,24 @@ try {
       history: ids,
       queue: ids.map((id) => ({ id, key: id })),
       current: ids[0],
+      published,
       jobs: ids.map((id, i) => ({
-        id: String(i + 1).padStart(64, '0'),
+        id: jobId(i),
         title: id,
         kind: 'music',
         state: '中断',
         bytes: 0,
-        total: 0
+        total: 0,
+        ...(i >= 6 && {
+          state: '已完成',
+          format: 'wav',
+          bytes: audio.length,
+          total: audio.length,
+          fileName: 'download-' + i + '.wav',
+          lyricFormat: 'lrc',
+          batchId: 'keyboard-group',
+          batchName: '快捷键测试'
+        })
       })),
       prefs: {
         language: 'zh',
@@ -239,6 +257,70 @@ try {
       assert.deepEqual(after, before.filter((k) => k !== selectedKey))
     }
     if (id === 'test-list') assert.ok((await state()).lists.find((l) => l.id === 'liked').ids.length === 8)
+    if (id === 'jobs') {
+      const group = w.locator('.dl-group')
+      const pick = group.getByRole('button', { name: '选择整组' })
+      const toggle = group.locator('[aria-expanded]')
+      const dialog = w.locator('dialog.decision[open]')
+      const remove = w.getByRole('button', { name: '移除选中记录', exact: true })
+      const review = async () => {
+        await dialog.waitFor()
+        const options = dialog.getByRole('radio')
+        assert.equal(await options.count(), 2)
+        assert.ok(await options.first().isChecked())
+        assert.ok(await options.last().isEnabled())
+        assert.ok(await dialog.locator('[data-answer=cancel]').evaluate((el) => el === document.activeElement))
+        return dialog.innerText()
+      }
+      const cancel = async () => {
+        await key('Escape')
+        await dialog.waitFor({ state: 'hidden' })
+        assert.deepEqual(await snapshot(), after)
+      }
+      await pick.click()
+      await count(2, 'select group')
+      await w.locator('.dl-slot:has(.dl-group) .job:focus').waitFor()
+      await key('Shift+ArrowDown')
+      await count(2, 'group anchor')
+      await remove.click()
+      const buttonPrompt = await review()
+      await cancel()
+      await pick.click()
+      await key('Delete')
+      assert.equal(await review(), buttonPrompt)
+      await cancel()
+      await toggle.click()
+      await pick.click()
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+      await key('Delete')
+      assert.equal(await review(), buttonPrompt)
+      await cancel()
+      await key('Control+i')
+      await count(after.length - 2, 'invert after closing prompt')
+      await toggle.click()
+      await toggle.click({ button: 'right' })
+      await w.getByRole('menuitem', { name: '选择整组' }).click()
+      await w.locator('.dl-slot:has(.dl-group) .job:focus').waitFor()
+      await key('Delete')
+      assert.equal(await review(), buttonPrompt)
+      await dialog.locator('[data-answer=confirm]').click()
+      await dialog.waitFor({ state: 'hidden' })
+      const undo = w.getByRole('button', { name: '撤销移除记录' })
+      await undo.waitFor()
+      assert.deepEqual(await snapshot(), after.filter((id) => !published[id]))
+      for (const i of [6, 7]) {
+        assert.deepEqual(readFileSync(published[jobId(i)]), audio)
+        assert.equal(readFileSync(join(profile.path, 'download-' + i + '.lrc'), 'utf8'), 'lyrics')
+      }
+      await undo.click()
+      await pick.waitFor()
+      assert.deepEqual((await snapshot()).sort(), after.slice().sort())
+      await w.getByRole('checkbox', { name: '全选当前任务' }).check()
+      await key('Delete')
+      await review()
+      await cancel()
+      console.log('PASS download group, collapsed group, menu, header, button parity, media, lyrics and undo')
+    }
     for (const track of ids) assert.deepEqual(readFileSync(join(profile.path, track + '.wav')), audio)
     console.log('PASS', name, 'selection, focus, menu, removal scope and unchanged audio')
   }

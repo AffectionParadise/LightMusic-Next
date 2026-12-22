@@ -2233,7 +2233,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     const selected = s.jobs.filter((j) => (!ids || ids.has(j.id)) && acceptsJob(j, action))
     if (!selected.length) return ''
     if (action === 'remove') {
-      const message = await downloads.remove(selected, c.type === 'manageJobs' && c.recordsOnly)
+      const message = await downloads.remove(selected)
       refresh()
       return message
     }

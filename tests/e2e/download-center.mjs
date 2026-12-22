@@ -160,6 +160,10 @@ try {
   await batch.getByText('批次一').click({ button: 'right' })
   await w.getByRole('menuitem', { name: '收起分组', exact: true }).waitFor()
   await w.getByRole('menuitem', { name: '选择整组', exact: true }).click()
+  await w.locator('.dl-slot:has(.dl-group) .job:focus').waitFor()
+  await w.keyboard.press('Delete')
+  assert.equal(await w.getByRole('button', { name: '移除选中记录', exact: true }).count(), 0)
+  assert.equal(await w.locator('dialog.decision[open]').count(), 0)
   await w
     .getByRole('button', { name: '继续所选', exact: true })
     .locator('[data-icon=resumeSelection]')
@@ -406,6 +410,21 @@ try {
   assert.ok(await w.getByLabel('全选当前任务').evaluate((el) => el.indeterminate))
   await boxes.nth(2).click({ modifiers: ['Shift'] })
   assert.equal(await count(), 3)
+  const prompt = w.locator('dialog.decision[open]')
+  const review = async () => {
+    await prompt.waitFor()
+    const titles = await prompt.locator('.decision-items strong').allTextContents()
+    assert.equal(titles.length, 2, 'skip the active transfer')
+    await w.keyboard.press('Escape')
+    await prompt.waitFor({ state: 'hidden' })
+    assert.equal(await count(), 3)
+    return titles
+  }
+  await w.keyboard.press('Delete')
+  const fromKeyboard = await review()
+  await click('移除选中记录')
+  assert.deepEqual(await review(), fromKeyboard)
+  console.log('PASS paused group ignores Delete and mixed selection matches the remove button')
   await shot('downloads-batch')
   await openRow(1)
   assert.deepEqual(await ctx.locator('.dl-menu-count').allTextContents(), ['2', '1', '2'])
