@@ -178,7 +178,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | [播放控制](docs/guides/playback.md#播放控制) | 下一曲预读、按节奏衔接、响度平衡、队列、音质、视频和曲目工具 |
 | 音频输出 | 设备、音效与均衡器、输出模式、采样率、位深和重采样 |
 | [本地曲库](docs/guides/local-library.md) | 目录监听、扫描与忽略规则、在线补全、歌词优先级、排序与历史 |
-| 音源 | [音源账号、酷狗扫码、个人推荐与收藏同步](docs/reports/source-account-verification.md)、[LX 脚本导入与切换](docs/guides/lyrics-and-sources.md#lx-自定义音源)、默认搜索来源、分类记忆、自动换源与重试 |
+| 音源 | [音源登录与退出、主侧栏个人栏目和收藏同步](docs/reports/source-account-verification.md)、[LX 脚本导入与切换](docs/guides/lyrics-and-sources.md#lx-自定义音源)、默认搜索来源、分类记忆、自动换源与重试 |
 | 搜索与推荐 | 联想、热搜、历史和分页 |
 | 下载 | 目录、命名、并发、同名处理、音质与歌词 |
 | 常规 | 启动界面、初始音量、语言和更新 |

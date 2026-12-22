@@ -53,6 +53,9 @@ export type SourceAccount = {
   sessionControls: boolean
 }
 export type PersonalItem = {
+  album?: string
+  duration?: number
+  cover?: string
   key: string
   title: string
   subtitle?: string

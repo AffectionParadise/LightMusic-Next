@@ -1,4 +1,4 @@
-import { AccountEntry } from '../settings/SourceAccounts'
+import { AccountLink } from '../accounts/AccountNavigation'
 import { sectionNames } from './sectionNames'
 import { restoredBatches, useBrowsePosition } from '../../ui/useBrowsePosition'
 import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
@@ -1363,7 +1363,7 @@ function Station({
         <>
           <div className="explore-heading">
             <h1>{cn('推荐', 'Discover')}</h1>
-            <AccountEntry en={en} source={source} />
+            <AccountLink en={en} section={0} source={source} />
             <div className="grow" />
             {quickFilter}
             <Btn

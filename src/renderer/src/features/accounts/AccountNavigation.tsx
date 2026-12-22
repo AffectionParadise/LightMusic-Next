@@ -1,0 +1,144 @@
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import type { AccountSource, SourceAccount, PersonalFeed } from '../../../../shared/sourceAccounts'
+import { sourceName } from '../../../../shared/catalogue'
+import { ChevronDown } from 'lucide-react'
+import { MenuButton } from '../../ui/Popups'
+import { SourceBadge } from '../tracks/TrackBadges'
+import { useSignedInAccounts } from './session'
+import { sectionsOf, type Section } from './sections'
+import './accounts.css'
+
+type Destination = { source: AccountSource; revision: number; section: Section; feed?: PersonalFeed }
+type Navigation = {
+  accounts: SourceAccount[]
+  route?: Destination
+  visit: (account: SourceAccount, section: Section, feed?: PersonalFeed) => void
+}
+export const AccountNavigation = createContext<Navigation | undefined>(undefined)
+
+// Like a catalogue detail, this is a transient destination. Do not persist a
+// user's account or replace the previous page's scroll and selection state.
+export function useAccountNavigation(beforeOpen: () => void) {
+  const accounts = useSignedInAccounts()
+  const [route, move] = useState<Destination>()
+  const origin = useRef<HTMLElement>(undefined)
+  const current = accounts.find((a) => a.source === route?.source && a.revision === route.revision)
+  useLayoutEffect(() => {
+    if (route && !current) {
+      if (document.activeElement === document.body) back()
+      else move(undefined)
+    }
+  }, [route, current])
+  function visit(a: SourceAccount, section: Section, feed?: PersonalFeed) {
+    if (!route && document.activeElement instanceof HTMLElement) origin.current = document.activeElement
+    beforeOpen()
+    const choices = sectionsOf(a)
+    move({
+      source: a.source,
+      revision: a.revision,
+      section: choices.includes(section) ? section : choices[0],
+      feed: feed && a.feeds.includes(feed) ? feed : undefined
+    })
+  }
+  function back() {
+    move(undefined)
+    const target = origin.current
+    requestAnimationFrame(() => {
+      const button =
+        target?.isConnected && target.getClientRects().length
+          ? target
+          : document.querySelector<HTMLElement>('.library aside [aria-current="page"]')
+      button?.focus({ preventScroll: true })
+    })
+  }
+  function changeSection(section: Section, feed?: PersonalFeed) {
+    move((prev) =>
+      prev && (prev.section !== section || prev.feed !== feed) ? { ...prev, section, feed } : prev
+    )
+  }
+  const navigation: Navigation = { accounts, route, visit }
+  return { navigation, current, route, back, changeSection, close: () => move(undefined) }
+}
+
+export function AccountSidebar({ en, labels }: { en: boolean; labels: boolean }) {
+  const nav = useContext(AccountNavigation)
+  if (!nav?.accounts.length) return null
+  return (
+    <>
+      <div className="caption">{en ? 'MUSIC ACCOUNTS' : '已登录音源'}</div>
+      {nav.accounts.map((a) => {
+        const selected = nav.route?.source === a.source
+        const name = sourceName(a.source)
+        return (
+          <button
+            type="button"
+            key={a.source}
+            className={'nav account-nav' + (selected ? ' selected' : '')}
+            data-source={a.source}
+            aria-label={name}
+            aria-current={selected ? 'page' : undefined}
+            data-tip={labels ? a.name : name}
+            onClick={() => nav.visit(a, nav.route?.section ?? 0, nav.route?.feed)}
+          >
+            <SourceBadge source={a.source} en={en} />
+            {labels && <span>{name}</span>}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+export function AccountLink({
+  en,
+  section,
+  source,
+  feed
+}: {
+  en: boolean
+  section: 0 | 1 | 2
+  source?: string
+  feed?: PersonalFeed
+}) {
+  const nav = useContext(AccountNavigation)
+  if (!nav) return null
+  const supported = nav.accounts.filter(
+    (a) => (!source || source === 'ALL' || source === a.source) && sectionsOf(a).includes(section)
+  )
+  const matching = feed ? supported.filter((a) => a.feeds.includes(feed)) : []
+  const choices = matching.length ? matching : supported
+  const account = choices[0]
+  if (!account) return null
+  const label = (
+    en ? ['For you', 'Cloud favorites', 'Cloud history'] : ['个性推荐', '云端收藏', '云端记录']
+  )[section]
+  if (choices.length > 1)
+    return (
+      <MenuButton
+        title={label}
+        cls="pill account-link"
+        hint={en ? 'Choose a music account' : '选择已登录音源'}
+        content={choices.map((a) => (
+          <button type="button" role="menuitem" key={a.source} onClick={() => nav.visit(a, section, feed)}>
+            <SourceBadge source={a.source} en={en} />
+            <span>
+              {sourceName(a.source)} · {a.name}
+            </span>
+          </button>
+        ))}
+      >
+        {label}
+        <ChevronDown aria-hidden="true" size={16} />
+      </MenuButton>
+    )
+  return (
+    <button
+      type="button"
+      className="pill account-link"
+      data-tip={sourceName(account.source) + ' · ' + label}
+      onClick={() => nav.visit(account, section, feed)}
+    >
+      {label}
+    </button>
+  )
+}

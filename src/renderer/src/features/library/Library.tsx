@@ -50,6 +50,8 @@ import { albumInput } from '../../../../shared/album'
 import { playlistInput } from '../../../../shared/playlist'
 import { active, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
+import { AccountNavigation, AccountSidebar, useAccountNavigation } from '../accounts/AccountNavigation'
+import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
@@ -97,12 +99,14 @@ export function Library({
   playerHint,
   controls,
   pageRequest,
-  creditRequest
+  creditRequest,
+  accountNotice
 }: Shared & {
   playingPage: () => void
   guide: Guide
   playerHint?: React.ReactNode
   controls?: Ref<ListControls | undefined>
+  accountNotice: (message: string, failed: boolean) => void
   pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
@@ -168,6 +172,12 @@ export function Library({
     [message, hint] = useState(''),
     [pickedKeys, pickKeys] = useState<string[]>([]),
     [menu, context] = useState<{ i: number; anchor: MenuAnchor } | null>(null)
+  const personal = useAccountNavigation(() => {
+    showCredit(undefined)
+    context(null)
+  })
+  const account = personal.current
+  const covered = !!creditPage || !!account
   const [initialFavorite] = useState(() => start.page === 'liked' || s.navigation
     ? start.page === 'liked' ? start.favorite : choice('tab', 'favorites.tab', favoritePages, s.navigation!.favorite)
     : favoritePages.find((id) => id === recall('tab', 'favorites.tab')))
@@ -361,6 +371,7 @@ export function Library({
   }
   function change(id: string, linked = false) {
     // Re-selecting the active library is not a request to clear its filter or selection.
+    personal.close()
     if (id === 'local' && page === id && !linked && !catalogue && !creditPage) return
     if (id !== page) {
       setReportFromHistory(page === 'history' && id === 'annual' && (!linked || !!beforeReport.current))
@@ -390,6 +401,7 @@ export function Library({
   const lastRequest = useRef(pageRequest)
   useLayoutEffect(() => {
     if (!pageRequest || lastRequest.current === pageRequest) return
+    personal.close()
     lastRequest.current = pageRequest
     const destination = pageRequest.page
     if (!pageRequest.guide || destination !== page) change(destination)
@@ -466,7 +478,7 @@ export function Library({
   const skipPageFade =
     motion.overlays ||
     (creditPage || discovering ? motion.collections : motion.lists || page === 'history' || page === 'annual')
-  usePaneMotion(content, creditPage?.id ?? selectedPage, skipPageFade)
+  usePaneMotion(content, creditPage?.id ?? account?.source ?? selectedPage, skipPageFade)
   const scoped = !!filter || (local && music.narrowed) || (fav.on && fav.narrowed)
   const manual=useMemo(()=>fav.on?fav.sort==='manual'&&!fav.rows.some(r=>r.pinned):!p.sort,[fav.on,fav.rows,fav.sort,p.sort])
   const tracks = useMemo(() => {
@@ -621,7 +633,7 @@ export function Library({
     else frame=requestAnimationFrame(()=>focus(4))
     return ()=>cancelAnimationFrame(frame)
   },[fav.on,fav.rows,fav.target,fav.visible.length,creditPage,saved,v,covers,fav.mixed])
-  const guidePage = creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history' ? '' : page
+  const guidePage = covered || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history' ? '' : page
   useLayoutEffect(() => guide.setLibraryPage(guidePage), [guidePage, guide.setLibraryPage])
   const guiding = guidedStart && guide.visibleTask && task.page === guidePage
   const invite = guidedStart && !guide.dismissed && page === 'local' && !filter && !list?.ids.length &&
@@ -708,7 +720,7 @@ export function Library({
       if (e.key !== 'Escape' && (blockedShortcut(e) || (!inQuery && editingShortcut(e)))) return
       if (
         queue ||
-        creditPage ||
+        covered ||
         page === 'annual' || page === 'history' ||
         discovering ||
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu,dialog:modal') ||
@@ -752,7 +764,7 @@ export function Library({
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing])
+  }, [tracks, chosen, menu, page, saved, showingDetail, covered, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing])
   const searchDefaults = useRef([p.defaultSource, p.rememberSources])
   useEffect(() => {
     if (searchDefaults.current[0] === p.defaultSource && searchDefaults.current[1] === p.rememberSources) return
@@ -1056,6 +1068,7 @@ export function Library({
     clearSelection()
   }
   useImperativeHandle(controls, (): ListControls | undefined => {
+    if (account) return
     if(queue&&!creditPage)return queueApi.current??undefined
     if (music.browsing || creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history') return
     return {
@@ -1196,18 +1209,20 @@ export function Library({
   ) : null
 
   return (
-    <div className="library" data-import-list={songList ? page : undefined}>
+    <AccountNavigation.Provider value={personal.navigation}>
+    <div className="library" data-import-list={!account && songList ? page : undefined}>
       <aside ref={sidebar} className={'sliding' + (p.showTabText ? '' : ' icons-only')}>
         <SlidingMark />
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
         {nav.map(([id, name, icon]) => (
           <div key={id}>
+            {id === 'search' && <AccountSidebar en={en} labels={p.showTabText} />}
             {id === 'search' && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
             <button
-              aria-current={id === selectedPage ? 'page' : undefined}
+              aria-current={!account && id === selectedPage ? 'page' : undefined}
               aria-label={name}
               data-tip={!p.showTabText ? name : undefined}
-              className={'nav ' + (id === selectedPage ? 'selected' : '')}
+              className={'nav ' + (!account && id === selectedPage ? 'selected' : '')}
               {...sidebarMenu.bind(id)}
               onClick={() => navigate(id)}
             >
@@ -1233,12 +1248,12 @@ export function Library({
           const description = en ? count + (count === 1 ? ' track' : ' tracks') : count + ' 首'
           return (
             <button
-              className={'nav playlist-nav' + (l.id === page ? ' selected' : '')}
+              className={'nav playlist-nav' + (!account && l.id === page ? ' selected' : '')}
               key={l.id}
               aria-label={l.title}
               aria-description={description}
               data-tip={l.title + ' · ' + description}
-              aria-current={l.id === page ? 'page' : undefined}
+              aria-current={!account && l.id === page ? 'page' : undefined}
               {...sidebarMenu.bind(l.id)}
               onClick={() => change(l.id)}
             >
@@ -1272,15 +1287,21 @@ export function Library({
           />
         </section>
       )}
-      {queue?<section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content qb-content">
+      {account && personal.route && (
+        <section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content account-content">
+          <AccountPage key={account.source + ':' + account.revision} account={account} en={en}
+            initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
+        </section>
+      )}
+      {queue?<section ref={covered ? undefined : content} hidden={covered} className="content qb-content">
         <QueueBoard onJot={ids=>send({type:'jot',ids})} api={queueApi} s={s} en={en} send={send} open={open}
           initial={pageRequest?.page==='queue'?pageRequest.queueContext:undefined}
           locate={pageRequest?.page==='queue'&&pageRequest.kind==='locate'}
           comments={setComments}
           details={(track,kind)=>showCredit({kind,term:kind==='artist'?track.artist:track.album||'',source:track.source||'ALL',id:++creditSequence.current})}/>
       </section>:<section
-        ref={creditPage ? undefined : content}
-        hidden={!!creditPage}
+        ref={covered ? undefined : content}
+        hidden={covered}
         data-density={local?(density==='auto'?(p.compact?'tight':'standard'):density):undefined}
         data-cols={local?(a==='hidden'?'1':'0')+(b==='hidden'?'1':'0'):undefined}
         style={local?{'--title-fr':width+'fr','--field-fr':(100-width)/(a==='hidden'||b==='hidden'?1:2)+'fr'} as React.CSSProperties:undefined}
@@ -2048,6 +2069,7 @@ export function Library({
         </PopupMenu>
       )}
     </div>
+    </AccountNavigation.Provider>
   )
 }
 

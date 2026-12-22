@@ -62,17 +62,27 @@ try {
   await send({ type: 'settings', patch: { language: 'zh' } })
   // Renderer-only fixture. No login, cloud call or access to a user profile.
   await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', (_, kind, term, page, source) => ({
+      kind,
+      term,
+      page,
+      source,
+      items: [],
+      songs: [],
+      failed: []
+    }))
     ipcMain.removeHandler('source-account')
     const accounts = [
       {
         source: 'NC',
-        phase: 'active',
-        name: '示例账号',
-        revision: 2,
+        phase: 'guest',
+        revision: 1,
         feeds: [
           'daily',
           'fm',
           'recommended',
+          'likes',
           'playlists',
           'albums',
           'cloud',
@@ -93,10 +103,19 @@ try {
     ]
     globalThis.accountWrites = []
     ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'login') {
+        Object.assign(accounts[0], { phase: 'pending', revision: 2 })
+        return { accounts }
+      }
+      if (q.op === 'check' && q.revision === 2) {
+        Object.assign(accounts[0], { phase: 'active', name: '示例账号', revision: 3 })
+        return { accounts }
+      }
       if (q.op === 'renew') return { accounts, error: 'renewDenied' }
       if (q.op === 'logout') {
         globalThis.accountWrites.push(q.op)
-        return { accounts: accounts.map((a) => ({ ...a, phase: 'guest', revision: 3, name: undefined })) }
+        Object.assign(accounts[0], { phase: 'guest', revision: 4, name: undefined })
+        return { accounts }
       }
       if (q.op === 'preview')
         return {
@@ -112,43 +131,135 @@ try {
           }
         }
       if (q.op === 'feed') {
-        if (q.feed === 'cloud') return { accounts, error: 'network' }
+        if (q.feed === 'cloud' && !globalThis.triedCloud) {
+          globalThis.triedCloud = true
+          return { accounts, error: 'network' }
+        }
         const items =
           q.feed === 'playlists'
             ? [{ title: '自建歌单', kind: 'playlist', editable: true, key: 'list' }]
             : q.feed === 'albums'
               ? []
-              : [{ kind: 'song', title: '演示歌曲', subtitle: '演示歌手', key: 'song' }]
+              : Array.from({ length: 12 }, (_, index) => ({
+                  kind: 'song',
+                  title: index === 0 ? '演示歌曲' : '测试歌曲'.repeat(15),
+                  subtitle: '演示歌手',
+                  album: '演示专辑',
+                  duration: 184,
+                  key: 'song' + index
+                }))
         return { accounts, page: { items, more: false } }
       }
       if (q.op !== 'status') globalThis.accountWrites.push(q.op)
       return { accounts }
     })
   })
+  const nav = (source) => w.locator('aside .account-nav[data-source="' + source + '"]')
+  const openSettings = async (source, login = false) => {
+    await w.getByRole('button', { name: '设置', exact: true }).first().click()
+    await w.locator('.pref-side nav button[data-page="sources"]').click()
+    const row = list.locator('[data-account="' + source + '"]')
+    if (login) {
+      await row.getByRole('button', { name: '登录', exact: true }).click()
+      await row.getByRole('button', { name: '检查登录', exact: true }).waitFor()
+      assert.equal(await nav(source).count(), 0)
+    } else {
+      await row.getByRole('button', { name: '退出账号', exact: true }).waitFor()
+      assert.equal(await row.locator('button').count(), 1)
+    }
+    assert.equal(await list.locator('.account-items,.account-preview,.segments').count(), 0)
+    await w.keyboard.press('Escape')
+    await list.waitFor({ state: 'hidden' })
+    await nav(source).waitFor()
+  }
+  const panel = w.locator('.account-content')
+  const use = async (name) => {
+    const button = panel.getByRole('button', { name, exact: true })
+    if (!(await button.count()) && (await panel.getByRole('button', { name: '更多筛选' }).count())) {
+      await panel.getByRole('button', { name: '更多筛选' }).click()
+      await w.locator('.popup-menu').getByText(name, { exact: true }).click()
+    } else await button.click()
+  }
+  const checkLayout = async () => {
+    const bad = await panel.evaluate((el) =>
+      [el, ...el.querySelectorAll('.account-heading,.account-tools,.account-item,.recommendation-choices')]
+        .filter((row) => row.scrollWidth > row.clientWidth + 1)
+        .map((row) => row.className)
+    )
+    assert.deepEqual(bad, [])
+  }
+  assert.equal(await w.locator('aside .account-nav').count(), 0)
+  await openSettings('NC', true)
+  await openSettings('NC')
+  await w.locator('aside .nav').filter({ hasText: '推荐' }).first().click()
+  await w.getByRole('button', { name: '个性推荐', exact: true }).click()
+  await panel.locator('.account-tools b').getByText('每日推荐').waitFor()
+  await use('返回')
+  await w.waitForFunction(() => document.activeElement?.textContent === '个性推荐')
   await w.locator('aside .nav').filter({ hasText: '我的收藏' }).first().click()
-  const entry = w.getByRole('button', { name: '音源账号', exact: true }).first()
+  const entry = w.getByRole('button', { name: '云端收藏', exact: true })
   await entry.click()
-  const dialog = w.locator('.account-dialog')
-  const use = (name) => dialog.getByRole('button', { name, exact: true }).click()
-  await use('管理')
+  await panel.getByText('演示歌曲', { exact: true }).waitFor()
+  assert.equal(await panel.locator('.account-tools b').textContent(), '喜欢的歌曲')
+  assert.equal(await panel.locator('.account-duration').first().textContent(), '03:04')
+  assert.equal(await panel.locator('.account-item small').first().textContent(), '演示歌手 · 演示专辑')
+  await checkLayout()
+  await send({
+    type: 'settings',
+    patch: { language: 'en', appearanceMode: 'light', followOS: false, showTabText: false }
+  })
+  await w.locator('main.light aside.icons-only .account-nav').waitFor()
+  await panel.getByRole('button', { name: 'Unlike', exact: true }).first().waitFor()
+  await checkLayout()
+  await panel.getByRole('button', { name: 'More actions' }).last().focus()
+  await w.waitForFunction(() => {
+    const current = document.activeElement
+    if (!current?.closest('.account-item')) return false
+    const scroll = current.closest('.account-results')
+    return (
+      current.getBoundingClientRect().bottom <=
+      scroll.getBoundingClientRect().bottom - parseFloat(getComputedStyle(scroll).scrollPaddingBottom)
+    )
+  })
+  await send({ type: 'settings', patch: { language: 'zh', appearanceMode: 'dark', showTabText: true } })
+  await panel.getByRole('button', { name: '我的歌单' }).waitFor()
+  await use('我的歌单')
+  await use('查看歌曲')
+  await panel.locator('.account-tools b').getByText('歌单曲目').waitFor()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await panel.getByText('自建歌单', { exact: true }).waitFor()
+  await use('返回')
+  await w.waitForFunction(() => document.activeElement?.textContent === '云端收藏')
+  await w.locator('aside .nav').filter({ hasText: '播放历史' }).first().click()
+  await w.getByRole('button', { name: '云端记录', exact: true }).click()
+  await panel.locator('.account-tools b').getByText('最近播放').waitFor()
+  await use('最近歌单')
+  await use('返回')
+  await nav('NC').click()
+  await panel.locator('.account-tools b').getByText('每日推荐').waitFor()
   await use('记录')
-  await dialog.getByText('最近歌单').waitFor()
   await use('我的')
-  await dialog.getByText('账号等级').waitFor()
+  await panel.locator('.account-tools b').getByText('账号等级').waitFor()
   await use('续期登录')
-  await dialog.getByText('平台未允许续期。已核对当前登录仍有效，失效后请重新登录。').waitFor()
+  await panel.getByText('平台未允许续期。已核对当前登录仍有效，失效后请重新登录。').waitFor()
   await use('收藏')
   await use('收藏专辑')
-  await dialog.getByText('暂无内容').waitFor()
+  await panel.getByText('暂无内容').waitFor()
   await use('我的云盘')
-  await dialog.getByText('无法验证平台响应，请稍后重试').waitFor()
+  await panel.getByText('无法验证平台响应，请稍后重试').waitFor()
+  await use('刷新')
+  await panel.getByText('演示歌曲', { exact: true }).waitFor()
   await use('推荐')
   await use('每日推荐')
-  await use('添加到歌单')
+  await panel.getByRole('button', { name: '更多操作' }).first().click()
+  await w.getByRole('menuitem', { name: '添加到歌单' }).click()
   await use('添加到此歌单')
   const prompt = w.locator('dialog.decision[open]')
   await prompt.getByRole('button', { name: '添加到云端歌单' }).click()
-  await dialog.getByText('已回读歌单曲目').waitFor()
+  await panel.getByText('已回读歌单曲目').waitFor()
+  await use('预览收藏同步')
+  await use('返回')
+  await panel.getByText('自建歌单', { exact: true }).waitFor()
   await use('预览收藏同步')
   await use('添加到云端喜欢 · 1')
   await prompt.getByRole('button', { name: '取消' }).click()
@@ -159,12 +270,12 @@ try {
   assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), ['member'])
   await use('结束平台会话')
   await prompt.getByRole('button', { name: '结束平台会话' }).click()
-  await dialog.getByText('平台会话已结束，本地已退出').waitFor()
+  await w.getByText('平台会话已结束，本地已退出').waitFor()
   assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), ['member', 'logout'])
-  assert.equal(await w.evaluate(() => document.activeElement?.textContent), '登录')
-  await w.keyboard.press('Escape')
-  await dialog.waitFor({ state: 'detached' })
-  await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')
+  await panel.waitFor({ state: 'detached' })
+  await nav('NC').waitFor({ state: 'detached' })
+  assert.equal(await w.locator('.account-link').count(), 0)
+  console.log('PASS sign-in, sidebar, shortcuts, playlist navigation and logout')
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('source-account')
     const accounts = [
@@ -189,9 +300,15 @@ try {
           'following',
           'followers'
         ]
-      }
+      },
+      { source: 'KG', phase: 'active', name: '另一账号', revision: 1, feeds: ['daily', 'likes'] }
     ]
     ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'feed' && q.source === 'KG')
+        return {
+          accounts,
+          page: { items: [{ kind: 'song', key: 'other', title: '另一首歌曲' }], more: false }
+        }
       if (q.op === 'feed')
         return {
           accounts,
@@ -214,25 +331,40 @@ try {
       return { accounts }
     })
   })
-  await entry.click()
-  await use('管理')
+  await openSettings('QQ')
+  await w.locator('aside .nav').filter({ hasText: '我的收藏' }).first().click()
+  await entry.focus()
+  await w.keyboard.press('ArrowDown')
+  const chooser = w.getByRole('menu', { name: '云端收藏' })
+  await chooser.getByText(/另一账号/).waitFor()
+  assert.equal(await chooser.getByRole('menuitem').count(), 2)
+  await chooser.getByText(/演示账号/).click()
+  await panel.getByText('去官网取消喜欢').waitFor()
+  await use('返回')
+  await w.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '云端收藏')
+  await nav('QQ').click()
   await use('猜你喜欢')
-  await dialog.getByText('去官网喜欢').waitFor()
+  await panel.getByText('去官网喜欢').waitFor()
   await use('雷达推荐')
   await use('首页推荐歌单')
-  assert.equal(await dialog.getByRole('button', { name: '记录', exact: true }).count(), 0)
+  assert.equal(await panel.getByRole('button', { name: '记录', exact: true }).count(), 0)
   await use('收藏')
+  await nav('KG').click()
+  await panel.getByText('另一首歌曲').waitFor()
+  assert.equal(await panel.locator('.account-tools b').textContent(), '喜欢的歌曲')
+  assert.equal(await panel.getByText('演示歌曲').count(), 0)
+  await nav('QQ').click()
   await use('收藏歌单')
   await use('喜欢的歌曲')
-  await dialog.getByText('去官网取消喜欢').waitFor()
+  await panel.getByText('去官网取消喜欢').waitFor()
   await use('预览收藏同步')
   await use('前往官网喜欢 · 1')
   await prompt.getByRole('button', { name: '取消' }).click()
   await use('我的')
   await use('我的粉丝')
   await w.keyboard.press('Escape')
-  await dialog.waitFor({ state: 'detached' })
-  await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')
+  await panel.waitFor({ state: 'detached' })
+  await w.waitForFunction(() => document.activeElement?.getAttribute('data-source') === 'QQ')
   console.log('PASS QQ account sections, manual sync cancellation and focus return')
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('source-account')
@@ -263,14 +395,18 @@ try {
     ]
     ipcMain.handle('source-account', (_, q) => {
       if (q.op === 'status') return { accounts }
+      if (q.op === 'disconnect') {
+        Object.assign(accounts[0], { phase: 'guest', revision: 2, name: undefined })
+        return { accounts }
+      }
       if (q.op === 'renew') return { accounts, error: 'renewUnchanged' }
       if (q.op === 'preview') return { accounts, error: 'listRestricted' }
       if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
       throw Error('unexpected account operation')
     })
   })
-  await entry.click()
-  await use('管理')
+  await openSettings('KG')
+  await nav('KG').click()
   await use('风格推荐')
   await use('历史日推')
   await use('私人 FM')
@@ -278,15 +414,28 @@ try {
   await use('已购专辑')
   await use('赞过的视频')
   await use('预览收藏同步')
-  await dialog.getByText(/酷狗未授权读取歌单成员/).waitFor()
+  await panel.getByText(/酷狗未授权读取歌单成员/).waitFor()
   await use('我的')
-  await use('会员状态')
+  await panel.locator('.account-tools b').getByText('会员状态').waitFor()
   await use('续期登录')
-  await dialog.getByText(/无法确认有效期是否延长/).waitFor()
-  assert.equal(await dialog.getByRole('button', { name: '结束平台会话' }).count(), 0)
+  await panel.getByText(/无法确认有效期是否延长/).waitFor()
+  assert.equal(await panel.getByRole('button', { name: '结束平台会话' }).count(), 0)
+  await send({ type: 'settings', patch: { language: 'en' } })
+  await panel.getByRole('button', { name: 'Library', exact: true }).click()
+  await panel.getByRole('button', { name: 'Preview sync' }).waitFor()
+  await checkLayout()
   await w.keyboard.press('Escape')
-  await dialog.waitFor({ state: 'detached' })
-  console.log('PASS Kugou feeds, restricted sync and renewal feedback')
+  await panel.waitFor({ state: 'detached' })
+  await nav('KG').click()
+  await panel.waitFor()
+  await w.getByRole('button', { name: 'Settings', exact: true }).first().click()
+  await w.locator('.pref-side nav button[data-page="sources"]').click()
+  await list.locator('[data-account="KG"]').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await panel.waitFor({ state: 'detached' })
+  await nav('KG').waitFor({ state: 'detached' })
+  await list.locator('[data-account="KG"]').getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+  await w.keyboard.press('Escape')
+  console.log('PASS Kugou feeds, restricted sync, renewal feedback and local sign-out')
   console.log('PASS simulated empty and failed lists, playlist confirmation, cancelled sync, focus return')
 } finally {
   if (app) await app.close().catch(() => {})

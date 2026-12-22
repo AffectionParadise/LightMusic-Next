@@ -36,7 +36,7 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
   const api: ProviderAccount = {
     feeds: ['likes'],
     self,
-    feed: async () => ({ items: [{ song: song('11') }], more: false }),
+    feed: async () => ({ items: [{ song: { ...song('11'), album: 'Album', duration: 184 } }], more: false }),
     likes: async () => [...remote],
     resolve: async (_c, ids) => ids.map(song),
     like,
@@ -54,6 +54,7 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
     }
   })
   const manager = new SourceAccounts({
+    artwork: () => 'light://art/gallery-example',
     installed: (s) => s !== 'MG',
     provider: (s) => (s === 'NC' ? api : undefined),
     local: () => local,
@@ -91,7 +92,13 @@ describe('account boundaries', () => {
       error: 'changed'
     })
     const page = (await act({ op: 'feed', feed: 'likes', page: 1 })).page!
-    expect(page.items[0]).toMatchObject({ kind: 'song', title: 'Track 11' })
+    expect(page.items[0]).toMatchObject({
+      kind: 'song',
+      title: 'Track 11',
+      album: 'Album',
+      duration: 184,
+      cover: 'light://art/gallery-example'
+    })
     expect(page.items[0]).not.toHaveProperty('remote')
     expect(await act({ op: 'play', key: page.items[0].key })).not.toHaveProperty('error')
     await act({ op: 'disconnect' })

@@ -3793,6 +3793,10 @@ function connect() {
     return ddc(request)
   })
   const sourceAccounts = new SourceAccounts({
+    artwork: song => {
+      const src = artwork(song.remote?.albumThumbUrl, song.video)
+      return src ? galleryPages([{ src, title: '' }])?.[0]?.src : undefined
+    },
     installed: source => !!sourceManifest(source),
     provider: source => sourceAdapter(source)?.account,
     open: (source, cancel) => platformWindow(source, windows.get('main')!, cancel),

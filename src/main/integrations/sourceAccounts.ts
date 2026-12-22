@@ -115,6 +115,7 @@ type Entry = {
   poll?: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'>
 }
 type Options = {
+  artwork?: (song: Local) => string | undefined
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: () => void) => PlatformWindow
@@ -327,6 +328,11 @@ export class SourceAccounts {
             subscription: api.subscribe && 'subscription' in item ? item.subscription : undefined,
             editable: api.member && 'editable' in item ? item.editable : undefined,
             feedback: 'song' in item ? item.feedback : undefined,
+            ...('song' in item && {
+              cover: this.options.artwork?.(item.song),
+              album: item.song.album?.slice(0, 160),
+              duration: item.song.duration
+            }),
             title: ('song' in item ? item.song.title : item.title).slice(0, 240),
             subtitle: ('song' in item ? item.song.artist : item.subtitle)?.slice(0, 180)
           }

@@ -25,7 +25,7 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
   return [
     {
       title: cn('音源账号', 'Music accounts'),
-      keywords: '登录 账号 授权 音源 收藏同步 每日推荐 私人 网易云 酷狗 QQ 汽水 咪咕 酷我 登录状态 sign in account sync likes',
+      keywords: '登录 账号 授权 音源 扫码 退出 网易云 酷狗 QQ 汽水 咪咕 酷我 登录状态 sign in account sign out',
       body: <SourceAccounts en={en} />
     },
     {

@@ -32,7 +32,7 @@ import {
 } from '../../../../core/favorites'
 import { shuffledIds } from '../../../../core/localMusic'
 import { sourceName, supports } from '../../../../shared/catalogue'
-import { AccountEntry } from '../settings/SourceAccounts'
+import { AccountLink } from '../accounts/AccountNavigation'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
 import { DownloadAll } from '../tracks/DownloadAll'
@@ -79,6 +79,9 @@ const units = {
   all: '项'
 }
 type Scope = Category | 'all'
+const cloudCategories: Partial<Record<Scope, import('../../../../shared/sourceAccounts').PersonalFeed>> = {
+  song: 'likes', mv: 'videos', playlist: 'playlists', artist: 'artists', album: 'albums', radio: 'radios'
+}
 type Mode = 'normal' | 'missing' | 'duplicates' | 'replay' | 'pins' | 'recent'
 export const label = (k: Scope, en: boolean) => labels[k][Number(en)]
 const countText = (k: Scope, n: number, en: boolean) =>
@@ -447,7 +450,7 @@ export function FavoriteTools({
           </button>
         )}
         <div className="grow" />
-        {v.scope === 'song' && !selected.length && <AccountEntry en={en} />}
+        {!selected.length && <AccountLink en={en} section={1} feed={cloudCategories[v.scope]} />}
         <ActionSwitch selected={!!selected.length} className="favorite-options">
           {selected.length ? (
             <>

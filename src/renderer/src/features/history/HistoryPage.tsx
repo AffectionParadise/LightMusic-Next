@@ -39,6 +39,7 @@ import { HistoryFilters, labels, type FilterChange } from './HistoryFilters'
 import { HistoryDetail } from './HistoryDetail'
 import { HistoryList, rowKey } from './HistoryList'
 import { HistoryMenu, PlaylistDialog } from './HistoryMenu'
+import { AccountLink } from '../accounts/AccountNavigation'
 import './history.css'
 
 const viewIcons = { recent: History, timeline: CalendarClock, resume: CirclePlay }
@@ -473,6 +474,7 @@ export function HistoryPage(props: Props) {
             </button>
           )}
           <h1>{title}</h1>
+          <AccountLink section={2} en={en} />
           <button
             className="hist-report-alt"
             data-visible={!!line || expanded}

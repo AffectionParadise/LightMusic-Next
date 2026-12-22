@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { qqCommentId, type CommentEntry, type NcCommentKind } from '../../../../shared/comments'
-import type { CommentOperation, SourceAccount } from '../../../../shared/sourceAccounts'
+import type { CommentOperation } from '../../../../shared/sourceAccounts'
 import { ClearField } from '../../ui/Inputs'
 import { askUser } from '../../ui/DecisionDialog'
-import { AccountQr, accountError } from '../settings/SourceAccounts'
+import { AccountQr, accountError, requestAccount, useAccounts } from '../accounts/session'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
@@ -13,11 +13,13 @@ export function useCommentActions(
 ) {
   const song = targetResource?.id,
     kind = targetResource?.kind
-  const [viewer, update] = useState<SourceAccount>()
+  const viewer = useAccounts(!!song)?.find((a) => a.source === platform && a.comments)
+  const qr = viewer?.login?.qr
+  const refresh = useEffectEvent(reload)
+  const loginMessage = accountError(viewer?.login?.error, en)
   const [draft, edit] = useState(''),
     [message, show] = useState(''),
     [busy, wait] = useState(false)
-  const [qr, setQr] = useState<string>()
   const [target, reply] = useState<CommentEntry>()
   const [liked, mark] = useState<boolean>()
   const input = useRef<HTMLDivElement>(null)
@@ -27,48 +29,16 @@ export function useCommentActions(
     reply(undefined)
     show('')
     mark(undefined)
-    setQr(undefined)
-    update(undefined)
-    if (!song) return
-    let current = true
-    window.light
-      .sourceAccount({ op: 'status' })
-      .then((r) => {
-        if (current) update(r.accounts.find((a) => a.source === platform && a.comments))
-      })
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [song, kind, platform])
+  }, [song, kind, platform, viewer?.revision])
+  const wasPending = useRef(false)
   useEffect(() => {
-    if (viewer?.phase !== 'pending') return
-    let current = true
-    const timer = setTimeout(() => {
-      window.light
-        .sourceAccount({ op: 'check', source: viewer.source, revision: viewer.revision })
-        .then((r) => {
-          if (!current) return
-          const next = r.accounts.find((a) => a.source === viewer.source)
-          if (next?.phase !== 'pending') setQr(undefined)
-          update(next)
-          show(accountError(r.error, en))
-          if (next?.phase === 'active') reload()
-        })
-        .catch(() => {
-          if (current) show(accountError('network', en))
-        })
-    }, 4500)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [viewer, en])
+    if (wasPending.current && viewer?.phase === 'active' && song) refresh()
+    wasPending.current = viewer?.phase === 'pending'
+  }, [viewer?.phase, song])
   useEffect(() => {
     if (!song || kind !== 'song' || viewer?.phase !== 'active' || !viewer.sync) return
     let active = true
-    window.light
-      .sourceAccount({ op: 'trackLike', song, source: viewer.source, revision: viewer.revision })
+    requestAccount({ op: 'trackLike', song, source: viewer.source, revision: viewer.revision })
       .then((result) => {
         if (active) mark(result.liked)
       })
@@ -82,13 +52,11 @@ export function useCommentActions(
   async function connect() {
     wait(true)
     try {
-      const result = await window.light.sourceAccount({
+      const result = await requestAccount({
         op: viewer?.phase === 'pending' ? 'disconnect' : 'login',
         source,
         revision
       })
-      setQr(result.qr)
-      update(result.accounts.find((a) => a.source === source))
       show(accountError(result.error, en))
     } catch {
       show(accountError('network', en))
@@ -116,9 +84,9 @@ export function useCommentActions(
         qr && viewer.phase === 'pending' ? (
           <AccountQr qr={qr} en={en} />
         ) : (
-          message && (
+          (loginMessage || message) && (
             <small className="comment-editor" role="status">
-              {message}
+              {loginMessage || message}
             </small>
           )
         )
@@ -141,7 +109,7 @@ export function useCommentActions(
       return
     wait(true)
     try {
-      const result = await window.light.sourceAccount({
+      const result = await requestAccount({
         op: 'comment',
         kind,
         source,
@@ -152,7 +120,6 @@ export function useCommentActions(
         content
       })
       const fresh = result.accounts.find((a) => a.source === source)
-      update(fresh)
       if (fresh?.revision !== revision) {
         edit('')
         reply(undefined)
@@ -207,14 +174,13 @@ export function useCommentActions(
     if (answer !== 'confirm') return
     wait(true)
     try {
-      const result = await window.light.sourceAccount({
+      const result = await requestAccount({
         op: 'trackLike',
         song,
         source,
         revision,
         value: !liked
       })
-      update(result.accounts.find((a) => a.source === source))
       if (result.liked !== undefined) mark(result.liked)
       show(accountError(result.error, en) || cn('已回读确认', 'Verified'))
     } catch {

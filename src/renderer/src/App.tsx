@@ -1190,6 +1190,7 @@ export function App() {
           guide={guide}
           playerHint={narrow && playerHint}
           controls={listControls}
+          accountNotice={(message, failed) => note({ message, kind: failed ? 'error' : 'success' })}
           pageRequest={pageRequest}
           creditRequest={creditRequest}
           playingPage={() => {
