@@ -193,6 +193,27 @@ main.light {
   height: 36px;
   padding: 0 11px;
 }
+:is(.popup-menu, .menu-exit).two-line-menu > button {
+  height: auto;
+  min-height: 56px;
+  padding: 9px 12px;
+}
+.two-line-menu > button + button {
+  margin-top: 4px;
+}
+.two-line-menu > button > span:has(> small) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  line-height: 1.4;
+}
+.two-line-menu > button small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 :is(.popup-menu, .menu-exit) button:hover:not(:disabled) {
   background: none;
   color: var(--fg);

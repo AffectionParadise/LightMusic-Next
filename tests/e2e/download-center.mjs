@@ -142,12 +142,30 @@ try {
     await w.waitForTimeout(350)
     await w.screenshot({ path: join(out, name + '.png') })
   }
+  const checkFolders = async (en = false) => {
+    const trigger = w.getByRole('button', { name: en ? 'Download folders' : '下载目录', exact: true })
+    await trigger.click()
+    const menu = w.locator('.popup-menu.dl-folders')
+    await menu.getByRole('menuitem', { name: en ? /Audio and lyrics/ : /音频与歌词/ }).waitFor()
+    const video = menu.getByRole('menuitem', { name: en ? /Music videos/ : /MV 视频/ })
+    await video.waitFor()
+    const { padding, gap, fits } = await menu.evaluate((node) => {
+      const items = [...node.querySelectorAll('button')]
+      return {
+        padding: items.map(item => item.offsetHeight - item.querySelector('small').parentElement.offsetHeight),
+        gap: items[1].offsetTop - items[0].offsetTop - items[0].offsetHeight,
+        fits: node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
+      }
+    })
+    assert.ok(padding.every(space => space >= 16) && gap >= 3 && fits, 'Folder labels need space inside and between rows')
+    await w.keyboard.press('End')
+    assert.ok(await video.evaluate(item => item === document.activeElement))
+    await w.keyboard.press('Escape')
+    assert.ok(await trigger.evaluate(item => item === document.activeElement))
+  }
   const id = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1))[0].id)
   await click('下载管理')
-  await click('下载目录')
-  await w.getByRole('menuitem', { name: /音频与歌词/ }).waitFor()
-  await w.getByRole('menuitem', { name: /MV 视频/ }).waitFor()
-  await w.keyboard.press('Escape')
+  await checkFolders()
   const pair = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1)).map((t) => t.id))
   const preview = send({ type: 'queueDownloads', ids: pair, name: '批次一', preview: true })
   await w.locator('dialog.decision [data-answer="alternate"]').click()
@@ -508,6 +526,7 @@ try {
   const mainWindow = await app.browserWindow(w)
   await mainWindow.evaluate((win) => win.setContentSize(720, 530))
   await w.waitForFunction(() => innerWidth === 720 && innerHeight === 530)
+  await checkFolders(true)
   await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
   await checkHeadings()

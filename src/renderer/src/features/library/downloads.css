@@ -760,17 +760,9 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.dl-folders button > span:not(.control-icon) {
-  display: grid;
-  gap: 2px;
-  max-width: min(300px, 65vw);
-  text-align: left;
-}
-.dl-folders button small {
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:is(.popup-menu, .menu-exit).dl-folders {
+  width: max-content;
+  min-width: min(232px, calc(100vw - 16px));
 }
 .btn.dl-folder {
   width: auto;

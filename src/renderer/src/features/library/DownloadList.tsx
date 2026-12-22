@@ -153,7 +153,7 @@ export function DownloadActions({ s, en, send }: Props) {
       <MenuButton
         cls="pill dl-folder"
         title={en ? 'Download folders' : '下载目录'}
-        menuClass="dl-folders"
+        menuClass="dl-folders two-line-menu"
         content={
           <>
             <button role="menuitem" onClick={() => send({ type: 'downloadFolder' })}>
