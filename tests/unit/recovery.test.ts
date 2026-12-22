@@ -1362,6 +1362,83 @@ it('does not revive a cleared record when the dialog resolves later', async () =
   expect(lib.s.jobs).toEqual([])
 })
 
+it.each(['default', 'manual', 'automatic', 'empty', 'invalid', 'failure', 'both missing', 'disabled'])(
+  'chooses one lyric timeline independently of the downloaded audio (%s)',
+  async (variant) => {
+    const track = lib.data.x
+    track.album = '海风'
+    const replacement = { ...track, id: 'KW_44', source: 'KW', remote: { id: '44' } }
+    const manager = new Downloads(lib, () => {}, () => ({ duration: 4, replacement }))
+    const auto = variant === 'automatic'
+    const keep = variant === 'manual' || auto
+    expect(lib.s.prefs.downloadSwitchAudioOnly).toBe(false)
+    Object.assign(lib.s.prefs, {
+      javaResolvers: false,
+      downloadSwitch: auto,
+      downloadSwitchAudioOnly: variant !== 'default',
+      downloadQuality: auto ? 320000 : 128000,
+      downloadLyrics: variant !== 'disabled',
+      lyricLrcCopy: true
+    })
+    mode = 'multi'
+    const original = fetch
+    const calls: string[] = []
+    const audio = Buffer.alloc(160000)
+    audio.write('ID3')
+    vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) => {
+      const u = new URL(url)
+      if (u.pathname.includes('song/lyric')) {
+        calls.push('NC')
+        if (variant === 'failure') throw Error('Offline')
+        if (variant === 'empty' || variant === 'both missing') return Response.json({ lrc: { lyric: '' } })
+        if (variant === 'invalid') return Response.json({ lrc: { lyric: '[00:01]暂无歌词' } })
+        return original(url, init)
+      }
+      if (u.hostname === 'mlyric.kuwo.cn') {
+        calls.push('KW')
+        return new Response(variant === 'both missing' ? '' : '[00:02]新音源')
+      }
+      if (u.hostname === 'mobi.kuwo.cn')
+        return Response.json({ data: { url: 'https://file.kuwo.cn/match.mp3', duration: 4 } })
+      if (u.hostname === 'file.kuwo.cn')
+        return new Response(audio, {
+          headers: { 'content-length': String(audio.length), 'content-type': 'audio/mpeg' }
+        })
+      if (u.pathname.includes('player/url')) return original(url, init)
+      if (u.hostname === 'cdn.music.126.net') {
+        const low = audio.subarray(0, 64000)
+        return new Response(low, {
+          headers: { 'content-length': String(low.length), 'content-type': 'audio/mpeg' }
+        })
+      }
+      return new Response(null, { status: 503 })
+    })
+    manager.add('x', 'music', !auto)
+    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    const job = lib.s.jobs[0]
+    expect(job).toMatchObject({ state: '已完成', trackId: 'x', originalSource: 'NC', actualSource: 'KW' })
+    expect(readFileSync(lib.published.x).equals(audio)).toBe(true)
+    expect(tagWorker.mock.calls[0][0]).toMatchObject({ patch: { title, artist: '测试', album: '海风' } })
+    const stem = join(dir, file)
+    if (keep) {
+      expect(calls).toEqual(['NC'])
+      expect(job.lyricFormat).toBe('yrc')
+      expect(readFileSync(stem + '.yrc', 'utf8')).toBe('[1000,300](1000,300,0)风')
+      expect(readFileSync(stem + '.trans.lrc', 'utf8')).toBe('[00:01]Wind')
+      expect(readFileSync(stem + '.roma.yrc', 'utf8')).toBe('[1000,300](1000,300,0)feng')
+      expect(readFileSync(stem + '.lrc', 'utf8')).toBe('[00:01.000]风')
+    } else if (variant === 'disabled' || variant === 'both missing') {
+      expect(calls).toEqual(variant === 'disabled' ? [] : ['NC', 'KW'])
+      expect(job.lyricFormat).toBeUndefined()
+      expect(!!job.lyricWarning).toBe(variant === 'both missing')
+    } else {
+      expect(calls).toEqual(variant === 'default' ? ['KW'] : ['NC', 'KW'])
+      expect(job.lyricFormat).toBe('lrc')
+      expect(readFileSync(stem + '.lrc', 'utf8')).toBe('[00:02]新音源')
+    }
+  }
+)
+
 it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
   'rechecks the playing exact version for download quality only when opted in (%s)',
   async (variant) => {

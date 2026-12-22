@@ -75,6 +75,10 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
             cn('下载失败或音质不足时自动换源', 'Match downloads on failure or lower quality')
           )}
           {check(
+            'downloadSwitchAudioOnly',
+            cn('下载换源时仅替换音频链接', 'Switch only the audio link for downloads')
+          )}
+          {check(
             'skipFailed',
             cn('连续播放时跳过失败曲目', 'Skip unplayable tracks during continuous playback')
           )}

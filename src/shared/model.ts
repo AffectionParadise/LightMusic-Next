@@ -320,6 +320,7 @@ export const defaults = {
   autoSwitch: true,
   autoUpgrade: true,
   downloadSwitch: false,
+  downloadSwitchAudioOnly: false,
   suggest: true,
   skipFailed: true,
   connectionRetries: 2,

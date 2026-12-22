@@ -76,7 +76,7 @@ export const pageGroups = {
   sources: [
     group('默认音源', 'Default source', 'defaultSource', 'rememberSources'),
     group('解析、换源与重试', 'Resolvers, fallback and retries', 'javaResolvers', 'autoSwitch', 'autoUpgrade',
-      'downloadSwitch', 'skipFailed', 'skipLimit', 'connectionRetries')
+      'downloadSwitch', 'downloadSwitchAudioOnly', 'skipFailed', 'skipLimit', 'connectionRetries')
   ],
   search: [
     group('热搜、建议与搜索记录', 'Trending, suggestions and history', 'hotSearch', 'hotSearchColumns', 'suggest', 'searchLimit'),

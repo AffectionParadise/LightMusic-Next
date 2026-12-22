@@ -276,6 +276,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '单曲和批量下载都生效，无需先播放。原源没有可下载版本或未达到下载偏好时，查找其他来源允许下载的同版录音。若原文件可用，只替换为实测档位更高的版本。地址失效或传输失败时也会尝试换源。取消或磁盘错误时停止。',
     'Works for individual and batch downloads without prior playback. If a download is unavailable or below your target, check other sources for the same recording. Replace a usable file only with a verified quality improvement. Also try another source on transfer failure. Stop on cancellation or disk errors.'
   ],
+  downloadSwitchAudioOnly: [
+    '自动换源或手动匹配下载时，优先保存原音源的歌词、翻译和罗马音。取不到歌词时改用新音源。歌名、歌手、专辑和封面始终优先保留原曲信息。关闭后歌词跟随下载音源。',
+    'For automatic and manual matches, prefer the original lyrics, translation and romanization. If lyrics are unavailable, use the matched source. Title, artist, album and cover always prefer the original track. Turn off to follow the audio source for lyrics.'
+  ],
   followSystemMotion: ["系统要求减少动态效果时，暂停各区域的装饰动画。原有开关保留，系统恢复后继续使用。","Respect the system’s reduced motion preference without overwriting individual choices."],
   staticLyrics: ["歌词仍随歌曲逐行切换。简化逐字上浮、弹簧滚动及 Folia 场景，播放速度不变。","Keep lyrics in sync while simplifying word motion, scrolling and Folia scenes."],
   stillHome: ["曲库、搜索和推荐保留背景图，停止流动、视差和音乐律动。播放页仍可使用动态背景。","Freeze library, search and discovery backgrounds independently of Now Playing."],

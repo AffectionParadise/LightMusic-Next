@@ -123,6 +123,18 @@ export function lyricFile(source: SourceLyrics, verbatim: boolean): LyricAsset {
   return { format: 'lrc', bytes: Buffer.from(source.lyric.replace(/<-?\d+,-?\d+>/g, '')) }
 }
 
+// Keep the native timeline, translations and romanization from one recording.
+// Reserve part of the existing ten-second budget for a stalled original provider.
+async function downloadSidecar(candidates: Local[], control: AbortSignal) {
+  return optionalAsset(control, 10000, async (signal) => {
+    const [first, fallback] = candidates
+    if (!fallback) return lyrics(first, signal)
+    const original = await optionalAsset(signal, 6500, (s) => lyrics(first, s))
+    if (original || signal.aborted) return original
+    return lyrics(fallback, signal)
+  })
+}
+
 async function companions(
   job: Job,
   dir: string,
@@ -1389,14 +1401,17 @@ export class Downloads {
       })
       // Different audio extensions can share the same lyric path. Keep each
       // downloaded copy, including upgrades, with its own companion files.
-      const withLyrics =
-        !t.video &&
-        job.kind !== 'lyrics' &&
-        this.lib.s.prefs.downloadLyrics &&
-        lyricSources.includes(recording.source || '')
+      const { downloadLyrics, downloadSwitchAudioOnly } = this.lib.s.prefs
+      const preferOriginal = downloadSwitchAudioOnly && (t.source !== recording.source || t.id !== recording.id)
+      const lyricCandidates =
+        !t.video && job.kind !== 'lyrics' && downloadLyrics
+          ? (preferOriginal ? [t, recording] : [recording]).filter((item) =>
+              lyricSources.includes(item.source || '')
+            )
+          : []
       const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
       const existing =
-        withLyrics && duplicate === 'rename'
+        lyricCandidates.length && duplicate === 'rename'
           ? new Set(
               (await readdir(dir).catch(() => [] as string[]))
                 .filter((name) => extensions('music').includes(extname(name).slice(1).toLowerCase()))
@@ -1446,12 +1461,12 @@ export class Downloads {
         job.fileName = basename(target + ext)
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
-        if (withLyrics) {
+        if (lyricCandidates.length) {
           // The media file has already been committed. An optional provider
           // ignoring cancellation must not hold the queue at 100% forever.
           job.phase = 'lyrics'
           this.refresh()
-          const side = await optionalAsset(control.signal, 10000, (signal) => lyrics(recording, signal))
+          const side = await downloadSidecar(lyricCandidates, control.signal)
           const asset = side && lyricFile(side, this.lib.s.prefs.verbatimTimeline)
           if (asset && (await publishSidecar(job, dir, target, asset, control.signal))) {
             job.lyricFormat = asset.format

@@ -17,7 +17,7 @@ const samples = {
   playback: { smoothPause: false, pauseFadeMs: 240, mixThreads: 5, pipLock: false, pipSnap: false, rememberPip: false },
   output: { pauseOnDisconnect: true },
   local: { historyPrivate: true },
-  sources: { autoUpgrade: false },
+  sources: { autoUpgrade: false, downloadSwitchAudioOnly: true },
   search: { hotSearchColumns: 3, searchLimit: 40 },
   downloads: { downloadLyrics: false },
   shortcuts: { shortcutsOn: false },
@@ -103,6 +103,15 @@ try {
   const expected = structuredClone(original.prefs)
   for (const [page, changed] of Object.entries(samples)) {
     await go(page)
+    if (page === 'sources') {
+      const audioOnly = w.getByRole('checkbox', { name: '下载换源时仅替换音频链接' })
+      assert(await audioOnly.isChecked())
+      await audioOnly.click()
+      await w.waitForFunction(async () => !(await window.light.initial()).prefs.downloadSwitchAudioOnly)
+      await audioOnly.click()
+      await w.waitForFunction(async () => (await window.light.initial()).prefs.downloadSwitchAudioOnly)
+      assert.equal((await snapshot()).prefs.downloadSwitch, false)
+    }
     if (page === 'graphics') {
       await send({ type: 'settings', patch: { language: 'en', theme: 'day' } })
       expected.language = 'en'
