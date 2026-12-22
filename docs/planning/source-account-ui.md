@@ -4,6 +4,8 @@
 
 [离线交互原型](source-account-ui.html) · [入口矩阵](#各模块入口) · [逐源能力](#按音源生成栏目) · [页面布局](#页面布局与视觉规格) · [写入与恢复](#收藏同步与写入反馈) · [开发约定](#实现边界) · [验收表](#逐项验收)
 
+> **实现进度**　主窗口个人页、同源歌曲菜单、命令面板、小窗入口、连续加载与同步反馈已接入。主进程按会话保留最近 1,500 个操作键，过期后重新核对整页，再由用户重新选择。真实账号 53/57 个栏目返回有效响应，模拟桌面 57/57。酷狗普通登录的成员权限、汽水本人确认及本轮未执行的操作见[逐项复测与例外](../reports/source-account-verification.md#登录后个人页与连续加载复测)。下文基线、在建和建议保留为设计评审记录。
+>
 > **版本口径**　“基线”取自 `0ba1a0b` 的已提交代码。“在建”描述本轮审阅时工作区的组件与接线，未计为发行功能。其余布局、交互和验收条款均为设计目标。平台返回以运行时账号摘要、资源条件和[逐项实测](../reports/source-account-verification.md)为准。扫码协议、来源调查和取流验证见[账号接入方案](source-account-integration.md)。
 >
 > 原型使用虚构昵称、曲目和数量，所有操作仅修改当前页面内存。下载源码后用浏览器打开同目录 HTML。原型节选三个平台、部分栏目与歌曲操作，省略真实登录和播放栏。场景选择器用于切换独立样本，切换会重置本页演示数据。可在文档旁对照“多账号切换、收藏同步、歌单受限、会话过期”四条路径。它不访问平台、播放音频或修改真实收藏。
@@ -267,10 +269,11 @@
 
 ```sh
 node scripts/check-docs.mjs
-npm test -- tests/unit/source-accounts.test.ts tests/unit/kugou-account.test.ts
+npm test -- tests/unit/source-accounts.test.ts tests/unit/kugou-account.test.ts tests/unit/account-session.test.ts tests/unit/account-pages.test.ts
 npm run typecheck
 npm run build
 node tests/e2e/source-accounts.mjs
+node tests/e2e/source-account-tracks.mjs
 node tests/e2e/comments-ui.mjs
 ```
 

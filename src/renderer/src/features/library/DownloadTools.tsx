@@ -25,7 +25,7 @@ import {
 import { canManage, jobProgress, needsFile, type CenterOp } from '../../../../shared/downloadCenter'
 import { acceptsJob, canMatchDownload, describeBytes } from '../../../../shared/download'
 import type { Job } from '../../../../shared/model'
-import { qualityName, type AudioLevel } from '../../../../shared/quality'
+import { audioLevels, qualityName, type AudioLevel } from '../../../../shared/quality'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { TimeField } from '../../ui/Inputs'
@@ -288,6 +288,13 @@ export function ScheduleBar({
   )
 }
 
+export function requestedQuality(job: Pick<Job, 'requested' | 'kind'>, en: boolean) {
+  const level = job.requested
+  if (!level) return ''
+  if (job.kind === 'video') return typeof level === 'number' ? level + 'p' : ''
+  return audioLevels.includes(level as AudioLevel) ? qualityName(level as AudioLevel, en) : ''
+}
+
 export function DownloadDetails(props: ToolsProps) {
   const { jobs, en, s, send } = props,
     j = jobs[0]
@@ -323,8 +330,7 @@ export function DownloadDetails(props: ToolsProps) {
       tr('请求 / 实际音质', 'Requested / saved'),
       [
         j.previousQuality,
-        j.requested &&
-          (j.kind === 'video' ? j.requested + 'p' : qualityName(j.requested as AudioLevel, en)),
+        requestedQuality(j, en),
         j.actualQuality
       ]
         .filter(Boolean)

@@ -1,3 +1,5 @@
+import { sourceName } from '../../../../shared/catalogue'
+import { useAccounts } from '../accounts/session'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { isRowContent } from '../../ui/rowActions'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -20,6 +22,7 @@ import {
   GripVertical
 } from 'lucide-react'
 import {
+  requestedQuality,
   DownloadFileActions,
   DownloadDetails,
   DownloadSummary,
@@ -264,6 +267,22 @@ function JobMenu({
   const cancel = jobs.some((item) => acceptsJob(item, 'cancel'))
   const remove = jobs.some((item) => acceptsJob(item, 'remove'))
   const progress = active && j.total > 0 ? Math.min(100, (j.bytes * 100) / j.total) : 0
+  const accounts = useAccounts(false)
+  // A failed source check is not evidence of an expired login.
+  const blocked = new Map<string, number>()
+  for (const job of jobs) {
+    if (job.issue !== 'source' || job.matchOnly || job.kind === 'lyrics' || !acceptsJob(job, 'retry')) continue
+    const source = job.originalSource || s.tracks[job.trackId || job.id]?.source
+    if (source) blocked.set(source, (blocked.get(source) || 0) + 1)
+  }
+  const accountHelp = accounts?.some(a => a.phase !== 'public' && blocked.has(a.source))
+  const blockedSummary = !blocked.size ? '' : many
+    ? [...blocked].map(([source, count]) => sourceName(source) + ' × ' + count).join(' · ')
+    : [
+        ...[...blocked.keys()].map(source => sourceName(source)),
+        requestedQuality(j, en),
+        j.subfolder || cn('下载目录', 'Download folder')
+      ].filter(Boolean).join(' · ')
   return (
     <PopupMenu anchor={menu.at} close={close} label={cn('下载任务操作', 'Download actions')} cls="dl-menu">
       <div className="dl-menu-info" data-state={many ? 'batch' : group(j)}>
@@ -277,8 +296,20 @@ function JobMenu({
         {!many && progress > 0 && <progress value={progress} max={100} />}
         {!many && j.reason && <p data-tip={j.reason}>{j.reason}</p>}
         {!many && qualityNotice(j, en) && <p>{qualityNotice(j, en)}</p>}
+        {blocked.size > 0 && (
+          <p data-tip={blockedSummary}>
+            {cn('音源未提供下载', 'Download unavailable from source')} · {blockedSummary}
+          </p>
+        )}
       </div>
       <hr />
+      {accountHelp && (
+        <button role="menuitem" onClick={() => open('settings:sources')}
+          data-tip={cn('登录不保证下载权限，返回后请手动重试原任务', 'Access depends on the source. Return to retry manually.')}>
+          <Icon name="users" />
+          <span>{cn('检查音源账号', 'Check music accounts')}</span>
+        </button>
+      )}
       {ready && (
         <button role="menuitem" onClick={() => send({ type: 'playDownload', id: j.id })}>
           <Icon name="playDownloaded" />
