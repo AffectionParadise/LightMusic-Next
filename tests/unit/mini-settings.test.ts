@@ -3,10 +3,28 @@ import { EventEmitter } from 'node:events'
 import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
 import {
-  miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
+  miniRadius, miniShape, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
 } from '../../src/core/mini'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
+
+it('keeps a single symmetric outer curve throughout a mini drawer reveal', () => {
+  expect(miniRadius).toBe(20)
+  for (const [width, height] of [[340, 88], [461, 117], [540, 268], [640, 492]]) {
+    const bands = miniShape(width, height)
+    expect(bands[0].height).toBe(height)
+    expect(bands.length).toBeLessThanOrEqual(miniRadius)
+    for (const band of bands) {
+      expect(band.x * 2 + band.width).toBe(width)
+      expect(band.y * 2 + band.height).toBe(height)
+    }
+    for (let y = 0; y <= miniRadius; y++) {
+      const left = Math.min(...bands.filter(b => b.y <= y).map(b => b.x))
+      const dy = Math.max(0, miniRadius - y - 0.5)
+      expect(Math.abs(Math.hypot(miniRadius - left, dy) - miniRadius)).toBeLessThanOrEqual(0.5)
+    }
+  }
+})
 
 const display = { id: 1, scaleFactor: 1, workArea: { x: 0, y: 0, width: 1280, height: 800 } }
 const cursor = { x: 640, y: 400 }

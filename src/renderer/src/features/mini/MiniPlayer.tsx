@@ -7,7 +7,7 @@ import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Music2, Power } from 'lucide-react'
-import { miniEdges, miniPanels, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
+import { miniEdges, miniPanels, miniRadius, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
@@ -318,10 +318,11 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   const motion = useMotion(p)
   const volumeKey = t?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
   const [volume, showVolume] = useState(false)
-  const [{ panel, above, panelHeight }, layout] = useState<MiniLayout>({
+  const [{ panel, above, panelHeight, nativeCorners }, layout] = useState<MiniLayout>({
     panel: null,
     above: false,
-    panelHeight: 0
+    panelHeight: 0,
+    nativeCorners: false
   })
   const change = (next: MiniPanel | null) => send({ type: 'miniMenu', panel: next })
   const tabs = useRef<HTMLDivElement>(null)
@@ -378,7 +379,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   }
   return (
     <div
-      style={style}
+      style={{ ...style, borderRadius: nativeCorners ? 0 : miniRadius }}
       className={
         'mini' +
         (motion.reduce ? ' reduce' : '') +

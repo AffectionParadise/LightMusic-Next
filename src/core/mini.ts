@@ -1,4 +1,25 @@
 import type { Rect } from './layout'
+// 88 DIP strip with an 11 DIP cover and 9–12 DIP side insets. Keep the
+// outer curve fixed as the drawer expands or the strip is resized.
+export const miniRadius = 20
+
+// Electron takes the union of DIP rectangles. Nested bands keep fractional
+// scaling from opening seams between rows and keep the central edge full height.
+export function miniShape(width: number, height: number): Rect[] {
+  const radius = Math.min(miniRadius, Math.floor(Math.min(width, height) / 2))
+  const bands: Rect[] = []
+  let last = Infinity
+  for (let y = 0; y <= radius; y++) {
+    const dy = Math.max(0, radius - y - 0.5)
+    const inset = Math.round(radius - Math.sqrt(radius ** 2 - dy ** 2))
+    if (inset === last) continue
+    bands.push({ x: inset, y, width: width - 2 * inset, height: height - 2 * y })
+    last = inset
+    if (!inset) break
+  }
+  return bands
+}
+
 export const miniEdges = ['free', 'top', 'bottom', 'left', 'right'] as const
 export const miniWidths = [340, 400, 460, 540, 640]
 export const miniLimits = {
@@ -111,7 +132,7 @@ export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
 }
 export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
 export type MiniPanel = (typeof miniPanels)[number]
-export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number }
+export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number; nativeCorners: boolean }
 // Native bounds changes involve the compositor. Avoid resizing at twice the
 // refresh rate on 60 Hz screens and bound system calls on high-refresh ones.
 export function miniFrameInterval(hz: number) {

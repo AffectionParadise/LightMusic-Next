@@ -215,6 +215,24 @@ async function checkMiniBacking(app, mini, transparent) {
   }
 }
 
+async function checkRoundedFrame(app) {
+  const result = await app.evaluate(async ({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#mini'))
+    if (win.getBackgroundColor().toLowerCase() === '#101927') return null
+    const frame = await win.webContents.capturePage()
+    const { width, height } = frame.getSize()
+    const pixels = frame.toBitmap()
+    const alpha = (x, y) => pixels[4 * (y * width + x) + 3]
+    const right = width - 1, bottom = height - 1
+    return [
+      alpha(0, 0), alpha(right, 0), alpha(0, bottom), alpha(right, bottom),
+      alpha(0, height >> 1), alpha(right, height >> 1),
+      alpha(width >> 1, 0), alpha(width >> 1, bottom)
+    ]
+  })
+  if (result) assert.deepEqual(result, [0, 0, 0, 0, 255, 255, 255, 255])
+}
+
 export async function testMini({ app, w, send, read, snap, click }) {
   const set = (patch) => send({ type: 'settings', patch })
   await click('暂停')
@@ -242,6 +260,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   const shot = async (name) => {
     await mini.waitForTimeout(350)
     await snap('mini-' + name, mini)
+    if (process.platform === 'win32') await checkRoundedFrame(app)
     assert.ok(await mini.locator('.mini-strip').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
   await mini.locator('.mini-strip').waitFor()
@@ -292,6 +311,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
     const shape = win.setShape
     const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
     const heights = []
+    const rounded = []
     const edges = []
     let surface
     function sample() {
@@ -306,6 +326,8 @@ export async function testMini({ app, w, send, read, snap, click }) {
       edges.push({ bottom: bottom / scale, white: white / width })
     }
     win.setShape = function (rects) {
+      if (rects.length)
+        rounded.push(rects[0].x > 0 && rects.some(r => r.x === 0 && r.y > 0))
       shape.call(this, rects)
       heights.push(rects[0]?.height ?? null)
       sample()
@@ -318,7 +340,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
       win.webContents.endFrameSubscription()
       win.setShape = shape
       delete globalThis.stopMiniCapture
-      return { heights, edges }
+      return { heights, edges, rounded }
     }
   })
   await btn('更多操作')
@@ -327,7 +349,8 @@ export async function testMini({ app, w, send, read, snap, click }) {
   const viewport = await mini.evaluate(() => window.sizes)
   const sizes = [...viewport]
   if (process.platform === 'win32' && transparent) {
-    const { heights, edges } = await app.evaluate(() => globalThis.stopMiniCapture())
+    const { heights, edges, rounded } = await app.evaluate(() => globalThis.stopMiniCapture())
+    assert.ok(rounded.length && rounded.every(Boolean), 'drawer has square or clipped corners')
     assert.deepEqual([...new Set(viewport)], [viewport.at(-1)], 'exposed intermediate window size')
     assert.equal(heights[0], base)
     assert.equal(heights.at(-1), null, 'native clip still installed')

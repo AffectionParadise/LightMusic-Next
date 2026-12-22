@@ -2,6 +2,8 @@ import { type BrowserWindow, screen } from 'electron'
 import type { Prefs } from '../../shared/model'
 import {
   miniFrame,
+  miniShape,
+  miniRadius,
   miniHeightStep,
   miniFrameInterval,
   type MiniPanel,
@@ -14,6 +16,7 @@ import {
   intersects,
   type MiniAnchor
 } from '../../core/mini'
+import { miniClientCorners } from './miniBorder'
 import { resizeMotion } from './resize'
 import { watchMiniDisplays } from './miniRecovery'
 import { present } from './testWindow'
@@ -44,9 +47,26 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   let backing: Rect | undefined
   let revision = 0
   let pending: { start: () => void; timeout: NodeJS.Timeout } | undefined
+  // Transparent windows use the renderer's antialiased edge at rest. During
+  // reveal the backing surface is taller than the visible player, so round
+  // the moving region itself. Opaque windows need a real cutout at all times.
+  const opaque = surface?.transparent === false
+  const roundClient = opaque ? miniClientCorners(w) : undefined
+  const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
   function clip({ width, height }: Rect) {
-    w.setShape([{ x: 0, y: 0, width, height }])
+    w.setShape(miniShape(width, height))
   }
+  let shaped: { width: number; height: number; scale: number } | undefined
+  function syncCorners() {
+    if (!nativeCorners || w.isDestroyed() || w.isMinimized()) return
+    const bounds = w.getBounds()
+    const scale = screen.getDisplayMatching(bounds).scaleFactor
+    if (shaped?.width === bounds.width && shaped.height === bounds.height && shaped.scale === scale) return
+    shaped = { width: bounds.width, height: bounds.height, scale }
+    if (roundClient) roundClient(miniRadius * scale)
+    else clip(bounds)
+  }
+  if (nativeCorners) w.on('resize', syncCorners)
   function cancelPending() {
     clearTimeout(pending?.timeout)
     pending = undefined
@@ -101,13 +121,14 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (atRest && w.getMaximumSize()[1] !== b.height) w.setMaximumSize(640, b.height)
     place(b)
     if (backing) clearClip()
+    syncCorners()
   }
   const resize = resizeMotion(w, move)
   function layout(animate = true) {
     const display = screen.getDisplayMatching(base)
     const frame = miniFrame(display.workArea, base, menu, queueLength, prefs().miniQueueRows)
     if (menu) above = frame.above
-    w.webContents.send('mini-layout', { panel: menu, above, panelHeight: frame.rect.height - base.height })
+    w.webContents.send('mini-layout', { panel: menu, above, panelHeight: frame.rect.height - base.height, nativeCorners })
     if (menu && w.getMaximumSize()[1] < frame.rect.height) w.setMaximumSize(640, frame.rect.height)
     const target = frame.rect
     const moving = animate && !prefs().reduce && w.isVisible()

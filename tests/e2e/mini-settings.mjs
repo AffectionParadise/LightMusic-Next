@@ -61,6 +61,7 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
     await wait('miniCompatibility', true)
   }
   const player = page.locator('.mini-sample')
+  assert.equal(await player.evaluate(el => getComputedStyle(el).borderRadius), '20px')
   const state = await read()
   const id = state.queue.find((entry) => entry.key === state.current).id
   const liked = state.lists.find((list) => list.id === 'liked').ids.includes(id)
