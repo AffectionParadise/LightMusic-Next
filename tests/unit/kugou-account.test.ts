@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { accountSchema } from '../../src/main/integrations/sourceAccounts'
+import * as records from '../../src/services/sources/kg/records'
+import { remoteTrack } from '../../src/services/media/remote'
+import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
 import { account as kg } from '../../src/services/sources/kg/account'
 import { account as qs } from '../../src/services/sources/qs/account'
 import { bindKugou, kugouSession } from '../../src/services/integrations/kgSession'
@@ -249,4 +251,153 @@ describe('Kugou account', () => {
     await expect(qr.check()).rejects.toThrow('qrRejected')
     expect(new URL(client.fetch.mock.calls[0][0]).searchParams.has('passport_jssdk_version')).toBe(true)
   })
+})
+
+describe('Kugou catalogue and member access', () => {
+  const empty = ok({
+    userid: 7,
+    info: [
+      { ...heart, listid: 1, is_def: 1, count: 0, name: 'first' },
+      { ...heart, count: '0', name: 'heart' }
+    ]
+  })
+  const denied = { status: 0, error_code: 20028 }
+  it('rechecks both owner lists and the heart snapshot without requesting nonexistent members', async () => {
+    const { client } = fixture(empty, empty, empty, empty, empty)
+    const lists = await kg.feed(client, user, 'playlists', 1)
+    expect(lists.items).toHaveLength(2)
+    for (const item of lists.items) {
+      if (!('playlist' in item)) throw Error('no key')
+      expect(await kg.feed(client, user, 'playlist', 1, item.playlist)).toMatchObject({
+        items: [],
+        more: false,
+        missing: 0
+      })
+    }
+    expect(await kg.feed(client, user, 'likes', 1)).toMatchObject({ items: [], more: false })
+    expect(await kg.likes!(client, user)).toEqual([])
+    expect(client.fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(
+      Array(5).fill('/v7/get_all_list')
+    )
+  })
+  it('does not reuse a zero if the cloud changes, trust an invalid count, or skip pre-write verification', async () => {
+    const { client } = fixture(empty, all, denied)
+    await kg.feed(client, user, 'playlists', 1)
+    await expect(kg.feed(client, user, 'playlist', 1, '23')).rejects.toThrow('listRestricted')
+    const writer = fixture(empty, denied).client
+    await expect(kg.like!(writer, '13', false, user)).rejects.toThrow('listRestricted')
+    expect(writer.fetch).toHaveBeenCalledTimes(2)
+    for (const count of [false, undefined, null, '', '  ', '00', {}, [], -1, 0.5]) {
+      const { client } = fixture(ok({ userid: 7, info: [{ ...heart, count }] }))
+      await expect(kg.likes!(client, user)).rejects.toThrow('changed')
+    }
+  })
+  it('consolidates security responses, isolates sessions and resumes only after a cooldown', async () => {
+    const time = vi.spyOn(Date, 'now').mockReturnValue(100000)
+    try {
+      for (const denial of [denied, { status: 0, errcode: 20028 }, { status: 0, err_code: 34139 }]) {
+        const { client } = fixture(all, denial, all, all, member)
+        await expect(kg.likes!(client, user)).rejects.toThrow('listRestricted')
+        await expect(kg.likes!(client, user)).rejects.toThrow('listRestricted')
+        expect(client.fetch).toHaveBeenCalledTimes(3)
+        expect(await kg.likes!(fixture(all, member).client, user)).toEqual(['13'])
+        time.mockReturnValue(Date.now() + 60001)
+        expect(await kg.likes!(client, user)).toEqual(['13'])
+      }
+    } finally {
+      time.mockRestore()
+    }
+  })
+  it('reads the next catalogue page and walks each member page once before offering a preview', async () => {
+    const first = ok({
+      userid: 7,
+      info: Array.from({ length: 30 }, (_, i) => ({ ...heart, listid: i + 100, is_def: 0 })),
+      total: 31
+    })
+    const second = ok({ userid: 7, info: [{ ...heart, count: 201 }], total: 31 })
+    const files = Array.from({ length: 201 }, (_, i) => ({ mixsongid: i + 1, fileid: i + 301 }))
+    const batch = (i: number) => ok({ userid: 7, listid: 23, total: 201, info: files.slice(i, i + 100) })
+    const { client } = fixture(first, second, batch(0), batch(100), batch(200))
+    expect(await kg.likes!(client, user)).toEqual(files.map((x) => String(x.mixsongid)))
+    expect(client.fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).page)).toEqual([
+      1, 2, 1, 2, 3
+    ])
+    const duplicate = fixture(second, batch(0), batch(0)).client
+    await expect(kg.likes!(duplicate, user)).rejects.toThrow('changed')
+    const partial = fixture(second, batch(0), denied).client
+    await expect(kg.likes!(partial, user)).rejects.toThrow('listRestricted')
+  })
+})
+
+it('walks 101 tracks, imports the preview batch, verifies a push and rejects a reused sync key', async () => {
+  const inventory = Array.from({ length: 101 }, (_, i) => ({ mixsongid: i + 1, fileid: i + 501 }))
+  const { client, controller } = fixture()
+  let writes = 0
+  client.fetch.mockImplementation(async (url, init) => {
+    const path = new URL(url).pathname
+    const body = JSON.parse(String(init.body))
+    if (path === '/v7/get_all_list')
+      return Response.json(ok({ userid: 7, info: [{ ...heart, name: 'heart', count: inventory.length }] }))
+    if (path === '/v4/get_list_all_file_v3') {
+      const start = (body.page - 1) * body.pagesize
+      return Response.json(
+        ok({
+          userid: 7,
+          listid: 23,
+          count: inventory.length,
+          info: inventory.slice(start, start + body.pagesize)
+        })
+      )
+    }
+    if (path === '/cloudlist.service/v6/add_song') {
+      expect(body.listid).toBe(23)
+      expect(body.data[0].mixsongid).toBe(103)
+      inventory.push({ mixsongid: 103, fileid: 888 })
+      writes++
+      return Response.json(ok({}))
+    }
+    throw Error('unexpected path')
+  })
+  const audio = vi.spyOn(records, 'audioDetails').mockImplementation(async (ids) =>
+    ids.map((id) => ({
+      base: { album_audio_id: id, audio_name: 'Track ' + id, author_name: 'Example', album_id: 45 },
+      audio_info: { hash }
+    }))
+  )
+  const local = remoteTrack('KG', '103', 'Track 103', 'Example')
+  const service = new SourceAccounts({
+    installed: (s) => s === 'KG',
+    provider: () => ({ ...kg, challenge: undefined, self: async () => user }),
+    open: () => ({ client, finish: () => {}, dispose: () => controller.abort() }),
+    local: () => local,
+    accept: async (songs) => {
+      local.push(...songs)
+    }
+  })
+  const act = (op: string, fields: Record<string, unknown> = {}) =>
+    service.handle({ source: 'KG', revision: 2, op, ...fields })
+  try {
+    await act('login', { revision: 0 })
+    await act('check', { revision: 1 })
+    const parent = (await act('feed', { feed: 'playlists', page: 1 })).page!.items[0]
+    const one = await act('feed', { feed: 'playlist', list: parent.key, page: 1 })
+    expect(one.page?.items).toHaveLength(100)
+    expect(one.page?.more).toBe(true)
+    const two = await act('feed', { feed: 'playlist', list: parent.key, page: 2 })
+    expect(two.page).toMatchObject({ more: false, items: [{ title: 'Track 101' }] })
+    expect((await act('feed', { feed: 'likes', page: 2 })).page?.items).toHaveLength(1)
+    const first = (await act('preview')).preview!
+    expect(first).toMatchObject({ pull: 30, push: 1, remainingPull: 71 })
+    expect(await act('sync', { direction: 'pull', preview: first.key })).toMatchObject({ completed: 30 })
+    expect((await act('sync', { direction: 'push', preview: first.key })).error).toBe('changed')
+    expect(writes).toBe(0)
+    const next = (await act('preview')).preview!
+    expect(next).toMatchObject({ matched: 30, remainingPull: 41 })
+    expect(await act('sync', { direction: 'push', preview: next.key })).toMatchObject({ completed: 1 })
+    expect(writes).toBe(1)
+    expect((await act('preview')).preview).toMatchObject({ matched: 31, push: 0 })
+  } finally {
+    audio.mockRestore()
+    service.dispose()
+  }
 })

@@ -4,6 +4,22 @@ import { authorized, gateway } from './api'
 import { audioDetails, recording, numeric, fileHash } from './records'
 
 const cloud = 'cloudlist.service.kugou.com'
+// Remember only which catalogue page to recheck, never reuse a previous count.
+const emptyPages = new WeakMap<AbortSignal, Map<string, number>>()
+function countOf(value: unknown) {
+  return (typeof value === 'number' || typeof value === 'string') &&
+    /^(0|[1-9]\d*)$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value))
+    ? Number(value)
+    : NaN
+}
+function owned(row: Record<string, unknown>, user: Self) {
+  return String(row.list_create_userid) === user.id && countOf(row.type) === 0 && countOf(row.is_del) === 0
+}
+function fileCount(row: Record<string, unknown>) {
+  const count = countOf(row.count)
+  return row.file_count == null || countOf(row.file_count) === count ? count : NaN
+}
 export function credentials(client: AccountClient, user: Self) {
   const { userid, token } = authorized(client)
   if (String(userid) !== user.id) throw Error('changed')
@@ -21,7 +37,33 @@ export async function library(client: AccountClient, user: Self, page: number) {
   if (!Array.isArray(data.info)) throw Error('invalid')
   const rows = rowsOf(data.info)
   if (rows.length !== data.info.length) throw Error('invalid')
-  return { rows, more: Number(data.total ?? data.count ?? data.list_count ?? data.ctotal) > page * 30 }
+  const hints = emptyPages.get(client.signal) ?? new Map<string, number>()
+  emptyPages.set(client.signal, hints)
+  for (const row of rows) {
+    const id = numeric(row.listid)
+    if (!id) continue
+    hints.delete(id)
+    if (owned(row, user) && fileCount(row) === 0) hints.set(id, page)
+  }
+  for (const id of hints.keys()) {
+    if (hints.size <= 1500) break
+    hints.delete(id)
+  }
+  const total = countOf(data.total ?? data.count ?? data.list_count ?? data.ctotal)
+  return {
+    rows,
+    more: rows.length > 0 && (Number.isFinite(total) ? total > page * 30 : rows.length === 30)
+  }
+}
+export async function playlistMembers(client: AccountClient, user: Self, list: string, page: number) {
+  const hint = emptyPages.get(client.signal)?.get(list)
+  if (hint && page === 1) {
+    const { rows } = await library(client, user, hint)
+    const matches = rows.filter((row) => numeric(row.listid) === list)
+    if (matches.length !== 1 || !owned(matches[0], user)) throw Error('changed')
+    if (fileCount(matches[0]) === 0) return { ids: [], more: false }
+  }
+  return members(client, user, list, page)
 }
 export async function members(client: AccountClient, user: Self, list: string, page: number) {
   if (!numeric(list)) throw Error('invalid')
@@ -45,37 +87,41 @@ export async function members(client: AccountClient, user: Self, list: string, p
   const rows = rowsOf(raw)
   if (rows.length !== raw.length) throw Error('invalid')
   const ids = rows.map((r) => numeric(r.mixsongid ?? r.album_audio_id ?? r.mix_song_id))
-  const count = Number(data.count ?? data.total ?? data.file_count)
+  const rawCount = data.count ?? data.total ?? data.file_count
+  const count = countOf(rawCount)
+  if (rawCount != null && !Number.isFinite(count)) throw Error('invalid')
   return { rows, ids, count, more: Number.isSafeInteger(count) ? count > page * 100 : rows.length === 100 }
 }
 
 // is_def=1 is the default collection. Only the owner's system list with
 // is_def=2 is a heart list. Names and is_mine are not stable identifiers.
 export async function heartList(client: AccountClient, user: Self) {
-  const { rows } = await library(client, user, 1)
-  const matches = rows.filter(
-    (r) =>
-      Number(r.is_def) === 2 &&
-      Number(r.is_del) === 0 &&
-      Number(r.type) === 0 &&
-      String(r.list_create_userid) === user.id
-  )
-  const list = numeric(matches[0]?.listid),
-    count = Number(matches[0]?.count)
+  let page = 1
+  let catalog = await library(client, user, page)
+  const heart = (row: Record<string, unknown>) => countOf(row.is_def) === 2 && owned(row, user)
+  while (!catalog.rows.some(heart) && catalog.more) {
+    if (page >= 20) throw Error('limit')
+    catalog = await library(client, user, ++page)
+  }
+  const matches = catalog.rows.filter(heart)
+  const list = numeric(matches[0]?.listid)
   if (
     matches.length !== 1 ||
     !list ||
-    !Number.isSafeInteger(count) ||
-    count < 0 ||
-    matches[0]?.count == null
+    catalog.rows.filter((row) => numeric(row.listid) === list).length !== 1
   )
     throw Error('changed')
+  const count = fileCount(matches[0])
+  if (!Number.isFinite(count)) throw Error('changed')
   if (count > 10000) throw Error('limit')
   return { list, count }
 }
-async function snapshot(client: AccountClient, user: Self) {
+async function snapshot(client: AccountClient, user: Self, forWrite = false) {
   const { list, count } = await heartList(client, user)
   const files = new Map<string, string>()
+  // A fresh, owner-verified zero is authoritative for display and preview only.
+  // A mutation still needs the full member response, even for an empty list.
+  if (!count && !forWrite) return { list, files }
   for (let page = 1; page <= Math.max(1, Math.ceil(count / 100)); page++) {
     const chunk = await members(client, user, list, page)
     if (Number.isSafeInteger(chunk.count) && chunk.count !== count) throw Error('changed')
@@ -106,7 +152,7 @@ export async function resolve(client: AccountClient, ids: string[]) {
 export const like: NonNullable<ProviderAccount['like']> = async (client, id, value, user) => {
   if (!numeric(id)) throw Error('invalid')
   const song = value ? (await resolve(client, [id]))[0]?.remote : undefined
-  const { list, files } = await snapshot(client, user)
+  const { list, files } = await snapshot(client, user, true)
   if (files.has(id) === value) return
   const base = { ...credentials(client, user), listid: Number(list), list_ver: 0, type: 0 }
   if (!value) {

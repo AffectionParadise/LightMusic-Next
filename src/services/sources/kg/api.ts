@@ -19,6 +19,7 @@ export function parameters(mid: string, time: number, dfid = '-') {
     uuid: '-'
   })
 }
+const memberRetry = new WeakMap<AbortSignal, number>()
 export async function request(
   client: AccountClient,
   path: string,
@@ -26,6 +27,8 @@ export async function request(
   router?: string,
   payload?: Record<string, unknown>
 ) {
+  const memberRequest = path === '/v4/get_list_all_file_v3'
+  if (memberRequest && Date.now() < (memberRetry.get(client.signal) ?? 0)) throw Error('listRestricted')
   const fans = path === '/v2/fans_list',
     vip = path === '/v1/get_union_vip'
   const web = path === '/v2/qrcode' || path === '/v2/get_userinfo_qrcode'
@@ -52,8 +55,15 @@ export async function request(
   })
   const result = obj(json((await responseBytes(res)).toString('utf8')))
   client.signal.throwIfAborted()
-  if (path === '/v4/get_list_all_file_v3' && Number(result.error_code) === 20028)
+  if (
+    memberRequest &&
+    [result.error_code, result.err_code, result.errcode].some((code) =>
+      [20028, 34139].includes(Number(code))
+    )
+  ) {
+    memberRetry.set(client.signal, Date.now() + 60000)
     throw Error('listRestricted')
+  }
   if (result.status !== 1 || Number(result.error_code ?? result.err_code ?? result.errcode))
     throw Error('unavailable')
   return obj(result.data ?? result)

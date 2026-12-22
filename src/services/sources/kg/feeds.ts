@@ -4,7 +4,7 @@ import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { obj, rowsOf } from '../../media/remote'
 import { gateway, seal, seconds, request } from './api'
-import { heartList, library, credentials, resolve, members } from './likes'
+import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
 import { numeric } from './records'
 import { cloud } from './cloud'
 import { decode } from './search'
@@ -125,10 +125,20 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     return { items, missing: rows.length - items.length, more }
   }
   if (feed === 'playlist' || feed === 'likes') {
-    const id = feed === 'playlist' ? list : (await heartList(client, user)).list
-    if (!id) throw Error('changed')
-    const { ids, more } = await members(client, user, id, page)
-    return songs(client, ids, more)
+    if (feed === 'playlist') {
+      if (!list) throw Error('changed')
+      const { ids, more } = await playlistMembers(client, user, list, page)
+      return songs(client, ids, more)
+    }
+    const heart = await heartList(client, user)
+    if (heart.count === 0 && page === 1) return { items: [], missing: 0, more: false }
+    const chunk = await members(client, user, heart.list, page)
+    if (
+      (Number.isFinite(chunk.count) && chunk.count !== heart.count) ||
+      chunk.rows.length !== Math.min(100, heart.count - (page - 1) * 100)
+    )
+      throw Error('changed')
+    return songs(client, chunk.ids, heart.count > page * 100)
   }
   if (feed === 'recent') {
     const pages = page === 1 ? new Map<number, unknown>() : cursors.get(client.signal)
