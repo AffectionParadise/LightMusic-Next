@@ -474,7 +474,7 @@ export class SourceAccounts {
         return { error: 'uncertain' }
       }
       if (message === 'expired') {
-        if (!entry.user) return { error: 'pending' }
+        if (!entry.user && !api.challenge) return { error: 'pending' }
         this.close(source, true)
       }
       if (submitted && message !== 'unsupported') return { error: 'uncertain' }

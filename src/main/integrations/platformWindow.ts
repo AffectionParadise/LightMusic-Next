@@ -23,7 +23,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   KG: {
     start: 'https://www.kugou.com/',
     navigation: ['www.kugou.com', 'login.kugou.com', 'login-user.kugou.com'],
-    api: ['relation.user.kugou.com', 'www.kugou.com']
+    api: ['login-user.kugou.com', 'gateway.kugou.com']
   },
   KW: { start: 'https://www.kuwo.cn/', navigation: ['www.kuwo.cn', 'login.kuwo.cn'], api: [] },
   MG: {
@@ -71,7 +71,7 @@ export function platformWindow(
     done({ cancel: details.resourceType === 'mainFrame' && !allowed(details.url, config.navigation) })
   })
   const win =
-    source === 'QS'
+    source === 'QS' || source === 'KG'
       ? undefined
       : new BrowserWindow({
           width: 990,

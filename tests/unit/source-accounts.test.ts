@@ -7,6 +7,7 @@ import {
 } from '../../src/services/integrations/sourceAccount'
 import { account as nc } from '../../src/services/sources/nc/account'
 import { comments } from '../../src/services/catalogue/comments'
+import { account as kg } from '../../src/services/sources/kg/account'
 import { account as qq } from '../../src/services/sources/qq/account'
 import { account as qs } from '../../src/services/sources/qs/account'
 import { remoteTrack } from '../../src/services/media/remote'
@@ -777,5 +778,58 @@ describe('adapter contracts', () => {
       )
     ).rejects.toThrow('unsupported')
     expect(c.fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Kugou QR identity', () => {
+  const ok = (data: unknown) => ({ status: 1, error_code: 0, data })
+  const challenge = ok({ qrcode: 'test', qrcode_img: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' })
+  const confirmed = ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture' })
+  it('binds the profile to the QR confirmation, supports pending states and clears on abort', async () => {
+    const lifetime = new AbortController()
+    const c = {
+      ...client(
+        challenge,
+        ok({ status: 1 }),
+        ok({ status: 2 }),
+        confirmed,
+        ok({ nickname: 'me' }),
+        ok({
+          song_list: [
+            {
+              mixsongid: '33',
+              songname: 'Title',
+              singername: 'Artist',
+              hash: 'f'.repeat(32),
+              time_length: 56
+            }
+          ]
+        }),
+        ok({ userid: 8, info: [] })
+      ),
+      signal: lifetime.signal
+    }
+    const qr = await kg.challenge!(c)
+    expect(qr.image.startsWith('data:image/png;base64,')).toBe(true)
+    expect(await qr.check()).toBe('pending')
+    expect(await qr.check()).toBe('scanned')
+    await expect(kg.self(c)).rejects.toThrow('expired')
+    expect(await qr.check()).toBe('confirmed')
+    const me = (await kg.self(c))!
+    expect(me).toEqual({ id: '7', name: 'me' })
+    const page = await kg.feed(c, me, 'daily', 1)
+    expect(page.items[0]).toMatchObject({ song: { title: 'Title', duration: 56, source: 'KG' } })
+    await expect(kg.feed(c, me, 'playlists', 1)).rejects.toThrow('changed')
+    lifetime.abort()
+    await expect(kg.self(c)).rejects.toThrow('expired')
+  })
+  it('rejects mismatched names without a profile ID and explicit foreign IDs', async () => {
+    for (const data of [{ nickname: 'other' }, { nickname: 'me', userid: '8' }]) {
+      const c = client(challenge, confirmed, ok(data))
+      expect(await (await kg.challenge!(c)).check()).toBe('confirmed')
+      await expect(kg.self(c)).rejects.toThrow('expired')
+    }
+    const c = client(challenge, ok({ status: 0 }))
+    expect(await (await kg.challenge!(c)).check()).toBe('expired')
   })
 })

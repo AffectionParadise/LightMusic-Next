@@ -1,3 +1,4 @@
+import { account } from './account'
 import { sectionFields } from '../../catalogue/songSections'
 import { obj, rowsOf } from '../../media/remote'
 import { request } from '../../search/sourceSearch'
@@ -10,6 +11,7 @@ import { media } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   async songSections(track, signal) {
     const hash = String(track.remote?.hash || '').toUpperCase()
     if (!/^[A-F0-9]{32}$/.test(hash)) return []

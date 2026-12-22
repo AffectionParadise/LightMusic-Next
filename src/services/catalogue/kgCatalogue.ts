@@ -20,6 +20,12 @@ export async function kgSpecial(signal: AbortSignal, sort?: number, category = '
 const signKey = 'OIlwieks28dk2k092lksi2UIkp'
 const mid = BigInt('0x' + randomUUID().replaceAll('-', '').slice(0, 26)).toString()
 const uuid = randomUUID().replaceAll('-', '')
+export function signKg(params: URLSearchParams, web: boolean, body?: string) {
+  params.sort()
+  const content = Array.from(params, ([k, v]) => k + '=' + v).join('')
+  const salt = web ? 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt' : signKey
+  params.set('signature', md5(salt + content + (body || '') + salt))
+}
 export function kgClient() {
   const clienttime = Math.floor(Date.now() / 1000),
     appid = 1005,
@@ -83,11 +89,8 @@ export async function kgCatalogue(
   )
   if (router === 'trackercdn.kugou.com' || router === 'trackermv.kugou.com')
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
-  params.sort()
   const body = JSON.stringify(data)
-  const content = Array.from(params, ([k, v]) => k + '=' + v).join('')
-  const salt = web ? 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt' : signKey
-  params.set('signature', md5(salt + content + (body || '') + salt))
+  signKg(params,web,body)
   // These Java comment endpoints return fields at the root. The legacy
   // song host only serves HTTP. Never follow a redirect or send credentials.
   const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
