@@ -1533,8 +1533,10 @@ function Station({
             </button>
           )}
         </Reveal>
-        {directory && !!result?.songs.length && !selected.length && (
-          <DownloadAll item={directory} en={en} send={send} toolbar />
+        {directory && (!!result?.songs.length || !!result?.bili?.chart?.length ||
+          (directory.source === 'ME' && directory.kind === 'artist' && !!result?.items.length)) && !selected.length && (
+          <DownloadAll item={directory} en={en} send={send} toolbar
+            loadedMix={directory.source === 'MG' && directory.kind === 'radio' ? result?.songs.map(t => t.id) : undefined} />
         )}
         {entity && canComment(entity) && (
           <Btn title={cn('查看评论', 'Comments')} click={() => setComments(entity)}>

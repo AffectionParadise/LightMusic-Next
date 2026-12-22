@@ -574,6 +574,102 @@ it.each([true, false])('uses the previewed directory for the actual transfer (su
     open.mockRestore()
   }
 })
+it('skips only intact copies in the requested destination, including copies after reload', async () => {
+  const path = join(dir, 'saved.mp3')
+  writeFileSync(path, 'original')
+  lib.s.jobs = [
+    {
+      ...make('copy-1', '已完成'),
+      trackId: 'a',
+      total: 8,
+      bytes: 8,
+      integrity: 'ok',
+      digest: await checksum(path),
+      verifiedAt: Date.now(),
+      fileName: 'saved.mp3',
+      format: 'mp3'
+    }
+  ]
+  lib.published['copy-1'] = path
+  lib.save()
+  const restored = new Library(dir)
+  restored.folder = dir
+  const manager = new Downloads(restored, () => {})
+  try {
+    const preview = vi.fn()
+    connectDecisions(({ token }) => {
+      preview()
+      answerDecision(token, 'cancel')
+    })
+    const enqueue = (separate = false) =>
+      manager.enqueue(
+        { type: 'queueDownloads', ids: ['a'], name: 'work', preview: true },
+        { separate, tracks: new Map([['a', lib.data.a]]), skipped: 0, publish: vi.fn() }
+      )
+    expect(await enqueue()).toContain('已保存')
+    expect(preview).not.toHaveBeenCalled()
+    await enqueue(true)
+    expect(preview).toHaveBeenCalledOnce()
+    restored.s.jobs[0].verifiedAt = 1
+    writeFileSync(path, 'modified')
+    await enqueue()
+    rmSync(path)
+    await enqueue()
+    expect(preview).toHaveBeenCalledTimes(3)
+  } finally {
+    manager.shutdown()
+  }
+})
+it.each(['rename', 'skip', 'ask'] as const)(
+  'keeps an existing file under concurrent %s publication',
+  async (duplicate) => {
+    lib.s.prefs.duplicate = duplicate
+    lib.s.prefs.concurrency = 3
+    for (const id of ['a', 'b', 'c']) lib.data[id].title = 'same'
+    const target = join(dir, '海 - same.mp3')
+    writeFileSync(target, 'original')
+    const stream = vi
+      .spyOn(online, 'stream')
+      .mockImplementation(
+        async () =>
+          new Response('ID3-Audio-Example', {
+            headers: { 'content-type': 'audio/mpeg', 'content-length': '17' }
+          })
+      )
+    try {
+      await d.enqueue({ type: 'queueDownloads', ids: ['a', 'b', 'c'], name: 'batch' })
+      await vi.waitFor(
+        () =>
+          expect(
+            lib.s.jobs.filter((j) => j.state === (duplicate === 'skip' ? '已跳过' : '已完成'))
+          ).toHaveLength(3),
+        { timeout: 5000 }
+      )
+      expect(readFileSync(target, 'utf8')).toBe('original')
+      expect(new Set(Object.values(lib.published)).size).toBe(duplicate === 'skip' ? 0 : 3)
+    } finally {
+      stream.mockRestore()
+    }
+  }
+)
+
+it('round-trips a 10,000-track paused batch and preserves order through scheduling', async () => {
+  const ids = Array.from({ length: 10000 }, (_, i) => 'large-' + i)
+  const tracks = new Map(ids.map((id) => [id, { ...lib.data.a, id, title: id }]))
+  connectDecisions(({ token }) => answerDecision(token, 'alternate'))
+  await d.enqueue(
+    { type: 'queueDownloads', ids, name: 'big', preview: true },
+    { separate: true, tracks, skipped: 0, publish: () => lib.add([...tracks.values()]) }
+  )
+  lib.save()
+  const jobs = new Library(dir).s.jobs
+  expect(queueOrder(jobs).map((job) => job.id)).toEqual(ids)
+  expect(jobs.every((j) => j.state === '已暂停' && j.subfolder === 'big')).toBe(true)
+  await op('schedule', ids, Date.now() + 60000)
+  expect(lib.s.jobs.every((j) => j.state === '等待中')).toBe(true)
+  await op('pause', ids)
+  expect(lib.s.jobs.every((j) => j.state === '已暂停')).toBe(true)
+}, 15000)
 it('retains a scheduled batch across restart, never retries cancelled or paused tasks', async () => {
   const at = Date.now() + 100000
   await d.enqueue({ type: 'queueDownloads', ids: ['a', 'a', 'b', 'c'], name: '晚安', at })

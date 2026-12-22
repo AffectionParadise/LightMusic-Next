@@ -17,6 +17,7 @@ import {
   readFormat,
   reserveSpace
 } from './transferPolicy'
+import { pathKey } from '../library/fileIdentity'
 import { checkFolder, folderName, folderPath } from './directoryDownload'
 import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
 import { createHash } from 'node:crypto'
@@ -787,35 +788,81 @@ export class Downloads {
     }
     this.pump()
   }
-  async enqueue(c: QueueRequest, directory?: {
-    separate: boolean
-    skipped: number
-    tracks: Map<string, import('../../shared/model').Local>
-    publish: () => void
-  }) {
+  async enqueue(
+    c: QueueRequest,
+    directory?: {
+      separate: boolean
+      skipped: number
+      duplicates?: number
+      tracks: Map<string, import('../../shared/model').Local>
+      publish: () => void
+    }
+  ) {
     const lookup = (id: string) => directory?.tracks.get(id) ?? this.lib.data[id]
     const subfolder = directory?.separate && c.name ? folderName(c.name) : undefined
-    const ids = [...new Set(c.ids)].filter(
-      (id) => lookup(id)?.remote && !(c.lyrics && lookup(id).video)
-    )
+    let ids = [...new Set(c.ids)].filter((id) => lookup(id)?.remote && !(c.lyrics && lookup(id).video))
     if (!ids.length) return ''
     const { prefs: p } = this.lib.s
     const en = p.language === 'en'
     let paused = false
     if (c.preview || p.downloadPreview) {
-      const destinations = new Set(
-        ids.map((id) => (lookup(id).video && this.lib.videoFolder) || this.lib.folder)
-      )
+      const rootFor = (id: string) => (lookup(id).video && this.lib.videoFolder) || this.lib.folder
+      const destinations = new Set(ids.map(rootFor))
+      const expected = new Map(ids.map((id) => [id, folderPath(rootFor(id), subfolder)]))
       const existing = new Map<string, Set<string>>()
       for (const root of destinations) {
         try {
           await checkFolder(root, subfolder, false)
         } catch {
-          return this.tr('无法使用此文件夹，请检查下载目录', 'Cannot use this folder. Check the download directory.')
+          return this.tr(
+            '无法使用此文件夹，请检查下载目录',
+            'Cannot use this folder. Check the download directory.'
+          )
         }
         const dir = folderPath(root, subfolder)
         const names = await readdir(dir).catch(() => [])
         existing.set(dir, new Set(names.map((file) => file.toLowerCase())))
+      }
+      // Directory actions are repeatable. A completed copy in another folder
+      // must not suppress a new destination. Bound parallel I/O for large lists.
+      let saved = 0
+      if (directory) {
+        const files = this.lib.s.jobs.filter((j) => {
+          const file = this.lib.published[j.id]
+          const dir = expected.get(j.trackId || j.id)
+          return (
+            dir &&
+            file &&
+            j.kind !== 'lyrics' &&
+            j.state === '已完成' &&
+            j.digest &&
+            j.integrity === 'ok' &&
+            j.total > 0 &&
+            pathKey(dirname(file)) === pathKey(dir)
+          )
+        })
+        const found = new Set<string>()
+        let index = 0
+        await Promise.all(
+          Array.from({ length: Math.min(files.length, 8) }, async () => {
+            while (index < files.length) {
+              const j = files[index++]
+              const id = j.trackId || j.id
+              const file = this.lib.published[j.id]
+              if (found.has(id) || !file || pathKey(dirname(file)) !== pathKey(expected.get(id)!)) continue
+              if (
+                (await verifiedSize(file, j, true)) &&
+                this.lib.published[j.id] === file &&
+                j.integrity === 'ok'
+              )
+                found.add(id)
+            }
+          })
+        )
+        ids = ids.filter((id) => !found.has(id))
+        saved = found.size
+        if (!ids.length)
+          return this.tr('这些曲目已保存在目标目录中', 'These tracks are already in this folder')
       }
       const priorIds = new Set(
         this.lib.s.jobs
@@ -826,7 +873,7 @@ export class Downloads {
       const items = ids.map((id) => {
         const t = lookup(id),
           video = t.video && !c.lyrics
-        const folder = folderPath((video && this.lib.videoFolder) || this.lib.folder, subfolder)
+        const folder = expected.get(id)!
         const quality = c.lyrics
           ? this.tr('仅歌词', 'Lyrics')
           : video
@@ -881,7 +928,18 @@ export class Downloads {
         title: this.tr('确认下载', 'Review downloads') + ' · ' + ids.length,
         description:
           (directory ? [...existing.keys()].join(' · ') + '\n' : '') +
-          (directory?.skipped ? this.tr('已跳过不可用、本地或已在队列中的项目 · ', 'Skipped unavailable, local or queued items · ') + directory.skipped + '\n' : '') +
+          (saved ? this.tr('已保存在目标目录 · ', 'Already in this folder · ') + saved + '\n' : '') +
+          (directory?.duplicates
+            ? this.tr('已合并重复曲目 · ', 'Duplicate tracks merged · ') + directory.duplicates + '\n'
+            : '') +
+          (directory?.skipped
+            ? this.tr(
+                '已跳过不可用、本地或已在队列中的项目 · ',
+                'Skipped unavailable, local or queued items · '
+              ) +
+              directory.skipped +
+              '\n'
+            : '') +
           this.tr('同名文件将按设置处理，当前为', 'Name conflicts · ') +
           policy +
           this.tr(
@@ -893,6 +951,8 @@ export class Downloads {
         alternate: this.tr('先加入并暂停', 'Queue paused')
       })
       if (reply !== 'confirm' && reply !== 'alternate') return ''
+      if (directory && ids.some((id) => expected.get(id) !== folderPath(rootFor(id), subfolder)))
+        return this.tr('下载路径已更改，请重新确认', 'Download location changed. Review and try again.')
       paused = reply === 'alternate'
     }
     directory?.publish()
@@ -988,10 +1048,11 @@ export class Downloads {
         }
       }
       let n = 0
+      const current = new Set(this.lib.s.jobs)
       this.collect(() => {
         for (const j of jobs) {
           const key = j.trackId || j.id
-          if (!this.lib.data[key]?.remote || j.busy || this.removing.has(j) || !all.includes(j)) continue
+          if (!this.lib.data[key]?.remote || j.busy || this.removing.has(j) || !current.has(j)) continue
           if (op === 'upgrade' && !deliveredLevel(j.actualQuality)) continue
           if (
             this.add(
@@ -1000,8 +1061,8 @@ export class Downloads {
               false,
               undefined,
               op === 'upgrade'
-                ? { upgradeOf: j.id, previousQuality: j.actualQuality, requested: 'master' }
-                : {}
+                ? { subfolder: j.subfolder, upgradeOf: j.id, previousQuality: j.actualQuality, requested: 'master' }
+                : { subfolder: j.subfolder }
             )
           )
             n++
@@ -1368,8 +1429,9 @@ export class Downloads {
         if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
           job.higherPlaybackQuality = context?.quality
       }
-      if (!recording.video && job.kind !== 'video' && job.kind !== 'lyrics') {
-        if (job.upgradeOf && !betterQuality(job.previousQuality, job.actualQuality)) {
+      const audio = !recording.video && job.kind !== 'video' && job.kind !== 'lyrics'
+      if (audio || (job.kind === 'video' && ext === '.mp4')) {
+        if (audio && job.upgradeOf && !betterQuality(job.previousQuality, job.actualQuality)) {
           job.state = '已跳过'
           job.reason = this.tr(
             '未取得更高音质，已保留原文件',

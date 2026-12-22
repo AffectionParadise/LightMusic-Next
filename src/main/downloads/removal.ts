@@ -21,13 +21,19 @@ function validName(path: string, job: Job) {
   )
 }
 
-export async function verifiedSize(path: string, job: Job) {
+export async function verifiedSize(path: string, job: Job, checkModification = false) {
   if (!validName(path, job)) return
   const size = job.total || job.bytes
   const stat = await lstat(path).catch(() => undefined)
-  if (stat?.isFile() && stat.size > 0 && (!size || size === stat.size)) return stat.size
+  if (!stat?.isFile() || !stat.size || (size && size !== stat.size)) return
+  if (
+    checkModification &&
+    stat.mtimeMs > (job.verifiedAt ?? 0) &&
+    (!job.digest || (await checksum(path).catch(() => undefined)) !== job.digest)
+  )
+    return
+  return stat.size
 }
-
 type Source = Pick<Library, 's' | 'data' | 'published'>
 async function inspect(file: string, job: Job) {
   const size = job.total || job.bytes

@@ -2,6 +2,7 @@ import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileStem } from '../../core/naming'
 import { downloadName } from '../../shared/download'
+import { pageable, type BrowseKind } from '../../shared/catalogue'
 import type { Local } from '../../shared/model'
 import type { Results } from '../../services/catalogue/catalogue'
 
@@ -45,6 +46,7 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
   let count = 0,
     total = 0,
     gaps = 0,
+    unlisted = 0,
     empty = false
   for (let page = 1; page <= 500; page++) {
     const row = await read(page)
@@ -61,13 +63,76 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     count += ids.length
     total = Math.max(total, row.total || 0)
     gaps += row.ncGap?.positions.length || 0
+    unlisted = Math.max(unlisted, row.ncGap?.unlisted || 0)
     if (!pageable || row.more === false || (row.more == null && total > 0 && count + gaps >= total)) break
-    if (!ids.length) {
+    // Some entire pages consist of known unavailable positions. These
+    // pages made forward progress and must not hide later public tracks.
+    const noProgress = !ids.length && !row.ncGap?.positions.length
+    if (noProgress) {
       if (!row.more) break
       if (empty) throw Error('Empty directory pages')
     }
-    empty = !ids.length
+    empty = noProgress
     if (page === 500) throw Error('Directory limit')
   }
-  return { songs: [...tracks.values()], missing: Math.max(gaps, total - count, 0) }
+  return {
+    songs: [...tracks.values()],
+    missing: unlisted + Math.max(gaps, total - count, 0),
+    duplicates: count - tracks.size
+  }
+}
+
+type Load = (kind: BrowseKind, id: string, page: number) => Promise<Results>
+
+// Only expand the documented children of these two directories. A chart may
+// include creative remixes and unrelated videos. Only its explicit MV IDs count.
+export async function readDirectory(source: string, kind: BrowseKind, id: string, load: Load) {
+  const artist = source === 'ME' && kind === 'artistId'
+  const chart = source === 'BI' && kind === 'rankId'
+  if (!artist && !chart) {
+    // This station is a continually refreshed mix with no last page.
+    const rolling = source === 'MG' && kind === 'radioId'
+    return collectDirectory((page) => load(kind, id, page), !rolling && pageable(source, kind))
+  }
+  const children = new Set<string>()
+  const tracks = new Map<string, Local>()
+  let missing = 0,
+    duplicates = 0
+  for (let page = 1; page <= 500; page++) {
+    const group = await load(kind, id, page)
+    if (group.failed?.length) throw Error('Incomplete directory')
+    const before = children.size
+    for (const item of group.items) {
+      if (item.kind !== (artist ? 'radio' : 'playlist') || item.source !== source || children.has(item.id))
+        continue
+      children.add(item.id)
+      const sub = artist ? 'radioId' : 'playlistId'
+      const child = await collectDirectory((n) => load(sub, item.id, n), pageable(source, sub))
+      missing += child.missing
+      duplicates += child.duplicates
+      for (const track of child.songs) {
+        if (track.source !== source) continue
+        const key = chart ? String(track.remote?.id) : track.id
+        if (tracks.has(key)) duplicates++
+        else tracks.set(key, track)
+        if (tracks.size > directoryLimit) throw Error('Directory limit')
+      }
+    }
+    if (chart) {
+      const entries = group.bili?.chart || []
+      const ordered = new Map<string, Local>()
+      for (const entry of entries) {
+        const mv = entry.mv && tracks.get(entry.mv)
+        if (mv && mv.video) ordered.set(mv.id, mv)
+      }
+      return { songs: [...ordered.values()], missing: entries.length - ordered.size, duplicates: 0 }
+    }
+    if (
+      group.more === false ||
+      (group.more == null && (!group.items.length || children.size >= (group.total ?? Infinity)))
+    )
+      break
+    if (before === children.size || page === 500) throw Error('Incomplete directory')
+  }
+  return { songs: [...tracks.values()], missing, duplicates }
 }

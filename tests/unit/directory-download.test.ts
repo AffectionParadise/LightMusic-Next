@@ -1,10 +1,14 @@
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { fileStem } from '../../src/core/naming'
+import { requireSource } from '../../src/services/sources/registry'
+import type { Results } from '../../src/services/catalogue/catalogue'
 import { mkdtemp, mkdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandSchema } from '../../src/main/commands'
 import {
   collectDirectory,
+  readDirectory,
   folderName,
   folderPath,
   checkFolder
@@ -22,6 +26,7 @@ it('collects beyond the currently visible page, deduplicating in first-seen orde
   const result = await collectDirectory(async (n) => pages[n - 1], true)
   expect(result.songs.map((t) => t.id)).toEqual(['a', 'b', 'c', 'd'])
   expect(result.missing).toBe(0)
+  expect(result.duplicates).toBe(1)
   expect((await collectDirectory(async () => page(['a'], false, 3), true)).missing).toBe(2)
 })
 it('rejects incomplete and repeated pages without quietly queueing a truncated selection', async () => {
@@ -34,6 +39,105 @@ it('rejects incomplete and repeated pages without quietly queueing a truncated s
     collectDirectory(async () => page(Array.from({ length: 10001 }, (_, i) => String(i))), false)
   ).rejects.toThrow('limit')
   expect((await collectDirectory(async () => page(['a']), true)).songs).toHaveLength(1)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+it('collects 10,000 unique tracks in order and reports hidden entries only once', async () => {
+  const result = await collectDirectory(
+    async (n) => ({
+      ...page(
+        Array.from({ length: 100 }, (_, i) => String((n - 1) * 100 + i)),
+        n < 100,
+        10000
+      ),
+      ncGap: { positions: [], unlisted: 2 }
+    }),
+    true
+  )
+  expect(result.songs.map((t) => t.id)).toEqual(Array.from({ length: 10000 }, (_, i) => String(i)))
+  expect(result.missing).toBe(2)
+})
+
+it('reads a single NetEase playlist snapshot per transfer, including chart entries', async () => {
+  const read = vi.fn(async () =>
+    Response.json({
+      code: 200,
+      playlist: { id: 7, trackCount: 35, trackIds: Array.from({ length: 31 }, () => ({})) }
+    })
+  )
+  vi.stubGlobal('fetch', read)
+  const open = requireSource('NC').downloadPages!
+  for (const kind of ['playlistId', 'rankId'] as const) {
+    const pages = open(kind, '7')!
+    const result = await collectDirectory((n) => pages(n, new AbortController().signal), true)
+    expect(result.missing).toBe(35)
+  }
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('continues past identified gaps and stops at the declared end', async () => {
+  const result = await collectDirectory(
+    async (n) =>
+      n === 3
+        ? page(['last'], false, 61)
+        : {
+            ...page([], true, 61),
+            ncGap: { positions: Array.from({ length: 30 }, (_, i) => (n - 1) * 30 + i + 1), unlisted: 0 }
+          },
+    true
+  )
+  expect(result.songs.map((t) => t.id)).toEqual(['last'])
+  expect(result.missing).toBe(60)
+})
+
+it('does not page an endless radio, and expands only the matching drama and chart children', async () => {
+  const mix = vi.fn(async () => ({ items: [], ...page(['one'], true) }))
+  expect((await readDirectory('MG', 'radioId', '1', mix)).songs).toHaveLength(1)
+  expect(mix).toHaveBeenCalledOnce()
+  const group = (kind: string, source: string) =>
+    ({
+      items: ['a', 'b', 'b'].map((id) => ({ id, kind, source })),
+      songs: [],
+      more: false,
+      bili: { chart: [{ mv: 'm2' }, { mv: 'unavailable' }, { mv: 'm1' }] }
+    }) as unknown as Results
+  const episode = (id: string, source: string) =>
+    ({
+      id,
+      source,
+      title: id,
+      artist: '',
+      album: '',
+      duration: 30,
+      format: source,
+      remote: { id },
+      video: source === 'BI'
+    }) satisfies Local
+  const me = await readDirectory('ME', 'artistId', 'artist', async (kind, id) =>
+    kind === 'artistId'
+      ? group('radio', 'ME')
+      : { items: [], songs: [episode(id, 'ME'), episode('x', 'ME')], more: false }
+  )
+  expect(me.songs.map((t) => t.id)).toEqual(['a', 'x', 'b'])
+  expect(me.duplicates).toBe(1)
+  const bi = await readDirectory('BI', 'rankId', 'chart', async (kind, id) =>
+    kind === 'rankId'
+      ? group('playlist', 'BI')
+      : {
+          items: [],
+          more: false,
+          songs: [episode(id === 'a' ? 'm1' : 'm2', 'BI'), episode('remix', 'BI')]
+        }
+  )
+  expect(bi.songs.map((t) => t.id)).toEqual(['m2', 'm1'])
+  expect(bi.missing).toBe(1)
+})
+
+it('reserves space for numbered suffixes without splitting Unicode characters or using device names', () => {
+  const stem = (title: string) => fileStem('{title}', { title, artist: '', id: '' })
+  expect(stem('x'.repeat(149) + '🌍')).toBe('x'.repeat(149))
+  expect(Buffer.byteLength(stem('音乐🎵'.repeat(100)) + ' (9999).flac')).toBeLessThan(256)
+  expect(stem('COM² .wav')).toBe('_COM² .wav')
 })
 it('accepts only known destination modes and one kind of directory reference', () => {
   const req = { type: 'downloadDirectory', destination: 'subfolder', key: 'QQ-album-1' }

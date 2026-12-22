@@ -14,9 +14,16 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   const file = File.createFromPath(path, mime)
   // TagLib reads sample entries that music-metadata can miss on some M4A files.
   let rate = 0,
-    channels = 0
+    channels = 0,
+    width = 0,
+    height = 0
   try {
     if (download) {
+      if (/\.mp4$/i.test(path)) {
+        width = file.properties.videoWidth
+        height = file.properties.videoHeight
+        if (!(width > 0 && height > 0)) throw Error('Missing video stream')
+      }
       rate = file.properties.audioSampleRate
       channels = file.properties.audioChannels
       if (!(rate > 0 && channels > 0)) throw Error('Missing audio stream')
@@ -36,6 +43,8 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
       (check.properties.audioSampleRate !== rate || check.properties.audioChannels !== channels)
     )
       throw Error('Audio parameters changed')
+    if (width && (check.properties.videoWidth !== width || check.properties.videoHeight !== height))
+      throw Error('Video parameters changed')
     verifyFields(check, tagPath, patch)
   } finally {
     check.dispose()
@@ -56,7 +65,8 @@ for (const path of files) {
   const tmp = join(dirname(path), '.lm-' + crypto.randomUUID() + extname(path))
   let owned = false
   try {
-    if (!/\.(mp3|m4a|flac|aiff?|ogg|opus|wav)$/i.test(path)) throw Error()
+    if (!/\.(mp3|m4a|flac|aiff?|ogg|opus|wav)$/i.test(path) &&
+        !(download && patch && /\.part\.mp4$/i.test(path))) throw Error()
     const before = await lstat(path)
     if (!before.isFile()) throw Error()
     if (!patch) {

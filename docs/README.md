@@ -64,6 +64,7 @@
 | ViPER 风格 | [功能及算法对照、叠加与复测](reports/viper-parity.md) · [九条音频路径的逐项数据](reports/data/viper-parity.json) · [原版驱动输出与校准结果](reports/viper-driver.md) · [虚拟耳机、混响、电子管与延迟实测](reports/viper-focus.md) · [双耳相位、真峰值与中断恢复](reports/viper-space.md) · [PCM 启动、快速切换与叠加波形](reports/viper-stack.md) |
 | 音效与输出 | [直放、转码、HLS 与三种输出模式实测](reports/effect-matrix.md) · [逐项测量数据](reports/data/effect-matrix.json) |
 | 歌曲和 MV | [副歌识别与提前分析](reports/chorus.md) · [原音源下载与本机回放](reports/direct-audio.md) · [歌曲下载与换源复测](reports/download-recovery.md) · [下载中心逐源与跨平台实测](reports/download-center-live.md) · [无损偏好下逐源比较播放与下载](reports/download-parity.md) · [Java 取链、在线实播、完整下载与本机回放](reports/resolver-parity.md) · [关联 MV 实测](reports/mv-association-check.md) · [音质核验](reports/quality-verification.md) · [历史取流对照](reports/java-search-media-check.md) · [早期播放抽样](reports/media-playback-check.md) |
+| 目录下载 | [两种保存位置、分页、暂停恢复和逐源回放](reports/directory-downloads.md) |
 | 公开播客 | [RSS 与 Atom 订阅、单集下载和重启续播实测](reports/podcast-downloads.md) |
 | 外部解析 | [LX 脚本](reports/lx-source-audit.md) · [musicdl 下载及故障恢复](reports/musicdl-download-check.md) |
 | 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [歌词格式调查](reports/lyric-format-landscape.md) · [歌词导入实测](reports/lyric-import-verification.md) · [PK2、RLF 与 LRCv2 样本验证](reports/lyric-projects.md) · [真实 RLF、JoyHack、ELYR 与 PK3](reports/rhythmica-projects.md) · [字幕语料](parity/caption-compatibility.md) |

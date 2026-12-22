@@ -1,5 +1,5 @@
 import { obj, clean, rowsOf } from '../../media/remote'
-import { asRows, kwSong, tiles, tracks, type Row } from '../../catalogue/catalogue'
+import { asRows, kwSong, playlistPage, tiles, tracks, type Row } from '../../catalogue/catalogue'
 import { supplement } from '../../catalogue/songFields'
 import { sectionFields } from '../../catalogue/songSections'
 import type { Local } from '../../../shared/model'
@@ -138,5 +138,6 @@ export async function chartPage(id: string, page: number, signal: AbortSignal) {
       budget.throwIfAborted()
       repairRows(result.songs, rows, asRows(response.musicList))
     })
-  return result
+  // The PC endpoint returns an empty object beyond the last page.
+  return playlistPage(result, page, data.num, rows.length)
 }

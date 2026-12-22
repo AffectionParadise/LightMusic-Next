@@ -3,7 +3,7 @@ import { obj, rowsOf } from '../../media/remote'
 import { request } from '../../search/sourceSearch'
 import { programLink } from '../../../shared/radio'
 import { program } from './program'
-import { browse } from './browse'
+import { browse, ncDownloadPages } from './browse'
 import { search, decode, enrich } from './search'
 import { lyrics } from './lyrics'
 import { link } from './playback'
@@ -53,6 +53,7 @@ export default {
   lyrics,
   link,
   browse,
+  downloadPages: ncDownloadPages,
   page(t, id) {
     if (t.remote?.programId && /^[1-9]\d{0,19}$/.test(String(t.remote.programId)))
       return programLink({ source: 'NC', id: String(t.remote.programId) })

@@ -105,20 +105,34 @@ export async function browse({ kind, term, page, signal, aggregate }: Context) {
   }
   return netEase(kind === 'rankId' ? 'playlistId' : (kind as NetEaseKind), term, page, signal)
 }
+// A directory transfer owns its snapshot. Never mix two playlist orders or
+// poll the complete album once per 30 displayed tracks. Do not use this
+// reader for interactive pages, which have their own 30-item cache.
+export function ncDownloadPages(kind: Kind, term: string) {
+  const section = kind === 'rankId' ? 'playlistId' : kind
+  if (section !== 'playlistId' && section !== 'albumId' && section !== 'radioId') return
+  const snapshot: { data?: Record<string, unknown> } = {}
+  return (page: number, signal: AbortSignal) => netEase(section, term, page, signal, snapshot)
+}
+
 async function netEase(
   kind: NetEaseKind,
   term: string,
   page: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  snapshot?: { data?: Record<string, unknown> }
 ): Promise<Result> {
   const base = 'https://music.163.com/api/'
   async function get(route: string) {
+    if (snapshot?.data) return snapshot.data
     const data = dict.parse(json(await body(base + route, signal)))
     if (data.code !== 200) throw Error('服务暂时不可用')
+    if (snapshot) snapshot.data = data
     return data
   }
-  const offset = (page - 1) * 30
-  const slice = 'limit=30&offset=' + offset
+  const limit = snapshot && kind === 'radioId' ? 200 : 30
+  const offset = (page - 1) * limit
+  const slice = 'limit=' + limit + '&offset=' + offset
   const termQ = encodeURIComponent(term)
   const notes = (rows: unknown, fn: (r: Record<string, unknown>) => string) => ({
     songs: [],
@@ -225,7 +239,7 @@ async function netEase(
       const data =
         kind === 'program'
           ? await get('program/recommend/v1?' + slice)
-          : await ncWeapi('dj/program/byradio', { radioId: term, offset, limit: 30, asc: false }, signal)
+          : await ncWeapi('dj/program/byradio', { radioId: term, offset, limit, asc: false }, signal)
       programs = rows.parse(data.programs)
       if (kind === 'radioId') {
         if (programs.some((p) => obj(p.radio).id != null && String(obj(p.radio).id) !== term)) {
@@ -254,7 +268,7 @@ async function netEase(
             ? data.more
             : total != null
               ? offset + programs.length < total
-              : programs.length === 30
+              : programs.length === limit
       }
     }
     return {
@@ -373,7 +387,7 @@ async function netEase(
       tags: album.tags || [album.type, album.subType],
       tracks: album.size || tracks.length
     })
-    if (page === 1 && response.album && String(album.id) === term) await ncCounts(response.album, signal)
+    if (!snapshot && page === 1 && response.album && String(album.id) === term) await ncCounts(response.album, signal)
     return response
   }
   if (kind === 'artistId') {

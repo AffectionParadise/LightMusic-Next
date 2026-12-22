@@ -6,12 +6,28 @@ import { Icon } from '../../ui/Controls'
 import { Choice, MenuButton, Submenu } from '../../ui/Popups'
 
 type Props = { en: boolean; send: Send; toolbar?: boolean } & (
-  { item: Entity } | { name: string; getIds: () => string[]; enabled?: boolean }
+  { item: Entity; loadedMix?: string[] } | { name: string; getIds: () => string[]; enabled?: boolean }
 )
 
 export function DownloadAll(props: Props) {
   const { send, en } = props
-  const label = en ? 'Download all' : '下载全部'
+  const item = 'item' in props ? props.item : undefined
+  const label =
+    item?.source === 'BI' && item.kind === 'rank'
+      ? en
+        ? 'Download chart MVs'
+        : '下载上榜 MV'
+      : item?.source === 'ME' && item.kind === 'artist'
+        ? en
+          ? 'Download drama episodes'
+          : '下载参演剧集'
+        : item?.source === 'MG' && item.kind === 'radio'
+          ? en
+            ? 'Download current mix'
+            : '下载本批电台歌曲'
+          : en
+            ? 'Download all'
+            : '下载全部'
   if ('item' in props && !directoryKind(props.item)) return null
   if ('enabled' in props && props.enabled === false)
     return (
@@ -26,7 +42,14 @@ export function DownloadAll(props: Props) {
     )
   function submit(destination: DirectoryRequest['destination']) {
     const type = 'downloadDirectory'
-    if ('item' in props) send({ type, destination, key: entityKey(props.item) })
+    if ('item' in props && props.loadedMix?.length)
+      send({
+        type,
+        destination,
+        ids: props.loadedMix,
+        name: props.item.name.trim().slice(0, 160) || 'LightMusic'
+      })
+    else if ('item' in props) send({ type, destination, key: entityKey(props.item) })
     else {
       const ids = props.getIds()
       if (ids.length)

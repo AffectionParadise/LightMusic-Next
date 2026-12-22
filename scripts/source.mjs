@@ -119,6 +119,7 @@ const files = [
   'docs/reports/data/viper-stack-routes.json',
   'docs/reports/direct-audio.md',
   'docs/reports/data/direct-audio.json',
+  'docs/reports/directory-downloads.md',
   'docs/reports/download-parity.md',
   'docs/reports/data/download-parity.json',
   'docs/reports/download-recovery.md',

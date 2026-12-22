@@ -43,9 +43,8 @@ import {
   type IpcMainInvokeEvent
 } from 'electron'
 import { acceptsJob, canRequestDownload } from '../shared/download'
-import { pageable } from '../shared/catalogue'
 import { directoryKind } from '../shared/directoryDownload'
-import { collectDirectory, directoryLimit } from './downloads/directoryDownload'
+import { readDirectory, directoryLimit } from './downloads/directoryDownload'
 import { inQueue, type DirectoryRequest } from '../shared/downloadCenter'
 import { canManage,jobProgress } from '../shared/downloadCenter'
 import { Notification } from 'electron'
@@ -141,6 +140,7 @@ import {
   mediaIssue
 } from '../services/online'
 import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue/recommendationTags'
+import { requireSource } from '../services/sources/registry'
 import { discover, kinds, artwork } from '../services/catalogue/discover'
 import { canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
@@ -2054,7 +2054,7 @@ async function downloadDirectory(c: DirectoryRequest) {
   directoryLoad = task
   const tooMany = en ? 'Select up to 10,000 tracks per batch' : '一次最多下载 1 万首，请分批选择'
   try {
-    let missing = 0
+    let missing = 0, duplicates = 0
     let name = c.name
     let songs: Local[]
     if (c.key) {
@@ -2063,16 +2063,19 @@ async function downloadDirectory(c: DirectoryRequest) {
       if (!item || !kind) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
       const source = item.source || 'NC'
       const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
-      const result = await collectDirectory(
-        page => browse(kind, item.id, page, AbortSignal.any([deadline, AbortSignal.timeout(15000)]), source),
-        pageable(source, kind)
-      )
+      const pages = requireSource(source).downloadPages?.(kind, item.id)
+      const result = await readDirectory(source, kind, item.id, (section, id, page) => {
+        const signal = AbortSignal.any([deadline, AbortSignal.timeout(15000)])
+        return pages ? pages(page, signal) : browse(section, id, page, signal, source)
+      })
       deadline.throwIfAborted()
       songs = result.songs
       missing = result.missing
+      duplicates = result.duplicates
       name = item.name
     } else {
       songs = [...new Set(c.ids)].map(id => lib.data[id])
+      duplicates = (c.ids?.length || 0) - songs.length
     }
     const queued = new Set(s.jobs.filter(j => j.kind !== 'lyrics' && inQueue(j)).map(j => j.trackId || j.id))
     const available = songs.filter(t => t?.remote && canRequestDownload(t) && !queued.has(t.id))
@@ -2084,6 +2087,7 @@ async function downloadDirectory(c: DirectoryRequest) {
     }, {
       separate: c.destination === 'subfolder',
       skipped: songs.length - available.length + missing,
+      duplicates,
       tracks: new Map(available.map(t => [t.id, t])),
       publish: () => {
         task.signal.throwIfAborted()

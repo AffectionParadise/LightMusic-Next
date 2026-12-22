@@ -91,11 +91,16 @@ export async function coverImage(
     if (signal.aborted) break
     try {
       const response = await fetchArtwork(candidate, AbortSignal.any([signal, AbortSignal.timeout(2000)]))
-      if (Number(response.headers.get('content-length')) > maxArt) {
+      // A full-resolution JPEG may exceed the embedded tag budget before
+      // downscaling. Still enforce the pixel bound and maxArt on the result.
+      const jpeg = /^image\/jpeg(?:;|$)/i.test(response.headers.get('content-type') || '')
+      const inputLimit = jpeg ? 8 * 1024 * 1024 : maxArt
+      if (Number(response.headers.get('content-length')) > inputLimit) {
         await response.body?.cancel()
         continue
       }
-      const bytes = await responseBytes(response, maxArt)
+      const bytes = await responseBytes(response, inputLimit)
+      if (bytes.length > maxArt && rasterMime(bytes) !== 'image/jpeg') continue
       if (signal.aborted || !fitsCover(bytes)) continue
       let image = nativeImage.createFromBuffer(bytes)
       if (image.isEmpty() && contents && rasterMime(bytes) === 'image/webp') {
@@ -127,8 +132,8 @@ export async function tagDownload(
   contents?: WebContents,
   mode: 'all' | 'tags' | 'cover' = 'all'
 ) {
-  if (!/^\.(mp3|m4a|flac|aiff?|ogg|opus|wav)$/.test(ext)) return
-  if (ext === '.m4a' && !(await regularM4a(part).catch(() => false))) return
+  if (!/^\.(mp3|m4a|mp4|flac|aiff?|ogg|opus|wav)$/.test(ext)) return
+  if ((ext === '.m4a' || ext === '.mp4') && !(await regularM4a(part).catch(() => false))) return
   const patch = downloadFields(track, recording)
   if (!Object.keys(patch).length) return
   if (mode === 'tags') return stagedTags(part, ext, patch, control)
