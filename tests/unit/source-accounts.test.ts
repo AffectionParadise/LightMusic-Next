@@ -36,7 +36,10 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
   const api: ProviderAccount = {
     feeds: ['likes'],
     self,
-    feed: async () => ({ items: [{ song: { ...song('11'), album: 'Album', duration: 184 } }], more: false }),
+    feed: async () => ({
+      items: [{ song: { ...song('11'), album: 'Album', duration: 184 } }],
+      more: false
+    }),
     likes: async () => [...remote],
     resolve: async (_c, ids) => ids.map(song),
     like,
@@ -104,6 +107,46 @@ describe('account boundaries', () => {
     await act({ op: 'disconnect' })
     expect(listener('NC')).toBeUndefined()
     expect((await act({ op: 'play', key: page.items[0].key })).error).toBe('changed')
+  })
+  it('preserves occurrences and the parent beyond 1500 rows without recycling actions', async () => {
+    const { act, login, accept } = fixture({
+      feeds: ['playlists'],
+      feed: async (_c, _u, feed) => ({
+        items:
+          feed === 'playlists'
+            ? [{ title: 'Mix', playlist: '99' }]
+            : Array.from({ length: 500 }, () => ({ song: song('11') })),
+        more: true
+      })
+    })
+    await login()
+    const list = (await act({ op: 'feed', feed: 'playlists', page: 1 })).page!.items[0].key
+    const get = async (page: number) =>
+      (await act({ op: 'feed', feed: 'playlist', page, list })).page!.items
+    const [a, b] = await get(1)
+    expect(a.identity).toBeTruthy()
+    expect(a.identity).toBe(b.identity)
+    expect(a.key).not.toBe(b.key)
+    for (let i = 2; i <= 5; i++) await get(i)
+    expect((await act({ op: 'play', key: a.key })).error).toBe('changed')
+    expect(accept).not.toHaveBeenCalled()
+    const [replacement] = await get(1)
+    expect(replacement.identity).toBe(a.identity)
+    expect((await act({ op: 'play', key: replacement.key })).error).toBeUndefined()
+  })
+  it('binds one-shot sync to distinct songs and accounts for missing details', async () => {
+    const { login, act, local, accept } = fixture({
+      likes: async () => ['2', '3', '4', '5', '5', '6'],
+      resolve: async () => [song('5'), song('4'), song('4')]
+    })
+    local.splice(0, 1, song('1'), song('2'), song('3'))
+    await login()
+    const p = (await act({ op: 'preview' })).preview!
+    expect(p).toMatchObject({ pull: 2, push: 1, matched: 2, missing: 1, samples: ['Track 4', 'Track 5'] })
+    expect(accept).not.toHaveBeenCalled()
+    expect((await act({ op: 'sync', preview: p.key, direction: 'pull' })).completed).toBe(2)
+    expect((await act({ op: 'sync', preview: p.key, direction: 'push' })).error).toBe('changed')
+    expect(accept).toHaveBeenCalledTimes(1)
   })
   it('drops pending reads after sign-out and aborts access', async () => {
     let finish!: () => void
@@ -196,7 +239,8 @@ describe('additive cloud synchronization', () => {
       })
       .mockRejectedValueOnce(Error('no reply'))
     expect(await act({ op: 'sync', direction: 'push', preview: preview!.key })).toMatchObject({
-      error: 'uncertain'
+      error: 'uncertain',
+      completed: 1
     })
     expect([...remote]).toEqual(['11', '42'])
     expect(like).toHaveBeenCalledTimes(2)
@@ -904,7 +948,11 @@ describe('QQ session reads and explicit writes', () => {
 
 describe('Kugou QR identity', () => {
   const ok = (data: unknown) => ({ status: 1, error_code: 0, data })
-  const challenge = ok({ qrcode: 'test', qrcode_img: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' })
+  const challenge = ok({
+    qrcode: 'test',
+    qrcode_img:
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  })
   const confirmed = ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture' })
   it('binds the profile to the QR confirmation, supports pending states and clears on abort', async () => {
     const lifetime = new AbortController()

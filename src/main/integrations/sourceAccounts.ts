@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import {
@@ -109,6 +109,7 @@ type Entry = {
   user?: Self
   checked?: number
   expires?: NodeJS.Timeout
+  salt: string
   items: Map<string, AccountItem>
   preview?: Preview
   working?: boolean
@@ -152,7 +153,7 @@ export class SourceAccounts {
         name: entry?.user?.name,
         checked: entry?.checked,
         feeds: api?.feeds ?? [],
-        likes: !!api?.like,
+        likes: !!(api?.likes && api.like),
         sync: !!(api?.likes && api.resolve && api.like),
         comments: !!api?.comment,
         editPlaylists: !!api?.member,
@@ -216,7 +217,7 @@ export class SourceAccounts {
       const expires = setTimeout(() => {
         if (this.sessions.get(source)?.window === window) this.close(source, true)
       }, 300000)
-      const pending: Entry = { window, expires, items: new Map() }
+      const pending: Entry = { window, expires, salt: randomUUID(), items: new Map() }
       this.sessions.set(source, pending)
       if (api.challenge) {
         pending.working = true
@@ -242,6 +243,7 @@ export class SourceAccounts {
     }
     entry.working = true
     let submitted = false
+    let completed = 0
     try {
       // Authenticate against the provider's own current-user endpoint before any private operation.
       if (entry.poll) {
@@ -306,19 +308,43 @@ export class SourceAccounts {
       if (q.op === 'feed') {
         const selected = q.list && entry.items.get(q.list)
         const list = selected && 'playlist' in selected ? selected.playlist : undefined
+        if (q.list && !selected) throw Error('changed')
         if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed))
           throw Error('unsupported')
         const data = await api.feed(client, user, q.feed, q.page, list)
         validate()
         if (data.items.length > 500) throw Error('limit')
-        if (entry.items.size > 1500) entry.items = new Map(q.list && selected ? [[q.list, selected]] : [])
+        // Keep the open parent alive across long lists. Evicted action keys fail closed.
+        if (q.list && selected) {
+          entry.items.delete(q.list)
+          entry.items.set(q.list, selected)
+        }
+        for (const key of entry.items.keys()) {
+          if (entry.items.size + data.items.length <= 1500) break
+          entry.items.delete(key)
+        }
         const items = data.items.map((item) => {
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
           entry.items.set(key, item)
+          const fingerprint =
+            'song' in item
+              ? ['song', nativeId(item.song), item.song.remote?.programId, !!item.song.video]
+              : item.playlist
+                ? ['playlist', item.playlist]
+                : item.target
+                  ? [item.target.kind, item.target.id]
+                  : ['info', item.title, item.subtitle]
           return {
             key,
+            identity: createHmac('sha256', entry.salt)
+              .update(JSON.stringify(fingerprint))
+              .digest('base64url'),
+            track:
+              'song' in item
+                ? !!nativeId(item.song) && !item.song.video && !item.song.remote?.programId
+                : undefined,
             kind:
               'song' in item
                 ? ('song' as const)
@@ -436,7 +462,9 @@ export class SourceAccounts {
         if (q.op === 'play') await this.options.accept([item.song], true)
         else {
           const id = nativeId(item.song)
-          const liked = api.likes && (await readLike(id))
+          if (!api.likes || !api.like || !id || item.song.video || item.song.remote?.programId)
+            throw Error('unsupported')
+          const liked = await readLike(id)
           validate()
           if (liked !== q.value) await writeLike(id, q.value)
         }
@@ -460,8 +488,13 @@ export class SourceAccounts {
             )
             .map((t) => [nativeId(t), t])
         )
-      const local = localItems(),
-        remote = await api.likes(client, user)
+      // Consume before the network round-trip, including failed or cancelled requests.
+      const plan = entry.preview
+      entry.preview = undefined
+      if (q.op === 'sync' && (!plan || q.preview !== plan.key || Date.now() >= plan.until))
+        throw Error('changed')
+      const local = localItems()
+      const remote = [...new Set(await api.likes(client, user))]
       validate()
       const known = new Set(remote),
         localIds = [...local.keys()]
@@ -470,13 +503,29 @@ export class SourceAccounts {
         const outgoing = localIds.filter((id) => !known.has(id))
         const batch = incoming.slice(0, 30),
           push = outgoing.slice(0, source === 'QQ' ? 1 : 10)
-        const pull = await api.resolve(client, batch)
+        const details = batch.length ? await api.resolve(client, batch) : []
         validate()
-        if (pull.some((t) => t.source !== source || !batch.includes(nativeId(t)))) throw Error('changed')
+        if (
+          details.some(
+            (t) =>
+              t.source !== source ||
+              t.path ||
+              t.video ||
+              t.remote?.programId ||
+              !batch.includes(nativeId(t))
+          )
+        )
+          throw Error('changed')
+        const resolved = new Map(details.map((t) => [nativeId(t), t]))
+        const pull = batch.flatMap((id) => resolved.get(id) ?? [])
+        if (!equal([...localItems().keys()], localIds)) throw Error('changed')
         const key = randomUUID()
         entry.preview = { key, local: localIds, remote, pull, push, until: Date.now() + 120000 }
         const preview: SyncPreview = {
           key,
+          expires: entry.preview.until,
+          remainingPull: incoming.length - batch.length,
+          remainingPush: outgoing.length - push.length,
           pull: pull.length,
           push: push.length,
           matched: local.size - outgoing.length,
@@ -486,14 +535,12 @@ export class SourceAccounts {
         }
         return { preview }
       }
-      const plan = entry.preview
-      entry.preview = undefined
       if (
         q.op !== 'sync' ||
         !plan ||
         q.preview !== plan.key ||
-        Date.now() > plan.until ||
-        !equal(localIds, plan.local) ||
+        Date.now() >= plan.until ||
+        !equal([...localItems().keys()], plan.local) ||
         !equal(remote, plan.remote)
       )
         throw Error('changed')
@@ -504,7 +551,6 @@ export class SourceAccounts {
         if (plan.pull.some((song) => !saved.has(nativeId(song)))) throw Error('uncertain')
         return { completed: plan.pull.length }
       }
-      let completed = 0
       for (const id of plan.push) {
         validate()
         if (!localItems().has(id)) throw Error('changed')
@@ -525,12 +571,18 @@ export class SourceAccounts {
         this.close(source)
         return { error: 'uncertain' }
       }
-      if (message === 'qrRejected' && entry.poll) this.close(source)
+      if ((message === 'qrRejected' || message === 'qrUnconfirmed') && entry.poll) this.close(source)
       if (message === 'expired') {
         if (!entry.user && !api.challenge) return { error: 'pending' }
         this.close(source, true)
       }
-      if (submitted && message !== 'unsupported') return { error: 'uncertain' }
+      if (submitted && message !== 'unsupported')
+        return { error: 'uncertain', ...(q.op === 'sync' && { completed }) }
+      if (q.op === 'sync' && completed)
+        return {
+          error: message === 'changed' || message === 'unchanged' ? message : 'uncertain',
+          completed
+        }
       throw error
     } finally {
       entry.working = false
@@ -557,6 +609,7 @@ export class SourceAccounts {
         'renewDenied',
         'renewUnchanged',
         'qrRejected',
+        'qrUnconfirmed',
         'listRestricted'
       ]
       return {

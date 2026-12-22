@@ -206,6 +206,21 @@ describe('Kugou account', () => {
     for (const feed of ['following', 'followers', 'purchasedAlbums'] as const)
       expect(await kg.feed(client, user, feed, 1)).toMatchObject({ items: [], more: false })
   })
+  it('accepts a zero-count liked video response with no list, never a missing positive list', async () => {
+    const { client } = fixture(ok({ count: 0 }), ok({ count: 2 }))
+    expect(await kg.feed(client, user, 'likedVideos', 1)).toMatchObject({ items: [], more: false })
+    await expect(kg.feed(client, user, 'likedVideos', 1)).rejects.toThrow()
+  })
+  it('distinguishes a scanned but unconfirmed login from an expired QR', async () => {
+    const { client } = fixture(
+      { data: { qrcode: 'iVBORw0KGgoAAA=', token: 'challenge' } },
+      { data: { status: 'scanned' } },
+      { data: { error_code: 7 } }
+    )
+    const qr = await qs.challenge!(client)
+    expect(await qr.check()).toBe('scanned')
+    await expect(qr.check()).rejects.toThrow('qrUnconfirmed')
+  })
   it('distinguishes the Soda QR service error from expiration', async () => {
     const { client } = fixture(
       { data: { qrcode: 'iVBORw0KGgoAAA=', token: 'challenge' } },

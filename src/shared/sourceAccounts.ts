@@ -57,6 +57,9 @@ export type PersonalItem = {
   duration?: number
   cover?: string
   key: string
+  /** Opaque, scoped to a single sign-in. Never accepted as an action key. */
+  identity?: string
+  track?: boolean
   title: string
   subtitle?: string
   kind: 'song' | 'playlist' | 'info'
@@ -97,6 +100,9 @@ export type SyncPreview = {
   missing: number
   samples: string[]
   uploads: string[]
+  expires?: number
+  remainingPull?: number
+  remainingPush?: number
 }
 export type AccountResult = {
   accounts: SourceAccount[]
@@ -108,6 +114,7 @@ export type AccountResult = {
     | 'renewDenied'
     | 'renewUnchanged'
     | 'qrRejected'
+    | 'qrUnconfirmed'
     | 'listRestricted'
     | 'unavailable'
     | 'network'

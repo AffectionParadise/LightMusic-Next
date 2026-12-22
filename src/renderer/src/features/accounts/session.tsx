@@ -12,28 +12,103 @@ function subscribe(change: () => void) {
     listeners.delete(change)
   }
 }
-export async function requestAccount(q: AccountRequest) {
-  const result = await window.light.sourceAccount(q)
-  const next = result.accounts.map((view) => {
-    const previous = accounts?.find((a) => a.source === view.source)
-    if (previous && previous.revision > view.revision) return previous
-    if (view.phase !== 'pending') {
-      if (q.op === 'check' && q.source === view.source && result.error && view.phase === 'expired')
-        return { ...view, login: { error: result.error } }
-      return view
-    }
-    const login = previous?.revision === view.revision ? previous.login : undefined
-    if ((q.op === 'login' || q.op === 'check') && q.source === view.source) {
-      return {
-        ...view,
-        login: { qr: result.qr ?? login?.qr, scanned: result.scanned, error: result.error }
+let issued = 0,
+  latest = 0
+const applied = new Map<string, number>()
+const tails = new Map<string, Promise<void>>()
+type Read = { promise: Promise<AccountResult>; wanted: Set<() => boolean> }
+const reads = new Map<string, Read>()
+const always = () => true
+export function currentSession(a: Pick<SourceAccount, 'source' | 'revision'>) {
+  return !!accounts?.some((v) => v.source === a.source && v.revision === a.revision && v.phase === 'active')
+}
+// The main process permits one operation per source. Coalesce reads only;
+// cancel obsolete, queued reads, never retry writes. Disconnect preempts a slow read.
+export function requestAccount(q: AccountRequest, wanted = always): Promise<AccountResult> {
+  const shared =
+    q.op === 'status' ||
+    q.op === 'check' ||
+    q.op === 'feed' ||
+    (q.op === 'trackLike' && q.value === undefined)
+  const key = shared ? JSON.stringify(q) : ''
+  const pending = key && reads.get(key)
+  if (pending) {
+    pending.wanted.add(wanted)
+    return pending.promise
+  }
+  const lane = q.op === 'status' || q.op === 'disconnect' ? undefined : q.source + ':' + q.revision
+  const previous = lane ? tails.get(lane) : undefined
+  const listenersForRead = new Set([wanted])
+  const promise = (async (): Promise<AccountResult> => {
+    if (previous) await previous
+    if (
+      ![...listenersForRead].some((fn) => fn()) ||
+      (q.op !== 'status' && accounts?.some((v) => v.source === q.source && v.revision > q.revision))
+    )
+      return { accounts: accounts ?? [], error: 'changed' }
+    const id = ++issued
+    const result = await window.light.sourceAccount(q)
+    const rows = new Map(result.accounts.map((v) => [v.source, v]))
+    const snapshot = id < latest && accounts ? accounts : result.accounts
+    latest = Math.max(latest, id)
+    const next: AccountView[] = snapshot.map((row) => {
+      const view = rows.get(row.source)
+      if (!view) return row
+      const old = accounts?.find((a) => a.source === row.source)
+      const same = old?.revision === view.revision
+      const own = (q.op === 'login' || q.op === 'check') && q.source === row.source
+      const prior = applied.get(row.source) ?? 0
+      if (
+        old &&
+        (old.revision > view.revision ||
+          (same &&
+            ((old.checked ?? 0) > (view.checked ?? 0) ||
+              (prior > id && (old.checked ?? 0) === (view.checked ?? 0)))))
+      ) {
+        // A concurrent status request has no QR or challenge result of its own.
+        if (same && own && old.phase === 'pending' && result.qr && !old.login?.qr)
+          return { ...old, login: { ...old.login, qr: result.qr } }
+        return old
       }
+      applied.set(row.source, id)
+      const login = same ? old?.login : undefined
+      if (view.phase === 'pending')
+        return {
+          ...view,
+          login: own
+            ? { qr: result.qr ?? login?.qr, scanned: result.scanned ?? login?.scanned, error: result.error }
+            : login
+        }
+      if (
+        own &&
+        result.error &&
+        (view.phase === 'expired' || result.error === 'qrRejected' || result.error === 'qrUnconfirmed')
+      )
+        return { ...view, login: { error: result.error } }
+      return view.phase !== 'active' && login?.error && !login.qr ? { ...view, login } : view
+    })
+    accounts = next
+    for (const notify of listeners) notify()
+    if (q.op !== 'status') {
+      const fresh = next.find((v) => v.source === q.source)
+      const raw = rows.get(q.source)
+      if (!fresh || fresh.revision !== raw?.revision || fresh.phase !== raw.phase)
+        return { accounts: next, error: 'changed' }
     }
-    return { ...view, login }
-  })
-  accounts = next
-  for (const notify of listeners) notify()
-  return result
+    return { ...result, accounts: next }
+  })()
+  if (key) reads.set(key, { promise, wanted: listenersForRead })
+  const tail = promise
+    .then(
+      () => {},
+      () => {}
+    )
+    .finally(() => {
+      if (key && reads.get(key)?.promise === promise) reads.delete(key)
+      if (lane && tails.get(lane) === tail) tails.delete(lane)
+    })
+  if (lane) tails.set(lane, tail)
+  return promise
 }
 export async function refreshAccounts() {
   try {
@@ -77,6 +152,10 @@ export function useSignedInAccounts() {
 
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
+  qrUnconfirmed: [
+    '汽水音乐未确认本次登录（7），请在手机端核对后重新扫码。',
+    'Soda Music did not confirm sign-in (7). Check your phone before retrying.'
+  ],
   qrRejected: [
     '汽水音乐未接受本次扫码（2156），请稍后重新登录。',
     'Soda Music declined the QR sign-in (2156). Try again later.'

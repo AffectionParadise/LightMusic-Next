@@ -71,7 +71,9 @@ export const account: ProviderAccount = {
         const status = reply.status
         if (status === 'new') return 'pending'
         if (status === 'scanned' || status === 'confirmed') return status
-        return 'expired'
+        if (Number(reply.error_code) === 7) throw Error('qrUnconfirmed')
+        if (status === 'expired') return 'expired'
+        throw Error('unavailable')
       }
     }
   },

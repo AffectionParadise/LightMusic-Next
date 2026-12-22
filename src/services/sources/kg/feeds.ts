@@ -241,7 +241,11 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
   if (data.userid != null && String(data.userid) !== user.id) throw Error('changed')
   const total = Number(data.total ?? data.count ?? data.list_count ?? data.ctotal)
   const raw =
-    social && total === 0
+    (social || feed === 'likedVideos' || feed === 'cloud') &&
+    total === 0 &&
+    ![data.info, data.list, data.lists, data.files, data.video_list].some(
+      (rows) => Array.isArray(rows) && rows.length
+    )
       ? []
       : (data.goods ?? data.info ?? data.list ?? data.lists ?? data.fans ?? data.files ?? data.video_list)
   if (!Array.isArray(raw)) throw Error('invalid')
