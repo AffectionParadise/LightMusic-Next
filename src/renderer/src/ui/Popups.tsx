@@ -9,7 +9,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
-import { editingShortcut } from '../../../shared/keys'
+import { compositionKey, editingShortcut } from '../../../shared/keys'
 import { listPrimary } from './listKeys'
 
 type Point = { x: number; y: number; origin?: HTMLElement }
@@ -377,7 +377,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       if (anchor instanceof HTMLElement && anchor.contains(e.target as Node)) exit()
     }
     function navigate(e: KeyboardEvent) {
-      if (e.isComposing) return
+      if (compositionKey(e)) return
       const owner = e.target instanceof Element && e.target.closest('.popup-menu')
       if (owner ? owner !== el : Array.from(document.querySelectorAll('.popup-menu')).at(-1) !== el) return
       // Native Select All would leave a document-wide text range behind the menu.

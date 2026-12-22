@@ -268,6 +268,15 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   const titleGrip = card.locator('.island-grip')
   const zone = await titleGrip.boundingBox()
   assert.ok(zone.width >= 64 && zone.height >= 28)
+  // The pause command precedes the audio graph's final clock update.
+  // Establish a stationary baseline before sending any control gestures.
+  await w.waitForFunction(async () => {
+    const before = await window.light.initial()
+    if (before.playing) return false
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const after = await window.light.initial()
+    return !after.playing && before.time === after.time
+  })
   const priorTime = (await read()).time
   for (const item of [
     action(card, 'toggle'),
@@ -415,6 +424,24 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await reader.waitFor()
   assert.equal(await reader.innerText(), '没有同步时间的歌词')
   await reader.focus()
+  for (const flags of [{ isComposing: true }, { keyCode: 229 }]) {
+    assert.ok(
+      await reader.evaluate(
+        (el, flags) =>
+          el.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'ArrowDown',
+              ...flags,
+              bubbles: true,
+              cancelable: true
+            })
+          ),
+        flags
+      ),
+      'IME arrows should not navigate untimed lyrics'
+    )
+    assert.equal(await reader.innerText(), '没有同步时间的歌词')
+  }
   await card.keyboard.press('ArrowDown')
   assert.equal(await reader.innerText(), '手动阅读下一句')
   assert.ok(await reader.evaluate((el) => el.matches(':focus-visible')))

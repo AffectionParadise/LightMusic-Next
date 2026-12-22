@@ -40,7 +40,7 @@ import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { DeskLine } from '../lyrics/DeskLine'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
-import { PositionMenu, useIslandMove } from './IslandPosition'
+import { islandInputOwnsKey, PositionMenu, useIslandMove } from './IslandPosition'
 import './island.css'
 
 const bridge = window.light as unknown as IslandBridge
@@ -195,10 +195,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (
-        e.isComposing ||
-        e.keyCode === 229 ||
-        (e.target instanceof Element &&
-          e.target.closest('input:not([type=range]),textarea,[contenteditable=true]')) ||
+        islandInputOwnsKey(e) ||
         e.key !== 'Escape' ||
         e.defaultPrevented ||
         e.repeat ||

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useEffect, useRef, useState, type PointerEvent as Pointer } from 'react'
 import type { IslandBridge, IslandLayout, IslandMove } from '../../../../shared/island'
+import { compositionKey, editingShortcut } from '../../../../shared/keys'
 import { PopupMenu } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 import { Hints } from '../../ui/Tooltip'
@@ -17,6 +18,14 @@ type Contact = {
   frame?: number
 }
 let token = 0
+
+export function islandInputOwnsKey(e: KeyboardEvent) {
+  // The progress slider keeps the normal island Escape and menu commands.
+  return (
+    compositionKey(e) ||
+    (!(e.target instanceof HTMLInputElement && e.target.type === 'range') && editingShortcut(e))
+  )
+}
 
 export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
   const pointer = useRef<Contact | null>(null)
@@ -45,15 +54,7 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
   }, [unavailable, layout.focus])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (
-        e.isComposing ||
-        e.keyCode === 229 ||
-        e.defaultPrevented ||
-        document.querySelector('dialog[open]') ||
-        (e.target instanceof Element &&
-          e.target.closest('input:not([type=range]),textarea,[contenteditable=true]'))
-      )
-        return
+      if (e.defaultPrevented || islandInputOwnsKey(e) || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape' && pointer.current) {
         e.preventDefault()
         if (!e.repeat) cancel()

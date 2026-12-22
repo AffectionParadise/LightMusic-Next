@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
+import { compositionKey } from '../../../../shared/keys'
 import type { Line } from '../../../../core/lyrics'
 
 // Reading position belongs to this window. Never move the playback clock.
@@ -30,7 +31,7 @@ export function useReadingLine(lines: Line[], session: number, en: boolean, lock
             advance(Math.sign(e.deltaY))
           },
           onKeyDown(e: KeyboardEvent) {
-            if (e.ctrlKey || e.altKey || e.metaKey) return
+            if (compositionKey(e.nativeEvent) || e.ctrlKey || e.altKey || e.metaKey) return
             const key = e.key
             if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
             e.preventDefault()

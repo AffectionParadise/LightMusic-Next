@@ -31,6 +31,12 @@ export function chord(
     .filter(Boolean)
     .join('+')
 }
+// Chromium may send VK_PROCESSKEY on the first or last IME keystroke
+// before/after the DOM composition session.
+export function compositionKey(e: KeyboardEvent) {
+  return e.isComposing || e.keyCode === 229
+}
+
 export function editingShortcut(e: KeyboardEvent) {
   return e
     .composedPath()
@@ -64,8 +70,7 @@ export function shortcutOverlayOpen(owner?: ShortcutOwner) {
 export function blockedShortcut(e: KeyboardEvent, owner?: ShortcutOwner) {
   return (
     e.defaultPrevented ||
-    e.isComposing ||
-    e.keyCode === 229 ||
+    compositionKey(e) ||
     e.key === 'Dead' ||
     e.getModifierState('AltGraph') ||
     shortcutOverlayOpen(owner)

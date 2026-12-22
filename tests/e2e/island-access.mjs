@@ -102,6 +102,16 @@ try {
   assert.equal(await m.getByRole('menuitemradio').count(), 9)
   await m.locator('button:focus', { hasText: '移动播放条' }).waitFor()
   await capture(m, 'positions')
+  // Windows may report VK_PROCESSKEY without isComposing on a boundary keystroke.
+  const consumed = await m.evaluate(() => {
+    const first = document.activeElement
+    return ['ArrowDown', 'PageDown', 'Home', 'Tab', 'Escape'].filter((key) => {
+      const event = new KeyboardEvent('keydown', { key, keyCode: 229, bubbles: true, cancelable: true })
+      first.dispatchEvent(event)
+      return event.defaultPrevented || document.activeElement !== first
+    })
+  })
+  assert.deepEqual(consumed, [], 'the IME owns VK_PROCESSKEY while the position menu has focus')
   await Promise.all([m.waitForEvent('close'), m.keyboard.down('Enter')])
   await s.keyboard.up('Enter')
   await s.locator('main[data-moving]').waitFor()
@@ -115,6 +125,19 @@ try {
       key
     )
   await s.locator('main[data-moving]').waitFor()
+  const intercepted = await s.evaluate(() => {
+    const editor = document.createElement('div')
+    editor.contentEditable = 'plaintext-only'
+    document.body.append(editor)
+    editor.focus()
+    const result = ['ArrowRight', 'Enter', 'Escape'].filter(
+      (key) => !editor.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    )
+    editor.remove()
+    return result
+  })
+  assert.deepEqual(intercepted, [], 'a plain text editable keeps its keys during movement')
+  await center.focus()
   await s.keyboard.press('ArrowUp')
   await s.keyboard.press('Tab')
   await s.locator('main:not([data-moving])').waitFor()
