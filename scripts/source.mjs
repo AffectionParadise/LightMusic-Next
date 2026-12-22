@@ -205,6 +205,10 @@ const files = [
   'docs/architecture/sources.md',
   'docs/architecture/source-modules.md',
   'docs/planning/source-account-integration.md',
+  'docs/planning/source-account-ui.md',
+  'docs/planning/source-account-ui.html',
+  'docs/planning/source-account-wide.png',
+  'docs/planning/source-account-compact.png',
   'docs/reports/source-account-verification.md',
   'docs/reports/verification.md',
   ...[
