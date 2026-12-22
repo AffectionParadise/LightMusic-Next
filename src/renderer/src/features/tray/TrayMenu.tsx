@@ -341,7 +341,7 @@ export function TrayMenu() {
     >
       <Hints />
       <div
-        className="tray-menu"
+        className="tray-menu tool-panel"
         role="dialog"
         tabIndex={-1}
         aria-label={t('LightMusic 托盘菜单', 'LightMusic tray menu')}

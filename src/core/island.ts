@@ -8,8 +8,8 @@ type Display = { bounds: Rect; workArea: Rect }
 // six DIP from the invoking control, including on negative-origin displays.
 export function islandMenuBounds(area: Rect, source: Rect, rows: number, anchor?: IslandMenuAnchor) {
   const width = Math.min(308, area.width)
-  // Outer gutters, panel padding + border, move actions, heading, grid and two dividers.
-  const ideal = 16 + 18 + 36 + 34 + 102 + 2 * 13 + rows * 36
+  // Outer gutters, panel padding + border, moves, position card with gaps, footer divider.
+  const ideal = 16 + 24 + 40 + (8 + 34 + 102 + 8) + 15 + rows * 40
   const x = source.x + Math.min(source.width, anchor?.x ?? 28)
   const top = source.y + Math.min(source.height, anchor?.y ?? 0)
   const bottom = Math.min(source.y + source.height, top + (anchor?.height ?? 40))

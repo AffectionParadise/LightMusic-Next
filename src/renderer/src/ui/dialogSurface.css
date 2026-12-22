@@ -54,6 +54,51 @@ main:has(.editing-theme) .color-picker,
   --on-accent: contrast-color(var(--accent));
 }
 
+/* The tray and the island position controls are standalone tool windows.
+   Keep their cards, toggle sizes and panel edges in sync across themes. */
+main .tool-panel {
+  --tool-edge: inset 0 0 0 1px color-mix(in srgb, var(--line) 68%, transparent), var(--card-shadow);
+  --tool-tint: linear-gradient(115deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 68%);
+  --tool-selected: color-mix(in srgb, var(--accent) 12%, var(--card-fill));
+  --tool-selected-edge: inset 0 0 0 1px color-mix(in srgb, var(--accent) 33%, transparent);
+  --switch-width: 34px;
+  --switch-height: 20px;
+  padding: 13px 13px 9px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--flyout-background);
+  box-shadow:
+    0 4px 12px #070e1a38,
+    inset 0 1px #ffffff10;
+  transition:
+    opacity 145ms ease-out,
+    transform 210ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+main .tool-panel button:where(:not(.exact-readout)) {
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 550;
+  transition:
+    color 125ms ease,
+    scale 165ms var(--ease-out),
+    box-shadow 150ms ease;
+}
+.tool-panel button:enabled:active:where(:not(.exact-readout)) {
+  scale: 0.96;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-panel,
+  .tool-panel *,
+  .tool-panel .switch-indicator::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 /* Immersive playback can have dark controls inside a light theme. Resolve
    this tint where the label gets its text color, not at the window root. */
 :where(select, .control-hint, .tip, .volume) {

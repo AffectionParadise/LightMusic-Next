@@ -77,7 +77,6 @@ export type IslandLayout = IslandPreferences & {
   menu?: 'strip' | 'card'
   menuAbove?: boolean
   menuPointer?: boolean
-  menuLight?: boolean
   positionOpen?: boolean
   pinned: boolean
   managed: boolean
@@ -179,7 +178,11 @@ export type IslandMedia = {
   previous: boolean
   seek: boolean
 }
-export type IslandState = ReturnType<typeof islandSnapshot> & { media?: IslandMedia; dialog?: SceneSource }
+export type IslandState = ReturnType<typeof islandSnapshot> & {
+  media?: IslandMedia
+  dialog?: SceneSource
+  menuColors?: Pick<SceneSource, 'base' | 'fg' | 'accent'>
+}
 export type IslandBridge = {
   watch: (
     update: (s: IslandState) => void,

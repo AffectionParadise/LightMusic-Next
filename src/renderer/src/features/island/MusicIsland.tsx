@@ -67,7 +67,7 @@ export function MusicIsland() {
       ),
     []
   )
-  if (s && layout?.menu) return <PositionMenu layout={layout} prefs={s.prefs} />
+  if (s && layout?.menu) return <PositionMenu layout={layout} state={s} />
   return s && layout ? <Surface s={s} layout={layout} resize={resize} /> : null
 }
 

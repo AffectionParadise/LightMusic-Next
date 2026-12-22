@@ -415,61 +415,72 @@ main.music-island[data-mode='strip'] {
   background: var(--selected);
 }
 main.island-menu-host {
-  --base: #191e2a;
-  --fg: #f4f6fe;
-  --accent: #a5cdff;
-  --muted: color-mix(in srgb, var(--fg) 72%, transparent);
-  --line: color-mix(in srgb, var(--fg) 11%, transparent);
-  --hover: color-mix(in srgb, var(--fg) 9%, transparent);
-  --selected: color-mix(in srgb, var(--accent) 16%, transparent);
-  --flyout-background: var(--base);
-  --island-inset: #101520;
   font-family: var(--ui-type), 'Microsoft YaHei UI', sans-serif;
   background: transparent;
-}
-main.island-menu-host.light {
-  --base: #fcfdff;
-  --fg: #172234;
-  --accent: #1455aa;
-  --island-inset: #eef2f8;
 }
 .island-menu-host .island-position-menu {
   width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
-  padding: 8px;
-  border-radius: 17px;
-  box-shadow: 0 2px 8px #03081842;
+  scroll-padding-block: 8px;
+  transform-origin: center top;
+  animation: none;
+}
+.island-menu-host[data-above] .island-position-menu {
+  transform-origin: center bottom;
+}
+.island-position-menu .menu-highlight {
+  border-radius: 11px;
+}
+.island-menu-host .island-position-menu button {
+  height: 40px;
 }
 .island-position-menu .island-moves {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
-.island-position-menu .island-moves button {
+main.island-menu-host .island-position-menu .island-moves button,
+main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
+.island-position-menu .island-map {
+  background: var(--card-fill);
+  box-shadow: var(--tool-edge);
+  border-radius: 14px;
+}
+.island-menu-host .island-moves button {
   flex: 1;
   padding: 0 6px;
   justify-content: center;
   gap: 7px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-  font-size: 13px;
 }
 .island-position-menu .island-moves button span {
   flex: 0 1 auto;
 }
+.island-position-menu .island-moves .control-icon {
+  transition: translate 160ms var(--ease-out);
+}
+.island-moves button:enabled:hover .control-icon,
+.island-position-menu:not([data-pointing]) .island-moves button:enabled:focus-visible .control-icon {
+  translate: 0 -2px;
+}
+.island-position-menu .island-map {
+  margin-block: 8px;
+  background-image: var(--tool-tint);
+  border-radius: var(--card-radius);
+}
 .island-position-menu .menu-heading {
-  height: 34px;
-  padding: 3px 10px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
+  height: 34px;
+  padding: 4px 13px 0;
+  font-size: 13px;
 }
 .island-position-menu .menu-heading strong {
-  font-weight: 600;
+  font-weight: 650;
 }
 .island-position-menu .menu-heading span {
+  font-size: 12px;
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 550;
 }
 .island-position-menu .menu-heading [data-preview] {
   color: var(--fg);
@@ -480,18 +491,14 @@ main.island-menu-host.light {
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 3px;
   height: 102px;
-  margin: 0 3px;
-  padding: 5px;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--line);
-  background: var(--island-inset);
+  padding: 1px 7px 8px;
 }
 .island-position-menu .island-grid button {
   padding: 0;
   height: auto;
-  border-radius: 7px;
+  border-radius: 10px;
   justify-content: center;
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: color-mix(in srgb, var(--fg) 54%, transparent);
 }
 .island-slot {
   background: currentColor;
@@ -500,26 +507,28 @@ main.island-menu-host.light {
   height: 4px;
   transition: width 130ms var(--ease-out);
 }
-.island-grid button:enabled:is(:hover,:focus-visible) .island-slot {
+.island-grid button:enabled:is(:hover, :focus-visible) .island-slot {
   width: 23px;
   color: var(--accent);
 }
-.island-position-menu .island-grid button[aria-checked='true'] {
+main.island-menu-host .island-position-menu button[aria-checked='true'] {
   color: var(--accent);
-  background: var(--selected);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  background-color: var(--tool-selected);
+  box-shadow: var(--tool-selected-edge);
 }
 .island-position-menu .island-grid button .control-icon {
   width: 25px;
   height: 25px;
 }
-.island-menu-host .island-position-menu hr {
-  margin: 6px 8px;
+.island-menu-host .island-position-menu > button[role='menuitemcheckbox'] {
+  height: 36px;
+  margin-bottom: 4px;
+  font-weight: 550;
+  transition-property: color, scale, box-shadow, background-color;
+  transition-duration: 125ms, 165ms, 180ms, 180ms;
 }
-.island-menu-host .island-position-menu > button,
-.island-menu-host .island-position-menu > button[aria-checked] {
-  color: var(--fg);
-  font-weight: 400;
+.island-menu-host .island-position-menu hr {
+  margin: 8px 0 6px;
 }
 .island-position-menu > button span {
   display: flex;
@@ -527,22 +536,17 @@ main.island-menu-host.light {
   justify-content: space-between;
   gap: 4px;
 }
-.island-position-menu small {
-  font-size: 12px;
+.island-position-menu small,
+.island-position-menu hr ~ button {
   color: var(--muted);
 }
-.island-position-menu > button .control-icon {
-  color: color-mix(in srgb, var(--fg) 80%, transparent);
-}
-.island-position-menu > button[aria-checked='true'] .control-icon {
-  color: var(--accent);
+.island-position-menu small {
+  font-size: 12px;
+  font-weight: 450;
 }
 .island-position-menu button:disabled {
   opacity: .56;
   cursor: not-allowed;
-}
-.island-menu-host .island-position-menu button:disabled {
-  background-color: transparent;
 }
 .island-menu-host .island-position-menu button[aria-checked='true']:disabled {
   opacity: .8;
@@ -550,15 +554,6 @@ main.island-menu-host.light {
 .music-island button[data-action='position'][aria-expanded='true'] {
   color: var(--accent);
   background: #ffffff1c;
-}
-@media (prefers-reduced-motion: reduce) {
-  .island-menu-host .island-position-menu {
-    animation: none;
-  }
-  .island-position-menu :is(.island-slot, .menu-switch, button),
-  .island-position-menu .menu-switch::after {
-    transition: none;
-  }
 }
 @media (forced-colors: active) {
   :is(.music-island, .island-menu-host) .control-icon,

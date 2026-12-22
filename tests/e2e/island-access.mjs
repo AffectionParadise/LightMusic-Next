@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { checkSurface } from './dialog-surfaces.mjs'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-island-access-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -197,6 +198,7 @@ try {
   const card = await open(() => center.click(), '[data-mode=wide]')
   await capture(card, 'wide')
   const menu = await open(() => card.locator('[data-action=position]').click(), '.island-position-menu')
+  await checkSurface(menu, '.island-position-menu')
   await capture(menu, 'menu-card')
   assert.equal(await menu.locator('.menu-highlight').evaluate((el) => getComputedStyle(el).opacity), '0')
   await menu.keyboard.press('ArrowRight')
@@ -204,6 +206,17 @@ try {
   await menu.keyboard.press('ArrowDown')
   await menu.locator('.island-grid button[aria-label=右上]:focus').waitFor()
   await capture(menu, 'menu-preview')
+  // Replay the palette-only state used when the OS supplies the window material.
+  const plain = {
+    ...(await snapshot()),
+    dialog: undefined,
+    menuColors: { base: '#f4f2ef', fg: '#202124', accent: '#624188' }
+  }
+  await (await app.browserWindow(menu)).evaluate((w, data) => w.webContents.send('island-state', data), plain)
+  await menu.locator('main.light .island-position-menu').waitFor()
+  await menu.waitForFunction(() => !document.documentElement.style.getPropertyValue('--dialog-art'))
+  assert.equal(await menu.locator('main').evaluate((el) => el.style.getPropertyValue('--accent')), '#624188')
+  await capture(menu, 'menu-plain')
   await Promise.all([menu.waitForEvent('close'), menu.keyboard.down('Escape')])
   await card.keyboard.up('Escape')
   const trigger = card.locator('[data-action=position]')
@@ -217,6 +230,11 @@ try {
       await lock.click()
       await again.locator('.menu-heading', { hasText: '已锁定' }).waitFor()
       await capture(again, 'menu-locked')
+      const tint = () => lock.evaluate((el) => getComputedStyle(el).backgroundColor)
+      const active = await tint()
+      await again.mouse.move(2, 2)
+      await sleep(220)
+      assert.equal(await tint(), active, 'hover preserves the selected row tint')
       await lock.click()
       await again.locator('.island-grid button:enabled').first().waitFor()
     }
@@ -292,7 +310,10 @@ try {
     await capture(card, 'long-' + language)
     const pos = await open(() => card.locator('[data-action=position]').click(), '.island-position-menu')
     await pos.emulateMedia({ forcedColors, reducedMotion: 'reduce' })
+    if (forcedColors === 'none') await checkSurface(pos, '.island-position-menu')
     await capture(pos, 'menu-' + language)
+    const duration = await pos.locator('.island-position-menu').evaluate((el) => getComputedStyle(el).transitionDuration)
+    assert.equal(duration, '0s')
     await Promise.all([pos.waitForEvent('close'), pos.keyboard.down('Escape')])
     await card.keyboard.up('Escape')
   }

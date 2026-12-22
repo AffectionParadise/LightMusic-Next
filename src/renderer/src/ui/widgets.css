@@ -230,41 +230,9 @@ main.light {
 :is(.popup-menu, .menu-exit) .menu-check {
   margin-left: auto;
 }
-.menu-switch {
-  flex: none;
-  margin-left: auto;
-  width: 30px;
-  height: 18px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--fg) 28%, var(--base));
-  transition: background-color .18s;
-}
-.menu-switch::after {
-  content: '';
-  display: block;
-  margin: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--fg);
-  transition: transform .21s ease-out;
-}
-[aria-checked='true'] > .menu-switch {
-  background: var(--accent);
-}
-[aria-checked='true'] > .menu-switch::after {
-  transform: translateX(12px);
-  background: var(--base);
-}
-@media (forced-colors: active) {
-  .menu-switch {
-    forced-color-adjust: none;
-    outline: 1px solid ButtonText;
-    background: ButtonFace;
-    --fg: ButtonText;
-    --base: HighlightText;
-    --accent: Highlight;
-  }
+:is(.popup-menu, .menu-exit) {
+  --switch-width: 30px;
+  --switch-height: 18px;
 }
 :is(.popup-menu, .menu-exit) hr {
   border: none;

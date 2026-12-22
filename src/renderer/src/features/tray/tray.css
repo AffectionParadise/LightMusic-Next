@@ -8,21 +8,7 @@ main.tray-window {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 13px 13px 9px;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--flyout-background);
-  box-shadow:
-    0 4px 12px #070e1a38,
-    inset 0 1px #ffffff10;
   transform-origin: var(--tray-x) var(--tray-y);
-  transition:
-    opacity 145ms ease-out,
-    transform 210ms var(--ease-out);
-  @starting-style {
-    opacity: 0;
-    transform: scale(0.94);
-  }
 }
 .closing .tray-menu {
   opacity: 0;
@@ -41,13 +27,6 @@ main.tray-window {
 }
 .tray-menu button:not(.exact-readout) {
   min-height: 34px;
-  border-radius: 11px;
-  font-size: 13px;
-  font-weight: 550;
-  transition:
-    color 125ms ease,
-    scale 165ms var(--ease-out),
-    box-shadow 150ms ease;
 }
 .tray-menu button[aria-pressed='true'] {
   color: var(--accent);
@@ -56,9 +35,6 @@ main.tray-window {
   background-color: var(--hover);
   color: var(--fg);
 }
-.tray-menu button:enabled:active:not(.exact-readout) {
-  scale: 0.96;
-}
 .tray-menu button:focus-visible {
   outline-offset: -2px;
 }
@@ -66,9 +42,7 @@ main.tray-window {
 .tray-modes .tray-tool,
 .tray-lyrics {
   background: var(--card-fill);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--line) 68%, transparent),
-    var(--card-shadow);
+  box-shadow: var(--tool-edge);
 }
 .tray-player {
   display: flex;
@@ -79,11 +53,7 @@ main.tray-window {
   min-height: 168px;
   padding: 10px 12px 8px;
   border-radius: var(--card-radius);
-  background-image: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--accent) 8%, transparent),
-    transparent 68%
-  );
+  background-image: var(--tool-tint);
 }
 .tray-menu .tray-record {
   width: 100%;
@@ -291,8 +261,8 @@ main.tray-window {
 }
 .tray-modes .tray-tool[aria-pressed='true'],
 .tray-lyrics:has(> [aria-pressed='true']) {
-  background-color: color-mix(in srgb, var(--accent) 12%, var(--card-fill));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 33%, transparent);
+  background-color: var(--tool-selected);
+  box-shadow: var(--tool-selected-edge);
 }
 .tray-menu .tray-check {
   width: 14px;
@@ -332,8 +302,6 @@ main.tray-window {
   white-space: nowrap;
 }
 .tray-lyrics .switch-indicator {
-  --switch-width: 34px;
-  --switch-height: 20px;
   margin-left: auto;
 }
 .tray-lyrics .tray-lyric-tools {
@@ -383,7 +351,7 @@ main.tray-window {
 }
 
 @media (max-width: 336px) {
-  .tray-menu {
+  .tray-window .tray-menu {
     padding-inline: 8px;
   }
   .tray-lyrics .tray-lyric-tools {
@@ -413,13 +381,6 @@ main.tray-window {
   }
   .tray-lyrics .tray-tool {
     width: 31px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tray-menu,
-  .tray-menu * {
-    transition: none !important;
-    animation: none !important;
   }
 }
 @media (forced-colors: active) {

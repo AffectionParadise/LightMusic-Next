@@ -7,12 +7,14 @@ import {
   type CSSProperties
 } from 'react'
 import type { IslandBridge, IslandLayout, IslandMove, IslandState } from '../../../../shared/island'
+import { brightness } from '../../../../core/palette'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { fontFamily } from '../../../../shared/fonts'
 import { compositionKey, editingShortcut } from '../../../../shared/keys'
 import { Choice, PopupMenu } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 import { Hints } from '../../ui/Tooltip'
+import { useDialogSurface } from '../../ui/useDialogSurface'
 
 const send = (c: IslandMove) => (window.light as unknown as IslandBridge).act('position', c)
 type T = (zh: string, en: string) => string
@@ -217,13 +219,9 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
 
 const below = { x: 0, y: 0 }
 const above = { x: 0, y: window.innerHeight + 6 }
-export function PositionMenu({
-  layout: l,
-  prefs: p
-}: {
-  layout: IslandLayout
-  prefs: IslandState['prefs']
-}) {
+export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state: IslandState }) {
+  const { prefs: p, dialog, menuColors } = state
+  useDialogSurface(dialog)
   const en = p.language === 'en'
   const cn: T = (zh, english) => (en ? english : zh)
   const [mounted, mount] = useState(false)
@@ -254,12 +252,23 @@ export function PositionMenu({
     'Arrow keys to move, Shift for fine steps, Enter to apply, Esc to cancel'
   )
   const reduce = p.reduce || p.reduceOverlays || p.powerSave
+  const colors = dialog ?? menuColors
+  if (!colors) return null
+  const light = brightness(colors.base) > brightness(colors.fg)
   return (
     <main
+      data-above={l.menuAbove || undefined}
       className={
-        'island-menu-host' + (l.menuLight ? ' light' : '') + (reduce ? ' reduce still-overlays' : '')
+        'island-menu-host' + (light ? ' light' : ' dark') + (reduce ? ' reduce still-overlays' : '')
       }
-      style={{ '--ui-type': cssFont(fontFamily(p.uiFont) || 'Segoe UI') } as CSSProperties}
+      style={
+        {
+          '--base': colors.base,
+          '--fg': colors.fg,
+          '--accent': colors.accent,
+          '--ui-type': cssFont(fontFamily(p.uiFont) || 'Segoe UI')
+        } as CSSProperties
+      }
     >
       <Hints />
       {mounted && (
@@ -267,7 +276,7 @@ export function PositionMenu({
           anchor={l.menuAbove ? above : below}
           label={cn('窗口位置', 'Window position')}
           close={() => send({ kind: 'dismiss' })}
-          cls="island-position-menu"
+          cls="island-position-menu tool-panel"
           initialFocus={l.menuPointer ? 'pointer' : 'first'}
         >
           <div
@@ -295,44 +304,46 @@ export function PositionMenu({
               </Choice>
             )}
           </div>
-          <div className="menu-heading">
-            <strong>{cn('播放条位置', 'Strip position')}</strong>
-            <span data-preview={trying || undefined}>
-              {l.managed
-                ? cn('系统管理', 'System managed')
-                : l.locked
-                  ? cn('已锁定', 'Locked')
-                  : trying
-                    ? cn('预览 · ', 'Preview · ') + names[preview]
-                    : current}
-            </span>
-          </div>
-          <div
-            className="island-grid"
-            role="group"
-            aria-label={cn('快速定位播放条', 'Position playback strip')}
-            data-menu-grid
-            onPointerLeave={() => point(-1)}
-            onBlur={() => point(-1)}
-          >
-            {names.map((name, index) => (
-              <button
-                key={index}
-                role="menuitemradio"
-                aria-label={name}
-                aria-checked={l.preset === index}
-                disabled={disabled}
-                onPointerMove={() => point(index)}
-                onFocus={() => point(index)}
-                onClick={() => send({ kind: 'preset', index })}
-              >
-                {l.preset === index ? (
-                  <Icon name="musicIsland" />
-                ) : (
-                  <i aria-hidden="true" className="island-slot" />
-                )}
-              </button>
-            ))}
+          <div className="island-map">
+            <div className="menu-heading">
+              <strong>{cn('播放条位置', 'Strip position')}</strong>
+              <span data-preview={trying || undefined}>
+                {l.managed
+                  ? cn('系统管理', 'System managed')
+                  : l.locked
+                    ? cn('已锁定', 'Locked')
+                    : trying
+                      ? cn('预览 · ', 'Preview · ') + names[preview]
+                      : current}
+              </span>
+            </div>
+            <div
+              className="island-grid"
+              role="group"
+              aria-label={cn('快速定位播放条', 'Position playback strip')}
+              data-menu-grid
+              onPointerLeave={() => point(-1)}
+              onBlur={() => point(-1)}
+            >
+              {names.map((name, index) => (
+                <button
+                  key={index}
+                  role="menuitemradio"
+                  aria-label={name}
+                  aria-checked={l.preset === index}
+                  disabled={disabled}
+                  onPointerMove={() => point(index)}
+                  onFocus={() => point(index)}
+                  onClick={() => send({ kind: 'preset', index })}
+                >
+                  {l.preset === index ? (
+                    <Icon name="musicIsland" />
+                  ) : (
+                    <i aria-hidden="true" className="island-slot" />
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
           {l.multi &&
             l.displays.map((d, index) => (
@@ -348,7 +359,6 @@ export function PositionMenu({
                 {d.current && <small>{cn('当前', 'Current')}</small>}
               </Choice>
             ))}
-          <hr />
           {l.expanded && (
             <Choice
               icon="followIslandStrip"

@@ -78,20 +78,21 @@ export function musicIsland(source: Source) {
     }
     return bar.height
   }
-  function dialogScene(s: State) {
+  function islandSurface(s: State) {
+    const theme = windowTheme(s)
+    if (s.materialActive)
+      return { menuColors: { base: theme.background, fg: theme.colors.textPrimary, accent: theme.colors.accent } }
     // An external session must not expose the main player's cover.
-    return s.materialActive
-      ? undefined
-      : sceneSource(s, windowTheme(s), 'dialog', external ? undefined : active(s)?.cover)
+    return { dialog: sceneSource(s, theme, 'dialog', external ? undefined : active(s)?.cover) }
   }
   function snapshot() {
     const s = source.state()
     const base = islandSnapshot(s)
-    return { ...(external?.snapshot(base) || base), dialog: dialogScene(s) }
+    return { ...(external?.snapshot(base) || base), ...islandSurface(s) }
   }
   function update() {
     const view = snapshot()
-    externalPrefs = external ? JSON.stringify([view.prefs, view.dialog]) : ''
+    externalPrefs = external ? JSON.stringify([view.prefs, view.dialog ?? view.menuColors]) : ''
     for (const w of ready) w.webContents.send('island-state', view)
   }
   function recover() {
@@ -228,9 +229,7 @@ export function musicIsland(source: Source) {
         ...info,
         ...manager.info(role),
         positionOpen: w === origin,
-        ...(w === popup
-          ? { menu: role, menuAbove, menuPointer, menuLight: windowTheme(source.state()).mode === 'LIGHT' }
-          : {})
+        ...(w === popup ? { menu: role, menuAbove, menuPointer } : {})
       }
       const key = JSON.stringify(data)
       if (published.get(w) !== key && !w.isDestroyed()) {
@@ -732,7 +731,10 @@ export function musicIsland(source: Source) {
       if (channel === 'state') {
         // Main-player state changes must not resend a Windows thumbnail and
         // lyric document, or interrupt a drag in the external session.
-        if (external && externalPrefs === JSON.stringify([islandSnapshot(s).prefs, dialogScene(s)])) return
+        if (external) {
+          const surface = islandSurface(s)
+          if (externalPrefs === JSON.stringify([islandSnapshot(s).prefs, surface.dialog ?? surface.menuColors])) return
+        }
         update()
       } else if (!external && channel === 'clock' && s.playing) {
         const { session, time, duration, bins } = value as Clock

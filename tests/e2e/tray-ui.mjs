@@ -1,5 +1,23 @@
 import { checkSurface } from './dialog-surfaces.mjs'
+import { checkHoverContrast } from './hover-contrast.mjs'
 import assert from 'node:assert/strict'
+
+// Compare the actual windows with the same theme, device scale and playback session.
+function toolStyle(panel) {
+  return panel.evaluate((node) => {
+    const css = getComputedStyle(node)
+    const track = node.querySelector('.switch-indicator')
+    return {
+      background: css.backgroundColor,
+      foreground: css.color,
+      accent: css.getPropertyValue('--accent'),
+      border: css.border,
+      corner: css.borderRadius,
+      shadow: css.boxShadow,
+      switch: [track.offsetWidth, track.offsetHeight, getComputedStyle(track, '::after').width]
+    }
+  })
+}
 
 export async function testTray({ app, w, send, read, snap }) {
   if (process.platform !== 'win32') return
@@ -145,18 +163,39 @@ export async function testTray({ app, w, send, read, snap }) {
   })
   await menu.waitForTimeout(300)
   assert.equal(await shown(), false)
-  await settings({ theme: 'day', followOS: false })
-  await open()
-  await menu.locator('main:not(.closing) .tray-menu').waitFor()
-  const island = app.waitForEvent('window')
-  await button('音乐岛').click()
-  const strip = await island
-  await strip.locator('.music-island[data-mode="strip"]').waitFor()
-  assert.equal((await read()).island, true)
-  await open()
-  await menu.locator('main:not(.closing) [aria-label="音乐岛"][aria-pressed=true]').waitFor()
-  await Promise.all([strip.waitForEvent('close'), button('音乐岛').click()])
-  assert.equal((await read()).island, false)
+  for (const theme of ['night', 'day']) {
+    await settings({ theme, followOS: false })
+    await open()
+    await menu.locator('main:not(.closing) .tray-menu').waitFor()
+    const island = app.waitForEvent('window')
+    await button('音乐岛').click()
+    const strip = await island
+    await strip.locator('.music-island[data-mode="strip"]').waitFor()
+    assert.equal((await read()).island, true)
+    const cardReady = app.waitForEvent('window')
+    await strip.locator('.island-expand').click()
+    const card = await cardReady
+    const panelReady = app.waitForEvent('window')
+    await card.locator('[data-action=position]').click()
+    const panel = await panelReady
+    await checkSurface(panel, '.island-position-menu')
+    const panelStyle = await toolStyle(panel.locator('.island-position-menu'))
+    await panel.waitForTimeout(230)
+    await snap('tray-island-' + theme, panel)
+    await checkHoverContrast(panel.locator('.island-moves button').first())
+    await checkHoverContrast(panel.getByRole('menuitemcheckbox', { name: '卡片跟随播放条' }))
+    await Promise.all([panel.waitForEvent('close'), panel.keyboard.down('Escape')])
+    await card.keyboard.up('Escape')
+    await open()
+    await menu.locator('main:not(.closing) [aria-label="音乐岛"][aria-pressed=true]').waitFor()
+    await checkSurface(menu, '.tray-menu')
+    assert.deepEqual(panelStyle, await toolStyle(menu.locator('.tray-menu')))
+    await menu.waitForTimeout(230)
+    await snap('tray-active-' + theme, menu)
+    await Promise.all([strip.waitForEvent('close'), button('音乐岛').click()])
+    assert.equal((await read()).island, false)
+  }
+  console.log('PASS dark and light tray and island panel colors, edges and switch dimensions')
   await open()
   await menu.locator('main:not(.closing) .tray-menu').waitFor()
   const switchX = () => menu.locator('.switch-indicator').evaluate((el) => el.getBoundingClientRect().x)
