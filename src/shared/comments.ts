@@ -4,6 +4,7 @@ import type { Entity, Track } from './model'
 export type CommentMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'quote' | 'mention' | 'topic'
 export type CommentRun = { text: string; marks?: CommentMark[]; link?: string; emoji?: string }
 export type CommentEntry = {
+  mine?: boolean
   id?: string
   author: string
   authorLabels?: string[]

@@ -7,6 +7,7 @@ import { lxFields, LxSourceSettings } from './LxSourceSettings'
 import { SettingExplanation } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
 import './sources.css'
+import { SourceAccounts } from './SourceAccounts'
 
 type SourceControls = {
   s: State
@@ -22,6 +23,11 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
   const lx = lxFields(en)
   const searchTitle = cn('默认搜索来源', 'Default search source')
   return [
+    {
+      title: cn('音源账号', 'Music accounts'),
+      keywords: '登录 账号 授权 音源 收藏同步 每日推荐 私人 网易云 酷狗 QQ 汽水 咪咕 酷我 登录状态 sign in account sync likes',
+      body: <SourceAccounts en={en} />
+    },
     {
       title: cn('LX 音源', 'LX sources'),
       keywords:

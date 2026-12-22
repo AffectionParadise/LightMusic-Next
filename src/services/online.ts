@@ -15,6 +15,7 @@ import { seconds } from './catalogue/catalogue'
 import type { Link } from './sources/contract'
 import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './media/mediaInspection'
 import { sourceAdapter } from './sources/registry'
+import { listener } from './integrations/sourceAccount'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
 import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
@@ -509,8 +510,16 @@ export async function stream(
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
+  const viewer = listener(t.source)
+  if (viewer) {
+    signal = AbortSignal.any([signal, viewer.client.signal])
+    signal.throwIfAborted()
+    javaResolvers = false
+    if (adapter.account?.revalidate && !t.path)
+      t = await adapter.account.revalidate({ ...viewer.client, signal }, t, purpose)
+  }
   checkCatalogue(t, purpose)
-  const remember = reuse && purpose === 'play'
+  const remember = !viewer && reuse && purpose === 'play'
   const open = (link: Link, probe = signal) =>
     openMedia(t, range, probe, link, purpose === 'download', ifRange)
   const session =
@@ -565,7 +574,7 @@ export async function stream(
     }
   }
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
-  const cached = recent.get(t)?.get(quality)
+  const cached = viewer ? undefined : recent.get(t)?.get(quality)
   const embedded = t.source === 'HF' || t.source === 'GG'
   // Re-read the post before reusing a link. Its author may have changed
   // the embedded song since the start of playback.
@@ -598,7 +607,11 @@ export async function stream(
   if (!sourceAdapter(track.source)) throw new NotAvailable()
   const via = track === t ? undefined : track.source
   const report: JavaResolverReport = {}
+  const ensureSession = () => {
+    if (listener(t.source) !== viewer || (via && listener(via))) throw new NotAvailable()
+  }
   const native = async (probe: AbortSignal) => {
+    ensureSession()
     const link: Link = direct
       ? { url: direct, format: '' }
       : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
@@ -628,6 +641,7 @@ export async function stream(
           }
           throw error
         })
+    ensureSession()
     if (purpose === 'download' && embedded && via === 'KW' && !link.recording)
       await checkEmbeddedRecording(track, probe)
     if (t.source === 'GG' && via === 'KW' && link.recording) {
@@ -684,7 +698,7 @@ export async function stream(
         error instanceof Error &&
         !/^(?:schema|HTTP) (?:401|402|403|405|412|429|451)$/.test(error.message) &&
         ['offline', 'network', 'timeout', 'format'].includes(serviceError(error)))
-    if (retryable && !direct && !t.video && !t.path) {
+    if (!viewer && retryable && !direct && !t.video && !t.path) {
       const file: Pick<Link, 'fileChecksum'> = {}
       for await (const url of musicdlLinks(
         track,

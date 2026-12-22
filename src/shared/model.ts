@@ -789,6 +789,7 @@ export type DeveloperInfo = {
 }
 
 export type Bridge = {
+  sourceAccount: (request: import('./sourceAccounts').AccountRequest) => Promise<import('./sourceAccounts').AccountResult>
   neteaseInfo: (id: string) => Promise<import('./netease').NetEaseInfo>
   neteaseMatch: (id: string) => Promise<import('./netease').MatchStatus>
   cancelNetEase: (id: string) => void

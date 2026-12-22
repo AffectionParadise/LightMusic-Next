@@ -32,6 +32,7 @@ import {
 } from '../../../../core/favorites'
 import { shuffledIds } from '../../../../core/localMusic'
 import { sourceName, supports } from '../../../../shared/catalogue'
+import { AccountEntry } from '../settings/SourceAccounts'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
 import { DownloadAll } from '../tracks/DownloadAll'
@@ -446,6 +447,7 @@ export function FavoriteTools({
           </button>
         )}
         <div className="grow" />
+        {v.scope === 'song' && !selected.length && <AccountEntry en={en} />}
         <ActionSwitch selected={!!selected.length} className="favorite-options">
           {selected.length ? (
             <>

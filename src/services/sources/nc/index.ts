@@ -7,9 +7,11 @@ import { browse } from './browse'
 import { search, decode, enrich } from './search'
 import { lyrics } from './lyrics'
 import { link } from './playback'
+import { account } from './account'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   async songSections(track, signal) {
     const id = String(track.remote?.id || '')
     if (!/^[1-9]\d{0,22}$/.test(id) || track.remote?.programId) return []

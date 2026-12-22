@@ -28,6 +28,7 @@ import { net, protocol, session } from 'electron'
 import { displayPartition } from '../windows/displaySession'
 import type { Local, Prefs, LxPlayback } from '../../shared/model'
 import { biliDelivery, deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
+import { listener } from '../../services/integrations/sourceAccount'
 import catalog from '../../shared/catalog.json'
 type ScanOptions = {
   pause?: SharedArrayBuffer
@@ -86,6 +87,7 @@ export async function playbackStream(
       prefs.javaResolvers
     )
   })
+  if (listener(track.source)) return (await native(signal)).response
   let lx: LxPlayback | undefined
   const first = await lxStream(track, range, signal, level, prefs.mediaTimeout * 1000, (result) => {
     lx = result
@@ -298,7 +300,7 @@ export function setupProtocol(
         if (t.path) file = t.path
         else {
           const settings = prefs(id)
-          const key = audioCache?.key(t, settings) || ''
+          const key = listener(t.source) ? '' : audioCache?.key(t, settings) || ''
           const cached = key && (await audioCache?.hit(key, headers.get('range')))
           if (cached) {
             quality(id, t, cached.label, cached.via, undefined, u.searchParams.get('session'))
@@ -342,7 +344,7 @@ export function setupProtocol(
             (typeof level === 'number' && level < 999000) ||
             (streamTier(label) && !belowPreference(label, level))
           const writer =
-            cacheable && !lx?.used && prefs(id).diskCache && audioCache
+            key && !listener(t.source) && cacheable && !lx?.used && prefs(id).diskCache && audioCache
               ? await audioCache.begin(key, r, label, source === t.source ? undefined : source)
               : undefined
           const observer=writer || lx?.used || t.noDownload || t.restricted || t.video || settings.transition!=='automix'

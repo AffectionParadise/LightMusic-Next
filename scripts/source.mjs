@@ -200,6 +200,8 @@ const files = [
   'docs/parity/parity.md',
   'docs/architecture/sources.md',
   'docs/architecture/source-modules.md',
+  'docs/planning/source-account-integration.md',
+  'docs/reports/source-account-verification.md',
   'docs/reports/verification.md',
   ...[
     'bad-apple',

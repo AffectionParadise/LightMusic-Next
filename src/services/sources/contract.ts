@@ -33,6 +33,7 @@ export type PlaybackRequest = {
   confirmRecording?: (seconds: number, ...decisions: Record<string, unknown>[]) => void
 }
 export interface SourceAdapter {
+  account?: import('../integrations/sourceAccount').ProviderAccount
   clearCatalogue?(): void
   search(q: string, page: number, signal: AbortSignal, categoryId?: string): Promise<Local[]>
   // Match against one bounded response before applying UI pagination.

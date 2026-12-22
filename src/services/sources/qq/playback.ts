@@ -15,6 +15,8 @@ import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
 import { type MediaQuality } from '../../../shared/quality'
+import { listener } from '../../integrations/sourceAccount'
+import { explicitDownload } from '../../../shared/access'
 import { qqVideo, qqVkey, qqMediaId, qqFile } from '../../media/mediaRequests'
 
 async function tencent(
@@ -31,6 +33,7 @@ async function tencent(
     const data = await qqVideo(id, signal)
     const mv = obj(data[id])
     checkVideoAccess(mv, purpose)
+    if (purpose === 'download' && listener('QQ') && !explicitDownload(mv)) throw new NotAvailable('video-download')
     allowed(mv.vid == null || mv.vid === id)
     const max = quality >= 1440 ? 50 : quality >= 1080 ? 40 : quality >= 720 ? 30 : quality >= 480 ? 20 : 10
     const rows = mediaRows(mv.mp4)
@@ -78,6 +81,7 @@ async function tencent(
     const item = mediaItem(r.midurlinfo, id, 'songmid')
     allowed(item && !Number(item.errtype) && !Number(item.is_trial) && !Number(item.is_pay))
     checkAudioAccess(purpose, r, item)
+    if (purpose === 'download' && listener('QQ') && !explicitDownload(item)) throw new NotAvailable('audio-download')
     allowed(
       !hasTrialMarker(item.freeTrialInfo) &&
         !hasTrialMarker(item.trialInfo) &&

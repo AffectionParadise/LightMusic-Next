@@ -17,6 +17,7 @@ export async function ncEapi(
     | '/api/song/copyright/rcmd'
     | '/api/link/page/parent/relation/construct/info'
     | '/api/song/enhance/player/url/v1'
+    | '/api/song/enhance/download/url/v1'
     | `/api/user/getfolloweds/${string}`,
   payload: Record<string, unknown>,
   signal: AbortSignal,
@@ -65,6 +66,33 @@ function encrypt(data: string, key: string) {
 }
 export async function ncWeapi(
   path:
+    | 'v3/song/detail'
+    | 'w/nuser/account/get'
+    | 'v3/discovery/recommend/songs'
+    | 'v1/discovery/recommend/resource'
+    | 'v1/radio/get'
+    | 'song/like/get'
+    | 'radio/like'
+    | 'v6/playlist/detail'
+    | 'playlist/subscribe'
+    | 'playlist/unsubscribe'
+    | 'playlist/manipulate/tracks'
+    | 'play-record/newvideo/list'
+    | 'comment/user/comment/history'
+    | 'v1/cloud/get/byids'
+    | `${'album' | 'artist' | 'mv' | 'djradio'}/${'sub' | 'unsub'}`
+    | 'album/sublist'
+    | 'artist/sublist'
+    | 'cloudvideo/allvideo/sublist'
+    | 'djradio/get/subed'
+    | 'v1/cloud/get'
+    | 'play-record/song/list'
+    | 'single/mybought/song/list'
+    | 'resource/comments/add'
+    | 'resource/comments/delete'
+    | 'v1/resource/comments/reply'
+    | 'v1/comment/like'
+    | 'v1/comment/unlike'
     | 'mlog/video/convert/id'
     | 'song/enhance/play/mv/url'
     | 'cloudvideo/playurl'
@@ -87,8 +115,11 @@ export async function ncWeapi(
     | 'v1/discovery/simiSong'
     | 'discovery/simiPlaylist',
   payload: Record<string, string | number | boolean>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  client?: import('./sourceAccount').AccountClient
 ) {
+  const csrf = client && await client.csrf()
+  if (csrf) payload = { ...payload, csrf_token: csrf }
   const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   const key = Array.from({ length: 16 }, () => alphabet[randomInt(alphabet.length)]).join('')
   const params = encrypt(encrypt(JSON.stringify(payload), '0CoJUm6Qyw8W8jud'), key)
@@ -100,7 +131,8 @@ export async function ncWeapi(
     },
     reversed
   ).toString('hex')
-  const r = await fetch('https://music.163.com/weapi/' + path, {
+  const url = 'https://music.163.com/weapi/' + path + (csrf ? '?csrf_token=' + encodeURIComponent(csrf) : '')
+  const r = await (client?.fetch ?? fetch)(url, {
     method: 'POST',
     body: new URLSearchParams({ params, encSecKey }),
     headers: { Referer: 'https://music.163.com/' },
@@ -112,7 +144,7 @@ export async function ncWeapi(
     [301, 401, 403, 405, 412, -352].includes(Number(data.code)) ||
     (path === 'v1/play/record' && [-1, -2].includes(Number(data.code)))
   )
-    throw Error('restricted')
+    throw Error(client && [301, 401].includes(Number(data.code)) ? 'expired' : 'restricted')
   if (Number(data.code) === 429) throw Error('HTTP 429')
   if (data.code != null && Number(data.code) !== 200) throw Error('schema ' + data.code)
   return data

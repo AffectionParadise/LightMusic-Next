@@ -146,6 +146,9 @@ import { canComment, commentSource, commentTerm, type CommentEntry } from '../sh
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { installedSources, sourceManifest } from '../shared/sources'
+import { SourceAccounts } from './integrations/sourceAccounts'
+import { listener } from '../services/integrations/sourceAccount'
+import { platformWindow } from './integrations/platformWindow'
 import { sourceAdapter } from '../services/sources/registry'
 import { entityPage } from '../services/catalogue/otherCatalogue'
 import { detailPlays } from '../shared/playCount'
@@ -431,7 +434,8 @@ function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
       commentAuthors.set(key, user)
     }
     const avatar = profileAvatar(row.avatar, row.avatarOriginal)
-    return { ...row, avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
+    const mine = !!row.userId && listener(source)?.user.id === row.userId
+    return { ...row, ...(mine ? { mine } : {}), avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
   })
 }
 function recentSummary(key: string) {
@@ -3729,6 +3733,24 @@ function connect() {
     if (!trusted(e, true)) throw Error('Invalid sender')
     return ddc(request)
   })
+  const sourceAccounts = new SourceAccounts({
+    installed: source => !!sourceManifest(source),
+    provider: source => sourceAdapter(source)?.account,
+    open: (source, cancel) => platformWindow(source, windows.get('main')!, cancel),
+    local: source => (s.lists.find(l => l.id === 'liked')?.ids ?? [])
+      .map(id => lib.data[id]).filter(t => t?.source === source),
+    async accept(songs, play) {
+      putSongs(songs)
+      const ids = songs.map(t => t.id)
+      if (play) await command({ type: 'play', ids })
+      else await command({ type: 'like', ids, value: true })
+    }
+  })
+  app.once('before-quit', () => sourceAccounts.dispose())
+  ipcMain.handle('source-account', (event, action: unknown) => {
+    if (!trusted(event, true)) throw Error('Invalid sender')
+    return sourceAccounts.handle(action)
+  })
   ipcMain.handle('integration', (event, action: unknown) => {
     if (!trusted(event, true)) throw Error('Invalid sender')
     return connections.run(action)
@@ -4082,7 +4104,9 @@ function connect() {
       const index = z.number().int().min(1).max(500).parse(page)
       const data =
         kind === 'comments'
-          ? await commentPage(source, query, index)
+          ? retry === true
+            ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)
+            : await commentPage(source, query, index)
           : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
       if (countOnly) return { items: [], songs: [], total: data.total }
       return data.threads ? { ...data, threads: prepareAvatars(data.threads, data.commentSource || source) } : data

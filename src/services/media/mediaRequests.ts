@@ -1,4 +1,5 @@
-import { body, field, json, obj, rowsOf } from './remote'
+import { body, field, json, obj, rowsOf, responseBytes } from './remote'
+import { listener } from '../integrations/sourceAccount'
 import { qqKey, qqNumber, verifyTrack, RecordingMismatch } from '../catalogue/qqTracks'
 import { kgCatalogue } from '../catalogue/kgCatalogue'
 import type { MediaQuality } from '../../shared/quality'
@@ -49,7 +50,14 @@ export async function kgTracker(
 }
 
 async function qqMedia(payload: Record<string, unknown>, signal: AbortSignal, key = 'req') {
-  const r = obj(json(await body('https://u.y.qq.com/cgi-bin/musicu.fcg', signal, payload)))
+  const viewer = listener('QQ')
+  const url = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
+  const r = obj(json(viewer
+    ? (await responseBytes(await viewer.client.fetch(url, {
+        signal, method:'POST',headers:{'Content-Type':'application/json',Referer:'https://y.qq.com/'},
+        body: JSON.stringify({ ...payload, comm: { ...obj(payload.comm), uin:viewer.user.id } })
+      }))).toString('utf8')
+    : await body(url, signal, payload)))
   const part = obj(r[key])
   if (Number(r.code) || Number(part.code)) throw Error('schema ' + (r.code || part.code))
   return obj(part.data)
@@ -105,8 +113,8 @@ export async function qqVkey(id: string, name: string, signal: AbortSignal) {
     guid: '0',
     songmid: [id],
     songtype: [0],
-    uin: '0',
-    loginflag: 0,
+    uin: listener('QQ')?.user.id ?? '0',
+    loginflag: listener('QQ') ? 1 : 0,
     platform: '20'
   }
   return qqMedia(

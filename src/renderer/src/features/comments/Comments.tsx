@@ -1,4 +1,5 @@
 import { Choice } from '../../ui/Popups'
+import { useCommentActions } from './CommentActions'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
@@ -150,6 +151,7 @@ function CommentAvatar({
 }
 
 type RowProps = {
+  actions?: ReturnType<typeof useCommentActions>['actions']
   item: CommentEntry
   en: boolean
   dates: Dates
@@ -215,7 +217,7 @@ function useReplies(item: CommentEntry, source: string) {
   return { opened, change, floor, load }
 }
 
-const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }: RowProps) {
+const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, actions }: RowProps) {
   const menu = useItemMenu()
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
@@ -291,6 +293,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
           )}
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
+        {actions?.(item)}
         {replies && (
           <details className="comment-thread" onToggle={(e) => change(e.currentTarget.open)}>
             <summary className="reply-toggle">
@@ -371,6 +374,11 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
     [failed, fail] = useState(false)
   const source = commentSource(track),
     term = commentTerm(track, hot)
+  const { login, editor, actions } = useCommentActions(
+    source === 'NC' && (!data?.commentSource || data.commentSource === source) && commentKind(track) === 'song'
+      ? /^(?:new|hot)\.song\.([1-9]\d{0,22})$/.exec(term)?.[1] : undefined,
+    en, () => refresh(n => n + 1)
+  )
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)
   const epoch = useRef(0)
@@ -421,7 +429,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
     fail(false)
     set(undefined)
     void api
-      .discover('comments', term, 1, source)
+      .discover('comments', term, 1, source, retry > 0)
       .then((r) => {
         if (active) set(r)
       })
@@ -484,6 +492,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           <strong>{cn('评论', 'Comments')}</strong>
           {typeof data?.total === 'number' && <span>{data.total.toLocaleString(en ? 'en' : 'zh-CN')}</span>}
           <div className="grow" />
+          {login}
           {canSortComments(source, commentKind(track)) && (
             <Segments
               label={cn('评论排序', 'Sort comments')}
@@ -497,6 +506,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             />
           )}
         </div>
+        {editor}
         <div className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
           {!!data?.topics?.length && (
             <details className="comment-thread">
@@ -522,6 +532,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               .map((r, i) => (
                 <CommentRow
                   key={i}
+                  actions={actions}
                   source={data.commentSource || source}
                   onAuthor={onAuthor}
                   item={r}

@@ -1,0 +1,393 @@
+import {
+  identity,
+  type AccountClient,
+  type ProviderAccount,
+  type Subscription,
+  type FeedResult
+} from '../../integrations/sourceAccount'
+import { ncWeapi } from '../../integrations/neteaseApi'
+import { obj, rowsOf } from '../../media/remote'
+import { decode, playlistTracks } from './search'
+import { NotAvailable } from '../../media/mediaPolicy'
+import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
+
+const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
+function call(
+  client: AccountClient,
+  path: Parameters<typeof ncWeapi>[0],
+  params: Parameters<typeof ncWeapi>[1] = {}
+) {
+  return ncWeapi(path, params, client.signal, client)
+}
+const size = 30
+async function likes(client: AccountClient, user: { id: string }) {
+  const { ids } = await call(client, 'song/like/get', { uid: user.id })
+  if (!Array.isArray(ids) || !ids.every(valid) || ids.length > 50000) throw Error('invalid')
+  return [...new Set(ids.map(String))]
+}
+async function resolve(client: AccountClient, ids: string[]) {
+  if (ids.length > size || !ids.every(valid)) throw Error('invalid')
+  if (!ids.length) return []
+  const data = await call(client, 'v3/song/detail', { c: JSON.stringify(ids.map((id) => ({ id }))) })
+  if (!Array.isArray(data.songs)) throw Error('invalid')
+  const byId = new Map(rowsOf(data.songs).map((row) => [String(row.id), row]))
+  return decode({ result: { songs: ids.filter((id) => byId.has(id)).map((id) => byId.get(id)) } })
+}
+function songs(raw: unknown): FeedResult {
+  if (!Array.isArray(raw)) throw Error('invalid')
+  const items = decode({ result: { songs: raw } }).map((song) => ({ song }))
+  return { items, more: false, missing: raw.length - items.length }
+}
+function cards(
+  raw: unknown,
+  data: Record<string, unknown>,
+  offset: number,
+  playlist = false,
+  kind?: Subscription['kind']
+): FeedResult {
+  if (!Array.isArray(raw)) throw Error('invalid')
+  const items = rowsOf(raw).flatMap((row) => {
+    const title = String(row.name || row.title || row.videoName || '').trim()
+    if (!title) return []
+    const id = kind === 'videos' ? (row.vid ?? row.mvId ?? row.id) : row.id
+    const target =
+      kind &&
+      valid(id) &&
+      (kind !== 'videos' || row.type === 0 || (row.mvId != null && String(row.mvId) === String(id)))
+        ? { kind, id: String(id) }
+        : undefined
+    return [
+      {
+        title,
+        subtitle: String(obj(row.creator).nickname || obj(row.artist).name || row.artistName || ''),
+        target,
+        subscription: target
+          ? true
+          : playlist && typeof row.subscribed === 'boolean' && row.specialType !== 5
+            ? row.subscribed
+            : undefined,
+        playlist: playlist && valid(row.id) ? String(row.id) : undefined
+      }
+    ]
+  })
+  return {
+    items,
+    more:
+      !!raw.length &&
+      (data.more === true || data.hasMore === true || Number(data.count) > offset + raw.length),
+    missing: raw.length - items.length
+  }
+}
+const savedPaths = {
+  albums: 'album/sublist',
+  artists: 'artist/sublist',
+  videos: 'cloudvideo/allvideo/sublist',
+  radios: 'djradio/get/subed'
+} as const
+async function saved(client: AccountClient, kind: Subscription['kind'], offset: number) {
+  const data = await call(client, savedPaths[kind], { offset, limit: size, total: true })
+  return cards(kind === 'radios' ? data.djRadios : data.data, data, offset, false, kind)
+}
+async function hasSaved(client: AccountClient, target: Subscription) {
+  for (let page = 0; page < 10; page++) {
+    const result = await saved(client, target.kind, page * size)
+    if (result.items.some((item) => 'target' in item && item.target?.id === target.id)) return true
+    if (result.missing) throw Error('uncertain')
+    if (!result.more) return false
+  }
+  throw Error('limit')
+}
+const historyCursors = new WeakMap<AbortSignal, Map<number, number>>()
+export const account: ProviderAccount = {
+  feeds: [
+    'daily',
+    'fm',
+    'likes',
+    'playlists',
+    'recommended',
+    'albums',
+    'artists',
+    'videos',
+    'radios',
+    'recent',
+    'recentVideos',
+    'myComments',
+    'cloud',
+    'purchases'
+  ],
+  async self(client) {
+    const data = await call(client, 'w/nuser/account/get')
+    const profile = obj(data.profile)
+    if (String(obj(data.account).id) !== String(profile.userId)) return
+    return identity(profile.userId, profile.nickname)
+  },
+  likes,
+  resolve,
+  async revalidate(client, song, purpose) {
+    if (song.video || !song.remote || song.remote.programId) return song
+    const id = String(song.remote.id)
+    if (!valid(id)) throw new NotAvailable()
+    const login = restrictionHint(song) === 'login'
+    if (!login && purpose === 'play') return song
+    const data = await call(client, 'v3/song/detail', { c: JSON.stringify([{ id }]) })
+    const privilege = rowsOf(data.privileges).find((row) => String(row.id) === id)
+    if (
+      !privilege ||
+      Number(privilege.st) !== 0 ||
+      hasPlaybackBlock(privilege) ||
+      !(Number(privilege.pl) > 0)
+    )
+      throw new NotAvailable()
+    if (purpose === 'download' && !(Number(privilege.dl) > 0)) throw new NotAvailable('audio-download')
+    if (!login) return song
+    // Only the old, explicit sign-in hint may be superseded. Trial, DRM and download flags remain binding.
+    return {
+      ...song,
+      restricted: false,
+      remote: { ...song.remote, needLogin: false, loginRequired: false }
+    }
+  },
+  async feed(client, user, feed, page, list) {
+    const offset = (page - 1) * size,
+      paging = { limit: size, offset }
+    switch (feed) {
+      case 'daily':
+        return songs(obj((await call(client, 'v3/discovery/recommend/songs')).data).dailySongs)
+      case 'fm':
+        return songs((await call(client, 'v1/radio/get')).data)
+      case 'recommended':
+        return cards((await call(client, 'v1/discovery/recommend/resource')).recommend, {}, 0, true)
+      case 'likes': {
+        const ids = await likes(client, user),
+          chunk = ids.slice(offset, offset + size)
+        const items = (await resolve(client, chunk)).map((song) => ({ song }))
+        return { items, more: offset + size < ids.length, missing: chunk.length - items.length }
+      }
+      case 'playlists': {
+        const data = await call(client, 'user/playlist', { uid: user.id, ...paging, includeVideo: true })
+        const result = cards(data.playlist, data, offset, true)
+        const owned = new Map(
+          rowsOf(data.playlist)
+            .filter((r) => String(r.userId ?? obj(r.creator).userId) === user.id)
+            .map((r) => [String(r.id), r.specialType === 0])
+        )
+        for (const item of result.items)
+          if ('playlist' in item && item.playlist && owned.has(item.playlist)) {
+            delete item.subscription
+            item.editable = owned.get(item.playlist)
+          }
+        return result
+      }
+      case 'playlist': {
+        if (!list || !valid(list)) throw Error('invalid')
+        const data = await call(client, 'v6/playlist/detail', { id: list, n: offset + size, s: 0 })
+        const result = await playlistTracks(obj(data.playlist), list, offset, client.signal)
+        return {
+          items: result.songs.map((song) => ({ song })),
+          more: result.more,
+          missing: result.ncGap?.positions.length
+        }
+      }
+      case 'radios':
+      case 'albums':
+      case 'artists':
+      case 'videos':
+        return saved(client, feed, offset)
+      case 'recentVideos': {
+        const data = obj((await call(client, 'play-record/newvideo/list', { limit: 100 })).data)
+        if (!Array.isArray(data.list)) throw Error('invalid')
+        return cards(
+          rowsOf(data.list).map((row) => row.data),
+          {},
+          0
+        )
+      }
+      case 'myComments': {
+        const pages = page === 1 ? new Map<number, number>() : historyCursors.get(client.signal)
+        if (!pages || (page > 1 && !pages.has(page))) throw Error('changed')
+        const time = pages.get(page) ?? 0
+        const result = await call(client, 'comment/user/comment/history', {
+          user_id: user.id,
+          limit: size,
+          time,
+          compose_reminder: 'true',
+          compose_hot_comment: 'true'
+        })
+        const data = obj(result.data)
+        const raw = data.comments ?? data.list ?? result.comments
+        if (!Array.isArray(raw)) throw Error('unavailable')
+        const rows = rowsOf(raw).map((row) => obj(row.comment ?? row))
+        const items = rows.flatMap((row) =>
+          String(obj(row.user).userId ?? row.userId) === user.id && typeof row.content === 'string'
+            ? [{ title: row.content }]
+            : []
+        )
+        const next = Number(data.time ?? data.cursor ?? rows.at(-1)?.time)
+        const more = !!(
+          rows.length &&
+          (data.hasMore === true || data.more === true) &&
+          Number.isSafeInteger(next) &&
+          next > 0 &&
+          (!time || next < time)
+        )
+        if (more) pages.set(page + 1, next)
+        historyCursors.set(client.signal, pages)
+        return { items, missing: raw.length - items.length, more }
+      }
+      case 'recent': {
+        const list = obj((await call(client, 'play-record/song/list', { limit: 100 })).data).list
+        if (!Array.isArray(list)) throw Error('invalid')
+        return songs(rowsOf(list).map((row) => row.data))
+      }
+      case 'cloud': {
+        const data = await call(client, 'v1/cloud/get', paging)
+        if (!Array.isArray(data.data)) throw Error('invalid')
+        const rows = rowsOf(data.data)
+        const ids = rows
+          .filter((r) => valid(r.songId) && (!r.songName || !r.artist))
+          .map((r) => String(r.songId))
+          .slice(0, size)
+        const extra = new Map<string, Record<string, unknown>>()
+        if (ids.length) {
+          const detail = await call(client, 'v1/cloud/get/byids', { songIds: ids.join(',') })
+          for (const row of rowsOf(detail.data))
+            if (ids.includes(String(row.songId))) extra.set(String(row.songId), row)
+        }
+        return cards(
+          rows.map((row) => {
+            const info = extra.get(String(row.songId))
+            return {
+              name: row.songName || info?.songName || row.fileName,
+              artistName: row.artist || info?.artist
+            }
+          }),
+          data,
+          offset
+        )
+      }
+      case 'purchases': {
+        const data = await call(client, 'single/mybought/song/list', paging)
+        const rows =
+          data.list ??
+          data.songs ??
+          data.songList ??
+          obj(data.data).list ??
+          obj(data.data).songs ??
+          data.data
+        if (!Array.isArray(rows) && data.code === 200 && (data.count === 0 || data.total === 0))
+          return { items: [], more: false }
+        if (!Array.isArray(rows)) throw Error('unavailable')
+        return {
+          ...songs(rowsOf(rows).map((row) => row.song ?? row.songInfo ?? row)),
+          more: data.more === true
+        }
+      }
+      default:
+        throw Error('unsupported')
+    }
+  },
+  async member(client, user, list, song, value) {
+    if (!valid(list) || !valid(song)) throw Error('unsupported')
+    const contains = async () => {
+      const row = obj((await call(client, 'v6/playlist/detail', { id: list, n: 1, s: 0 })).playlist)
+      if (
+        String(row.id) !== list ||
+        String(row.userId ?? obj(row.creator).userId) !== user.id ||
+        row.specialType !== 0
+      )
+        throw Error('unsupported')
+      const ids = rowsOf(row.trackIds).map((r) => String(r.id))
+      if (
+        !Array.isArray(row.trackIds) ||
+        row.trackCount !== ids.length ||
+        new Set(ids).size !== ids.length ||
+        !ids.every(valid)
+      )
+        throw Error('changed')
+      return ids.includes(song)
+    }
+    if ((await contains()) === value) return
+    const response = await call(client, 'playlist/manipulate/tracks', {
+      op: value ? 'add' : 'del',
+      pid: list,
+      trackIds: JSON.stringify([song]),
+      imme: 'true'
+    })
+    if (response.code !== 200 || (await contains()) !== value) throw Error('uncertain')
+  },
+  async subscribe(client, user, id, value) {
+    if (typeof id !== 'string') {
+      if (!valid(id.id)) throw Error('unsupported')
+      if ((await hasSaved(client, id)) === value) return
+      const base = { albums: 'album', artists: 'artist', videos: 'mv', radios: 'djradio' } as const
+      const key = id.id
+      const response = await call(
+        client,
+        `${base[id.kind]}/${value ? 'sub' : 'unsub'}`,
+        id.kind === 'artists'
+          ? { artistId: key, artistIds: '[' + key + ']' }
+          : id.kind === 'videos'
+            ? { mvId: key, mvIds: JSON.stringify([key]) }
+            : { id: key }
+      )
+      if (response.code !== 200 || (await hasSaved(client, id)) !== value) throw Error('uncertain')
+      return
+    }
+    if (!valid(id)) throw Error('unsupported')
+    const read = async () => {
+      const item = obj((await call(client, 'v6/playlist/detail', { id, n: 1, s: 0 })).playlist)
+      const owner = item.userId ?? obj(item.creator).userId
+      if (
+        String(item.id) !== id ||
+        !valid(owner) ||
+        String(owner) === user.id ||
+        typeof item.subscribed !== 'boolean'
+      )
+        throw Error('unsupported')
+      return item.subscribed
+    }
+    if ((await read()) === value) return
+    const r = await call(client, value ? 'playlist/subscribe' : 'playlist/unsubscribe', { id })
+    if (r.code !== 200 || (await read()) !== value) throw Error('uncertain')
+  },
+  async like(client, id, value) {
+    if (!valid(id)) throw Error('invalid')
+    const result = await call(client, 'radio/like', {
+      alg: 'itembased',
+      trackId: id,
+      like: value,
+      time: '3'
+    })
+    if (result.code !== 200) throw Error('uncertain')
+  },
+  async comment(client, user, request) {
+    const { action, song, content, comment } = request
+    if (!valid(song) || (action !== 'post' && !valid(comment))) throw Error('invalid')
+    const threadId = 'R_SO_4_' + song
+    // Ownership is checked against the actual thread, never a renderer-supplied author.
+    if (action === 'delete') {
+      const data = await call(client, 'resource/comment/floor/get', {
+        parentCommentId: String(comment),
+        threadId,
+        limit: 1,
+        time: -1
+      })
+      const owner = obj(obj(data.data).ownerComment)
+      if (String(owner.commentId) !== comment || String(obj(owner.user).userId) !== user.id)
+        throw Error('unsupported')
+    }
+    const paths = {
+      post: 'resource/comments/add',
+      reply: 'v1/resource/comments/reply',
+      delete: 'resource/comments/delete',
+      like: 'v1/comment/like',
+      unlike: 'v1/comment/unlike'
+    } as const
+    const result = await call(client, paths[action], {
+      threadId,
+      ...(comment ? { commentId: comment } : {}),
+      ...(content ? { content, resourceType: 0 } : {})
+    })
+    if (result.code !== 200) throw Error('uncertain')
+  }
+}

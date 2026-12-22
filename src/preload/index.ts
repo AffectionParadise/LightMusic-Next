@@ -143,6 +143,7 @@ const bridge: Bridge = {
   exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),
   deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),
   ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
+  sourceAccount: (request) => ipcRenderer.invoke('source-account', request),
   integration: (action) => ipcRenderer.invoke('integration', action),
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),

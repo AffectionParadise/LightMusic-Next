@@ -1,0 +1,64 @@
+.source-accounts,
+.source-account,
+.account-preview,
+.account-name {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.source-account {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.source-accounts small,
+.account-name small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.source-accounts .account-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-line .account-name {
+  flex: 1 1 128px;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.account-items {
+  max-height: min(340px, 45vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 8px;
+}
+.account-items > .account-line {
+  padding: 8px 2px;
+  border-top: 1px solid var(--line);
+}
+.account-preview p {
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.account-dialog {
+  width: min(700px, 93vw);
+  max-height: 85vh;
+}
+.account-dialog > .body {
+  overflow: auto;
+}
+.account-line .pill {
+  white-space: normal;
+}
+.account-qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.account-qr img {
+  box-sizing: content-box;
+  background: white;
+  padding: 12px;
+  max-width: 80%;
+  height: auto;
+}

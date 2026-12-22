@@ -1,0 +1,441 @@
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { z } from 'zod'
+import {
+  accountSources,
+  personalFeeds,
+  type AccountSource,
+  type SourceAccount,
+  type AccountRequest,
+  type AccountResult,
+  type SyncPreview
+} from '../../shared/sourceAccounts'
+import type { AccountItem, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
+import { publishListener } from '../../services/integrations/sourceAccount'
+import type { Local } from '../../shared/model'
+import type { PlatformWindow } from './platformWindow'
+
+const base = { source: z.enum(accountSources), revision: z.number().int().nonnegative() }
+const id = z.string().regex(/^[1-9]\d{0,22}$/)
+export const accountSchema = z
+  .discriminatedUnion('op', [
+    z.strictObject({ op: z.literal('status') }),
+    z.strictObject({ ...base, op: z.enum(['login', 'check', 'disconnect', 'preview', 'website']) }),
+    z.strictObject({
+      ...base,
+      op: z.literal('feed'),
+      feed: z.enum(personalFeeds),
+      page: z.number().int().min(1).max(1700),
+      list: z.uuid().optional()
+    }),
+    z.strictObject({ ...base, op: z.literal('play'), key: z.uuid() }),
+    z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
+    z.strictObject({ ...base, op: z.literal('trackLike'), song: id, value: z.boolean().optional() }),
+    z.strictObject({ ...base, op: z.literal('subscribe'), key: z.uuid(), value: z.boolean() }),
+    z.strictObject({ ...base, op: z.literal('member'), key: z.uuid(), list: z.uuid(), value: z.boolean() }),
+    z.strictObject({
+      ...base,
+      op: z.literal('sync'),
+      preview: z.uuid(),
+      direction: z.enum(['pull', 'push'])
+    }),
+    z.strictObject({
+      ...base,
+      op: z.literal('comment'),
+      action: z.enum(['post', 'reply', 'delete', 'like', 'unlike']),
+      song: id,
+      comment: id.optional(),
+      content: z.string().trim().min(1).max(140).optional()
+    })
+  ])
+  .refine(
+    (q) =>
+      q.op !== 'comment' ||
+      (!!q.comment === (q.action !== 'post') &&
+        !!q.content === (q.action === 'post' || q.action === 'reply'))
+  )
+
+type Preview = {
+  key: string
+  local: string[]
+  remote: string[]
+  pull: Local[]
+  push: string[]
+  until: number
+}
+type Entry = {
+  window: PlatformWindow
+  user?: Self
+  checked?: number
+  expires?: NodeJS.Timeout
+  items: Map<string, AccountItem>
+  preview?: Preview
+  working?: boolean
+  poll?: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'>
+}
+type Options = {
+  provider: (source: AccountSource) => ProviderAccount | undefined
+  installed: (source: AccountSource) => boolean
+  open: (source: AccountSource, onCancel: () => void) => PlatformWindow
+  local: (source: AccountSource) => Local[]
+  accept: (songs: Local[], play: boolean) => Promise<void>
+}
+const nativeId = (t: Local) => String(t.remote?.id || '')
+const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
+export class SourceAccounts {
+  private sessions = new Map<AccountSource, Entry>()
+  private sites = new Map<AccountSource, PlatformWindow>()
+  private revisions = new Map<AccountSource, number>()
+  private expired = new Set<AccountSource>()
+  constructor(private readonly options: Options) {}
+  private revision(s: AccountSource) {
+    return this.revisions.get(s) ?? 0
+  }
+  private views(): SourceAccount[] {
+    return accountSources.filter(this.options.installed).map((source) => {
+      const entry = this.sessions.get(source),
+        api = this.options.provider(source)
+      return {
+        source,
+        revision: this.revision(source),
+        phase: !api
+          ? 'public'
+          : entry?.user
+            ? 'active'
+            : entry
+              ? 'pending'
+              : this.expired.has(source)
+                ? 'expired'
+                : 'guest',
+        name: entry?.user?.name,
+        checked: entry?.checked,
+        feeds: api?.feeds ?? [],
+        likes: !!api?.like,
+        sync: !!(api?.likes && api.resolve && api.like),
+        comments: !!api?.comment,
+        editPlaylists: !!api?.member
+      }
+    })
+  }
+  private close(source: AccountSource, expired = false) {
+    const entry = this.sessions.get(source)
+    this.sessions.delete(source)
+    this.revisions.set(source, this.revision(source) + 1)
+    if (expired) this.expired.add(source)
+    else this.expired.delete(source)
+    if (entry) {
+      clearTimeout(entry.expires)
+      entry.window.dispose()
+      entry.items.clear()
+      entry.preview = undefined
+    }
+  }
+  dispose() {
+    for (const source of this.sessions.keys()) this.close(source)
+    for (const win of this.sites.values()) win.dispose()
+    this.sites.clear()
+  }
+  private async run(
+    q: Exclude<AccountRequest, { op: 'status' }>
+  ): Promise<Omit<AccountResult, 'accounts'>> {
+    const { source } = q
+    const api = this.options.provider(source)
+    if (!this.options.installed(source)) throw Error('unsupported')
+    if (this.revision(source) !== q.revision) throw Error('changed')
+    if (q.op === 'website' && !api && ['KG', 'KW', 'MG'].includes(source)) {
+      // These providers have no verified identity API. Their website session never enters the native adapters.
+      const previous = this.sites.get(source)
+      if (previous) {
+        previous.focus?.()
+        return {}
+      }
+      const win = this.options.open(source, () => {
+        this.sites.delete(source)
+        win.dispose()
+      })
+      this.sites.set(source, win)
+      return {}
+    }
+    if (!api || q.op === 'website') throw Error('unsupported')
+    const entry = this.sessions.get(source)
+    if (q.op === 'disconnect') {
+      this.close(source)
+      return {}
+    }
+    if (q.op === 'login') {
+      if (entry) throw Error('busy')
+      const window = this.options.open(source, () => {
+        if (this.sessions.get(source)?.window === window) this.close(source)
+      })
+      this.revisions.set(source, q.revision + 1)
+      this.expired.delete(source)
+      const expires = setTimeout(() => {
+        if (this.sessions.get(source)?.window === window) this.close(source, true)
+      }, 300000)
+      const pending: Entry = { window, expires, items: new Map() }
+      this.sessions.set(source, pending)
+      if (api.challenge) {
+        pending.working = true
+        try {
+          const { image, check } = await api.challenge(window.client)
+          if (this.sessions.get(source) !== pending) throw Error('changed')
+          pending.poll = check
+          return { qr: image }
+        } catch (e) {
+          if (this.sessions.get(source) === pending) this.close(source)
+          throw e
+        } finally {
+          pending.working = false
+        }
+      }
+      return {}
+    }
+    if (!entry) throw Error('expired')
+    if (entry.working) throw Error('busy')
+    const { client } = entry.window
+    const validate = () => {
+      if (this.sessions.get(source) !== entry || client.signal.aborted) throw Error('changed')
+    }
+    entry.working = true
+    let submitted = false
+    try {
+      // Authenticate against the provider's own current-user endpoint before any private operation.
+      if (entry.poll) {
+        const status = await entry.poll()
+        validate()
+        if (status === 'expired') {
+          this.close(source, true)
+          return { error: 'expired' }
+        }
+        if (status !== 'confirmed') return { scanned: status === 'scanned', error: 'pending' }
+        entry.poll = undefined
+      }
+      const user = await api.self(client)
+      validate()
+      if (!user && !entry.user) return { error: 'pending' }
+      if (!user || (entry.user && user.id !== entry.user.id)) throw Error('expired')
+      if (!entry.user) {
+        if (q.op !== 'check') throw Error('changed')
+        clearTimeout(entry.expires)
+        entry.window.finish()
+        this.revisions.set(source, q.revision + 1)
+        publishListener(source, { client, user })
+      }
+      entry.user = user
+      entry.checked = Date.now()
+      if (q.op === 'check') return {}
+      if (q.op === 'feed') {
+        const selected = q.list && entry.items.get(q.list)
+        const list = selected && 'playlist' in selected ? selected.playlist : undefined
+        if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed))
+          throw Error('unsupported')
+        const data = await api.feed(client, user, q.feed, q.page, list)
+        validate()
+        if (data.items.length > 500) throw Error('limit')
+        if (entry.items.size > 1500) entry.items = new Map(q.list && selected ? [[q.list, selected]] : [])
+        const items = data.items.map((item) => {
+          const key = randomUUID()
+          entry.items.set(key, item)
+          return {
+            key,
+            kind:
+              'song' in item
+                ? ('song' as const)
+                : item.playlist
+                  ? ('playlist' as const)
+                  : ('info' as const),
+            subscription: api.subscribe && 'subscription' in item ? item.subscription : undefined,
+            editable: api.member && 'editable' in item ? item.editable : undefined,
+            title: ('song' in item ? item.song.title : item.title).slice(0, 240),
+            subtitle: ('song' in item ? item.song.artist : item.subtitle)?.slice(0, 180)
+          }
+        })
+        return { page: { items, more: data.more, missing: data.missing } }
+      }
+      if (q.op === 'member') {
+        const list = entry.items.get(q.list)
+        const track = entry.items.get(q.key)
+        if (
+          !api.member ||
+          !list ||
+          !('playlist' in list) ||
+          !list.editable ||
+          !list.playlist ||
+          !track ||
+          !('song' in track) ||
+          track.song.source !== source ||
+          track.song.video ||
+          track.song.remote?.programId
+        )
+          throw Error('changed')
+        submitted = true
+        await api.member(client, user, list.playlist, nativeId(track.song), q.value)
+        validate()
+        return {}
+      }
+      if (q.op === 'subscribe') {
+        const item = entry.items.get(q.key)
+        if (!api.subscribe || !item || 'song' in item || item.subscription !== !q.value)
+          throw Error('changed')
+        const target = item.playlist ?? item.target
+        if (!target) throw Error('changed')
+        submitted = true
+        await api.subscribe(client, user, target, q.value)
+        validate()
+        item.subscription = q.value
+        return {}
+      }
+      const writeLike = async (id: string, value: boolean) => {
+        if (!api.like) throw Error('unsupported')
+        entry.preview = undefined
+        submitted = true
+        await api.like(client, id, value)
+        validate()
+        if (!api.likes) {
+          submitted = false
+          return
+        }
+        // A successful write can precede visibility in the likes list. Only retry the read.
+        for (const ms of [0, 800, 2000]) {
+          validate()
+          if (ms) await delay(ms, undefined, { signal: client.signal })
+          validate()
+          const actual = (await api.likes(client, user)).includes(id)
+          validate()
+          if (actual === value) {
+            submitted = false
+            return
+          }
+        }
+        throw Error('uncertain')
+      }
+      if (q.op === 'trackLike') {
+        if (!api.likes || !api.like) throw Error('unsupported')
+        const liked = (await api.likes(client, user)).includes(q.song)
+        validate()
+        if (q.value === undefined || q.value === liked) return { liked }
+        await writeLike(q.song, q.value)
+        return { liked: q.value }
+      }
+      if (q.op === 'comment') {
+        if (!api.comment) throw Error('unsupported')
+        submitted = true
+        await api.comment(client, user, q)
+        validate()
+        return {}
+      }
+      if (q.op === 'like' || q.op === 'play') {
+        const item = entry.items.get(q.key)
+        if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
+        if (q.op === 'play') await this.options.accept([item.song], true)
+        else {
+          const id = nativeId(item.song)
+          const liked = api.likes && (await api.likes(client, user)).includes(id)
+          validate()
+          if (liked !== q.value) await writeLike(id, q.value)
+        }
+        validate()
+        return {}
+      }
+      if (!api.likes || !api.resolve || !api.like) throw Error('unsupported')
+      const localItems = () =>
+        new Map(
+          this.options
+            .local(source)
+            .filter(
+              (t) =>
+                t.source === source &&
+                !t.path &&
+                !t.video &&
+                !t.remote?.programId &&
+                /^[1-9]\d{0,22}$/.test(nativeId(t))
+            )
+            .map((t) => [nativeId(t), t])
+        )
+      const local = localItems(),
+        remote = await api.likes(client, user)
+      validate()
+      const known = new Set(remote),
+        localIds = [...local.keys()]
+      if (q.op === 'preview') {
+        const incoming = remote.filter((id) => !local.has(id))
+        const outgoing = localIds.filter((id) => !known.has(id))
+        const batch = incoming.slice(0, 30),
+          push = outgoing.slice(0, 10)
+        const pull = await api.resolve(client, batch)
+        validate()
+        if (pull.some((t) => t.source !== source || !batch.includes(nativeId(t)))) throw Error('changed')
+        const key = randomUUID()
+        entry.preview = { key, local: localIds, remote, pull, push, until: Date.now() + 120000 }
+        const preview: SyncPreview = {
+          key,
+          pull: pull.length,
+          push: push.length,
+          matched: local.size - outgoing.length,
+          missing: batch.length - pull.length,
+          samples: pull.map((t) => t.title),
+          uploads: push.map((id) => local.get(id)!.title)
+        }
+        return { preview }
+      }
+      const plan = entry.preview
+      entry.preview = undefined
+      if (
+        q.op !== 'sync' ||
+        !plan ||
+        q.preview !== plan.key ||
+        Date.now() > plan.until ||
+        !equal(localIds, plan.local) ||
+        !equal(remote, plan.remote)
+      )
+        throw Error('changed')
+      if (q.direction === 'pull') {
+        if (plan.pull.length) await this.options.accept(plan.pull, false)
+        validate()
+        const saved = localItems()
+        if (plan.pull.some((song) => !saved.has(nativeId(song)))) throw Error('uncertain')
+        return { completed: plan.pull.length }
+      }
+      let completed = 0
+      for (const id of plan.push) {
+        validate()
+        if (!localItems().has(id)) throw Error('changed')
+        await writeLike(id, true)
+        completed++
+      }
+      validate()
+      return { completed }
+    } catch (error) {
+      validate()
+      const message = error instanceof Error ? error.message : 'network'
+      if (message === 'expired') {
+        if (!entry.user) return { error: 'pending' }
+        this.close(source, true)
+      }
+      if (submitted && message !== 'unsupported') return { error: 'uncertain' }
+      throw error
+    } finally {
+      entry.working = false
+    }
+  }
+  async handle(raw: unknown): Promise<AccountResult> {
+    const parsed = accountSchema.safeParse(raw)
+    if (!parsed.success) throw Error('Invalid account request')
+    const q = parsed.data
+    try {
+      const result = q.op === 'status' ? {} : await this.run(q)
+      return { ...result, accounts: this.views() }
+    } catch (e) {
+      const error = e instanceof Error ? e.message : 'network'
+      const known = ['changed', 'expired', 'busy', 'unsupported', 'unavailable', 'uncertain', 'limit']
+      return {
+        accounts: this.views(),
+        error: known.includes(error)
+          ? (error as AccountResult['error'])
+          : error === 'HTTP 429'
+            ? 'limit'
+            : 'network'
+      }
+    }
+  }
+}

@@ -6,8 +6,10 @@ import { search, decode } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
+import { account } from './account'
 
 export default {
+  account,
   directBrowse: ['programSearch'],
   enrich,
   async songSections(track, signal) {

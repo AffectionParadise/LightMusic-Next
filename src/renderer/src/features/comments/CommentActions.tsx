@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CommentEntry } from '../../../../shared/comments'
+import type { CommentOperation, SourceAccount } from '../../../../shared/sourceAccounts'
+import { ClearField } from '../../ui/Inputs'
+import { askUser } from '../../ui/DecisionDialog'
+import { accountError } from '../settings/SourceAccounts'
+
+export function useCommentActions(song: string | undefined, en: boolean, reload: () => void) {
+  const [viewer, update] = useState<SourceAccount>()
+  const [draft, edit] = useState(''),
+    [message, show] = useState(''),
+    [busy, wait] = useState(false)
+  const [target, reply] = useState<CommentEntry>()
+  const [votes, vote] = useState(new Map<string, boolean>())
+  const [liked, mark] = useState<boolean>()
+  const input = useRef<HTMLDivElement>(null)
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  useEffect(() => {
+    if (!song) return
+    let current = true
+    window.light
+      .sourceAccount({ op: 'status' })
+      .then((r) => {
+        if (current) update(r.accounts.find((a) => a.source === 'NC' && a.comments))
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [song])
+  useEffect(() => {
+    if (viewer?.phase !== 'pending') return
+    let current = true
+    const timer = setTimeout(() => {
+      window.light
+        .sourceAccount({ op: 'check', source: viewer.source, revision: viewer.revision })
+        .then((r) => {
+          if (!current) return
+          const next = r.accounts.find((a) => a.source === viewer.source)
+          update(next)
+          show(accountError(r.error, en))
+          if (next?.phase === 'active') reload()
+        })
+        .catch(() => {
+          if (current) show(accountError('network', en))
+        })
+    }, 4500)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [viewer, en])
+  useEffect(() => {
+    if (!song || viewer?.phase !== 'active' || !viewer.sync) return
+    let active = true
+    window.light
+      .sourceAccount({ op: 'trackLike', song, source: viewer.source, revision: viewer.revision })
+      .then((result) => {
+        if (active) mark(result.liked)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [song, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
+  if (!song || !viewer) return {}
+  const { source, revision } = viewer
+  async function connect() {
+    wait(true)
+    try {
+      const result = await window.light.sourceAccount({
+        op: viewer?.phase === 'pending' ? 'disconnect' : 'login',
+        source,
+        revision
+      })
+      update(result.accounts.find((a) => a.source === source))
+      show(accountError(result.error, en))
+    } catch {
+      show(accountError('network', en))
+    } finally {
+      wait(false)
+    }
+  }
+  if (viewer.phase !== 'active')
+    return {
+      login: (
+        <button type="button" className="pill" disabled={busy} onClick={() => void connect()}>
+          {viewer.phase === 'pending'
+            ? cn('取消登录', 'Cancel sign-in')
+            : cn('登录网易云后评论', 'Sign in to comment')}
+        </button>
+      ),
+      editor: message && (
+        <small className="comment-editor" role="status">
+          {message}
+        </small>
+      )
+    }
+  async function submit(action: CommentOperation, item?: CommentEntry) {
+    if (busy || !song) return
+    const posting = action === 'post' || action === 'reply'
+    const content = posting ? draft.trim() : undefined
+    if (posting && !content) return
+    if (
+      action === 'delete' &&
+      (await askUser({
+        kind: 'remove',
+        title: cn('删除这条评论？', 'Delete this comment?'),
+        description: item?.text.slice(0, 140) || '',
+        confirm: cn('删除', 'Delete'),
+        danger: true
+      })) !== 'confirm'
+    )
+      return
+    wait(true)
+    try {
+      const result = await window.light.sourceAccount({
+        op: 'comment',
+        source,
+        revision,
+        song,
+        action,
+        comment: item?.id,
+        content
+      })
+      const fresh = result.accounts.find((a) => a.source === source)
+      update(fresh)
+      if (fresh?.revision !== revision) {
+        edit('')
+        reply(undefined)
+        vote(new Map())
+      }
+      if (result.error) {
+        show(accountError(result.error, en))
+        return
+      }
+      if (posting) {
+        edit('')
+        reply(undefined)
+      }
+      if (item?.id && (action === 'like' || action === 'unlike'))
+        vote((old) => new Map(old).set(item.id!, action === 'like'))
+      show(
+        posting ? cn('已提交，请以平台审核结果为准', 'Submitted for review') : cn('操作已提交', 'Submitted')
+      )
+      reload()
+    } catch {
+      show(accountError('uncertain', en))
+    } finally {
+      wait(false)
+    }
+  }
+  async function toggle() {
+    if (!song || busy || liked === undefined) return
+    const label = liked ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like')
+    const answer = await askUser({
+      kind: 'remove',
+      title: label,
+      description: cn('网易云音乐 · ', 'NetEase Music · ') + viewer?.name,
+      confirm: label
+    })
+    if (answer !== 'confirm') return
+    wait(true)
+    try {
+      const result = await window.light.sourceAccount({
+        op: 'trackLike',
+        song,
+        source,
+        revision,
+        value: !liked
+      })
+      update(result.accounts.find((a) => a.source === source))
+      mark(result.liked)
+      show(accountError(result.error, en) || cn('已回读确认', 'Verified'))
+    } catch {
+      show(accountError('uncertain', en))
+    } finally {
+      wait(false)
+    }
+  }
+  const send = () => void submit(target ? 'reply' : 'post', target)
+  const editor = (
+    <div className="comment-editor" ref={input}>
+      <small>
+        {viewer.name}
+        {target && ' · ' + cn('回复 ', 'Replying to ') + target.author}
+      </small>
+      {liked !== undefined && (
+        <button
+          className="pill"
+          type="button"
+          disabled={busy}
+          aria-pressed={liked}
+          onClick={() => void toggle()}
+        >
+          {liked ? cn('取消云端喜欢', 'Unlike') : cn('云端喜欢', 'Like')}
+        </button>
+      )}
+      {target && (
+        <button type="button" className="pill" onClick={() => reply(undefined)}>
+          {cn('取消回复', 'Cancel reply')}
+        </button>
+      )}
+      <ClearField
+        value={draft}
+        maxLength={140}
+        disabled={busy}
+        change={edit}
+        aria-label={cn('评论内容', 'Comment')}
+        placeholder={cn('写评论…', 'Write a comment…')}
+        clearLabel={cn('清空评论', 'Clear comment')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            send()
+          }
+        }}
+      />
+      <button type="button" className="pill primary" disabled={busy || !draft.trim()} onClick={send}>
+        {cn('发布', 'Post')}
+      </button>
+      {message && <small role="status">{message}</small>}
+    </div>
+  )
+  const actions = (item: CommentEntry) => {
+    if (!item.id || !/^\d+$/.test(item.id)) return null
+    const liked = !!votes.get(item.id)
+    return (
+      <div className="comment-actions">
+        <button
+          type="button"
+          className="pill"
+          disabled={busy}
+          onClick={() => {
+            reply(item)
+            input.current?.querySelector('input')?.focus()
+          }}
+        >
+          {cn('回复', 'Reply')}
+        </button>
+        <button
+          type="button"
+          className="pill"
+          disabled={busy}
+          aria-pressed={liked}
+          onClick={() => void submit(liked ? 'unlike' : 'like', item)}
+        >
+          {liked ? cn('取消赞', 'Unlike') : cn('赞', 'Like')}
+        </button>
+        {item.mine && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => void submit('delete', item)}
+          >
+            {cn('删除', 'Delete')}
+          </button>
+        )}
+      </div>
+    )
+  }
+  return { editor, actions }
+}

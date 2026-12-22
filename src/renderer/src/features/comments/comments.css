@@ -28,6 +28,26 @@
     translate: 0 0;
   }
 }
+.comment-editor, .comment-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.comment-editor {
+  padding: 4px 24px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.comment-editor .clear-field {
+  flex: 1 1 150px;
+}
+.comment-editor [role="status"]:not(:empty) {
+  flex-basis: 100%;
+}
+.comment-actions {
+  margin-top: 6px;
+}
 .dialog.comment-panel {
   animation: comment-reveal 145ms cubic-bezier(0.2, 0.75, 0.26, 1);
   width: min(706px, 92vw);
@@ -73,6 +93,7 @@
   font-size: 13px;
 }
 .comment-toolbar {
+  flex-wrap: wrap;
   gap: 9px;
   flex: none;
   padding: 2px 24px 6px 26px;

@@ -1,0 +1,86 @@
+export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'] as const
+export type AccountSource = (typeof accountSources)[number]
+export const personalFeeds = [
+  'daily',
+  'fm',
+  'likes',
+  'playlists',
+  'recommended',
+  'playlist',
+  'albums',
+  'artists',
+  'videos',
+  'radios',
+  'cloud',
+  'recent',
+  'recentVideos',
+  'myComments',
+  'purchases',
+  'collection'
+] as const
+export type PersonalFeed = (typeof personalFeeds)[number]
+export type CommentOperation = 'post' | 'reply' | 'delete' | 'like' | 'unlike'
+export type SourceAccount = {
+  source: AccountSource
+  phase: 'public' | 'guest' | 'pending' | 'active' | 'expired'
+  revision: number
+  name?: string
+  checked?: number
+  feeds: PersonalFeed[]
+  likes: boolean
+  sync: boolean
+  comments: boolean
+  editPlaylists: boolean
+}
+export type PersonalItem = {
+  key: string
+  title: string
+  subtitle?: string
+  kind: 'song' | 'playlist' | 'info'
+  subscription?: boolean
+  editable?: boolean
+}
+export type PersonalPage = { items: PersonalItem[]; more: boolean; missing?: number }
+type Bound = { source: AccountSource; revision: number }
+export type AccountRequest =
+  | { op: 'status' }
+  | (Bound &
+      (
+        | { op: 'login' | 'check' | 'disconnect' | 'preview' | 'website' }
+        | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
+        | { op: 'play'; key: string }
+        | { op: 'like'; key: string; value: boolean }
+        | { op: 'trackLike'; song: string; value?: boolean }
+        | { op: 'subscribe'; key: string; value: boolean }
+        | { op: 'member'; key: string; list: string; value: boolean }
+        | { op: 'sync'; preview: string; direction: 'pull' | 'push' }
+        | { op: 'comment'; action: CommentOperation; song: string; comment?: string; content?: string }
+      ))
+export type SyncPreview = {
+  key: string
+  pull: number
+  push: number
+  matched: number
+  missing: number
+  samples: string[]
+  uploads: string[]
+}
+export type AccountResult = {
+  accounts: SourceAccount[]
+  qr?: string
+  scanned?: boolean
+  error?:
+    | 'expired'
+    | 'unavailable'
+    | 'network'
+    | 'changed'
+    | 'unsupported'
+    | 'pending'
+    | 'uncertain'
+    | 'limit'
+    | 'busy'
+  page?: PersonalPage
+  preview?: SyncPreview
+  completed?: number
+  liked?: boolean
+}

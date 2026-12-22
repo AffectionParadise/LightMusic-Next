@@ -300,7 +300,7 @@ it('selects a separate MV quality and stores an MP4 without sidecar lyrics', asy
   vi.stubGlobal('fetch', async (url: string | URL) => {
     urls.push(String(url))
     if (String(url).endsWith('/weapi/song/enhance/play/mv/url'))
-      return Response.json({ code: 200, data: { url: 'https://a.vod.126.net/480' } })
+      return Response.json({ code: 200, data: { canDownload: true, url: 'https://a.vod.126.net/480' } })
     if (String(url).includes('mv/detail'))
       return Response.json({
         data: {
@@ -328,7 +328,7 @@ it('separates media folders across restarts without publishing paths in renderer
     String(url).endsWith('/weapi/song/enhance/play/mv/url')
       ? Response.json({ code: 200, data: {} })
       : String(url).includes('mv/detail')
-        ? Response.json({ data: { brs: { 480: 'https://a.vod.126.net/480' } } })
+        ? Response.json({ data: { canDownload: true, brs: { 480: 'https://a.vod.126.net/480' } } })
         : new Response(bytes, { headers: { 'content-type': 'video/mp4' } })
   )
   d.add('x', 'lyrics')

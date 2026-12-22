@@ -5,8 +5,10 @@ import { search, searchCandidates, decode, enrich, trackDetail } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
+import { account } from './account'
 
 export default {
+  account,
   async songSections(track, signal) {
     const id = String(track.remote?.id || '')
     if (!/^[1-9]\d{0,23}$/.test(id)) return []
