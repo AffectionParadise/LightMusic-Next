@@ -1,25 +1,31 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, existsSync, statSync } from 'node:fs'
+import { mkdirSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { parseFile } from 'music-metadata'
 const flags = new Set(process.argv.slice(2))
 if (!flags.size) {
   console.log(
-    'Use --guest or --login, optionally with --play and/or --download. Use --guest --public-mvs for the two additional public MV samples.'
+    'Use --guest or --login, optionally with --play, --download and --public-mvs. --renew and --logout affect the signed-in platform session.'
   )
   process.exit(0)
 }
 assert.ok(flags.has('--guest') !== flags.has('--login'), 'Select either --guest or --login')
 for (const flag of flags)
-  assert.ok(['--login', '--guest', '--play', '--download', '--public-mvs'].includes(flag))
-if (flags.has('--public-mvs')) assert.ok(flags.has('--guest'), 'Public MV samples are guest-only')
+  assert.ok(
+    ['--login', '--guest', '--play', '--download', '--public-mvs', '--renew', '--logout'].includes(flag)
+  )
 const login = flags.has('--login')
+if (flags.has('--renew') || flags.has('--logout')) assert.ok(login, 'Session controls require --login')
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join, dirname, basename } from 'node:path'
 const root = realpathSync(tmpdir()),
   profile = mkdtempSync(join(root, 'lm-account-check-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = {
+  ...process.env,
+  LIGHTMUSIC_PROFILE: profile,
+  LIGHTMUSIC_TEST_WINDOWS: login ? 'visible' : 'hidden'
+}
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
@@ -93,7 +99,7 @@ try {
   assert.equal(view?.phase, 'guest')
   if (login) {
     console.log(
-      'Complete the official NetEase sign-in window to verify identity. No cloud changes will be submitted.'
+      'Complete the official NetEase sign-in window to verify identity. No favorites, comments or recommendations will be modified.'
     )
     await act({ op: 'login' })
     console.log('login', view.phase)
@@ -109,6 +115,12 @@ try {
     }
     assert.equal(view.phase, 'active')
     console.log('verified')
+    if (flags.has('--renew')) {
+      const renewal = await act({ op: 'renew' })
+      console.log('renew', renewal.error || 'ok', view.phase)
+      if (renewal.error) process.exitCode = 1
+      assert.equal(view.phase, 'active')
+    }
     for (const feed of view.feeds) {
       const r = await act({ op: 'feed', feed, page: 1 })
       console.log(feed, r.error || 'ok')
@@ -124,6 +136,11 @@ try {
     }
   }
   const media = join(profile, 'output')
+  const checkSession = async () => {
+    if (!login) return
+    const r = await act({ op: 'check' })
+    assert.ok(!r.error && view.phase === 'active', 'Identity no longer verified')
+  }
   if (flags.has('--download')) {
     mkdirSync(media)
     await app.evaluate(({ dialog }, dir) => {
@@ -139,6 +156,7 @@ try {
       throw Error('destination not selected')
   }
   const testDownload = async (label, t) => {
+    await checkSession()
     const result = await send({ type: 'download', id: t.id })
     for (let i = 0; i < 120; i++) {
       await w.waitForTimeout(550)
@@ -163,6 +181,56 @@ try {
           const meta = await parseFile(join(media, j.fileName), { duration: true })
           console.log(label, 'file duration', meta.format.duration)
           assert.ok(Math.abs(meta.format.duration - t.duration) < 2)
+          if (t.video) {
+            // Decode only the completed, tagged file. No HTTP fallback, seeking or external player.
+            const page = join(media, 'decode.html')
+            writeFileSync(
+              page,
+              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; media-src \'self\'"><video muted></video>'
+            )
+            const decoded = await app.evaluate(
+              async ({ BrowserWindow }, { page, name, duration }) => {
+                const player = new BrowserWindow({
+                  show: false,
+                  webPreferences: {
+                    sandbox: true,
+                    contextIsolation: true,
+                    nodeIntegration: false,
+                    backgroundThrottling: false
+                  }
+                })
+                try {
+                  await player.loadFile(page)
+                  return await player.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+                  const video = document.querySelector('video')
+                  let seeks = 0
+                  video.onseeking = () => seeks++
+                  video.onended = () => resolve({
+                    seeks, frames: video.webkitDecodedFrameCount, audio: video.webkitAudioDecodedByteCount,
+                    ranges: video.played.length, start: video.played.start(0), end: video.currentTime
+                  })
+                  video.onerror = () => reject(Error('decode'))
+                  video.src = ${JSON.stringify(encodeURIComponent(name))}
+                  video.playbackRate = 4
+                  video.play().catch(reject)
+                  setTimeout(() => reject(Error('timeout')), ${Math.ceil((duration / 4 + 30) * 1000)})
+                })`)
+                } finally {
+                  player.destroy()
+                }
+              },
+              { page, name: j.fileName, duration: t.duration }
+            )
+            console.log('decoded', t.resourceId, decoded)
+            assert.ok(
+              decoded.frames > 0 &&
+                decoded.audio > 0 &&
+                !decoded.seeks &&
+                decoded.ranges === 1 &&
+                decoded.start < 0.15 &&
+                Math.abs(decoded.end - t.duration) < 1
+            )
+          }
         } else {
           assert.equal(size, 0)
           console.log('Download did not complete')
@@ -194,6 +262,7 @@ try {
     console.log('target', video, t?.resourceId, t?.duration)
     assert.ok(t && t.duration > 0)
     if (flags.has('--play')) {
+      await checkSession()
       let complete = false
       await w.evaluate((v) => {
         window.round = v
@@ -232,7 +301,10 @@ try {
   }
 
   if (login) {
-    await act({ op: 'disconnect' })
+    const op = flags.has('--logout') ? 'logout' : 'disconnect'
+    const result = await act({ op })
+    console.log(op, result.error || 'ok', view.phase)
+    assert.ok(!result.error)
     assert.equal(view.phase, 'guest')
   }
 } catch {

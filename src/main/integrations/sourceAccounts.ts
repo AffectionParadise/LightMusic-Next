@@ -233,15 +233,21 @@ export class SourceAccounts {
       if (q.op === 'check') return {}
       if (q.op === 'renew') {
         if (!api.renew) throw Error('unsupported')
-        await api.renew(client)
+        let denied = false
+        try {
+          await api.renew(client)
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== 'renewDenied') throw error
+          denied = true
+        }
         validate()
-        const verified = await api.self(client).catch(() => undefined)
+        const verified = await api.self(client)
         validate()
         if (verified?.id !== user.id) throw Error('expired')
         entry.user = verified
-        entry.preview = undefined
+        if (!denied) entry.preview = undefined
         entry.checked = Date.now()
-        return {}
+        return denied ? { error: 'renewDenied' } : {}
       }
       if (q.op === 'logout') {
         if (!api.logout) throw Error('unsupported')
@@ -463,6 +469,10 @@ export class SourceAccounts {
     } catch (error) {
       validate()
       const message = error instanceof Error ? error.message : 'network'
+      if (q.op === 'logout' && entry.user && api.logout) {
+        this.close(source)
+        return { error: 'uncertain' }
+      }
       if (message === 'expired') {
         if (!entry.user) return { error: 'pending' }
         this.close(source, true)
@@ -482,7 +492,16 @@ export class SourceAccounts {
       return { ...result, accounts: this.views() }
     } catch (e) {
       const error = e instanceof Error ? e.message : 'network'
-      const known = ['changed', 'expired', 'busy', 'unsupported', 'unavailable', 'uncertain', 'limit']
+      const known = [
+        'changed',
+        'expired',
+        'busy',
+        'unsupported',
+        'unavailable',
+        'uncertain',
+        'limit',
+        'renewDenied'
+      ]
       return {
         accounts: this.views(),
         error: known.includes(error)

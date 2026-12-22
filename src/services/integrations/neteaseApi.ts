@@ -12,6 +12,7 @@ import { json, obj, responseBytes } from '../media/remote'
 export async function ncEapi(
   path:
     | '/api/v2/resource/comments'
+    | '/api/login/token/refresh'
     | '/api/mlog/rcmd/feed/list'
     | '/api/cloudsearch/pc'
     | '/api/song/copyright/rcmd'
@@ -35,7 +36,11 @@ export async function ncEapi(
     .toString('hex')
     .toUpperCase()
   const origin =
-    path === '/api/v2/resource/comments' ? 'https://music.163.com' : 'https://interface.music.163.com'
+    path === '/api/v2/resource/comments'
+      ? 'https://music.163.com'
+      : path === '/api/login/token/refresh'
+        ? 'https://interfacepc.music.163.com'
+        : 'https://interface.music.163.com'
   const r = await transport(origin + '/e' + path.slice(1), {
     signal,
     redirect: 'error',
@@ -44,13 +49,15 @@ export async function ncEapi(
       'Content-Type': 'application/x-www-form-urlencoded',
       // The public comment feed differs between clients. Match Java's PC feed
       // with non-personal version fields only, without an account or device ID.
-      ...(path === '/api/v2/resource/comments'
+      ...(path === '/api/v2/resource/comments' && transport === fetch
         ? { Cookie: 'os=pc; appver=3.1.17.204416; channel=netease; versioncode=140' }
         : {})
     },
     body: 'params=' + params
   })
   const result = obj(json((await responseBytes(r)).toString('utf8')))
+  if (path === '/api/login/token/refresh' && [301, 401].includes(Number(result.code)))
+    throw Error('expired')
   if ([301, 401, 403, 405, 412, -352].includes(Number(result.code))) throw Error('restricted')
   if (result.code === 429) throw Error('HTTP 429')
   return result
@@ -68,7 +75,6 @@ export async function ncWeapi(
   path:
     | 'v3/song/detail'
     | 'w/nuser/account/get'
-    | 'login/token/refresh'
     | 'logout'
     | 'cloudvideo/video/sub'
     | 'cloudvideo/video/unsub'

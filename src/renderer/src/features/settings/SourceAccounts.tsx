@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sourceName } from '../../../../shared/catalogue'
 import type {
@@ -78,6 +78,10 @@ const countLabels = new Map<string, [string, string]>([
 ])
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
+  renewDenied: [
+    '平台未允许续期。已核对当前登录仍有效，失效后请重新登录。',
+    'Renewal was declined. Your current session is still valid. Sign in again when it expires.'
+  ],
   changed: ['账号或列表已变化，请重新获取', 'Account or list changed. Refresh to continue.'],
   pending: [
     '请在平台窗口完成登录，等待身份确认',
@@ -163,6 +167,8 @@ function AccountRow({
   const [adding, choose] = useState<{ key: string; title: string }>()
   const [editable, editList] = useState<{ key: string; title: string }>()
   const request = useRef(0)
+  const heading = useRef<HTMLDivElement>(null)
+  const returnTo = useRef<HTMLElement | null>(null)
   const active = a.phase === 'active',
     pending = a.phase === 'pending'
   const { source, revision } = a,
@@ -174,8 +180,19 @@ function AccountRow({
     public: cn('仅公开内容 · 暂无可验证的登录方式', 'Public content only · sign-in unavailable'),
     expired: cn('登录已过期', 'Expired')
   }
+  useLayoutEffect(() => {
+    if (busy || !returnTo.current) return
+    const previous = returnTo.current
+    returnTo.current = null
+    if (document.activeElement !== document.body) return
+    const target = previous.isConnected ? previous : heading.current?.querySelector('button:enabled')
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true })
+  }, [busy, revision, message])
   async function run(q: AccountRequest) {
     const id = ++request.current
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
+      returnTo.current = focused
     wait(true)
     try {
       const result = await window.light.sourceAccount(q)
@@ -195,14 +212,21 @@ function AccountRow({
       }
       if (result.error) {
         show(
-          result.scanned
-            ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
-            : accountError(result.error, en)
+          q.op === 'logout' && result.error === 'uncertain' && fresh.phase === 'guest'
+            ? cn(
+                '本地已退出，未能确认平台会话已结束。请在网易云设备管理中核对。',
+                'Signed out locally. Check NetEase device management to confirm the remote sign-out.'
+              )
+            : result.scanned
+              ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
+              : accountError(result.error, en)
         )
         if (q.op === 'sync') preview(undefined)
         return
       }
       show('')
+      if (q.op === 'logout')
+        show(cn('平台会话已结束，本地已退出', 'Platform session ended. Signed out locally.'))
       if (q.op === 'renew') {
         preview(undefined)
         show(cn('会话已续期，已核对本人身份', 'Session renewed and identity verified'))
@@ -278,12 +302,16 @@ function AccountRow({
     </button>
   )
   async function confirm(action: AccountRequest, label: string, description: string) {
+    const trigger = document.activeElement
     const answer = await askUser({ kind: 'remove', title: label, description, confirm: label })
-    if (answer === 'confirm') await run(action)
+    if (answer === 'confirm') {
+      if (trigger instanceof HTMLElement) returnTo.current = trigger
+      await run(action)
+    }
   }
   return (
     <div className="source-account" data-account={source}>
-      <div className="account-line">
+      <div className="account-line" ref={heading}>
         <strong>{sourceName(source)}</strong>
         <span className="account-name">
           {status[a.phase]}{' '}

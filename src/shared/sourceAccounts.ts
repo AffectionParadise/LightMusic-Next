@@ -94,6 +94,7 @@ export type AccountResult = {
   scanned?: boolean
   error?:
     | 'expired'
+    | 'renewDenied'
     | 'unavailable'
     | 'network'
     | 'changed'

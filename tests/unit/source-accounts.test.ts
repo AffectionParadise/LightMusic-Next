@@ -6,6 +6,7 @@ import {
   type AccountClient
 } from '../../src/services/integrations/sourceAccount'
 import { account as nc } from '../../src/services/sources/nc/account'
+import { comments } from '../../src/services/catalogue/comments'
 import { account as qq } from '../../src/services/sources/qq/account'
 import { account as qs } from '../../src/services/sources/qs/account'
 import { remoteTrack } from '../../src/services/media/remote'
@@ -454,6 +455,68 @@ describe('NetEase music library permissions', () => {
   })
 })
 describe('verified account sessions', () => {
+  it('uses the desktop refresh endpoint without replaying a denied renewal', async () => {
+    const c = client({ code: 400 })
+    await expect(nc.renew!(c)).rejects.toThrow('renewDenied')
+    expect(c.fetch).toHaveBeenCalledExactlyOnceWith(
+      'https://interfacepc.music.163.com/eapi/login/token/refresh',
+      expect.objectContaining({ redirect: 'error', signal: c.signal })
+    )
+    const { act, login } = fixture({
+      renew: async () => {
+        throw Error('renewDenied')
+      }
+    })
+    await login()
+    expect(await act({ op: 'renew' })).toMatchObject({ error: 'renewDenied' })
+    expect(listener('NC')).toBeDefined()
+    expect((await act({ op: 'check' })).error).toBeUndefined()
+  })
+  it('uses authenticated vote states on the comment list and the exact floor', async () => {
+    const row = { commentId: 2, liked: true, content: 'text', user: { nickname: 'author' } }
+    const c = client(
+      { code: 200, data: { comments: [row] } },
+      { code: 200, data: { ownerComment: row, comments: [{ ...row, commentId: 3, liked: false }] } }
+    )
+    const guest = vi.fn()
+    vi.stubGlobal('fetch', guest)
+    const page = await comments('NC', 'new.playlist.7', 1, c.signal, c)
+    expect(page.threads?.[0]).toMatchObject({ likedByMe: true, id: '2' })
+    const floor = await comments('NC', 'new.playlist.7.floor.2', 1, c.signal, c)
+    expect(floor.threads?.[0]).toMatchObject({ likedByMe: false, id: '3' })
+    expect(c.fetch).toHaveBeenCalledTimes(2)
+    expect(guest).not.toHaveBeenCalled()
+  })
+  it('rejects another thread even when deleting a comment by the same author', async () => {
+    const c = client({
+      code: 200,
+      data: { ownerComment: { threadId: 'A_PL_0_45', commentId: 2, user: { userId: 7 } } }
+    })
+    await expect(
+      nc.comment!(
+        c,
+        { id: '7', name: 'me' },
+        {
+          op: 'comment',
+          kind: 'playlist',
+          source: 'NC',
+          revision: 2,
+          song: '42',
+          action: 'delete',
+          comment: '2'
+        }
+      )
+    ).rejects.toThrow('unsupported')
+    expect(c.fetch).toHaveBeenCalledOnce()
+  })
+  it.each(['daily', 'fm'] as const)(
+    'rejects negative %s feedback receipts even on HTTP success',
+    async (feed) => {
+      const c = client({ code: 200, data: false })
+      await expect(nc.dislike!(c, feed, '11')).rejects.toThrow('uncertain')
+      expect(c.fetch).toHaveBeenCalledOnce()
+    }
+  )
   it('rechecks identity after manual renewal and closes a mismatched account', async () => {
     const renew = vi.fn(async () => {})
     const { act, login, self } = fixture({ renew })
@@ -472,6 +535,25 @@ describe('verified account sessions', () => {
     await login()
     expect((await act({ op: 'logout' })).error).toBe('uncertain')
     expect(listener('NC')).toBeUndefined()
+  })
+  it('checks server logout before local teardown and never mistakes the same account for a guest', async () => {
+    const result = { code: 200 }
+    await nc.logout!(client(result, { code: 200, profile: null, account: null }))
+    await nc.logout!(client(result, { code: 301 }))
+    for (const after of [result, { code: 200, account: { id: 7 }, profile: { userId: 7 } }]) {
+      await expect(nc.logout!(client(result, after))).rejects.toThrow('uncertain')
+    }
+  })
+  it('still disconnects locally if the identity check before logout fails', async () => {
+    const logout = vi.fn(async () => {})
+    const { act, login, self } = fixture({ logout })
+    await login()
+    self.mockRejectedValueOnce(Error('network'))
+    const result = await act({ op: 'logout' })
+    expect(result.error).toBe('uncertain')
+    expect(result.accounts.find((account) => account.source === 'NC')?.phase).toBe('guest')
+    expect(listener('NC')).toBeUndefined()
+    expect(logout).not.toHaveBeenCalled()
   })
   it('clears the sync preview on successful renewal, without a cloud write', async () => {
     const { act, login, like } = fixture({ renew: async () => {} })

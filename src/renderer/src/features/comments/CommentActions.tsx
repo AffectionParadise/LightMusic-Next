@@ -17,7 +17,6 @@ export function useCommentActions(
     [message, show] = useState(''),
     [busy, wait] = useState(false)
   const [target, reply] = useState<CommentEntry>()
-  const [votes, vote] = useState(new Map<string, boolean>())
   const [liked, mark] = useState<boolean>()
   const input = useRef<HTMLDivElement>(null)
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -135,18 +134,16 @@ export function useCommentActions(
       if (fresh?.revision !== revision) {
         edit('')
         reply(undefined)
-        vote(new Map())
       }
       if (result.error) {
         show(accountError(result.error, en))
+        if (action === 'like' || action === 'unlike') reload()
         return
       }
       if (posting) {
         edit('')
         reply(undefined)
       }
-      if (item?.id && (action === 'like' || action === 'unlike'))
-        vote((old) => new Map(old).set(item.id!, action === 'like'))
       show(
         posting ? cn('已提交，请以平台审核结果为准', 'Submitted for review') : cn('操作已提交', 'Submitted')
       )
@@ -231,7 +228,7 @@ export function useCommentActions(
   )
   const actions = (item: CommentEntry) => {
     if (!item.id || !/^\d+$/.test(item.id)) return null
-    const liked = !!votes.get(item.id)
+    const liked = item.likedByMe === true
     return (
       <div className="comment-actions">
         <button

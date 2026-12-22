@@ -142,6 +142,7 @@ import {
 import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue/recommendationTags'
 import { requireSource } from '../services/sources/registry'
 import { discover, kinds, artwork } from '../services/catalogue/discover'
+import { comments } from '../services/catalogue/comments'
 import { canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
@@ -4145,12 +4146,16 @@ function connect() {
     if (['suggest', 'trends', 'comments'].includes(kind)) {
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
-      const data =
-        kind === 'comments'
-          ? retry === true
-            ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)
-            : await commentPage(source, query, index)
-          : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
+      // Account-specific votes must never enter the public page cache or a guest request in flight.
+      const account = kind === 'comments' && source === 'NC' ? listener(source) : undefined
+      const data = account
+          ? await comments(source, query, index, AbortSignal.timeout(6500), account.client)
+          : kind === 'comments'
+            ? retry === true
+              ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)
+              : await commentPage(source, query, index)
+            : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
+      if (kind === 'comments' && source === 'NC' && account !== listener(source)) throw Error('changed')
       if (countOnly) return { items: [], songs: [], total: data.total }
       return data.threads ? { ...data, threads: prepareAvatars(data.threads, data.commentSource || source) } : data
     }

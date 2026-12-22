@@ -7,7 +7,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   NC: {
     start: 'https://music.163.com/#/login',
     navigation: ['music.163.com', 'reg.163.com', 'dl.reg.163.com'],
-    api: ['music.163.com', 'interface.music.163.com']
+    api: ['music.163.com', 'interface.music.163.com', 'interfacepc.music.163.com']
   },
   QQ: {
     start: 'https://y.qq.com/',

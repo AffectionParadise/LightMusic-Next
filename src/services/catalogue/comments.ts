@@ -4,6 +4,7 @@ import { kgCatalogue } from './kgCatalogue'
 import { collectionId, commentPlaylistId } from './kgCollections'
 import { fiveSingComments } from '../integrations/fiveSingApi'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
+import type { AccountClient } from '../integrations/sourceAccount'
 import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/remote'
 import { avatarPicture } from '../../shared/picture'
 import { get, qqRequest, type Results, type Row } from './catalogue'
@@ -95,6 +96,7 @@ function entry(
     avatarOriginal: original !== avatar ? original : undefined,
     ...msg,
     likes: totalCount(likes) ?? 0,
+    ...(source === 'NC' && typeof data.liked === 'boolean' ? { likedByMe: data.liked } : {}),
     ...(data.showFloorComment ? { replyCount: totalCount(obj(data.showFloorComment).replyCount) } : {}),
     replies: [],
     timeLabel: clean(data.timeLabel) || undefined,
@@ -235,7 +237,8 @@ export async function comments(
   source: string,
   term: string,
   page: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  client?: AccountClient
 ): Promise<Results> {
   const pool = 'fc4be23b4e972707f36b8a828a93ba8a'
   const floor = source === 'KG' && /^floor\.([1-9]\d{0,19})\.([1-9]\d{0,19})\.([1-9]\d{0,15})$/.exec(term)
@@ -371,7 +374,7 @@ export async function comments(
         if (cursor) throw Error('cursor')
         const reply = await ncWeapi('resource/comment/floor/get', {
           threadId: thread, parentCommentId: ncFloor[1], time: ncFloor[2] || -1, limit: 20
-        }, signal)
+        }, signal, client)
         const data = obj(reply.data), parent = obj(data.ownerComment)
         // Continuations omit ownerComment. Every such reply must bind to the requested parent.
         if ((!ncFloor[2] || data.ownerComment != null) && String(parent.commentId) !== ncFloor[1] ||
@@ -390,7 +393,7 @@ export async function comments(
         return result(rows, fields, !!data.hasMore && !!next && next !== ncFloor[2], data.totalCount, next)
       }
       // v2 uses an offset cursor for top comments and a timestamp for the latest list.
-      if (hot || page === 1 || cursor) {
+      if (hot || page === 1 || cursor || client) {
         const r = await ncEapi(
           '/api/v2/resource/comments',
           {
@@ -401,7 +404,8 @@ export async function comments(
             cursor: hot ? 'normalHot#' + offset : cursor || '0',
             sortType: hot ? 2 : 3
           },
-          signal
+          signal,
+          client?.fetch
         )
         if (r.code !== 200) throw Error('restricted')
         const data = obj(r.data)
@@ -411,7 +415,7 @@ export async function comments(
             next && next === cursor ? false : typeof data.hasMore === 'boolean' ? data.hasMore : undefined
           return result(data.comments, fields, more, data.totalCount, next)
         }
-        if (cursor) throw Error('schema')
+        if (cursor || client) throw Error('schema')
       }
       const r = await query(
         'https://music.163.com/api/v1/resource/comments/' + thread + '?limit=' + size + '&offset=' + offset

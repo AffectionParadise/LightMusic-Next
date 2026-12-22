@@ -74,11 +74,17 @@ try {
         ],
         likes: true,
         sync: true,
+        sessionControls: true,
         editPlaylists: true
       }
     ]
     globalThis.accountWrites = []
     ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'renew') return { accounts, error: 'renewDenied' }
+      if (q.op === 'logout') {
+        globalThis.accountWrites.push(q.op)
+        return { accounts: accounts.map((a) => ({ ...a, phase: 'guest', revision: 3, name: undefined })) }
+      }
       if (q.op === 'preview')
         return {
           accounts,
@@ -116,6 +122,8 @@ try {
   await dialog.getByText('最近歌单').waitFor()
   await use('我的')
   await dialog.getByText('账号等级').waitFor()
+  await use('续期登录')
+  await dialog.getByText('平台未允许续期。已核对当前登录仍有效，失效后请重新登录。').waitFor()
   await use('收藏')
   await use('收藏专辑')
   await dialog.getByText('暂无内容').waitFor()
@@ -132,6 +140,15 @@ try {
   await use('添加到云端喜欢 · 1')
   await prompt.getByRole('button', { name: '取消' }).click()
   assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), ['member'])
+  await use('我的')
+  await use('结束平台会话')
+  await prompt.getByRole('button', { name: '取消' }).click()
+  assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), ['member'])
+  await use('结束平台会话')
+  await prompt.getByRole('button', { name: '结束平台会话' }).click()
+  await dialog.getByText('平台会话已结束，本地已退出').waitFor()
+  assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), ['member', 'logout'])
+  assert.equal(await w.evaluate(() => document.activeElement?.textContent), '登录')
   await w.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
   await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')

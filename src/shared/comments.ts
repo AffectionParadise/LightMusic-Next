@@ -5,6 +5,7 @@ export type CommentMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'quote' | 'ment
 export type CommentRun = { text: string; marks?: CommentMark[]; link?: string; emoji?: string }
 export type CommentEntry = {
   mine?: boolean
+  likedByMe?: boolean
   id?: string
   author: string
   authorLabels?: string[]

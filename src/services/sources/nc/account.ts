@@ -143,10 +143,27 @@ export const account: ProviderAccount = {
     return identity(profile.userId, profile.nickname)
   },
   async renew(client) {
-    if ((await call(client, 'login/token/refresh')).code !== 200) throw Error('unavailable')
+    const result = await ncEapi('/api/login/token/refresh', {}, client.signal, client.fetch)
+    if (result.code !== 200 || result.success === false || result.data === false) throw Error('renewDenied')
   },
   async logout(client) {
-    if ((await call(client, 'logout')).code !== 200) throw Error('uncertain')
+    const result = await call(client, 'logout')
+    if (result.code !== 200 || result.success === false || result.data === false) throw Error('uncertain')
+    // Read this partition before locally destroying it. A local disconnect alone
+    // cannot prove that the platform invalidated the previous session.
+    try {
+      const after = await call(client, 'w/nuser/account/get')
+      if (
+        after.code === 200 &&
+        ('account' in after || 'profile' in after) &&
+        after.account == null &&
+        after.profile == null
+      )
+        return
+    } catch (error) {
+      if (error instanceof Error && error.message === 'expired') return
+    }
+    throw Error('uncertain')
   },
   likes,
   resolve,
@@ -491,7 +508,7 @@ export const account: ProviderAccount = {
       feed === 'daily'
         ? await call(client, 'v2/discovery/recommend/dislike', { resId: id, resType: 4, sceneType: 1 })
         : await call(client, 'radio/trash/add', { songId: id, alg: 'RT', time: 25 })
-    if (result.code !== 200 || result.success === false) throw Error('uncertain')
+    if (result.code !== 200 || result.success === false || result.data === false) throw Error('uncertain')
   },
   async comment(client, user, request) {
     const { action, song, content, comment } = request
@@ -506,7 +523,11 @@ export const account: ProviderAccount = {
         time: -1
       })
       const owner = obj(obj(data.data).ownerComment)
-      if (String(owner.commentId) !== comment || String(obj(owner.user).userId) !== user.id)
+      if (
+        String(owner.commentId) !== comment ||
+        (owner.threadId != null && owner.threadId !== threadId) ||
+        String(obj(owner.user).userId) !== user.id
+      )
         throw Error('unsupported')
     }
     const paths = {
@@ -521,6 +542,6 @@ export const account: ProviderAccount = {
       ...(comment ? { commentId: comment } : {}),
       ...(content ? { content, resourceType: 0 } : {})
     })
-    if (result.code !== 200) throw Error('uncertain')
+    if (result.code !== 200 || result.success === false || result.data === false) throw Error('uncertain')
   }
 }
