@@ -208,13 +208,31 @@ try {
   const second = (await page()).events[0]
   assert.equal(before, 40000 + first.ms + second.ms)
   await tab(1)
-  const day = w.locator('.hist-day button[aria-expanded]').first()
+  const day = w.locator('.hist-day button[aria-expanded]:not([aria-haspopup])').first()
   await day.click({ button: 'right' })
   await w.getByRole('menu', { name: '播放历史操作' }).waitFor()
   await w.keyboard.press('Escape')
   assert.equal(await day.getAttribute('aria-expanded'), 'true')
   assert.ok(await day.evaluate((el) => el === document.activeElement))
   await day.click()
+  // Dated and legacy groups have different labels and only the former has a report.
+  await w.locator('.hist-day').getByText('早期记录', { exact: true }).waitFor()
+  const groupActions = await w.locator('.hist-day').evaluateAll((groups) =>
+    groups.map((group) => {
+      const menu = group.querySelector('button[aria-haspopup="menu"]').getBoundingClientRect()
+      const report = group.querySelector('.hist-group-report')?.getBoundingClientRect()
+      return {
+        inset: group.getBoundingClientRect().right - menu.right,
+        gap: report && menu.left - report.right
+      }
+    })
+  )
+  assert.ok(groupActions.some(({ gap }) => gap === undefined))
+  assert.ok(groupActions.some(({ gap }) => gap > 0 && gap <= 10))
+  for (const { inset } of groupActions) {
+    assert.ok(inset >= 0 && inset <= 10)
+    assert.ok(Math.abs(inset - groupActions[0].inset) < 1)
+  }
   await w.locator('.hist-locate').click()
   await w.locator('.hist-row:focus').waitFor()
   assert.match(await w.locator('.hist-row:focus').innerText(), /暮色航线/)

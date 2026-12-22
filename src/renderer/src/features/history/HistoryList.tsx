@@ -426,7 +426,7 @@ export function HistoryList({
                   last.current = line.rows[0].key
                 }}
               />
-              <button onClick={() => toggle(line.key)} aria-expanded={!folded.has(line.key)}>
+              <button className="hist-day-toggle" onClick={() => toggle(line.key)} aria-expanded={!folded.has(line.key)}>
                 <ChevronRight size={15} />
                 <span>{title}</span>
                 <small>
@@ -446,7 +446,7 @@ export function HistoryList({
                       if (!scroll.current || !ev.target.value) return
                       const index = Number(ev.target.value)
                       scroll.current.scrollTop = layout.offsets[index] + (index ? 1 : 0)
-                      focusWhenMounted('[data-heading="' + index + '"] button[aria-expanded]')
+                      focusWhenMounted('[data-heading="' + index + '"] .hist-day-toggle')
                     }}
                   >
                     <option value="" disabled>

@@ -357,8 +357,14 @@
 .hist-discover button {
   white-space: nowrap;
 }
-.hist-day > button[aria-expanded] {
-  margin-right: auto;
+.hist-day-toggle {
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.hist-day > :is(.hist-group-report, [data-history-menu]) {
+  flex: none;
+  width: 34px;
+  padding: 0;
 }
 .hist-jump {
   display: inline-flex;
@@ -390,9 +396,6 @@
   .hist-jump {
     padding-inline: 5px;
   }
-}
-.hist-day button[aria-expanded] {
-  min-width: 0;
 }
 .hist-day small {
   flex: none;
@@ -485,7 +488,6 @@ button.hist-report {
 }
 .hist-navigation,
 .hist-tools,
-.hist-day,
 .hist-numbers,
 .hist-detail-head {
   justify-content: space-between;
@@ -960,6 +962,7 @@ button.hist-report {
   right: 0;
 }
 .hist-day {
+  padding-inline-end: 4px;
   background: var(--paper);
   border-radius: 11px;
   color: var(--ink);
@@ -980,7 +983,7 @@ button.hist-report {
   font-weight: 400;
   margin-left: 8px;
 }
-.hist-day [aria-expanded='true'] svg,
+.hist-day-toggle[aria-expanded='true'] svg,
 .hist-group[aria-expanded='true'] svg {
   rotate: 90deg;
 }
