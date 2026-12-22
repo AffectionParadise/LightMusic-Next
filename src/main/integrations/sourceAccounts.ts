@@ -395,6 +395,11 @@ export class SourceAccounts {
             ...(links.album && { albumLink: true }),
             ...(links.artist && { artistLink: links.artist.name }),
             ...('image' in item && item.image && { cover: 'light://art/avatar-account-' + key }),
+            ...('playlist' in item && item.playlist && {
+              trackCount: item.trackCount,
+              plays: item.plays,
+              description: item.description?.slice(0, 300)
+            }),
             ...(track && {
               comments: canComment(track),
               download: canRequestDownload(track),

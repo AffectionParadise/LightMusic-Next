@@ -1,5 +1,6 @@
 import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
+import { playCount } from '../../shared/playCount'
 import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/sourceAccounts'
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
@@ -16,6 +17,9 @@ export type AccountItem =
       title: string
       subtitle?: string
       image?: string
+      trackCount?: number
+      plays?: number
+      description?: string
       entity?: { kind: import('../../shared/sourceAccounts').PersonalKind; id: string }
       playlist?: string
       subscription?: boolean
@@ -61,6 +65,14 @@ export function cardImage(...values: unknown[]) {
     if (url) return { image: url }
   }
   return {}
+}
+export function playlistStats(count: unknown, plays: unknown, description?: unknown) {
+  const n = typeof count === 'string' && /^\d+$/.test(count) ? Number(count) : count
+  return {
+    trackCount: typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : undefined,
+    plays: playCount(plays),
+    description: typeof description === 'string' ? description.trim().slice(0, 300) || undefined : undefined
+  }
 }
 export interface ProviderAccount {
   feeds: PersonalFeed[]

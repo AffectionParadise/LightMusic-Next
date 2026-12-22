@@ -1,6 +1,7 @@
 import {
   accountAvatar,
   cardImage,
+  playlistStats,
   recentTracks,
   identity,
   type AccountClient,
@@ -77,6 +78,7 @@ function cards(
             ''
         ),
         ...cardImage(row.coverImgUrl, row.picUrl, row.coverUrl, row.avatarUrl, row.img1v1Url, row.cover),
+        ...(playlist && playlistStats(row.trackCount, row.playCount ?? row.playcount, row.description || row.copywriter)),
         ...(detail && valid(row.id) ? { entity: { kind: detail, id: String(row.id) } } : {}),
         target,
         subscription: target

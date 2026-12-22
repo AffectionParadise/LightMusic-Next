@@ -1,8 +1,10 @@
 import {
   accountAvatar,
   cardImage,
+  playlistStats,
   identity,
   type AccountClient,
+  type AccountItem,
   type ProviderAccount,
   type Self,
   type FeedResult
@@ -11,7 +13,7 @@ import { obj, json, responseBytes, rowsOf } from '../../media/remote'
 import { qqCommentPage } from '../../catalogue/comments'
 import { commentLocation, musicRpc } from '../../integrations/qqAccount'
 import { qqKey, qqNumber, verifyTrack } from '../../catalogue/qqTracks'
-import { qqSong } from '../../catalogue/catalogue'
+import { qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
 
 // QQ's opaque profile identifier is scoped to this verified user object. It is
 // needed by the favorites RPCs, never passed to the renderer or stored on disk.
@@ -96,6 +98,16 @@ async function readLikes(client: AccountClient, user: Self) {
 }
 
 const homePages = new WeakMap<AbortSignal, Map<number, { count: number; seen: string[] }>>()
+function playlistCard(row: Record<string, unknown>, playlist: string, title: string) {
+  const by = obj(row.creator).nick || obj(row.creator_info).nick
+  return {
+    playlist,
+    title,
+    subtitle: typeof by === 'string' ? by.trim() || undefined : undefined,
+    ...cardImage(qqPlaylistCover(row), row.coverUrl, row.logo, row.picUrl),
+    ...playlistStats(row.song_cnt ?? row.songnum, row.play_cnt ?? row.listennum, row.desc)
+  }
+}
 async function homeFeed(client: AccountClient, page: number): Promise<FeedResult> {
   let pages = homePages.get(client.signal)
   if (!pages || page === 1) homePages.set(client.signal, (pages = new Map([[1, { count: 0, seen: [] }]])))
@@ -110,7 +122,7 @@ async function homeFeed(client: AccountClient, page: number): Promise<FeedResult
   if (Number(result.retcode) || !Array.isArray(result.v_shelf)) throw Error('unavailable')
   const shelves = rowsOf(result.v_shelf)
   const seen = new Set(state.seen)
-  const lists = new Map<string, string>()
+  const lists = new Map<string, AccountItem>()
   for (const shelf of shelves) {
     if (qqNumber(shelf.id)) seen.add(String(shelf.id))
     for (const niche of rowsOf(shelf.v_niche)) {
@@ -120,14 +132,22 @@ async function homeFeed(client: AccountClient, page: number): Promise<FeedResult
           qqNumber(card.id) &&
           typeof card.title === 'string' &&
           card.title
-        )
-          lists.set(String(card.id), card.title)
+        ) {
+          const playlist = String(card.id)
+          if (!lists.has(playlist))
+            lists.set(playlist, {
+              playlist,
+              title: card.title,
+              ...cardImage(qqPlaylistCover(card)),
+              ...playlistStats(card.song_cnt, card.cnt, card.subtitle)
+            })
+        }
       }
     }
   }
   const more = lists.size > 0 && seen.size > state.seen.length && page < 30
   if (more) pages.set(page + 1, { count: state.count + shelves.length, seen: [...seen] })
-  return { items: [...lists].map(([playlist, title]) => ({ playlist, title })), more }
+  return { items: [...lists.values()], more }
 }
 
 const positions = new WeakMap<AbortSignal, Map<number, number>>()
@@ -145,7 +165,7 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
     const row = obj(obj(record.Playlist).basic)
     const title = String(row.title ?? '')
     return title && qqNumber(row.tid)
-      ? [{ title, playlist: String(row.tid), ...cardImage(row.cover, row.coverUrl, row.logo) }]
+      ? [playlistCard(row, String(row.tid), title)]
       : []
   })
   const next = qqNumber(data.FromLimit)
@@ -380,7 +400,7 @@ export const account: ProviderAccount = {
         const title = String(row.dirName ?? row.title ?? row.name ?? row.dissname ?? '')
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
         return title && /^[1-9]\d+$/.test(id)
-          ? [{ title, playlist: id, ...cardImage(row.logo, row.cover, row.coverUrl) }]
+          ? [playlistCard(row, id, title)]
           : []
       })
       const more = offset + 30 < raw.length
@@ -404,7 +424,7 @@ export const account: ProviderAccount = {
           ? (data.v_album ?? data.albumlist ?? data.albumList ?? data.list)
           : (data.v_playlist ?? data.playlist ?? data.list))
       if (!Array.isArray(raw)) throw Error('invalid')
-      const items = rowsOf(raw).flatMap((record) => {
+      const items = rowsOf(raw).flatMap<AccountItem>((record) => {
         const row = obj(record.playlist ?? record.album ?? record)
         const title = String(row.title ?? row.dirName ?? row.name ?? row.albumName ?? row.dissname ?? '')
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
@@ -421,7 +441,7 @@ export const account: ProviderAccount = {
               ]
             : []
         }
-        return title && /^[1-9]\d+$/.test(id) ? [{ title, playlist: id, ...image }] : []
+        return title && /^[1-9]\d+$/.test(id) ? [playlistCard(row, id, title)] : []
       })
       const failed = albums ? data.v_failAlbumId : data.v_failTids
       return {

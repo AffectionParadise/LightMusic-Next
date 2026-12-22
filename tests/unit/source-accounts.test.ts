@@ -305,6 +305,42 @@ function client(...results: unknown[]) {
 }
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
+  it('keeps NetEase playlist counts and credit but only exposes session-bound artwork', async () => {
+    const cover = 'https://p1.music.126.net/public/spring.jpg'
+    const response = client({
+      code: 200,
+      recommend: [
+        {
+          id: 75,
+          name: 'Spring',
+          creator: { nickname: 'Sea' },
+          trackCount: 42,
+          playcount: 12540,
+          copywriter: 'Along the coast',
+          picUrl: cover
+        }
+      ]
+    })
+    const feed = await nc.feed(response, user, 'recommended', 1)
+    const { login, act, manager } = fixture({ feeds: ['recommended'], feed: async () => feed })
+    await login()
+    const item = (await act({ op: 'feed', feed: 'recommended', page: 1 })).page!.items[0]
+    expect(item).toMatchObject({
+      kind: 'playlist',
+      title: 'Spring',
+      subtitle: 'Sea',
+      trackCount: 42,
+      plays: 12540,
+      description: 'Along the coast',
+      cover: 'light://art/avatar-account-' + item.key
+    })
+    expect(item).not.toHaveProperty('playlist')
+    expect(item).not.toHaveProperty('image')
+    const key = 'avatar-account-' + item.key
+    expect(manager.avatar(key)).toBe(cover)
+    await act({ op: 'disconnect' })
+    expect(manager.avatar(key)).toBeUndefined()
+  })
   it('takes only validated avatars from the provider’s own profile', async () => {
     const ncUser = await nc.self(
       client({
@@ -976,6 +1012,51 @@ describe('QQ session reads and explicit writes', () => {
     expect(c.fetch.mock.calls[1]).toMatchObject([
       expect.any(String),
       expect.objectContaining({ body: expect.stringContaining('"From":57') })
+    ])
+  })
+  it('reads playlist artwork and metrics from both QQ recommendation schemas', async () => {
+    const image = 'https://y.gtimg.cn/a.jpg'
+    const card = { id: '35', title: 'Home', jumptype: 10014, cover: image, cnt: 1012971 }
+    const home = client(
+      ok({
+        v_shelf: [
+          {
+            id: 7,
+            v_niche: [{ v_card: [card, { ...card, cover: undefined }, { ...card, id: '36', jumptype: 1 }] }]
+          }
+        ]
+      })
+    )
+    const page = await qq.feed(home, user, 'home', 1)
+    expect(page.items).toEqual([{ playlist: '35', title: 'Home', image, plays: 1012971 }])
+    const basic = {
+      tid: 77,
+      title: 'Sea',
+      creator: { nick: 'Summer', uin: 'private' },
+      song_cnt: '46',
+      play_cnt: 0,
+      desc: '  Waves  ',
+      cover: { big_url: image, medium_url: image + '2' }
+    }
+    const invalid = {
+      tid: 78,
+      title: 'Forest',
+      song_cnt: -1,
+      play_cnt: 'NaN',
+      cover: { big_url: 'https://invalid.example/a' }
+    }
+    const mix = client(ok({ List: [basic, invalid].map((basic) => ({ Playlist: { basic } })) }))
+    expect((await qq.feed(mix, user, 'recommended', 1)).items).toEqual([
+      {
+        playlist: '77',
+        title: 'Sea',
+        subtitle: 'Summer',
+        trackCount: 46,
+        plays: 0,
+        image,
+        description: 'Waves'
+      },
+      { playlist: '78', title: 'Forest' }
     ])
   })
   it('requires a session-bound comment, checks the pre-state and reads a vote back', async () => {
