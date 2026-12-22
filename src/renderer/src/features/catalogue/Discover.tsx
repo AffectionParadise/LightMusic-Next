@@ -8,7 +8,8 @@ import { Reveal } from '../../ui/Disclosure'
 import { moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { LookupSummary, ResultBack } from './LookupSummary'
-import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { TileButton } from './TileButton'
+import { selectedTextIn } from '../../ui/textSelection'
 import { isRowContent } from '../../ui/rowActions'
 import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { FilterInput } from '../../ui/Inputs'
@@ -1910,12 +1911,16 @@ function Station({
                   data-favorite-key={savedKey(t)}
                   data-favorite-kind={result?.kind === 'saved' ? t.kind : undefined}
                 >
-                  <button
-                    onMouseDown={selectLinkText}
-                    onClick={(e) => {
-                      if (!selectedTextIn(e)) openTile(t, e.currentTarget)
-                    }}
-                    data-tip={
+                  <TileButton
+                    en={en}
+                    imageKey={key}
+                    cover={url}
+                    open={(origin) => openTile(t, origin)}
+                    title={<>{favoriteMark(t)}{t.name}</>}
+                    subtitle={subtitle}
+                    plays={!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false
+                      ? detailCounts.current.get(key) ?? t.plays : undefined}
+                    hint={
                       t.userStats || t.trackCount != null || t.description || t.published
                         ? [
                             t.name,
@@ -1933,38 +1938,20 @@ function Station({
                             .join(' · ')
                         : [t.name, subtitle].filter(Boolean).join(' · ')
                     }
-                  >
-                    {hero && (
+                    before={hero && (
                       <span
                         className="chart-wash"
                         aria-hidden
                         style={{ backgroundImage: 'url(' + JSON.stringify(url) + ')' }}
                       />
                     )}
-                    <span className="tile-art">
-                      <img
-                        loading="lazy"
-                        data-entity-key={entityKey(t)}
-                        src={url}
-                        alt=""
-                        onError={(e) => {
-                          if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
-                        }}
-                      />
-                      {result?.ended && external && <span className="lookup-external"
-                        data-tip={cn('在来源网站打开', 'Open source website')}>
+                    overlay={result?.ended && external && (
+                      <span className="lookup-external" data-tip={cn('在来源网站打开', 'Open source website')}>
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
-                      </span>}
-                      {(!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false) && (
-                        <span className="cover-stats">
-                          <PlayCount value={detailCounts.current.get(entityKey(t)) ?? t.plays} en={en} />
-                        </span>
-                      )}
-                    </span>
-                    <strong>{favoriteMark(t)}{t.name}</strong>
-                    <small>{subtitle}</small>
-                    {hero && <ArrowUpRight size={18} aria-hidden />}
-                  </button>
+                      </span>
+                    )}
+                    after={hero && <ArrowUpRight size={18} aria-hidden />}
+                  />
                   {tileMenu.render(key, t.name, (row) => (
                     <>
                       {resourceActions(t)}

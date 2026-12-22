@@ -22,45 +22,33 @@
   }
 }
 
-.account-listen-time {
+.account-listen-time,
+.account-plays {
   color: var(--control-focus);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-@container (width < 570px) {
-  .account-listen-time {
-    display: none;
-  }
-}
-/* Personal directories and detail pages share the scroll root and spacing of the account. */
-.account-show-record,
-.account-credit {
+.account-show-record {
   background: none;
   border: 0;
   padding: 0;
-  min-width: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-.account-show-record {
-  flex: none;
   border-radius: 9px;
+  flex: none;
 }
 .account-show-record .account-cover {
+  display: grid;
+  width: 100%;
+  height: 100%;
   transition: scale 160ms ease;
 }
 .account-show-record:hover .account-cover {
   scale: 1.055;
 }
-.account-credit {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-  max-width: 100%;
+.account-show-record .account-cover img {
+  width: 100%;
+  height: 100%;
 }
-.account-credit:hover,
 .account-recording dd button:hover {
   text-decoration: underline;
   color: var(--control-focus);
@@ -216,23 +204,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.account-rank {
-  width: 28px;
-  flex: none;
-  text-align: center;
-  color: var(--muted);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.account-item:nth-child(-n + 3) .account-rank {
-  color: var(--control-focus);
-}
-.account-content .account-plays {
-  color: var(--control-focus);
-  font-variant-numeric: tabular-nums;
-  min-width: 64px;
-  text-align: right;
-}
 .account-items[data-feed='myComments'] .account-item {
   align-items: flex-start;
   padding-block: 16px;
@@ -340,9 +311,6 @@
   .account-toolbar {
     flex-wrap: wrap;
   }
-  .account-item .account-plays {
-    min-width: auto;
-  }
   .account-items .account-item[data-kind='playlist'] > .pill ~ .pill,
   .account-items .account-item .account-forward:has(~ .btn) {
     display: none;
@@ -365,28 +333,12 @@
   .account-recording-overview .account-cover {
     width: 76px;
   }
-  .account-content .account-rank {
-    width: 20px;
-    font-size: 12px;
-  }
   .account-recording dl > div {
     padding: 9px 4px;
-  }
-  .account-item[data-ranked] .account-show-record {
-    display: none;
-  }
-  .account-content .account-item[data-ranked] .account-plays {
-    font-size: 11px;
   }
 }
 @container (width<360px) {
   .account-collection-head .account-folder {
-    display: none;
-  }
-  .account-content .account-item .account-show-record {
-    display: none;
-  }
-  .account-content .account-item .account-plays {
     display: none;
   }
   .account-items[data-feed='counts'] .account-item {

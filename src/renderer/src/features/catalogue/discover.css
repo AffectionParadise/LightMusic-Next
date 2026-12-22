@@ -19,6 +19,9 @@
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.tile > button:first-child > :is(strong, small) {
+  max-width: calc(100% - var(--text-clip-margin));
+}
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));

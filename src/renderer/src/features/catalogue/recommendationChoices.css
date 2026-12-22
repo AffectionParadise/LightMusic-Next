@@ -117,14 +117,16 @@
   display: none;
 }
 .discoveryTitle .recommendation-filters {
-  --choice-icon-size: 15px;
   flex: 1 1 0;
   min-width: min(170px, 100%);
+}
+.recommendation-filters {
+  --choice-icon-size: 15px;
   gap: 0;
 }
 .recommendation-filters .choice-item,
 .recommendation-filters .choice-measure i,
-.discoveryTitle .recommendation-filters .browse-more {
+.recommendation-filters .browse-more {
   font-size: 12.5px;
   line-height: 1.25;
   height: 29px;
@@ -143,10 +145,10 @@
 .recommendation-filters .choice-icon {
   color: inherit;
 }
-.discoveryTitle .recommendation-filters .browse-more {
+.recommendation-filters .browse-more {
   gap: 5px;
 }
-.discoveryTitle .recommendation-filters .browse-more:is(:hover, .on) {
+.recommendation-filters .browse-more:is(:hover, .on) {
   background: var(--hover);
   color: var(--fg);
 }

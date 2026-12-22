@@ -19,8 +19,8 @@ export function visiblePlays(t: Track, prefs: Prefs) {
 }
 
 type Columns = {first:string;second:string}
-type HeadingProps = {columns?:Columns; en: boolean; showPlays: boolean; extra?: boolean }
-export function TrackHeading({ en, showPlays, extra,columns }: HeadingProps) {
+type HeadingProps = { columns?: Columns; en: boolean; showPlays: boolean; extra?: boolean; metric?: string }
+export function TrackHeading({ en, showPlays, extra, columns, metric }: HeadingProps) {
   return (
     <div
       className="track track-line titles"
@@ -33,7 +33,7 @@ export function TrackHeading({ en, showPlays, extra,columns }: HeadingProps) {
       <span>{columns?.second??(en ? 'Album' : '专辑')}</span>
       <span />
       <div className="track-numbers">
-        {showPlays && <span>{en ? 'Plays' : '播放量'}</span>}
+        {showPlays && <span>{metric ?? (en ? 'Plays' : '播放量')}</span>}
         {en ? 'Time' : '时长'}
       </div>
     </div>
@@ -63,6 +63,77 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   queueStatus?: ReactNode
   queueAction?: ReactNode
   children?: ReactNode
+}
+
+// Personal rows carry opaque action keys instead of catalogue track IDs.
+export function TrackNumber({
+  index,
+  selected,
+  playing,
+  play,
+  label,
+  tip,
+  guided,
+  external,
+  missing,
+  disabled
+}: {
+  index: number
+  selected: boolean
+  playing?: boolean
+  play: () => void
+  label: string
+  tip?: string
+  guided?: boolean
+  external?: boolean
+  missing?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className="number"
+      aria-label={label}
+      aria-describedby={guided ? 'qs-row' : undefined}
+      data-tip={tip}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.detail < 2) play()
+      }}
+    >
+      {playing !== undefined ? (
+        <PlayingMark playing={playing} />
+      ) : (
+        <span>{selected ? <Icon name="apply" /> : index + 1}</span>
+      )}
+      {external ? (
+        <ExternalLink size={16} className="hoverPlay" />
+      ) : (
+        <Icon name={missing ? 'checkFiles' : 'playSolid'} cls="hoverPlay" />
+      )}
+    </button>
+  )
+}
+
+export function TrackTitle({
+  art,
+  children,
+  badges
+}: {
+  art: ReactNode
+  children: ReactNode
+  badges?: ReactNode
+}) {
+  return (
+    <div className="trackTitle">
+      {art}
+      <div>
+        <span className="track-name">{children}</span>
+        {badges}
+      </div>
+    </div>
+  )
 }
 
 // The owning list manages selection, virtualisation, and navigation. All lists
@@ -96,45 +167,38 @@ export function TrackCells({
   const plays = visiblePlays(t, s.prefs)
   return (
     <>
-      <button
-        className="number"
-        aria-label={guided ? guideLabel : launch + ' ' + t.title}
-        aria-describedby={guided ? 'qs-row' : undefined}
-        data-tip={guided ? undefined : launch}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (e.detail < 2) play()
-        }}
+      <TrackNumber
+        index={index}
+        selected={selected}
+        playing={current ? s.playing : undefined}
+        play={play}
+        label={guided ? guideLabel : launch + ' ' + t.title}
+        tip={guided ? undefined : launch}
+        guided={guided}
+        external={external}
+        missing={!!savedRow && t.missing}
+      />
+      <TrackTitle
+        badges={<TrackBadges track={t} en={en} quality={current ? s.actualQuality : undefined} />}
+        art={
+          <img
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            src={deferCover ? fallback : t.cover || fallback}
+            alt=""
+            onError={(e) => {
+              if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
+            }}
+          />
+        }
       >
-        {current ? (
-          <PlayingMark playing={s.playing} />
-        ) : (
-          <span>{selected ? <Icon name="apply" /> : index + 1}</span>
-        )}
-        {external ? <ExternalLink size={16} className="hoverPlay" /> : <Icon name={savedRow && t.missing ? 'checkFiles' : 'playSolid'} cls="hoverPlay" />}
-      </button>
-      <div className="trackTitle">
-        <img
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          src={deferCover ? fallback : t.cover || fallback}
-          alt=""
-          onError={(e) => {
-            if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
-          }}
-        />
-        <div>
-          <span className="track-name">
-            {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
-            <strong data-tip={t.title}>{queueTitle??t.title}</strong>{queueStatus}
-            {savedRow&&!favoritePlayable(t)&&<small className="fav-blocked">{t.missing?(en?'Missing':'文件缺失'):t.restrictionHint==='login'?(en?'Sign in':'需登录'):(en?'Unavailable':'暂不可用')}</small>}
-            {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
-            {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
-          </span>
-          <TrackBadges track={t} en={en} quality={current ? s.actualQuality : undefined} />
-        </div>
-      </div>
+        {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
+        <strong data-tip={t.title}>{queueTitle??t.title}</strong>{queueStatus}
+        {savedRow&&!favoritePlayable(t)&&<small className="fav-blocked">{t.missing?(en?'Missing':'文件缺失'):t.restrictionHint==='login'?(en?'Sign in':'需登录'):(en?'Unavailable':'暂不可用')}</small>}
+        {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
+        {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
+      </TrackTitle>
       {navigate ? (
         <TrackLinks page={page} track={t} en={en} columns navigate={navigate} />
       ) : (

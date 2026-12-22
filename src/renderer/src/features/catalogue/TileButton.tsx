@@ -1,0 +1,68 @@
+import type { ReactNode } from 'react'
+import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import fallback from '../../../../../resources/icon/brand/cover.svg'
+import { PlayCount } from '../tracks/PlayCount'
+
+type Props = {
+  en: boolean
+  cover?: string
+  imageKey?: string
+  title: ReactNode
+  subtitle: string
+  hint: string
+  plays?: number
+  open: (origin: HTMLButtonElement) => void
+  disabled?: boolean
+  overlay?: ReactNode
+  before?: ReactNode
+  after?: ReactNode
+}
+
+export function TileButton({
+  en,
+  cover,
+  imageKey,
+  title,
+  subtitle,
+  hint,
+  plays,
+  open,
+  disabled,
+  overlay,
+  before,
+  after
+}: Props) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onMouseDown={selectLinkText}
+      onClick={(e) => {
+        if (!selectedTextIn(e)) open(e.currentTarget)
+      }}
+      data-tip={hint}
+    >
+      {before}
+      <span className="tile-art">
+        <img
+          loading="lazy"
+          data-entity-key={imageKey}
+          src={cover || fallback}
+          alt=""
+          onError={(e) => {
+            if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
+          }}
+        />
+        {overlay}
+        {plays != null && (
+          <span className="cover-stats">
+            <PlayCount value={plays} en={en} />
+          </span>
+        )}
+      </span>
+      <strong>{title}</strong>
+      <small>{subtitle}</small>
+      {after}
+    </button>
+  )
+}

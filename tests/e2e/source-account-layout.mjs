@@ -358,9 +358,9 @@ try {
   await button(first, '更多操作').click()
   await w.getByRole('menuitem', { name: '所选歌曲加入队列 · 3' }).click()
   await row('NC-daily-1')
-    .locator('.account-name b')
+    .locator('.track-name strong')
     .click({ modifiers: ['Control'] })
-  await first.locator('.account-name b').click({ button: 'right' })
+  await first.locator('.track-name strong').click({ button: 'right' })
   await w.getByRole('menuitem', { name: '下载所选 · 2' }).click()
   const batch = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'tracks').slice(-2))
   assert.deepEqual(

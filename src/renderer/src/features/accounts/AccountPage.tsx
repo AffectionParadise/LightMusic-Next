@@ -1,10 +1,14 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Track } from '../../../../shared/model'
-import { Layer } from '../../ui/Popups'
+import { Choice, Layer } from '../../ui/Popups'
+import { selectedTextIn } from '../../ui/textSelection'
+import { TrackHeading } from '../tracks/TrackRow'
 import { Comments } from '../comments/Comments'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
 import {
   CollectionHeader,
+  PersonalTrack,
+  RecommendedPlaylist,
   DetailArrow,
   ListCaption,
   LoadedActions,
@@ -15,7 +19,6 @@ import {
   cardLayout
 } from './AccountDetails'
 import { sourceName } from '../../../../shared/catalogue'
-import { duration } from '../../../../shared/model'
 import type {
   AccountRequest,
   PersonalLink,
@@ -35,23 +38,31 @@ import { useItemMenu } from '../../ui/useItemMenu'
 import { listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
-import {
-  PersonalBanner,
-  AccountCover,
-  AccountLoading,
-  AccountMessage,
-  SessionPanel,
-  SyncPanel
-} from './AccountPanels'
+import { PersonalBanner, AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
 import { useShortAccount } from './accountViewport'
 import { SourceBadge } from '../tracks/TrackBadges'
-import { Sparkles, Heart, History, UserRound, Cloud, CloudCheck, RefreshCw, Info } from 'lucide-react'
+import {
+  Sparkles,
+  Heart,
+  History,
+  UserRound,
+  Cloud,
+  CloudCheck,
+  RefreshCw,
+  Info,
+  Disc3,
+  MicVocal,
+  BookmarkPlus,
+  BookmarkMinus,
+  ThumbsDown
+} from 'lucide-react'
 import { ResultBack } from '../catalogue/LookupSummary'
 import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { accountError, requestAccount, currentSession } from './session'
 import { feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
 type Page = { feed: PersonalFeed; page: number; list?: string }
+type Pending = 'foreground' | 'append' | false
 type Snapshot = {
   route: Page
   data: Loaded
@@ -65,6 +76,7 @@ type Props = {
   account: SourceAccount
   covered: boolean
   pageSize: number
+  showPlays: boolean
   discover: (page: Omit<CatalogueRequest, 'id'>) => void
   en: boolean
   initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean }
@@ -81,11 +93,13 @@ export function AccountPage({
   notice,
   discover,
   covered,
+  showPlays,
   pageSize
 }: Props) {
   const cn = (a: string, b: string) => (en ? b : a)
-  const [busy, wait] = useState(false),
+  const [pending, wait] = useState<Pending>(false),
     [message, show] = useState('')
+  const busy = pending === 'foreground'
   const [data, set] = useState<Loaded>(),
     [route, move] = useState<Page>(),
     [plan, preview] = useState<SyncPreview>()
@@ -114,7 +128,7 @@ export function AccountPage({
   const anchor = useRef<{ top: number; focus?: string }>(undefined)
   const previewTop = useRef(0)
   const sentinel = useRef<HTMLDivElement>(null)
-  const running = useRef(false)
+  const running = useRef<Pending>(false)
   const menu = useItemMenu()
   const sections = sectionsOf(a)
   const feedName = (feed: PersonalFeed) => nameOf(a, feed, en)
@@ -186,10 +200,13 @@ export function AccountPage({
     if (!mark || !el || plan) return
     anchor.current = undefined
     el.scrollTop = mark.top
-    if (mark.focus)
-      Array.from(el.querySelectorAll<HTMLElement>('[data-item]'))
-        .find((row) => row.dataset.item === mark.focus)
-        ?.focus({ preventScroll: true })
+    if (mark.focus) {
+      const row = Array.from(el.querySelectorAll<HTMLElement>('[data-item]')).find(
+        (row) => row.dataset.item === mark.focus
+      )
+      const target = row?.matches('.tile') ? row.querySelector('button') : row
+      target?.focus({ preventScroll: true })
+    }
   }, [data, plan, recording])
   useEffect(() => {
     if (!plan?.expires) return
@@ -207,17 +224,20 @@ export function AccountPage({
   }, [plan, en])
   async function run(q: AccountRequest, child = false) {
     const append = q.op === 'feed' && q.page > 1
-    if (running.current && (writing || q.op !== 'feed' || append)) return
-    running.current = true
+    if (running.current && (append || (running.current === 'foreground' && (writing || q.op !== 'feed'))))
+      return
+    // Paging must not dim loaded rows, replace a menu, or steal focus. Explicit
+    // commands take precedence and invalidate any continuation still in flight.
+    running.current = append ? 'append' : 'foreground'
     lock(q.op !== 'feed')
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
-    const id = ++request.current
+    const id = append ? request.current : ++request.current
     const focused = document.activeElement
-    if (focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
+    if (!append && focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
       returnTo.current = focused
-    wait(true)
+    wait(running.current)
     block(false)
-    show('')
+    if (!append || paused) show('')
     if (q.op === 'feed' && !append) {
       inspect(undefined)
       pause(false)
@@ -431,7 +451,7 @@ export function AccountPage({
       !root ||
       !end ||
       !route ||
-      busy ||
+      pending ||
       plan ||
       paused ||
       !data?.more ||
@@ -457,7 +477,7 @@ export function AccountPage({
     )
     observer.observe(end)
     return () => observer.disconnect()
-  }, [busy, plan, paused, route, data, recheck, recording, covered, discussion])
+  }, [pending, plan, paused, route, data, recheck, recording, covered, discussion])
   function act(action: PersonalAction, items: PersonalItem[]) {
     if (!items.length || items.length > 500 || busy) return
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
@@ -487,7 +507,7 @@ export function AccountPage({
   )
   async function confirm(action: AccountRequest, label: string, description: string) {
     const trigger = document.activeElement
-    if (running.current) return
+    if (running.current === 'foreground') return
     const id = request.current
     const answer = await askUser({
       kind: action.op === 'sync' || ('value' in action && action.value) ? 'playlist' : 'remove',
@@ -499,7 +519,6 @@ export function AccountPage({
       answer === 'confirm' &&
       id === request.current &&
       currentSession(a) &&
-      !running.current &&
       (action.op !== 'sync' ||
         (plan?.key === action.preview && (!plan.expires || Date.now() < plan.expires)))
     ) {
@@ -507,20 +526,15 @@ export function AccountPage({
       await run(action)
     }
   }
-  const option = (text: string, click: () => void) => (
-    <button type="button" role="menuitem" onClick={click}>
-      {text}
-    </button>
-  )
   // Read on demand. Never infer cloud membership from a local heart or fetch it for every visible row.
   async function cloudAction(item: PersonalItem) {
-    if (running.current || !currentSession(a)) return
-    const generation = request.current
+    if (running.current === 'foreground' || !currentSession(a)) return
     let liked = route?.feed === 'likes'
     if (!liked) {
-      running.current = true
+      const generation = ++request.current
+      running.current = 'foreground'
       checkRow(item.key)
-      wait(true)
+      wait('foreground')
       try {
         const result = await requestAccount(
           { ...base, op: 'likeStatus', key: item.key },
@@ -676,6 +690,9 @@ export function AccountPage({
     pick(new Set(indices.filter((i) => data.items[i]?.kind === 'song').map((i) => data.items[i].key)))
   }
   const shelves = route?.feed === 'home' || (route?.feed === 'recommended' && source !== 'KG')
+  const directory = shelves && !!data?.items.length && data.items.every((item) => item.kind === 'playlist')
+  const listeningTime = songs.some((song) => song.playedAt !== undefined)
+  const metrics = listeningTime || songs.some((song) => song.plays !== undefined)
   const layout = route && !songs.length && !adding ? cardLayout(route.feed) : 'rows'
   const showStatus =
     message ||
@@ -737,6 +754,7 @@ export function AccountPage({
       )}
       {visible.length > 1 && (
         <RecommendationChoices
+          key={section}
           label={cn('账号分类', 'Personal categories')}
           items={visible.map((feed) => [feed, feedName(feed)] as const)}
           value={detail ? (parent?.route.feed ?? visible[0]) : (route?.feed ?? visible[0])}
@@ -974,19 +992,26 @@ export function AccountPage({
             )}
             <div
               key={route.feed + route.list}
-              className="account-items"
+              className={'account-items' + (directory ? ' tiles' : songs.length ? ' song-results' : '')}
               data-feed={route.feed}
               data-layout={layout}
-              data-tiles={['people', 'library', 'videos'].includes(layout) || undefined}
+              data-tiles={(!directory && ['people', 'library', 'videos'].includes(layout)) || undefined}
             >
+              {!!songs.length && (
+                <TrackHeading
+                  en={en}
+                  extra
+                  showPlays={metrics}
+                  metric={listeningTime ? cn('收听时间', 'Played') : cn('次数', 'Plays')}
+                />
+              )}
               {data.items.map((item, index) => {
-                const subtitle = [item.subtitle, item.album].filter(Boolean).join(' · ')
                 const song = item.kind === 'song',
                   list = item.kind === 'playlist'
                 const track = song && item.track !== false
                 const countFeed =
                   route.feed === 'counts' ? accountCountFeed(item.title, a.feeds) : undefined
-                const ranked = route.feed === 'week' || route.feed === 'allTime'
+                const selected = picked.has(item.key)
                 const inspectName = item.video
                   ? cn('视频详情', 'Video details')
                   : cn('歌曲详情', 'Track details')
@@ -1039,17 +1064,188 @@ export function AccountPage({
                 const canSubscribe = item.subscription !== undefined && !recheck
                 const actionable = !adding && (list || song || canSubscribe || !!item.entity || !!countFeed)
                 const events = menu.bind(item.key)
+                const moreButton = actionable && (
+                  <button
+                    type="button"
+                    className={
+                      song ? 'search-row-more resource-more' : directory ? 'btn resource-more' : 'btn'
+                    }
+                    aria-label={more}
+                    data-tip={more}
+                    disabled={busy}
+                    {...menu.trigger(item.key)}
+                  >
+                    <Icon name={directory ? 'entityActions' : 'more'} size={17} />
+                  </button>
+                )
+                const actions =
+                  !busy &&
+                  actionable &&
+                  menu.render(item.key, more, () =>
+                    song && selected && selectedSongs.length > 1 ? (
+                      <TrackBatchItems
+                        songs={selectedSongs}
+                        selected
+                        run={act}
+                        en={en}
+                        clear={() => select(undefined)}
+                      />
+                    ) : (
+                      <>
+                        {song ? (
+                          <>
+                            <Choice icon="play" click={open}>
+                              {read}
+                            </Choice>
+                            <Choice icon="playNext" click={() => act('insert', [item])}>
+                              {cn('下一首播放', 'Play next')}
+                            </Choice>
+                            <Choice icon="append" click={() => act('append', [item])}>
+                              {cn('加入播放队列', 'Add to queue')}
+                            </Choice>
+                            {canLike && (
+                              <Choice icon={unlike ? CloudCheck : Cloud} click={like}>
+                                {likeLabel}
+                              </Choice>
+                            )}
+                            {track && a.editPlaylists && !recheck && (
+                              <Choice
+                                icon="addToPlaylist"
+                                click={() => {
+                                  save(item.key)
+                                  choose(item)
+                                  void run({ ...base, op: 'feed', feed: 'playlists', page: 1 }, true)
+                                }}
+                              >
+                                {cn('添加到歌单', 'Add to playlist')}
+                              </Choice>
+                            )}
+                            <hr />
+                            <Choice icon={item.video ? 'videoInfo' : 'songInfo'} click={() => see(item)}>
+                              {inspectName}
+                            </Choice>
+                            {item.comments && (
+                              <Choice icon="comment" click={() => link(item, 'comments')}>
+                                {item.video
+                                  ? cn('视频评论', 'Video comments')
+                                  : cn('歌曲评论', 'Track comments')}
+                              </Choice>
+                            )}
+                            {item.download && (
+                              <Choice
+                                icon={item.video ? 'downloadVideo' : 'download'}
+                                click={() => act('download', [item])}
+                              >
+                                {item.video
+                                  ? cn('下载视频', 'Download video')
+                                  : cn('下载歌曲', 'Download track')}
+                              </Choice>
+                            )}
+                            {item.albumLink && (
+                              <Choice icon={Disc3} click={() => link(item, 'album')}>
+                                {cn('查看专辑', 'View album')}
+                              </Choice>
+                            )}
+                            {item.artistLink && (
+                              <Choice icon={MicVocal} click={() => link(item, 'artist')}>
+                                {cn('查看歌手', 'View artist')}
+                              </Choice>
+                            )}
+                          </>
+                        ) : (
+                          (list || item.entity || countFeed) && (
+                            <Choice icon="open" click={open}>
+                              {read}
+                            </Choice>
+                          )
+                        )}
+                        {canSubscribe && (
+                          <Choice icon={item.subscription ? BookmarkMinus : BookmarkPlus} click={subscribe}>
+                            {subscription}
+                          </Choice>
+                        )}
+                        {track && !recheck && editable && route.list === editable.key && (
+                          <>
+                            <hr />
+                            <Choice
+                              icon="listRemove"
+                              danger
+                              click={() =>
+                                void confirm(
+                                  {
+                                    ...base,
+                                    op: 'member',
+                                    list: editable.key,
+                                    key: item.key,
+                                    value: false
+                                  },
+                                  cn('从云端歌单移出', 'Remove from online playlist'),
+                                  [a.name, item.title, editable.title].join(' · ')
+                                )
+                              }
+                            >
+                              {cn('移出歌单', 'Remove from playlist')}
+                            </Choice>
+                          </>
+                        )}
+                        {item.feedback && !recheck && (
+                          <>
+                            <hr />
+                            <Choice
+                              icon={ThumbsDown}
+                              click={() =>
+                                void confirm(
+                                  { ...base, op: 'dislike', key: item.key },
+                                  cn('减少此类推荐', 'Recommend less like this'),
+                                  [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
+                                )
+                              }
+                            >
+                              {cn('不感兴趣', 'Not interested')}
+                            </Choice>
+                          </>
+                        )}
+                      </>
+                    )
+                  )
+                if (directory)
+                  return (
+                    <div
+                      key={item.key}
+                      className="account-item tile"
+                      data-kind={item.kind}
+                      data-item={item.key}
+                      {...events}
+                    >
+                      <RecommendedPlaylist
+                        item={item}
+                        en={en}
+                        source={sourceName(source)}
+                        busy={busy}
+                        showPlays={showPlays}
+                        open={open}
+                      />
+                      {moreButton}
+                      {actions}
+                    </div>
+                  )
                 return (
                   <div
                     key={item.key}
-                    className="account-item"
+                    className={
+                      song
+                        ? 'account-item resource-song track item track-line' + (selected ? ' selected' : '')
+                        : 'account-item account-entry'
+                    }
+                    data-plays={(song && metrics) || undefined}
+                    data-extra={song || undefined}
                     data-kind={item.kind}
                     data-group={group}
-                    data-ranked={ranked || undefined}
                     data-item={item.key}
-                    data-picked={picked.has(item.key) || undefined}
+                    data-picked={selected || undefined}
                     onMouseDown={(e) => {
-                      if (song && e.shiftKey && e.button === 0 && isRowContent(e)) e.preventDefault()
+                      if (song && e.shiftKey && e.button === 0 && isRowContent(e) && !selectedTextIn(e))
+                        e.preventDefault()
                     }}
                     tabIndex={actionable ? 0 : undefined}
                     role={actionable ? 'group' : undefined}
@@ -1063,7 +1259,7 @@ export function AccountPage({
                         : undefined
                     }
                     onClick={(e) => {
-                      if (actionable && isRowContent(e)) {
+                      if (actionable && isRowContent(e) && !selectedTextIn(e)) {
                         if (song) chooseSong(index, e.shiftKey, e.ctrlKey || e.metaKey)
                         else select(item.key)
                         e.currentTarget.focus({ preventScroll: true })
@@ -1071,7 +1267,7 @@ export function AccountPage({
                       }
                     }}
                     onDoubleClick={(e) => {
-                      if (song && isRowContent(e)) open()
+                      if (song && isRowContent(e) && !selectedTextIn(e)) open()
                     }}
                     onKeyDown={(e) => {
                       if (busy || !actionable || e.nativeEvent.isComposing || e.repeat) return
@@ -1109,261 +1305,82 @@ export function AccountPage({
                       }
                     }}
                   >
-                    {ranked && <span className="account-rank">{index + 1}</span>}
-                    {song && !adding && (
-                      <button
-                        type="button"
-                        className="btn account-play"
-                        aria-label={play}
-                        data-tip={play}
-                        disabled={busy}
-                        onClick={open}
+                    {song ? (
+                      <PersonalTrack
+                        item={item}
+                        index={index}
+                        source={source}
+                        selected={selected}
+                        en={en}
+                        busy={busy}
+                        play={open}
+                        inspect={() => see(item)}
+                        link={(target) => link(item, target)}
                       >
-                        <Icon name="playSolid" size={16} />
-                      </button>
-                    )}
-                    {!song && route.feed !== 'counts' && <MediaMark item={item} feed={route.feed} />}
-                    {song && (
-                      <button
-                        type="button"
-                        className="account-show-record"
-                        disabled={busy}
-                        onClick={() => see(item)}
-                        data-tip={inspectName}
-                        aria-label={inspectName}
-                      >
-                        <AccountCover cover={item.cover} index={index} />
-                      </button>
-                    )}
-                    <div className="account-name">
-                      <b data-tip={route.feed === 'counts' ? undefined : item.title}>
-                        {route.feed === 'counts'
-                          ? (countLabels.get(item.title)?.[Number(en)] ?? item.title)
-                          : a.source === 'KG' && route.feed === 'membership' && item.title === '普通用户'
-                            ? cn('普通用户', 'Free account')
-                            : item.title}
-                      </b>
-                      {subtitle && (
-                        <small data-tip={subtitle}>
-                          {item.artistLink && item.subtitle === item.artistLink ? (
-                            <button
-                              type="button"
-                              className="account-credit"
-                              disabled={busy}
-                              onClick={() => link(item, 'artist')}
-                            >
-                              {item.subtitle}
-                            </button>
-                          ) : (
-                            item.subtitle
-                          )}
-                          {item.album && (
-                            <span className="account-inline-album">
-                              {item.subtitle ? ' · ' : ''}
-                              {item.album}
-                            </span>
-                          )}
-                        </small>
-                      )}
-                    </div>
-                    {song && (
-                      <>
-                        {item.albumLink ? (
+                        {canLike && !adding && (
                           <button
+                            className="account-like"
                             type="button"
-                            className="account-album account-credit"
-                            data-tip={item.album}
+                            aria-label={likeLabel}
+                            data-tip={likeLabel}
+                            aria-pressed={unlike}
                             disabled={busy}
-                            onClick={() => link(item, 'album')}
+                            onClick={like}
                           >
-                            {item.album}
-                          </button>
-                        ) : (
-                          <span className="account-album" data-tip={item.album}>
-                            {item.album}
-                          </span>
-                        )}
-                        {item.plays !== undefined && (
-                          <small className="account-plays">
-                            {item.plays}
-                            {cn(' 次', ' plays')}
-                          </small>
-                        )}
-                        {item.playedAt && (
-                          <time
-                            className="account-listen-time"
-                            dateTime={new Date(item.playedAt).toISOString()}
-                            data-tip={new Date(item.playedAt).toLocaleString(en ? 'en' : 'zh-CN')}
-                          >
-                            {new Date(item.playedAt).toLocaleTimeString(en ? 'en' : 'zh-CN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: false
-                            })}
-                          </time>
-                        )}
-                        <small className="account-duration">
-                          {item.duration ? duration(item.duration) : ''}
-                        </small>
-                      </>
-                    )}
-                    {item.kind === 'playlist' &&
-                      item.editable &&
-                      adding &&
-                      button(
-                        cn('添加到此歌单', 'Add here'),
-                        () =>
-                          void confirm(
-                            { ...base, op: 'member', list: item.key, key: adding.key, value: true },
-                            cn('添加到云端歌单', 'Add to online playlist'),
-                            [a.name, adding.title, item.title].join(' · ')
-                          ),
-                        true
-                      )}
-                    {list && !adding && button(read, open)}
-                    {(item.entity || countFeed) && !adding && (
-                      <DetailArrow label={detailName} click={open} busy={busy} />
-                    )}
-                    {canSubscribe && !adding && !item.entity && !list && button(subscription, subscribe)}
-                    {canLike && !adding && (
-                      <button
-                        className="pill account-like"
-                        type="button"
-                        aria-label={likeLabel}
-                        data-tip={likeLabel}
-                        aria-pressed={unlike}
-                        disabled={busy}
-                        onClick={like}
-                      >
-                        {checking === item.key ? (
-                          <BusyIcon />
-                        ) : unlike ? (
-                          <CloudCheck size={16} aria-hidden />
-                        ) : (
-                          <Cloud size={16} aria-hidden />
-                        )}
-                        <span>{likeLabel}</span>
-                      </button>
-                    )}
-                    {actionable && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn"
-                          aria-label={more}
-                          data-tip={more}
-                          disabled={busy}
-                          {...menu.trigger(item.key)}
-                        >
-                          <Icon name="more" />
-                        </button>
-                        {!busy &&
-                          menu.render(item.key, more, () =>
-                            song && picked.has(item.key) && selectedSongs.length > 1 ? (
-                              <TrackBatchItems
-                                songs={selectedSongs}
-                                selected
-                                run={act}
-                                en={en}
-                                clear={() => select(undefined)}
-                              />
+                            {checking === item.key ? (
+                              <BusyIcon />
+                            ) : unlike ? (
+                              <CloudCheck size={16} aria-hidden />
                             ) : (
-                              <>
-                                {(song || list || item.entity || countFeed) && option(read, open)}
-                                {song && (
-                                  <>
-                                    {option(inspectName, () => see(item))}
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => act('insert', [item])}
-                                    >
-                                      <Icon name="playNext" />
-                                      {cn('下一首播放', 'Play next')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => act('append', [item])}
-                                    >
-                                      <Icon name="append" />
-                                      {cn('加入播放队列', 'Add to queue')}
-                                    </button>
-                                    {item.comments && (
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => link(item, 'comments')}
-                                      >
-                                        <Icon name="comment" />
-                                        {item.video
-                                          ? cn('视频评论', 'Video comments')
-                                          : cn('歌曲评论', 'Track comments')}
-                                      </button>
-                                    )}
-                                    {item.download && (
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => act('download', [item])}
-                                      >
-                                        <Icon name={item.video ? 'downloadVideo' : 'download'} />
-                                        {item.video
-                                          ? cn('下载视频', 'Download video')
-                                          : cn('下载歌曲', 'Download track')}
-                                      </button>
-                                    )}
-                                    {item.albumLink &&
-                                      option(cn('查看专辑', 'View album'), () => link(item, 'album'))}
-                                    {item.artistLink &&
-                                      option(cn('查看歌手', 'View artist'), () => link(item, 'artist'))}
-                                  </>
-                                )}
-                                {canLike && option(likeLabel, like)}
-                                {canSubscribe && option(subscription, subscribe)}
-                                {track &&
-                                  a.editPlaylists &&
-                                  !recheck &&
-                                  option(cn('添加到歌单', 'Add to playlist'), () => {
-                                    save(item.key)
-                                    choose(item)
-                                    void run({ ...base, op: 'feed', feed: 'playlists', page: 1 }, true)
-                                  })}
-                                {track &&
-                                  !recheck &&
-                                  editable &&
-                                  route.list === editable.key &&
-                                  option(
-                                    cn('移出歌单', 'Remove from playlist'),
-                                    () =>
-                                      void confirm(
-                                        {
-                                          ...base,
-                                          op: 'member',
-                                          list: editable.key,
-                                          key: item.key,
-                                          value: false
-                                        },
-                                        cn('从云端歌单移出', 'Remove from online playlist'),
-                                        [a.name, item.title, editable.title].join(' · ')
-                                      )
-                                  )}
-                                {item.feedback &&
-                                  !recheck &&
-                                  option(
-                                    cn('不感兴趣', 'Not interested'),
-                                    () =>
-                                      void confirm(
-                                        { ...base, op: 'dislike', key: item.key },
-                                        cn('减少此类推荐', 'Recommend less like this'),
-                                        [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
-                                      )
-                                  )}
-                              </>
-                            )
+                              <Cloud size={16} aria-hidden />
+                            )}
+                          </button>
+                        )}
+
+                        {moreButton}
+                      </PersonalTrack>
+                    ) : (
+                      <>
+                        {route.feed !== 'counts' && <MediaMark item={item} feed={route.feed} />}
+                        <div className="account-name">
+                          <b data-tip={route.feed === 'counts' ? undefined : item.title}>
+                            {route.feed === 'counts'
+                              ? (countLabels.get(item.title)?.[Number(en)] ?? item.title)
+                              : a.source === 'KG' &&
+                                  route.feed === 'membership' &&
+                                  item.title === '普通用户'
+                                ? cn('普通用户', 'Free account')
+                                : item.title}
+                          </b>
+
+                          {item.subtitle && <small data-tip={item.subtitle}>{item.subtitle}</small>}
+                        </div>
+                        {item.kind === 'playlist' &&
+                          item.editable &&
+                          adding &&
+                          button(
+                            cn('添加到此歌单', 'Add here'),
+                            () =>
+                              void confirm(
+                                { ...base, op: 'member', list: item.key, key: adding.key, value: true },
+                                cn('添加到云端歌单', 'Add to online playlist'),
+                                [a.name, adding.title, item.title].join(' · ')
+                              ),
+                            true
                           )}
+                        {list && !adding && button(read, open)}
+                        {(item.entity || countFeed) && !adding && (
+                          <DetailArrow label={detailName} click={open} busy={busy} />
+                        )}
+                        {canSubscribe &&
+                          !adding &&
+                          !item.entity &&
+                          !list &&
+                          button(subscription, subscribe)}
+                        {moreButton}
                       </>
                     )}
+                    {actions}
                   </div>
                 )
               })}
@@ -1375,10 +1392,24 @@ export function AccountPage({
               </div>
             )}
             {data.more && !recheck && (
-              <div className="account-footer" ref={sentinel}>
-                {button(paused ? cn('重试加载', 'Retry loading') : cn('加载更多', 'Load more'), () =>
-                  load(route.feed, route.page + 1, route.list)
-                )}
+              <div className="account-footer" ref={sentinel} aria-busy={pending === 'append'}>
+                <button
+                  type="button"
+                  className="pill"
+                  disabled={!!pending}
+                  onClick={() => load(route.feed, route.page + 1, route.list)}
+                >
+                  {pending === 'append' ? (
+                    <>
+                      <BusyIcon />
+                      {cn('加载中', 'Loading')}
+                    </>
+                  ) : paused ? (
+                    cn('重试加载', 'Retry loading')
+                  ) : (
+                    cn('加载更多', 'Load more')
+                  )}
+                </button>
               </div>
             )}
           </>

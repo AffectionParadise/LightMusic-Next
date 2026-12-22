@@ -54,7 +54,7 @@
   gap: 12px;
   min-width: 0;
 }
-.track-line .trackTitle > img {
+.track-line .trackTitle > :is(img, .track-art) {
   flex: none;
   width: var(--art-size);
   height: var(--art-size);
@@ -259,7 +259,7 @@
     position: relative;
     gap: 0;
   }
-  .track-line .trackTitle > img {
+  .track-line .trackTitle > :is(img, .track-art) {
     position: absolute;
     top: 100%;
     transform: translateY(-50%);

@@ -30,8 +30,7 @@
   letter-spacing: 0;
   padding-inline: 10px 3px;
 }
-.account-content small,
-.account-number {
+.account-content small {
   color: var(--muted);
   line-height: 1.5;
   font-size: 12px;
@@ -39,7 +38,7 @@
 .account-heading,
 .account-tools,
 .account-toolbar,
-.account-item,
+.account-entry,
 .account-actions,
 .session-actions,
 .account-recovery,
@@ -56,8 +55,7 @@
   min-height: 48px;
 }
 .account-content > .account-heading,
-.account-content > .account-tabs,
-.account-content > .recommendation-choices {
+.account-content > .account-tabs {
   margin-right: 6px;
 }
 .account-portrait {
@@ -90,7 +88,6 @@
 }
 .account-content :is(.account-identity, .account-name) > *,
 .account-hero :is(span, b),
-.account-album,
 .sync-options li,
 .sync-identity strong {
   white-space: nowrap;
@@ -121,32 +118,10 @@
   display: none;
 }
 .account-content .recommendation-choices {
-  box-shadow: none;
-  background: none;
-  border: none;
-  padding: 0;
-  gap: 7px;
   flex: none;
-}
-.account-content .recommendation-choices :is(.choice-item, .choice-measure i, .browse-more) {
-  height: 32px;
-  font-size: 13px;
-  max-width: none;
-  border-radius: 999px;
-  padding-inline: 13px;
-  flex: none;
-}
-.account-content .recommendation-choices > button:not([aria-pressed='true']) {
-  background: var(--hover);
-}
-.account-content .recommendation-choices > .slide-mark {
-  border-radius: 999px;
-}
-.account-content .recommendation-choices :is(.choice-icon, .choice-measure i[data-active='true']::before) {
-  display: none;
-}
-.account-content .recommendation-choices .browse-more {
-  gap: 5px;
+  width: var(--choices-width, 100%);
+  max-width: 100%;
+  overflow: clip;
 }
 .account-content .account-results {
   overscroll-behavior: contain;
@@ -175,8 +150,6 @@
   overflow-wrap: anywhere;
 }
 .account-total,
-.account-number,
-.account-duration,
 .sync-overview dd {
   font-variant-numeric: tabular-nums;
 }
@@ -194,7 +167,7 @@
   padding: 0 13px;
   font-size: 13px;
 }
-.account-content :is(.account-heading, .account-actions, .account-item) .btn {
+.account-content :is(.account-heading, .account-actions, .account-entry) .btn {
   width: 34px;
   height: 34px;
   flex: none;
@@ -264,7 +237,7 @@
     translate: 0 4px;
   }
 }
-.account-item {
+.account-entry {
   min-height: 64px;
   padding: 8px 5px;
   gap: 12px;
@@ -276,7 +249,7 @@
     background-color 0.16s,
     box-shadow 0.16s;
 }
-.account-item + .account-item::before {
+.account-entry + .account-entry::before {
   content: '';
   position: absolute;
   top: 0;
@@ -285,61 +258,26 @@
   height: 1px;
   background: var(--account-outline);
 }
-.account-item[tabindex] {
+.account-entry[tabindex] {
   cursor: pointer;
 }
-.account-item[tabindex]:is(:hover, :focus-within) {
+.account-entry[tabindex]:is(:hover, :focus-within) {
   background: var(--hover);
 }
-.account-item[data-picked],
-.account-item:focus-visible {
+.account-entry[data-picked],
+.account-entry:focus-visible {
   background: var(--selected);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.account-number {
-  min-width: 28px;
-  text-align: center;
-}
-.account-item .account-name b {
+.account-entry .account-name b {
   font-weight: 600;
   font-size: 14px;
 }
-.account-item .account-name small {
+.account-entry .account-name small {
   font-size: 12.5px;
 }
-.account-item .account-album {
-  width: 24%;
-  min-width: 0;
-  color: color-mix(in srgb, var(--fg) 82%, transparent);
-  font-size: 13px;
-}
-.account-item .account-duration {
-  min-width: 44px;
-  text-align: right;
-  font-size: 13px;
-}
-.account-content .account-item .account-like {
-  min-width: 105px;
-  justify-content: center;
-  box-shadow: none;
-  border: none;
-  background: var(--account-fill);
-  font-size: 12.5px;
-  padding: 0 11px;
-}
-.account-content .account-item button.pill.account-like {
-  border-radius: 999px;
-  font-weight: 550;
-}
-.account-content .account-item button.account-like[aria-pressed='true'] {
-  box-shadow: none;
-  background: color-mix(in srgb, var(--accent) 10%, var(--account-fill));
-}
-.account-item .account-like[aria-pressed='true'] svg {
+.account-like[aria-pressed='true'] svg {
   color: var(--control-focus);
-}
-.account-content .account-item button.pill.account-like:enabled:hover {
-  background: var(--selected);
 }
 .account-cover,
 .account-folder {
@@ -626,12 +564,12 @@
 .sync-explanation p {
   margin: 4px 0;
 }
-.account-items[data-feed='counts'] .account-item {
+.account-items[data-feed='counts'] .account-entry {
   padding: 14px 16px;
   background: var(--account-fill);
   border: 1px solid var(--account-outline);
 }
-.account-items[data-feed='counts'] .account-item::before {
+.account-items[data-feed='counts'] .account-entry::before {
   display: none;
 }
 .account-items[data-feed='counts'] .account-name {
@@ -646,16 +584,8 @@
   font-weight: 600;
   color: var(--fg);
 }
-@container (width>=660px) {
-  .account-inline-album {
-    display: none;
-  }
-}
 @container (width<660px) {
-  .account-album {
-    display: none;
-  }
-  .account-item {
+  .account-entry {
     gap: 8px;
   }
   .account-hero > div {
@@ -666,10 +596,6 @@
   }
   .account-hero {
     padding-inline: 18px;
-  }
-  .account-content .recommendation-choices :is(.choice-item, .choice-measure i, .browse-more) {
-    font-size: 12.5px;
-    padding-inline: 11px;
   }
 }
 @container (width<570px) {
@@ -689,20 +615,15 @@
   .account-heading .account-identity h1 {
     font-size: 19px;
   }
-  .account-identity small span,
-  .account-duration,
-  .account-number {
+  .account-identity small span {
     display: none;
   }
   .account-content .pill {
     padding-inline: 10px;
   }
-  .account-item {
+  .account-entry {
     gap: 6px;
     padding-inline: 1px;
-  }
-  .account-content .account-item .account-like {
-    min-width: auto;
   }
   .account-items[data-feed='counts'],
   .sync-options {
@@ -731,12 +652,10 @@
 }
 @container (width<460px) {
   .account-actions .account-sync span,
-  .account-toolbar .account-total,
-  .account-item .account-like span {
+  .account-toolbar .account-total {
     display: none;
   }
-  .account-content .account-actions .account-sync,
-  .account-content .account-item .account-like {
+  .account-content .account-actions .account-sync {
     width: 34px;
     padding: 0;
     justify-content: center;
@@ -759,7 +678,7 @@
   .sync-identity > span:last-child {
     display: none;
   }
-  .account-content .account-item {
+  .account-content .account-entry {
     min-height: 54px;
   }
   .account-loading > div {
@@ -767,15 +686,14 @@
   }
 }
 @container (width<350px) {
-  .account-content .account-item .account-like,
   .account-folder,
-  .account-item > .pill:not(.primary) {
+  .account-entry > .pill:not(.primary) {
     display: none;
   }
-  .account-content .account-item:has(.pill.primary) {
+  .account-content .account-entry:has(.pill.primary) {
     flex-wrap: wrap;
   }
-  .account-item:has(.primary) .account-name {
+  .account-entry:has(.primary) .account-name {
     flex-basis: 100%;
   }
   .account-toolbar {
@@ -798,9 +716,6 @@
 @container (width<270px) {
   .account-cover {
     display: none;
-  }
-  .account-content .recommendation-choices :is(.choice-item, .choice-measure i, .browse-more) {
-    padding-inline: 8px;
   }
 }
 @media (max-height: 620px) {

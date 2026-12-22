@@ -7,6 +7,7 @@ import {
   type ReactNode
 } from 'react'
 import { createPortal } from 'react-dom'
+import type { LucideIcon } from 'lucide-react'
 import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
 import { compositionKey, editingShortcut } from '../../../shared/keys'
@@ -561,7 +562,7 @@ export function Submenu({
 }
 
 export function Choice({
-  icon,
+  icon: Glyph,
   children,
   active,
   click,
@@ -570,7 +571,7 @@ export function Choice({
   danger,
   toggle = false
 }: {
-  icon: IconName
+  icon: IconName | LucideIcon
   children: ReactNode
   active?: boolean
   click: () => void
@@ -590,7 +591,7 @@ export function Choice({
       data-tip={hint}
       aria-description={hint}
     >
-      <Icon name={icon} />
+      {typeof Glyph === 'string' ? <Icon name={Glyph} /> : <Glyph aria-hidden />}
       <span>{children}</span>
       {toggle ? (
         <i aria-hidden="true" className="menu-switch switch-indicator" />

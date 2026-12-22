@@ -63,9 +63,14 @@ export function RecommendationChoices({
       const cells = Array.from(ruler.children, (node) => node.getBoundingClientRect().width)
       const extra = cells.pop()!
       const activeWidth = cells.pop()!
-      const gap = parseFloat(getComputedStyle(row).columnGap) || 0
-      const budget = row.clientWidth - parseFloat(getComputedStyle(row).paddingInlineStart) * 2 - 1
+      const style = getComputedStyle(row)
+      const gap = parseFloat(style.columnGap) || 0
+      const padding = parseFloat(style.paddingInlineStart) * 2
       const total = cells.reduce((w, size) => w + size + gap, 0) - gap
+      // Standalone filters can fit their contents without depending on how many
+      // buttons were visible during the previous measurement.
+      row.style.setProperty('--choices-width', Math.ceil(total + padding + 2) + 'px')
+      const budget = row.clientWidth - padding - 1
       let count = 0,
         pin = false
       if (cells.length === items.length && total <= budget) count = cells.length

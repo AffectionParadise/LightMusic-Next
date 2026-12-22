@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Disc3,
   AudioLines,
@@ -17,7 +17,12 @@ import {
   Video
 } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
-import { MenuButton } from '../../ui/Popups'
+import { Choice, MenuButton } from '../../ui/Popups'
+import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
+import { SourceBadge } from '../tracks/TrackBadges'
+import { TileButton } from '../catalogue/TileButton'
+import { localizedCount } from '../../../../shared/playCount'
 import { duration } from '../../../../shared/model'
 import type {
   PersonalItem,
@@ -26,6 +31,146 @@ import type {
   PersonalLink
 } from '../../../../shared/sourceAccounts'
 import { AccountCover } from './AccountPanels'
+
+export function RecommendedPlaylist({
+  item,
+  source,
+  en,
+  busy,
+  showPlays,
+  open
+}: {
+  item: PersonalItem
+  source: string
+  en: boolean
+  busy: boolean
+  showPlays: boolean
+  open: () => void
+}) {
+  const subtitle = [
+    item.trackCount != null && localizedCount(item.trackCount, en) + (en ? ' tracks' : ' 首'),
+    item.subtitle || source
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <TileButton
+      en={en}
+      disabled={busy}
+      cover={item.cover}
+      plays={showPlays ? item.plays : undefined}
+      title={item.title}
+      subtitle={subtitle}
+      hint={[item.title, subtitle, item.description].filter(Boolean).join(' · ')}
+      open={open}
+    />
+  )
+}
+
+export function PersonalTrack({
+  item,
+  index,
+  source,
+  selected,
+  en,
+  busy,
+  play,
+  inspect,
+  link,
+  children
+}: {
+  item: PersonalItem
+  index: number
+  source: string
+  selected: boolean
+  en: boolean
+  busy: boolean
+  play: () => void
+  inspect: () => void
+  link: (target: PersonalLink) => void
+  children: ReactNode
+}) {
+  const details = item.video ? (en ? 'Video details' : '视频详情') : en ? 'Track details' : '歌曲详情'
+  const credit = (label: string | undefined, target: 'artist' | 'album', enabled: boolean) =>
+    enabled && label ? (
+      <button
+        className="credit"
+        type="button"
+        data-tip={label}
+        disabled={busy}
+        onMouseDown={selectLinkText}
+        onClick={(e) => {
+          if (!selectedTextIn(e)) link(target)
+        }}
+      >
+        {label}
+      </button>
+    ) : (
+      <span className="credit-label" data-tip={label}>
+        {label || '—'}
+      </span>
+    )
+  return (
+    <>
+      <TrackNumber
+        index={index}
+        selected={selected}
+        label={(en ? 'Play ' : '播放 ') + item.title}
+        tip={en ? 'Play' : '播放'}
+        disabled={busy}
+        play={play}
+      />
+      <TrackTitle
+        art={
+          <button
+            type="button"
+            className="track-art account-show-record"
+            disabled={busy}
+            onClick={inspect}
+            data-tip={details}
+            aria-label={details}
+          >
+            <AccountCover cover={item.cover} index={index} />
+          </button>
+        }
+        badges={
+          <div className="track-badges">
+            <SourceBadge source={source} en={en} />
+          </div>
+        }
+      >
+        <strong data-tip={item.title}>{item.title}</strong>
+      </TrackTitle>
+      <span className="track-credits artists">
+        {credit(item.subtitle, 'artist', !!item.artistLink && item.subtitle === item.artistLink)}
+      </span>
+      <span className="track-credits account-album">{credit(item.album, 'album', !!item.albumLink)}</span>
+      <div className="track-actions">{children}</div>
+      <div className="track-numbers">
+        {item.plays !== undefined && (
+          <span className="account-plays">
+            {item.plays}
+            {en ? ' plays' : ' 次'}
+          </span>
+        )}
+        {item.playedAt && (
+          <time
+            className="account-listen-time"
+            dateTime={new Date(item.playedAt).toISOString()}
+            data-tip={new Date(item.playedAt).toLocaleString(en ? 'en' : 'zh-CN')}
+          >
+            {new Date(item.playedAt).toLocaleTimeString(en ? 'en' : 'zh-CN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false
+            })}
+          </time>
+        )}
+        <small className="account-duration">{item.duration ? duration(item.duration) : '—'}</small>
+      </div>
+    </>
+  )
+}
 
 export function cardLayout(feed: PersonalFeed) {
   if (['artists', 'followers', 'following'].includes(feed)) return 'people'
@@ -110,38 +255,33 @@ export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps)
         </button>
       ) : (
         <>
-          <button type="button" role="menuitem" onClick={() => run('play', songs)}>
-            <Icon name={selected ? 'playResults' : 'playAll'} />
+          <Choice icon={selected ? 'playResults' : 'playAll'} click={() => run('play', songs)}>
             {(selected ? cn('播放所选', 'Play selected') : cn('播放已加载歌曲', 'Play loaded tracks')) +
               count}
-          </button>
+          </Choice>
           {selected && (
-            <button type="button" role="menuitem" onClick={() => run('insert', songs)}>
-              <Icon name="playNext" />
+            <Choice icon="playNext" click={() => run('insert', songs)}>
               {cn('下一首播放', 'Play next') + count}
-            </button>
+            </Choice>
           )}
-          <button type="button" role="menuitem" onClick={() => run('append', songs)}>
-            <Icon name={selected ? 'append' : 'appendVisible'} />
+          <Choice icon={selected ? 'append' : 'appendVisible'} click={() => run('append', songs)}>
             {(selected
               ? cn('所选歌曲加入队列', 'Queue selected tracks')
               : cn('已加载歌曲加入队列', 'Queue loaded tracks')) + count}
-          </button>
+          </Choice>
           {songs.every((item) => item.download) && (
-            <button type="button" role="menuitem" onClick={() => run('download', songs)}>
-              <Icon name="download" />
+            <Choice icon="download" click={() => run('download', songs)}>
               {(selected
                 ? cn('下载所选', 'Download selected')
                 : cn('下载已加载歌曲', 'Download loaded tracks')) + count}
-            </button>
+            </Choice>
           )}
         </>
       )}
       {selected && (
-        <button type="button" role="menuitem" onClick={clear}>
-          <Icon name="clearSelection" />
+        <Choice icon="clearSelection" click={clear}>
           {cn('取消选择', 'Clear selection')}
-        </button>
+        </Choice>
       )}
     </>
   )
