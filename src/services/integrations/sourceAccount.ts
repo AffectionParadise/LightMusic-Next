@@ -11,7 +11,7 @@ export type AccountClient = {
 export type Self = { id: string; name: string; avatar?: string }
 export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
 export type AccountItem =
-  | { song: Local; feedback?: 'daily' | 'fm' }
+  | { song: Local; feedback?: 'daily' | 'fm'; playedAt?: number }
   | {
       title: string
       subtitle?: string
@@ -28,6 +28,30 @@ export type FeedResult = {
   missing?: number
   group?: string
   plays?: Map<string, number>
+}
+
+// Align by native ID, never by the position of a decoder result. A missing track must
+// not move another play's time onto its neighbour. Keep repeated plays in source order.
+export function recentTracks(result: FeedResult, rows: { id: string; time: unknown }[]): FeedResult {
+  const byId = new Map(
+    result.items.flatMap((item) =>
+      'song' in item ? [[String(item.song.remote?.id), item.song] as const] : []
+    )
+  )
+  const now = Date.now() + 60000
+  const items = rows.flatMap(({ id, time }) => {
+    const song = byId.get(id)
+    if (!song) return []
+    const stamp = typeof time === 'number' || typeof time === 'string' ? Number(time) : NaN
+    const ms = stamp < 1e11 ? stamp * 1000 : stamp
+    return [
+      {
+        song,
+        ...(Number.isSafeInteger(ms) && ms >= Date.UTC(2000, 0) && ms <= now ? { playedAt: ms } : {})
+      }
+    ]
+  })
+  return { items, more: result.more, missing: rows.length - items.length }
 }
 
 // Restrict optional cover hints to the same image hosts as public catalogue results.

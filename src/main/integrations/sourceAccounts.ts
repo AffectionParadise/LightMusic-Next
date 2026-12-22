@@ -400,6 +400,7 @@ export class SourceAccounts {
               download: canRequestDownload(track),
               video: track.video
             }),
+            ...('song' in item && item.playedAt && { playedAt: item.playedAt }),
             ...(data.group && { group: data.group.slice(0, 80) }),
             ...('song' in item &&
               data.plays?.has(nativeId(item.song)) && { plays: data.plays.get(nativeId(item.song)) }),

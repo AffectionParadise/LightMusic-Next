@@ -1,0 +1,424 @@
+import assert from 'node:assert/strict'
+import { _electron as electron } from 'playwright'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve, join } from 'node:path'
+import { matrix, labels, overrides } from './account-fixtures.mjs'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-personal-layout-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+let app
+try {
+  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  const w = await app.firstWindow()
+  const main = await app.browserWindow(w)
+  const failures = []
+  w.on('pageerror', (e) => failures.push(e.message))
+  const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+  await w.waitForSelector('main')
+  await app.evaluate(({ ipcMain }, matrix) => {
+    ipcMain.removeHandler('source-account')
+    ipcMain.removeHandler('discover')
+    globalThis.uiActions = []
+    globalThis.uiLookups = []
+    ipcMain.handle('discover', (_, kind, term, page, source) => {
+      globalThis.uiLookups.push({ kind, term, source })
+      return { songs: [], items: [], notes: [], more: false, total: 0 }
+    })
+    const accounts = Object.entries(matrix).map(([source, groups], i) => ({
+      source,
+      revision: 2,
+      name: ['林间', '海岸线', '春风', '北岛'][i],
+      checked: Date.now(),
+      phase: 'active',
+      feeds: groups.flatMap((group) => (group ? group.split(' ') : [])),
+      likes: i !== 3,
+      sync: i !== 3,
+      editPlaylists: i === 0,
+      sessionControls: i === 0,
+      canRenew: i < 2
+    }))
+    const songs = [
+      ['雾散以前', '岸边', '青蓝之间'],
+      ['微光', '原野', '七月独白'],
+      ['海面来信', '渡口乐队', '沿海公路'],
+      ['半街夏天', '林桐', '载夏'],
+      ['夜航星', '山水', '霓虹剪影'],
+      ['风的颜色', '晚星', '天际线']
+    ]
+    const titles = [
+      '城市夜航',
+      '海边的夏天',
+      '漫步 · 轻音乐',
+      '旅行日记',
+      '夏日终曲',
+      '星期天的午后',
+      '沿着海岸线回到记忆里那一个很长很长的夏天'
+    ]
+    ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'status') return { accounts }
+      if (q.op === 'link') {
+        globalThis.uiActions.push(q)
+        if (q.target === 'comments')
+          return {
+            accounts,
+            discussion: {
+              id: 'track-11',
+              source: q.source,
+              resourceId: '11',
+              title: '雾散以前',
+              artist: '岸边',
+              album: '青蓝之间',
+              duration: 261,
+              format: 'mp3'
+            }
+          }
+        return {
+          accounts,
+          destination: {
+            kind:
+              q.target === 'artist'
+                ? 'artistId'
+                : q.key.includes('radios')
+                  ? 'radioId'
+                  : q.key.includes('artists')
+                    ? 'artistId'
+                    : 'albumId',
+            name: '青蓝之间',
+            term: '123'
+          }
+        }
+      }
+      if (q.op !== 'feed') {
+        globalThis.uiActions.push(q)
+        return { accounts }
+      }
+      const { feed, source } = q
+      const cards =
+        ['playlists', 'recentPlaylists', 'collection', 'home'].includes(feed) ||
+        (feed === 'recommended' && source !== 'KG')
+      const isSong =
+        [
+          'daily',
+          'fm',
+          'dailyHistory',
+          'radar',
+          'likes',
+          'purchases',
+          'recent',
+          'week',
+          'allTime',
+          'playlist',
+          'recentVoices',
+          'recommended'
+        ].includes(feed) && !cards
+      const entity = ['albums', 'recentAlbums', 'purchasedAlbums'].includes(feed)
+        ? 'albumId'
+        : feed === 'artists'
+          ? 'artistId'
+          : ['myRadio', 'radios', 'recentRadios'].includes(feed)
+            ? 'radioId'
+            : undefined
+      const items = Array.from(
+        { length: ['level', 'membership'].includes(feed) ? 1 : feed === 'counts' ? 4 : 7 },
+        (_, i) => {
+          const [name, singer, album] = songs[i % 6]
+          const key = source + '-' + feed + '-' + i
+          const title = i === 6 ? titles[i].repeat(4) : name
+          if (isSong)
+            return {
+              key,
+              kind: 'song',
+              title,
+              subtitle: singer,
+              album,
+              duration: 261 - i * 8,
+              artistLink: singer,
+              albumLink: true,
+              comments: true,
+              download: true,
+              playedAt:
+                feed === 'recent'
+                  ? new Date(2026, 4, i < 4 ? 22 : 21, 15, 32 - i * 3).valueOf()
+                  : undefined,
+              plays: ['week', 'allTime'].includes(feed) ? 52 - i * 7 : undefined,
+              group: feed === 'dailyHistory' ? (i < 3 ? '上周五' : '上周四') : undefined
+            }
+          if (cards)
+            return {
+              key,
+              kind: 'playlist',
+              title: titles[i],
+              subtitle: singer,
+              editable: !i,
+              subscription: i > 1 && source === 'NC' ? true : undefined
+            }
+          if (feed === 'counts')
+            return {
+              key,
+              kind: 'info',
+              title: ['created', 'subscribed', 'artists', 'albums'][i],
+              subtitle: String(i * 18 + 3)
+            }
+          return {
+            key,
+            kind: 'info',
+            title:
+              feed === 'membership'
+                ? 'VIP · Lv.5'
+                : feed === 'level'
+                  ? 'Lv.7'
+                  : feed === 'myComments'
+                    ? title.repeat(8)
+                    : feed === 'artists'
+                      ? singer
+                      : title,
+            subtitle: singer,
+            entity,
+            subscription: entity && source === 'NC' ? true : undefined
+          }
+        }
+      )
+      return { accounts, page: { items, more: false } }
+    })
+  }, matrix)
+  await settings({ language: 'zh', appearanceMode: 'dark', followOS: false, autoCheckUpdates: false })
+  await w.reload()
+  await w.locator('.account-nav').first().waitFor()
+  w.setDefaultTimeout(5300)
+  const panel = w.locator('.account-content')
+  const button = (root, name) => root.getByRole('button', { name, exact: true }).first()
+  const tap = async (el) => {
+    await el.focus()
+    await el.press('Enter')
+  }
+  const nav = (source) => w.locator('.account-nav[data-source="' + source + '"]')
+  const select = async (name, primary = false) => {
+    const bar = panel.locator(primary ? '.account-tabs' : '.recommendation-choices')
+    const b = button(bar, name)
+    if (await b.isVisible()) return tap(b)
+    await tap(button(bar, primary ? '更多分类' : '更多筛选'))
+    await tap(w.locator('.popup-menu button').filter({ hasText: name }).first())
+  }
+  const size = async (width, height, zoom) => {
+    await main.evaluate(
+      (win, [x, y, z]) => {
+        win.setSize(x, y)
+        win.webContents.setZoomFactor(z)
+      },
+      [width, height, zoom]
+    )
+    await w.waitForTimeout(280)
+    assert.ok(Math.abs((await main.evaluate((win) => win.webContents.getZoomFactor())) - zoom) < 0.01)
+  }
+  const shot = async (name) => {
+    if (!process.env.LM_ACCOUNT_SHOTS) return
+    await w.mouse.move(2, 2)
+    await panel.locator('.account-results').evaluate((el) => (el.scrollTop = 0))
+    await w.waitForTimeout(310)
+    const snap = await main.evaluate(async (b) => (await b.webContents.capturePage()).toPNG())
+    writeFileSync(join(process.env.LM_ACCOUNT_SHOTS, name + '.png'), Buffer.from(snap))
+  }
+  const bad = []
+  const check = async (label) => {
+    const found = await panel.evaluate((el) => {
+      const targets = [
+        el,
+        ...el.querySelectorAll(
+          '.account-heading,.account-tabs,.recommendation-choices,.account-toolbar,.account-actions,.account-items,.account-item,.account-recording,.account-recording-actions,.account-collection-head,.account-session,.account-results'
+        )
+      ]
+      return targets
+        .filter((node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 2)
+        .map((node) => node.className + ' ' + node.scrollWidth + '/' + node.clientWidth)
+    })
+    if (found.length) bad.push([label, ...new Set(found)])
+  }
+  const row = (key) => panel.locator('[data-item="' + key + '"]')
+  const wait = async (key) => {
+    await row(key).first().waitFor()
+    await panel.locator('.account-results[aria-busy=false]').waitFor()
+  }
+  for (const [width, height, zoom] of [
+    [1180, 800, 1],
+    [920, 650, 1.25],
+    [690, 490, 1.5],
+    [690, 490, 2]
+  ]) {
+    await size(width, height, zoom)
+    await settings({ reduce: zoom === 1.25 || zoom === 2 })
+    let n = 0
+    for (const [source, groups] of Object.entries(matrix)) {
+      await tap(nav(source))
+      await panel.locator('.account-heading .account-avatar').waitFor()
+      for (const [i, group] of groups.entries()) {
+        if (!group) continue
+        await select(['推荐', '收藏', '记录', '我的'][i], true)
+        for (const feed of group.split(' ')) {
+          if (process.env.LM_ACCOUNT_DEBUG) console.log('check', zoom, source, feed)
+          if (group.includes(' ')) await select(overrides[source]?.[feed] ?? labels[feed])
+          const key = source + '-' + feed + '-0'
+          await wait(key).catch((error) => {
+            console.error({ key, zoom })
+            throw error
+          })
+          await check(key + '@' + zoom)
+          assert.equal(await panel.locator('.account-toolbar').count(), 1, key)
+          assert.equal(await panel.locator('.account-hero').count(), i === 0 ? 1 : 0, key)
+          if (feed === 'recent') assert.equal(await panel.locator('.account-item[data-group]').count(), 2)
+          if (source === 'NC' && ['albums', 'artists', 'radios'].includes(feed)) {
+            await tap(row(key))
+            const dest = w.locator('.player-credit-page')
+            await dest.waitFor()
+            assert.equal(
+              await dest.getAttribute('data-kind'),
+              { albums: 'albumId', artists: 'artistId', radios: 'radioId' }[feed]
+            )
+            assert.ok(
+              await dest.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 2)
+            )
+            await tap(button(dest, '返回'))
+            await wait(key)
+            assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+          }
+          if (zoom === 1.25 && source === 'NC' && feed === 'albums') await shot('compact')
+          if (zoom === 2 && source === 'NC' && feed === 'likes') await shot('tiny')
+          if (
+            zoom === 1 &&
+            [
+              'NC-daily-0',
+              'NC-recent-0',
+              'NC-playlists-0',
+              'NC-week-0',
+              'NC-counts-0',
+              'KG-dailyHistory-0',
+              'KG-membership-0',
+              'QQ-home-0',
+              'QS-collection-0'
+            ].includes(key)
+          )
+            await shot(key)
+          if (feed === 'home' || feed === 'recommended')
+            assert.equal(
+              await panel.locator('.account-toolbar strong').innerText(),
+              source === 'KG' ? '推荐歌曲' : '推荐歌单'
+            )
+          if (feed === 'playlists') {
+            await tap(row(key))
+            await wait(source + '-playlist-0')
+            assert.equal(await panel.locator('.account-collection-head h2').innerText(), '城市夜航')
+            await check(source + '-playlist@' + zoom)
+            if (source === 'NC' && zoom === 1) await shot('playlist')
+            await tap(button(row(source + '-playlist-0'), '更多操作'))
+            await tap(w.getByRole('menuitem', { name: '歌曲详情', exact: true }))
+            await panel.locator('.account-recording').waitFor()
+            await check(source + '-song@' + zoom)
+            if (source === 'NC' && zoom === 1) await shot('recording')
+            await w.keyboard.press('Escape')
+            await wait(source + '-playlist-0')
+            await w.keyboard.press('Escape')
+            await wait(key)
+            assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+          }
+          n++
+        }
+      }
+    }
+    console.log('Layout', width, height, zoom, n, JSON.stringify(bad.slice(-4)))
+    assert.equal(n, 57)
+  }
+  await size(1180, 800, 1)
+  await tap(nav('NC'))
+  await select('推荐', true)
+  await select('每日推荐')
+  await wait('NC-daily-0')
+  const first = row('NC-daily-0')
+  await first.click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '下一首播放' }).click()
+  await button(first, '更多操作').click()
+  await w.getByRole('menuitem', { name: '下载歌曲' }).click()
+  await button(panel, '取消选择').click()
+  await button(panel, '已加载歌曲操作').click()
+  await w.getByRole('menuitem', { name: /已加载歌曲加入队列/ }).click()
+  await panel.locator('.account-results[aria-busy=false]').waitFor()
+  const sent = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'tracks'))
+  assert.deepEqual(
+    sent.map((q) => [q.action, q.keys.length, q.keys[0]]),
+    [
+      ['insert', 1, 'NC-daily-0'],
+      ['download', 1, 'NC-daily-0'],
+      ['append', 7, 'NC-daily-0']
+    ]
+  )
+  await first.focus()
+  await w.keyboard.press('Shift+ArrowDown')
+  await w.keyboard.press('Shift+ArrowDown')
+  assert.equal(await panel.locator('[data-picked]').count(), 3)
+  await button(first, '更多操作').click()
+  await w.getByRole('menuitem', { name: '所选歌曲加入队列 · 3' }).click()
+  await row('NC-daily-1')
+    .locator('.account-name b')
+    .click({ modifiers: ['Control'] })
+  await first.locator('.account-name b').click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '下载所选 · 2' }).click()
+  const batch = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'tracks').slice(-2))
+  assert.deepEqual(
+    batch.map((q) => q.keys),
+    [
+      ['NC-daily-0', 'NC-daily-1', 'NC-daily-2'],
+      ['NC-daily-0', 'NC-daily-2']
+    ]
+  )
+  await button(panel, '取消选择').click()
+  await button(first, '更多操作').click()
+  await w.getByRole('menuitem', { name: '歌曲评论' }).click()
+  await w.locator('.comment-panel h2').getByText('雾散以前').waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.comment-panel').waitFor({ state: 'hidden' })
+  await wait('NC-daily-0')
+  await button(first, '歌曲详情').click()
+  await panel.locator('.account-recording dd button').first().click()
+  const detail = w.locator('.player-credit-page')
+  await detail.waitFor()
+  assert.equal(await detail.getAttribute('data-kind'), 'artistId')
+  await button(detail, '返回').click()
+  await panel.locator('.account-recording').waitFor()
+  await w.keyboard.press('Escape')
+  await wait('NC-daily-0')
+  await select('我的', true)
+  await select('收藏统计')
+  await wait('NC-counts-0')
+  await tap(row('NC-counts-0'))
+  await wait('NC-playlists-0')
+  await w.keyboard.press('Escape')
+  await wait('NC-counts-0')
+  console.log(
+    'PASS Ctrl/Shift selection, batch action keys, comments, song to artist and profile to playlists'
+  )
+
+  for (const feed of ['albums', 'artists', 'radios']) {
+    await select('收藏', true)
+    await select(labels[feed])
+    const key = 'NC-' + feed + '-0'
+    await wait(key)
+    await tap(row(key))
+    const external = w.locator('.player-credit-page')
+    await external.waitFor()
+    assert.equal(
+      await external.getAttribute('data-kind'),
+      { albums: 'albumId', artists: 'artistId', radios: 'radioId' }[feed]
+    )
+    await button(external, '返回').click()
+    await wait(key)
+    assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+  }
+  assert.deepEqual(bad, [])
+  assert.deepEqual(failures, [])
+  console.log(
+    'PASS 228 feed layouts, 16 playlist and recording returns, ordered commands and catalogue navigation'
+  )
+} finally {
+  if (app) await app.close()
+  profile.remove()
+}

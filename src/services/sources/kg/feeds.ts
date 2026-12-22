@@ -1,5 +1,10 @@
 import type { PersonalFeed } from '../../../shared/sourceAccounts'
-import { cardImage, type AccountClient, type ProviderAccount } from '../../integrations/sourceAccount'
+import {
+  cardImage,
+  recentTracks,
+  type AccountClient,
+  type ProviderAccount
+} from '../../integrations/sourceAccount'
 import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { obj, rowsOf } from '../../media/remote'
@@ -166,10 +171,14 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       data.songs.length > 0
     if (more) pages.set(page + 1, data.bp)
     cursors.set(client.signal, pages)
-    return songs(
-      client,
-      rowsOf(data.songs).map((r) => numeric(r.mxid)),
-      more
+    const rows = rowsOf(data.songs).map((r) => ({ id: numeric(r.mxid), time: r.play_time ?? r.playTime }))
+    return recentTracks(
+      await songs(
+        client,
+        rows.map((r) => r.id),
+        more
+      ),
+      rows
     )
   }
   if (feed === 'membership') {

@@ -138,6 +138,19 @@
 
 界面与异常路径由[账号桌面测试](../../tests/e2e/source-accounts.mjs)和[登录对话框测试](../../tests/e2e/source-login-dialog.mjs)使用模拟数据验证。上方两张图为原型，线上接口状态仍以[真实账号验证记录](../reports/source-account-verification.md)为准。
 
+### 分区与详情走查
+
+| 区域 | 原有差异 | 当前交互与核对方法 |
+| --- | --- | --- |
+| 推荐 | 歌单与歌曲共用行样式，切换时横幅可能残留 | QQ 音乐首页与推荐歌单使用封面卡片，曲目保留歌手、专辑与时长。快速切换后核对当前栏目的横幅、工具栏和首条内容 |
+| 收藏 | 不同类型的目录难以区分，窄窗口操作容易挤在一起 | 按宽度切换一至三列。打开歌单，再从曲目封面进入歌曲详情。返回两次核对原列表、滚动位置与焦点 |
+| 记录 | 最近播放、排行和往期推荐缺少区分 | 网易云和酷狗仅在来源提供有效播放时间时显示日期与时刻。重复收听保留原顺序。网易云排行展示名次及可用次数，酷狗历史日推沿用来源分组 |
+| 我的 | 统计数字无法继续浏览，账号操作与会员信息混在一起 | 从有对应栏目的统计卡片进入列表，返回原统计页。分别检查会员信息、本次会话及退出范围 |
+| 歌曲及目录详情 | 缺少歌曲操作与相关目录入口 | 从歌曲封面或更多操作进入详情。按来源能力提供下一首、加入队列、下载和评论。歌手、专辑、电台仅在标识明确时进入对应详情，不用同名搜索替代 |
+| 多选与动效 | 多选后菜单对象和操作范围不清楚 | 用 Ctrl、Shift 与方向键选择歌曲，对照右键菜单和更多操作的目标及顺序。检查切换分区和逐层返回，减少动效时同样保留键盘操作和焦点 |
+
+[分区与详情桌面回归](../../tests/e2e/source-account-layout.mjs)使用模拟账号，覆盖网易云 27、酷狗 15、QQ 音乐 12、汽水 3 个栏目。以 1180 × 800 和 100%、920 × 650 和 125%、690 × 490 和 150% / 200% 四组窗口与应用缩放检查横向溢出、栏目切换和详情返回。125% 和 200% 启用减少动效。酷我和咪咕保留网站入口。这里的结果只用于客户端验收，实际账号可用性见[真实账号验证记录](../reports/source-account-verification.md)。
+
 ### 交互连续性
 
 - **切换与返回**。进入个人页前保存来源页、查询与筛选、列表游标、首个可见实体及其相对偏移、选中集合和触发控件。底层内容隐藏并阻止交互。返回依次关闭最上层弹窗、退出歌单详情、回到来源页。原控件已卸载时聚焦来源页当前导航。切到其他侧栏页面则结束个人页临时路由。
@@ -232,7 +245,8 @@
 | --- | --- | --- |
 | 读状态、建立会话 | `status` 不带来源。其余请求带 `source + revision`。用 `login → check` 等待同一来源进入 `active` | `status` 是快照，不触发本人复核。拿到二维码、网页登录完成、已扫码都不能直接解锁个人页 |
 | 读取栏目 | `feed(feed, page, list?)` 返回 `page.items / more / missing`。页码从 1 开始。打开列表时 `feed = playlist`，使用父条目的 `key` | `PersonalItem.key` 是临时随机键，每次返回可变化。不能用它作跨页去重、永久收藏 ID 或持久路由 |
-| 行动作 | `play(key)`、`like(key, value)`、`dislike(key)`、`subscribe(key, value)`、`member(key, list, value)` | 信息行不能直接播放。当前 `play` 只接受一首。增加“下一首、批量播放、下载全部”需要额外受控接口，严禁向渲染层透出私有链接 |
+| 行动作 | `play(key)`、`like(key, value)`、`dislike(key)`、`subscribe(key, value)`、`member(key, list, value)` | 信息行不能直接播放。单首播放与批量操作分开处理 |
+| 批量与详情 | `tracks(keys, action)` 用于播放、下一首、加入队列或下载。`link(key, target)` 解析目录、歌手、专辑或评论目标 | 批量仅作用于已加载或选中的歌曲，每次最多 500 首。主进程先核对整批会话键、来源及相应能力，失效时不执行部分操作。私有链接不传给渲染层 |
 | 资源动作 | `trackLike(song, value?)` 无值时只读。评论使用 `comment(action, kind, song, comment?, content?)` | 不能用队列行号或换源后的编号代替原来源的资源标识。回复和删除要与当前资源及已验证作者相符 |
 | 同步与退出 | `preview → sync(preview, direction)`，方向为 `pull` 或 `push`。续期、断开、平台退出分别为 `renew`、`disconnect`、`logout` | 网络成功与业务成功分开判断。响应内有 `error` 仍须先合并最新账号摘要，特别是退出后返回 `uncertain` 的情形 |
 
@@ -284,6 +298,7 @@ npm run typecheck
 npm run build
 node tests/e2e/source-login-dialog.mjs
 node tests/e2e/source-accounts.mjs
+node tests/e2e/source-account-layout.mjs
 node tests/e2e/source-account-tracks.mjs
 node tests/e2e/comments-ui.mjs
 ```

@@ -127,7 +127,7 @@ export function Library({
     return searchSources(saved).some((id) => id !== 'ALL') ? saved : sourceMode(initialSource)
   }),
     [catalogue, setCatalogue] = useState<CatalogueRequest>(),
-    [creditPage, showCredit] = useState<CatalogueRequest>(),
+    [creditView, showCredit] = useState<CatalogueRequest & { accountVisit?:number }>(),
     [catalogSource, pickCatalog] = useState(() => {
       const sites = searchSources(kind)
       const selected = (s.prefs.rememberSources && s.sourceMemory[kind]) || initialSource
@@ -178,6 +178,11 @@ export function Library({
     context(null)
   })
   const account = personal.current
+  const creditPage = creditView?.accountVisit && (!account || creditView.accountVisit !== personal.route?.visitId)
+    ? undefined : creditView
+  useLayoutEffect(() => {
+    if (creditView?.accountVisit && !creditPage) showCredit(undefined)
+  }, [creditPage, creditView])
   const narrowAccount = useNarrowAccount()
   const sidebarLabels = s.prefs.showTabText && !(account && narrowAccount)
   const covered = !!creditPage || !!account
@@ -1302,6 +1307,8 @@ export function Library({
       {account && personal.route && (
         <section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content account-content">
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
+            covered={!!creditPage} pageSize={s.prefs.commentPageSize}
+            discover={target => showCredit({...target,id:++creditSequence.current,accountVisit:personal.route?.visitId})}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
         </section>
       )}

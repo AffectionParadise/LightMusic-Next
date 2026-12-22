@@ -578,6 +578,21 @@ describe('NetEase music library permissions', () => {
       ])
     }
   )
+  it('keeps repeated listens and timestamps aligned when a track is missing', async () => {
+    const rows = [
+      { playTime: 1751000000, data: { id: 32, name: 'One' } },
+      { playTime: 1750000000000, data: {} },
+      { playTime: 1740000000000, data: { id: 32, name: 'One' } },
+      { playTime: 132, data: { id: 35, name: 'Untimed' } }
+    ]
+    const result = await nc.feed(client({ code: 200, data: { list: rows } }), user, 'recent', 1)
+    expect(result.items.map((r) => 'song' in r && [r.song.title, r.playedAt])).toEqual([
+      ['One', 1751000000000],
+      ['One', 1740000000000],
+      ['Untimed', undefined]
+    ])
+    expect(result.missing).toBe(1)
+  })
   it.each(['week', 'allTime'] as const)('preserves ranking order for %s', async (feed) => {
     const c = client({
       code: 200,

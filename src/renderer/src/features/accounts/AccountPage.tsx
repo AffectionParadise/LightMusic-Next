@@ -1,19 +1,38 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import type { Track } from '../../../../shared/model'
+import { Layer } from '../../ui/Popups'
+import { Comments } from '../comments/Comments'
+import type { CatalogueRequest } from '../catalogue/SearchPanel'
+import {
+  CollectionHeader,
+  DetailArrow,
+  ListCaption,
+  LoadedActions,
+  TrackBatchItems,
+  MediaMark,
+  RecordingPanel,
+  accountCountFeed,
+  cardLayout
+} from './AccountDetails'
 import { sourceName } from '../../../../shared/catalogue'
 import { duration } from '../../../../shared/model'
 import type {
   AccountRequest,
+  PersonalLink,
+  PersonalAction,
   PersonalFeed,
   SourceAccount,
   PersonalItem,
   SyncPreview
 } from '../../../../shared/sourceAccounts'
 import { Icon } from '../../ui/Controls'
+import './accountDetails.css'
 import { PageTabs } from '../../ui/PageTabs'
 import { UserAvatar } from '../../ui/UserAvatar'
 import { askUser } from '../../ui/DecisionDialog'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
+import { listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
 import {
@@ -40,17 +59,30 @@ type Snapshot = {
   focus?: string
   parent?: Snapshot
   detail?: PersonalItem
-  selected?: string
+  selected?: Set<string>
 }
 type Props = {
   account: SourceAccount
+  covered: boolean
+  pageSize: number
+  discover: (page: Omit<CatalogueRequest, 'id'>) => void
   en: boolean
   initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean }
   changeSection: (section: Section, feed?: PersonalFeed) => void
   back: () => void
   notice: (message: string, failed: boolean) => void
 }
-export function AccountPage({ account: a, en, initial, changeSection, back, notice }: Props) {
+export function AccountPage({
+  account: a,
+  en,
+  initial,
+  changeSection,
+  back,
+  notice,
+  discover,
+  covered,
+  pageSize
+}: Props) {
   const cn = (a: string, b: string) => (en ? b : a)
   const [busy, wait] = useState(false),
     [message, show] = useState('')
@@ -60,7 +92,12 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   const short = useShortAccount()
   const section = initial.section
   const [parent, remember] = useState<Snapshot>()
-  const [picked, select] = useState<string>()
+  const [picked, pick] = useState(new Set<string>())
+  const pivot = useRef<string>(undefined)
+  function select(key?: string) {
+    pivot.current = key
+    pick(new Set(key ? [key] : []))
+  }
   const [cloud, markCloud] = useState(new Map<string, boolean>())
   const [checking, checkRow] = useState<string>()
   const [writing, lock] = useState(false)
@@ -69,6 +106,10 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   const [blocked, block] = useState(false)
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
+  const [recording, inspect] = useState<PersonalItem>()
+  const [discussion, discuss] = useState<Track>()
+  const recordOrigin = useRef<{ top: number; focus: string } | undefined>(undefined)
+  const publicOrigin = useRef<{ top: number; focus?: string } | undefined>(undefined)
   const [recheck, requireCheck] = useState(false)
   const anchor = useRef<{ top: number; focus?: string }>(undefined)
   const previewTop = useRef(0)
@@ -95,6 +136,23 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     const target = previous.isConnected ? previous : heading.current?.querySelector('button:enabled')
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }, [busy, revision, message])
+  useLayoutEffect(() => {
+    if (covered || !publicOrigin.current) return
+    const origin = publicOrigin.current
+    publicOrigin.current = undefined
+    if (view.current) view.current.scrollTop = origin.top
+    const el = Array.from(view.current?.querySelectorAll<HTMLElement>('[data-item]') ?? []).find(
+      (r) => r.dataset.item === origin.focus
+    )
+    const fallback =
+      view.current?.querySelector<HTMLElement>('.account-recording button') ??
+      heading.current?.querySelector('button')
+    ;(el ?? fallback)?.focus({ preventScroll: true })
+  }, [covered])
+  function goTo(page: Omit<CatalogueRequest, 'id'>, focus?: string) {
+    publicOrigin.current = { top: view.current?.scrollTop ?? 0, focus }
+    discover(page)
+  }
   function save(focus: string) {
     if (data && route)
       remember({ route, data, top: view.current?.scrollTop ?? 0, focus, parent, detail, selected: picked })
@@ -107,7 +165,8 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     pause(false)
     show('')
     requireCheck(false)
-    select(saved.selected)
+    pick(saved.selected ?? new Set())
+    pivot.current = saved.focus
     set(saved.data)
     move(saved.route)
     remember(saved.parent)
@@ -131,7 +190,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       Array.from(el.querySelectorAll<HTMLElement>('[data-item]'))
         .find((row) => row.dataset.item === mark.focus)
         ?.focus({ preventScroll: true })
-  }, [data, plan])
+  }, [data, plan, recording])
   useEffect(() => {
     if (!plan?.expires) return
     const id = setTimeout(
@@ -160,6 +219,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     block(false)
     show('')
     if (q.op === 'feed' && !append) {
+      inspect(undefined)
       pause(false)
       requireCheck(false)
       select(undefined)
@@ -184,6 +244,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       const result = await requestAccount(q, () => request.current === id && currentSession(a))
       if (request.current !== id && q.op !== 'logout' && result.error !== 'expired') return
       const fresh = result.accounts.find((item) => item.source === source)
+      if (q.op === 'disconnect' && fresh?.phase === 'guest') return
       if (q.op === 'logout' && fresh?.phase === 'guest') {
         notice(
           result.error
@@ -226,6 +287,17 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           return
         }
         show(accountError(result.error, en))
+        if (result.error === 'changed' && q.op === 'tracks') {
+          select(undefined)
+          inspect(undefined)
+          show(
+            cn(
+              '列表已变化，请刷新后重新选择歌曲。',
+              'The list has changed. Refresh and select tracks again.'
+            )
+          )
+          return
+        }
         if (result.error === 'changed') {
           const parentKey = q.op === 'feed' ? q.list : q.op === 'member' && q.value ? q.key : undefined
           const old = parentKey ? parent?.data : data
@@ -255,6 +327,11 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
         }
         return
       }
+      if (q.op === 'link') {
+        if (result.destination) goTo({ ...result.destination, source }, q.key)
+        if (result.discussion) discuss(result.discussion)
+      }
+      if (q.op === 'tracks' && result.feedback) show(result.feedback)
       if (q.op === 'check') show(cn('已验证本人身份', 'Identity verified'))
       if (q.op === 'feed') {
         if (!result.page) {
@@ -350,7 +427,20 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   useEffect(() => {
     const root = view.current,
       end = sentinel.current
-    if (!root || !end || !route || busy || plan || paused || !data?.more || recheck) return
+    if (
+      !root ||
+      !end ||
+      !route ||
+      busy ||
+      plan ||
+      paused ||
+      !data?.more ||
+      recheck ||
+      recording ||
+      covered ||
+      discussion
+    )
+      return
     const generation = request.current
     const observer = new IntersectionObserver(
       (entries) => {
@@ -367,7 +457,29 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     )
     observer.observe(end)
     return () => observer.disconnect()
-  }, [busy, plan, paused, route, data, recheck])
+  }, [busy, plan, paused, route, data, recheck, recording, covered, discussion])
+  function act(action: PersonalAction, items: PersonalItem[]) {
+    if (!items.length || items.length > 500 || busy) return
+    void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
+  }
+  function link(item: PersonalItem, target: PersonalLink) {
+    if (!busy) void run({ ...base, op: 'link', target, key: item.key })
+  }
+  function see(item: PersonalItem) {
+    if (busy) return
+    recordOrigin.current = { top: view.current?.scrollTop ?? 0, focus: item.key }
+    if (!picked.has(item.key)) select(item.key)
+    inspect(item)
+    show('')
+    view.current?.scrollTo(0, 0)
+  }
+  useLayoutEffect(() => {
+    if (recording) {
+      const target = view.current?.querySelector<HTMLElement>('.account-recording button')
+      target?.focus({ preventScroll: true })
+      if (short) target?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [recording, short])
   const button = (text: string, click: () => void, primary = false) => (
     <button type="button" className={'pill' + (primary ? ' primary' : '')} disabled={busy} onClick={click}>
       {text}
@@ -449,6 +561,8 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   }
   function openSection(id: Section, feed = choices(id)[0]) {
     if (feed) return load(feed)
+    inspect(undefined)
+    select(undefined)
     ++request.current
     running.current = false
     wait(false)
@@ -466,6 +580,14 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     show('')
   }
   function previous() {
+    if (recording) {
+      if (!writing) {
+        anchor.current = recordOrigin.current
+        inspect(undefined)
+        show('')
+      }
+      return
+    }
     if (plan && !writing) {
       if (!data && route) {
         load(route.feed, 1, route.list)
@@ -538,6 +660,23 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       ? feedName(route.feed)
       : cn('我的账号', 'My account')
   const hero = section === 0 && route && !detail && !plan && !adding
+  const songs = data?.items.filter((item) => item.kind === 'song') ?? []
+  const selectedSongs = songs.filter((item) => picked.has(item.key))
+  function chooseSong(index: number, shift: boolean, toggle: boolean) {
+    if (!data) return
+    const mark = {
+      current: Math.max(
+        0,
+        data.items.findIndex((item) => item.key === pivot.current)
+      )
+    }
+    const previous = data.items.flatMap((item, i) => (picked.has(item.key) ? [i] : []))
+    const indices = pickRows(previous, index, mark, shift, toggle)
+    pivot.current = data.items[mark.current]?.key
+    pick(new Set(indices.filter((i) => data.items[i]?.kind === 'song').map((i) => data.items[i].key)))
+  }
+  const shelves = route?.feed === 'home' || (route?.feed === 'recommended' && source !== 'KG')
+  const layout = route && !songs.length && !adding ? cardLayout(route.feed) : 'rows'
   const showStatus =
     message ||
     (fallbackNotice
@@ -589,7 +728,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           }))}
           onChange={(id) => {
             const next = sections.find((s) => String(s) === id)
-            if (!writing && next !== undefined && (next !== section || plan || parent)) {
+            if (!writing && next !== undefined && (next !== section || plan || parent || recording)) {
               explain(false)
               openSection(next)
             }
@@ -605,7 +744,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           disabled={writing}
           onChange={(key) => {
             const next = visible.find((f) => f === key)
-            if (next && (next !== route?.feed || adding || plan || (!busy && !data))) {
+            if (next && (next !== route?.feed || adding || plan || recording || (!busy && !data))) {
               explain(false)
               load(next)
             }
@@ -621,86 +760,145 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       {!short && controls}
       <div className="scroll account-results" ref={view} aria-busy={busy}>
         {short && controls}
-        {section === 3 && !plan && (
-          <SessionPanel en={en} account={a}>
-            {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
-            {(a.canRenew || a.sessionControls) &&
-              button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
-            {a.sessionControls && (
-              <button
-                className="pill session-exit"
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void confirm(
-                    { ...base, op: 'logout' },
-                    cn('结束平台会话', 'End platform session'),
-                    cn(
-                      '向网易云请求退出当前会话并清除轻音中的登录信息。',
-                      'Ask NetEase to end this session and clear your local sign-in.'
-                    )
-                  )
-                }
-              >
-                {cn('结束平台会话', 'End platform session')}
-              </button>
-            )}
-          </SessionPanel>
+        {recording && (
+          <RecordingPanel
+            item={recording}
+            en={en}
+            busy={busy}
+            run={act}
+            link={(target) => link(recording, target)}
+            play={() => void run({ ...base, op: 'play', key: recording.key })}
+          />
         )}
-        {(route || plan) && (
-          <div className="account-tools">
-            {hero && <PersonalBanner en={en} account={a} feed={route.feed} title={headingText} />}
-            <div className="account-toolbar">
-              {hero ? (
-                <strong>
-                  {route.feed === 'recommended'
-                    ? cn('推荐歌单', 'Playlists for you')
-                    : cn('推荐歌曲', 'Tracks for you')}
-                </strong>
-              ) : (
-                <b>{headingText}</b>
-              )}
-              {!plan && data && section !== 3 && (
-                <small className="account-total">
-                  {cn('已加载 ', 'Loaded ')}
-                  {data.items.length}
-                </small>
-              )}
-              <div className="account-actions">
-                {plan
-                  ? button(cn('取消预览', 'Cancel preview'), previous)
-                  : route && (
-                      <button
-                        className="btn"
-                        type="button"
-                        disabled={busy}
-                        aria-label={cn('刷新', 'Refresh')}
-                        data-tip={cn('刷新', 'Refresh')}
-                        onClick={retry}
-                      >
-                        {busy ? <BusyIcon /> : <Icon name="refresh" size={17} />}
-                      </button>
-                    )}
-                {section === 1 && a.sync && !adding && (
+        {!recording && (
+          <>
+            {section === 3 && !plan && (
+              <SessionPanel en={en} account={a}>
+                {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
+                {(a.canRenew || a.sessionControls) &&
+                  button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
+                {button(
+                  cn('退出本机账号', 'Sign out locally'),
+                  () =>
+                    void confirm(
+                      { ...base, op: 'disconnect' },
+                      cn('退出本机账号', 'Sign out locally'),
+                      nickname +
+                        cn(
+                          '。仅清除本次登录，保留已导入的本地收藏。',
+                          '. Imported favorites will stay in your library.'
+                        )
+                    )
+                )}
+                {a.sessionControls && (
                   <button
-                    className="pill primary account-sync"
+                    className="pill session-exit"
                     type="button"
                     disabled={busy}
-                    aria-label={
-                      plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')
+                    onClick={() =>
+                      void confirm(
+                        { ...base, op: 'logout' },
+                        cn('结束平台会话', 'End platform session'),
+                        cn(
+                          '向网易云请求退出当前会话并清除轻音中的登录信息。',
+                          'Ask NetEase to end this session and clear your local sign-in.'
+                        )
+                      )
                     }
-                    data-tip={plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')}
-                    onClick={() => void run({ ...base, op: 'preview' })}
                   >
-                    <RefreshCw size={16} aria-hidden />
-                    <span>
-                      {plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')}
-                    </span>
+                    {cn('结束平台会话', 'End platform session')}
                   </button>
                 )}
+              </SessionPanel>
+            )}
+            {detail && !plan && !adding && (
+              <CollectionHeader
+                item={detail}
+                feed={parent?.route.feed ?? 'playlists'}
+                en={en}
+                count={data?.items.length}
+                more={data?.more || data?.stopped || !!data?.missing}
+                songs={songs}
+              />
+            )}
+            {(route || plan) && (
+              <div className="account-tools">
+                {hero && (
+                  <PersonalBanner
+                    key={'hero-' + route.feed}
+                    en={en}
+                    account={a}
+                    feed={route.feed}
+                    title={headingText}
+                  />
+                )}
+                <div className="account-toolbar" key={plan ? 'preview' : route?.feed}>
+                  {!hero && !plan && <ListCaption feed={route!.feed} section={section} />}
+                  {hero ? (
+                    <strong>
+                      {shelves ? cn('推荐歌单', 'Playlists for you') : cn('推荐歌曲', 'Tracks for you')}
+                    </strong>
+                  ) : (
+                    <b>{headingText}</b>
+                  )}
+                  {!plan && data && section !== 3 && !detail && (
+                    <small className="account-total">
+                      {cn('已加载 ', 'Loaded ')}
+                      {data.items.length}
+                      {songs.length === data.items.length && songs.length > 0
+                        ? cn(' 首', ' tracks')
+                        : cn(' 项', ' items')}
+                    </small>
+                  )}
+                  <div className="account-actions">
+                    {!plan && !adding && !!data && (
+                      <LoadedActions
+                        songs={selectedSongs.length ? selectedSongs : songs}
+                        selected={!!selectedSongs.length}
+                        clear={() => select(undefined)}
+                        run={act}
+                        busy={busy}
+                        en={en}
+                      />
+                    )}
+                    {plan
+                      ? button(cn('取消预览', 'Cancel preview'), previous)
+                      : route && (
+                          <button
+                            className="btn"
+                            type="button"
+                            disabled={busy}
+                            aria-label={cn('刷新', 'Refresh')}
+                            data-tip={cn('刷新', 'Refresh')}
+                            onClick={retry}
+                          >
+                            {busy ? <BusyIcon /> : <Icon name="refresh" size={17} />}
+                          </button>
+                        )}
+                    {section === 1 && a.sync && !adding && (!detail || plan) && (
+                      <button
+                        className="pill primary account-sync"
+                        type="button"
+                        disabled={busy}
+                        aria-label={
+                          plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')
+                        }
+                        data-tip={
+                          plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')
+                        }
+                        onClick={() => void run({ ...base, op: 'preview' })}
+                      >
+                        <RefreshCw size={16} aria-hidden />
+                        <span>
+                          {plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
         {short && showStatus && !fail && (
           <div className="account-message" role="status">
@@ -708,7 +906,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
             <small>{showStatus}</small>
           </div>
         )}
-        {fail && (
+        {!recording && fail && (
           <AccountMessage en={en} message={message} offline={blocked}>
             <div className="account-recovery">
               {blocked &&
@@ -744,7 +942,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
             }}
           />
         )}
-        {!plan && route && data && (
+        {!plan && !recording && route && data && (
           <>
             {route.feed === 'playlists' && adding && (
               <div className="account-tools">
@@ -774,16 +972,41 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                 }
               />
             )}
-            {detail && <div className="account-detail">{detail.title}</div>}
-            <div key={route.feed + route.list} className="account-items" data-feed={route.feed}>
+            <div
+              key={route.feed + route.list}
+              className="account-items"
+              data-feed={route.feed}
+              data-layout={layout}
+              data-tiles={['people', 'library', 'videos'].includes(layout) || undefined}
+            >
               {data.items.map((item, index) => {
                 const subtitle = [item.subtitle, item.album].filter(Boolean).join(' · ')
                 const song = item.kind === 'song',
                   list = item.kind === 'playlist'
                 const track = song && item.track !== false
+                const countFeed =
+                  route.feed === 'counts' ? accountCountFeed(item.title, a.feeds) : undefined
+                const ranked = route.feed === 'week' || route.feed === 'allTime'
+                const inspectName = item.video
+                  ? cn('视频详情', 'Video details')
+                  : cn('歌曲详情', 'Track details')
+                const detailName = cn('查看详情', 'Open details')
+                const previousItem = data.items[index - 1]
+                const day = (time?: number) =>
+                  time ? new Date(time).toLocaleDateString(en ? 'en' : 'zh-CN') : undefined
+                const group =
+                  item.group && item.group !== previousItem?.group
+                    ? item.group
+                    : item.playedAt && day(item.playedAt) !== day(previousItem?.playedAt)
+                      ? day(item.playedAt)
+                      : undefined
                 const open = () => {
                   if (busy || adding) return
-                  if (song) void run({ ...base, op: 'play', key: item.key })
+                  if (item.entity) link(item, 'entity')
+                  else if (countFeed) {
+                    save(item.key)
+                    void run({ ...base, op: 'feed', feed: countFeed, page: 1 }, true)
+                  } else if (song) void run({ ...base, op: 'play', key: item.key })
                   else if (list) {
                     save(item.key)
                     setDetail(item)
@@ -792,7 +1015,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                   }
                 }
                 const more = cn('更多操作', 'More actions')
-                const read = list ? cn('查看歌曲', 'Tracks') : play
+                const read = list ? cn('查看歌曲', 'Tracks') : song ? play : detailName
                 const unlike = route.feed === 'likes' ? true : cloud.get(item.identity ?? item.key)
                 const likeLabel =
                   source === 'QQ'
@@ -814,15 +1037,20 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                     a.name + ' · ' + item.title
                   )
                 const canSubscribe = item.subscription !== undefined && !recheck
-                const actionable = !adding && (list || song || canSubscribe)
+                const actionable = !adding && (list || song || canSubscribe || !!item.entity || !!countFeed)
                 const events = menu.bind(item.key)
                 return (
                   <div
                     key={item.key}
                     className="account-item"
                     data-kind={item.kind}
+                    data-group={group}
+                    data-ranked={ranked || undefined}
                     data-item={item.key}
-                    data-picked={item.key === picked || undefined}
+                    data-picked={picked.has(item.key) || undefined}
+                    onMouseDown={(e) => {
+                      if (song && e.shiftKey && e.button === 0 && isRowContent(e)) e.preventDefault()
+                    }}
                     tabIndex={actionable ? 0 : undefined}
                     role={actionable ? 'group' : undefined}
                     aria-label={actionable ? item.title : undefined}
@@ -830,15 +1058,16 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                       actionable && !busy
                         ? (e) => {
                             events.onContextMenu(e)
-                            select(item.key)
+                            if (!picked.has(item.key)) select(item.key)
                           }
                         : undefined
                     }
                     onClick={(e) => {
                       if (actionable && isRowContent(e)) {
-                        select(item.key)
+                        if (song) chooseSong(index, e.shiftKey, e.ctrlKey || e.metaKey)
+                        else select(item.key)
                         e.currentTarget.focus({ preventScroll: true })
-                        if (list) open()
+                        if (list || item.entity || countFeed) open()
                       }
                     }}
                     onDoubleClick={(e) => {
@@ -848,14 +1077,39 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                       if (busy || !actionable || e.nativeEvent.isComposing || e.repeat) return
                       events.onKeyDown(e)
                       if (e.currentTarget !== e.target || e.defaultPrevented) return
+                      if (song && listPrimary(e.nativeEvent) && e.key.toLowerCase() === 'a') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        pick(new Set(songs.map((s) => s.key)))
+                        return
+                      }
+                      const to =
+                        song && !e.ctrlKey && !e.metaKey && !e.altKey
+                          ? rowDestination(e.key, index, data.items.length)
+                          : undefined
+                      if (to !== undefined && data.items[to]?.kind === 'song') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        chooseSong(to, e.shiftKey, false)
+                        const node = view.current?.querySelectorAll<HTMLElement>('.account-item')[to]
+                        node?.focus({ preventScroll: true })
+                        node?.scrollIntoView({ block: 'nearest' })
+                        return
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
                         e.stopPropagation()
-                        select(item.key)
-                        if (e.key === 'Enter') open()
+                        if (song && e.key === ' ') chooseSong(index, e.shiftKey, !e.shiftKey)
+                        else if (song && selectedSongs.length > 1 && picked.has(item.key))
+                          act('play', selectedSongs)
+                        else {
+                          select(item.key)
+                          if (e.key === 'Enter') open()
+                        }
                       }
                     }}
                   >
+                    {ranked && <span className="account-rank">{index + 1}</span>}
                     {song && !adding && (
                       <button
                         type="button"
@@ -868,17 +1122,19 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                         <Icon name="playSolid" size={16} />
                       </button>
                     )}
-                    {list && (
-                      <span className="account-folder">
-                        <Icon name="playlists" size={21} />
-                      </span>
+                    {!song && route.feed !== 'counts' && <MediaMark item={item} feed={route.feed} />}
+                    {song && (
+                      <button
+                        type="button"
+                        className="account-show-record"
+                        disabled={busy}
+                        onClick={() => see(item)}
+                        data-tip={inspectName}
+                        aria-label={inspectName}
+                      >
+                        <AccountCover cover={item.cover} index={index} />
+                      </button>
                     )}
-                    {item.kind === 'info' && route.feed !== 'counts' && (
-                      <span className="account-number" aria-hidden="true">
-                        {index + 1}
-                      </span>
-                    )}
-                    {song && <AccountCover cover={item.cover} index={index} />}
                     <div className="account-name">
                       <b data-tip={route.feed === 'counts' ? undefined : item.title}>
                         {route.feed === 'counts'
@@ -889,7 +1145,18 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                       </b>
                       {subtitle && (
                         <small data-tip={subtitle}>
-                          {item.subtitle}
+                          {item.artistLink && item.subtitle === item.artistLink ? (
+                            <button
+                              type="button"
+                              className="account-credit"
+                              disabled={busy}
+                              onClick={() => link(item, 'artist')}
+                            >
+                              {item.subtitle}
+                            </button>
+                          ) : (
+                            item.subtitle
+                          )}
                           {item.album && (
                             <span className="account-inline-album">
                               {item.subtitle ? ' · ' : ''}
@@ -901,9 +1168,40 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                     </div>
                     {song && (
                       <>
-                        <span className="account-album" data-tip={item.album}>
-                          {item.album}
-                        </span>
+                        {item.albumLink ? (
+                          <button
+                            type="button"
+                            className="account-album account-credit"
+                            data-tip={item.album}
+                            disabled={busy}
+                            onClick={() => link(item, 'album')}
+                          >
+                            {item.album}
+                          </button>
+                        ) : (
+                          <span className="account-album" data-tip={item.album}>
+                            {item.album}
+                          </span>
+                        )}
+                        {item.plays !== undefined && (
+                          <small className="account-plays">
+                            {item.plays}
+                            {cn(' 次', ' plays')}
+                          </small>
+                        )}
+                        {item.playedAt && (
+                          <time
+                            className="account-listen-time"
+                            dateTime={new Date(item.playedAt).toISOString()}
+                            data-tip={new Date(item.playedAt).toLocaleString(en ? 'en' : 'zh-CN')}
+                          >
+                            {new Date(item.playedAt).toLocaleTimeString(en ? 'en' : 'zh-CN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: false
+                            })}
+                          </time>
+                        )}
                         <small className="account-duration">
                           {item.duration ? duration(item.duration) : ''}
                         </small>
@@ -923,7 +1221,10 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                         true
                       )}
                     {list && !adding && button(read, open)}
-                    {canSubscribe && !adding && button(subscription, subscribe)}
+                    {(item.entity || countFeed) && !adding && (
+                      <DetailArrow label={detailName} click={open} busy={busy} />
+                    )}
+                    {canSubscribe && !adding && !item.entity && !list && button(subscription, subscribe)}
                     {canLike && !adding && (
                       <button
                         className="pill account-like"
@@ -957,51 +1258,110 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                           <Icon name="more" />
                         </button>
                         {!busy &&
-                          menu.render(item.key, more, () => (
-                            <>
-                              {(song || list) && option(read, open)}
-                              {canLike && option(likeLabel, like)}
-                              {canSubscribe && option(subscription, subscribe)}
-                              {track &&
-                                a.editPlaylists &&
-                                !recheck &&
-                                option(cn('添加到歌单', 'Add to playlist'), () => {
-                                  save(item.key)
-                                  choose(item)
-                                  void run({ ...base, op: 'feed', feed: 'playlists', page: 1 }, true)
-                                })}
-                              {track &&
-                                !recheck &&
-                                editable &&
-                                route.list === editable.key &&
-                                option(
-                                  cn('移出歌单', 'Remove from playlist'),
-                                  () =>
-                                    void confirm(
-                                      {
-                                        ...base,
-                                        op: 'member',
-                                        list: editable.key,
-                                        key: item.key,
-                                        value: false
-                                      },
-                                      cn('从云端歌单移出', 'Remove from online playlist'),
-                                      [a.name, item.title, editable.title].join(' · ')
-                                    )
+                          menu.render(item.key, more, () =>
+                            song && picked.has(item.key) && selectedSongs.length > 1 ? (
+                              <TrackBatchItems
+                                songs={selectedSongs}
+                                selected
+                                run={act}
+                                en={en}
+                                clear={() => select(undefined)}
+                              />
+                            ) : (
+                              <>
+                                {(song || list || item.entity || countFeed) && option(read, open)}
+                                {song && (
+                                  <>
+                                    {option(inspectName, () => see(item))}
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => act('insert', [item])}
+                                    >
+                                      <Icon name="playNext" />
+                                      {cn('下一首播放', 'Play next')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => act('append', [item])}
+                                    >
+                                      <Icon name="append" />
+                                      {cn('加入播放队列', 'Add to queue')}
+                                    </button>
+                                    {item.comments && (
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => link(item, 'comments')}
+                                      >
+                                        <Icon name="comment" />
+                                        {item.video
+                                          ? cn('视频评论', 'Video comments')
+                                          : cn('歌曲评论', 'Track comments')}
+                                      </button>
+                                    )}
+                                    {item.download && (
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => act('download', [item])}
+                                      >
+                                        <Icon name={item.video ? 'downloadVideo' : 'download'} />
+                                        {item.video
+                                          ? cn('下载视频', 'Download video')
+                                          : cn('下载歌曲', 'Download track')}
+                                      </button>
+                                    )}
+                                    {item.albumLink &&
+                                      option(cn('查看专辑', 'View album'), () => link(item, 'album'))}
+                                    {item.artistLink &&
+                                      option(cn('查看歌手', 'View artist'), () => link(item, 'artist'))}
+                                  </>
                                 )}
-                              {item.feedback &&
-                                !recheck &&
-                                option(
-                                  cn('不感兴趣', 'Not interested'),
-                                  () =>
-                                    void confirm(
-                                      { ...base, op: 'dislike', key: item.key },
-                                      cn('减少此类推荐', 'Recommend less like this'),
-                                      [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
-                                    )
-                                )}
-                            </>
-                          ))}
+                                {canLike && option(likeLabel, like)}
+                                {canSubscribe && option(subscription, subscribe)}
+                                {track &&
+                                  a.editPlaylists &&
+                                  !recheck &&
+                                  option(cn('添加到歌单', 'Add to playlist'), () => {
+                                    save(item.key)
+                                    choose(item)
+                                    void run({ ...base, op: 'feed', feed: 'playlists', page: 1 }, true)
+                                  })}
+                                {track &&
+                                  !recheck &&
+                                  editable &&
+                                  route.list === editable.key &&
+                                  option(
+                                    cn('移出歌单', 'Remove from playlist'),
+                                    () =>
+                                      void confirm(
+                                        {
+                                          ...base,
+                                          op: 'member',
+                                          list: editable.key,
+                                          key: item.key,
+                                          value: false
+                                        },
+                                        cn('从云端歌单移出', 'Remove from online playlist'),
+                                        [a.name, item.title, editable.title].join(' · ')
+                                      )
+                                  )}
+                                {item.feedback &&
+                                  !recheck &&
+                                  option(
+                                    cn('不感兴趣', 'Not interested'),
+                                    () =>
+                                      void confirm(
+                                        { ...base, op: 'dislike', key: item.key },
+                                        cn('减少此类推荐', 'Recommend less like this'),
+                                        [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
+                                      )
+                                  )}
+                              </>
+                            )
+                          )}
                       </>
                     )}
                   </div>
@@ -1024,6 +1384,30 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           </>
         )}
       </div>
+      <Layer portal>
+        {discussion && (
+          <Comments
+            track={discussion}
+            pageSize={pageSize}
+            en={en}
+            close={() => discuss(undefined)}
+            onAuthor={(author, coverOrigin) => {
+              discuss(undefined)
+              goTo(
+                {
+                  kind: 'userId',
+                  term: author.id,
+                  name: author.name,
+                  author,
+                  source: author.source,
+                  coverOrigin
+                },
+                picked.values().next().value
+              )
+            }}
+          />
+        )}
+      </Layer>
     </>
   )
 }

@@ -66,6 +66,7 @@ export type PersonalItem = {
   download?: boolean
   video?: boolean
   plays?: number
+  playedAt?: number
   group?: string
   album?: string
   duration?: number

@@ -1,0 +1,403 @@
+.account-content .account-actions button.account-clear {
+  width: auto;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--selected);
+  color: var(--control-focus);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-items[data-layout='library'] .account-folder svg,
+.account-items[data-layout='people'] .account-folder svg {
+  stroke-width: 1.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-clear,
+  .account-heading > .account-message {
+    animation: account-arrive 155ms ease-out;
+  }
+}
+
+.account-listen-time {
+  color: var(--control-focus);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@container (width < 570px) {
+  .account-listen-time {
+    display: none;
+  }
+}
+/* Personal directories and detail pages share the scroll root and spacing of the account. */
+.account-show-record,
+.account-credit {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.account-show-record {
+  flex: none;
+  border-radius: 9px;
+}
+.account-show-record .account-cover {
+  transition: scale 160ms ease;
+}
+.account-show-record:hover .account-cover {
+  scale: 1.055;
+}
+.account-credit {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  max-width: 100%;
+}
+.account-credit:hover,
+.account-recording dd button:hover {
+  text-decoration: underline;
+  color: var(--control-focus);
+}
+.account-toolbar .account-caption-icon {
+  flex: none;
+  color: var(--control-focus);
+}
+.account-toolbar > .account-actions .account-play-loaded {
+  color: var(--control-focus);
+  background: var(--hover);
+}
+.account-content .account-toolbar > .account-actions .account-play-loaded:hover {
+  background: var(--selected);
+}
+.account-collection-head,
+.account-recording-overview {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.4cqi, 26px);
+  padding: clamp(14px, 2.4cqi, 24px);
+  border: 1px solid var(--account-outline);
+  background: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--accent) 19%, transparent),
+    var(--account-fill) 68%
+  );
+  border-radius: 18px;
+  margin-bottom: var(--account-gap);
+}
+.account-collection-head > div,
+.account-recording-overview > div {
+  min-width: 0;
+}
+.account-folder > img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.account-folder[data-shape='people'] {
+  border-radius: 50%;
+}
+.account-collection-head .account-folder,
+.account-recording-overview .account-cover {
+  width: clamp(84px, 15cqi, 144px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  box-shadow: 0 5px 16px #0002;
+}
+.account-collection-head .account-folder {
+  background: linear-gradient(140deg, #365c98, #457f8f 65%, #87c6be);
+  color: white;
+}
+.account-collection-head .account-folder svg {
+  width: 46%;
+  height: 46%;
+  stroke-width: 1.3;
+}
+.account-recording-overview .account-cover > svg {
+  width: 96%;
+  height: 96%;
+  bottom: -20%;
+}
+.account-collection-head h2,
+.account-recording h2 {
+  font-size: clamp(19px, 3.3cqi, 30px);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.025em;
+  margin: 5px 0;
+}
+.account-collection-head h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.account-collection-head p,
+.account-recording p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.account-recording-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.account-recording-actions .pill {
+  max-width: 100%;
+  min-height: 34px;
+  height: auto;
+  white-space: normal;
+  padding-block: 7px;
+  text-align: left;
+}
+.account-recording-actions .pill svg {
+  width: 16px;
+  height: 16px;
+}
+.account-recording dl {
+  margin: 12px 0 20px;
+}
+.account-recording dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--account-outline);
+}
+.account-recording dt {
+  font-size: 13px;
+  min-width: 5em;
+  color: var(--muted);
+}
+.account-recording dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.account-recording dd button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}
+.account-recording dd svg {
+  flex: none;
+}
+.account-item[data-group] {
+  margin-top: 40px;
+  content-visibility: visible;
+}
+.account-item[data-group]::after {
+  content: attr(data-group);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 5px;
+  max-width: 96%;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-rank {
+  width: 28px;
+  flex: none;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.account-item:nth-child(-n + 3) .account-rank {
+  color: var(--control-focus);
+}
+.account-content .account-plays {
+  color: var(--control-focus);
+  font-variant-numeric: tabular-nums;
+  min-width: 64px;
+  text-align: right;
+}
+.account-items[data-feed='myComments'] .account-item {
+  align-items: flex-start;
+  padding-block: 16px;
+}
+.account-items[data-feed='myComments'] .account-name > b {
+  white-space: pre-wrap;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.account-items[data-layout='status'] .account-item {
+  padding: 18px;
+  border: 1px solid var(--account-outline);
+  background: var(--account-fill);
+}
+.account-items[data-layout='status'] .account-name b {
+  font-size: 20px;
+}
+.account-items[data-layout='status'] .account-folder {
+  border-radius: 50%;
+  background: color-mix(in srgb, #daa651 18%, transparent);
+  color: color-mix(in srgb, #daa651 66%, var(--fg));
+}
+.account-items[data-layout='people'] .account-folder {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.account-content .account-items .account-forward {
+  color: var(--muted);
+}
+.account-items .account-folder,
+.account-items .account-cover,
+.account-item .account-forward {
+  transition: transform 160ms ease;
+}
+.account-item[tabindex]:hover .account-forward {
+  transform: translateX(2px);
+}
+.account-item[tabindex]:hover .account-folder {
+  transform: translateY(-2px);
+}
+.account-items .account-item[data-kind='info']:not([tabindex]) {
+  cursor: default;
+}
+@container (width >= 610px) {
+  .account-items[data-tiles] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 282px), 1fr));
+    gap: 12px;
+    padding: 2px;
+  }
+  .account-items[data-tiles] .account-item {
+    padding: 13px;
+    min-height: 96px;
+    contain-intrinsic-block-size: auto 70px;
+    content-visibility: visible;
+    border: 1px solid var(--account-outline);
+    background-color: var(--account-fill);
+    border-radius: 15px;
+    display: grid;
+    align-content: center;
+    gap: 6px 12px;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .account-items[data-tiles] .account-item::before {
+    display: none;
+  }
+  .account-items[data-tiles] .account-item[tabindex]:is(:hover, :focus-within, [data-picked]) {
+    background: var(--selected);
+  }
+  .account-items[data-tiles] .account-folder {
+    width: 64px;
+    height: 64px;
+    grid-area: 1/1/3/2;
+    border-radius: 12px;
+  }
+  .account-items[data-layout='people'] .account-item .account-folder {
+    border-radius: 50%;
+  }
+  .account-items[data-tiles] .account-name {
+    grid-area: 1/2/2/3;
+  }
+  .account-items[data-tiles] .account-item:not(:has(> .pill)) .account-name {
+    grid-row: 1/3;
+  }
+  .account-items[data-tiles] .account-item > .pill {
+    grid-area: 2/2/3/3;
+    justify-self: start;
+    font-size: 12px;
+    height: 32px;
+    max-width: 100%;
+    padding-inline: 10px;
+  }
+  .account-items[data-tiles] .account-item > .btn {
+    grid-area: 1/3/3/4;
+  }
+  .account-items .account-item[data-kind='playlist'] > .pill ~ .pill,
+  .account-items .account-item .account-forward:has(~ .btn) {
+    display: none;
+  }
+}
+@container (width<610px) {
+  .account-actions {
+    gap: 3px;
+  }
+  .account-toolbar {
+    flex-wrap: wrap;
+  }
+  .account-item .account-plays {
+    min-width: auto;
+  }
+  .account-items .account-item[data-kind='playlist'] > .pill ~ .pill,
+  .account-items .account-item .account-forward:has(~ .btn) {
+    display: none;
+  }
+}
+@container (width<500px) {
+  .account-content .account-toolbar .account-total,
+  .account-toolbar .account-caption-icon {
+    display: none;
+  }
+  .account-toolbar .account-actions {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .account-recording-overview {
+    display: grid;
+    justify-items: start;
+  }
+  .account-recording-overview .account-cover {
+    width: 76px;
+  }
+  .account-content .account-rank {
+    width: 20px;
+    font-size: 12px;
+  }
+  .account-recording dl > div {
+    padding: 9px 4px;
+  }
+  .account-item[data-ranked] .account-show-record {
+    display: none;
+  }
+  .account-content .account-item[data-ranked] .account-plays {
+    font-size: 11px;
+  }
+}
+@container (width<360px) {
+  .account-collection-head .account-folder {
+    display: none;
+  }
+  .account-content .account-item .account-show-record {
+    display: none;
+  }
+  .account-content .account-item .account-plays {
+    display: none;
+  }
+  .account-items[data-feed='counts'] .account-item {
+    padding: 10px;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-collection-head,
+  .account-recording,
+  .account-toolbar {
+    animation: account-arrive 175ms ease-out;
+  }
+}

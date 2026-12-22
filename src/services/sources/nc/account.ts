@@ -1,6 +1,7 @@
 import {
   accountAvatar,
   cardImage,
+  recentTracks,
   identity,
   type AccountClient,
   type ProviderAccount,
@@ -391,7 +392,11 @@ export const account: ProviderAccount = {
       case 'recent': {
         const list = obj((await call(client, 'play-record/song/list', { limit: 100 })).data).list
         if (!Array.isArray(list)) throw Error('invalid')
-        return songs(rowsOf(list).map((row) => row.data))
+        const rows = rowsOf(list)
+        return recentTracks(
+          songs(rows.map((r) => r.data)),
+          rows.map((r) => ({ id: String(obj(r.data).id), time: r.playTime }))
+        )
       }
       case 'cloud': {
         const data = await call(client, 'v1/cloud/get', paging)
