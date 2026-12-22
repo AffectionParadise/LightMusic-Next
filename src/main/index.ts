@@ -87,6 +87,7 @@ import { FmRecorder } from './playback/fmRecorder'
 import { MePlayer } from './playback/mePlayer'
 import { deskHeight, deskTools, restoreDesk } from '../core/desktop'
 import { dock } from './windows/miniDock'
+import { miniBorder } from './windows/miniBorder'
 import { displayPartition } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
@@ -892,6 +893,7 @@ function show(role: Role) {
     w.on('restore', visibility)
     w.webContents.on('did-finish-load', visibility)
   }
+  if (role === 'mini') miniBorder(w)
   if (role === 'mini')
     miniDock = dock(
       w,

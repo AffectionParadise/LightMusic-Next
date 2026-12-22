@@ -185,7 +185,18 @@ export function App() {
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
   const [ready, setReady] = useState(false)
   const [mainVisible, setMainVisible] = useState(true)
-  const suspended = role === 'main' && (s.mini || !!s.island) && !mainVisible
+  const suspended = role === 'main' && !mainVisible
+  const [parkVisuals, park] = useState(false)
+  useEffect(() => {
+    if (!suspended) {
+      park(false)
+      return
+    }
+    // Keep the scene intact for short task switches and mini transitions.
+    const timer = setTimeout(() => park(true), 3000)
+    return () => clearTimeout(timer)
+  }, [suspended])
+  const parked = suspended && parkVisuals
   const p = s.prefs,
     en = p.language === 'en',
     t = active(s),
@@ -369,10 +380,10 @@ export function App() {
         : undefined
     // Audio, media keys, integrations and auxiliary clocks must keep running
     // while the hidden main window has no pixels to update.
-    let visible = true, auxiliary = false, latest: Clock | undefined
+    let visible = true, video = false, latest: Clock | undefined
     const accept = (state: State) => {
       if (role === 'main') configureMemory(state)
-      auxiliary = state.mini || !!state.island
+      video = !!active(state)?.video
       store(state)
     }
     const visibility = role === 'main' ? api.onMainVisible((shown) => {
@@ -383,7 +394,7 @@ export function App() {
     const off = api.onState(accept)
     const stop = attachAudio(role === 'mini' ? miniTick : (clock) => {
       latest = clock
-      if (visible || !auxiliary) tick(clock)
+      if (visible || video || role !== 'main') tick(clock)
     })
     void api.initial().then((data) => {
       if (data) accept(data)
@@ -1051,7 +1062,7 @@ export function App() {
       {videoPip.host && t?.video && (
         <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.overlays || p.powerSave} />
       )}
-      {!s.materialActive && (
+      {!parked && !s.materialActive && (
         <Ambient
           s={s}
           theme={theme}
@@ -1081,11 +1092,11 @@ export function App() {
           </button>
         ) : (
           <div className="brand">
-            <img src={fallback} />
+            <img src={fallback} draggable={false} />
             <b>LightMusic</b>
           </div>
         )}
-        <div className="grow" />
+        <div className="grow title-drag" />
         {recordingLive(s.fmRecording) && (
           <Btn title={cn('停止录制', 'Stop recording') + ' · ' + s.fmRecording?.title} click={() => send({type:'fmRecord',id:''})}>
             <Icon name="fmRecordStop" />
@@ -1181,7 +1192,7 @@ export function App() {
           }}
         />
       </div>
-      {full && animated && (
+      {full && animated && !parked && (
         <Folia
           s={s}
           theme={theme}
@@ -1212,7 +1223,7 @@ export function App() {
                   <Spectrum
                     session={s.session}
                     playing={s.playing}
-                    suspended={s.mini || panel === 'spectrum'}
+                    suspended={suspended || s.mini || panel === 'spectrum'}
                     p={p}
                     open={() => open('spectrum')}
                   />

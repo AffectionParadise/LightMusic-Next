@@ -289,6 +289,18 @@ header {
   background: #c64448;
   color: white;
 }
+main > header :is(.brand, .brand *, .title-drag, .window-controls) {
+  -webkit-app-region: drag;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+main > header .title-drag {
+  align-self: stretch;
+  min-width: 32px;
+}
+main > header :is(button, input, select, a, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
 header .brand {
   gap: 8px;
 }

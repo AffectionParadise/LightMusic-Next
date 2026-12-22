@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { Bridge, State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
@@ -70,8 +70,16 @@ listen<QueueUpdate>('state',update=>{
   for(const observer of observers)observer(value)
 })
 let mainVisible = true
+let releaseImages: ReturnType<typeof setTimeout> | undefined
 listen<boolean>('main-visible', (visible) => {
+  if (visible === mainVisible) return
   mainVisible = visible
+  clearTimeout(releaseImages)
+  // Drop unused decoded images once after the main scene has been parked.
+  // Leave the media pipeline, network cache and database untouched.
+  if (!visible) releaseImages = setTimeout(() => {
+    if (!mainVisible) webFrame.clearCache()
+  }, 5000)
 })
 let lookupId = 0
 let chartId = 0
