@@ -6,6 +6,7 @@ export type CacheStat = { bytes: number; count: number; available: number; remov
 export type MediaReport = Record<MediaKind, CacheStat> & { skipped: number }
 export type LibraryCopy = { bytes: number; modified: number }
 export type StorageReport = {
+  replayBytes?: number
   media: MediaReport | null
   web: number | null
   queries: { browse: number; details: number; tags: number }

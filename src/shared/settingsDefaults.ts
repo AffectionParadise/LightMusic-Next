@@ -104,7 +104,7 @@ export const pageGroups = {
     group('代理服务器', 'Proxy server', 'proxy')
   ],
   storage: [
-    group('缓存策略与容量', 'Cache policy and limits', 'cachePolicy', 'cacheLimit', 'diskCache', 'streamCacheLimit')
+    group('缓存策略与容量', 'Cache policy and limits', 'cachePolicy', 'cacheLimit', 'memoryReplay', 'diskCache', 'streamCacheLimit')
   ],
   about: [group('更新通道与提醒', 'Update channel and reminder', 'updateChannel', 'updateReminder')],
   developer: [group('日志与内存监测', 'Logging and memory monitoring', ...keys(developerDefaults))]

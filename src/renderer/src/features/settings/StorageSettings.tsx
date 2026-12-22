@@ -77,7 +77,7 @@ export function useStorage(enabled: boolean, prefs: Prefs) {
     return () => {
       current = false
     }
-  }, [enabled, revision, prefs.diskCache, prefs.cachePolicy, prefs.cacheLimit, prefs.streamCacheLimit])
+  }, [enabled, revision, prefs.diskCache, prefs.memoryReplay, prefs.cachePolicy, prefs.cacheLimit, prefs.streamCacheLimit])
 
   async function clean(scope: CacheScope) {
     if (loading || busy) return
@@ -159,7 +159,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
     const r = result.value
     const parts = r
       ? [
-          r.files ? count(r.files) + ' · ' + bytes(r.bytes) : '',
+          r.files ? count(r.files) + ' · ' + bytes(r.bytes) : r.bytes ? bytes(r.bytes) : '',
           r.records ? cn(r.records + ' 条记录', r.records + ' records') : '',
           r.web ? cn('网络资源', 'web resources') : ''
         ].filter(Boolean)
@@ -274,6 +274,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
                   <span>
                     {data && count(data.count) + ' · '}
                     {details[key]}
+                    {key === 'streams' && !!report?.replayBytes && cn(' 另占内存 ', ' Also in memory: ') + bytes(report.replayBytes)}
                   </span>
                 </div>
                 <div className="storage-amount">
@@ -288,7 +289,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
                 {key === 'other' ? (
                   <span className="storage-keep">{cn('保留', 'Kept')}</span>
                 ) : (
-                  action(key, !!data?.removable)
+                  action(key, !!data?.removable || (key === 'streams' && !!report?.replayBytes))
                 )}
               </div>
               {key !== 'other' && feedback(key)}
@@ -303,7 +304,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
             'Includes web and query caches. Keeps analysis, original files, downloads and backups.'
           )}
         </span>
-        {action('all', !!(mediaKinds.some((k) => media?.[k].removable) || records || report?.web))}
+        {action('all', !!(mediaKinds.some((k) => media?.[k].removable) || report?.replayBytes || records || report?.web))}
       </div>
       {feedback('all')}
       <div className="storage-extra">
@@ -518,7 +519,15 @@ function Policy({ en, s, set }: Part) {
         />
       </SettingExplanation>
       <Reveal>{limited && capacity}</Reveal>
-      <SettingRow pref="diskCache" title={cn('缓存在线音频', 'Cache online audio')} en={en}>
+      <SettingRow pref="memoryReplay" title={cn('同音质重播使用内存缓存', 'Replay from memory at the same quality')} en={en}>
+        <input
+          type="checkbox"
+          checked={p.memoryReplay}
+          disabled={p.diskCache}
+          onChange={(e) => set({ memoryReplay: e.target.checked })}
+        />
+      </SettingRow>
+      <SettingRow pref="diskCache" title={cn('将在线音频缓存到磁盘', 'Cache online audio on disk')} en={en}>
         <input
           type="checkbox"
           checked={p.diskCache}
@@ -761,10 +770,11 @@ export function storageSections(parts: Part, store: Storage): SettingSection[] {
     },
     {
       title: cn('缓存策略与目录', 'Cache policy'),
-      keywords: '缓存 空间 上限 在线容量上限 默认容量上限 退出 清空 位置 路径 手动 cache location online limit default limit exit manual',
+      keywords: '缓存在线音频 内存 重播 磁盘 缓存 空间 上限 在线容量上限 默认容量上限 退出 清空 位置 路径 手动 cache location online limit default limit exit manual',
       entries: [
         cn('转码音频清理策略', 'Converted audio cleanup'),
-        cn('缓存在线音频', 'Cache online audio'),
+        cn('同音质重播使用内存缓存', 'Replay from memory at the same quality'),
+        cn('将在线音频缓存到磁盘', 'Cache online audio on disk'),
         cn('转码容量上限（MiB）', 'Converted limit (MiB)'),
         cn('单独限制在线音频容量', 'Separate online limit'),
         cn('缓存目录', 'Cache folder')

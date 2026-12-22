@@ -2653,7 +2653,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const oldPreference = outputPreference(s.prefs)
         const oldOutput = routing()
         const previousSize = s.prefs.windowSize
-        const diskCache = s.prefs.diskCache
+        const { diskCache, memoryReplay } = s.prefs
         update(s.prefs, c.patch)
         if ('pipLock' in c.patch || 'rememberPip' in c.patch || 'pipSnap' in c.patch)
           floatingVideo?.settings()
@@ -2671,7 +2671,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           s.navigation.favorite = 'song'
         }
         if (Object.keys(c.patch).some((key) => Object.hasOwn(desktopDefaults, key))) desktopSettings.sync()
+        if (audioQuality !== preferredAudio(s.prefs)) audioCache.forgetDowngrades()
         if (diskCache && !s.prefs.diskCache) audioCache.clear()
+        else if (memoryReplay !== s.prefs.memoryReplay || diskCache !== s.prefs.diskCache) audioCache.clearMemory()
         if ('streamCacheLimit' in c.patch || 'cacheLimit' in c.patch)
           audioCache.setLimit(streamLimit(s.prefs))
         if ('cacheLimit' in c.patch || 'cachePolicy' in c.patch) {
@@ -2994,6 +2996,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (result.packed) {
           audioCache.setLimit(streamLimit(s.prefs))
           if (!s.prefs.diskCache) audioCache.clear()
+          else audioCache.clearMemory()
           proxy(s.prefs.proxy)
           interrupted = undefined
           if (s.desktop) show('desktop')
@@ -3124,7 +3127,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           libraryCopies(profile)
         ])
         return JSON.stringify({
-          media, web, copies, checked: Date.now(), queries: queryCounts(),
+          media, web, copies, replayBytes: audioCache.memoryBytes(), checked: Date.now(), queries: queryCounts(),
           analysis: analysisRecords(lib.data, s, active(s)?.id)
         } satisfies StorageReport)
       }
@@ -3157,6 +3160,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           if (scope === 'queries' || scope === 'all') result.records = clearQueries()
           if (scope === 'all' || scope === 'pcm' || scope === 'images' || scope === 'streams') {
             try {
+              if (scope === 'all' || scope === 'streams') result.bytes += audioCache.clearMemory()
               await inspectMedia(cache, cacheProtection(), { scope, result })
             } catch {
               result.failed++

@@ -300,8 +300,8 @@ export function setupProtocol(
         if (t.path) file = t.path
         else {
           const settings = prefs(id)
-          const key = listener(t.source) ? '' : audioCache?.key(t, settings) || ''
-          const cached = key && (await audioCache?.hit(key, headers.get('range')))
+          const key = listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
+          const cached = key && (await audioCache?.hit(key, headers.get('range'), id === t.id))
           if (cached) {
             quality(id, t, cached.label, cached.via, undefined, u.searchParams.get('session'))
             return cached.response
@@ -337,15 +337,15 @@ export function setupProtocol(
             if (r.headers.has(k)) h.set(k, r.headers.get(k)!)
           if (!r.body || !r.ok) return new Response(r.body, { headers: h, status: r.status })
           const budget = bufferBudget(settings, fullLength(r), t.duration, t.bitrate)
-          // A silent downgrade must not occupy the lossless cache key and
-          // override a later successful network probe of the same recording.
+          // Keep the delivered label for automatic upgrades. A lower rendition
+          // is reusable briefly, never for a staged manual or upgrade probe.
           const level = preferredAudio(settings)
-          const cacheable =
-            (typeof level === 'number' && level < 999000) ||
-            (streamTier(label) && !belowPreference(label, level))
+          const cacheable = (typeof level === 'number' && level < 999000) || !!streamTier(label)
           const writer =
-            key && !listener(t.source) && cacheable && !lx?.used && prefs(id).diskCache && audioCache
-              ? await audioCache.begin(key, r, label, source === t.source ? undefined : source)
+            key && !listener(t.source) && cacheable && !lx?.used && audioCache?.key(t, prefs(id), true) === key
+              ? await audioCache.begin(
+                  key, r, label, source === t.source ? undefined : source, belowPreference(label, level)
+                )
               : undefined
           const observer=writer || lx?.used || t.noDownload || t.restricted || t.video || settings.transition!=='automix'
             ? undefined : observeMix?.(t,r,u.searchParams.get('session'))

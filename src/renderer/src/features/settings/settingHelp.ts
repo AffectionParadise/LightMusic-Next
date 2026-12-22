@@ -538,6 +538,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '按码率估算预读时长，和容量限制取较小值。0 表示只按容量控制。分段媒体按整段加载。设置值超过首段时，起播最多额外等待 2.5 秒准备下一段。浏览器还会单独缓冲。',
     'Target read-ahead based on bitrate, limited by the byte budget. Zero uses the byte budget alone. HLS uses whole segments. A target longer than the first segment allows up to 2.5 s of extra startup buffering. Browser buffering is separate.'
   ],
+  memoryReplay: [
+    '默认开启。完整接收后，同一首歌按相同音质重播或定位时复用内存中的音频，最多 64 MiB，受在线容量上限约束。开启磁盘缓存时改用磁盘。退出或清理在线音频时释放。',
+    'On by default. Replay or seek in fully received songs at the same quality using up to 64 MiB of memory within the online limit. Disk caching takes precedence. Clear online audio or quit to release it.'
+  ],
   diskCache: [
     '在本次运行期间将完整的直连音频缓存到磁盘，用于重播和定位。每首最多 128 MiB，总量由缓存上限控制。关闭开关、清理缓存或退出会清除这些临时文件。视频和分段流不缓存。',
     'Cache complete direct audio streams during this session, up to 128 MiB each, within the configured cache limit. Disable, clear cache or quit to remove them. Excludes video and HLS.'

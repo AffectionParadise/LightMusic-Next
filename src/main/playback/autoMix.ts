@@ -176,7 +176,7 @@ export class AutoMix {
       signal.addEventListener('abort', () => resolve(undefined), { once: true })
     })
     try {
-      return await (key ? Promise.race([this.audioCache.completeFile(key, signal), observer]) : observer)
+      return await (key ? Promise.race([this.audioCache.mixInput(key, signal), observer]) : observer)
     } finally {
       if (!signal.aborted) this.listeners.delete(t)
     }
@@ -300,8 +300,8 @@ export class AutoMix {
       s.autoMix = { session, key, status: 'unsupported' }
       return
     }
-    const ak = this.audioCache.key(a, currentPrefs),
-      bk = this.audioCache.key(b, p)
+    const ak = this.audioCache.key(a, currentPrefs, true),
+      bk = this.audioCache.key(b, p, true)
     const token = JSON.stringify([
       session,
       key,

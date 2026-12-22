@@ -14,8 +14,21 @@ export function bufferBudget(settings: Settings, total: number, duration: number
     ? ceiling
     : Math.min(ceiling, Math.max(1, Math.ceil(bytesPerSecond * settings.bufferSeconds)))
 }
-type Entry = { path: string; size: number; mime: string; label: string; via?: string }
-export type Writer = { write: (chunk: Uint8Array) => Promise<void>; finish: (ok: boolean) => Promise<void> }
+const memoryLimit = 64 * MiB
+type Entry = {
+  path: string
+  memory?: Buffer
+  size: number
+  mime: string
+  label: string
+  via?: string
+  retryAt?: number
+}
+export type Writer = {
+  write: (chunk: Uint8Array) => Promise<void>
+  finish: (ok: boolean) => Promise<void>
+  memory?: Buffer
+}
 
 // The queue fills while the consumer is busy, but its first chunk is available
 // immediately. Never tee to an unbounded second stream for a slow disk.
@@ -25,8 +38,24 @@ export function readAhead(
   writer?: Writer,
   measured?: (queued: number) => void
 ) {
+  // The decoder can stop pulling after a few seconds. Fill the bounded RAM
+  // reservation independently. Both queues hold views of the same bytes.
+  if (writer?.memory) {
+    const full = queued(body, writer.memory.byteLength + 1, writer)
+    return queued(full, limit, undefined, measured)
+  }
+  return queued(body, limit, writer, measured)
+}
+
+function queued(
+  body: ReadableStream<Uint8Array>,
+  limit: number,
+  writer?: Writer,
+  measured?: (queued: number) => void
+) {
   const reader = body.getReader()
   let closed = false
+  let offset = 0
   return new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
@@ -38,11 +67,21 @@ export function readAhead(
             if (!closed) controller.close()
             return
           }
-          controller.enqueue(value)
-          measured?.(limit - (controller.desiredSize ?? limit))
-          await writer?.write(value)
+          if (writer?.memory) {
+            const end = offset + value.byteLength
+            if (end > writer.memory.length) throw Error('Audio exceeds advertised length')
+            await writer.write(value)
+            if (closed) return
+            controller.enqueue(writer.memory.subarray(offset, end))
+            offset = end
+          } else {
+            controller.enqueue(value)
+            measured?.(limit - (controller.desiredSize ?? limit))
+            await writer?.write(value)
+          }
         } catch (error) {
           await writer?.finish(false)
+          void reader.cancel(error).catch(() => {})
           if (!closed) controller.error(error)
         }
       },
@@ -67,7 +106,7 @@ export class AudioCache {
   private hits = 0
   private last = { budget: 0, peak: 0 }
   metrics() {
-    return { ...this.last, hits: this.hits }
+    return { ...this.last, hits: this.hits, replayBytes: this.memoryBytes() }
   }
   measure(budget: number) {
     const request = (this.last = { budget, peak: 0 })
@@ -96,27 +135,42 @@ export class AudioCache {
   setLimit(mib: number) {
     this.capacity = mib * MiB
     this.reserve(0)
+    this.reserve(0, true)
   }
-  private reserve(size: number) {
-    let used = [...this.pending.values(), ...this.entries.values()].reduce((n, e) => n + e.size, size)
+  private reserve(size: number, memory = false) {
+    const limit = memory ? Math.min(this.capacity, memoryLimit) : this.capacity
+    let used = [...this.pending.values(), ...this.entries.values()].reduce(
+      (n, e) => (Boolean(e.memory) === memory ? n + e.size : n), size
+    )
     for (const [k, e] of this.entries) {
-      if (used <= this.capacity) break
-      if (this.busy(e.path)) continue
+      if (used <= limit) break
+      if (Boolean(e.memory) !== memory || (!memory && this.busy(e.path))) continue
       this.entries.delete(k)
       used -= e.size
-      void unlink(e.path).catch(() => {})
+      if (!memory) void unlink(e.path).catch(() => {})
     }
-    return used <= this.capacity
+    return used <= limit
+  }
+  memoryBytes() {
+    let bytes = 0
+    for (const entry of this.entries.values()) if (entry.memory) bytes += entry.size
+    return bytes
+  }
+  clearMemory() {
+    const bytes = this.memoryBytes()
+    for (const store of [this.entries, this.pending])
+      for (const [key, entry] of store) if (entry.memory) store.delete(key)
+    return bytes
   }
   clear() {
+    let freed = this.clearMemory()
     this.entries.clear()
     this.pending.clear()
-    let freed = 0
     let names: string[]
     try {
       names = readdirSync(this.dir)
     } catch {
-      return 0
+      return freed
     }
     for (const name of names) {
       if (!/^stream-[a-f0-9-]{36}\.tmp$/.test(name)) continue
@@ -132,9 +186,11 @@ export class AudioCache {
     }
     return freed
   }
-  key(t: Local, p: Prefs) {
+  // Analysis requires a filesystem path. Only the playback protocol can
+  // request volatile entries, which never reach the analysis file readers.
+  key(t: Local, p: Prefs, replay = false) {
     if (
-      !p.diskCache ||
+      (!p.diskCache && !(replay && p.memoryReplay)) ||
       t.video ||
       t.format === 'M3U8' ||
       !t.source ||
@@ -143,12 +199,12 @@ export class AudioCache {
       t.path
     )
       return ''
-    return JSON.stringify([t.source, t.id, preferredAudio(p), p.javaResolvers])
+    return (p.diskCache ? '' : 'ram:') + JSON.stringify([t.source, t.id, preferredAudio(p), p.javaResolvers])
   }
   // Analysis may only observe a committed full entry. It never opens
   // a network request, consumes a playback hit or changes LRU order.
   private completed = new Set<(key: string) => void>()
-  async completeFile(key: string, signal: AbortSignal) {
+  private async committed(key: string, signal: AbortSignal) {
     if (!key || signal.aborted) return
     if (!this.entries.has(key)) {
       await new Promise<void>((resolve) => {
@@ -164,8 +220,16 @@ export class AudioCache {
         signal.addEventListener('abort', finish, { once: true })
       })
     }
-    const entry = this.entries.get(key)
-    if (!entry || signal.aborted) return
+    return signal.aborted ? undefined : this.entries.get(key)
+  }
+  async mixInput(key: string, signal: AbortSignal) {
+    if (!key.startsWith('ram:')) return this.completeFile(key, signal)
+    const bytes = (await this.committed(key, signal))?.memory
+    if (bytes && bytes.length <= 32 * MiB) return { bytes }
+  }
+  async completeFile(key: string, signal: AbortSignal) {
+    const entry = await this.committed(key, signal)
+    if (!entry || entry.memory || signal.aborted) return
     const info = await lstat(entry.path).catch(() => undefined)
     if (
       !signal.aborted &&
@@ -176,19 +240,33 @@ export class AudioCache {
     )
       return { path: entry.path, size: entry.size }
   }
-  async hit(key: string, range: string | null) {
+  private drop(key: string, entry: Entry) {
+    this.entries.delete(key)
+    if (!entry.memory) void unlink(entry.path).catch(() => {})
+  }
+  forgetDowngrades() {
+    for (const [key, entry] of this.entries) if (entry.retryAt) this.drop(key, entry)
+    for (const [key, entry] of this.pending) if (entry.retryAt) this.pending.delete(key)
+  }
+  async hit(key: string, range: string | null, allowDowngrade = true) {
     const e = this.entries.get(key)
     if (!e) return
+    if (e.retryAt && (!allowDowngrade || e.retryAt <= Date.now())) {
+      this.drop(key, e)
+      return
+    }
     const m = range?.match(/^bytes=(\d*)-(\d*)$/)
-    if (range && !m) return
+    if (range && (!m || (!m[1] && !m[2]))) return
     const start = m ? (m[1] ? +m[1] : Math.max(0, e.size - Number(m[2]))) : 0
     const end = m?.[1] && m[2] ? Math.min(+m[2], e.size - 1) : e.size - 1
     if (start > end || start < 0) return
-    const stat = await lstat(e.path).catch(() => undefined)
-    if (this.entries.get(key) !== e) return
-    if (!stat?.isFile() || stat.nlink !== 1 || stat.size !== e.size) {
-      this.entries.delete(key)
-      return
+    if (!e.memory) {
+      const stat = await lstat(e.path).catch(() => undefined)
+      if (this.entries.get(key) !== e) return
+      if (!stat?.isFile() || stat.nlink !== 1 || stat.size !== e.size) {
+        this.entries.delete(key)
+        return
+      }
     }
     const headers = new Headers({
       'Accept-Ranges': 'bytes',
@@ -200,6 +278,19 @@ export class AudioCache {
     this.entries.delete(key)
     this.entries.set(key, e)
     this.hits++
+    if (e.memory) {
+      const data = e.memory
+      let offset = start
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          const next = Math.min(end + 1, offset + 64 * 1024)
+          controller.enqueue(Uint8Array.from(data.subarray(offset, next)))
+          offset = next
+          if (offset > end) controller.close()
+        }
+      })
+      return { response: new Response(body, { status: m ? 206 : 200, headers }), label: e.label, via: e.via }
+    }
     const reader = createReadStream(e.path, { start, end })
     this.readers.add(reader)
     reader.once('close', () => {
@@ -209,14 +300,21 @@ export class AudioCache {
     const body = Readable.toWeb(reader) as ReadableStream<Uint8Array>
     return { response: new Response(body, { status: m ? 206 : 200, headers }), label: e.label, via: e.via }
   }
-  async begin(key: string, r: Response, label: string, via?: string): Promise<Writer | undefined> {
+  async begin(
+    key: string,
+    r: Response,
+    label: string,
+    via?: string,
+    downgraded = false
+  ): Promise<Writer | undefined> {
+    const memory = key.startsWith('ram:')
     const size = fullLength(r),
       range = r.headers.get('content-range')
     if (
       !key ||
       !r.ok ||
       !size ||
-      size > Math.min(128 * MiB, this.capacity) ||
+      size > Math.min(memory ? memoryLimit : 128 * MiB, this.capacity) ||
       this.pending.has(key) ||
       this.entries.has(key) ||
       (r.status !== 200 && r.status !== 206) ||
@@ -225,9 +323,11 @@ export class AudioCache {
       /no-store/i.test(r.headers.get('cache-control') || '')
     )
       return
-    if (!this.reserve(size)) return
-    const entry = {
-      path: join(this.dir, 'stream-' + crypto.randomUUID() + '.tmp'),
+    if (!this.reserve(size, memory)) return
+    const entry: Entry = {
+      memory: memory ? Buffer.alloc(size) : undefined,
+      retryAt: downgraded ? Date.now() + 10 * 60 * 1000 : undefined,
+      path: memory ? '' : join(this.dir, 'stream-' + crypto.randomUUID() + '.tmp'),
       size,
       label,
       via,
@@ -235,9 +335,9 @@ export class AudioCache {
     }
     this.pending.set(key, entry)
     const active = () => this.pending.get(key) === entry
-    let file: FileHandle
+    let file: FileHandle | undefined
     try {
-      file = await open(entry.path, 'wx', 0o600)
+      if (!memory) file = await open(entry.path, 'wx', 0o600)
     } catch {
       if (active()) this.pending.delete(key)
       return
@@ -247,22 +347,26 @@ export class AudioCache {
     const finish = async (ok: boolean) => {
       if (closed) return
       closed = true
-      await file.close().catch(() => {
+      await file?.close().catch(() => {
         ok = false
       })
-      if (ok && count === size && active() && this.reserve(0)) {
+      if (ok && count === size && active() && this.reserve(0, memory)) {
         this.entries.set(key, entry)
         for (const notify of this.completed) notify(key)
-      } else await unlink(entry.path).catch(() => {})
+      } else if (!memory) await unlink(entry.path).catch(() => {})
       if (active()) this.pending.delete(key)
     }
     return {
       finish,
+      memory: entry.memory,
       async write(chunk) {
         if (closed) return
-        if (!active() || count + chunk.byteLength > size) return finish(false)
+        // A cleared memory entry still feeds its active decoder, but active()
+        // prevents it from being committed or reused after the clear.
+        if ((!entry.memory && !active()) || count + chunk.byteLength > size) return finish(false)
         try {
-          await file.writeFile(chunk)
+          if (entry.memory) entry.memory.set(chunk, count)
+          else if (file) await file.writeFile(chunk)
           count += chunk.byteLength
         } catch {
           await finish(false)

@@ -386,6 +386,7 @@ export const defaults = {
   rememberLongMedia: true,
   privateControls: false,
   highContrastCaptions: false,
+  memoryReplay: true,
   diskCache: false,
   pageSize: 50,
   commentPageSize: 30,
