@@ -172,6 +172,34 @@ try {
   await show()
   near(await pos(s), first)
   console.log('I01 fresh', area, await pos(s))
+  // A native move can dispatch close synchronously, before setBounds returns.
+  // Keep the IPC handler on this stack so a main-process exception fails the test.
+  for (const role of ['strip', 'card']) {
+    if (role === 'card') await expand()
+    const page = role === 'strip' ? s : card
+    const win = await app.browserWindow(page)
+    const before = saved()
+    await win.evaluate((w) => {
+      const web = w.webContents
+      const { x, y } = w.getBounds()
+      const send = (data) =>
+        web.ipc.emit('island-action', { sender: web, senderFrame: web.mainFrame }, 'position', data)
+      const origin = { id: 1, x: x + 20, y: y + 15 }
+      send({ ...origin, kind: 'start', touch: false })
+      const apply = w.setBounds.bind(w)
+      w.setBounds = (bounds) => {
+        apply(bounds)
+        w.destroy()
+      }
+      send({ ...origin, kind: 'drag', x: x + 130, alt: false })
+      if (!w.isDestroyed()) throw new Error('Drag did not exercise destruction during setBounds')
+    })
+    await assertOnly(role === 'strip' ? 0 : 1)
+    if (role === 'strip') await show()
+    near(await pos(s), first)
+    assert.deepEqual(saved(), before)
+  }
+  console.log('PASS I05 close during strip and card movement, no stale bounds or save')
   const lyric = '.island-expand',
     disc = '.island-disc'
   await expand()

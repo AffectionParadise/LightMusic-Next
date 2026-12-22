@@ -113,7 +113,7 @@ export function musicIsland(source: Source) {
         restoring = false
       }
     }
-    if (!docked) return
+    if (!docked || inactive() || strip.isDestroyed()) return
     const b = strip.getBounds()
     const d = screen.getDisplayMatching(b)
     const target = islandBounds(d, true, b.x, reserved(d))
@@ -231,7 +231,13 @@ export function musicIsland(source: Source) {
       }
     }
   }
+  // Native positioning can pump messages and close the window before returning.
+  // Stop this pass rather than reading a dead HWND or publishing stale placement.
+  function currentSurface(w: BrowserWindow) {
+    return !inactive() && !w.isDestroyed() && (w === strip || w === card)
+  }
   function applyBounds(w: BrowserWindow, requested: Rectangle, previous?: typeof placement) {
+    if (!currentSurface(w)) return
     const b = w.getBounds()
     const move = manager.move
     if (windows && move?.active && w === moving && !move.keyboard && !move.dock) {
@@ -244,14 +250,19 @@ export function musicIsland(source: Source) {
           requested.y + requested.height > a.y + a.height) &&
         crossIslandSeam(w, requested, d)
       )
-        return { requested, actual: w.getBounds() }
+        return currentSurface(w) ? { requested, actual: w.getBounds() } : undefined
+      if (!currentSurface(w)) return
     }
     if (previous && sameBounds(requested, previous.requested) && sameBounds(b, previous.actual))
       return previous
-    if (!sameBounds(b, requested) || (previous && !sameBounds(previous.requested, requested)))
+    if (!sameBounds(b, requested) || (previous && !sameBounds(previous.requested, requested))) {
       w.setBounds(requested)
-    if (w === strip && windows)
+      if (!currentSurface(w)) return
+    }
+    if (w === strip && windows) {
       correctStripSize(w, requested, screen.getDisplayMatching(requested).scaleFactor)
+      if (!currentSurface(w)) return
+    }
     return { requested, actual: w.getBounds() }
   }
   function sameBounds(a: Rectangle, b: Rectangle) {
@@ -269,14 +280,19 @@ export function musicIsland(source: Source) {
     if (inactive() || strip.isDestroyed()) return
     const result = manager.solve(!!card)
     if (!result) return
-    stripPlacement = applyBounds(strip, result.strip, stripPlacement)
+    const nextStrip = applyBounds(strip, result.strip, stripPlacement)
+    if (!nextStrip) return
+    stripPlacement = nextStrip
     if (result.docked !== docked) setDocked(result.docked)
     if (beforeFocus && card) {
       const bounds = card.getBounds()
       const screenBounds = screen.getDisplayMatching(bounds).bounds
       if (!sameBounds(bounds, screenBounds)) card.setBounds(screenBounds)
-    } else if (card && result.card) placement = applyBounds(card, result.card, placement)
-    else if (card && !manager.move) {
+    } else if (card && result.card) {
+      const nextCard = applyBounds(card, result.card, placement)
+      if (!nextCard) return
+      placement = nextCard
+    } else if (card && !manager.move) {
       manager.notice = 'small'
       collapse()
       return
@@ -635,6 +651,7 @@ export function musicIsland(source: Source) {
           ready.add(w)
           if (first && role === 'island') {
             reposition()
+            if (disposed || w.isDestroyed()) return
             startRecovery()
           }
           layout()
@@ -670,6 +687,14 @@ export function musicIsland(source: Source) {
   strip.on('blur', recoverSoon)
   strip.on('always-on-top-changed', recoverSoon)
   if (windows) {
+    // showInactive can reapply the primary monitor's minimum tracking height
+    // after the hidden strip was sized correctly. Correct it synchronously
+    // on show, without moving, activating or saving the window.
+    strip.on('show', () => {
+      if (inactive() || manager.move || !stripPlacement || strip.isDestroyed()) return
+      const { requested } = stripPlacement
+      correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
+    })
     powerMonitor.on('lock-screen', lock)
     powerMonitor.on('suspend', suspend)
     powerMonitor.on('resume', resume)
