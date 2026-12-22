@@ -604,6 +604,78 @@ it.each(['manual', 'match', 'mismatch'])(
   }
 )
 
+it.each(['enabled', 'disabled', 'other release', 'trial', 'denied alternate'] as const)(
+  'treats a KuGou purchase-only download as unavailable for this release (%s)',
+  async (variant) => {
+    Object.assign(lib.s.prefs, {
+      downloadSwitch: variant !== 'disabled',
+      downloadQuality: 320000,
+      downloadLyrics: false,
+      javaResolvers: false
+    })
+    const hash = 'a'.repeat(32)
+    Object.assign(lib.data.x, {
+      title: '大个女',
+      artist: '陈奕迅',
+      album: 'U 87',
+      duration: 236,
+      source: 'KG',
+      format: 'KG',
+      remote: { id: '42', hash, kgMixId: '42', releaseId: '7' }
+    })
+    const calls: string[] = []
+    const tiers: string[] = []
+    const ids: string[] = []
+    vi.stubGlobal('fetch', async (input: URL | string) => {
+      const u = new URL(input)
+      calls.push(u.hostname)
+      if (u.hostname === 'gateway.kugou.com' && u.pathname === '/v5/url') {
+        tiers.push(u.searchParams.get('behavior') + '/' + u.searchParams.get('quality'))
+        return Response.json({
+          status: 2,
+          priv_status: 0,
+          fail_process: ['buy'],
+          ...(variant === 'trial' ? { freeTrialInfo: { end: 30 } } : {})
+        })
+      }
+      if (u.hostname === 'search.kuwo.cn') {
+        const song = { SONGNAME: '大个女', ARTIST: '陈奕迅', ALBUM: 'U-87', DURATION: '236' }
+        return Response.json({
+          abslist: [
+            { ...song, MUSICRID: 'MUSIC_43', ALBUM: '其他专辑' },
+            { ...song, MUSICRID: 'MUSIC_44', SONGNAME: '大个女 (Live)' },
+            { ...song, MUSICRID: 'MUSIC_45', DURATION: '238' },
+            ...(variant === 'other release' ? [] : [{ ...song, MUSICRID: 'MUSIC_46' }])
+          ]
+        })
+      }
+      if (u.hostname === 'mobi.kuwo.cn') {
+        ids.push(u.searchParams.get('rid')!)
+        if (variant === 'denied alternate') return new Response(null, { status: 403 })
+        return Response.json({ data: { url: 'https://file.kuwo.cn/46.mp3', duration: 236 } })
+      }
+      if (u.hostname === 'file.kuwo.cn')
+        return new Response(bytes, { headers: { 'content-type': 'audio/mpeg' } })
+      return new Response(null, { status: 503 })
+    })
+    d.add('x')
+    await done()
+    expect(tiers).toEqual(['download/320'])
+    expect(calls).not.toContain('m.kugou.com')
+    expect(lib.data.x.source).toBe('KG')
+    if (variant === 'enabled') {
+      expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', trackId: 'x' })
+      expect(readFileSync(lib.published.x)).toEqual(bytes)
+    } else {
+      expect(lib.s.jobs[0].state).toBe('失败')
+      expect(readdirSync(dir)).toEqual([])
+    }
+    if (variant === 'disabled' || variant === 'trial') expect(calls).toEqual(['gateway.kugou.com'])
+    else expect(calls).toContain('search.kuwo.cn')
+    expect(ids).toEqual(variant === 'enabled' || variant === 'denied alternate' ? ['46'] : [])
+  }
+)
+
 it.each(['available', 'blocked', 'trial', 'short', 'different', 'denied'])(
   'checks the separate standard KuGou rendition when high quality is unavailable (%s)',
   async (variant) => {

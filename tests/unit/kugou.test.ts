@@ -542,6 +542,41 @@ it.each([
     await expect(resolveMedia(song(), sig(), 128000, purpose)).rejects.toBeInstanceOf(NotAvailable)
   expect(f).toHaveBeenCalledTimes(2)
 })
+it.each([128000, 320000, 999000] as const)(
+  'distinguishes a purchase-only KG download from a playback refusal at %i',
+  async (quality) => {
+    const f = vi.fn(async () => Response.json({ status: 2, priv_status: 0, fail_process: ['buy'] }))
+    vi.stubGlobal('fetch', f)
+    await expect(resolveMedia(song(), sig(), quality, 'download')).rejects.toMatchObject({
+      detail: 'audio-download'
+    })
+    await expect(resolveMedia(song(), sig(), quality, 'play')).rejects.toMatchObject({
+      detail: 'unavailable'
+    })
+    expect(f).toHaveBeenCalledTimes(2)
+  }
+)
+it.each([
+  { fail_process: [1, 2] },
+  { fail_process: ['buy', 'unknown'] },
+  { trial_url: 'https://cdn.kugou.com/trial.mp3' },
+  { is_trial: 1 },
+  { isDrm: 1 },
+  { needLogin: 1 },
+  { priv_status: 1 },
+  { error_code: 403 },
+  { errcode: '0', err_code: 429 },
+  { pay_type: 1 },
+  { hash: other },
+  { url: ['https://cdn.kugou.com/test.mp3'] }
+])('keeps a KG refusal terminal for ambiguous or restricted replies %o', async (diff) => {
+  const f = vi.fn(async () => Response.json({ status: 2, priv_status: 0, fail_process: ['buy'], ...diff }))
+  vi.stubGlobal('fetch', f)
+  await expect(resolveMedia(song(), sig(), 128000, 'download')).rejects.toMatchObject({
+    detail: 'unavailable'
+  })
+  expect(f).toHaveBeenCalledTimes(1)
+})
 it('rejects the all-zero placeholder hash before requesting any media', async () => {
   const f = vi.fn()
   vi.stubGlobal('fetch', f)

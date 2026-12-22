@@ -13,7 +13,7 @@ import {
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
-import { deniesDownload, onFlag } from '../../../shared/access'
+import { deniesDownload, hasPlaybackBlock, offFlag, onFlag } from '../../../shared/access'
 import { obj, rowsOf } from '../../media/remote'
 import { kgCatalogue, kgClient } from '../../catalogue/kgCatalogue'
 import { type MediaQuality } from '../../../shared/quality'
@@ -29,6 +29,27 @@ function checkKugouLimit(service: keyof typeof kugouRetryAt, info: Row) {
     kugouRetryAt[service] = Date.now() + 60000
     throw Error('HTTP 429')
   }
+}
+// A purchase prompt without media ends this source's download. The download
+// manager can still check an independently available copy of the same release.
+function purchaseOnly(info: Row, hash: string) {
+  const steps = info.fail_process
+  return (
+    (info.status === 2 || info.status === '2') &&
+    (info.priv_status === 0 || info.priv_status === '0') &&
+    Array.isArray(steps) &&
+    steps.length > 0 &&
+    steps.every((step) => step === 'buy' || step === 'pkg') &&
+    [info.errcode, info.error_code, info.err_code, info.needLogin, info.loginRequired, info.pay_type].every(
+      (value) => value == null || offFlag(value)
+    ) &&
+    !hasPlaybackBlock(info) &&
+    !info.trial_url &&
+    !hasTrialMarker(info.freeTrialInfo) &&
+    !hasTrialMarker(info.trialInfo) &&
+    (info.hash == null || info.hash === '' || fileHash(info.hash).toLowerCase() === hash.toLowerCase()) &&
+    (info.url == null || info.url === '' || (Array.isArray(info.url) && !info.url.length))
+  )
 }
 async function videoGrant(hash: string, purpose: Purpose, signal: AbortSignal) {
   const { appid, clientver, mid } = kgClient()
@@ -190,6 +211,7 @@ async function kugou(
           Number(tracker.timeLength || tracker.time_length) > 0
       )
     }
+    if (purpose === 'download' && purchaseOnly(tracker, hash)) throw new NotAvailable('audio-download')
     // A refusal belongs to this recording. Falling through to getSongInfo
     // would turn it into a service-wide rate-limit error for the whole queue.
     allowed(
