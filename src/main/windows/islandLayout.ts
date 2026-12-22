@@ -237,6 +237,8 @@ export class IslandLayoutManager {
     if (c.kind === 'preset')
       this.place('strip', preset(matchDisplay(screens(), p) || this.home(), c.index), false, true)
     if (c.kind === 'follow' && this.pin && !this.temporary) this.place('card', undefined)
+    if (c.kind === 'pin' && role === 'card' && !this.pin && !this.temporary)
+      this.place('card', locate(d, this.area(d), bounds))
     if (c.kind === 'dock') {
       const on = !this.memory.value.strip?.dock || !!this.temporary || !!this.fallback
       if (on && !this.dockable(d)) return

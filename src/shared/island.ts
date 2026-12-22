@@ -47,12 +47,15 @@ export type IslandPreferences = {
   back: boolean
   failed: boolean
 }
+// All trigger coordinates are local to the sending window, in DIP.
+export type IslandMenuAnchor = { x: number; y: number; height: number }
 export type IslandMove =
+  | { kind: 'menu'; anchor?: IslandMenuAnchor; pointer?: boolean }
   | {
       kind:
-        | 'menu'
         | 'dismiss'
         | 'follow'
+        | 'pin'
         | 'dock'
         | 'lock'
         | 'reset'
@@ -72,6 +75,10 @@ export type IslandMove =
   | { kind: 'preset' | 'display'; index: number }
 export type IslandLayout = IslandPreferences & {
   menu?: 'strip' | 'card'
+  menuAbove?: boolean
+  menuPointer?: boolean
+  menuLight?: boolean
+  positionOpen?: boolean
   pinned: boolean
   managed: boolean
   pendingDock: boolean

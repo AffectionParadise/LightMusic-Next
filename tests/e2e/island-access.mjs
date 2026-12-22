@@ -64,6 +64,22 @@ try {
   const opened = await counts()
   const capture = async (page, label) => {
     await sleep(230)
+    const dimensions = await page.locator('.island-position-menu').evaluateAll((menus) =>
+      menus.map((menu) => {
+        const cells = [...menu.querySelectorAll('.island-grid button')]
+        const heights = cells.map((b) => b.getBoundingClientRect().height)
+        const clipped = [...menu.querySelectorAll('button > span, .menu-heading')].some(
+          (el) => el.scrollWidth > el.clientWidth + 1
+        )
+        return {
+          equal: Math.max(...heights) - Math.min(...heights) < 1 && Math.min(...heights) >= 28,
+          clipped,
+          overflow: menu.scrollHeight > menu.clientHeight + 1 || menu.scrollWidth > menu.clientWidth + 1
+        }
+      })
+    )
+    if (dimensions.length)
+      assert.deepEqual(dimensions, [{ equal: true, clipped: false, overflow: false }], label)
     const issues = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
@@ -102,6 +118,22 @@ try {
   assert.equal(await m.getByRole('menuitemradio').count(), 9)
   await m.locator('button:focus', { hasText: '移动播放条' }).waitFor()
   await capture(m, 'positions')
+  const here = m.locator('.island-grid [aria-checked=true]')
+  const original = await here.getAttribute('aria-label')
+  const start = await (await app.browserWindow(s)).evaluate((w) => w.getBounds())
+  await m.keyboard.press('ArrowDown')
+  await m.keyboard.press('ArrowRight')
+  await m.keyboard.press('ArrowDown')
+  await m.locator('.island-grid button[aria-label=居中]:focus').waitFor()
+  await m.locator('.menu-heading [data-preview]').waitFor()
+  await m.keyboard.press('ArrowLeft')
+  await m.locator('.island-grid button[aria-label=左侧居中]:focus').waitFor()
+  await m.locator('.island-grid button').last().hover()
+  await m.locator('.menu-heading [data-preview]', { hasText: '右下' }).waitFor()
+  assert.equal(await here.getAttribute('aria-label'), original)
+  assert.deepEqual(await (await app.browserWindow(s)).evaluate((w) => w.getBounds()), start)
+  await m.keyboard.press('Home')
+  await m.locator('button:focus', { hasText: '移动播放条' }).waitFor()
   // Windows may report VK_PROCESSKEY without isComposing on a boundary keystroke.
   const consumed = await m.evaluate(() => {
     const first = document.activeElement
@@ -164,6 +196,41 @@ try {
   console.log('PASS I13 composing, editable guard, Tab rollback, named preset grid')
   const card = await open(() => center.click(), '[data-mode=wide]')
   await capture(card, 'wide')
+  const menu = await open(() => card.locator('[data-action=position]').click(), '.island-position-menu')
+  await capture(menu, 'menu-card')
+  assert.equal(await menu.locator('.menu-highlight').evaluate((el) => getComputedStyle(el).opacity), '0')
+  await menu.keyboard.press('ArrowRight')
+  await menu.locator('button:focus', { hasText: '移动卡片' }).waitFor()
+  await menu.keyboard.press('ArrowDown')
+  await menu.locator('.island-grid button[aria-label=右上]:focus').waitFor()
+  await capture(menu, 'menu-preview')
+  await Promise.all([menu.waitForEvent('close'), menu.keyboard.down('Escape')])
+  await card.keyboard.up('Escape')
+  const trigger = card.locator('[data-action=position]')
+  const windowCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+  const baseline = await windowCount()
+  for (const blur of [false, true]) {
+    const again = await open(() => trigger.click(), '.island-position-menu')
+    await card.locator('[data-action=position][aria-expanded=true]').waitFor()
+    if (!blur) {
+      const lock = again.getByRole('menuitemcheckbox', { name: '锁定位置' })
+      await lock.click()
+      await again.locator('.menu-heading', { hasText: '已锁定' }).waitFor()
+      await capture(again, 'menu-locked')
+      await lock.click()
+      await again.locator('.island-grid button:enabled').first().waitFor()
+    }
+    const closed = again.waitForEvent('close')
+    await trigger.hover()
+    await card.mouse.down()
+    // Native focus may leave the flyout before the button receives its click.
+    if (blur) await (await app.browserWindow(again)).evaluate((w) => w.emit('blur'))
+    await card.mouse.up()
+    await closed
+    await card.locator('[data-action=position][aria-expanded=false]').waitFor()
+    assert.equal(await windowCount(), baseline)
+  }
+  console.log('PASS ellipsis toggles the same menu, including blur between press and release')
   const source = card.locator('.island-source span')
   if (await source.count()) {
     assert.equal(await source.innerText(), 'LightMusic')

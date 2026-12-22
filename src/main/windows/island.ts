@@ -10,12 +10,11 @@ import {
   restoreTaskbarLayer,
   watchIslandForeground
 } from './islandTaskbar'
-import { islandBounds } from '../../core/island'
+import { islandBounds, islandMenuBounds } from '../../core/island'
 import { IslandLayoutManager } from './islandLayout'
 import { moveSchema, type IslandMemory } from './islandMemory'
 import type { Surface } from '../../core/islandPlacement'
 import type { IslandMove, IslandSetting } from '../../shared/island'
-import { fitWindow } from '../../core/layout'
 import { miniWheelVolume } from '../../core/mini'
 import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
@@ -41,6 +40,8 @@ export function musicIsland(source: Source) {
   const manager = new IslandLayoutManager(source.memory, source.home, reserved)
   let docked = false
   let popup: BrowserWindow | undefined
+  let menuAbove = false
+  let menuPointer = false
   let origin: BrowserWindow | undefined
   let stripPlacement: { requested: Rectangle; actual: Rectangle } | undefined
   let moving: BrowserWindow | undefined
@@ -223,7 +224,14 @@ export function musicIsland(source: Source) {
     }
     for (const w of ready) {
       const role = (w === popup ? origin : w) === strip ? 'strip' : 'card'
-      const data: IslandLayout = { ...info, ...manager.info(role), menu: w === popup ? role : undefined }
+      const data: IslandLayout = {
+        ...info,
+        ...manager.info(role),
+        positionOpen: w === origin,
+        ...(w === popup
+          ? { menu: role, menuAbove, menuPointer, menuLight: windowTheme(source.state()).mode === 'LIGHT' }
+          : {})
+      }
       const key = JSON.stringify(data)
       if (published.get(w) !== key && !w.isDestroyed()) {
         published.set(w, key)
@@ -310,6 +318,7 @@ export function musicIsland(source: Source) {
     if (menu) {
       ready.delete(menu)
       if (!menu.isDestroyed()) menu.destroy()
+      if (!inactive()) layout()
       if (restoreFocus && from && !from.isDestroyed() && !inactive()) present(from, 'focus')
     }
   }
@@ -336,33 +345,46 @@ export function musicIsland(source: Source) {
     if (!from || from.isDestroyed()) return
     const role: Surface = from === strip ? 'strip' : 'card'
     if (c.kind === 'dismiss') {
-      if (menu) dismiss()
+      if (menu || w === origin) dismiss()
       return
     }
     if (c.kind === 'menu') {
       if (menu || beforeFocus || manager.move) return
+      if (w === origin && c.anchor?.height) return dismiss()
       dismiss(false)
       const b = box(w),
         area = screen.getDisplayMatching(b).workArea
       const info = manager.info(role)
       const rows =
-        4 +
-        (card ? 2 : 0) +
+        3 +
+        Number(!!card) +
         Number(info.canDock) +
         (info.displays.length > 1 ? info.displays.length : 0) +
         Number(info.undo) +
         Number(info.back) +
         (info.found ? 2 : 0)
-      const height = Math.min(544, 164 + rows * 36, area.height),
-        width = Math.min(292, area.width)
-      const y = b.y - area.y >= height + 6 ? b.y - height - 6 : b.y + Math.min(40, b.height) + 6
-      const requested = fitWindow({ x: b.x, y, width, height }, area, [area], 1, 1)!
+      const requested = islandMenuBounds(area, b, rows, c.anchor)
+      menuAbove = requested.above
+      menuPointer = !!c.pointer
       origin = w
-      popup = create('island-menu', requested)
+      popup = create('island-menu', requested.bounds)
       return
     }
     if (menu) {
       if ('id' in c) return
+      // Checkboxes apply immediately. Keep the menu and its keyboard focus.
+      if (c.kind === 'lock') {
+        manager.setting(source.memory.value.locked ? 'unlock' : 'lock')
+        reposition()
+        return
+      }
+      if (c.kind === 'pin' || c.kind === 'follow') {
+        if (card && currentSurface(card)) {
+          manager.command(c, 'card', box(card))
+          reposition()
+        }
+        return
+      }
       dismiss(c.kind !== 'move')
     }
     if (c.kind === 'main') {
@@ -374,10 +396,6 @@ export function musicIsland(source: Source) {
       return
     }
     if (beforeFocus) return
-    if (c.kind === 'lock') {
-      if (menu) setting(source.memory.value.locked ? 'unlock' : 'lock')
-      return
-    }
     if (c.kind === 'start') {
       if (c.id <= (lastIds.get(w) || 0) || manager.move || metricsTimer) return
       lastIds.set(w, c.id)

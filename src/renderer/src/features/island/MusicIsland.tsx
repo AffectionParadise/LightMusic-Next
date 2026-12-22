@@ -12,15 +12,7 @@ import {
   type ReactNode
 } from 'react'
 import { flushSync } from 'react-dom'
-import {
-  AppWindow,
-  Check,
-  ChevronDown,
-  PanelBottom,
-  PanelBottomOpen,
-  RectangleHorizontal,
-  RectangleVertical
-} from 'lucide-react'
+import { AppWindow, Check, ChevronDown, RectangleHorizontal, RectangleVertical } from 'lucide-react'
 import { useReadingLine } from '../lyrics/useReadingLine'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
 import { defaults } from '../../../../shared/model'
@@ -75,14 +67,7 @@ export function MusicIsland() {
       ),
     []
   )
-  if (s && layout?.menu)
-    return (
-      <PositionMenu
-        layout={layout}
-        en={s.prefs.language === 'en'}
-        reduce={s.prefs.reduce || s.prefs.reduceOverlays}
-      />
-    )
+  if (s && layout?.menu) return <PositionMenu layout={layout} prefs={s.prefs} />
   return s && layout ? <Surface s={s} layout={layout} resize={resize} /> : null
 }
 
@@ -322,7 +307,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       onContextMenu={(e) => {
         if (!focus && e.target === e.currentTarget) {
           e.preventDefault()
-          move.menu()
+          move.menu(e)
         }
       }}
       aria-label={cn('音乐岛', 'Music Island')}
@@ -429,9 +414,10 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
                   className="island-action"
                   data-action="position"
                   aria-haspopup="menu"
+                  aria-expanded={!!layout.positionOpen}
                   aria-label={cn('窗口位置', 'Window position')}
                   data-tip={cn('窗口位置', 'Window position')}
-                  onClick={move.menu}
+                  {...move.trigger}
                 >
                   <Icon name="more" />
                 </button>
@@ -451,7 +437,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
                   : docked
                     ? cn('移出任务栏', 'Move off taskbar')
                     : cn('贴到任务栏（可能遮挡图标）', 'Place over taskbar (may cover icons)'),
-                docked ? <PanelBottomOpen /> : <PanelBottom />,
+                <Icon name={docked ? 'undockIsland' : 'dockIsland'} />,
                 layout.locked,
                 docked
               )}

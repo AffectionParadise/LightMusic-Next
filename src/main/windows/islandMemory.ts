@@ -4,13 +4,21 @@ import type { IslandPreferences, IslandSetting, IslandMove } from '../../shared/
 
 const id = z.number().int().positive().safe()
 const delta = z.number().finite().min(-100000).max(100000)
+const local = z.number().int().min(0).max(4096)
 export const moveSchema: z.ZodType<IslandMove> = z.union([
   z
     .object({
+      kind: z.literal('menu'),
+      pointer: z.boolean().optional(),
+      anchor: z.object({ x: local, y: local, height: local }).strict().optional()
+    })
+    .strict(),
+  z
+    .object({
       kind: z.enum([
-        'menu',
         'dismiss',
         'follow',
+        'pin',
         'dock',
         'lock',
         'reset',

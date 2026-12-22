@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { islandBounds, cardBounds, taskbarRoom } from '../../src/core/island'
+import { islandBounds, cardBounds, islandMenuBounds, taskbarRoom } from '../../src/core/island'
+import { moveSchema } from '../../src/main/windows/islandMemory'
 import { empty } from '../../src/shared/model'
 import { islandSnapshot } from '../../src/shared/island'
 import { commandSchema } from '../../src/main/commands'
@@ -8,6 +9,25 @@ const display = {
   bounds: { x: -1440, y: -100, width: 1440, height: 900 },
   workArea: { x: -1440, y: -100, width: 1440, height: 852 }
 }
+
+it('positions the menu by its trigger, flipping above near the bottom and fitting a short display', () => {
+  const area = display.workArea
+  const card = { x: -1210, y: -50, width: 636, height: 242 }
+  const trigger = { x: 510, y: 14, height: 28 }
+  const below = islandMenuBounds(area, card, 5, trigger)
+  expect(below.above).toBe(false)
+  expect(below.bounds.x + below.bounds.width).toBe(card.x + trigger.x + 32)
+  expect(below.bounds.y + 8).toBe(card.y + trigger.y + trigger.height + 6)
+  const bottom = { ...card, y: 505 }
+  const up = islandMenuBounds(area, bottom, 5, trigger)
+  expect(up.above).toBe(true)
+  expect(up.bounds.y + up.bounds.height - 8).toBe(bottom.y + trigger.y - 6)
+  const small = { ...area, width: 222, height: 211 }
+  expect(islandMenuBounds(small, card, 12, trigger).bounds).toEqual(small)
+  expect(moveSchema.safeParse({ kind: 'menu', anchor: trigger }).success).toBe(true)
+  for (const x of [-1, 0.1, 4097, NaN, '12'])
+    expect(moveSchema.safeParse({ kind: 'menu', anchor: { ...trigger, x } }).success).toBe(false)
+})
 
 it('places an island above the bar unless the reserved area can hold an explicit overlay', () => {
   expect(commandSchema.safeParse({ type: 'island' }).success).toBe(true)

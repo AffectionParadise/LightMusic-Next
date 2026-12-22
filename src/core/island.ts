@@ -1,7 +1,26 @@
 import { fitWindow, type Rect } from './layout'
+import type { IslandMenuAnchor } from '../shared/island'
 
 export const islandSize = { width: 348, height: 40 }
 type Display = { bounds: Rect; workArea: Rect }
+
+// Match the shared popup's 8 DIP gutter. Keep the visible edge of the menu
+// six DIP from the invoking control, including on negative-origin displays.
+export function islandMenuBounds(area: Rect, source: Rect, rows: number, anchor?: IslandMenuAnchor) {
+  const width = Math.min(308, area.width)
+  // Outer gutters, panel padding + border, move actions, heading, grid and two dividers.
+  const ideal = 16 + 18 + 36 + 34 + 102 + 2 * 13 + rows * 36
+  const x = source.x + Math.min(source.width, anchor?.x ?? 28)
+  const top = source.y + Math.min(source.height, anchor?.y ?? 0)
+  const bottom = Math.min(source.y + source.height, top + (anchor?.height ?? 40))
+  const before = top - area.y + 2
+  const after = area.y + area.height - bottom + 2
+  const above = after < Math.min(ideal, 560) && before > after
+  const height = Math.min(ideal, 560, area.height, Math.max(240, above ? before : after))
+  const left = x - (x - area.x >= width - 32 ? width - 32 : 32)
+  const y = above ? top - height + 2 : bottom - 2
+  return { bounds: fitWindow({ x: left, y, width, height }, area, [area], 1, 1)!, above }
+}
 
 // Dock only on request. Never assume a 48 px taskbar or a primary display at (0, 0).
 export function taskbarRoom({ bounds, workArea }: Display) {

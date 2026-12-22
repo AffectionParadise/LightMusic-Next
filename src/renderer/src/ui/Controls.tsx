@@ -70,6 +70,17 @@ import speed from '../../../../resources/icon/player/speed.svg?inline'
 import expandCover from '../../../../resources/icon/player/expandCover.svg?inline'
 import spectrum from '../../../../resources/icon/player/spectrum.svg?inline'
 import findIsland from '../../../../resources/icon/action/findIsland.svg?inline'
+import moveIslandStrip from '../../../../resources/icon/action/moveIslandStrip.svg?inline'
+import moveIslandCard from '../../../../resources/icon/action/moveIslandCard.svg?inline'
+import followIslandStrip from '../../../../resources/icon/action/followIslandStrip.svg?inline'
+import dockIsland from '../../../../resources/icon/action/dockIsland.svg?inline'
+import undockIsland from '../../../../resources/icon/action/undockIsland.svg?inline'
+import moveIslandDisplay from '../../../../resources/icon/action/moveIslandDisplay.svg?inline'
+import resetIsland from '../../../../resources/icon/action/resetIsland.svg?inline'
+import undoIsland from '../../../../resources/icon/action/undoIsland.svg?inline'
+import keepIsland from '../../../../resources/icon/action/keepIsland.svg?inline'
+import restoreIsland from '../../../../resources/icon/action/restoreIsland.svg?inline'
+import returnIslandDisplay from '../../../../resources/icon/action/returnIslandDisplay.svg?inline'
 import musicIsland from './musicIsland.svg?inline'
 import back from '../../../../resources/icon/page/back.svg?inline'
 import pageNext from '../../../../resources/icon/page/next.svg?inline'
@@ -1430,6 +1441,17 @@ const art = {
   expandCover,
   musicIsland,
   findIsland,
+  moveIslandStrip,
+  moveIslandCard,
+  followIslandStrip,
+  dockIsland,
+  undockIsland,
+  moveIslandDisplay,
+  resetIsland,
+  undoIsland,
+  keepIsland,
+  restoreIsland,
+  returnIslandDisplay,
   spectrum,
   back,
   pageNext,

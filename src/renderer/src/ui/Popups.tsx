@@ -292,6 +292,27 @@ const Branch = createContext<{
   choose: (trigger: HTMLButtonElement | null, delay?: number) => void
 } | null>(null)
 
+// Use the same menu-relative coordinates as the shared highlight. A two-button
+// row can lead into a three-column grid without jumping to the opposite edge.
+function gridNeighbor(items: HTMLButtonElement[], item: HTMLButtonElement, key: string) {
+  const i = items.indexOf(item)
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const next = items[i + (key === 'ArrowLeft' ? -1 : 1)]
+    return next?.offsetTop === item.offsetTop ? next : item
+  }
+  const step = key === 'ArrowUp' ? -1 : 1
+  const center = (b: HTMLButtonElement) => b.offsetLeft + b.offsetWidth / 2
+  const distance = (b: HTMLButtonElement) => Math.abs(center(b) - center(item))
+  for (let n = 1; n < items.length; n++) {
+    const next = items[(i + n * step + items.length) % items.length]
+    if (next.offsetTop === item.offsetTop) continue
+    return items
+      .filter((b) => b.offsetTop === next.offsetTop)
+      .reduce((a, b) => (distance(b) < distance(a) ? b : a))
+  }
+  return item
+}
+
 type Props = {
   anchor: MenuAnchor
   label: string
@@ -299,7 +320,7 @@ type Props = {
   children: ReactNode
   cls?: string
   align?: MenuAlign
-  initialFocus?: 'first' | 'checked'
+  initialFocus?: 'first' | 'checked' | 'pointer'
 }
 export function PopupMenu({ anchor, label, close, children, cls = '', align, initialFocus = 'checked' }: Props) {
   const ref = useRef<HTMLDivElement>(null)
@@ -357,6 +378,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
     }
     const unwatch = watchSize(el, position)
     position()
+    // A new native window has no pointer modality yet. Give it real focus
+    // before tracking the highlight so it doesn't paint a phantom selection.
+    if (initialFocus === 'pointer') {
+      el.setAttribute('data-pointing', '')
+      items()[0]?.focus({ preventScroll: true })
+    }
     const highlight = bindMenuHighlight(el)
     const focus = (item?: HTMLButtonElement, initial = false) => {
       if (!item) return
@@ -366,7 +393,8 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       if (!initial || item.matches(':focus-visible')) highlight.keyboard(item, top !== el.scrollTop)
     }
     const all = items()
-    focus(initialFocus === 'first' ? all[0] : all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
+    if (initialFocus !== 'pointer')
+      focus(initialFocus === 'first' ? all[0] : all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
     function outside(e: Event) {
       const node = e.target as Node
       if (!nested && node instanceof Element && node.closest('.child-menu')) return
@@ -390,6 +418,14 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
         e.preventDefault()
         e.stopPropagation()
         exit()
+        return
+      }
+      const item = document.activeElement
+      if (item instanceof HTMLButtonElement && item.closest('[data-menu-grid]') && e.key.startsWith('Arrow')) {
+        e.preventDefault()
+        e.stopPropagation()
+        choose(null)
+        focus(gridNeighbor(items(), item, e.key))
         return
       }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

@@ -1,7 +1,16 @@
-import { useLayoutEffect, useEffect, useRef, useState, type PointerEvent as Pointer } from 'react'
-import type { IslandBridge, IslandLayout, IslandMove } from '../../../../shared/island'
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as Pointer,
+  type CSSProperties
+} from 'react'
+import type { IslandBridge, IslandLayout, IslandMove, IslandState } from '../../../../shared/island'
+import { bindFont, cssFont } from '../../../../shared/registerFont'
+import { fontFamily } from '../../../../shared/fonts'
 import { compositionKey, editingShortcut } from '../../../../shared/keys'
-import { PopupMenu } from '../../ui/Popups'
+import { Choice, PopupMenu } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 import { Hints } from '../../ui/Tooltip'
 
@@ -34,7 +43,36 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
   const [learned, learn] = useState(false)
   const mode = layout.keyboard
   const unavailable = layout.locked || layout.managed || (!compact && layout.found)
-  const menu = () => send({ kind: 'menu' })
+  // A native popup can blur before the click reaches its opener. Keep the
+  // intent of the original press, even when the layout IPC arrives first.
+  const closing = useRef(false)
+  const closedAt = useRef(-1)
+  useLayoutEffect(() => {
+    if (!layout.positionOpen) return
+    return () => {
+      closedAt.current = performance.now()
+    }
+  }, [layout.positionOpen])
+  const menu = (point?: { clientX: number; clientY: number }, pointer = !!point) => {
+    const trigger = document.querySelector('[data-action="position"]')?.getBoundingClientRect()
+    const anchor = point
+      ? { x: Math.round(point.clientX), y: Math.round(point.clientY), height: 0 }
+      : trigger && {
+          x: Math.round(trigger.left + trigger.width / 2),
+          y: Math.round(trigger.top),
+          height: Math.round(trigger.height)
+        }
+    send({ kind: 'menu', anchor, pointer })
+  }
+  const trigger = {
+    onPointerDown(e: Pointer<HTMLButtonElement>) {
+      closing.current = !!layout.positionOpen || e.timeStamp <= closedAt.current
+    },
+    onClick(e: React.MouseEvent<HTMLButtonElement>) {
+      if (e.detail && closing.current) send({ kind: 'dismiss' })
+      else menu(undefined, e.detail > 0)
+    }
+  }
   const cancel = () => {
     const p = pointer.current
     if (!p) return
@@ -143,7 +181,7 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
     },
     onContextMenu(e: React.MouseEvent) {
       e.preventDefault()
-      if (!pointer.current && !layout.focus) menu()
+      if (!pointer.current && !layout.focus) menu(e)
     }
   }
   const hint = layout.locked
@@ -174,25 +212,27 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
   const result = screen
     ? cn('已移至屏幕 ', 'Moved to display ') + screen + ' · X ' + xPos + ' · Y ' + yPos
     : ''
-  return { handle, menu, pointer, suppress, learned, hint, message, result }
+  return { handle, menu, trigger, pointer, suppress, learned, hint, message, result }
 }
 
-const anchor = { x: 0, y: 0 }
+const below = { x: 0, y: 0 }
+const above = { x: 0, y: window.innerHeight + 6 }
 export function PositionMenu({
   layout: l,
-  en,
-  reduce
+  prefs: p
 }: {
   layout: IslandLayout
-  en: boolean
-  reduce: boolean
+  prefs: IslandState['prefs']
 }) {
+  const en = p.language === 'en'
   const cn: T = (zh, english) => (en ? english : zh)
   const [mounted, mount] = useState(false)
+  const [preview, point] = useState(-1)
   useLayoutEffect(() => {
     document.documentElement.lang = en ? 'en' : 'zh-CN'
+    bindFont('island-ui', p.uiFont)
     mount(true)
-  }, [en])
+  }, [en, p.uiFont])
   const disabled = l.locked || l.managed
   const names = en
     ? [
@@ -207,40 +247,74 @@ export function PositionMenu({
         'Bottom right'
       ]
     : ['左上', '顶部居中', '右上', '左侧居中', '居中', '右侧居中', '左下', '底部居中', '右下']
-  function action(c: IslandMove, label: string, blocked = false, checked?: boolean) {
-    return (
-      <button
-        key={c.kind + ('target' in c ? c.target : 'index' in c ? c.index : '')}
-        role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-        aria-checked={checked}
-        disabled={blocked}
-        onClick={() => send(c)}
-      >
-        <span>{label}</span>
-        {checked && <Icon name="apply" />}
-      </button>
-    )
-  }
+  const trying = preview !== -1 && preview !== l.preset && !disabled
+  const current = names[l.preset] ?? (l.docked ? cn('任务栏', 'Taskbar') : cn('自由位置', 'Custom'))
+  const keys = cn(
+    '方向键移动，Shift 精调，回车确认，Esc 取消',
+    'Arrow keys to move, Shift for fine steps, Enter to apply, Esc to cancel'
+  )
+  const reduce = p.reduce || p.reduceOverlays || p.powerSave
   return (
-    <main className={'island-menu-host' + (reduce ? ' reduce still-overlays' : '')}>
+    <main
+      className={
+        'island-menu-host' + (l.menuLight ? ' light' : '') + (reduce ? ' reduce still-overlays' : '')
+      }
+      style={{ '--ui-type': cssFont(fontFamily(p.uiFont) || 'Segoe UI') } as CSSProperties}
+    >
       <Hints />
       {mounted && (
         <PopupMenu
-          anchor={anchor}
+          anchor={l.menuAbove ? above : below}
           label={cn('窗口位置', 'Window position')}
           close={() => send({ kind: 'dismiss' })}
           cls="island-position-menu"
-          initialFocus="first"
+          initialFocus={l.menuPointer ? 'pointer' : 'first'}
         >
-          {action({ kind: 'move', target: 'strip' }, cn('移动播放条', 'Move playback strip'), disabled)}
-          {l.expanded &&
-            action({ kind: 'move', target: 'card' }, cn('移动卡片', 'Move card'), disabled || l.found)}
-          <small>
-            {l.managed
-              ? cn('位置由系统管理', 'Position managed by system')
-              : cn('快速定位播放条', 'Position playback strip')}
-          </small>
-          <div className="island-grid" role="group" aria-label={cn('快速定位', 'Quick position')}>
+          <div
+            className="island-moves"
+            role="group"
+            aria-label={cn('键盘移动', 'Move with keyboard')}
+            data-menu-grid={l.expanded || undefined}
+          >
+            <Choice
+              icon="moveIslandStrip"
+              hint={keys}
+              disabled={disabled}
+              click={() => send({ kind: 'move', target: 'strip' })}
+            >
+              {cn('移动播放条', 'Move strip')}
+            </Choice>
+            {l.expanded && (
+              <Choice
+                icon="moveIslandCard"
+                hint={l.found ? cn('请先保留或还原位置', 'Keep or restore the position first') : keys}
+                disabled={disabled || l.found}
+                click={() => send({ kind: 'move', target: 'card' })}
+              >
+                {cn('移动卡片', 'Move card')}
+              </Choice>
+            )}
+          </div>
+          <div className="menu-heading">
+            <strong>{cn('播放条位置', 'Strip position')}</strong>
+            <span data-preview={trying || undefined}>
+              {l.managed
+                ? cn('系统管理', 'System managed')
+                : l.locked
+                  ? cn('已锁定', 'Locked')
+                  : trying
+                    ? cn('预览 · ', 'Preview · ') + names[preview]
+                    : current}
+            </span>
+          </div>
+          <div
+            className="island-grid"
+            role="group"
+            aria-label={cn('快速定位播放条', 'Position playback strip')}
+            data-menu-grid
+            onPointerLeave={() => point(-1)}
+            onBlur={() => point(-1)}
+          >
             {names.map((name, index) => (
               <button
                 key={index}
@@ -248,52 +322,103 @@ export function PositionMenu({
                 aria-label={name}
                 aria-checked={l.preset === index}
                 disabled={disabled}
-                data-tip={name}
+                onPointerMove={() => point(index)}
+                onFocus={() => point(index)}
                 onClick={() => send({ kind: 'preset', index })}
               >
-                <i />
-                {l.preset === index && <Icon name="apply" />}
+                {l.preset === index ? (
+                  <Icon name="musicIsland" />
+                ) : (
+                  <i aria-hidden="true" className="island-slot" />
+                )}
               </button>
             ))}
           </div>
           {l.multi &&
-            l.displays.map((d, index) =>
-              action(
-                { kind: 'display', index: d.id },
-                cn('移到屏幕 ', 'Move to display ') +
+            l.displays.map((d, index) => (
+              <Choice
+                key={d.id}
+                icon="moveIslandDisplay"
+                disabled={disabled || d.current}
+                click={() => send({ kind: 'display', index: d.id })}
+              >
+                {cn('移到屏幕 ', 'Move to display ') +
                   (index + 1) +
-                  (d.primary ? cn(' · 主屏', ' · Primary') : '') +
-                  (d.current ? cn(' · 当前', ' · Current') : ''),
-                disabled || d.current
-              )
-            )}
-          {l.expanded &&
-            action(
-              { kind: 'follow' },
-              cn('跟随播放条', 'Follow playback strip'),
-              disabled || !l.pinned,
-              !l.pinned
-            )}
-          {action({ kind: 'lock' }, cn('锁定位置', 'Lock position'), false, l.locked)}
-          {l.canDock &&
-            action(
-              { kind: 'dock' },
-              l.pendingDock
-                ? cn('暂未贴靠 · 取消贴靠', 'Dock unavailable · Cancel')
+                  (d.primary ? cn(' · 主屏', ' · Primary') : '')}
+                {d.current && <small>{cn('当前', 'Current')}</small>}
+              </Choice>
+            ))}
+          <hr />
+          {l.expanded && (
+            <Choice
+              icon="followIslandStrip"
+              toggle
+              active={!l.pinned}
+              disabled={disabled || l.found}
+              hint={cn('关闭后，卡片独立留在当前位置', 'Turn off to keep this card in place')}
+              click={() => send({ kind: l.pinned ? 'follow' : 'pin' })}
+            >
+              {cn('卡片跟随播放条', 'Card follows strip')}
+            </Choice>
+          )}
+          <Choice icon="lock" toggle active={l.locked} click={() => send({ kind: 'lock' })}>
+            {cn('锁定位置', 'Lock position')}
+          </Choice>
+          {l.canDock && (
+            <Choice
+              icon={l.docked || l.pendingDock ? 'undockIsland' : 'dockIsland'}
+              disabled={disabled}
+              click={() => send({ kind: 'dock' })}
+            >
+              {l.pendingDock
+                ? cn('取消贴靠', 'Cancel docking')
                 : l.docked
-                  ? cn('移出任务栏', 'Undock')
+                  ? cn('移出任务栏', 'Undock from taskbar')
                   : l.autoHide
                     ? cn('贴靠在任务栏上方', 'Dock above taskbar')
-                    : cn('贴到任务栏（可能遮挡图标）', 'Dock (may cover icons)'),
-              disabled,
-              l.docked
-            )}
-          {l.found && action({ kind: 'keep' }, cn('保留此位置', 'Keep position'))}
-          {l.found && action({ kind: 'revert' }, cn('还原', 'Restore'))}
-          {l.back && action({ kind: 'return' }, cn('返回原屏', 'Return to display'))}
-          {action({ kind: 'find' }, cn('找回音乐岛', 'Move to this display'))}
-          {action({ kind: 'reset' }, cn('重置位置', 'Reset position'))}
-          {l.undo && action({ kind: 'undo' }, cn('撤销定位', 'Undo positioning'))}
+                    : cn('贴到任务栏', 'Dock to taskbar')}
+              {l.pendingDock ? (
+                <small>{cn('暂不可用', 'Unavailable')}</small>
+              ) : (
+                !l.docked && !l.autoHide && <small>{cn('可能遮挡图标', 'May hide icons')}</small>
+              )}
+            </Choice>
+          )}
+          <hr />
+          {l.found && (
+            <>
+              <Choice icon="keepIsland" click={() => send({ kind: 'keep' })}>
+                {cn('保留此位置', 'Keep position')}
+              </Choice>
+              <Choice icon="restoreIsland" click={() => send({ kind: 'revert' })}>
+                {cn('还原', 'Restore')}
+              </Choice>
+            </>
+          )}
+          {l.back && (
+            <Choice icon="returnIslandDisplay" click={() => send({ kind: 'return' })}>
+              {cn('返回原屏', 'Return to display')}
+            </Choice>
+          )}
+          <Choice
+            icon="findIsland"
+            click={() => send({ kind: 'find' })}
+            hint={cn('临时移到主窗口所在屏幕', 'Temporarily move to the main window’s display')}
+          >
+            {cn('找回音乐岛', 'Move to this display')}
+          </Choice>
+          <Choice
+            icon="resetIsland"
+            click={() => send({ kind: 'reset' })}
+            hint={cn('恢复左下角、横卡跟随并解除锁定', 'Restore bottom left, wide card, follow and unlock')}
+          >
+            {cn('重置位置', 'Reset position')}
+          </Choice>
+          {l.undo && (
+            <Choice icon="undoIsland" click={() => send({ kind: 'undo' })}>
+              {cn('撤销定位', 'Undo positioning')}
+            </Choice>
+          )}
         </PopupMenu>
       )}
     </main>
