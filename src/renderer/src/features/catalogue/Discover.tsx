@@ -48,7 +48,7 @@ import { SourcePicker, type CatalogueRequest } from './SearchPanel'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion, type ArtworkMotion } from '../../lib/entityMotion'
 import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
-import { TrackShortcuts } from '../tracks/TrackShortcuts'
+import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
 import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
@@ -2042,14 +2042,7 @@ function Station({
                 selectRows(ids.map((_,i)=>i).filter(i=>!picked.has(i)))
               }}><Icon name="invertSelection" />{cn('反选当前列表','Invert selection')}</button>{resourceActions(currentRow)}</>
             ) : (
-              <button
-                role="menuitem"
-                disabled={!downloadable.length}
-                onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
-              >
-                <Icon name="downloadSelection" />
-                {cn('下载选中曲目', 'Download selection')} · {downloadable.length}
-              </button>
+              <SelectionDownloads s={s} en={en} send={send} ids={batch} name={result?.name} />
             )}
           </PopupMenu>
         )}

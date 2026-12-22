@@ -34,6 +34,7 @@ import { shuffledIds } from '../../../../core/localMusic'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
+import { TrackShortcuts } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -741,8 +742,10 @@ export function FavoriteResults({
   send,
   en,
   detail,
+  open,
   playingPage
 }: Props & {
+  open: (panel: string) => void
   detail: (kind: string, id: string, src: string, name: string, cover: HTMLImageElement | null) => void
   playingPage: () => void
 }) {
@@ -797,6 +800,7 @@ export function FavoriteResults({
                   {tr('追加到队尾', 'Append')}
                 </Choice>
               )}
+              {t && <TrackShortcuts track={t} en={en} send={send} open={open} jobs={s.jobs} />}
               <hr />
               <Choice icon="selectionUnlike" click={remove}>{tr('取消收藏', 'Remove favorite')}</Choice>
             </>

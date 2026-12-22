@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { iconHint } from '../../ui/Tooltip'
 import { PlaylistChoices } from '../../ui/PlaylistChoices'
 import type { Shared } from '../../App'
+import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { Choice, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { canResume, type HistoryEvent as Row, type HistoryAction } from '../../../../shared/playHistory'
@@ -359,6 +360,11 @@ export function HistoryMenu({
                 </button>
               ))}
           </Submenu>
+          {track ? (
+            <TrackShortcuts track={track} en={en} send={send} open={open} jobs={s.jobs} />
+          ) : (
+            <SelectionDownloads ids={unique} s={s} en={en} send={send} />
+          )}
           {e && (
             <>
               <Choice icon="historyDetails" click={() => inspect(e)}>

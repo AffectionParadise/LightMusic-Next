@@ -23,7 +23,7 @@ import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { helpTip, settingHelp } from '../settings/settingHelp'
-import { MvActions } from '../tracks/TrackShortcuts'
+import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { supportsSheets } from '../../../../shared/sheets'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
@@ -51,12 +51,9 @@ import { Icon } from '../../ui/Controls'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
-import { canAttemptPlayback as canPlay, lyricSources } from '../../../../shared/sources'
+import { canAttemptPlayback as canPlay } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
-import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
-import { canComment } from '../../../../shared/comments'
-import { canRequestDownload } from '../../../../shared/download'
 import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
@@ -1498,7 +1495,7 @@ export function Library({
               <FavoriteTools {...favProps} selected={ids} choose={choose} locate={locate}/>
             </>}
             {fav.on&&!fav.rows.length&&!saved?<FavoriteEmpty {...favProps} visit={visitFavorite}/>:fav.on&&fav.mixed?
-              (fav.rows.length?<FavoriteResults {...favProps} playingPage={playingPage}
+              (fav.rows.length?<FavoriteResults {...favProps} open={open} playingPage={playingPage}
                 detail={(kind,term,source,name,cover)=>{
                   covers.capture(cover)
                   showCredit({kind,term,source,name,id:++creditSequence.current})
@@ -1954,7 +1951,6 @@ export function Library({
               {cn('编辑文件标签', 'Edit file tags')}
             </button>
           )}
-          <MvActions track={tracks[menu.i].t} en={en} send={send} />
           {!tracks[menu.i].t.video && (
             <button role="menuitem" onClick={() => open('mv:' + tracks[menu.i].t.id)}>
               <Icon name="videoSearch" />
@@ -2014,12 +2010,10 @@ export function Library({
                     </button>
                   ) : null
                 })}
-              {canComment(tracks[menu.i].t) && (
-                <CommentMenuItem
-                  target={tracks[menu.i].t}
-                  label={cn(tracks[menu.i].t.video ? '视频评论' : '歌曲评论', 'Comments')}
-                  onClick={() => setComments(tracks[menu.i].t)}
-                />
+              {ids.length === 1 ? (
+                <TrackShortcuts track={tracks[menu.i].t} en={en} send={send} open={open} jobs={s.jobs} onComments={setComments} />
+              ) : (
+                <SelectionDownloads s={s} en={en} send={send} ids={ids} name={title} />
               )}
               {tracks[menu.i].t.source && (
                 <button
@@ -2028,30 +2022,6 @@ export function Library({
                 >
                   <Icon name="external" />
                   {cn('打开来源网页', 'Open original page')}
-                </button>
-              )}
-              {ids.some((id) => canRequestDownload(s.tracks[id])) && (
-                <button
-                  role="menuitem"
-                  onClick={() =>
-                    send({type:'queueDownloads',ids:ids.filter(id=>canRequestDownload(s.tracks[id])),name:title?.slice(0,160)})
-                  }
-                >
-                  <Icon name={tracks[menu.i].t.video ? 'downloadVideo' : 'download'} />
-                  {tracks[menu.i].t.video ? cn('下载视频', 'Download video') : cn('下载歌曲', 'Download')}
-                </button>
-              )}
-              {ids.some(
-                (id) => !s.tracks[id]?.video && lyricSources.includes(s.tracks[id]?.source || '')
-              ) && (
-                <button
-                  role="menuitem"
-                  onClick={() =>
-                    send({type:'queueDownloads',ids:ids.filter(id=>!s.tracks[id]?.video&&lyricSources.includes(s.tracks[id]?.source||'')),lyrics:true,name:title?.slice(0,160)})
-                  }
-                >
-                  <Icon name="lyricDownload" />
-                  {cn('仅下载歌词', 'Lyrics only')}
                 </button>
               )}
             </>

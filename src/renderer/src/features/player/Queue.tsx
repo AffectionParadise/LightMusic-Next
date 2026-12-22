@@ -23,6 +23,7 @@ import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
 import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
+import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
@@ -1230,20 +1231,10 @@ export function QueueBoard({
                       {cn('查看专辑', 'Album')}
                     </button>
                   )}
-                  {comments && menuTrack.source && (
-                    <button role="menuitem" onClick={() => comments(menuTrack)}>
-                      <Icon name="comment" />
-                      {cn('评论', 'Comments')}
-                    </button>
-                  )}
-                  {menuTrack.source && !menuTrack.video && (
-                    <button role="menuitem" onClick={() => send({ type: 'download', id: menuTrack.id })}>
-                      <Icon name="download" />
-                      {cn('下载', 'Download')}
-                    </button>
-                  )}
+                  <TrackShortcuts track={menuTrack} onComments={comments} en={en} send={send} open={open} jobs={s.jobs} />
                 </>
               )}
+              {group.length > 1 && <SelectionDownloads ids={ids} s={s} en={en} send={send} />}
               {group.some((k) => k !== current) && (
                 <button role="menuitem" className="qb-danger" onClick={() => run('remove', group)}>
                   <Icon name={group.includes(current) ? 'queueKeepOnly' : 'queueRemove'} />

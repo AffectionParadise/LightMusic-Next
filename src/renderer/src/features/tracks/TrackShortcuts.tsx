@@ -5,12 +5,14 @@ import { acceptsJob, canRequestDownload } from '../../../../shared/download'
 import type { Job, Track } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
+import { lyricSources } from '../../../../shared/sources'
 import { PopupMenu } from '../../ui/Popups'
 import { CommentMenuItem } from '../comments/CommentMenuItem'
 
 type Props = Pick<Shared, 'send' | 'open' | 'en'> & {
   track?: Track
   jobs: Job[]
+  onComments?: (track: Track) => void
 }
 
 export function LinkedMv({ track, en, send }: Pick<Shared, 'send' | 'en'> & { track: Track }) {
@@ -74,7 +76,44 @@ export function MvActions({ track, en, send }: Pick<Props, 'track' | 'en' | 'sen
   )
 }
 
-export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
+function hasLyrics(t?: Track) {
+  return !!t && !t.video && lyricSources.includes(t.source || '')
+}
+
+function LyricsDownload({ ids, send, en }: Pick<Shared, 'send' | 'en'> & { ids: string[] }) {
+  if (!ids.length) return null
+  return (
+    <button role="menuitem" onClick={() => send({ type: 'queueDownloads', ids, lyrics: true })}>
+      <Icon name="lyricDownload" />
+      <span>{en ? 'Lyrics only' : '仅下载歌词'}</span>
+    </button>
+  )
+}
+
+export function SelectionDownloads({ s, ids, en, send, name }: Pick<Shared, 's' | 'send' | 'en'> & {
+  ids: string[]
+  name?: string
+}) {
+  const unique = [...new Set(ids)]
+  const audio = unique.filter((id) => canRequestDownload(s.tracks[id]))
+  const lyrics = unique.filter((id) => hasLyrics(s.tracks[id]))
+  return (
+    <>
+      {audio.length > 0 && (
+        <button
+          role="menuitem"
+          onClick={() => send({ type: 'queueDownloads', ids: audio, name: name?.slice(0, 160) })}
+        >
+          <Icon name="downloadSelection" />
+          <span>{en ? 'Download selection' : '下载选中曲目'} · {audio.length}</span>
+        </button>
+      )}
+      <LyricsDownload ids={lyrics} en={en} send={send} />
+    </>
+  )
+}
+
+export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   // Lyric-only tasks for the same track have their own job ID.
   const job = useMemo(() => jobs.find(item=>item.kind!=='lyrics'&&(item.trackId||item.id)===track?.id), [jobs, track?.id])
@@ -136,8 +175,9 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
         target={track}
         label={comments}
         unavailable={noComments}
-        onClick={() => track && open('comments:' + track.id)}
+        onClick={() => track && (onComments ? onComments(track) : open('comments:' + track.id))}
       />
+      {track && hasLyrics(track) && <LyricsDownload ids={[track.id]} en={en} send={send} />}
       <MvActions track={track} en={en} send={send} />
     </>
   )
