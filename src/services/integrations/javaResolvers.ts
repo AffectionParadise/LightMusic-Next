@@ -1,4 +1,5 @@
 import { createDecipheriv, createHmac } from 'node:crypto'
+import { clearTimeout, setTimeout } from 'node:timers'
 import type { Local } from '../../shared/model'
 import { netEaseLevel, type MediaQuality } from '../../shared/quality'
 import {
@@ -160,6 +161,49 @@ async function vkeys(id: string, quality: MediaQuality, signal: AbortSignal, rep
   if (Number.isSafeInteger(code)) report.vkeysCode = code
 }
 
+type ResolverInfo = Record<string, unknown> | undefined
+type Reader = (signal: AbortSignal) => Promise<ResolverInfo>
+
+// Keep ordinary lookups sequential. A switch probe has less time than
+// one resolver's timeout. Stagger its readers under the same deadline so
+// a slow first response neither blocks the next reader nor gets discarded.
+async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: number) {
+  const stop = new AbortController()
+  const budget = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(timeout)])
+  const pending = new Map<number, Promise<{ index: number; info: ResolverInfo }>>()
+  let next = 0
+  function start() {
+    const index = next++
+    const attempt = AbortSignal.any([budget, AbortSignal.timeout(2000)])
+    pending.set(index, jobs[index](attempt).catch(() => undefined).then((info) => ({ index, info })))
+  }
+  try {
+    while (pending.size || next < jobs.length) {
+      signal.throwIfAborted()
+      if (budget.aborted) return
+      if (!pending.size) start()
+      const replies = Promise.race(pending.values())
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const result = timeout < 2000 && next < jobs.length
+        ? await Promise.race([replies, new Promise<undefined>((resolve) => {
+            timer = setTimeout(() => resolve(undefined), timeout / jobs.length)
+          })])
+        : await replies
+      clearTimeout(timer)
+      signal.throwIfAborted()
+      if (budget.aborted) return
+      if (!result) {
+        start()
+        continue
+      }
+      pending.delete(result.index)
+      yield result.info
+    }
+  } finally {
+    stop.abort()
+  }
+}
+
 export async function* javaLinks(
   t: Local,
   quality: MediaQuality,
@@ -189,7 +233,6 @@ export async function* javaLinks(
   const id = String(meta.id || ''),
     hash = String(meta.hash || id)
   const level = netEaseLevel(quality)
-  type Reader = (signal: AbortSignal) => Promise<Record<string, unknown> | undefined>
   const jobs: Reader[] = []
   if (t.source === 'NC' && /^\d{1,22}$/.test(id))
     jobs.push(
@@ -199,14 +242,10 @@ export async function* javaLinks(
     )
   if (t.source === 'KG' && /^[a-f0-9]{32}$/i.test(hash)) jobs.push((s) => chksz(hash, quality, s))
   if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id)) jobs.push((s) => vkeys(id, quality, s, report))
-  const budget = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
-  for (const read of jobs) {
-    signal.throwIfAborted()
-    if (budget.aborted) return
+  for await (const info of resolverResults(jobs, signal, timeout)) {
     let url: string
     delete report.netEaseFileId
     try {
-      const info = await read(AbortSignal.any([budget, AbortSignal.timeout(2000)]))
       signal.throwIfAborted()
       if (!info?.url || info.freeTrialInfo || info.trialInfo || Number(info.fee) || Number(info.is_pay))
         continue

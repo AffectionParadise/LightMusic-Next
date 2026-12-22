@@ -136,6 +136,10 @@ try {
   await send({
     type: 'settings',
     patch: {
+      // Later checks change the bytes behind the same provider ID.
+      // Require a new request so the decoder observes each delivery change.
+      ...('memoryReplay' in (await state()).prefs ? { memoryReplay: false } : {}),
+      diskCache: false,
       autoSwitch: false,
       skipFailed: false,
       javaResolvers: false,

@@ -18,6 +18,7 @@ import { sourceAdapter } from './sources/registry'
 import { listener } from './integrations/sourceAccount'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { programOnly, sourceManifest, songChannels } from '../shared/sources'
+import { isXmLive } from '../shared/ximalaya'
 import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
@@ -235,22 +236,23 @@ export async function* alternativeBatches(
 }
 async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMode) {
   const manual = mode === 'manual'
-  if (t.video || !t.source || !t.title || (!t.artist && !manual)) return
-  // Programme sites can also publish songs. Only look in music catalogues
-  // when the download manager can verify the exact release and duration.
-  const episode = mode === 'download' && sourceManifest(t.source)?.group === 'program'
-  const catalogues = episode
-    ? t.album && t.duration > 0
-      ? [...programOnly, ...songChannels]
-      : programOnly
-    : [...songChannels, 'ME']
+  if (t.video || !t.source || !t.title || (!t.artist && !manual) || (mode === 'automatic' && isXmLive(t))) return
+  const fallback = mode === 'automatic' || mode === 'download'
+  // A programme may also be a song. Only search song catalogues when
+  // the release and duration can be verified independently.
+  const episode = fallback && sourceManifest(t.source)?.group === 'program'
+  const catalogues = episode ? [...programOnly] : [...songChannels, 'ME']
+  if (episode && t.album?.trim() && t.duration > 0) {
+    if (mode === 'download') catalogues.push(...songChannels)
+    else catalogues.unshift(...songChannels)
+  }
   const targets = catalogues.filter((k) => k !== t.source && sourceManifest(k))
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
   // Some catalogues return nothing for "title artist" despite having an
   // exact match indexed under the title. Only reach this extra page after
   // the first candidates fail. Keep the same artist and version checks.
-  if (mode === 'download' && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
+  if (fallback && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
   for (const query of new Set(keywords)) {
     if (!query.trim()) continue
     signal.throwIfAborted()
@@ -306,6 +308,11 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     const fresh = (list: Local[]) =>
       rankSources(t, list, { manual }).filter(({ t: candidate }) => {
         if (tried.has(candidate.id)) return false
+        if (
+          episode && mode === 'automatic' &&
+          sourceManifest(candidate.source)?.group !== 'program' && !sameRecording(t, candidate)
+        )
+          return false
         tried.add(candidate.id)
         sourceCandidates.add(candidate)
         return true
@@ -341,10 +348,11 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   // Qishui can omit an exact Qianqian recording from both title searches.
   // Only after those batches fail, try its release metadata. Do not query
   // a second time for a denied file or relax the recording checks.
-  if (mode !== 'download' || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
+  if (!fallback || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
   const soda = sourceAdapter('QS')
   if (!soda?.searchCandidates) return
   const budget = AbortSignal.any([signal, AbortSignal.timeout(6000)])
+  const eligible = (item: Local) => (mode !== 'download' || !item.noDownload) && !playbackRestricted(item)
   for (const q of new Set([t.title + ' ' + t.album, t.artist + ' ' + t.album])) {
     signal.throwIfAborted()
     if (keywords.includes(q) || q.length > 120 || budget.aborted) continue
@@ -352,17 +360,14 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     signal.throwIfAborted()
     if (!page || budget.aborted) return
     const candidates = matchSources(t, page)
-      .filter(
-        (item) =>
-          item.source === 'QS' && !item.noDownload && !playbackRestricted(item) && !tried.has(item.id)
-      )
+      .filter((item) => item.source === 'QS' && eligible(item) && !tried.has(item.id))
       .slice(0, 3)
     if (!candidates.length) continue
     await soda.enrich?.(candidates, budget).catch(() => undefined)
     signal.throwIfAborted()
     const exact = rankSources(
       t,
-      candidates.filter((item) => sameRecording(t, item) && !item.noDownload && !playbackRestricted(item))
+      candidates.filter((item) => sameRecording(t, item) && eligible(item))
     )
     if (exact.length) {
       for (const row of exact) sourceCandidates.add(row.t)

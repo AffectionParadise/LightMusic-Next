@@ -93,7 +93,9 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 
 在「设置 → 播放控制 → 音质」选择无损。播放在线歌曲时，更改实际生效的音质会从当前位置重新取流。酷我会先请求 FLAC。QQ 音乐若未返回无损地址，会尝试 320 kbps，再尝试默认档位。若 LX 或 Java 解析服务只返回有损流，播放器会短暂检查同一曲目的内置接口，有可用的 FLAC 时优先采用。
 
-开启「播放失败时自动换源」后，播放器先按歌名、歌手、版本、专辑和时长匹配。匹配度相同时，目录音质用于安排检查顺序，播放器按实际返回的音频优先选择偏好档位。若没有同分音源达到偏好，会保留最接近的可播放档位。只有这一组都不可用时才尝试下一组。
+开启「设置 → 音源 → 换源与重试 → 播放失败时自动换源」后，歌曲和点播节目遇到空地址、仅限试听、登录或会员限制、受保护音轨、缓冲超时或解码失败时，轻音会尝试从其他来源匹配可独立播放的完整版本。队列保留原条目，播放栏显示实际音源。关闭此项可停止正在进行的失败匹配。
+
+播放器按标题、歌手或主播、版本、专辑和时长匹配。同等匹配下优先选择实际音质符合偏好的版本，整组不可用时再尝试下一组。节目进入歌曲目录前需能核实同版专辑和时长。未匹配到时，支持原站播放的猫耳和喜马拉雅节目仍会尝试原站播放器。直播和视频不参与录音匹配。
 
 「设置 → 音源 → 换源与重试 → 音质不足时自动换源」默认开启。升级后沿用已保存的开关状态。当原曲能播放且实际音质低于偏好时，播放器在后台匹配歌名、歌手和专辑相同、时长相差不超过 1 秒的录音。播放器在后台解码新音源，确认音质、缓冲和播放进度后，用约 85 毫秒交叉淡化完成切换。若在准备期间拖动进度条，播放器会取消本次切换。无法确认音质、找不到合适版本或手动选定音源时，保留当前播放。
 
@@ -151,7 +153,9 @@ Intro dots appear when the first cue starts at three seconds or later. Interlude
 
 **Lossless playback and manual switching.** Changing the effective quality reopens an online track at its current position. Kuwo requests FLAC first for lossless playback. If QQ Music returns no lossless address, the player tries 320 kbps before the default tier. When an LX or Java resolver delivers a lossy stream, the player briefly checks the built-in provider for FLAC on the same recording.
 
-**Automatic switching.** The player matches title, artists, version, album and duration first. For ties, catalogue quality guides the order of checks. The player prefers a stream that delivers your selected quality and keeps the closest playable tier as a fallback. It tries a weaker match only if the entire group fails.
+**Automatic switching.** If a song or on-demand episode has no full stream, the player looks for an independently playable copy. This includes previews, sign-in or membership requirements, protected audio, timeouts and decoding failures. The original stays in the queue. Turning off automatic switching on failure cancels a pending search.
+
+The player matches title, artist or host, version, album and duration. Ties favour your preferred quality. A weaker group is tried only if the entire group fails. Episodes need matching release and duration details to switch to a song. If no match works, supported episodes can still use the Missevan or Ximalaya player. Live radio and videos are excluded.
 
 [Playback checks for 15 built-in audio providers (Chinese)](../reports/quality-verification.md)
 

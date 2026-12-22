@@ -2,6 +2,11 @@ import type { Local } from './model'
 export const setFlag = (value: unknown) => value === 'true' || Number(value) > 0
 export const offFlag = (v: unknown) => v === 0 || v === '0' || v === false || v === 'false'
 export const onFlag = (v: unknown) => v === 1 || v === '1' || v === true || v === 'true'
+// Chromium may estimate VBR duration from the first frames. Allow more
+// drift than the provider's declared duration while rejecting short clips.
+export function isPlaybackExcerpt(expected: number, decoded: number) {
+  return Number.isFinite(expected) && expected > 0 && decoded > 0 && decoded < expected - Math.max(3, expected * 0.1)
+}
 export function deniesDownload(info: Record<string, unknown>) {
   return (
     [info.onlyVipDownload, info.payDown, info.pay_for_download, info.forbidDownload, info.noDownload].some(

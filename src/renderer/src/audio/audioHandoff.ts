@@ -8,6 +8,7 @@ import { transitionCue, type MixCovers } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
 import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
 import type { Bridge, Prefs } from '../../../shared/model'
+import { isPlaybackExcerpt } from '../../../shared/access'
 
 // Both decks enter the same effects chain. The spare deck stays silent until
 // it has actually decoded, buffered and caught up with the advancing clock.
@@ -63,6 +64,7 @@ export function audioHandoff(
         session: number
         id: string
         requested: boolean
+        duration: number
         failed?: boolean
         primed?: boolean
         gapless?: boolean
@@ -85,12 +87,12 @@ export function audioHandoff(
     }
     release()
   }
-  function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean) {
+  function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean, duration = 0) {
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
     if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
     if (!key || !id || pending || prepared || retire || blend) return
-    prepared = { key, id, session: session(), requested: false }
+    prepared = { key, id, session: session(), requested: false, duration: remote ? duration : 0 }
     const { el, volume } = spare
     volume.gain.cancelScheduledValues(ctx.currentTime)
     volume.gain.setValueAtTime(0, ctx.currentTime)
@@ -184,6 +186,7 @@ export function audioHandoff(
       now.ended ||
       next.error ||
       next.readyState < 3 ||
+      isPlaybackExcerpt(prepared.duration, next.duration) ||
       !Number.isFinite(now.duration) ||
       !Number.isFinite(next.duration)
     )
@@ -301,6 +304,7 @@ export function audioHandoff(
       spare.el.error ||
       decoder.busy() ||
       spare.el.readyState < 3 ||
+      isPlaybackExcerpt(prepared.duration, spare.el.duration) ||
       liveStream(live.el) ||
       liveStream(spare.el) ||
       pending
@@ -373,7 +377,7 @@ export function audioHandoff(
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
   }
-  const off = api.onWarmAudio(({ id, session: token, cancel: stop }) => {
+  const off = api.onWarmAudio(({ id, session: token, duration = 0, cancel: stop }) => {
     if (stop) {
       if (id === pending) cancel()
       return
@@ -403,7 +407,8 @@ export function audioHandoff(
       if (token !== session() || original.ended || original.paused || next.error) return reject()
       if (original.seeking || next.seeking || next.readyState < 1 || starting) return
       const now = original.currentTime
-      if (!Number.isFinite(next.duration) || next.duration - now < 0.65) return reject()
+      if (!Number.isFinite(next.duration) || next.duration - now < 0.65 || isPlaybackExcerpt(duration, next.duration))
+        return reject()
       const speed = original.playbackRate
       if (positioned && next.readyState < 3) return
       if (!positioned || Math.abs(next.currentTime - now) > 0.22) {

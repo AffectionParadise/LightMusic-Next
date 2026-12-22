@@ -1,4 +1,5 @@
 import { isXmLive } from '../../../shared/ximalaya'
+import { isPlaybackExcerpt } from '../../../shared/access'
 import { blocksTransition, secondsToEnd, sleepFade } from '../../../core/sleepClock'
 import { playbackBridge } from './playbackBridge'
 import { systemMedia } from './systemMedia'
@@ -209,6 +210,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     return api.report(session, event, msg)
   }
   let retry = 0,
+    expectedDuration = 0,
+    excerpt = false,
     cap = 2,
     fadeDuration = 0,
     live = false,
@@ -289,6 +292,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         covers: [string | undefined, string | undefined]
         smart?: import('../../../core/autoMix').MixDecision
         remote: boolean
+        duration: number
         hls: boolean
         settings: State['prefs']
       }
@@ -322,7 +326,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     // After a remote seek, let the current decoder build a short reserve
     // before competing for bandwidth. Always leave time for the next deck.
     if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
-    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote)
+    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote, plan.duration)
     if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers)
   }
   let firLag = 0
@@ -341,7 +345,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       advanceTimer = window.setTimeout(scheduleBoundary, 6)
   }
   function tick() {
-    if (!id || media.readyState < 1) return
+    if (!id || excerpt || media.readyState < 1) return
     if(wrapLoop())return
     system.clock()
     updateTimerGain()
@@ -382,11 +386,22 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (!media.paused || performance.now() - last < 450) tick()
   }, 40)
   const pcm = pcmStartup(convert, jobs)
+  function rejectExcerpt() {
+    if (!isPlaybackExcerpt(expectedDuration, media.duration)) return false
+    if (playing && !excerpt) {
+      excerpt = true
+      clearTimeout(stall)
+      media.pause()
+      report('failed', '来源未提供完整音频')
+    }
+    return true
+  }
   const play = async () => {
     const token = session
     try {
       if (!isVideo || ctx.state !== 'running') await ctx.resume()
       if (token !== session || pcm.busy() || !playing || waitingOutput) return
+      if (media.readyState >= 1 && rejectExcerpt()) return
       // Paused items may have failed to preload before the first play.
       if (media.error && !network) return void handleMediaError()
       await media.play()
@@ -418,6 +433,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       monitor()
     }
     media.onplaying = () => {
+      if (rejectExcerpt()) return
       if (live && playing) {
         clearTimeout(reconnect)
         reconnect = retry = engine.attempt = 0
@@ -436,6 +452,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     media.oncanplay = resumeDetached
     media.onended = () => {
       if (playing && media.ended) {
+        if (rejectExcerpt()) return
         if (live && retryStream()) return
         if(wrapLoop())return
         if(practice?.stopAt!=null){tick();return}
@@ -448,6 +465,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       tick()
     }
     media.onloadedmetadata = () => {
+      if (rejectExcerpt()) return
       if (desired > 0 && Number.isFinite(media.duration))
         media.currentTime = Math.min(desired, media.duration)
       tick()
@@ -534,7 +552,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (changed || start || !playing) outputEpoch++
     const fx = p.effectsOn ? p : sound
     const dash = track?.source === 'BI' && track.format === 'MV' && track.video && !s.actualSource
-    const hls = track?.format === 'M3U8' || !!dash || (track?.source === 'ME' && !track.video && !s.actualSource)
+    const hls = !s.actualSource && (track?.format === 'M3U8' || !!dash || (track?.source === 'ME' && !track.video))
     if (!changed && dash && s.biliDelivery?.transport === 'DASH') switchDash(media, p.mvQuality)
     isVideo = !!track?.video
     // An already buffered source can stay paused without firing canplay
@@ -552,6 +570,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     cap = p.connectionRetries
     timeout = p.mediaTimeout * 1000
     live = isXmLive(track)
+    expectedDuration = network && !isVideo && !live ? s.actualRecording?.duration || track.duration : 0
+    if (changed || start) excerpt = false
     const mixing = !live && p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const upcoming = s.next && s.tracks[s.next]
     // Manual skips can reuse a prepared local file. Remote media still wait
@@ -577,6 +597,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
+            duration: upcoming.duration,
             hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
             settings: p
           }

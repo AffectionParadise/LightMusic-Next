@@ -63,6 +63,44 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
   expect(bodies).toEqual(Array(4).fill([{ url: '42', level: 'standard', type: 'json' }, 'omit', 'error']))
 })
 
+it('keeps time for another resolver if the first one stalls during a short switch probe', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+    const host = new URL(input).hostname
+    calls.push(host)
+    if (calls.length === 1)
+      return new Promise<Response>((_, reject) =>
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true })
+      )
+    return Response.json({ status: 200, data: { id: 42, url: 'https://a.music.126.net/full.mp3' } })
+  })
+  const links = javaLinks(track('NC', '42'), 128000, 'play', signal, {}, 450)
+  const link = await links.next()
+  await links.return(undefined)
+  expect(link.value).toBe('https://a.music.126.net/full.mp3')
+  expect(calls).toEqual(['ncm.kangqiovo.com', 'dm.jfjt.cc'])
+})
+
+it('can accept a late first reply after starting a second resolver and cancels outstanding work', async () => {
+  let complete!: (response: Response) => void
+  const attempts: AbortSignal[] = []
+  vi.stubGlobal('fetch', (input: string, init: RequestInit) => {
+    attempts.push(init.signal!)
+    if (attempts.length === 1) return new Promise<Response>(resolve => { complete = resolve })
+    expect(new URL(input).hostname).toBe('dm.jfjt.cc')
+    complete(Response.json({ status: 200, data: { id: 42, url: 'https://a.music.126.net/full.mp3' } }))
+    return new Promise<Response>((_, reject) =>
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true })
+    )
+  })
+  const links = javaLinks(track('NC', '42'), 128000, 'play', signal, {}, 450)
+  expect((await links.next()).value).toBe('https://a.music.126.net/full.mp3')
+  expect(attempts).toHaveLength(2)
+  expect(attempts[0].aborted).toBe(false)
+  await links.return(undefined)
+  expect(attempts[1].aborted).toBe(true)
+})
+
 it('verifies NetEase catalogue results against full recordings in both Song_V1 envelopes', async () => {
   const id = '3461414377'
   const song = track('NC', id)

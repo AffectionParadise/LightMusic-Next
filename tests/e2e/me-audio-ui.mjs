@@ -118,6 +118,10 @@ try {
       }
       globalThis.fetch = async (input, init) => {
         const u = new URL(input.url || input)
+        if (u.host === 'www.ximalaya.com' && u.pathname === '/revision/search/main') {
+          globalThis.requested.push('programme-match')
+          return Response.json({ data: { track: { docs: [], numFound: 0 } } })
+        }
         if (u.host !== 'www.missevan.com') return new Response(null, { status: 404 })
         globalThis.requested.push(u.pathname)
         if (u.pathname === '/sound/getsearch')
@@ -331,6 +335,7 @@ try {
     ({ session }, [url, sound]) => {
       session.fromPartition('me-player').protocol.handle('https', (request) => {
         if (request.url !== url) return new Response(null, { status: 404 })
+        globalThis.requested.push('provider-player')
         if (globalThis.unavailable) return Response.error()
         const html =
           '<div id="pld-sound-2" class="pld-sound-active"></div>' +
@@ -364,6 +369,8 @@ try {
   const ready = () => waitForState((s) => s.mePlayback === 'ready' && s.time > 0.35)
   await play(1)
   await ready()
+  const requests = await app.evaluate(() => globalThis.requested)
+  assert.ok(requests.includes('programme-match') && requests.indexOf('programme-match') < requests.indexOf('provider-player'))
   assert.match(await w.locator('.me-playback').getAttribute('aria-label'), /独占输出|exclusive output/)
   assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), before)
   assert.ok(!(await app.evaluate(() => globalThis.requested)).some((p) => p.includes('never')))

@@ -1177,7 +1177,7 @@ function closeMain() {
   if (!main.isVisible() || main.isMinimized()) bring()
   main.webContents.send('close-request', !!tray)
 }
-let lastMediaError: { session: number; reason: string; terminal: boolean; providerPlayer: boolean } | undefined
+let lastMediaError: { session: number; reason: string; providerPlayer: boolean } | undefined
 const currentMediaError = () => (lastMediaError?.session === s.session ? lastMediaError.reason : '')
 let replacement: Local | undefined, lookup: AbortController | undefined
 // A byte-range probe may succeed even if the decoder's next request fails.
@@ -1197,6 +1197,8 @@ let sourceMenu: SourceMenu | undefined
 let checkedSession = -1,
   upgradedSession = -1
 let upgradeTask: AbortController | undefined
+let failureTask: AbortController | undefined
+let providerFallback = false
 let manualSource = false
 let playbackLevel: AudioLevel | undefined
 function playbackPrefs(level?: AudioLevel) {
@@ -1256,7 +1258,7 @@ function warmTrack(
     const timer = setTimeout(cancel, 8500)
     warming = { id, track, done, upgrade, level }
     signal.addEventListener('abort', cancel, { once: true })
-    main.send('warm-audio', { id, session })
+    main.send('warm-audio', { id, session, duration: track.duration })
   })
 }
 
@@ -1302,6 +1304,7 @@ function checkPlaybackQuality() {
   const t = active(s)
   if (
     !s.prefs.autoUpgrade ||
+    failureTask ||
     !s.playing ||
     s.session !== s.startedSession ||
     checkedSession === s.session ||
@@ -1333,6 +1336,11 @@ function cancelSourceMenu() {
   sourceMenu?.control.abort()
   sourceMenu = undefined
 }
+function matchingReference(t: Local) {
+  // Forum entries can omit the length. Never borrow a replacement's clock.
+  const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
+  return duration > 0 && !t.duration ? { ...t, duration } : t
+}
 async function findSources(session: number, token: string, currentOnly: boolean) {
   const t = active(s)
   if (!t?.source || t.video || session !== s.session) return []
@@ -1343,10 +1351,7 @@ async function findSources(session: number, token: string, currentOnly: boolean)
   sourceMenu = menu
   if (currentOnly) return []
   const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(11500)])
-  // Forum entries can omit the length. Match against the original decoded duration,
-  // never a clock from a different recording selected later.
-  const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
-  const matches = await alternatives(duration > 0 ? { ...t, duration } : t, signal, true)
+  const matches = await alternatives(matchingReference(t), signal, true)
   if (sourceMenu !== menu || s.session !== session) return []
   menu.choices = matches.filter((item) => item.id !== replacement?.id)
   return menu.choices.map(publicInfo)
@@ -1374,6 +1379,7 @@ async function switchSource(
   lookup?.abort()
   const task = (lookup = new AbortController())
   if (upgrade) upgradeTask = task
+  if (request === 'failure') failureTask = task
   const cancelled = () => task.signal.aborted || menu?.control.signal.aborted || session !== s.session
   try {
     const signals = [task.signal, AbortSignal.timeout(automatic ? 11000 : s.prefs.mediaTimeout * 1000)]
@@ -1405,7 +1411,9 @@ async function switchSource(
       playbackLevel = choice.quality
       return ''
     }
-    const batches = chosen ? [[chosen]] : alternativeBatches(t, signal, upgrade ? 'upgrade' : 'automatic')
+    const batches = chosen
+      ? [[chosen]]
+      : alternativeBatches(matchingReference(t), signal, upgrade ? 'upgrade' : 'automatic')
     for await (const candidates of batches) {
       if (cancelled() || (automatic && !s.playing)) return automatic ? '' : expired
       // For a running track the second decoder performs the validation itself.
@@ -1469,6 +1477,7 @@ async function switchSource(
       cancelSourceMenu()
       if (!automatic) failedVersions.clear()
       manualSource = !automatic
+      if (!automatic) providerFallback = false
       playbackLevel = selection.request
       replacement = original ? undefined : candidate
       lastMediaError = undefined
@@ -1512,13 +1521,14 @@ async function switchSource(
     if (cancelled()) return automatic ? '' : expired
   } finally {
     if (upgradeTask === task) upgradeTask = undefined
+    if (failureTask === task) failureTask = undefined
   }
   if (upgrade) return ''
   if (cancelled()) return automatic ? '' : expired
   if (!automatic)
     return en ? 'This version is unavailable. Try another source.' : '该版本暂时无法播放，请选择其他音源'
-  if (automatic && s.playing)
-    playbackFailure(
+  if (s.playing)
+    finishAudioFailure(
       currentMediaError() ||
         (s.prefs.language === 'en' ? 'No matching playable recording' : '当前来源不可播放，未找到匹配版本')
     )
@@ -1609,12 +1619,42 @@ function playbackStarted() {
   s.error = ''
   refresh()
 }
+function finishAudioFailure(reason: string) {
+  if (providerFallback && startMePlayback()) return
+  playbackFailure(reason)
+}
+function recoverAudio(reason: string) {
+  if (!s.playing || (failureTask && !failureTask.signal.aborted)) return
+  if (restoreAfterUpgrade()) return
+  upgradeTask?.abort()
+  const track = active(s)
+  if (!replacement) providerFallback = lastMediaError?.session === s.session && lastMediaError.providerPlayer
+  // A protected episode may still have an independently playable copy.
+  // Keep the site's player available even if a replacement fails after probing.
+  if (s.prefs.autoSwitch && track?.source && !isXmLive(track)) void switchSource()
+  else finishAudioFailure(currentMediaError() || reason)
+}
+function clearPlaybackSource() {
+  replacement = undefined
+  providerFallback = false
+  s.handoff = undefined
+  manualSource = false
+  playbackLevel = undefined
+  failedVersions.clear()
+  s.actualSource = undefined
+  s.actualRecording = undefined
+  s.embeddedSource = undefined
+  s.lxPlayback = undefined
+  s.actualQuality = undefined
+  s.biliDelivery = undefined
+}
 function startMePlayback() {
   const track = lib.data[active(s)?.id ?? '']
   const id = String(track?.remote?.id ?? '')
-  if ((track?.source !== 'ME' && track?.source !== 'XM') || track.path || track.video || replacement || !/^[1-9]\d{0,19}$/.test(id))
+  if ((track?.source !== 'ME' && track?.source !== 'XM') || track.path || track.video || !/^[1-9]\d{0,19}$/.test(id))
     return false
   const provider = track.source
+  clearPlaybackSource()
   // Retire the failed media decoder. Delayed errors and clocks from it must
   // never advance the queue or overwrite the provider's position.
   const token = ++s.session
@@ -1699,17 +1739,7 @@ function select(key: string, play = true, time = 0, options: {
   if (!afterFailure) failures.reset()
   lookup?.abort()
   cancelSourceMenu()
-  replacement = undefined
-  s.handoff = undefined
-  manualSource = false
-  playbackLevel = undefined
-  failedVersions.clear()
-  s.actualSource = undefined
-  s.actualRecording = undefined
-  s.embeddedSource = undefined
-  s.lxPlayback = undefined
-  s.actualQuality = undefined
-  s.biliDelivery = undefined
+  clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
@@ -2728,6 +2758,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           s.pcmSession = undefined
           s.session++
           s.deferred = !s.playing
+        }
+        if (c.patch.autoSwitch === false && failureTask && !failureTask.signal.aborted) {
+          failureTask.abort()
+          if (s.playing && !s.stopping)
+            finishAudioFailure(currentMediaError() || (s.prefs.language === 'en' ? 'Track unavailable' : '当前曲目播放失败'))
         }
         if (autoUpgrade !== s.prefs.autoUpgrade) {
           upgradeTask?.abort()
@@ -4405,7 +4440,7 @@ function connect() {
         order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg
       move(1, true, prepared)
     } else if (event === 'failed') {
-      if (tools.sleep.plan.waitingKey) {
+      if (tools.sleep.plan.waitingKey && active(s)?.video) {
         tools.sleep.end('failed')
         fail(s.prefs.language === 'en' ? 'Track unavailable' : '当前曲目播放失败')
         return
@@ -4429,14 +4464,7 @@ function connect() {
         fail('视频当前无法播放，请检查格式或可用画质')
         return
       }
-      if (restoreAfterUpgrade()) return
-      upgradeTask?.abort()
-      if (lastMediaError?.session === s.session && lastMediaError.providerPlayer && startMePlayback()) return
-      const terminal = lastMediaError?.session === s.session && lastMediaError.terminal
-      if (!terminal && s.prefs.autoSwitch && active(s)?.source && !active(s)?.video && s.playing) void switchSource()
-      else {
-        playbackFailure(currentMediaError() || String(msg).slice(0, 140))
-      }
+      recoverAudio(String(msg).slice(0, 140))
     } else if (event === 'started') {
       playbackStarted()
     }
@@ -4676,9 +4704,7 @@ else {
                   session,
                   reason: mediaIssue(e, s.prefs.language === 'en', timeout),
                   providerPlayer: e instanceof NotAvailable && ((track.source === 'ME' && e.detail === 'protected') ||
-                    (track.source === 'XM' && e.detail === 'xm-player')),
-                  // Never send the title of a protected programme to unrelated music search providers.
-                  terminal: e instanceof NotAvailable && sourceManifest(track.source)?.group === 'program'
+                    (track.source === 'XM' && e.detail === 'xm-player'))
                 }
               : undefined
           }

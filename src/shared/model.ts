@@ -812,7 +812,7 @@ export type Bridge = {
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
   findSources: (session: number, token: string, currentOnly?: boolean) => Promise<Track[]>
   inspectSource: (session: number, token: string, id: string) => Promise<SourceProbe | undefined>
-  onWarmAudio: (cb: (item: { id: string; session: number; cancel?: boolean }) => void) => () => void
+  onWarmAudio: (cb: (item: { id: string; session: number; duration?: number; cancel?: boolean }) => void) => () => void
   audioWarmed: (id: string, ok: boolean) => void
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>

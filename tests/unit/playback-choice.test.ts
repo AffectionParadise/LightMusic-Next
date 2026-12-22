@@ -8,6 +8,7 @@ import * as search from '../../src/services/search/searchApi'
 import { remoteTrack } from '../../src/services/media/remote'
 import { audioLevels, preferredAudio } from '../../src/shared/quality'
 import { songChannels } from '../../src/shared/sources'
+import { isPlaybackExcerpt } from '../../src/shared/access'
 import type { Local } from '../../src/shared/model'
 
 const song = (source: string, flags = {}, id = '21') => {
@@ -125,6 +126,51 @@ function mockHits(hits: Local[]) {
     key === 'NC' || key === 'KG' ? query(key, ...args) : hits.filter((t) => t.source === key)
   )
 }
+it.each([...songChannels, 'FA', 'XM', 'ME', 'LZ', 'BI'])(
+  'matches a blocked %s original independently of its trial, login and protection flags',
+  async (source) => {
+    const original = song(source, { isTrial: 1, needLogin: 1, isDrm: 1 })
+    const target = { ...song(source === 'KW' ? 'QQ' : 'KW'), noDownload: true }
+    mockHits([song('QI', { isPreview: 1 }), song('QS', { isEncrypted: 1 }), target])
+    expect(await alternatives(original, signal())).toEqual([target])
+    expect(vi.mocked(providers.querySource).mock.calls.map(([key]) => key)).not.toContain(source)
+  }
+)
+it.each([['ME', 'XM'], ['XM', 'ME']])('matches %s episodes to %s even without release metadata', async (source, peer) => {
+  const original = { ...song(source), album: '' }
+  const target = { ...song(peer), album: '' }
+  mockHits([target, song('KW')])
+  expect(await alternatives(original, signal())).toEqual([target])
+  expect(vi.mocked(providers.querySource).mock.calls.map(([key]) => key)).toEqual([peer])
+})
+it('requires the same release and duration when matching a programme to a song', async () => {
+  mockHits([{ ...song('KW'), album: '别的节目' }, { ...song('QQ'), duration: 182 }, song('QS')])
+  expect(await alternatives(song('ME'), signal())).toEqual([song('QS')])
+})
+it('retries by title alone without relaxing the recording checks', async () => {
+  const original = { ...song('KG'), title: '晴天' }
+  const target = { ...song('KW'), title: original.title }
+  vi.spyOn(providers, 'querySource').mockImplementation(async (key, text) =>
+    key === 'KW' && text === original.title ? [{ ...target, artist: '其他人' }, target] : []
+  )
+  expect(await alternatives(original, signal())).toEqual([target])
+  expect(vi.mocked(providers.querySource).mock.calls.filter(([k]) => k === 'KW').map(([, q]) => q))
+    .toEqual(['晴天 林晓', '晴天'])
+})
+it('leaves live radio and video out of recording searches', async () => {
+  mockHits([song('KW')])
+  expect(await alternatives(song('XM', {}, 'fm_123'), signal())).toEqual([])
+  expect(await alternatives({ ...song('BI'), video: true }, signal())).toEqual([])
+  expect(providers.querySource).not.toHaveBeenCalled()
+})
+it('detects decoded excerpts while allowing duration estimates and unknown lengths', () => {
+  expect(isPlaybackExcerpt(236, 60)).toBe(true)
+  expect(isPlaybackExcerpt(12, 2)).toBe(true)
+  expect(isPlaybackExcerpt(236, 231)).toBe(false)
+  expect(isPlaybackExcerpt(0, 20)).toBe(false)
+  expect(isPlaybackExcerpt(236, NaN)).toBe(false)
+  expect(isPlaybackExcerpt(236, Infinity)).toBe(false)
+})
 it('includes the same recording for playback and download despite catalogue flags', async () => {
   const original = song('XM', { isPaid: true })
   const alternative = song('QS', { onlyVipPlay: true })
