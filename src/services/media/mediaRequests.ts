@@ -49,13 +49,18 @@ export async function kgTracker(
   )
 }
 
+function qqNumericUser() {
+  const id = listener('QQ')?.user.id
+  return id && /^[1-9]\d+$/.test(id) ? id : '0'
+}
+
 async function qqMedia(payload: Record<string, unknown>, signal: AbortSignal, key = 'req') {
   const viewer = listener('QQ')
   const url = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
   const r = obj(json(viewer
     ? (await responseBytes(await viewer.client.fetch(url, {
         signal, method:'POST',headers:{'Content-Type':'application/json',Referer:'https://y.qq.com/'},
-        body: JSON.stringify({ ...payload, comm: { ...obj(payload.comm), uin:viewer.user.id } })
+        body: JSON.stringify({ ...payload, comm: { ...obj(payload.comm), uin:qqNumericUser() } })
       }))).toString('utf8')
     : await body(url, signal, payload)))
   const part = obj(r[key])
@@ -113,7 +118,7 @@ export async function qqVkey(id: string, name: string, signal: AbortSignal) {
     guid: '0',
     songmid: [id],
     songtype: [0],
-    uin: listener('QQ')?.user.id ?? '0',
+    uin: qqNumericUser(),
     loginflag: listener('QQ') ? 1 : 0,
     platform: '20'
   }

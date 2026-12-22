@@ -112,9 +112,17 @@ export function platformWindow(
   })
   parent.once('closed', onCancel)
   lifetime.signal.addEventListener('abort', () => parent.removeListener('closed', onCancel), { once: true })
-  win?.once('ready-to-show', () => {
-    if (pending) win.show()
-  })
+  // A login page can finish its DOM before the first compositor frame arrives.
+  // Present it once, without stealing focus again when the second event fires.
+  let presented = false
+  function present() {
+    if (presented || !pending || !win || win.isDestroyed()) return
+    presented = true
+    win.show()
+    win.focus()
+  }
+  win?.once('ready-to-show', present)
+  win?.webContents.once('dom-ready', present)
   void win?.loadURL(config.start).catch(() => {
     if (pending) onCancel()
   })

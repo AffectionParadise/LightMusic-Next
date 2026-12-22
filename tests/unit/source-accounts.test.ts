@@ -308,6 +308,67 @@ describe('personal lists', () => {
     expect(await qq.self(c)).toEqual(user)
     await expect(qq.feed(c, user, 'likes', 1)).rejects.toThrow('changed')
   })
+  it('binds QQ web favorites to the verified host without requiring a numeric account', async () => {
+    const ok = (data: unknown) => ({ code: 0, req: { code: 0, data } })
+    const c = client(
+      ok({ info: { nick: 'me', retCode: 0 } }),
+      {
+        code: 0,
+        data: {
+          creator: { ishost: 1, encrypt_uin: 'owner123', uin: 0, nick: 'me' },
+          mydiss: { num: 2, list: [{ dissid: '42', title: 'mine' }] }
+        }
+      },
+      ok({ dirinfo: { id: 44, dirid: 201, encrypt_uin: 'owner123' }, songlist: [] }),
+      ok({ dirinfo: { id: 44, dirid: 201, encrypt_uin: 'other' }, songlist: [] }),
+      ok({ v_list: [{ id: '43', title: 'saved' }], hasmore: 1, total: 2, v_failTids: [7] }),
+      ok({ v_list: [{ name: 'album' }], total: 1 }),
+      ok({ v_list: [], total: 0 }),
+      ok({ v_list: [], hide: true }),
+      ok({ mvlist: [], total: 0 })
+    )
+    const me = (await qq.self(c))!
+    expect(me.name).toBe('me')
+    expect(await qq.feed(c, me, 'playlists', 1)).toMatchObject({
+      items: [{ title: 'mine', playlist: '42' }],
+      missing: 1
+    })
+    expect((await qq.feed(c, me, 'likes', 1)).items).toEqual([])
+    await expect(qq.feed(c, me, 'likes', 1)).rejects.toThrow('changed')
+    expect(await qq.feed(c, me, 'collection', 1)).toEqual({
+      items: [{ title: 'saved', playlist: '43' }],
+      missing: 1,
+      more: true
+    })
+    expect(await qq.feed(c, me, 'albums', 1)).toEqual({
+      items: [{ title: 'album' }],
+      missing: 0,
+      more: false
+    })
+    expect((await qq.feed(c, me, 'collection', 2)).items).toEqual([])
+    await expect(qq.feed(c, me, 'collection', 1)).rejects.toThrow('unavailable')
+    expect((await qq.feed(c, me, 'videos', 1)).items).toEqual([])
+    await expect(qq.feed(c, { ...me }, 'albums', 1)).rejects.toThrow('unavailable')
+    const calls = vi.mocked(c.fetch).mock.calls as unknown as [string, RequestInit][]
+    const param = (index: number) => JSON.parse(String(calls[index][1].body)).req.param
+    expect(param(2)).toMatchObject({ enc_host_uin: 'owner123', dirid: 201 })
+    expect(param(4)).toEqual({ uin: 'owner123', offset: 0, size: 30 })
+    expect(param(5)).toEqual({ euin: 'owner123', offset: 0, size: 30 })
+    expect(param(6).offset).toBe(30)
+    expect(param(8).encuin).toBe('owner123')
+  })
+  it('does not authenticate a different QQ host or a public profile', async () => {
+    for (const creator of [
+      { ishost: 0, uin: 7 },
+      { ishost: 1, uin: 8 }
+    ]) {
+      const c = client(
+        { code: 0, req: { code: 0, data: { info: { uin: 7, nick: 'test' } } } },
+        { code: 0, data: { creator: { ...creator, nick: 'test', encrypt_uin: 'other123' } } }
+      )
+      await expect(qq.self(c)).rejects.toThrow('changed')
+    }
+  })
   it('does not mistake a mixed collection for a complete list of liked tracks', async () => {
     const c = client(
       { status_code: 0, my_info: { id: '7', nickname: 'me' } },
