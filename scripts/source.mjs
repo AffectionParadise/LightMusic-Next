@@ -138,6 +138,8 @@ const files = [
   'docs/planning/quick-start.html',
   'docs/planning/queue-review.md',
   'docs/planning/queue-review.html',
+  'docs/planning/music-island.md',
+  'docs/planning/music-island.html',
   'docs/planning/sleep-timer-review.md',
   'docs/reports/quick-start.md',
   'docs/planning/search-redesign.md',

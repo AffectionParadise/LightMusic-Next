@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>轻音 · 音乐岛窗口交互原型</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f5fa;--ink:#22263b;--soft:#656c84;--line:#e4e6ef;--accent:#5b4cd1;--tint:#eeebff;--panel:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}
+button,a{color:inherit;font:inherit}
+button{cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:7px;border:0;padding:8px 12px;background:transparent;border-radius:9px;font-weight:550;transition:background .16s,color .16s;white-space:nowrap}
+button:enabled:hover{background:#7274b414}
+button:enabled:active{background:#7776bc26}
+button:disabled{cursor:default;opacity:.42}
+button:focus-visible,a:focus-visible{outline:3px solid #887bff;outline-offset:2px}
+button svg,.icon{display:block;width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1{font-size:29px;line-height:1.3;letter-spacing:-.7px}
+h2{font-size:16px}
+small,.muted{font-size:13px;color:var(--soft)}
+main{max-width:1530px;margin:auto;padding:clamp(16px,3.4vw,56px);padding-top:clamp(20px,4vh,44px)}
+header,.row,.controls,.label,.tip,.tools,.strip,.transport,.foot{display:flex;align-items:center;gap:10px}
+header,.between{justify-content:space-between}
+header{margin-bottom:22px}
+.brand{color:var(--accent);font-weight:700;letter-spacing:.3px;gap:6px;margin-bottom:9px}
+.brand span{color:var(--soft);font-size:12px;letter-spacing:1px;margin-left:8px;font-weight:500}
+header a{text-decoration:none;color:var(--accent);font-weight:600}
+header a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 314px;align-items:stretch;gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 16px #13182a04;overflow:hidden}
+.preview{display:flex;flex-direction:column;min-width:0}
+.controls,.foot{padding:13px 18px;flex-wrap:wrap;gap:7px;min-height:64px}
+.controls strong{font-size:15px;margin-right:auto;display:flex;align-items:center;gap:9px}
+.controls button{font-size:13px}
+.chip{padding:4px 9px;font-size:12px;border-radius:7px;background:var(--tint);color:var(--accent);font-weight:550}
+.ghost{border:1px solid var(--line)}
+.primary,.primary:enabled:hover{background:var(--accent);color:white}
+.primary:enabled:hover{filter:brightness(1.1)}
+.foot{background:var(--panel);font-size:13px;gap:10px}
+.foot .icon{color:var(--accent)}
+#notice{flex:1}
+.foot button{color:var(--accent);padding:5px 9px;background:var(--tint)}
+aside{padding:21px 22px;display:flex;flex-direction:column;gap:16px}
+aside section+section{border-top:1px solid var(--line);padding-top:16px}
+aside section{display:grid;gap:10px}
+aside section:last-child{margin-top:auto}
+aside .row>button{flex:1;font-size:13px;padding:9px 6px}
+aside .label{font-weight:550;justify-content:space-between}
+aside .label button{padding:4px 8px;font-size:12px;color:var(--accent)}
+#status{font-size:12px;color:var(--soft);font-weight:500}
+#presets{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:6px}
+#presets button{height:32px;font-size:12px;color:var(--soft);font-weight:500}
+#presets button[aria-pressed=true]{color:white;background:var(--accent);font-weight:600}
+.toggle{padding:4px 0;justify-content:space-between;text-align:left;border-radius:6px;width:100%}
+.toggle small{display:block;font-size:12px;font-weight:400}
+.switch{display:block;position:relative;width:36px;height:21px;background:#c2c7d5;border-radius:20px;flex:none}
+.switch:before{content:"";background:white;position:absolute;inset:3px auto auto 3px;width:15px;height:15px;border-radius:50%;transition:transform .16s}
+[aria-checked=true] .switch{background:var(--accent)}
+[aria-checked=true] .switch:before{transform:translateX(15px)}
+#reset{color:var(--soft)}
+.fineprint{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:18px;font-size:12px;color:var(--soft);gap:9px}
+#board{position:relative;min-height:clamp(460px,61vh,740px);flex:1;overflow:hidden;isolation:isolate;background:#202343;color:#fff;user-select:none;container-type:inline-size}
+#board[data-screen=B] .land{filter:hue-rotate(-41deg)}
+.land{position:absolute;inset:0;width:100%;height:100%;transition:filter .3s}
+#scene{position:absolute;top:0;left:0;transform-origin:0 0}
+#taskbar{position:absolute;bottom:0;left:0;right:0;height:48px;background:#0c102c9c;backdrop-filter:blur(20px);border-top:1px solid #ffffff21;display:flex;align-items:center;justify-content:center;gap:17px}
+#taskbar i{width:19px;height:19px;background:#88afee;clip-path:polygon(0 0,46% 0,46% 100%,0 100%,0 54%,100% 54%,100% 100%,54% 100%,54% 0,100% 0,100% 46%,0 46%)}
+#taskbar .icon{color:#fff9}
+#taskbar span{position:absolute;right:18px;font-size:12px;color:#fffd}
+#scene button{touch-action:manipulation;color:inherit}
+#scene button:focus-visible{outline:2px solid #ffdaef;outline-offset:-2px}
+#scene button:enabled:hover{background:#ffffff1e}
+#scene [data-drag]{cursor:grab;touch-action:none}
+#scene.locked [data-drag]{cursor:default}
+#scene [data-drag].moving{cursor:grabbing}
+#scene .surface{position:absolute;left:0;top:0;box-shadow:0 14px 44px #100f2740,inset 0 0 0 1px #ffffff38}
+#scene .selected{outline:2px solid #ffbfdf;outline-offset:3px}
+#strip{width:348px;height:40px;padding:3px 7px 3px 4px;gap:2px;border-radius:30px;background:linear-gradient(112deg,#412240,#121420 78%);z-index:3}
+#strip button{height:32px;width:31px;flex:none;padding:0;border-radius:50%}
+#strip #readout{flex:1;min-width:0;flex-direction:column;align-items:stretch;border-radius:5px;gap:4px;font-size:13px;text-align:left;padding:0 5px}
+#lyric{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.art{background:#754983 url('../../resources/theme/images/abstractLandscape.jpg') center/cover}
+#disc{border-radius:50%;width:30px;height:30px;flex:none;box-shadow:inset 0 0 0 1px #ffffff66}
+.line{height:2px;background:#ffffff42;border-radius:4px}
+.line:before{content:"";display:block;background:#ffb4dd;height:100%;width:34%;border-radius:4px}
+.wave{color:#ffafd7;width:20px;margin:0 4px}
+#strip .play{background:#ffffff1b}
+#strip button:not(#readout) svg{width:15px;height:15px}
+#card{border-radius:23px;width:636px;height:242px;display:grid;grid-template-columns:232px 1fr;background:linear-gradient(145deg,#782f61bb,#27213bf9 68%);backdrop-filter:blur(32px);overflow:hidden;z-index:2}
+#art{display:flex;flex-direction:column;justify-content:flex-end;padding:18px;position:relative;isolation:isolate}
+#art:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#100d23c9);z-index:-1}
+#art b{font-size:20px}
+#art span{opacity:.85;font-size:13px}
+#content{padding:11px 17px 15px 20px;display:flex;flex-direction:column;justify-content:space-between}
+.tools{gap:2px}
+#grip{display:flex;align-items:center;gap:6px;flex:1;align-self:stretch;color:#e9deec;font-size:12px;font-weight:600}
+#grip svg{color:#fbb4da}
+#grip:after{content:"";width:32px;height:3px;background:#ffffff65;border-radius:5px;margin:auto}
+.tools button,.transport button{width:32px;height:32px;padding:6px}
+#card .words{line-height:1.7}
+.words b{display:block;color:#ffc5e4;font-size:23px;letter-spacing:.03em}
+.words small{color:#e7dcea;font-size:14px}
+.track{font-size:12px;color:#eee1ed}
+.track .line{flex:1;height:3px}
+.transport{justify-content:center;gap:22px}
+#card .play{border-radius:50%;width:40px;height:40px;background:#fff;color:#191827}
+#card .play:hover{background:#ffcee8}
+#card.portrait{width:332px;height:var(--height,532px);grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 242px}
+#card.portrait #art{margin-top:50px;padding:14px}
+#card.portrait .tools{position:absolute;top:10px;left:17px;right:13px}
+#card.portrait #content{padding:13px 18px 18px;text-align:center}
+#card.portrait.compact{grid-template-rows:1fr}
+#card.portrait.compact #art{display:none}
+#card.portrait.compact #content{padding-top:54px}
+#card .tools button[aria-label]{position:relative}
+#card .tools button[aria-label]:is(:hover,:focus-visible):after{content:attr(aria-label);position:absolute;z-index:2;right:0;top:36px;background:#161426;color:white;border:1px solid #ffffff40;border-radius:8px;font-size:13px;padding:5px 10px;pointer-events:none}
+#card.focus{width:100%;height:100%;display:flex;justify-content:center;border-radius:0;z-index:5;background:#211933d9}
+#card.focus #art{display:none}
+#card.focus #content{width:87%;text-align:center;padding:36px;justify-content:space-around}
+#card.focus .words b{font-size:44px}
+#card.focus .words small{font-size:23px}
+#card.focus .tools{justify-content:flex-end;position:absolute;inset:26px 30px auto auto}
+#card.focus .tools>*:not(#leave):not(#nextScreen){display:none}
+#card.focus #leave,#card.focus #nextScreen{width:auto;padding:0 13px;background:#ffffff20}
+#card:not(.focus) #leave,#card:not(.focus) #nextScreen{display:none}
+#scene .hint{position:absolute;inset:auto 0 0;height:3px;background:#ffc8e6;box-shadow:0 0 10px #ffaddc;z-index:4}
+#guideX{top:0;width:3px;height:100%}
+#guideY{width:100%;right:auto}
+#empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#1818364a;font-size:17px}
+#empty button{background:#fff;color:#333357}
+dialog{color:var(--ink);background:var(--panel);border:none;border-radius:20px;padding:22px;width:min(400px,90vw);box-shadow:0 16px 70px #14142d35}
+dialog::backdrop{background:#15152c66}
+dialog p{color:var(--soft);margin:12px 0 20px}
+dialog .row{justify-content:flex-end}
+@media(max-width:1000px){
+.layout{grid-template-columns:minmax(0,1fr) 278px;gap:12px}aside{padding:18px 16px}
+main{padding:16px}.controls{padding:10px}.controls button{padding:7px}
+}
+@media(max-width:850px){
+.layout{grid-template-columns:1fr}#board{min-height:clamp(305px,76vw,600px)}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:16px}aside section+section{border-top:0;padding-top:0}
+aside section:last-child{grid-column:1/-1;margin-top:0}
+}
+@media(max-width:560px){
+header{align-items:flex-end}h1{font-size:23px}header a{font-size:12px}
+main{padding:12px}aside{display:flex}aside section+section{border-top:1px solid var(--line);padding-top:14px}
+#status{font-size:11px}.controls{gap:5px}.controls button{font-size:12px}.controls strong{font-size:13px}
+.foot{padding:10px 12px}.foot #notice{min-width:140px}.controls .chip{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(forced-colors:active){button,.switch,#card,#strip{border:1px solid ButtonText}button[aria-pressed=true],button[aria-checked=true] .switch{outline:2px solid Highlight}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13.5" rx="2"/><path d="M12 18v3m-4 0h8"/></symbol>
+<symbol id="loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1.5"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M4 4h3v16H4zM20 4 8 12l12 8z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17 4h3v16h-3zM4 4l12 8-12 8z"/></symbol>
+<symbol id="start" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 4q0-2 2-1l13 8q1.6 1 0 2L8 21q-2 1-2-1Z"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+</defs>
+</svg>
+<main>
+<header>
+  <div>
+    <div class="brand row"><svg class="icon" aria-hidden="true"><use href="#wave"/></svg>LightMusic <span>交互原型</span></div>
+    <h1>音乐岛 · 窗口与位置</h1>
+  </div>
+  <a href="music-island.md">查看设计文档 ↗</a>
+</header>
+<div class="layout">
+  <section class="preview panel" aria-label="模拟桌面">
+    <div class="controls">
+      <strong><svg class="icon" aria-hidden="true"><use href="#screen"/></svg><span id="screenName">主屏</span><span class="chip" id="badge">卡片跟随</span></strong>
+      <button id="unplug">断开副屏</button>
+      <button class="ghost" id="power">关闭音乐岛</button>
+    </div>
+    <div id="board">
+      <svg class="land" aria-hidden="true" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+            <stop stop-color="#253968"/><stop offset=".36" stop-color="#6c6ab0"/>
+            <stop offset=".62" stop-color="#dc99af"/><stop offset=".8" stop-color="#ffbd92"/><stop offset="1" stop-color="#5d448f"/>
+          </linearGradient>
+          <radialGradient id="aura"><stop stop-color="#ffd8c8" stop-opacity=".64"/><stop offset="1" stop-color="#efc4e6" stop-opacity="0"/></radialGradient>
+          <linearGradient id="water" x2="0" y2="1"><stop stop-color="#efadbb"/><stop offset="1" stop-color="#323773"/></linearGradient>
+          <linearGradient id="slope" x2=".35" y2="1"><stop stop-color="#434479"/><stop offset="1" stop-color="#191d45"/></linearGradient>
+          <pattern id="stars" width="249" height="143" patternUnits="userSpaceOnUse">
+            <g fill="#fff" opacity=".75"><circle cx="17" cy="8" r=".8"/><circle cx="128" cy="52" r="1"/><circle cx="83" cy="95" r="1.2"/><circle cx="60" cy="21" r=".6"/><circle cx="221" cy="86" r=".8"/><circle cx="183" cy="117" r=".7"/></g>
+          </pattern>
+        </defs>
+        <path fill="url(#sky)" d="M0 0h1000v660H0z"/>
+        <path fill="url(#stars)" d="M0 0h1000v300H0z"/>
+        <circle fill="url(#aura)" cx="735" cy="298" r="330"/>
+        <circle fill="#fff1d8" cx="735" cy="298" r="54"/>
+        <path d="M520 351q141-9 213-3t201 1q-154 11-414 2M15 230q198-7 290 3t130 1q-220 7-420-4" fill="#ffe9f1" opacity=".23"/>
+        <path d="M0 407 138 336 207 351 330 300 374 325 434 331 501 358 602 394 694 377 753 386 895 325 1000 352V480H0Z" fill="#8369a1"/>
+        <path d="M0 350 88 311 184 352 240 353 350 396 391 383 426 401 542 442 663 418 709 422 873 370 1000 370V470H0Z" fill="#56558f"/>
+        <path d="M0 445H1000V660H0Z" fill="url(#water)"/>
+        <path d="M660 455h155m-130 7h88m-70 6h46m-82 8h120m-95 12h75m-120 14h100m-70 15h69" fill="none" stroke="#ffe6d2" stroke-width="2" opacity=".58"/>
+        <path d="M1000 292 934 340 908 341 822 409 793 417 737 447 760 452 896 458 1000 485ZM0 269 67 297 122 339 191 353 331 425 386 430 494 448 518 465 0 494Z" fill="#393f79"/>
+        <path d="M1000 387Q937 396 873 448T749 513L611 569 1000 556ZM0 333 182 430 277 449 378 512 470 536 602 592 0 621Z" fill="url(#slope)"/>
+        <path d="M0 489Q167 505 332 568T630 593Q830 550 1000 467V660H0Z" fill="#171c3d"/>
+      </svg>
+      <div id="scene">
+        <div id="taskbar" aria-hidden="true"><i></i><svg class="icon"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><svg class="icon"><use href="#wave"/></svg><span>20:36</span></div>
+        <div id="guideX" class="hint" hidden></div><div id="guideY" class="hint" hidden></div>
+        <div id="strip" class="surface strip" role="group" aria-label="播放条">
+          <div class="art" id="disc" data-drag="strip"></div>
+          <button id="readout" data-drag="strip" aria-label="展开或收起卡片"><span id="lyric">我们在此刻相遇</span><span class="line"></span></button>
+          <svg class="icon wave" data-drag="strip" aria-hidden="true"><use href="#wave"/></svg>
+          <button data-action="prev" aria-label="上一首"><svg><use href="#prev"/></svg></button>
+          <button class="play" data-action="play" aria-label="播放"><svg><use href="#start"/></svg></button>
+          <button data-action="next" aria-label="下一首"><svg><use href="#next"/></svg></button>
+        </div>
+        <div id="card" class="surface" role="group" aria-label="歌词卡片">
+          <div class="art" id="art"><b id="song">晚风来信</b><span>林屿</span></div>
+          <div id="content">
+            <div class="tools">
+              <div id="grip" data-drag="card"><svg class="icon"><use href="#wave"/></svg>LightMusic</div>
+              <button id="orientation" aria-label="切换竖卡"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/></svg></button>
+              <button id="focus" aria-label="专注模式"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/></svg></button>
+              <button id="collapse" aria-label="收起卡片"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+              <button id="close" aria-label="关闭音乐岛"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+              <button id="nextScreen">移到下一屏</button><button id="leave">退出专注</button>
+            </div>
+            <div class="words"><small>星光沿着指尖流动</small><b id="lead">我们在此刻相遇</b><small>顺着微光一直向前</small></div>
+            <div class="track row">00:18<span class="line"></span>01:00</div>
+            <div class="transport"><button data-action="prev" aria-label="上一首"><svg><use href="#prev"/></svg></button><button class="play" data-action="play" aria-label="播放"><svg><use href="#start"/></svg></button><button data-action="next" aria-label="下一首"><svg><use href="#next"/></svg></button></div>
+          </div>
+        </div>
+      </div>
+      <div id="empty" hidden><strong>音乐岛已关闭</strong><button id="reopen">重新打开</button></div>
+    </div>
+    <div class="foot">
+      <svg class="icon" aria-hidden="true"><use href="#info"/></svg>
+      <span id="notice" role="status">试试拖动歌词，再拖动卡片顶部。轻点歌词可以收起卡片。</span>
+      <button id="accept" hidden></button><button id="revert" hidden></button>
+    </div>
+  </section>
+  <aside class="panel" aria-label="位置控制">
+    <section>
+      <div class="row between"><h2>窗口位置</h2><span id="status"></span></div>
+      <div id="presets" role="group" aria-label="播放条快速定位"></div>
+      <div class="row"><button class="ghost" id="stepBar">移动播放条</button><button class="ghost" id="stepCard">移动卡片</button></div>
+      <div class="row"><button id="swap" class="ghost">整组移到副屏</button><button id="dock" class="ghost">贴到任务栏</button></div>
+    </section>
+    <section>
+      <button class="toggle" role="switch" id="keep" aria-checked="true"><span>记住位置<small>关闭再打开时恢复布局</small></span><span class="switch"></span></button>
+      <button class="toggle" role="switch" id="follow" aria-checked="true"><span>跟随播放条<small id="followHint">横卡 · 随播放条移动</small></span><span class="switch"></span></button>
+      <button class="toggle" role="switch" id="lock" aria-checked="false"><span>锁定位置<small>仍可控制播放、展开卡片</small></span><span class="switch"></span></button>
+    </section>
+    <section>
+      <div class="row"><button id="find" class="primary"><svg class="icon" aria-hidden="true"><use href="#loc"/></svg>找回音乐岛</button><button id="reset" class="ghost">重置位置</button></div>
+      <small>副屏断开时暂移到主屏。重连后可以返回原屏，或直接拖到新位置。</small>
+    </section>
+  </aside>
+</div>
+<div class="fineprint"><span>交互演示 · 画布按比例缩放，曲目为虚构样本，控件无声。位置只在本页保留。</span><span>Esc 取消移动或逐层返回 · 刷新还原示例</span></div>
+</main>
+<dialog id="forget" aria-labelledby="question"><h2 id="question">关闭位置记忆？</h2><p>本次窗口保持原位。关闭音乐岛后，再次打开将使用默认布局。</p><div class="row"><button id="cancel" class="ghost" autofocus>取消</button><button id="confirm" class="primary">关闭并清除</button></div></dialog>
+<script>
+'use strict'
+const el = (id) => document.getElementById(id)
+const board = el('board'),
+  scene = el('scene'),
+  strip = el('strip'),
+  card = el('card')
+const defaults = () => ({
+  screen: 'A',
+  x: 'start',
+  y: 'end',
+  portrait: false,
+  cards: {},
+  dock: false,
+  lock: false
+})
+let layout = defaults(),
+  open = true,
+  expanded = true,
+  focus = null,
+  connected = true,
+  away = false,
+  found = false,
+  remember = true
+let W,
+  H,
+  scale,
+  barBox,
+  cardBox,
+  move = null,
+  blockedClick = false
+const shape = () => (layout.portrait ? 'portrait' : 'wide')
+const screenId = () => (found || away ? 'A' : layout.screen)
+const nameOf = (s) => (s === 'A' ? '主屏' : '副屏')
+const clamp = (n, max) => Math.max(0, Math.min(max, n))
+const at = (v, span) => (v === 'start' ? 12 : v === 'end' ? span - 12 : Math.round(v * span))
+const copy = () => structuredClone({ layout, away, found })
+const points = ['start', 0.5, 'end']
+const names = ['左上', '顶部', '右上', '左侧', '居中', '右侧', '左下', '底部', '右下']
+const presets = names.map((label, i) => {
+  const b = document.createElement('button')
+  b.textContent = label
+  b.onclick = () => {
+    const before = copy()
+    commitHere()
+    layout.x = points[i % 3]
+    layout.y = points[Math.floor(i / 3)]
+    layout.dock = false
+    changed('播放条已移到' + label, before)
+  }
+  el('presets').append(b)
+  return b
+})
+function position(node, box) {
+  node.style.transform = 'translate(' + Math.round(box.x) + 'px,' + Math.round(box.y) + 'px)'
+}
+function draw() {
+  const screen = focus || screenId()
+  board.dataset.screen = screen
+  el('screenName').textContent = nameOf(screen)
+  strip.hidden = !open || !!focus
+  card.hidden = !open || !expanded
+  el('empty').hidden = open
+  scene.classList.toggle('locked', layout.lock)
+  card.classList.toggle('portrait', layout.portrait && !focus)
+  card.classList.toggle('focus', !!focus)
+  const h = H - 48
+  const w = layout.portrait ? 332 : 636
+  let ch = layout.portrait ? 532 : 242
+  const docked = layout.dock && !found && !away
+  barBox = {
+    x: at(found ? 0.5 : layout.x, W - 348),
+    y: docked ? h + 4 : at(found ? 'end' : layout.y, h - 40),
+    w: 348,
+    h: 40
+  }
+  if (move?.active && move.kind === 'strip' && !layout.lock) barBox = move.box
+  const pin = !found && layout.cards[shape()]
+  const autoX = clamp(barBox.x, W - w)
+  const above = barBox.y - 10,
+    below = h - barBox.y - 50
+  // A short workspace must not move the strip when a portrait card opens.
+  const cardHeld = move?.kind === 'card' && move.active
+  if (cardHeld) ch = move.box.h
+  else if (!pin && Math.max(barBox.x, W - barBox.x - 348) < w + 10)
+    ch = Math.min(ch, Math.max(above, below))
+  card.classList.toggle('compact', ch < 400)
+  card.style.setProperty('--height', ch + 'px')
+  let cardY = above >= ch || above >= below ? above - ch : barBox.y + 50
+  cardBox = {
+    x: pin ? at(pin.x, W - w) : autoX,
+    y: pin ? at(pin.y, h - ch) : clamp(cardY, h - ch),
+    w,
+    h: ch
+  }
+  if (move?.active && move.kind === 'card' && !layout.lock) cardBox = move.box
+  // When the two rectangles collide, move only the displayed copy of the other surface.
+  const a = barBox,
+    b = cardBox
+  if (
+    open &&
+    expanded &&
+    !focus &&
+    a.x < b.x + b.w &&
+    b.x < a.x + a.w &&
+    a.y < b.y + b.h &&
+    b.y < a.y + a.h
+  ) {
+    if (!cardHeld && Math.max(above, below) >= ch) cardBox = { ...b, y: cardY }
+    else if (!cardHeld && a.x >= w + 10) cardBox = { ...b, x: a.x - w - 10 }
+    else if (!cardHeld && W - a.x - a.w >= w + 10) cardBox = { ...b, x: a.x + a.w + 10 }
+    else {
+      const top = b.y >= 50,
+        bottom = h - b.y - ch >= 50
+      if (top || bottom)
+        barBox = { ...a, y: top && (!bottom || a.y < b.y + ch / 2) ? b.y - 50 : b.y + ch + 10 }
+      else if (b.x >= 358) barBox = { ...a, x: b.x - 358 }
+      else if (W - b.x - w >= 358) barBox = { ...a, x: b.x + w + 10 }
+      else {
+        barBox = { ...a, y: h - 40 }
+        cardBox = { ...b, y: h - ch - 50 }
+      }
+    }
+  }
+  position(strip, barBox)
+  position(card, focus ? { x: 0, y: 0 } : cardBox)
+  strip.classList.toggle('selected', move?.kind === 'strip' && move.active && !layout.lock)
+  card.classList.toggle('selected', move?.kind === 'card' && move.active && !layout.lock)
+  el('readout').setAttribute('aria-expanded', String(expanded))
+  el('orientation').setAttribute('aria-label', layout.portrait ? '切换横卡' : '切换竖卡')
+  el('orientation').querySelector('svg').style.transform = layout.portrait ? 'rotate(90deg)' : ''
+  el('badge').textContent = !open
+    ? '已关闭'
+    : focus
+      ? '专注模式'
+      : found
+        ? '临时找回'
+        : away
+          ? '临时安置'
+          : layout.lock
+            ? '位置已锁定'
+            : docked
+              ? '任务栏贴靠'
+              : !expanded
+                ? '播放条'
+                : pin
+                  ? '卡片独立'
+                  : '卡片跟随'
+  el('power').textContent = open ? '关闭音乐岛' : '打开音乐岛'
+  el('unplug').textContent = connected ? '断开副屏' : '重新连接副屏'
+  el('swap').textContent = '整组移到' + nameOf(screenId() === 'A' ? 'B' : 'A')
+  el('dock').textContent = docked ? '移出任务栏' : '贴到任务栏'
+  el('dock').setAttribute('aria-pressed', docked)
+  el('nextScreen').hidden = !connected
+  el('followHint').textContent =
+    (layout.portrait ? '竖卡' : '横卡') + (pin ? ' · 保持独立位置' : ' · 随播放条移动')
+  el('status').textContent = !open
+    ? '下次打开生效'
+    : focus
+      ? '全屏预览'
+      : 'X ' + Math.round(barBox.x) + '　Y ' + Math.round(barBox.y)
+  for (const [id, val] of [
+    ['keep', remember],
+    ['lock', layout.lock],
+    ['follow', !pin]
+  ])
+    el(id).setAttribute('aria-checked', val)
+  const disabled = !open || layout.lock || !!focus || !!move?.keyboard
+  presets.forEach((b, i) => {
+    b.disabled = disabled
+    b.setAttribute(
+      'aria-pressed',
+      !found && !docked && layout.x === points[i % 3] && layout.y === points[Math.floor(i / 3)]
+    )
+  })
+  el('stepBar').disabled = el('dock').disabled = disabled
+  el('stepCard').disabled = el('follow').disabled = disabled || !expanded
+  el('swap').disabled = disabled || !connected
+  el('lock').disabled = !open || !!focus
+}
+function resize() {
+  if (move) cancelMove()
+  scale = Math.min(1, board.clientWidth / 740, board.clientHeight / 656)
+  W = Math.round(board.clientWidth / scale)
+  H = Math.round(board.clientHeight / scale)
+  scene.style.width = W + 'px'
+  scene.style.height = H + 'px'
+  scene.style.transform = 'scale(' + scale + ')'
+  draw()
+}
+function say(text, yes, no) {
+  el('notice').textContent = text
+  for (const [id, action] of [
+    ['accept', yes],
+    ['revert', no]
+  ]) {
+    const button = el(id)
+    button.hidden = !action
+    button.textContent = action?.[0] || ''
+    button.onclick = action?.[1] || null
+  }
+}
+function restore(before) {
+  layout = before.layout
+  found = before.found
+  away = before.away || (!connected && layout.screen === 'B')
+  draw()
+  say('已还原上一步的位置。')
+}
+function changed(text, before) {
+  draw()
+  say(text, ['撤销', () => restore(before)])
+}
+function commitHere() {
+  if (found) {
+    layout.x = 0.5
+    layout.y = 'end'
+    if (expanded) delete layout.cards[shape()]
+  }
+  if (found || away) layout.dock = false
+  layout.screen = screenId()
+  found = away = false
+}
+function showFound() {
+  say(
+    '已临时移到主屏。原来的位置仍然保留。',
+    [
+      '保留此位置',
+      () => {
+        commitHere()
+        draw()
+        say('已将主屏底部设为新位置。')
+      }
+    ],
+    [
+      '还原',
+      () => {
+        found = false
+        draw()
+        say('已结束临时找回。')
+      }
+    ]
+  )
+}
+function homeNotice() {
+  if (found) return showFound()
+  if (away && connected)
+    return say('副屏已接回。窗口将留在这里，直到你选择返回。', [
+      '返回原屏',
+      () => {
+        away = false
+        draw()
+        say('已回到副屏原来的位置。')
+      }
+    ])
+  if (away) return say('已临时放到主屏。拖动播放条可改用新位置。')
+  say('拖动封面或歌词可移动播放条，轻点歌词可切换卡片。')
+}
+function toggle() {
+  if (move) cancelMove()
+  if (open && !remember) layout = defaults()
+  focus = null
+  open = !open
+  expanded = false
+  found = false
+  away = layout.screen === 'B' && !connected
+  draw()
+  if (!open) say(remember ? '位置已在本次演示中保留，重新打开试试。' : '位置已清除，下次从左下角打开。')
+  else homeNotice()
+}
+function expand() {
+  if (focus || !open) return
+  expanded = !expanded
+  draw()
+  el('readout').focus({ preventScroll: true })
+  homeNotice()
+}
+function leaveFocus() {
+  focus = null
+  draw()
+  el('focus').focus({ preventScroll: true })
+  homeNotice()
+}
+el('readout').onclick = expand
+el('power').onclick = el('reopen').onclick = el('close').onclick = toggle
+el('collapse').onclick = expand
+el('orientation').onclick = () => {
+  layout.portrait = !layout.portrait
+  draw()
+  homeNotice()
+}
+el('focus').onclick = () => {
+  focus = screenId()
+  draw()
+  el('leave').focus({ preventScroll: true })
+  say('专注中的换屏仅在本次生效。按 Esc 回到普通卡片。')
+}
+el('nextScreen').onclick = () => {
+  focus = focus === 'A' ? 'B' : 'A'
+  draw()
+}
+el('leave').onclick = leaveFocus
+el('dock').onclick = () => {
+  const before = copy()
+  commitHere()
+  layout.dock = !layout.dock
+  changed(layout.dock ? '贴靠可能遮住任务栏图标。向上拖动可移出。' : '已恢复贴靠前的纵向位置。', before)
+}
+el('swap').onclick = () => {
+  const before = copy()
+  commitHere()
+  layout.screen = layout.screen === 'A' ? 'B' : 'A'
+  layout.dock = false
+  changed('整组已移到' + nameOf(layout.screen) + '，保留相对位置。', before)
+}
+el('unplug').onclick = () => {
+  if (move) cancelMove()
+  connected = !connected
+  if (!connected) {
+    if (layout.screen === 'B') away = true
+    if (focus === 'B') focus = 'A'
+  }
+  draw()
+  if (away || found) homeNotice()
+  else say(connected ? '副屏已接回，当前主屏位置保持不变。' : '副屏已断开，当前主屏位置保持不变。')
+}
+el('find').onclick = () => {
+  if (move) cancelMove()
+  open = true
+  focus = null
+  found = true
+  draw()
+  showFound()
+}
+el('reset').onclick = () => {
+  if (move) cancelMove()
+  const before = copy()
+  layout = defaults()
+  found = away = false
+  focus = null
+  changed('已恢复左下角、横卡跟随、未锁定。', before)
+}
+el('keep').onclick = () => {
+  if (remember) el('forget').showModal()
+  else {
+    remember = true
+    draw()
+    say('已开启位置记忆。')
+  }
+}
+el('cancel').onclick = () => el('forget').close()
+el('confirm').onclick = () => {
+  el('forget').close()
+  remember = false
+  if (!open) layout = defaults()
+  draw()
+  say('记忆已关闭。本次可以继续移动。')
+}
+el('lock').onclick = () => {
+  layout.lock = !layout.lock
+  draw()
+  say(layout.lock ? '位置已锁定。仍可点按、播放或收起卡片。' : '已解锁，可以自由移动。')
+}
+function follow() {
+  delete layout.cards[shape()]
+  draw()
+  say('卡片将跟随播放条。')
+}
+el('follow').onclick = () => {
+  if (layout.cards[shape()] && !found) return follow()
+  commitHere()
+  layout.cards[shape()] = { x: cardBox.x / (W - cardBox.w), y: cardBox.y / (H - 48 - cardBox.h) }
+  draw()
+  say('卡片将留在这里。试着移动播放条。')
+}
+
+function begin(kind, keyboard, e) {
+  const box = { ...(kind === 'strip' ? barBox : cardBox) }
+  move = {
+    kind,
+    keyboard,
+    box,
+    base: box,
+    active: keyboard,
+    dx: 0,
+    dy: 0,
+    dock: kind === 'strip' && layout.dock && !away && !found
+  }
+  if (keyboard) {
+    const target = kind === 'strip' ? strip : card
+    target.tabIndex = -1
+    target.focus({ preventScroll: true })
+    draw()
+    say('方向键移动 8，Shift 微调 1，Enter 确认，Esc 取消。')
+  } else {
+    const target = e.target.closest('[data-drag]')
+    Object.assign(move, { id: e.pointerId, x: e.clientX, y: e.clientY, target })
+    target.setPointerCapture(e.pointerId)
+  }
+}
+function snap(n, span, last, off) {
+  if (off) return null
+  if (n <= (last === 'start' ? 30 : 20)) return 'start'
+  if (span - n <= (last === 'end' ? 30 : 20)) return 'end'
+  return null
+}
+function adjust(dx, dy, bypass) {
+  const m = move,
+    b = m.base
+  m.dx = dx
+  m.dy = dy
+  if (m.kind === 'strip' && layout.dock && !away && !found) {
+    if (dy <= -16) m.dock = false
+    else if (dy >= -8) m.dock = true
+  }
+  const x = clamp(b.x + dx, W - b.w)
+  const y = m.dock ? H - 44 : clamp(b.y + dy, H - 48 - b.h)
+  m.box = { ...b, x, y }
+  m.sx = snap(x, W - b.w, m.sx, bypass)
+  m.sy = m.dock ? null : snap(y, H - 48 - b.h, m.sy, bypass)
+  el('guideX').hidden = !m.sx
+  el('guideY').hidden = !m.sy
+  el('guideX').style.left = (m.sx === 'start' ? 11 : W - 14) + 'px'
+  el('guideY').style.top = (m.sy === 'start' ? 11 : H - 62) + 'px'
+  draw()
+}
+function cleanMove() {
+  const m = move
+  move = null
+  el('guideX').hidden = el('guideY').hidden = true
+  if (m?.target) {
+    m.target.classList.remove('moving')
+    if (m.target.hasPointerCapture(m.id)) m.target.releasePointerCapture(m.id)
+  }
+  draw()
+  if (m?.keyboard) el(m.kind === 'strip' ? 'stepBar' : 'stepCard').focus({ preventScroll: true })
+}
+function cancelMove() {
+  blockedClick = !!move?.target
+  cleanMove()
+  say('移动已取消，保留原来位置。')
+}
+function finish() {
+  const m = move
+  if (!m.active) return cleanMove()
+  blockedClick = !!m.target
+  if (layout.lock) {
+    cleanMove()
+    return say('位置已锁定，请先解锁。')
+  }
+  const pos = {
+    x: m.sx || m.box.x / (W - m.box.w),
+    y: m.sy || clamp(m.box.y, H - 48 - m.box.h) / (H - 48 - m.box.h)
+  }
+  if (m.kind === 'strip') {
+    commitHere()
+    layout.x = pos.x
+    if (!m.dock) layout.y = pos.y
+    layout.dock = m.dock
+    cleanMove()
+    say(
+      m.dock
+        ? '已沿任务栏移动。'
+        : remember
+          ? '播放条位置已记住。关闭再打开可验证。'
+          : '播放条已移动，本次演示结束后不保留。'
+    )
+  } else {
+    if (found) commitHere()
+    layout.cards[shape()] = pos
+    cleanMove()
+    say('卡片已独立放置。', ['重新跟随', follow])
+  }
+}
+document.addEventListener('pointerdown', (e) => {
+  blockedClick = false
+  if (move?.keyboard) cancelMove()
+  const handle = e.target.closest('[data-drag]')
+  if (!handle || !e.isPrimary || e.button !== 0 || focus || move) return
+  begin(handle.dataset.drag, false, e)
+})
+function pointer(e) {
+  if (!move || move.id !== e.pointerId) return
+  const dx = (e.clientX - move.x) / scale,
+    dy = (e.clientY - move.y) / scale
+  if (!move.active) {
+    if (Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 9 : 5)) return
+    move.active = true
+    move.target.classList.add('moving')
+  }
+  if (!layout.lock) adjust(dx, dy, e.altKey)
+}
+scene.addEventListener('pointermove', pointer)
+scene.addEventListener('pointerup', (e) => {
+  if (move?.id === e.pointerId) {
+    pointer(e)
+    finish()
+  }
+})
+for (const type of ['pointercancel', 'lostpointercapture'])
+  scene.addEventListener(type, (e) => {
+    if (move?.id === e.pointerId) cancelMove()
+  })
+window.addEventListener('blur', () => {
+  if (move) cancelMove()
+})
+scene.addEventListener(
+  'click',
+  (e) => {
+    if (blockedClick && e.detail > 0) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      blockedClick = false
+    }
+  },
+  true
+)
+el('stepBar').onclick = () => begin('strip', true)
+el('stepCard').onclick = () => begin('card', true)
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229 || el('forget').open) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    if (e.repeat) return
+    if (move) cancelMove()
+    else if (focus) leaveFocus()
+    else if (open && expanded) expand()
+    else if (open) toggle()
+  } else if (move?.keyboard) {
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    const dir = arrows[e.key]
+    if (e.key === 'Tab') return cancelMove()
+    e.preventDefault()
+    if (e.key === 'Enter' && !e.repeat) return finish()
+    const step = e.shiftKey ? 1 : 8
+    if (dir) adjust(move.dx + step * dir[0], move.dy + step * dir[1], true)
+  }
+})
+let playing = false,
+  songIndex = 0
+const tracks = [
+  ['晚风来信', '我们在此刻相遇'],
+  ['云上车站', '路灯照亮云层'],
+  ['海边散步', '星光沿着指尖流动']
+]
+for (const b of document.querySelectorAll('[data-action]'))
+  b.onclick = () => {
+    if (b.dataset.action === 'play') playing = !playing
+    else songIndex = (songIndex + (b.dataset.action === 'next' ? 1 : -1) + tracks.length) % tracks.length
+    const [title, line] = tracks[songIndex]
+    el('song').textContent = title
+    el('lyric').textContent = el('lead').textContent = line
+    for (const btn of document.querySelectorAll('.play')) {
+      btn.setAttribute('aria-label', playing ? '暂停' : '播放')
+      btn.querySelector('use').setAttribute('href', playing ? '#stop' : '#start')
+    }
+    say('播放控制演示 · ' + title + ' · ' + (playing ? '播放中' : '已暂停') + '，不输出声音。')
+  }
+new ResizeObserver(resize).observe(board)
+resize()
+</script>
+</body>
+</html>

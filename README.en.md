@@ -259,7 +259,7 @@ The app and tray share [cover.svg](resources/icon/brand/cover.svg). Run `npm run
 | [Folia stage](src/folia/) · [Upstream snapshot](third-party/folia/) | Local visualizer build and modules |
 | [Assets](resources/) · [Scripts](scripts/) · [Tests](tests/) | Themes, fonts, runtimes, packaging and verification |
 
-[Developer notes](docs/project-layout.md#development-layout) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Quick start redesign proposal (Chinese)](docs/planning/quick-start.md) · [Play queue review and interactive proposal (Chinese)](docs/planning/queue-review.md) · [Documentation index](docs/README.md#english)
+[Developer notes](docs/project-layout.md#development-layout) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Quick start redesign proposal (Chinese)](docs/planning/quick-start.md) · [Play queue review and interactive proposal (Chinese)](docs/planning/queue-review.md) · [Music Island window design proposal (Chinese)](docs/planning/music-island.md) · [Documentation index](docs/README.md#english)
 
 ## Reporting issues and contributing
 

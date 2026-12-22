@@ -41,6 +41,7 @@
 - **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md) · [Lyricify 高亮与滚动](reports/lyricify-lyrics-motion.md)
 - **首次使用指南** · [操作说明](guides/widgets.md#首次使用指南) · [设计与实施清单](planning/quick-start.md) · [交互原型](planning/quick-start.html) · [逐项验收记录](reports/quick-start.md)
 - **播放队列** · [现状评估与改进建议](planning/queue-review.md) · [队列交互原型](planning/queue-review.html)
+- **音乐岛** · [现有操作](guides/widgets.md#音乐岛) · [窗口位置与移动设计提案](planning/music-island.md) · [可拖动原型](planning/music-island.html) · [Windows 桌面实测](reports/island-windows.md)
 - **定时停止** · [现有操作](guides/playback.md#定时停止与精确输入) · [功能评估与改进建议](planning/sleep-timer-review.md)
 - **维护计划** · [媒体能力建议](architecture/media-capabilities.md) · [产品规划](planning/product-roadmap.md) · [迁移进度](planning/progress.md) · [旧版记录](planning/release-history.md)。计划和历史文档中的版本、用语、未完成项均保留各自的时间背景。
 
