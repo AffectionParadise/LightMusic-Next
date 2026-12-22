@@ -277,8 +277,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Works for single and batch downloads without prior playback. For previews, sign-in requirements, protected audio or failed downloads, look for an independently downloadable copy of the same recording. Replace a usable file below your target only for better quality. Stop on cancellation or disk errors.'
   ],
   downloadSwitchAudioOnly: [
-    '自动换源或手动匹配下载时，优先保存原音源的歌词、翻译和罗马音。取不到歌词时改用新音源。歌名、歌手、专辑和封面始终优先保留原曲信息。关闭后歌词跟随下载音源。',
-    'For automatic and manual matches, prefer the original lyrics, translation and romanization. If lyrics are unavailable, use the matched source. Title, artist, album and cover always prefer the original track. Turn off to follow the audio source for lyrics.'
+    '自动换源或手动匹配下载时，优先保存原音源的歌词、翻译和罗马音。缺少副行时按原文和时间补齐，取不到正文时改用新音源。歌名、歌手、专辑和封面始终优先保留原曲信息。关闭后歌词跟随下载音源。',
+    'For automatic and manual matches, prefer the original lyrics, translation and romanization. Fill missing lines by text and time. If lyrics are unavailable, use the matched source. Title, artist, album and cover always prefer the original track. Turn off to follow the audio source for lyrics.'
   ],
   followSystemMotion: ["系统要求减少动态效果时，暂停各区域的装饰动画。原有开关保留，系统恢复后继续使用。","Respect the system’s reduced motion preference without overwriting individual choices."],
   staticLyrics: ["歌词仍随歌曲逐行切换。简化逐字上浮、弹簧滚动及 Folia 场景，播放速度不变。","Keep lyrics in sync while simplifying word motion, scrolling and Folia scenes."],
@@ -599,8 +599,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Use {title} for the title, {artist} for the artist and {id} for the resource ID. Include {title}. The extension is added automatically.'
   ],
   downloadLyricTracks: [
-    '音源单独提供翻译或罗马音时，分别保存同名的 .trans 和 .roma 文件。内嵌的副轨保留在原文件内。',
-    'Save separate translation and romanization tracks with .trans and .roma suffixes. Embedded tracks stay in their original file.'
+    '音源单独提供翻译或罗马音时，分别保存同名的 .trans 和 .roma 文件。内嵌副轨保留在原文件内，转为逐行 LRC 时另存。',
+    'Save separate translation and romanization tracks with .trans and .roma suffixes. Embedded tracks stay in their original file or are saved separately when converting to line-timed LRC.'
   ],
   lyricLrcCopy: [
     '主文件按音源原格式保存。另存一份只带行时间的 LRC，供其他播放器读取。已有同名文件时跳过。',

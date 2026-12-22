@@ -237,6 +237,20 @@ it('protects pre-existing translations and edited lyrics even if byte counts mat
   )
 })
 
+it('retains embedded translation and readings when converting the primary timeline to LRC', async () => {
+  const normal = fetch
+  const raw = '<tt><body><p begin="00:00:01.000" end="00:00:02.000">風' +
+    '<span role="x-translation">Wind</span><span role="x-roman">kaze</span></p></body></tt>'
+  vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) =>
+    String(url).includes('song/lyric') ? Response.json({ lrc: { lyric: raw } }) : normal(url, init))
+  lib.s.prefs.verbatimTimeline = false
+  d.add('x')
+  await done()
+  expect(readFileSync(join(dir, file + '.lrc'), 'utf8')).toContain('風')
+  expect(readFileSync(join(dir, file + '.trans.lrc'), 'utf8')).toContain('Wind')
+  expect(readFileSync(join(dir, file + '.roma.lrc'), 'utf8')).toContain('kaze')
+})
+
 it('does not overwrite a user-provided translation during an audio download', async () => {
   mode = 'multi'
   const translation = join(dir, file + '.trans.lrc')
@@ -1586,14 +1600,21 @@ it.each(['default', 'manual', 'automatic', 'empty', 'invalid', 'failure', 'both 
       }
       return new Response(null, { status: 503 })
     })
+    if (keep) {
+      writeFileSync(join(dir, file + '.krc'), 'old recording')
+      writeFileSync(join(dir, file + ' (1).roma.lrc'), 'user reading')
+    }
     manager.add('x', 'music', !auto)
     await vi.waitFor(() => expect(manager.running.size).toBe(0))
     const job = lib.s.jobs[0]
     expect(job).toMatchObject({ state: '已完成', trackId: 'x', originalSource: 'NC', actualSource: 'KW' })
     expect(readFileSync(lib.published.x).equals(audio)).toBe(true)
     expect(tagWorker.mock.calls[0][0]).toMatchObject({ patch: { title, artist: '测试', album: '海风' } })
-    const stem = join(dir, file)
+    const stem = join(dir, file + (keep ? ' (2)' : ''))
     if (keep) {
+      expect(readFileSync(join(dir, file + '.krc'), 'utf8')).toBe('old recording')
+      expect(readFileSync(join(dir, file + ' (1).roma.lrc'), 'utf8')).toBe('user reading')
+      expect(lib.published.x).toBe(stem + '.mp3')
       expect(calls).toEqual(['NC'])
       expect(job.lyricFormat).toBe('yrc')
       expect(readFileSync(stem + '.yrc', 'utf8')).toBe('[1000,300](1000,300,0)风')

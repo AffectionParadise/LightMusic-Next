@@ -29,6 +29,7 @@ import { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
 import { tagDownload } from './downloadTags'
+import { supplementLyrics } from './supplementLyrics'
 import { dialog, shell, type WebContents } from 'electron'
 import type { Job, Local, Prefs } from '../../shared/model'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
@@ -125,16 +126,23 @@ export function lyricFile(source: SourceLyrics, verbatim: boolean): LyricAsset {
   return { format: 'lrc', bytes: Buffer.from(source.lyric.replace(/<-?\d+,-?\d+>/g, '')) }
 }
 
-// Keep the native timeline, translations and romanization from one recording.
-// Reserve part of the existing ten-second budget for a stalled original provider.
-async function downloadSidecar(candidates: Local[], control: AbortSignal) {
-  return optionalAsset(control, 10000, async (signal) => {
-    const [first, fallback] = candidates
-    if (!fallback) return lyrics(first, signal)
-    const original = await optionalAsset(signal, 6500, (s) => lyrics(first, s))
-    if (original || signal.aborted) return original
-    return lyrics(fallback, signal)
-  })
+// Keep one ten-second budget. An unavailable supplement must never discard
+// an already usable set of lyrics or hold up the download queue.
+async function downloadSidecar(candidates: Local[], control: AbortSignal, auxiliary: boolean) {
+  const [first, fallback] = candidates
+  const deadline = Date.now() + 10000
+  const original = await optionalAsset(control, fallback ? 6500 : 10000, (s) => lyrics(first, s))
+  if (!fallback || control.aborted) return original
+  if (original && (!auxiliary || (original.translation && original.roman))) return original
+  const remaining = Math.min(deadline - Date.now(), original ? 3500 : 10000)
+  if (remaining <= 0) return original
+  const other = await optionalAsset(control, remaining, (s) => lyrics(fallback, s))
+  if (!original || !other) return original ?? other
+  try {
+    return supplementLyrics(original, other)
+  } catch {
+    return original
+  }
 }
 
 async function companions(
@@ -147,7 +155,16 @@ async function companions(
 ) {
   if (prefs.downloadLyricTracks) {
     for (const key of ['trans', 'roma'] as const) {
-      const asset = source.tracks[key]
+      let asset = source.tracks[key]
+      // A line-only export replaces the native container. Persist embedded
+      // tracks separately in that case, retaining any native sidecars as-is.
+      if (!asset && !prefs.verbatimTimeline && /\[\d+:\d+/.test(source.lyric)) {
+        const text = key === 'trans' ? source.translation : source.roman
+        if (text?.trim()) {
+          const lines = text.replace(/<-?\d+,-?\d+>/g, '')
+          asset = { format: /\[\d+:\d+/.test(lines) ? 'lrc' : 'txt', bytes: Buffer.from(lines) }
+        }
+      }
       if (asset) await publishSidecar(job, dir, stem, asset, signal, key)
     }
   }
@@ -1208,6 +1225,7 @@ export class Downloads {
       let ext = '.mp3',
         recording = t
       let source: SourceLyrics | undefined
+      let embedded: Local | undefined
       if (job.kind === 'lyrics') {
         source = await lyrics(t, control.signal)
         if (!source) throw Error()
@@ -1316,7 +1334,9 @@ export class Downloads {
         const known = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
         const reference =
           (job.matchOnly || prefs.downloadSwitch) && canMatchDownload(known)
-            ? await downloadReference(known, control.signal)
+            ? await downloadReference(known, control.signal, (item) => {
+                embedded = item
+              })
             : known
         const preferred = context?.replacement
         const programme = sourceManifest(reference.source)?.group === 'program'
@@ -1441,7 +1461,13 @@ export class Downloads {
         }
         job.phase = 'tags'
         this.refresh()
-        const size = await tagDownload(temp, ext, t, control.signal, recording, this.coverWindow?.())
+        // A forum may deliver the embedded catalogue file directly. Keep
+        // the post identity for lyrics even when its album or cover is absent.
+        const details =
+          recording === t && this.lib.s.prefs.downloadSwitchAudioOnly && embedded?.source === job.actualSource
+            ? embedded
+            : recording
+        const size = await tagDownload(temp, ext, t, control.signal, details, this.coverWindow?.())
         // Playback, relinking and removal verify against the published file size.
         if (size !== undefined) job.bytes = job.total = size
         else job.tagWarning = true
@@ -1470,14 +1496,23 @@ export class Downloads {
             )
           : []
       const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
-      const existing =
-        lyricCandidates.length && duplicate === 'rename'
-          ? new Set(
-              (await readdir(dir).catch(() => [] as string[]))
-                .filter((name) => extensions('music').includes(extname(name).slice(1).toLowerCase()))
-                .map((name) => stemKey(join(dir, basename(name, extname(name)))))
-            )
-          : undefined
+      const existing = lyricCandidates.length && duplicate === 'rename' ? new Set<string>() : undefined
+      if (existing) {
+        // An audio file may have moved while its lyrics stayed behind. Never
+        // pair the new recording with another release's orphaned sidecars.
+        const audio = extensions('music')
+        const lyrics = extensions('lyrics')
+        for (const name of await readdir(dir).catch(() => [] as string[])) {
+          const ext = extname(name)
+          const suffix = ext.slice(1).toLowerCase()
+          const stem = basename(name, ext)
+          if (audio.includes(suffix) || lyrics.includes(suffix)) existing.add(stemKey(join(dir, stem)))
+          // Direct downloads can intentionally use a translation supplied by
+          // the user. Switched copies need their own set of companion files.
+          if (preferOriginal && lyrics.includes(suffix) && /\.(trans|roma)$/i.test(stem))
+            existing.add(stemKey(join(dir, basename(stem, extname(stem)))))
+        }
+      }
       for (let i = 0; i < 10000; i++) {
         const target = join(dir, base + (i ? ' (' + i + ')' : ''))
         if (existing) {
@@ -1526,7 +1561,11 @@ export class Downloads {
           // ignoring cancellation must not hold the queue at 100% forever.
           job.phase = 'lyrics'
           this.refresh()
-          const side = await downloadSidecar(lyricCandidates, control.signal)
+          const side = await downloadSidecar(
+            lyricCandidates,
+            control.signal,
+            this.lib.s.prefs.downloadLyricTracks
+          )
           const asset = side && lyricFile(side, this.lib.s.prefs.verbatimTimeline)
           if (asset && (await publishSidecar(job, dir, target, asset, control.signal))) {
             job.lyricFormat = asset.format

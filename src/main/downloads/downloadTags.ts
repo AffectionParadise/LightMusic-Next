@@ -137,9 +137,16 @@ export async function tagDownload(
   const patch = downloadFields(track, recording)
   if (!Object.keys(patch).length) return
   if (mode === 'tags') return stagedTags(part, ext, patch, control)
-  const cover = await optionalAsset(control, 4500, (signal) =>
-    coverImage(track, recording, signal, contents)
+  // Leave time for the replacement when all sizes of the first artwork stall.
+  const fallback = recording !== track && !!(recording.remote?.albumThumbUrl || recording.remote?.coverImgUrl)
+  const deadline = Date.now() + 4500
+  let cover = await optionalAsset(control, fallback ? 3000 : 4500, (signal) =>
+    coverImage(track, track, signal, contents)
   )
+  if (!cover && fallback && deadline > Date.now())
+    cover = await optionalAsset(control, Math.max(1, deadline - Date.now()), (signal) =>
+      coverImage(recording, recording, signal, contents)
+    )
   if (mode === 'cover') return cover ? stagedTags(part, ext, { cover }, control) : undefined
   if (cover) {
     const tagged = await stagedTags(part, ext, { ...patch, cover }, control)

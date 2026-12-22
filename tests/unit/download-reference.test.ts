@@ -20,7 +20,12 @@ it.each(['HF', 'GG'])('uses the current Kuwo player of %s only for comparison', 
     return Response.json({ code: 200, data: { ...data, url: 'https://invalid.example/' } })
   })
   vi.stubGlobal('fetch', request)
-  const first = await downloadReference(t, signal())
+  const onEmbedded = vi.fn()
+  const first = await downloadReference(t, signal(), onEmbedded)
+  expect(onEmbedded).toHaveBeenCalledWith(expect.objectContaining({
+    source: 'KW', album: '专辑', remote: expect.objectContaining({ id: '6764030' })
+  }))
+  expect(JSON.stringify(onEmbedded.mock.calls)).not.toContain('invalid.example')
   expect(first).toMatchObject({ id: t.id, source: src, album: '专辑', duration: 322 })
   expect(first.remote).toEqual(t.remote)
   expect(first.remote?.id).toBe('18140')
