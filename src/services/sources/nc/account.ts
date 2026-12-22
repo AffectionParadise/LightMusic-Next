@@ -5,11 +5,12 @@ import {
   type Subscription,
   type FeedResult
 } from '../../integrations/sourceAccount'
-import { ncWeapi } from '../../integrations/neteaseApi'
+import { ncWeapi, ncEapi } from '../../integrations/neteaseApi'
 import { obj, rowsOf } from '../../media/remote'
 import { decode, playlistTracks } from './search'
 import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
+import { ncCommentPrefixes } from '../../../shared/comments'
 
 const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 function call(
@@ -51,11 +52,13 @@ function cards(
     if (!title) return []
     const id = kind === 'videos' ? (row.vid ?? row.mvId ?? row.id) : row.id
     const target =
-      kind &&
-      valid(id) &&
-      (kind !== 'videos' || row.type === 0 || (row.mvId != null && String(row.mvId) === String(id)))
-        ? { kind, id: String(id) }
-        : undefined
+      kind === 'videos' && row.type === 1 && /^[a-f0-9]{32}$/i.test(String(id))
+        ? { kind, id: String(id), clip: true }
+        : kind &&
+            valid(id) &&
+            (kind !== 'videos' || row.type === 0 || (row.mvId != null && String(row.mvId) === String(id)))
+          ? { kind, id: String(id) }
+          : undefined
     return [
       {
         title,
@@ -91,7 +94,12 @@ async function saved(client: AccountClient, kind: Subscription['kind'], offset: 
 async function hasSaved(client: AccountClient, target: Subscription) {
   for (let page = 0; page < 10; page++) {
     const result = await saved(client, target.kind, page * size)
-    if (result.items.some((item) => 'target' in item && item.target?.id === target.id)) return true
+    if (
+      result.items.some(
+        (item) => 'target' in item && item.target?.id === target.id && !!item.target.clip === !!target.clip
+      )
+    )
+      return true
     if (result.missing) throw Error('uncertain')
     if (!result.more) return false
   }
@@ -111,6 +119,19 @@ export const account: ProviderAccount = {
     'radios',
     'recent',
     'recentVideos',
+    'recentAlbums',
+    'recentPlaylists',
+    'recentRadios',
+    'recentVoices',
+    'week',
+    'allTime',
+    'myRadio',
+    'programs',
+    'following',
+    'followers',
+    'counts',
+    'level',
+    'membership',
     'myComments',
     'cloud',
     'purchases'
@@ -120,6 +141,12 @@ export const account: ProviderAccount = {
     const profile = obj(data.profile)
     if (String(obj(data.account).id) !== String(profile.userId)) return
     return identity(profile.userId, profile.nickname)
+  },
+  async renew(client) {
+    if ((await call(client, 'login/token/refresh')).code !== 200) throw Error('unavailable')
+  },
+  async logout(client) {
+    if ((await call(client, 'logout')).code !== 200) throw Error('uncertain')
   },
   likes,
   resolve,
@@ -193,14 +220,99 @@ export const account: ProviderAccount = {
       case 'artists':
       case 'videos':
         return saved(client, feed, offset)
-      case 'recentVideos': {
-        const data = obj((await call(client, 'play-record/newvideo/list', { limit: 100 })).data)
+      case 'recentVideos':
+      case 'recentAlbums':
+      case 'recentPlaylists':
+      case 'recentRadios':
+      case 'recentVoices': {
+        const path = {
+          recentVideos: 'play-record/newvideo/list',
+          recentAlbums: 'play-record/album/list',
+          recentPlaylists: 'play-record/playlist/list',
+          recentRadios: 'play-record/djradio/list',
+          recentVoices: 'play-record/voice/list'
+        } as const
+        const data = obj((await call(client, path[feed], { limit: 100 })).data)
         if (!Array.isArray(data.list)) throw Error('invalid')
         return cards(
           rowsOf(data.list).map((row) => row.data),
           {},
-          0
+          0,
+          feed === 'recentPlaylists'
         )
+      }
+      case 'week':
+      case 'allTime': {
+        const week = feed === 'week'
+        const data = await call(client, 'v1/play/record', { uid: user.id, type: week ? 1 : 0 })
+        const rows = week ? data.weekData : data.allData
+        if (!Array.isArray(rows)) throw Error('invalid')
+        return {
+          ...songs(
+            rowsOf(rows)
+              .slice(offset, offset + size)
+              .map((row) => row.song)
+          ),
+          more: offset + size < rows.length
+        }
+      }
+      case 'myRadio': {
+        const data = await call(client, 'djradio/get/byuser', { userId: user.id })
+        return cards(data.djRadios, {}, 0)
+      }
+      case 'programs': {
+        const data = await call(client, `dj/program/${user.id}`, paging)
+        return cards(data.programs, data, offset)
+      }
+      case 'following':
+      case 'followers': {
+        const fans = feed === 'followers'
+        const data = fans
+          ? await ncEapi(
+              `/api/user/getfolloweds/${user.id}`,
+              { userId: user.id, time: 0, ...paging, getcounts: true },
+              client.signal,
+              client.fetch
+            )
+          : await call(client, `user/getfollows/${user.id}`, { ...paging, order: true })
+        const rows = fans ? data.followeds : data.follow
+        if (data.code !== 200 || !Array.isArray(rows)) throw Error('invalid')
+        return cards(
+          rowsOf(rows).map((row) => ({ name: row.nickname })),
+          { more: data.more, count: data.size },
+          offset
+        )
+      }
+      case 'counts': {
+        const data = await call(client, 'subcount')
+        const items = Object.entries({
+          created: data.createdPlaylistCount,
+          subscribed: data.subPlaylistCount,
+          programs: data.programCount,
+          myRadio: data.createDjRadioCount,
+          albums: data.subAlbumCount,
+          artists: data.artistCount,
+          videos: data.mvCount,
+          radios: data.djRadioCount
+        }).flatMap(([title, n]) =>
+          Number.isSafeInteger(n) && Number(n) >= 0 ? [{ title, subtitle: String(n) }] : []
+        )
+        if (!items.length) throw Error('unavailable')
+        return { items, more: false }
+      }
+      case 'level': {
+        const data = obj((await call(client, 'user/level')).data)
+        if ((data.userId != null && String(data.userId) !== user.id) || !Number.isInteger(data.level))
+          throw Error('unavailable')
+        return { items: [{ title: 'Lv.' + data.level }], more: false }
+      }
+      case 'membership': {
+        const data = obj(
+          (await call(client, 'music-vip-membership/front/vip/info', { userId: user.id })).data
+        )
+        if ((data.userId != null && String(data.userId) !== user.id) || !Number.isInteger(data.redVipLevel))
+          throw Error('unavailable')
+        return { items: [{ title: 'VIP · Lv.' + data.redVipLevel }], more: false }
       }
       case 'myComments': {
         const pages = page === 1 ? new Map<number, number>() : historyCursors.get(client.signal)
@@ -279,7 +391,10 @@ export const account: ProviderAccount = {
         if (!Array.isArray(rows)) throw Error('unavailable')
         return {
           ...songs(rowsOf(rows).map((row) => row.song ?? row.songInfo ?? row)),
-          more: data.more === true
+          more:
+            data.more === true ||
+            obj(data.data).hasMore === true ||
+            Number(obj(data.data).count) > offset + rows.length
         }
       }
       default:
@@ -317,18 +432,25 @@ export const account: ProviderAccount = {
   },
   async subscribe(client, user, id, value) {
     if (typeof id !== 'string') {
-      if (!valid(id.id)) throw Error('unsupported')
+      if (id.clip ? id.kind !== 'videos' || !/^[a-f0-9]{32}$/i.test(id.id) : !valid(id.id))
+        throw Error('unsupported')
       if ((await hasSaved(client, id)) === value) return
       const base = { albums: 'album', artists: 'artist', videos: 'mv', radios: 'djradio' } as const
       const key = id.id
       const response = await call(
         client,
-        `${base[id.kind]}/${value ? 'sub' : 'unsub'}`,
-        id.kind === 'artists'
-          ? { artistId: key, artistIds: '[' + key + ']' }
-          : id.kind === 'videos'
-            ? { mvId: key, mvIds: JSON.stringify([key]) }
-            : { id: key }
+        id.clip
+          ? value
+            ? 'cloudvideo/video/sub'
+            : 'cloudvideo/video/unsub'
+          : `${base[id.kind]}/${value ? 'sub' : 'unsub'}`,
+        id.clip
+          ? { id: key }
+          : id.kind === 'artists'
+            ? { artistId: key, artistIds: '[' + key + ']' }
+            : id.kind === 'videos'
+              ? { mvId: key, mvIds: JSON.stringify([key]) }
+              : { id: key }
       )
       if (response.code !== 200 || (await hasSaved(client, id)) !== value) throw Error('uncertain')
       return
@@ -350,20 +472,31 @@ export const account: ProviderAccount = {
     const r = await call(client, value ? 'playlist/subscribe' : 'playlist/unsubscribe', { id })
     if (r.code !== 200 || (await read()) !== value) throw Error('uncertain')
   },
-  async like(client, id, value) {
+  async liked(client, user, id) {
     if (!valid(id)) throw Error('invalid')
-    const result = await call(client, 'radio/like', {
-      alg: 'itembased',
-      trackId: id,
-      like: value,
-      time: '3'
-    })
-    if (result.code !== 200) throw Error('uncertain')
+    const result = await call(client, 'song/like/check', { trackIds: JSON.stringify([id]) })
+    const ids = result.ids ?? result.songIds ?? obj(result.data).ids ?? result.data
+    if (result.code === 200 && Array.isArray(ids) && ids.every((x) => String(x) === id))
+      return ids.length > 0
+    return (await likes(client, user)).includes(id)
+  },
+  async like(client, id, value, user) {
+    if (!valid(id) || !valid(user.id)) throw Error('invalid')
+    const result = await call(client, 'song/like', { userid: user.id, trackId: id, like: value })
+    if (result.code !== 200 || result.success === false || result.data === false) throw Error('uncertain')
+  },
+  async dislike(client, feed, id) {
+    if (!valid(id)) throw Error('invalid')
+    const result =
+      feed === 'daily'
+        ? await call(client, 'v2/discovery/recommend/dislike', { resId: id, resType: 4, sceneType: 1 })
+        : await call(client, 'radio/trash/add', { songId: id, alg: 'RT', time: 25 })
+    if (result.code !== 200 || result.success === false) throw Error('uncertain')
   },
   async comment(client, user, request) {
     const { action, song, content, comment } = request
     if (!valid(song) || (action !== 'post' && !valid(comment))) throw Error('invalid')
-    const threadId = 'R_SO_4_' + song
+    const threadId = ncCommentPrefixes[request.kind ?? 'song'] + song
     // Ownership is checked against the actual thread, never a renderer-supplied author.
     if (action === 'delete') {
       const data = await call(client, 'resource/comment/floor/get', {

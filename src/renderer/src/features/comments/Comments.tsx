@@ -18,6 +18,7 @@ import {
   commentSource,
   canSortComments,
   commentKind,
+  ncCommentTarget,
   type CommentEntry,
   type CommentPage,
   type CommentRun,
@@ -375,8 +376,8 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
   const source = commentSource(track),
     term = commentTerm(track, hot)
   const { login, editor, actions } = useCommentActions(
-    source === 'NC' && (!data?.commentSource || data.commentSource === source) && commentKind(track) === 'song'
-      ? /^(?:new|hot)\.song\.([1-9]\d{0,22})$/.exec(term)?.[1] : undefined,
+    source === 'NC' && (!data?.commentSource || data.commentSource === source)
+      ? ncCommentTarget(term) : undefined,
     en, () => refresh(n => n + 1)
   )
   const [batches, reveal] = useState(1)

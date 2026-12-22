@@ -14,6 +14,19 @@ export const personalFeeds = [
   'cloud',
   'recent',
   'recentVideos',
+  'recentAlbums',
+  'recentPlaylists',
+  'recentRadios',
+  'recentVoices',
+  'week',
+  'allTime',
+  'myRadio',
+  'programs',
+  'following',
+  'followers',
+  'counts',
+  'level',
+  'membership',
   'myComments',
   'purchases',
   'collection'
@@ -31,6 +44,7 @@ export type SourceAccount = {
   sync: boolean
   comments: boolean
   editPlaylists: boolean
+  sessionControls: boolean
 }
 export type PersonalItem = {
   key: string
@@ -39,6 +53,7 @@ export type PersonalItem = {
   kind: 'song' | 'playlist' | 'info'
   subscription?: boolean
   editable?: boolean
+  feedback?: 'daily' | 'fm'
 }
 export type PersonalPage = { items: PersonalItem[]; more: boolean; missing?: number }
 type Bound = { source: AccountSource; revision: number }
@@ -46,15 +61,23 @@ export type AccountRequest =
   | { op: 'status' }
   | (Bound &
       (
-        | { op: 'login' | 'check' | 'disconnect' | 'preview' | 'website' }
+        | { op: 'login' | 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
+        | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
         | { op: 'trackLike'; song: string; value?: boolean }
         | { op: 'subscribe'; key: string; value: boolean }
         | { op: 'member'; key: string; list: string; value: boolean }
         | { op: 'sync'; preview: string; direction: 'pull' | 'push' }
-        | { op: 'comment'; action: CommentOperation; song: string; comment?: string; content?: string }
+        | {
+            op: 'comment'
+            action: CommentOperation
+            kind?: import('./comments').NcCommentKind
+            song: string
+            comment?: string
+            content?: string
+          }
       ))
 export type SyncPreview = {
   key: string

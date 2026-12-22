@@ -68,11 +68,27 @@ export async function ncWeapi(
   path:
     | 'v3/song/detail'
     | 'w/nuser/account/get'
+    | 'login/token/refresh'
+    | 'logout'
+    | 'cloudvideo/video/sub'
+    | 'cloudvideo/video/unsub'
     | 'v3/discovery/recommend/songs'
     | 'v1/discovery/recommend/resource'
     | 'v1/radio/get'
     | 'song/like/get'
-    | 'radio/like'
+    | 'song/like'
+    | 'song/like/check'
+    | 'v1/mv/detail'
+    | 'subcount'
+    | 'user/level'
+    | 'music-vip-membership/front/vip/info'
+    | 'play-record/album/list'
+    | 'play-record/playlist/list'
+    | 'play-record/djradio/list'
+    | 'play-record/voice/list'
+    | 'radio/trash/add'
+    | 'v2/discovery/recommend/dislike'
+    | `dj/program/${string}`
     | 'v6/playlist/detail'
     | 'playlist/subscribe'
     | 'playlist/unsubscribe'
@@ -118,7 +134,7 @@ export async function ncWeapi(
   signal: AbortSignal,
   client?: import('./sourceAccount').AccountClient
 ) {
-  const csrf = client && await client.csrf()
+  const csrf = client && (await client.csrf())
   if (csrf) payload = { ...payload, csrf_token: csrf }
   const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   const key = Array.from({ length: 16 }, () => alphabet[randomInt(alphabet.length)]).join('')
@@ -131,7 +147,8 @@ export async function ncWeapi(
     },
     reversed
   ).toString('hex')
-  const url = 'https://music.163.com/weapi/' + path + (csrf ? '?csrf_token=' + encodeURIComponent(csrf) : '')
+  const url =
+    'https://music.163.com/weapi/' + path + (csrf ? '?csrf_token=' + encodeURIComponent(csrf) : '')
   const r = await (client?.fetch ?? fetch)(url, {
     method: 'POST',
     body: new URLSearchParams({ params, encSecKey }),

@@ -3,9 +3,9 @@ import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/s
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = { fetch: AccountFetch; csrf: () => Promise<string>; signal: AbortSignal }
 export type Self = { id: string; name: string }
-export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string }
+export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
 export type AccountItem =
-  | { song: Local }
+  | { song: Local; feedback?: 'daily' | 'fm' }
   | {
       title: string
       subtitle?: string
@@ -23,6 +23,8 @@ export interface ProviderAccount {
   ): Promise<{ image: string; check: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'> }>
   revalidate?(client: AccountClient, song: Local, purpose: 'play' | 'download'): Promise<Local>
   self(client: AccountClient): Promise<Self | undefined>
+  renew?(client: AccountClient): Promise<void>
+  logout?(client: AccountClient): Promise<void>
   feed(
     client: AccountClient,
     user: Self,
@@ -32,7 +34,9 @@ export interface ProviderAccount {
   ): Promise<FeedResult>
   likes?(client: AccountClient, user: Self): Promise<string[]>
   resolve?(client: AccountClient, ids: string[]): Promise<Local[]>
-  like?(client: AccountClient, id: string, value: boolean): Promise<void>
+  like?(client: AccountClient, id: string, value: boolean, user: Self): Promise<void>
+  liked?(client: AccountClient, user: Self, id: string): Promise<boolean>
+  dislike?(client: AccountClient, feed: 'daily' | 'fm', id: string): Promise<void>
   subscribe?(client: AccountClient, user: Self, list: string | Subscription, value: boolean): Promise<void>
   member?(client: AccountClient, user: Self, list: string, song: string, value: boolean): Promise<void>
   comment?(

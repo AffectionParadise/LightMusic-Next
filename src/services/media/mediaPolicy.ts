@@ -21,6 +21,7 @@ export class NotAvailable extends Error {
       | 'yy-missing'
       | 'video-address'
       | 'video-download'
+      | 'nc-mv-play-only'
       | 'audio-download'
       | 'playlist'
       | 'protected'

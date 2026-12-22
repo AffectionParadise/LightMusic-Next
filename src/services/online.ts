@@ -92,6 +92,10 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
     if (e.detail === 'audio-download')
       return en ? 'This source does not offer a full download' : '当前来源未开放完整歌曲下载'
+    if (e.detail === 'nc-mv-play-only')
+      return en
+        ? 'NetEase Music allows playback only for this MV in the current session.'
+        : '网易云音乐当前仅允许播放此 MV，未开放下载'
     if (e.detail === 'video-download')
       return en ? 'This MV is unavailable for download from the source' : '来源不提供该 MV 的下载权限'
     if (e.detail === 'login')
@@ -432,7 +436,8 @@ async function resolveLink(
     enhanced: typeof requested === 'string',
     purpose,
     backups,
-    confirmRecording
+    confirmRecording,
+    confirmChecksum
   })
   const link: Link = custom ?? {
     url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording, confirmChecksum),

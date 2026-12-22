@@ -13,7 +13,7 @@ import type {
 import { askUser } from '../../ui/DecisionDialog'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useDialogFocus } from '../../ui/Popups'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments } from '../../ui/Controls'
 import './sourceAccounts.css'
 
 const feeds: Record<PersonalFeed, [string, string]> = {
@@ -30,10 +30,52 @@ const feeds: Record<PersonalFeed, [string, string]> = {
   cloud: ['我的云盘', 'Cloud files'],
   recent: ['最近播放', 'Recently played'],
   recentVideos: ['最近视频', 'Recent videos'],
+  recentAlbums: ['最近专辑', 'Recent albums'],
+  recentPlaylists: ['最近歌单', 'Recent playlists'],
+  recentRadios: ['最近电台', 'Recent stations'],
+  recentVoices: ['最近声音', 'Recent episodes'],
+  week: ['近七天排行', 'Last 7 days'],
+  allTime: ['所有时间排行', 'All-time ranking'],
+  myRadio: ['我的电台', 'My stations'],
+  programs: ['我的节目', 'My episodes'],
+  following: ['我的关注', 'Following'],
+  followers: ['我的粉丝', 'Followers'],
+  counts: ['收藏统计', 'Collection counts'],
+  level: ['账号等级', 'Account level'],
+  membership: ['黑胶等级', 'VIP level'],
   myComments: ['我的评论', 'My comments'],
   purchases: ['已购歌曲', 'Purchases'],
   collection: ['云端收藏', 'Collections']
 }
+function sectionOf(feed: PersonalFeed) {
+  if (['daily', 'recommended', 'fm'].includes(feed)) return 0
+  if (
+    [
+      'likes',
+      'playlists',
+      'playlist',
+      'albums',
+      'artists',
+      'videos',
+      'radios',
+      'purchases',
+      'cloud'
+    ].includes(feed)
+  )
+    return 1
+  if (feed.startsWith('recent') || feed === 'week' || feed === 'allTime') return 2
+  return 3
+}
+const countLabels = new Map<string, [string, string]>([
+  ['created', ['自建歌单', 'Created playlists']],
+  ['subscribed', ['收藏歌单', 'Saved playlists']],
+  ['programs', feeds.programs],
+  ['myRadio', feeds.myRadio],
+  ['albums', feeds.albums],
+  ['artists', feeds.artists],
+  ['videos', ['收藏 MV', 'Saved MVs']],
+  ['radios', feeds.radios]
+])
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
   changed: ['账号或列表已变化，请重新获取', 'Account or list changed. Refresh to continue.'],
@@ -115,6 +157,9 @@ function AccountRow({
     [route, move] = useState<Page>(),
     [plan, preview] = useState<SyncPreview>()
   const [qr, image] = useState<string>()
+  const [section, changeSection] = useState(0)
+  const grouped = a.source === 'NC' && a.feeds.length > 10
+  const visible = grouped ? a.feeds.filter((feed) => sectionOf(feed) === section) : a.feeds
   const [adding, choose] = useState<{ key: string; title: string }>()
   const [editable, editList] = useState<{ key: string; title: string }>()
   const request = useRef(0)
@@ -145,6 +190,7 @@ function AccountRow({
         preview(undefined)
         choose(undefined)
         editList(undefined)
+        changeSection(0)
         expand(fresh.phase === 'active')
       }
       if (result.error) {
@@ -157,8 +203,13 @@ function AccountRow({
         return
       }
       show('')
+      if (q.op === 'renew') {
+        preview(undefined)
+        show(cn('会话已续期，已核对本人身份', 'Session renewed and identity verified'))
+      }
       if (q.op === 'feed') {
         set(result.page)
+        if (grouped) changeSection(sectionOf(q.feed))
         if (q.feed !== 'playlists') choose(undefined)
         if (q.feed !== 'playlist') editList(undefined)
         move(q)
@@ -189,6 +240,10 @@ function AccountRow({
               )
             }
         )
+      }
+      if (q.op === 'dislike') {
+        show(cn('已提交不感兴趣反馈', 'Feedback submitted'))
+        set((old) => old && { ...old, items: old.items.filter((item) => item.key !== q.key) })
       }
       if (q.op === 'like') {
         show(cn('已更新云端喜欢', 'Cloud likes updated'))
@@ -261,8 +316,26 @@ function AccountRow({
       {message && <small role="status">{message}</small>}
       {active && open && (
         <>
+          {grouped && (
+            <Segments
+              label={cn('账号栏目', 'Account sections')}
+              items={en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的']}
+              value={section}
+              disabled={[busy, busy, busy, busy]}
+              change={(next) => {
+                if (busy || next === section) return
+                changeSection(next)
+                choose(undefined)
+                editList(undefined)
+                move(undefined)
+                set(undefined)
+                preview(undefined)
+                show('')
+              }}
+            />
+          )}
           <div className="account-line">
-            {a.feeds.map((feed) => (
+            {visible.map((feed) => (
               <span key={feed}>
                 {button(
                   feeds[feed][Number(en)],
@@ -278,6 +351,23 @@ function AccountRow({
             {a.sync &&
               button(cn('预览收藏同步', 'Preview sync'), () => void run({ ...base, op: 'preview' }))}
             {button(cn('重新验证', 'Verify'), () => check.current())}
+            {a.sessionControls && section === 3 && (
+              <>
+                {button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
+                {button(
+                  cn('结束平台会话', 'End platform session'),
+                  () =>
+                    void confirm(
+                      { ...base, op: 'logout' },
+                      cn('结束平台会话', 'End platform session'),
+                      cn(
+                        '向网易云请求退出当前会话并清除轻音中的登录信息。',
+                        'Ask NetEase to end this session and clear your local sign-in.'
+                      )
+                    )
+                )}
+              </>
+            )}
           </div>
           {plan && (
             <section className="account-preview">
@@ -361,7 +451,11 @@ function AccountRow({
                 {data.items.map((item) => (
                   <div key={item.key} className="account-line">
                     <div className="account-name">
-                      <b>{item.title}</b>
+                      <b>
+                        {route.feed === 'counts'
+                          ? (countLabels.get(item.title)?.[Number(en)] ?? item.title)
+                          : item.title}
+                      </b>
                       <small>{item.subtitle}</small>
                     </div>
                     {item.kind === 'playlist' &&
@@ -414,6 +508,16 @@ function AccountRow({
                             { ...base, op: 'member', list: editable.key, key: item.key, value: false },
                             cn('从云端歌单移出', 'Remove from online playlist'),
                             [a.name, item.title, editable.title].join(' · ')
+                          )
+                      )}
+                    {item.feedback &&
+                      button(
+                        cn('不感兴趣', 'Not interested'),
+                        () =>
+                          void confirm(
+                            { ...base, op: 'dislike', key: item.key },
+                            cn('减少此类推荐', 'Recommend less like this'),
+                            [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
                           )
                       )}
                     {item.kind === 'song' &&

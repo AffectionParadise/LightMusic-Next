@@ -11,6 +11,8 @@ import { account as qs } from '../../src/services/sources/qs/account'
 import { remoteTrack } from '../../src/services/media/remote'
 import type { Local } from '../../src/shared/model'
 import { stream } from '../../src/services/online'
+import { link as ncLink } from '../../src/services/sources/nc/playback'
+import { ncCommentPrefixes, ncCommentTarget, type NcCommentKind } from '../../src/shared/comments'
 import type { AccountRequest } from '../../src/shared/sourceAccounts'
 
 const song = (id: string) => remoteTrack('NC', id, 'Track ' + id, 'Artist')[0]
@@ -174,6 +176,34 @@ describe('additive cloud synchronization', () => {
     expect(likes).toHaveBeenCalledTimes(3)
     expect(like).toHaveBeenCalledTimes(1)
   })
+  it('stops on an uncertain second write and replans only the remaining songs', async () => {
+    const { act, login, local, remote, like } = fixture()
+    await login()
+    local.push(song('43'), song('44'))
+    const { preview } = await act({ op: 'preview' })
+    like
+      .mockImplementationOnce(async (_client, id) => {
+        remote.add(id)
+      })
+      .mockRejectedValueOnce(Error('no reply'))
+    expect(await act({ op: 'sync', direction: 'push', preview: preview!.key })).toMatchObject({
+      error: 'uncertain'
+    })
+    expect([...remote]).toEqual(['11', '42'])
+    expect(like).toHaveBeenCalledTimes(2)
+    expect((await act({ op: 'preview' })).preview).toMatchObject({ matched: 1, push: 2 })
+  })
+  it('does not execute an expired sync plan', async () => {
+    vi.useFakeTimers()
+    const { act, login, like } = fixture()
+    await login()
+    const { preview } = await act({ op: 'preview' })
+    vi.advanceTimersByTime(120001)
+    expect(await act({ op: 'sync', direction: 'push', preview: preview!.key })).toMatchObject({
+      error: 'changed'
+    })
+    expect(like).not.toHaveBeenCalled()
+  })
   it('rejects stale baselines and never retries an ambiguous write', async () => {
     const { act, login, remote, like } = fixture()
     await login()
@@ -291,6 +321,265 @@ describe('personal lists', () => {
       missing: 1
     })
     expect(qs.likes).toBeUndefined()
+  })
+})
+describe('NetEase music library permissions', () => {
+  const user = { id: '7', name: 'test' }
+  const thread = {
+    source: 'NC',
+    revision: 2,
+    action: 'like',
+    song: '42',
+    comment: '23',
+    op: 'comment'
+  } as const
+  it('uses the song endpoint and confirms individual membership with exact IDs', async () => {
+    const c = client(
+      { code: 200, ids: [] },
+      { code: 200, playlistId: 8 },
+      { code: 200, ids: [42] },
+      { code: 200, playlistId: 8 },
+      { code: 200, ids: [] }
+    )
+    expect(await nc.liked!(c, user, '42')).toBe(false)
+    await nc.like!(c, '42', true, user)
+    expect(await nc.liked!(c, user, '42')).toBe(true)
+    await nc.like!(c, '42', false, user)
+    expect(await nc.liked!(c, user, '42')).toBe(false)
+    expect((c.fetch.mock.calls as unknown as [string][]).map(([url]) => new URL(url).pathname)).toEqual(
+      ['check', '', 'check', '', 'check'].map((x) => '/weapi/song/like' + (x ? '/check' : ''))
+    )
+  })
+  it('rechecks a mismatched single-song response against the current library', async () => {
+    const c = client({ code: 200, ids: [7] }, { code: 200, ids: [42, 11] })
+    expect(await nc.liked!(c, user, '42')).toBe(true)
+    expect(c.fetch).toHaveBeenCalledTimes(2)
+  })
+  it('blocks duplicate additions if single-song status changed after preview', async () => {
+    const { act, login, like } = fixture({ liked: async () => true })
+    await login()
+    const { preview } = await act({ op: 'preview' })
+    expect(await act({ op: 'sync', preview: preview!.key, direction: 'push' })).toMatchObject({
+      error: 'changed'
+    })
+    expect(like).not.toHaveBeenCalled()
+  })
+  it('confirms a push and removal using the track check when the bulk list lags', async () => {
+    const liked = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+    const like = vi.fn(async () => {})
+    const { act, login } = fixture({ liked, like })
+    await login()
+    const { preview } = await act({ op: 'preview' })
+    expect(await act({ op: 'sync', preview: preview!.key, direction: 'push' })).toMatchObject({
+      completed: 1
+    })
+    expect(await act({ op: 'trackLike', song: '42', value: false })).toMatchObject({ liked: false })
+    expect(like).toHaveBeenCalledTimes(2)
+    expect(like).toHaveBeenCalledWith(expect.anything(), '42', true, user)
+  })
+  it.each(['daily', 'fm'] as const)('ties %s feedback to a one-use recommendation key', async (feed) => {
+    const dislike = vi.fn(async () => {})
+    const { act, login } = fixture({ feeds: [feed, 'likes'], dislike })
+    await login()
+    for (const category of ['likes', feed]) {
+      const key = (await act({ op: 'feed', feed: category, page: 1 })).page!.items[0].key
+      expect((await act({ op: 'dislike', key })).error).toBe(category === feed ? undefined : 'changed')
+      expect((await act({ op: 'dislike', key })).error).toBe('changed')
+    }
+    expect(dislike).toHaveBeenCalledExactlyOnceWith(expect.anything(), feed, '11')
+  })
+  it.each(['recentAlbums', 'recentPlaylists', 'recentRadios', 'recentVoices'] as const)(
+    'reads %s without assuming the item is a song',
+    async (feed) => {
+      const c = client({ code: 200, data: { list: [{ data: { id: 23, name: 'Recent' } }] } })
+      const result = await nc.feed(c, user, feed, 1)
+      expect(result.items).toMatchObject([
+        { title: 'Recent', playlist: feed === 'recentPlaylists' ? '23' : undefined }
+      ])
+    }
+  )
+  it.each(['week', 'allTime'] as const)('preserves ranking order for %s', async (feed) => {
+    const c = client({
+      code: 200,
+      [feed === 'week' ? 'weekData' : 'allData']: [9, 3].map((id) => ({
+        song: { id, name: 'Track ' + id }
+      }))
+    })
+    expect((await nc.feed(c, user, feed, 1)).items).toMatchObject([
+      { song: { title: 'Track 9' } },
+      { song: { title: 'Track 3' } }
+    ])
+  })
+  it.each(['myRadio', 'programs', 'following', 'followers'] as const)(
+    'loads %s only as public display fields',
+    async (feed) => {
+      const field = {
+        myRadio: 'djRadios',
+        programs: 'programs',
+        following: 'follow',
+        followers: 'followeds'
+      }[feed]
+      const c = client({ code: 200, [field]: [{ name: 'Name', nickname: 'Name', userId: 42 }] })
+      const result = await nc.feed(c, user, feed, 1)
+      expect(result.items[0]).toMatchObject({ title: 'Name' })
+      expect(JSON.stringify(result)).not.toContain('userId')
+    }
+  )
+  it.each(['level', 'membership'] as const)(
+    'discards %s details for a different identity',
+    async (feed) => {
+      const c = client({ code: 200, data: { userId: 8, level: 3, redVipLevel: 4 } })
+      await expect(nc.feed(c, user, feed, 1)).rejects.toThrow('unavailable')
+    }
+  )
+  it.each(Object.keys(ncCommentPrefixes) as NcCommentKind[])(
+    'keeps the %s resource thread consistent for read and write',
+    async (kind) => {
+      expect(ncCommentTarget('hot.' + kind + '.42')).toEqual({ kind, id: '42' })
+      const c = client({ code: 200 })
+      const q = { ...thread, kind }
+      expect(accountSchema.safeParse(q).success).toBe(true)
+      await nc.comment!(c, user, q)
+      expect(c.fetch).toHaveBeenCalledTimes(1)
+    }
+  )
+  it('rejects unsupported thread kinds or a clip disguised as a numeric MV', () => {
+    expect(ncCommentTarget('new.video.mlog_123')).toBeUndefined()
+    expect(accountSchema.safeParse({ ...thread, kind: 'artist' }).success).toBe(false)
+  })
+})
+describe('verified account sessions', () => {
+  it('rechecks identity after manual renewal and closes a mismatched account', async () => {
+    const renew = vi.fn(async () => {})
+    const { act, login, self } = fixture({ renew })
+    await login()
+    self.mockResolvedValueOnce({ id: '7', name: 'test' }).mockResolvedValueOnce({ id: '8', name: 'other' })
+    expect(await act({ op: 'renew' })).toMatchObject({ error: 'expired' })
+    expect(renew).toHaveBeenCalledOnce()
+    expect(listener('NC')).toBeUndefined()
+  })
+  it('revokes local access after an unconfirmed remote logout', async () => {
+    const { act, login } = fixture({
+      logout: async () => {
+        throw Error('network')
+      }
+    })
+    await login()
+    expect((await act({ op: 'logout' })).error).toBe('uncertain')
+    expect(listener('NC')).toBeUndefined()
+  })
+  it('clears the sync preview on successful renewal, without a cloud write', async () => {
+    const { act, login, like } = fixture({ renew: async () => {} })
+    await login()
+    const plan = await act({ op: 'preview' })
+    expect((await act({ op: 'renew' })).error).toBeUndefined()
+    expect((await act({ op: 'sync', direction: 'push', preview: plan.preview!.key })).error).toBe('changed')
+    expect(like).not.toHaveBeenCalled()
+  })
+  it('keeps subscription counts and owned playlist counts separate', async () => {
+    const c = client({ code: 200, createdPlaylistCount: 2, subPlaylistCount: 0, mvCount: 'bad' })
+    const page = await nc.feed(c, { id: '7', name: 'me' }, 'counts', 1)
+    expect(page.items).toEqual([
+      { title: 'created', subtitle: '2' },
+      { title: 'subscribed', subtitle: '0' }
+    ])
+  })
+  it('paginates purchases using the nested server result', async () => {
+    const page = await nc.feed(
+      client({ code: 200, data: { list: [{ song: { id: 42, name: 'Track' } }], hasMore: true } }),
+      { id: '7', name: 'me' },
+      'purchases',
+      1
+    )
+    expect(page).toMatchObject({ more: true, items: [{ song: { title: 'Track' } }] })
+  })
+  it('never sends a clip identifier to the MV subscription endpoint', async () => {
+    const vid = 'abcdef12'.repeat(4)
+    const c = client(
+      { code: 200, data: [{ vid, type: 1, title: 'Clip' }] },
+      { code: 200 },
+      { code: 200, data: [] }
+    )
+    await nc.subscribe!(c, { id: '7', name: 'me' }, { kind: 'videos', id: vid, clip: true }, false)
+    expect(new URL((c.fetch.mock.calls as unknown as [string][])[1][0]).pathname).toBe(
+      '/weapi/cloudvideo/video/unsub'
+    )
+  })
+})
+describe('NetEase MV download resolution', () => {
+  const permission = { id: 42, st: 0, fee: 0, unauthorized: false, dl: 720, pl: 1080 }
+  const response = (changes = {}) =>
+    Response.json({
+      code: 200,
+      mp: { ...permission, ...changes },
+      data: { id: 42, brs: [{ br: 480 }, { br: 720 }, { br: 1080 }] }
+    })
+  const media = (changes = {}) =>
+    Response.json({
+      code: 200,
+      data: { id: 42, st: 0, code: 200, r: 720, url: 'https://a.vod.126.net/720', ...changes }
+    })
+  const request = () =>
+    ncLink({
+      song: { ...song('42'), video: true },
+      id: '42',
+      requested: 1080,
+      quality: 1080,
+      purpose: 'download',
+      signal: AbortSignal.timeout(2500),
+      backups: [],
+      enhanced: false
+    })
+  it('uses the authenticated grant and accepts the permitted MP4 resolution', async () => {
+    await fixture().login()
+    const adapter = vi.mocked(listener('NC')!.client.fetch)
+    adapter.mockResolvedValueOnce(response()).mockResolvedValueOnce(media())
+    expect(await request()).toMatchObject({ url: 'https://a.vod.126.net/720' })
+    expect(adapter.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      '/weapi/v1/mv/detail',
+      '/weapi/song/enhance/play/mv/url'
+    ])
+  })
+  it.each([
+    { dl: 0 },
+    { st: -1 },
+    { id: 41 },
+    { unauthorized: true },
+    { dl: '1080' },
+    { fee: 1 },
+    { noDownload: true },
+    { dl: 1 }
+  ])('rejects invalid or missing download entitlement %#', async (change) => {
+    await fixture().login()
+    const adapter = vi.mocked(listener('NC')!.client.fetch)
+    adapter.mockResolvedValueOnce(response(change))
+    await expect(request()).rejects.toThrow()
+    expect(adapter).toHaveBeenCalledTimes(1)
+  })
+  it.each([
+    { r: 1080 },
+    { r: 240 },
+    { id: 43 },
+    { st: -1 },
+    { freeTrialInfo: { start: 0 } },
+    { canDownload: false }
+  ])('refuses mismatched or restricted renditions %#', async (change) => {
+    await fixture().login()
+    const adapter = vi.mocked(listener('NC')!.client.fetch)
+    adapter.mockResolvedValueOnce(response()).mockResolvedValueOnce(media(change))
+    await expect(request()).rejects.toThrow()
+    expect(adapter).toHaveBeenCalledTimes(2)
+  })
+  it('checks public MV grants even when the playback response lacks a download flag', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(media()).mockResolvedValueOnce(response())
+    vi.stubGlobal('fetch', fetch)
+    expect(await request()).toMatchObject({ url: 'https://a.vod.126.net/720' })
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })
 describe('adapter contracts', () => {

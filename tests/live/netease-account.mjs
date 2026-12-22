@@ -3,11 +3,15 @@ import { mkdirSync, existsSync, statSync } from 'node:fs'
 import { parseFile } from 'music-metadata'
 const flags = new Set(process.argv.slice(2))
 if (!flags.size) {
-  console.log('Use --guest or --login, optionally with --play and/or --download')
+  console.log(
+    'Use --guest or --login, optionally with --play and/or --download. Use --guest --public-mvs for the two additional public MV samples.'
+  )
   process.exit(0)
 }
 assert.ok(flags.has('--guest') !== flags.has('--login'), 'Select either --guest or --login')
-for (const flag of flags) assert.ok(['--login', '--guest', '--play', '--download'].includes(flag))
+for (const flag of flags)
+  assert.ok(['--login', '--guest', '--play', '--download', '--public-mvs'].includes(flag))
+if (flags.has('--public-mvs')) assert.ok(flags.has('--guest'), 'Public MV samples are guest-only')
 const login = flags.has('--login')
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
@@ -169,25 +173,38 @@ try {
     }
     throw Error('Download timeout')
   }
-  for (const video of [false, true]) {
-    const t = await w.evaluate(async (v) => {
-      const r = await window.light.discover(v ? 'mv' : 'playlistId', v ? '黑蝴蝶' : '8904187604', 1, 'NC')
-      return r.songs.find((t) => String(t.resourceId) === (v ? '14689858' : '2118458192'))
-    }, video)
+  const samples = flags.has('--public-mvs')
+    ? [
+        ['mv', '早发白帝城', '14689667'],
+        ['mv', '你走你的路', '14690387']
+      ]
+    : [
+        ['playlistId', '8904187604', '2118458192'],
+        ['mv', '黑蝴蝶', '14689858']
+      ]
+  for (const [kind, term, id] of samples) {
+    const video = kind === 'mv'
+    const t = await w.evaluate(
+      async ([kind, term, id]) => {
+        const r = await window.light.discover(kind, term, 1, 'NC')
+        return r.songs.find((t) => String(t.resourceId) === id)
+      },
+      [kind, term, id]
+    )
     console.log('target', video, t?.resourceId, t?.duration)
     assert.ok(t && t.duration > 0)
     if (flags.has('--play')) {
       let complete = false
       await w.evaluate((v) => {
         window.round = v
-      }, video)
+      }, id)
       const now = Date.now()
       const feedback = await send({ type: 'play', ids: [t.id] })
       if (feedback) console.log('has feedback')
       let old = -1
       while (Date.now() - now < (t.duration + 45) * 1000) {
         await w.waitForTimeout(1000)
-        const rows = await w.evaluate((v) => window.audits.filter((a) => a.round === v), video)
+        const rows = await w.evaluate((v) => window.audits.filter((a) => a.round === v), id)
         const best = rows.find((a) => a.ended) ?? rows.sort((a, b) => b.sec - a.sec)[0]
         const sec = Math.floor(best?.sec || 0)
         if (old !== Math.floor(sec / 45)) {

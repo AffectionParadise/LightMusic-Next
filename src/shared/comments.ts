@@ -90,8 +90,18 @@ export function commentTimeFormatter(en: boolean) {
   }
 }
 
+export const ncCommentPrefixes = {
+  song: 'R_SO_4_', video: 'R_MV_5_', playlist: 'A_PL_0_', rank: 'A_PL_0_',
+  album: 'R_AL_3_', radio: 'A_DR_14_', program: 'A_DJ_1_'
+} as const
+export type NcCommentKind = keyof typeof ncCommentPrefixes
+export function ncCommentTarget(term: string) {
+  const match = /^(?:new|hot)\.([a-z]+)\.([1-9]\d{0,22})$/.exec(term)
+  if (!match || !Object.hasOwn(ncCommentPrefixes, match[1])) return
+  return { kind: match[1] as NcCommentKind, id: match[2] }
+}
 export const commentKinds: Record<string, string[]> = {
-  NC: ['song', 'video', 'playlist', 'rank', 'album', 'radio', 'program'],
+  NC: Object.keys(ncCommentPrefixes),
   KG: ['song', 'playlist', 'album'],
   QQ: ['song', 'video', 'rank', 'playlist', 'album'],
   KW: ['song', 'video', 'rank', 'playlist'],

@@ -1,4 +1,4 @@
-import { canSortComments, commentKinds, type CommentEntry } from '../../shared/comments'
+import { canSortComments, commentKinds, ncCommentPrefixes, type CommentEntry } from '../../shared/comments'
 import { parseForum } from './forum'
 import { kgCatalogue } from './kgCatalogue'
 import { collectionId, commentPlaylistId } from './kgCollections'
@@ -343,15 +343,7 @@ export async function comments(
   }
   switch (source) {
     case 'NC': {
-      const prefix: Record<string, string> = {
-        video: 'R_MV_5_',
-        album: 'R_AL_3_',
-        song: 'R_SO_4_',
-        radio: 'A_DR_14_',
-        program: 'A_DJ_1_',
-        playlist: 'A_PL_0_',
-        rank: 'A_PL_0_'
-      }
+      const prefix: Record<string, string> = ncCommentPrefixes
       const mlog = kind === 'video' && id.startsWith('mlog_')
       const clip = kind === 'video' && !/^\d+$/.test(id)
       const videoId = mlog

@@ -56,7 +56,22 @@ try {
         phase: 'active',
         name: '示例账号',
         revision: 2,
-        feeds: ['daily', 'playlists', 'albums', 'cloud'],
+        feeds: [
+          'daily',
+          'fm',
+          'recommended',
+          'playlists',
+          'albums',
+          'cloud',
+          'recent',
+          'recentVideos',
+          'recentPlaylists',
+          'week',
+          'allTime',
+          'level',
+          'membership',
+          'counts'
+        ],
         likes: true,
         sync: true,
         editPlaylists: true
@@ -97,10 +112,16 @@ try {
   const dialog = w.locator('.account-dialog')
   const use = (name) => dialog.getByRole('button', { name, exact: true }).click()
   await use('管理')
+  await use('记录')
+  await dialog.getByText('最近歌单').waitFor()
+  await use('我的')
+  await dialog.getByText('账号等级').waitFor()
+  await use('收藏')
   await use('收藏专辑')
   await dialog.getByText('暂无内容').waitFor()
   await use('我的云盘')
   await dialog.getByText('无法验证平台响应，请稍后重试').waitFor()
+  await use('推荐')
   await use('每日推荐')
   await use('添加到歌单')
   await use('添加到此歌单')

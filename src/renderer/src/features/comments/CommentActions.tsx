@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CommentEntry } from '../../../../shared/comments'
+import type { CommentEntry, NcCommentKind } from '../../../../shared/comments'
 import type { CommentOperation, SourceAccount } from '../../../../shared/sourceAccounts'
 import { ClearField } from '../../ui/Inputs'
 import { askUser } from '../../ui/DecisionDialog'
 import { accountError } from '../settings/SourceAccounts'
 
-export function useCommentActions(song: string | undefined, en: boolean, reload: () => void) {
+export function useCommentActions(
+  targetResource: { kind: NcCommentKind; id: string } | undefined,
+  en: boolean,
+  reload: () => void
+) {
+  const song = targetResource?.id,
+    kind = targetResource?.kind
   const [viewer, update] = useState<SourceAccount>()
   const [draft, edit] = useState(''),
     [message, show] = useState(''),
@@ -51,7 +57,7 @@ export function useCommentActions(song: string | undefined, en: boolean, reload:
     }
   }, [viewer, en])
   useEffect(() => {
-    if (!song || viewer?.phase !== 'active' || !viewer.sync) return
+    if (!song || kind !== 'song' || viewer?.phase !== 'active' || !viewer.sync) return
     let active = true
     window.light
       .sourceAccount({ op: 'trackLike', song, source: viewer.source, revision: viewer.revision })
@@ -62,7 +68,7 @@ export function useCommentActions(song: string | undefined, en: boolean, reload:
     return () => {
       active = false
     }
-  }, [song, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
+  }, [song, kind, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
   if (!song || !viewer) return {}
   const { source, revision } = viewer
   async function connect() {
@@ -116,6 +122,7 @@ export function useCommentActions(song: string | undefined, en: boolean, reload:
     try {
       const result = await window.light.sourceAccount({
         op: 'comment',
+        kind,
         source,
         revision,
         song,
@@ -151,7 +158,7 @@ export function useCommentActions(song: string | undefined, en: boolean, reload:
     }
   }
   async function toggle() {
-    if (!song || busy || liked === undefined) return
+    if (!song || kind !== 'song' || busy || liked === undefined) return
     const label = liked ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like')
     const answer = await askUser({
       kind: 'remove',

@@ -23,6 +23,7 @@ export async function link({
   purpose,
   quality,
   requested,
+  confirmChecksum,
   signal
 }: PlaybackRequest): Promise<Link | undefined> {
   const client = listener('NC')?.client
@@ -31,15 +32,45 @@ export async function link({
   let enhancement: Link['enhancement']
   if (t.video) {
     if (!/^[\w-]{1,120}$/.test(id)) throw new NotAvailable()
-    const resolution = String(quality >= 1080 ? 1080 : quality >= 720 ? 720 : quality >= 480 ? 480 : 240)
+    let resolution = String(quality >= 1080 ? 1080 : quality >= 720 ? 720 : quality >= 480 ? 480 : 240)
     const kind = Number(t.remote?.videoType ?? t.remote?.type)
     const mlog = t.remote?.mlogId || (kind === 2 ? id : undefined)
     if (mlog && !/^[\w-]{1,120}$/.test(String(mlog))) throw new NotAvailable()
     const videoId = mlog
-      ? String((await ncWeapi('mlog/video/convert/id', { mlogId: String(mlog) }, signal, client)).data || '')
+      ? String(
+          (await ncWeapi('mlog/video/convert/id', { mlogId: String(mlog) }, signal, client)).data || ''
+        )
       : id
     if (!/^[\w-]{1,120}$/.test(videoId)) throw new NotAvailable()
     const clip = !!mlog || kind === 1 || !/^\d+$/.test(videoId)
+    // The MV detail endpoint binds the download resolution to this identity.
+    // mp.pl describes streaming only. Never infer a download grant from it.
+    const permittedResolution = async () => {
+      const detail = await ncWeapi('v1/mv/detail', { id: videoId }, signal, client)
+      const mv = obj(detail.data)
+      const mp = obj(detail.mp)
+      if (
+        detail.code !== 200 ||
+        String(mv.id) !== videoId ||
+        String(mp.id) !== videoId ||
+        mp.st !== 0 ||
+        mp.unauthorized !== false ||
+        !Number.isSafeInteger(mp.dl)
+      )
+        throw new NotAvailable('video-download')
+      if (mp.dl === 0 && Number(mp.pl) > 0) throw new NotAvailable('nc-mv-play-only')
+      if (Number(mp.dl) <= 0 || mp.download === false) throw new NotAvailable('video-download')
+      for (const row of [detail, mv, mp]) checkVideoAccess(row, 'download')
+      const cap = Math.min(Number(resolution), Number(mp.dl))
+      const allowed = rowsOf(mv.brs)
+        .map((row) => Number(row.br))
+        .filter((br) => [240, 480, 720, 1080].includes(br) && br <= cap)
+      if (!allowed.length) throw new NotAvailable('video-download')
+      return allowed
+    }
+    const downloadMv = !clip && purpose === 'download'
+    let grant = downloadMv && client ? await permittedResolution() : undefined
+    if (grant) resolution = String(Math.max(...grant))
     const reply = clip
       ? await ncWeapi('cloudvideo/playurl', { ids: "['" + videoId + "']", resolution }, signal, client)
       : await ncWeapi('song/enhance/play/mv/url', { id: videoId, r: resolution }, signal, client)
@@ -50,11 +81,25 @@ export async function link({
     const entry = resolved || {}
     checkVideoAccess(reply, purpose)
     checkVideoAccess(entry, purpose)
-    const needsGrant = purpose === 'download' && !explicitDownload(entry) && !explicitDownload(reply)
-    if (needsGrant && (entry.url || clip || client)) throw new NotAvailable('video-download')
     if (entry.code != null && Number(entry.code) !== 200) throw new NotAvailable()
-    if (entry.url) url = validatedUrl(entry.url)
-    else {
+    const needsGrant = purpose === 'download' && !explicitDownload(entry) && !explicitDownload(reply)
+    if (downloadMv && needsGrant && entry.url && !client && String(entry.id) === videoId)
+      grant = await permittedResolution()
+    if (grant != null) {
+      if (
+        String(entry.id) !== videoId ||
+        entry.code !== 200 ||
+        !entry.url ||
+        !grant.includes(Number(entry.r)) ||
+        (entry.st != null && entry.st !== 0) ||
+        entry.download === false
+      )
+        throw new NotAvailable('video-download')
+    } else if (needsGrant && (entry.url || clip || client)) throw new NotAvailable('video-download')
+    if (entry.url) {
+      url = validatedUrl(entry.url)
+      if (downloadMv && String(entry.id) === videoId) confirmChecksum?.(entry.md5)
+    } else {
       if (clip || client) throw new NotAvailable()
       const data = obj(await request('https://music.163.com/api/mv/detail?id=' + id + '&type=mp4', signal))
       const detail = obj(data.data)
@@ -84,8 +129,14 @@ export async function link({
       download ? '/api/song/enhance/download/url/v1' : '/api/song/enhance/player/url/v1',
       download
         ? { id: sid, level: netEaseLevel(requested), immerseType: 'c51' }
-        : { ids: "['" + sid + "']", level: netEaseLevel(requested), encodeType: 'flac', immerseType: 'c51' },
-      signal, client?.fetch
+        : {
+            ids: "['" + sid + "']",
+            level: netEaseLevel(requested),
+            encodeType: 'flac',
+            immerseType: 'c51'
+          },
+      signal,
+      client?.fetch
     )
     if (client && reply.code !== 200) throw new NotAvailable(download ? 'audio-download' : 'unavailable')
     const details = mediaItem(reply.data, sid)
@@ -105,8 +156,13 @@ export async function link({
     // Check the current grant before delivering any bytes, not every public track in the queue.
     if (!client && purpose === 'download' && Number(details.fee) > 0 && !explicitDownload(details)) {
       const data = await ncWeapi('v3/song/detail', { c: JSON.stringify([{ id: sid }]) }, signal)
-      const permission = rowsOf(data.privileges).find(row => String(row.id) === sid)
-      if (!permission || Number(permission.st) !== 0 || !(Number(permission.dl) > 0) || hasPlaybackBlock(permission))
+      const permission = rowsOf(data.privileges).find((row) => String(row.id) === sid)
+      if (
+        !permission ||
+        Number(permission.st) !== 0 ||
+        !(Number(permission.dl) > 0) ||
+        hasPlaybackBlock(permission)
+      )
         throw new NotAvailable('audio-download')
     }
     if (!details.url && !Number(details.fee)) throw new EmptyMediaLink()

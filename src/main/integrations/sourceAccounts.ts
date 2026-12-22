@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
+import { ncCommentPrefixes, type NcCommentKind } from '../../shared/comments'
 import {
   accountSources,
   personalFeeds,
@@ -20,7 +21,10 @@ const id = z.string().regex(/^[1-9]\d{0,22}$/)
 export const accountSchema = z
   .discriminatedUnion('op', [
     z.strictObject({ op: z.literal('status') }),
-    z.strictObject({ ...base, op: z.enum(['login', 'check', 'disconnect', 'preview', 'website']) }),
+    z.strictObject({
+      ...base,
+      op: z.enum(['login', 'check', 'disconnect', 'preview', 'website', 'renew', 'logout'])
+    }),
     z.strictObject({
       ...base,
       op: z.literal('feed'),
@@ -29,6 +33,7 @@ export const accountSchema = z
       list: z.uuid().optional()
     }),
     z.strictObject({ ...base, op: z.literal('play'), key: z.uuid() }),
+    z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({ ...base, op: z.literal('trackLike'), song: id, value: z.boolean().optional() }),
     z.strictObject({ ...base, op: z.literal('subscribe'), key: z.uuid(), value: z.boolean() }),
@@ -42,6 +47,7 @@ export const accountSchema = z
     z.strictObject({
       ...base,
       op: z.literal('comment'),
+      kind: z.enum(Object.keys(ncCommentPrefixes) as NcCommentKind[]).optional(),
       action: z.enum(['post', 'reply', 'delete', 'like', 'unlike']),
       song: id,
       comment: id.optional(),
@@ -113,7 +119,8 @@ export class SourceAccounts {
         likes: !!api?.like,
         sync: !!(api?.likes && api.resolve && api.like),
         comments: !!api?.comment,
-        editPlaylists: !!api?.member
+        editPlaylists: !!api?.member,
+        sessionControls: !!(api?.renew && api.logout)
       }
     })
   }
@@ -224,6 +231,31 @@ export class SourceAccounts {
       entry.user = user
       entry.checked = Date.now()
       if (q.op === 'check') return {}
+      if (q.op === 'renew') {
+        if (!api.renew) throw Error('unsupported')
+        await api.renew(client)
+        validate()
+        const verified = await api.self(client).catch(() => undefined)
+        validate()
+        if (verified?.id !== user.id) throw Error('expired')
+        entry.user = verified
+        entry.preview = undefined
+        entry.checked = Date.now()
+        return {}
+      }
+      if (q.op === 'logout') {
+        if (!api.logout) throw Error('unsupported')
+        let ended = false
+        try {
+          await api.logout(client)
+          ended = true
+        } catch {
+          /* A missing platform acknowledgment must not block local cleanup. */
+        }
+        validate()
+        this.close(source)
+        return ended ? {} : { error: 'uncertain' }
+      }
       if (q.op === 'feed') {
         const selected = q.list && entry.items.get(q.list)
         const list = selected && 'playlist' in selected ? selected.playlist : undefined
@@ -235,6 +267,8 @@ export class SourceAccounts {
         if (entry.items.size > 1500) entry.items = new Map(q.list && selected ? [[q.list, selected]] : [])
         const items = data.items.map((item) => {
           const key = randomUUID()
+          if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
+            item.feedback = q.feed
           entry.items.set(key, item)
           return {
             key,
@@ -246,11 +280,22 @@ export class SourceAccounts {
                   : ('info' as const),
             subscription: api.subscribe && 'subscription' in item ? item.subscription : undefined,
             editable: api.member && 'editable' in item ? item.editable : undefined,
+            feedback: 'song' in item ? item.feedback : undefined,
             title: ('song' in item ? item.song.title : item.title).slice(0, 240),
             subtitle: ('song' in item ? item.song.artist : item.subtitle)?.slice(0, 180)
           }
         })
         return { page: { items, more: data.more, missing: data.missing } }
+      }
+      if (q.op === 'dislike') {
+        const item = entry.items.get(q.key)
+        if (!api.dislike || !item || !('song' in item) || item.song.source !== source || !item.feedback)
+          throw Error('changed')
+        entry.items.delete(q.key)
+        submitted = true
+        await api.dislike(client, item.feedback, nativeId(item.song))
+        validate()
+        return {}
       }
       if (q.op === 'member') {
         const list = entry.items.get(q.list)
@@ -285,11 +330,16 @@ export class SourceAccounts {
         item.subscription = q.value
         return {}
       }
+      const readLike = async (id: string) => {
+        if (api.liked) return api.liked(client, user, id)
+        if (!api.likes) throw Error('unsupported')
+        return (await api.likes(client, user)).includes(id)
+      }
       const writeLike = async (id: string, value: boolean) => {
         if (!api.like) throw Error('unsupported')
         entry.preview = undefined
         submitted = true
-        await api.like(client, id, value)
+        await api.like(client, id, value, user)
         validate()
         if (!api.likes) {
           submitted = false
@@ -300,7 +350,7 @@ export class SourceAccounts {
           validate()
           if (ms) await delay(ms, undefined, { signal: client.signal })
           validate()
-          const actual = (await api.likes(client, user)).includes(id)
+          const actual = await readLike(id)
           validate()
           if (actual === value) {
             submitted = false
@@ -311,7 +361,7 @@ export class SourceAccounts {
       }
       if (q.op === 'trackLike') {
         if (!api.likes || !api.like) throw Error('unsupported')
-        const liked = (await api.likes(client, user)).includes(q.song)
+        const liked = await readLike(q.song)
         validate()
         if (q.value === undefined || q.value === liked) return { liked }
         await writeLike(q.song, q.value)
@@ -330,7 +380,7 @@ export class SourceAccounts {
         if (q.op === 'play') await this.options.accept([item.song], true)
         else {
           const id = nativeId(item.song)
-          const liked = api.likes && (await api.likes(client, user)).includes(id)
+          const liked = api.likes && (await readLike(id))
           validate()
           if (liked !== q.value) await writeLike(id, q.value)
         }
@@ -400,6 +450,11 @@ export class SourceAccounts {
       for (const id of plan.push) {
         validate()
         if (!localItems().has(id)) throw Error('changed')
+        if (api.liked) {
+          const existing = await readLike(id)
+          validate()
+          if (existing) throw Error('changed')
+        }
         await writeLike(id, true)
         completed++
       }
