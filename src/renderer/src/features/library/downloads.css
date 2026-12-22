@@ -55,7 +55,7 @@
   display: grid;
   align-items: center;
   gap: 14px;
-  grid-template-columns: 28px minmax(0, 1fr) clamp(94px, 12cqw, 132px) clamp(148px, 19cqw, 205px) 110px;
+  grid-template-columns: max-content minmax(0, 1fr) clamp(94px, 12cqw, 132px) clamp(148px, 19cqw, 205px) 110px;
   padding-inline: 9px;
 }
 .download-center .jobs {
@@ -76,11 +76,13 @@
   font-size: 12px;
 }
 .dl-order {
-  padding-inline: 6px;
+  --order-inset: 6px;
+  margin-inline-start: calc(-1 * var(--order-inset));
+  padding-inline: var(--order-inset);
   border-radius: 8px;
   max-width: 100%;
   justify-content: flex-start;
-  height: 100%;
+  height: clamp(24px, 100% - 8px, 30px);
   font-size: inherit;
   gap: 4px;
   width: fit-content;
@@ -444,7 +446,7 @@
     width: 100%;
   }
   .download-center .dl-grid {
-    grid-template-columns: 26px minmax(0, 1fr) 130px 100px;
+    grid-template-columns: max-content minmax(0, 1fr) 130px 100px;
     gap: 9px;
     padding-inline: 6px;
   }
@@ -467,8 +469,11 @@
   }
 }
 @container downloads (max-width:530px) {
+  .dl-order {
+    --order-inset: 3px;
+  }
   .download-center .dl-grid {
-    grid-template-columns: 24px minmax(0, 1fr) 98px 86px;
+    grid-template-columns: max-content minmax(0, 1fr) 98px 86px;
     gap: 5px;
     padding-inline: 3px;
   }
@@ -956,7 +961,7 @@
 }
 @container downloads (min-width:721px) {
   .download-center .dl-grid {
-    grid-template-columns: 26px minmax(0, 1fr) clamp(82px, 11cqw, 112px) clamp(150px, 21cqw, 230px) 158px;
+    grid-template-columns: max-content minmax(0, 1fr) clamp(82px, 11cqw, 112px) clamp(150px, 21cqw, 230px) 158px;
     gap: 10px;
   }
   .dl-controls .btn.dl-primary {
@@ -1022,9 +1027,6 @@
   }
 }
 @media (max-height: 590px) {
-  .download-center .dl-labels:not([data-batch='true']) {
-    height: 26px;
-  }
   .download-center .dl-labels:not([data-batch='true']) .dl-order,
   .download-center .dl-labels:not([data-batch='true']) .dl-heading > span {
     font-size: 11px;

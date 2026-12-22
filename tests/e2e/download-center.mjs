@@ -459,7 +459,35 @@ try {
   assert.equal(await count(), 1)
   await click('清空搜索')
   assert.equal(await count(), 0)
+  async function checkHeadings() {
+    const layout = await w.locator('.dl-labels').evaluate((header) => {
+      const bounds = header.getBoundingClientRect()
+      const row = document.querySelector('.job')
+      const columns = ['.dl-track', '.dl-size', '.job-status']
+      return [...header.querySelectorAll('.dl-heading:not([inert]) .dl-order')].map((button, i) => {
+        const rect = button.getBoundingClientRect()
+        const cell = row.querySelector(columns[i]).getBoundingClientRect()
+        const textStart = rect.left + parseFloat(getComputedStyle(button).paddingLeft)
+        return {
+          aligned: rect.width ? Math.abs(textStart - cell.left) < 1 : !cell.width,
+          height: rect.height,
+          top: rect.top - bounds.top,
+          bottom: bounds.bottom - rect.bottom,
+          clear: rect.left >= header.querySelector('.dl-check').getBoundingClientRect().right
+        }
+      })
+    })
+    assert.equal(layout.length, 3)
+    for (const item of layout) {
+      assert.ok(item.aligned)
+      if (item.height) {
+        assert.ok(item.clear && item.height >= 24)
+        assert.ok(item.top >= 3 && Math.abs(item.top - item.bottom) < 1)
+      }
+    }
+  }
   await click('文件大小')
+  await checkHeadings()
   const sizeHeading = w.getByRole('button', { name: '文件大小', exact: true })
   for (const direction of ['升序', '降序']) {
     assert((await sizeHeading.getAttribute('aria-description')).startsWith('当前' + direction))
@@ -482,6 +510,7 @@ try {
   await w.waitForFunction(() => innerWidth === 720 && innerHeight === 530)
   await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
+  await checkHeadings()
   await w.locator('.dl-more').first().click()
   await ctx.waitFor()
   await shot('downloads-context-en')
