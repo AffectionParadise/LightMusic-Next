@@ -21,6 +21,7 @@ export type DownloadInfo = {
   startAt?: number
   batchId?: string
   batchName?: string
+  subfolder?: string
   priority?: number
   upgradeOf?: string
   previousQuality?: string
@@ -74,6 +75,13 @@ export type CenterRequest = {
   jobIds?: string[]
   target?: string
   at?: number
+}
+export type DirectoryRequest = {
+  type: 'downloadDirectory'
+  destination: 'root' | 'subfolder'
+  key?: string
+  ids?: string[]
+  name?: string
 }
 export type QueueRequest = {
   type: 'queueDownloads'

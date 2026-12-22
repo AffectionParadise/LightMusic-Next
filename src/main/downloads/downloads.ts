@@ -17,6 +17,7 @@ import {
   readFormat,
   reserveSpace
 } from './transferPolicy'
+import { checkFolder, folderName, folderPath } from './directoryDownload'
 import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -45,7 +46,7 @@ import type { SourceLyrics, LyricAsset } from '../../services/lyrics/sourceLyric
 import { verifiedSize, removeDownloads } from './removal'
 import { ask } from '../decision'
 import { constants, createWriteStream } from 'node:fs'
-import { mkdir, link, unlink, open, copyFile, realpath, readdir } from 'node:fs/promises'
+import { link, unlink, open, copyFile, realpath, readdir } from 'node:fs/promises'
 import { join, basename, dirname, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaSources'
@@ -538,6 +539,7 @@ export class Downloads {
           addedAt: job.addedAt,
           batchName: job.batchName,
           batchId: job.batchId,
+          subfolder: job.subfolder,
           requested: job.requested,
           elapsed: job.elapsed,
           upgradeOf: job.upgradeOf,
@@ -763,9 +765,16 @@ export class Downloads {
     }
     this.pump()
   }
-  async enqueue(c: QueueRequest) {
+  async enqueue(c: QueueRequest, directory?: {
+    separate: boolean
+    skipped: number
+    tracks: Map<string, import('../../shared/model').Local>
+    publish: () => void
+  }) {
+    const lookup = (id: string) => directory?.tracks.get(id) ?? this.lib.data[id]
+    const subfolder = directory?.separate && c.name ? folderName(c.name) : undefined
     const ids = [...new Set(c.ids)].filter(
-      (id) => this.lib.data[id]?.remote && !(c.lyrics && this.lib.data[id].video)
+      (id) => lookup(id)?.remote && !(c.lyrics && lookup(id).video)
     )
     if (!ids.length) return ''
     const { prefs: p } = this.lib.s
@@ -773,10 +782,16 @@ export class Downloads {
     let paused = false
     if (c.preview || p.downloadPreview) {
       const destinations = new Set(
-        ids.map((id) => (this.lib.data[id].video && this.lib.videoFolder) || this.lib.folder)
+        ids.map((id) => (lookup(id).video && this.lib.videoFolder) || this.lib.folder)
       )
       const existing = new Map<string, Set<string>>()
-      for (const dir of destinations) {
+      for (const root of destinations) {
+        try {
+          await checkFolder(root, subfolder, false)
+        } catch {
+          return this.tr('无法使用此文件夹，请检查下载目录', 'Cannot use this folder. Check the download directory.')
+        }
+        const dir = folderPath(root, subfolder)
         const names = await readdir(dir).catch(() => [])
         existing.set(dir, new Set(names.map((file) => file.toLowerCase())))
       }
@@ -787,9 +802,9 @@ export class Downloads {
       )
       const seen = new Set<string>()
       const items = ids.map((id) => {
-        const t = this.lib.data[id],
+        const t = lookup(id),
           video = t.video && !c.lyrics
-        const folder = (video && this.lib.videoFolder) || this.lib.folder
+        const folder = folderPath((video && this.lib.videoFolder) || this.lib.folder, subfolder)
         const quality = c.lyrics
           ? this.tr('仅歌词', 'Lyrics')
           : video
@@ -843,6 +858,8 @@ export class Downloads {
         kind: 'audio',
         title: this.tr('确认下载', 'Review downloads') + ' · ' + ids.length,
         description:
+          (directory ? [...existing.keys()].join(' · ') + '\n' : '') +
+          (directory?.skipped ? this.tr('已跳过不可用、本地或已在队列中的项目 · ', 'Skipped unavailable, local or queued items · ') + directory.skipped + '\n' : '') +
           this.tr('同名文件将按设置处理，当前为', 'Name conflicts · ') +
           policy +
           this.tr(
@@ -856,9 +873,10 @@ export class Downloads {
       if (reply !== 'confirm' && reply !== 'alternate') return ''
       paused = reply === 'alternate'
     }
+    directory?.publish()
     const album = this.lib.data[ids[0]].album
     const batch =
-      ids.length > 1
+      ids.length > 1 || directory
         ? {
             batchId: crypto.randomUUID(),
             batchName:
@@ -875,7 +893,7 @@ export class Downloads {
           c.lyrics ? 'lyrics' : 'music',
           false,
           undefined,
-          { ...batch, startAt: paused ? undefined : c.at },
+          { ...batch, subfolder, startAt: paused ? undefined : c.at },
           undefined,
           paused
         )
@@ -1094,13 +1112,14 @@ export class Downloads {
     delete job.startAt
     const began = performance.now()
     const t = this.lib.data[job.trackId || job.id],
-      dir = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder
+      root = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder,
+      dir = folderPath(root, job.subfolder)
     const temp = join(dir, crypto.randomUUID() + '.part')
     let ownTemp = false
     let reserved: string | undefined
     const run = async () => {
       if (!t?.remote) throw Error('missing recording')
-      await mkdir(dir, { recursive: true })
+      await checkFolder(root, job.subfolder, true)
       await reserveSpace(dir, 0, this.lib.s.prefs.downloadReserve)
       control.signal.throwIfAborted()
       let ext = '.mp3',

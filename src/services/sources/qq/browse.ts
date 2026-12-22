@@ -117,9 +117,13 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     const count = resultCount(r.total_song_num) ?? resultCount(info.songnum)
     const advertised = resultCount(info.songnum)
     const hasMore = r.hasmore == null ? undefined : !!Number(r.hasmore)
+    // QQ may revise the total on the last page after removing unavailable
+    // tracks. Accept only a complete, explicitly final list of available songs.
+    const filtered = rowsOf(r.filtered_song).length
+    const completeTail = hasMore === false && count === advertised && count === begin + entries.length
     if (
       Number(r.filter_song_num) > 0 ||
-      rowsOf(r.filtered_song).length ||
+      (filtered && !completeTail) ||
       rowsOf(r.invalid_song).length ||
       (advertised != null && count != null && advertised !== count) ||
       (count != null && begin < count && entries.length !== Math.min(30, count - begin)) ||
@@ -132,6 +136,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     if (result.songs.length !== entries.length) throw Error('schema incomplete playlist')
     await enrich(result.songs, signal)
     const out = playlistPage(result, page, count, entries.length)
+    if (filtered && completeTail) return { ...out, total: begin + entries.length + filtered, more: false }
     return hasMore == null ? out : { ...out, more: hasMore }
   }
   if (kind === 'new')

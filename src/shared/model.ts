@@ -642,6 +642,7 @@ export type Command =
       mode: string
     }
   | import('./downloadCenter').CenterRequest
+  | import('./downloadCenter').DirectoryRequest
   | import('./downloadCenter').QueueRequest
   | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
   | import('./playHistory').HistoryAction

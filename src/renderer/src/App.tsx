@@ -329,7 +329,9 @@ export function App() {
           : undefined
     const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
-      c.type === 'playMv' || (c.type === 'play' && target?.video)
+      c.type === 'downloadDirectory'
+        ? { message: en ? 'Preparing downloads…' : '正在整理下载清单…', kind: 'loading' }
+        : c.type === 'playMv' || (c.type === 'play' && target?.video)
         ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }
         : undefined
     if (loading) note(loading)

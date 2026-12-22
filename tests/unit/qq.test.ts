@@ -185,6 +185,18 @@ it('requests a numeric album by albumId and rejects a different album', async ()
   await expect(page('albumId', '8221')).rejects.toThrow('schema id')
   expect(params.every((p) => p.albumId === 8221 && !p.albumMid)).toBe(true)
 })
+it('keeps available songs when QQ explicitly excludes unavailable entries on a complete final page', async () => {
+  const data = {
+    dirinfo: { id: 7, songnum: 31 }, total_song_num: 31, hasmore: 0,
+    songlist: [song()], filtered_song: [111, 222], filter_song_num: 0
+  }
+  mock(() => data)
+  const result = await discover('playlistId', '7', 2, signal(), 'QQ')
+  expect(result).toMatchObject({ total: 33, more: false })
+  expect(result.songs).toHaveLength(1)
+  data.hasmore = 1
+  await expect(discover('playlistId', '7', 2, signal(), 'QQ')).rejects.toThrow()
+})
 it('retains encrypted playlist creators but rejects invalid, filtered and incomplete pages', async () => {
   const dirinfo = { id: 7, title: '歌单', songnum: 1, creator: { encrypt_uin: 'abc_X**' } }
   let extra: Row = {}

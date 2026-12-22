@@ -61,6 +61,7 @@ export type Menu = {
   row?: Row
   group?: Row[]
   manage?: boolean
+  selection?: boolean
 }
 export type HistoryMemory = {
   filter: HistoryFilter
@@ -202,7 +203,7 @@ export function HistoryPage(props: Props) {
     const group =
       value.group ?? (value.row && !picked.has(rowKey(value.row, f.view)) ? [value.row] : chosen)
     if (group.length > historyBatchLimit && !value.manage) return
-    displayMenu({ ...value, group: group.length > historyBatchLimit ? [] : group })
+    displayMenu({ ...value, selection: !!selected.length, group: group.length > historyBatchLimit ? [] : group })
   }
   const current = useMemo(
     () =>

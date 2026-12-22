@@ -988,7 +988,21 @@ try {
     )
     await w.getByPlaceholder('Search all favorites').fill('')
     await song.waitFor()
-    await inspectActions(fullMenu, 'favorites-actions-narrow', true)
+    // This fixture now has one remote song. The earlier all-local menu must stay unchanged.
+    await inspectActions([...fullMenu.slice(0, 2), 'download', ...fullMenu.slice(2)], 'favorites-actions-narrow', true)
+    for (const name of ['Separate folder', 'Directly in Downloads']) {
+      await button('Manage favorites').click()
+      await w.getByRole('menuitem', { name: 'Download all', exact: true }).click()
+      await w.getByRole('menuitem', { name, exact: true }).click()
+      const prompt = w.locator('dialog.decision[open][data-kind="audio"]')
+      await prompt.waitFor()
+      assert.match(await prompt.innerText(), /Review downloads · 1/)
+      const description = await prompt.locator('#decision-description').innerText()
+      assert.equal(description.includes('Favorite songs'), name === 'Separate folder')
+      await prompt.locator('[data-answer="cancel"]').click()
+      await prompt.waitFor({ state: 'hidden' })
+      assert.equal((await read()).jobs.length, 0)
+    }
     console.log('PASS menu icon mapping, pin states, category glyphs, alignment and narrow English')
     const blocked = library + '.new'
     if (!existsSync(blocked)) mkdirSync(blocked)

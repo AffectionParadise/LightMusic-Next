@@ -145,6 +145,8 @@ On Windows, choose **LightMusic → Windows · Auto** at the top of the card, or
 
 **Check a recording.** The audio badge shows the actual playback quality when known. To compare versions, open track information and select manual source switching. Check the artist, album, duration and live or studio version. Playback recovery and automatic quality upgrades have separate switches. The player verifies a replacement before handing over.
 
+**Download a collection.** Right-click a playlist or album and select **Download all**. Choose a separate folder or save directly in the configured download folder. Review the tracks, destination and skipped count before starting.
+
 **Save a file.** The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select jobs to pause, resume, retry, cancel or remove. Expand a job to check how many bytes were restored, verify the file or request a higher-quality copy. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Cross-platform download checks](docs/reports/download-center-live.md) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
 
 ### Themes and colors

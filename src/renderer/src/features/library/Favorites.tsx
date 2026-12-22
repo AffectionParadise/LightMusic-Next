@@ -34,7 +34,8 @@ import { shuffledIds } from '../../../../core/localMusic'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
-import { TrackShortcuts } from '../tracks/TrackShortcuts'
+import { DownloadAll } from '../tracks/DownloadAll'
+import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -264,6 +265,7 @@ export function FavoriteTabs({ view: v, en, send, s }: Props) {
       actions={(id) => {
         if (id !== 'song' && id !== 'mv') return null
         return (
+          <>
           <ListPlayback
             list="liked" origin={label(id, en)} send={send} en={en}
             available={v.matched.some((r) => r.kind === id && favoritePlayable(r.track))}
@@ -273,6 +275,10 @@ export function FavoriteTabs({ view: v, en, send, s }: Props) {
               return ordered.flatMap((r) => r.track && favoritePlayable(r.track) ? [r.track.id] : [])
             }}
           />
+          <DownloadAll en={en} send={send} name={label(id, en)}
+            enabled={v.matched.some(r => r.kind === id && !!r.track?.source)}
+            getIds={() => v.matched.flatMap(r => r.kind === id && r.track ? [r.track.id] : [])} />
+          </>
         )
       }}
     />
@@ -502,6 +508,11 @@ export function FavoriteTools({
                     >
                       {tr('追加到队尾', 'Append')}
                     </Choice>
+                    {selected.length ? (
+                      <SelectionDownloads s={s} en={en} send={send} ids={ids} />
+                    ) : v.rows.some(r => !!r.track?.source) && (
+                      <DownloadAll en={en} send={send} name={tr('收藏的歌曲', 'Favorite songs')} getIds={() => ids} />
+                    )}
                     <Choice icon="selectAll" click={() => choose(v.rows.map((_, i) => i))}>
                       {tr('全选当前结果', 'Select results') + ' · ' + v.rows.length}
                     </Choice>
@@ -800,6 +811,7 @@ export function FavoriteResults({
                   {tr('追加到队尾', 'Append')}
                 </Choice>
               )}
+              {e && <DownloadAll item={e} en={en} send={send} />}
               {t && <TrackShortcuts track={t} en={en} send={send} open={open} jobs={s.jobs} />}
               <hr />
               <Choice icon="selectionUnlike" click={remove}>{tr('取消收藏', 'Remove favorite')}</Choice>

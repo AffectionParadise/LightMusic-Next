@@ -23,6 +23,7 @@ import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
 import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
+import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
@@ -1292,6 +1293,8 @@ export function QueueBoard({
                   {cn('重试失败项', 'Retry failed entries')} · {bad.size}
                 </button>
               )}
+              <DownloadAll en={en} send={send} name={cn('播放队列', 'Play queue')}
+                enabled={queue.some(e => !!tracks[e.id]?.source)} getIds={() => queue.map(e => e.id)} />
               <button role="menuitem" disabled={!all.length} onClick={() => open('saveQueue')}>
                 <Icon name="saveQueue" />
                 {cn('队列另存为歌单', 'Save queue as playlist')}

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { iconHint } from '../../ui/Tooltip'
 import { PlaylistChoices } from '../../ui/PlaylistChoices'
 import type { Shared } from '../../App'
+import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { Choice, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
@@ -277,6 +278,11 @@ export function HistoryMenu({
             <Choice icon="invertSelection" click={invert}>
               {t('反选当前列表', 'Invert selection')}
             </Choice>
+          )}
+          {menu.selection ? (
+            <SelectionDownloads s={s} en={en} send={send} ids={unique} />
+          ) : unique.some(id => s.tracks[id]?.source) && (
+            <DownloadAll en={en} send={send} name={t('播放历史', 'Listening history')} getIds={() => unique} />
           )}
           {!!rows.length && exportItems}
           <Choice icon="checkHistory" click={() => action('check', [])}>

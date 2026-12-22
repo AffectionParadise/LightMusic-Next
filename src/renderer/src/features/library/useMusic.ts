@@ -151,6 +151,7 @@ export function useMusic(s: State, active: boolean, filter: string, liked: Set<s
   const groupOffset = useRef(0)
   return {
     restoreGroup,
+    ruleRows: (entry: MusicRule) => smartRows(source.rows, index.text, entry, played, liked),
     gridKey,
     groupOffset,
     searching,

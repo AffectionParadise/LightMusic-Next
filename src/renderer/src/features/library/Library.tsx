@@ -23,6 +23,7 @@ import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { helpTip, settingHelp } from '../settings/settingHelp'
+import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { supportsSheets } from '../../../../shared/sheets'
 import { batchWindow } from '../../../../core/batches'
@@ -236,9 +237,13 @@ export function Library({
       change(id)
     }
   }
-  function playlistActions() {
+  function playlistActions(nested = false) {
     return (
       <>
+        {!nested && list && (
+          <DownloadAll en={en} send={send} name={title || list.title}
+            getIds={() => list.ids} enabled={list.ids.some(id => !!s.tracks[id]?.source)} />
+        )}
         <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
           {cn('保存当前排序', 'Save current order')}
         </Choice>
@@ -302,6 +307,10 @@ export function Library({
               available={group.ids.some(playable)} getIds={getIds}
             />
           )}
+          {group && (
+            <DownloadAll en={en} send={send} name={name} getIds={() => group.ids}
+              enabled={group.ids.some(key => !!s.tracks[key]?.source)} />
+          )}
           {id === 'liked' && (
             <>
               <Choice icon="recentLikes" click={() => { change(id); fav.show('recent') }}>
@@ -325,7 +334,7 @@ export function Library({
           )}
           {id === page && canEditList && (
             <Submenu icon="playlistActions" label={cn('歌单操作', 'Playlist actions')}>
-              {playlistActions()}
+              {playlistActions(true)}
             </Submenu>
           )}
           {playlist ? (
@@ -1427,7 +1436,7 @@ export function Library({
           <>
             {!online && (
               <div className="row heading" {...(canEditList && headingMenu.bind(page))}>
-                {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), playlistActions, 'library-actions')}
+                {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), () => playlistActions(), 'library-actions')}
                 {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? title : undefined}>{title}</h1>}
                 {!local && <span className="count">
                   {page === 'liked'
@@ -1512,7 +1521,7 @@ export function Library({
                 back={() => fav.select('song')}
               />
             ) : download ? (
-              <DownloadList s={s} en={en} send={send} />
+              <DownloadList open={open} s={s} en={en} send={send} />
             ) : (
               <>
                 {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps} covers={covers}/>}<MusicChips {...musicProps}/></>}

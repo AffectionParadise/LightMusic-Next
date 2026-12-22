@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { shell } from 'electron'
@@ -545,6 +545,34 @@ it('orders pending jobs independently of the active transfer and skips future an
   expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'b', 'c', 'd'])
   moveJobs(jobs, [jobs[0], jobs[1]], 'first')
   expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'c', 'd', 'b'])
+})
+it.each([true, false])('uses the previewed directory for the actual transfer (subfolder %s)', async separate => {
+  const target = separate ? join(dir, '晚安_现场') : dir
+  const open = vi.spyOn(online, 'stream').mockResolvedValue(
+    new Response('ID3-Audio-Example', {headers: { 'content-type': 'audio/mpeg', 'content-length': '17' }})
+  )
+  let preview: string | undefined
+  connectDecisions(({token,decision}) => {
+    preview = decision?.items?.[0]?.detail
+    answerDecision(token, 'alternate')
+  })
+  try {
+    const publish = vi.fn()
+    await d.enqueue({type:'queueDownloads',ids:['a','a'],name:'晚安/现场',preview:true},
+      { separate, tracks:new Map([['a',lib.data.a]]), skipped:0, publish })
+    expect(preview).toBe(target)
+    expect(publish).toHaveBeenCalledOnce()
+    expect(lib.s.jobs).toHaveLength(1)
+    expect(lib.s.jobs[0].state).toBe('已暂停')
+    lib.save()
+    expect(new Library(dir).s.jobs[0].subfolder).toBe(separate ? '晚安_现场' : undefined)
+    await op('resume', ['a'])
+    await vi.waitFor(() => expect(lib.s.jobs[0].state).toBe('已完成'), {timeout:4000})
+    expect(dirname(lib.published.a)).toBe(target)
+    expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+  } finally {
+    open.mockRestore()
+  }
 })
 it('retains a scheduled batch across restart, never retries cancelled or paused tasks', async () => {
   const at = Date.now() + 100000

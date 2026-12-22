@@ -54,6 +54,8 @@ import { acceptsJob, canMatchDownload, describeBytes, type JobAction } from '../
 import type { Job } from '../../../../shared/model'
 import { settingHelp } from '../settings/settingHelp'
 import { QualityBadge, SourceBadge } from '../tracks/TrackBadges'
+import { canComment } from '../../../../shared/comments'
+import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { Btn, type Shared } from '../../App'
 import { ListCheckbox } from '../../ui/ListCheckbox'
 import { Icon } from '../../ui/Controls'
@@ -189,6 +191,7 @@ const limit = 10000
 type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number; origin: HTMLElement } }
 
 function JobMenu({
+  open,
   s,
   en,
   send,
@@ -198,7 +201,7 @@ function JobMenu({
   schedule,
   toggle,
   close
-}: Props & {
+}: Props & Pick<Shared, 'open'> & {
   schedule: (ids: string[]) => void
   menu: JobAnchor
   jobs: Job[]
@@ -262,6 +265,13 @@ function JobMenu({
           <Icon name="playDownloaded" />
           {cn('播放下载文件', 'Play downloaded file')}
         </button>
+      )}
+      {!many && track && canComment(track) && (
+        <CommentMenuItem
+          target={track}
+          label={track.video ? cn('视频评论', 'Video comments') : cn('歌曲评论', 'Track comments')}
+          onClick={() => open('comments:' + track.id)}
+        />
       )}
       {!many && linked && (
         <button role="menuitem" onClick={() => send({ type: 'showDownload', id: j.id })}>
@@ -631,7 +641,7 @@ function DownloadRow({
   )
 }
 
-export function DownloadList({ s, en, send }: Props) {
+export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const groupMenu = useItemMenu()
   const [menu, showMenu] = useState<JobAnchor | null>(null)
@@ -963,6 +973,7 @@ export function DownloadList({ s, en, send }: Props) {
       </div>
       {menu && target && (
         <JobMenu
+          open={open}
           s={s}
           en={en}
           send={send}

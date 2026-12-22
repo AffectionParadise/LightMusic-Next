@@ -247,6 +247,13 @@ export const commandSchema = z.union([
     (!!c.jobIds||['pause','resume','verify','duplicates','offline','export','import','report','undo','storage'].includes(c.operation))&&
     (c.operation!=='schedule'||!!c.at)&&(!['move','addTo'].includes(c.operation)||!!c.target)),
   z.object({
+    type: z.literal('downloadDirectory'),
+    destination: z.enum(['root', 'subfolder']),
+    key: z.string().min(1).max(1024).optional(),
+    ids: z.array(id.min(1)).min(1).max(200000).optional(),
+    name: z.string().trim().min(1).max(160).optional()
+  }).strict().refine(c => c.key ? !c.ids && !c.name : !!c.ids && !!c.name),
+  z.object({
     type:z.literal('queueDownloads'),ids:z.array(id.min(1)).min(1).max(10000),
     name:z.string().max(160).optional(), lyrics:z.boolean().optional(), preview:z.boolean().optional(),
     at:z.number().int().positive().max(8640000000000000).optional()

@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
+import { DownloadAll } from '../tracks/DownloadAll'
 import { ListPlayback } from './ListPlayback'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import { Reveal } from '../../ui/Disclosure'
@@ -287,6 +288,9 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
                           available={group.rows.some(playable)}
                           getIds={() => groupOrder(group.rows, m.view).filter(playable).map(({ t }) => t.id)}
                         />
+                        <DownloadAll en={en} send={send} name={group.name}
+                          enabled={group.rows.some(({ t }) => !!t.source)}
+                          getIds={() => groupOrder(group.rows, m.view).map(({ t }) => t.id)} />
                         {file && (
                           <Choice icon="locateFile" click={() => send({ type: 'reveal', id: file.id })}>
                             {en ? 'Show in folder' : '打开所在位置'}

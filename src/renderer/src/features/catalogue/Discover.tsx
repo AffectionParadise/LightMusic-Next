@@ -48,6 +48,7 @@ import { SourcePicker, type CatalogueRequest } from './SearchPanel'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion, type ArtworkMotion } from '../../lib/entityMotion'
 import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
+import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
@@ -1244,6 +1245,10 @@ function Station({
           by: ''
         })
       : undefined
+  const directory: Entity | undefined = entity ?? (result?.kind === 'artistId' || result?.kind === 'userId'
+    ? { kind: result.kind === 'artistId' ? 'artist' : 'user', source: result.source, id: result.term,
+        name: result.name || result.term, by: '' }
+    : undefined)
   const active = tab.current
   const sourceRoot = !detail && sourceSectionOwner(active) === source
   const tools =
@@ -1518,6 +1523,9 @@ function Station({
             </button>
           )}
         </Reveal>
+        {directory && !!result?.songs.length && !selected.length && (
+          <DownloadAll item={directory} en={en} send={send} toolbar />
+        )}
         {entity && canComment(entity) && (
           <Btn title={cn('查看评论', 'Comments')} click={() => setComments(entity)}>
             <Icon name="comment" size={17} />
@@ -1948,6 +1956,7 @@ function Station({
                   {tileMenu.render(key, t.name, (row) => (
                     <>
                       {resourceActions(t)}
+                      <DownloadAll item={t} en={en} send={send} />
                       <Choice icon={external ? 'external' : 'open'} click={() => openTile(t, row)}>
                         {external ? cn('打开来源网页', 'Open source page') : cn('查看详情', 'View details')}
                       </Choice>

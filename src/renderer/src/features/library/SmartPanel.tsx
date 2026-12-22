@@ -1,3 +1,4 @@
+import { DownloadAll } from '../tracks/DownloadAll'
 import { Icon } from '../../ui/Controls'
 import { useId, useRef, useState } from 'react'
 import {
@@ -47,6 +48,11 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
     pendingName.current?.focus()
   }
   const close = () => m.show('')
+  function downloads(rule: MusicRule) {
+    const matched = m.ruleRows(rule)
+    return <DownloadAll en={en} send={send} name={rule.name} enabled={matched.some(({ t }) => !!t.source)}
+      getIds={() => matched.map(({ t }) => t.id)} />
+  }
   function apply(rule: MusicRule) {
     search(rule.query)
     m.setConditions(rule.conditions)
@@ -164,7 +170,10 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                 return (
                   <button key={r.name} type="button" onClick={() => apply(r)} {...presetsMenu.bind(r.name)}>
                     {presetsMenu.render(r.name, r.name, () => (
-                      <Choice icon="open" click={() => apply(r)}>{tr('打开', 'Open')}</Choice>
+                      <>
+                        <Choice icon="open" click={() => apply(r)}>{tr('打开', 'Open')}</Choice>
+                        {downloads(r)}
+                      </>
                     ))}
                     <Symbol aria-hidden="true" size={16} />
                     {r.name}
@@ -186,6 +195,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                   {menu.render(r.name, r.name, () => (
                     <>
                       <Choice icon="open" click={() => apply(r)}>{tr('打开', 'Open')}</Choice>
+                      {downloads(r)}
                       <Choice icon="editRules" click={() => startEditing(i)}>{tr('编辑规则', 'Edit rules')}</Choice>
                       <Choice icon="deleteRule" danger click={() => confirm(i)}>{tr('删除', 'Delete')}</Choice>
                     </>

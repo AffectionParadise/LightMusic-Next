@@ -42,7 +42,11 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent
 } from 'electron'
-import { acceptsJob } from '../shared/download'
+import { acceptsJob, canRequestDownload } from '../shared/download'
+import { pageable } from '../shared/catalogue'
+import { directoryKind } from '../shared/directoryDownload'
+import { collectDirectory, directoryLimit } from './downloads/directoryDownload'
+import { inQueue, type DirectoryRequest } from '../shared/downloadCenter'
 import { canManage,jobProgress } from '../shared/downloadCenter'
 import { Notification } from 'electron'
 import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
@@ -2037,6 +2041,60 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
   if (tools.sleep.plan.timer) refresh()
 }
 
+let directoryLoad: AbortController | undefined
+
+async function downloadDirectory(c: DirectoryRequest) {
+  const en = s.prefs.language === 'en'
+  if (directoryLoad) return en ? 'Another directory is being prepared' : '已有目录正在准备下载'
+  const task = new AbortController()
+  directoryLoad = task
+  const tooMany = en ? 'Select up to 10,000 tracks per batch' : '一次最多下载 1 万首，请分批选择'
+  try {
+    let missing = 0
+    let name = c.name
+    let songs: Local[]
+    if (c.key) {
+      const item = entities.get(c.key) ?? s.favorites.find((e) => entityKey(e) === c.key)
+      const kind = item && directoryKind(item)
+      if (!item || !kind) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
+      const source = item.source || 'NC'
+      const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
+      const result = await collectDirectory(
+        page => browse(kind, item.id, page, AbortSignal.any([deadline, AbortSignal.timeout(15000)]), source),
+        pageable(source, kind)
+      )
+      deadline.throwIfAborted()
+      songs = result.songs
+      missing = result.missing
+      name = item.name
+    } else {
+      songs = [...new Set(c.ids)].map(id => lib.data[id])
+    }
+    const queued = new Set(s.jobs.filter(j => j.kind !== 'lyrics' && inQueue(j)).map(j => j.trackId || j.id))
+    const available = songs.filter(t => t?.remote && canRequestDownload(t) && !queued.has(t.id))
+    if (!available.length)
+      return en ? 'No new downloadable tracks in this directory' : '此目录中没有可新增的下载任务'
+    if (available.length > directoryLimit) return tooMany
+    return await downloads.enqueue({
+      type: 'queueDownloads', ids: available.map(t => t.id), name: name?.trim().slice(0, 160), preview: true
+    }, {
+      separate: c.destination === 'subfolder',
+      skipped: songs.length - available.length + missing,
+      tracks: new Map(available.map(t => [t.id, t])),
+      publish: () => {
+        task.signal.throwIfAborted()
+        if (c.key) putSongs(available)
+      }
+    })
+  } catch (error) {
+    if (task.signal.aborted) return ''
+    if (error instanceof Error && error.message === 'Directory limit') return tooMany
+    return en ? 'Could not prepare the full directory. Try again.' : '未能完整读取目录，请稍后重试'
+  } finally {
+    directoryLoad = undefined
+    refresh()
+  }
+}
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
 async function command(c: Command, fromDownload = false): Promise<string> {
@@ -2130,6 +2188,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       if (pendingMv === controller) pendingMv = undefined
     }
   }
+  if (c.type === 'downloadDirectory') return downloadDirectory(c)
   if(c.type==='queueDownloads'){
     try{return await downloads.enqueue(c)}finally{refresh()}
   }
@@ -4090,6 +4149,12 @@ function connect() {
       )
       if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
     }
+    // A pasted ID or song credit can open a directory without a preceding tile.
+    const direct = /^(album|playlist|rank|artist|radio|user)Id$/.exec(kind)
+    if (direct && page === 1 && data.songs.length) {
+      const item: Entity = { source, kind: direct[1] as Entity['kind'], id: term, name: data.album?.item.name || term, by: '' }
+      if (!entities.has(entityKey(item))) cover(item)
+    }
     const items = data.items.map(catalogueCard)
     let album: PlaylistInfo | undefined
     if (data.album) {
@@ -4357,6 +4422,7 @@ else {
   app.on('browser-window-focus', syncBackgroundKeys)
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
   app.on('before-quit', () => {
+    directoryLoad?.abort()
     floatingVideo?.flush()
     lib?.historyBook.finish('interrupted')
     backgroundKeys.release()
