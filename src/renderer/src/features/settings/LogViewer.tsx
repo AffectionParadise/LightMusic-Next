@@ -1,5 +1,6 @@
 import { Icon } from '../../ui/Controls'
 import { ListEnd } from '../../ui/LazyTail'
+import { listPrimary, rowDestination } from '../../ui/listKeys'
 import { useRef, useState, useMemo } from 'react'
 import { Segments } from '../../ui/Controls'
 import { FieldClear } from '../../ui/Inputs'
@@ -38,7 +39,8 @@ export function LogViewer({ lines, en, clear }: Props) {
       )
       .reverse()
   }, [entries, scope, level, filter])
-  const chosen = visible.filter((v) => selected.includes(v.id))
+  const picked = useMemo(() => new Set(selected), [selected])
+  const chosen = visible.filter((v) => picked.has(v.id))
   const target = chosen.length ? chosen : visible
   function reset() {
     notify(undefined)
@@ -51,7 +53,9 @@ export function LogViewer({ lines, en, clear }: Props) {
     const index = visible.findIndex((l) => l.id === last.current)
     if (range && index >= 0) {
       const end = visible.findIndex((l) => l.id === id)
-      pick(visible.slice(Math.min(index, end), Math.max(index, end) + 1).map((v) => v.id))
+      const ids = visible.slice(Math.min(index, end), Math.max(index, end) + 1).map((v) => v.id)
+      pick(add ? [...new Set([...selected, ...ids])] : ids)
+      return
     } else if (add) pick(selected.includes(id) ? selected.filter((n) => n !== id) : [...selected, id])
     else pick(selected.length === 1 && selected[0] === id ? [] : [id])
     last.current = id
@@ -70,15 +74,24 @@ export function LogViewer({ lines, en, clear }: Props) {
     <div
       className="dev-log"
       onKeyDown={(e) => {
-        if (
-          (e.ctrlKey || e.metaKey) &&
-          e.key.toLowerCase() === 'c' &&
-          !(e.target instanceof HTMLInputElement) &&
-          !window.getSelection()?.toString()
-        ) {
-          e.preventDefault()
-          void copy()
-        }
+        if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return
+        const key = e.key.toLowerCase()
+        const primary = listPrimary(e.nativeEvent)
+        if (primary && key === 'f') {
+          const input = e.currentTarget.querySelector('input')
+          input?.focus()
+          input?.select()
+        } else if ((e.target as Element).closest('input,textarea,select,[contenteditable]')) return
+        else if (primary && key === 'c' && !window.getSelection()?.toString()) void copy()
+        else if (primary && (key === 'a' || key === 'i')) {
+          if (!e.repeat) {
+            notify(undefined)
+            pick(visible.filter((v) => key === 'a' || !picked.has(v.id)).map((v) => v.id))
+          }
+        } else if (key === 'escape' && selected.length) reset()
+        else return
+        e.preventDefault()
+        e.stopPropagation()
       }}
     >
       <div className="dev-query">
@@ -149,13 +162,36 @@ export function LogViewer({ lines, en, clear }: Props) {
               : cn('等待新的运行日志…', 'Waiting for new entries…')}
           </p>
         )}
-        {visible.slice(0, limit).map((line) => (
+        {visible.slice(0, limit).map((line, i) => (
           <button
             type="button"
             key={line.id}
             className="dev-line"
             data-level={line.level}
-            aria-pressed={selected.includes(line.id)}
+            aria-pressed={picked.has(line.id)}
+            data-log-id={line.id}
+            onKeyDown={(e) => {
+              if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (e.key === ' ') {
+                e.preventDefault()
+                if (!e.repeat) select(line.id, e.shiftKey, !e.shiftKey)
+                return
+              }
+              const to = rowDestination(e.key, i, visible.length)
+              if (to === undefined) return
+              e.preventDefault()
+              if (e.shiftKey) {
+                last.current ??= line.id
+                select(visible[to].id, true, false)
+              } else last.current = visible[to].id
+              if (to >= limit) expand(to + 1)
+              const source = e.currentTarget
+              const id = visible[to].id
+              requestAnimationFrame(() => {
+                if (document.activeElement === source)
+                  source.parentElement?.querySelector<HTMLElement>('[data-log-id="' + id + '"]')?.focus()
+              })
+            }}
             onClick={(e) => select(line.id, e.shiftKey, e.ctrlKey || e.metaKey)}
           >
             <time>{time(line.at)}</time>

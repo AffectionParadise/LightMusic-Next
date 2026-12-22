@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { shell } from 'electron'
 import type { Job } from '../../src/shared/model'
 import type { Decision } from '../../src/shared/decision'
+import { commandSchema } from '../../src/main/commands'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
 import { answerDecision, ask, connectDecisions, disconnectDecisions } from '../../src/main/decision'
@@ -73,6 +74,35 @@ it('keeps files on cancellation and on the default records-only path', async () 
   expect(lib.published.a).toBeUndefined()
   expect(trash).not.toHaveBeenCalled()
   expect(existsSync(path)).toBe(true)
+})
+
+it('requires explicit job IDs and removal when using record-only commands', () => {
+  const base = { type: 'manageJobs', action: 'remove', recordsOnly: true }
+  expect(commandSchema.safeParse(base).success).toBe(false)
+  expect(commandSchema.safeParse({ ...base, jobIds: [] }).success).toBe(false)
+  expect(commandSchema.safeParse({ ...base, jobIds: ['a'], action: 'cancel' }).success).toBe(false)
+  expect(commandSchema.safeParse({ ...base, jobIds: ['a'] }).success).toBe(true)
+})
+
+it('limits keyboard removal to records, keeps companion files and still allows undo', async () => {
+  const { job, path } = download('keyboard')
+  const lyric = join(dir, 'keyboard.lrc')
+  writeFileSync(lyric, 'lyrics')
+  const cancelled = decide('cancel')
+  await downloads.remove([job], true)
+  expect(cancelled()?.files).toBeUndefined()
+  expect(cancelled()?.lyrics ?? []).toEqual([])
+  expect(lib.s.jobs).toEqual([job])
+  decide('confirm')
+  await downloads.remove([job], true)
+  expect(lib.s.jobs).toEqual([])
+  expect(lib.s.downloadsUndo).toBe(1)
+  expect(trash).not.toHaveBeenCalled()
+  expect(existsSync(path)).toBe(true)
+  expect(existsSync(lyric)).toBe(true)
+  downloads.restore()
+  expect(lib.s.jobs).toEqual([job])
+  expect(lib.published.keyboard).toBe(path)
 })
 
 it('keeps current, shared, unlinked, mismatched and invalid files out of the trash option', async () => {

@@ -1,6 +1,7 @@
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { timerLabel } from '../../../../core/sleepClock'
 import { isRowContent } from '../../ui/rowActions'
+import { listDelete, listPrimary } from '../../ui/listKeys'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
 import {
@@ -534,8 +535,9 @@ export function QueueBoard({
     root.current?.querySelector<HTMLButtonElement>('.qb-manage')?.focus({ preventScroll: true })
   }
   function keyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.nativeEvent.isComposing || e.keyCode === 229 || menu) return
-    const mod = e.ctrlKey || e.metaKey,
+    if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229 || menu ||
+        !e.currentTarget.contains(e.target as Node)) return
+    const mod = listPrimary(e.nativeEvent),
       k = e.key.toLowerCase()
     if (k === 'escape') {
       if (naming) closeNaming()
@@ -549,13 +551,17 @@ export function QueueBoard({
       else return
     } else if (mod && k === 'f') focusSearch()
     else if (e.target instanceof HTMLInputElement) return
-    else if (mod && (k === 'z' || k === 'y')) edit(k === 'y' || e.shiftKey ? 'redo' : 'undo')
+    else if ((mod && (k === 'z' || k === 'y')) ||
+        (k === 'z' && e.shiftKey && !e.altKey && e.ctrlKey !== e.metaKey))
+      edit(k === 'y' || e.shiftKey ? 'redo' : 'undo')
     else if (e.target !== list.current) return
     else if (mod && k === 'a') select(keys)
-    else if (mod && k === 'i') invert()
-    else if (k === 'enter' && index >= 0) send({ type: 'select', id: cursor })
-    else if (k === ' ' && index >= 0) pick(cursor, e.shiftKey, true)
-    else if (k === 'delete') run('remove')
+    else if (mod && k === 'i' && !e.repeat) invert()
+    else if (e.ctrlKey || e.metaKey || (e.altKey && k !== 'arrowup' && k !== 'arrowdown')) return
+    else if (k === 'enter' && index >= 0 && !e.repeat) send({ type: 'select', id: cursor })
+    else if (k === ' ' && index >= 0) {
+      if (!e.repeat) pick(cursor, e.shiftKey, !e.shiftKey)
+    } else if (listDelete(e.nativeEvent)) run('remove')
     else if ((k === 'contextmenu' || (k === 'f10' && e.shiftKey)) && index >= 0) {
       const rect =
         list.current?.querySelector('[data-index="' + index + '"]')?.getBoundingClientRect() ??
@@ -577,7 +583,10 @@ export function QueueBoard({
               ? keys.length - 1
               : Math.min(keys.length - 1, Math.max(0, index + d))
         if (keys[i]) {
-          if (e.shiftKey) pick(keys[i], true)
+          if (e.shiftKey) {
+            if (!anchor.current) anchor.current = cursor
+            pick(keys[i], true)
+          }
           else {
             anchor.current = keys[i]
             point(keys[i])

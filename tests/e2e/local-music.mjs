@@ -143,9 +143,10 @@ try {
     const items = menu.getByRole('menuitem')
     assert.deepEqual(
       await items.evaluateAll((nodes) => nodes.map((el) => el.querySelector('[data-icon]')?.dataset.icon)),
-      ['saveOrder', 'reverse', 'deduplicate', 'reloadTags', 'missingFile', 'playlistEmpty']
+      ['download', 'saveOrder', 'reverse', 'deduplicate', 'reloadTags', 'missingFile', 'playlistEmpty']
     )
     assert.deepEqual(await items.evaluateAll((nodes) => nodes.map((el) => el.disabled)), [
+      true, // The fixture contains only local files, so Download all is disabled.
       true,
       filtered,
       filtered,
@@ -163,9 +164,9 @@ try {
     )
     if (!filtered) await shot(en ? 'actions-en' : 'actions')
     await w.keyboard.press('Home')
-    assert.ok(await items.nth(filtered ? 3 : 1).evaluate((el) => el === document.activeElement))
+    assert.ok(await items.nth(filtered ? 4 : 2).evaluate((el) => el === document.activeElement))
     await w.keyboard.press('End')
-    assert.ok(await items.nth(filtered ? 3 : 5).evaluate((el) => el === document.activeElement))
+    assert.ok(await items.nth(filtered ? 4 : 6).evaluate((el) => el === document.activeElement))
     await w.keyboard.press('Escape')
     await menu.waitFor({ state: 'detached' })
     assert.ok(await trigger.evaluate((el) => el === document.activeElement))
@@ -378,6 +379,17 @@ try {
   await w.locator('.music-file').first().waitFor()
   assert.equal(await w.locator('.music-file').count(), 2)
   const copyBox = w.getByLabel('copy.wav', { exact: true })
+  await checkListBox(copyBox, 'empty')
+  const comparison = w.locator('.music-file input[data-multi]')
+  await comparison.first().press('Control+a')
+  assert.equal(await w.locator('.music-file input:checked').count(), 2)
+  await comparison.first().press('Control+i')
+  assert.equal(await w.locator('.music-file input:checked').count(), 0)
+  await comparison.first().press('Shift+End')
+  assert.equal(await w.locator('.music-file input:checked').count(), 2)
+  await w.keyboard.press('Delete')
+  assert.equal(await w.locator('dialog.decision').count(), 0)
+  await w.keyboard.press('Escape')
   await checkListBox(copyBox, 'empty')
   await copyBox.check()
   await checkListBox(copyBox, 'checked')

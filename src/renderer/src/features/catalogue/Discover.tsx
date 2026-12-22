@@ -9,6 +9,8 @@ import { SlidingMark } from '../../ui/SlidingMark'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { isRowContent } from '../../ui/rowActions'
+import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
+import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
 import { localizedCount } from '../../../../shared/playCount'
@@ -1007,30 +1009,35 @@ function Station({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        view.current?.closest('[hidden]') ||
-        document.querySelector('.popup-menu,.popup-layer:not([inert]) > .backdrop')
+        !view.current || view.current.closest('[hidden],[inert]') ||
+        blockedShortcut(e)
       )
         return
       if ((history.current.length || request) && !e.defaultPrevented && !e.isComposing && e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault()
         pop()
       }
-      if ((entityPage || (!saved && !request)) && e.ctrlKey && e.key.toLowerCase() === 'f') {
+      const primary = listPrimary(e)
+      if ((entityPage || (!saved && !request)) && primary && e.key.toLowerCase() === 'f') {
         toggleFilter(true)
         e.preventDefault()
         requestAnimationFrame(() => filterInput.current?.focus())
       }
-      if (e.target instanceof HTMLInputElement) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+      if (editingShortcut(e) || !ids.length) return
+      if (primary && e.key.toLowerCase() === 'i') {
         e.preventDefault()
-        const picked=new Set(selected)
-        selectRows(ids.map((_,i)=>i).filter(i=>!picked.has(i)))
+        if (e.repeat) return
+        const picked = new Set(selected)
+        selectRows(ids.map((_, i) => i).filter((i) => !picked.has(i)))
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      if (primary && e.key.toLowerCase() === 'a') {
         e.preventDefault()
         selectRows(ids.map((_, i) => i))
       }
-      if (e.key === 'Escape') selectRows([])
+      if (e.key === 'Escape' && selected.length) {
+        e.preventDefault()
+        selectRows([])
+      }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -2061,6 +2068,7 @@ function Station({
             <div
               key={t.id + i}
               data-result-id={t.id}
+              data-result-index={i}
               data-tip={t.chart && [
                 t.chart.period,
                 cn('排名 ', 'Rank ') + t.chart.rank,
@@ -2078,7 +2086,28 @@ function Station({
                 rowMenu(i, { x: e.clientX, y: e.clientY, origin: e.currentTarget })
               }}
               onKeyDown={(e) => {
-                if (e.target === e.currentTarget && e.key === 'Enter') play(i)
+                if (e.ctrlKey || e.metaKey || e.altKey || blockedShortcut(e.nativeEvent)) return
+                if (e.target === e.currentTarget) {
+                  if (e.key === 'Enter' && !e.repeat) play(i)
+                  const to = rowDestination(e.key, i, ids.length)
+                  if (to !== undefined || e.key === ' ') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    if (to === undefined && e.repeat) return
+                    if (!selected.length) anchor.current = i
+                    selectRows(pickRows(selected, to ?? i, anchor, e.shiftKey, to === undefined && !e.shiftKey))
+                    if (to !== undefined) {
+                      const row = e.currentTarget.parentElement?.querySelector<HTMLElement>('[data-result-index="' + to + '"]')
+                      row?.focus({ preventScroll: true })
+                      row?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                    }
+                  }
+                  if (listDelete(e.nativeEvent) && result?.kind === 'saved' && selected.length && batch.length) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    send({ type: 'like', ids: batch, value: false })
+                  }
+                }
                 if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
                   e.preventDefault()
                   const rect = e.currentTarget.getBoundingClientRect()
@@ -2096,24 +2125,10 @@ function Station({
               }}
               onClick={(e) => {
                 if (selectedTextIn(e)) return
-                const selectPoster = (e.ctrlKey || e.shiftKey) && (e.target as Element).closest('.video-poster')
+                const selectPoster = (e.ctrlKey || e.metaKey || e.shiftKey) && (e.target as Element).closest('.video-poster')
                 if (!selectPoster && !isRowContent(e)) return
-                if (e.shiftKey)
-                  selectRows(
-                    ids
-                      .map((_, j) => j)
-                      .filter((j) => j >= Math.min(anchor.current, i) && j <= Math.max(anchor.current, i))
-                  )
-                else {
-                  anchor.current = i
-                  selectRows(
-                    e.ctrlKey
-                      ? selected.includes(i)
-                        ? selected.filter((j) => j !== i)
-                        : [...selected, i]
-                      : [i]
-                  )
-                }
+                e.currentTarget.focus({ preventScroll: true })
+                selectRows(pickRows(selected, i, anchor, e.shiftKey, e.ctrlKey || e.metaKey))
               }}
               onDoubleClick={(e) => {
                 if (isRowContent(e)) play(i, true)
@@ -2152,7 +2167,7 @@ function Station({
                     t.title
                   }
                   onClick={(e) => {
-                    if (!e.ctrlKey && !e.shiftKey && e.detail < 2) play(i)
+                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.detail < 2) play(i)
                   }}
                 >
                   <img

@@ -10,7 +10,12 @@ export function selectRows(
   const i = keys.indexOf(target),
     from = keys.indexOf(anchor)
   if (i < 0) return selected
-  if (shift && from >= 0) return keys.slice(Math.min(i, from), Math.max(i, from) + 1)
+  if (shift && from >= 0) {
+    const range = keys.slice(Math.min(i, from), Math.max(i, from) + 1)
+    if (!toggle) return range
+    const combined = new Set([...selected, ...range])
+    return keys.filter((k) => combined.has(k))
+  }
   if (!toggle) return [target]
   const set = new Set(selected)
   if (set.has(target)) set.delete(target)

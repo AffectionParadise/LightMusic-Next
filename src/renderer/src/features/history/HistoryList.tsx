@@ -29,6 +29,7 @@ import { completion, statusOf, type HistoryEvent as Row } from '../../../../shar
 import { HistorySelection } from '../../../../core/historySelection'
 import { ListCheckbox } from '../../ui/ListCheckbox'
 import { isRowContent } from '../../ui/rowActions'
+import { blockedShortcut } from '../../../../shared/keys'
 import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
 import { clock, amount, timestamp, Art } from './HistoryDetail'
@@ -343,7 +344,8 @@ export function HistoryList({
     const from = shift && last.current !== undefined ? rows.findIndex((e) => key(e) === last.current) : -1
     if (from >= 0) {
       const i = rows.indexOf(row)
-      pick(picked.with(rows.slice(Math.min(i, from), Math.max(i, from) + 1).map(key), true))
+      const range = rows.slice(Math.min(i, from), Math.max(i, from) + 1).map(key)
+      pick(add ? picked.with(range, true) : HistorySelection.of(range))
     } else {
       const id = key(row)
       pick(add ? picked.with([id], !picked.has(id)) : HistorySelection.of([id]))
@@ -351,9 +353,11 @@ export function HistoryList({
     }
   }
   function navigate(e: KeyboardEvent<HTMLDivElement>, row: Row, i: number) {
-    if (e.target !== e.currentTarget) return
-    if (e.key === 'Enter') play(row)
-    else if (e.key === ' ') select(row, e.shiftKey, true)
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey || blockedShortcut(e.nativeEvent)) return
+    if (e.key === 'Enter' && !e.repeat) play(row)
+    else if (e.key === ' ') {
+      if (!e.repeat) select(row, e.shiftKey, !e.shiftKey)
+    }
     else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
       menu({ anchor: e.currentTarget, row })
     else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
@@ -361,7 +365,10 @@ export function HistoryList({
       let target = e.key === 'Home' ? 0 : e.key === 'End' ? lines.length - 1 : i + dir
       while (lines[target]?.day !== undefined) target += dir
       if (lines[target]) {
-        if (e.shiftKey) select(lines[target].rows[0], true, true)
+        if (e.shiftKey) {
+          if (!picked.size || last.current === undefined) last.current = key(row)
+          select(lines[target].rows[0], true, false)
+        } else last.current = key(lines[target].rows[0])
         scrollTo(target)
         focusWhenMounted('[data-line="' + target + '"]')
       }

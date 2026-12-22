@@ -133,12 +133,16 @@
 
 | 焦点位置 | 操作 |
 | --- | --- |
-| 曲库列表 | `Ctrl+F` 查找，`Ctrl+A` 全选，`Shift+F10` 打开菜单 |
-| 队列 | `Delete` 移出选中项。操作范围仅限队列 |
+| 歌曲、队列、历史和下载列表 | `Ctrl+F` 查找，`Ctrl+A` 全选当前结果，再按保持全选。`Ctrl+I` 反选，`Esc` 先清除行选择。`Shift+F10` 或菜单键打开行菜单 |
+| 行选择 | `Ctrl` 或 `⌘` 点选可逐项增减，`Shift` 点选可连续选择，`Ctrl+Shift` 点选追加一个范围。行上按空格切换选中，向上、向下、`Home`、`End` 移动，按住 `Shift` 连选 |
+| 本地歌曲、自建歌单、收藏歌曲和收藏 MV | 单独按 `Delete` 移出当前列表或取消收藏。只作用于已选行，保留磁盘文件。搜索结果和在线专辑等只读列表不提供移除 |
+| 队列 | `Delete` 移出选中项并保留当前曲目。`Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做 |
+| 播放历史 | `Delete` 根据视图移除所选播放明细、隐藏歌曲或移出继续播放，`Ctrl+Z` 撤销 |
 | 封面选歌 | 方向键移动，`Enter` 播放 |
 | 普通歌词 | `Page Up`、`Page Down` 浏览，`Home` 恢复跟随 |
 | 进度拖动 | `Esc` 取消，松开提交 |
-| 下载管理 | `Shift` 连选，`Ctrl+A` 选择筛选结果，`Esc` 清除搜索或选择 |
+| 下载管理 | `Delete` 仅确认移除可清理的已选记录，保留媒体和歌词。下载中、等待中、暂停及忙碌任务会跳过。输入框中的编辑按键仅操作文字 |
+| 相同文件、相似歌曲与运行日志 | 仅在当前比较组或筛选结果内选择。支持 `Ctrl+A`、`Ctrl+I`、`Shift` 连选和方向键。`Delete` 不会忽略文件或清空日志 |
 | 菜单 | 用 `↑`、`↓` 移动，`→` 进入子菜单，`←` 返回，`Esc` 退出当前层 |
 
 默认值依据[偏好模型](../../src/shared/model.ts)、[快捷键定义](../../src/shared/keys.ts)、[配置校验](../../src/main/preferences/preferences.ts)、[设置页面](../../src/renderer/src/features/settings/Options.tsx)和[音源页](../../src/renderer/src/features/settings/SourceSettings.tsx)。每个选项的完整中英说明见[设置帮助](../../src/renderer/src/features/settings/settingHelp.ts)。

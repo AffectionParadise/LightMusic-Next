@@ -90,6 +90,7 @@
     "check:radios": "node tests/live/radio-live.mjs",
     "test:artist-ui": "npm run build && node tests/e2e/artist-ui.mjs",
     "check:artists": "node tests/live/artist-live.mjs",
+    "test:list-shortcuts": "npm run build && node tests/e2e/list-shortcuts.mjs",
     "test:album-ui": "npm run build && node tests/e2e/album-ui.mjs",
     "check:playlists": "node tests/live/playlist-live.mjs",
     "test:source-retry": "npm run build && node tests/e2e/source-retry.mjs",

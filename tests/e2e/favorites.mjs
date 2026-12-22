@@ -1047,6 +1047,17 @@ try {
     await button('撤销', w.locator('.favorite-toast')).click()
     await waitIds(['v'])
     console.log('PASS F02 only MV, all empty and undo')
+    await category('MV')
+    const video = w.locator('.video-card[data-result-id="v"]')
+    await video.press('Space')
+    await w.locator('.video-card.selected').waitFor()
+    await video.press('Shift+Delete')
+    assert.deepEqual(await ids(), ['v'])
+    await video.press('Delete')
+    await w.getByText('把想再听的音乐留在这里', { exact: true }).waitFor()
+    await button('撤销', w.locator('.favorite-toast')).click()
+    await waitIds(['v'])
+    console.log('PASS MV keyboard selection, remove favorite and undo')
   }
   assert.deepEqual(errors, [])
 } catch (err) {

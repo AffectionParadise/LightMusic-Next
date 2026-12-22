@@ -5,6 +5,7 @@ it('selects a range in queue order and toggles individual occurrences', () => {
   expect(selectRows(keys, 'a-copy', 'a', ['a'], false, true)).toEqual(['a', 'a-copy'])
   expect(selectRows(keys, 'b', 'a-copy', ['a-copy'], true, false)).toEqual(['b', 'c', 'a-copy'])
   expect(selectRows(keys, 'b', 'a', ['b'], false, true)).toEqual([])
+  expect(selectRows(keys, 'b', 'a-copy', ['d', 'c'], true, true)).toEqual(['b', 'c', 'a-copy', 'd'])
 })
 it('moves whole selections without changing their order or dropping duplicate tracks', () => {
   expect(moveRows(keys, ['b', 'a'], 'a-copy')).toEqual(['c', 'a-copy', 'a', 'b', 'd'])

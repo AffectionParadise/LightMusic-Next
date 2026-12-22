@@ -17,6 +17,7 @@ import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { isRowContent } from '../../ui/rowActions'
+import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
 import type { ReportBookmark } from '../annual/AnnualReport'
@@ -700,7 +701,7 @@ export function Library({
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return
-      const primary = (e.ctrlKey !== e.metaKey) && !e.altKey && !e.shiftKey
+      const primary = listPrimary(e)
       const focusSearch = primary && e.key.toLowerCase() === 'f'
       // Scrolling can collapse the heading while its own query still has focus.
       const inQuery = focusSearch && online && e.target === input.current
@@ -714,11 +715,14 @@ export function Library({
         document.querySelector('.library-wrap[hidden]')
       )
         return
-      if (focusSearch) {
+      if (focusSearch && !showingDetail && input.current) {
         e.preventDefault()
         if (online) condense(false)
-        input.current?.focus()
+        input.current.focus()
+        input.current.select()
+        return
       }
+      if (download || catalogSearch || music.browsing) return
       if(fav.on&&e.key==='Escape'&&!menu&&!chosen.length&&!document.querySelector('.favorites-page .entity-detail')){
         if(fav.term||fav.mode!=='normal'){e.preventDefault();fav.search('');input.current?.focus()}
         return
@@ -739,8 +743,7 @@ export function Library({
       if (e.target instanceof HTMLInputElement) return
       if (primary && e.key.toLowerCase() === 'i') {
         e.preventDefault()
-        const selected=new Set(chosen)
-        choose(tracks.map((_,i)=>i).filter(i=>!selected.has(i)))
+        if (!e.repeat) choose(tracks.map((_, i) => i).filter((i) => !picked.has(i)))
       }
       if (primary && e.key.toLowerCase() === 'a') {
         e.preventDefault()
@@ -749,7 +752,7 @@ export function Library({
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message,fav.mode,fav.term])
+  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing])
   const searchDefaults = useRef([p.defaultSource, p.rememberSources])
   useEffect(() => {
     if (searchDefaults.current[0] === p.defaultSource && searchDefaults.current[1] === p.rememberSources) return
@@ -1521,7 +1524,7 @@ export function Library({
                 back={() => fav.select('song')}
               />
             ) : download ? (
-              <DownloadList open={open} s={s} en={en} send={send} />
+              <DownloadList open={open} s={s} en={en} send={send} searchInput={input} />
             ) : (
               <>
                 {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps} covers={covers}/>}<MusicChips {...musicProps}/></>}
@@ -1765,36 +1768,31 @@ export function Library({
                                 editList('move', positions, i)
                               }}
                               onKeyDown={(e) => {
-                                if (e.target !== e.currentTarget || e.nativeEvent.isComposing || e.keyCode === 229) return
-                                if (e.ctrlKey || e.metaKey || e.altKey) return
-                                if (e.key === 'Enter') play(i)
-                                if (
-                                  e.key === 'ArrowDown' ||
-                                  e.key === 'ArrowUp' ||
-                                  e.key === 'Home' ||
-                                  e.key === 'End'
-                                ) {
+                                if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey || blockedShortcut(e.nativeEvent)) return
+                                if (e.key === 'Enter' && !e.repeat) play(i)
+                                if (listDelete(e.nativeEvent) && list && !online && selected.length && !menu) {
                                   e.preventDefault()
                                   e.stopPropagation()
-                                  const pending = pendingRow.current
-                                  const index = pending?.from === e.currentTarget ? pending.index : i
-                                  const to =
-                                    e.key === 'Home'
-                                      ? 0
-                                      : e.key === 'End'
-                                        ? tracks.length - 1
-                                        : Math.min(
-                                            tracks.length - 1,
-                                            Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1))
-                                          )
-                                  if (!e.shiftKey) anchor.current = to
-                                  const from = Math.min(anchor.current, to)
-                                  choose(
-                                    Array.from(
-                                      { length: Math.abs(anchor.current - to) + 1 },
-                                      (_, n) => n + from
-                                    )
-                                  )
+                                  action('remove')
+                                  return
+                                }
+                                if (e.key === ' ') {
+                                  e.preventDefault()
+                                  e.stopPropagation()
+                                  if (!e.repeat) {
+                                    if (!chosen.length) anchor.current = i
+                                    choose(pickRows(chosen, i, anchor, e.shiftKey, !e.shiftKey))
+                                  }
+                                  return
+                                }
+                                const pending = pendingRow.current
+                                const index = pending?.from === e.currentTarget ? pending.index : i
+                                const to = rowDestination(e.key, index, tracks.length)
+                                if (to !== undefined) {
+                                  e.preventDefault()
+                                  e.stopPropagation()
+                                  if (!chosen.length) anchor.current = index
+                                  choose(pickRows(chosen, to, anchor, e.shiftKey, false))
                                   pendingRow.current = { from: e.currentTarget, index: to, key: keys[to] }
                                   v.scrollToIndex(to, { align: 'auto' })
                                   focusPendingRow()
@@ -1810,26 +1808,8 @@ export function Library({
                               }}
                               onClick={(e) => {
                                 if (!isRowContent(e) || selectedTextIn(e)) return
-                                if (e.shiftKey)
-                                  choose(
-                                    tracks
-                                      .map((_, j) => j)
-                                      .filter(
-                                        (j) =>
-                                          j >= Math.min(anchor.current, i) &&
-                                          j <= Math.max(anchor.current, i)
-                                      )
-                                  )
-                                else {
-                                  anchor.current = i
-                                  choose(
-                                    e.ctrlKey
-                                      ? chosen.includes(i)
-                                        ? chosen.filter((j) => j !== i)
-                                        : [...chosen, i]
-                                      : [i]
-                                  )
-                                }
+                                e.currentTarget.focus({ preventScroll: true })
+                                choose(pickRows(chosen, i, anchor, e.shiftKey, e.ctrlKey || e.metaKey))
                               }}
                               onContextMenu={(e) => {
                                 e.preventDefault()

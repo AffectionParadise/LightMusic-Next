@@ -1,0 +1,249 @@
+// Offline fixtures exercise native keyboard events, list scopes and file preservation.
+import { _electron as electron } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+import { guideWave } from '../helpers/guide-wave.mjs'
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-list-keys-'))
+const ids = Array.from({ length: 8 }, (_, i) => 'song-' + i)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+let app
+try {
+  const audio = guideWave(2)
+  for (const id of ids) writeFileSync(join(profile.path, id + '.wav'), audio)
+  writeFileSync(
+    join(profile.path, 'library.json'),
+    JSON.stringify({
+      version: 1,
+      lists: [
+        { id: 'local', title: '本地音乐', kind: 'local', ids },
+        { id: 'liked', title: '我的收藏', kind: 'collection', ids },
+        { id: 'test-list', title: '快捷键歌单', kind: 'playlist', ids }
+      ],
+      data: Object.fromEntries(
+        ids.map((id, i) => [
+          id,
+          {
+            id,
+            title: '山谷 Echo ' + i,
+            artist: 'River',
+            album: 'Rain ' + i,
+            path: join(profile.path, id + '.wav'),
+            duration: 180
+          }
+        ])
+      ),
+      history: ids,
+      queue: ids.map((id) => ({ id, key: id })),
+      current: ids[0],
+      jobs: ids.map((id, i) => ({
+        id: String(i + 1).padStart(64, '0'),
+        title: id,
+        kind: 'music',
+        state: '中断',
+        bytes: 0,
+        total: 0
+      })),
+      prefs: {
+        language: 'zh',
+        theme: 'default',
+        followOS: false,
+        reduce: false,
+        autoResume: false,
+        autoCheckUpdates: false,
+        onlineLyrics: false,
+        hotSearch: false,
+        suggest: false
+      }
+    })
+  )
+  app = await electron.launch({
+    env,
+    args: [resolve('.'), '--mute-audio', '--disable-audio-output']
+  })
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(5500)
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await w.waitForSelector('main:not(.reduce)')
+  const win = await app.browserWindow(w)
+  await win.evaluate((win) => win.setContentSize(1100, 800))
+  await app.evaluate(({ ipcMain }) => {
+    globalThis.fetch = async (input) => {
+      if (!new URL(input.url || input).pathname.endsWith('/album/123')) return new Response('', { status: 503 })
+      const album = { id: 123, name: '风景', artist: { name: 'River', id: 99 }, size: 8 }
+      return Response.json({
+        code: 200,
+        album,
+        songs: Array.from({ length: 8 }, (_, i) => ({
+          id: i + 1, name: 'Song ' + i, ar: [album.artist], al: album, dt: 180000
+        }))
+      })
+    }
+    ipcMain.removeHandler('lookup')
+    ipcMain.handle('lookup', (_, id, { source }) => ({
+      items: [],
+      responded: 1,
+      ended: [source],
+      more: false,
+      failed: [],
+      issues: {},
+      songs: Array.from({ length: 8 }, (_, i) => ({
+        source: 'NC',
+        id: 'NC' + i,
+        title: 'Echo ' + i,
+        artist: 'River',
+        duration: 180 + i,
+        format: 'NC'
+      }))
+    }))
+  })
+  const go = (name) => w.locator('aside').getByRole('button', { name, exact: true }).first().click()
+  const frame = () =>
+    w.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    )
+  const state = () => w.evaluate(() => window.light.initial())
+  const key = async (shortcut) => {
+    await w.keyboard.press(shortcut)
+    await frame()
+  }
+  const cases = [
+    ['本地音乐', '.local-music .item[data-row]', '.selected', 'local'],
+    ['快捷键歌单', '.item[data-row]', '.selected', 'test-list'],
+    ['我的收藏', '.item[data-row]', '.selected', 'liked'],
+    ['播放队列', '.queue-full .queue-entry', '[aria-selected=true]', 'queue'],
+    ['播放历史', '.hist-row', '[data-picked=true]', 'history'],
+    ['下载管理', '.jobs .job', '[data-selected=true]', 'jobs'],
+    ['搜索', '.search-page .track.item', '.selected', 'search'],
+    ['专辑', '.resource-song', '.selected', 'album']
+  ]
+  for (const [name, selector, picked, id] of cases) {
+    if (id === 'search') {
+      await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
+      const query = w.locator('.search-page .lookup-field input')
+      await query.fill('echo')
+      await query.press('Enter')
+    } else if (id === 'album') {
+      await w.getByLabel('搜索类型', { exact: true }).selectOption('albumId')
+      const query = w.getByLabel('输入专辑 ID', { exact: true })
+      await query.fill('https://music.163.com/#/album?id=123')
+      await query.press('Enter')
+    } else await go(name)
+    const rows = w.locator(selector)
+    await rows.nth(5).waitFor()
+    await w.waitForTimeout(260)
+    const total = await rows.count()
+    assert.ok(total >= 7, name + ' fixture')
+    const count = async (n, label) =>
+      assert.equal(await w.locator(selector + picked).count(), n, name + ' ' + label)
+    const click = async (i, ...modifiers) => {
+      await rows.nth(i).click({ modifiers, position: { x: 5, y: 9 } })
+      await frame()
+    }
+    await click(1)
+    await key('Control+f')
+    await w.locator('input:focus').waitFor()
+    await key('Control+a')
+    await count(1, 'input selection is local')
+    if (!(await w.locator('input:focus').inputValue())) {
+      await key('Delete')
+      await count(1, 'input delete is local')
+      assert.equal(await w.locator('dialog.decision').count(), 0)
+    }
+    await click(1)
+    await click(3, 'Control')
+    await count(2, 'Ctrl+click')
+    await click(4, 'Shift')
+    await count(2, 'Shift+click')
+    await click(0, 'Control', 'Shift')
+    await count(5, 'Ctrl+Shift+click')
+    await key('Control+a')
+    await key('Control+a')
+    await count(total, 'repeat select all')
+    await key('Control+i')
+    await count(0, 'invert')
+    await click(2)
+    await key('Escape')
+    await count(0, 'clear')
+    await key('Space')
+    await count(1, 'space')
+    await key('Shift+ArrowDown')
+    await count(2, 'extend')
+    await key('Shift+ArrowUp')
+    await count(1, 'contract')
+    await key('End')
+    await key('Shift+Home')
+    await count(total, 'range to first')
+    await key('Escape')
+    await click(1)
+    await key('Shift+F10')
+    await w.locator('.popup-menu').first().waitFor()
+    await key('Control+a')
+    await key('Delete')
+    await key('Escape')
+    await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
+    await count(1, 'menu isolation')
+    assert.equal(
+      await rows.evaluateAll((items) => items.some((row) => window.getSelection()?.containsNode(row, true))),
+      false,
+      name + ' menu selected underlying rows'
+    )
+    await click(2)
+    const snapshot = async () => {
+      const s = await state()
+      if (id === 'queue') return s.queue.map((q) => q.key)
+      if (id === 'jobs') return s.jobs.map((j) => j.id)
+      if (id === 'history') return s.history
+      return s.lists.find((list) => list.id === (id === 'album' || id === 'search' ? 'liked' : id)).ids
+    }
+    const before = await snapshot()
+    const selectedKey = id === 'queue' ? await rows.nth(2).getAttribute('data-key') : undefined
+    await w.evaluate(() => {
+      for (const flags of [{ repeat: true }, { isComposing: true }]) {
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true, ...flags })
+        )
+      }
+    })
+    for (const combo of ['Control+Delete', 'Shift+Delete', 'Alt+Delete']) await key(combo)
+    assert.deepEqual(await snapshot(), before, name + ' modified Delete')
+    assert.equal(await w.locator('dialog.decision').count(), 0)
+    await key('Delete')
+    if (id === 'jobs') {
+      const dialog = w.locator('dialog.decision')
+      await dialog.waitFor()
+      assert.equal(await dialog.locator('[data-answer^=trash]').count(), 0)
+      await dialog.locator('[data-answer=cancel]').click()
+      await dialog.waitFor({ state: 'hidden' })
+      assert.deepEqual(await snapshot(), before)
+      await rows.nth(2).press('Delete')
+      await dialog.locator('[data-answer=confirm]').click()
+      await dialog.waitFor({ state: 'hidden' })
+    }
+    const readonly = id === 'album' || id === 'search'
+    let after = await snapshot()
+    const deadline = Date.now() + 4000
+    while (!readonly && before.length === after.length && Date.now() < deadline) {
+      await frame()
+      after = await snapshot()
+    }
+    assert.equal(after.length, before.length - Number(!readonly), name + ' remove')
+    if (readonly) assert.deepEqual(after, before)
+    if (id === 'queue') {
+      assert.ok(after.includes(ids[0]))
+      assert.deepEqual(after, before.filter((k) => k !== selectedKey))
+    }
+    if (id === 'test-list') assert.ok((await state()).lists.find((l) => l.id === 'liked').ids.length === 8)
+    for (const track of ids) assert.deepEqual(readFileSync(join(profile.path, track + '.wav')), audio)
+    console.log('PASS', name, 'selection, focus, menu, removal scope and unchanged audio')
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await app?.close()
+  profile.remove()
+}

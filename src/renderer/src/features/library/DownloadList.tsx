@@ -1,5 +1,8 @@
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { isRowContent } from '../../ui/rowActions'
+import { selectedTextIn } from '../../ui/textSelection'
+import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
+import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { viewId } from '../../../../core/browseMemory'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -27,7 +30,7 @@ import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { FieldClear } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { ListFilter as ActionListFilter } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDownToLine,
@@ -341,6 +344,7 @@ function DownloadRow({
   j,
   checked,
   toggle,
+  pick,
   menuOpen,
   openMenu,
   expanded,
@@ -354,6 +358,7 @@ function DownloadRow({
   j: Job
   checked: boolean
   toggle: (on: boolean, shift: boolean) => void
+  pick: (shift: boolean, additive: boolean) => void
   disabled: boolean
 }) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
@@ -430,7 +435,15 @@ function DownloadRow({
       data-state={group(j)}
       data-selected={checked}
       data-menu={menuOpen}
-      tabIndex={-1}
+      tabIndex={0}
+      onMouseDown={(e) => {
+        if (e.shiftKey && e.button === 0 && isRowContent(e)) e.preventDefault()
+      }}
+      onClick={(e) => {
+        if (!isRowContent(e) || selectedTextIn(e) || (e.target as Element).closest('.dl-grip')) return
+        e.currentTarget.focus({ preventScroll: true })
+        pick(e.shiftKey, e.ctrlKey || e.metaKey)
+      }}
       onContextMenu={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -438,6 +451,16 @@ function DownloadRow({
         openMenu({ x: e.clientX, y: e.clientY, origin: e.currentTarget })
       }}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || blockedShortcut(e.nativeEvent)) return
+        if (e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (e.repeat) return
+          if (e.key === ' ') pick(e.shiftKey, !e.shiftKey)
+          else if (playable) play()
+          else expand(true)
+          return
+        }
         if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
         e.preventDefault()
         e.stopPropagation()
@@ -641,7 +664,7 @@ function DownloadRow({
   )
 }
 
-export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>) {
+export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Shared, 'open'> & { searchInput: RefObject<HTMLInputElement | null> }) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const groupMenu = useItemMenu()
   const [menu, showMenu] = useState<JobAnchor | null>(null)
@@ -769,6 +792,22 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
   // Offset the visible range once. Its rows stay in flow while a detail card changes height.
   useBrowsePosition(scroll, visible.length ? 'downloads.' + scope + '.' + viewId(query) : '',
     listRows(visible.length, (i) => visible[i].id, compact ? 56 : 76))
+  const pending = useRef<{ index: number; id: string; source: HTMLElement } | null>(null)
+  function focusRow() {
+    const target = pending.current
+    if (!target) return
+    const lost = !target.source.isConnected && document.activeElement === document.body
+    if (visible[target.index]?.id !== target.id || (!lost && document.activeElement !== target.source)) {
+      pending.current = null
+      return
+    }
+    const row = scroll.current?.querySelector<HTMLElement>('.dl-slot[data-index="' + target.index + '"] .job')
+    if (row) {
+      pending.current = null
+      row.focus({ preventScroll: true })
+    }
+  }
+  useLayoutEffect(focusRow)
   const virtualItems = rows.getVirtualItems()
   const lastItem = virtualItems.at(-1)
   const selected = jobs.filter((j) => selection.has(j.id))
@@ -807,6 +846,30 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
       if (!on) next.delete(jobs[i].id)
     }
     if (from < 0) anchor.current = jobs[index].id
+    select(next)
+  }
+  // A collapsed batch has a virtual slot for its heading but no actionable row.
+  const collapsed = (job: Job) => {
+    if (!job.batchId) return false
+    const key = scope === 'all' && !order ? group(job) + '/' + job.batchId : job.batchId
+    return folded.has(key) && (batches.get(key)?.length ?? 0) > 1
+  }
+  function pickRow(index: number, shift: boolean, additive: boolean) {
+    const job = visible[index]
+    const from = shift ? visible.findIndex((j) => j.id === anchor.current && !collapsed(j)) : -1
+    if (from < 0) {
+      if (additive) toggle(jobs.indexOf(job), !selection.has(job.id), false)
+      else {
+        anchor.current = job.id
+        select(new Set([job.id]))
+      }
+      return
+    }
+    const next = new Set(additive ? selected.map((j) => j.id) : [])
+    for (let i = Math.min(from, index); i <= Math.max(from, index); i++) {
+      if (!collapsed(visible[i])) next.add(visible[i].id)
+      if (next.size > limit) return
+    }
     select(next)
   }
   const actions = [
@@ -853,6 +916,8 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
       data-multi={multi || !!selected.length}
       data-compact={compact}
       onKeyDown={(e) => {
+        const target = e.target as HTMLElement
+        if (!e.currentTarget.contains(target) || blockedShortcut(e.nativeEvent)) return
         if (e.key === 'Escape' && pointer.current) {
           e.preventDefault()
           e.stopPropagation()
@@ -863,16 +928,50 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
           e.preventDefault()
           e.stopPropagation()
           clearSelection()
+          return
         }
-        if (
-          (e.ctrlKey || e.metaKey) &&
-          e.key.toLowerCase() === 'a' &&
-          !(e.target as Element).closest('input:not([type=checkbox]),textarea,[contenteditable=true]')
-        ) {
+        if (editingShortcut(e.nativeEvent) && !target.matches('input[data-multi]')) return
+        const key = e.key.toLowerCase()
+        if (listPrimary(e.nativeEvent) && ['a', 'i', 'f'].includes(key)) {
           e.preventDefault()
           e.stopPropagation()
-          chooseAll()
+          if (key === 'f') {
+            searchInput.current?.focus()
+            searchInput.current?.select()
+          } else if (key === 'a') {
+            if (!all) chooseAll()
+          } else if (!e.repeat && jobs.length - selected.length <= limit) {
+            select(new Set(jobs.filter((job) => !selection.has(job.id)).map((job) => job.id)))
+          }
+          return
         }
+        if (!target.matches('.job,.job input[data-multi]') || e.ctrlKey || e.altKey || e.metaKey) return
+        if (listDelete(e.nativeEvent)) {
+          const jobIds = selected.filter((job) => acceptsJob(job, 'remove')).map((job) => job.id)
+          if (jobIds.length) {
+            e.preventDefault()
+            e.stopPropagation()
+            send({ type: 'manageJobs', action: 'remove', jobIds, recordsOnly: true })
+          }
+          return
+        }
+        const index = pending.current?.source === target
+          ? pending.current.index
+          : Number(target.closest<HTMLElement>('.dl-slot')?.dataset.index)
+        let to = rowDestination(e.key, index, visible.length)
+        if (to === undefined) return
+        e.preventDefault()
+        e.stopPropagation()
+        const direction = e.key === 'ArrowUp' || e.key === 'End' ? -1 : 1
+        while (visible[to] && collapsed(visible[to])) to += direction
+        if (!visible[to]) return
+        if (e.shiftKey) {
+          if (!anchor.current || !selected.length) anchor.current = visible[index].id
+          pickRow(to, true, false)
+        } else anchor.current = visible[to].id
+        pending.current = { index: to, id: visible[to].id, source: target }
+        rows.scrollToIndex(to, { align: 'auto' })
+        focusRow()
       }}
     >
       <DownloadSummary
@@ -916,6 +1015,7 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
           <div className="filter dl-search">
             <Search />
             <input
+              ref={searchInput}
               aria-label={cn('搜索下载', 'Search downloads')}
               placeholder={cn('搜索下载', 'Search downloads')}
               value={query}
@@ -1180,6 +1280,7 @@ export function DownloadList({ open, s, en, send }: Props & Pick<Shared, 'open'>
                       checked={selection.has(j.id)}
                       disabled={!selection.has(j.id) && selected.length >= limit}
                       toggle={(next, shift) => toggle(jobs.indexOf(j), next, shift)}
+                      pick={(shift, additive) => pickRow(item.index, shift, additive)}
                     />
                   )}
                   <Reveal

@@ -1,5 +1,8 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { listPrimary, rowDestination } from '../../ui/listKeys'
+import { isRowContent } from '../../ui/rowActions'
+import { selectedTextIn } from '../../ui/textSelection'
 import { Layer } from '../../ui/Popups'
 import { moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
@@ -71,6 +74,7 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
   const [page, go] = useState(0)
   const [keys, choose] = useState<Field[]>(fields)
   const [checked, mark] = useState<string[]>([])
+  const anchor = useRef('')
   const [reload, update] = useState(0)
   const rows = m.source.rows
   const stats = useMemo(() => {
@@ -184,15 +188,55 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
     offline: tr('设备不可用', 'Device unavailable'),
     other: tr('无法访问', 'Unavailable')
   }
+  function selectFile(id: string, shift: boolean, add: boolean) {
+    const start = shift && selected.length ? group.indexOf(anchor.current) : -1
+    if (start >= 0) {
+      const end = group.indexOf(id)
+      const range = group.slice(Math.min(start, end), Math.max(start, end) + 1)
+      mark(add ? [...new Set([...selected, ...range])] : range)
+    } else {
+      anchor.current = id
+      mark(!add ? [id] : selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
+    }
+  }
   function file(t: Track, compare = false) {
     const links = refs.get(t.id) ?? []
     return (
-      <div className="music-file" key={t.id}>
+      <div
+        className="music-file"
+        key={t.id}
+        onClick={compare ? (e) => {
+          if (!isRowContent(e) || selectedTextIn(e)) return
+          e.currentTarget.querySelector('input')?.focus({ preventScroll: true })
+          selectFile(t.id, e.shiftKey, e.ctrlKey || e.metaKey)
+        } : undefined}
+        onKeyDown={compare ? (e) => {
+          if (!(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing || e.keyCode === 229) return
+          const key = e.key.toLowerCase()
+          if (listPrimary(e.nativeEvent) && (key === 'a' || key === 'i')) {
+            const picked = new Set(selected)
+            if (!e.repeat) mark(key === 'a' ? group : group.filter((id) => !picked.has(id)))
+          } else if (e.key === 'Escape' && selected.length) mark([])
+          else {
+            if (e.ctrlKey || e.metaKey || e.altKey) return
+            const to = rowDestination(e.key, group.indexOf(t.id), group.length)
+            if (to === undefined) return
+            if (e.shiftKey) {
+              if (!selected.length) anchor.current = t.id
+              const start = group.indexOf(anchor.current)
+              mark(group.slice(Math.min(start, to), Math.max(start, to) + 1))
+            } else anchor.current = group[to]
+            e.currentTarget.parentElement?.querySelectorAll<HTMLInputElement>('.music-file input[data-multi]')[to]?.focus()
+          }
+          e.preventDefault()
+          e.stopPropagation()
+        } : undefined}
+      >
         {compare && (
           <ListCheckbox
             title={t.filename || t.title}
             checked={selected.includes(t.id)}
-            toggle={(next) => mark(next ? [...checked, t.id] : checked.filter((id) => id !== t.id))}
+            toggle={(_, shift) => selectFile(t.id, shift, true)}
           />
         )}
         <div>

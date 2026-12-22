@@ -28,6 +28,7 @@ import { PageTabs } from '../../ui/PageTabs'
 import { Reveal } from '../../ui/Disclosure'
 import { batchExit } from '../../ui/modalMotion'
 import { blockedShortcut } from '../../../../shared/keys'
+import { listDelete, listPrimary } from '../../ui/listKeys'
 import { Layer } from '../../ui/Popups'
 import { useMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
@@ -298,7 +299,7 @@ export function HistoryPage(props: Props) {
         (e.repeat && (e.key === 'Escape' || e.key === 'Delete'))
       )
         return
-      const primary = (e.ctrlKey || e.metaKey) && !e.altKey
+      const primary = listPrimary(e)
       if (primary && e.key.toLowerCase() === 'f') {
         search.current.focus()
         search.current.select()
@@ -316,9 +317,14 @@ export function HistoryPage(props: Props) {
         (e.target as HTMLElement)?.closest('input:not([type=checkbox]),textarea,select,[contenteditable]')
       )
         return
-      else if (primary && e.key.toLowerCase() === 'a') checkAll()
-      else if (primary && e.key.toLowerCase() === 'z' && undo) send({ type: 'history', action: 'undo' })
-      else if (e.key === 'Delete' && selected.length) remove()
+      else if (primary && e.key.toLowerCase() === 'a') {
+        if (!busy && selected.length !== rows.length) checkAll()
+      } else if (primary && e.key.toLowerCase() === 'i') {
+        if (!busy && !e.repeat) invert()
+      } else if (primary && e.key.toLowerCase() === 'z' && undo) send({ type: 'history', action: 'undo' })
+      // A playback refresh can unmount the focused row while preserving the selection.
+      else if (listDelete(e) && selected.length &&
+        (e.target === document.body || (e.target as Element)?.closest('.hist-page'))) remove()
       else return
       e.preventDefault()
       e.stopPropagation()
