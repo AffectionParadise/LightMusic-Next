@@ -1,3 +1,4 @@
+import { islandSettings } from '../shared/island'
 import { canSaveArtwork } from '../shared/artwork'
 import {homeActions,remoteKeys} from '../shared/home'
 import { historyBatchLimit } from '../shared/playHistory'
@@ -100,6 +101,7 @@ export const queueEditSchema = z.object({
   name: z.string().trim().max(48).optional()
 }).strict()
 export const commandSchema = z.union([
+  z.object({type:z.literal('islandPosition'),action:z.enum(islandSettings)}).strict(),
   z.object({type:z.literal('musicSnapshot'),action:z.enum(['playlist','export']),name:z.string().trim().min(1).max(100),items:z.array(id.min(1)).min(1).max(200000)}).strict(),
   z.object({type:z.literal('musicChapters'),id}).strict(),
   z.object({type:z.literal('musicCare'), action:z.enum(['compare','cancel','ignored'])}).strict(),

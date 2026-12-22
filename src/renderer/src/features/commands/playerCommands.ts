@@ -330,6 +330,14 @@ export function playerCommands(
     'yyd',
     () => send({ type: 'island' })
   )
+  add(
+    'findIsland',
+    'findIsland',
+    '找回音乐岛',
+    'Move Music Island to this display',
+    '找回 移回 窗口不见了 音乐岛 zhyyd find missing island window',
+    () => send({ type: 'islandPosition', action: 'find' })
+  )
   add('queuePanel', 'queue', '打开播放队列', 'Open play queue', 'bfdl', () => open('queue'))
   add(
     'info',

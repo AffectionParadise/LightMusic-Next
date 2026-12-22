@@ -263,6 +263,32 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
     assert.deepEqual(issues, [])
   }
   await check('wide')
+  const panel = await app.browserWindow(card)
+  const originalBounds = await panel.evaluate((w) => w.getBounds())
+  const titleGrip = card.locator('.island-grip')
+  const zone = await titleGrip.boundingBox()
+  assert.ok(zone.width >= 64 && zone.height >= 28)
+  const priorTime = (await read()).time
+  for (const item of [
+    action(card, 'toggle'),
+    action(card, 'mute'),
+    card.getByRole('button', { name: '顺着微光一直向前' }),
+    action(card, 'source')
+  ]) {
+    if (!(await item.count())) continue
+    const rect = await item.boundingBox()
+    await card.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    await card.mouse.down()
+    await card.mouse.move(zone.x + 8, zone.y + 10, { steps: 3 })
+    await card.mouse.up()
+    assert.deepEqual(await panel.evaluate((w) => w.getBounds()), originalBounds)
+    assert.equal(await card.locator('[data-moving],dialog[open]').count(), 0)
+    const current = await read()
+    assert.equal(current.time, priorTime)
+    assert.equal(current.playing, false)
+    assert.equal(current.session, session)
+  }
+  console.log('PASS I04 controls retain their gestures')
   const dock = action(card, 'dock')
   if (await dock.isVisible()) {
     const bottom = () => strip.evaluate(() => window.screenY + innerHeight)
@@ -295,6 +321,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   assert.ok((await read()).time < 22)
   await card.mouse.up()
   await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 30) < 1)
+  assert.deepEqual(await panel.evaluate(w=>w.getBounds()),originalBounds)
   await action(card, 'like').click()
   await card.locator('[data-action="like"][aria-pressed=true]').waitFor()
   await send({ type: 'seek', session, time: 52 })
@@ -365,8 +392,22 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await card.getByRole('button', { name: 'Landscape card' }).click()
   await card.waitForFunction(() => innerWidth > innerHeight)
   await check('wide')
+  const start = await panel.evaluate((w) => w.getBounds())
+  const motion = (kind, detail) =>
+    card.evaluate((c) => window.light.act('position', c), { kind, id: 1253, ...detail })
+  await motion('start', { x: start.x + 180, y: start.y + 20, touch: false })
+  await motion('drag', { x: start.x + 235, y: start.y + 20, alt: true })
+  await card.locator('[data-moving]').waitFor()
   await action(strip, 'next').click()
-  await card.locator('.island-cover strong').filter({ hasText: /^秋日回声$/ }).waitFor()
+  await card
+    .locator('.island-cover strong')
+    .filter({ hasText: /^秋日回声$/ })
+    .waitFor()
+  await card.locator('[data-moving]').waitFor()
+  await motion('cancel', {})
+  await card.locator('main:not([data-moving])').waitFor()
+  assert.deepEqual(await panel.evaluate((w) => w.getBounds()), start)
+  console.log('PASS I05 track change during move and rollback')
   assert.notEqual((await read()).session, session)
   // Untimed local lyrics are readable. A line change must keep keyboard
   // focus on the reader and leave the transport clock alone.
@@ -384,8 +425,14 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await action(card, 'toggle').click()
   await w.waitForFunction(async () => !(await window.light.initial()).playing)
   assert.ok((await read()).time < 20)
+  await send({ type: 'islandPosition', action: 'lock' })
+  await strip.locator('main[data-locked]').waitFor()
   await action(card, 'next').click()
   await card.locator('.island-cover strong').filter({ hasText: '长标题测试' }).waitFor()
+  assert.deepEqual(await panel.evaluate((win) => win.getBounds()), start)
+  assert.equal((await read()).islandPosition.locked, true)
+  await send({ type: 'islandPosition', action: 'unlock' })
+  console.log('PASS I11 track navigation while locked')
   await card.getByText(/No synced lyrics/).waitFor()
   assert.equal(
     await card.locator('.island-current').innerText(),

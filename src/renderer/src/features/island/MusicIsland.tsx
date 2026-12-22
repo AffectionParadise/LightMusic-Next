@@ -40,6 +40,7 @@ import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { DeskLine } from '../lyrics/DeskLine'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
+import { PositionMenu, useIslandMove } from './IslandPosition'
 import './island.css'
 
 const bridge = window.light as unknown as IslandBridge
@@ -74,6 +75,14 @@ export function MusicIsland() {
       ),
     []
   )
+  if (s && layout?.menu)
+    return (
+      <PositionMenu
+        layout={layout}
+        en={s.prefs.language === 'en'}
+        reduce={s.prefs.reduce || s.prefs.reduceOverlays}
+      />
+    )
   return s && layout ? <Surface s={s} layout={layout} resize={resize} /> : null
 }
 
@@ -124,6 +133,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   }
   const { portrait, expanded, canDock, docked, multi } = layout
   const focus = !compact && layout.focus
+  const move = useIslandMove(layout, compact, cn)
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
   const still = motion.reduce || p.powerSave
@@ -184,7 +194,17 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   }, [focus, expanded])
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || picker.current?.open) return
+      if (
+        e.isComposing ||
+        e.keyCode === 229 ||
+        (e.target instanceof Element &&
+          e.target.closest('input:not([type=range]),textarea,[contenteditable=true]')) ||
+        e.key !== 'Escape' ||
+        e.defaultPrevented ||
+        e.repeat ||
+        picker.current?.open
+      )
+        return
       if (focus) act('focus')
       else bridge.act(expanded ? 'collapse' : 'close', session)
     }
@@ -224,7 +244,9 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       </button>
     )
   }
-  const expandLabel = expanded ? cn('收起音乐卡片', 'Collapse music card') : cn('展开音乐卡片', 'Expand music card')
+  const expandLabel = expanded
+    ? cn('收起音乐卡片', 'Collapse music card')
+    : cn('展开音乐卡片', 'Expand music card')
   const transport = (
     <div className="island-transport">
       {button(
@@ -243,12 +265,69 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
     </div>
   )
   const level = Math.round(s.volume * 100) + '%'
+  const quick = (
+    kind: 'keep' | 'revert' | 'return' | 'follow' | 'retry' | 'main' | 'undo',
+    label: string
+  ) => <button onClick={() => bridge.act('position', { kind })}>{label}</button>
+  const feedbackKey = layout.failed
+    ? 'retry'
+    : layout.found
+      ? 'found'
+      : layout.back
+        ? 'back'
+        : layout.notice
+  const [dismissed, dismiss] = useState(false)
+  const banner = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    dismiss(false)
+    if (!feedbackKey || feedbackKey === 'retry' || feedbackKey === 'small') return
+    const timer = setTimeout(() => {
+      if (!banner.current?.matches(':focus-within,:hover')) dismiss(true)
+    }, 5500)
+    return () => clearTimeout(timer)
+  }, [feedbackKey])
+  const feedback = layout.failed ? (
+    <>
+      {cn('保存失败', 'Save failed')}
+      {quick('retry', cn('重试', 'Retry'))}
+    </>
+  ) : layout.found ? (
+    <>
+      {cn('已移到这里', 'Moved here')}
+      {quick('keep', cn('保留此位置', 'Keep'))}
+      {quick('revert', cn('还原', 'Restore'))}
+    </>
+  ) : layout.back ? (
+    quick('return', cn('返回原屏', 'Return to display'))
+  ) : layout.notice === 'undo' && layout.undo ? (
+    <>
+      {cn('位置已调整', 'Moved')}
+      {quick('undo', cn('撤销', 'Undo'))}
+    </>
+  ) : layout.notice === 'small' ? (
+    quick('main', cn('在主窗口查看', 'Open main window'))
+  ) : layout.notice === 'independent' && !layout.locked ? (
+    <>
+      {cn('卡片已独立放置', 'Card placed')}
+      {quick('follow', cn('重新跟随', 'Follow'))}
+    </>
+  ) : null
   const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} />
   return (
     <main
       ref={root}
       className={'music-island' + (still ? ' reduce' : '') + (motion.overlays ? ' still-overlays' : '')}
       data-mode={mode}
+      data-moving={layout.moving || undefined}
+      data-managed={layout.managed || undefined}
+      data-locked={layout.locked || undefined}
+      data-pinned={layout.pinned || undefined}
+      onContextMenu={(e) => {
+        if (!focus && e.target === e.currentTarget) {
+          e.preventDefault()
+          move.menu()
+        }
+      }}
       aria-label={cn('音乐岛', 'Music Island')}
       style={
         {
@@ -258,26 +337,41 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
         } as CSSProperties
       }
       onWheel={(e) => {
-        if (!media && e.deltaY && !focus && !(e.target as Element).closest('input, dialog'))
+        if (
+          !move.pointer.current &&
+          !layout.moving &&
+          !media &&
+          e.deltaY &&
+          !focus &&
+          !(e.target as Element).closest('input, dialog')
+        )
           act(e.deltaY < 0 ? 'louder' : 'quieter')
       }}
     >
-      <Hints />
+      {!layout.moving && <Hints />}
+      <span role="status" aria-atomic="true" className="island-live">
+        {move.message || move.result}
+      </span>
       {compact ? (
         <>
-          <div className="island-disc" data-tip={cn('拖动封面移动音乐岛', 'Drag the cover to move')}>
+          <div className="island-disc" {...move.handle} data-tip={move.learned ? undefined : move.hint}>
             {art}
           </div>
           <button
+            {...move.handle}
             className="island-expand"
             data-action="expand"
             aria-expanded={expanded}
             aria-label={expandLabel}
-            data-tip={adjusting ? undefined : expandLabel}
+            aria-keyshortcuts="Shift+F10"
             aria-description={[title, track?.artist].filter(Boolean).join(' · ')}
-            onClick={() => act('expand')}
+            onClick={(e) => {
+              if (!e.detail || !move.suppress.current) act('expand')
+            }}
           >
-            {adjusting && !media ? (
+            {move.message ? (
+              <span className="island-move-message">{move.message}</span>
+            ) : adjusting && !media ? (
               <span className="island-volume" role="status">
                 <Icon name={s.mute || !s.volume ? 'mute' : 'volume'} />
                 {s.mute ? cn('静音', 'Muted') : cn('音量 ', 'Volume ') + level}
@@ -286,6 +380,11 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               caption
             )}
           </button>
+          {feedback && !dismissed && !layout.moving && !move.message && (
+            <div ref={banner} className="island-feedback" role="status">
+              {feedback}
+            </div>
+          )}
           {transport}
         </>
       ) : (
@@ -324,6 +423,23 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
                 LightMusic
               </span>
             )}
+            {!focus && (
+              <>
+                <div className="island-grip" {...move.handle} data-tip={move.hint}>
+                  {move.message && <span>{move.message}</span>}
+                </div>
+                <button
+                  className="island-action"
+                  data-action="position"
+                  aria-haspopup="menu"
+                  aria-label={cn('窗口位置', 'Window position')}
+                  data-tip={cn('窗口位置', 'Window position')}
+                  onClick={move.menu}
+                >
+                  <Icon name="more" />
+                </button>
+              </>
+            )}
             {focus &&
               multi &&
               button('display', cn('移到下一块屏幕', 'Move to next display'), <Icon name="nextDisplay" />)}
@@ -339,7 +455,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
                     ? cn('移出任务栏', 'Move off taskbar')
                     : cn('贴到任务栏（可能遮挡图标）', 'Place over taskbar (may cover icons)'),
                 docked ? <PanelBottomOpen /> : <PanelBottom />,
-                false,
+                layout.locked,
                 docked
               )}
             {!focus &&
@@ -360,7 +476,10 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
             <dialog
               ref={picker}
               className="island-picker"
-              onCancel={(e) => { e.preventDefault(); closeModal(e.currentTarget) }}
+              onCancel={(e) => {
+                e.preventDefault()
+                closeModal(e.currentTarget)
+              }}
               aria-label={pickLabel}
               onClick={(e) => {
                 if (e.target === picker.current) closeModal(picker.current)
@@ -597,7 +716,9 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
           )}
           {!line && (
             <div className="island-translation">
-              {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && <BusyIcon size={12} />}
+              {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && (
+                <BusyIcon size={12} />
+              )}
               {track?.artist ? track.artist + ' · ' : ''}
               {status}
             </div>

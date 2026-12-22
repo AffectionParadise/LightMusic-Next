@@ -94,6 +94,7 @@ import { miniBorder } from './windows/miniBorder'
 import { displayPartition } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
+import { IslandMemory } from './windows/islandMemory'
 import { musicIsland } from './windows/island'
 import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
 import { videoPip } from './windows/videoPip'
@@ -313,6 +314,7 @@ type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
 let floatingVideo: ReturnType<typeof videoPip> | undefined
 const taskbarSync = new Set<() => void>()
+let islandMemory: IslandMemory
 let island: ReturnType<typeof musicIsland> | undefined
 const fmRecorder = new FmRecorder(status => {
   if (!exiting) {
@@ -3649,12 +3651,24 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         windows.get('main')?.webContents.send('track-tool', c.action)
         return ''
       }
+      case 'islandPosition':
       case 'island':
+        if (c.type === 'islandPosition' && (island || c.action !== 'find')) {
+          if (island) island.setting(c.action)
+          else {
+            islandMemory.setting(c.action)
+            if (!islandMemory.remember) islandMemory.close()
+          }
+          return ''
+        }
         if (island) {
           island.close()
           return ''
         }
         island = musicIsland({
+          memory: islandMemory,
+          home: () => main.isDestroyed() ? screen.getPrimaryDisplay() :
+            screen.getDisplayMatching(main.isMinimized() ? main.getNormalBounds() : main.getBounds()),
           url: base,
           preload: join(dir, '../preload/island.cjs'),
           lookup: (song, online, preferred, signal) =>
@@ -3666,7 +3680,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             s.island = false
             if (!exiting) refresh()
           }
-        }, screen.getDisplayMatching(main.getBounds()))
+        })
+        if (c.type === 'islandPosition') island.setting('find')
         s.island = true
         break
       case 'mini':
@@ -4544,6 +4559,18 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      islandMemory = new IslandMemory(lib.bounds.island, data => {
+        lib.bounds.island = data
+        lib.later()
+      }, status => {
+        s.islandPosition = status
+        if (!exiting) {
+          broadcast('state', s)
+          island?.layout()
+        }
+      })
+      s.islandPosition = islandMemory.status
+      lib.onSaveResult = ok => islandMemory.saved(ok)
       s.mixFolder = mixInstaller.name
       s.mixFiles = await mixInstaller.inventory()
       queueEdits.reset(s,lib.queueSave)

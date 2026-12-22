@@ -25,6 +25,7 @@ const surfaces: Record<string, typeof App> = {
   '#wallpaper': Wallpaper,
   '#island': MusicIsland,
   '#island-card': MusicIsland,
+  '#island-menu': MusicIsland,
   '#tray': TrayMenu
 }
 const Surface = surfaces[location.hash] ?? App

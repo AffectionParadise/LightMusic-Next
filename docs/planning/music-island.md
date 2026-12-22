@@ -1,10 +1,10 @@
 # 音乐岛窗口交互重设计
 
-**设计提案 · 2026 年 12 月 22 日**　[打开离线交互原型](music-island.html) · [现版操作](../guides/widgets.md#音乐岛) · [Windows 历史实测](../reports/island-windows.md) · [验收清单](#逐项验收)
+**设计与实施 · 2026 年 12 月 22 日**　[16 项验收报告](../reports/music-island.md) ·　[打开离线交互原型](music-island.html) · [现版操作](../guides/widgets.md#音乐岛) · [Windows 历史实测](../reports/island-windows.md) · [验收清单](#逐项验收)
 
 **把播放条放好一次，下次打开就能在原处找到。** 歌词区轻点仍展开，拖动也能移动。拖过卡片就记住它的独立位置。换屏、休眠或进入专注模式后，仍能回到原来的布局。找不到窗口时，用户在主窗口就能找回。
 
-本文供产品、设计、开发和测试共同评审。下文除「现状与复现」外均为拟议行为。原型可在浏览器本地打开，使用虚构曲目和模拟屏幕，只在当前页面内保存演示状态。它不连接播放器，不控制系统窗口。刷新页面可重新开始。
+本文保留改版前的复现记录与设计目标。客户端实测结果、证据范围与补验步骤见[验收报告](../reports/music-island.md)。原型可在浏览器本地打开，使用虚构曲目和模拟屏幕，只在当前页面内保存演示状态。它不连接播放器，不控制系统窗口。刷新页面可重新开始。
 
 ## 最值得先体验的四件事
 
@@ -30,7 +30,7 @@
 
 ![当前播放条。左侧小封面是现有拖动区，中央是歌词展开按钮，右侧是播放控制](../screenshots/island-strip.png)
 
-现有窗口与媒体单测本轮共 12 项通过。旧版的[动效复测](../reports/ui-motion-visual-review.md)和[桌面实测](../reports/island-windows.md)仍是兼容性基线。下方新行为尚待接入客户端。
+改版前的窗口与媒体单测共 12 项通过。旧版的[动效复测](../reports/ui-motion-visual-review.md)和[桌面实测](../reports/island-windows.md)仍是兼容性基线。下方规则用于对照改版后的行为。
 
 ## 窗口交互规则
 
@@ -136,7 +136,7 @@
 
 ### 位置存储
 
-建议复用 [Library.bounds](../../src/main/library/library.ts) 的本机窗口资料，增加可选 `bounds.island`，与 `main`、`mini`、`desktop` 和 `pip` 分离。[主进程](../../src/main/index.ts)以注入的读写函数连接窗口和资料，参考现有 `lib.bounds.pip`。以下为拟议结构，非已生效配置。
+复用 [Library.bounds](../../src/main/library/library.ts) 的本机窗口资料，增加可选 `bounds.island`，与 `main`、`mini`、`desktop` 和 `pip` 分离。[主进程](../../src/main/index.ts)以注入的读写函数连接窗口和资料，参考现有 `lib.bounds.pip`。以下为结构摘要，实际字段和校验见[位置模型](../../src/core/islandPlacement.ts)，会话与保存逻辑见[位置记忆](../../src/main/windows/islandMemory.ts)及[布局管理](../../src/main/windows/islandLayout.ts)。
 
 ```ts
 type Axis = { edge: 'start' | 'end' } | { ratio: number }
@@ -175,7 +175,7 @@ type IslandPlacementV1 =
 
 ## 逐项验收
 
-以下为客户端实现后的验收门槛，当前均为**待实现后实测**。原型点得通与现版回归通过不能替代这些结果。
+以下为客户端验收门槛。[逐项结果](../reports/music-island.md)区分了真实桌面、扩展虚拟屏、合成输入和事件回放。
 
 | 编号 | 输入与操作 | 通过条件 |
 | --- | --- | --- |

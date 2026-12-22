@@ -145,7 +145,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 在 **歌词选项 → 歌词样式** 选择普通歌词或全幅 Folia。点击样式旁的调节图标可[预览并单独保存参数](third-party/folia/README.md#按效果调节)。动效随应用提供，由内置 Chromium 渲染。可试试随节奏扩散的 52Hz、逐字锻打的 IronTime 和像素风「调谐」。桌面歌词可选单行、双语或跟唱。锁定后从托盘或歌词选项解锁。[样式清单与作者](third-party/folia/README.md#歌词样式一览) · [桌面歌词与迷你播放器](docs/guides/widgets.md#桌面歌词)
 
-打开 **主菜单 → [音乐岛](docs/guides/widgets.md#音乐岛)**，在其他窗口上方看歌词、切歌。点歌词展开横卡或竖卡，点「专注模式」让当前句铺满屏幕。按 `Esc` 逐层返回。
+打开 **主菜单 → [音乐岛](docs/guides/widgets.md#音乐岛)**，在其他窗口上方看歌词、切歌。点歌词展开横卡或竖卡，点「专注模式」让当前句铺满屏幕。按 `Esc` 逐层返回。拖动封面或歌词摆放播放条，拖动卡片顶部可单独摆放。下次手动打开时恢复位置。找不到时，点 **主菜单 → 找回音乐岛**。
 
 在 Windows 上，点卡片顶部的 **LightMusic → Windows · 自动跟随**，可显示网易云音乐、QQ 音乐等播放器通过系统媒体会话公开的歌曲、封面和进度，也可以固定一个播放器。同步歌词优先匹配本地曲库，按需开启[联网匹配歌词](docs/guides/widgets.md#跟随-windows-播放器)。
 
@@ -254,7 +254,7 @@ npm run dev:snapshot
 | [Folia 入口](src/folia/) · [上游源码](third-party/folia/) | 本地构建歌词舞台与模组 |
 | [资源](resources/) · [脚本](scripts/) · [测试](tests/) | 图标、主题、运行组件、构建和验证 |
 
-[完整目录与主要依赖](docs/project-layout.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [播放队列评估与交互提案](docs/planning/queue-review.md) · [音乐岛窗口交互提案](docs/planning/music-island.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
+[完整目录与主要依赖](docs/project-layout.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [播放队列评估与交互提案](docs/planning/queue-review.md) · [音乐岛窗口交互](docs/planning/music-island.md) · [音乐岛验收](docs/reports/music-island.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
 
 ## 问题反馈与贡献
 

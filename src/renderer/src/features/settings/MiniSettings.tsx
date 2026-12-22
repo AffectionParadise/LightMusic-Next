@@ -17,7 +17,7 @@ import {
 import { rubyText } from '../lyrics/RubyText'
 import { Icon, PlaybackToggleIcon, Segments } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
-import { SettingExplanation } from './SettingExplanation'
+import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './miniSettings.css'
@@ -30,6 +30,105 @@ type Controls = {
   theme: Theme
   set: (patch: Partial<Prefs>) => void
   check: (key: keyof Prefs, label: string) => ReactNode
+}
+
+function IslandSettings({ s, send, en }: Pick<Controls, 's' | 'send' | 'en'>) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const p = s.islandPosition
+  const change = (action: import('../../../../shared/island').IslandSetting) =>
+    send({ type: 'islandPosition', action })
+  const [confirm, ask] = useState(false)
+  const remember = useRef<HTMLInputElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (confirm) cancel.current?.focus()
+  }, [confirm])
+  const finish = (clear = false) => {
+    ask(false)
+    if (clear) change('forget')
+    remember.current?.focus()
+  }
+  return (
+    <>
+      <SettingRow title={cn('记住位置', 'Remember position')} pref="islandRemember" en={en}>
+        <input
+          type="checkbox"
+          ref={remember}
+          checked={p?.remember !== false}
+          onChange={(e) => (e.target.checked ? change('remember') : ask(true))}
+        />
+      </SettingRow>
+      {confirm && (
+        <div
+          className="row wrap"
+          role="group"
+          aria-labelledby="island-forget"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              finish()
+            }
+          }}
+        >
+          <p id="island-forget" className="pref-note">
+            {cn(
+              '关闭后会清除已保存的位置，本次窗口保持原位。',
+              'Clear saved positions? Open windows will stay in place until closed.'
+            )}
+          </p>
+          <button className="pill" onClick={() => finish(true)}>
+            {cn('关闭并清除', 'Turn off and clear')}
+          </button>
+          <button className="pill" ref={cancel} onClick={() => finish()}>
+            {cn('取消', 'Cancel')}
+          </button>
+        </div>
+      )}
+      <SettingRow title={cn('锁定位置', 'Lock position')} pref="islandLock" en={en}>
+        <input
+          type="checkbox"
+          disabled={!p?.remember && !s.island}
+          checked={!!p?.locked}
+          onChange={(e) => change(e.target.checked ? 'lock' : 'unlock')}
+        />
+      </SettingRow>
+      <div className="row wrap">
+        <button className="pill" onClick={() => change('find')}>
+          <Icon name="findIsland" />
+          {cn('找回音乐岛', 'Move to this display')}
+        </button>
+        <button className="pill" onClick={() => change('reset')}>
+          {cn('重置位置', 'Reset position')}
+        </button>
+        {p?.undo && (
+          <button className="pill" onClick={() => change('undo')}>
+            {cn('撤销定位', 'Undo positioning')}
+          </button>
+        )}
+        {p?.back && (
+          <button className="pill" onClick={() => change('return')}>
+            {cn('返回原屏', 'Return to display')}
+          </button>
+        )}
+        {p?.found && (
+          <>
+            <button className="pill" onClick={() => change('keep')}>
+              {cn('保留此位置', 'Keep position')}
+            </button>
+            <button className="pill" onClick={() => change('revert')}>
+              {cn('还原', 'Restore')}
+            </button>
+          </>
+        )}
+        {p?.failed && (
+          <button className="pill" onClick={() => change('retry')}>
+            {cn('位置保存失败，重试', 'Position not saved. Retry')}
+          </button>
+        )}
+      </div>
+    </>
+  )
 }
 
 function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' | 'theme'>) {
@@ -287,15 +386,16 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
     },
     {
       title: cn('音乐岛', 'Music Island'),
-      keywords: '任务栏 灵动岛 音乐卡片 专注模式 副屏 歌词 网易云音乐 QQ 音乐 系统媒体会话 Windows SMTC music island taskbar card focus lyrics display',
+      keywords: '找回 窗口不见了 重置位置 锁定位置 记住位置 remember lock reset position 任务栏 灵动岛 音乐卡片 专注模式 副屏 歌词 网易云音乐 QQ 音乐 系统媒体会话 Windows SMTC music island taskbar card focus lyrics display',
       body: (
         <>
           <p className="pref-note">
             {cn(
-              '拖动圆形封面移动，点歌词展开卡片或进入专注模式。Windows 上点卡片顶部的 LightMusic，可切换到其他播放器并设置歌词匹配。退出轻音后自动关闭。',
-              'Drag the cover to move the island. Click lyrics for the card and focus mode. On Windows, click LightMusic at the top of the card to choose a player and configure lyric matching. The island closes on quit.'
+              '拖动封面或歌词移动，点歌词展开，拖动卡片顶部可独立放置。右键或按 Shift+F10 定位。Windows 上点卡片顶部的 LightMusic，可切换到其他播放器并设置歌词匹配。退出轻音后自动关闭。',
+              'Drag the cover or lyrics to move. Click lyrics to expand. Drag the card header to place it separately. Right-click or press Shift+F10 for positions. On Windows, click LightMusic at the top of the card to choose a player and configure lyric matching. The island closes on quit.'
             )}
           </p>
+          <IslandSettings s={s} send={send} en={en} />
           <button className="pill" aria-pressed={!!s.island} onClick={() => send({ type: 'island' })}>
             <Icon name="musicIsland" />
             {s.island ? cn('关闭音乐岛', 'Close Music Island') : cn('打开音乐岛', 'Open Music Island')}

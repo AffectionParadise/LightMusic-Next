@@ -324,6 +324,7 @@ export async function testIslandTransitions({
     await toggleIsland()
     await fullscreen(true)
     try {
+      assert.equal(Number(foreground()), full, 'fullscreen fixture must be foreground before opening')
       await openIsland()
       await sleep(480)
       const visible = await app.evaluate(({ BrowserWindow }) =>
@@ -331,7 +332,7 @@ export async function testIslandTransitions({
           .find((w) => w.webContents.getURL().endsWith('#island'))
           .isVisible()
       )
-      assert.equal(Number(foreground()), full)
+      assert.equal(Number(foreground()), full, 'launch must not take focus')
       assert.equal(visible, false, 'a new strip should wait until the user leaves full screen')
     } finally {
       await fullscreen(false)
@@ -343,7 +344,7 @@ export async function testIslandTransitions({
         .getNativeWindowHandle()
       return Number(h.length === 8 ? h.readBigUInt64LE() : h.readUInt32LE())
     })
-    assert.equal(centerHit(id, hit)(), id)
+    assert.equal(centerHit(id, hit)(), id, 'new strip should become clickable after fullscreen')
     assert.equal(Number(foreground()), full)
   })
   await app.evaluate(({ BrowserWindow }) =>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync } from 'node:fs'
+import { mkdtempDisposableSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -11,10 +11,10 @@ import { prepareTaskbarSlot } from './island-slot.mjs'
 // Opt-in desktop test. Only --autohide temporarily changes the Windows taskbar
 // preference. No global shortcuts, desktop switching or power-state changes.
 assert.equal(process.platform, 'win32')
-const profile = mkdtempSync(join(tmpdir(), 'LightMusic-taskbar-'))
+const profile = mkdtempDisposableSync(join(tmpdir(), 'LightMusic-taskbar-'))
 const shots = resolve('.scratch/runs/island-taskbar')
 mkdirSync(shots, { recursive: true })
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
 delete env.ELECTRON_RUN_AS_NODE
 const user = koffi.load('user32.dll')
 const find = user.func('intptr_t __stdcall FindWindowW(str16,str16)')
@@ -69,6 +69,31 @@ try {
   }
   const card = await open()
   await snap('click')
+  // Probe in one native coordinate space. Do not send a click to the user's desktop.
+  const windowRect = async (page) => {
+    const hwnd = await (await app.browserWindow(page)).evaluate((w) => {
+      const h = w.getNativeWindowHandle()
+      return Number(h.length === 8 ? h.readBigUInt64LE() : h.readUInt32LE())
+    })
+    const b = Buffer.alloc(16)
+    assert.ok(rect(hwnd, b))
+    return { hwnd, left: b.readInt32LE(), top: b.readInt32LE(4), right: b.readInt32LE(8), bottom: b.readInt32LE(12) }
+  }
+  const [above, below] = (await Promise.all([windowRect(card), windowRect(strip)])).sort(
+    (a, b) => a.top - b.top
+  )
+  const left = Math.max(above.left, below.left)
+  const right = Math.min(above.right, below.right)
+  const gap = below.top - above.bottom
+  assert.ok(right > left && gap > 1, 'expected separate windows with a clear vertical gap')
+  const x = Math.floor((left + right) / 2)
+  assert.equal(hit(x, above.bottom - 8), above.hwnd)
+  assert.equal(hit(x, below.top + 8), below.hwnd)
+  for (const fraction of [0.25, 0.5, 0.75]) {
+    const target = hit(Math.round(left + (right - left) * fraction), above.bottom + Math.floor(gap / 2))
+    assert.ok(target && target !== above.hwnd && target !== below.hwnd)
+  }
+  console.log('PASS I06 native gap hit testing', gap)
   const dock = card.locator('[data-action="dock"]')
   assert.ok(await dock.isVisible(), 'A bottom taskbar with space for the strip is required')
   await dock.click()
@@ -181,4 +206,5 @@ try {
   console.log('PASS visible taskbar, focus preservation, center click and keyboard activation')
 } finally {
   await app.close()
+  profile.remove()
 }

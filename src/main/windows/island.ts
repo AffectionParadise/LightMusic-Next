@@ -4,11 +4,17 @@ import { BrowserWindow, powerMonitor, screen, type Display, type Rectangle } fro
 import { islandMedia, type LyricsLookup } from './islandMedia'
 import {
   autoHideHeight,
+  correctStripSize,
+  crossIslandSeam,
   blockIslandActivation,
   restoreTaskbarLayer,
   watchIslandForeground
 } from './islandTaskbar'
-import { cardBounds, islandBounds, islandSize, taskbarRoom } from '../../core/island'
+import { islandBounds } from '../../core/island'
+import { IslandLayoutManager } from './islandLayout'
+import { moveSchema, type IslandMemory } from './islandMemory'
+import type { Surface } from '../../core/islandPlacement'
+import type { IslandMove, IslandSetting } from '../../shared/island'
 import { fitWindow } from '../../core/layout'
 import { miniWheelVolume } from '../../core/mini'
 import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
@@ -18,6 +24,8 @@ import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
 
 type Source = {
+  memory: IslandMemory
+  home: () => Display
   url: string
   preload: string
   state: () => State
@@ -28,13 +36,18 @@ type Source = {
 
 // Keep the gap around the card clickable in other apps. Both surfaces share
 // one selected session and neither gets access to the main player bridge.
-export function musicIsland(source: Source, display: Display) {
+export function musicIsland(source: Source) {
   let card: BrowserWindow | undefined
-  let portrait = false,
-    docked = false
+  const manager = new IslandLayoutManager(source.memory, source.home, reserved)
+  let docked = false
+  let popup: BrowserWindow | undefined
+  let origin: BrowserWindow | undefined
+  let stripPlacement: { requested: Rectangle; actual: Rectangle } | undefined
+  let moving: BrowserWindow | undefined
+  let noticeTimer: NodeJS.Timeout | undefined
+  const lastIds = new WeakMap<BrowserWindow, number>()
   let beforeFocus: Rectangle | undefined
   let placement: { requested: Rectangle; actual: Rectangle } | undefined
-  let moveTimer: NodeJS.Timeout | undefined
   let recovery: NodeJS.Timeout | undefined
   let recoverySoon: NodeJS.Timeout | undefined
   let switching: NodeJS.Timeout | undefined
@@ -48,24 +61,21 @@ export function musicIsland(source: Source, display: Display) {
   let bar: { display: number; height: number; expires: number } | undefined
   let external: ReturnType<typeof islandMedia> | undefined
   let externalPrefs = ''
-  let dragStartY: number | undefined
   let disposed = false
   const ready = new Set<BrowserWindow>()
   const deferredFocus = new Set<BrowserWindow>()
-  const strip = create('island', islandBounds(display, false))
-  const monitor = () => screen.getDisplayMatching(strip.getBounds())
+  let initialized = false
+  const initial = manager.solve(false)?.strip || islandBounds(source.home(), false)
+  const strip = create('island', initial)
+  initialized = true
+  stripPlacement = { requested: initial, actual: strip.getBounds() }
   function reserved(d: Display) {
-    if (!windows || backgroundTest) return 0
+    if (!initialized || !windows || backgroundTest || strip.isDestroyed()) return 0
     if (!bar || d.id !== bar.display || performance.now() >= bar.expires) {
       const height = autoHideHeight(strip, d.scaleFactor)
       bar = { display: d.id, height, expires: performance.now() + 3000 }
     }
     return bar.height
-  }
-  function canDock() {
-    if (!windows) return false
-    const d = monitor()
-    return taskbarRoom(d) >= islandSize.height || reserved(d) > 0
   }
   function dialogScene(s: State) {
     // An external session must not expose the main player's cover.
@@ -87,7 +97,7 @@ export function musicIsland(source: Source, display: Display) {
     if (
       inactive() ||
       metricsTimer ||
-      dragStartY !== undefined ||
+      manager.move ||
       beforeFocus ||
       !ready.has(strip) ||
       strip.isDestroyed()
@@ -152,12 +162,14 @@ export function musicIsland(source: Source, display: Display) {
     switching = undefined
     clearTimeout(recoverySoon)
     clearTimeout(metricsTimer)
-    clearTimeout(moveTimer)
-    recovery = recoverySoon = metricsTimer = moveTimer = undefined
-    dragStartY = undefined
+    recovery = recoverySoon = metricsTimer = undefined
+    cancelMove()
+    dismiss(false)
   }
   function metricsChanged() {
     if (inactive() || metricsTimer) return
+    cancelMove()
+    dismiss(false)
     // Keep the first deadline so a long burst cannot starve recovery.
     metricsTimer = setTimeout(() => {
       metricsTimer = undefined
@@ -198,68 +210,201 @@ export function musicIsland(source: Source, display: Display) {
     metricsChanged()
   }
 
+  const published = new WeakMap<BrowserWindow, string>()
   function layout() {
-    const info: IslandLayout = {
+    if (disposed) return
+    const info = {
       expanded: !!card,
-      portrait,
+      portrait: manager.portrait,
       focus: !!beforeFocus,
       docked,
       windows,
-      autoHide: windows && reserved(monitor()) > 0,
-      canDock: docked || canDock(),
       multi: screen.getAllDisplays().length > 1
     }
-    for (const w of ready) w.webContents.send('island-layout', info)
+    for (const w of ready) {
+      const role = (w === popup ? origin : w) === strip ? 'strip' : 'card'
+      const data: IslandLayout = { ...info, ...manager.info(role), menu: w === popup ? role : undefined }
+      const key = JSON.stringify(data)
+      if (published.get(w) !== key && !w.isDestroyed()) {
+        published.set(w, key)
+        w.webContents.send('island-layout', data)
+      }
+    }
   }
-  function placeCard(requested = cardBounds(monitor().workArea, strip.getBounds(), portrait)) {
-    if (!card || beforeFocus || inactive()) return
-    if (
-      placement &&
-      sameBounds(requested, placement.requested) &&
-      sameBounds(card.getBounds(), placement.actual)
-    )
-      return
-    card.setBounds(requested)
-    placement = { requested, actual: card.getBounds() }
+  function applyBounds(w: BrowserWindow, requested: Rectangle, previous?: typeof placement) {
+    const b = w.getBounds()
+    const move = manager.move
+    if (windows && move?.active && w === moving && !move.keyboard && !move.dock) {
+      const d = move.display,
+        a = d.bounds
+      if (
+        (requested.x < a.x ||
+          requested.y < a.y ||
+          requested.x + requested.width > a.x + a.width ||
+          requested.y + requested.height > a.y + a.height) &&
+        crossIslandSeam(w, requested, d)
+      )
+        return { requested, actual: w.getBounds() }
+    }
+    if (previous && sameBounds(requested, previous.requested) && sameBounds(b, previous.actual))
+      return previous
+    if (!sameBounds(b, requested) || (previous && !sameBounds(previous.requested, requested)))
+      w.setBounds(requested)
+    if (w === strip && windows)
+      correctStripSize(w, requested, screen.getDisplayMatching(requested).scaleFactor)
+    return { requested, actual: w.getBounds() }
   }
   function sameBounds(a: Rectangle, b: Rectangle) {
     return (
-      Math.abs(a.x - b.x) <= 1 &&
-      Math.abs(a.y - b.y) <= 1 &&
-      Math.abs(a.width - b.width) <= 1 &&
-      Math.abs(a.height - b.height) <= 1
+      a.x === b.x && a.y === b.y && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1
     )
   }
   function restore() {
     if (!card || !beforeFocus) return
-    const area = screen.getDisplayMatching(beforeFocus).workArea
-    const saved = beforeFocus
     beforeFocus = undefined
-    placeCard(fitWindow(saved, area, [area], 1, 1))
+    reposition()
     recoverSoon()
-    layout()
   }
   function reposition() {
-    const d = monitor()
-    const b = strip.getBounds()
-    const height = reserved(d)
-    const area = { ...d.workArea, height: d.workArea.height - Math.max(0, height - taskbarRoom(d)) }
-    const next = docked
-      ? islandBounds(d, true, b.x, height)
-      : fitWindow({ ...b, ...islandSize }, area, [area], 1, 1)!
-    const moved = !sameBounds(b, next)
-    if (moved) strip.setBounds(next)
+    if (inactive() || strip.isDestroyed()) return
+    const result = manager.solve(!!card)
+    if (!result) return
+    stripPlacement = applyBounds(strip, result.strip, stripPlacement)
+    if (result.docked !== docked) setDocked(result.docked)
     if (beforeFocus && card) {
       const bounds = card.getBounds()
       const screenBounds = screen.getDisplayMatching(bounds).bounds
       if (!sameBounds(bounds, screenBounds)) card.setBounds(screenBounds)
-    } else if (card) {
-      const actual = card.getBounds()
-      if (moved || !sameBounds(actual, fitWindow(actual, area, [area], 1, 1)!)) placeCard()
+    } else if (card && result.card) placement = applyBounds(card, result.card, placement)
+    else if (card && !manager.move) {
+      manager.notice = 'small'
+      collapse()
+      return
     }
     layout()
   }
+  function cancelMove() {
+    moving = undefined
+    manager.cancel()
+  }
+  function dismiss(restoreFocus = true) {
+    const menu = popup,
+      from = origin
+    popup = origin = undefined
+    if (menu) {
+      ready.delete(menu)
+      if (!menu.isDestroyed()) menu.destroy()
+      if (restoreFocus && from && !from.isDestroyed() && !inactive()) present(from, 'focus')
+    }
+  }
+  function setting(action: IslandSetting) {
+    if (disposed) return
+    dismiss(false)
+    cancelMove()
+    if (['find', 'reset', 'undo', 'return'].includes(action)) beforeFocus = undefined
+    manager.setting(action, !!card)
+    reposition()
+    recoverSoon()
+  }
+  function box(w: BrowserWindow) {
+    const saved = w === strip ? stripPlacement : placement
+    const b = w.getBounds()
+    if (!saved) return b
+    const { actual, requested } = saved
+    return { ...requested, x: requested.x + b.x - actual.x, y: requested.y + b.y - actual.y }
+  }
+  function position(w: BrowserWindow, c: IslandMove) {
+    if (inactive() || !ready.has(w)) return
+    const menu = w === popup
+    const from = menu ? origin : w
+    if (!from || from.isDestroyed()) return
+    const role: Surface = from === strip ? 'strip' : 'card'
+    if (c.kind === 'dismiss') {
+      if (menu) dismiss()
+      return
+    }
+    if (c.kind === 'menu') {
+      if (menu || beforeFocus || manager.move) return
+      dismiss(false)
+      const b = box(w),
+        area = screen.getDisplayMatching(b).workArea
+      const info = manager.info(role)
+      const rows =
+        4 +
+        (card ? 2 : 0) +
+        Number(info.canDock) +
+        (info.displays.length > 1 ? info.displays.length : 0) +
+        Number(info.undo) +
+        Number(info.back) +
+        (info.found ? 2 : 0)
+      const height = Math.min(544, 164 + rows * 36, area.height),
+        width = Math.min(292, area.width)
+      const y = b.y - area.y >= height + 6 ? b.y - height - 6 : b.y + Math.min(40, b.height) + 6
+      const requested = fitWindow({ x: b.x, y, width, height }, area, [area], 1, 1)!
+      origin = w
+      popup = create('island-menu', requested)
+      return
+    }
+    if (menu) {
+      if ('id' in c) return
+      dismiss(c.kind !== 'move')
+    }
+    if (c.kind === 'main') {
+      if (w === strip && manager.notice === 'small') void source.send({ type: 'main' })
+      return
+    }
+    if (['find', 'revert', 'keep', 'reset', 'undo', 'return', 'retry'].includes(c.kind)) {
+      if (menu || w === strip) setting(c.kind as IslandSetting)
+      return
+    }
+    if (beforeFocus) return
+    if (c.kind === 'lock') {
+      if (menu) setting(source.memory.value.locked ? 'unlock' : 'lock')
+      return
+    }
+    if (c.kind === 'start') {
+      if (c.id <= (lastIds.get(w) || 0) || manager.move || metricsTimer) return
+      lastIds.set(w, c.id)
+      const b = box(w)
+      manager.begin(role, b, c)
+      if (manager.move) moving = w
+      return
+    }
+    if ('id' in c) {
+      const active = manager.move
+      if (!active || w !== moving || active.id !== c.id) return
+      if (c.kind === 'cancel') cancelMove()
+      else {
+        if (active.keyboard !== (c.kind === 'step' || c.kind === 'confirm')) return
+        if (c.kind === 'drag' || c.kind === 'end' || c.kind === 'step') manager.update(c)
+        if (c.kind === 'end' || c.kind === 'confirm') {
+          moving = undefined
+          manager.finish()
+          clearTimeout(noticeTimer)
+          if (manager.notice === 'independent')
+            noticeTimer = setTimeout(() => {
+              if (manager.notice === 'independent') {
+                manager.notice = ''
+                layout()
+              }
+            }, 4000)
+        }
+      }
+    } else if (c.kind === 'move' && menu) {
+      const target = c.target === 'strip' ? strip : card
+      if (!target) return
+      present(target, 'focus')
+      manager.begin(c.target, box(target))
+      if (manager.move) moving = target
+    } else if (menu || (c.kind === 'follow' && w === strip)) {
+      cancelMove()
+      manager.command(c, role, box(c.kind === 'dock' ? strip : from))
+    } else return
+    reposition()
+  }
   function collapse(returnFocus = false) {
+    dismiss(false)
+    cancelMove()
     const previous = card
     card = undefined
     placement = undefined
@@ -269,7 +414,8 @@ export function musicIsland(source: Source, display: Display) {
       if (!previous.isDestroyed()) previous.destroy()
     }
     if (!disposed) {
-      layout()
+      if (manager.notice === 'independent') manager.notice = ''
+      reposition()
       if (returnFocus && !inactive()) present(strip, 'focus')
       else recoverSoon()
     }
@@ -277,6 +423,8 @@ export function musicIsland(source: Source, display: Display) {
   function close() {
     if (disposed) return
     disposed = true
+    clearTimeout(noticeTimer)
+    source.memory.close()
     external?.close()
     stopRecovery()
     setDocked(false)
@@ -317,10 +465,15 @@ export function musicIsland(source: Source, display: Display) {
     switch (action) {
       case 'expand': {
         if (card) return collapse(true)
-        const requested = cardBounds(monitor().workArea, strip.getBounds(), portrait)
+        const requested = manager.solve(true)?.card
+        if (!requested) {
+          manager.notice = 'small'
+          layout()
+          return
+        }
         card = create('island-card', requested)
         placement = { requested, actual: card.getBounds() }
-        return layout()
+        return reposition()
       }
       case 'collapse':
         return collapse(true)
@@ -328,9 +481,8 @@ export function musicIsland(source: Source, display: Display) {
         return close()
       case 'portrait':
         if (!card || beforeFocus) return
-        portrait = !portrait
-        placeCard()
-        return layout()
+        manager.orient()
+        return reposition()
       case 'focus': {
         if (!card || !placement) return
         if (beforeFocus) return restore()
@@ -355,13 +507,10 @@ export function musicIsland(source: Source, display: Display) {
         return
       }
       case 'dock': {
-        if (beforeFocus || (!docked && !canDock())) return
-        setDocked(!docked)
-        const d = monitor()
-        strip.setBounds(islandBounds(d, docked, strip.getBounds().x, reserved(d)))
-        recoverSoon()
-        placeCard()
-        return layout()
+        if (beforeFocus) return
+        manager.command({ kind: 'dock' }, 'strip', box(strip))
+        reposition()
+        return recoverSoon()
       }
       case 'main':
         if (card) collapse()
@@ -395,7 +544,7 @@ export function musicIsland(source: Source, display: Display) {
         return source.send({ type: action })
     }
   }
-  function create(role: 'island' | 'island-card', bounds: Rectangle) {
+  function create(role: 'island' | 'island-card' | 'island-menu', bounds: Rectangle) {
     const url = source.url + '#' + role
     const fromStrip = role === 'island-card' && strip.isFocused()
     const w = new BrowserWindow({
@@ -421,6 +570,11 @@ export function musicIsland(source: Source, display: Display) {
         nodeIntegration: false
       }
     })
+    // Chromium rounds the constructor's DIP extents differently at fractional
+    // scale. Normalize once, while hidden, using the same path as later moves.
+    if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
+    if (role === 'island' && windows)
+      correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
     if (!backgroundTest && windows) {
       w.setAlwaysOnTop(true, 'pop-up-menu')
       // Explorer can lower a window without an Electron move/visibility
@@ -432,89 +586,86 @@ export function musicIsland(source: Source, display: Display) {
     }
     attachHintRegions(w)
     const web = w.webContents
+    w.on('blur', () => {
+      if (w === popup) dismiss(false)
+      else if (w === moving && manager.move?.keyboard) {
+        cancelMove()
+        reposition()
+      }
+    })
     web.setWindowOpenHandler(() => ({ action: 'deny' }))
     web.on('will-navigate', (e) => e.preventDefault())
     web.on('will-attach-webview', (e) => e.preventDefault())
-    web.ipc.on('island-action', (e, action: IslandAction, session?: number, time?: number) => {
-      if (
-        disposed ||
-        e.sender !== web ||
-        !e.senderFrame ||
-        e.senderFrame !== web.mainFrame ||
-        e.senderFrame.url !== url ||
-        !islandActions.includes(action) ||
-        (role === 'island-card' && card !== w) ||
-        ((action === 'source' || action === 'online') &&
-          (role !== 'island-card' || process.platform !== 'win32')) ||
-        (action === 'source'
-          ? !Number.isSafeInteger(time) || time! < -1 || time! > 2147483647
-          : action === 'seek'
-            ? !Number.isFinite(time)
-            : time !== undefined)
-      )
-        return
-      if (action === 'ready') {
-        const first = !ready.has(w)
-        ready.add(w)
-        if (first && role === 'island') {
-          const d = monitor()
-          if (reserved(d)) strip.setBounds(islandBounds(d, false, strip.getBounds().x, reserved(d)))
-          startRecovery()
+    web.ipc.on(
+      'island-action',
+      (e, action: IslandAction | 'position', session?: unknown, time?: number) => {
+        if (
+          disposed ||
+          e.sender !== web ||
+          !e.senderFrame ||
+          e.senderFrame !== web.mainFrame ||
+          e.senderFrame.url !== url ||
+          (role === 'island-menu' && popup !== w) ||
+          (role === 'island-card' && card !== w)
+        )
+          return
+        if (action === 'position') {
+          if (time !== undefined) return
+          const data = moveSchema.safeParse(session)
+          if (data.success) position(w, data.data)
+          return
         }
-        layout()
-        web.send('island-state', snapshot())
-        if (!first || inactive()) return
-        // The user might already have switched applications while the
-        // renderer loaded. Respect fullscreen before the very first show.
-        if (windows && !backgroundTest && (role === 'island' || (fromStrip && !strip.isFocused())))
-          recover()
-        else present(w, role === 'island' ? 'inactive' : 'focus')
-      } else if (ready.has(w) && session === (external?.session ?? source.state().session)) {
-        void act(action, time)?.catch(() => {
-          if (ready.has(w)) web.send('island-state', snapshot())
-        })
+        if (
+          (role === 'island-menu' && action !== 'ready') ||
+          !islandActions.includes(action) ||
+          (role === 'island' && ['focus', 'portrait', 'display', 'dock'].includes(action)) ||
+          (role === 'island-card' && action === 'expand') ||
+          ((action === 'source' || action === 'online') &&
+            (role !== 'island-card' || process.platform !== 'win32')) ||
+          (action === 'source'
+            ? !Number.isSafeInteger(time) || time! < -1 || time! > 2147483647
+            : action === 'seek'
+              ? !Number.isFinite(time)
+              : time !== undefined)
+        )
+          return
+        if (action === 'ready') {
+          const first = !ready.has(w)
+          published.delete(w)
+          ready.add(w)
+          if (first && role === 'island') {
+            reposition()
+            startRecovery()
+          }
+          layout()
+          web.send('island-state', snapshot())
+          if (!first || inactive()) return
+          // The user might already have switched applications while the
+          // renderer loaded. Respect fullscreen before the very first show.
+          if (windows && !backgroundTest && (role === 'island' || (fromStrip && !strip.isFocused())))
+            recover()
+          else present(w, role === 'island' ? 'inactive' : 'focus')
+        } else if (ready.has(w) && session === (external?.session ?? source.state().session)) {
+          if (manager.move && ['expand', 'portrait', 'focus', 'dock', 'quieter', 'louder'].includes(action))
+            return
+          void act(action, time)?.catch(() => {
+            if (ready.has(w)) web.send('island-state', snapshot())
+          })
+        }
       }
-    })
+    )
     const failed = () => {
       ready.delete(w)
       if (role === 'island') close()
       else if (card === w) collapse()
+      else if (popup === w) dismiss(false)
     }
     w.once('closed', failed)
     web.once('render-process-gone', failed)
     void w.loadURL(url).catch(failed)
     return w
   }
-  function settleMove() {
-    if (inactive()) return
-    clearTimeout(moveTimer)
-    moveTimer = setTimeout(() => {
-      if (inactive()) return
-      const start = dragStartY
-      dragStartY = undefined
-      const d = monitor()
-      const y = strip.getBounds().y
-      if (
-        docked &&
-        start !== undefined &&
-        y < start &&
-        y < islandBounds(d, true, strip.getBounds().x, reserved(d)).y - 5 &&
-        canDock()
-      ) {
-        setDocked(false)
-      }
-      recover()
-      placeCard()
-      layout()
-    }, 90)
-  }
-  strip.on('will-move', () => {
-    if (inactive()) return
-    dragStartY ??= strip.getBounds().y
-    // Cancelled native drags need not emit 'move'. Always release the guard.
-    settleMove()
-  })
-  strip.on('move', settleMove)
+  strip.on('move', recoverSoon)
   strip.on('hide', recoverSoon)
   strip.on('blur', recoverSoon)
   strip.on('always-on-top-changed', recoverSoon)
@@ -530,6 +681,8 @@ export function musicIsland(source: Source, display: Display) {
 
   return {
     close,
+    setting,
+    layout,
     broadcast(channel: string, value: unknown) {
       if (!ready.size) return
       const s = source.state()

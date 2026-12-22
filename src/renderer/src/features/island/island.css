@@ -44,7 +44,7 @@ main.music-island {
   color: var(--accent);
 }
 .island-action:enabled:active {
-  filter: brightness(.85);
+  filter: brightness(0.85);
 }
 .island-action[data-action='like'][aria-pressed='true'] {
   color: #ff98ac;
@@ -64,8 +64,12 @@ main.music-island {
 .island-tools {
   grid-area: tools;
   margin-right: -6px;
-  gap: 2px;
-  -webkit-app-region: drag;
+  gap: 1px;
+  -webkit-app-region: no-drag;
+}
+[data-mode='wide'] .island-tools .island-action {
+  width: 28px;
+  height: 28px;
 }
 .island-source {
   gap: 7px;
@@ -83,7 +87,7 @@ button.island-source {
   padding: 6px;
   margin-left: -6px;
   border-radius: 8px;
-  gap: 4px;
+  gap: 3px;
   max-width: 45%;
 }
 :where(html:not([data-list-keys])) button.island-source:hover,
@@ -312,25 +316,185 @@ button.island-source {
   color: var(--base);
 }
 
-/* The strip has a native drag handle. Its entire text area opens the card. */
+/* Keep the 30 DIP image inside a full-height, controlled drag target. */
 main.music-island[data-mode='strip'] {
   display: flex;
   flex-direction: row;
   align-items: center;
   border-radius: 99px;
-  padding: 4px 7px 4px 4px;
+  padding: 0 7px 0 0;
   gap: 6px;
   background:
     linear-gradient(110deg, color-mix(in srgb, var(--tint) 28%, transparent), transparent 80%), #0b0d18fa;
 }
 .island-disc {
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
+  padding: 5px;
   flex: none;
+}
+.island-disc img {
   border-radius: 50%;
-  overflow: hidden;
   box-shadow: 0 0 0 1px #fff4;
+}
+.island-grip {
+  flex: 1;
+  min-width: 64px;
+  height: 32px;
+}
+.music-island :is(.island-disc, .island-grip, .island-expand) {
+  cursor: grab;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+.music-island[data-moving] :is(.island-disc, .island-grip, .island-expand) {
+  cursor: grabbing;
+}
+.music-island[data-locked] :is(.island-disc, .island-grip) {
+  cursor: default;
+}
+.music-island[data-locked] .island-expand {
+  cursor: pointer;
+}
+.music-island[data-managed] :is(.island-disc, .island-grip) {
   -webkit-app-region: drag;
+}
+.music-island .island-expand {
+  padding-block: 4px;
+}
+.island-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.island-grip span {
+  background: var(--base);
+  font-size: 12px;
+  position: absolute;
+  min-width: 130px;
+  padding: 4px 6px;
+  line-height: 1.25;
+  border-radius: 7px;
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+}
+.island-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.island-move-message {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.island-feedback {
+  position: absolute;
+  pointer-events: none;
+  inset: 3px 117px 3px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--base);
+  font-size: 12px;
+}
+.island-feedback button {
+  pointer-events: auto;
+  color: var(--accent);
+  padding: 4px;
+  background: var(--hover);
+  border-radius: 6px;
+  min-height: 28px;
+}
+.island-feedback button:hover {
+  background: var(--selected);
+}
+main.island-menu-host {
+  --base: #171b27;
+  --fg: #fafaff;
+  --accent: #b8d6ff;
+  --flyout-background: var(--base);
+  background: transparent;
+}
+.island-menu-host .island-position-menu {
+  width: calc(100vw - 16px);
+  height: calc(100vh - 16px);
+  max-height: calc(100vh - 16px);
+}
+.island-position-menu small {
+  display: block;
+  padding: 5px 11px;
+  color: var(--muted);
+}
+.island-position-menu .island-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 3px 6px 6px;
+}
+.island-position-menu .island-grid button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  justify-content: center;
+  height: 29px;
+  padding: 5px;
+}
+.island-grid button[aria-checked='true'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.island-grid button i:not(.control-icon) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 11px;
+  height: 5px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.island-grid button:nth-child(3n + 1) i:not(.control-icon) {
+  left: 17%;
+}
+.island-grid button:nth-child(3n) i:not(.control-icon) {
+  left: 83%;
+}
+.island-grid button:nth-child(-n + 3) i:not(.control-icon) {
+  top: 26%;
+}
+.island-grid button:nth-child(n + 7) i:not(.control-icon) {
+  top: 74%;
+}
+.island-grid button[aria-checked='true'] i:not(.control-icon) {
+  display: none;
+}
+.island-position-menu > button {
+  justify-content: space-between;
+  width: 100%;
+}
+@media (forced-colors: active) {
+  :is(.music-island, .island-menu-host) .control-icon,
+  .island-grid button i {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background: ButtonText;
+  }
+  .music-island button:disabled .control-icon {
+    background: GrayText;
+  }
+  .island-grid button[aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .island-feedback button,
+  .island-position-menu .island-grid button {
+    border: 1px solid ButtonText;
+  }
 }
 .island-expand {
   flex: 1;
@@ -425,6 +589,40 @@ main.music-island[data-mode='portrait'] {
   grid-template-rows: 38px minmax(0, 1fr) 116px 28px 48px;
   grid-template-areas: 'tools' 'art' 'lines' 'progress' 'controls';
   padding: 5px 18px 14px;
+}
+@media (max-width: 560px) {
+  main.music-island[data-mode='wide'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'tools' 'lines' 'progress' 'controls';
+    padding-left: 12px;
+  }
+  [data-mode='wide'] .island-cover {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .music-island:not([data-mode='focus']) .island-tools .island-action {
+    width: 26px;
+    height: 26px;
+  }
+  .music-island:not([data-mode='focus']) .island-tools [data-action='dock'] {
+    display: none;
+  }
+  .music-island:not([data-mode='focus']) .island-source {
+    gap: 3px;
+    max-width: calc(100% - 194px);
+  }
+  .music-island:not([data-mode='focus']) .island-source > svg {
+    display: none;
+  }
+}
+@media (max-height: 280px) {
+  main.music-island[data-mode='portrait'] {
+    grid-template-rows: 36px 0 minmax(0, 1fr) 26px 42px;
+  }
+  [data-mode='portrait'] .island-cover {
+    visibility: hidden;
+  }
 }
 [data-mode='portrait'] .island-cover {
   margin: 4px 0 9px;

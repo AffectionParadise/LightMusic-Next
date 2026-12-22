@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import type { BrowserWindow } from 'electron'
+import { screen, type BrowserWindow } from 'electron'
 
 const requireNative = createRequire(import.meta.url)
 const shellWindow = /^(?:Shell_(?:Secondary)?TrayWnd|WorkerW|Progman|SHELLDLL_DefView)$/i
@@ -124,7 +124,17 @@ function shell() {
     const height = Math.ceil((rect.readInt32LE(12) - rect.readInt32LE(4)) / scale)
     return height > 0 && height <= 200 ? height : 0
   }
-  return { sync, autoHideHeight, watchForeground, blockActivation }
+  function cross(win: BrowserWindow, x: number, y: number, width: number, height: number) {
+    // Keep the grab point under the cursor even while most of the HWND is
+    // still on the other monitor. Never change activation or stacking order.
+    return position(handle(win), 0, x, y, width, height, 0x0614)
+  }
+  function sizeStrip(win: BrowserWindow, width: number, height: number) {
+    // At 100% Electron may impose the primary screen's minimum tracking height
+    // (47 px on a 125% primary). Size only our frameless strip, without activation.
+    return position(handle(win), 0, 0, 0, width, height, 0x0616)
+  }
+  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross }
 }
 let check: ReturnType<typeof shell> | undefined
 export function blockIslandActivation(win: BrowserWindow, block: boolean) {
@@ -158,6 +168,33 @@ export function restoreTaskbarLayer(strip: BrowserWindow) {
     if (!strip.isVisible() && !strip.isMinimized()) strip.showInactive()
     if (!strip.isAlwaysOnTop()) strip.setAlwaysOnTop(true, 'pop-up-menu')
     return true
+  }
+}
+export function crossIslandSeam(win: BrowserWindow, target: Electron.Rectangle, display: Electron.Display) {
+  try {
+    check ??= shell()
+    const { bounds, scaleFactor: scale } = display
+    // Map offsets from this display's origin. Windows does not scale its global origin.
+    const origin = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y })
+    return !!check.cross(
+      win,
+      origin.x + Math.round((target.x - bounds.x) * scale),
+      origin.y + Math.round((target.y - bounds.y) * scale),
+      Math.round(target.width * scale),
+      Math.round(target.height * scale)
+    )
+  } catch {
+    return false
+  }
+}
+export function correctStripSize(win: BrowserWindow, target: Electron.Rectangle, scale: number) {
+  const b = win.getBounds()
+  if (Math.abs(b.width - target.width) <= 1 && Math.abs(b.height - target.height) <= 1) return
+  try {
+    check ??= shell()
+    check.sizeStrip(win, Math.round(target.width * scale), Math.round(target.height * scale))
+  } catch {
+    // Keep the usable Electron bounds on systems without native integration.
   }
 }
 export function autoHideHeight(strip: BrowserWindow, scale: number) {

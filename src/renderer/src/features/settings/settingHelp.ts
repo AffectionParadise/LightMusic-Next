@@ -4,6 +4,8 @@ import { playbackHelp } from '../player/playbackHelp'
 export type SettingKey =
   | keyof Prefs
   | keyof typeof playbackHelp
+  | 'islandRemember'
+  | 'islandLock'
   | 'cacheLocation'
   | 'readingMode'
   | 'effectPreset'
@@ -1335,6 +1337,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
   miniPosition: [
     '沿停靠边缘从左到右或从上到下调整。双击滑块回到 50% 居中，也可直接拖动窗口。',
     'Adjust along the edge from left to right or top to bottom. Double-click the slider to center, or drag the player directly.'
+  ],
+  islandRemember: [
+    '只在本机记住播放条、横卡和竖卡的位置、方向、锁定和贴靠。重新打开仍从轻音开始。',
+    'Keep the strip, both card positions, orientation, lock and docking on this device. Reopening starts with LightMusic.'
+  ],
+  islandLock: [
+    '防止误拖播放条和卡片。仍能控制播放、找回或重置音乐岛。',
+    'Prevent accidental moves. Playback, recovery and reset remain available.'
   ],
   miniWidth: [
     '加宽迷你窗口可显示更长的曲名和歌词，缩窄可减少遮挡。',

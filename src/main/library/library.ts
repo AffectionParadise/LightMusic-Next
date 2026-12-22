@@ -201,7 +201,7 @@ export class Library {
   }
   published: Record<string, string> = {}
   bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> &
-    { pip?: import('../../core/videoPip').PipPlacement } = {}
+    { island?: import('../../core/islandPlacement').IslandPlacementV1; pip?: import('../../core/videoPip').PipPlacement } = {}
   private timer?: NodeJS.Timeout
   private writer = new SnapshotWriter()
   readonly resumeDir:string
@@ -506,6 +506,7 @@ export class Library {
     if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak')
     fs.renameSync(file + '.new', file)
   }
+  onSaveResult?: (ok: boolean) => void
   later() {
     clearTimeout(this.timer)
     this.writer.cancel()
@@ -517,8 +518,10 @@ export class Library {
             return libraryChunks(fields, this.data, retained)
           })
         } else this.save()
+        this.onSaveResult?.(true)
       } catch {
         this.s.error = '无法写入曲库，请检查可用空间'
+        this.onSaveResult?.(false)
       }
     }, 400)
   }

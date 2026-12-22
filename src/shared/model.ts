@@ -536,6 +536,7 @@ export type State = {
   queueView?: import('../core/queue').QueueView
   canUndo: boolean
   island?: boolean
+  islandPosition?: import('./island').IslandPreferences
   desktop: boolean
   mini: boolean
   downloadDestination?: string
@@ -600,6 +601,7 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | { type: 'islandPosition'; action: import('./island').IslandSetting }
   | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
   | { type:'mixFile'; action:'get'|'trash'; model:0|1|2|4 }

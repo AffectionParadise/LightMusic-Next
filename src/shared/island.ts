@@ -25,7 +25,63 @@ export const islandActions = [
   'remaining'
 ] as const
 export type IslandAction = (typeof islandActions)[number]
-export type IslandLayout = {
+export const islandSettings = [
+  'find',
+  'keep',
+  'revert',
+  'reset',
+  'undo',
+  'lock',
+  'unlock',
+  'remember',
+  'forget',
+  'retry',
+  'return'
+] as const
+export type IslandSetting = (typeof islandSettings)[number]
+export type IslandPreferences = {
+  remember: boolean
+  locked: boolean
+  undo: boolean
+  found: boolean
+  back: boolean
+  failed: boolean
+}
+export type IslandMove =
+  | {
+      kind:
+        | 'menu'
+        | 'dismiss'
+        | 'follow'
+        | 'dock'
+        | 'lock'
+        | 'reset'
+        | 'find'
+        | 'keep'
+        | 'revert'
+        | 'undo'
+        | 'return'
+        | 'retry'
+        | 'main'
+    }
+  | { kind: 'start'; id: number; x: number; y: number; touch: boolean }
+  | { kind: 'drag' | 'end'; id: number; x: number; y: number; alt: boolean }
+  | { kind: 'cancel' | 'confirm'; id: number }
+  | { kind: 'step'; id: number; x: number; y: number }
+  | { kind: 'move'; target: 'strip' | 'card' }
+  | { kind: 'preset' | 'display'; index: number }
+export type IslandLayout = IslandPreferences & {
+  menu?: 'strip' | 'card'
+  pinned: boolean
+  managed: boolean
+  pendingDock: boolean
+  displays: { id: number; primary: boolean; current: boolean }[]
+  preset: number
+  keyboard?: number
+  moving?: number
+  preview?: string
+  notice?: string
+  announcement?: string
   expanded: boolean
   portrait: boolean
   focus: boolean
@@ -123,5 +179,5 @@ export type IslandBridge = {
     tick: (c: IslandClock) => void,
     layout: (l: IslandLayout) => void
   ) => () => void
-  act: (action: IslandAction, session?: number, time?: number) => void
+  act: (action: IslandAction | 'position', session?: number | IslandMove, time?: number) => void
 }

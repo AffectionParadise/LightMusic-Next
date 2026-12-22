@@ -1138,6 +1138,9 @@ export function App() {
               <Choice icon="musicIsland" active={!!s.island} toggle click={() => send({ type: 'island' })}>
                 {cn('音乐岛', 'Music Island')}
               </Choice>
+              <Choice icon="findIsland" click={() => send({ type: 'islandPosition', action: 'find' })}>
+                {cn('找回音乐岛', 'Move Music Island to this display')}
+              </Choice>
               <Choice icon="desktop" active={s.desktop} toggle click={() => send({ type: 'desktop' })}>
                 {cn('桌面歌词', 'Desktop lyrics')}
                 {p.shortcutsOn && p.keyDesktop && <kbd aria-hidden>{displayChord(p.keyDesktop)}</kbd>}

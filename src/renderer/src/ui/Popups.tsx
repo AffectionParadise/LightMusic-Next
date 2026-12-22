@@ -299,8 +299,9 @@ type Props = {
   children: ReactNode
   cls?: string
   align?: MenuAlign
+  initialFocus?: 'first' | 'checked'
 }
-export function PopupMenu({ anchor, label, close, children, cls = '', align }: Props) {
+export function PopupMenu({ anchor, label, close, children, cls = '', align, initialFocus = 'checked' }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [child, setChild] = useState<HTMLButtonElement | null>(null)
   const pending = useRef<{ item: HTMLButtonElement | null; timer: number } | null>(null)
@@ -365,7 +366,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       if (!initial || item.matches(':focus-visible')) highlight.keyboard(item, top !== el.scrollTop)
     }
     const all = items()
-    focus(all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
+    focus(initialFocus === 'first' ? all[0] : all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
     function outside(e: Event) {
       const node = e.target as Node
       if (!nested && node instanceof Element && node.closest('.child-menu')) return

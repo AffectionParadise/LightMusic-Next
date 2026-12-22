@@ -69,6 +69,7 @@ import playNext from '../../../../resources/icon/player/playNext.svg?inline'
 import speed from '../../../../resources/icon/player/speed.svg?inline'
 import expandCover from '../../../../resources/icon/player/expandCover.svg?inline'
 import spectrum from '../../../../resources/icon/player/spectrum.svg?inline'
+import findIsland from '../../../../resources/icon/action/findIsland.svg?inline'
 import musicIsland from './musicIsland.svg?inline'
 import back from '../../../../resources/icon/page/back.svg?inline'
 import pageNext from '../../../../resources/icon/page/next.svg?inline'
@@ -1428,6 +1429,7 @@ const art = {
   speed,
   expandCover,
   musicIsland,
+  findIsland,
   spectrum,
   back,
   pageNext,
