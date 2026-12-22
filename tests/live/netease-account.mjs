@@ -1,22 +1,33 @@
+import { showAccountQr } from './account-qr.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { parseFile } from 'music-metadata'
 const flags = new Set(process.argv.slice(2))
 if (!flags.size) {
   console.log(
-    'Use --qq for QQ Music. Use --guest or --login, optionally with --play, --download and --public-mvs. --renew and --logout affect the signed-in platform session.'
+    'Use --kg for Kugou, --qq for QQ Music. Use --guest or --login, optionally with --play, --download and --public-mvs. --renew and --logout affect the signed-in platform session.'
   )
   process.exit(0)
 }
 assert.ok(flags.has('--guest') !== flags.has('--login'), 'Select either --guest or --login')
 for (const flag of flags)
   assert.ok(
-    ['--login', '--guest', '--play', '--download', '--public-mvs', '--renew', '--logout', '--qq'].includes(
-      flag
-    )
+    [
+      '--login',
+      '--guest',
+      '--play',
+      '--download',
+      '--public-mvs',
+      '--renew',
+      '--logout',
+      '--qq',
+      '--kg'
+    ].includes(flag)
   )
 const qq = flags.has('--qq')
-const source = qq ? 'QQ' : 'NC'
+const kg = flags.has('--kg')
+if (kg) assert.ok(!qq && !flags.has('--public-mvs') && !flags.has('--logout'))
+const source = kg ? 'KG' : qq ? 'QQ' : 'NC'
 if (qq) assert.ok(!['--public-mvs', '--renew', '--logout'].some((flag) => flags.has(flag)))
 const login = flags.has('--login')
 if (flags.has('--renew') || flags.has('--logout')) assert.ok(login, 'Session controls require --login')
@@ -42,7 +53,7 @@ try {
     type: 'settings',
     patch: {
       playQuality: 128000,
-      mvQuality: 720,
+      mvQuality: kg ? 480 : 720,
       autoSwitch: false,
       autoUpgrade: false,
       skipFailed: false,
@@ -96,7 +107,7 @@ try {
   const current = (r) => r.accounts.find((s) => s.source === source)
   let view = current(await account({ op: 'status' }))
   const act = async (q) => {
-    const r = await account({ source, revision: view.revision, ...q })
+    const r = await account(q.op === 'status' ? q : { source, revision: view.revision, ...q })
     view = current(r)
     return r
   }
@@ -106,13 +117,16 @@ try {
     console.log(
       'Complete the official platform sign-in window to verify identity. No favorites, comments or recommendations will be modified.'
     )
-    await act({ op: 'login' })
+    if (kg) {
+      await showAccountQr(app, w, source)
+      await act({ op: 'status' })
+    } else await act({ op: 'login' })
     console.log('login', view.phase)
     let started = Date.now(),
       last = ''
     while (view.phase === 'pending' && Date.now() - started < 295000) {
       await w.waitForTimeout(4200)
-      let out = await act({ op: 'check' })
+      const out = await act({ op: kg ? 'status' : 'check' })
       if (out.error !== last) {
         last = out.error
         console.log('check', view.phase, out.error)
@@ -120,6 +134,7 @@ try {
     }
     assert.equal(view.phase, 'active')
     console.log('verified')
+    if (kg) await w.keyboard.press('Escape')
     if (flags.has('--renew')) {
       const renewal = await act({ op: 'renew' })
       console.log('renew', renewal.error || 'ok', view.phase)
@@ -134,6 +149,25 @@ try {
       await w.waitForTimeout(650)
     }
     if (view.phase !== 'active') throw Error('session expired')
+    if (kg) {
+      const checked = await w
+        .evaluate(async () => {
+          const page = await window.light.discover(
+            'comments',
+            'new.song.265053481~25B79D5F55FEE8C497036854AB739AA6',
+            1,
+            'KG',
+            true
+          )
+          return {
+            rows: page.threads?.length,
+            states: page.threads?.filter((t) => typeof t.likedByMe === 'boolean').length
+          }
+        })
+        .catch(() => undefined)
+      console.log('comment-states', checked?.states, checked?.rows)
+      if (!checked?.rows || checked.states !== checked.rows) process.exitCode = 1
+    }
     if (view.sync) {
       const sync = await act({ op: 'preview' })
       console.log('sync-read', !!sync.preview, sync.error || '')
@@ -155,7 +189,12 @@ try {
     await send({ type: 'defaultVideoFolder' })
     await send({
       type: 'settings',
-      patch: { downloadLyrics: false, downloadQuality: 128000, mvDownloadQuality: 720, duplicate: 'rename' }
+      patch: {
+        downloadLyrics: false,
+        downloadQuality: 128000,
+        mvDownloadQuality: kg ? 480 : 720,
+        duplicate: 'rename'
+      }
     })
     if ((await w.evaluate(() => window.light.initial())).downloadDestination !== basename(media))
       throw Error('destination not selected')
@@ -246,20 +285,25 @@ try {
     }
     throw Error('Download timeout')
   }
-  const samples = qq
+  const samples = kg
     ? [
-        ['song', '生日快乐歌', '000pEqMM4En5hD'],
-        ['mv', '小星星', 'v0016p6gqu9']
+        ['song', '城南花已开', '265053481'],
+        ['mv', '小星星', '10C43C8E23597C2488258362A709BFCC']
       ]
-    : flags.has('--public-mvs')
+    : qq
       ? [
-          ['mv', '早发白帝城', '14689667'],
-          ['mv', '你走你的路', '14690387']
+          ['song', '生日快乐歌', '000pEqMM4En5hD'],
+          ['mv', '小星星', 'v0016p6gqu9']
         ]
-      : [
-          ['playlistId', '8904187604', '2118458192'],
-          ['mv', '黑蝴蝶', '14689858']
-        ]
+      : flags.has('--public-mvs')
+        ? [
+            ['mv', '早发白帝城', '14689667'],
+            ['mv', '你走你的路', '14690387']
+          ]
+        : [
+            ['playlistId', '8904187604', '2118458192'],
+            ['mv', '黑蝴蝶', '14689858']
+          ]
   for (const [kind, term, id] of samples) {
     const video = kind === 'mv'
     const t = await w.evaluate(
@@ -268,7 +312,7 @@ try {
           kind === 'song'
             ? await window.light.search(term, provider, 1)
             : (await window.light.discover(kind, term, 1, provider)).songs
-        return rows.find((t) => String(t.resourceId) === id)
+        return rows.find((t) => String(t.resourceId).toUpperCase() === id.toUpperCase())
       },
       [kind, term, id, source]
     )

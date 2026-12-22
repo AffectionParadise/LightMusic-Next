@@ -32,7 +32,7 @@ const cursors = new WeakMap<AbortSignal, Map<string, string>>()
 export const account: ProviderAccount = {
   feeds: ['daily', 'playlists', 'collection'],
   async challenge(client) {
-    const query = app + '&passport_jssdk_type=normal&is_from_ttaccountsdk=1'
+    const query = app + '&passport_jssdk_version=2.4.13&passport_jssdk_type=normal&is_from_ttaccountsdk=1'
     const data = obj(
       (await request(client, '/passport/web/get_qrcode/?' + query + '&next=' + encodeURIComponent(root)))
         .data
@@ -42,18 +42,21 @@ export const account: ProviderAccount = {
     if (
       typeof challenge !== 'string' ||
       !challenge ||
+      challenge.length > 4096 ||
       png.length > 300000 ||
       !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(png)
     )
       throw Error('invalid')
-    const expires = Number(data.expire_time) * 1000
+    const expiry = Number(data.expire_time)
+    const expires = expiry > 1e12 ? expiry : expiry > 1e9 ? expiry * 1000 : Date.now() + expiry * 1000
     return {
       image: 'data:image/png;base64,' + png,
       async check() {
-        if (expires && Date.now() >= expires) return 'expired'
+        if (expiry > 0 && Date.now() >= expires) return 'expired'
         const result = await request(
           client,
-          '/passport/web/check_qrconnect/?' + query,
+          // Use the public PC adapter's fixed query, never read an installed client's profile.
+          '/passport/web/check_qrconnect/?' + query + '&iid=27960026095955',
           new URLSearchParams({
             token: challenge,
             need_logo: 'false',
@@ -63,7 +66,9 @@ export const account: ProviderAccount = {
             next: root
           })
         )
-        const status = obj(result.data).status
+        const reply = obj(result.data)
+        if (Number(reply.error_code) === 2156) throw Error('qrRejected')
+        const status = reply.status
         if (status === 'new') return 'pending'
         if (status === 'scanned' || status === 'confirmed') return status
         return 'expired'
@@ -106,6 +111,7 @@ export const account: ProviderAccount = {
             feed_mode: 'track',
             played_tracks: [],
             is_first_request: true,
+            is_did_first_request: true,
             with_client_cache: false,
             full_media: true
           })

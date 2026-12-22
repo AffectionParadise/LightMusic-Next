@@ -1,3 +1,4 @@
+import { showAccountQr } from './account-qr.mjs'
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
@@ -7,13 +8,13 @@ import { basename, dirname, join, resolve } from 'node:path'
 const [source, flag, ...extra] = process.argv.slice(2)
 if (!source) {
   console.log(
-    'Use QQ or KG with --login for a read-only sign-in check or QS or KG with --cancel to test QR creation and cancellation.'
+    'Use QQ, KG or QS with --login for a read-only sign-in check or QS or KG with --cancel to test QR creation and cancellation.'
   )
   process.exit(0)
 }
 assert.ok(
   !extra.length &&
-    ((['QQ', 'KG'].includes(source) && flag === '--login') ||
+    ((['QQ', 'KG', 'QS'].includes(source) && flag === '--login') ||
       (['QS', 'KG'].includes(source) && flag === '--cancel'))
 )
 const root = realpathSync(tmpdir())
@@ -38,22 +39,8 @@ try {
     view = find(r)
     return r
   }
-  const visibleQr = source === 'KG' && flag === '--login'
-  const row = w.locator('.source-accounts [data-account="KG"]')
-  if (visibleQr) {
-    await w.getByRole('button', { name: '设置', exact: true }).first().click()
-    await w.locator('.pref-side nav button[data-page="sources"]').click()
-    await row.getByRole('button', { name: '登录', exact: true }).click()
-    await row.locator('.account-qr img').waitFor()
-    await row.locator('.account-qr img').scrollIntoViewIfNeeded()
-    await app.evaluate(({ BrowserWindow }) => {
-      const main = BrowserWindow.getAllWindows().find((w) =>
-        w.webContents.getURL().includes('/renderer/index.html')
-      )
-      main?.show()
-      main?.focus()
-    })
-  }
+  const visibleQr = source !== 'QQ' && flag === '--login'
+  if (visibleQr) await showAccountQr(app, w, source)
   const result = visibleQr ? await act({ op: 'status' }) : await act({ op: 'login' })
   console.log(source, view.phase, result.error || 'ok')
   assert.equal(view.phase, 'pending')

@@ -144,7 +144,7 @@ import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue
 import { requireSource } from '../services/sources/registry'
 import { discover, kinds, artwork } from '../services/catalogue/discover'
 import { comments } from '../services/catalogue/comments'
-import { canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
+import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { installedSources, sourceManifest } from '../shared/sources'
@@ -4162,7 +4162,11 @@ function connect() {
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
       // Account-specific votes must never enter the public page cache or a guest request in flight.
-      const personalized = kind === 'comments' && (source === 'NC' || (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)))
+      const personalized =
+        kind === 'comments' &&
+        (source === 'NC' ||
+          (source === 'KG' && !!kgCommentTarget(query)) ||
+          (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)))
       const account = personalized ? listener(source) : undefined
       const data = account
           ? await comments(source, query, index, AbortSignal.timeout(6500), account.client)

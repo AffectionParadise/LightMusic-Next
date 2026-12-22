@@ -2,6 +2,8 @@ export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'] as const
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
+  'dailyHistory',
+  'purchasedAlbums',
   'fm',
   'radar',
   'home',
@@ -12,6 +14,7 @@ export const personalFeeds = [
   'albums',
   'artists',
   'videos',
+  'likedVideos',
   'radios',
   'cloud',
   'recent',
@@ -46,6 +49,7 @@ export type SourceAccount = {
   sync: boolean
   comments: boolean
   editPlaylists: boolean
+  canRenew?: boolean
   sessionControls: boolean
 }
 export type PersonalItem = {
@@ -63,7 +67,8 @@ export type AccountRequest =
   | { op: 'status' }
   | (Bound &
       (
-        | { op: 'login' | 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
+        | { op: 'login'; registerDevice?: boolean }
+        | { op: 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
         | { op: 'dislike'; key: string }
@@ -98,6 +103,9 @@ export type AccountResult = {
     | 'expired'
     | 'unchanged'
     | 'renewDenied'
+    | 'renewUnchanged'
+    | 'qrRejected'
+    | 'listRestricted'
     | 'unavailable'
     | 'network'
     | 'changed'

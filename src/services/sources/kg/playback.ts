@@ -18,6 +18,7 @@ import { obj, rowsOf } from '../../media/remote'
 import { kgCatalogue, kgClient } from '../../catalogue/kgCatalogue'
 import { type MediaQuality } from '../../../shared/quality'
 import { numeric, fileHash } from './records'
+import { listener } from '../../integrations/sourceAccount'
 import { kgTracker } from '../../media/mediaRequests'
 import { get, type Row } from '../../catalogue/catalogue'
 
@@ -156,8 +157,9 @@ async function kugou(
       const file = await videoFile(selected, Number(clip.filesize), purpose, signal)
       choices.push({ ...clip, downurl: file.downurl, backupdownurl: file.backupdownurl })
     } else if (
-      purpose === 'download' &&
-      choices.some((clip) => !onFlag(clip.canDownload ?? clip.can_download) && !deniesDownload(clip))
+      listener('KG') ||
+      (purpose === 'download' &&
+        choices.some((clip) => !onFlag(clip.canDownload ?? clip.can_download) && !deniesDownload(clip)))
     )
       await videoGrant(hash, purpose, signal)
     return videoRendition(choices, purpose, (clip) => {
@@ -172,6 +174,7 @@ async function kugou(
   const standard = typeof requested === 'number' && requested < 192000
   let tracker = await kgTracker(hash, requested, signal, release, purpose).catch((error) => {
     signal.throwIfAborted()
+    if (listener('KG')) throw error
     if (error instanceof Error && error.message === 'HTTP 429') kugouRetryAt.tracker = Date.now() + 60000
     if (error instanceof Error && /restricted|HTTP (401|403|429|451)/.test(error.message)) throw error
     return undefined
@@ -258,6 +261,7 @@ async function kugou(
       return mirrors('KG', urls, backups)
     }
   }
+  if (listener('KG')) throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
   if (Date.now() < kugouRetryAt.fallback) throw Error('HTTP 429')
   // playInfo has no download mode. The legacy tracker in musicdlLinks does.
   if (purpose === 'download') {

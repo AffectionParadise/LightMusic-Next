@@ -24,7 +24,8 @@ export interface ProviderAccount {
   feeds: PersonalFeed[]
   // Authorization checks are tied to the actual requested operation.
   challenge?(
-    client: AccountClient
+    client: AccountClient,
+    registerDevice?: boolean
   ): Promise<{ image: string; check: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'> }>
   revalidate?(client: AccountClient, song: Local, purpose: 'play' | 'download'): Promise<Local>
   self(client: AccountClient): Promise<Self | undefined>

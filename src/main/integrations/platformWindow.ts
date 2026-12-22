@@ -23,7 +23,14 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   KG: {
     start: 'https://www.kugou.com/',
     navigation: ['www.kugou.com', 'login.kugou.com', 'login-user.kugou.com'],
-    api: ['login-user.kugou.com', 'gateway.kugou.com']
+    api: [
+      'login-user.kugou.com',
+      'gateway.kugou.com',
+      'kugouvip.kugou.com',
+      'relationuser.kugou.com',
+      'mcloudservice.kugou.com',
+      'userservice.kugou.com'
+    ]
   },
   KW: { start: 'https://www.kuwo.cn/', navigation: ['www.kuwo.cn', 'login.kuwo.cn'], api: [] },
   MG: {

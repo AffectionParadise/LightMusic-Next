@@ -1,5 +1,7 @@
 import { canSortComments, commentKinds, ncCommentPrefixes, type CommentEntry } from '../../shared/comments'
 import { parseForum } from './forum'
+import { kgCommentPage } from '../integrations/kgComments'
+import { kugouSession } from '../integrations/kgSession'
 import { kgCatalogue } from './kgCatalogue'
 import { collectionId, commentPlaylistId } from './kgCollections'
 import { fiveSingComments } from '../integrations/fiveSingApi'
@@ -466,7 +468,9 @@ export async function comments(
     case 'KG': {
       let r: Row
       const paging = { p: String(page), pagesize: String(size) }
-      if (kind === 'song') {
+      if (client && !hot && (kind === 'song' || kind === 'album' || kind === 'playlist')) {
+        r = await kgCommentPage(client, kind, id, page, signal)
+      } else if (kind === 'song') {
         const ext = hash || id
         if (!/^[a-f0-9]{32}$/i.test(ext)) throw Error('id')
         r = await kgCatalogue(hot ? '/r/v1/rank/topliked' : '/r/v1/rank/newest', signal, {
@@ -501,6 +505,17 @@ export async function comments(
         undefined,
         weighted ? rowsOf(list).length : r.count
       )
+      if (client && !hot) {
+        const session = kugouSession(client)
+        const map = new Map(rowsOf(list).map((t) => [String(t.id), t]))
+        for (const thread of out.threads ?? []) {
+          const row = map.get(thread.id ?? '')
+          if (!row) continue
+          thread.mine = String(row.user_id) === session.userid
+          const liked = obj(row.like).haslike
+          if (typeof liked === 'boolean') thread.likedByMe = liked
+        }
+      }
       if (kind === 'song' && hash && /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id))) {
         const byId = new Map(
           rowsOf(list)

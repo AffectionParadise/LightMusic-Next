@@ -1,0 +1,271 @@
+import type { PersonalFeed } from '../../../shared/sourceAccounts'
+import type { AccountClient, ProviderAccount } from '../../integrations/sourceAccount'
+import { kugouSession } from '../../integrations/kgSession'
+import { kgParamKey } from '../../catalogue/kgCatalogue'
+import { obj, rowsOf } from '../../media/remote'
+import { gateway, seal, seconds, request } from './api'
+import { heartList, library, credentials, resolve, members } from './likes'
+import { numeric } from './records'
+import { cloud } from './cloud'
+import { decode } from './search'
+export const feeds: PersonalFeed[] = [
+  'daily',
+  'fm',
+  'recommended',
+  'dailyHistory',
+  'playlists',
+  'likes',
+  'recent',
+  'videos',
+  'likedVideos',
+  'cloud',
+  'purchases',
+  'purchasedAlbums',
+  'following',
+  'followers',
+  'membership'
+]
+const dailyRouter = 'everydayrec.service.kugou.com'
+const cursors = new WeakMap<AbortSignal, Map<number, unknown>>()
+function recommendations(rows: unknown) {
+  if (!Array.isArray(rows)) throw Error('invalid')
+  const lists = rowsOf(rows).map((r) => {
+    const t = obj(r.audio_info ?? r)
+    const length = Number(t.duration ?? r.time_length)
+    return {
+      ID: numeric(r.mixsongid ?? t.album_audio_id ?? r.album_audio_id) || undefined,
+      SongName: r.songname ?? r.song_name ?? t.audio_name,
+      SingerName: r.singername ?? r.singer_name ?? t.author_name,
+      AlbumID: r.album_id,
+      AlbumName: r.album_name,
+      FileHash: t.hash ?? t.file_hash,
+      Duration: Number.isFinite(length) && length > 0 ? length / (length > 10000 ? 1000 : 1) : undefined,
+      HQFileHash: typeof r.hash_320 === 'string' ? r.hash_320 : undefined,
+      SQFileHash: typeof r.hash_flac === 'string' ? r.hash_flac : undefined,
+      MvHash: r.mv_hash,
+      Image: typeof r.sizable_cover === 'string' ? r.sizable_cover : undefined
+    }
+  })
+  const items = decode({ data: { lists } }).map((song) => ({ song }))
+  return { items, missing: rows.length - items.length, more: false }
+}
+async function songs(client: AccountClient, ids: string[], more: boolean) {
+  const items = (await resolve(client, ids)).map((song) => ({ song }))
+  return { items, missing: ids.length - items.length, more }
+}
+export const feed: ProviderAccount['feed'] = async (client, user, feed, page, list) => {
+  const { userid, token } = credentials(client, user)
+  if (feed === 'fm') {
+    const { mid, vip } = kugouSession(client)
+    const clienttime = Date.now()
+    const data = await gateway(client, '/v2/personal_recommend', 'persnfm.service.kugou.com', {
+      appid: 1005,
+      clienttime,
+      mid,
+      action: 'login',
+      recommend_source_locked: 0,
+      song_pool_id: 0,
+      callerid: 0,
+      m_type: 1,
+      platform: 'ios',
+      area_code: 1,
+      remain_songcnt: 0,
+      clientver: 20489,
+      is_overplay: 0,
+      mode: 'normal',
+      key: kgParamKey(20489, clienttime),
+      userid,
+      kguid: userid,
+      token,
+      vip_type: vip
+    })
+    return recommendations(data.song_list ?? data.songs ?? data.list)
+  }
+  if (feed === 'daily' || feed === 'recommended') {
+    const data =
+      feed === 'daily'
+        ? await gateway(client, '/everyday_song_recommend', dailyRouter, undefined, { platform: 'ios' })
+        : await gateway(
+            client,
+            '/everydayrec.service/everyday_style_recommend',
+            undefined,
+            {},
+            { tagids: '' }
+          )
+    return recommendations(data.song_list ?? data.songs ?? data.list)
+  }
+  if (feed === 'dailyHistory') {
+    const result = await gateway(client, '/everyday/api/v1/get_history', dailyRouter, undefined, {
+      platform: 'ios',
+      mode: 'list'
+    })
+    if (!Array.isArray(result.lists)) throw Error('invalid')
+    const groups = rowsOf(result.lists)
+    const group = groups[page - 1]
+    if (!group) return { items: [], more: false }
+    if (!group.date || !group.history_name) throw Error('invalid')
+    const detail = await gateway(client, '/everyday/api/v1/get_history', dailyRouter, undefined, {
+      platform: 'ios',
+      mode: 'song',
+      date: String(group.date),
+      history_name: String(group.history_name)
+    })
+    return {
+      ...recommendations(detail.song_list ?? obj(rowsOf(detail.lists)[0]).song_list),
+      more: page < groups.length
+    }
+  }
+  if (feed === 'playlists') {
+    const { rows, more } = await library(client, user, page)
+    const items = rows.flatMap((r) =>
+      typeof r.name === 'string' && r.name && Number(r.is_del) === 0
+        ? [{ title: r.name, playlist: numeric(r.listid) || undefined }]
+        : []
+    )
+    return { items, missing: rows.length - items.length, more }
+  }
+  if (feed === 'playlist' || feed === 'likes') {
+    const id = feed === 'playlist' ? list : (await heartList(client, user)).list
+    if (!id) throw Error('changed')
+    const { ids, more } = await members(client, user, id, page)
+    return songs(client, ids, more)
+  }
+  if (feed === 'recent') {
+    const pages = page === 1 ? new Map<number, unknown>() : cursors.get(client.signal)
+    if (!pages || (page > 1 && !pages.has(page))) throw Error('changed')
+    const data = await gateway(client, '/playhistory/v1/get_songs', undefined, {
+      token,
+      userid,
+      source_classify: 'app',
+      to_subdivide_sr: 1,
+      bp: pages.get(page)
+    })
+    if (String(data.userid) !== user.id || !Array.isArray(data.songs)) throw Error('changed')
+    const more =
+      !!Number(data.has_more) &&
+      !Number(data.bp_finished) &&
+      data.bp != null &&
+      data.bp !== pages.get(page) &&
+      data.songs.length > 0
+    if (more) pages.set(page + 1, data.bp)
+    cursors.set(client.signal, pages)
+    return songs(
+      client,
+      rowsOf(data.songs).map((r) => numeric(r.mxid)),
+      more
+    )
+  }
+  if (feed === 'membership') {
+    const data = await gateway(client, '/v1/get_union_vip', undefined, undefined, { busi_type: 'concept' })
+    if (String(data.userid) !== user.id || data.is_vip == null) throw Error('changed')
+    return {
+      items: [
+        {
+          title: Number(data.is_vip) ? 'VIP' : '普通用户',
+          subtitle:
+            Number(data.is_vip) && Number(data.vip_type)
+              ? 'VIP ' + String(Number(data.vip_type))
+              : undefined
+        }
+      ],
+      more: false
+    }
+  }
+  const goods = feed === 'purchases' || feed === 'purchasedAlbums'
+  const fans = feed === 'followers'
+  const social = fans || feed === 'following'
+  const size = goods ? 15 : 30
+  const info = async () => {
+    if (goods) {
+      const params = { appid: 1005, userid, token, page, pagesize: size, clientver: '20489', deleted: 0 }
+      return feed === 'purchases'
+        ? gateway(client, '/openapi/copyright/v1/audio/get_goods', undefined, {
+            ...params,
+            need_audio_info: 1,
+            area_code: '1'
+          })
+        : gateway(client, '/openapi/v1/copyright/get_album_goods', undefined, params)
+    }
+    if (social) {
+      const clienttime = seconds()
+      const p = seal({ clienttime, token })
+      const { mid, dfid = '-' } = kugouSession(client)
+      return fans
+        ? request(client, '/v2/fans_list', new URLSearchParams({ dfid }), undefined, {
+            userid,
+            dfid,
+            plat: 1,
+            nickimg: 1,
+            appid: 1005,
+            clientver: 20489,
+            mid,
+            clienttime,
+            key: kgParamKey(20489, clienttime),
+            p
+          })
+        : gateway(
+            client,
+            '/v4/follow_list',
+            'relationuser.kugou.com',
+            {
+              merge: 2,
+              need_iden_type: 1,
+              ext_params: 'k_pic,jumptype,singerid,score',
+              userid,
+              type: 0,
+              id_type: 0,
+              p
+            },
+            { plat: '1' }
+          )
+    }
+    if (feed === 'cloud') return cloud(client, page)
+    if (feed === 'likedVideos')
+      return gateway(client, '/m.comment.service/v1/get_user_like_video', undefined, undefined, {
+        kugouid: String(userid),
+        pagesize: '30',
+        load_video_info: '1',
+        p: String(page),
+        plat: '1'
+      })
+    if (feed !== 'videos') throw Error('unsupported')
+    return gateway(
+      client,
+      '/collectservice/v2/collect_list_mixvideo',
+      undefined,
+      { userid, token, page, pagesize: size },
+      { plat: '1' }
+    )
+  }
+  const data = await info()
+  if (data.userid != null && String(data.userid) !== user.id) throw Error('changed')
+  const total = Number(data.total ?? data.count ?? data.list_count ?? data.ctotal)
+  const raw =
+    social && total === 0
+      ? []
+      : (data.goods ?? data.info ?? data.list ?? data.lists ?? data.fans ?? data.files ?? data.video_list)
+  if (!Array.isArray(raw)) throw Error('invalid')
+  const rows = rowsOf(raw)
+  const more = !social && rows.length > 0 && total > page * size
+  if (feed === 'purchases')
+    return songs(
+      client,
+      rows.map((r) => numeric(r.mixsongid ?? r.album_audio_id ?? obj(r.audio_info).album_audio_id)),
+      more
+    )
+  const items = rows.flatMap((r) => {
+    const title =
+      r.name ??
+      r.nickname ??
+      r.nick_name ??
+      r.title ??
+      r.video_name ??
+      r.file_name ??
+      r.filename ??
+      r.listname ??
+      r.album_name ??
+      obj(r.album_info).album_name
+    return typeof title === 'string' && title ? [{ title }] : []
+  })
+  return { items, missing: raw.length - items.length, more }
+}

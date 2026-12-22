@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { qqCommentId, qqSongId, ncCommentPrefixes, type NcCommentKind } from '../../shared/comments'
+import {
+  kgCommentTarget,
+  qqCommentId,
+  qqSongId,
+  ncCommentPrefixes,
+  type NcCommentKind
+} from '../../shared/comments'
 import {
   accountSources,
   personalFeeds,
@@ -21,9 +27,10 @@ const id = z.string().regex(/^[1-9]\d{0,22}$/)
 export const accountSchema = z
   .discriminatedUnion('op', [
     z.strictObject({ op: z.literal('status') }),
+    z.strictObject({ ...base, op: z.literal('login'), registerDevice: z.boolean().optional() }),
     z.strictObject({
       ...base,
-      op: z.enum(['login', 'check', 'disconnect', 'preview', 'website', 'renew', 'logout'])
+      op: z.enum(['check', 'disconnect', 'preview', 'website', 'renew', 'logout'])
     }),
     z.strictObject({
       ...base,
@@ -54,13 +61,23 @@ export const accountSchema = z
       op: z.literal('comment'),
       kind: z.enum(Object.keys(ncCommentPrefixes) as NcCommentKind[]).optional(),
       action: z.enum(['post', 'reply', 'delete', 'like', 'unlike']),
-      song: z.string().max(64),
+      song: z.string().max(80),
       comment: z.string().max(256).optional(),
       content: z.string().trim().min(1).max(140).optional()
     })
   ])
   .refine((q) => {
+    if (q.op === 'login') return q.registerDevice === undefined || q.source === 'KG'
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
+    if (q.source === 'KG' && q.op === 'comment') {
+      if (q.action === 'like' || q.action === 'unlike') return false
+      if (q.comment !== undefined && !id.safeParse(q.comment).success) return false
+      return q.kind === 'playlist' || q.kind === 'album'
+        ? !!kgCommentTarget('new.' + q.kind + '.' + q.song)
+        : (!q.kind || q.kind === 'song') &&
+            /^[1-9]\d{0,15}$/.test(q.song) &&
+            Number.isSafeInteger(Number(q.song))
+    }
     if (q.source !== 'QQ')
       return (
         id.safeParse(q.song).success &&
@@ -138,6 +155,7 @@ export class SourceAccounts {
         sync: !!(api?.likes && api.resolve && api.like),
         comments: !!api?.comment,
         editPlaylists: !!api?.member,
+        canRenew: !!api?.renew,
         sessionControls: !!(api?.renew && api.logout)
       }
     })
@@ -202,7 +220,7 @@ export class SourceAccounts {
       if (api.challenge) {
         pending.working = true
         try {
-          const { image, check } = await api.challenge(window.client)
+          const { image, check } = await api.challenge(window.client, q.registerDevice)
           if (this.sessions.get(source) !== pending) throw Error('changed')
           pending.poll = check
           return { qr: image }
@@ -251,12 +269,16 @@ export class SourceAccounts {
       if (q.op === 'check') return {}
       if (q.op === 'renew') {
         if (!api.renew) throw Error('unsupported')
-        let denied = false
+        let denied: 'renewDenied' | 'renewUnchanged' | undefined
         try {
           await api.renew(client)
         } catch (error) {
-          if (!(error instanceof Error) || error.message !== 'renewDenied') throw error
-          denied = true
+          if (
+            !(error instanceof Error) ||
+            (error.message !== 'renewDenied' && error.message !== 'renewUnchanged')
+          )
+            throw error
+          denied = error.message
         }
         validate()
         const verified = await api.self(client)
@@ -265,7 +287,7 @@ export class SourceAccounts {
         entry.user = verified
         if (!denied) entry.preview = undefined
         entry.checked = Date.now()
-        return denied ? { error: 'renewDenied' } : {}
+        return denied ? { error: denied } : {}
       }
       if (q.op === 'logout') {
         if (!api.logout) throw Error('unsupported')
@@ -497,6 +519,7 @@ export class SourceAccounts {
         this.close(source)
         return { error: 'uncertain' }
       }
+      if (message === 'qrRejected' && entry.poll) this.close(source)
       if (message === 'expired') {
         if (!entry.user && !api.challenge) return { error: 'pending' }
         this.close(source, true)
@@ -525,7 +548,10 @@ export class SourceAccounts {
         'uncertain',
         'limit',
         'unchanged',
-        'renewDenied'
+        'renewDenied',
+        'renewUnchanged',
+        'qrRejected',
+        'listRestricted'
       ]
       return {
         accounts: this.views(),

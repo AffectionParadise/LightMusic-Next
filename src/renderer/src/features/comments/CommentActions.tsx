@@ -3,13 +3,13 @@ import { qqCommentId, type CommentEntry, type NcCommentKind } from '../../../../
 import type { CommentOperation, SourceAccount } from '../../../../shared/sourceAccounts'
 import { ClearField } from '../../ui/Inputs'
 import { askUser } from '../../ui/DecisionDialog'
-import { accountError } from '../settings/SourceAccounts'
+import { AccountQr, accountError } from '../settings/SourceAccounts'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
   en: boolean,
   reload: () => void,
-  platform: 'NC' | 'QQ'
+  platform: 'NC' | 'QQ' | 'KG'
 ) {
   const song = targetResource?.id,
     kind = targetResource?.kind
@@ -17,6 +17,7 @@ export function useCommentActions(
   const [draft, edit] = useState(''),
     [message, show] = useState(''),
     [busy, wait] = useState(false)
+  const [qr, setQr] = useState<string>()
   const [target, reply] = useState<CommentEntry>()
   const [liked, mark] = useState<boolean>()
   const input = useRef<HTMLDivElement>(null)
@@ -26,6 +27,7 @@ export function useCommentActions(
     reply(undefined)
     show('')
     mark(undefined)
+    setQr(undefined)
     update(undefined)
     if (!song) return
     let current = true
@@ -48,6 +50,7 @@ export function useCommentActions(
         .then((r) => {
           if (!current) return
           const next = r.accounts.find((a) => a.source === viewer.source)
+          if (next?.phase !== 'pending') setQr(undefined)
           update(next)
           show(accountError(r.error, en))
           if (next?.phase === 'active') reload()
@@ -84,6 +87,7 @@ export function useCommentActions(
         source,
         revision
       })
+      setQr(result.qr)
       update(result.accounts.find((a) => a.source === source))
       show(accountError(result.error, en))
     } catch {
@@ -98,14 +102,26 @@ export function useCommentActions(
         <button type="button" className="pill" disabled={busy} onClick={() => void connect()}>
           {viewer.phase === 'pending'
             ? cn('取消登录', 'Cancel sign-in')
-            : cn(source === 'QQ' ? '登录 QQ 音乐后评论' : '登录网易云后评论', 'Sign in to comment')}
+            : cn(
+                source === 'KG'
+                  ? '登录酷狗音乐后评论'
+                  : source === 'QQ'
+                    ? '登录 QQ 音乐后评论'
+                    : '登录网易云后评论',
+                'Sign in to comment'
+              )}
         </button>
       ),
-      editor: message && (
-        <small className="comment-editor" role="status">
-          {message}
-        </small>
-      )
+      editor:
+        qr && viewer.phase === 'pending' ? (
+          <AccountQr qr={qr} en={en} />
+        ) : (
+          message && (
+            <small className="comment-editor" role="status">
+              {message}
+            </small>
+          )
+        )
     }
   async function submit(action: CommentOperation, item?: CommentEntry) {
     if (busy || !song) return
@@ -174,7 +190,11 @@ export function useCommentActions(
       kind: 'remove',
       title: label,
       description:
-        (source === 'QQ' ? cn('QQ 音乐 · ', 'QQ Music · ') : cn('网易云音乐 · ', 'NetEase Music · ')) +
+        (source === 'KG'
+          ? cn('酷狗音乐 · ', 'Kugou · ')
+          : source === 'QQ'
+            ? cn('QQ 音乐 · ', 'QQ Music · ')
+            : cn('网易云音乐 · ', 'NetEase Music · ')) +
         viewer?.name +
         (source === 'QQ'
           ? cn(
@@ -263,15 +283,19 @@ export function useCommentActions(
         >
           {cn('回复', 'Reply')}
         </button>
-        <button
-          type="button"
-          className="pill"
-          disabled={busy || (source === 'QQ' && item.likedByMe === undefined)}
-          aria-pressed={liked}
-          onClick={() => void submit(liked ? 'unlike' : 'like', item)}
-        >
-          {liked ? cn('取消赞', 'Unlike') : cn('赞', 'Like')}
-        </button>
+        {source !== 'KG' ? (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy || (source === 'QQ' && item.likedByMe === undefined)}
+            aria-pressed={liked}
+            onClick={() => void submit(liked ? 'unlike' : 'like', item)}
+          >
+            {liked ? cn('取消赞', 'Unlike') : cn('赞', 'Like')}
+          </button>
+        ) : liked ? (
+          <small>{cn('已赞', 'Liked')}</small>
+        ) : null}
         {item.mine && (
           <button
             type="button"

@@ -36,6 +36,15 @@ try {
     )
     assert.equal(issues, 0, 'Overflow at width ' + width)
   }
+  const register = list
+    .locator('[data-account="KG"]')
+    .getByRole('button', { name: '登记设备并登录', exact: true })
+  await register.focus()
+  await w.keyboard.press('Enter')
+  await w.getByText(/轻音将向酷狗提交本次随机标识/).waitFor()
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.textContent === '登记设备并登录')
+  assert.equal(await list.locator('.account-qr').count(), 0)
   const button = list.locator('[data-account="NC"] button').first()
   await button.focus()
   assert.ok(await button.evaluate((el) => el === document.activeElement))
@@ -44,6 +53,10 @@ try {
   await w.getByRole('button', { name: 'Settings', exact: true }).first().click()
   await w.locator('.pref-side nav button[data-page="sources"]').click()
   await list.locator('[data-account="NC"]').getByRole('button', { name: 'Sign in' }).waitFor()
+  await list
+    .locator('[data-account="KG"]')
+    .getByRole('button', { name: 'Register device and sign in', exact: true })
+    .waitFor()
   console.log('PASS six guest sources, widths, keyboard and English')
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'zh' } })
@@ -221,6 +234,59 @@ try {
   await dialog.waitFor({ state: 'detached' })
   await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')
   console.log('PASS QQ account sections, manual sync cancellation and focus return')
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('source-account')
+    const accounts = [
+      {
+        source: 'KG',
+        phase: 'active',
+        name: '演示账号',
+        revision: 1,
+        likes: true,
+        sync: true,
+        canRenew: true,
+        sessionControls: false,
+        feeds: [
+          'daily',
+          'recommended',
+          'dailyHistory',
+          'fm',
+          'likes',
+          'videos',
+          'likedVideos',
+          'purchases',
+          'purchasedAlbums',
+          'recent',
+          'membership'
+        ]
+      }
+    ]
+    ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'status') return { accounts }
+      if (q.op === 'renew') return { accounts, error: 'renewUnchanged' }
+      if (q.op === 'preview') return { accounts, error: 'listRestricted' }
+      if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
+      throw Error('unexpected account operation')
+    })
+  })
+  await entry.click()
+  await use('管理')
+  await use('风格推荐')
+  await use('历史日推')
+  await use('私人 FM')
+  await use('收藏')
+  await use('已购专辑')
+  await use('赞过的视频')
+  await use('预览收藏同步')
+  await dialog.getByText(/酷狗未授权读取歌单成员/).waitFor()
+  await use('我的')
+  await use('会员状态')
+  await use('续期登录')
+  await dialog.getByText(/无法确认有效期是否延长/).waitFor()
+  assert.equal(await dialog.getByRole('button', { name: '结束平台会话' }).count(), 0)
+  await w.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  console.log('PASS Kugou feeds, restricted sync and renewal feedback')
   console.log('PASS simulated empty and failed lists, playlist confirmation, cancelled sync, focus return')
 } finally {
   if (app) await app.close().catch(() => {})

@@ -17,6 +17,8 @@ import { Icon, Segments } from '../../ui/Controls'
 import './sourceAccounts.css'
 
 const feeds: Record<PersonalFeed, [string, string]> = {
+  dailyHistory: ['历史日推', 'Past daily mixes'],
+  purchasedAlbums: ['已购专辑', 'Purchased albums'],
   daily: ['每日推荐', 'Daily mix'],
   home: ['首页推荐', 'Home picks'],
   radar: ['雷达推荐', 'Radar'],
@@ -27,6 +29,7 @@ const feeds: Record<PersonalFeed, [string, string]> = {
   recommended: ['推荐歌单', 'Suggested playlists'],
   albums: ['收藏专辑', 'Albums'],
   artists: ['关注歌手', 'Artists'],
+  likedVideos: ['赞过的视频', 'Liked videos'],
   videos: ['收藏视频', 'Videos'],
   radios: ['订阅电台', 'Radio'],
   cloud: ['我的云盘', 'Cloud files'],
@@ -50,7 +53,7 @@ const feeds: Record<PersonalFeed, [string, string]> = {
   collection: ['云端收藏', 'Collections']
 }
 function sectionOf(feed: PersonalFeed) {
-  if (['daily', 'recommended', 'fm', 'radar', 'home'].includes(feed)) return 0
+  if (['daily', 'dailyHistory', 'recommended', 'fm', 'radar', 'home'].includes(feed)) return 0
   if (
     [
       'likes',
@@ -60,8 +63,10 @@ function sectionOf(feed: PersonalFeed) {
       'albums',
       'artists',
       'videos',
+      'likedVideos',
       'radios',
       'purchases',
+      'purchasedAlbums',
       'cloud'
     ].includes(feed)
   )
@@ -81,6 +86,18 @@ const countLabels = new Map<string, [string, string]>([
 ])
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
+  qrRejected: [
+    '汽水音乐未接受本次扫码（2156），请稍后重新登录。',
+    'Soda Music declined the QR sign-in (2156). Try again later.'
+  ],
+  listRestricted: [
+    '酷狗未授权读取歌单成员（20028），无法确认喜欢状态。可退出账号后尝试「登记设备并登录」。',
+    'Kugou denied playlist access (20028). Sign out to try “Register device and sign in”.'
+  ],
+  renewUnchanged: [
+    '本人身份仍有效，平台未返回新凭据，无法确认有效期是否延长。',
+    'Still signed in. No new credentials were returned, so the extension could not be verified.'
+  ],
   renewDenied: [
     '平台未允许续期。已核对当前登录仍有效，失效后请重新登录。',
     'Renewal was declined. Your current session is still valid. Sign in again when it expires.'
@@ -103,6 +120,15 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
 }
 export function accountError(error: AccountResult['error'], en: boolean) {
   return error ? errors[error][Number(en)] : ''
+}
+export function AccountQr({ qr, en }: { qr: string; en: boolean }) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  return (
+    <div className="account-qr">
+      <img src={qr} width="208" height="208" alt={cn('登录二维码', 'Sign-in QR code')} />
+      <small>{cn('使用手机扫码并确认登录', 'Scan with your phone and confirm')}</small>
+    </div>
+  )
 }
 export function SourceAccounts({ en, only }: { en: boolean; only?: AccountSource }) {
   const [accounts, set] = useState<SourceAccount[]>()
@@ -169,6 +195,8 @@ function AccountRow({
   const sections = [0, 1, 2, 3].filter((id) => a.feeds.some((feed) => sectionOf(feed) === id))
   const grouped = a.feeds.length > 10 && sections.length > 1
   const feedName = (feed: PersonalFeed) => {
+    if (a.source === 'KG' && feed === 'membership') return cn('会员状态', 'Membership')
+    if (a.source === 'KG' && feed === 'recommended') return cn('风格推荐', 'Style mix')
     if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
     if (a.source === 'QQ' && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
     if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')
@@ -343,15 +371,24 @@ function AccountRow({
             {pending ? cn('取消', 'Cancel') : cn('退出账号', 'Sign out')}
           </button>
         )}
+        {source === 'KG' &&
+          (a.phase === 'guest' || a.phase === 'expired') &&
+          button(
+            cn('登记设备并登录', 'Register device and sign in'),
+            () =>
+              void confirm(
+                { ...base, op: 'login', registerDevice: true },
+                cn('向酷狗登记本次登录设备', 'Register this session with Kugou'),
+                cn(
+                  '歌单受限时可尝试此方式。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出后轻音会清除标识，酷狗可能保留设备记录。',
+                  'For restricted playlists, send a random session ID to Kugou. No hardware serial is collected. LightMusic forgets the ID on sign-out. Kugou may keep the device record.'
+                )
+              )
+          )}
         {(a.phase === 'guest' || a.phase === 'expired') &&
           button(cn('登录', 'Sign in'), () => void run({ ...base, op: 'login' }), true)}
       </div>
-      {qr && pending && (
-        <div className="account-qr">
-          <img src={qr} width="208" height="208" alt={cn('登录二维码', 'Sign-in QR code')} />
-          <small>{cn('使用手机扫码并确认登录', 'Scan with your phone and confirm')}</small>
-        </div>
-      )}
+      {qr && pending && <AccountQr qr={qr} en={en} />}
       {message && <small role="status">{message}</small>}
       {active && open && (
         <>
@@ -394,9 +431,11 @@ function AccountRow({
             {a.sync &&
               button(cn('预览收藏同步', 'Preview sync'), () => void run({ ...base, op: 'preview' }))}
             {button(cn('重新验证', 'Verify'), () => check.current())}
+            {(a.canRenew || a.sessionControls) &&
+              (!grouped || section === 3) &&
+              button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
             {a.sessionControls && section === 3 && (
               <>
-                {button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
                 {button(
                   cn('结束平台会话', 'End platform session'),
                   () =>
@@ -504,7 +543,9 @@ function AccountRow({
                       <b>
                         {route.feed === 'counts'
                           ? (countLabels.get(item.title)?.[Number(en)] ?? item.title)
-                          : item.title}
+                          : a.source === 'KG' && route.feed === 'membership' && item.title === '普通用户'
+                            ? cn('普通用户', 'Free account')
+                            : item.title}
                       </b>
                       <small>{item.subtitle}</small>
                     </div>

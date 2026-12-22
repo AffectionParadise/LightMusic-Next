@@ -20,6 +20,7 @@ import {
   commentKind,
   ncCommentTarget,
   qqCommentTarget,
+  kgCommentTarget,
   type CommentEntry,
   type CommentPage,
   type CommentRun,
@@ -383,10 +384,12 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
         ? ncCommentTarget(term)
         : source === 'QQ'
           ? qqCommentTarget(term)
-          : undefined,
+          : source === 'KG'
+            ? kgCommentTarget(term)
+            : undefined,
     en,
     () => refresh(n => n + 1),
-    source === 'QQ' ? 'QQ' : 'NC'
+    source === 'QQ' || source === 'KG' ? source : 'NC'
   )
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)

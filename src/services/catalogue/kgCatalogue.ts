@@ -1,3 +1,5 @@
+import { listener } from '../integrations/sourceAccount'
+import { kugouSession } from '../integrations/kgSession'
 import { createHash, randomUUID } from 'node:crypto'
 import { responseBytes, json, obj } from '../media/remote'
 const md5 = (s: string) => createHash('md5').update(s).digest('hex')
@@ -26,11 +28,14 @@ export function signKg(params: URLSearchParams, web: boolean, body?: string) {
   const salt = web ? 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt' : signKey
   params.set('signature', md5(salt + content + (body || '') + salt))
 }
+export function kgParamKey(clientver: number, clienttime: number | string) {
+  return md5(1005 + signKey + clientver + clienttime)
+}
 export function kgClient() {
   const clienttime = Math.floor(Date.now() / 1000),
     appid = 1005,
     clientver = 12569
-  const key = md5(appid + signKey + clientver + clienttime)
+  const key = kgParamKey(clientver, clienttime)
   return { appid, clientver, clienttime, mid, uuid, key, userid: 0 }
 }
 // Public catalogue operations with a documented, endpoint-specific service ID.
@@ -53,7 +58,29 @@ export async function kgCatalogue(
   data?: unknown,
   router?: string
 ) {
-  const { appid, clientver, userid, clienttime } = kgClient()
+  // Only these fixed HTTPS media endpoints can use the current account.
+  const media =
+    (path === '/v5/url' && router === 'trackercdn.kugou.com') ||
+    (path === '/v1/get_video_privilege' && router === 'media.store.kugou.com') ||
+    (path === '/v2/interface/index' && router === 'trackermv.kugou.com')
+  const viewer = media ? listener('KG') : undefined
+  const session = viewer && kugouSession(viewer.client)
+  if (session && session.userid !== viewer?.user.id) throw Error('changed')
+  const defaults = kgClient()
+  const { appid, clienttime } = defaults
+  const mid = session?.mid ?? defaults.mid
+  const clientver = session ? 20489 : defaults.clientver
+  const userid = session?.userid ?? defaults.userid
+  if (session && path === '/v1/get_video_privilege')
+    data = {
+      ...obj(data),
+      mid,
+      clientver,
+      dfid: session.dfid ?? '-',
+      userid: Number(userid),
+      token: session.token,
+      vip: session.vip ?? 0
+    }
   // Anonymous hot_tab returns status 1 but an empty list with the legacy apiver/userid fields.
   const trends = path === '/api/v3/search/hot_tab'
   // These public H5 catalogue requests use the Web parameter format from
@@ -82,15 +109,20 @@ export async function kgCatalogue(
           ...(trends || web ? {} : { apiver: '20', userid: String(userid) }),
           clientver: trends ? '20489' : String(clientver),
           mid,
-          uuid,
-          dfid: '-',
+          uuid: session ? '-' : uuid,
+          dfid: session?.dfid ?? '-',
           clienttime: String(clienttime)
         }
   )
+  if (session) {
+    params.set('token', session.token)
+    params.delete('vipToken')
+    params.delete('vipType')
+  }
   if (router === 'trackercdn.kugou.com' || router === 'trackermv.kugou.com')
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
   const body = JSON.stringify(data)
-  signKg(params,web,body)
+  signKg(params, web, body)
   // These Java comment endpoints return fields at the root. The legacy
   // song host only serves HTTP. Never follow a redirect or send credentials.
   const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
@@ -102,7 +134,8 @@ export async function kgCatalogue(
     : path === '/kmr/v1/author/videos'
       ? 'https://openapicdn.kugou.com'
       : 'https://gateway.kugou.com'
-  const res = await fetch((direct || origin) + path + '?' + params, {
+  const fetchMedia = viewer?.client.fetch ?? fetch
+  const res = await fetchMedia((direct || origin) + path + '?' + params, {
     method: body || collection || thread ? 'POST' : 'GET',
     credentials: 'omit',
     signal,
@@ -110,7 +143,7 @@ export async function kgCatalogue(
     headers: {
       'Content-Type': 'application/json',
       ...(catalogueTid.has(path) ? { 'kg-tid': catalogueTid.get(path)! } : {}),
-      dfid: '-',
+      dfid: session?.dfid ?? '-',
       mid,
       clienttime: String(clienttime),
       ...(trends ? { 'User-Agent': 'Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi' } : {}),
@@ -123,6 +156,7 @@ export async function kgCatalogue(
     throw Error('restricted')
   }
   const r = obj(json((await responseBytes(res)).toString('utf8')))
+  if (viewer && viewer !== listener('KG')) throw Error('changed')
   if (router === 'trackercdn.kugou.com') return r
   const code = Number(r.error_code || r.errcode || r.err_code || r.code || 0)
   if (code === 429 || code === 1002) throw Error('HTTP 429')

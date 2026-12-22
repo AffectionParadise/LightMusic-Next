@@ -98,6 +98,13 @@ export const ncCommentPrefixes = {
 export type NcCommentKind = keyof typeof ncCommentPrefixes
 export const qqCommentId = /^[a-zA-Z0-9_!.*-]{1,256}$/
 export const qqSongId = /^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$/
+export function kgCommentTarget(term: string) {
+  const song = /^new\.song\.([1-9]\d{0,15})~[a-f0-9]{32}$/i.exec(term)
+  if (song && Number.isSafeInteger(Number(song[1]))) return { kind: 'song' as const, id: song[1] }
+  const collection = /^new\.(album|playlist)\.([1-9]\d{0,15}|collection_[\w-]{1,69})$/.exec(term)
+  if (collection && (collection[1] === 'playlist' || !collection[2].startsWith('collection_')))
+    return { kind: collection[1] as 'album' | 'playlist', id: collection[2] }
+}
 export function qqCommentTarget(term: string) {
   const match = /^(?:new|hot)\.song\.([\w-]+)$/.exec(term)
   if (match && qqSongId.test(match[1])) return { kind: 'song' as const, id: match[1] }

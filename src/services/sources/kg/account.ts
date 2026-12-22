@@ -1,57 +1,16 @@
-import { constants, createHash, publicEncrypt, randomUUID } from 'node:crypto'
-import { decode } from './search'
+import { createHash, createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
+import { bindKugou, kugouSession } from '../../integrations/kgSession'
+import { authorized, parameters, request, seal, seconds } from './api'
+import { register } from './cloud'
+import { comment } from '../../integrations/kgComments'
+import { feed, feeds } from './feeds'
+import { likes, like, resolve } from './likes'
 import { signKg } from '../../catalogue/kgCatalogue'
 import { identity, type ProviderAccount, type AccountClient } from '../../integrations/sourceAccount'
-import { json, obj, responseBytes, rowsOf } from '../../media/remote'
+import { json, obj, responseBytes } from '../../media/remote'
 
-// MakcRe/KuGouMusicApi 4fa0ab27, user_detail and login_qr_*.
-// Only the platform public key is bundled. No login state survives disconnection.
-const publicKey =
-  '-----BEGIN PUBLIC KEY-----\nMIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDIAG7QOELSYoIJvTFJhMpe1s/gbjDJX51HBNnEl5HXqTW6lQ7LC8jr9fWZTwusknp+sVGzwd40MwP6U5yDE27M/X1+UR4tvOGOqp94TJtQ1EPnWGWXngpeIW5GxoQGao1rmYWAu6oi1z9XkChrsUdC6DJE5E221wf/4WLFxwAtRQIDAQAB\n-----END PUBLIC KEY-----'
-type Session = { mid: string; userid: string; token: string; name: string }
-const sessions = new WeakMap<AbortSignal, Session>()
-const seconds = () => Math.floor(Date.now() / 1000)
-function parameters(mid: string, time: number) {
-  return new URLSearchParams({
-    appid: '1005',
-    clientver: '20489',
-    clienttime: String(time),
-    mid,
-    dfid: '-',
-    uuid: '-'
-  })
-}
-async function request(
-  client: AccountClient,
-  path: string,
-  params: URLSearchParams,
-  router?: string,
-  payload?: Record<string, unknown>
-) {
-  const web = path.startsWith('/v2/')
-  const body = payload && JSON.stringify(payload)
-  signKg(params, web, body)
-  const origin = web ? 'https://login-user.kugou.com' : 'https://gateway.kugou.com'
-  const headers: Record<string, string> = {
-    clienttime: params.get('clienttime')!,
-    mid: params.get('mid')!,
-    dfid: '-'
-  }
-  if (router) headers['x-router'] = router
-  if (body) headers['Content-Type'] = 'application/json'
-  const res = await client.fetch(origin + path + '?' + params, {
-    signal: client.signal,
-    headers,
-    method: web ? 'GET' : 'POST',
-    body
-  })
-  const result = obj(json((await responseBytes(res)).toString('utf8')))
-  client.signal.throwIfAborted()
-  if (result.status !== 1 || Number(result.error_code)) throw Error('unavailable')
-  return obj(result.data)
-}
-async function challengeRequest(client: AccountClient, mid: string, code?: string) {
-  const params = parameters(mid, seconds())
+async function challengeRequest(client: AccountClient, mid: string, dfid: string, code?: string) {
+  const params = parameters(mid, seconds(), dfid)
   params.set('srcappid', '2919')
   params.set('plat', '4')
   if (code) params.set('qrcode', code)
@@ -62,21 +21,79 @@ async function challengeRequest(client: AccountClient, mid: string, code?: strin
   }
   return request(client, code ? '/v2/get_userinfo_qrcode' : '/v2/qrcode', params)
 }
-function authorized(client: AccountClient) {
-  const session = sessions.get(client.signal)
-  if (!session) throw Error('expired')
-  const time = seconds()
-  const params = parameters(session.mid, time)
-  params.set('token', session.token)
-  params.set('userid', session.userid)
-  params.set('plat', '1')
-  return { params, time, userid: Number(session.userid), token: session.token }
+// The standard client uses the login_token request and a per-request reply key.
+// Use the HTTPS gateway. The QR host only handles v2, and the legacy login host lacks valid TLS.
+async function renew(client: AccountClient) {
+  const session = kugouSession(client)
+  const now = Date.now()
+  const tag = randomBytes(8).toString('hex')
+  const key = createHash('md5').update(tag).digest('hex')
+  const encode = (data: object, secret: string, iv: string) => {
+    const cipher = createCipheriv('aes-256-cbc', Buffer.from(secret), Buffer.from(iv))
+    return Buffer.concat([cipher.update(JSON.stringify(data)), cipher.final()]).toString('hex')
+  }
+  const params = parameters(session.mid, Math.floor(now / 1000), session.dfid)
+  const body = JSON.stringify({
+    dfid: session.dfid ?? '-',
+    p3: encode(
+      { clienttime: Math.floor(now / 1000), token: session.token },
+      '90b8382a1bb4ccdcf063102053fd75b8',
+      'f063102053fd75b8'
+    ),
+    plat: 1,
+    t1: 0,
+    t2: 0,
+    t3: 'MCwwLDAsMCwwLDAsMCwwLDA=',
+    pk: seal({ clienttime_ms: now, key: tag }),
+    params: encode({}, key, key.slice(-16)),
+    userid: Number(session.userid),
+    clienttime_ms: now
+  })
+  signKg(params, false, body)
+  const res = await client.fetch('https://gateway.kugou.com/v5/login_by_token?' + params, {
+    method: 'POST',
+    body,
+    signal: client.signal,
+    headers: {
+      'x-router': 'login.user.kugou.com',
+      'Content-Type': 'application/json',
+      mid: session.mid,
+      clienttime: params.get('clienttime')!,
+      dfid: session.dfid ?? '-'
+    }
+  })
+  const result = obj(json((await responseBytes(res)).toString('utf8')))
+  const data = obj(result.data)
+  if (result.status !== 1 || Number(result.error_code)) throw Error('renewDenied')
+  let token = data.token
+  if (data.userid != null && String(data.userid) !== session.userid) throw Error('expired')
+  if (typeof data.secu_params === 'string' && /^(?:[a-f\d]{32}){1,256}$/i.test(data.secu_params)) {
+    const cipher = createDecipheriv('aes-256-cbc', Buffer.from(key), Buffer.from(key.slice(-16)))
+    const plain = Buffer.concat([
+      cipher.update(Buffer.from(data.secu_params, 'hex')),
+      cipher.final()
+    ]).toString('utf8')
+    const fresh: Record<string, unknown> = plain.startsWith('{') ? obj(json(plain)) : { token: plain }
+    if (fresh.userid != null && String(fresh.userid) !== session.userid) throw Error('expired')
+    token = fresh.token
+  }
+  client.signal.throwIfAborted()
+  if (typeof token !== 'string' || !token || token.length > 512) throw Error('renewDenied')
+  if (token === session.token) throw Error('renewUnchanged')
+  session.token = token
 }
+
 export const account: ProviderAccount = {
-  feeds: ['daily', 'playlists', 'videos'],
-  async challenge(client) {
+  renew,
+  feeds,
+  likes,
+  like,
+  resolve,
+  comment,
+  async challenge(client, registerDevice) {
     const mid = createHash('md5').update(randomUUID()).digest('hex')
-    const result = await challengeRequest(client, mid)
+    const dfid = registerDevice ? await register(client, mid) : '-'
+    const result = await challengeRequest(client, mid, dfid)
     const code = result.qrcode
     const png = String(result.qrcode_img ?? '').replace(/^data:image\/png;base64,/, '')
     if (
@@ -90,7 +107,7 @@ export const account: ProviderAccount = {
     return {
       image: 'data:image/png;base64,' + png,
       async check() {
-        const data = await challengeRequest(client, mid, code)
+        const data = await challengeRequest(client, mid, dfid, code)
         const status = Number(data.status)
         if (status === 0) return 'expired'
         if (status === 1) return 'pending'
@@ -109,22 +126,14 @@ export const account: ProviderAccount = {
         client.signal.throwIfAborted()
         const confirmed = identity(userid, data.nickname)
         if (!confirmed) throw Error('invalid')
-        sessions.set(client.signal, { mid, userid, token, name: confirmed.name })
-        client.signal.addEventListener('abort', () => sessions.delete(client.signal), { once: true })
+        bindKugou(client, { mid, dfid, userid, token, name: confirmed.name })
         return 'confirmed'
       }
     }
   },
   async self(client) {
     const { params, time, userid, token } = authorized(client)
-    // The provider accepts exactly one 128-byte block, padded on the right.
-    const message = Buffer.from(JSON.stringify({ token, clienttime: time }))
-    if (message.length > 128) throw Error('unavailable')
-    const block = Buffer.alloc(128)
-    message.copy(block)
-    const p = publicEncrypt({ key: publicKey, padding: constants.RSA_NO_PADDING }, block)
-      .toString('hex')
-      .toUpperCase()
+    const p = seal({ token, clienttime: time })
     const data = await request(client, '/v3/get_my_info', params, 'usercenter.kugou.com', {
       visit_time: time,
       usertype: 1,
@@ -139,71 +148,11 @@ export const account: ProviderAccount = {
     if (
       !result ||
       result.id !== String(userid) ||
-      (returned == null && result.name !== sessions.get(client.signal)?.name)
+      (returned == null && result.name !== kugouSession(client).name)
     )
       throw Error('expired')
+    kugouSession(client).vip = Number(user.vip_type) || 0
     return result
   },
-  async feed(client, user, feed, page) {
-    const { params, userid, token } = authorized(client)
-    if (String(userid) !== user.id) throw Error('changed')
-    if (feed === 'daily') {
-      params.delete('plat')
-      params.set('platform', 'ios')
-      const data = await request(
-        client,
-        '/everyday_song_recommend',
-        params,
-        'everydayrec.service.kugou.com'
-      )
-      const rows = data.song_list ?? data.songs ?? data.list
-      if (!Array.isArray(rows)) throw Error('invalid')
-      const lists = rowsOf(rows).map((r) => {
-        const t = obj(r.audio_info ?? r)
-        return {
-          ID: r.mixsongid ?? t.album_audio_id ?? r.album_audio_id,
-          SongName: r.songname ?? r.song_name ?? t.audio_name,
-          SingerName: r.singername ?? r.singer_name ?? t.author_name,
-          AlbumID: r.album_id,
-          AlbumName: r.album_name,
-          FileHash: t.hash ?? t.file_hash,
-          Duration: Number(t.duration ?? r.time_length) || undefined,
-          HQFileHash: typeof r.hash_320 === 'string' ? r.hash_320 : undefined,
-          SQFileHash: typeof r.hash_flac === 'string' ? r.hash_flac : undefined,
-          MvHash: r.mv_hash,
-          Image: typeof r.sizable_cover === 'string' ? r.sizable_cover : undefined
-        }
-      })
-      const items = decode({ data: { lists } }).map((song) => ({ song }))
-      return { items, missing: rows.length - items.length, more: false }
-    }
-    if (feed !== 'playlists' && feed !== 'videos') throw Error('unsupported')
-    const lists = feed === 'playlists'
-    const data = await request(
-      client,
-      lists ? '/v7/get_all_list' : '/collectservice/v2/collect_list_mixvideo',
-      params,
-      lists ? 'cloudlist.service.kugou.com' : undefined,
-      {
-        userid,
-        token,
-        ...(lists ? { total_ver: 979, type: 2 } : {}),
-        page,
-        pagesize: 30
-      }
-    )
-    if (data.userid != null && String(data.userid) !== user.id) throw Error('changed')
-    const rows = data.info ?? data.list ?? data.lists
-    if (!Array.isArray(rows)) throw Error('invalid')
-    const items = rowsOf(rows).flatMap((r) => {
-      const title = r.name ?? r.title ?? r.filename ?? r.listname
-      return typeof title === 'string' && title ? [{ title }] : []
-    })
-    return {
-      items,
-      missing: rows.length - items.length,
-      more:
-        rows.length > 0 && Number(data.total ?? data.count ?? data.list_count ?? data.ctotal) > page * 30
-    }
-  }
+  feed
 }
