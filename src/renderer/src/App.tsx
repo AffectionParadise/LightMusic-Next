@@ -1083,7 +1083,16 @@ export function App() {
             {showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}
           </button>
         )}
-        {full ? (
+        {!full && (
+          <div className="brand">
+            <img src={fallback} draggable={false} />
+            <b>LightMusic</b>
+          </div>
+        )}
+        {/* Electron applies overlapping drag regions in DOM order. Keep the
+            absolute return button after the spacer so its no-drag region wins. */}
+        <div className="grow title-drag" />
+        {full && (
           <button
             className="collapse"
             onClick={() => expand(false)}
@@ -1094,13 +1103,7 @@ export function App() {
           >
             <Icon name="hideDetails" />
           </button>
-        ) : (
-          <div className="brand">
-            <img src={fallback} draggable={false} />
-            <b>LightMusic</b>
-          </div>
         )}
-        <div className="grow title-drag" />
         {recordingLive(s.fmRecording) && (
           <Btn title={cn('停止录制', 'Stop recording') + ' · ' + s.fmRecording?.title} click={() => send({type:'fmRecord',id:''})}>
             <Icon name="fmRecordStop" />

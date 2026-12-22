@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { checkPlayerTitlebar } from '../helpers/player-titlebar.mjs'
 
 export async function testImmersiveCover({ app, w, click, send, read, snap, shots }) {
   const page = w.locator('main[data-immersive]')
@@ -30,6 +31,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
     await w.mouse.move(1, 1)
     await arrow.evaluate((el) => el.blur())
     const idle = await sample()
+    await checkPlayerTitlebar(app, w)
     const clear = 'rgba(0, 0, 0, 0)'
     assert.equal(idle.fill !== clear, idle.immersive)
     assert.equal(idle.edge !== clear, idle.immersive)
@@ -294,6 +296,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   const controls = await page.locator('header .window-controls').boundingBox()
   const arrow = await page.locator('header .collapse').boundingBox()
   const lyrics = await page.locator('header .art-switch').boundingBox()
+  await checkPlayerTitlebar(app, w)
   assert.ok(controls.x + controls.width <= arrow.x && arrow.x + arrow.width <= lyrics.x)
   await configure({
     titlebarSide: state.prefs.titlebarSide,
