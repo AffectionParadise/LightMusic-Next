@@ -10,6 +10,7 @@ import { privateMode, validHistoryScope } from '../shared/playHistory'
 import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs, scanOptions } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
+import { albumByline, releaseDate } from '../shared/albumDate'
 import { LocalLibrary } from './library/localLibrary'
 import { needsContainerCheck, restoreContainer } from './library/audioRepair'
 import { MusicCare } from './library/musicCare'
@@ -444,7 +445,9 @@ function catalogueCard(raw: Entity) {
   const key = entityKey(raw)
   const summary = recentSummary(key)
   const plays = detailPlays(raw, summary?.plays ?? summary?.item.plays, raw.plays ?? entities.get(key)?.plays)
-  const item = plays === raw.plays ? raw : { ...raw, plays }
+  const item = raw.kind === 'album'
+    ? { ...raw, plays, by: albumByline(raw.by), published: releaseDate(raw.published) }
+    : plays === raw.plays ? raw : { ...raw, plays }
   cover(item)
   return item
 }
@@ -454,6 +457,7 @@ function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo 
     item.by ||= previous.by
     item.image ||= previous.image
   }
+  if (item.kind === 'album') item.by = albumByline(item.by)
   item.plays = detailPlays(item, value.plays ?? item.plays, previous?.plays)
   cover(item)
   const summary = { ...value, item, plays: item.plays }

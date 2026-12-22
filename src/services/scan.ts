@@ -1,3 +1,4 @@
+import { repairTags } from './media/tagText'
 import { fileLyrics } from './lyrics/embeddedLyrics'
 import { localHlsInfo } from './media/localHlsInfo'
 import { fileInfo, localTrackId } from '../core/fileInfo'
@@ -140,6 +141,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       t.title = common.title || t.title
       t.artist = common.artist || common.albumartist || ''
       t.album = common.album || ''
+      repairTags(t)
       t.duration = Number.isFinite(format.duration) ? format.duration! : 0
       if (t.duration < 1) t.containerChecked = true
       if (t.duration < cutoff) return

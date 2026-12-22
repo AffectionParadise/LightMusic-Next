@@ -21,6 +21,7 @@ import { join, basename, dirname, isAbsolute } from 'node:path'
 import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { dialog } from 'electron'
 import { type Local, type Track, empty } from '../../shared/model'
+import { repairTags } from '../../services/media/tagText'
 import { backup, decode, resourceFavorites } from '../../core/legacy'
 import { favoriteKeys, readMeta, readViews } from '../../core/favorites'
 import { restorePreferences, update } from '../preferences/preferences'
@@ -226,7 +227,10 @@ export class Library {
         // Older XM search results persisted a derived catalogue restriction.
         // Only the media endpoint can distinguish a full episode from a trailer.
         for (const song of Object.values(this.data)) {
-          if (song) cleanSongSections(song)
+          if (song) {
+            cleanSongSections(song)
+            repairTags(song)
+          }
           if (song?.source === 'XM' && !song.video && !song.path && song.restricted && song.remote)
             delete song.restricted
         }

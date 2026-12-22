@@ -111,18 +111,21 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
   if (source === 'ME' && kind === 'playlist') preferred = row.view_count
   // KG's album search and v3 detail supply zero placeholders even on older
   // catalogue releases. Prefer a positive total and omit an unknown count.
-  if (source === 'KG' && kind === 'album') {
-    for (const key of ['play_count', 'total_play_count', 'play_times', 'albumPlayCount', ...names]) {
-      const n = playCount(row[key])
-      if (n) return n
+  if (kind === 'album') {
+    // QQ's singer directory mixes missing listen_count=0 with real totals.
+    // A missing value on one endpoint must not mask a positive album counter.
+    const primary = source === 'KG' ? row.play_count : source === 'QQ' ? row.listen_count : undefined
+    for (const value of [primary, row.totalPlayCount, row.total_play_count, row.totalPlayNum,
+      row.albumPlayCount, row.album_play_count, row.listen_count, row.listenCount, row.play_count, row.play_times]) {
+      const count = playCount(value)
+      if (count) return count
     }
-    return undefined
+    const positive = standardPlays(row, true) || playCount(row.playCountStr)
+    return source === 'KG' || source === 'QQ' ? positive || undefined : positive ?? providerPlays(row)
   }
-  return (
-    playCount(preferred) ??
-    providerPlays(row) ??
-    (kind === 'album' ? playCount(row.albumPlayCount) : undefined)
-  )
+  const count = playCount(preferred)
+  if (count != null) return count
+  return standardPlays(row, true) ?? providerPlays(row)
 }
 
 export function kugouVideoPlays(row: Record<string, unknown>) {
@@ -163,7 +166,7 @@ export function providerPlays(row: Record<string, unknown>, video = false) {
 export function detailPlays(item: Pick<Entity, 'source' | 'kind'>, detail?: number, card?: number) {
   if ((item.source ?? 'NC') === 'NC' && item.kind === 'radio' && detail === 0 && card != null && card > 0)
     return card
-  if (item.source === 'KG' && item.kind === 'album') return detail || card || undefined
+  if (item.kind === 'album' && (item.source === 'KG' || item.source === 'QQ')) return detail || card || undefined
   return detail ?? card
 }
 

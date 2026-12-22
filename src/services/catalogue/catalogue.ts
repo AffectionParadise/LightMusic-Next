@@ -1,3 +1,4 @@
+import { albumByline, releaseDate } from '../../shared/albumDate'
 import { songFields } from './songFields'
 import { entityPlays, providerPlays } from '../../shared/playCount'
 import { catalogueQuality } from './catalogueQuality'
@@ -64,10 +65,11 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
       kind,
       id,
       name,
-      by: names(by),
+      by: kind === 'album' ? albumByline(names(by)) : names(by),
       image: kind === 'user' ? avatarPicture(image) : picture(image),
       ...(plays == null ? {} : { plays }),
-      ...details
+      ...details,
+      ...(kind === 'album' && details?.published ? { published: releaseDate(details.published) } : {})
     })
     if (items.length >= 120) break
   }

@@ -1,3 +1,5 @@
+import { releaseDate } from '../../shared/albumDate'
+export { releaseDate } from '../../shared/albumDate'
 import { validUserId } from '../../shared/user'
 import { playCount } from '../../shared/playCount'
 import { load } from 'cheerio'
@@ -79,27 +81,6 @@ export interface AlbumFields extends CollectionFields {
   published?: unknown
   company?: unknown
   language?: unknown
-}
-export function releaseDate(value: unknown) {
-  const raw = clean(value)
-  if (/^\d{10}(?:\d{3})?$/.test(raw)) {
-    const date = new Date(Number(raw) * (raw.length === 10 ? 1000 : 1))
-    if (!Number.isFinite(date.getTime())) return
-    return new Intl.DateTimeFormat('sv-SE', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone: 'Asia/Shanghai'
-    }).format(date)
-  }
-  const found = raw.match(/^((?:18|19|20)\d\d)(?:[-\/.年]?(\d{2})[-\/.月]?(\d{2}))?(?:日|\s|T|$)/)
-  if (!found) return
-  if (!found[2]) return found[1]
-  const date = found.slice(1, 4).join('-')
-  const valueOfDate = Date.parse(date)
-  return Number.isFinite(valueOfDate) && new Date(valueOfDate).toISOString().startsWith(date)
-    ? date
-    : undefined
 }
 // Metadata is optional. Never replace the requested album with a different
 // release from a provider's recommendations or an unrelated search result.

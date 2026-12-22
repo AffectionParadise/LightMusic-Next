@@ -1,3 +1,4 @@
+import { tagText } from './media/tagText'
 import { readFields, writeFields, verifyFields } from './catalogue/tagValues'
 import { tagFields, type TagDetails } from '../shared/tags'
 import { workerData, parentPort } from 'node:worker_threads'
@@ -63,6 +64,7 @@ for (const path of files) {
       const file = File.createFromPath(path, mime)
       try {
         const values = readFields(file, tagPath)
+        for (const [key] of tagFields) values[key] = tagText(values[key])
         if (!details.read) details.values = values
         else for (const [k] of tagFields) if (details.values[k] !== values[k]) delete details.values[k]
         details.read++

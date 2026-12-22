@@ -1,3 +1,4 @@
+import { entityPlays } from '../../../shared/playCount'
 import { extraPage } from './extras'
 import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqNumber, verifyDiss, enrich } from '../../catalogue/qqTracks'
@@ -360,6 +361,7 @@ export async function albumFields(term: string, signal: AbortSignal): Promise<Al
     by: artist,
     owner: artist.length === 1 ? artist[0].mid : undefined,
     published: t.publishDate,
+    plays: entityPlays('QQ', 'album', t) ?? entityPlays('QQ', 'album', data),
     language: t.language,
     company: obj(data.company).name,
     tags: [t.albumType, t.genre],
