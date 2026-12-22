@@ -4,7 +4,8 @@ import {
   createDecipheriv,
   createHash,
   publicEncrypt,
-  randomBytes
+  randomBytes,
+  randomInt
 } from 'node:crypto'
 import { signKg, kgParamKey } from '../../catalogue/kgCatalogue'
 import type { AccountClient } from '../../integrations/sourceAccount'
@@ -14,17 +15,17 @@ import { parameters, publicKey, seconds } from './api'
 
 // Binary envelope used by user_cloud. Only the list request is supported.
 // Keep filenames inside the account view. Do not store temporary cloud URLs.
-function envelope(payload: object, uid: number, token: string) {
-  const aes = randomBytes(12).toString('hex')
+function envelope(payload: object, uid: number, token: string, aes = randomBytes(12).toString('hex')) {
+  const header = Buffer.from(JSON.stringify({ aes, uid, token }))
+  // The provider accepts a single header. Never truncate session data or
+  // switch the padding when the session cannot be represented.
+  if (header.length > 117) throw Error('unavailable')
   const key = createHash('md5').update(aes).digest('hex')
   const secret = Buffer.from(key.slice(0, 16)),
     iv = Buffer.from(key.slice(16))
   const cipher = createCipheriv('aes-128-cbc', secret, iv)
   const body = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()])
-  const p = publicEncrypt(
-    { key: publicKey, padding: constants.RSA_PKCS1_PADDING },
-    Buffer.from(JSON.stringify({ aes, uid, token }))
-  ).toString('hex')
+  const p = publicEncrypt({ key: publicKey, padding: constants.RSA_PKCS1_PADDING }, header).toString('hex')
   const decode = async (res: Response) => {
     const encrypted = await responseBytes(res)
     const decipher = createDecipheriv('aes-128-cbc', secret, iv)
@@ -36,7 +37,10 @@ function envelope(payload: object, uid: number, token: string) {
 }
 export async function cloud(client: AccountClient, page: number) {
   const { mid, token, userid } = kugouSession(client)
-  const { body, p, decode } = envelope({ page, pagesize: 30, getkmr: 1 }, Number(userid), token)
+  // user_cloud uses the playlist wire format (six base-36 characters).
+  // Keep this per-request field separate from the device registration API.
+  const field = Array.from({ length: 6 }, () => randomInt(36).toString(36)).join('')
+  const { body, p, decode } = envelope({ page, pagesize: 30, getkmr: 1 }, Number(userid), token, field)
   const clienttime = seconds()
   const params = new URLSearchParams({
     mid,

@@ -26,6 +26,25 @@ const all = ok({ userid: 7, info: [{ ...heart, is_def: 1, listid: 1 }, heart] })
 const member = ok({ userid: 7, listid: 23, info: [{ fileid: 109, mixsongid: 13 }] })
 afterEach(() => vi.unstubAllGlobals())
 describe('Kugou account', () => {
+  it('sends the cloud list request with a full-length session, never leaking it into the URL', async () => {
+    const { client } = fixture()
+    const session = kugouSession(client)
+    session.userid = '1234567890'
+    session.token = 'x'.repeat(64)
+    await expect(kg.feed(client, { ...user, id: session.userid }, 'cloud', 1)).rejects.toThrow(
+      'unexpected call'
+    )
+    expect(client.fetch).toHaveBeenCalledTimes(1)
+    const [url, options] = client.fetch.mock.calls[0]
+    expect(new URL(url).pathname).toBe('/v1/get_list')
+    expect(url).not.toContain(session.token)
+    expect(options.method).toBe('POST')
+    session.token = 'x'.repeat(512)
+    await expect(kg.feed(client, { ...user, id: session.userid }, 'cloud', 1)).rejects.toThrow(
+      'unavailable'
+    )
+    expect(client.fetch).toHaveBeenCalledTimes(1)
+  })
   it('requires an explicit registration option and rejects an unverified device', async () => {
     const login = { op: 'login', revision: 0, registerDevice: true }
     expect(accountSchema.safeParse({ ...login, source: 'KG' }).success).toBe(true)
