@@ -20,6 +20,7 @@
 | LIZI 场景与桥接 | [woshi32s/liziair](https://github.com/woshi32s/liziair) 原作 · [furry-maimai-fork/lizi-mods](https://github.com/furry-maimai-fork/lizi-mods) 移植 | 桥接代码沿用 AGPL，场景内 three.js 使用 MIT，原场景另见[作者授权范围](https://github.com/furry-maimai-fork/lizi-mods#许可) |
 | 预置字体 | HarmonyOS Sans、MiSans、思源黑体和缝合像素 | 前两款使用厂商条款，后两款使用 SIL OFL 1.1。参阅[具体字重、来源与许可文件](../resources/fonts/README.md) |
 | 音质图标与配色 | Java 版的深浅色素材与主题 | [音质资源](../resources/icon/quality/) · [主题预设](../resources/theme/presets.json) |
+| 捐赠收款码 | [LightMusic Java 版的两张收款图](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/icon/payment) | [微信支付与支付宝原图](../resources/payment/) 随应用提供，未重新编码 |
 
 ## 音源与工具参考
 

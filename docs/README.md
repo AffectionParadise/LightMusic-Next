@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | [选择安装包](architecture/platforms.md) → [首次使用指南](guides/widgets.md#首次使用指南) → [导入音乐](guides/library.md) → [播放和歌词](guides/playback.md) | [找到资料目录](guides/backup.md) → [检查更新与回滚](updating.md) | [搭建环境](development.md) → [定位源码](project-layout.md) → [AI 协作指南](../AGENTS.md) |
 
+**支持轻音**　[自愿捐赠与隔空碰杯](guides/donation.md) · [Optional donations](guides/donation.md#english)
+
 **播放历史**　[查找和续听、按收听片段回顾、生成所选报告、保存歌单和管理隐私](guides/history.md) · [Playback history](guides/history.md#playback-history)
 
 **听歌报告**　用[日期选择器](screenshots/listening-dates.png)切换时间范围，对比上期时长和[曲目足迹](screenshots/listening-patterns.png)，重播常听单曲。查看[沉浸回顾](screenshots/annual-story.png)、[海报预览](screenshots/annual-studio.png)和[统计与隐私说明](guides/annual.md)。

@@ -78,6 +78,7 @@ import { HomePanel } from './features/catalogue/HomePanel'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
 import { SourceLoginDialog } from './features/settings/SourceAccounts'
+import { DonationDialog } from './features/settings/DonationDialog'
 import { Options } from './features/settings/Options'
 import { CommandPalette } from './features/commands/CommandPalette'
 import { modes, modeLabels, modeEnglish, playerCommands, type PaletteContext } from './features/commands/playerCommands'
@@ -1172,6 +1173,9 @@ export function App() {
               <Choice icon="updateApp" click={() => send({ type: 'updates' })}>
                 {cn('检查更新', 'Check for updates')}
               </Choice>
+              <Choice icon="donate" click={() => open('donate')}>
+                {cn('捐赠', 'Donate')}
+              </Choice>
               <Choice icon="settingsGuide" click={() => open('guide')}>
                 {cn('首次使用指南', 'Quick start')}
               </Choice>
@@ -1352,6 +1356,7 @@ export function App() {
       {panel === 'commands' && (
         <CommandPalette {...commandContext} initial={commandInput} close={() => open('')} />
       )}
+      {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
       <Layer fullscreen>
         {panel === 'sourceLogin' ? (
           <SourceLoginDialog en={en} close={() => open('')} />
@@ -1389,7 +1394,7 @@ export function App() {
             }}
           />
         ) : (
-          panel && panel !== 'commands' && (
+          panel && panel !== 'commands' && panel !== 'donate' && (
             <Options
               key={panel.startsWith('settings:') ? panel : panel === 'theme' ? 'theme' : 'options'}
               guide={guide}

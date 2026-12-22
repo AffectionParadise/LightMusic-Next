@@ -154,6 +154,7 @@ import pipHideCaptions from '../../../../resources/icon/action/pipHideCaptions.s
 import videoStats from '../../../../resources/icon/action/videoStats.svg?inline'
 import exitPip from '../../../../resources/icon/action/exitPip.svg?inline'
 import updateApp from '../../../../resources/icon/action/updateApp.svg?inline'
+import donate from '../../../../resources/icon/action/donate.svg?inline'
 import chapters from '../../../../resources/icon/action/chapters.svg?inline'
 import similarTracks from '../../../../resources/icon/action/similarTracks.svg?inline'
 import playlistFolder from '../../../../resources/icon/action/playlistFolder.svg?inline'
@@ -1372,6 +1373,7 @@ const art = {
   videoStats,
   exitPip,
   updateApp,
+  donate,
   chapters,
   similarTracks,
   playlistFolder,

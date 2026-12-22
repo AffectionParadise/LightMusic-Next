@@ -180,7 +180,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | Network | Timeouts, read-ahead and proxy |
 | [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, Jellyfin, Folia visual sync and Discord presence |
 | [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, transfer display preferences, back up playlists and roll back imports |
-| About | Project links, update channels, manual checks and release history |
+| About | Project links, [optional donations](docs/guides/donation.md#english), update channels, manual checks and release history |
 | Engine | Buffer history, negotiated output, codecs and events |
 | Developer | Filter runtime logs, monitor memory and CPU, check runtime and resource files, copy diagnostics or open DevTools and engine diagnostics |
 

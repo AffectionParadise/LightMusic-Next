@@ -186,7 +186,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 网络连接 | 超时、预读与代理 |
 | [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、Navidrome、Jellyfin、Folia 同步与 Discord |
 | [存储与备份](docs/guides/storage.md) | 按类清理缓存、调整容量和目录、迁移显示偏好、备份列表与回滚导入 |
-| 关于 | 项目与支持、更新通道、检查更新、历史版本与更新日志 |
+| 关于 | 项目与支持、[自愿捐赠](docs/guides/donation.md)、更新通道、检查更新、历史版本与更新日志 |
 | 播放引擎 | 缓冲趋势、实际输出、解码与事件日志 |
 | 开发者 | [筛选运行日志，监控内存与 CPU](docs/guides/settings.md#运行日志与内存监控)，检查运行环境和关键资源，复制诊断摘要或打开调试工具 |
 

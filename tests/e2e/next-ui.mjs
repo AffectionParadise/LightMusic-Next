@@ -129,16 +129,30 @@ try {
     await menu.waitFor()
     await w.waitForTimeout(275)
     assert.equal(await menu.locator('.menu-heading').count(), 3)
-    assert.equal(await menu.locator('button').count(), 9)
+    const items = menu.locator('button')
+    assert.deepEqual(await items.evaluateAll((buttons) => buttons.map((b) => b.querySelector('[data-icon]')?.dataset.icon)), [
+      'commandPalette', 'file', 'addFolder', 'homeLibrary', 'podcast', 'musicIsland', 'findIsland', 'desktop',
+      'mini', 'spectrum', 'palette', 'settings', 'users', 'updateApp', 'donate', 'settingsGuide'
+    ])
     assert.equal(
       await menu.evaluate(
         (el) =>
-          el.scrollHeight <= el.clientHeight + 1 &&
+          (el.scrollHeight <= el.clientHeight + 1 ||
+            (el.scrollHeight > innerHeight - 70 && getComputedStyle(el).overflowY === 'auto')) &&
           el.scrollWidth <= el.clientWidth + 1 &&
           el.getBoundingClientRect().bottom < innerHeight
       ),
       true
     )
+    // The full menu scrolls in short windows. Each focused item must still fit.
+    for (let i = 0; i < await items.count(); i++) {
+      await w.keyboard.press(i === 0 ? 'Home' : 'ArrowDown')
+      assert.ok(await items.nth(i).evaluate((button) => {
+        const frame = button.closest('.main-menu').getBoundingClientRect()
+        const rect = button.getBoundingClientRect()
+        return button === document.activeElement && rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1
+      }))
+    }
     await menu.screenshot({ path: join(shots, 'main-menu-' + lang + '.png') })
     await w.keyboard.press('Escape')
     await menu.waitFor({ state: 'hidden' })

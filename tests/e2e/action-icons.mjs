@@ -42,6 +42,7 @@ try {
     ['播客订阅', 'podcast'],
     ['添加文件夹', 'addFolder'],
     ['频谱设置', 'spectrum'],
+    ['捐赠', 'donate'],
     ['检查更新', 'updateApp']
   ]) {
     await verifyIcon('menuitem', label, glyph)

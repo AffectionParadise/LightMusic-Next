@@ -379,6 +379,7 @@ export function playerCommands(
   add('podcast', 'podcast', '播客订阅', 'Podcasts', 'bk', () => open('podcast'))
   add('homeLibrary', 'homeLibrary', '家庭媒体库', 'Home library', '家庭音乐', () => open('homeLibrary'))
   add('musicAccounts', 'users', '音源账号', 'Music accounts', '登录 扫码 退出 sign in', () => open('settings:sources'))
+  add('donate', 'donate', '捐赠', 'Donate', '赞助 支持作者 打赏 咖啡 微信 支付宝 jz support coffee', () => open('donate'))
   for (const a of ctx.accounts ?? []) {
     if (a.phase !== 'active') continue
     const name = sourceName(a.source)

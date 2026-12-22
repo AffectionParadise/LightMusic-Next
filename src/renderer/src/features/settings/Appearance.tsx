@@ -1,5 +1,6 @@
 import { UpdateStatus } from '../../ui/UpdateStatus'
 import { UpdateOptions } from './UpdateOptions'
+import { DonationDialog } from './DonationDialog'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
@@ -580,6 +581,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
   )
 }
 export function About({ s, send, set, en }: Part) {
+  const [donating, setDonating] = useState(false)
   const tr = (zh: string, english: string) => (en ? english : zh)
   const busy = s.updateFeedback?.kind === 'loading' || s.updateFeedback?.kind === 'prompt'
   const links = [
@@ -602,17 +604,24 @@ export function About({ s, send, set, en }: Part) {
             v{s.appVersion || version} · Electron {devDependencies.electron}
           </p>
         </div>
-        <button
-          className="pill"
-          aria-disabled={busy}
-          aria-busy={s.updateFeedback?.kind === 'loading'}
-          aria-describedby={s.updateMessage ? 'update-status' : undefined}
-          onClick={() => !busy && send({ type: 'updates' })}
-        >
-          <ActionIcon name="updateApp" size={15} />
-          {tr('检查更新', 'Check for updates')}
-        </button>
+        <div className="about-actions">
+          <button type="button" className="pill about-donate" aria-haspopup="dialog" onClick={() => setDonating(true)}>
+            <ActionIcon name="donate" size={16} />
+            {tr('捐赠', 'Donate')}
+          </button>
+          <button
+            className="pill"
+            aria-disabled={busy}
+            aria-busy={s.updateFeedback?.kind === 'loading'}
+            aria-describedby={s.updateMessage ? 'update-status' : undefined}
+            onClick={() => !busy && send({ type: 'updates' })}
+          >
+            <ActionIcon name="updateApp" size={15} />
+            {tr('检查更新', 'Check for updates')}
+          </button>
+        </div>
       </div>
+      {donating && <DonationDialog en={en} close={() => setDonating(false)} />}
       <Reveal>{s.updateMessage && <UpdateStatus s={s} en={en} send={send} />}</Reveal>
       <UpdateOptions s={s} send={send} set={set} en={en} busy={busy} />
       <p>
