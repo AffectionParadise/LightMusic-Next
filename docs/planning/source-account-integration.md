@@ -210,15 +210,19 @@ type ViewerContext = {
 
 ### 5.2 酷狗音乐 KG
 
-**实施记录 · 2026-12-22**　[账号适配器](../../src/services/sources/kg/account.ts) 已接入「设置 → 音源 → 音源账号」。以下为当前已验证的入口。下方上游清单还列出了待实施的能力。
+**实施记录 · 2026-12-22**　[账号适配器](../../src/services/sources/kg/account.ts) 已接入「设置 → 音源 → 音源账号」。[分项结果](../reports/source-account-verification.md#酷狗媒体与汽水扫码复测) 区分真实账号、空列表、离线契约和被拒请求。下方上游清单还列出了待实施的能力。
 
 | 环节 | 已实现的处理与限制 |
 | --- | --- |
 | 二维码 | 复用账号面板。调用 HTTPS 的 `/v2/qrcode` 取得官方 PNG，使用同一临时会话轮询 `/v2/get_userinfo_qrcode`。补齐请求公共参数后，原有 20010 不再复现。1 等待、2 待手机确认、4 进入本人复核、0 过期。取消、超时、退出后中止请求，销毁会话 |
 | 身份 | 原计划中的 `user_info` 在当前网络下证书主机名不匹配。改用 [user_detail](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/user_detail.js) 对应的 HTTPS 网关 `/v3/get_my_info`。扫码确认的用户编号绑定本次会话。本人响应有编号时必须一致，缺少编号时要求同会话授权请求成功且昵称和扫码结果一致。单凭昵称、公开资料或扫码状态均不能登录 |
 | 每日推荐 | [everyday_recommend](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/everyday_recommend.js) 读取 `song_list`。复用酷狗歌曲映射，保留发行版本与音频哈希，播放仍按原有媒体策略核验 |
-| 歌单与视频 | `/v7/get_all_list` 和 `/collectservice/v2/collect_list_mixvideo` 读取列表，不从歌单名称推断默认喜欢目录，不开放云端改写。个人歌单成员、非空视频分页、私人电台、续期、评论写入、账号媒体授权待验 |
-| 回归 | `node tests/live/source-account-read.mjs KG --cancel` 验证撤销，`KG --login` 在轻音内显示二维码并由本人确认。[真实结果及限制](../reports/source-account-verification.md#酷狗扫码与其他音源) 单独登记 |
+| 推荐与账号资料 | [栏目适配器](../../src/services/sources/kg/feeds.ts) 接入私人 FM、风格推荐、历史日推、最近播放、会员状态、已购歌曲与专辑、关注和粉丝。历史日推按日期和分组名二次读取，最近播放按当前会话保存分页位置。视频收藏、赞过的视频和云盘仅展示列表。会员信息不参与放行判断 |
+| 歌单与喜欢 | [同步实现](../../src/services/sources/kg/likes.ts) 按系统角色、创建者、类型和删除标志确认“我喜欢”，要求成员数完整。通过原生曲目编号对比，添加时重新核对发行版本和哈希，移除必须取得唯一的云端文件编号。平台对本次会话返回 20028，停止预览和真实写入，不用目录计数代替成员列表 |
+| 续期和设备 | 使用 HTTPS 网关调用登录服务。返回凭据后重新核验本人。未证明延期时保留原状态并提示。普通扫码不登记设备。「登记设备并登录」单独确认后才尝试[上游设备登记](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/register_dev.js)，仅发送随机实例标识与应用名称，不克隆手机参数。本轮未做真实登记，不能保证解除 20028 |
+| 评论 | [评论适配器](../../src/services/integrations/kgComments.ts) 按歌曲、专辑和歌单分池。最新列表使用授权会话，热门列表继续公开阅读。回复和删除都重新读取已查看的原页，删除另核对本人身份。只展示平台提供的本人点赞状态，上游缺少可确认的赞与撤销接口 |
+| 歌曲和 MV | 凭据只在当前账号的酷狗 HTTPS 媒体请求中使用。歌曲按用途取址，视频逐次检查与资源相符的许可。退出时终止账号请求，播放地址不写入曲库。两个公开样本的游客和登录对照均已完成 |
+| 回归 | `node tests/live/source-account-read.mjs KG --cancel` 验证撤销，`KG --login` 在轻音内显示二维码并由本人确认。[真实结果及限制](../reports/source-account-verification.md#酷狗媒体与汽水扫码复测) 单独登记 |
 
 [轻音授权判断](../../src/services/sources/kg/availability.ts) · [取流实现](../../src/services/sources/kg/playback.ts) · [历史验证](../reports/kugou-api-verification.md)
 
@@ -262,6 +266,17 @@ type ViewerContext = {
 5. **取址。** 将 `get_song_urls` 与 `CgiGetVkey` 的每项结果对齐到原曲及真实文件档位。`get_mv_urls / GetMvUrls` 核验 `vid` 和清晰度。历史《晴天》样本出现 `104003`，另外覆盖 `104004`、`104013`、地址为空、带地址但明确拒绝、试听与媒体错配。业务拒绝优先于地址。若无独立下载授权依据，只报告播放结果。
 
 ### 5.4 汽水音乐 QS
+
+**实施跟踪 · 2026-12-22**　[汽水适配器](../../src/services/sources/qs/account.ts) 对照[上游扫码配置](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/config/qishui-auth.js) 补齐二维码创建与检查参数，兼容秒、毫秒时间戳和相对秒数，单独处理 2156。只接受本次独立会话中由平台设置的登录状态，不读取本机其他应用的数据。明确确认后还需通过本人查询，未通过时不开放个人栏目。
+
+| 阶段 | 当前可验证结果 | 下一步验收 |
+| --- | --- | --- |
+| 登录 | 取码、等待、取消和回到游客通过。一次轮询返回 2156，补齐参数后一次返回 7，均未确认本人 | 扫码观察手机确认及本人查询，区分服务拒绝、超时、主动取消和账号切换 |
+| 推荐 | 首次请求同时传递两项首屏标志。未取得本人的真实返回 | 统计曲目条数、缺失量和时长，核对首条可播放项目，不上报模拟播放 |
+| 歌单与混合收藏 | 以会话和歌单分别保存详情游标，校验歌单归属。混合收藏不能作为完整的喜欢清单 | 对照本人列表、空列表、非歌曲条目、跨页去重和断开再登录。未授权本轮写入 |
+| 媒体 | 暂无本轮登录态播放或下载证据 | 先确认载体和授权范围，对同一首歌分开验证播放、下载。视频载体不能单独证明存在 MV |
+
+复测见[账号记录](../reports/source-account-verification.md#酷狗媒体与汽水扫码复测)。下表列出当前固定版本的上游实现和后续目标。
 
 [轻音来源声明](../../src/services/sources/qs/manifest.ts) 当前 `video: false`，[取流实现](../../src/services/sources/qs/playback.ts) 按歌曲 ID 和实际档位校验。上游下载工具里的“视频”需要先确定资源含义。
 

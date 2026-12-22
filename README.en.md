@@ -172,7 +172,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | [Playback](docs/guides/playback.md#播放控制) | Next-track preparation, transitions, loudness, queue behavior, quality, video and track tools |
 | Audio output | Devices, effects and equalizer, output path, sample rate, bit depth and resampling |
 | [Local library](docs/guides/local-library.md) | Watch music folders, exclude subfolders, fill missing tags in the library, prioritize local or online lyrics, sort and manage history |
-| Sources | [Music accounts, personal recommendations and NetEase likes sync](docs/reports/source-account-verification.md), [LX scripts](docs/guides/lyrics-and-sources.md#lx-自定义音源), default search source, per-section memory, fallback and retries |
+| Sources | [Music accounts, Kugou QR sign-in, recommendations and favorites sync](docs/reports/source-account-verification.md), [LX scripts](docs/guides/lyrics-and-sources.md#lx-自定义音源), default search source, per-section memory, fallback and retries |
 | Search | Suggestions, trends, history and page size |
 | Downloads | Folders, naming, concurrency, duplicates, quality and lyrics |
 | General | Startup, initial volume, language and updates |
