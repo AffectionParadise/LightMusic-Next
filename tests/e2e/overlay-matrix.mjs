@@ -4,8 +4,8 @@ import { writeFileSync } from 'node:fs'
 
 // Sample actual painted backgrounds beneath text and monochrome icons.
 // Keep focus, layout, image masks, selection and button fills unchanged.
-async function sample(page, selector) {
-  const root = page.locator(selector).first()
+export async function sampleOverlay(root) {
+  const page = root.page()
   await root.waitFor()
   const marks = await root.evaluate((host) => {
     const samples = []
@@ -114,12 +114,13 @@ async function sample(page, selector) {
       }
       for (const m of marks) {
         const p = ctx.getImageData(m.x, m.y, 1, 1)
+        m.backgroundAlpha = p.data[3]
         const bg = lum(p.data)
         ctx.fillStyle = m.color
         ctx.fillRect(m.x, m.y, 1, 1)
         const fg = lum(ctx.getImageData(m.x, m.y, 1, 1).data)
         ctx.putImageData(p, m.x, m.y)
-        m.ratio = Number(Math.max(bg / fg, fg / bg).toFixed(2))
+        m.ratio = Math.max(bg / fg, fg / bg)
       }
       return marks
     },
@@ -169,8 +170,9 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
     }
     await page.waitForTimeout(200)
     await snap('matrix-' + name, page)
-    const marks = await sample(page, selector)
+    const marks = await sampleOverlay(page.locator(selector).first())
     assert.ok(marks.length, 'Nothing sampled on ' + name)
+    for (const m of marks) m.ratio = Number(m.ratio.toFixed(2))
     const low = marks.filter((m) => m.ratio < (m.kind === 'text' ? 4.5 : 3))
     results[name] = { count: marks.length, low }
     writeFileSync(

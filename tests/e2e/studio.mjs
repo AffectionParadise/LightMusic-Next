@@ -5,6 +5,7 @@ import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkHoverContrast } from './hover-contrast.mjs'
+import { scenePicture } from '../../src/shared/appearance.ts'
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-'))
 process.once('exit', () => profile.remove())
 const shots = resolve('.scratch/runs/controls')
@@ -54,8 +55,16 @@ try {
   await w.locator('.folia-panel-guide').scrollIntoViewIfNeeded()
   await snap('folia-settings')
   await checkHoverContrast(w.locator('.style-tune-current'))
+  const surface = '.settings .dialog > .ambient[data-art]'
+  const before = await w.locator(surface).getAttribute('data-art')
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'day' } }))
   await w.locator('main:not(.dark)').waitFor()
+  // The palette switches before the settings canvas starts blending its new image.
+  await w.waitForFunction(({ surface, before }) => {
+    const art = document.querySelector(surface)?.dataset.art
+    return art && art !== before
+  }, { surface, before })
+  await w.waitForTimeout(scenePicture(await state(), 'dialog').fade)
   await checkHoverContrast(w.locator('.style-tune-current'))
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'default' } }))
   await w.locator('main.dark').waitFor()
