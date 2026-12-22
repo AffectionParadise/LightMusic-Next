@@ -42,15 +42,17 @@ export function deniesTrackDownload(t: Local) {
   )
 }
 
-export function explicitDownload(meta: Record<string, unknown>) {
-  const flags = [
-    meta.canDownload,
-    meta.allowDownload,
-    meta.can_download,
-    meta.download,
-    meta.isDownload
-  ].filter((value) => value != null)
-  return !deniesDownload(meta) && flags.length > 0 && flags.every(onFlag)
+export function explicitDownload(...records: Record<string, unknown>[]) {
+  const flags = records
+    .flatMap((meta) => [
+      meta.canDownload,
+      meta.allowDownload,
+      meta.can_download,
+      meta.download,
+      meta.isDownload
+    ])
+    .filter((value) => value != null)
+  return !records.some(deniesDownload) && flags.length > 0 && flags.every(onFlag)
 }
 
 function hasPartialMedia(info: Record<string, unknown>) {

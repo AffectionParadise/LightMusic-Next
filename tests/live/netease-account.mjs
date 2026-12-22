@@ -4,15 +4,20 @@ import { parseFile } from 'music-metadata'
 const flags = new Set(process.argv.slice(2))
 if (!flags.size) {
   console.log(
-    'Use --guest or --login, optionally with --play, --download and --public-mvs. --renew and --logout affect the signed-in platform session.'
+    'Use --qq for QQ Music. Use --guest or --login, optionally with --play, --download and --public-mvs. --renew and --logout affect the signed-in platform session.'
   )
   process.exit(0)
 }
 assert.ok(flags.has('--guest') !== flags.has('--login'), 'Select either --guest or --login')
 for (const flag of flags)
   assert.ok(
-    ['--login', '--guest', '--play', '--download', '--public-mvs', '--renew', '--logout'].includes(flag)
+    ['--login', '--guest', '--play', '--download', '--public-mvs', '--renew', '--logout', '--qq'].includes(
+      flag
+    )
   )
+const qq = flags.has('--qq')
+const source = qq ? 'QQ' : 'NC'
+if (qq) assert.ok(!['--public-mvs', '--renew', '--logout'].some((flag) => flags.has(flag)))
 const login = flags.has('--login')
 if (flags.has('--renew') || flags.has('--logout')) assert.ok(login, 'Session controls require --login')
 import { _electron as electron } from 'playwright'
@@ -88,18 +93,18 @@ try {
       }
     })
   const account = (q) => w.evaluate((q) => window.light.sourceAccount(q), q)
-  const nc = (r) => r.accounts.find((s) => s.source === 'NC')
-  let view = nc(await account({ op: 'status' }))
+  const current = (r) => r.accounts.find((s) => s.source === source)
+  let view = current(await account({ op: 'status' }))
   const act = async (q) => {
-    const r = await account({ source: 'NC', revision: view.revision, ...q })
-    view = nc(r)
+    const r = await account({ source, revision: view.revision, ...q })
+    view = current(r)
     return r
   }
 
   assert.equal(view?.phase, 'guest')
   if (login) {
     console.log(
-      'Complete the official NetEase sign-in window to verify identity. No favorites, comments or recommendations will be modified.'
+      'Complete the official platform sign-in window to verify identity. No favorites, comments or recommendations will be modified.'
     )
     await act({ op: 'login' })
     console.log('login', view.phase)
@@ -123,7 +128,7 @@ try {
     }
     for (const feed of view.feeds) {
       const r = await act({ op: 'feed', feed, page: 1 })
-      console.log(feed, r.error || 'ok')
+      console.log(feed, r.error || 'ok', r.page?.items.length, r.page?.missing, r.page?.more)
       if (r.error || !r.page) process.exitCode = 1
       if (view.phase !== 'active') break
       await w.waitForTimeout(650)
@@ -176,7 +181,7 @@ try {
             : 0
         console.log(label, t.resourceId, j.state, j.issue, j.actualSource, j.total, size)
         if (j.state === '已完成') {
-          assert.equal(j.actualSource, 'NC')
+          assert.equal(j.actualSource, source)
           assert.ok(size > 0 && size === j.total)
           const meta = await parseFile(join(media, j.fileName), { duration: true })
           console.log(label, 'file duration', meta.format.duration)
@@ -241,23 +246,31 @@ try {
     }
     throw Error('Download timeout')
   }
-  const samples = flags.has('--public-mvs')
+  const samples = qq
     ? [
-        ['mv', '早发白帝城', '14689667'],
-        ['mv', '你走你的路', '14690387']
+        ['song', '生日快乐歌', '000pEqMM4En5hD'],
+        ['mv', '小星星', 'v0016p6gqu9']
       ]
-    : [
-        ['playlistId', '8904187604', '2118458192'],
-        ['mv', '黑蝴蝶', '14689858']
-      ]
+    : flags.has('--public-mvs')
+      ? [
+          ['mv', '早发白帝城', '14689667'],
+          ['mv', '你走你的路', '14690387']
+        ]
+      : [
+          ['playlistId', '8904187604', '2118458192'],
+          ['mv', '黑蝴蝶', '14689858']
+        ]
   for (const [kind, term, id] of samples) {
     const video = kind === 'mv'
     const t = await w.evaluate(
-      async ([kind, term, id]) => {
-        const r = await window.light.discover(kind, term, 1, 'NC')
-        return r.songs.find((t) => String(t.resourceId) === id)
+      async ([kind, term, id, provider]) => {
+        const rows =
+          kind === 'song'
+            ? await window.light.search(term, provider, 1)
+            : (await window.light.discover(kind, term, 1, provider)).songs
+        return rows.find((t) => String(t.resourceId) === id)
       },
-      [kind, term, id]
+      [kind, term, id, source]
     )
     console.log('target', video, t?.resourceId, t?.duration)
     assert.ok(t && t.duration > 0)
@@ -308,7 +321,7 @@ try {
     assert.equal(view.phase, 'guest')
   }
 } catch {
-  console.error('NetEase verification did not complete. Session data omitted.')
+  console.error('Media verification did not complete. Session data omitted.')
   process.exitCode = 1
 } finally {
   if (app) await app.close().catch(() => {})

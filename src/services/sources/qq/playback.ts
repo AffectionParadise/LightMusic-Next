@@ -15,7 +15,6 @@ import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
 import { type MediaQuality } from '../../../shared/quality'
-import { listener } from '../../integrations/sourceAccount'
 import { explicitDownload } from '../../../shared/access'
 import { qqVideo, qqVkey, qqMediaId, qqFile } from '../../media/mediaRequests'
 
@@ -33,7 +32,6 @@ async function tencent(
     const data = await qqVideo(id, signal)
     const mv = obj(data[id])
     checkVideoAccess(mv, purpose)
-    if (purpose === 'download' && listener('QQ') && !explicitDownload(mv)) throw new NotAvailable('video-download')
     allowed(mv.vid == null || mv.vid === id)
     const max = quality >= 1440 ? 50 : quality >= 1080 ? 40 : quality >= 720 ? 30 : quality >= 480 ? 20 : 10
     const rows = mediaRows(mv.mp4)
@@ -47,6 +45,8 @@ async function tencent(
       .filter((t) => Number(t.filetype) <= max && (t.code == null || Number(t.code) === 0))
       .sort((a, b) => Number(b.filetype) - Number(a.filetype))
     return videoRendition(choices, purpose, (t) => {
+      // Some replies grant only a single rendition. A refusal on either level wins.
+      if (purpose === 'download' && !explicitDownload(mv, t)) throw new NotAvailable('video-download')
       const urls = [t.freeflow_url, t.url].flatMap((list) =>
         Array.isArray(list) ? [...list].reverse() : typeof list === 'string' ? [list] : []
       )
@@ -81,7 +81,6 @@ async function tencent(
     const item = mediaItem(r.midurlinfo, id, 'songmid')
     allowed(item && !Number(item.errtype) && !Number(item.is_trial) && !Number(item.is_pay))
     checkAudioAccess(purpose, r, item)
-    if (purpose === 'download' && listener('QQ') && !explicitDownload(item)) throw new NotAvailable('audio-download')
     allowed(
       !hasTrialMarker(item.freeTrialInfo) &&
         !hasTrialMarker(item.trialInfo) &&
@@ -91,6 +90,7 @@ async function tencent(
     if (Number(item.result) === 104003) throw new NotAvailable('qq-address')
     // Device restrictions and explicit failures must not be treated as a missing rendition.
     allowed(item.result === undefined || item.result === 0 || item.result === '0')
+    if (purpose === 'download' && !explicitDownload(item)) throw new NotAvailable('audio-download')
     if (!item.purl) continue
     checkLength(song, item.duration)
     allowed(!/(?:^|\/)L(?:400|500)/i.test(String(item.purl)))

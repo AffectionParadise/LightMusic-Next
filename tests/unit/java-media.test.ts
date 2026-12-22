@@ -548,6 +548,7 @@ it('uses the Java QQ MV quality and last freeflow URL, with a video-only HTTPS C
   const t = track('QQ', id, true)
   const host = 'v0.stream.tencentmusic.com'
   const clip = {
+    canDownload: 1,
     mp4: [
       { filetype: 20, freeflow_url: ['https://a.video.qq.com/sd.mp4'] },
       {
@@ -581,6 +582,8 @@ it('uses the Java QQ MV quality and last freeflow URL, with a video-only HTTPS C
     'https://user@' + host + '/hd.mp4'
   ])
     expect(directVideoHost('QQ', new URL(candidate))).toBe(false)
+  Reflect.deleteProperty(clip, 'canDownload')
+  await expect(resolveMedia(t, signal, 720, 'download')).rejects.toMatchObject({ detail: 'video-download' })
   clip.mp4 = []
   await expect(resolveMedia(t, signal, 720, 'play')).rejects.toBeInstanceOf(NotAvailable)
 })

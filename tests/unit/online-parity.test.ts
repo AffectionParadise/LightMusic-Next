@@ -134,9 +134,9 @@ it('negotiates distinct enhanced tiers and never carries playback grants over to
     await expect(stream(t, null, signal, 'master', 'download', true)).rejects.toBeInstanceOf(NotAvailable)
   }
 })
-const qqPayload = (purl: string) => ({
+const qqPayload = (purl: string, canDownload?: number) => ({
   code: 0,
-  req: { code: 0, data: { sip: ['https://a.qqmusic.qq.com/'], midurlinfo: [{ purl }] } }
+  req: { code: 0, data: { sip: ['https://a.qqmusic.qq.com/'], midurlinfo: [{ purl, canDownload }] } }
 })
 it('requests QQ music files by media_mid and Migu enhanced tone flag', async () => {
   const names: string[] = []
@@ -292,7 +292,7 @@ it.each(Object.entries(hosts))('publishes a complete synthetic download via %s',
     if (site === 'BI' && href.includes('/view?'))
       return Response.json({ data: { cid: 123, rights: { download: 1 } } })
     const payload: Record<string, unknown> = {
-      QQ: qqPayload('test.mp3'),
+      QQ: qqPayload('test.mp3', 1),
       MG: { code: '000000', data: { url, song: { copyrightId: '123' } } },
       KW: { data: { url, bitrate: 320, canDownload: 1 } },
       QI: { errno: 22000, data: { path: url, isVip: 0, canDownload: 1 } },

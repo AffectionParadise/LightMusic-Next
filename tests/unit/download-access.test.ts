@@ -35,8 +35,8 @@ it.each([...new Set([...songChannels, 'ME', 'XM'])])(
     expect(deniesTrackDownload(t)).toBe(false)
     expect(() => checkCatalogue(t, 'play')).not.toThrow()
     expect(() => checkCatalogue(t, 'download')).not.toThrow()
-    // KuGou requires a fresh download decision even when playback used the same file.
-    expect(sameDownloadFile(t, proof)).toBe(source !== 'KG')
+    // KuGou and QQ require a fresh download decision even when playback used the same file.
+    expect(sameDownloadFile(t, proof)).toBe(source !== 'KG' && source !== 'QQ')
     for (const override of [{ id: '43' }, { source: 'other' }, { seconds: 248 }])
       expect(sameDownloadFile(t, { ...proof, ...override })).toBe(false)
     for (const invalid of [{ suggestion: true }, { isTrial: true }, { previewOnly: 1 }, { isDrm: true }])
@@ -44,6 +44,32 @@ it.each([...new Set([...songChannels, 'ME', 'XM'])])(
     expect(t.remote).toMatchObject(legacy)
   }
 )
+
+it('checks QQ download permission again after a matching full playback at the same bitrate', async () => {
+  const t = remoteTrack('QQ', 'sampleMid', 'Track', 'Artist', '', 59)[0]
+  t.remote!.mediaMid = 'mediaMid'
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    const host = new URL(url).hostname
+    calls.push(host)
+    if (host === 'u.y.qq.com')
+      return Response.json({
+        code: 0,
+        req: {
+          code: 0,
+          data: {
+            sip: ['https://a.qqmusic.qq.com/'],
+            midurlinfo: [{ songmid: 'sampleMid', result: 0, purl: 'song.mp3', duration: 59 }]
+          }
+        }
+      })
+    return new Response('ID3sample', { headers: { 'content-type': 'audio/mpeg' } })
+  })
+  const signal = AbortSignal.timeout(3000)
+  await (await stream(t, null, signal, 128000, 'play', true)).body?.cancel()
+  await expect(stream(t, null, signal, 128000, 'download')).rejects.toMatchObject({ detail: 'audio-download' })
+  expect(calls).toEqual(['u.y.qq.com', 'a.qqmusic.qq.com', 'u.y.qq.com'])
+})
 
 it.each(['cold', 'playing', 'resume', 'denied', 'preview'])(
   'requests the original Kuwo file for 小熊 without a catalogue lookup (%s)',

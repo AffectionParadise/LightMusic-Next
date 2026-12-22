@@ -155,7 +155,7 @@ it('QQ skips duplicate and preview mirrors, reuses a working node for seeks and 
     names.push(u.hostname)
     if (u.hostname === 'u.y.qq.com')
       return qq({
-        midurlinfo: [{ purl: 'file.m4a' }],
+        midurlinfo: [{ purl: 'file.m4a', canDownload: 1 }],
         sip: [
           'https://a.qqmusic.qq.com/',
           'https://a.qqmusic.qq.com/',
