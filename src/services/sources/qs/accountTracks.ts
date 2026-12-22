@@ -1,4 +1,4 @@
-import type { AccountClient, ProviderAccount } from '../../integrations/sourceAccount'
+import { cardImage, type AccountClient, type ProviderAccount } from '../../integrations/sourceAccount'
 import { obj, rowsOf } from '../../media/remote'
 import { decode } from './search'
 
@@ -71,7 +71,18 @@ function directory(data: Row, mixed: boolean, user: string) {
     const row = mixed ? obj(entry.playlist) : entry
     if (typeof row.title !== 'string' || !row.title.trim() || !identifier(row.id)) return []
     if (!mixed && obj(row.owner).id != null && String(obj(row.owner).id) !== user) throw Error('changed')
-    return [{ title: row.title, playlist: String(row.id) }]
+    return [
+      {
+        title: row.title,
+        playlist: String(row.id),
+        ...cardImage(
+          row.cover_url,
+          row.cover,
+          obj(row.cover).url,
+          Array.isArray(obj(row.cover).urls) ? (obj(row.cover).urls as unknown[])[0] : undefined
+        )
+      }
+    ]
   })
   return {
     items,

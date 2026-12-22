@@ -19,7 +19,11 @@ import {
 } from '../../shared/sourceAccounts'
 import type { AccountItem, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { publishListener } from '../../services/integrations/sourceAccount'
-import type { Local } from '../../shared/model'
+import { accountTargets } from './accountTargets'
+import { canComment } from '../../shared/comments'
+import { canRequestDownload } from '../../shared/download'
+import type { PersonalAction } from '../../shared/sourceAccounts'
+import type { Local, Track } from '../../shared/model'
 import { avatarPicture } from '../../shared/picture'
 import type { PlatformWindow } from './platformWindow'
 
@@ -41,6 +45,22 @@ export const accountSchema = z
       list: z.uuid().optional()
     }),
     z.strictObject({ ...base, op: z.enum(['play', 'likeStatus']), key: z.uuid() }),
+    z.strictObject({
+      ...base,
+      op: z.literal('tracks'),
+      action: z.enum(['play', 'insert', 'append', 'download']),
+      keys: z
+        .array(z.uuid())
+        .min(1)
+        .max(500)
+        .refine((keys) => new Set(keys).size === keys.length)
+    }),
+    z.strictObject({
+      ...base,
+      op: z.literal('link'),
+      key: z.uuid(),
+      target: z.enum(['entity', 'album', 'artist', 'comments'])
+    }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({
@@ -120,6 +140,8 @@ type Entry = {
 }
 type Options = {
   artwork?: (song: Local) => string | undefined
+  describe?: (song: Local) => Track
+  dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: () => void) => PlatformWindow
@@ -149,6 +171,8 @@ export class SourceAccounts {
   avatar(key: string) {
     for (const entry of this.sessions.values()) {
       if (entry.portrait?.key === key) return entry.portrait.src
+      const item = entry.items.get(key.slice('avatar-account-'.length))
+      if (item && 'image' in item) return item.image
     }
   }
   private views(): SourceAccount[] {
@@ -349,6 +373,8 @@ export class SourceAccounts {
           entry.items.delete(key)
         }
         const items = data.items.map((item) => {
+          const links = accountTargets(source, item)
+          const track = 'song' in item ? this.options.describe?.(item.song) : undefined
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
@@ -360,9 +386,23 @@ export class SourceAccounts {
                 ? ['playlist', item.playlist]
                 : item.target
                   ? [item.target.kind, item.target.id]
-                  : ['info', item.title, item.subtitle]
+                  : item.entity
+                    ? [item.entity.kind, item.entity.id]
+                    : ['info', item.title, item.subtitle]
           return {
             key,
+            ...(links.entity && { entity: links.entity.kind }),
+            ...(links.album && { albumLink: true }),
+            ...(links.artist && { artistLink: links.artist.name }),
+            ...('image' in item && item.image && { cover: 'light://art/avatar-account-' + key }),
+            ...(track && {
+              comments: canComment(track),
+              download: canRequestDownload(track),
+              video: track.video
+            }),
+            ...(data.group && { group: data.group.slice(0, 80) }),
+            ...('song' in item &&
+              data.plays?.has(nativeId(item.song)) && { plays: data.plays.get(nativeId(item.song)) }),
             identity: createHmac('sha256', entry.salt)
               .update(JSON.stringify(fingerprint))
               .digest('base64url'),
@@ -389,6 +429,47 @@ export class SourceAccounts {
           }
         })
         return { page: { items, more: data.more, missing: data.missing } }
+      }
+      if (q.op === 'link') {
+        const item = entry.items.get(q.key)
+        if (!item || ('song' in item && item.song.source !== source)) throw Error('changed')
+        if (q.target === 'comments') {
+          const t = 'song' in item && this.options.describe?.(item.song)
+          if (!t || !canComment(t)) throw Error('unsupported')
+          const { id, title, artist, album, duration, format, resourceId, commentId, programId, video } = t
+          return {
+            discussion: {
+              id,
+              source,
+              title,
+              artist,
+              album,
+              duration,
+              format,
+              resourceId,
+              commentId,
+              programId,
+              video
+            }
+          }
+        }
+        const destination = accountTargets(source, item)[q.target]
+        if (!destination) throw Error('unsupported')
+        return { destination }
+      }
+      if (q.op === 'tracks') {
+        if (!this.options.dispatch) throw Error('unsupported')
+        // Resolve the entire batch before dispatch. An expired key must not silently truncate it.
+        const songs = q.keys.map((key) => {
+          const item = entry.items.get(key)
+          if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
+          if (q.action === 'download' && !canRequestDownload(this.options.describe?.(item.song)))
+            throw Error('unsupported')
+          return item.song
+        })
+        const feedback = await this.options.dispatch(songs, q.action)
+        validate()
+        return { feedback }
       }
       if (q.op === 'dislike') {
         const item = entry.items.get(q.key)

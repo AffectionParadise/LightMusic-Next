@@ -3798,6 +3798,13 @@ function connect() {
     return ddc(request)
   })
   const sourceAccounts = new SourceAccounts({
+    describe: publicInfo,
+    async dispatch(songs, action) {
+      putSongs(songs)
+      const ids = songs.map(t => t.id)
+      if (action === 'download') return command({ type: 'queueDownloads', ids, preview: ids.length > 1 })
+      return command({ type: action, ids })
+    },
     artwork: song => {
       const src = artwork(song.remote?.albumThumbUrl, song.video)
       return src ? galleryPages([{ src, title: '' }])?.[0]?.src : undefined

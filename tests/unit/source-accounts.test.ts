@@ -56,7 +56,10 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
       dispose: () => signal.abort()
     }
   })
+  const dispatch = vi.fn(async (_songs: Local[], _action: string) => '')
   const manager = new SourceAccounts({
+    dispatch,
+    describe: (t) => ({ ...t, resourceId: String(t.remote?.id) }),
     artwork: () => 'light://art/gallery-example',
     installed: (s) => s !== 'MG',
     provider: (s) => (s === 'NC' ? api : undefined),
@@ -71,7 +74,7 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
     const result = await act({ op: 'check', revision: 1 })
     expect(result.accounts[0]).toMatchObject({ phase: 'active', revision: 2 })
   }
-  return { manager, act, login, local, remote, like, self, accept, open }
+  return { manager, act, login, local, remote, like, self, accept, open, dispatch }
 }
 describe('account boundaries', () => {
   it('limits portrait handles to a verified session and revokes stale images', async () => {
@@ -1087,4 +1090,76 @@ it('checks account item likes without changing them or disclosing the underlying
   expect(like).not.toHaveBeenCalled()
   await act({ op: 'disconnect' })
   expect((await act(query)).error).toBe('changed')
+})
+
+it('resolves verified album, credit and comment targets only on demand', async () => {
+  const s = song('42')
+  const { login, act, manager } = fixture({
+    feed: async () => ({
+      items: [
+        {
+          song: {
+            ...s,
+            album: 'River',
+            remote: { ...s.remote!, releaseId: '34', credits: [{ id: '18', name: 'Sea' }] }
+          }
+        },
+        {
+          title: 'Ocean',
+          image: 'https://p1.music.126.net/public/example.jpg',
+          target: { kind: 'albums', id: '38' }
+        },
+        { title: 'Not a link', entity: { kind: 'albumId', id: '../55' } }
+      ],
+      more: false
+    })
+  })
+  await login()
+  const [row, album, invalid] = (await act({ op: 'feed', feed: 'likes', page: 1 })).page!.items
+  expect(row).toMatchObject({ artistLink: 'Sea', albumLink: true, comments: true })
+  expect(album.entity).toBe('albumId')
+  expect(album.cover).toMatch(/^light:\/\/art\/avatar-account-/)
+  expect(album).not.toHaveProperty('target')
+  expect(invalid.entity).toBeUndefined()
+  const resolve = (key: string, target: string) => act({ op: 'link', key, target })
+  expect((await resolve(album.key, 'entity')).destination).toEqual({
+    kind: 'albumId',
+    term: '38',
+    name: 'Ocean'
+  })
+  expect((await resolve(row.key, 'artist')).destination?.term).toBe('18')
+  expect((await resolve(row.key, 'album')).destination?.term).toBe('34')
+  const detail = await resolve(row.key, 'comments')
+  expect(detail.discussion?.resourceId).toBe('42')
+  expect(detail.discussion).not.toHaveProperty('remote')
+  expect((await resolve(invalid.key, 'entity')).error).toBe('unsupported')
+  const art = album.cover!.split('/').at(-1)!
+  expect(manager.avatar(art)).toBeTruthy()
+  await act({ op: 'disconnect' })
+  expect(manager.avatar(art)).toBeUndefined()
+  expect((await resolve(row.key, 'artist')).error).toBe('changed')
+})
+it('dispatches ordered tracks atomically and rejects expired or mixed playlist keys', async () => {
+  const { login, act, dispatch } = fixture({
+    feed: async () => ({
+      items: [{ song: song('2') }, { song: song('3') }, { title: 'List', playlist: '20' }],
+      more: false
+    })
+  })
+  await login()
+  const [a, b, p] = (await act({ op: 'feed', feed: 'likes', page: 1 })).page!.items
+  const keys = [b.key, a.key]
+  for (const action of ['play', 'insert', 'append', 'download']) {
+    expect((await act({ op: 'tracks', action, keys })).error).toBeUndefined()
+    expect(dispatch).toHaveBeenLastCalledWith([song('3'), song('2')], action)
+  }
+  expect((await act({ op: 'tracks', action: 'play', keys: [a.key, p.key] })).error).toBe('changed')
+  for (const invalid of [[], [a.key, a.key], ['1'], Array(501).fill(a.key)])
+    expect(
+      accountSchema.safeParse({ op: 'tracks', action: 'insert', keys: invalid, source: 'NC', revision: 2 })
+        .success
+    ).toBe(false)
+  await act({ op: 'disconnect' })
+  expect((await act({ op: 'tracks', action: 'append', keys })).error).toBe('changed')
+  expect(dispatch).toHaveBeenCalledTimes(4)
 })

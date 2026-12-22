@@ -1,5 +1,6 @@
 import {
   accountAvatar,
+  cardImage,
   identity,
   type AccountClient,
   type ProviderAccount,
@@ -45,7 +46,8 @@ function cards(
   data: Record<string, unknown>,
   offset: number,
   playlist = false,
-  kind?: Subscription['kind']
+  kind?: Subscription['kind'],
+  detail?: 'albumId' | 'radioId'
 ): FeedResult {
   if (!Array.isArray(raw)) throw Error('invalid')
   const items = rowsOf(raw).flatMap((row) => {
@@ -63,7 +65,18 @@ function cards(
     return [
       {
         title,
-        subtitle: String(obj(row.creator).nickname || obj(row.artist).name || row.artistName || ''),
+        subtitle: String(
+          obj(row.creator).nickname ||
+            obj(row.artist).name ||
+            row.artistName ||
+            rowsOf(row.artists)
+              .map((r) => r.name)
+              .filter(Boolean)
+              .join(' / ') ||
+            ''
+        ),
+        ...cardImage(row.coverImgUrl, row.picUrl, row.coverUrl, row.avatarUrl, row.img1v1Url, row.cover),
+        ...(detail && valid(row.id) ? { entity: { kind: detail, id: String(row.id) } } : {}),
         target,
         subscription: target
           ? true
@@ -256,7 +269,9 @@ export const account: ProviderAccount = {
           rowsOf(data.list).map((row) => row.data),
           {},
           0,
-          feed === 'recentPlaylists'
+          feed === 'recentPlaylists',
+          undefined,
+          feed === 'recentAlbums' ? 'albumId' : feed === 'recentRadios' ? 'radioId' : undefined
         )
       }
       case 'week':
@@ -265,18 +280,27 @@ export const account: ProviderAccount = {
         const data = await call(client, 'v1/play/record', { uid: user.id, type: week ? 1 : 0 })
         const rows = week ? data.weekData : data.allData
         if (!Array.isArray(rows)) throw Error('invalid')
+        const part = rowsOf(rows).slice(offset, offset + size)
+        const plays = new Map<string, number>()
+        for (const row of part) {
+          const id = obj(row.song).id
+          if (
+            valid(id) &&
+            typeof row.playCount === 'number' &&
+            Number.isSafeInteger(row.playCount) &&
+            row.playCount >= 0
+          )
+            plays.set(String(id), row.playCount)
+        }
         return {
-          ...songs(
-            rowsOf(rows)
-              .slice(offset, offset + size)
-              .map((row) => row.song)
-          ),
+          ...songs(part.map((row) => row.song)),
+          plays,
           more: offset + size < rows.length
         }
       }
       case 'myRadio': {
         const data = await call(client, 'djradio/get/byuser', { userId: user.id })
-        return cards(data.djRadios, {}, 0)
+        return cards(data.djRadios, {}, 0, false, undefined, 'radioId')
       }
       case 'programs': {
         const data = await call(client, `dj/program/${user.id}`, paging)
@@ -296,7 +320,7 @@ export const account: ProviderAccount = {
         const rows = fans ? data.followeds : data.follow
         if (data.code !== 200 || !Array.isArray(rows)) throw Error('invalid')
         return cards(
-          rowsOf(rows).map((row) => ({ name: row.nickname })),
+          rowsOf(rows).map((row) => ({ name: row.nickname, avatarUrl: row.avatarUrl })),
           { more: data.more, count: data.size },
           offset
         )

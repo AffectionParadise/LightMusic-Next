@@ -1,5 +1,6 @@
 import {
   accountAvatar,
+  cardImage,
   identity,
   type AccountClient,
   type ProviderAccount,
@@ -143,7 +144,9 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
   const items = rowsOf(data.List).flatMap((record) => {
     const row = obj(obj(record.Playlist).basic)
     const title = String(row.title ?? '')
-    return title && qqNumber(row.tid) ? [{ title, playlist: String(row.tid) }] : []
+    return title && qqNumber(row.tid)
+      ? [{ title, playlist: String(row.tid), ...cardImage(row.cover, row.coverUrl, row.logo) }]
+      : []
   })
   const next = qqNumber(data.FromLimit)
   const more = !!items.length && Number(data.HasMore) === 1 && !!next && next !== From
@@ -338,7 +341,16 @@ export const account: ProviderAccount = {
       if (Number(data.LockFlag) || !Array.isArray(data.List)) throw Error('unavailable')
       const items = rowsOf(data.List).flatMap((t) =>
         typeof t.Name === 'string' && t.Name
-          ? [{ title: t.Name, subtitle: typeof t.Desc === 'string' ? t.Desc : undefined }]
+          ? [
+              {
+                title: t.Name,
+                subtitle: typeof t.Desc === 'string' ? t.Desc : undefined,
+                ...cardImage(t.Pic, t.HeadPic, t.Avatar),
+                ...(feed === 'artists' && typeof (t.SingerMid ?? t.Mid) === 'string'
+                  ? { entity: { kind: 'artistId' as const, id: String(t.SingerMid ?? t.Mid) } }
+                  : {})
+              }
+            ]
           : []
       )
       return {
@@ -367,7 +379,9 @@ export const account: ProviderAccount = {
       const items = rows.flatMap((row) => {
         const title = String(row.dirName ?? row.title ?? row.name ?? row.dissname ?? '')
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
-        return title && /^[1-9]\d+$/.test(id) ? [{ title, playlist: id }] : []
+        return title && /^[1-9]\d+$/.test(id)
+          ? [{ title, playlist: id, ...cardImage(row.logo, row.cover, row.coverUrl) }]
+          : []
       })
       const more = offset + 30 < raw.length
       const omitted =
@@ -394,8 +408,20 @@ export const account: ProviderAccount = {
         const row = obj(record.playlist ?? record.album ?? record)
         const title = String(row.title ?? row.dirName ?? row.name ?? row.albumName ?? row.dissname ?? '')
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
-        if (albums) return title ? [{ title }] : []
-        return title && /^[1-9]\d+$/.test(id) ? [{ title, playlist: id }] : []
+        const image = cardImage(row.coverUrl, row.picUrl, row.logo, row.cover)
+        if (albums) {
+          const mid = row.albumMid ?? row.albummid ?? row.mid ?? row.albumId ?? row.id
+          return title
+            ? [
+                {
+                  title,
+                  ...image,
+                  ...(mid ? { entity: { kind: 'albumId' as const, id: String(mid) } } : {})
+                }
+              ]
+            : []
+        }
+        return title && /^[1-9]\d+$/.test(id) ? [{ title, playlist: id, ...image }] : []
       })
       const failed = albums ? data.v_failAlbumId : data.v_failTids
       return {
@@ -417,7 +443,7 @@ export const account: ProviderAccount = {
       const items = rowsOf(list).flatMap((row) => {
         const mv = obj(row.mv ?? row)
         const title = String(mv.name ?? mv.title ?? mv.mvname ?? '')
-        return title ? [{ title }] : []
+        return title ? [{ title, ...cardImage(mv.picurl, mv.cover, mv.picUrl) }] : []
       })
       return {
         items,

@@ -1,5 +1,5 @@
 import type { Local } from '../../shared/model'
-import { avatarPicture } from '../../shared/picture'
+import { avatarPicture, picture } from '../../shared/picture'
 import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/sourceAccounts'
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
@@ -15,12 +15,29 @@ export type AccountItem =
   | {
       title: string
       subtitle?: string
+      image?: string
+      entity?: { kind: import('../../shared/sourceAccounts').PersonalKind; id: string }
       playlist?: string
       subscription?: boolean
       target?: Subscription
       editable?: boolean
     }
-export type FeedResult = { items: AccountItem[]; more: boolean; missing?: number }
+export type FeedResult = {
+  items: AccountItem[]
+  more: boolean
+  missing?: number
+  group?: string
+  plays?: Map<string, number>
+}
+
+// Restrict optional cover hints to the same image hosts as public catalogue results.
+export function cardImage(...values: unknown[]) {
+  for (const candidate of values) {
+    const url = picture(candidate) ?? avatarPicture(candidate)
+    if (url) return { image: url }
+  }
+  return {}
+}
 export interface ProviderAccount {
   feeds: PersonalFeed[]
   // Authorization checks are tied to the actual requested operation.

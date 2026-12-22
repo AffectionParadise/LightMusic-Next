@@ -1,5 +1,5 @@
 import type { PersonalFeed } from '../../../shared/sourceAccounts'
-import type { AccountClient, ProviderAccount } from '../../integrations/sourceAccount'
+import { cardImage, type AccountClient, type ProviderAccount } from '../../integrations/sourceAccount'
 import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { obj, rowsOf } from '../../media/remote'
@@ -112,6 +112,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     })
     return {
       ...recommendations(detail.song_list ?? obj(rowsOf(detail.lists)[0]).song_list),
+      group: String(group.history_name).trim().slice(0, 80),
       more: page < groups.length
     }
   }
@@ -119,7 +120,13 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     const { rows, more } = await library(client, user, page)
     const items = rows.flatMap((r) =>
       typeof r.name === 'string' && r.name && Number(r.is_del) === 0
-        ? [{ title: r.name, playlist: numeric(r.listid) || undefined }]
+        ? [
+            {
+              title: r.name,
+              playlist: numeric(r.listid) || undefined,
+              ...cardImage(r.pic, r.img, r.cover, r.cover_url)
+            }
+          ]
         : []
     )
     return { items, missing: rows.length - items.length, more }
@@ -279,7 +286,16 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       r.listname ??
       r.album_name ??
       obj(r.album_info).album_name
-    return typeof title === 'string' && title ? [{ title }] : []
+    const album = feed === 'purchasedAlbums' && numeric(r.album_id ?? obj(r.album_info).album_id)
+    return typeof title === 'string' && title
+      ? [
+          {
+            title,
+            ...cardImage(r.pic, r.img, r.user_pic, r.head_pic, r.cover_url, r.cover, obj(r.album_info).img),
+            ...(album ? { entity: { kind: 'albumId' as const, id: album } } : {})
+          }
+        ]
+      : []
   })
   return { items, missing: raw.length - items.length, more }
 }

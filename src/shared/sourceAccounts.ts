@@ -55,7 +55,18 @@ export type SourceAccount = {
   canRenew?: boolean
   sessionControls: boolean
 }
+export type PersonalKind = 'albumId' | 'artistId' | 'radioId'
+export type PersonalAction = 'play' | 'insert' | 'append' | 'download'
+export type PersonalLink = 'entity' | 'artist' | 'album' | 'comments'
 export type PersonalItem = {
+  entity?: PersonalKind
+  artistLink?: string
+  albumLink?: boolean
+  comments?: boolean
+  download?: boolean
+  video?: boolean
+  plays?: number
+  group?: string
   album?: string
   duration?: number
   cover?: string
@@ -80,6 +91,8 @@ export type AccountRequest =
         | { op: 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
+        | { op: 'tracks'; keys: string[]; action: PersonalAction }
+        | { op: 'link'; key: string; target: PersonalLink }
         | { op: 'likeStatus'; key: string }
         | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
@@ -133,4 +146,7 @@ export type AccountResult = {
   preview?: SyncPreview
   completed?: number
   liked?: boolean
+  destination?: { kind: PersonalKind; term: string; name: string }
+  feedback?: string
+  discussion?: import('./model').Track
 }
