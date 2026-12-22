@@ -355,7 +355,7 @@ export function musicIsland(source: Source) {
         area = screen.getDisplayMatching(b).workArea
       const info = manager.info(role)
       const rows =
-        3 +
+        4 +
         Number(!!card) +
         Number(info.canDock) +
         (info.displays.length > 1 ? info.displays.length : 0) +
@@ -385,6 +385,10 @@ export function musicIsland(source: Source) {
         return
       }
       dismiss(c.kind !== 'move')
+    }
+    if (c.kind === 'musicAccounts') {
+      if (menu) void source.send({ type: 'musicAccounts' })
+      return
     }
     if (c.kind === 'main') {
       if (w === strip && manager.notice === 'small') void source.send({ type: 'main' })

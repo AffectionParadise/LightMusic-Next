@@ -20,13 +20,7 @@ try {
   await list.locator('[data-account="NC"]').waitFor()
   assert.equal(await list.locator('[data-account]').count(), 6)
   for (const width of [1120, 850]) {
-    await app.evaluate(
-      ({ BrowserWindow }, width) =>
-        BrowserWindow.getAllWindows()
-          .find((w) => w.webContents.getURL().includes('/renderer/index.html'))
-          ?.setSize(width, 690),
-      width
-    )
+    await (await app.browserWindow(w)).evaluate((win, width) => win.setSize(width, 690), width)
     await w.waitForTimeout(260)
     const issues = await list.evaluate(
       (el) =>
@@ -257,6 +251,9 @@ try {
   const prompt = w.locator('dialog.decision[open]')
   await prompt.getByRole('button', { name: '添加到云端歌单' }).click()
   await panel.getByText('已回读歌单曲目').waitFor()
+  await panel.locator('.account-tools b').getByText('每日推荐').waitFor()
+  await use('收藏')
+  await use('我的歌单')
   await use('预览收藏同步')
   await use('返回')
   await panel.getByText('自建歌单', { exact: true }).waitFor()
@@ -435,8 +432,262 @@ try {
   await nav('KG').waitFor({ state: 'detached' })
   await list.locator('[data-account="KG"]').getByRole('button', { name: 'Sign in', exact: true }).waitFor()
   await w.keyboard.press('Escape')
+  await list.waitFor({ state: 'hidden' })
   console.log('PASS Kugou feeds, restricted sync, renewal feedback and local sign-out')
   console.log('PASS simulated empty and failed lists, playlist confirmation, cancelled sync, focus return')
+  await send({ type: 'settings', patch: { language: 'zh', reduce: true } })
+  await w.getByRole('button', { name: '设置', exact: true }).first().waitFor()
+  w.setDefaultTimeout(6500)
+  const matrix = {
+    NC: [
+      'daily fm recommended',
+      'likes playlists albums artists videos radios cloud purchases',
+      'recent recentVideos recentAlbums recentPlaylists recentRadios recentVoices week allTime',
+      'myRadio programs following followers counts level membership myComments'
+    ],
+    KG: [
+      'daily fm recommended dailyHistory',
+      'playlists likes videos likedVideos cloud purchases purchasedAlbums',
+      'recent',
+      'following followers membership'
+    ],
+    QQ: [
+      'fm radar home recommended',
+      'likes playlists collection albums videos artists',
+      '',
+      'following followers'
+    ],
+    QS: ['daily', 'playlists collection', '', '']
+  }
+  const labels = {
+    daily: '每日推荐',
+    fm: '私人 FM',
+    recommended: '推荐歌单',
+    dailyHistory: '历史日推',
+    likes: '喜欢的歌曲',
+    playlists: '我的歌单',
+    albums: '收藏专辑',
+    artists: '关注歌手',
+    videos: '收藏视频',
+    radios: '订阅电台',
+    cloud: '我的云盘',
+    purchases: '已购歌曲',
+    recent: '最近播放',
+    recentVideos: '最近视频',
+    recentAlbums: '最近专辑',
+    recentPlaylists: '最近歌单',
+    recentRadios: '最近电台',
+    recentVoices: '最近声音',
+    week: '近七天排行',
+    allTime: '所有时间排行',
+    myRadio: '我的电台',
+    programs: '我的节目',
+    following: '我的关注',
+    followers: '我的粉丝',
+    counts: '收藏统计',
+    level: '账号等级',
+    membership: '黑胶等级',
+    myComments: '我的评论',
+    likedVideos: '赞过的视频',
+    purchasedAlbums: '已购专辑',
+    radar: '雷达推荐',
+    home: '首页推荐歌单',
+    collection: '云端收藏'
+  }
+  await app.evaluate(({ ipcMain }, matrix) => {
+    ipcMain.removeHandler('source-account')
+    const accounts = Object.entries(matrix).map(([source, sections]) => ({
+      source,
+      phase: 'active',
+      name: '很长的账号昵称'.repeat(10),
+      revision: 9,
+      feeds: sections.flatMap((s) => (s ? s.split(' ') : [])),
+      likes: source !== 'QS',
+      sync: source !== 'QS',
+      sessionControls: false,
+      editPlaylists: false
+    }))
+    globalThis.logReads = []
+    globalThis.testMode = false
+    ipcMain.handle('source-account', async (_, q) => {
+      if (q.op === 'status') return { accounts }
+      if (q.op === 'preview')
+        return {
+          accounts,
+          preview: {
+            key: 'plan',
+            pull: 2,
+            push: 1,
+            matched: 2,
+            missing: 1,
+            uploads: ['A'],
+            samples: ['D', 'E']
+          }
+        }
+      if (q.op === 'sync') {
+        globalThis.logReads.push(q.direction)
+        return { accounts, completed: 2 }
+      }
+      if (q.op !== 'feed') throw Error('unexpected write')
+      const { source, feed, page } = q
+      const id = [source, feed, page].join('-')
+      globalThis.logReads.push(id)
+      if (globalThis.testMode && feed === 'fm') await new Promise((ok) => setTimeout(ok, 550))
+      if (globalThis.testMode && id === 'NC-playlists-2' && !globalThis.failOnce) {
+        globalThis.failOnce = true
+        return { accounts, error: 'limit' }
+      }
+      const key = source + '-' + feed + '-' + (globalThis.testMode && feed === 'recommended' ? 1 : page)
+      const items = Array.from(
+        { length: globalThis.testMode && feed === 'playlists' ? 30 : 1 },
+        (_, i) => ({
+          kind: feed === 'playlists' ? 'playlist' : 'song',
+          key: id + '-' + i,
+          identity: key + '-' + i,
+          title: id + '-' + i,
+          subtitle: '演示'
+        })
+      )
+      return {
+        accounts,
+        page: {
+          items,
+          more: globalThis.testMode
+            ? feed === 'playlists'
+              ? page < 3
+              : feed === 'recommended'
+            : page === 1
+        }
+      }
+    })
+  }, matrix)
+  await openSettings('NC')
+  const overrides = {
+    KG: { membership: '会员状态', recommended: '风格推荐' },
+    QQ: { fm: '猜你喜欢', collection: '收藏歌单' }
+  }
+  const sections = ['推荐', '收藏', '记录', '我的']
+  const row = (key) => panel.locator('[data-item="' + key + '"]')
+  for (const [source, groups] of Object.entries(matrix)) {
+    await nav(source).click()
+    let count = 0
+    for (const [i, group] of groups.entries()) {
+      if (!group) continue
+      await use(sections[i])
+      for (const feed of group.split(' ')) {
+        if (group.includes(' ')) await use(overrides[source]?.[feed] ?? labels[feed])
+        const key = source + '-' + feed + '-2-0'
+        await row(key).waitFor()
+        assert.equal(await panel.locator('.account-item').count(), 2)
+        if (feed === 'playlists') {
+          await row(key).click()
+          await row(source + '-playlist-2-0').waitFor()
+          await w.keyboard.press('Escape')
+          await row(key).waitFor()
+        }
+        count++
+      }
+    }
+    console.log('PASS', source, count, 'feeds, continuation, playlist and return')
+  }
+  await app.evaluate(() => {
+    globalThis.testMode = true
+    globalThis.logReads = []
+  })
+  await nav('NC').click()
+  await use('推荐')
+  await use('私人 FM')
+  await w.waitForTimeout(80)
+  await use('推荐歌单')
+  await panel.getByText(/没有取得新条目/).waitFor()
+  assert.equal(await panel.locator('.account-item').count(), 1)
+  await use('收藏')
+  await use('我的歌单')
+  await row('NC-playlists-1-0').waitFor()
+  const bottom = () =>
+    panel.locator('.account-results').evaluate((node) => {
+      node.scrollTop = node.scrollHeight
+    })
+  await bottom()
+  await use('重试加载')
+  await row('NC-playlists-2-29').waitFor()
+  await bottom()
+  const last = row('NC-playlists-3-29')
+  await last.waitFor()
+  await bottom()
+  const top = () => panel.locator('.account-results').evaluate((node) => node.scrollTop)
+  const previous = await top()
+  assert.ok(previous > 0)
+  await last.click()
+  await row('NC-playlist-1-0').waitFor()
+  await w.keyboard.press('Escape')
+  await last.waitFor()
+  assert.ok(Math.abs((await top()) - previous) < 2)
+  assert.ok(await last.evaluate((node) => node === document.activeElement))
+  const reads = await app.evaluate(() => globalThis.logReads)
+  assert.equal(reads.filter((k) => k === 'NC-playlists-3').length, 1)
+  assert.equal(reads.filter((k) => k === 'NC-playlists-2').length, 2)
+  for (const factor of [1, 1.25, 1.5, 2]) {
+    const main = await app.browserWindow(w)
+    await main.evaluate((win, z) => win.setSize(z === 1 ? 1440 : 690, z === 1 ? 900 : 490), factor)
+    await w.waitForTimeout(300)
+    await main.evaluate((win, z) => win.webContents.setZoomFactor(z), factor)
+    await w.waitForTimeout(280)
+    assert.ok(Math.abs((await main.evaluate((win) => win.webContents.getZoomFactor())) - factor) < 0.01)
+    console.log('Account viewport', factor, await w.evaluate(() => [innerWidth, innerHeight]))
+    await checkLayout()
+    assert.ok(await panel.locator('.account-results').evaluate((el) => el.clientHeight > 50))
+  }
+  await (
+    await app.browserWindow(w)
+  ).evaluate((main) => {
+    main.setSize(1100, 710)
+    main.webContents.setZoomFactor(1)
+  })
+  await w.waitForFunction(() => innerWidth > 800)
+  await w.waitForTimeout(260)
+  await use('喜欢的歌曲')
+  const target = row('NC-likes-1-0')
+  await target.click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '取消云端喜欢' }).waitFor()
+  await w.keyboard.press('Escape')
+  await target.getByRole('button', { name: '更多操作' }).click()
+  await w.getByRole('menuitem', { name: '取消云端喜欢' }).waitFor()
+  await w.keyboard.press('Escape')
+  await use('预览收藏同步')
+  await use('导入本地收藏 · 2')
+  await prompt.getByRole('button', { name: '导入本地收藏 · 2' }).click()
+  await panel.getByText('已确认同步 2').waitFor()
+  assert.equal((await app.evaluate(() => globalThis.logReads)).filter((k) => k === 'pull').length, 1)
+  console.log(
+    'PASS delayed switching, repeated pages, retry, focus and scroll restoration, 4 scale factors, menus, confirmed mock sync'
+  )
+  await w.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  const palette = w.locator('dialog.command-palette')
+  async function command(text, key) {
+    await w.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k')
+    await palette.getByRole('combobox').fill(text)
+    await palette.locator('[data-command="' + key + '"]').click()
+    await palette.waitFor({ state: 'detached' })
+  }
+  await command('音源账号', 'musicAccounts')
+  await list.waitFor()
+  await w.keyboard.press('Escape')
+  await list.waitFor({ state: 'hidden' })
+  await command('打开个人页', 'personal-QS')
+  await row('QS-daily-1-0').waitFor()
+  assert.equal(await panel.getByRole('button', { name: '云端喜欢' }).count(), 0)
+  await command('预览收藏同步', 'sync-NC')
+  await panel.locator('.account-preview').waitFor()
+  await use('取消预览')
+  await row('NC-likes-1-0').waitFor()
+  await w.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  await send({ type: 'musicAccounts' })
+  await list.waitFor()
+  assert.equal(await list.locator('[data-account]').count(), 4)
+  console.log('PASS account commands, source binding, cancel preview and secondary window destination')
 } finally {
   if (app) await app.close().catch(() => {})
   if (dirname(realpathSync(profile)) === root && basename(profile).startsWith('lm-account-check-'))

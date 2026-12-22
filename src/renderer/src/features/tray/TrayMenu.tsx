@@ -358,6 +358,9 @@ export function TrayMenu() {
             <Icon name="settings" size={17} />
             {t('设置', 'Settings')}
           </button>
+          <button aria-label={t('音源账号', 'Music accounts')} data-tip={t('在主窗口管理音源账号', 'Manage music accounts in the main window')} onClick={() => send('musicAccounts')}>
+            <Icon name="users" size={17} />
+          </button>
           <button className="tray-quit" onClick={() => send('quit')}>
             <Power />
             {t('退出 LightMusic', 'Quit LightMusic')}

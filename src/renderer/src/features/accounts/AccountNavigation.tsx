@@ -122,12 +122,14 @@ export function AccountLink({
   feed?: PersonalFeed
 }) {
   const nav = useContext(AccountNavigation)
+  const [selected, pick] = useState<{ source: AccountSource; revision: number }>()
   if (!nav) return null
   const supported = nav.accounts.filter(
     (a) => (!source || source === 'ALL' || source === a.source) && sectionsOf(a).includes(section)
   )
   const matching = feed ? supported.filter((a) => a.feeds.includes(feed)) : []
   const choices = matching.length ? matching : supported
+  const active = choices.find((a) => a.source === selected?.source && a.revision === selected.revision)
   const account = choices[0]
   if (!account) return null
   const label = (
@@ -140,7 +142,15 @@ export function AccountLink({
         cls="pill account-link"
         hint={en ? 'Choose a music account' : '选择已登录音源'}
         content={choices.map((a) => (
-          <button type="button" role="menuitem" key={a.source} onClick={() => nav.visit(a, section, feed)}>
+          <button
+            type="button"
+            role="menuitem"
+            key={a.source}
+            onClick={() => {
+              pick({ source: a.source, revision: a.revision })
+              nav.visit(a, section, feed)
+            }}
+          >
             <SourceBadge source={a.source} en={en} />
             <span>
               {sourceName(a.source)} · {a.name}
@@ -148,7 +158,10 @@ export function AccountLink({
           </button>
         ))}
       >
-        {label}
+        <span>
+          {label}
+          {active ? ' · ' + sourceName(active.source) : ''}
+        </span>
         <ChevronDown aria-hidden="true" size={16} />
       </MenuButton>
     )

@@ -49,6 +49,7 @@ export const trayActions = [
   'lock',
   'recenter',
   'settings',
+  'musicAccounts',
   'quit'
 ] as const
 export type TrayAction = (typeof trayActions)[number]

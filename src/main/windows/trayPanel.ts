@@ -63,7 +63,7 @@ export function trayPanel(
       return
     }
     if (!open) return
-    if (['dismiss', 'main', 'mini', 'island', 'settings', 'queue', 'wallpaperMode', 'quit'].includes(action)) dismiss()
+    if (['dismiss', 'main', 'mini', 'island', 'settings', 'musicAccounts', 'queue', 'wallpaperMode', 'quit'].includes(action)) dismiss()
     if (action !== 'dismiss') run(action, value)
   }
   function failed() {

@@ -395,6 +395,9 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
             </Choice>
           )}
           <hr />
+          <Choice icon="users" click={() => send({ kind: 'musicAccounts' })} hint={cn('在主窗口管理音源账号', 'Manage music accounts in the main window')}>
+            {cn('音源账号', 'Music accounts')}
+          </Choice>
           {l.found && (
             <>
               <Choice icon="keepIsland" click={() => send({ kind: 'keep' })}>

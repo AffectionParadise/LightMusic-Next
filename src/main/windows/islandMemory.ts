@@ -28,6 +28,7 @@ export const moveSchema: z.ZodType<IslandMove> = z.union([
         'undo',
         'return',
         'retry',
+        'musicAccounts',
         'main'
       ])
     })

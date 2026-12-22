@@ -65,6 +65,7 @@ export function systemTrayMenu(
       ]
     },
     { type: 'separator' },
+    item('musicAccounts', t('音源账号', 'Music accounts')),
     item('settings', t('设置', 'Settings')),
     item('quit', t('退出 LightMusic', 'Quit LightMusic'))
   ])

@@ -173,6 +173,10 @@ function DesktopToolbar({
         {expanded && (
           <div className="desk-choices">
             <DesktopChoices en={en} p={p} set={set} />
+            <button type="button" className="pill" onClick={() => { expand(false); send({ type: 'musicAccounts' }) }}>
+              <Icon name="users" size={16} />
+              {cn('在主窗口管理音源账号', 'Manage music accounts in main window')}
+            </button>
           </div>
         )}
       </Layer>

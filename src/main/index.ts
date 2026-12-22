@@ -1133,6 +1133,7 @@ function trayCommand(action: TrayAction, value?: number) {
     }
     return
   }
+  if (action === 'musicAccounts') return void command({ type: 'musicAccounts' })
   if (action === 'settings') {
     bring()
     windows.get('main')?.webContents.send('track-tool', 'settings')
@@ -3692,6 +3693,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         s.prefs.lock = false
         desktopDock?.sync()
         break
+      case 'musicAccounts':
+        bring()
+        windows.get('main')?.webContents.send('track-tool', 'settings:sources')
+        return ''
       case 'main':
         bring()
         return ''

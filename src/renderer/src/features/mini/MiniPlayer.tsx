@@ -302,6 +302,10 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
         <Icon name="mainWindow" />
         {cn('展开主窗口', 'Main window')}
       </button>
+      <button onClick={() => send({ type: 'musicAccounts' })}>
+        <Icon name="users" />
+        {cn('音源账号', 'Music accounts')}
+      </button>
       <button className="mini-quit" onClick={() => send({ type: 'miniAction', action: 'quit' })}>
         <Power />
         {cn('退出 LightMusic', 'Quit LightMusic')}

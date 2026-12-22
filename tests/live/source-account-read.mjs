@@ -8,13 +8,13 @@ import { basename, dirname, join, resolve } from 'node:path'
 const [source, flag, ...extra] = process.argv.slice(2)
 if (!source) {
   console.log(
-    'Use QQ, KG or QS with --login for a read-only sign-in check or QS or KG with --cancel to test QR creation and cancellation.'
+    'Use NC, QQ, KG or QS with --login for a read-only sign-in check or QS or KG with --cancel to test QR creation and cancellation.'
   )
   process.exit(0)
 }
 assert.ok(
   !extra.length &&
-    ((['QQ', 'KG', 'QS'].includes(source) && flag === '--login') ||
+    ((['NC', 'QQ', 'KG', 'QS'].includes(source) && flag === '--login') ||
       (['QS', 'KG'].includes(source) && flag === '--cancel'))
 )
 const root = realpathSync(tmpdir())
@@ -39,7 +39,7 @@ try {
     view = find(r)
     return r
   }
-  const visibleQr = source !== 'QQ' && flag === '--login'
+  const visibleQr = ['KG', 'QS'].includes(source) && flag === '--login'
   if (visibleQr) await showAccountQr(app, w, source)
   const result = visibleQr ? await act({ op: 'status' }) : await act({ op: 'login' })
   console.log(source, view.phase, result.error || 'ok')
@@ -60,10 +60,14 @@ try {
       if (r.error === 'limit') break
     }
     assert.equal(view.phase, 'active')
-    const read = async (feed, list) => {
-      const r = await act({ op: 'feed', feed, page: 1, list })
+    let limited = false
+    const read = async (feed, list, page = 1) => {
+      if (limited || view.phase !== 'active') return
+      const r = await act({ op: 'feed', feed, page, list })
+      limited = r.error === 'limit'
       console.log(
         feed,
+        page,
         r.error || 'ok',
         r.page?.items.length,
         'missing',
@@ -72,14 +76,23 @@ try {
         r.page?.more
       )
       if (!r.page || r.error) process.exitCode = 1
+      if (page === 1 && r.page?.more) {
+        await w.waitForTimeout(700)
+        await read(feed, list, 2)
+      }
       return r.page
     }
     for (const feed of view.feeds) {
-      if (view.phase !== 'active') break
+      if (limited || view.phase !== 'active') break
       const page = await read(feed)
       const list = page?.items.find((i) => i.kind === 'playlist')
       if (list) await read('playlist', list.key)
       await w.waitForTimeout(700)
+    }
+    if (!limited && view.sync && view.phase === 'active') {
+      const r = await act({ op: 'preview' })
+      console.log('preview', r.error || 'ok')
+      if (!r.preview || r.error) process.exitCode = 1
     }
   }
   const ended = await act({ op: 'disconnect' })

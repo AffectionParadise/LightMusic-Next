@@ -47,6 +47,7 @@ const unit = z.enum([
   'mini',
   'desktop',
   'main',
+  'musicAccounts',
   'fullscreen',
   'wallpaperMode',
   'min',

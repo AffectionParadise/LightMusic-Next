@@ -66,6 +66,7 @@ export type IslandMove =
         | 'return'
         | 'retry'
         | 'main'
+        | 'musicAccounts'
     }
   | { kind: 'start'; id: number; x: number; y: number; touch: boolean }
   | { kind: 'drag' | 'end'; id: number; x: number; y: number; alt: boolean }

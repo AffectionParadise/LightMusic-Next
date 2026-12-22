@@ -207,20 +207,31 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           return
         }
         show(accountError(result.error, en))
-        if (result.error === 'changed' && 'key' in q && route && data) {
-          const item = data.items.find((i) => i.key === q.key)
-          if (item) {
+        if (result.error === 'changed') {
+          const parentKey = q.op === 'feed' ? q.list : q.op === 'member' && q.value ? q.key : undefined
+          const old = parentKey ? parent?.data : data
+          const previous = parentKey ? parent?.route : route
+          const key = parentKey ?? ('key' in q ? q.key : undefined)
+          const item = key && old?.items.find((i) => i.key === key)
+          if (old && previous && item) {
             const fresh = await requestAccount(
-              { ...base, op: 'feed', feed: route.feed, list: route.list, page: item.page },
+              { ...base, op: 'feed', feed: previous.feed, list: previous.list, page: item.page },
               () => request.current === id && currentSession(a)
             )
             if (request.current !== id) return
-            const updated = fresh.page && replaceKeys(data, item.page, fresh.page)
-            if (updated) {
+            const updated = fresh.page && replaceKeys(old, item.page, fresh.page)
+            if (parentKey && parent)
+              restore({ ...parent, data: updated ?? old, focus: undefined, selected: undefined })
+            else if (updated) {
               set(updated)
               select(undefined)
-              show(cn('列表已核对，请重新选择', 'List verified. Select the item again.'))
-            } else requireCheck(true)
+            }
+            requireCheck(!updated)
+            show(
+              updated
+                ? cn('列表已核对，请重新选择', 'List verified. Select the item again.')
+                : cn('列表已变化，请刷新后重新选择', 'List changed. Refresh and select again.')
+            )
           }
         }
         return
@@ -314,9 +325,16 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     const root = view.current,
       end = sentinel.current
     if (!root || !end || !route || busy || plan || paused || !data?.more || recheck) return
+    const generation = request.current
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting) && !running.current && root.getClientRects().length)
+        if (
+          generation === request.current &&
+          entries.some((e) => e.isIntersecting) &&
+          !running.current &&
+          root.getClientRects().length &&
+          !root.closest('[inert]')
+        )
           load(route.feed, route.page + 1, route.list)
       },
       { root, rootMargin: '0px 0px ' + Math.round(root.clientHeight * 1.7) + 'px 0px' }
@@ -331,9 +349,10 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   )
   async function confirm(action: AccountRequest, label: string, description: string) {
     const trigger = document.activeElement
+    if (running.current) return
     const id = request.current
     const answer = await askUser({
-      kind: 'remove',
+      kind: action.op === 'sync' || ('value' in action && action.value) ? 'playlist' : 'remove',
       title: label,
       description: sourceName(source) + ' · ' + description,
       confirm: label
@@ -439,7 +458,14 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
         <div className="account-identity">
           <h1>{sourceName(source)}</h1>
           <small data-tip={a.name}>
-            {a.name} · {cn('本次登录', 'This session')}
+            {a.name || cn('已登录', 'Signed in')} · {cn('本次登录', 'This session')}
+            {a.checked && (
+              <span className="account-verified">
+                {' '}
+                · {cn('已验证 ', 'Verified ')}
+                {new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')}
+              </span>
+            )}
           </small>
         </div>
         {sections.length > 1 && (
@@ -457,7 +483,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
             })}
             disabled={sections.map(() => writing)}
             change={(i) => {
-              if (!writing && sections[i] !== section) {
+              if (!writing && (sections[i] !== section || !!plan || !!parent)) {
                 explain(false)
                 openSection(sections[i])
               }

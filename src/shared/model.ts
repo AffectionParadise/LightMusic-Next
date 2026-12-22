@@ -682,6 +682,7 @@ export type Command =
         | 'mini'
         | 'desktop'
         | 'main'
+        | 'musicAccounts'
         | 'fullscreen'
         | 'wallpaperMode'
         | 'min'
@@ -810,7 +811,7 @@ export type Bridge = {
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onCommandShortcut: (cb: (id:string) => void) => () => void
-  onTool: (cb: (tool: TrackTool | 'settings' | 'sleepTimer') => void) => () => void
+  onTool: (cb: (tool: TrackTool | 'settings' | 'settings:sources' | 'sleepTimer') => void) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
   findSources: (session: number, token: string, currentOnly?: boolean) => Promise<Track[]>
