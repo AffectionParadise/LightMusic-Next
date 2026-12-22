@@ -1,6 +1,7 @@
 import { Choice } from '../../ui/Popups'
 import { useCommentActions } from './CommentActions'
 import { useItemMenu } from '../../ui/useItemMenu'
+import { UserAvatar } from '../../ui/UserAvatar'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { tileCover } from '../../../../shared/picture'
@@ -111,48 +112,6 @@ function CommentTime({ timestamp, dates }: { timestamp: number; dates: Dates }) 
 export type OpenAuthor = (author: CommentAuthor, origin?: CoverPosition) => void
 type ViewAvatar = (avatar: Avatar) => void
 
-function CommentAvatar({
-  src,
-  name,
-  en,
-  view
-}: {
-  src?: string
-  name: string
-  en: boolean
-  view: ViewAvatar
-}) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const tone = name.codePointAt(0)! % 4
-  if (!src || status === 'failed')
-    return (
-      <div className="comment-avatar" aria-hidden="true" data-tone={tone}>
-        {Array.from(name)[0]}
-      </div>
-    )
-  return (
-    <button
-      type="button"
-      className="comment-avatar"
-      data-tone={tone}
-      disabled={status !== 'ready'}
-      aria-label={en ? 'View avatar · ' + name : '查看头像 · ' + name}
-      aria-haspopup="dialog"
-      onClick={() => view({ src, name })}
-    >
-      {status === 'loading' && Array.from(name)[0]}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        draggable={false}
-        onLoad={() => setStatus('ready')}
-        onError={() => setStatus('failed')}
-      />
-    </button>
-  )
-}
-
 type RowProps = {
   actions?: ReturnType<typeof useCommentActions>['actions']
   item: CommentEntry
@@ -254,7 +213,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
           </Choice>}
         </>
       ))}
-      <CommentAvatar key={item.avatar} src={item.avatar} name={name} en={en} view={view} />
+      <UserAvatar className="comment-avatar" src={item.avatar} name={name} en={en} view={view} />
       <div className="comment-content">
         <div className="comment-meta">
           {author ? (

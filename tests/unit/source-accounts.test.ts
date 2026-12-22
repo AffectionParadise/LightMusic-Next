@@ -74,6 +74,32 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
   return { manager, act, login, local, remote, like, self, accept, open }
 }
 describe('account boundaries', () => {
+  it('limits portrait handles to a verified session and revokes stale images', async () => {
+    let avatar = 'http://p1.music.126.net/me.jpg?private=example'
+    const { manager, act } = fixture({ self: async () => ({ id: '7', name: 'test', avatar }) })
+    const pending = await act({ op: 'login', revision: 0 })
+    expect(pending.accounts[0].avatar).toBeUndefined()
+    const signedIn = await act({ op: 'check', revision: 1 })
+    const handle = signedIn.accounts[0].avatar!
+    expect(handle).toMatch(/^light:\/\/art\/avatar-account-[\da-f-]+$/)
+    expect(JSON.stringify(signedIn)).not.toContain('music.126.net')
+    const key = handle.split('/').at(-1)!
+    expect(manager.avatar(key)).toBe('https://p1.music.126.net/me.jpg')
+    expect((await act({ op: 'check' })).accounts[0].avatar).toBe(handle)
+    avatar = 'https://p1.music.126.net/updated.jpg'
+    const next = (await act({ op: 'check' })).accounts[0].avatar!
+    expect(next).not.toBe(handle)
+    expect(manager.avatar(key)).toBeUndefined()
+    await act({ op: 'disconnect' })
+    expect(manager.avatar(next.split('/').at(-1)!)).toBeUndefined()
+  })
+  it('keeps login usable without accepting an untrusted portrait', async () => {
+    const { manager, login } = fixture({
+      self: async () => ({ id: '7', name: 'test', avatar: 'https://untrusted.example/portrait.png' })
+    })
+    await login()
+    expect((await manager.handle({ op: 'status' })).accounts[0].avatar).toBeUndefined()
+  })
   it.each([
     { op: 'status', cookie: 'fake' },
     { op: 'login', source: 'NC', revision: 0, url: 'https://invalid.test' },
@@ -276,6 +302,31 @@ function client(...results: unknown[]) {
 }
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
+  it('takes only validated avatars from the provider’s own profile', async () => {
+    const ncUser = await nc.self(
+      client({
+        code: 200,
+        account: { id: 7 },
+        profile: { userId: 7, nickname: 'me', avatarUrl: 'http://p1.music.126.net/avatar.jpg?param=80y80' }
+      })
+    )
+    expect(ncUser?.avatar).toBe('https://p1.music.126.net/avatar.jpg')
+    const info = {
+      uin: 7,
+      nick: 'me',
+      headurl: 'https://thirdqq.qlogo.cn/g?b=oidb&k=test&s=100&extra=drop'
+    }
+    const qqUser = await qq.self(client({ code: 0, req: { code: 0, data: { userinfo: info } } }))
+    expect(qqUser?.avatar).toBe('https://thirdqq.qlogo.cn/g?b=oidb&k=test&s=100')
+    const thumb = 'https://p3.douyinpic.com/avatar/small.webp'
+    const qsUser = await qs.self(
+      client({
+        status_code: 0,
+        my_info: { id: '7', nickname: 'me', thumb_avatar_url: { urls: ['javascript:x', thumb] } }
+      })
+    )
+    expect(qsUser?.avatar).toBe(thumb)
+  })
   const playlist = (ids: number[], owner = 7, specialType = 0, count = ids.length) => ({
     code: 200,
     playlist: { id: 13, userId: owner, specialType, trackCount: count, trackIds: ids.map((id) => ({ id })) }
@@ -367,7 +418,13 @@ describe('personal lists', () => {
       {
         code: 0,
         data: {
-          creator: { ishost: 1, encrypt_uin: 'owner123', uin: 0, nick: 'me' },
+          creator: {
+            ishost: 1,
+            encrypt_uin: 'owner123',
+            uin: 0,
+            nick: 'me',
+            headpic: 'https://pic.y.qq.com/qqmusic/avatar/demo/100'
+          },
           mydiss: { num: 2, list: [{ dissid: '42', title: 'mine' }] }
         }
       },
@@ -381,6 +438,7 @@ describe('personal lists', () => {
     )
     const me = (await qq.self(c))!
     expect(me.name).toBe('me')
+    expect(me.avatar).toBe('https://pic.y.qq.com/qqmusic/avatar/demo/100')
     expect(await qq.feed(c, me, 'playlists', 1)).toMatchObject({
       items: [{ title: 'mine', playlist: '42' }],
       missing: 1
@@ -954,6 +1012,19 @@ describe('Kugou QR identity', () => {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   })
   const confirmed = ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture' })
+  it('prefers the verified Kugou portrait over the one from the QR confirmation', async () => {
+    const pic = 'https://imge.kugou.com/kugouicon/165/qr.jpg'
+    const current = 'https://imge.kugou.com/kugouicon/165/me.jpg'
+    const c = client(
+      challenge,
+      ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture', pic }),
+      ok({ nickname: 'me' }),
+      ok({ userinfo: { userid: '7', nickname: 'me', pic: current } })
+    )
+    expect(await (await kg.challenge!(c)).check()).toBe('confirmed')
+    expect((await kg.self(c))?.avatar).toBe(pic)
+    expect((await kg.self(c))?.avatar).toBe(current)
+  })
   it('binds the profile to the QR confirmation, supports pending states and clears on abort', async () => {
     const lifetime = new AbortController()
     const c = {

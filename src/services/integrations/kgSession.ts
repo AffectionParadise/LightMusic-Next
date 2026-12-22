@@ -1,5 +1,13 @@
 import type { AccountClient } from './sourceAccount'
-type Session = { mid: string; dfid?: string; userid: string; token: string; name: string; vip?: number }
+type Session = {
+  mid: string
+  dfid?: string
+  userid: string
+  token: string
+  name: string
+  avatar?: string
+  vip?: number
+}
 const sessions = new WeakMap<AbortSignal, Session>()
 export function bindKugou(client: AccountClient, session: Session) {
   client.signal.throwIfAborted()

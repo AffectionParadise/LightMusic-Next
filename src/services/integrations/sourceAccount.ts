@@ -1,4 +1,5 @@
 import type { Local } from '../../shared/model'
+import { avatarPicture } from '../../shared/picture'
 import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/sourceAccounts'
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
@@ -7,7 +8,7 @@ export type AccountClient = {
   confirmFavorite?: (mid: string) => Promise<void>
   signal: AbortSignal
 }
-export type Self = { id: string; name: string }
+export type Self = { id: string; name: string; avatar?: string }
 export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
 export type AccountItem =
   | { song: Local; feedback?: 'daily' | 'fm' }
@@ -51,9 +52,15 @@ export interface ProviderAccount {
     action: Extract<AccountRequest, { op: 'comment' }>
   ): Promise<void>
 }
-export function identity(id: unknown, name: unknown): Self | undefined {
+export function accountAvatar(...candidates: unknown[]) {
+  for (const candidate of candidates) {
+    const src = avatarPicture(candidate)
+    if (src) return src
+  }
+}
+export function identity(id: unknown, name: unknown, avatar?: string): Self | undefined {
   if (!/^[1-9]\d{0,23}$/.test(String(id)) || typeof name !== 'string' || !name.trim()) return
-  return { id: String(id), name: name.trim().slice(0, 80) }
+  return { id: String(id), name: name.trim().slice(0, 80), ...(avatar && { avatar }) }
 }
 
 // Only native media adapters use this lookup. Neither IPC nor third-party resolvers receive a client.

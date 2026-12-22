@@ -43,6 +43,8 @@ export type SourceAccount = {
   phase: 'public' | 'guest' | 'pending' | 'active' | 'expired'
   revision: number
   name?: string
+  /** Opaque light://art handle, valid only for this signed-in session. */
+  avatar?: string
   checked?: number
   feeds: PersonalFeed[]
   likes: boolean

@@ -1,4 +1,9 @@
-import { identity, type ProviderAccount, type AccountClient } from '../../integrations/sourceAccount'
+import {
+  accountAvatar,
+  identity,
+  type ProviderAccount,
+  type AccountClient
+} from '../../integrations/sourceAccount'
 import { json, obj, responseBytes, rowsOf } from '../../media/remote'
 import { decode } from './search'
 
@@ -79,7 +84,20 @@ export const account: ProviderAccount = {
   },
   async self(client) {
     const me = obj((await request(client, pc('me'))).my_info)
-    return identity(me.id, me.nickname)
+    const images = [
+      me.thumb_avatar_url,
+      me.medium_avatar_url,
+      me.large_avatar_url,
+      me.avatar_url,
+      me.avatar
+    ]
+    const avatar = accountAvatar(
+      ...images.flatMap((image) => {
+        const urls = obj(image).urls ?? obj(image).url_list
+        return Array.isArray(urls) ? urls.slice(0, 5) : [image]
+      })
+    )
+    return identity(me.id, me.nickname, avatar)
   },
   async feed(client, user, feed, page, list) {
     if (feed === 'playlists' || feed === 'collection') {

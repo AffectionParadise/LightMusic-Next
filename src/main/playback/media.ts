@@ -185,6 +185,8 @@ export function setupProtocol(
         if (!resource) throw Error()
         const url = typeof resource === 'string' ? resource : resource.src
         const original = typeof resource === 'string' ? undefined : resource.original
+        const imageHeaders = new Headers({ 'Access-Control-Allow-Origin': '*' })
+        if (id.startsWith('avatar-account-')) imageHeaders.set('Cache-Control', 'private, no-store')
         const avatar = id.startsWith('avatar-') || /^tile-(?:[A-Z]{2}-)?user-/.test(id)
         const large = u.searchParams.has('large')
         const candidates = avatar
@@ -212,13 +214,9 @@ export function setupProtocol(
             if (!bytes || (upgraded && !fitsCover(bytes, 64))) continue
             mime = rasterMime(bytes) || ''
             if (!mime) continue
-            return new Response(new Uint8Array(bytes), {
-              headers: {
-                'Content-Type': mime,
-                'Access-Control-Allow-Origin': '*',
-                'X-Content-Type-Options': 'nosniff'
-              }
-            })
+            imageHeaders.set('Content-Type', mime)
+            imageHeaders.set('X-Content-Type-Options', 'nosniff')
+            return new Response(new Uint8Array(bytes), { headers: imageHeaders })
           }
           if (
             !r.ok ||
@@ -229,9 +227,8 @@ export function setupProtocol(
             await r.body?.cancel()
             continue
           }
-          return new Response(r.body, {
-            headers: { 'Content-Type': mime, 'Access-Control-Allow-Origin': '*' }
-          })
+          imageHeaders.set('Content-Type', mime)
+          return new Response(r.body, { headers: imageHeaders })
         }
         throw Error()
       }

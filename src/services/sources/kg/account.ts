@@ -6,7 +6,12 @@ import { comment } from '../../integrations/kgComments'
 import { feed, feeds } from './feeds'
 import { likes, like, resolve } from './likes'
 import { signKg } from '../../catalogue/kgCatalogue'
-import { identity, type ProviderAccount, type AccountClient } from '../../integrations/sourceAccount'
+import {
+  accountAvatar,
+  identity,
+  type ProviderAccount,
+  type AccountClient
+} from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
 
 async function challengeRequest(client: AccountClient, mid: string, dfid: string, code?: string) {
@@ -126,7 +131,14 @@ export const account: ProviderAccount = {
         client.signal.throwIfAborted()
         const confirmed = identity(userid, data.nickname)
         if (!confirmed) throw Error('invalid')
-        bindKugou(client, { mid, dfid, userid, token, name: confirmed.name })
+        bindKugou(client, {
+          mid,
+          dfid,
+          userid,
+          token,
+          name: confirmed.name,
+          avatar: accountAvatar(data.pic, data.user_pic, data.avatar, data.headurl)
+        })
         return 'confirmed'
       }
     }
@@ -151,7 +163,11 @@ export const account: ProviderAccount = {
       (returned == null && result.name !== kugouSession(client).name)
     )
       throw Error('expired')
-    kugouSession(client).vip = Number(user.vip_type) || 0
+    const session = kugouSession(client)
+    session.vip = Number(user.vip_type) || 0
+    result.avatar =
+      accountAvatar(user.pic, user.user_pic, user.userpic, user.avatar, user.headurl, user.picurl) ??
+      session.avatar
     return result
   },
   feed

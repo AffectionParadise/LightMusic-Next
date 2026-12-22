@@ -1,4 +1,5 @@
 import {
+  accountAvatar,
   identity,
   type AccountClient,
   type ProviderAccount,
@@ -140,7 +141,7 @@ export const account: ProviderAccount = {
     const data = await call(client, 'w/nuser/account/get')
     const profile = obj(data.profile)
     if (String(obj(data.account).id) !== String(profile.userId)) return
-    return identity(profile.userId, profile.nickname)
+    return identity(profile.userId, profile.nickname, accountAvatar(profile.avatarUrl, profile.avatar))
   },
   async renew(client) {
     const result = await ncEapi('/api/login/token/refresh', {}, client.signal, client.fetch)

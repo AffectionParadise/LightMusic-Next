@@ -20,6 +20,7 @@ import {
 import type { AccountItem, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { publishListener } from '../../services/integrations/sourceAccount'
 import type { Local } from '../../shared/model'
+import { avatarPicture } from '../../shared/picture'
 import type { PlatformWindow } from './platformWindow'
 
 const base = { source: z.enum(accountSources), revision: z.number().int().nonnegative() }
@@ -107,6 +108,7 @@ type Preview = {
 type Entry = {
   window: PlatformWindow
   user?: Self
+  portrait?: { key: string; src: string }
   checked?: number
   expires?: NodeJS.Timeout
   salt: string
@@ -134,6 +136,19 @@ export class SourceAccounts {
   private revision(s: AccountSource) {
     return this.revisions.get(s) ?? 0
   }
+  // Account portraits must not outlive a session in the public artwork cache.
+  private verified(entry: Entry, user: Self) {
+    const src = avatarPicture(user.avatar)
+    if (entry.portrait?.src !== src)
+      entry.portrait = src ? { key: 'avatar-account-' + randomUUID(), src } : undefined
+    entry.user = user
+    entry.checked = Date.now()
+  }
+  avatar(key: string) {
+    for (const entry of this.sessions.values()) {
+      if (entry.portrait?.key === key) return entry.portrait.src
+    }
+  }
   private views(): SourceAccount[] {
     return accountSources.filter(this.options.installed).map((source) => {
       const entry = this.sessions.get(source),
@@ -151,6 +166,7 @@ export class SourceAccounts {
                 ? 'expired'
                 : 'guest',
         name: entry?.user?.name,
+        avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
         checked: entry?.checked,
         feeds: api?.feeds ?? [],
         likes: !!(api?.likes && api.like),
@@ -267,8 +283,7 @@ export class SourceAccounts {
         this.revisions.set(source, q.revision + 1)
         publishListener(source, { client, user })
       }
-      entry.user = user
-      entry.checked = Date.now()
+      this.verified(entry, user)
       if (q.op === 'check') return {}
       if (q.op === 'renew') {
         if (!api.renew) throw Error('unsupported')
@@ -287,9 +302,8 @@ export class SourceAccounts {
         const verified = await api.self(client)
         validate()
         if (verified?.id !== user.id) throw Error('expired')
-        entry.user = verified
+        this.verified(entry, verified)
         if (!denied) entry.preview = undefined
-        entry.checked = Date.now()
         return denied ? { error: denied } : {}
       }
       if (q.op === 'logout') {

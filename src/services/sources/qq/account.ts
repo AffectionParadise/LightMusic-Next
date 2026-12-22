@@ -1,4 +1,5 @@
 import {
+  accountAvatar,
   identity,
   type AccountClient,
   type ProviderAccount,
@@ -251,7 +252,19 @@ export const account: ProviderAccount = {
     const data = await musicRpc(client, 'music.UserInfo.userInfoServer', 'GetLoginUserInfo', {})
     const user = obj(data.userinfo ?? data.userInfo ?? data.info ?? data)
     const id = user.uin ?? user.Uin ?? user.musicid ?? user.musicId
-    const me = identity(id, user.nick ?? user.nickname ?? user.Nick ?? user.nickName)
+    const avatar = accountAvatar(
+      user.headurl,
+      user.headUrl,
+      user.headpic,
+      user.headPic,
+      user.avatarurl,
+      user.avatarUrl,
+      user.avatar,
+      user.logo,
+      user.picurl,
+      user.pic
+    )
+    const me = identity(id, user.nick ?? user.nickname ?? user.Nick ?? user.nickName, avatar)
     const key = profileKey(user.encrypt_uin ?? user.encryptUin ?? user.encUin)
     if (user.retCode != null && user.retCode !== 0) throw Error('unavailable')
     if (me && key) profiles.set(me, { key })
@@ -267,7 +280,9 @@ export const account: ProviderAccount = {
     const details = obj(profile.data)
     const creator = obj(details.creator)
     const encrypted = profileKey(creator.encrypt_uin)
-    const numeric = identity(creator.uin, creator.nick)
+    const portrait =
+      accountAvatar(creator.headpic, creator.headurl, creator.avatar, creator.pic, creator.logo) ?? avatar
+    const numeric = identity(creator.uin, creator.nick, portrait)
     if (
       profile.code !== 0 ||
       ![true, 1, '1'].includes(creator.ishost as boolean | string | number) ||
@@ -278,7 +293,7 @@ export const account: ProviderAccount = {
     const host =
       numeric ??
       (encrypted && typeof user.nick === 'string' && user.nick.trim()
-        ? { id: 'QQ:' + encrypted, name: user.nick.trim().slice(0, 80) }
+        ? { id: 'QQ:' + encrypted, name: user.nick.trim().slice(0, 80), avatar: portrait }
         : undefined)
     if (!host) throw Error('unavailable')
     const lists = obj(details.mydiss)

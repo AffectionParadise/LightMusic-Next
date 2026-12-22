@@ -4502,6 +4502,7 @@ function connect() {
       playbackStarted()
     }
   })
+  return sourceAccounts
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
@@ -4679,7 +4680,9 @@ else {
         },
         (id) => id.startsWith('local-')
           ? artwork(lib.data[id.slice(6)]?.localMatch?.cover)
-          : art.get(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
+          : id.startsWith('avatar-account-')
+            ? sourceAccounts.avatar(id)
+            : art.get(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
         (id) => {
           if (id && warming?.id === id) return playbackPrefs(warming.level)
           return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
@@ -4758,7 +4761,7 @@ else {
         profile,
         (t, response, session) => autoMix.observe(t, response, session, s)
       )
-      connect()
+      const sourceAccounts = connect()
       connections.start()
       screen.on('display-removed', rescueWindows)
       screen.on('display-added', rescueWindows)

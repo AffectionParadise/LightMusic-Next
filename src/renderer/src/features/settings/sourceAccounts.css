@@ -19,10 +19,31 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.source-accounts .account-name {
+.source-account .login-source,
+.source-account .login-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.source-account .login-source {
+  flex: 0 0 116px;
+}
+.login-source .track-mark img {
+  width: 28px;
+  height: 28px;
+}
+.source-account .login-status {
   flex: 1 1 128px;
+}
+.source-accounts .account-name {
   gap: 2px;
   overflow-wrap: anywhere;
+}
+.source-accounts .account-name > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .source-account .pill {
   white-space: normal;

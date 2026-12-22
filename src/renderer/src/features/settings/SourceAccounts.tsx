@@ -11,6 +11,8 @@ import {
 } from '../accounts/session'
 import { askUser } from '../../ui/DecisionDialog'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { UserAvatar } from '../../ui/UserAvatar'
+import { SourceBadge } from '../tracks/TrackBadges'
 import './sourceAccounts.css'
 
 export function SourceAccounts({ en }: { en: boolean }) {
@@ -59,7 +61,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     base = { source, revision }
   const status = {
     guest: cn('未登录', 'Signed out'),
-    active: a.name,
+    active: a.name || cn('已登录', 'Signed in'),
     pending: cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 暂无可验证的登录方式', 'Public content only · sign-in unavailable'),
     expired: cn('登录已过期', 'Expired')
@@ -107,15 +109,21 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   return (
     <div className="source-account" data-account={source}>
       <div className="account-line" ref={heading}>
-        <strong>{sourceName(source)}</strong>
-        <span className="account-name">
-          {status[a.phase]}{' '}
-          {active && a.checked && (
-            <small>
-              {cn('已验证', 'Verified')} {new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')}
-            </small>
-          )}
+        <span className="login-source">
+          <SourceBadge source={source} en={en} />
+          <strong>{sourceName(source)}</strong>
         </span>
+        <div className="login-status">
+          {active && <UserAvatar className="account-avatar" src={a.avatar} name={status.active} en={en} />}
+          <span className="account-name">
+            {active ? <span data-tip={a.name}>{status.active}</span> : <small>{status[a.phase]}</small>}
+            {active && a.checked && (
+              <small>
+                {cn('已验证', 'Verified')} {new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')}
+              </small>
+            )}
+          </span>
+        </div>
         {busy && <BusyIcon />}
         {a.phase === 'public' &&
           button(cn('仅在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'website' }))}
