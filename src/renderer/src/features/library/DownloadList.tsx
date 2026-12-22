@@ -27,7 +27,7 @@ import {
   ScheduleBar
 } from './DownloadTools'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { ListFilter as ActionListFilter } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -1030,13 +1030,13 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
         <div className="dl-search-tools">
           <div className="filter dl-search">
             <Search />
-            <input
+            <FilterInput
               ref={searchInput}
               aria-label={cn('搜索下载', 'Search downloads')}
               placeholder={cn('搜索下载', 'Search downloads')}
               value={query}
-              onChange={(e) => {
-                search(e.target.value)
+              onValue={(text) => {
+                search(text)
                 reset()
               }}
               onKeyDown={(e) => {

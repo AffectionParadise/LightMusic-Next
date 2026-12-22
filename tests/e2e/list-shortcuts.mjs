@@ -83,6 +83,10 @@ try {
     args: [resolve('.'), '--mute-audio', '--disable-audio-output']
   })
   const w = await app.firstWindow()
+  const cdp = await w.context().newCDPSession(w)
+  const compose = (text) => cdp.send('Input.imeSetComposition', {
+    text, selectionStart: text.length, selectionEnd: text.length
+  })
   w.setDefaultTimeout(5500)
   const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
@@ -172,6 +176,22 @@ try {
       await key('Delete')
       await count(1, 'input delete is local')
       assert.equal(await w.locator('dialog.decision').count(), 0)
+      await compose('pin')
+      await frame()
+      assert.equal(await w.locator('input:focus').inputValue(), 'pin')
+      await count(1, 'preedit keeps selection')
+      await w.evaluate(() => {
+        for (const key of ['Escape', 'Enter', 'ArrowDown', 'Delete', 'a', 'i']) {
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+            key, ctrlKey: key === 'a' || key === 'i', keyCode: 229, cancelable: true, bubbles: true
+          }))
+        }
+      })
+      await compose('')
+      await frame()
+      assert.equal(await w.locator('input:focus').inputValue(), '')
+      await count(1, 'cancelled composition keeps selection')
+      assert.equal(await w.locator('dialog.decision').count(), 0)
     }
     await click(1)
     await click(3, 'Control')
@@ -222,7 +242,7 @@ try {
     const before = await snapshot()
     const selectedKey = id === 'queue' ? await rows.nth(2).getAttribute('data-key') : undefined
     await w.evaluate(() => {
-      for (const flags of [{ repeat: true }, { isComposing: true }]) {
+      for (const flags of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }]) {
         document.activeElement.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true, ...flags })
         )

@@ -142,6 +142,22 @@ try {
   const line = form.locator('.dev-line').first()
   await line.press('Control+a')
   assert.equal(await form.locator('.dev-line[aria-pressed=true]').count(), 2)
+  await line.press('Control+f')
+  assert.ok(await query.evaluate((el) => el === document.activeElement))
+  const session = await w.context().newCDPSession(w)
+  const compose = (text) => session.send('Input.imeSetComposition', {
+    text, selectionStart: text.length, selectionEnd: text.length
+  })
+  await compose('pin')
+  assert.equal(await query.inputValue(), 'pin')
+  assert.equal(await form.locator('.dev-line[aria-pressed=true]').count(), 2)
+  await query.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Escape', keyCode: 229, bubbles: true, cancelable: true
+  })))
+  await compose('')
+  assert.equal(await query.inputValue(), '')
+  assert.equal(await form.locator('.dev-line[aria-pressed=true]').count(), 2)
+  await session.detach()
   await line.press('Control+i')
   assert.equal(await form.locator('.dev-line[aria-pressed=true]').count(), 0)
   await line.press('Space')

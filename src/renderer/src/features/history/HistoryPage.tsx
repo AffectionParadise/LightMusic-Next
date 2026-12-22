@@ -23,7 +23,7 @@ import { canAttemptPlayback } from '../../../../shared/sources'
 import { active } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { PageTabs } from '../../ui/PageTabs'
 import { Reveal } from '../../ui/Disclosure'
 import { batchExit } from '../../ui/modalMotion'
@@ -485,13 +485,13 @@ export function HistoryPage(props: Props) {
           </button>
           <label className="hist-search" data-searching={filtering}>
             <Search size={16} />
-            <input
+            <FilterInput
               type="search"
               aria-label={t('搜索历史', 'Search history')}
               placeholder={t('歌曲、歌手、专辑、来源…', 'Track, artist, album…')}
               ref={search}
               value={f.search}
-              onChange={(e) => change({ search: e.target.value })}
+              onValue={(text) => change({ search: text })}
             />
             <FieldClear
               visible={!!f.search}

@@ -291,7 +291,7 @@ export function DeveloperOverlay(props: Props) {
       if (value === 'runtime' || value === 'memory') open(value)
     }
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open],.popup-menu')) return
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open],.popup-menu')) return
       if (kind && e.key === 'Escape') {
         if ((e.target as Element)?.closest?.('select:open')) return
         e.preventDefault()

@@ -10,6 +10,7 @@ import { LookupSummary, ResultBack } from './LookupSummary'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { isRowContent } from '../../ui/rowActions'
 import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
+import { FilterInput } from '../../ui/Inputs'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
@@ -1290,14 +1291,14 @@ function Station({
       >
         <Icon name="listFilter" size={17} />
       </button>
-      <input
+      <FilterInput
         ref={filterInput}
         className="pattern"
         aria-label={cn('筛选当前页', 'Filter current page')}
         disabled={!expanded}
         value={filter}
         placeholder={cn('页内筛选', 'Filter page')}
-        onChange={(e) => filterBy(e.target.value)}
+        onValue={filterBy}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault()

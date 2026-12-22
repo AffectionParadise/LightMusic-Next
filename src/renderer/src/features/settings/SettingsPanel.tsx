@@ -19,7 +19,8 @@ import { Check, ChevronRight } from 'lucide-react'
 import { advanceScroll } from '../../../../core/componentMotion'
 import { fonts, fontFamily, type FontItem } from '../../../../shared/fonts'
 import { bindFont, unregisterFont, cssFont } from '../../../../shared/registerFont'
-import { ClearField, FieldClear } from '../../ui/Inputs'
+import { ClearField, FieldClear, FilterInput } from '../../ui/Inputs'
+import { listPrimary } from '../../ui/listKeys'
 import { Icon as ControlIcon, Segments } from '../../ui/Controls'
 import { FilePlus2 } from 'lucide-react'
 import { usePaneMotion } from '../../lib/useMotion'
@@ -301,22 +302,23 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
   }, [current, selection, searching, tab, hovered, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
-      if (field.current?.closest('[inert]')) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || field.current?.closest('[inert]')) return
+      if (listPrimary(e) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         field.current?.focus()
         field.current?.select()
       }
     }
-    window.addEventListener('keydown', focus, true)
-    return () => window.removeEventListener('keydown', focus, true)
+    // Let a nested list (e.g. runtime logs) handle its own search first.
+    window.addEventListener('keydown', focus)
+    return () => window.removeEventListener('keydown', focus)
   }, [])
   return (
     <div className="pref-grid">
       <aside className="pref-side">
         <div className="pref-search">
           <ControlIcon name="settingsFind" size={16} />
-          <input
+          <FilterInput
             ref={field}
             autoFocus={!!initialQuery}
             type="text"
@@ -324,12 +326,11 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
             placeholder={cn('搜索设置', 'Search')}
             maxLength={80}
             value={query}
-            onChange={(e) => {
-              search(e.target.value)
+            onValue={(text) => {
+              search(text)
               highlight(0)
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
               if (e.key === 'Escape' && query) {
                 e.stopPropagation()
                 e.preventDefault()

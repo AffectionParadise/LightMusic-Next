@@ -661,7 +661,7 @@ export function SearchPanel({
               edit(e.target.value)
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || composing) {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || composing) {
                 if (e.key === 'Enter') {
                   e.stopPropagation()
                   e.preventDefault()

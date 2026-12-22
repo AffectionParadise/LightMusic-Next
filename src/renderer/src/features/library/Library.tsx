@@ -12,7 +12,7 @@ import {MusicNavigation,MusicGrid} from './MusicBrowse'
 import {MusicActions,MusicAdd,MusicChips,MusicPanels,MusicSummary} from './MusicTools'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -1466,21 +1466,20 @@ export function Library({
                 ) : (
                   <div className="filter">
                     <Icon name="search" />
-                    <input
+                    <FilterInput
                       ref={input}
                       placeholder={
                         fav.on?cn('搜索全部收藏','Search all favorites'):cn('搜索列表','Filter tracks')
                       }
                       value={filter}
                       aria-label={fav.on?cn('搜索全部收藏','Search all favorites'):local?cn('搜索本地音乐','Search local music'):undefined}
-                      onChange={(e) => {
-                        if(fav.on)return fav.search(e.target.value)
+                      onValue={(text) => {
+                        if(fav.on)return fav.search(text)
                         choose([])
-                        find(e.target.value)
+                        find(text)
                         if(local)scroll.current?.scrollTo(0,0)
                       }}
                       onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing || e.keyCode === 229) return
                         if (fav.on && e.key === 'Escape' && !menu && !chosen.length && (fav.term || fav.mode !== 'normal')) {
                           e.preventDefault()
                           e.stopPropagation()

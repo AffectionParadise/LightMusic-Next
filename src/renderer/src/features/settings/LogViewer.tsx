@@ -3,7 +3,7 @@ import { ListEnd } from '../../ui/LazyTail'
 import { listPrimary, rowDestination } from '../../ui/listKeys'
 import { useRef, useState, useMemo } from 'react'
 import { Segments } from '../../ui/Controls'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { Check, Copy, Search } from 'lucide-react'
 import { formatLine, type LogLine, type Level } from '../../../../shared/developer'
 
@@ -97,10 +97,10 @@ export function LogViewer({ lines, en, clear }: Props) {
       <div className="dev-query">
         <div>
           <Search size={15} />
-          <input
+          <FilterInput
             value={filter}
-            onChange={(e) => {
-              search(e.target.value)
+            onValue={(text) => {
+              search(text)
               reset()
             }}
             aria-label={cn('搜索运行日志', 'Search logs')}

@@ -29,7 +29,7 @@ import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { type MenuAnchor, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
@@ -263,7 +263,6 @@ export function QueueBoard({
   }, [review, queue, tracks, en, bad])
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
   // Keep the committed query while the IME is composing a candidate.
-  const [draft, compose] = useState<string>()
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
   const matches = useMemo(() => {
@@ -784,22 +783,14 @@ export function QueueBoard({
             />
             <div className="filter">
               <Icon name="queueSearch" />
-              <input
+              <FilterInput
                 ref={search}
-                value={draft ?? query}
-                onCompositionStart={() => compose(query)}
-                onCompositionEnd={(e) => {
-                  compose(undefined)
-                  input(e.currentTarget.value)
-                }}
-                onChange={(e) => {
-                  if (draft !== undefined || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
-                  else input(e.currentTarget.value)
-                }}
+                value={query}
+                onValue={input}
                 placeholder={cn('查找队列', 'Find in queue')}
                 aria-label={cn('查找队列', 'Find in queue')}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  if (e.key === 'Enter') {
                     e.preventDefault()
                     go(e.shiftKey ? -1 : 1)
                   }

@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ComponentPropsWithRef,
   type PointerEvent,
   type InputHTMLAttributes
 } from 'react'
@@ -430,6 +431,40 @@ export function TimeField({
       <span aria-hidden="true">:</span>
       {part(en ? 'Minute' : '分钟', 60, minute, (m) => change(hour + ':' + m))}
     </span>
+  )
+}
+
+type FilterInputProps = Omit<ComponentPropsWithRef<'input'>,
+  'value' | 'onChange' | 'onCompositionStart' | 'onCompositionEnd'> & {
+  value: string
+  onValue: (value: string) => void
+}
+
+// Keep IME preedit local. Applying it to a list can discard the selection,
+// scroll position or focused row even if the user cancels composition.
+export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInputProps) {
+  const [draft, compose] = useState<string>()
+  const commit = (text: string) => {
+    if (text !== value) onValue(text)
+  }
+  return (
+    <input
+      {...props}
+      value={draft ?? value}
+      onCompositionStart={() => compose(value)}
+      onCompositionEnd={(e) => {
+        compose(undefined)
+        commit(e.currentTarget.value)
+      }}
+      onChange={(e) => {
+        if (draft !== undefined || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
+        else commit(e.currentTarget.value)
+      }}
+      onKeyDown={(e) => {
+        if (draft !== undefined || e.nativeEvent.isComposing || e.keyCode === 229) e.stopPropagation()
+        else onKeyDown?.(e)
+      }}
+    />
   )
 }
 
