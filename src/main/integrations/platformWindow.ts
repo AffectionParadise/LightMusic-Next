@@ -70,25 +70,33 @@ export function platformWindow(
   ses.webRequest.onBeforeRequest((details, done) => {
     done({ cancel: details.resourceType === 'mainFrame' && !allowed(details.url, config.navigation) })
   })
-  const win =
-    source === 'QS' || source === 'KG'
-      ? undefined
-      : new BrowserWindow({
-          width: 990,
-          height: 750,
-          parent,
-          autoHideMenuBar: true,
-          show: false,
-          webPreferences: {
-            session: ses,
-            sandbox: true,
-            nodeIntegration: false,
-            contextIsolation: true,
-            webSecurity: true,
-            devTools: false
-          }
-        })
-  win?.setMenu(null)
+  const createWindow = () => {
+    const child = new BrowserWindow({
+      width: 990,
+      height: 750,
+      parent,
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        session: ses,
+        sandbox: true,
+        nodeIntegration: false,
+        contextIsolation: true,
+        webSecurity: true,
+        devTools: false
+      }
+    })
+    child.setMenu(null)
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    child.webContents.on('will-navigate', (event, url) => {
+      if (!allowed(url, config.navigation)) event.preventDefault()
+    })
+    child.webContents.on('will-redirect', (event, url, _inPlace, mainFrame) => {
+      if (mainFrame && !allowed(url, config.navigation)) event.preventDefault()
+    })
+    return child
+  }
+  const win = source === 'QS' || source === 'KG' ? undefined : createWindow()
   let pending = true
   function finish() {
     pending = false
@@ -100,13 +108,6 @@ export function platformWindow(
     void ses.clearStorageData().catch(() => {})
     void ses.closeAllConnections().catch(() => {})
   }
-  win?.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win?.webContents.on('will-navigate', (event, url) => {
-    if (!allowed(url, config.navigation)) event.preventDefault()
-  })
-  win?.webContents.on('will-redirect', (event, url, _inPlace, mainFrame) => {
-    if (mainFrame && !allowed(url, config.navigation)) event.preventDefault()
-  })
   win?.once('closed', () => {
     if (pending) onCancel()
   })
@@ -126,14 +127,56 @@ export function platformWindow(
   void win?.loadURL(config.start).catch(() => {
     if (pending) onCancel()
   })
+  // No DOM injection, preload bridge or arbitrary URLs. The user controls the
+  // official page. Closing it only signals that the account can be read again.
+  async function confirmFavorite(mid: string) {
+    lifetime.signal.throwIfAborted()
+    if (source !== 'QQ' || pending || !/^\w[\w-]{0,63}$/.test(mid)) throw Error('unsupported')
+    const page = createWindow()
+    const close = () => {
+      if (!page.isDestroyed()) page.destroy()
+    }
+    lifetime.signal.addEventListener('abort', close, { once: true })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        page.once('closed', () => resolve())
+        let presented = false
+        const show = () => {
+          if (presented) return
+          presented = true
+          if (!page.isDestroyed()) {
+            page.show()
+            page.focus()
+          }
+        }
+        page.once('ready-to-show', show)
+        page.webContents.once('dom-ready', show)
+        void page
+          .loadURL('https://y.qq.com/n/ryqq/songDetail/' + mid)
+          .catch(() => reject(Error('unavailable')))
+      })
+      lifetime.signal.throwIfAborted()
+    } finally {
+      lifetime.signal.removeEventListener('abort', close)
+      close()
+    }
+  }
   return {
     finish,
     dispose,
     focus: () => win?.focus(),
     client: {
       signal: lifetime.signal,
+      confirmFavorite: source === 'QQ' ? confirmFavorite : undefined,
       csrf: async () => {
         lifetime.signal.throwIfAborted()
+        if (source === 'QQ') {
+          const [field] = await ses.cookies.get({ url: 'https://c.y.qq.com/', name: 'qqmusic_key' })
+          if (!field?.value) return ''
+          let hash = 5381
+          for (const char of field.value) hash = (hash * 33 + char.charCodeAt(0)) | 0
+          return String(hash & 0x7fffffff)
+        }
         if (source !== 'NC') return ''
         const [field] = await ses.cookies.get({ url: 'https://music.163.com/', name: '__csrf' })
         return field?.value || ''

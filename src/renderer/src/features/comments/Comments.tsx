@@ -19,6 +19,7 @@ import {
   canSortComments,
   commentKind,
   ncCommentTarget,
+  qqCommentTarget,
   type CommentEntry,
   type CommentPage,
   type CommentRun,
@@ -376,9 +377,16 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
   const source = commentSource(track),
     term = commentTerm(track, hot)
   const { login, editor, actions } = useCommentActions(
-    source === 'NC' && (!data?.commentSource || data.commentSource === source)
-      ? ncCommentTarget(term) : undefined,
-    en, () => refresh(n => n + 1)
+    data?.commentSource && data.commentSource !== source
+      ? undefined
+      : source === 'NC'
+        ? ncCommentTarget(term)
+        : source === 'QQ'
+          ? qqCommentTarget(term)
+          : undefined,
+    en,
+    () => refresh(n => n + 1),
+    source === 'QQ' ? 'QQ' : 'NC'
   )
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)

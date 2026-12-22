@@ -4162,7 +4162,8 @@ function connect() {
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
       // Account-specific votes must never enter the public page cache or a guest request in flight.
-      const account = kind === 'comments' && source === 'NC' ? listener(source) : undefined
+      const personalized = kind === 'comments' && (source === 'NC' || (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)))
+      const account = personalized ? listener(source) : undefined
       const data = account
           ? await comments(source, query, index, AbortSignal.timeout(6500), account.client)
           : kind === 'comments'
@@ -4170,7 +4171,7 @@ function connect() {
               ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)
               : await commentPage(source, query, index)
             : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
-      if (kind === 'comments' && source === 'NC' && account !== listener(source)) throw Error('changed')
+      if (personalized && account !== listener(source)) throw Error('changed')
       if (countOnly) return { items: [], songs: [], total: data.total }
       return data.threads ? { ...data, threads: prepareAvatars(data.threads, data.commentSource || source) } : data
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CommentEntry, NcCommentKind } from '../../../../shared/comments'
+import { qqCommentId, type CommentEntry, type NcCommentKind } from '../../../../shared/comments'
 import type { CommentOperation, SourceAccount } from '../../../../shared/sourceAccounts'
 import { ClearField } from '../../ui/Inputs'
 import { askUser } from '../../ui/DecisionDialog'
@@ -8,7 +8,8 @@ import { accountError } from '../settings/SourceAccounts'
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
   en: boolean,
-  reload: () => void
+  reload: () => void,
+  platform: 'NC' | 'QQ'
 ) {
   const song = targetResource?.id,
     kind = targetResource?.kind
@@ -21,18 +22,23 @@ export function useCommentActions(
   const input = useRef<HTMLDivElement>(null)
   const cn = (zh: string, english: string) => (en ? english : zh)
   useEffect(() => {
+    edit('')
+    reply(undefined)
+    show('')
+    mark(undefined)
+    update(undefined)
     if (!song) return
     let current = true
     window.light
       .sourceAccount({ op: 'status' })
       .then((r) => {
-        if (current) update(r.accounts.find((a) => a.source === 'NC' && a.comments))
+        if (current) update(r.accounts.find((a) => a.source === platform && a.comments))
       })
       .catch(() => {})
     return () => {
       current = false
     }
-  }, [song])
+  }, [song, kind, platform])
   useEffect(() => {
     if (viewer?.phase !== 'pending') return
     let current = true
@@ -68,7 +74,7 @@ export function useCommentActions(
       active = false
     }
   }, [song, kind, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
-  if (!song || !viewer) return {}
+  if (!song || !viewer || viewer.source !== platform) return {}
   const { source, revision } = viewer
   async function connect() {
     wait(true)
@@ -92,7 +98,7 @@ export function useCommentActions(
         <button type="button" className="pill" disabled={busy} onClick={() => void connect()}>
           {viewer.phase === 'pending'
             ? cn('取消登录', 'Cancel sign-in')
-            : cn('登录网易云后评论', 'Sign in to comment')}
+            : cn(source === 'QQ' ? '登录 QQ 音乐后评论' : '登录网易云后评论', 'Sign in to comment')}
         </button>
       ),
       editor: message && (
@@ -156,11 +162,26 @@ export function useCommentActions(
   }
   async function toggle() {
     if (!song || kind !== 'song' || busy || liked === undefined) return
-    const label = liked ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like')
+    const label =
+      source === 'QQ'
+        ? liked
+          ? cn('去官网取消喜欢', 'Unlike on QQ Music')
+          : cn('去官网喜欢', 'Like on QQ Music')
+        : liked
+          ? cn('取消云端喜欢', 'Unlike')
+          : cn('添加到云端喜欢', 'Like')
     const answer = await askUser({
       kind: 'remove',
       title: label,
-      description: cn('网易云音乐 · ', 'NetEase Music · ') + viewer?.name,
+      description:
+        (source === 'QQ' ? cn('QQ 音乐 · ', 'QQ Music · ') : cn('网易云音乐 · ', 'NetEase Music · ')) +
+        viewer?.name +
+        (source === 'QQ'
+          ? cn(
+              '。请在官网操作后关闭窗口，轻音将回读确认。',
+              ' · Make the change on QQ Music, then close its window to verify.'
+            )
+          : ''),
       confirm: label
     })
     if (answer !== 'confirm') return
@@ -174,7 +195,7 @@ export function useCommentActions(
         value: !liked
       })
       update(result.accounts.find((a) => a.source === source))
-      mark(result.liked)
+      if (result.liked !== undefined) mark(result.liked)
       show(accountError(result.error, en) || cn('已回读确认', 'Verified'))
     } catch {
       show(accountError('uncertain', en))
@@ -227,7 +248,7 @@ export function useCommentActions(
     </div>
   )
   const actions = (item: CommentEntry) => {
-    if (!item.id || !/^\d+$/.test(item.id)) return null
+    if (!item.id || !(source === 'QQ' ? qqCommentId : /^\d+$/).test(item.id)) return null
     const liked = item.likedByMe === true
     return (
       <div className="comment-actions">
@@ -245,7 +266,7 @@ export function useCommentActions(
         <button
           type="button"
           className="pill"
-          disabled={busy}
+          disabled={busy || (source === 'QQ' && item.likedByMe === undefined)}
           aria-pressed={liked}
           onClick={() => void submit(liked ? 'unlike' : 'like', item)}
         >

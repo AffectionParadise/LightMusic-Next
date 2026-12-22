@@ -781,6 +781,120 @@ describe('adapter contracts', () => {
   })
 })
 
+describe('QQ session reads and explicit writes', () => {
+  const user = { id: '7', name: 'me' }
+  const ok = (data: unknown) => ({ code: 0, req: { code: 0, data } })
+  const track = { id: 42, mid: 'abc001', title: 'Track', singer: [{ name: 'Artist' }], interval: 100 }
+  const detail = ok({ track_info: track })
+  const likes = (songlist: unknown[], total: number, extra = {}) =>
+    ok({ dirinfo: { uin: 7, dirid: 201 }, songlist, total_song_num: total, ...extra })
+  const key = '!comment-A.0*'
+  const page = (liked: number, mine = 0) =>
+    ok({
+      SubCode: 0,
+      CommentList: {
+        Comments: [{ CmId: key, Content: 'Text', Nick: 'Listener', IsSelf: mine, IsPraised: liked }]
+      }
+    })
+  const action = {
+    source: 'QQ',
+    revision: 2,
+    op: 'comment',
+    kind: 'song',
+    song: '42',
+    comment: key,
+    action: 'like'
+  } as const
+  it('only accepts opaque comment IDs and track MIDs in QQ song operations', () => {
+    expect(accountSchema.safeParse(action).success).toBe(true)
+    expect(accountSchema.safeParse({ ...action, source: 'NC' }).success).toBe(false)
+    expect(accountSchema.safeParse({ ...action, kind: 'playlist' }).success).toBe(false)
+    for (const comment of ['x&cmd=1', '?', 'x'.repeat(257), ''])
+      expect(accountSchema.safeParse({ ...action, comment }).success).toBe(false)
+    const q = { op: 'trackLike', source: 'QQ', revision: 2, song: 'abc001' }
+    expect(accountSchema.safeParse(q).success).toBe(true)
+    expect(accountSchema.safeParse({ ...q, source: 'NC' }).success).toBe(false)
+  })
+  it('reads all owned pages and binds the numeric comment song to the same MID', async () => {
+    const c = client(detail, likes([track], 2), likes([{ mid: 'xyz002' }], 2))
+    expect(await qq.liked!(c, user, '42')).toBe(true)
+    const resolved = await qq.resolve!(client(ok({ tracks: [{ ...track, mid: 'other' }, track] })), [
+      'abc001'
+    ])
+    expect(resolved.map((t) => t.remote?.id)).toEqual(['abc001'])
+  })
+  it('rejects incomplete, hidden, repeated and shifting lists', async () => {
+    for (const data of [
+      [likes([], 1)],
+      [likes([], 0, { filter_song_num: 1 })],
+      [likes([track], 2), likes([track], 2)],
+      [likes([track], 2), likes([], 1)]
+    ])
+      await expect(qq.likes!(client(...data), user)).rejects.toThrow()
+  })
+  it('uses the official song page only after matching IDs and revalidates its owner', async () => {
+    const confirmFavorite = vi.fn(async () => {})
+    const c = { ...client(detail, ok({ userinfo: { uin: 8, nick: 'changed' } })), confirmFavorite }
+    await expect(qq.like!(c, 'abc001', true, user)).rejects.toThrow('expired')
+    expect(confirmFavorite).toHaveBeenCalledWith('abc001')
+    await expect(qq.like!({ ...client(detail), confirmFavorite }, 'other', true, user)).rejects.toThrow()
+    expect(confirmFavorite).toHaveBeenCalledTimes(1)
+  })
+  it('tracks recommendation cursors within one signed-in session', async () => {
+    const card = { Playlist: { basic: { tid: 31, title: 'A' } } }
+    const c = client(ok({ List: [card], HasMore: true, FromLimit: 57 }), ok({ List: [] }))
+    expect((await qq.feed(c, user, 'recommended', 1)).items).toEqual([{ title: 'A', playlist: '31' }])
+    await expect(qq.feed(client(), user, 'recommended', 2)).rejects.toThrow('changed')
+    await qq.feed(c, user, 'recommended', 2)
+    expect(c.fetch.mock.calls[1]).toMatchObject([
+      expect.any(String),
+      expect.objectContaining({ body: expect.stringContaining('"From":57') })
+    ])
+  })
+  it('requires a session-bound comment, checks the pre-state and reads a vote back', async () => {
+    const c = {
+      ...client(page(0), detail, page(0), { code: 0, subcode: 0 }, page(1)),
+      csrf: async () => '123'
+    }
+    const data = await comments('QQ', 'hot.song.42', 1, c.signal, c)
+    expect(data.threads?.[0]).toMatchObject({ id: key, likedByMe: false })
+    await qq.comment!(c, user, action)
+    expect(c.fetch).toHaveBeenCalledTimes(5)
+    await expect(qq.comment!(client(detail), user, action)).rejects.toThrow('changed')
+  })
+  it('does not delete another author’s comment or accept a mismatched response', async () => {
+    const c = client(page(0), detail, page(0))
+    await comments('QQ', 'hot.song.42', 1, c.signal, c)
+    await expect(qq.comment!(c, user, { ...action, action: 'delete' })).rejects.toThrow('unsupported')
+    expect(c.fetch).toHaveBeenCalledTimes(3)
+    const refused = {
+      ...client(detail, { code: 0, req: { code: 80105, data: { retCode: 0 } } }),
+      csrf: async () => '123'
+    }
+    await expect(
+      qq.comment!(refused, user, { ...action, comment: undefined, action: 'post', content: 'fixture' })
+    ).rejects.toThrow()
+  })
+  it('sends replies and accepts deletion only on a fresh self row', async () => {
+    const c = {
+      ...client(
+        page(0, 1),
+        detail,
+        page(0, 1),
+        ok({ SubCode: 0, AddedCmId: 'new' }),
+        detail,
+        page(0, 1),
+        ok({ SubCode: 0 })
+      ),
+      csrf: async () => '123'
+    }
+    await comments('QQ', 'hot.song.42', 1, c.signal, c)
+    await qq.comment!(c, user, { ...action, action: 'reply', content: 'fixture' })
+    await qq.comment!(c, user, { ...action, action: 'delete' })
+    expect(c.fetch).toHaveBeenCalledTimes(7)
+  })
+})
+
 describe('Kugou QR identity', () => {
   const ok = (data: unknown) => ({ status: 1, error_code: 0, data })
   const challenge = ok({ qrcode: 'test', qrcode_img: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' })

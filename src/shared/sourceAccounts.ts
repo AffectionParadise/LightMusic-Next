@@ -3,6 +3,8 @@ export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
   'fm',
+  'radar',
+  'home',
   'likes',
   'playlists',
   'recommended',
@@ -94,6 +96,7 @@ export type AccountResult = {
   scanned?: boolean
   error?:
     | 'expired'
+    | 'unchanged'
     | 'renewDenied'
     | 'unavailable'
     | 'network'

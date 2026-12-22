@@ -18,6 +18,8 @@ import './sourceAccounts.css'
 
 const feeds: Record<PersonalFeed, [string, string]> = {
   daily: ['每日推荐', 'Daily mix'],
+  home: ['首页推荐', 'Home picks'],
+  radar: ['雷达推荐', 'Radar'],
   fm: ['私人 FM', 'Personal radio'],
   likes: ['喜欢的歌曲', 'Liked songs'],
   playlists: ['我的歌单', 'My playlists'],
@@ -48,10 +50,11 @@ const feeds: Record<PersonalFeed, [string, string]> = {
   collection: ['云端收藏', 'Collections']
 }
 function sectionOf(feed: PersonalFeed) {
-  if (['daily', 'recommended', 'fm'].includes(feed)) return 0
+  if (['daily', 'recommended', 'fm', 'radar', 'home'].includes(feed)) return 0
   if (
     [
       'likes',
+      'collection',
       'playlists',
       'playlist',
       'albums',
@@ -82,6 +85,7 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     '平台未允许续期。已核对当前登录仍有效，失效后请重新登录。',
     'Renewal was declined. Your current session is still valid. Sign in again when it expires.'
   ],
+  unchanged: ['已回读 QQ 音乐，喜欢状态未改变。', 'QQ Music confirmed no change to your likes.'],
   changed: ['账号或列表已变化，请重新获取', 'Account or list changed. Refresh to continue.'],
   pending: [
     '请在平台窗口完成登录，等待身份确认',
@@ -162,7 +166,14 @@ function AccountRow({
     [plan, preview] = useState<SyncPreview>()
   const [qr, image] = useState<string>()
   const [section, changeSection] = useState(0)
-  const grouped = a.source === 'NC' && a.feeds.length > 10
+  const sections = [0, 1, 2, 3].filter((id) => a.feeds.some((feed) => sectionOf(feed) === id))
+  const grouped = a.feeds.length > 10 && sections.length > 1
+  const feedName = (feed: PersonalFeed) => {
+    if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
+    if (a.source === 'QQ' && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
+    if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')
+    return feeds[feed][Number(en)]
+  }
   const visible = grouped ? a.feeds.filter((feed) => sectionOf(feed) === section) : a.feeds
   const [adding, choose] = useState<{ key: string; title: string }>()
   const [editable, editList] = useState<{ key: string; title: string }>()
@@ -347,10 +358,14 @@ function AccountRow({
           {grouped && (
             <Segments
               label={cn('账号栏目', 'Account sections')}
-              items={en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的']}
-              value={section}
-              disabled={[busy, busy, busy, busy]}
-              change={(next) => {
+              items={sections.map(
+                (id) =>
+                  (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[id]
+              )}
+              value={sections.indexOf(section)}
+              disabled={sections.map(() => busy)}
+              change={(index) => {
+                const next = sections[index]
                 if (busy || next === section) return
                 changeSection(next)
                 choose(undefined)
@@ -366,7 +381,7 @@ function AccountRow({
             {visible.map((feed) => (
               <span key={feed}>
                 {button(
-                  feeds[feed][Number(en)],
+                  feedName(feed),
                   () => {
                     choose(undefined)
                     load(feed)
@@ -404,10 +419,15 @@ function AccountRow({
                 {plan.matched}
               </b>
               <small>
-                {cn(
-                  '每批最多导入 30 首、上传 10 条喜欢记录。仅处理同源歌曲，导入后保留在本地。',
-                  'Up to 30 imports or 10 cloud likes per batch. Imported songs stay in the local library.'
-                )}
+                {a.source === 'QQ'
+                  ? cn(
+                      '每批最多导入 30 首。上传时每次打开一首，请在 QQ 音乐官网点击喜欢并关闭窗口，轻音将回读确认。',
+                      'Import up to 30 tracks. To upload, like one song on QQ Music and close its window to verify.'
+                    )
+                  : cn(
+                      '每批最多导入 30 首、上传 10 条喜欢记录。仅处理同源歌曲，导入后保留在本地。',
+                      'Up to 30 imports or 10 cloud likes per batch. Imported songs stay in the local library.'
+                    )}
               </small>
               {plan.missing > 0 && (
                 <small>
@@ -419,7 +439,9 @@ function AccountRow({
                 const label =
                   (direction === 'pull'
                     ? cn('导入本地收藏', 'Add to local likes')
-                    : cn('添加到云端喜欢', 'Add to cloud likes')) +
+                    : a.source === 'QQ'
+                      ? cn('前往官网喜欢', 'Like on QQ Music')
+                      : cn('添加到云端喜欢', 'Add to cloud likes')) +
                   ' · ' +
                   plan[direction]
                 const names = (direction === 'pull' ? plan.samples : plan.uploads).join('、')
@@ -448,7 +470,7 @@ function AccountRow({
             <>
               <div className="account-line">
                 <b>
-                  {feeds[route.feed][Number(en)]} · {route.page}
+                  {feedName(route.feed)} · {route.page}
                 </b>
                 {route.page > 1 &&
                   button(cn('上一页', 'Previous'), () => load(route.feed, route.page - 1, route.list))}
@@ -551,14 +573,28 @@ function AccountRow({
                     {item.kind === 'song' &&
                       a.likes &&
                       button(
-                        route.feed === 'likes' ? cn('取消云端喜欢', 'Unlike') : cn('云端喜欢', 'Like'),
+                        a.source === 'QQ'
+                          ? route.feed === 'likes'
+                            ? cn('去官网取消喜欢', 'Unlike on QQ Music')
+                            : cn('去官网喜欢', 'Like on QQ Music')
+                          : route.feed === 'likes'
+                            ? cn('取消云端喜欢', 'Unlike')
+                            : cn('云端喜欢', 'Like'),
                         () =>
                           void confirm(
                             { ...base, op: 'like', key: item.key, value: route.feed !== 'likes' },
                             route.feed === 'likes'
                               ? cn('取消云端喜欢', 'Unlike')
                               : cn('添加到云端喜欢', 'Like'),
-                            a.name + ' · ' + item.title
+                            a.name +
+                              ' · ' +
+                              item.title +
+                              (a.source === 'QQ'
+                                ? cn(
+                                    '。请在官网操作后关闭窗口，轻音将回读确认。',
+                                    ' · Make the change on QQ Music, then close its window to verify.'
+                                  )
+                                : '')
                           )
                       )}
                   </div>

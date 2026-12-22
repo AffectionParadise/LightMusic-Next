@@ -152,6 +152,75 @@ try {
   await w.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
   await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('source-account')
+    const accounts = [
+      {
+        source: 'QQ',
+        phase: 'active',
+        name: '演示账号',
+        revision: 1,
+        likes: true,
+        sync: true,
+        feeds: [
+          'fm',
+          'radar',
+          'home',
+          'recommended',
+          'likes',
+          'playlists',
+          'collection',
+          'albums',
+          'videos',
+          'artists',
+          'following',
+          'followers'
+        ]
+      }
+    ]
+    ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'feed')
+        return {
+          accounts,
+          page: { items: [{ kind: 'song', key: 'test', title: '演示歌曲' }], more: false }
+        }
+      if (q.op === 'preview')
+        return {
+          accounts,
+          preview: {
+            key: 'preview',
+            pull: 0,
+            push: 1,
+            matched: 0,
+            missing: 0,
+            samples: [],
+            uploads: ['演示歌曲']
+          }
+        }
+      if (q.op !== 'status') throw Error('unexpected write')
+      return { accounts }
+    })
+  })
+  await entry.click()
+  await use('管理')
+  await use('猜你喜欢')
+  await dialog.getByText('去官网喜欢').waitFor()
+  await use('雷达推荐')
+  await use('首页推荐歌单')
+  assert.equal(await dialog.getByRole('button', { name: '记录', exact: true }).count(), 0)
+  await use('收藏')
+  await use('收藏歌单')
+  await use('喜欢的歌曲')
+  await dialog.getByText('去官网取消喜欢').waitFor()
+  await use('预览收藏同步')
+  await use('前往官网喜欢 · 1')
+  await prompt.getByRole('button', { name: '取消' }).click()
+  await use('我的')
+  await use('我的粉丝')
+  await w.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await w.waitForFunction(() => document.activeElement?.textContent === '音源账号')
+  console.log('PASS QQ account sections, manual sync cancellation and focus return')
   console.log('PASS simulated empty and failed lists, playlist confirmation, cancelled sync, focus return')
 } finally {
   if (app) await app.close().catch(() => {})

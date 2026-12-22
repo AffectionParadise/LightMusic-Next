@@ -1,7 +1,12 @@
 import type { Local } from '../../shared/model'
 import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/sourceAccounts'
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
-export type AccountClient = { fetch: AccountFetch; csrf: () => Promise<string>; signal: AbortSignal }
+export type AccountClient = {
+  fetch: AccountFetch
+  csrf: () => Promise<string>
+  confirmFavorite?: (mid: string) => Promise<void>
+  signal: AbortSignal
+}
 export type Self = { id: string; name: string }
 export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
 export type AccountItem =

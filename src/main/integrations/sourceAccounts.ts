@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { ncCommentPrefixes, type NcCommentKind } from '../../shared/comments'
+import { qqCommentId, qqSongId, ncCommentPrefixes, type NcCommentKind } from '../../shared/comments'
 import {
   accountSources,
   personalFeeds,
@@ -35,7 +35,12 @@ export const accountSchema = z
     z.strictObject({ ...base, op: z.literal('play'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
-    z.strictObject({ ...base, op: z.literal('trackLike'), song: id, value: z.boolean().optional() }),
+    z.strictObject({
+      ...base,
+      op: z.literal('trackLike'),
+      song: z.string().max(64),
+      value: z.boolean().optional()
+    }),
     z.strictObject({ ...base, op: z.literal('subscribe'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({ ...base, op: z.literal('member'), key: z.uuid(), list: z.uuid(), value: z.boolean() }),
     z.strictObject({
@@ -49,11 +54,24 @@ export const accountSchema = z
       op: z.literal('comment'),
       kind: z.enum(Object.keys(ncCommentPrefixes) as NcCommentKind[]).optional(),
       action: z.enum(['post', 'reply', 'delete', 'like', 'unlike']),
-      song: id,
-      comment: id.optional(),
+      song: z.string().max(64),
+      comment: z.string().max(256).optional(),
       content: z.string().trim().min(1).max(140).optional()
     })
   ])
+  .refine((q) => {
+    if (q.op !== 'comment' && q.op !== 'trackLike') return true
+    if (q.source !== 'QQ')
+      return (
+        id.safeParse(q.song).success &&
+        (q.op !== 'comment' || q.comment === undefined || id.safeParse(q.comment).success)
+      )
+    return (
+      qqSongId.test(q.song) &&
+      (q.op !== 'comment' ||
+        ((!q.kind || q.kind === 'song') && (q.comment === undefined || qqCommentId.test(q.comment))))
+    )
+  })
   .refine(
     (q) =>
       q.op !== 'comment' ||
@@ -363,6 +381,10 @@ export class SourceAccounts {
             return
           }
         }
+        if (source === 'QQ') {
+          submitted = false
+          throw Error('unchanged')
+        }
         throw Error('uncertain')
       }
       if (q.op === 'trackLike') {
@@ -404,7 +426,9 @@ export class SourceAccounts {
                 !t.path &&
                 !t.video &&
                 !t.remote?.programId &&
-                /^[1-9]\d{0,22}$/.test(nativeId(t))
+                (source === 'QQ'
+                  ? qqSongId.test(nativeId(t)) && !/^\d+$/.test(nativeId(t))
+                  : /^[1-9]\d{0,22}$/.test(nativeId(t)))
             )
             .map((t) => [nativeId(t), t])
         )
@@ -417,7 +441,7 @@ export class SourceAccounts {
         const incoming = remote.filter((id) => !local.has(id))
         const outgoing = localIds.filter((id) => !known.has(id))
         const batch = incoming.slice(0, 30),
-          push = outgoing.slice(0, 10)
+          push = outgoing.slice(0, source === 'QQ' ? 1 : 10)
         const pull = await api.resolve(client, batch)
         validate()
         if (pull.some((t) => t.source !== source || !batch.includes(nativeId(t)))) throw Error('changed')
@@ -500,6 +524,7 @@ export class SourceAccounts {
         'unavailable',
         'uncertain',
         'limit',
+        'unchanged',
         'renewDenied'
       ]
       return {

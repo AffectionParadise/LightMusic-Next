@@ -8,6 +8,7 @@ import type { AccountClient } from '../integrations/sourceAccount'
 import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/remote'
 import { avatarPicture } from '../../shared/picture'
 import { get, qqRequest, type Results, type Row } from './catalogue'
+import { musicRpc, rememberComment } from '../integrations/qqAccount'
 import { qqDetail } from './qqTracks'
 import { miguCommentAuthor } from './miguAuthor'
 import { miguInfo } from '../media/mediaSources'
@@ -96,7 +97,8 @@ function entry(
     avatarOriginal: original !== avatar ? original : undefined,
     ...msg,
     likes: totalCount(likes) ?? 0,
-    ...(source === 'NC' && typeof data.liked === 'boolean' ? { likedByMe: data.liked } : {}),
+    ...(source === 'QQ' && data.mine === true ? { mine: true } : {}),
+    ...((source === 'NC' || source === 'QQ') && typeof data.liked === 'boolean' ? { likedByMe: data.liked } : {}),
     ...(data.showFloorComment ? { replyCount: totalCount(obj(data.showFloorComment).replyCount) } : {}),
     replies: [],
     timeLabel: clean(data.timeLabel) || undefined,
@@ -180,10 +182,14 @@ export async function qqCommentPage(
   page: number,
   hot: boolean,
   signal: AbortSignal,
-  cursor?: string
+  cursor?: string,
+  client?: AccountClient
 ) {
   numberId(id)
-  const data = await qqRequest(
+  const request = client
+    ? (module: string, method: string, param: Row) => musicRpc(client, module, method, param, signal)
+    : qqRequest
+  const data = await request(
     'music.globalComment.CommentRead',
     hot ? 'GetHotCommentList' : 'GetNewCommentList',
     {
@@ -206,13 +212,16 @@ export async function qqCommentPage(
     const key = clean(row.CmId)
     if (!key || seen.has(key) || Number(row.IsBlocked)) return []
     seen.add(key)
+    if (client) rememberComment(client, key, { id, page, hot, cursor })
     return (
       entry([row.Nick, row.Content, row.PraiseNum], {
         commentId: key,
         avatar: row.Avatar,
         encrypt_uin: row.EncryptUin,
-        time: row.PubTime
-      }) || []
+        time: row.PubTime,
+        mine: !!client && Number(row.IsSelf) === 1,
+        liked: client && [0, 1, false, true].includes(row.IsPraised as number) ? !!row.IsPraised : undefined
+      }, 'QQ') || []
     )
   })
   const seq = clean(rows.at(-1)?.SeqNo)
@@ -560,7 +569,7 @@ export async function comments(
           : kind === 'song' && !/^\d+$/.test(id)
             ? numberId((await qqDetail(id, signal)).track.id)
             : id
-      if (cursor) return qqCommentPage(key, page, hot, signal, cursor)
+      if (cursor || (client && kind === 'song')) return qqCommentPage(key, page, hot, signal, cursor, client)
       let r: Row
       try {
         r = await query(

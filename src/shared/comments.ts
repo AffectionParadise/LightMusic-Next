@@ -96,6 +96,12 @@ export const ncCommentPrefixes = {
   album: 'R_AL_3_', radio: 'A_DR_14_', program: 'A_DJ_1_'
 } as const
 export type NcCommentKind = keyof typeof ncCommentPrefixes
+export const qqCommentId = /^[a-zA-Z0-9_!.*-]{1,256}$/
+export const qqSongId = /^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}$/
+export function qqCommentTarget(term: string) {
+  const match = /^(?:new|hot)\.song\.([\w-]+)$/.exec(term)
+  if (match && qqSongId.test(match[1])) return { kind: 'song' as const, id: match[1] }
+}
 export function ncCommentTarget(term: string) {
   const match = /^(?:new|hot)\.([a-z]+)\.([1-9]\d{0,22})$/.exec(term)
   if (!match || !Object.hasOwn(ncCommentPrefixes, match[1])) return
