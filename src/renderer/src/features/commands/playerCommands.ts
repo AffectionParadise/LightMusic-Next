@@ -1,4 +1,6 @@
 import { sleepTime, wallTime } from '../../../../core/sleepClock'
+import { sourceName } from '../../../../shared/catalogue'
+import type { SourceAccount } from '../../../../shared/sourceAccounts'
 import { active, timestamp } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import type { IconName } from '../../ui/Controls'
@@ -19,6 +21,7 @@ export const modeLabels = ['播完暂停', '单曲循环', '顺序播放', '列�
 export const modeEnglish = ['Stop after track', 'Repeat one', 'Sequential', 'Repeat all', 'Shuffle']
 
 export type PaletteContext = Shared & {
+  accounts?: SourceAccount[]
   time: number
   position?: () => number
   total: number
@@ -375,6 +378,13 @@ export function playerCommands(
   add('folder', 'addFolder', '添加文件夹', 'Add folder', '导入目录 import', () => send({ type: 'folder' }))
   add('podcast', 'podcast', '播客订阅', 'Podcasts', 'bk', () => open('podcast'))
   add('homeLibrary', 'homeLibrary', '家庭媒体库', 'Home library', '家庭音乐', () => open('homeLibrary'))
+  add('musicAccounts', 'users', '音源账号', 'Music accounts', '登录 扫码 退出 sign in', () => open('settings:sources'))
+  for (const a of ctx.accounts ?? []) {
+    if (a.phase !== 'active') continue
+    const name = sourceName(a.source)
+    add('personal-' + a.source, 'users', name + ' · 打开个人页', name + ' · My music', a.source + ' 账号', () => visit('account', String(a.revision), 'browse', a.source))
+    if (a.sync) add('sync-' + a.source, 'users', name + ' · 预览收藏同步', name + ' · Preview sync', a.source + ' 云端喜欢', () => visit('account', String(a.revision), 'sync', a.source))
+  }
   list.push(...extendedCommands(ctx, parsed, edit))
   for (const item of list) item.shortcut = commandKey(p, item.id, s.windowing?.platform === 'darwin')
   return matchCommands(list, query)

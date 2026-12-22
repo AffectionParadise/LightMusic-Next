@@ -16,7 +16,7 @@
 }
 .account-content {
   container-type: inline-size;
-  gap: 14px;
+  gap: clamp(6px, 1.4vh, 14px);
 }
 .account-heading,
 .account-tools,
@@ -143,6 +143,162 @@
     flex-wrap: wrap;
   }
   .account-item:has(.pill + .pill) .account-name {
+    flex-basis: 100%;
+  }
+}
+
+.account-heading .segments svg {
+  margin-inline-end: 5px;
+  flex: none;
+}
+.account-heading .segments {
+  min-width: 0;
+  flex-basis: 370px;
+}
+.account-results {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+.account-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 46px;
+}
+.account-item[data-picked],
+.account-item:focus-visible {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.account-item[tabindex] {
+  cursor: pointer;
+}
+.account-number,
+.account-total {
+  font-variant-numeric: tabular-nums;
+}
+.account-tools b {
+  margin-right: 0;
+}
+.account-tools b + .account-total {
+  margin-right: auto;
+}
+.account-tools b:not(:has(+ .account-total)) {
+  margin-right: auto;
+}
+.account-detail,
+.account-session {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--hover);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.account-preview strong {
+  overflow-wrap: anywhere;
+}
+.account-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px;
+}
+.account-message {
+  max-height: 4.65em;
+  overflow: auto;
+}
+@container (width<570px) {
+  .account-heading .segments {
+    flex: 1 0 100%;
+  }
+  .account-heading .segments svg {
+    display: none;
+  }
+  .account-heading,
+  .account-tools {
+    gap: 5px;
+  }
+  .account-identity h1 {
+    font-size: 18px;
+  }
+  .account-identity {
+    flex-basis: 70px;
+  }
+  .account-content .pill {
+    padding-inline: 9px;
+  }
+  .account-item .account-name {
+    min-width: min(86px, 40%);
+  }
+  .account-item {
+    flex-wrap: wrap;
+  }
+}
+@container (width<410px) {
+  .account-item .account-like {
+    display: none;
+  }
+  .account-content .account-tools .account-total {
+    display: none;
+  }
+  .account-content .account-item .account-name {
+    flex: 1 0 40%;
+  }
+  .account-heading .segment-label {
+    font-size: 12px;
+  }
+}
+@media (max-height: 410px) {
+  .account-content {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .account-results {
+    min-height: 130px;
+  }
+  .account-heading .track-mark img {
+    width: 22px;
+    height: 22px;
+  }
+  .account-heading .account-identity {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.account-heading .segments button {
+  min-width: 0;
+  padding-inline: 2px;
+}
+.account-heading .segments button[aria-label] svg {
+  display: inline-block;
+  margin: 0;
+  vertical-align: middle;
+}
+@container (width<260px) {
+  .account-identity small,
+  .account-tools .account-total {
+    display: none;
+  }
+  .account-item .account-name {
+    flex-basis: 100%;
+  }
+  .account-tools .pill,
+  .account-item .pill {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 30px;
+    overflow-wrap: anywhere;
+  }
+  .account-content .account-item {
+    justify-content: flex-end;
+  }
+  .account-content .account-item .account-name {
     flex-basis: 100%;
   }
 }

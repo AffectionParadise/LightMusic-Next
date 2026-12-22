@@ -401,6 +401,15 @@ export function Library({
   const lastRequest = useRef(pageRequest)
   useLayoutEffect(() => {
     if (!pageRequest || lastRequest.current === pageRequest) return
+    if (pageRequest.page === 'account') {
+      lastRequest.current = pageRequest
+      const target = personal.navigation.accounts.find(a => a.source === pageRequest.source && String(a.revision) === pageRequest.query)
+      if (target) {
+        const preview = pageRequest.kind === 'sync' && target.sync
+        personal.navigation.visit(target, preview ? 1 : 0, preview ? 'likes' : undefined, preview)
+      } else accountNotice(cn('账号已变化，请重新选择', 'Account changed. Select it again.'), true)
+      return
+    }
     personal.close()
     lastRequest.current = pageRequest
     const destination = pageRequest.page
@@ -1289,7 +1298,7 @@ export function Library({
       )}
       {account && personal.route && (
         <section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content account-content">
-          <AccountPage key={account.source + ':' + account.revision} account={account} en={en}
+          <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
         </section>
       )}

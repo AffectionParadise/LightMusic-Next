@@ -13,6 +13,7 @@ import { DecisionHost } from './ui/DecisionDialog'
 import { ClosePrompt } from './ui/ClosePrompt'
 import { TrackLinks } from './features/tracks/TrackLinks'
 import type { CatalogueRequest } from './features/catalogue/SearchPanel'
+import { AccountActions } from './features/accounts/CloudLike'
 import { TrackTools } from './features/tracks/TrackTools'
 import { TrackShortcuts } from './features/tracks/TrackShortcuts'
 import {
@@ -1018,6 +1019,7 @@ export function App() {
     </div>
   )
   return (
+    <AccountActions.Provider value={{ settings: () => open('settings:sources'), note: (message, failed) => note({ message, kind: failed ? 'error' : 'success' }) }}>
     <main
       style={style}
       data-immersive={immersive || undefined}
@@ -1159,6 +1161,9 @@ export function App() {
               <div className="menu-heading">{cn('应用与帮助', 'App and help')}</div>
               <Choice icon="settings" click={() => open('settings')}>
                 {cn('设置', 'Settings')}
+              </Choice>
+              <Choice icon="users" click={() => open('settings:sources')}>
+                {cn('音源账号', 'Music accounts')}
               </Choice>
               <Choice icon="updateApp" click={() => send({ type: 'updates' })}>
                 {cn('检查更新', 'Check for updates')}
@@ -1481,5 +1486,6 @@ export function App() {
         <Headphones />
       </span>
     </main>
+    </AccountActions.Provider>
   )
 }

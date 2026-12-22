@@ -1,3 +1,4 @@
+import { AccountLink } from '../accounts/AccountNavigation'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { SegmentNav } from '../../ui/SegmentNav'
 import { Choice } from '../../ui/Popups'
@@ -163,7 +164,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
             <Glyph name="back" size={18} />
           </button>
         )}
-        <h1>{t('听歌报告', 'Listening report')}</h1>
+        <h1 data-tip={t('报告仅统计本地播放记录', 'Only local plays are counted')}>{t('听歌报告', 'Listening report')}</h1>
         <button
           className="btn"
           aria-label={t('统计说明', 'How it works')}
@@ -174,6 +175,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           <Glyph name="help" size={16} />
         </button>
         <span className="grow" />
+        <AccountLink section={2} en={en} />
         {visit && (
           <button
             className="annual-history"

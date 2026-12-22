@@ -5,14 +5,22 @@ import { ChevronDown } from 'lucide-react'
 import { MenuButton } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { useSignedInAccounts } from './session'
-import { sectionsOf, type Section } from './sections'
+import { sectionsOf, sectionOf, type Section } from './sections'
 import './accounts.css'
 
-type Destination = { source: AccountSource; revision: number; section: Section; feed?: PersonalFeed }
+type Destination = {
+  source: AccountSource
+  revision: number
+  section: Section
+  feed?: PersonalFeed
+  fallback?: boolean
+  preview?: boolean
+  visitId: number
+}
 type Navigation = {
   accounts: SourceAccount[]
   route?: Destination
-  visit: (account: SourceAccount, section: Section, feed?: PersonalFeed) => void
+  visit: (account: SourceAccount, section: Section, feed?: PersonalFeed, preview?: boolean) => void
 }
 export const AccountNavigation = createContext<Navigation | undefined>(undefined)
 
@@ -29,15 +37,26 @@ export function useAccountNavigation(beforeOpen: () => void) {
       else move(undefined)
     }
   }, [route, current])
-  function visit(a: SourceAccount, section: Section, feed?: PersonalFeed) {
-    if (!route && document.activeElement instanceof HTMLElement) origin.current = document.activeElement
+  const sequence = useRef(0)
+  function visit(a: SourceAccount, section: Section, feed?: PersonalFeed, preview?: boolean) {
+    if (!route && document.activeElement instanceof HTMLElement) {
+      const focused = document.activeElement
+      origin.current = focused.closest('.popup-menu')
+        ? (document.querySelector<HTMLElement>('.library .account-link[aria-expanded="true"]') ?? focused)
+        : focused
+    }
     beforeOpen()
     const choices = sectionsOf(a)
+    const supported = choices.includes(section)
+    const valid = feed && feed !== 'playlist' && sectionOf(feed) === section && a.feeds.includes(feed)
     move({
+      preview,
+      visitId: ++sequence.current,
+      fallback: !supported || (!!feed && !valid),
       source: a.source,
       revision: a.revision,
-      section: choices.includes(section) ? section : choices[0],
-      feed: feed && a.feeds.includes(feed) ? feed : undefined
+      section: supported ? section : choices[0],
+      feed: valid ? feed : undefined
     })
   }
   function back() {
@@ -78,7 +97,9 @@ export function AccountSidebar({ en, labels }: { en: boolean; labels: boolean })
             aria-label={name}
             aria-current={selected ? 'page' : undefined}
             data-tip={labels ? a.name : name}
-            onClick={() => nav.visit(a, nav.route?.section ?? 0, nav.route?.feed)}
+            onClick={() => {
+              if (!selected) nav.visit(a, nav.route?.section ?? 0, nav.route?.feed)
+            }}
           >
             <SourceBadge source={a.source} en={en} />
             {labels && <span>{name}</span>}

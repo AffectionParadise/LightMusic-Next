@@ -28,6 +28,9 @@ import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { Choice, Layer } from '../../ui/Popups'
+import { AccountActions } from '../accounts/CloudLike'
+import { useAccounts } from '../accounts/session'
+import { useContext as useAccountContext } from 'react'
 import { useItemMenu } from '../../ui/useItemMenu'
 import './search.css'
 import { installedSources } from '../../../../shared/sources'
@@ -113,13 +116,16 @@ export function SourcePicker({
   onChange: (key: string) => void
   music?: boolean
 }) {
+  const accounts = useAccounts(false)
+  const actions = useAccountContext(AccountActions)
+  const bound = accounts?.find(a => a.source === value)
   return (
     <label className="source-picker" data-source={value} style={sourceIcon(value)}>
       <select
         className="station"
         aria-label={label}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => e.target.value === 'manage-account' ? actions?.settings() : onChange(e.target.value)}
       >
         {options.map((k) => {
           const extra =
@@ -144,10 +150,13 @@ export function SourcePicker({
                 ? en
                   ? 'All sources'
                   : '全部音源'
-                : channels[k as keyof typeof channels] + extra}
+                : channels[k as keyof typeof channels] + extra + (accounts?.some(a => a.source === k && a.phase === 'active') ? (en ? ' · Signed in' : ' · 已登录') : '')}
             </option>
           )
         })}
+        {bound && actions && bound.phase !== 'public' && (
+          <option value="manage-account">{en ? 'Manage music accounts…' : '管理音源账号…'}</option>
+        )}
       </select>
     </label>
   )

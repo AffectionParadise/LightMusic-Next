@@ -63,7 +63,7 @@ export const commandGroups = {
   ].join(' '),
   tools:
     'downloadFolder videoFolder retryJobs pauseDownloads resumeDownloads playDownloads verifyDownloads undoDownloadRemoval openCacheFolder themeFolder importTheme exportTheme backup updates',
-  settings: ['settings', ...settingsDestinations.map((id) => 'settings-' + id)].join(' ')
+  settings: ['settings', 'musicAccounts', ...settingsDestinations.map((id) => 'settings-' + id)].join(' ')
 }
 export type CommandGroup = keyof typeof commandGroups
 export const groups = Object.keys(commandGroups) as CommandGroup[]

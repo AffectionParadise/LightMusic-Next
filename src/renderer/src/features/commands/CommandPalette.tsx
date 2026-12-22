@@ -17,6 +17,7 @@ import { chord } from '../../../../shared/keys'
 import { askUser } from '../../ui/DecisionDialog'
 import { groupIcons, groupNames } from './ShortcutEditor'
 import { PaletteTools } from './PaletteTools'
+import { useAccounts } from '../accounts/session'
 import { CommandRail } from './CommandRail'
 import { parseQueue, queueMatcher } from './commandSyntax'
 import { englishCommand, loadPhonetics, parseQuery } from './commandQuery'
@@ -125,9 +126,11 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   }, [queue, filter, s.queue, s.tracks])
   const single = id === 'execute'
   const batch = queue && filter.action
+  const accounts = useAccounts(false)
+  const transient = (id: string) => /^(personal|sync)-/.test(id)
   const actions = useMemo(
-    () => (queue ? [] : playerCommands(ctx, single ? { id: undefined, text: '' } : parsed, edit)),
-    [s, en, input, ctx.time, ctx.total, ctx.liked, phonetics]
+    () => (queue ? [] : playerCommands({ ...ctx, accounts: accounts ?? undefined }, single ? { id: undefined, text: '' } : parsed, edit)),
+    [s, en, input, ctx.time, ctx.total, ctx.liked, phonetics, accounts]
   )
   function batchCommand(): Action {
     const flag = filter.action!
@@ -179,7 +182,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
           const found = actions.find((a) => a.id === value)
           return found && (!text || key === text) ? [{ ...found, shortcut: key.toUpperCase() }] : []
         })
-      : actions.filter((a) => id || !category || commandGroups[category].split(' ').includes(a.id))
+      : actions.filter((a) => id || !category || (category === 'settings' && transient(a.id)) || commandGroups[category].split(' ').includes(a.id))
   if (batch && tracks.length) {
     const action = batchCommand()
     items = [action, ...items.map((item) => ({ ...item, disabled: tr('预览', 'Preview') }))]
@@ -201,7 +204,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   const count = queue ? tracks.length + (batch && tracks.length ? 1 : 0) : items.length
   const index = Math.min(selection, items.length - 1)
   const current = items[index]
-  const pinnable = !id && !!current
+  const pinnable = !id && !!current && !transient(current.id)
   const pinned = pinnable && usage.pinned.includes(current.id)
   const pinTitle = pinned ? tr('取消置顶', 'Unpin') : tr('置顶命令', 'Pin command')
   const group = single
@@ -248,7 +251,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         : id && id !== 'execute'
           ? id
           : item.id
-      save({
+      if (!transient(used)) save({
         ...usage,
         frequency: { ...usage.frequency, [used]: (usage.frequency[used] || 0) + 1 },
         recent: [used, ...usage.recent.filter((x) => x !== used)].slice(0, 5)

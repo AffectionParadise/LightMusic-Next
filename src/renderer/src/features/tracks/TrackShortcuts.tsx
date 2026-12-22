@@ -7,6 +7,7 @@ import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { lyricSources } from '../../../../shared/sources'
 import { PopupMenu } from '../../ui/Popups'
+import { CloudLike } from '../accounts/CloudLike'
 import { CommentMenuItem } from '../comments/CommentMenuItem'
 
 type Props = Pick<Shared, 'send' | 'open' | 'en'> & {
@@ -171,6 +172,7 @@ export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Prop
         <Icon name={paused ? 'taskResume' :done ? 'locateFile' : retry ? 'downloadAgain' : track?.video ? 'downloadVideo' : 'download'} />
         <span>{label}</span>
       </button>
+      <CloudLike track={track} en={en} />
       <CommentMenuItem
         target={track}
         label={comments}
