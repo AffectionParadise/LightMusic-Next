@@ -3,7 +3,8 @@ import { completeMiguTrack } from './songs'
 import { offFlag } from '../../../shared/access'
 import {
   allowed,
-  checkAccess,
+  checkAudioAccess,
+  checkAudioAddress,
   checkLength,
   validatedUrl,
   NotAvailable,
@@ -54,8 +55,8 @@ async function migu(
   }
   function checkListen(reply: Record<string, unknown>) {
     const data = obj(reply.data)
-    for (const level of [reply, data, obj(data.song)]) {
-      checkAccess(level, purpose)
+    const levels = [reply, data, obj(data.song)]
+    for (const level of levels) {
       if (String(level.cannotCode) === '440013') throw new NotAvailable('migu-member')
       allowed(
         clear(level.needEncrypt) &&
@@ -67,6 +68,7 @@ async function migu(
           clear(level.freeListenType)
       )
     }
+    checkAudioAccess(purpose, ...levels)
   }
   let r = await listen(rate)
   checkListen(r)
@@ -97,16 +99,20 @@ async function migu(
       (info.contentId == null || String(info.contentId) === String(t.contentId))
   )
   const sameId = String(info.copyrightId) === id
+  // PQ can also succeed without a song. Only an explicit empty data
+  // object or a confirmed song can establish absence of this rendition.
+  if (purpose === 'download' && r.data === data && !Object.keys(data).length && clear(t.vipType))
+    throw new NotAvailable('audio-download')
   if (purpose === 'download' || info.copyrightId != null) allowed(sameId)
   const duration = Number(info.duration)
   checkLength(song, duration)
-  const url = validatedUrl(data.url)
   if (Number.isFinite(duration) && duration > 0) {
     const sameLength = !song.duration || Math.abs(song.duration - duration) <= 3
     if (purpose === 'download') allowed(sameLength)
+    checkAudioAddress(purpose, data.url)
     if (sameId && sameLength) confirmRecording?.(duration, r, data, info)
   }
-  return url
+  return validatedUrl(data.url)
 }
 
 export async function media({

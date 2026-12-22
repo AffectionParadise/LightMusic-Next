@@ -1,6 +1,7 @@
 import { request } from '../../search/sourceSearch'
 import {
-  checkAccess,
+  checkAudioAccess,
+  checkAudioAddress,
   hasTrialMarker,
   checkVideoAccess,
   videoRendition,
@@ -78,8 +79,7 @@ export async function link({
     )
     const details = mediaItem(reply.data, sid)
     if (!details) throw new NotAvailable()
-    checkAccess(reply, purpose)
-    checkAccess(details, purpose)
+    checkAudioAccess(purpose, reply, details)
     if (purpose === 'download' && Number(details.code) === -110 && !details.url)
       throw new NotAvailable('audio-download')
     const type = String(details.type ?? '').toLowerCase()
@@ -91,6 +91,8 @@ export async function link({
     )
       throw new NotAvailable()
     if (!details.url && !Number(details.fee)) throw new EmptyMediaLink()
+    if (String(details.id) === sid && [1, 4, 8].includes(Number(details.fee)))
+      checkAudioAddress(purpose, details.url)
     if (typeof details.url !== 'string' || !details.url || !['mp3', 'flac', 'm4a'].includes(type))
       throw new NotAvailable()
     format = type

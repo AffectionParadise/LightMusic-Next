@@ -5,6 +5,8 @@ import {
   checkLength,
   mirrors,
   checkAccess,
+  checkAudioAccess,
+  checkAudioAddress,
   type Purpose
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
@@ -30,7 +32,8 @@ export async function media(request: PlaybackRequest) {
       !Number(r.vipType) && !Number(r.limit) && !Number(r.is_pay) && (r.sid == null || String(r.sid) === id)
     )
     if (purpose === 'download') allowed(String(r.sid) === id && Number(r.size) > 0)
-    checkAccess(r, purpose)
+    checkAudioAccess(purpose, response, r)
+    checkAudioAddress(purpose, r.cdns)
     if (purpose === 'play' && String(r.sid) === id && Number(r.size) > 0)
       confirmRecording?.(song.duration, r)
     return mirrors('BI', [r.cdns].flat(), backups)

@@ -70,6 +70,36 @@ export function hasTrialMarker(value: unknown) {
   return value != null && value !== '' && !offFlag(value)
 }
 
+// Validate both the envelope and the selected song before handling download
+// flags. A nested preview or login requirement takes priority over "no file".
+export function checkAudioAccess(purpose: Purpose, ...rows: Row[]) {
+  for (const row of rows) {
+    allowed(!hasPlaybackBlock(row))
+    if (purpose === 'download')
+      allowed(
+        ![
+          row.freeTrialInfo,
+          row.trialInfo,
+          row.trial_url,
+          row.needLogin,
+          row.loginRequired,
+          row.preview,
+          row.is_pay,
+          row.playAuth
+        ].some(hasTrialMarker)
+      )
+  }
+  if (purpose === 'download' && rows.some(deniesDownload)) throw new NotAvailable('audio-download')
+}
+
+// Call only after a successful response for the requested recording. An
+// empty address can use an independent copy of the same release. A malformed
+// address still goes through the provider's normal URL and host checks.
+export function checkAudioAddress(purpose: Purpose, value: unknown) {
+  if (purpose === 'download' && (value == null || value === '' || (Array.isArray(value) && !value.length)))
+    throw new NotAvailable('audio-download')
+}
+
 // Apply this to the provider's entire response before selecting individual renditions.
 export function checkVideoAccess(info: Row, purpose: Purpose) {
   if (purpose === 'download' && deniesDownload(info)) throw new NotAvailable('video-download')

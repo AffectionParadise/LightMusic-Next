@@ -2,7 +2,7 @@ import {
   allowed,
   checkLength,
   mirrors,
-  checkAccess,
+  checkAudioAccess,
   hasTrialMarker,
   checkVideoAccess,
   videoRendition,
@@ -71,10 +71,13 @@ async function tencent(
   files.add('')
   for (const name of files) {
     const r = await qqVkey(id, name, signal)
+    if (Array.isArray(r.midurlinfo) && !r.midurlinfo.length) {
+      checkAudioAccess(purpose, r)
+      throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
+    }
     const item = mediaItem(r.midurlinfo, id, 'songmid')
     allowed(item && !Number(item.errtype) && !Number(item.is_trial) && !Number(item.is_pay))
-    checkAccess(r, purpose)
-    checkAccess(item, purpose)
+    checkAudioAccess(purpose, r, item)
     allowed(
       !hasTrialMarker(item.freeTrialInfo) &&
         !hasTrialMarker(item.trialInfo) &&

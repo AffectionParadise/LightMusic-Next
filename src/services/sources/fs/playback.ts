@@ -1,6 +1,6 @@
 import {
   allowed,
-  checkAccess,
+  checkAudioAccess,
   checkVideoAccess,
   videoRendition,
   NotAvailable,
@@ -38,13 +38,12 @@ export async function link({
   const reply = await fiveSingSound(kind, key, signal)
   if (reply.success === false || (reply.code != null && ![0, 200, 1000].includes(Number(reply.code))))
     throw new NotAvailable()
-  checkAccess(reply, purpose)
   const data = obj(reply.data)
-  checkAccess(data, purpose)
   allowed(
     [data.songId, data.songid].every((value) => value == null || String(value) === key) &&
       [data.songType, data.songtype].every((value) => value == null || String(value).toLowerCase() === kind)
   )
+  checkAudioAccess(purpose, reply, data)
   if (
     Number(data.isvip) ||
     Number(data.ispay) ||

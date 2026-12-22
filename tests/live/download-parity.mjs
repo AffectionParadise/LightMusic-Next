@@ -309,13 +309,25 @@ try {
           : {})
       }
     const transfer = async (type) => {
+      // A second download of a completed track gets a new job ID. The
+      // original record survives even after its audited file is removed.
+      const completed = await w.evaluate(
+        async (id) =>
+          (await window.light.initial()).jobs
+            .filter((j) => (j.trackId || j.id) === id && j.state === '已完成')
+            .map((j) => j.id),
+        t.id
+      )
       await send({ type, id: t.id })
       let job
       for (let i = 0; i < 300; i++) {
         await w.waitForTimeout(200)
         job = await w.evaluate(
-          async (id) => (await window.light.initial()).jobs.find((j) => j.id === id),
-          t.id
+          async ({ id, completed }) =>
+            (await window.light.initial()).jobs.find(
+              (j) => (j.trackId || j.id) === id && j.kind === 'music' && !completed.includes(j.id)
+            ),
+          { id: t.id, completed }
         )
         if (job && !['等待中', '下载中'].includes(job.state)) break
       }
@@ -344,7 +356,7 @@ try {
       higherPlaybackQuality: job.higherPlaybackQuality
     }
     if (job.state !== '已完成') {
-      if (['下载中', '等待中'].includes(job.state)) await send({ type: 'cancel', id: t.id })
+      if (['下载中', '等待中'].includes(job.state)) await send({ type: 'cancel', id: job.id })
       return
     }
     assert.ok(job.fileName && basename(job.fileName) === job.fileName)

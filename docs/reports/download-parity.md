@@ -1,5 +1,7 @@
 # 无损偏好下的播放与下载实测
 
+[查看 12 月 22 日下载失败自动换源逐源回归](download-failover.md)
+
 > 此页保留 12 月 18 日的原始结果。喜马拉雅节目 886263989 的取址与下载已在[后续同曲复测](download-center-live.md)中重新验证。
 
 2026-12-18 · Windows · Electron 开发构建 · [可复核数据](data/download-parity.json) · [下载管理](../guides/playback.md#下载管理)

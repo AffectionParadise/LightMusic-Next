@@ -1,6 +1,6 @@
 import {
   allowed,
-  checkAccess,
+  checkAudioAccess,
   checkLength,
   mirrors,
   mediaHost,
@@ -41,9 +41,9 @@ async function sodaMedia(
   allowed(player && player.origin === 'https://vod-luna.douyin.com' && !player.username && !player.password)
   const result = await get(player.href, signal)
   const delivery = obj(field(result, 'Result', 'Data'))
-  checkAccess(result, purpose)
-  checkAccess(delivery, purpose)
+  checkAudioAccess(purpose, result, delivery)
   const choices = mediaRows(delivery.PlayInfoList)
+  let missing = Array.isArray(delivery.PlayInfoList) && delivery.PlayInfoList.length === 0
   for (const level of requested) {
     for (const option of choices) {
       if (
@@ -54,10 +54,16 @@ async function sodaMedia(
         !(Number(option.Duration) > 0)
       )
         continue
-      checkAccess(option, purpose)
+      checkAudioAccess(purpose, option)
       checkLength(song, option.Duration)
       checkLength({ ...song, duration: Number(track.duration) / 1000 }, option.Duration)
-      const urls = [option.MainPlayUrl, option.BackupPlayUrl].flat().filter((v) => {
+      const addresses = [option.MainPlayUrl, option.BackupPlayUrl].flat()
+      if (
+        addresses.every((url) => url == null || url === '') &&
+        (!song.duration || Math.abs(Number(option.Duration) - song.duration) <= 3)
+      )
+        missing = true
+      const urls = addresses.filter((v) => {
         const u = URL.parse(String(v))
         return u && mediaHost('QS', u)
       })
@@ -71,7 +77,7 @@ async function sodaMedia(
       }
     }
   }
-  throw new NotAvailable()
+  throw new NotAvailable(purpose === 'download' && missing ? 'audio-download' : 'unavailable')
 }
 
 export async function media({

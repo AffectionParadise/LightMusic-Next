@@ -1,7 +1,7 @@
 import {
   allowed,
   checkLength,
-  checkAccess,
+  checkAudioAccess,
   checkVideoAccess,
   NotAvailable,
   EmptyMediaLink,
@@ -58,12 +58,13 @@ async function kuwo(
     const info = mediaItem(r.data, id, 'rid') ?? obj(r.data)
     allowed(!info.rid || String(info.rid).replace(/^MUSIC_/, '') === id)
     allowed(r.code == null || [0, 200].includes(Number(r.code)))
-    checkAccess(r, purpose)
-    checkAccess(info, purpose)
+    checkAudioAccess(purpose, r, info)
     allowed(!r.freeTrialInfo && !r.trialInfo && !Number(r.is_pay))
     allowed(!Number(info.is_pay) && !info.freeTrialInfo && !info.trialInfo)
     if (!info.url) continue
-    if (String(info.url).includes('/n2/73/84/3759149332.mp3')) throw new NotAvailable()
+    // Kuwo sometimes returns the service announcement instead of the song.
+    if (String(info.url).includes('/n2/73/84/3759149332.mp3'))
+      throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
     allowed(Number(info.bitrate || 128) >= 32)
     checkLength(song, info.duration)
     const url = validatedUrl(info.url)

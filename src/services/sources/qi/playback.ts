@@ -1,7 +1,8 @@
 import {
   allowed,
   checkLength,
-  checkAccess,
+  checkAudioAccess,
+  checkAudioAddress,
   checkVideoAccess,
   fullAccess,
   videoRendition,
@@ -39,14 +40,16 @@ async function thousandMedia(
   allowed(returned == null || String(returned) === id)
   fullAccess(data, 'play')
   if (song.video) checkVideoAccess(data, purpose)
-  else checkAccess(data, purpose)
+  else checkAudioAccess(purpose, r, data)
   allowed(data.isPaid == null || offFlag(data.isPaid))
   if (purpose === 'download' && !onFlag(data.canDownload))
     allowed(String(returned) === id && Number(data.duration) > 0)
   if (videoCatalogueHint(song)) allowed(offFlag(data.isVip))
   if (!song.video) {
-    allowed(data.path && data.path !== obj(data.trail_audio_info).path)
     checkLength(song, data.duration)
+    const trial = obj(data.trail_audio_info).path
+    if (String(returned) === id && !trial) checkAudioAddress(purpose, data.path)
+    allowed(data.path && data.path !== trial)
     if (purpose === 'play' && String(returned) === id) confirmRecording?.(Number(data.duration), data)
     const url = validatedUrl(data.path)
     // filemd5 belongs to the selected file, not to its album, a URL token

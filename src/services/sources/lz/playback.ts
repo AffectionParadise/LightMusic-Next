@@ -2,6 +2,8 @@ import {
   allowed,
   hasTrialMarker,
   checkAccess,
+  checkAudioAccess,
+  checkAudioAddress,
   NotAvailable,
   validatedUrl,
   type Purpose
@@ -80,7 +82,11 @@ async function lizhiMedia(
   const data = obj(json((await responseBytes(reply)).toString('utf8')))
   if (!video && data.trackId != null) allowed(String(data.trackId) === id)
   if (video && data.episodeId != null) allowed(String(data.episodeId) === String(payload.episodeId))
-  checkAccess(data, purpose)
+  if (video) checkAccess(data, purpose)
+  else {
+    checkAudioAccess(purpose, data)
+    if (String(data.trackId) === id) checkAudioAddress(purpose, data.url)
+  }
   allowed(
     !hasTrialMarker(data.preview) &&
       !hasTrialMarker(data.trial) &&
