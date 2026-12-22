@@ -1073,3 +1073,18 @@ describe('Kugou QR identity', () => {
     expect(await (await kg.challenge!(c)).check()).toBe('expired')
   })
 })
+
+it('checks account item likes without changing them or disclosing the underlying song ID', async () => {
+  const { act, login, like, remote } = fixture()
+  await login()
+  const key = (await act({ op: 'feed', feed: 'likes', page: 1 })).page!.items[0].key
+  const query = { op: 'likeStatus', key }
+  const before = await act(query)
+  expect(before.liked).toBe(true)
+  expect(before).not.toHaveProperty('song')
+  remote.clear()
+  expect((await act(query)).liked).toBe(false)
+  expect(like).not.toHaveBeenCalled()
+  await act({ op: 'disconnect' })
+  expect((await act(query)).error).toBe('changed')
+})

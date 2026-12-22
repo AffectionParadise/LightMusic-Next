@@ -40,7 +40,7 @@ export const accountSchema = z
       page: z.number().int().min(1).max(1700),
       list: z.uuid().optional()
     }),
-    z.strictObject({ ...base, op: z.literal('play'), key: z.uuid() }),
+    z.strictObject({ ...base, op: z.enum(['play', 'likeStatus']), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({
@@ -481,7 +481,7 @@ export class SourceAccounts {
         validate()
         return {}
       }
-      if (q.op === 'like' || q.op === 'play') {
+      if (q.op === 'like' || q.op === 'likeStatus' || q.op === 'play') {
         const item = entry.items.get(q.key)
         if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
         if (q.op === 'play') await this.options.accept([item.song], true)
@@ -491,6 +491,7 @@ export class SourceAccounts {
             throw Error('unsupported')
           const liked = await readLike(id)
           validate()
+          if (q.op === 'likeStatus') return { liked }
           if (liked !== q.value) await writeLike(id, q.value)
         }
         validate()

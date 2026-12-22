@@ -80,6 +80,7 @@ export type AccountRequest =
         | { op: 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
+        | { op: 'likeStatus'; key: string }
         | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
         | { op: 'trackLike'; song: string; value?: boolean }
