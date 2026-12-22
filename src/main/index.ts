@@ -4739,7 +4739,17 @@ else {
           }
           broadcast('state', s)
         },
-        (id, track) => {
+        (id, track, requestSession) => {
+          if (requestSession === 'next-' + s.session && id === s.next) {
+            const view = s.autoMix
+            return (error) => {
+              if (error && view && s.autoMix === view && view.status === 'analyzing' &&
+                  s.session === view.session && s.nextKey === view.key && id === s.next && lib.data[id] === track) {
+                view.status = 'preloadFailed'
+                broadcast('state', s)
+              }
+            }
+          }
           if (id === s.handoff) id = active(s)?.id || ''
           const session = s.session
           const probe = track.video && pendingProbe?.trackId === id ? pendingProbe : undefined

@@ -17,12 +17,14 @@ import type { Local, Prefs, State } from '../../shared/model'
 import { isXmLive } from '../../shared/ximalaya'
 import { runMixTask } from './mixTask'
 import { mixDevices } from './mixDevices'
+import { listener } from '../../services/integrations/sourceAccount'
 import { files, verified } from '../../services/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
 import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
 
 type Input = { path: string; size?: number } | { bytes: Buffer }
 type Pair = { a: MixFeatures; b: MixFeatures }
+type Observation = { session: string; pending: boolean; resolve: (value: Input | undefined) => void }
 export class AutoMix {
   private job?: AbortController
   private token = ''
@@ -95,8 +97,7 @@ export class AutoMix {
     return { pcm: [x, y], weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length) }
   }
   private scans = new Map<string, MixFeatures>()
-  private listeners = new Map<Local, (input: Input) => void>()
-  private pending = new Set<Local>()
+  private listeners = new Map<Local, Observation>()
   constructor(
     private root: string,
     private cache: string,
@@ -121,18 +122,18 @@ export class AutoMix {
     this.sections = undefined
     this.token = ''
     this.listeners.clear()
-    this.pending.clear()
   }
 
   // Observe the same response being played, without another request or a disk
   // cache. Reject fragments, live streams and permission-limited deliveries.
   observe(t: Local, r: Response, session: string | null, s: State): Writer | undefined {
-    const resolve = this.listeners.get(t)
+    const observer = this.listeners.get(t)
     const size = fullLength(r),
       range = r.headers.get('content-range')
     if (
-      !resolve ||
-      this.pending.has(t) ||
+      !observer ||
+      session !== observer.session ||
+      observer.pending ||
       t.noDownload ||
       t.restricted ||
       !size ||
@@ -143,47 +144,47 @@ export class AutoMix {
       ((range || r.status === 206) && range !== 'bytes 0-' + (size - 1) + '/' + size)
     )
       return
-    this.pending.add(t)
-    let buf: Buffer | undefined = Buffer.allocUnsafe(size),
-      offset = 0
-    const cancel = () => {
-      buf = undefined
-    }
-    const signal = this.job!.signal
-    signal.addEventListener('abort', cancel, { once: true })
+    observer.pending = true
+    // A paused decoder can stop pulling long before the end of a song.
+    // Use the same bounded storage for readAhead and analysis. Cancelling
+    // analysis must never invalidate the bytes still feeding playback.
+    const memory = Buffer.alloc(size)
+    let offset = 0
     return {
+      memory,
       write: async (chunk) => {
-        if (!buf) return
-        if (offset + chunk.length > size) return cancel()
-        buf.set(chunk, offset)
+        if (offset + chunk.length <= size) memory.set(chunk, offset)
         offset += chunk.length
       },
       finish: async (ok) => {
-        signal.removeEventListener('abort', cancel)
-        if (signal.aborted) return
-        this.pending.delete(t)
-        if (ok && buf && offset === size && resolve === this.listeners.get(t)) resolve({ bytes: buf })
-        cancel()
+        if (observer !== this.listeners.get(t)) return
+        observer.pending = false
+        if (ok && offset === size) observer.resolve({ bytes: memory })
       }
     }
   }
 
-  private async input(t: Local, key: string, signal: AbortSignal): Promise<Input | undefined> {
+  private async input(t: Local, key: string, session: string, signal: AbortSignal): Promise<Input | undefined> {
     if (t.path) return { path: t.path }
     if (!t.source || t.restricted || t.noDownload || t.format === 'M3U8') return
+    let entry: Observation
+    const cancel = () => entry.resolve(undefined)
     const observer = new Promise<Input | undefined>((resolve) => {
-      this.listeners.set(t, resolve)
-      signal.addEventListener('abort', () => resolve(undefined), { once: true })
+      entry = { session, resolve, pending: false }
+      this.listeners.set(t, entry)
+      signal.addEventListener('abort', cancel, { once: true })
     })
     try {
       return await (key ? Promise.race([this.audioCache.mixInput(key, signal), observer]) : observer)
     } finally {
-      if (!signal.aborted) this.listeners.delete(t)
+      signal.removeEventListener('abort', cancel)
+      if (this.listeners.get(t) === entry!) this.listeners.delete(t)
     }
   }
   private async analyze(
     t: Local,
     key: string,
+    session: string,
     duration: number,
     p: Prefs,
     signal: AbortSignal,
@@ -191,7 +192,7 @@ export class AutoMix {
     neural: boolean,
     progress: (value: MixFeatures) => void
   ) {
-    const input = await this.input(t, key, signal)
+    const input = await this.input(t, key, session, signal)
     if (!input || signal.aborted) return
     const device = this.device
     const dir = this.modelDir()
@@ -266,7 +267,8 @@ export class AutoMix {
       !a ||
       !b ||
       !key ||
-      !s.playing ||
+      // Pausing may keep the in-flight online pair, never start a new one.
+      (!s.playing && (!this.job || (!a.source && !b.source))) ||
       s.stopping ||
       s.deferred ||
       s.error
@@ -281,6 +283,8 @@ export class AutoMix {
       b.video ||
       a.missing ||
       b.missing ||
+      (!a.path && (a.noDownload || a.restricted)) ||
+      (!b.path && (b.noDownload || b.restricted)) ||
       a.id === b.id ||
       s.mePlayback ||
       s.lxPlayback?.used ||
@@ -293,15 +297,16 @@ export class AutoMix {
       isXmLive(b) ||
       a.format === 'M3U8' ||
       b.format === 'M3U8' ||
-      !(duration >= 12 && duration <= 900) ||
+      !((duration === 0 && a.source && !a.path) || (duration >= 12 && duration <= 900)) ||
       !(b.duration === 0 || (b.duration >= 12 && b.duration <= 900))
     ) {
       if (this.job) this.stop()
       s.autoMix = { session, key, status: 'unsupported' }
       return
     }
-    const ak = this.audioCache.key(a, currentPrefs, true),
-      bk = this.audioCache.key(b, p, true)
+    // Authenticated playback bypasses the guest replay cache in media.ts.
+    const ak = listener(a.source) ? '' : this.audioCache.key(a, currentPrefs, true),
+      bk = listener(b.source) ? '' : this.audioCache.key(b, p, true)
     const token = JSON.stringify([
       session,
       key,
@@ -310,7 +315,9 @@ export class AutoMix {
       s.handoff,
       ak,
       bk,
-      Math.round(duration),
+      // A remote duration can arrive with the first audio frames. Restarting
+      // here would lose the only response that contains the beginning.
+      a.path ? Math.round(duration) : undefined,
       p.crossfadeSeconds,
       p.mixStems && p.mixNeural && s.mixFiles?.[4],
       p.onlineLyrics,
@@ -328,11 +335,20 @@ export class AutoMix {
     )
       return
     if (token === this.token) {
-      if (this.pair && (this.lines !== s.lines || this.sections !== s.songSections)) this.decide(s, a, b)
+      if (this.pair && !a.path && duration && Math.abs(this.pair.a.duration - duration) > 2) {
+        this.stop()
+        s.autoMix = { session, key, status: 'unavailable' }
+      } else if (this.pair && (this.lines !== s.lines || this.sections !== s.songSections)) {
+        this.decide(s, a, b)
+      }
       return
     }
     if (s.autoMix?.plan && s.transitionFrom === s.autoMix.session) this.previous = s.autoMix.plan.kind
     this.stop()
+    if (!s.playing) {
+      s.autoMix = undefined
+      return
+    }
     this.token = token
     const job = (this.job = new AbortController())
     const view: MixView = (s.autoMix = { session, key, status: 'analyzing' })
@@ -346,7 +362,7 @@ export class AutoMix {
           // aborts the job immediately, and results cannot move a frozen plan.
           Math.max(
             p.mixVocalModel && !p.mixSuspend ? 90000 : 15000,
-            Math.ceil((duration - (Number.isFinite(s.time) ? s.time : 0)) * 1000)
+            Math.ceil(((duration || 900) - (Number.isFinite(s.time) ? s.time : 0)) * 1000)
           )
         )
       )
@@ -375,6 +391,7 @@ export class AutoMix {
     const accept = (side: keyof Pair, value?: MixFeatures) => {
       if (this.job !== job || s.autoMix !== view || !value || signal.aborted) return
       if (view.plan && s.time >= view.plan.exit - 0.5) return
+      if (side === 'a' && !a.path && s.duration && Math.abs(value.duration - s.duration) > 2) return
       const t = side === 'a' ? a : b
       if (!t.path && t.source && !s.handoff) {
         if (this.streamed.size >= 4) this.streamed.delete(this.streamed.keys().next().value!)
@@ -404,7 +421,8 @@ export class AutoMix {
         accept(side, prior.scan)
         return
       }
-      const result = await this.analyze(t, cacheKey, length, p, signal, side, neural, (x) =>
+      const request = side === 'a' ? String(session) : 'next-' + session
+      const result = await this.analyze(t, cacheKey, request, length, p, signal, side, neural, (x) =>
         accept(side, x)
       )
       if (!available[side]) accept(side, result)
@@ -424,7 +442,7 @@ export class AutoMix {
         .catch(() => {})
     }
     void Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)]).then(() => {
-      if (this.job !== job || s.autoMix !== view || this.pair) return
+      if (this.job !== job || s.autoMix !== view || this.pair || view.status === 'preloadFailed') return
       view.status = 'unavailable'
       this.publish()
     })

@@ -47,7 +47,7 @@ export type MixView = {
   providers?: string[]
   session: number
   key: string
-  status: 'analyzing' | 'unavailable' | 'ready' | 'unsupported' | 'late'
+  status: 'analyzing' | 'preloadFailed' | 'unavailable' | 'ready' | 'unsupported' | 'late'
   plan?: MixDecision
   bpm?: number[]
   models?: string[]

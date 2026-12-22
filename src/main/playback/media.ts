@@ -117,7 +117,7 @@ export function setupProtocol(
     session?: string | null,
     delivery?: import('../../shared/bili').BiliDelivery
   ) => void,
-  watch?: (id: string, track: Local) => (e?: unknown, timeout?: boolean) => void,
+  watch?: (id: string, track: Local, session?: string | null) => (e?: unknown, timeout?: boolean) => void,
   audioCache?: AudioCache,
   profile?: string,
   observeMix?: (t: Local, response: Response, session: string | null) => import('./mediaBuffer').Writer | undefined
@@ -303,7 +303,7 @@ export function setupProtocol(
             quality(id, t, cached.label, cached.via, undefined, u.searchParams.get('session'))
             return cached.response
           }
-          const report = watch?.(id, t)
+          const report = watch?.(id, t, u.searchParams.get('session'))
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
           // Stop timing after the first response. A healthy stream can last hours.

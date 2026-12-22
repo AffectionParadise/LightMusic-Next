@@ -1,11 +1,12 @@
 import { verifyRouting } from './audio-route.mjs'
 import { _electron as electron } from 'playwright'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempDisposableSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
-const dir = mkdtempSync(join(tmpdir(), 'lightmusic-audio-'))
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-audio-'))
+const dir = profile.path
 const ids = ['a', 'b', 'c', 'd'].map((c) => c.repeat(64))
 const weak = process.argv.includes('--weak')
 const fixtures = {}
@@ -189,12 +190,19 @@ const tracks = ids.map((id, i) =>
       ? tone(id, 440 * (i + 1))
       : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
 )
-const remoteMix=smart && process.argv.includes('--network-fixture')
-if(remoteMix){
-  fixtures.wav=readFileSync(tracks[1].path).toString('base64')
-  if(process.argv.includes('--unknown-duration'))tracks[1].duration=0
-  ids[1]='KW-721'
-  tracks[1]={...tracks[1],path:undefined,id:ids[1],source:'KW',format:'KW',remote:{id:'721'}}
+const onlinePair = smart && process.argv.includes('--online-pair')
+const interrupted = onlinePair && process.argv.includes('--pause-preload')
+const remoteMix = onlinePair || (smart && process.argv.includes('--network-fixture'))
+if (remoteMix) {
+  fixtures.wav = {}
+  for (const i of onlinePair ? [0, 1, 2] : [1]) {
+    const rid = String(720 + i)
+    fixtures.wav[rid] = readFileSync(tracks[i].path).toString('base64')
+    if (i === 0 && process.argv.includes('--unknown-current')) tracks[i].duration = 0
+    if (i === 1 && process.argv.includes('--unknown-duration')) tracks[i].duration = 0
+    ids[i] = 'KW-' + rid
+    tracks[i] = { ...tracks[i], path: undefined, id: ids[i], source: 'KW', format: 'KW', remote: { id: rid } }
+  }
 }
 const queue = ids.map((id, i) => ({ id, key: 'song-' + i }))
 writeFileSync(
@@ -213,6 +221,7 @@ writeFileSync(
       volume: 0.35,
       autoResume: false,
       bufferSeconds: weak ? 8 : 1,
+      memoryReplay: !process.argv.includes('--no-replay'),
       skipFailed: false,
       transcodeFallback: true,
       preload: true,
@@ -234,17 +243,27 @@ try {
   app.process().stderr.on('data', (c) => {
     if (/WASAPI/.test(String(c))) console.log(String(c).slice(0, 240))
   })
+  const failNext = onlinePair && process.argv.includes('--fail-preload')
   if (remoteMix)
-    await app.evaluate((_, encoded) => {
-      const wav = Buffer.from(encoded, 'base64')
+    await app.evaluate((_, { encoded, interrupted, failNext }) => {
+      const audio = Object.fromEntries(
+        Object.entries(encoded).map(([id, wav]) => [id, Buffer.from(wav, 'base64')])
+      )
+      globalThis.mixReads = []
       globalThis.fetch = async (input, options) => {
         const u = new URL(input.url || input)
-        if (u.host === 'mobi.kuwo.cn')
+        if (u.host === 'mobi.kuwo.cn') {
+          const rid = u.searchParams.get('rid')
+          if (failNext && rid === '721') return Response.json({ code: 407, msg: 'Region unavailable' })
           return Response.json({
             code: 200,
-            data: { rid: 721, duration: 24, url: 'https://cdn.kuwo.cn/test.wav' }
+            data: { rid, duration: 24, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
           })
-        if (u.host !== 'cdn.kuwo.cn') return new Response(null, { status: 404 })
+        }
+        const rid = u.pathname.slice(1, -4)
+        const wav = audio[rid]
+        if (u.host !== 'cdn.kuwo.cn' || !wav) return new Response(null, { status: 404 })
+        globalThis.mixReads.push(rid)
         const match = new Headers(options?.headers).get('range')?.match(/^bytes=(\d+)-(\d*)$/)
         const from = Number(match?.[1] || 0),
           to = Math.min(wav.length - 1, Number(match?.[2] || wav.length - 1))
@@ -254,9 +273,21 @@ try {
           'accept-ranges': 'bytes'
         })
         if (match) headers.set('content-range', 'bytes ' + from + '-' + to + '/' + wav.length)
-        return new Response(wav.subarray(from, to + 1), { status: match ? 206 : 200, headers })
+        const body = wav.subarray(from, to + 1)
+        const init = { status: match ? 206 : 200, headers }
+        if (!interrupted) return new Response(body, init)
+        // Keep both responses in flight across pause and resume.
+        let offset = 0
+        return new Response(new ReadableStream({
+          async pull(controller) {
+            if (offset >= body.length) return controller.close()
+            await new Promise((done) => setTimeout(done, 18))
+            controller.enqueue(body.subarray(offset, offset + 65536))
+            offset += 65536
+          }
+        }), init)
       }
-    }, fixtures.wav)
+    }, { encoded: fixtures.wav, interrupted, failNext })
   if (weak)
     await app.evaluate((_, parts) => {
       globalThis.failures = 0
@@ -316,6 +347,7 @@ try {
       'time out ' +
         JSON.stringify([
           s.outputInfo,
+          s.autoMix?.status,
           s.current,
           s.session,
           s.time,
@@ -454,7 +486,17 @@ try {
     await send({ type: 'stop' })
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
-  if (smart) {
+  if (failNext) {
+    await send({ type: 'settings', patch: { transition: 'automix', autoUpgrade: false } })
+    await send({ type: 'play', ids, index: 0 })
+    const failed = await wait((s) => s.autoMix?.status === 'preloadFailed' && s.time > 0.4)
+    assert.equal(failed.current, failed.queue[0].key)
+    assert.equal(failed.playing, true)
+    assert.equal(failed.autoMix.plan, undefined)
+    assert.deepEqual(await app.evaluate(() => globalThis.mixReads), ['720'])
+    await send({ type: 'stop' })
+    console.log('PASS online preload failure leaves the playing deck intact')
+  } else if (smart) {
     const beams = process.argv.includes('--beams')
     await w.evaluate(() => {
       const Original = window.AudioWorkletNode
@@ -497,7 +539,19 @@ try {
       }
     })
     await send({ type: 'play', ids, index: 0 })
+    if (interrupted) {
+      await wait((s) => s.time > 0.1 && s.autoMix?.status === 'analyzing')
+      await send({ type: 'toggle' })
+      await wait((s) => !s.playing)
+      await w.waitForTimeout(250)
+      await send({ type: 'toggle' })
+    }
     const first = await wait((s) => s.time > 0.3 && s.autoMix && s.autoMix.status !== 'analyzing')
+    assert.equal(first.current, first.queue[0].key)
+    if (onlinePair) {
+      assert.deepEqual(await app.evaluate(() => globalThis.mixReads), ['720', '721'])
+      if (!first.prefs.memoryReplay) assert.equal(JSON.parse(await send({ type: 'streamMetrics' })).replayBytes, 0)
+    }
     console.log(output, first.autoMix.status, first.autoMix.plan?.kind, first.autoMix.trace)
     assert.ok(first.autoMix.trace?.top.length)
     const plan = first.autoMix.plan
@@ -725,4 +779,5 @@ try {
 } finally {
   await app.close()
   releaseOutput()
+  profile.remove()
 }

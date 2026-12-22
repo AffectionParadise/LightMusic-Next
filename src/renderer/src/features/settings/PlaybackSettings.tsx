@@ -160,11 +160,13 @@ function AutoMixPanel({
       ? cn('正在等待完整音频并分析首尾…', 'Waiting for complete audio and analyzing both tracks…')
       : plan
         ? strategy[plan.kind]
-        : view.status === 'late'
-          ? cn('已过混入点，按剩余时长衔接', 'Entry passed, using remaining time')
-          : view.status === 'unsupported'
-            ? cn('当前曲目或播放模式不支持分析', 'Analysis unavailable for this track or mode')
-            : cn('音频不足，尝试普通交叉淡化', 'Insufficient audio for analysis, trying crossfade')
+        : view.status === 'preloadFailed'
+          ? cn('下一曲预读失败，本次无法混音', 'Could not preload the next track for this mix')
+          : view.status === 'late'
+            ? cn('已过混入点，按剩余时长衔接', 'Entry passed, using remaining time')
+            : view.status === 'unsupported'
+              ? cn('当前曲目或播放模式不支持分析', 'Analysis unavailable for this track or mode')
+              : cn('音频不足，尝试普通交叉淡化', 'Insufficient audio for analysis, trying crossfade')
   const [folderError, setFolderError] = useState(false)
   const choose = async (action: 'choose' | 'default' | 'copy') => {
     const result = await window.light.send({ type: 'mixModels', action })

@@ -59,8 +59,9 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 
 | 条件 | 处理方式 |
 | --- | --- |
-| 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音。下一曲缺少时长时可在完整文件解码后测量，忽略时长明显不匹配的样本 |
-| 在线普通文件 | 复用本次播放或预读的完整响应。未写入缓存时只接收长度已知、完整且不超过 32 MiB 的响应。不会为了分析额外请求整首歌 |
+| 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音。在线歌曲缺少时长时可在完整文件解码后测量，忽略时长明显不匹配的样本 |
+| 在线普通文件 | 复用本次播放或预读的完整响应。未写入缓存时只接收长度已知、完整且不超过 32 MiB 的响应。不会为了分析额外请求整首歌。暂停后继续播放同一组曲目时可沿用已开始的分析 |
+| 下一曲预读失败 | 设置中的智能混音卡片会提示本次无法混音，当前曲目继续播放。可单独播放下一曲检查音源是否允许收听 |
 | 未取得完整音频、分段流、非常速播放或分析晚到 | 按两路解码及缓冲情况尝试常规交叉淡化。缓冲不足时可缩短或在自然结束后切歌 |
 | 视频、直播、练习循环、定点停止或缺少下一曲 | 遵循原播放规则，跳过智能重叠 |
 | 旧版 Java 偏好导出 | Java 没有对应模式，导出为交叉淡化。当前应用内的选项保留 |
@@ -81,7 +82,8 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | `npm test -- tests/unit/autoMix.test.ts` | 速度、调性、保护规则、模型频谱与偏好 |
 | `node tests/e2e/output-transitions.mjs browser mix --stems` | 检查双路分轨、提前排程与峰值保护。追加 `--pcm-mix` 可强制两路转码，首参数也可选 `shared` 或 `exclusive` |
 | `node tests/e2e/output-transitions.mjs browser mix` | 双频 PCM、进度、拖动、专辑无缝、变速回退 |
-| `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 关闭磁盘缓存后的在线响应复用 |
+| `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 本地曲目接在线曲目，关闭磁盘缓存 |
+| `node tests/e2e/output-transitions.mjs browser mix --online-pair` | 连续在线曲目，检查两路 PCM 重叠。附加 `--no-replay --unknown-current --unknown-duration --pause-preload` 验证无缓存、无标称时长、暂停与恢复。单独附加 `--fail-preload` 验证预读失败时当前曲目继续播放 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
 | `node tests/e2e/automix-neural.mjs` | 检查分轨选项、窄窗、中英文及无效文件。指定 `LIGHTMUSIC_TEST_MIX_DIR` 后还检查权重导入、取消与模拟移除 |
