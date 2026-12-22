@@ -154,7 +154,11 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const status = {
     guest: cn('未登录', 'Signed out'),
     active: a.name || cn('已登录', 'Signed in'),
-    pending: cn('等待平台确认', 'Awaiting confirmation'),
+    pending: qr
+      ? scanned
+        ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
+        : cn('等待扫码', 'Waiting for scan')
+      : cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 暂无可验证的登录方式', 'Public content only · sign-in unavailable'),
     expired: cn('登录已过期', 'Expired')
   }
@@ -204,13 +208,13 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     }
   }
   return (
-    <div className="source-account" data-account={source}>
+    <div className="source-account" data-account={source} data-phase={a.phase}>
       <div className="account-line" ref={heading}>
         <span className="login-source">
           <SourceBadge source={source} en={en} />
           <strong>{sourceName(source)}</strong>
         </span>
-        <div className="login-status">
+        <div className="login-status" aria-live="polite" aria-atomic="true">
           {active && <UserAvatar className="account-avatar" src={a.avatar} name={status.active} en={en} />}
           <span className="account-name">
             {active ? <span data-tip={a.name}>{status.active}</span> : <small>{status[a.phase]}</small>}
@@ -248,7 +252,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           button(cn('登录', 'Sign in'), () => void run({ ...base, op: 'login' }), true)}
       </div>
       {qr && pending && <AccountQr qr={qr} en={en} />}
-      {feedback && <small role="status">{feedback}</small>}
+      {feedback && !scanned && <small role="status">{feedback}</small>}
     </div>
   )
 }

@@ -144,3 +144,90 @@
     justify-self: start;
   }
 }
+
+.source-account[data-phase='active'] .login-status .account-name > small::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: color-mix(in srgb, #28d39c 70%, var(--accent));
+}
+.source-login-dialog .source-accounts {
+  gap: 7px;
+}
+.source-login-dialog .source-account {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  transition:
+    background-color 180ms,
+    border-color 180ms;
+}
+.source-login-dialog .source-account[data-phase='active'] {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.source-login-dialog .source-account[data-phase='pending'] {
+  border-color: color-mix(in srgb, var(--accent) 64%, transparent);
+  background: var(--selected);
+}
+.source-login-dialog .source-account[data-phase='public'] {
+  border: none;
+  background: none;
+  padding-block: 6px;
+}
+.source-login-dialog .source-accounts h3 {
+  margin: 8px 0 1px 14px;
+}
+.source-login-dialog .source-account .login-source {
+  gap: 9px;
+}
+.source-login-dialog .source-account .pill {
+  min-height: 34px;
+  height: auto;
+  padding-block: 6px;
+}
+.source-login-dialog .source-account .account-name > span {
+  font-weight: 600;
+}
+.source-login-dialog .login-status .account-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+}
+.source-login-dialog .source-login-note {
+  line-height: 1.6;
+}
+.source-accounts .account-qr {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.source-accounts .account-qr img {
+  border-radius: 12px;
+}
+.source-account:has(.account-qr) .account-qr {
+  animation: account-arrive 180ms ease-out;
+}
+@container (width<510px) {
+  .source-login-dialog .source-account {
+    padding: 10px;
+  }
+  .source-login-dialog .source-account .pill {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .source-login-dialog .source-account .login-source {
+    gap: 6px;
+  }
+  .source-login-dialog .login-source .track-mark img {
+    width: 24px;
+    height: 24px;
+  }
+  .source-login-dialog .source-account .login-source strong {
+    font-size: 14px;
+  }
+}

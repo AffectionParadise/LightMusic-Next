@@ -51,6 +51,7 @@ import { playlistInput } from '../../../../shared/playlist'
 import { active, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { AccountNavigation, AccountSidebar, useAccountNavigation } from '../accounts/AccountNavigation'
+import { useNarrowAccount } from '../accounts/accountViewport'
 import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
@@ -177,6 +178,8 @@ export function Library({
     context(null)
   })
   const account = personal.current
+  const narrowAccount = useNarrowAccount()
+  const sidebarLabels = s.prefs.showTabText && !(account && narrowAccount)
   const covered = !!creditPage || !!account
   const [initialFavorite] = useState(() => start.page === 'liked' || s.navigation
     ? start.page === 'liked' ? start.favorite : choice('tab', 'favorites.tab', favoritePages, s.navigation!.favorite)
@@ -1220,33 +1223,33 @@ export function Library({
   return (
     <AccountNavigation.Provider value={personal.navigation}>
     <div className="library" data-import-list={!account && songList ? page : undefined}>
-      <aside ref={sidebar} className={'sliding' + (p.showTabText ? '' : ' icons-only')}>
+      <aside ref={sidebar} className={'sliding' + (sidebarLabels ? '' : ' icons-only')}>
         <SlidingMark />
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
         {nav.map(([id, name, icon]) => (
           <div key={id}>
-            {id === 'search' && <AccountSidebar en={en} labels={p.showTabText} login={() => open('sourceLogin')} />}
+            {id === 'search' && <AccountSidebar en={en} labels={sidebarLabels} login={() => open('sourceLogin')} />}
             {id === 'search' && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
             <button
               aria-current={!account && id === selectedPage ? 'page' : undefined}
               aria-label={name}
-              data-tip={!p.showTabText ? name : undefined}
+              data-tip={!sidebarLabels ? name : undefined}
               className={'nav ' + (!account && id === selectedPage ? 'selected' : '')}
               {...sidebarMenu.bind(id)}
               onClick={() => navigate(id)}
             >
               {navigationMenu(id, name)}
               {icon}
-              {p.showTabText && name}
-              {id==='downloads'&&<DownloadStatus jobs={s.jobs} en={en} small={!p.showTabText}/>}
-              {p.showTabText && id === 'liked' && liked.size + s.favorites.length > 0 && (
+              {sidebarLabels && name}
+              {id==='downloads'&&<DownloadStatus jobs={s.jobs} en={en} small={!sidebarLabels}/>}
+              {sidebarLabels && id === 'liked' && liked.size + s.favorites.length > 0 && (
                 <small>{liked.size + s.favorites.length}</small>
               )}
             </button>
           </div>
         ))}
         <div className="caption row">
-          {p.showTabText && cn('我的歌单', 'PLAYLISTS')}
+          {sidebarLabels && cn('我的歌单', 'PLAYLISTS')}
           <div className="grow" />
           <Btn title={cn('新建歌单', 'New playlist')} click={() => open('create')}>
             <Icon name="newPlaylist" />
@@ -1267,7 +1270,7 @@ export function Library({
               onClick={() => change(l.id)}
             >
               {navigationMenu(l.id, l.title, true)}
-              {p.showTabText ? (
+              {sidebarLabels ? (
                 <>
                   <Icon name="playlistFolder" />
                   <span>{l.title}</span>
@@ -1279,7 +1282,7 @@ export function Library({
             </button>
           )
         })}
-        {p.showMotto&&p.showTabText&&<SidebarMotto en={en}/>}
+        {p.showMotto&&sidebarLabels&&<SidebarMotto en={en}/>}
       </aside>
       {creditPage && (
         <section ref={content} className="content discover-page player-credit-page" data-kind={creditPage.kind} data-term={creditPage.term}>

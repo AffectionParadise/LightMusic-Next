@@ -172,7 +172,7 @@ try {
   await dialog.waitFor({ state: 'detached' })
   await nav('NC').click()
   const heading = w.locator('.account-heading')
-  const tabs = w.locator('.account-content > .page-tabs')
+  const tabs = w.locator('.account-content .account-tabs')
   await heading.locator('.account-avatar img[data-ready]').waitFor()
   assert.equal(await heading.locator('h1').innerText(), '听风')
   assert.match(await heading.locator('small').innerText(), /^网易云.*本次登录.*已验证/)
@@ -217,7 +217,13 @@ try {
   await checkDialog()
   await escape()
   await settings({ showTabText: true })
-  await w.locator('aside:not(.icons-only) .account-login-trigger').waitFor()
+  await w.locator('aside.icons-only .account-login-trigger').waitFor()
+  assert.ok(
+    await w.locator('.account-results').evaluate((el) => {
+      const bar = document.querySelector('.playback-bar')
+      return bar.getBoundingClientRect().top - el.getBoundingClientRect().top >= 72
+    })
+  )
   const more = tabs.getByRole('button', { name: 'More categories' })
   await more.waitFor()
   assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
@@ -231,6 +237,7 @@ try {
   await escape()
   assert.equal(await nav('NC').count(), 0)
   assert.equal(await heading.count(), 0)
+  await w.locator('aside:not(.icons-only) .account-login-trigger').waitFor()
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await app.evaluate(() => {
     globalThis.noSources = true

@@ -16,12 +16,21 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
-import { Sparkles, Heart, History, UserRound } from 'lucide-react'
+import {
+  PersonalBanner,
+  AccountCover,
+  AccountLoading,
+  AccountMessage,
+  SessionPanel,
+  SyncPanel
+} from './AccountPanels'
+import { useShortAccount } from './accountViewport'
+import { SourceBadge } from '../tracks/TrackBadges'
+import { Sparkles, Heart, History, UserRound, Cloud, CloudCheck, RefreshCw, Info } from 'lucide-react'
 import { ResultBack } from '../catalogue/LookupSummary'
 import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { accountError, requestAccount, currentSession } from './session'
 import { feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
 
 type Page = { feed: PersonalFeed; page: number; list?: string }
 type Snapshot = {
@@ -48,12 +57,16 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   const [data, set] = useState<Loaded>(),
     [route, move] = useState<Page>(),
     [plan, preview] = useState<SyncPreview>()
+  const short = useShortAccount()
   const section = initial.section
   const [parent, remember] = useState<Snapshot>()
   const [picked, select] = useState<string>()
+  const [cloud, markCloud] = useState(new Map<string, boolean>())
+  const [checking, checkRow] = useState<string>()
   const [writing, lock] = useState(false)
   const [paused, pause] = useState(false)
   const [restricted, restrict] = useState(false)
+  const [blocked, block] = useState(false)
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
   const [recheck, requireCheck] = useState(false)
@@ -125,6 +138,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       () => {
         if (!running.current) {
           preview(undefined)
+          anchor.current = { top: previewTop.current }
           show(cn('预览已过期，请重新预览', 'Preview expired. Preview again.'))
         }
       },
@@ -137,18 +151,21 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     if (running.current && (writing || q.op !== 'feed' || append)) return
     running.current = true
     lock(q.op !== 'feed')
-    if (q.op === 'preview') previewTop.current = view.current?.scrollTop ?? 0
+    if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
     const id = ++request.current
     const focused = document.activeElement
     if (focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
       returnTo.current = focused
     wait(true)
+    block(false)
     show('')
     if (q.op === 'feed' && !append) {
       pause(false)
       requireCheck(false)
       select(undefined)
       set(undefined)
+      markCloud(new Map())
+      checkRow(undefined)
       move(q)
       preview(undefined)
       if (q.feed !== 'playlist') {
@@ -184,10 +201,18 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
         return
       }
       if (result.error) {
+        if (q.op === 'preview' && plan) {
+          anchor.current = { top: previewTop.current }
+          preview(undefined)
+        }
         if (append) pause(true)
-        if (result.error === 'listRestricted') restrict(true)
+        if (result.error === 'listRestricted') {
+          restrict(true)
+          block(true)
+        }
         if (result.error === 'uncertain' || result.error === 'unchanged') requireCheck(true)
         if (q.op === 'sync') {
+          anchor.current = { top: previewTop.current }
           preview(undefined)
           show(
             [
@@ -253,9 +278,10 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
         show(cn('会话已续期，已核对本人身份', 'Session renewed and identity verified'))
       }
       if (q.op === 'sync') {
+        markCloud(new Map())
         preview(undefined)
         show(cn('已确认同步 ', 'Confirmed changes · ') + result.completed)
-        if (q.direction === 'push' && route?.feed === 'likes') {
+        if (route?.feed === 'likes' && (q.direction === 'push' || !data)) {
           const updated = await requestAccount(
             { ...base, op: 'feed', feed: 'likes', page: 1 },
             () => request.current === id
@@ -269,7 +295,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
             requireCheck(true)
             show(cn('已确认同步，喜欢列表需刷新', 'Sync verified. Refresh likes.'))
           }
-        }
+        } else anchor.current = { top: previewTop.current }
       }
       if (q.op === 'member') {
         choose(undefined)
@@ -295,13 +321,19 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       }
       if (q.op === 'like') {
         show(cn('已更新云端喜欢', 'Cloud likes updated'))
-        if (!q.value) set((old) => old && { ...old, items: old.items.filter((i) => i.key !== q.key) })
+        const changed = data?.items.find((item) => item.key === q.key)
+        if (changed) markCloud((old) => new Map(old).set(changed.identity ?? changed.key, q.value))
+        if (!q.value && route?.feed === 'likes')
+          set((old) => old && { ...old, items: old.items.filter((i) => i.key !== q.key) })
       }
     } catch {
       if (request.current === id) {
         if (append) pause(true)
         const write = ['member', 'subscribe', 'like', 'dislike', 'sync', 'logout'].includes(q.op)
-        if (q.op === 'sync') preview(undefined)
+        if (q.op === 'sync' || q.op === 'preview') {
+          if (plan) anchor.current = { top: previewTop.current }
+          preview(undefined)
+        }
         requireCheck(write)
         show(accountError(write ? 'uncertain' : 'network', en))
       }
@@ -368,11 +400,59 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
       {text}
     </button>
   )
+  // Read on demand. Never infer cloud membership from a local heart or fetch it for every visible row.
+  async function cloudAction(item: PersonalItem) {
+    if (running.current || !currentSession(a)) return
+    const generation = request.current
+    let liked = route?.feed === 'likes'
+    if (!liked) {
+      running.current = true
+      checkRow(item.key)
+      wait(true)
+      try {
+        const result = await requestAccount(
+          { ...base, op: 'likeStatus', key: item.key },
+          () => generation === request.current && currentSession(a)
+        )
+        if (generation !== request.current || !currentSession(a)) return
+        if (result.error || typeof result.liked !== 'boolean') {
+          if (result.error === 'listRestricted') restrict(true)
+          show(accountError(result.error ?? 'unavailable', en))
+          return
+        }
+        liked = result.liked
+        markCloud((old) => new Map(old).set(item.identity ?? item.key, liked))
+      } catch {
+        if (generation === request.current) show(accountError('network', en))
+        return
+      } finally {
+        if (generation === request.current) {
+          checkRow(undefined)
+          running.current = false
+          wait(false)
+        }
+      }
+    }
+    await confirm(
+      { ...base, op: 'like', key: item.key, value: !liked },
+      liked ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like'),
+      nickname +
+        ' · ' +
+        item.title +
+        (source === 'QQ'
+          ? cn(
+              '。请在官网操作后关闭窗口，轻音将回读确认。',
+              ' · Make the change on QQ Music, then close its window to verify.'
+            )
+          : '')
+    )
+  }
   function openSection(id: Section, feed = choices(id)[0]) {
     if (feed) return load(feed)
     ++request.current
     running.current = false
     wait(false)
+    view.current?.scrollTo(0, 0)
     pause(false)
     setDetail(undefined)
     requireCheck(false)
@@ -449,16 +529,49 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     sourceName(source),
     cn('本次登录', 'This session'),
     a.checked && cn('已验证 ', 'Verified ') + new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
-  ].filter(Boolean).join(' · ')
-  return (
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const headingText = plan
+    ? cn('预览收藏同步', 'Preview sync')
+    : route
+      ? feedName(route.feed)
+      : cn('我的账号', 'My account')
+  const hero = section === 0 && route && !detail && !plan && !adding
+  const showStatus =
+    message ||
+    (fallbackNotice
+      ? cn('此音源没有对应栏目，已显示可用内容。', 'Category unavailable. Showing a supported category.')
+      : '')
+  const fail = !!message && !data && !!route && !plan
+  const controls = (
     <>
       <div className="account-heading" ref={heading}>
         <ResultBack back={previous} en={en} />
-        <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
+        <div className="account-portrait">
+          <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
+          <SourceBadge source={source} en={en} />
+        </div>
         <div className="account-identity">
           <h1 data-tip={nickname}>{nickname}</h1>
-          <small data-tip={identity}>{identity}</small>
+          <small data-tip={identity}>
+            <i aria-hidden />
+            {sourceName(source)} · {cn('本次登录', 'This session')}
+            <span>
+              {a.checked
+                ? ' · ' +
+                  cn('已验证 ', 'Verified ') +
+                  new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
+                : ''}
+            </span>
+          </small>
         </div>
+        {showStatus && !fail && !short && (
+          <div className="account-message" role="status" data-tip={showStatus}>
+            <Info size={16} aria-hidden />
+            <small>{showStatus}</small>
+          </div>
+        )}
       </div>
       {sections.length > 1 && (
         <PageTabs
@@ -469,7 +582,9 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           current={String(section)}
           items={sections.map((id) => ({
             id: String(id),
-            label: (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[id],
+            label: (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[
+              id
+            ],
             icon: [Sparkles, Heart, History, UserRound][id]
           }))}
           onChange={(id) => {
@@ -497,163 +612,137 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
           }}
         />
       )}
-      <div className="account-tools">
-        <b>
-          {plan
-            ? cn('预览收藏同步', 'Preview sync')
-            : route
-              ? feedName(route.feed)
-              : cn('我的账号', 'My account')}
-        </b>
-        {!plan && data && (
-          <small className="account-total">
-            {cn('已加载 ', 'Loaded ')}
-            {data.items.length}
-          </small>
-        )}
-        {busy && <BusyIcon />}
-        {plan
-          ? button(cn('取消预览', 'Cancel preview'), previous)
-          : route &&
-            button(
-              cn('刷新', 'Refresh'),
-              () => void run({ ...base, op: 'feed', feed: route.feed, page: 1, list: route.list }, !!adding)
-            )}
-        {section === 1 &&
-          a.sync &&
-          !adding &&
-          button(
-            plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync'),
-            () => void run({ ...base, op: 'preview' })
-          )}
-        {section === 3 && (
-          <>
-            {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }))}
+    </>
+  )
+  const retry = () =>
+    route && void run({ ...base, op: 'feed', feed: route.feed, page: 1, list: route.list }, !!adding)
+  return (
+    <>
+      {!short && controls}
+      <div className="scroll account-results" ref={view} aria-busy={busy}>
+        {short && controls}
+        {section === 3 && !plan && (
+          <SessionPanel en={en} account={a}>
+            {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
             {(a.canRenew || a.sessionControls) &&
               button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
             {a.sessionControls && (
-              <>
-                {button(
-                  cn('结束平台会话', 'End platform session'),
-                  () =>
-                    void confirm(
-                      { ...base, op: 'logout' },
-                      cn('结束平台会话', 'End platform session'),
-                      cn(
-                        '向网易云请求退出当前会话并清除轻音中的登录信息。',
-                        'Ask NetEase to end this session and clear your local sign-in.'
-                      )
+              <button
+                className="pill session-exit"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void confirm(
+                    { ...base, op: 'logout' },
+                    cn('结束平台会话', 'End platform session'),
+                    cn(
+                      '向网易云请求退出当前会话并清除轻音中的登录信息。',
+                      'Ask NetEase to end this session and clear your local sign-in.'
                     )
-                )}
-              </>
+                  )
+                }
+              >
+                {cn('结束平台会话', 'End platform session')}
+              </button>
             )}
-          </>
+          </SessionPanel>
         )}
-      </div>
-      {fallbackNotice && !message && (
-        <small role="status">
-          {cn(
-            '此音源没有对应栏目，已显示可用内容。',
-            'Category unavailable. Showing a supported category.'
-          )}
-        </small>
-      )}
-      {message && (
-        <small className="account-message" role="status">
-          {message}
-        </small>
-      )}
-      <div className="scroll account-results" ref={view} aria-busy={busy}>
-        {section === 3 && !plan && (
-          <div className="account-session">
-            <span>
-              {sourceName(source)} · {a.name}
-            </span>
-            <small>
-              {cn('仅本次运行有效', 'For this session only')}
-              {a.checked
-                ? ' · ' +
-                  cn('已验证 ', 'Verified ') +
-                  new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
-                : ''}
-            </small>
+        {(route || plan) && (
+          <div className="account-tools">
+            {hero && <PersonalBanner en={en} account={a} feed={route.feed} title={headingText} />}
+            <div className="account-toolbar">
+              {hero ? (
+                <strong>
+                  {route.feed === 'recommended'
+                    ? cn('推荐歌单', 'Playlists for you')
+                    : cn('推荐歌曲', 'Tracks for you')}
+                </strong>
+              ) : (
+                <b>{headingText}</b>
+              )}
+              {!plan && data && section !== 3 && (
+                <small className="account-total">
+                  {cn('已加载 ', 'Loaded ')}
+                  {data.items.length}
+                </small>
+              )}
+              <div className="account-actions">
+                {plan
+                  ? button(cn('取消预览', 'Cancel preview'), previous)
+                  : route && (
+                      <button
+                        className="btn"
+                        type="button"
+                        disabled={busy}
+                        aria-label={cn('刷新', 'Refresh')}
+                        data-tip={cn('刷新', 'Refresh')}
+                        onClick={retry}
+                      >
+                        {busy ? <BusyIcon /> : <Icon name="refresh" size={17} />}
+                      </button>
+                    )}
+                {section === 1 && a.sync && !adding && (
+                  <button
+                    className="pill primary account-sync"
+                    type="button"
+                    disabled={busy}
+                    aria-label={
+                      plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')
+                    }
+                    data-tip={plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')}
+                    onClick={() => void run({ ...base, op: 'preview' })}
+                  >
+                    <RefreshCw size={16} aria-hidden />
+                    <span>
+                      {plan ? cn('重新预览', 'Refresh preview') : cn('预览收藏同步', 'Preview sync')}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
+        {short && showStatus && !fail && (
+          <div className="account-message" role="status">
+            <Info size={16} aria-hidden />
+            <small>{showStatus}</small>
+          </div>
+        )}
+        {fail && (
+          <AccountMessage en={en} message={message} offline={blocked}>
+            <div className="account-recovery">
+              {blocked &&
+                sections.includes(0) &&
+                button(cn('查看推荐', 'View recommendations'), () => openSection(0), true)}
+              {button(cn('重新加载', 'Reload'), retry, !blocked)}
+            </div>
+          </AccountMessage>
+        )}
+        {busy && !plan && !data && <AccountLoading en={en} />}
         {plan && (
-          <section className="account-preview">
-            <strong>
-              {sourceName(source)} · {a.name} · {cn('喜欢的歌曲', 'Liked songs')}
-            </strong>
-            <small>
-              {cn(
-                '预览有效期两分钟。只同步同源歌曲，不包含本地文件、MV、节目与其他歌单。',
-                'Valid for two minutes. Only tracks from this source, excluding files, videos, episodes and other playlists.'
-              )}
-            </small>
-            {!!(plan.remainingPull || plan.remainingPush) && (
-              <small>
-                {cn('本批以外 · 云端 ', 'Outside this batch · Cloud ')}
-                {plan.remainingPull ?? 0}
-                {cn(' · 本地 ', ' · Local ')}
-                {plan.remainingPush ?? 0}
-              </small>
-            )}
-            <b>
-              {cn('仅新增，不删除 · 已匹配 ', 'Additions only · matched ')}
-              {plan.matched}
-            </b>
-            <small>
-              {a.source === 'QQ'
-                ? cn(
-                    '每批最多导入 30 首。上传时每次打开一首，请在 QQ 音乐官网点击喜欢并关闭窗口，轻音将回读确认。',
-                    'Import up to 30 tracks. To upload, like one song on QQ Music and close its window to verify.'
-                  )
-                : cn(
-                    '每批最多导入 30 首、上传 10 条喜欢记录。仅处理同源歌曲，导入后保留在本地。',
-                    'Up to 30 imports or 10 cloud likes per batch. Imported songs stay in the local library.'
-                  )}
-            </small>
-            {plan.missing > 0 && (
-              <small>
-                {cn('暂缺详情 ', 'Details unavailable · ')}
-                {plan.missing}
-              </small>
-            )}
-            {(['pull', 'push'] as const).map((direction) => {
-              const label =
-                (direction === 'pull'
-                  ? cn('导入本地收藏', 'Add to local likes')
-                  : a.source === 'QQ'
-                    ? cn('前往官网喜欢', 'Like on QQ Music')
-                    : cn('添加到云端喜欢', 'Add to cloud likes')) +
-                ' · ' +
-                plan[direction]
-              const names = (direction === 'pull' ? plan.samples : plan.uploads).join('、')
-              return (
-                <div key={direction}>
-                  {plan[direction] ? (
-                    button(
-                      label,
-                      () =>
-                        void confirm(
-                          { ...base, op: 'sync', direction, preview: plan.key },
-                          label,
-                          a.name +
-                            ' · ' +
-                            names +
-                            cn('。只新增，不会删除已有歌曲。', ' · Additions only. No deletions.')
-                        )
-                    )
-                  ) : (
-                    <small>
-                      {label} · {cn('本批没有可新增的歌曲', 'Nothing to add in this batch')}
-                    </small>
-                  )}
-                  <p>{names}</p>
-                </div>
+          <SyncPanel
+            key={plan.key}
+            account={a}
+            en={en}
+            plan={plan}
+            busy={busy}
+            submit={(direction, label) => {
+              const tracks = direction === 'pull' ? plan.samples : plan.uploads
+              const names =
+                tracks.slice(0, 3).join(en ? ', ' : '、') +
+                (tracks.length > 3
+                  ? cn(' 等 ' + tracks.length + ' 首', ' and ' + (tracks.length - 3) + ' more')
+                  : '')
+              void confirm(
+                { ...base, op: 'sync', direction, preview: plan.key },
+                label,
+                nickname +
+                  ' · ' +
+                  names +
+                  cn('。只新增，不会删除已有歌曲。', ' · Additions only. No deletions.')
               )
-            })}
-          </section>
+            }}
+          />
         )}
         {!plan && route && data && (
           <>
@@ -675,11 +764,18 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                 {data.missing}
               </small>
             )}
-            {!data.items.length && !data.missing && !data.stopped && (
-              <small>{cn('暂无内容', 'No items')}</small>
+            {!data.items.length && !data.missing && !data.more && !data.stopped && (
+              <AccountMessage
+                en={en}
+                empty={route.feed === 'playlists' ? 'playlist' : section === 3 ? 'info' : 'song'}
+                message={
+                  feedName(route.feed) +
+                  cn('中还没有内容，可切换其他分类。', ' is empty. Try another category.')
+                }
+              />
             )}
             {detail && <div className="account-detail">{detail.title}</div>}
-            <div key={route.feed + route.list} className="account-items">
+            <div key={route.feed + route.list} className="account-items" data-feed={route.feed}>
               {data.items.map((item, index) => {
                 const subtitle = [item.subtitle, item.album].filter(Boolean).join(' · ')
                 const song = item.kind === 'song',
@@ -697,7 +793,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                 }
                 const more = cn('更多操作', 'More actions')
                 const read = list ? cn('查看歌曲', 'Tracks') : play
-                const unlike = route.feed === 'likes'
+                const unlike = route.feed === 'likes' ? true : cloud.get(item.identity ?? item.key)
                 const likeLabel =
                   source === 'QQ'
                     ? unlike
@@ -706,20 +802,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                     : unlike
                       ? cn('取消云端喜欢', 'Unlike')
                       : cn('云端喜欢', 'Like')
-                const like = () =>
-                  void confirm(
-                    { ...base, op: 'like', key: item.key, value: !unlike },
-                    unlike ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like'),
-                    a.name +
-                      ' · ' +
-                      item.title +
-                      (source === 'QQ'
-                        ? cn(
-                            '。请在官网操作后关闭窗口，轻音将回读确认。',
-                            ' · Make the change on QQ Music, then close its window to verify.'
-                          )
-                        : '')
-                  )
+                const like = () => void cloudAction(item)
                 const canLike = track && a.likes && a.sync && !restricted && !recheck
                 const subscription = item.subscription
                   ? cn('取消云端收藏', 'Unsubscribe')
@@ -737,6 +820,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                   <div
                     key={item.key}
                     className="account-item"
+                    data-kind={item.kind}
                     data-item={item.key}
                     data-picked={item.key === picked || undefined}
                     tabIndex={actionable ? 0 : undefined}
@@ -772,22 +856,29 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                       }
                     }}
                   >
-                    <span className="account-number" aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    {item.kind === 'song' && (
-                      <img
-                        width="42"
-                        height="42"
-                        alt=""
-                        loading="lazy"
-                        src={item.cover || fallback}
-                        onError={(e) => {
-                          if (e.currentTarget.getAttribute('src') !== fallback)
-                            e.currentTarget.src = fallback
-                        }}
-                      />
+                    {song && !adding && (
+                      <button
+                        type="button"
+                        className="btn account-play"
+                        aria-label={play}
+                        data-tip={play}
+                        disabled={busy}
+                        onClick={open}
+                      >
+                        <Icon name="playSolid" size={16} />
+                      </button>
                     )}
+                    {list && (
+                      <span className="account-folder">
+                        <Icon name="playlists" size={21} />
+                      </span>
+                    )}
+                    {item.kind === 'info' && route.feed !== 'counts' && (
+                      <span className="account-number" aria-hidden="true">
+                        {index + 1}
+                      </span>
+                    )}
+                    {song && <AccountCover cover={item.cover} index={index} />}
                     <div className="account-name">
                       <b data-tip={route.feed === 'counts' ? undefined : item.title}>
                         {route.feed === 'counts'
@@ -796,10 +887,27 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                             ? cn('普通用户', 'Free account')
                             : item.title}
                       </b>
-                      <small data-tip={subtitle}>{subtitle}</small>
+                      {subtitle && (
+                        <small data-tip={subtitle}>
+                          {item.subtitle}
+                          {item.album && (
+                            <span className="account-inline-album">
+                              {item.subtitle ? ' · ' : ''}
+                              {item.album}
+                            </span>
+                          )}
+                        </small>
+                      )}
                     </div>
-                    {!!item.duration && (
-                      <small className="account-duration">{duration(item.duration)}</small>
+                    {song && (
+                      <>
+                        <span className="account-album" data-tip={item.album}>
+                          {item.album}
+                        </span>
+                        <small className="account-duration">
+                          {item.duration ? duration(item.duration) : ''}
+                        </small>
+                      </>
                     )}
                     {item.kind === 'playlist' &&
                       item.editable &&
@@ -816,21 +924,24 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
                       )}
                     {list && !adding && button(read, open)}
                     {canSubscribe && !adding && button(subscription, subscribe)}
-                    {song && !adding && (
-                      <button
-                        type="button"
-                        className="btn"
-                        aria-label={play}
-                        data-tip={play}
-                        disabled={busy}
-                        onClick={open}
-                      >
-                        <Icon name="playSolid" size={18} />
-                      </button>
-                    )}
                     {canLike && !adding && (
-                      <button className="pill account-like" type="button" disabled={busy} onClick={like}>
-                        {likeLabel}
+                      <button
+                        className="pill account-like"
+                        type="button"
+                        aria-label={likeLabel}
+                        data-tip={likeLabel}
+                        aria-pressed={unlike}
+                        disabled={busy}
+                        onClick={like}
+                      >
+                        {checking === item.key ? (
+                          <BusyIcon />
+                        ) : unlike ? (
+                          <CloudCheck size={16} aria-hidden />
+                        ) : (
+                          <Cloud size={16} aria-hidden />
+                        )}
+                        <span>{likeLabel}</span>
                       </button>
                     )}
                     {actionable && (
@@ -899,6 +1010,7 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
             </div>
             {data.stopped && (
               <div className="account-footer" role="status">
+                {button(cn('重新加载', 'Reload'), retry)}
                 {cn('没有取得新条目，请刷新后再试。', 'No new items. Refresh to retry.')}
               </div>
             )}

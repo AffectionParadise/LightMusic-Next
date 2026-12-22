@@ -144,6 +144,7 @@ try {
                 }))
         return { accounts, page: { items, more: false } }
       }
+      if (q.op === 'likeStatus') return { accounts, liked: q.key === 'song0' }
       if (q.op !== 'status') globalThis.accountWrites.push(q.op)
       return { accounts }
     })
@@ -245,6 +246,16 @@ try {
   await panel.getByText('演示歌曲', { exact: true }).waitFor()
   await use('推荐')
   await use('每日推荐')
+  await panel.locator('.account-hero svg').waitFor()
+  assert.equal(await panel.locator('.account-tabs .page-tab-content svg:visible').count(), 1)
+  const firstSong = panel.locator('.account-item').first()
+  assert.equal(await firstSong.locator('.account-album').textContent(), '演示专辑')
+  await firstSong.getByRole('button', { name: '云端喜欢', exact: true }).click()
+  const cancelLike = w.locator('dialog.decision[open]')
+  await cancelLike.getByRole('button', { name: '取消云端喜欢', exact: true }).waitFor()
+  await cancelLike.getByRole('button', { name: '取消', exact: true }).click()
+  await firstSong.getByRole('button', { name: '取消云端喜欢', exact: true }).waitFor()
+  assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), [])
   await panel.getByRole('button', { name: '更多操作' }).first().click()
   await w.getByRole('menuitem', { name: '添加到歌单' }).click()
   await use('添加到此歌单')
@@ -511,22 +522,25 @@ try {
     globalThis.testMode = false
     ipcMain.handle('source-account', async (_, q) => {
       if (q.op === 'status') return { accounts }
+      if (q.op === 'preview' && globalThis.rejectPreview) return { accounts, error: 'network' }
       if (q.op === 'preview')
         return {
           accounts,
           preview: {
-            key: 'plan',
-            pull: 2,
+            key: globalThis.fullBatch ? 'full-plan' : 'plan',
+            pull: globalThis.fullBatch ? 30 : 2,
             push: 1,
             matched: 2,
             missing: 1,
             uploads: ['A'],
-            samples: ['D', 'E']
+            samples: globalThis.fullBatch
+              ? Array.from({ length: 30 }, (_, i) => '曲目-' + (i + 1))
+              : ['D', 'E']
           }
         }
       if (q.op === 'sync') {
         globalThis.logReads.push(q.direction)
-        return { accounts, completed: 2 }
+        return { accounts, completed: q.preview === 'full-plan' ? 30 : 2 }
       }
       if (q.op !== 'feed') throw Error('unexpected write')
       const { source, feed, page } = q
@@ -598,6 +612,7 @@ try {
   await use('推荐')
   await use('私人 FM')
   await w.waitForTimeout(80)
+  await panel.locator('.account-loading').waitFor()
   await use('推荐歌单')
   await panel.getByText(/没有取得新条目/).waitFor()
   assert.equal(await panel.locator('.account-item').count(), 1)
@@ -609,7 +624,7 @@ try {
       node.scrollTop = node.scrollHeight
     })
   await bottom()
-  await use('重试加载')
+  await panel.getByRole('button', { name: '重试加载', exact: true }).click()
   await row('NC-playlists-2-29').waitFor()
   await bottom()
   const last = row('NC-playlists-3-29')
@@ -655,6 +670,8 @@ try {
   await w.getByRole('menuitem', { name: '取消云端喜欢' }).waitFor()
   await w.keyboard.press('Escape')
   await use('预览收藏同步')
+  assert.deepEqual(await panel.locator('.sync-overview dd').allTextContents(), ['2', '2', '1', '1'])
+  assert.equal(await panel.locator('.sync-options article').count(), 2)
   await use('导入本地收藏 · 2')
   await prompt.getByRole('button', { name: '导入本地收藏 · 2' }).click()
   await panel.getByText('已确认同步 2').waitFor()
@@ -681,7 +698,40 @@ try {
   await command('预览收藏同步', 'sync-NC')
   await panel.locator('.account-preview').waitFor()
   await use('取消预览')
+
   await row('NC-likes-1-0').waitFor()
+  await use('预览收藏同步')
+  await panel.locator('.account-preview').waitFor()
+  await app.evaluate(() => {
+    globalThis.rejectPreview = true
+  })
+  await use('重新预览')
+  await panel.locator('.account-preview').waitFor({ state: 'detached' })
+  await row('NC-likes-1-0').waitFor()
+  assert.equal(await panel.getByRole('button', { name: '导入本地收藏 · 2' }).count(), 0)
+  await app.evaluate(() => {
+    globalThis.rejectPreview = false
+    globalThis.fullBatch = true
+  })
+  await w.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  await command('预览收藏同步', 'sync-NC')
+  const batch = panel.locator('.sync-options article').first()
+  await batch.getByText('曲目-3', { exact: true }).waitFor()
+  assert.equal(await batch.locator('li').count(), 3)
+  await use('展开其余 27 首')
+  await batch.getByText('曲目-30', { exact: true }).waitFor()
+  assert.equal(await batch.locator('li').count(), 30)
+  await use('收起曲目')
+  await batch.getByText('曲目-30', { exact: true }).waitFor({ state: 'detached' })
+  await use('导入本地收藏 · 30')
+  assert.match(await prompt.innerText(), /曲目-1、曲目-2、曲目-3 等 30 首/)
+  await prompt.getByRole('button', { name: '导入本地收藏 · 30' }).click()
+  await panel.getByText('已确认同步 30').waitFor()
+  await row('NC-likes-1-0').waitFor()
+  assert.equal(await panel.locator('.account-state').count(), 0)
+  assert.equal((await app.evaluate(() => globalThis.logReads)).filter((x) => x === 'pull').length, 2)
+  console.log('PASS stale preview removed, full sync batch, command palette import and likes restoration')
   await w.keyboard.press('Escape')
   await panel.waitFor({ state: 'detached' })
   await send({ type: 'musicAccounts' })
