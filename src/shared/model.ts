@@ -1,4 +1,5 @@
 import { desktopDefaults, type Windowing } from './desktop'
+import { miniDisplayDefaults } from './windowOptions'
 import { graphicsDefaults } from './graphics'
 import { developerDefaults, type Recording, type RecordAction, type RecordPage } from './developer'
 import type { AudioLevel, SourceProbe } from './quality'
@@ -152,6 +153,7 @@ export const spectrumDefaults = {
   spectrumFps: 0
 }
 export const miniDefaults = {
+  ...miniDisplayDefaults,
   miniTop: true,
   miniCompatibility: false,
   miniEdge: 'free',
@@ -165,7 +167,9 @@ export const miniDefaults = {
   miniVolumeStep: 5,
   miniQueueRows: 5
 }
+import { playerChoices, type LookupReport } from './playerChoices'
 export const defaults = {
+  ...playerChoices,
   volume: 0.55,
   playQuality: 320000 as AudioLevel,
   preferLossless: false,
@@ -192,11 +196,14 @@ export const defaults = {
   reduce: false,
   reduceListMotion: false,
   language: 'zh',
+  languageSystem: false,
   autoCheckUpdates: true,
   autoDownloadUpdates: false,
   updateChannel: 'stable' as import('./update').UpdateChannel,
   updateReminder: '',
   showTabText: true,
+  scratchHandle: 'off',
+  scratchPosition: 50,
   showSongPlays: true,
   annualTabEnabled: true,
   recommendTabEnabled: true,
@@ -256,6 +263,7 @@ export const defaults = {
   ...shortcuts,
   commandKeys: {} as import('./commandKeys').CommandKeys,
   material: 'none',
+  playerMaterial: 'follow',
   glassTint: 125,
   barStyle: 'frosted' as BarStyle,
   barGlass: 1,
@@ -279,6 +287,9 @@ export const defaults = {
   streamCacheLimit: -1, // Follow the shared limit until a separate budget is requested.
   cachePolicy: 'trim',
   blur: 45,
+  videoBackdrop: false,
+  backdropFit: 'cover',
+  backdropOpacity: 35,
   shade: 0,
   device: '',
   nativeDevice: '',
@@ -390,6 +401,7 @@ export const defaults = {
   privateControls: false,
   highContrastCaptions: false,
   memoryReplay: true,
+  lyricMemory: false,
   diskCache: false,
   pageSize: 50,
   commentPageSize: 30,
@@ -423,6 +435,7 @@ export const defaults = {
   videoOnly: false
 }
 export type Prefs = typeof defaults
+export type StageProbeResult = { passes: number; models: string[]; backend?: string; failed: boolean }
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
   shortcutFailures?: string[]
@@ -431,6 +444,8 @@ export type State = {
   podcasts?: import('./podcast').PodcastView
   stopping?: boolean
   loadingLyrics?: boolean
+  lyricLookup?: LookupReport
+  lyricProvider?: string
   nextKey?: string
   mixDevices?: import('../core/autoMix').MixDevice[]
   mixFolder?: string
@@ -455,6 +470,7 @@ export type State = {
   gpuSaveFailed?: boolean
   lyricFormat?: string
   lyricGraphic?: number
+  videoBackdropFile?: { id: string; name: string }
   lxPlayback?: LxPlayback
   lxSources?: {
     id: string
@@ -470,6 +486,10 @@ export type State = {
   lxSource?: { name: string; version: string; providers: string[]; enabled: boolean }
   maximized?: boolean
   materialActive: boolean
+  playerSurface?: 'transparent' | 'acrylic' | 'restart' | 'unavailable'
+  mediaBackend?: 'chromium' | 'starting' | 'native' | 'failed'
+  startupSmtc?: boolean
+  smtcSaveFailed?: boolean
   dark: boolean
   appVersion?: string
   updateMessage: string
@@ -604,8 +624,12 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | {type:'foliaSync';action:'read'|'write'|'download'|'upload'}
+  | import('./portable').TransferCommand
   | { type: 'islandPosition'; action: import('./island').IslandSetting }
   | import('../core/queueEdits').QueueCommand
+  | { type:'clearMemoryRecords';kind:'source';source:string }
+  | { type:'clearMemoryRecords';kind:'lyrics'|'playlists'|'mix' }
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
   | { type:'mixFile'; action:'get'|'trash'; model:0|1|2|4 }
   | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' | 'import' | 'download' | 'copy' }
@@ -838,11 +862,15 @@ export type Bridge = {
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   mixWindow: (session: number, key: string, stamp: string) => Promise<import('../core/autoMix').NeuralWindow | undefined>
+  stageProbe: (token: string, start: boolean) => Promise<boolean | StageProbeResult | undefined>
+  chooseVideoBackdrop: (remove: boolean) => Promise<'ok' | 'cancel' | 'error'>
+  lyricMovie: (request: import('./lyricMovie').MovieRequest) => Promise<import('./lyricMovie').MovieStatus>
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
   onState: (cb: (state: State) => void) => () => void
   onMainVisible: (cb: (visible: boolean) => void) => () => void
   onPlayerOffset: (cb: (pixels: number) => void) => () => void
+  playerPage: (visible: boolean) => void
   pcm: (session: number, rate: number, bytes: Uint8Array) => void
   clock: (c: Clock) => void
   onClock: (cb: (c: Clock) => void) => () => void

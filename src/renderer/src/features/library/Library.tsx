@@ -795,7 +795,7 @@ export function Library({
     setKind(nextKind)
     clearResults()
   }, [p.defaultSource, p.rememberSources])
-  function play(i: number, doubleClick = false) {
+  function play(i: number, doubleClick = false, bulk = false) {
     const row = tracks[i]?.t
     if(fav.on&&row&&!favoritePlayable(row)){
       if(row.missing)send({type:'checkFiles',list:'liked'})
@@ -825,13 +825,28 @@ export function Library({
     }
     {
       const valid = (item: (typeof tracks)[number]) => available(item.t) || (local&&item.t===row&&!!row.missing&&canPlay(row))
+      let scope = tracks
+      let position = i
+      if (!bulk && !p.filteredQueue && scoped && row) {
+        const original = local ? music.originalRows() : fav.on
+          ? fav.originalSongs().map(item=>({t:item.track!,i:item.position}))
+          : (online ? results : (list?.ids??[]).map(id=>s.tracks[id]).filter(Boolean)).map((t,i)=>({t,i}))
+        const compare = p.sort && !fav.on && (local ? !music.rule && music.view === 'songs' : !!list)
+          ? compareTracks(p.sort, p.desc) : undefined
+        const ordered = compare ? original.slice().sort((a, b) => compare(a.t, b.t)) : original
+        const index = ordered.findIndex(item=>item.i===tracks[i].i && item.t.id===row.id)
+        if (index>=0) {
+          scope = ordered
+          position = index
+        }
+      }
       send({
         type: 'play',
         list: list?.id,
         origin: (local ? music.rule?.name || music.current?.name || title : title)?.slice(0,180),
         doubleClick,
-        ids: tracks.filter(valid).map((x) => x.t.id),
-        index: tracks.slice(0, i).filter(valid).length
+        ids: scope.filter(valid).map((x) => x.t.id),
+        index: scope.slice(0, position).filter(valid).length
       })
     }
     if (tracks[i]?.t.video) playingPage()
@@ -1575,7 +1590,7 @@ export function Library({
                           <button
                             className="pill primary"
                             disabled={local ? !tracks.some(({t}) => available(t)) : !tracks.length}
-                            onClick={() => play(local ? tracks.findIndex(({t}) => available(t)) : 0)}
+                            onClick={() => play(local ? tracks.findIndex(({t}) => available(t)) : 0, false, true)}
                           >
                             <Icon name={scoped ? 'playResults' : 'playAll'} />
                             {scoped
@@ -1663,7 +1678,7 @@ export function Library({
                       <ActionSwitch selected={!!ids.length} className="lookup-tools">
                         {selectionTools ?? (
                           <>
-                            <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
+                            <Btn title={cn('播放全部', 'Play all')} click={() => play(0, false, true)}>
                               <Icon name="playAll" />
                             </Btn>
                             {current && tracks.some(({ t }) => t.id === current.id) && (

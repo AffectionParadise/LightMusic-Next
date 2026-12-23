@@ -2,7 +2,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Clock, State } from '../../../../shared/model'
 import { currentLine } from '../../../../core/lyrics'
-import { rubyText } from '../lyrics/RubyText'
+import { MiniLines } from './MiniLines'
 import type { Shared } from '../../App'
 import { Progress } from '../../ui/Progress'
 
@@ -26,17 +26,11 @@ function latest(s: State) {
 export const miniPosition = (s: State) => latest(s)?.time ?? s.time
 
 export function MiniByline({ s, children }: { s: State; children: ReactNode }) {
-  const { miniLyric, miniLyricSize, offset } = s.prefs
-  const line = useSyncExternalStore(subscribe, () =>
-    miniLyric ? s.lines[s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, miniPosition(s) + offset)] : undefined
+  const { miniLyric, offset } = s.prefs
+  const index = useSyncExternalStore(subscribe, () =>
+    miniLyric ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, miniPosition(s) + offset)) : -1
   )
-  return line?.text ? (
-    <span className="mini-lyric" style={{ fontSize: miniLyricSize }}>
-      {rubyText(line)}
-    </span>
-  ) : (
-    <span>{children}</span>
-  )
+  return <MiniLines s={s} index={index}>{children}</MiniLines>
 }
 
 export function MiniProgress(props: Shared & { total: number; video: boolean; liveFm: boolean }) {

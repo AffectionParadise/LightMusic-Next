@@ -1,0 +1,48 @@
+.pref-transfer {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-block: 6px 14px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 8%, transparent), var(--hover));
+}
+.pref-transfer .storage-buttons {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px 0;
+}
+.pref-transfer .clear-field {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.pref-transfer h5 {
+  padding-top: 16px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.transfer-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+.transfer-changes {
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.transfer-changes > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+.transfer-changes > div > :last-child {
+  color: var(--accent);
+}

@@ -14,8 +14,8 @@ import {
   type Prefs,
   type State
 } from '../../../../shared/model'
-import { rubyText } from '../lyrics/RubyText'
-import { Icon, PlaybackToggleIcon, Segments } from '../../ui/Controls'
+import { miniLayout, MiniLines } from '../mini/MiniLines'
+import { Icon, PlaybackToggleIcon, Segments, SegmentSetting } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
@@ -29,7 +29,7 @@ type Controls = {
   time: number
   theme: Theme
   set: (patch: Partial<Prefs>) => void
-  check: (key: keyof Prefs, label: string) => ReactNode
+  check: (key: keyof Prefs, label: string, disabled?: boolean) => ReactNode
 }
 
 function IslandSettings({ s, send, en }: Pick<Controls, 's' | 'send' | 'en'>) {
@@ -139,7 +139,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
     () => !!id && !!s.lists.find((list) => list.id === 'liked')?.ids.includes(id),
     [s.lists, id]
   )
-  const line = track && p.miniLyric && s.lines[s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)]
+  const index = track && p.miniLyric ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)) : -1
   const remaining = track?.video ? p.videoRemaining : p.remaining
   const total = s.duration || track?.duration || 0
   const volume = track?.video && p.separateVideoVolume ? p.videoVolume : p.volume
@@ -169,7 +169,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
           className="mini mini-sample"
           style={{ width: p.miniWidth, borderRadius: miniRadius, zoom: Math.min(1, (space || 240) / p.miniWidth) }}
         >
-          <div className="mini-strip">
+          <div className={'mini-strip' + miniLayout(s)}>
             <Ambient s={s} theme={theme} scene="mini" preview />
             <div className="mini-art">
               <img
@@ -183,13 +183,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
             </div>
             <div className="grow song">
               <strong>{track?.title || 'LightMusic'}</strong>
-              {line && line.text ? (
-                <span className="mini-lyric" style={{ fontSize: p.miniLyricSize }}>
-                  {rubyText(line)}
-                </span>
-              ) : (
-                <span>{track ? trackByline(track) : en ? 'Select a track' : '选择一首歌曲'}</span>
-              )}
+              <MiniLines s={s} index={index}>{track ? trackByline(track) : en ? 'Select a track' : '选择一首歌曲'}</MiniLines>
             </div>
             <span className={liked ? 'btn on heart-button' : 'btn heart-button'}>
               <Icon name={liked ? 'favorited' : 'favorite'} />
@@ -281,6 +275,15 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
   const docked = p.miniEdge !== 'free'
   const vertical = p.miniEdge === 'left' || p.miniEdge === 'right'
   const dockTitle = cn('停靠位置', 'Dock position')
+  function source(key: 'miniCurrentRow' | 'miniCurrentExtra' | 'miniNextRow' | 'miniNextExtra', title: string) {
+    const choices = [['text', cn('原文', 'Original')], ['sub', cn('翻译', 'Translation')], ['roman', cn('音译', 'Romaji')]]
+    if (key.endsWith('Extra')) choices.unshift(['off', cn('关闭', 'Off')])
+    return (
+      <SettingExplanation pref={key} title={title} en={en}>
+        <SegmentSetting title={title} value={p[key]} options={choices} change={value => set({ [key]: value })} />
+      </SettingExplanation>
+    )
+  }
   const slider = (key: keyof typeof miniLimits, label: string, unit = '', step = 1) => {
     const [min, max] = miniLimits[key]
     const factor = key === 'miniPosition' ? 10 : 1
@@ -320,9 +323,26 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
           </div>
           {slider('miniWidth', cn('窗口宽度', 'Window width'), ' px')}
           {check('miniTop', cn('窗口置顶', 'Always on top'))}
+          {check('miniClickThrough', cn('锁定并穿透鼠标', 'Lock and click through'), !s.windowing?.tray && !p.miniClickThrough)}
+          {s.windowing?.platform !== 'darwin' && check('miniSkipTaskbar', cn('隐藏迷你窗口任务栏图标', 'Hide mini taskbar icon'), !s.windowing?.tray && !p.miniSkipTaskbar)}
+          <Reveal>
+            {!s.windowing?.tray ? <p>{cn('托盘不可用，保留窗口入口和鼠标操作。', 'No tray available. The window stays accessible and clickable.')}</p>
+              : p.miniClickThrough && <p>{cn('从托盘选择「解锁小窗」，或在命令面板中搜索「解锁迷你窗口」。', 'Choose Unlock mini in the tray or Unlock mini player in the command palette.')}</p>}
+          </Reveal>
           {s.windowing?.platform === 'win32' && check('miniCompatibility', cn('迷你窗口兼容显示', 'Mini window compatibility mode'))}
           {check('miniLyric', cn('显示当前歌词', 'Show current lyrics'))}
-          <Reveal>{p.miniLyric && slider('miniLyricSize', cn('迷你歌词字号', 'Mini lyric size'), ' px')}</Reveal>
+          <Reveal>{p.miniLyric && <>
+            {slider('miniLyricSize', cn('迷你歌词字号', 'Mini lyric size'), ' px')}
+            {source('miniCurrentRow', cn('当前句', 'Current line'))}
+            {source('miniCurrentExtra', cn('当前句副行', 'Current secondary'))}
+            {check('miniNext', cn('闲置时显示下一句', 'Show upcoming line when idle'))}
+            <Reveal>{p.miniNext && <>
+              {source('miniNextRow', cn('下一句', 'Upcoming line'))}
+              {source('miniNextExtra', cn('下一句副行', 'Upcoming secondary'))}
+            </>}</Reveal>
+            {check('miniTextShade', cn('闲置文字底衬', 'Idle text backing'))}
+          </>}</Reveal>
+          {check('miniExpandCover', cn('闲置时放大封面', 'Enlarge cover when idle'))}
         </>
       )
     },

@@ -943,6 +943,48 @@ function Input({ m }: { m: Model }) {
     </Card>
   )
 }
+function FoliaLibrary({ m }: { m: Model }) {
+  const { tr } = m
+  const online = !!m.view?.accounts.sync.host && !m.view.accounts.sync.busy
+  const [busy, wait] = useState(false)
+  const [notice, tell] = useState('')
+  async function transfer(action: 'read' | 'write' | 'download' | 'upload') {
+    if (busy) return
+    wait(true)
+    tell('')
+    try {
+      tell((await window.light.send({ type: 'foliaSync', action })) || '')
+    } catch {
+      tell(tr('传输失败，请重试。', 'Transfer failed. Please retry.'))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <section className="cx" aria-busy={busy}>
+      <strong>{tr('Folia 主题同步库', 'Folia theme library')}</strong>
+      <p>
+        {tr(
+          '导入 ZIP 或 JSON，导出 ZIP。仅同步兼容的舞台参数和单曲配色。按本地歌曲信息或网易云编号匹配，导入时可跳过已有绑定。',
+          'Import ZIP or JSON and export ZIP. Only supported stage settings and song colors are included. Match by local metadata or NetEase ID and skip existing bindings on import.'
+        )}
+      </p>
+      <div className="cx-actions">
+        <button className="pill" disabled={busy} onClick={() => void transfer('read')}>{tr('导入同步库', 'Import library')}</button>
+        <button className="pill" disabled={busy} onClick={() => void transfer('write')}>{tr('导出同步库', 'Export library')}</button>
+        <button className="pill" disabled={busy || !online} onClick={() => void transfer('download')}>{tr('获取单曲配色', 'Get song colors')}</button>
+        <button className="pill" disabled={busy || !online} onClick={() => void transfer('upload')}>{tr('上传单曲配色', 'Upload song colors')}</button>
+      </div>
+      <small>
+        {online
+          ? tr('每次发送当前歌曲标识前都会确认。', 'You will be asked before sharing the current song ID.')
+          : tr('连接上方同步服务器后可收发当前歌曲的配色。', 'Connect above to transfer the current song colors.')}
+      </small>
+      <Reveal>{notice && <p role="status">{notice}</p>}</Reveal>
+    </section>
+  )
+}
+
 function Discord({ m }: { m: Model }) {
   const { tr, c, toggle, change } = tool(m, 'discord')
   const [editing, edit] = useState(false),
@@ -1108,11 +1150,12 @@ export function connectionSections(
     },
     {
       title: tr('同步与动态', 'Sync & presence'),
-      keywords: 'Folia 视觉 动效 同步服务器 R2 sync server Discord Rich Presence 动态 分享 配置',
-      entries: [tr('Folia 同步服务器', 'Folia sync server'), 'Discord Rich Presence'],
+      keywords: 'Folia 视觉 动效 同步服务器 主题同步库 单曲配色 导入 导出 ZIP JSON R2 sync server theme library Discord Rich Presence 动态 分享 配置',
+      entries: [tr('Folia 同步服务器', 'Folia sync server'), tr('Folia 主题同步库', 'Folia theme library'), 'Discord Rich Presence'],
       body: (
         <>
           <AccountCard m={m} id="sync" />
+          <FoliaLibrary m={m} />
           <Discord m={m} />
         </>
       )

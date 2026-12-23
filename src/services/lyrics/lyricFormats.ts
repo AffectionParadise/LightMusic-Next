@@ -32,6 +32,7 @@ export function lizhiLyrics(data: Record<string, unknown>) {
   return typeof raw === 'string' && raw.length <= 4000000 ? raw.trim() : ''
 }
 export type LyricsData = {
+  matchedSource?: string
   graphic?: Buffer
   lyric: string
   translation?: string

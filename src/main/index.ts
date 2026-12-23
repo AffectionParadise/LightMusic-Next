@@ -66,6 +66,8 @@ import { empty, active, type Command, type Clock, type State } from '../shared/m
 import type { Local, LxPlayback } from '../shared/model'
 import { fitWindow, mainBounds } from '../core/layout'
 import { miniPlacement } from '../core/mini'
+import { interfaceLanguage, miniInteraction, playbackSurface } from '../shared/windowOptions'
+import { registerSystemMedia, systemMediaStartup } from './integrations/systemMediaControls'
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
 import { outputPreference } from '../shared/output'
@@ -82,6 +84,8 @@ import { cacheLocation } from './preferences/cacheLocation'
 import { ddcService } from './preferences/ddcLibrary'
 import { analysisRecords, coverFiles, inspectMedia, libraryCopies } from './preferences/storage'
 import { storageLabels, streamLimit, type CleanupResult, type StorageReport } from '../shared/storage'
+import { syncThemeLibrary } from './integrations/syncThemeLibrary'
+import { transferPreferences } from './preferences/transferPreferences'
 import { displayChanges, exportDisplay, readDisplay } from './preferences/displayTransfer'
 import { proxy, trimCache, cacheUsage } from './system'
 import { backgroundCommands } from './windows/commandShortcuts'
@@ -149,6 +153,8 @@ import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEn
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { installedSources, sourceManifest } from '../shared/sources'
+import { MemoryRecords } from './preferences/memoryRecords'
+import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
 import { SourceSessions } from './integrations/sourceSessions'
 import { listener } from '../services/integrations/sourceAccount'
@@ -171,6 +177,9 @@ import { validArtistId } from '../shared/artist'
 import { playlistInfo } from '../services/catalogue/playlistInfo'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { MixInstaller } from './playback/mixInstaller'
+import { StageProbe } from './playback/stageProbe'
+import { MovieExport } from './playback/movieExport'
+import { backgroundVideo, videoFormats } from './playback/backgroundVideo'
 import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
@@ -178,6 +187,7 @@ import { previewPage } from '../services/catalogue/songFields'
 const summaryCache = new Map<string, { time: number; value: PlaylistInfo }>()
 let summaryTask: { key: string; control: AbortController } | undefined
 const browseCache = new Map<string, { time: number; value: Awaited<ReturnType<typeof discover>> }>()
+const memoryRecords = new MemoryRecords(browseCache,summaryCache)
 async function browse(
   kind: Parameters<typeof discover>[0],
   term: string,
@@ -274,6 +284,8 @@ if (
 }
 if (process.env.LIGHTMUSIC_PROFILE) profile = process.env.LIGHTMUSIC_PROFILE
 const renderGpu = gpuStartup(profile,app.commandLine)
+const mediaStartup = systemMediaStartup(profile, app.commandLine)
+let nativeMedia: ReturnType<typeof registerSystemMedia> | undefined
 const location = cacheLocation(profile)
 const cache = location.info().active
 const podcasts = new Podcasts(profile, () => s.prefs)
@@ -389,6 +401,7 @@ const tools = new PlaybackTools(
   data => {
     lyricRequest?.abort()
     manualLyricSession = s.session
+    s.lyricLookup = s.lyricProvider = undefined
     displayLyrics(s,refresh,data)
   },
   ()=>lib.data,
@@ -581,6 +594,8 @@ function stateFor(w:BrowserWindow) {
   return sender.send(s)
 }
 function broadcast(channel: string, value: unknown, aux = false) {
+  if (channel === 'clock') nativeMedia?.clock()
+  if (channel === 'state' && value === s) nativeMedia?.sync()
   desktopSettings.broadcast(channel, value)
   island?.broadcast(channel, value)
   for (const [role, w] of windows)
@@ -744,6 +759,7 @@ function refresh() {
   if (s.startupGpu !== undefined) {
     recorder.observe(s)
     s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
+    s.smtcSaveFailed = !mediaStartup.sync(s.prefs.nativeSmtc)
     syncThrottling()
   }
   if (!s.playing || s.deferred || s.error) lib.listening.resetClock()
@@ -812,25 +828,44 @@ function rescueWindows() {
     if (bounds) w.setBounds(bounds)
   }
 }
+function systemLanguage() {
+  if (s.prefs.languageSystem)
+    s.prefs.language = interfaceLanguage(app.getPreferredSystemLanguages())
+}
+function applyMiniInteraction() {
+  const mini = windows.get('mini')
+  if (!mini || mini.isDestroyed() || backgroundTest) return
+  const { locked, skip } = miniInteraction(s.prefs, !!tray && !tray.isDestroyed(), process.platform === 'darwin')
+  if (locked) miniDock?.panel(null)
+  mini.setIgnoreMouseEvents(locked)
+  if (process.platform !== 'darwin') mini.setSkipTaskbar(skip)
+}
+let playerPageVisible = false
+let alphaMainWindow = false
 function material() {
   const w = windows.get('main')
   if (!w) return
+  const winBuild = process.platform === 'win32' ? Number(process.getSystemVersion().split('.')[2]) : 0
+  const surface = playbackSurface(s.prefs.playerMaterial, playerPageVisible, process.platform, winBuild, alphaMainWindow)
+  const selected = surface.override ?? s.prefs.material
+  s.playerSurface = surface.override ?? surface.status
   s.materialActive = false
   try {
     if (process.platform === 'darwin') {
-      const enabled = s.prefs.material === 'acrylic'
-      w.setVibrancy(enabled ? 'under-window' : null)
+      const enabled = selected === 'acrylic' || selected === 'transparent'
+      w.setVibrancy(selected === 'acrylic' ? 'under-window' : null)
       w.setBackgroundColor(enabled ? '#00000000' : '#101927')
       s.materialActive = enabled
       return
     }
     if (process.platform !== 'win32') return
-    const kind = s.prefs.material === 'mica' ? 'mica' : s.prefs.material === 'acrylic' ? 'acrylic' : 'none'
-    w.setBackgroundMaterial(kind)
-    s.materialActive = kind !== 'none' && Number(process.getSystemVersion().split('.')[2]) >= 22621
+    const kind = selected === 'mica' ? 'mica' : selected === 'acrylic' ? 'acrylic' : 'none'
+    if (!alphaMainWindow) w.setBackgroundMaterial(kind)
+    s.materialActive = selected === 'transparent' || (!alphaMainWindow && kind !== 'none' && winBuild >= 22621)
     w.setBackgroundColor(s.materialActive ? '#00000000' : '#101927')
   } catch {
     s.materialActive = false
+    if (surface.override) s.playerSurface = 'unavailable'
   }
 }
 function show(role: Role) {
@@ -847,7 +882,8 @@ function show(role: Role) {
   // with white until the drawer finishes opening. Let the desktop show through.
   const desk = role === 'desktop',
     main = role === 'main',
-    transparent = desk || (role === 'mini' && transparentMini()),
+    transparent = desk || (role === 'mini' && transparentMini()) ||
+      (main && s.prefs.playerMaterial === 'transparent' && ['win32', 'darwin'].includes(process.platform)),
     bounds = screen.getPrimaryDisplay().workArea
   const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
   const initial = mainBounds(s.prefs.windowSize, bounds)
@@ -893,7 +929,7 @@ function show(role: Role) {
       w,
       root,
       () => s,
-      () => exiting || (main && !!tray && s.prefs.hideTaskbarIcon),
+      () => exiting || (!!tray && (main ? s.prefs.hideTaskbarIcon : s.prefs.miniSkipTaskbar)),
       (type) => void command({ type })
     )
     taskbarSync.add(sync)
@@ -902,6 +938,16 @@ function show(role: Role) {
   w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {
+    alphaMainWindow = transparent
+    playerPageVisible = false
+    w.webContents.ipc.on('player-page', (event, visible: unknown, ...rest: unknown[]) => {
+      if (rest.length || typeof visible !== 'boolean' || visible === playerPageVisible ||
+          event.sender !== windows.get('main')?.webContents || event.senderFrame !== w.webContents.mainFrame) return
+      playerPageVisible = visible
+      if (s.prefs.playerMaterial === 'follow') return
+      material()
+      broadcast('state', s)
+    })
     desktopSettings.attach(w)
     // Audio keeps running with background throttling disabled, so document.hidden
     // alone does not tell the spectrum when to stop rendering.
@@ -933,6 +979,7 @@ function show(role: Role) {
         }
       }
     )
+  if (role === 'mini') applyMiniInteraction()
   const remember = () => {
     if (role !== 'main') return
     if (exiting || w.isDestroyed() || w.isMinimized() || w.isFullScreen() || w.isMaximized()) return
@@ -1033,7 +1080,11 @@ function show(role: Role) {
     void w.loadURL(base + '#mini').catch(failed)
     return w
   }
-  if (main) w.webContents.on('render-process-gone', () => sink.stop())
+  if (main) w.webContents.on('render-process-gone', () => {
+    sink.stop()
+    stageProbe.stop()
+    void movieExport.cancel()
+  })
   w.once('ready-to-show', () => {
     if (desk && process.platform === 'darwin')
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
@@ -1100,6 +1151,7 @@ function traySnapshot(): TrayView {
     desktop: s.desktop,
     uiFont: p.uiFont,
     locked: p.lock,
+    miniLocked: !!tray && p.miniClickThrough,
     mini: s.mini,
     en: p.language === 'en',
     reduce: p.reduce,
@@ -1110,6 +1162,10 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if (action === 'miniUnlock') {
+    void command({ type: 'settings', patch: { miniClickThrough: false } })
+    return
+  }
   if (action === 'sleepExtend' || action === 'sleepCancel') {
     if (!value || value !== tools.sleep.plan.sleepId || !Number.isSafeInteger(value)) return
     void command({ type: 'playbackTools', session: s.session, action: 'sleep', value: 0,
@@ -1793,11 +1849,21 @@ function loadSongLyrics(t?: Local) {
   if (session === manualLyricSession) return
   lyricRequest?.abort()
   displayLyrics(s, refresh, {})
+  s.lyricLookup = s.lyricProvider = undefined
   if (!t) return
   const request = (lyricRequest = new AbortController())
   s.loadingLyrics = true
   void (async () => {
-    const data = await resolveLyrics(t, s.prefs.onlineLyrics, request.signal, { search, lyrics }, s.prefs.localLyricsPriority).catch(
+    const report: NonNullable<State['lyricLookup']> = {}
+    const songLyrics = (track:Local, signal:AbortSignal) => memoryRecords.lyric(
+      track, signal, lyrics, () => s.prefs.lyricMemory && !privateMode(s) && !s.privateTrack && !!track.source && !listener(track.source)
+    )
+    const progress = (snapshot: NonNullable<State['lyricLookup']>) => {
+      if (request.signal.aborted || session !== s.session || key !== s.current || session === manualLyricSession) return
+      s.lyricLookup = snapshot
+      refresh()
+    }
+    const data = await resolveLyrics(t, s.prefs.onlineLyrics, request.signal, { search, lyrics:songLyrics, progress }, s.prefs.localLyricsPriority, {...s.prefs}, report).catch(
       () => undefined
     )
     if (
@@ -1807,7 +1873,9 @@ function loadSongLyrics(t?: Local) {
       (s.handoff && s.lines.length)
     )
       return
-    displayLyrics(s, refresh, data ? { ...data, translation: data.translation || t.translation } : {})
+    s.lyricLookup = report
+    s.lyricProvider = data && (data.matchedSource || (!t.path ? t.source : undefined))
+    displayLyrics(s, refresh, data && !data.matchedSource ? { ...data, translation: data.translation || t.translation } : data ?? {})
     refresh()
   })()
 }
@@ -2425,6 +2493,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'history') {
     if (c.action === 'check') return command({type:'checkFiles',list:'history'})
     const result = await historyAction(lib, c, main)
+    if (c.action === 'privacy' && privateMode(s)) memoryRecords.clear('lyrics')
     refresh()
     return result
   }
@@ -2684,6 +2753,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const { diskCache, memoryReplay } = s.prefs
         update(s.prefs, c.patch)
+        if ('language' in c.patch || 'languageSystem' in c.patch) systemLanguage()
+        if ('miniClickThrough' in c.patch || 'miniSkipTaskbar' in c.patch) applyMiniInteraction()
+        if (('lyricMemory' in c.patch || 'historyPrivate' in c.patch) && (!s.prefs.lyricMemory || privateMode(s)))
+          memoryRecords.clear('lyrics')
         if ('pipLock' in c.patch || 'rememberPip' in c.patch || 'pipSnap' in c.patch)
           floatingVideo?.settings()
         mixInstaller.ensureNeural(s.prefs, s.mixFiles)
@@ -2740,8 +2813,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           sink.stop()
           s.outputInfo = ''
         }
-        if ('material' in c.patch) material()
-        if ('language' in c.patch) trayActions()
+        if ('material' in c.patch || 'playerMaterial' in c.patch) material()
+        if ('language' in c.patch || 'languageSystem' in c.patch) trayActions()
         if (resetScenes) s.scenes = {}
         if (s.scenes.home && ('blur' in c.patch || 'shade' in c.patch)) {
           if ('blur' in c.patch) s.scenes.home.blur = s.prefs.blur
@@ -2767,9 +2840,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           displayLyrics(s, refresh)
         if ('recursive' in c.patch || 'minimum' in c.patch) localLibrary?.sync()
         if (matchFields.some(field => field in c.patch)) localLibrary?.fill.stop()
-        if ('onlineLyrics' in c.patch || 'localLyricsPriority' in c.patch) {
+        if (['onlineLyrics','localLyricsPriority','lyricPreference','crossLyrics','preferredLyrics','keepWordLyrics'].some(k=>k in c.patch)) {
           const current = lib.data[active(s)?.id ?? '']
-          if (current?.path) loadSongLyrics(current)
+          if (current && (current.path || (!current.video && ['crossLyrics','preferredLyrics','keepWordLyrics'].some(k=>k in c.patch))))
+            loadSongLyrics(current)
         }
         if (c.patch.theme) applyTheme(s.prefs.theme)
         if ('concurrency' in c.patch) downloads.pump()
@@ -2993,6 +3067,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'librarySettings':
       case 'catalogDefaults':
+      case 'catalogFile':
       case 'catalogRules':
       case 'catalogIgnore':
       case 'catalogWatch':
@@ -3021,6 +3096,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         localLibrary.fill.stop()
         localLibrary.sync()
         restoreCovers()
+        systemLanguage()
+        applyMiniInteraction()
         material()
         if (result.packed) {
           audioCache.setLimit(streamLimit(s.prefs))
@@ -3045,6 +3122,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         refresh()
         return result.message
       }
+      case 'foliaSync':
+        return syncThemeLibrary(main,s,lib.data,c.action,connections,refresh)
+      case 'transferPrefs':
+        return transferPreferences(main,s.prefs,c,patch=>command({type:'settings',patch}))
       case 'exportDisplay':
       case 'importDisplay': {
         const en = s.prefs.language === 'en'
@@ -3149,6 +3230,24 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'openCacheFolder':
         return (await shell.openPath(cache)) ? 'error' : ''
+      case 'clearMemoryRecords': {
+        if(cleaningStorage)return 'busy'
+        const provider=c.kind==='source'?installedSources.find(id=>id===c.source):undefined
+        if(c.kind==='source'&&!provider)return 'invalid'
+        const en=s.prefs.language==='en'
+        const label=provider?memorySourceName(provider):c.kind==='mix'?'AutoMix':c.kind==='lyrics'?(en?'Lyrics':'在线歌词'):(en?'Playlists':'在线歌单')
+        cleaningStorage=true
+        try{
+          if(await ask({
+            kind:'settings',
+            title:en?'Clear '+label+' cache?':'清理'+label+'缓存？',
+            description:en?'Only temporary records in memory will be cleared. Playback, sign-ins, playlists and downloaded files stay intact.':'仅清理内存中的临时记录。保留播放状态、登录信息、个人歌单和已下载的文件。',
+            confirm:en?'Clear':'清理'
+          })!=='confirm')return ''
+          const records=c.kind==='mix'?autoMix.scanRecords(true):memoryRecords.clear(c.kind,provider)
+          return JSON.stringify({records})
+        }finally{cleaningStorage=false}
+      }
       case 'storageReport': {
         const [media, web, copies] = await Promise.all([
           inspectMedia(cache, cacheProtection()).catch(() => null),
@@ -3157,6 +3256,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         ])
         return JSON.stringify({
           media, web, copies, replayBytes: audioCache.memoryBytes(), checked: Date.now(), queries: queryCounts(),
+          memory: memoryRecords.report(installedSources.map(source=>({source,active:!!sourceAdapter(source)})),autoMix.scanRecords()),
           analysis: analysisRecords(lib.data, s, active(s)?.id)
         } satisfies StorageReport)
       }
@@ -3187,6 +3287,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             if (result.records) refresh()
           }
           if (scope === 'queries' || scope === 'all') result.records = clearQueries()
+          if (scope === 'all') result.records += memoryRecords.clear('lyrics')
           if (scope === 'all' || scope === 'pcm' || scope === 'images' || scope === 'streams') {
             try {
               if (scope === 'all' || scope === 'streams') result.bytes += audioCache.clearMemory()
@@ -3293,6 +3394,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!data) return s.prefs.language === 'en' ? 'Cannot read this lyrics file' : '无法读取此歌词文件'
         lyricRequest?.abort()
         manualLyricSession = session
+        s.lyricLookup = s.lyricProvider = undefined
         displayLyrics(s, refresh, data)
         refresh()
         return ''
@@ -3780,7 +3882,48 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
     return false
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
+const stageProbe = new StageProbe()
+const movieExport = new MovieExport()
 function connect() {
+  app.once('before-quit', () => void movieExport.cancel())
+  ipcMain.handle('lyric-movie', (e, request: unknown) => {
+    if (!trusted(e, true)) return 'error'
+    return movieExport.handle(request, s.session, async () => {
+      const choice = await dialog.showSaveDialog(windows.get('main')!, {
+        defaultPath: 'LightMusic-lyrics.mov',
+        filters: [{ name: 'QuickTime Animation · RGBA', extensions: ['mov'] }]
+      })
+      return choice.canceled ? undefined : choice.filePath
+    })
+  })
+  let choosingBackdrop = false
+  ipcMain.handle('video-backdrop', async (event, remove: unknown) => {
+    if (typeof remove !== 'boolean' || !trusted(event, true) || choosingBackdrop) return 'error'
+    choosingBackdrop = true
+    try {
+      let path: string | undefined
+      if (!remove) {
+        const selected = await dialog.showOpenDialog(windows.get('main')!, {
+          properties: ['openFile'], filters: [{ name: s.prefs.language === 'en' ? 'Video' : '视频', extensions: videoFormats }]
+        })
+        if (selected.canceled || !selected.filePaths[0]) return 'cancel'
+        path = selected.filePaths[0]
+      }
+      s.videoBackdropFile = await backgroundVideo.choose(profile, path)
+      s.prefs.videoBackdrop = !remove
+      refresh()
+      return 'ok'
+    } catch {
+      return 'error'
+    } finally {
+      choosingBackdrop = false
+    }
+  })
+  app.once('before-quit', () => stageProbe.stop())
+  ipcMain.handle('stage-probe', (event, token: unknown, start: unknown) => {
+    if (!trusted(event, true) || typeof token !== 'string' || !/^[a-f0-9-]{36}$/.test(token) || typeof start !== 'boolean') return
+    return start ? stageProbe.begin(token, s, mixInstaller.dir) : stageProbe.stop(token)
+  })
   const ddc = ddcService(profile, (url, signal) =>
     net.fetch(url, { signal, credentials: 'omit', redirect: 'error' })
   )
@@ -4550,6 +4693,7 @@ else {
   app.on('browser-window-focus', syncBackgroundKeys)
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
   app.on('before-quit', () => {
+    nativeMedia?.close()
     directoryLoad?.abort()
     floatingVideo?.flush()
     lib?.historyBook.finish('interrupted')
@@ -4607,6 +4751,17 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      s.videoBackdropFile = await backgroundVideo.restore(profile)
+      systemLanguage()
+      app.on('browser-window-focus', () => {
+        if (exiting || !s.prefs.languageSystem) return
+        const previous = s.prefs.language
+        systemLanguage()
+        if (s.prefs.language !== previous) {
+          trayActions()
+          refresh()
+        }
+      })
       islandMemory = new IslandMemory(lib.bounds.island, data => {
         lib.bounds.island = data
         lib.later()
@@ -4632,6 +4787,8 @@ else {
       s.appVersion = app.getVersion()
       localLibrary = new LocalLibrary(lib, cache, refresh, search)
       s.startupGpu = renderGpu.active
+      s.startupSmtc = mediaStartup.active
+      s.mediaBackend = mediaStartup.active && s.prefs.nativeSmtc ? 'starting' : 'chromium'
       recorder.observe(s)
       s.home=home.view
       await podcasts.init()
@@ -4827,6 +4984,18 @@ else {
         refresh()
       })
       show('main')
+      if (s.mediaBackend === 'starting') {
+        nativeMedia = registerSystemMedia(() => s, action => void command(action), status => {
+          if (exiting) return
+          s.mediaBackend = status
+          if (status === 'failed') {
+            s.prefs.nativeSmtc = false
+            s.smtcSaveFailed = !mediaStartup.sync(false)
+            lib.later()
+          }
+          broadcast('state', s)
+        })
+      } else s.smtcSaveFailed = !mediaStartup.sync(s.prefs.nativeSmtc)
       sourceAccounts.restore()
       material()
       try {

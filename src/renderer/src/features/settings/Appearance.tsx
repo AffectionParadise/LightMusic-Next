@@ -38,6 +38,7 @@ import {
   type Scene
 } from '../../../../shared/appearance'
 import { Ambient } from '../../ui/Ambient'
+import { VideoBackdropSettings } from './VideoBackdropSettings'
 import { materialChoices } from './materialChoices'
 import { Icon as ActionIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider, ClearField } from '../../ui/Inputs'
@@ -48,22 +49,22 @@ import type { Track } from '../../../../shared/model'
 import type { Theme } from '../../../../core/theme'
 type Part = Pick<Shared, 's' | 'send' | 'set' | 'en'>
 export function useCover(track: Track | undefined, on: boolean) {
-  const [color, change] = useState('')
+  const [color, change] = useState<{src:string;value:string}>()
   useEffect(() => {
-    change('')
     if (!on || !track?.cover) return
+    const src=track.cover
     let current = true
     void sample(track.cover)
       .then((art) => {
         if (current)
-          change('#' + art.colors[0].map((n) => Math.round(n).toString(16).padStart(2, '0')).join(''))
+          change({src,value:'#' + art.colors[0].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')})
       })
       .catch(() => {})
     return () => {
       current = false
     }
   }, [track?.cover, on])
-  return color
+  return on && color && track?.cover===color.src ? color.value : ''
 }
 export function useAutoLight(src: string) {
   const [light, change] = useState<boolean>()
@@ -170,8 +171,26 @@ export function PaletteSettings({ s, set, en }: Part) {
           <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
         )}
       </Reveal>
+      <SettingExplanation pref="playerMaterial" title={cn('音频播放页背景', 'Audio player background')} en={en}>
+        <SegmentSetting
+          title={cn('音频播放页背景', 'Audio player background')}
+          value={s.prefs.playerMaterial}
+          options={[
+            ['follow', cn('跟随主窗', 'Main window')],
+            ['transparent', cn('透明', 'Transparent')],
+            ['acrylic', cn('原生模糊', 'Blur')]
+          ]}
+          change={playerMaterial => set({ playerMaterial })}
+        />
+      </SettingExplanation>
       <Reveal>
-        {s.prefs.material !== 'none' && (
+        {s.playerSurface === 'restart' && <p>{cn('重启后更换窗口合成方式。当前继续使用主窗背景。', 'Restart to change the window surface. The main background remains in use.')}</p>}
+        {s.playerSurface === 'unavailable' && <p>{cn('当前系统不支持所选效果，已回退。', 'This effect is unavailable. The fallback background is in use.')}</p>}
+        {s.windowing?.platform === 'win32' && s.prefs.playerMaterial === 'transparent' && s.prefs.material !== 'none' &&
+          <p>{cn('Windows 透明窗口与系统材质互斥。启用后，曲库使用应用背景。', 'Transparent windows on Windows use the app background in the library.')}</p>}
+      </Reveal>
+      <Reveal>
+        {(s.prefs.material !== 'none' || s.prefs.playerMaterial === 'acrylic') && (
           <>
             <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
               <Slider
@@ -314,14 +333,15 @@ export function backgroundFields(en: boolean) {
   }
 }
 
-export function Background({ s, en, send, theme, bins, initialScene = 'home' }: Part & {
+export function Background({ s, en, send, set, theme, bins, initialScene = 'home' }: Part & {
   theme: Theme; bins: number[]; initialScene?: Scene
 }) {
   const fields = backgroundFields(en)
   const [key, choose] = useState<Scene>(initialScene),
     [name, label] = useState('')
   const style = scenePicture(s, key)
-  const still = useMotion(s.prefs).backdrop || (key === 'home' && s.prefs.stillHome)
+  const backdropPaused = useMotion(s.prefs).backdrop
+  const still = backdropPaused || (key === 'home' && s.prefs.stillHome)
   const isStatic = key === 'mini' || key === 'dialog'
   const textureLabel = (i: number) =>
     en
@@ -579,6 +599,7 @@ export function Background({ s, en, send, theme, bins, initialScene = 'home' }: 
         {key === 'home' ? <ActionIcon name="wallpaperReset" size={16} /> : <Layers size={16} />}
         {key === 'home' ? cn('恢复默认', 'Reset') : cn('继承主界面', 'Use home settings')}
       </button>
+      <VideoBackdropSettings s={s} en={en} set={set} still={backdropPaused} />
     </>
   )
 }

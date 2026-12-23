@@ -34,6 +34,68 @@ function matching(rows: Action[], text: string) {
     .map((x) => x.row)
 }
 
+export function scratchpadCommands(ctx: PaletteContext): Action[] {
+  const { s, en, send, visit } = ctx
+  const tr = (zh: string, english: string) => (en ? english : zh)
+  const t = active(s)
+  const first = !t ? tr('请先播放曲目', 'Play a track first') : undefined
+  const later = s.lists.find((l) => l.id === 'scratchpad')
+  const saved = later?.ids.includes(t?.id)
+  const selected = ctx.selection?.()?.selected
+  const playable = (ids: string[]) => ids.filter((id) => s.tracks[id] && canAttemptPlayback(s.tracks[id]))
+  const empty = tr('没有可播放的曲目', 'No playable tracks')
+  const jotFirst = tr('请先暂存一首曲目', 'Save a track first')
+  return [
+    {
+      id: 'jot',
+      icon: 'saveLater',
+      zh: '加入稍后再听',
+      en: 'Save for later',
+      aliases: '速记簿 暂存',
+      disabled: first || (saved ? tr('已添加', 'Already saved') : undefined),
+      run: () => send({ type: 'jot', ids: [t.id] })
+    },
+    {
+      id: 'unjot',
+      icon: 'deleteLater',
+      zh: '从稍后再听移除当前曲目',
+      en: 'Remove from listen later',
+      disabled: !saved ? tr('未添加', 'Not saved') : undefined,
+      run: () => send({ type: 'remove', list: 'scratchpad', ids: [t.id] })
+    },
+    {
+      id: 'jotSelected',
+      icon: 'selectionLater',
+      zh: '选中曲目加入稍后再听',
+      en: 'Save selection for later',
+      disabled: !selected ? tr('先选择曲目', 'Select tracks first') : undefined,
+      run: () => ctx.selection?.()?.jot()
+    },
+    {
+      id: 'scratchpad',
+      icon: 'scratchpad',
+      zh: '打开稍后再听',
+      en: 'Open scratchpad',
+      aliases: '速记簿 暂存',
+      detail: String(later?.ids.length ?? 0),
+      disabled: !later ? jotFirst : undefined,
+      run: () => visit('scratchpad')
+    },
+    {
+      id: 'playLater',
+      icon: 'playLater',
+      zh: '播放稍后再听',
+      en: 'Play listen later',
+      disabled: !later?.ids.length
+        ? jotFirst
+        : !later.ids.some((id) => s.tracks[id] && canAttemptPlayback(s.tracks[id]))
+          ? empty
+          : undefined,
+      run: () => send({ type: 'play', ids: playable(later?.ids ?? []) })
+    }
+  ]
+}
+
 export function collectionCommands(
   ctx: PaletteContext,
   parsed: ReturnType<typeof parseQuery>,
@@ -43,9 +105,6 @@ export function collectionCommands(
   const tr = (zh: string, english: string) => (en ? english : zh)
   const t = active(s)
   const first = !t ? tr('请先播放曲目', 'Play a track first') : undefined
-  const later = s.lists.find((l) => l.id === 'scratchpad')
-  const saved = later?.ids.includes(t?.id)
-  const selected = ctx.selection?.()?.selected
   const noteUnavailable = first || (!s.tools || !total ? tr('时长未知', 'Duration unknown') : undefined)
   if (parsed.id === 'note') {
     const label = parsed.text
@@ -132,56 +191,7 @@ export function collectionCommands(
   picker('note', 'songNote', '添加歌曲笔记', 'Add song note', noteUnavailable)
   picker('visualizer', 'chooseStyle', '选择歌词可视化样式', 'Choose visualizer')
   picker('colorTheme', 'chooseTheme', '选择配色主题', 'Choose color theme')
-  const jotFirst = tr('先用 jot 记下一首', 'Use jot to save a track first')
-  list.push(
-    {
-      id: 'jot',
-      icon: 'saveLater',
-      zh: '加入稍后再听',
-      en: 'Save for later',
-      aliases: '速记簿 暂存',
-      disabled: first || (saved ? tr('已添加', 'Already saved') : undefined),
-      run: () => send({ type: 'jot', ids: [t.id] })
-    },
-    {
-      id: 'unjot',
-      icon: 'deleteLater',
-      zh: '从稍后再听移除当前曲目',
-      en: 'Remove from listen later',
-      disabled: !saved ? tr('未添加', 'Not saved') : undefined,
-      run: () => send({ type: 'remove', list: 'scratchpad', ids: [t.id] })
-    },
-    {
-      id: 'jotSelected',
-      icon: 'selectionLater',
-      zh: '选中曲目加入稍后再听',
-      en: 'Save selection for later',
-      disabled: !selected ? tr('先选择曲目', 'Select tracks first') : undefined,
-      run: () => ctx.selection?.()?.jot()
-    },
-    {
-      id: 'scratchpad',
-      icon: 'scratchpad',
-      zh: '打开稍后再听',
-      en: 'Open scratchpad',
-      aliases: '速记簿 暂存',
-      detail: String(later?.ids.length ?? 0),
-      disabled: !later ? jotFirst : undefined,
-      run: () => visit('scratchpad')
-    },
-    {
-      id: 'playLater',
-      icon: 'playLater',
-      zh: '播放稍后再听',
-      en: 'Play listen later',
-      disabled: !later?.ids.length
-        ? jotFirst
-        : !later.ids.some((id) => s.tracks[id] && canAttemptPlayback(s.tracks[id]))
-          ? empty
-          : undefined,
-      run: () => send({ type: 'play', ids: playable(later?.ids ?? []) })
-    }
-  )
+  list.push(...scratchpadCommands(ctx))
   for (const style of [true, false]) {
     const rows = style ? catalog.styles : themes
     const at = rows.findIndex((x) => x.id === (style ? s.prefs.style : s.prefs.theme))

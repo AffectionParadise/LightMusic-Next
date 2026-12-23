@@ -34,7 +34,16 @@ export type MusicCareCommand =
   | { type:'musicCare'; action:'compare'|'cancel'|'ignored' }
   | { type:'musicCare'; action:'ignore'|'unignore'; items:string[] }
   | { type:'musicCare'; action:'fill'|'restore'; items:string[]; fields:(keyof LocalMatch)[] }
+export type IgnoreEdit = { type:'catalogFile'; id:string; file:string } & (
+  | { action:'read' }
+  | { action:'preview'|'save'|'remove'; text:string; version:string }
+)
+export type IgnoreReply = {
+  text?:string; version?:string; error?:string; saved?:boolean
+  impact?: { count:number; restored:number; songs:string[]; lists:string[] }
+}
 export type LocalCommand =
+  | IgnoreEdit
   | {type:'musicImport'; action:'start'; options:ImportOptions}
   | {type:'musicImport'; action:'pause'|'resume'|'cancel'|'status'|'dismiss'}
   | { type: 'librarySettings'; action: 'status' | 'fill' | 'stop' | 'restore' | 'retry' }

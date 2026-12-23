@@ -35,6 +35,9 @@ class ListeningStage extends AudioWorkletProcessor {
     this.lfeTime = 1 - Math.exp((-2 * Math.PI * 80) / sampleRate)
     this.banks = null
     this.walls = new Float32Array(Math.ceil(sampleRate * 0.09) + 1)
+    this.seatL = new Float32Array(Math.ceil(sampleRate * 0.005) + 1)
+    this.seatR = new Float32Array(this.seatL.length)
+    this.seat = this.pendingSeat = null
     this.options = null
     this.reset()
     this.port.onmessage = ({ data }) => {
@@ -59,8 +62,29 @@ class ListeningStage extends AudioWorkletProcessor {
       this.nextA = Math.round((times[0] * sampleRate) / 1000)
       this.nextB = Math.round((times[1] * sampleRate) / 1000)
       if (!this.transition) this.moveTaps()
+      const s = p.seat
+      this.pendingSeat = s ? {
+        ...s, left: Math.round(sampleRate * s.leftDelay), right: Math.round(sampleRate * s.rightDelay)
+      } : null
+      if (!this.seatFade) this.moveSeat()
       this.options = p
     }
+  }
+  moveSeat() {
+    const old = this.seat, next = this.pendingSeat
+    if (old?.left === next?.left && old?.right === next?.right &&
+        old?.leftGain === next?.leftGain && old?.rightGain === next?.rightGain &&
+        old?.crossfeed === next?.crossfeed) return
+    this.oldSeat = old
+    this.seat = next
+    this.seatFade = this.mix > 0 ? 1 : 0
+  }
+  seatSample(config, channel, dry) {
+    if (!config) return dry
+    const n = this.seatL.length
+    const a = this.seatL[(this.seatPos + n - config.left) % n] * config.leftGain
+    const b = this.seatR[(this.seatPos + n - config.right) % n] * config.rightGain
+    return channel === 0 ? a + config.crossfeed * (b - a) : b + config.crossfeed * (a - b)
   }
   // Keep both read heads fixed throughout a crossfade. Several selections
   // can arrive in one render block. Only the latest destination is pending.
@@ -79,6 +103,10 @@ class ListeningStage extends AudioWorkletProcessor {
     this.lowL = this.lowR = this.width = this.push = this.bass = 0
     this.transition = this.cinema = this.hall = this.smart = 0
     this.walls.fill(0)
+    this.seatL.fill(0)
+    this.seatR.fill(0)
+    this.seatPos = this.seatFade = 0
+    this.seat = this.pendingSeat
     if (this.banks) for (const bank of this.banks) for (const f of bank) f.reset()
   }
   // Keep moderate input linear and approach full scale smoothly at high levels.
@@ -148,6 +176,20 @@ class ListeningStage extends AudioWorkletProcessor {
       wide += this.width * this.cinema * (0.13 * rearA - 0.19 * rearB)
       a = center + wide
       b = center - wide
+      this.seatL[this.seatPos] = a
+      this.seatR[this.seatPos] = b
+      if (this.seat || this.seatFade) {
+        const oldL = a, oldR = b
+        a = this.seatSample(this.seat, 0, oldL)
+        b = this.seatSample(this.seat, 1, oldR)
+        if (this.seatFade) {
+          a += this.seatFade * (this.seatSample(this.oldSeat, 0, oldL) - a)
+          b += this.seatFade * (this.seatSample(this.oldSeat, 1, oldR) - b)
+          this.seatFade = Math.max(0, this.seatFade - this.ramp)
+          if (!this.seatFade) this.moveSeat()
+        }
+      }
+      this.seatPos = (this.seatPos + 1) % this.seatL.length
       const level = Math.max(Math.abs(a), Math.abs(b))
       this.fast += this.fastTime * (level - this.fast)
       this.slow += this.slowTime * (level - this.slow)

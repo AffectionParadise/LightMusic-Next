@@ -765,6 +765,10 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
       keywords: '双击 随机播放 一轮不重复 入队 歌曲 顺序 队列 跳过失败 queue add next shuffle',
       body: (
         <>
+          {check('filteredQueue',cn('筛选后点歌只播放结果','Only queue filtered results on track click'))}
+          {segmented('clickView',cn('点歌后进入','After choosing a song'),[
+            ['stay',cn('留在当前页','Stay')],['player',cn('播放页','Player')],['covers',cn('封面选歌','Covers')]
+          ])}
           {segmented('queuePlacement', cn('默认入队位置', 'Add to queue'), [
             ['append', cn('队尾', 'End')],
             ['insert', cn('下一首', 'Play next')]

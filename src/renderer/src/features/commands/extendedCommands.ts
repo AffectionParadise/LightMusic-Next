@@ -697,6 +697,8 @@ export function extendedCommands(
   }
   add('home', 'hideDetails', '返回曲库', 'Back to library', () => visit('back'))
   add('main', 'mainWindow', '主窗口', 'Main window', () => send({ type: 'main' }))
+  add('miniUnlock', 'miniUnlock', '解锁迷你窗口', 'Unlock mini player',
+    () => set({ miniClickThrough: false }), p.miniClickThrough ? undefined : tr('迷你窗口未锁定', 'Mini player is unlocked'))
   const videoOpen = typeof document !== 'undefined' && !!document.querySelector('.video')
   const mediaFullscreen = typeof document !== 'undefined' && !!document.fullscreenElement
   const screenIcon = mediaFullscreen

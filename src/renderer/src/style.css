@@ -1700,6 +1700,12 @@ main.full {
 main.system-material {
   background: color-mix(in srgb, var(--base) var(--material-tint), transparent);
 }
+main.player-transparent {
+  background: transparent;
+}
+main.player-transparent :is(.song, .titles, .lyrics, header) {
+  text-shadow: 0 1px 4px color-mix(in srgb, var(--base) 80%, transparent);
+}
 .material-sample {
   background:
     linear-gradient(color-mix(in srgb, var(--base) var(--material-tint), transparent) 0 100%),

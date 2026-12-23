@@ -1,0 +1,57 @@
+.seat-field {
+  display: grid;
+  gap: 10px;
+}
+.seat-stage {
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+  border-top: 2px solid color-mix(in srgb, var(--signal) 48%, transparent);
+  margin-inline: 10%;
+  border-radius: 50% 50% 0 0;
+  padding-top: 6px;
+}
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 3px;
+}
+.seat-grid button {
+  min-height: 30px;
+  color: var(--muted);
+  background: var(--well);
+  border-radius: var(--field-radius);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 160ms;
+}
+.seat-grid button:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--signal) 14%, var(--well));
+}
+.seat-grid button[aria-pressed='true'] {
+  background: var(--signal);
+  color: var(--contrast);
+  font-weight: 700;
+  transform: translateY(-2px);
+}
+.seat-meters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+@media (forced-colors: active) {
+  .seat-grid button[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat-grid button {
+    transition: none;
+  }
+}

@@ -55,6 +55,7 @@ export type SettingKey =
   | 'catalogRules'
   | 'fillLocal'
   | 'restoreLocal'
+  | 'transferPrefs'
   | 'displayTransfer'
   | 'decoderCheck'
   | 'engineLog'
@@ -150,9 +151,17 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '恢复原速，重置均衡器、场景、DDC 和设备调音，停用个人耳纹。保留设备库、脉冲样本、耳纹和音效预设。',
     'Reset speed, EQ, scenes, DDC and device tuning. Personal tuning is disabled. Device libraries, impulses, curves and presets are kept.'
   ],
+  transferPrefs: [
+    '分享码适合传递轻音外观。设置文件还可携带常规、播放和快捷键分组。导入时展开差异，勾选要应用的分组。勾选快捷键时包含全局按键。',
+    'Use a display code for visual preferences. Files can include general, playback and keyboard preferences. Review the differences and pick groups to apply. Shortcuts include global keys.'
+  ],
   displayTransfer: [
     '导出内置主题选择、界面动效、歌词排版、Folia 效果参数和频谱样式。自定义主题文件、背景图片、字体、路径、账号、音频输出与曲库需另行管理。导入前可查看变更数量，关闭设置前可还原。',
     'Transfers built-in theme selection, motion, lyrics, Folia effects and spectrum style. Custom theme files, background images, fonts, paths, accounts, audio output and library data stay separate. Review changes before importing. Revert before closing Settings to undo.'
+  ],
+  lyricMemory: [
+    '暂存未登录来源的公开歌词，最多 24 首，每首 2 分钟。只在内存中保留，私密播放时暂停。关闭后立即清除，下载和本地歌词不受影响。',
+    'Keep public lyrics from signed-out sources in memory for two minutes, up to 24 tracks. Paused during private playback. Turning this off clears cached copies without changing downloads or local lyrics.'
   ],
   cacheUsage: [
     '总量仅统计当前媒体目录中的文件。可释放空间排除了使用中的音频、受保护的封面和其他文件。清理前会重新核对，实际结果可能变化。',
@@ -524,6 +533,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '不向系统媒体面板提供曲名、专辑与歌手。',
     'Omit title, album and artist from system controls.'
   ],
+  nativeSmtc: [
+    '重启后由轻音登记 Windows 媒体会话。支持播放、暂停、切歌和定位，运行时使用 Windows PowerShell。关闭后重启恢复 Chromium。',
+    'Register a Windows playback session after restart. Uses Windows PowerShell for play, pause, skip and seek. Turn off and restart to use Chromium.'
+  ],
+  systemMediaCover: [
+    '设置系统媒体卡片封面的最长边，不放大小图。原图仍受安全大小限制。开启「隐藏系统媒体信息」后不提供封面。',
+    'Set the longest edge for system artwork without upscaling. Original size still respects safety limits. Hidden system metadata also hides artwork.'
+  ],
   highContrastCaptions: [
     '给视频字幕加上不透明黑色底衬。',
     'Use a solid black background for video captions.'
@@ -654,6 +671,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
   surround: ['利用中侧声道和短反射扩展双声道声场。单声道时停用，极端左右平衡会减弱效果。','Expands stereo with mid/side and early reflections. Mono disables it and hard panning reduces it.'],
   punch: ['突出短促起音并收敛持续的强音。高强度可能使响度起伏更明显。','Emphasizes attacks and controls sustained peaks. High values can make level changes more audible.'],
   deviceVoice: ['按设备类型选择通用调音曲线。仅影响声音，不切换输出设备。','Select a general voicing by device type. The output device stays unchanged.'],
+  seatMode: ['耳机模拟偏离中心的听感，音箱补偿两侧声程差。选择关闭可对照原声。单声道时暂停。', 'Headphones simulate a different seat. Speakers compensate for unequal distances. Select Off to bypass. Inactive in mono.'],
+  seatPosition: ['以间距 2 米的双音箱为参考。横向每格 32 厘米，三排深度为 1.25、2.15 和 3.05 米。属于模拟听感。', 'Simulates speakers 2 m apart. Seats are 32 cm apart and the rows are 1.25, 2.15 and 3.05 m away.'],
   earEnabled: ['独立启用左右耳的个人偏好曲线。关闭后仍保留数据。','Apply the two personal curves independently of music presets. Switching off keeps the data.'],
   earCurve: ['左右耳各六段，每段可调 ±4 dB。曲线保存在本机，可在声学适配中清除。','Six bands per ear with ±4 dB adjustment. Stored locally and removable in Acoustic tuning.'],
   ddcEnabled: [
@@ -1150,6 +1169,40 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '有译文时在主歌词下方显示，可与罗马音同时开启。关闭只隐藏译文。',
     'Show a translation below the main lyrics when available. You can show romanization at the same time.'
   ],
+  cardMode:['切换歌曲时显示曲名与歌手。按住卡片拖动可保存位置。','Show the current title and artist. Drag to remember a position.'],
+  cardSeconds:['切歌后保留卡片的秒数，指针悬停时保持显示。','Seconds after a track change. Hover to keep the card visible.'],
+  cardX:['在窗口可用宽度内水平定位。','Position within the available width.'],
+  cardY:['在窗口可用高度内垂直定位。','Position within the available height.'],
+  cardOnHome:['在曲库和浏览列表时显示。','Show over the library.'],
+  cardInPlayer:['在音乐播放页显示。','Show over the music player.'],
+  cardInObs:['将卡片显示在已启用曲目信息的 OBS 浏览器源中。','Show the card in OBS when track information is enabled.'],
+  songThemeMode:['自动模式在本机提取封面主色，手动绑定优先。最多保留 256 首。','Generate from local cover colors. Manual bindings take priority. Stores up to 256 tracks.'],
+  songThemes:['仅记住本曲的主题编号或封面主色。移除关联会恢复基础配色。','Store the theme ID or cover color for this track. Remove to restore the base theme.'],
+  wallFollow:['切换歌曲时将当前封面滚到可视区域。','Scroll to the playing cover on track changes.'],
+  wallBleed:['缩小卡片间距，让封面铺满网格。','Reduce gaps in the cover grid.'],
+  wallSquare:['使用直角封面。','Use square corners.'],
+  wallMinSize:['越靠近边缘，封面越接近此比例。','Scale covers near the edges to this percentage.'],
+  wallMinOpacity:['降低边缘封面亮度，中心封面保持清晰。','Fade peripheral covers, keeping central ones clear.'],
+  wallShortcut:['输入时保留字母键原有功能。','Text fields always keep normal typing.'],
+  wallGesture:['在封面墙空白处向左滑动以快速打开搜索或命令。','Swipe left on the empty wall to open search or commands.'],
+  tipsMode:['按设置页面记录已读状态。关闭后仍保留普通提示。','Track viewed tips per settings page. Regular tooltips stay available.'],
+  tipsTouch:['点击页面帮助查看当前分类的操作说明。','Tap to see tips for this page.'],
+  filteredQueue:['关闭后从原列表的同一位置继续播放。播放全部、批量加入和随机播放仍只处理筛选结果。','Turn off to continue from this occurrence in the original list. Bulk actions still use the results.'],
+  startupPlayer:['恢复上次歌曲时进入播放页，是否出声由自动续播决定。','Open the restored track without changing autoplay.'],
+  clickView:['只影响主动点歌，不会在自动切歌时打开播放页。','Only manual song choices change the view.'],
+  lyricPreference:['优先读取排在前面的有效定时文件，故障时继续尝试其他格式。','Prefer the first valid timed file. Fall back if it fails.'],
+  crossLyrics:['跨源时用曲名、歌手查找相同录音。联网匹配本地文件仍需要单独开启。','Search by title and artist for the same recording. Local tracks still require online matching permission.'],
+  preferredLyrics:['在匹配到同一录音、时间轴质量相当时优先使用这个来源。','Prefer this source among matching recordings with comparable timing.'],
+  keepWordLyrics:['原音源已有逐字时间轴时，跳过跨源查询。','Skip extra requests if the original has word timing.'],
+  hideLyricCredits:['只过滤开头连续的署名行，保留歌词原件和时间标记。','Hide consecutive credits at the beginning without modifying the lyrics.'],
+  lyricKeywords:['用逗号分隔。包含任一关键词的行会从阅读视图隐藏。','Hide lines containing any comma-separated term.'],
+  lyricPattern:['支持行首、行尾、单个任意字符和分支，不允许重复、分组或转义。','Use anchors, single wildcards and alternatives. No repetition, groups or escapes.'],
+  cursorMode:['仅在音乐播放页空闲时生效，移动指针即可恢复。','On the music page, move the pointer to reveal it again.'],
+  hideAudioProgress:['播放页隐藏时间条。仍可使用快捷键定位。','Hide the audio timeline. Seek shortcuts remain available.'],
+  hideAudioTools:['在播放页隐藏右侧工具，仍可从命令面板操作。','Hide the right tools in the player. Commands remain available.'],
+  persistentTransport:['自动收起时仍然显示返回和切歌控件。','Keep back and transport actions visible when the bar fades.'],
+  barLayout:['拖动或用方向键调整位置。分隔线之后的工具在悬停或键盘聚焦时显示。','Drag or use the arrow keys. Tools after the divider appear on hover or focus.'],
+  barLift:['向上移动底栏，并为列表和歌词预留空间。','Lift the bar and reserve space below lists and lyrics.'],
   onlineLyrics: [
     '允许用歌名和歌手在线查找本地歌曲的歌词，仅在播放时显示。关闭后只读取同名歌词和内嵌歌词，在线歌曲不受影响。',
     'Use the title and artist to look up lyrics during local playback. Off uses only matching files and embedded lyrics. Online tracks are unaffected.'
@@ -1307,9 +1360,31 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Reduce row height to fit more tracks in the same window.'
   ],
   language: [
-    '切换应用菜单和提示的语言，保留歌曲信息和歌词的原始语言。',
-    'Change the language of menus and prompts. Song metadata and lyrics keep their own language.'
+    '跟随系统时按系统语言顺序选择中文或英文，无匹配时使用英文。歌曲信息和歌词保持原文。',
+    'System uses the first supported system language, with English as a fallback. Song metadata and lyrics keep their own language.'
   ],
+  languageSystem: ['按系统语言顺序选择中文或英文。', 'Use the first supported system language.'],
+  scratchHandle: [
+    '在列表右侧显示速记簿。跨页暂存当前或选中曲目，打开「稍后再听」批量整理。关闭浮签或移出歌曲都保留笔记。',
+    'Collect the current track or selection across pages. Open Listen later to organize tracks together. Hiding the handle or removing tracks keeps notes.'
+  ],
+  scratchPosition: ['调整浮签在内容区的高度，0 靠上、100 靠下。', 'Move the handle from the top (0) to the bottom (100) of the content area.'],
+  playerMaterial: [
+    '只在展开音频播放页时改变窗口背景，返回曲库自动恢复主窗口材质。透明窗口需重启生效。',
+    'Override the background on the audio player page. Returning restores the main material. Transparent windows require a restart.'
+  ],
+  miniClickThrough: [
+    '点击会落到迷你窗口下方。可从托盘解锁，或回到主窗口后在命令面板解锁。托盘不可用时保持可点击。',
+    'Clicks pass through the mini player. Unlock it from the tray or the command palette in the main window. Requires the tray.'
+  ],
+  miniSkipTaskbar: ['只隐藏迷你窗口图标。托盘不可用时保留任务栏入口。', 'Hide only the mini player icon. It stays visible if the tray is unavailable.'],
+  miniNext: ['指针移出后显示下一句。播放到最后一句时自动收起。', 'Show the next line when idle. It disappears at the end of the lyrics.'],
+  miniCurrentRow: ['没有所选内容时回到当前句原文。', 'Fall back to the current original line if unavailable.'],
+  miniCurrentExtra: ['当前句下方的辅助文字。没有内容或与主行同源时收起。', 'Extra text for the current line. Missing and duplicate sources are hidden.'],
+  miniNextRow: ['下一句的主要文字。没有所选内容时回到原文。', 'Main text for the upcoming line. Falls back to the original.'],
+  miniNextExtra: ['下一句下方的辅助文字。缺失时自动收起。', 'Extra text for the upcoming line. Hidden if unavailable.'],
+  miniTextShade: ['为闲置时的歌词增加深色底衬，提高亮色背景下的可读性。', 'Add a dark backing behind idle lyrics for contrast on bright artwork.'],
+  miniExpandCover: ['移开指针后放大封面，指针移回或按 Tab 时恢复控制区。', 'Enlarge artwork when idle. Move the pointer back or press Tab to restore controls.'],
   showSongPlays: [
     '在搜索、推荐、详情列表、曲库和播放队列显示音源提供的歌曲播放量。没有统计时留空，歌曲信息页仍可查看已有数据。',
     'Show available song plays in search, recommendations, detail lists, the library and queue. Missing values stay blank. Track details always show available counts.'
@@ -1489,6 +1564,9 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '柔化背景图细节。增强模糊能减少文字背后的杂乱纹理。',
     'Soften image details to reduce visual clutter behind text.'
   ],
+  videoBackdrop: ['静音播放本地视频，与歌曲同步。视频较短时循环。选择的文件保留在原位置，移除只会忘记本机引用。', 'Play a muted local video in sync with the song. Short clips loop. Removing the reference keeps your original file.'],
+  backdropFit: ['铺满会裁切边缘，完整显示会保留原始画幅。', 'Fill crops the edges. Fit preserves the entire frame.'],
+  backdropOpacity: ['调整静音视频在原有背景上的覆盖程度。调低可减轻对歌词阅读的干扰。', 'Adjust how strongly the video covers the background. Lower it to improve lyric contrast.'],
   shade: [
     '在背景上叠加遮罩。提高强度可让前景文字和控件更突出。',
     'Increase the overlay to separate text and controls from the background.'

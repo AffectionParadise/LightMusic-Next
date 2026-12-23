@@ -54,6 +54,7 @@ export type HomeView = {
   query: string
   more: boolean
   sessions: { device: string; id: string; title: string }[]
+  importReport?: ImportNotesReport
   preview?: {
     key: string
     title: string
@@ -63,3 +64,4 @@ export type HomeView = {
     localMarks: number
   }[]
 }
+export type ImportNotesReport = { folia: boolean; names: string[]; unmatched: number; skipped: number }

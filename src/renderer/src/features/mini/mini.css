@@ -64,6 +64,84 @@
 .mini-strip .song span {
   margin-top: 2px;
 }
+.mini-strip .mini-lyric b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.mini-strip .mini-lyric b:not(:first-child) {
+  display: none;
+}
+.mini-strip.expand-art .mini-art {
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1);
+}
+.mini-strip.expand-art:not(:hover, :focus-within) .mini-art {
+  transform: translateX(3px) scale(1.2);
+}
+.mini-strip.text-shade:not(:hover, :focus-within) .mini-lyric {
+  color: white;
+  background: rgb(0 0 0 / 58%);
+  padding-inline: 6px;
+  border-radius: 6px;
+}
+.mini-strip.mini-pairs > :is(button:not(.mini-art), .mini-transport, .heart-button, .timer-badge) {
+  transition: opacity 160ms ease-out, transform 210ms cubic-bezier(.2,.8,.2,1);
+}
+/* Reserve the native 88px strip, including its seek controls. The next pair
+   borrows the transport's area only while pointer and keyboard are away. */
+.mini-strip.mini-pairs:not(:hover, :focus-within):has(.mini-lyric b:nth-child(2)) {
+  & > :is(button:not(.mini-art), .mini-transport, .heart-button, .timer-badge) {
+    opacity: 0;
+    transform: translateX(4px);
+    pointer-events: none;
+  }
+  & .song {
+    position: absolute;
+    inset: 3px 14px 22px 72px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+    z-index: 1;
+  }
+  & .song strong {
+    display: none;
+  }
+  & .song .mini-lyric {
+    margin: 0;
+    color: var(--fg);
+    line-height: 1.22;
+    animation: popup-in 170ms ease-out;
+  }
+  &.text-shade .song .mini-lyric {
+    color: white;
+  }
+  & .song .mini-lyric b {
+    display: block;
+  }
+  & .mini-lyric[data-lines='4'] b {
+    font-size: min(1em, 13px);
+  }
+  & .mini-lyric[data-lines='3'] b {
+    font-size: min(1em, 17px);
+  }
+  & .song .mini-lyric b[data-extra] {
+    opacity: .82;
+    font-size: clamp(11px, .85em, 12px);
+  }
+  & .mini-lyric b[data-next] {
+    color: var(--muted);
+  }
+  &.text-shade .mini-lyric b[data-next] {
+    color: rgb(255 255 255 / 85%);
+  }
+}
+.mini.reduce .mini-strip :is(.mini-art, .mini-lyric, .mini-transport, button) {
+  transition: none;
+  animation: none;
+}
 .mini-strip .song,
 .mini-volume {
   animation: popup-in 0.16s ease-out;

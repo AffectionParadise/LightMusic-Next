@@ -8,6 +8,32 @@ export const sceneDefaults = {
   punch: 0
 }
 export const earBands = [125, 250, 500, 1000, 3000, 8000]
+export const seatDefaults = { seatMode: 'off', seatPosition: 7 }
+
+// A symmetric virtual pair, 2 m apart. Headphones recreate the displaced
+// listener's perspective. Speakers compensate for sitting off the centre line.
+// Normalising to the louder side keeps both gains at or below unity.
+export function seatResponse(mode: string, position: number) {
+  if (mode !== 'headphones' && mode !== 'speakers') return null
+  const x = ((position % 5) - 2) * 0.32
+  const row = Math.floor(position / 5)
+  const y = 1.25 + row * 0.9
+  const left = Math.hypot(1 + x, y)
+  const right = Math.hypot(1 - x, y)
+  const headphones = mode === 'headphones'
+  const near = Math.min(left, right), far = Math.max(left, right)
+  const delay = ((left - right) * (headphones ? 1 : -1)) / 343
+  // Model a bounded interaural difference on headphones. The loudspeaker
+  // correction uses the full difference in sound paths.
+  const seconds = headphones ? Math.max(-0.00065, Math.min(0.00065, delay * 0.32)) : delay
+  return {
+    leftGain: headphones ? near / left : left / far,
+    rightGain: headphones ? near / right : right / far,
+    leftDelay: Math.max(0, seconds),
+    rightDelay: Math.max(0, -seconds),
+    crossfeed: headphones ? 0.07 + row * 0.045 : 0
+  }
+}
 export const acousticDefaults = {
   deviceVoice: 'flat',
   earEnabled: false,
@@ -73,11 +99,14 @@ export const devices = [
   device('small', 'speakers', '笔记本与小音箱', 'Laptop & compact', [-2.5, 1.4, 0.6, 0.4, 0.8, -1.3])
 ]
 export function validListeningKey(key: string, value: unknown) {
+  if (key === 'seatMode') return value === 'off' || value === 'headphones' || value === 'speakers'
+  if (key === 'seatPosition') return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 15
   if (key === 'soundScene') return scenes.some((x) => x.id === value)
   if (key === 'deviceVoice') return devices.some((x) => x.id === value)
   return true
 }
 export type ListeningPrefs = typeof sceneDefaults &
+  typeof seatDefaults &
   typeof acousticDefaults & { effectsOn: boolean; mono: boolean; pan: number }
 export function listeningSettings(p: ListeningPrefs) {
   if (!p.effectsOn) return null
@@ -85,7 +114,8 @@ export function listeningSettings(p: ListeningPrefs) {
   const voice = devices.find((x) => x.id === p.deviceVoice) ?? devices[0]
   const width = p.mono ? 0 : (p.surround / 100) * (1 - Math.abs(p.pan))
   const ears = p.earEnabled && p.earCurve.some(Boolean)
-  if (scene.id === 'off' && voice.id === 'flat' && !ears && !p.fidelity && !p.subBass && !width && !p.punch)
+  const seat = p.mono ? null : seatResponse(p.seatMode, p.seatPosition)
+  if (!seat && scene.id === 'off' && voice.id === 'flat' && !ears && !p.fidelity && !p.subBass && !width && !p.punch)
     return null
   const tones = p.earCurve.map((db, i) => {
     const band = i % earBands.length
@@ -93,6 +123,7 @@ export function listeningSettings(p: ListeningPrefs) {
     return Math.max(-7, Math.min(7, scene.tone[band] + voice.tone[band] + presence + (ears ? db : 0)))
   })
   return {
+    seat,
     tones,
     frequencies: earBands,
     bass: p.subBass / 100,

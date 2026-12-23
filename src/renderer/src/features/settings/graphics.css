@@ -107,6 +107,9 @@
   margin-top: 14px;
   background: #181827;
 }
+.graphics-compare > .graphics-actions {
+  margin-top: 12px;
+}
 .graphics-results {
   margin-top: 12px;
 }
@@ -127,6 +130,19 @@
 }
 .graphics-result span {
   color: var(--muted);
+}
+.stage-readings {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 6px 12px;
+  margin: 2px 0;
+}
+.stage-readings dt {
+  font-weight: 600;
+}
+.stage-readings dd {
+  margin: 0;
 }
 .graphics-result[data-best='true'] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);

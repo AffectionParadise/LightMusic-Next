@@ -538,8 +538,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
               <b>{cn('预览导入', 'Preview import')}</b>
               <span>
                 {cn(
-                  '仅匹配唯一文件指纹或相同来源编号的曲目。',
-                  'Match by unique fingerprint or the same provider ID.'
+                  '轻音进度或 Folia 笔记（JSON，最多 4 MiB）。按唯一文件指纹、完整路径或同一音源编号匹配。',
+                  'LightMusic progress or Folia notes (JSON, up to 4 MiB). Match by unique fingerprint, full path or provider ID.'
                 )}
               </span>
             </button>
@@ -559,6 +559,16 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   {cn('关闭预览', 'Dismiss')}
                 </button>
               </div>
+              {h.importReport?.folia && <p className="hub-help">
+                {cn('Folia 时间点按秒导入。标签与无时间的评论放在开头，长评论分段，保留播放进度。每批最多 1,000 首。', 'Folia timestamps use seconds. Tags and untimed comments start at zero. Long comments are split. Progress stays unchanged. Up to 1,000 tracks per batch.')}
+              </p>}
+              {!!h.importReport?.unmatched && <div className="hub-copy">
+                <b>{cn('未匹配或有歧义', 'Unmatched or ambiguous')} · {h.importReport.unmatched}</b>
+                <p>{h.importReport.names.join(' · ')}{h.importReport.unmatched > h.importReport.names.length && ' …'}</p>
+              </div>}
+              {!!h.importReport?.skipped && <p className="hub-help">
+                {cn('无效、超出时长或超过书签上限，已跳过', 'Skipped invalid, out-of-range or excess bookmarks')} · {h.importReport.skipped}
+              </p>}
               {!h.preview.length && (
                 <MediaEmpty icon={CheckCheck} title={cn('没有待合并的差异', 'No pending changes')} />
               )}

@@ -13,6 +13,7 @@ import {
 import { ask } from '../decision'
 import { scan } from '../playback/media'
 import { catalogs, managingFolders, scanOptions } from './catalogs'
+import { editIgnore } from './editIgnore'
 import { MetadataFill } from './metadataFill'
 import type { Library } from './library'
 
@@ -201,6 +202,13 @@ export class LocalLibrary {
       return tr('正在管理目录，请稍后重试。', 'A folder operation is pending.')
     this.changing = true
     try {
+      if(c.type==='catalogFile') {
+        const dir=roots.get(c.id)
+        if (!dir || !(await this.available(c.id,dir))) return ''
+        const result=await editIgnore(lib,dir,c,()=>roots===lib.catalogs && !this.closed && !managingFolders(lib))
+        if(result.saved){this.sync();this.refresh()}
+        return JSON.stringify(result)
+      }
       if (c.type === 'catalogWatch') {
         const entries = [...roots].filter(
           ([id]) => (!c.id || id === c.id) && !!lib.folderSettings[id]?.watch !== c.enabled

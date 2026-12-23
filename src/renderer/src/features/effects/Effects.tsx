@@ -12,10 +12,12 @@ import {
   Gauge,
   BookMarked,
   Headphones,
+  Armchair,
   Speaker
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
-import { sceneFor } from '../../../../shared/listening'
+import { sceneFor, seatDefaults } from '../../../../shared/listening'
+import { SeatMap } from './SeatMap'
 import { presetSettings } from './presetSettings'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
@@ -143,6 +145,9 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
 
           </Module>
           <Channels {...shared} />
+          <Module title={tr('听音位置', 'Listening position')} icon={Armchair} en={en} reset={() => set(seatDefaults)}>
+            <SeatMap p={p} set={set} en={en} />
+          </Module>
         </div>
         <div className="studio-column">
           <Module
@@ -272,6 +277,10 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
       v.parametric ? tr('参数均衡器', 'Parametric EQ') : tr('十段均衡器', 'Graphic EQ'),
       v.pitch && !v.tape ? tr('变调 ', 'Pitch ') + (v.pitch > 0 ? '+' : '') + v.pitch : '',
       v.mono ? tr('单声道', 'Mono') : '',
+      v.seatMode && v.seatMode !== 'off' && !v.mono
+        ? (v.seatMode === 'headphones' ? tr('耳机', 'Headphones') : tr('音箱', 'Speakers')) +
+          ' ' + String.fromCharCode(65 + Math.floor(v.seatPosition / 5)) + (v.seatPosition % 5 + 1)
+        : '',
       v.soundScene && v.soundScene !== 'off'
         ? sceneFor(v.soundScene)[en ? 'en' : 'zh']
         : v.fidelity || v.subBass || v.surround || v.punch ? tr('自定义增强', 'Enhancements') : '',

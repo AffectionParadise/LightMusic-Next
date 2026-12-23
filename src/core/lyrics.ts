@@ -13,6 +13,7 @@ export type Line = {
   subWords?: Word[]
   kana?: string
   roman?: string
+  providedRoman?: string
   romanWords?: Word[]
   id?: string
   agent?: string

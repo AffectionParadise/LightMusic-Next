@@ -3,6 +3,7 @@ import { canSaveArtwork } from '../shared/artwork'
 import {homeActions,homeProtocols,remoteKeys} from '../shared/home'
 import { historyBatchLimit } from '../shared/playHistory'
 import { mediaActions } from '../shared/playbackTools'
+import { portableIds,shareLimit } from '../shared/portable'
 import { cacheScopes } from '../shared/storage'
 import { preferencePages } from '../shared/settingsDefaults'
 import { ruleLimit } from '../shared/localLibrary'
@@ -113,6 +114,8 @@ export const commandSchema = z.union([
   }).strict().refine(v=>!v.watch||v.register)}).strict(),
   z.object({type:z.literal('musicImport'),action:z.enum(['pause','resume','cancel','status','dismiss'])}).strict(),
   z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.literal('read')}).strict(),
+  z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.enum(['preview','save','remove']),text:z.string().max(ruleLimit),version:z.string().regex(/^(?:new|[0-9a-f]{64})$/)}).strict(),
   z.object({type:z.literal('catalogDefaults'),id:catalogId}).strict(),
   z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
   z.object({type:z.literal('catalogRules'),id:catalogId,rules:z.string().max(ruleLimit)}).strict(),
@@ -123,6 +126,14 @@ export const commandSchema = z.union([
     id: z.string().uuid()
   }).strict(),
   z.object({ type: z.literal('resetSettingsPage'), id: z.string().uuid(), page: z.enum(preferencePages) }).strict(),
+  z.object({type:z.literal('foliaSync'),action:z.enum(['read','write','download','upload'])}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('share'),theme:z.boolean()}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('export'),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('open')}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('paste'),code:z.string().min(1).max(shareLimit)}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('apply'),token:z.string().uuid(),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
+  z.object({type:z.literal('clearMemoryRecords'),kind:z.literal('source'),source:z.string().regex(/^[A-Z]{2,4}$/)}).strict(),
+  z.object({type:z.literal('clearMemoryRecords'),kind:z.enum(['lyrics','playlists','mix'])}).strict(),
   z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
   z.object({
     type: z.literal('mixFile'),
@@ -342,6 +353,7 @@ export const commandSchema = z.union([
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
+      songThemes: z.record(z.string().min(1).max(520),z.string().max(96)).refine(v=>Object.keys(v).length<=256).optional(),
       commandKeys: z.record(z.string().max(64), z.strictObject({
         key: z.string().max(48), global: z.boolean().optional()
       })).optional()

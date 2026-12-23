@@ -1,0 +1,70 @@
+.song-card-bounds {
+  position: absolute;
+  inset: 64px 20px calc(var(--bar-space, 100px) + 14px);
+  z-index: 5;
+  pointer-events: none;
+}
+.song-card {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel) 89%, transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 6px 24px #0002;
+  width: min(260px, 100%);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+.song-card img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.song-card div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.song-card strong,
+.song-card span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.song-card small {
+  color: var(--accent);
+  font-size: 11px;
+}
+.song-card span {
+  opacity: 0.75;
+  font-size: 12px;
+}
+.song-card:active {
+  cursor: grabbing;
+}
+.song-card[data-expired]:not(:focus-visible),
+body:has(.playback-mix-card) .song-card {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays) .song-card {
+    animation: song-arrive 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: opacity 0.17s ease;
+  }
+}
+@keyframes song-arrive {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.975;
+  }
+}

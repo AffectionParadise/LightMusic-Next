@@ -32,6 +32,23 @@ it('matches a default alias to one physical output without binding labels or ses
   expect(browserEndpoint(rows, 'lost')).toBeNull()
 })
 
+it('restores headphones and speaker correction per device and bypasses on an unbound output', () => {
+  const { p, report, bind } = rig()
+  report(a)
+  Object.assign(p, { seatMode: 'headphones', seatPosition: 5 })
+  expect(bind(a)).toBe(true)
+  report(b)
+  expect(p).toMatchObject({ seatMode: 'off', seatPosition: 7 })
+  Object.assign(p, { seatMode: 'speakers', seatPosition: 14 })
+  expect(bind(b)).toBe(true)
+  report(a)
+  expect(p).toMatchObject({ seatMode: 'headphones', seatPosition: 5 })
+  report(b)
+  expect(p).toMatchObject({ seatMode: 'speakers', seatPosition: 14 })
+  report('browser:unbound')
+  expect(p).toMatchObject({ seatMode: 'off', seatPosition: 7 })
+})
+
 it('never transfers a paused correction to a new output on resume', () => {
   const { s, p, fx, report, bind } = rig()
   report(a)

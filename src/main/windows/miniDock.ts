@@ -419,7 +419,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       return
     const now = Date.now(),
       p = prefs()
-    if (!p.miniHide || p.miniEdge === 'free' || menu || keyboard) {
+    if (!p.miniHide || p.miniClickThrough || p.miniEdge === 'free' || menu || keyboard) {
       if (progress) slide(0)
       last = now
       return

@@ -1,0 +1,31 @@
+.backdrop-settings {
+  padding: 8px 14px;
+  background: var(--card-well);
+  border-radius: var(--field-radius);
+  margin-block: 12px;
+}
+.backdrop-settings p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 4px 0 8px;
+}
+.backdrop-file {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.backdrop-file > span {
+  flex: 1 1 120px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.video-backdrop {
+  transition: opacity 300ms ease;
+}
+main.reduce .video-backdrop {
+  transition: none;
+}

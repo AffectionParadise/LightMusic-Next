@@ -164,6 +164,12 @@ export function useMusic(s: State, active: boolean, filter: string, liked: Set<s
     setConditions,
     panel,
     show,
+    originalRows: () => {
+      const rows = rule ? smartRows(source.rows,index.text,rule,played,liked) : source.rows
+      if (!current) return groupOrder(rows,view)
+      const original = musicGroups(rows,view,s.prefs.language==='en').find(g=>g.key===current.key)
+      return original ? groupOrder(original.rows,view) : visible
+    },
     filtered: visible,
     narrowed,
     view,

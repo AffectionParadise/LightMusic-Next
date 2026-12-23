@@ -337,6 +337,31 @@ export function desktopSections(props: Controls): SettingSection[] {
       )
     },
     {
+      title: cn('系统媒体控制', 'System media controls'),
+      keywords: 'SMTC Windows 原生 系统媒体控制 封面 隐私 媒体键 Chromium artwork media keys privacy',
+      body: (
+        <>
+          {s.windowing?.platform === 'win32' && <>
+            {check('nativeSmtc', cn('使用 Windows 原生媒体控制', 'Use native Windows controls'))}
+            <p className="desk-hint" role="status">
+              {s.mediaBackend === 'native' ? cn('当前使用 Windows 原生媒体控制', 'Windows media session active')
+                : s.mediaBackend === 'starting' ? cn('正在登记媒体会话…', 'Starting media session…')
+                : s.mediaBackend === 'failed' ? cn('原生会话不可用，已回退到 Chromium。重启后恢复系统媒体键。', 'Native session unavailable. Using Chromium. Restart to restore media keys.')
+                : cn('当前使用 Chromium 媒体控制', 'Chromium media session active')}
+              {s.smtcSaveFailed ? cn(' · 无法保存启动设置', ' · Could not save startup setting')
+                : s.startupSmtc !== s.prefs.nativeSmtc && s.mediaBackend !== 'failed' && cn(' · 重启后生效', ' · Restart required')}
+            </p>
+          </>}
+          {segmented('systemMediaCover', cn('媒体卡片封面', 'System artwork'), [
+            ['off', cn('关闭', 'Off')], ['300', '300'], ['512', '512'], ['1024', '1024'], ['original', cn('原图', 'Original')]
+          ])}
+          <Reveal>{s.prefs.privateControls && <p className="desk-hint">
+            {cn('已在播放工具中隐藏系统媒体信息，封面也会隐藏。', 'System metadata and artwork are hidden in Playback tools.')}
+          </p>}</Reveal>
+        </>
+      )
+    },
+    {
       title: cn('标题栏', 'Title bar'),
       keywords: '左右侧 窗口按钮 全屏 红绿灯 macOS fullscreen titlebar traffic lights',
       body: (

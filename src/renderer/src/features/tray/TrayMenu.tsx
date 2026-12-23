@@ -192,7 +192,9 @@ function Shortcuts({ view }: { view: TrayView }) {
   const t = cn(en)
   const lock = locked ? t('解锁桌面歌词', 'Unlock lyrics') : t('锁定桌面歌词', 'Lock lyrics')
   const modes = [
-    { action: 'mini', active: view.mini, label: t('迷你模式', 'Mini player'), icon: <Icon name="mini" /> },
+    view.mini && view.miniLocked
+      ? { action: 'miniUnlock', active: true, label: t('解锁小窗', 'Unlock mini'), icon: <Icon name="miniUnlock" /> } as const
+      : { action: 'mini', active: view.mini, label: t('迷你模式', 'Mini player'), icon: <Icon name="mini" /> } as const,
     {
       action: 'island',
       active: view.island,

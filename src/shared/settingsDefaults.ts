@@ -20,6 +20,10 @@ const mixing = keys(defaults).filter(key =>
 // Do not derive it from the DOM or reset playback state, files or account data.
 export const pageGroups = {
   appearance: [
+    group('稍后再听浮签', 'Listen later handle', 'scratchHandle', 'scratchPosition'),
+    group('歌曲信息卡','Track card','cardMode','cardSeconds','cardX','cardY','cardOnHome','cardInPlayer','cardInObs'),
+    group('封面选歌','Cover browser','wallFollow','wallBleed','wallSquare','wallMinSize','wallMinOpacity','wallShortcut','wallGesture'),
+    group('播放栏布局与指针','Bar layout and cursor','barLayout','barLift','hideAudioProgress','hideAudioTools','persistentTransport','cursorMode'),
     group('界面与歌词字体', 'Interface and lyric fonts', 'uiFont', 'lyricFont'),
     group('窗口与列表', 'Window and lists', 'windowSize', 'rememberWindow', 'showSongPlays',
       'compact', 'shadow', 'corners', 'wheelStep'),
@@ -31,6 +35,7 @@ export const pageGroups = {
       'radioTabEnabled', 'mvTabEnabled', 'userTabEnabled')
   ],
   lyrics: [
+    group('歌词匹配与过滤','Lyric matching and filtering','lyricPreference','crossLyrics','preferredLyrics','keepWordLyrics','lyricKeywords','lyricPattern','hideLyricCredits'),
     group('Folia 动效', 'Folia effects', 'foliaRandom', 'foliaAutoHide'),
     group('翻译与文字转换', 'Translation and script', 'translation', 'furigana', 'romaji', 'traditionalLyric', 'script'),
     group('排版与同步', 'Layout and timing', 'lyricAlign', 'wordByWord', 'simulateLyrics', 'fontSize', 'offset', 'follow'),
@@ -40,9 +45,11 @@ export const pageGroups = {
       'deskTop', 'lock', 'deskReturnMotion')
   ],
   themes: [
+    group('歌曲主题','Song themes','songThemes','songThemeMode'),
+    group('静音视频背景', 'Muted video background', 'videoBackdrop', 'backdropFit', 'backdropOpacity'),
     group('主题与配色', 'Theme and colors', 'theme', 'followOS', 'appearanceMode', 'coverAccent', 'blendCover',
       'readable', 'spectrumColor', 'foliaColor'),
-    group('窗口材质与播放栏', 'Material and player bar', 'material', 'glassTint', 'barStyle', 'barGlass'),
+    group('窗口材质与播放栏', 'Material and player bar', 'material', 'playerMaterial', 'glassTint', 'barStyle', 'barGlass'),
     group('背景模糊与明暗', 'Background blur and shade', 'blur', 'shade')
   ],
   mini: [group('迷你窗口与播放条', 'Mini window and controls', ...keys(miniDefaults))],
@@ -51,6 +58,7 @@ export const pageGroups = {
     group('动效、渲染与显卡', 'Motion, rendering and GPU', 'reduce', 'reduceListMotion', 'powerSave', ...keys(graphicsDefaults))
   ],
   playback: [
+    group('点歌范围与视图','Track scope and view','filteredQueue','clickView'),
     transitions,
     group('自动混音', 'AutoMix', ...mixing),
     models,
@@ -90,11 +98,13 @@ export const pageGroups = {
     group('歌词文件', 'Lyric files', 'downloadLyrics', 'embedLyrics', 'downloadLyricTracks', 'verbatimTimeline', 'lyricLrcCopy')
   ],
   general: [
+    group('分区教程','Contextual help','tipsMode','tipsTouch'),
+    group('启动时进入播放页','Start in player','startupPlayer'),
     group('启动与音量', 'Startup and volume', 'startup', 'rememberLibraryPage', 'fixedPage', 'fixedSource',
       'fixedSection', 'volumeMode', 'fixedVolume'),
     group('浏览记忆与隐私', 'Browsing and privacy', 'rememberTabs', 'rememberFilters', 'rememberScroll',
       'rememberDetails', 'rememberSettings', 'rememberCommandGroup', 'rememberSearchText', 'rememberFilterText', 'privateBrowsing'),
-    group('语言与自动更新', 'Language and automatic updates', 'language', 'autoCheckUpdates', 'autoDownloadUpdates')
+    group('语言与自动更新', 'Language and automatic updates', 'language', 'languageSystem', 'autoCheckUpdates', 'autoDownloadUpdates')
   ],
   shortcuts: [
     group('快捷键与队列行为', 'Shortcut and queue behavior', 'shortcutsOn', 'queueKeepOpen'),
@@ -105,6 +115,7 @@ export const pageGroups = {
     group('代理服务器', 'Proxy server', 'proxy')
   ],
   storage: [
+    group('歌词内存缓存','Lyric memory cache','lyricMemory'),
     group('缓存策略与容量', 'Cache policy and limits', 'cachePolicy', 'cacheLimit', 'memoryReplay', 'diskCache', 'streamCacheLimit')
   ],
   about: [group('更新通道与提醒', 'Update channel and reminder', 'updateChannel', 'updateReminder')],

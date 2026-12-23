@@ -5,7 +5,10 @@ export type MediaKind = (typeof mediaKinds)[number]
 export type CacheStat = { bytes: number; count: number; available: number; removable: number }
 export type MediaReport = Record<MediaKind, CacheStat> & { skipped: number }
 export type LibraryCopy = { bytes: number; modified: number }
+export type SourceMemory={source:string;active:boolean;browse:number;details:number;lyrics:number;bytes:number}
+export type MemoryDetail={sources:SourceMemory[];mix:number;playlists:number;lyricCount:number;lyricBytes:number;shared:number}
 export type StorageReport = {
+  memory?:MemoryDetail
   replayBytes?: number
   media: MediaReport | null
   web: number | null

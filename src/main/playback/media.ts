@@ -1,4 +1,5 @@
 import { fitsCover } from '../coverSize'
+import { backgroundVideo } from './backgroundVideo'
 import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
@@ -141,6 +142,10 @@ export function setupProtocol(
     if (range && /^bytes=\d*-\d*$/.test(range)) headers.set('Range', range)
     try {
       let file = ''
+      if (u.host === 'backdrop' && req.method === 'GET' && u.pathname === '/' + id) {
+        file = (await backgroundVideo.file(id)) || ''
+        if (!file) return new Response(null, { status: 404 })
+      }
       if (u.host === 'font') {
         const font = fonts.find((item) => item.key === id)
         const path = font
@@ -374,7 +379,7 @@ export function setupProtocol(
       }
       if (u.host === 'pcm' && t?.path && /^[a-f0-9]{64}$/.test(id)) file = join(cache, id + '.wav')
       if (file) {
-        if (u.host === 'media' || u.host === 'pcm' || u.host === 'hls') {
+        if (u.host === 'media' || u.host === 'pcm' || u.host === 'hls' || u.host === 'backdrop') {
           const { size } = await stat(file)
           const m = headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/)
           const start = m ? (m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]))) : 0

@@ -45,6 +45,10 @@ import { rangeStyle } from './ui/Inputs'
 import { Progress } from './ui/Progress'
 import { CoverBrowser } from './features/player/CoverBrowser'
 import { QuickQuality } from './features/tracks/QuickQuality'
+import { SongCard } from './features/player/SongCard'
+import { Fragment } from 'react'
+import { barActions } from '../../shared/playerChoices'
+import { displayLines } from '../../core/lyricDisplay'
 import { Cover, usePlaybackPage } from './ui/Cover'
 import {
   active,
@@ -72,6 +76,7 @@ import { PictureWindow, useVideoPip } from './features/video/PictureWindow'
 import { useCover, useAutoLight } from './features/settings/Appearance'
 import { resolvePalette } from '../../core/palette'
 import { Ambient } from './ui/Ambient'
+import { VideoBackdrop } from './features/player/VideoBackdrop'
 import { useDialogSurface } from './ui/useDialogSurface'
 import { sceneSource } from '../../shared/sceneSource'
 import { FavoriteToast } from './features/library/Favorites'
@@ -79,6 +84,7 @@ import { Library, type LibraryRequest, type ListControls } from './features/libr
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
 import { PlayerHint } from './features/library/QuickStart'
 import { HomePanel } from './features/catalogue/HomePanel'
+import { ScratchHandle } from './features/library/ScratchHandle'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
 import { SourceLoginDialog } from './features/settings/SourceAccounts'
@@ -180,7 +186,12 @@ function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
 const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
 export function App() {
   const [closeTray, promptClose] = useState<boolean>()
-  const [s, store] = useState(empty),
+  const [original, store] = useState(empty),
+    s = useMemo(() => {
+      if(active(original)?.video) return original
+      const {lines} = displayLines(original.lines,original.prefs)
+      return lines===original.lines ? original : {...original,lines}
+    },[original]),
     [clock, tick] = useState(silent),
     [panel, open] = useState(''),
     [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
@@ -194,6 +205,7 @@ export function App() {
   const [mainVisible, setMainVisible] = useState(true)
   const suspended = role === 'main' && !mainVisible
   const [parkVisuals, park] = useState(false)
+  const [failedBackdrop, rejectBackdrop] = useState<string>()
   useEffect(() => {
     if (!suspended) {
       park(false)
@@ -232,6 +244,22 @@ export function App() {
     send({ type: 'main' })
   })
   const [browse, setBrowse] = useState(false)
+  const initialView = useRef(false)
+  useEffect(()=>{
+    if(!ready || initialView.current || role!=='main')return
+    initialView.current=true
+    if(p.startupPlayer && t && !s.mini && p.startup!=='tray' && p.startup!=='mini') expand(true)
+  },[ready])
+  const requestedView=useRef<{id:string;session:number}|undefined>(undefined)
+  useEffect(()=>{
+    const pending=requestedView.current
+    if(!pending || pending.session===s.session)return
+    requestedView.current=undefined
+    if(t?.id===pending.id && !t.video && !s.mini && !suspended && p.clickView!=='stay'){
+      expand(true)
+      setBrowse(p.clickView==='covers')
+    }
+  },[s.session])
   const [showLyrics, setShowLyrics] = useState(false)
   const guide = useQuickStart(s, t, clock, role === 'main' && mainVisible && !s.mini, panel, full, !!drag, open, (page) => {
     open('')
@@ -261,6 +289,10 @@ export function App() {
       (panel === 'foliaReading' && content !== 'reading' && content !== 'mixed')) open('')
   }, [panel, animated, content])
   const musicPage = full && !animated && !t?.video && !picking
+  const playerPage = full && !picking && !t?.video
+  useEffect(() => {
+    if (role === 'main') api.playerPage(playerPage)
+  }, [playerPage])
   const immersiveLayout = musicPage && p.immersiveCover
   const switchable = immersiveLayout && narrow
   const immersive = immersiveLayout && !(narrow && showLyrics)
@@ -272,15 +304,30 @@ export function App() {
   useEffect(() => {
     if (!full || !narrow || !p.immersiveCover) setShowLyrics(false)
   }, [full, narrow, p.immersiveCover])
+  const bindable = !!t && !t.video && !privateMode(s) && !s.privateTrack && !Object.hasOwn(Object.prototype,t.id)
+  const binding = bindable && p.songThemeMode!=='off' ? p.songThemes[t.id] : ''
+  const generated = binding?.startsWith('#') ? binding : ''
+  const assigned = binding && !generated && binding!=='-' && [...catalog.themes,...s.themes].find(theme=>theme.id===binding)
+  const generate = bindable && p.songThemeMode==='auto' && !binding && !!t.cover
   const sampled = useCover(
     t,
-    immersive || p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover'
+    generate || immersive || p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover'
   )
-  const tint = p.coverAccent ? sampled : ''
+  const tint = assigned ? '' : generated || (p.coverAccent || generate ? sampled : '')
+  useEffect(()=>{
+    if(role!=='main'||!generate||!sampled||!t)return
+    const cache={...p.songThemes}
+    if(Object.keys(cache).length>=256){
+      const oldest=Object.keys(cache).find(k=>cache[k].startsWith('#'))
+      if(!oldest)return
+      delete cache[oldest]
+    }
+    void api.send({type:'settings',patch:{songThemes:{...cache,[t.id]:sampled}}})
+  },[generate,t?.id,sampled])
   const selectedTheme: Theme =
     typeof preview === 'object'
       ? preview
-      : [...catalog.themes, ...s.themes].find((x) => x.id === (preview || p.theme)) || catalog.themes[0]
+      : [...catalog.themes, ...s.themes].find((x) => x.id === (preview || (assigned && assigned.id) || p.theme)) || catalog.themes[0]
   const auto =
     !p.followOS &&
     (p.appearanceMode === 'auto' || (p.appearanceMode === 'theme' && selectedTheme.mode === 'AUTO'))
@@ -291,7 +338,9 @@ export function App() {
       : ''
   )
   const theme = useMemo(
-    () => (preview ? selectedTheme : resolvePalette(selectedTheme, p, s.dark, sampled, automatic)),
+    () => (preview ? selectedTheme : resolvePalette(selectedTheme,
+      assigned ? {...p,coverAccent:false} : generated || generate ? {...p,coverAccent:true,blendCover:false} : p,
+      s.dark, tint, automatic)),
     [
       preview,
       selectedTheme,
@@ -300,7 +349,7 @@ export function App() {
       p.blendCover,
       p.coverAccent,
       s.dark,
-      sampled,
+      tint, assigned, generated, generate,
       automatic
     ]
   )
@@ -329,6 +378,8 @@ export function App() {
         : c.type === 'select'
           ? s.tracks[s.queue.find((e) => e.key === c.id)?.id || '']
           : undefined
+    if (role==='main' && target && !guide.active && !target.video && p.clickView!=='stay' && !s.mini)
+      requestedView.current={id:target.id,session:s.session}
     const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
       c.type === 'downloadDirectory'
@@ -1075,7 +1126,8 @@ export function App() {
         (full ? 'full ' : '') +
         (animated ? 'visual-page ' : '') +
         (theme.mode === 'LIGHT' ? 'light' : 'dark') +
-        (s.materialActive ? ' system-material' : '')
+        (s.materialActive ? ' system-material' : '') +
+        (playerPage && s.playerSurface === 'transparent' ? ' player-transparent' : '')
       }
       onKeyDown={(e) => {
         // An open native picker owns Escape, type-ahead and arrow navigation.
@@ -1102,6 +1154,7 @@ export function App() {
       }}
     >
       <DecisionHost en={en} paused={closeTray !== undefined} />
+      {p.cardMode!=='off' && <SongCard key={s.current} {...shared} full={full} covered={!!panel || suspended || !!s.handoff || privateMode(s) || !!s.privateTrack}/>}
       {videoPip.host && t?.video && (
         <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.overlays || p.powerSave} />
       )}
@@ -1113,6 +1166,16 @@ export function App() {
           scene={animated ? 'visual' : full ? 'player' : 'home'}
           bins={clock.session === s.session ? clock.bins : undefined}
         />
+      )}
+      {full && t && !t.video && !liveFm && !picking && !suspended && !s.mini &&
+        p.videoBackdrop && p.backdropOpacity > 0 && !motion.backdrop && s.videoBackdropFile?.id &&
+        failedBackdrop !== s.videoBackdropFile.id && (
+        <VideoBackdrop key={s.videoBackdropFile.id + s.session} id={s.videoBackdropFile.id} p={p}
+          time={pos} playing={s.playing && !drag && !clock.buffering} speed={s.tools?.notes.speed || p.speed}
+          failed={() => {
+            rejectBackdrop(s.videoBackdropFile?.id)
+            note({ kind: 'error', message: cn('背景视频不可用，已恢复原背景。', 'Video unavailable. Showing the original background.') })
+          }} />
       )}
       <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}>
         {controlsLeft && controls}
@@ -1248,6 +1311,7 @@ export function App() {
             if (t?.video) expand(true)
           }}
         />
+        {!full && !panel && p.scratchHandle !== 'off' && <ScratchHandle ctx={commandContext} />}
       </div>
       {full && animated && !parked && (
         <Folia
@@ -1327,6 +1391,11 @@ export function App() {
       {!watching && (
         <PlaybackBar
           autoHide={p.foliaAutoHide && s.playing && !panel && !drag}
+          cursor={full && s.playing && !panel && !drag ? p.cursorMode : 'visible'}
+          persist={p.persistentTransport}
+          lift={p.barLift}
+          layout={p.barLayout}
+          hideTools={full && p.hideAudioTools}
           mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'}
           finish={p.barStyle}
           lightTheme={theme.mode === 'LIGHT'}
@@ -1340,26 +1409,24 @@ export function App() {
               {skip}
               {!animated && effects}
             </div>
-            {progress}
+            {!(full && p.hideAudioProgress) && progress}
           </div>
-          {!animated && <div className="right">
-            {quality}
-            {speeds}
-            {volume}
-            <div className="bar-tools" data-group="lyrics">
-              {lyricOptions}
-            </div>
+          {!animated && !(full && p.hideAudioTools) && <div className="right">
+            {(p.barLayout?p.barLayout.split(','):barActions).map(item=><Fragment key={item}>{
+              item==='float'?<span className="bar-divider" aria-hidden/>:
+              item==='quality'?quality:item==='speed'?speeds:item==='volume'?volume:
+              item==='covers'?browseCovers:item==='queue'?queue:
+              <div className="bar-tools" data-group="lyrics">{lyricOptions}</div>
+            }</Fragment>)}
             {videoPip.host && (
               <Btn title={cn('退出画中画', 'Exit picture in picture')} cls="on" pressed click={videoPip.restore}>
                 <Icon name="exitPip" />
               </Btn>
             )}
-            {browseCovers}
-            {queue}
           </div>}
         </PlaybackBar>
       )}
-      {animated && (
+      {animated && !p.hideAudioTools && (
         <button className="btn folia-launch" {...iconHint(toolsTitle)} aria-haspopup="dialog"
           aria-expanded={panel === 'foliaTools'} onClick={() => open('foliaTools')}>
           <Icon name="more" size={21} />
@@ -1424,6 +1491,7 @@ export function App() {
               key={panel.startsWith('settings:') ? panel : panel === 'theme' ? 'theme' : 'options'}
               guide={guide}
               {...shared}
+              s={original}
               visit={(page) => {
                 open('')
                 setBrowse(false)

@@ -46,11 +46,12 @@ main.visual-page .folia {
 }
 .bar-slot {
   height: 136px;
+  margin-bottom:var(--bar-lift,0px);
 }
 .playback-bar {
   position: absolute;
   z-index: 4;
-  inset: auto 14px 9px;
+  inset: auto 14px calc(9px + var(--bar-lift,0px));
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(36%, 510px) minmax(0, 1fr);
   grid-template-rows: 44px 24px;
@@ -710,6 +711,20 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
 .playback-bar:not(.sidecontrols) .tip {
   bottom: calc(100% + 8px + 44px + 2px + 8px);
 }
+main[data-idle-cursor],main[data-idle-cursor] * {cursor:none!important}
+.playback-bar[data-custom] .right .bar-tools {order:0}
+.playback-bar[data-custom] .right .rate-button {margin-right:0}
+.playback-bar[data-custom] .right .bar-tools::before {display:none}
+.bar-divider {display:none}
+@media (hover:hover){
+  .playback-bar[data-custom]:not(:hover,:focus-within,:has([aria-expanded=true])) .bar-divider ~ * {
+    opacity:0;pointer-events:none;translate:0 4px;
+  }
+  main:not(.reduce) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
+    transition:opacity 150ms ease, translate 190ms cubic-bezier(.22,.8,.25,1);
+  }
+}
+.playback-bar[data-persist][data-idle] .progress {opacity:0;pointer-events:none}
 .playback-bar .right {
   grid-area: 1/3/3/4;
   width: 100%;
@@ -1082,7 +1097,7 @@ main[data-immersive] .art-switch:hover {
    Only shift off center when the options button needs the space. */
 .playback-bar[data-mode='compact'] {
   --compact-width: 400px;
-  inset: auto 72px 16px clamp(12px, 100% - var(--compact-width) - 72px, 72px);
+  inset: auto 72px calc(16px + var(--bar-lift,0px)) clamp(12px, 100% - var(--compact-width) - 72px, 72px);
   margin-inline: auto;
   max-width: var(--compact-width);
   border-radius: 20px;
@@ -1097,7 +1112,7 @@ main[data-immersive] .art-switch:hover {
 main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   transition: opacity 180ms ease, translate 220ms cubic-bezier(.2,.7,.2,1);
 }
-.playback-bar[data-mode='compact'][data-idle] {
+.playback-bar[data-mode='compact'][data-idle]:not([data-persist]) {
   opacity: 0;
   pointer-events: none;
   translate: 0 12px;
@@ -1150,7 +1165,7 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   position: absolute;
   z-index: 4;
   right: 18px;
-  bottom: 22px;
+  bottom: calc(22px + var(--bar-lift,0px));
   width: 42px;
   height: 42px;
   color: var(--fg);

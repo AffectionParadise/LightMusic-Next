@@ -12,6 +12,7 @@ import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
 import { CommentCount } from '../comments/CommentMenuItem'
+import { miniLayout } from './MiniLines'
 import type { Shared } from '../../App'
 import { Icon, Segments } from '../../ui/Controls'
 import { api } from '../../audio/audio'
@@ -399,7 +400,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
     >
       <Hints />
       <div
-        className="mini-strip"
+        className={'mini-strip' + (!panel && !volume ? miniLayout(s) : '')}
         onWheel={(e) => {
           const value = miniWheelVolume(p[volumeKey], e.deltaY, p.miniVolumeStep)
           if (value !== undefined) set({ [volumeKey]: value, mute: false })

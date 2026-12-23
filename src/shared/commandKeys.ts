@@ -59,7 +59,7 @@ export const commandGroups = {
     'visualizer visualizerPrevious visualizerNext colorTheme themePrevious themeNext',
     ...catalog.styles.map(({ id }) => visualizerCommand(id)),
     ...catalog.themes.map(({ id }) => themeCommand(id)),
-    'player home fullscreen main mini desktop island findIsland minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode'
+    'player home fullscreen main mini miniUnlock desktop island findIsland minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode'
   ].join(' '),
   tools:
     'downloadFolder videoFolder retryJobs pauseDownloads resumeDownloads playDownloads verifyDownloads undoDownloadRemoval openCacheFolder themeFolder importTheme exportTheme backup updates',

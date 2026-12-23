@@ -96,6 +96,12 @@ export class AutoMix {
       return
     return { pcm: [x, y], weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length) }
   }
+  // Evict completed scans only. The live transition keeps its own features.
+  scanRecords(clear=false) {
+    const count=this.scans.size
+    if(clear)this.scans.clear()
+    return count
+  }
   private scans = new Map<string, MixFeatures>()
   private listeners = new Map<Local, Observation>()
   private nextRecording?: Local

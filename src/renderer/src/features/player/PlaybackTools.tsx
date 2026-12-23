@@ -516,7 +516,7 @@ export function PlaybackToolsPanel({
               </Reveal>
               <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
-                <div className="media-mark" key={x.time}>
+                <div className="media-mark" key={x.time + ':' + x.label}>
                   <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time)}>
                     <Icon name="cueSeek" />
                     {fmt(x.time)} <b>{x.label}</b>
@@ -540,7 +540,7 @@ export function PlaybackToolsPanel({
                   {tab === 'study' && (
                     <button
                       aria-label={cn('删除书签', 'Remove bookmark')}
-                      onClick={() => cmd('unmark', x.time)}
+                      onClick={() => cmd('unmark', x.time, x.label)}
                     >
                       <Icon name="bookmarkDelete" />
                     </button>

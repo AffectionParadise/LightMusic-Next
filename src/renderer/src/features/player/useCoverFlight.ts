@@ -11,7 +11,8 @@ export function useCoverFollow(
   now: number,
   query: string,
   reduce: boolean,
-  locate: number
+  locate: number,
+  follow=true
 ) {
   const previous = useRef<{
     width: number
@@ -40,6 +41,7 @@ export function useCoverFollow(
       }
       return
     }
+    if (!follow && old && old.locate===locate && old.query===query) return
     const center = gap + Math.floor(now / columns) * stride + (stride - gap) / 2
     const end = Math.max(0, Math.min(center - el.clientHeight / 2, el.scrollHeight - el.clientHeight))
     if (!old || old.width !== width || old.query !== query || reduce) {
@@ -64,7 +66,7 @@ export function useCoverFollow(
     }
     frame.current = requestAnimationFrame(move)
     return interrupt
-  }, [viewport, width, columns, stride, gap, now, query, reduce, locate])
+  }, [viewport, width, columns, stride, gap, now, query, reduce, locate, follow])
   return interrupt
 }
 

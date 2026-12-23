@@ -68,6 +68,7 @@ export type SettingSection = {
 }
 export type SectionRequest = { index: number; word?: string } | { pref: string; focus?: boolean }
 type Props = {
+  lesson?: ReactNode
   pageAction: ReactNode
   initialQuery?: string
   pages: Record<SettingsTab, SettingSection[]>
@@ -139,7 +140,7 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
   return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
 }
 
-export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
+export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
   const [query, search] = useState(initialQuery)
   const { selection, select: highlight, pointerProps, hovered } = useResultSelection()
@@ -472,6 +473,7 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
                 followScroll()
               }}
             >
+              {lesson}
               {pages[tab].map(({ title, body }, i) => (
                 <section key={i} aria-label={title}>
                   <div className="pref-card">

@@ -1,0 +1,52 @@
+.library-wrap:has(> .scratch-edge) {
+  position: relative;
+}
+.scratch-edge {
+  position: absolute;
+  z-index: 2;
+  inset: 36px 0 36px auto;
+  pointer-events: none;
+}
+.scratch-position {
+  position: absolute;
+  right: 0;
+  translate: 0 -50%;
+  transition: top 180ms var(--ease-out);
+}
+.btn.scratch-handle {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 29px;
+  height: 58px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 16px 0 0 16px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--base) 28%, transparent);
+  transition: translate 180ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.btn.scratch-handle:is(.on, :hover, :focus-visible) {
+  background: color-mix(in srgb, var(--panel) 87%, var(--accent));
+}
+.btn.scratch-handle:focus-visible {
+  outline-offset: -3px;
+}
+.btn.scratch-handle.slim:not(.on, :hover, :focus-visible) {
+  translate: 20px;
+  background: color-mix(in srgb, var(--accent) 52%, var(--panel));
+}
+.scratch-handle.slim :is(i, b, .control-icon) {
+  transition: opacity 140ms var(--ease-out);
+}
+.scratch-handle.slim:not(.on, :hover, :focus-visible) :is(i, b, .control-icon) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scratch-position, .btn.scratch-handle, .scratch-handle.slim :is(i, b, .control-icon) {
+    transition: none;
+  }
+}

@@ -193,6 +193,7 @@ export class Connections {
       throw Error('inactive')
     }
   }
+  themeSession(){return this.accounts.themeSession()}
   async run(action: unknown) {
     if (!validConnectionAction(action)) throw Error('Invalid integration request')
     let notice: string | undefined

@@ -1,18 +1,20 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
+import type { StageProbeResult } from '../../../../shared/model'
 
 type Settings = { frameRate: number | 'off'; scale: number; antialias: string }
 type TestResult = {
   settings: Settings
   smooth: boolean
   withAnalysis: { fps: number; lowFps: number; droppedShare: number; targetFps: number }
+  picture?: { fps: number; lowFps: number; droppedShare: number }
 }
-type Report = { results: TestResult[]; best: number }
-type Progress = { run: number; total: number; settings: Settings }
+type Report = { results: TestResult[]; best: number; probe?: StageProbeResult }
+type Progress = { run: number; total: number; settings: Settings; loaded: boolean }
 
 export function StageCheck({
   s,
@@ -21,7 +23,8 @@ export function StageCheck({
   disabled,
   busy
 }: Pick<Shared, 's' | 'en' | 'set'> & { disabled: boolean; busy: (value: boolean) => void }) {
-  const [config, start] = useState<{ settings: Settings; quantize: boolean }>()
+  const [analysis, compare] = useState(false)
+  const [config, start] = useState<{ settings: Settings; quantize: boolean; analysis: boolean; token: string }>()
   const [report, finish] = useState<Report>()
   const [progress, advance] = useState<Progress>()
   const [failed, fail] = useState(false)
@@ -31,6 +34,11 @@ export function StageCheck({
     motion = useMotion(p)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const selected = report?.results[report.best].settings
+  const modelReady = !p.mixSuspend && (
+    (p.mixBeatModel && (s.mixFiles?.[0] ?? 0) > 0 && (s.mixFiles?.[3] ?? 0) > 0) ||
+    (p.mixKeyModel && (s.mixFiles?.[1] ?? 0) > 0) ||
+    (p.mixVocalModel && (s.mixFiles?.[2] ?? 0) > 0)
+  )
   const same =
     selected &&
     selected.scale === p.lyricRenderScale &&
@@ -63,6 +71,7 @@ export function StageCheck({
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', hide)
       unsubscribe()
+      if (config.analysis) void window.light.stageProbe(config.token, false)
       port.current?.close()
       port.current = null
     }
@@ -74,12 +83,27 @@ export function StageCheck({
     port.current = port1
     port1.onmessage = ({ data }) => {
       if (port.current !== port1) return
-      if (data.failed) {
+      if (data.startAnalysis && config.analysis) {
+        void window.light.stageProbe(config.token, true).catch(() => false).then(ok => {
+          if (port.current !== port1) return
+          if (ok) port1.postMessage('ready')
+          else { stop(); fail(true) }
+        })
+      } else if (data.failed) {
         stop()
         fail(true)
       } else if (data.results) {
-        stop()
-        finish(data)
+        if (config.analysis) {
+          void window.light.stageProbe(config.token, false).catch(() => undefined).then(probe => {
+            if (port.current !== port1) return
+            stop()
+            if (probe && typeof probe === 'object' && !probe.failed) finish({ ...data, probe })
+            else fail(true)
+          })
+        } else {
+          stop()
+          finish(data)
+        }
       } else advance(data)
     }
     ref.current.contentWindow.postMessage('lightmusic-stage', 'light://folia', [port2])
@@ -91,17 +115,31 @@ export function StageCheck({
       v.antialias === 'on' ? cn('开', 'On') : v.antialias === 'off' ? cn('关', 'Off') : cn('自动', 'Auto')
     return fps + ' · ' + v.scale + '× · ' + cn('抗锯齿', 'AA ') + aa
   }
+  function reading({fps, lowFps, droppedShare}: NonNullable<TestResult['picture']>) {
+    return <span>
+      {Math.round(fps)} FPS · 1% Low {Math.round(lowFps)} · {cn('慢帧 ', 'Late ')}
+      {(droppedShare * 100).toFixed(1)}%
+    </span>
+  }
   return (
     <div className="graphics-compare">
+      <Segments label={cn('舞台测试负载', 'Stage workload')}
+        items={[cn('仅渲染', 'Rendering'), cn('对照混音分析', 'Compare with AutoMix')]}
+        value={Number(analysis)} change={i => { compare(i === 1); finish(undefined); fail(false) }}
+        disabled={[!!config, !!config]} />
       <div className="graphics-actions">
         <div>
           <strong>{cn('Folia 舞台对比', 'Folia stage comparison')}</strong>
           <p>
-            {cn(
+            {analysis ? cn(
+              '使用同一段「凝彩」动画，对照空载和分析合成音乐时的帧率。建议暂停播放后测试。',
+              'Compare the same Tempera animation with and without AutoMix analysing synthetic audio. Pause playback for a cleaner test.'
+            ) : cn(
               '用「凝彩」示例依次测试当前画质与较轻的档位。最长约 1 分钟，仅测渲染，不影响播放。',
               'Compare the current quality with lighter settings using the Tempera demo. Rendering only, up to a minute. Playback continues.'
             )}
           </p>
+          {analysis && !modelReady && <p>{cn('无可用的已启用模型，将使用内置节拍与调性分析。', 'No enabled model is available. Using built-in beat and key analysis.')}</p>}
         </div>
         <button
           className="pill"
@@ -114,6 +152,8 @@ export function StageCheck({
             fail(false)
             finish(undefined)
             start({
+              analysis,
+              token: crypto.randomUUID(),
               settings: {
                 frameRate: motion.fps || 'off',
                 scale: p.lyricRenderScale,
@@ -133,7 +173,7 @@ export function StageCheck({
           <p className="graphics-caption" role="status">
             <BusyIcon />
             {progress
-              ? progress.run + ' / ' + progress.total + ' · ' + label(progress.settings)
+              ? (analysis ? progress.loaded ? 'AutoMix · ' : cn('仅渲染 · ', 'Render · ') : '') + progress.run + ' / ' + progress.total + ' · ' + label(progress.settings)
               : cn('正在准备歌词舞台…', 'Preparing stage…')}
           </p>
           <iframe
@@ -156,19 +196,28 @@ export function StageCheck({
       )}
       {report && selected && (
         <div className="graphics-results" aria-live="polite">
-          {report.results.map(({ settings, withAnalysis: stats }, index) => (
+          {report.probe && <p className="graphics-caption">
+            {cn('完成分析 ', 'Completed passes ')}{report.probe.passes}
+            {' · '}{report.probe.models.length
+              ? [...report.probe.models, report.probe.backend].filter(Boolean).join(' · ')
+              : cn('内置分析，未检测到模型结果', 'Built-in analysis, no model results')}
+          </p>}
+          {report.results.map(({ settings, picture, withAnalysis: stats }, index) => (
             <div className="graphics-result" key={index} data-best={index === report.best}>
               <div>
                 {index === report.best && <Check size={16} />} <b>{label(settings)}</b>
               </div>
-              <span>
-                {Math.round(stats.fps)} FPS · 1% Low {Math.round(stats.lowFps)} · {cn('慢帧 ', 'Late ')}
-                {(stats.droppedShare * 100).toFixed(1)}%
-              </span>
+              {picture ? (
+                <dl className="stage-readings">
+                  <div><dt>{cn('仅渲染', 'Render')}</dt><dd>{reading(picture)}</dd></div>
+                  <div><dt>AutoMix</dt><dd>{reading(stats)}</dd></div>
+                </dl>
+              ) : reading(stats)}
             </div>
           ))}
           <div className="graphics-actions">
             <p>
+              {report.probe && <strong>{cn('建议画质', 'Recommended')} · {label(selected)}<br /></strong>}
               {report.results[report.best].smooth
                 ? cn(
                     '已标出达到流畅标准且最接近原画质的一档。',

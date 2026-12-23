@@ -7,11 +7,13 @@ import {
   devices,
   featured,
   listeningSettings,
+  seatResponse,
   scenes,
   sceneFor,
   type ListeningPrefs
 } from '../../src/shared/listening'
 import { update } from '../../src/main/preferences/preferences'
+import { presetSettings } from '../../src/renderer/src/features/effects/presetSettings'
 
 type Stage = {
   port: {
@@ -67,6 +69,44 @@ function stage(sampleRate = 48000) {
   }
   return { set, render, fx }
 }
+it('bypasses seating for old full presets and leaves it unchanged for EQ-only presets', () => {
+  const values = structuredClone(sound)
+  Reflect.deleteProperty(values, 'seatPosition')
+  Reflect.deleteProperty(values, 'seatMode')
+  expect(presetSettings({ name: 'Legacy', values })).toMatchObject({ seatMode: 'off', seatPosition: 7 })
+  expect(presetSettings({ name: 'Legacy', values, eqOnly: true })).not.toHaveProperty('seatMode')
+})
+it('keeps old profiles dry, rejects invalid seats and mirrors the path correction', () => {
+  const p = structuredClone(defaults)
+  for (const seatPosition of [null, -1, 2.5, 15, Infinity, '8']) {
+    update(p, { seatMode: 'unknown', seatPosition })
+    expect([p.seatMode, p.seatPosition]).toEqual(['off', 7])
+  }
+  update(p, { seatMode: 'headphones', seatPosition: 0 })
+  expect(listeningSettings(p)?.seat?.rightDelay).toBeGreaterThan(0)
+  expect(listeningSettings({ ...p, mono: true })).toBeNull()
+  const left = seatResponse('speakers', 0)!
+  const right = seatResponse('speakers', 4)!
+  expect(left.leftDelay).toBeGreaterThan(0)
+  expect(left.leftDelay).toBeCloseTo(right.rightDelay, 9)
+  expect(left.leftGain).toBeLessThan(left.rightGain)
+  expect(left.leftGain).toBeCloseTo(right.rightGain, 9)
+})
+it.each([44100, 48000, 96000])('renders off-centre seating at %i Hz and returns to dry after rapid moves', rate => {
+  const { set, render } = stage(rate)
+  set({ seatMode: 'headphones', seatPosition: 0 })
+  const near = render(300, 0.2, 40)
+  expect(near.l).toBeGreaterThan(near.r)
+  set({ seatMode: 'speakers', seatPosition: 4 })
+  set({ seatMode: 'headphones', seatPosition: 13 })
+  set({ seatMode: 'speakers', seatPosition: 0 })
+  expect(render(440, 1, 45, true).peak).toBeLessThanOrEqual(0.981)
+  const compensated = render(300, 0.2, 40)
+  expect(compensated.l).toBeLessThan(compensated.r)
+  set({ seatMode: 'off' })
+  render(400, 0.3, 24)
+  expect(render(400, 0.3, 10).error).toBe(0)
+})
 it('validates identifiers and both ears, and keeps acoustic tuning when changing tracks', () => {
   const p = structuredClone(defaults)
   expect(listeningSettings(p)).toBeNull()

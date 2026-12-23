@@ -1,0 +1,38 @@
+.lyric-movie > p {
+  line-height: 1.55;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lyric-movie fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.movie-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.movie-actions > span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.movie-preview {
+  display: grid;
+  place-items: center;
+  background: repeating-conic-gradient(from 0deg, #313440 0 25%, #272934 0 50%) 50% / 24px 24px;
+  border-radius: var(--field-radius);
+  color: white;
+  overflow: hidden;
+  aspect-ratio: 16 / 5;
+}
+.movie-preview canvas {
+  width: 100%;
+  align-self: end;
+  margin-top: -25%;
+  display: block;
+}

@@ -736,6 +736,7 @@ import deskLarger from '../../../../resources/icon/action/deskLarger.svg?inline'
 import deskSmaller from '../../../../resources/icon/action/deskSmaller.svg?inline'
 import insertVisible from '../../../../resources/icon/action/insertVisible.svg?inline'
 import miniPin from '../../../../resources/icon/action/miniPin.svg?inline'
+import miniUnlock from '../../../../resources/icon/action/miniUnlock.svg?inline'
 import miniUnpin from '../../../../resources/icon/action/miniUnpin.svg?inline'
 import playLater from '../../../../resources/icon/action/playLater.svg?inline'
 import preferredLyrics from '../../../../resources/icon/action/preferredLyrics.svg?inline'
@@ -790,6 +791,7 @@ const art = {
   deskSmaller,
   insertVisible,
   miniPin,
+  miniUnlock,
   miniUnpin,
   playLater,
   preferredLyrics,

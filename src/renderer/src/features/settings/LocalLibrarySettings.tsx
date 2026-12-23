@@ -23,6 +23,7 @@ import { Icon, SegmentSetting } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
+import { IgnoreFiles } from './IgnoreFiles'
 import './localLibrary.css'
 
 type Action = LocalCommand | Extract<Command, { type: 'catalogRoots' }>
@@ -277,13 +278,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                   'Scans also read .foliaignore files at each level. Existing tracks and files are kept.'
                 )}
               </p>
-              {!!last?.files.length && (
-                <ul>
-                  {last.files.map((file) => (
-                    <li key={file}>{file}</li>
-                  ))}
-                </ul>
-              )}
+              <IgnoreFiles id={id} files={last?.files??[]} en={en} refresh={store.refresh} />
               <SettingExplanation
                 pref="catalogIgnore"
                 en={en}

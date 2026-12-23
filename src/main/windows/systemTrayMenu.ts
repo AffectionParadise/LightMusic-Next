@@ -44,6 +44,7 @@ export function systemTrayMenu(
     },
     { type: 'separator' },
     item('mini', t('迷你模式', 'Mini player'), initial.mini),
+    { ...item('miniUnlock', t('解锁迷你窗口', 'Unlock mini player')), visible: !!initial.miniLocked },
     item('island', t('音乐岛', 'Music Island'), initial.island),
     {
       ...item('wallpaperMode', t('动态壁纸', 'Live wallpaper'), !!initial.wallpaperMode),
@@ -84,6 +85,7 @@ export function systemTrayMenu(
     for (const id of ['like', 'previous', 'next'] as const) action(id).enabled = !!view.track
     action('like').checked = view.liked
     action('lock').checked = view.locked
+    action('miniUnlock').visible = !!view.miniLocked
     action('wallpaperMode').enabled = view.wallpaperMode !== undefined
     action('wallpaperMode').checked = !!view.wallpaperMode
     for (const id of ['mute', 'mini', 'island', 'desktop'] as const) action(id).checked = view[id]

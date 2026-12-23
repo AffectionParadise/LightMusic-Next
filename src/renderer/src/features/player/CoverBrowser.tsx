@@ -182,7 +182,7 @@ const Wall = memo(function Wall({
     resize(el.clientWidth)
     return () => observer.disconnect()
   }, [])
-  const gap = width < 820 ? 10 : 14
+  const gap = s.prefs.wallBleed ? 2 : width < 820 ? 10 : 14
   const columns = Math.max(3, Math.round((width - gap) / Math.min(160, Math.max(102, width / 10.9))))
   const stride = Math.max(gap + 1, Math.floor((width - gap) / (columns + 0.5)))
   const size = stride - gap
@@ -209,7 +209,8 @@ const Wall = memo(function Wall({
     now,
     query,
     reduce,
-    locate
+    locate,
+    s.prefs.wallFollow
   )
   function choose(i: number) {
     if (!items[i]) return
@@ -217,7 +218,10 @@ const Wall = memo(function Wall({
       send({ type: 'toggle' })
       return
     }
-    if (collection) send({ type: 'play', ids: all.map((t) => t.id), index: all.indexOf(items[i]) })
+    if (collection) {
+      const scope=s.prefs.filteredQueue?items:all
+      send({ type: 'play', ids: scope.map(t=>t.id), index: scope.indexOf(items[i]) })
+    }
     else send({ type: 'select', id: items[i].key })
   }
   // The first search result may be outside the virtualized rows.
@@ -318,11 +322,20 @@ const Wall = memo(function Wall({
               {group.map((t, j) => {
                 const i = start + j
                 const track = s.tracks[t.id]
+                const center=(grid.scrollRect?.height??0)/2
+                const distance=Math.min(1,Math.hypot((j+.5-columns/2)/columns*2,
+                  ((row.index+.5)*stride-(grid.scrollOffset??0)-center)/Math.max(1,center)))
+                const edge=i===now||i===cursor?0:distance*distance
                 const title = [track.title, trackByline(track)].filter(Boolean).join(' · ')
                 return (
                   <button
                     type="button"
                     className="wall-tile"
+                    style={{
+                      borderRadius:s.prefs.wallSquare?0:undefined,
+                      scale:s.prefs.wallMinSize<100 ? 1-(1-s.prefs.wallMinSize/100)*edge:undefined,
+                      opacity:s.prefs.wallMinOpacity<100 ? 1-(1-s.prefs.wallMinOpacity/100)*edge:undefined
+                    }}
                     role="option"
                     key={t.key + '/' + t.id}
                     tabIndex={-1}
@@ -384,6 +397,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
   const [id, choose] = useState(t ? '' : 'local')
   const [query, search] = useState('')
   const [locate, follow] = useState(0)
+  const swipe=useRef<{x:number;y:number;pointer:number}|undefined>(undefined)
   const input = useRef<HTMLInputElement>(null)
   const controls = useRef<WallControls>(null)
   useEffect(() => {
@@ -394,6 +408,13 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu,[role="dialog"]')
       )
         return
+      if(s.prefs.wallShortcut && !e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey && e.key.toLowerCase()==='s' &&
+        !(e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true]')){
+        e.preventDefault()
+        e.stopPropagation()
+        open('commands')
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         input.current?.select()
@@ -404,7 +425,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
     }
     window.addEventListener('keydown', find, true)
     return () => window.removeEventListener('keydown', find, true)
-  }, [query])
+  }, [query,s.prefs.wallShortcut,open])
   const list = s.lists.find((l) => l.id === id)
   // Cover commands capture an occurrence index. A reorder must invalidate it, including duplicate tracks.
   useLayoutEffect(() => {
@@ -431,7 +452,20 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
   const queue = en ? 'Play queue' : '播放队列'
   const label = list ? titles[list.id] || list.title : queue
   return (
-    <section className="cover-browser" aria-label={en ? 'Cover browser' : '封面选歌'}>
+    <section className="cover-browser" style={{touchAction:s.prefs.wallGesture==='off'?undefined:'pan-y pinch-zoom'}} aria-label={en ? 'Cover browser' : '封面选歌'}
+      onPointerDown={e=>{
+        swipe.current=undefined
+        if(s.prefs.wallGesture==='off'||e.button!==0||(e.target as HTMLElement).closest('button,input,select,a,label'))return
+        swipe.current={x:e.clientX,y:e.clientY,pointer:e.pointerId}
+      }}
+      onPointerCancel={()=>{swipe.current=undefined}}
+      onPointerUp={e=>{
+        const start=swipe.current
+        swipe.current=undefined
+        if(start?.pointer!==e.pointerId || start.x-e.clientX<70 || Math.abs(start.y-e.clientY)>32)return
+        if(s.prefs.wallGesture==='search')input.current?.focus()
+        if(s.prefs.wallGesture==='commands')open('commands')
+      }}>
       {t?.cover && (
         <div
           className="wall-haze"

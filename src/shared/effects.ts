@@ -1,8 +1,9 @@
-import { sceneDefaults } from './listening'
+import { sceneDefaults, seatDefaults } from './listening'
 import { viperDefaults, viperLimits } from './viper'
 
 export const sound = {
   ...sceneDefaults,
+  ...seatDefaults,
   ...viperDefaults,
   effectsOn: true,
   pitch: 0,

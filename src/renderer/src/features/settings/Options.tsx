@@ -6,6 +6,7 @@ import { iconHint } from '../../ui/Tooltip'
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Check as ActionCheck } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
+import { MovieSettings } from '../lyrics/MovieSettings'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { localSections, useLocalSettings } from './LocalLibrarySettings'
 import { askUser } from '../../ui/DecisionDialog'
@@ -22,6 +23,10 @@ import { graphicsSections } from './GraphicsSettings'
 import { storageSections, useStorage } from './StorageSettings'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { miniSections } from './MiniSettings'
+import { SectionTips } from './SectionTips'
+import { BarPreview, FineTiming, LookupStatus, LyricRules, OrderEditor } from './PlayerChoices'
+import { sourceName } from '../../../../shared/catalogue'
+import { lyricProviders } from '../../../../shared/playerChoices'
 import { playbackSections } from './PlaybackSettings'
 import { sourceSections } from './SourceSettings'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
@@ -31,6 +36,7 @@ import { QuickStart, type GuidePage } from '../library/LibraryDialogs'
 import { StartCard } from '../library/QuickStart'
 import { guidedStart, type Guide } from '../library/useQuickStart'
 import { Check, ChevronRight, Archive, ArchiveRestore, Link2 } from 'lucide-react'
+import { privateMode } from '../../../../shared/playHistory'
 import { active, spectrumDefaults, type Prefs } from '../../../../shared/model'
 import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
@@ -79,6 +85,7 @@ export function Options({
 }) {
   const p = s.prefs,
     t = active(s),
+    privateSong = privateMode(s) || !!s.privateTrack,
     cn = (a: string, b: string) => (en ? b : a)
   const [kind, id, pref] = panel.split(':'),
     list = s.lists.find((l) => l.id === id)
@@ -632,6 +639,7 @@ export function Options({
           {kind === 'settings' && (
             <SettingsPanel
               tab={tab}
+              lesson={<SectionTips key={tab} en={en} page={tab} mode={p.tipsMode} touch={p.tipsTouch}/>}
               pageAction={tab !== 'engine' && (
                 <PageDefaults key={tab} page={tab} title={settingsPages[tab][en ? 2 : 1]}
                   s={s} en={en} active={settingsSession} connections={connections} />
@@ -726,8 +734,11 @@ export function Options({
                   {
                     title: cn('控制按钮', 'Controls'),
                     keywords: '曲谱 快进 快退 控制按钮 Controls',
+                    entries: [{label:cn('底栏工具编排','Toolbar arrangement'),pref:'barLayout',aliases:'悬停 按钮 顺序 拖动 hover reorder'}],
                     body: (
                       <>
+                        <OrderEditor {...sharedParts} bar/>
+                        {range('barLift',cn('底栏上移（像素）','Lift bottom bar (px)'),0,96)}
                         {check('showSeekButtons', cn('显示快进和快退按钮', 'Show seek buttons'))}
                         {check(
                           'showSheetButton',
@@ -742,6 +753,13 @@ export function Options({
                     entries: [{ label: title.spectrum, aliases: '显示频谱 show spectrum' }],
                     body: (
                       <>
+                        <BarPreview s={s} en={en}/>
+                        {segmented('cursorMode',cn('空闲时指针','Idle cursor'),[
+                          ['visible',cn('显示','Visible')],['bar',cn('随播放栏','With bar')],['idle',cn('隐藏','Hide')]
+                        ])}
+                        {check('persistentTransport',cn('收起时保留切歌和返回','Keep transport and back visible'))}
+                        {check('hideAudioProgress',cn('隐藏播放页进度条','Hide player timeline'))}
+                        {check('hideAudioTools',cn('隐藏播放页右侧工具','Hide player tools'))}
                         {check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))}
                         {check('coverBounce', cn('暂停时缩放封面', 'Animate cover on pause'))}
                         {check('coverTilt', cn('封面随指针倾斜', 'Tilt cover on hover'))}
@@ -753,12 +771,44 @@ export function Options({
                     )
                   },
                   {
+                    title:cn('歌曲信息卡','Now playing card'),
+                    keywords:'歌曲 切歌 卡片 播放页 信息位置 OBS song card',
+                    body:<>
+                      {segmented('cardMode',cn('切歌时显示','On track change'),[['off',cn('关闭','Off')],['timed',cn('限时','Timed')],['always',cn('常驻','Always')]])}
+                      <Reveal>{p.cardMode!=='off'&&<>
+                        {p.cardMode==='timed'&&range('cardSeconds',cn('显示秒数','Seconds'),1,30)}
+                        {check('cardOnHome',cn('浏览时显示','In library'))}
+                        {check('cardInPlayer',cn('播放页显示','In player'))}
+                        {check('cardInObs',cn('在 OBS 中显示卡片','Show card in OBS'))}
+                        {range('cardX',cn('水平位置 %','Horizontal %'),0,100)}
+                        {range('cardY',cn('垂直位置 %','Vertical %'),0,100)}
+                      </>}</Reveal>
+                    </>
+                  },
+                  {
+                    title:cn('封面选歌','Cover browser'),
+                    keywords:'封面墙 边缘 淡化 铺满 方形 手势 滑动 跟随 cover grid',
+                    body:<>
+                      {check('wallFollow',cn('切歌时跟随封面','Follow the playing cover'))}
+                      {check('wallBleed',cn('紧密铺满','Full bleed'))}
+                      {check('wallSquare',cn('直角封面','Square corners'))}
+                      {range('wallMinSize',cn('边缘尺寸 %','Edge size %'),65,100)}
+                      {range('wallMinOpacity',cn('边缘不透明度 %','Edge opacity %'),30,100)}
+                      {check('wallShortcut',cn('按 S 打开命令面板','S opens commands'))}
+                      {segmented('wallGesture',cn('向左滑动','Swipe left'),[['off',cn('关闭','Off')],['search',cn('筛选','Filter')],['commands',cn('命令','Commands')]])}
+                    </>
+                  },
+                  {
                     title: cn('侧栏与快捷入口', 'Sidebar & shortcuts'),
-                    keywords: '推荐 榜单 歌单 专辑 歌手 电台 MV 用户 导航 侧栏 Sidebar shortcuts',
+                    keywords: '推荐 榜单 歌单 专辑 歌手 电台 MV 用户 导航 侧栏 稍后再听 速记簿 暂存 Sidebar shortcuts scratchpad listen later',
                     body: (
                       <>
                         {check('showTabText', cn('显示侧栏文字', 'Show sidebar labels'))}
                         {check('showMotto', cn('侧栏显示一言', 'Sidebar quotes'))}
+                        {segmented('scratchHandle', cn('稍后再听浮签', 'Listen later handle'), [
+                          ['off', cn('关闭', 'Off')], ['slim', cn('细线', 'Slim')], ['badge', cn('计数', 'Count')]
+                        ])}
+                        <Reveal>{p.scratchHandle !== 'off' && range('scratchPosition', cn('浮签位置 %', 'Handle position %'), 0, 100)}</Reveal>
                         {check('annualTabEnabled', cn('听歌报告', 'Listening report'))}
                         {check('recommendTabEnabled', cn('推荐', 'Discover'))}
                         {check('rankTabEnabled', cn('榜单', 'Charts'))}
@@ -833,11 +883,34 @@ export function Options({
                     )
                   },
                   {
+                    title: cn('歌词匹配与过滤','Matching and filtering'),
+                    entries:[
+                      {label:cn('同名歌词格式优先级','Sidecar priority'),pref:'lyricPreference',aliases:'排序 格式 LRC QRC TTML'},
+                      {label:cn('过滤词','Keywords'),pref:'lyricKeywords'},
+                      {label:cn('受限正则','Pattern'),pref:'lyricPattern',aliases:'regex'}
+                    ],
+                    keywords:'跨源 补查 提供方 逐字 优先级 过滤词 正则 署名 本地 同名歌词格式 排序 lyrics keyword regex sidecar order',
+                    body:<>
+                      {segmented('crossLyrics',cn('在线歌曲跨源查词','Cross-source lyrics'),[
+                        ['off',cn('关闭','Off')],['missing',cn('仅补缺','If missing')],['best',cn('择优','Best match')]
+                      ])}
+                      <Reveal>{p.crossLyrics==='best'&&check('keepWordLyrics',cn('保留原音源逐字歌词','Keep original word timing'))}</Reveal>
+                      {selectOne('preferredLyrics',cn('首选歌词源','Preferred provider'),[
+                        ['',cn('自动','Auto')],...lyricProviders.map(id=>[id,en?id:sourceName(id)])
+                      ])}
+                      <Reveal>{p.crossLyrics!=='off'&&<LookupStatus s={s} en={en}/>}</Reveal>
+                      <OrderEditor {...sharedParts}/>
+                      {check('hideLyricCredits',cn('隐藏片头署名','Hide opening credits'))}
+                      <LyricRules {...sharedParts}/>
+                    </>
+                  },
+                  {
                     title: cn('时间轴', 'Timing'),
                     keywords: '偏移 跟随 时间轴 Timing',
+                    entries:[{label:cn('歌词偏移','Lyric offset'),pref:'offset',aliases:'毫秒 延时 精调 ms timing delay'}],
                     body: (
                       <>
-                        {range('offset', cn('时间偏移（秒）', 'Offset (s)'), -10, 10, 0.1)}
+                        <FineTiming {...sharedParts} key={s.session+'-'+p.offset} time={time}/>
                         {range(
                           'follow',
                           cn('恢复跟随（秒，0 为手动）', 'Follow delay (s), 0 for manual'),
@@ -846,6 +919,11 @@ export function Options({
                         )}
                       </>
                     )
+                  },
+                  {
+                    title: cn('透明歌词视频', 'Transparent lyric video'),
+                    keywords: '导出透明背景 字幕 视频 MOV Alpha QuickTime Animation RGBA export',
+                    body: <MovieSettings key={s.session} s={s} en={en} time={time} />
                   },
                   {
                     title: cn('桌面歌词', 'Desktop lyrics'),
@@ -974,8 +1052,30 @@ export function Options({
                     )
                   },
                   {
+                    title:cn('歌曲主题','Song themes'),
+                    keywords:'单曲 封面 配色 绑定 关联 song theme',
+                    body:<>
+                      {segmented('songThemeMode',cn('切歌自动配色','Theme on track change'),[['off',cn('关闭','Off')],['manual',cn('仅绑定','Bound only')],['auto',cn('自动生成','Generate')]])}
+                      <Reveal>{p.songThemeMode!=='off'&&<SettingExplanation pref="songThemes" en={en} title={cn('主题关联','Theme bindings')}>
+                        <div className="choice-studio">
+                          <small>{privateSong?cn('隐私播放期间暂停关联','Bindings paused in private playback'):t?.title||cn('暂无歌曲','No track')} · {Object.keys(p.songThemes).length} / 256</small>
+                          <div className="choice-head">
+                            <button className="pill" disabled={privateSong||!t||!!t.video||(!p.songThemes[t.id]&&Object.keys(p.songThemes).length>=256)} onClick={()=>t&&set({songThemes:{...p.songThemes,[t.id]:p.theme}})}>{cn('绑定手选主题','Bind selected theme')}</button>
+                            <button className="pill" disabled={privateSong||!t||!p.songThemes[t.id]||p.songThemes[t.id]==='-'} onClick={()=>{
+                              if(!t)return
+                              const songThemes={...p.songThemes}
+                              if(p.songThemeMode==='auto')songThemes[t.id]='-'
+                              else delete songThemes[t.id]
+                              set({songThemes})
+                            }}>{cn('取消本曲关联','Unbind track')}</button>
+                          </div>
+                        </div>
+                      </SettingExplanation>}</Reveal>
+                    </>
+                  },
+                  {
                     title: cn('背景', 'Background'),
-                    entries: Object.values(backgroundFields(en)),
+                    entries: [...Object.values(backgroundFields(en)), cn('静音视频背景', 'Muted video background')],
                     keywords:
                       '背景与配色 模糊 遮罩 图片 壁纸 渐变 场景 透明度 blur shade opacity wallpaper scene backdrop',
                     body: <Background {...sharedParts} theme={theme} bins={bins} />
@@ -1412,6 +1512,7 @@ export function Options({
                     keywords: '启动界面 托盘 迷你 主窗口 记住曲库页面 启动 固定页面 上次浏览 默认首页 Startup memory fixed page',
                     body: (
                       <>
+                        {check('startupPlayer',cn('启动时展开播放页','Open player on launch'))}
                         {segmented('startup', cn('启动界面', 'Start in'), [
                           ['restore', cn('上次界面', 'Previous')],
                           ['main', cn('主窗口', 'Main')],
@@ -1481,10 +1582,14 @@ export function Options({
                       'language 语言 中文 英文 更新 自动检查 下载 关于 语言与更新 Language update download',
                     body: (
                       <>
-                        {segmented('language', '界面语言 / Language', [
-                          ['zh', '简体中文'],
-                          ['en', 'English']
-                        ])}
+                        <SettingExplanation pref="language" title="界面语言 / Language" en={en}>
+                          <SegmentSetting
+                            title="界面语言 / Language"
+                            value={p.languageSystem ? 'system' : p.language}
+                            options={[[ 'system', cn('跟随系统', 'System') ], ['zh', '简体中文'], ['en', 'English']]}
+                            change={language => set(language === 'system' ? { languageSystem: true } : { languageSystem: false, language })}
+                          />
+                        </SettingExplanation>
 
                         {settingLink(
                           'about',
@@ -1509,6 +1614,14 @@ export function Options({
                         </button>
                       </>
                     )
+                  },
+                  {
+                    title:cn('分区教程','Page guides'),
+                    keywords:'帮助 触摸 教程 提示 touch help guide',
+                    body:<>
+                      {segmented('tipsMode',cn('本页使用提示','Page tips'),[['off',cn('关闭','Off')],['new',cn('仅未读','Unread')],['always',cn('始终','Always')]])}
+                      {check('tipsTouch',cn('始终显示触屏帮助入口','Keep touch help available'))}
+                    </>
                   }
                 ],
                 search: [

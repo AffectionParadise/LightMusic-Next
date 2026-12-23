@@ -10,6 +10,7 @@ import { windowPresets } from '../../core/layout'
 import { fontFamily } from '../../shared/fonts'
 import { videoLimits } from '../../shared/sources'
 import { miniEdges, miniLimits } from '../../core/mini'
+import { windowOptionValid } from '../../shared/windowOptions'
 import { sorts } from '../../core/lists'
 import { endpointId } from '../../shared/output'
 import { depths } from '../../services/media/wasapi'
@@ -22,6 +23,7 @@ import { validProxy } from '../../shared/keys'
 import { applyCommandKeys, migrateShortcutPrefs } from '../../shared/commandKeys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
+import { validPlayerChoice } from '../../shared/playerChoices'
 import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
 // Only migrate a complete saved library. An ordinary live settings patch
@@ -42,6 +44,7 @@ export function update(prefs: Prefs, data: unknown) {
   const limits: Partial<Record<keyof Prefs, number[]>> = {
     uiZoomStep: [50, 150],
     ...miniLimits,
+    scratchPosition: [0, 100],
     glassTint: [0, 800],
     barGlass: [0, 2],
     mvQuality: [240, 2160],
@@ -106,8 +109,13 @@ export function update(prefs: Prefs, data: unknown) {
   applyCommandKeys(prefs, data)
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
-    if (!validRecording(k, raw)) continue
+    if(k==='songThemes'){
+      if(validPlayerChoice(k,raw))prefs.songThemes={...raw as Record<string,string>}
+      continue
+    }
+    if (!validPlayerChoice(k,raw) || !validRecording(k, raw)) continue
     if (!validGraphics(k,raw) || !validDesktop(k, raw)) continue
+    if (!windowOptionValid(k, raw)) continue
     if(k==='foliaProfiles') {
       if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
       continue
@@ -119,6 +127,7 @@ export function update(prefs: Prefs, data: unknown) {
     }
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue
     if (k === 'queuePlacement' && !['append', 'insert'].includes(value)) continue
+    if (k === 'backdropFit' && value !== 'cover' && value !== 'contain') continue
     if (k === 'mixMirror' && !validMixMirror(value)) continue
     if (k === 'mixAdapter' && (typeof value !== 'string' || (value !== '' && !/^[a-f0-9]{24}$/.test(value)))) continue
     if (k === 'mixStyle' && !['natural', 'balanced', 'dj'].includes(value)) continue

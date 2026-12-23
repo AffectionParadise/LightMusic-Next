@@ -499,10 +499,13 @@ function Station({
   const lyricSearch = result?.kind === 'lyricSearch'
   const resultSongs: CatalogueTrack[] | undefined =
     result?.kind === 'saved' ? savedVideos : batched ? result.songs.slice(0, portions.limit) : result?.songs
+  const resultPositions: number[] = []
   const songsVisible = filter
-    ? resultSongs?.filter((t) =>
-        matches([t.title, t.artist, t.album, t.source, sourceName(t.source), t.lyricHit?.text].join(' '))
-      )
+    ? resultSongs?.filter((t, i) => {
+        const visible = matches([t.title, t.artist, t.album, t.source, sourceName(t.source), t.lyricHit?.text].join(' '))
+        if (visible) resultPositions.push(i)
+        return visible
+      })
     : resultSongs
   const hasVideo = !!songsVisible?.some(t => t.video)
   const showPlays = !!songsVisible?.some(t => !t.video && visiblePlays(s.tracks[t.id] ?? t, s.prefs) != null)
@@ -1062,8 +1065,13 @@ function Station({
       send({ type: 'sourcePage', id: song.id })
       return
     }
-    if (song && playable(song.id))
-      send({ type: 'play', doubleClick, ids: readyIds, index: ids.slice(0, index).filter(playable).length })
+    if (song && playable(song.id)) {
+      const original = !s.prefs.filteredQueue && filter && resultSongs
+      const at = original ? resultPositions[index] ?? -1 : -1
+      const scope = at>=0 ? resultSongs!.map(t=>t.id) : ids
+      send({type:'play',doubleClick,ids:at>=0 ? scope.filter(playable) : readyIds,
+        index:scope.slice(0,at>=0?at:index).filter(playable).length})
+    }
     if (songsVisible?.[index]?.video) playingPage()
   }
   const canPlay = !!playableBatch.length

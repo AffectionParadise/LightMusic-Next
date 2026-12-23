@@ -125,10 +125,13 @@ export class HomeLibrary {
           })
         ).filePaths[0]
         if (!file) return ''
+        const report = { folia: false, names: [], unmatched: 0, skipped: 0 }
         this.pending = compareNotes(
           (await readBounded(file, 4194304)).toString('utf8'),
-          Object.values(data)
+          Object.values(data),
+          report
         )
+        this.view.importReport = report
         this.view.preview = Array.from(this.pending, ([key, { item, marks, position }]) => ({
           key,
           title: item.title,
@@ -140,6 +143,7 @@ export class HomeLibrary {
       } else if (action === 'dismiss') {
         this.pending = undefined
         this.view.preview = undefined
+        this.view.importReport = undefined
       } else if (action === 'merge') {
         const p = this.pending?.get(value)
         if (!p) return ''

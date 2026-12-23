@@ -1,5 +1,7 @@
 export const zoomSteps = [50, 67, 75, 80, 90, 100, 110, 125, 150] as const
 export const desktopDefaults = {
+  nativeSmtc: false,
+  systemMediaCover: 'off',
   uiZoomEnabled: false,
   uiZoomStep: 80,
   minimizeToTray: false,
@@ -56,6 +58,8 @@ export function selectDisplay(displays: DesktopDisplay[], key: string, autoId?: 
 }
 export function validDesktop(k: string, v: unknown) {
   switch (k) {
+    case 'systemMediaCover':
+      return v === 'off' || v === '300' || v === '512' || v === '1024' || v === 'original'
     case 'uiZoomStep':
       return zoomSteps.some((step) => step === v && step !== 100)
     case 'titlebarSide':

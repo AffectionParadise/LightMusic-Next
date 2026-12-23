@@ -992,7 +992,8 @@ export function lyricQuality(data: LyricsData) {
 export async function sidecar(
   path: string,
   signal?: AbortSignal,
-  embedded?: () => Promise<LyricsData | undefined>
+  embedded?: () => Promise<LyricsData | undefined>,
+  preference = ''
 ) {
   const stem = path.slice(0, path.length - extname(path).length)
   // Enumerate once. A directory can contain multiple encodings of the same lyrics.
@@ -1004,7 +1005,7 @@ export async function sidecar(
     if (file.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase())
       names.set(file.slice(prefix.length).toLowerCase(), file)
   }
-  async function first(suffixes: string[]) {
+  async function first(suffixes: string[], preferTimed = false) {
     let best: Awaited<ReturnType<typeof readLyrics>> | undefined
     let quality = 0
     for (const suffix of suffixes) {
@@ -1014,7 +1015,7 @@ export async function sidecar(
       try {
         const candidate = await readLyrics(filename ? join(dir, filename) : stem + '.' + suffix, signal)
         const score = lyricQuality(candidate)
-        if (score === 3) return candidate
+        if (score === 3 || (preferTimed && score === 2)) return candidate
         if (score > quality) {
           best = candidate
           quality = score
@@ -1025,11 +1026,20 @@ export async function sidecar(
     }
     return best
   }
+  const main = ['amll.ttml', 'amll.json', ...songExtensions]
+  if (preference) {
+    const order = preference.split(',')
+    const rank = (format: string) => {
+      const index = order.indexOf(format.startsWith('amll.') || format === 'amll' ? 'ttml' : format)
+      return index < 0 ? order.length : index
+    }
+    main.sort((a,b) => rank(a)-rank(b))
+  }
   let data: LyricsData | undefined =
-    (await first(['amll.ttml', 'amll.json', ...songExtensions])) ?? (await first([legacyLyric]))
+    (await first(main, !!preference)) ?? (await first([legacyLyric]))
   signal?.throwIfAborted()
   // Choose the main clock first. Companion files also work with embedded lyrics.
-  if (embedded && (!data || lyricQuality(data) < 3)) {
+  if (embedded && (!data || lyricQuality(data) < (preference ? 2 : 3))) {
     const tag = await embedded()
     if (tag && (!data || lyricQuality(tag) > lyricQuality(data))) data = tag
   }

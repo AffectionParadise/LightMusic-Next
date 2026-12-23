@@ -1,3 +1,4 @@
+import { lyricProviders, playerChoices, type LookupReport } from '../../shared/playerChoices'
 import type { Local } from '../../shared/model'
 import { rankSources } from '../../core/match'
 import { decodeLyrics, sidecar, lyricQuality } from './localLyrics'
@@ -5,6 +6,7 @@ import { textFormat } from './sourceLyrics'
 import type { LyricsData } from './lyricFormats'
 
 type Providers = {
+  progress?: (report: LookupReport) => void
   search: (q: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
   lyrics: (track: Local, signal: AbortSignal) => Promise<LyricsData | undefined>
 }
@@ -32,17 +34,43 @@ function reference(t: Local) {
   return { ...t, title, artist, source: undefined }
 }
 
+function qualityStatus(quality:number) {
+  return quality===3?'words':quality===2?'timed':quality?'plain':'missing'
+}
+
 export async function resolveLyrics(
   t: Local,
   allowOnline: boolean,
   signal: AbortSignal,
   providers: Providers,
-  priority = 'local'
+  priority = 'local',
+  options: Pick<typeof playerChoices,'lyricPreference'|'preferredLyrics'|'keepWordLyrics'|'crossLyrics'> = playerChoices,
+  report: LookupReport = {}
 ): Promise<LyricsData | undefined> {
   signal.throwIfAborted()
-  if (!t.path) return onlineLyrics(t, signal, providers)
-  const local = () => sidecar(t.path!, signal, () => embedded(t))
-  const online = () => onlineLyrics(t, signal, providers)
+  const online = () => onlineLyrics(t, signal, providers, options.preferredLyrics)
+  if (!t.path) {
+    const original = await online()
+    signal.throwIfAborted()
+    if (options.crossLyrics === 'off') return original
+    const initial = original ? lyricQuality(original) : 0
+    const skip = (reason:'excluded'|'retained'|'incomplete')=>{
+      for(const source of lyricProviders) if(source!==t.source) report[source]=reason
+      return original
+    }
+    if(t.source && lyricProviders.includes(t.source)) report[t.source]=qualityStatus(initial)
+    if (!t.source || !lyricProviders.includes(t.source) ||
+      !t.remote || t.restricted || t.video || original?.graphic) return skip('excluded')
+    if ((initial && options.crossLyrics === 'missing') || (initial===3 && options.keepWordLyrics)) return skip('retained')
+    const ref = reference(t)
+    if (!ref) return skip('incomplete')
+    const match = await matchAlternative(ref,t.source,signal,providers,options.preferredLyrics,report)
+    if(!match) return original
+    const quality = lyricQuality(match.data)
+    return quality>initial || (quality===initial && match.source===options.preferredLyrics) ? {...match.data,matchedSource:match.source} : original
+  }
+  if(options.crossLyrics!=='off') for (const source of lyricProviders) report[source]='local'
+  const local = () => sidecar(t.path!, signal, () => embedded(t), options.lyricPreference)
   const preferOnline = priority === 'online' && allowOnline && !t.video
   const data = await (preferOnline ? online() : local())
   signal.throwIfAborted()
@@ -52,7 +80,43 @@ export async function resolveLyrics(
   return fallback
 }
 
-async function onlineLyrics(t: Local, signal: AbortSignal, providers: Providers) {
+// Public music catalogues only. Each candidate must pass the same recording
+// and duration checks as manual source replacement before we request lyrics.
+const paused = new Map<string,number>()
+async function matchAlternative(ref: Local, original: string, signal: AbortSignal, providers: Providers, preferred: string, report: LookupReport) {
+  const budget=AbortSignal.any([signal,AbortSignal.timeout(9000)])
+  const sources=lyricProviders.filter(id=>id!==original).sort((a,b)=>Number(b===preferred)-Number(a===preferred))
+  let best: {data:LyricsData; source:string; score:number} | undefined
+  for(const source of sources){
+    if(budget.aborted){ report[source]='budget'; continue }
+    if(best && lyricQuality(best.data)===3){ report[source]='enough'; continue }
+    const pausedUntil=paused.get(source)
+    if(pausedUntil && Date.now()<pausedUntil){report[source]={pausedUntil};continue}
+    const request=AbortSignal.any([budget,AbortSignal.timeout(3000)])
+    report[source]='searching'
+    providers.progress?.({...report})
+    try {
+      const matches=await providers.search(ref.title+' '+ref.artist,source,1,request)
+      request.throwIfAborted()
+      const hit=rankSources(ref,matches.filter(item=>item.source===source&&!item.restricted&&!item.video))[0]
+      const data=hit && hit.score>=6 ? await providers.lyrics(hit.t,request) : undefined
+      request.throwIfAborted()
+      const quality=data && !data.graphic ? lyricQuality(data) : 0
+      report[source]=qualityStatus(quality)
+      if(!data || !quality)continue
+      const score=quality*1000 + hit.score*10 + Number(source===preferred)
+      if(!best || score>best.score)best={data,source,score}
+    } catch {
+      signal.throwIfAborted()
+      if (!budget.aborted) paused.set(source,Date.now()+30000)
+      report[source]=request.aborted?'timeout':'error'
+    }
+  }
+  signal.throwIfAborted()
+  return best
+}
+
+async function onlineLyrics(t: Local, signal: AbortSignal, providers: Providers, preferred: string) {
   if (t.remote) {
     const direct = await providers.lyrics(t, signal).catch(() => undefined)
     signal.throwIfAborted()
@@ -70,14 +134,15 @@ async function onlineLyrics(t: Local, signal: AbortSignal, providers: Providers)
       : t
   )
   if (!ref) return
-  return lookupLyrics(ref, signal, providers)
+  return lookupLyrics(ref, signal, providers, undefined, preferred)
 }
 
-async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Providers, playerSource?: string) {
+async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Providers, playerSource?: string, preferred?: string) {
   const budget = AbortSignal.any([signal, AbortSignal.timeout(12500)])
   const query = ref.title + ' ' + ref.artist
   const sources = playerSource === 'NC' ? ['NC', 'QQ', 'KG', 'KW', 'MG'] : ['QQ', 'NC', 'KG', 'KW', 'MG']
   let plain: LyricsData | undefined
+  if(preferred) sources.sort((a,b)=>Number(b===preferred)-Number(a===preferred))
   for (const source of sources) {
     if (budget.aborted) break
     const window = AbortSignal.any([budget, AbortSignal.timeout(4200)])

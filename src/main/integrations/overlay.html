@@ -63,9 +63,12 @@
           transition: none;
         }
       }
+      #song-card {position:fixed;z-index:5;max-width:70vw;font-size:18px;font-weight:600;
+        padding:12px 18px;border-radius:14px;background:rgba(18,22,32,.75);color:white;overflow-wrap:anywhere}
     </style>
   </head>
   <body>
+    <div id="song-card" hidden></div>
     <main>
       <header></header>
       <section></section>
@@ -75,10 +78,24 @@
     <script>
       const by = (selector) => document.querySelector(selector)
       const main = by('main')
-      let frame, port, config, current, clock
+      let frame, port, config, current, clock, cardKey, cardTimer
       function configure() {
         const c = config
-        by('header').textContent = c.showSong ? [c.title, c.artist].filter(Boolean).join('  ·  ') : ''
+        const label = c.showSong ? [c.title,c.artist].filter(Boolean).join('  ·  ') : ''
+        const card=by('#song-card')
+        const key=JSON.stringify([label,c.card])
+        if(cardKey!==key){
+          cardKey=key
+          clearTimeout(cardTimer)
+          card.hidden=!label || !c.card
+          card.textContent=label
+          if(c.card){
+            const {x,y,seconds}=c.card
+            Object.assign(card.style,{left:x+'%',top:y+'%',transform:'translate(-'+x+'%, -'+y+'%)'})
+            if(seconds)cardTimer=setTimeout(()=>{card.hidden=true},seconds*1000)
+          }
+        }
+        by('header').textContent = c.card ? '' : label
         Object.assign(document.body.style, {
           background: c.transparent ? 'transparent' : '#101724',
           textAlign: c.alignment,

@@ -73,6 +73,9 @@ function stageConfig(song: StageSong, c: ConnectionOptions, s: State) {
     size: c.size,
     color: c.color,
     showSong: c.showSong,
+    card: c.showSong && p.cardInObs && p.cardMode!=='off' ? {
+      x:p.cardX,y:p.cardY,seconds:p.cardMode==='timed'?p.cardSeconds:0
+    } : undefined,
     transparent: c.transparent,
     lines: folia ? [] : song.lines.map((l) => ({ text: l.text, sub: sub(l) })),
     effect: folia
@@ -176,6 +179,7 @@ export class Broadcast {
       tuneCharacter,
       tuneScene,
       tuneKeywordColors,
+      s.prefs.cardMode,s.prefs.cardX,s.prefs.cardY,s.prefs.cardInObs,s.prefs.cardSeconds,
       paused
     ])
     const profile = foliaProfiles[style]

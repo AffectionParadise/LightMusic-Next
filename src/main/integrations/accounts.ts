@@ -51,7 +51,7 @@ async function request(
     redirect: 'error',
     signal,
     headers,
-    method: payload ? 'PUT' : 'GET',
+    method: payload ? (resource==='themes/get'||resource==='themes/put'?'POST':'PUT') : 'GET',
     body: payload ? JSON.stringify(payload) : undefined
   })
   if (!response.ok) {
@@ -211,6 +211,26 @@ export class Accounts {
   stop() {
     for (const controller of Object.values(this.tasks)) controller?.abort()
     this.auth = {}
+  }
+  themeSession() {
+    const auth=this.auth.sync
+    if(!auth)throw Error('auth')
+    const post=async(resource:'themes/get'|'themes/put',body:unknown)=>{
+      if(this.auth.sync!==auth||this.tasks.sync)throw Error('busy')
+      const task=this.tasks.sync=new AbortController()
+      this.view.sync.busy=true
+      try{
+        const res=await request('sync',auth,resource,AbortSignal.any([task.signal,AbortSignal.timeout(30000)]),{},body)
+        if(resource==='themes/put'){await res.body?.cancel();return []}
+        const themes=dict(await json(res)).themes
+        if(!Array.isArray(themes)||themes.length>1024)throw Error('badData')
+        return themes as unknown[]
+      }finally{
+        this.view.sync.busy=false
+        delete this.tasks.sync
+      }
+    }
+    return {host:new URL(auth.address).host,post}
   }
   async run(c: ConnectionAction) {
     const k =

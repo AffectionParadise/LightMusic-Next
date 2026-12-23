@@ -1,0 +1,196 @@
+.bar-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-block: 6px 12px;
+  background: color-mix(in srgb, var(--hover) 60%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--fg);
+  flex-wrap: wrap;
+}
+.preview-launch {
+  font-size: 12px;
+  opacity: 0.72;
+}
+.preview-transport,
+.preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.preview-transport {
+  position: relative;
+  color: var(--accent);
+  padding: 4px 12px 12px;
+}
+.preview-rail {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--line);
+  border-radius: 2px;
+}
+.preview-rail::before {
+  content: '';
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.preview-split {
+  display: none;
+}
+.bar-preview:not(:hover) .preview-split ~ * {
+  opacity: 0.35;
+}
+.bar-preview [data-hidden] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.bar-preview .preview-actions[data-hidden] {
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+main:not(.reduce) .bar-preview :is(.preview-rail, .preview-actions, .preview-actions > *) {
+  transition:
+    opacity 160ms ease,
+    transform 200ms ease;
+}
+.choice-studio {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 14px;
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--hover) 42%, transparent);
+  border-radius: 16px;
+}
+.choice-studio small,
+.choice-sample {
+  opacity: 0.76;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.choice-head,
+.choice-rule,
+.choice-end,
+.action-order,
+.choice-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.choice-head,
+.choice-rule {
+  flex: 1;
+  justify-content: space-between;
+}
+.choice-end {
+  justify-content: flex-end;
+}
+.choice-rule .clear-field {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.action-order button.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  min-height: 34px;
+}
+.action-order button.pill small {
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--accent);
+}
+.action-order .pill.separator,
+.action-order .pill.over {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  border: 1px solid var(--accent);
+}
+.choice-status span {
+  flex: 1 1 100px;
+  display: grid;
+  text-align: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 10px;
+}
+.choice-status [data-selected] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.timing-fill {
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.timing-fill span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--accent);
+}
+.choice-sample,
+.timing-sample {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.choice-sample span,
+.timing-sample strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timing-sample {
+  text-align: center;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.timing-sample strong {
+  font-size: 1.1em;
+}
+.timing-sample small {
+  color: var(--accent);
+  opacity: 1;
+}
+.timing-ruler {
+  position: relative;
+  height: 18px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 5px);
+  mask-image: linear-gradient(90deg, transparent, black 30% 70%, transparent);
+}
+.timing-ruler::before {
+  content: '';
+  position: absolute;
+  width: 2px;
+  background: var(--accent);
+  inset: 0 auto 0 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce) .timing-sample strong {
+    animation: timing-line-in 160ms ease-out;
+  }
+  main:not(.reduce) .action-order .pill.over {
+    transform: translateY(-2px);
+  }
+}
+@keyframes timing-line-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+}

@@ -107,6 +107,7 @@ export function displayLyrics(
       furigana: furigana ? sourceFurigana(l, allowHan) : undefined,
       kana: undefined,
       romanWords: romaji ? l.romanWords : undefined,
+      providedRoman: !romaji ? l.roman : undefined,
       roman: romaji
         ? l.roman?.trim()
           ? l.roman

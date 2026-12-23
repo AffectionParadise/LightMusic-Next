@@ -141,6 +141,7 @@ export function setupSound(
         notes?.albumAnalysis?.target || (notes?.target && notes.measurement) ||
         fx.echo || fx.reverb || fx.replay || fx.parametric || fx.eq.some(Boolean) ||
         fx.fidelity || fx.subBass || fx.surround || fx.punch || fx.soundScene !== 'off' ||
+        (fx.seatMode !== 'off' && !p.mono) ||
         (p.effectsOn && (p.earEnabled || p.deviceVoice !== 'flat'))
       ),
       viper,

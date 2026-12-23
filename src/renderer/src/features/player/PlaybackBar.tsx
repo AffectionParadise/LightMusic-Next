@@ -12,6 +12,7 @@ export function PlaybackBar({
   lightTheme,
   powerSave,
   autoHide,
+  cursor, persist, lift, layout, hideTools,
   reduce,
   children
 }: {
@@ -20,22 +21,34 @@ export function PlaybackBar({
   lightTheme: boolean
   powerSave: boolean
   autoHide: boolean
+  cursor: string
+  persist: boolean
+  lift: number
+  layout: string
+  hideTools: boolean
   reduce: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
   const animations = useRef<Animation[]>([])
   useLayoutEffect(() => {
-    if (!autoHide || mode !== 'compact') return
+    const fade = autoHide && mode === 'compact'
+    if (!fade && cursor!=='idle') return
     const bar = ref.current!
     const controller = new AbortController()
     let timer: number
+    const root = bar.parentElement!
     const wake = () => {
+      delete root.dataset.idleCursor
       if (bar.hasAttribute('data-idle')) delete bar.dataset.idle
       clearTimeout(timer)
       timer = window.setTimeout(() => {
-        if (!bar.matches(':hover, :has(:focus-visible, .exact-editor, :active)') &&
-            !document.querySelector('.popup-menu')) bar.dataset.idle = ''
+        // Esc restores focus to the separate Folia launcher. It remains visible
+        // while idle and must not pin the transport open after the pointer moves.
+        if (bar.matches(':hover, :has(:focus-visible, .exact-editor, :active)') ||
+            document.querySelector('.popup-menu, .exact-editor, button:active, input:active, input:focus-visible, textarea:focus-visible')) return
+        if (fade) bar.dataset.idle = ''
+        if (cursor === 'idle' || (cursor === 'bar' && fade)) root.dataset.idleCursor = ''
       }, 2600)
     }
     for (const event of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'focusout', 'folia-activity'])
@@ -46,8 +59,9 @@ export function PlaybackBar({
       controller.abort()
       clearTimeout(timer)
       delete bar.dataset.idle
+      delete root.dataset.idleCursor
     }
-  }, [autoHide, mode])
+  }, [autoHide, mode,cursor])
   useLayoutEffect(() => {
     const bar = ref.current!
     const volume = bar.querySelector<HTMLElement>('.volume')
@@ -107,7 +121,7 @@ export function PlaybackBar({
       controller.abort()
       show()
     }
-  }, [mode])
+  }, [mode,layout,hideTools])
   useLayoutEffect(() => {
     const bar = ref.current!
     const root = bar.parentElement!
@@ -133,6 +147,8 @@ export function PlaybackBar({
     bar.dataset.mode = mode
     bar.classList.toggle('sidecontrols', mode === 'sidebar')
     const position = () => {
+      const inset = Math.min(lift,Math.max(0,Math.floor(root.clientHeight/5)))
+      root.style.setProperty('--bar-lift',inset+'px')
       if (slot && mode === 'sidebar') {
         const rect = slot.getBoundingClientRect()
         bar.style.left = rect.left + 'px'
@@ -141,7 +157,7 @@ export function PlaybackBar({
         bar.style.height = rect.height + 'px'
       } else {
         bar.style.cssText = ''
-        root.style.setProperty('--bar-space', bar.offsetHeight + 15 + 'px')
+        root.style.setProperty('--bar-space', bar.offsetHeight + inset + 15 + 'px')
       }
     }
     position()
@@ -195,10 +211,10 @@ export function PlaybackBar({
       resize.observe(slot.parentElement!)
       resize.observe(slot.closest('.album')!)
     } else resize.observe(bar)
-    return () => resize.disconnect()
-  }, [mode, reduce])
+    return () => { resize.disconnect(); root.style.removeProperty('--bar-lift') }
+  }, [mode, reduce, lift, layout, hideTools])
   return (
-    <footer className="playback-bar" ref={ref}>
+    <footer className="playback-bar" ref={ref} data-custom={layout?'':undefined} data-persist={persist?'':undefined}>
       <BarSurface
         finish={finish}
         lightTheme={lightTheme}

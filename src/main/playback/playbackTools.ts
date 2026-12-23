@@ -444,7 +444,7 @@ export class PlaybackTools {
         ].sort((a, b) => a.time - b.time)
         break
       case 'unmark':
-        n.marks = n.marks.filter((m) => m.time !== v)
+        n.marks = n.marks.filter((m) => m.time !== v || (c.label != null && c.label !== m.label))
         break
       case 'a':
         tools.a = point

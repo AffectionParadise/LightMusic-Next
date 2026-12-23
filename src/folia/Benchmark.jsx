@@ -1,5 +1,6 @@
 // LightMusic's standalone Folia rendering test. The fixture and scoring rules
-// ship with the bundled renderer. No player data, file access or inference model.
+// ship with the bundled renderer. The optional second pass is synchronised
+// with analysis in a separate process. No audio is passed to this frame.
 import React, { Suspense, useEffect, useState } from 'react'
 import { motionValue } from 'framer-motion'
 import Renderer from '@/components/visualizer/VisualizerRenderer'
@@ -35,6 +36,7 @@ export function Benchmark({ port, config }) {
       lastLine = -1
     const calibration = []
     const results = []
+    let loaded = false
     setGlowBlurQuantized(config.quantize)
     function calibrate(now) {
       if (previous && now > previous) calibration.push(now - previous)
@@ -47,6 +49,16 @@ export function Benchmark({ port, config }) {
       const plan = buildPerfCheckLadder(config.settings, { refreshMs, autoAntialias: false })
       function measure(index) {
         if (index === plan.length) {
+          if (config.analysis && !loaded) {
+            port.onmessage = ({ data }) => {
+              if (data !== 'ready') return
+              port.onmessage = null
+              loaded = true
+              measure(0)
+            }
+            port.postMessage({ startAnalysis: true })
+            return
+          }
           const best = recommendStep(results)
           port.postMessage({ results, best })
           return
@@ -54,8 +66,8 @@ export function Benchmark({ port, config }) {
         const { settings } = plan[index]
         const target = targetIntervalMs(settings.frameRate, refreshMs)
         setGlobalVisualizerFrameRate(settings.frameRate)
-        show({ settings, index })
-        port.postMessage({ run: index + 1, total: plan.length, settings })
+        show({ settings, index: loaded ? plan.length + index : index })
+        port.postMessage({ run: index + 1, total: plan.length, settings, loaded })
         const intervals = []
         let start, prev
         function draw(t) {
@@ -75,7 +87,7 @@ export function Benchmark({ port, config }) {
             if (prev && t > prev) intervals.push(t - prev)
             prev = t
           }
-          if (elapsed < 11000) {
+          if (elapsed < (config.analysis ? 5500 : 11000)) {
             frame = requestAnimationFrame(draw)
             return
           }
@@ -84,7 +96,11 @@ export function Benchmark({ port, config }) {
             return
           }
           const stats = frameStats(intervals, target)
-          results.push({ settings, withAnalysis: stats, smooth: framesSmooth(stats) })
+          if (loaded) {
+            results[index].picture = results[index].withAnalysis
+            results[index].withAnalysis = stats
+            results[index].smooth = framesSmooth(stats)
+          } else results.push({ settings, withAnalysis: stats, smooth: framesSmooth(stats) })
           measure(index + 1)
         }
         frame = requestAnimationFrame(draw)
@@ -94,6 +110,7 @@ export function Benchmark({ port, config }) {
     frame = requestAnimationFrame(calibrate)
     return () => {
       cancelAnimationFrame(frame)
+      port.onmessage = null
       setGlobalVisualizerFrameRate('off')
     }
   }, [port, config])

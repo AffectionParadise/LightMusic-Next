@@ -33,6 +33,8 @@ import { Spinner } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
+import { MemoryDetails } from './MemoryDetails'
+import { PreferenceTransfer } from './PreferenceTransfer'
 import './storage.css'
 
 type Part = Pick<Shared, 's' | 'en' | 'set'>
@@ -77,7 +79,7 @@ export function useStorage(enabled: boolean, prefs: Prefs) {
     return () => {
       current = false
     }
-  }, [enabled, revision, prefs.diskCache, prefs.memoryReplay, prefs.cachePolicy, prefs.cacheLimit, prefs.streamCacheLimit])
+  }, [enabled, revision, prefs.diskCache, prefs.memoryReplay,prefs.lyricMemory, prefs.cachePolicy, prefs.cacheLimit, prefs.streamCacheLimit])
 
   async function clean(scope: CacheScope) {
     if (loading || busy) return
@@ -304,10 +306,11 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
             'Includes web and query caches. Keeps analysis, original files, downloads and backups.'
           )}
         </span>
-        {action('all', !!(mediaKinds.some((k) => media?.[k].removable) || report?.replayBytes || records || report?.web))}
+        {action('all', !!(mediaKinds.some((k) => media?.[k].removable) || report?.replayBytes || records || report?.web || report?.memory?.lyricCount))}
       </div>
       {feedback('all')}
       <div className="storage-extra">
+        <MemoryDetails detail={report?.memory} en={en} disabled={!!busy||loading} refresh={refresh}/>
         <h5>{cn('网络与分析数据', 'Network and analysis data')}</h5>
         {(['web', 'queries', 'analysis'] as const).map((key) => {
           const Icon = icons[key]
@@ -527,6 +530,9 @@ function Policy({ en, s, set }: Part) {
           onChange={(e) => set({ memoryReplay: e.target.checked })}
         />
       </SettingRow>
+      <SettingRow pref="lyricMemory" title={cn('短时缓存公开歌词','Cache public lyrics briefly')} en={en}>
+        <input type="checkbox" checked={p.lyricMemory} onChange={e=>set({lyricMemory:e.target.checked})} />
+      </SettingRow>
       <SettingRow pref="diskCache" title={cn('将在线音频缓存到磁盘', 'Cache online audio on disk')} en={en}>
         <input
           type="checkbox"
@@ -691,6 +697,7 @@ function Backup({ en, store }: { en: boolean; store: Storage }) {
         )}
       </p>
       {display && feedback}
+      <PreferenceTransfer en={en} />
       <h5 className="storage-subheading">{cn('歌单与曲库', 'Playlists & library')}</h5>
       <p>
         {cn(
@@ -761,6 +768,7 @@ export function storageSections(parts: Part, store: Storage): SettingSection[] {
         '缓存 缓存占用 清理 图片 封面 转码 在线音频 响度 专辑 分析 磁盘 内存 cache usage clear disk memory artwork audio',
       entries: [
         cn('媒体缓存', 'Media cache'),
+        cn('按音源查看','By source'),cn('混音特征','Mix features'),cn('在线歌单','Online playlists'),cn('在线歌词','Online lyrics'),
         ...([...mediaKinds, 'web', 'queries', 'analysis'] as const).map(
           (k) => storageLabels[k][en ? 1 : 0]
         ),
@@ -792,6 +800,8 @@ export function storageSections(parts: Part, store: Storage): SettingSection[] {
         'Java 迁移 旧版 config.lmd.bak JSON 恢复 快照 合并 歌单 收藏 回滚 历史 导入与备份 Import backup restore migration snapshot merge rollback',
       entries: [
         cn('显示偏好', 'Display preferences'),
+        cn('分享与分组迁移','Sharing and migration'),
+        cn('外观分享码','Display code'),
         cn('导出偏好', 'Export'),
         cn('导入偏好', 'Import'),
         cn('导入旧版目录', 'Import legacy folder'),

@@ -229,6 +229,7 @@ export function useFavorites(
     scope,
     term,
     all,
+    originalSongs: () => orderFavorites(all.filter(r=>r.kind==='song'),sort,false),
     rows,
     matched,
     visible,

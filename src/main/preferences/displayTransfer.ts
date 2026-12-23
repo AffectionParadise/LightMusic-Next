@@ -82,6 +82,7 @@ const groups = {
     'spectrumColor'
   ]
 } as const satisfies Record<string, readonly (keyof Prefs)[]>
+export { groups as displayFields }
 const format = 'LightMusic.display'
 const maxBytes = 4 * 1024 * 1024
 function builtIn(id: unknown) {
@@ -130,7 +131,10 @@ export function displayChanges(json: string, current: Prefs) {
   }
   return { patch, counts }
 }
-export async function readDisplay(path: string) {
+export async function readDisplay(path:string) {
+  return (await readPreferenceBytes(path)).toString('utf8')
+}
+export async function readPreferenceBytes(path: string) {
   const info = await lstat(path)
   if (!info.isFile() || info.size > maxBytes) throw Error('Invalid display file')
   const file = await open(path, 'r')
@@ -141,7 +145,7 @@ export async function readDisplay(path: string) {
     const buffer = Buffer.alloc(stat.size + 1)
     const { bytesRead } = await file.read(buffer)
     if (bytesRead !== stat.size) throw Error('Changed display file')
-    return buffer.toString('utf8', 0, bytesRead)
+    return buffer.subarray(0,bytesRead)
   } finally {
     await file.close()
   }
