@@ -172,7 +172,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 设置页 | 常用选项 |
 | --- | --- |
 | 外观 | 字体、侧栏、封面选歌、歌曲信息卡、[底栏工具排序与显隐](docs/guides/settings.md#自定义播放底栏) |
-| 歌词 | [歌词匹配、过滤与毫秒校准](docs/guides/settings.md#选择并校准歌词)、字级高亮、注音、桌面歌词和透明视频导出 |
+| 歌词 | [歌词匹配、过滤与毫秒校准](docs/guides/settings.md#选择并校准歌词)、字级高亮、注音、桌面歌词和[整曲透明字幕视频与本地音轨合并](docs/guides/lyrics-and-sources.md#导出透明歌词视频) |
 | 主题与配色 | 主题库、系统材质、[播放底栏背景](docs/guides/appearance.md#播放底栏背景)、分场景设置背景模糊和遮罩 |
 | 迷你模式 | [预览窗口与歌词](docs/screenshots/mini-settings.png)，调节置顶、停靠、收起延迟、滚轮音量和队列行数 |
 | [桌面](docs/guides/desktop.md) | 界面缩放、关闭主窗口、托盘、标题栏、动态壁纸和多屏选择 |
@@ -187,7 +187,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 快捷键 | [自定义命令面板和各命令的按键](docs/guides/playback.md#自定义命令快捷键)，可按需开启全局快捷键 |
 | 网络连接 | 超时、预读与代理 |
 | [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、[Jellyfin、Emby、Plex、Subsonic、OpenSubsonic 与 WebDAV](docs/architecture/account-media.md)、Navidrome、Folia 同步与 Discord |
-| [存储与备份](docs/guides/storage.md) | 按类清理缓存、调整容量和目录、迁移显示偏好、备份列表与回滚导入 |
+| [存储与备份](docs/guides/storage.md) | 按类清理缓存、调整容量和目录、预览外观分享码、分组迁移设置、备份列表与回滚导入 |
 | 关于 | 项目与支持、[自愿捐赠](docs/guides/donation.md)、更新通道、检查更新、历史版本与更新日志 |
 | 播放引擎 | 缓冲趋势、实际输出、解码与事件日志 |
 | 开发者 | [筛选运行日志，监控内存与 CPU](docs/guides/settings.md#运行日志与内存监控)，检查运行环境和关键资源，复制诊断摘要或打开调试工具 |

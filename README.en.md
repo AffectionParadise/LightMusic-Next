@@ -166,7 +166,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | Page | Look here for |
 | --- | --- |
 | Appearance | Fonts, sidebar shortcuts, cover browser, now playing card and [toolbar order and visibility](docs/guides/settings.md#自定义播放底栏) |
-| Lyrics | [Lyric matching, filters and millisecond calibration](docs/guides/settings.md#选择并校准歌词), word timing, furigana, desktop lyrics and transparent video export |
+| Lyrics | [Lyric matching, filters and millisecond calibration](docs/guides/settings.md#选择并校准歌词), word timing, furigana, desktop lyrics and [transparent lyric videos with optional local audio](docs/guides/lyrics-and-sources.md#导出透明歌词视频) |
 | Themes | Theme library, window materials, player bar backgrounds (Frosted, Liquid glass, Aurora or Solid), blur and shade per scene |
 | Mini player | [Preview the player and lyrics](docs/screenshots/mini-settings.png), pin the window, set docking and hide delay, adjust wheel volume and queue height |
 | [Desktop](docs/guides/desktop.md) | Interface scale, close action, tray, title bar, live wallpaper and display selection |
@@ -181,7 +181,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | Shortcuts | Enable, remap or reset in-app bindings |
 | Network | Timeouts, read-ahead and proxy |
 | [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, [Jellyfin, Emby, Plex, Subsonic, OpenSubsonic and WebDAV](docs/architecture/account-media.md), Folia visual sync and Discord presence |
-| [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, transfer display preferences, back up playlists and roll back imports |
+| [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, preview appearance codes, transfer selected settings, back up playlists and roll back imports |
 | About | Project links, [optional donations](docs/guides/donation.md#english), update channels, manual checks and release history |
 | Engine | Buffer history, negotiated output, codecs and events |
 | Developer | Filter runtime logs, monitor memory and CPU, check runtime and resource files, copy diagnostics or open DevTools and engine diagnostics |

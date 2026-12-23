@@ -74,6 +74,7 @@
 | 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [歌词格式调查](reports/lyric-format-landscape.md) · [歌词导入实测](reports/lyric-import-verification.md) · [PK2、RLF 与 LRCv2 样本验证](reports/lyric-projects.md) · [真实 RLF、JoyHack、ELYR 与 PK3](reports/rhythmica-projects.md) · [字幕语料](parity/caption-compatibility.md) |
 | 听歌报告 | [统计边界与桌面验证](reports/annual.md) · [使用与隐私](guides/annual.md) |
 | 设置与功能对照 | [Folia 设置对照原表](reports/folia-settings-gap.md) · [逐项实现与验证](reports/folia-settings-checks.md) · [当前设置速查](guides/settings.md) |
+| Folia 源码复核 | [播放与歌词](reports/folia-player-review.md) · [窗口与舞台](reports/folia-window-review.md) · [存储与迁移](reports/folia-storage-review.md) · [整曲透明视频](reports/folia-settings-checks.md#整曲透明歌词视频) |
 | 原始材料 | [各版验收记录](reports/verification.md) · [抽样数据](reports/data/) · [历史数据](reports/history/) · [界面截图](screenshots/) |
 
 ## English

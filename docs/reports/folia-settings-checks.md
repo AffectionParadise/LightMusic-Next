@@ -4,7 +4,39 @@
 
 以下编号沿用原表。在 Windows、Node.js 26 和独立测试资料目录下验证。桌面用例使用合成音频、歌词和临时曲库。歌词补查另有匿名联网抽样。同步服务使用本机回环服务或模拟返回值。表中区分实际窗口、系统会话、文件回读和纯逻辑验证。
 
-## 播放与窗口
+## 第二轮源码复核
+
+按 [Folia 20381e2](https://github.com/chthollyphile/folia-major/tree/20381e2ad5faa65f5effd6419c918ab10c8d1761) 的设置定义、读写和实际运行逻辑重新核对。各专题记录了对应的上游源码、轻音的实现、实测方式和保留的差异。下方首轮记录保留当时的范围和结果。
+
+| 专题 | 清单编号 | 本轮重点 |
+| --- | --- | --- |
+| [播放与歌词](folia-player-review.md) | A1–A6、B1–B3、B6、B7、B9、B13、C7 | 重复歌曲定位、分平台补查、临时显示原文、毫秒标尺、控制栏和歌曲卡片、封面快捷键、分区教程 |
+| [存储与迁移](folia-storage-review.md) | A9、B4、B5、B11、B12、C5 | 外观分享码、分组迁移与差异预览、子目录忽略规则、来源缓存和主题冲突 |
+| [窗口与舞台](folia-window-review.md) | A7、A8、B8、B10、C1、C2、C4、C6、C8 | 迷你歌词、系统媒体隐私、视频背景重试、系统材质、速记簿、性能与声场 |
+| [整曲透明视频](#整曲透明歌词视频) | C3 | 动效预览、横竖画幅、片段选择、合并本地音频、长视频回读与取消保护 |
+
+### 整曲透明歌词视频
+
+Folia 将[带声音的窗口录制和透明导出](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/types/videoExport.ts)分开。其[透明渲染入口](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/hooks/useAlphaVideoExport.ts)支持从头或从当前位置开始，时长未知时按歌词结尾处理。[主进程](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/electron/alphaExport/alphaExportIpc.cjs)负责保存和执行任务，[编码检测](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/electron/alphaExport/ffmpegCapabilities.cjs)提供 ProRes、VP9 和 QuickTime Animation。
+
+轻音在「设置 → 歌词 → [透明歌词视频](../guides/lyrics-and-sources.md#导出透明歌词视频)」导出独立字幕层。选择内置 QuickTime Animation MOV，以便无外部编码工具时也能导出透明视频。当前没有导出 Folia 场景、ProRes 或 WebM。合并音乐仅使用主进程确认的本地文件，默认无声，不录制系统输出。已知时长保留整曲，未知时长单独标明「全部歌词」。
+
+- [同一套字幕绘制逻辑](../../src/renderer/src/features/lyrics/movieFrames.ts)用于预览和输出。按目标帧时钟渲染，静止字幕重复写入，透明边距由编码器生成。保留旧版请求的底部字幕带和无声模式。
+- [本地解码](../../src/main/playback/movieAudio.ts)按采样裁切。[封装](../../src/services/media/alphaMovie.ts)按视频帧数确定音轨长度，顺序写入 PCM 与图像，使用 64 位数据长度和块偏移。[导出会话](../../src/main/playback/movieExport.ts)检查当前歌曲、令牌和帧顺序，取消时终止解码、清理临时文件。
+- Windows 隔离窗口以合成 44.1 kHz 单声道 WAV 和定时歌词导出 4 分钟的 720p、24 FPS 整曲。用 GStreamer 分离和解码，核对 5,760 帧画面、末句透明像素、11,520,000 个 48 kHz 立体声采样帧和播放器暂停状态。文件超过旧版 512 MiB 限制。另一份 48 kHz 双声道样本从第 1 秒开始取 1 秒，回读 PCM 与原片段逐字节一致。另测合并外选 FLAC 的 60 FPS 竖屏片段、过短音轨、切歌、取消和保留原目标文件。
+- 复测可用 `node tests/e2e/lyric-movie.mjs` 快速跑 32 秒，或加 `--long` 生成 4 分钟样本。文件选择器返回临时路径，编码、写盘和回读均使用真实实现。长测请为系统临时目录预留约 2 GB。未实测超过 4 GiB 的成品、第三方剪辑软件、macOS 或 Linux 音频解码。
+
+### 本轮交叉验证
+
+- Windows、Node.js 26 下，类型检查、lint 与构建通过。`npm test -- --maxWorkers=4` 通过 3,553 项，跳过 14 项。桌面回归用独立资料目录，文件选择器返回测试路径。没有操作用户曲库、真实登录账号或系统音量。
+- 桌面回归以 20 个设置页的两种配置检查 331 个设置行标识，再逐页恢复和撤回。外观分享覆盖中文 3 × 2、英文窄窗 2 × 3、多选、取消及预览焦点。歌词视频另测英文窄窗、减少动效和选中页签可见性。
+- 设置跳转复测了歌词来源、播放历史、听歌报告、信号链路和快捷键。两组窗口和动效组合各做 56 次切换，核对快速反向操作、焦点归还和底部滚动。关闭方式动效测试使用单独的提示标识，避免误取系统媒体说明。另测 57 个效果面板及其收起动效。
+- 匿名联网检索 Beyond《海阔天空》。网易云返回逐行结果，QQ 音乐补到逐字，后续三个来源停止补查。一次抽样无法代表各地区、账号和限流状态。
+- 舞台四档对照完成 218 次内置分析。该次进程工作集峰值合计约 1,703 MiB，GPU 进程约 286 MiB。仅表示该测试环境下的主机内存，未取得外部模型结果。
+
+## 首轮记录
+
+### 播放与窗口
 
 | 编号 | 入口和行为 | 验证依据 |
 | --- | --- | --- |
@@ -18,7 +50,7 @@
 | A8 | 常规 → 语言与更新。按系统语言顺序选择简中或英文 | 读取 Electron 首选语言，对照当前选择，验证旧版手选语言、迷你窗口与重启 |
 | A9 | 存储与备份 → 分享与分组迁移。轻音 LM1 外观码 | 生成、粘贴、差异预览、损坏输入和容量边界。分享码限轻音使用 |
 
-## 歌词、个性化与资料管理
+### 歌词、个性化与资料管理
 
 | 编号 | 入口和行为 | 验证依据 |
 | --- | --- | --- |
@@ -36,13 +68,13 @@
 | B12 | 同一缓存区分别管理在线歌词、在线歌单、混音特征及已有的响度分析 | 验证限时歌词缓存、私密播放排除、按类别清理。保留正在使用的结果和已应用的响度，详见[存储说明](../guides/storage.md) |
 | B13 | 常规 → 分区教程。仅未读、始终、关闭，另有常驻触屏入口 | 展开收起与焦点实测。已读状态按设置页保存在本机，当前覆盖五页。未用实体触摸屏测试 |
 
-## 扩展能力
+### 扩展能力
 
 | 编号 | 入口和行为 | 验证依据 |
 | --- | --- | --- |
 | C1 | 桌面 → 系统媒体控制。可设封面尺寸，在 Windows 可选原生 SMTC | 原生合成会话两次通过缩略图、暂停、播放回调和关闭。切换后端需重启，未用实体键盘媒体键测试 |
 | C2 | 主题与配色 → 背景 → 静音视频背景 | 本地视频跟随音乐，验证暂停、定位和移除。音乐仍由原播放引擎处理 |
-| C3 | 歌词 → 透明歌词视频 | 编码器自检，导出 MOV 并解码 48 帧，核对字幕切换、透明背景和边缘。当前支持最长 30 秒的[无声字幕片段](../guides/lyrics-and-sources.md#导出透明歌词视频) |
+| C3 | 歌词 → 透明歌词视频 | 编码器自检，导出 MOV 并解码 48 帧，核对字幕切换、透明背景和边缘。首轮限 30 秒无声片段，后续见[整曲和音频回读](#整曲透明歌词视频) |
 | C4 | 主题与配色 → 音频播放页背景。跟随主窗、透明或原生模糊 | 进出播放页及透明窗口重启状态实测。材质受系统版本及桌面合成能力影响，未复核 macOS |
 | C5 | 连接与集成 → Folia 主题同步库 | 真实 ZIP 导出、JSON 预览导入及本机服务读写确认。仅支持唯一匹配的本地歌曲及网易云单曲，采用当前明暗模式。详见[连接说明](../guides/connections.md) |
 | C6 | 外观 → 侧栏与快捷入口。速记簿复用稍后再听，笔记从进度与书签预览 | 窗口验证暂存、移出、未匹配列表及合并。按同源编号或唯一完整路径匹配。无时间评论和标签记在 0 秒，保留播放进度，忽略评价时间和排序 |
@@ -60,9 +92,13 @@ npm test
 node tests/e2e/player-choices.mjs
 node tests/e2e/settings-organization.mjs
 node tests/e2e/settings-defaults.mjs
+node tests/e2e/settings-links.mjs
+node tests/e2e/settings-motion.mjs
+node tests/e2e/settings-revert.mjs
 node tests/e2e/folia-player.mjs
 node tests/e2e/portable-settings.mjs
 node tests/e2e/window-options.mjs
+node tests/e2e/lyric-movie.mjs --long
 node tests/e2e/stage-media.mjs --benchmark
 node tests/e2e/connections.mjs
 node tests/integration/smtc.mjs
