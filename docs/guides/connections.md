@@ -56,7 +56,7 @@ Stage API 示例使用本地 LRC 文本，时间单位为毫秒。
 ## 音乐服务与同步
 
 - **Navidrome** 使用自己的服务器、用户名和密码连接。通过 [Subsonic API](https://www.subsonic.org/pages/api.jsp) 搜索歌曲，每次最多展示 24 条。点击「导入」会将获准下载的音频保存到资料目录中的 `home-library` 并加入本地音乐。断开或忘记账号会保留已导入的音频。
-- **Jellyfin** 通过「管理」进入家庭音乐库，使用原有设备遥控与进度管理。
+- **家庭媒体库** 通过「管理」进入，选择 Jellyfin、Emby、Plex、Subsonic / Navidrome、OpenSubsonic 或 WebDAV。填写可信的 HTTPS 地址和本人凭证，连接后可搜索、浏览并将获权音频保存到本地。WebDAV 按当前文件夹搜索。设备遥控限 Jellyfin 和 Emby。勾选记住后可手动重连，选择「清除保存的凭证」可删除记录。参见[协议、权限与兼容清单](../architecture/account-media.md)和[实测范围](../reports/account-media-verification.md)。
 - **Folia 同步服务器** 使用兼容的 `/health` 和 `/settings` 接口。点击上传或应用并确认后，同步双方支持的动效、缩放、不透明度和翻译开关。上传会先读取服务器设置并保留其他视觉字段。不会上传本地曲库、歌词或账号。主题包和整库同步不在此接口的范围内。
 - **Discord Rich Presence** 需运行桌面客户端，并提供自己的 Discord 应用 ID。通过[本机 RPC](https://docs.discord.com/developers/topics/rpc)发送当前曲名，可选附带歌手、专辑和已播时间。暂停时清除状态。不需要 Discord 用户令牌。只有在希望向其他人分享听歌动态时才启用。
 

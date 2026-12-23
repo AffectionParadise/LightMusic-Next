@@ -190,6 +190,8 @@ const files = [
   'docs/guides/subtitle-format-index.md',
   'docs/architecture/media-capabilities.md',
   'docs/architecture/media-implementation.md',
+  'docs/architecture/account-media.md',
+  'docs/reports/account-media-verification.md',
   'docs/parity/caption-compatibility.md',
   'docs/parity/lyrics-parity.md',
   'docs/guides/lyrics-native.md',

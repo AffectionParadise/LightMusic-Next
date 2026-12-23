@@ -80,7 +80,7 @@ Images show several builds and themes. The listening report uses simulated data.
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
 | Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
-| Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, Jellyfin and system media controls |
+| Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, [home libraries](docs/architecture/account-media.md) and system media controls |
 | Listening report | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
 
 ## User guide
@@ -147,7 +147,7 @@ On Windows, choose **LightMusic → Windows · Auto** at the top of the card, or
 
 **Download a collection.** Right-click a playlist or album and select **Download all**. Choose a separate folder or save directly in the configured download folder. Review the tracks, destination and skipped count before starting.
 
-**Save a file.** The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select jobs to pause, resume, retry, cancel or remove. Expand a job to check how many bytes were restored, verify the file or request a higher-quality copy. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Cross-platform download checks](docs/reports/download-center-live.md) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
+**Save a file.** To [embed lyrics in new audio downloads](docs/architecture/account-media.md), turn on **Embed lyrics in audio files** under **Settings → Downloads → Quality & lyrics**. The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select jobs to pause, resume, retry, cancel or remove. Expand a job to check how many bytes were restored, verify the file or request a higher-quality copy. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Cross-platform download checks](docs/reports/download-center-live.md) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
 
 ### Themes and colors
 
@@ -178,7 +178,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | General | Startup, initial volume, language and updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
 | Network | Timeouts, read-ahead and proxy |
-| [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, Jellyfin, Folia visual sync and Discord presence |
+| [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, [Jellyfin, Emby, Plex, Subsonic, OpenSubsonic and WebDAV](docs/architecture/account-media.md), Folia visual sync and Discord presence |
 | [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, transfer display preferences, back up playlists and roll back imports |
 | About | Project links, [optional donations](docs/guides/donation.md#english), update channels, manual checks and release history |
 | Engine | Buffer history, negotiated output, codecs and events |

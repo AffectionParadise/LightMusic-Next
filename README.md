@@ -80,7 +80,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 歌词与字幕 | 逐字扫色、发光与上浮，弹簧滚动，对唱与和声，翻译、罗马音、日语假名、双轨字幕及时间校准 |
 | 画面 | 普通歌词与 57 种 Folia 动效、19 套内置主题、分场景背景、八种频谱及系统和外部字体 |
 | 下载与离线 | 分别设置播放和下载质量，保存歌曲、歌词及 MV，筛选任务、重试、关联已有文件和本地回放 |
-| 其他播放方式 | 桌面歌词、迷你窗口、[Windows 任务栏播放控制](docs/guides/desktop.md#windows-任务栏播放控制)、系统托盘、公开播客、Jellyfin 家庭媒体库和系统媒体控制 |
+| 其他播放方式 | 桌面歌词、迷你窗口、[Windows 任务栏播放控制](docs/guides/desktop.md#windows-任务栏播放控制)、系统托盘、公开播客、[家庭媒体库](docs/architecture/account-media.md)和系统媒体控制 |
 | 听歌报告 | 按日、周、月、季度、年或自选范围在本机查看趋势与曲目足迹，按听歌时长查看曲目和歌手前十 |
 
 ## 使用指南
@@ -153,7 +153,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 右键歌单或专辑，选择 **下载全部**，可放在下载目录或同名子文件夹。预览中可核对曲目、保存位置与跳过数量。[批量下载说明](docs/guides/playback.md#下载整个目录)
 
-点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。也可单击歌名旁的 **MV** 按钮播放，右键打开播放和下载菜单。播放与下载各有音质和画质偏好。下载管理可按状态、歌手、专辑或文件名筛选，按批次暂停、继续、定时排队或升级音质。还可独立修复标签、封面和歌词，校验文件并导出记录。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [三平台下载与断点实测](docs/reports/download-center-live.md) · [分来源播放和下载实测](docs/reports/resolver-parity.md) · [双无损偏好下的下载音质](docs/reports/download-parity.md)
+点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。也可单击歌名旁的 **MV** 按钮播放，右键打开播放和下载菜单。播放与下载各有音质和画质偏好。下载管理可按状态、歌手、专辑或文件名筛选，按批次暂停、继续、定时排队或升级音质。可选[把歌词嵌入音频](docs/architecture/account-media.md)，还可独立修复标签、封面和歌词，校验文件并导出记录。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [三平台下载与断点实测](docs/reports/download-center-live.md) · [分来源播放和下载实测](docs/reports/resolver-parity.md) · [双无损偏好下的下载音质](docs/reports/download-parity.md)
 
 ### 主题与配色
 
@@ -184,7 +184,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 常规 | 启动界面、初始音量、语言和更新 |
 | 快捷键 | [自定义命令面板和各命令的按键](docs/guides/playback.md#自定义命令快捷键)，可按需开启全局快捷键 |
 | 网络连接 | 超时、预读与代理 |
-| [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、Navidrome、Jellyfin、Folia 同步与 Discord |
+| [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、[Jellyfin、Emby、Plex、Subsonic、OpenSubsonic 与 WebDAV](docs/architecture/account-media.md)、Navidrome、Folia 同步与 Discord |
 | [存储与备份](docs/guides/storage.md) | 按类清理缓存、调整容量和目录、迁移显示偏好、备份列表与回滚导入 |
 | 关于 | 项目与支持、[自愿捐赠](docs/guides/donation.md)、更新通道、检查更新、历史版本与更新日志 |
 | 播放引擎 | 缓冲趋势、实际输出、解码与事件日志 |
