@@ -1,9 +1,24 @@
+export const homeProtocols = ['jellyfin', 'emby', 'plex', 'subsonic', 'openSubsonic', 'webdav'] as const
+export type HomeProtocol = (typeof homeProtocols)[number]
+export const homeNames: Record<HomeProtocol, string> = {
+  jellyfin: 'Jellyfin',
+  emby: 'Emby',
+  plex: 'Plex',
+  subsonic: 'Subsonic / Navidrome',
+  openSubsonic: 'OpenSubsonic · API Key',
+  webdav: 'WebDAV'
+}
+export const needsUsername = (protocol: HomeProtocol) =>
+  protocol === 'subsonic' || protocol === 'webdav' || protocol === 'openSubsonic'
+export const supportsRemote = (protocol: HomeProtocol = 'jellyfin') =>
+  protocol === 'jellyfin' || protocol === 'emby'
 export const homeActions = [
   'connect',
   'reconnect',
   'disconnect',
   'forget',
   'browse',
+  'folder',
   'sessions',
   'download',
   'remote',
@@ -19,6 +34,8 @@ export type HomeCommand = {
   action: (typeof homeActions)[number]
   value?: string
   address?: string
+  protocol?: HomeProtocol
+  username?: string
   token?: string
   save?: boolean
   page?: number
@@ -27,6 +44,9 @@ export type HomeCommand = {
 export type HomeAudio = { id: string; title: string; artist: string; album: string; download: boolean }
 export type HomeView = {
   host?: string
+  protocol?: HomeProtocol
+  folder?: string
+  folders?: { id: string; name: string }[]
   saved: boolean
   busy: boolean
   items: HomeAudio[]

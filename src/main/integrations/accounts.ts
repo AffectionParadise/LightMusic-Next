@@ -1,6 +1,7 @@
 import { responseBytes } from '../../services/media/remote'
 import { safeStorage } from 'electron'
-import { randomBytes, randomUUID, createHash } from 'node:crypto'
+import { subsonicPath } from '../../services/library/homeCatalog'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { writeFile, readFile, lstat, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -44,20 +45,7 @@ async function request(
     headers.Authorization = 'Bearer ' + auth.secret
     if (payload) headers['Content-Type'] = 'application/json'
   } else {
-    const salt = randomBytes(16).toString('hex')
-    const t = createHash('md5')
-      .update(auth.secret + salt)
-      .digest('hex')
-    const query = new URLSearchParams({
-      u: auth.username,
-      t,
-      s: salt,
-      v: '1.16.1',
-      c: 'LightMusic',
-      f: 'json',
-      ...params
-    })
-    path = '/rest/' + resource + '.view?' + query
+    path = '/' + subsonicPath(resource, auth.username, auth.secret, params)
   }
   const response = await fetch(base + path, {
     redirect: 'error',

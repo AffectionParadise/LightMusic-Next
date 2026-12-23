@@ -3,7 +3,7 @@ import { readFile, writeFile, unlink, lstat, rename } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import type { HomeCommand, HomeView, HomeAudio } from '../../shared/home'
+import type { HomeCommand, HomeView, HomeAudio, HomeProtocol } from '../../shared/home'
 import type { Local } from '../../shared/model'
 import { HomeServer } from '../../services/library/homeServer'
 import { exportNotes, compareNotes } from '../../services/library/notesExchange'
@@ -36,7 +36,7 @@ export class HomeLibrary {
   }
   private disconnect() {
     this.server = undefined
-    Object.assign(this.view, { host: undefined, items: [], sessions: [], page: 0, query: '', more: false })
+    Object.assign(this.view, { host: undefined, protocol: undefined, folders: undefined, folder: undefined, items: [], sessions: [], page: 0, query: '', more: false })
   }
   private async vault() {
     if (
@@ -46,9 +46,9 @@ export class HomeLibrary {
     )
       throw Error('vault')
   }
-  private async store(address: string, token: string) {
+  private async store(address: string, token: string, protocol: HomeProtocol, username: string) {
     await this.vault()
-    const blob = await safeStorage.encryptStringAsync(JSON.stringify({ address, token }))
+    const blob = await safeStorage.encryptStringAsync(JSON.stringify({ address, token, protocol, username }))
     const tmp = this.file + '.' + randomUUID()
     await writeFile(tmp, blob, { mode: 0o600, flag: 'wx' })
     try {
@@ -87,7 +87,9 @@ export class HomeLibrary {
         }
       } else if (action === 'connect' || action === 'reconnect') {
         let address = c.address || '',
-          token = c.token || ''
+          token = c.token || '',
+          protocol = c.protocol ?? 'jellyfin',
+          username = c.username ?? ''
         if (action === 'reconnect') {
           await this.vault()
           const stored = JSON.parse(
@@ -95,15 +97,18 @@ export class HomeLibrary {
           )
           address = stored.address
           token = stored.token
+          protocol = stored.protocol ?? 'jellyfin'
+          username = stored.username ?? ''
         }
-        const next = new HomeServer(address, token)
+        const next = new HomeServer(address, token, protocol, username)
         await next.login(signal)
         const page = await next.browse('', 0, signal)
         signal.throwIfAborted()
-        if (c.save && action === 'connect') await this.store(address, token)
+        if (c.save && action === 'connect') await this.store(address, token, protocol, username)
         this.disconnect()
         this.server = next
         this.view.host = next.host
+        this.view.protocol = protocol
         Object.assign(this.view, page)
       } else if (action === 'export') {
         const { filePath } = await dialog.showSaveDialog(win, {
@@ -156,6 +161,7 @@ export class HomeLibrary {
             return ''
           Object.assign(this.view, await server.browse(value, page, signal))
         }
+        if (action === 'folder') Object.assign(this.view, await server.folder(value, signal))
         if (action === 'sessions') this.view.sessions = await server.devices(signal)
         if (action === 'remote' && c.key) await server.control(value, c.key, signal)
         if (action === 'download') {
@@ -178,8 +184,8 @@ export class HomeLibrary {
           'Check the progress file and choose a new name on export.'
         )
       return cn(
-        '请检查 Jellyfin 地址、证书、用户令牌或操作权限',
-        'Check Jellyfin URL, certificate, user token and permissions.'
+        '请检查媒体库类型、地址、证书、凭证和操作权限',
+        'Check the library type, URL, certificate, credentials and permissions.'
       )
     } finally {
       // The pre-command check may have removed a device, including on a rejected command.

@@ -191,6 +191,16 @@
   gap: 16px;
   margin-top: 24px;
 }
+.hub-form .hub-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hub-form .hub-type .hub-action {
+  width: auto;
+}
 .hub-form .hub-buttons {
   margin-top: 14px;
 }

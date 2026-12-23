@@ -9,6 +9,8 @@ import {
   CircleCheck,
   CloudOff,
   FileInput,
+  Folder,
+  User,
   GitMerge,
   House,
   LockKeyhole,
@@ -24,12 +26,12 @@ import {
 } from 'lucide-react'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
-import { Choice } from '../../ui/Popups'
+import { Choice, MenuButton } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
-import { remoteKeys, type HomeCommand } from '../../../../shared/home'
+import { homeNames, homeProtocols, needsUsername, supportsRemote, remoteKeys, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
 import { timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 
@@ -46,8 +48,16 @@ export function HomePanel({ s, en, open, send }: Shared) {
   const h = s.home
   const menu = useItemMenu()
   const [tab, choose] = useState(() => Number(choice('tab', 'home.tab', ['0','1','2'], '0')))
-  const host = viewId(h?.host || '')
-  const currentDraft = () => ({ host, text: h?.query || (h?.host ? recall('search', 'home.' + host) : '') || '' })
+  const [selected, select] = useState<HomeProtocol>('jellyfin')
+  const protocol = h?.protocol || selected
+  const name = homeNames[protocol]
+  const remote = supportsRemote(protocol)
+  const password = protocol === 'webdav' || protocol === 'subsonic'
+  const credential = password
+    ? cn('密码或应用密码', 'Password or app password')
+    : protocol === 'openSubsonic' ? 'API Key' : cn('用户令牌', 'User token')
+  const host = viewId([protocol, h?.host, h?.folder].join('.'))
+  const currentDraft = () => ({ host, text: h?.query || (h?.host && protocol !== 'webdav' ? recall('search', 'home.' + host) : '') || '' })
   const [draft, setDraft] = useState(currentDraft)
   if (draft.host !== host) setDraft(currentDraft())
   const query = draft.text
@@ -80,8 +90,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
           kind: 'settings',
           title: cn('清除保存的凭证？', 'Forget saved credentials?'),
           description: cn(
-            '将断开当前连接，并清除保存的凭证。下次连接时需要重新输入用户令牌。',
-            'This disconnects the server and removes the saved credentials. You will need the token to reconnect.'
+            '将断开当前连接，并清除保存的凭证。下次连接时需要重新输入凭证。',
+            'This disconnects the server and removes the saved credentials. You will need to enter your credentials again.'
           ),
           danger: true,
           confirm: cn('清除凭证', 'Forget credentials')
@@ -103,14 +113,14 @@ export function HomePanel({ s, en, open, send }: Shared) {
       icon={House}
       close={() => open('')}
       choices={[
-        [Server, 'Jellyfin'],
+        [Server, name],
         [MonitorSpeaker, cn('遥控设备', 'Remote')],
         [BookMarked, cn('进度与书签', 'Progress & bookmarks')]
       ]}
       active={tab}
       choose={(index) => {
         choose(index)
-        if (index === 1 && h.host) void refresh()
+        if (index === 1 && h.host && remote) void refresh()
       }}
       task={task}
       cancel={() => send({ type: 'home', action: 'cancel' })}
@@ -125,12 +135,30 @@ export function HomePanel({ s, en, open, send }: Shared) {
             'Browse music, save tracks locally and control your own devices.'
           )}
         >
-          <h3>{cn('连接 Jellyfin', 'Connect to Jellyfin')}</h3>
+          <h3 className="hub-type">
+            {cn('媒体库类型', 'Library type')}
+            <MenuButton
+              cls="hub-action"
+              title={cn('媒体库类型', 'Library type')}
+              disabled={task.busy}
+              content={homeProtocols.map((key) => (
+                <Choice key={key} icon={Server} active={protocol === key} click={() => {
+                  select(key)
+                  task.clear()
+                }}>
+                  {homeNames[key]}
+                </Choice>
+              ))}
+            >
+              <Server size={16} />{name}<Icon name="down" size={14} />
+            </MenuButton>
+          </h3>
           <p>
-            {cn(
-              '仅连接你信任的 HTTPS 服务器，使用本人的用户令牌。',
-              'Use your own token with a trusted HTTPS server.'
-            )}
+            {protocol === 'webdav'
+              ? cn('填写 HTTPS 音乐目录地址，建议使用独立应用密码。', 'Use the HTTPS URL of your music folder and a dedicated app password.')
+              : protocol === 'openSubsonic'
+                ? cn('仅连接可信 HTTPS 服务。此协议会将 API Key 放入查询参数，请避免服务器记录查询串。', 'Use trusted HTTPS only. This protocol sends the API key in the query. Disable query logging.')
+                : cn('仅连接你信任的 HTTPS 服务器，使用本人的凭证。', 'Use your own credentials with a trusted HTTPS server.')}
           </p>
           {h.saved && (
             <div className="hub-buttons">
@@ -146,6 +174,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
             </div>
           )}
           <ValidatedForm
+            key={protocol}
             en={en}
             autoComplete="off"
             onSubmit={(e) => {
@@ -156,7 +185,9 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 'connect',
                 {
                   address: String(form.get('url')).trim(),
-                  token: String(form.get('token')).trim(),
+                  protocol,
+                  username: String(form.get('username') ?? '').trim(),
+                  token: password ? String(form.get('token')) : String(form.get('token')).trim(),
                   save: form.has('save')
                 },
                 connect
@@ -177,13 +208,23 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   maxLength={2048}
                   disabled={task.busy}
                   onChange={task.clear}
-                  placeholder="https://jellyfin.example.org"
+                  placeholder={protocol === 'emby' ? 'https://media.example.org/emby/' : protocol === 'webdav' ? 'https://cloud.example.org/dav/Music/' : 'https://media.example.org/'}
                   aria-label={cn('服务器地址', 'Server address')}
                 />
               </span>
             </label>
+            {needsUsername(protocol) && (
+              <label className="hub-field">
+                {cn('用户名', 'Username')}
+                <span className="hub-input">
+                  <User aria-hidden="true" />
+                  <input required name="username" maxLength={128} disabled={task.busy}
+                    onChange={task.clear} aria-label={cn('用户名', 'Username')} />
+                </span>
+              </label>
+            )}
             <label className="hub-field">
-              {cn('用户令牌', 'User token')}
+              {credential}
               <span className="hub-input">
                 <LockKeyhole aria-hidden="true" />
                 <input
@@ -194,8 +235,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   maxLength={512}
                   disabled={task.busy}
                   onChange={task.clear}
-                  placeholder={cn('输入 Jellyfin 用户令牌', 'Enter your Jellyfin token')}
-                  aria-label={cn('用户令牌', 'User token')}
+                  placeholder={credential}
+                  aria-label={credential}
                 />
               </span>
             </label>
@@ -224,7 +265,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               </h3>
               <p>
                 <CircleCheck size={14} />
-                {cn('已连接', 'Connected')} · Jellyfin
+                {cn('已连接', 'Connected')} · {name}
               </p>
             </div>
             {forget}
@@ -249,7 +290,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
           >
             <MediaSearch
               en={en}
-              label={cn('搜索家庭媒体库', 'Search home library')}
+              label={protocol === 'webdav' ? cn('搜索当前目录', 'Search this folder') : cn('搜索家庭媒体库', 'Search home library')}
               value={query}
               edit={search}
               reset={() => {
@@ -267,8 +308,22 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {cn('仅限允许下载的音频，单个文件最大 512 MiB', 'Permitted audio only, up to 512 MiB each')}
             </span>
           </div>
-          <div ref={tracks} className="hub-tracks tool-body scroll" key={JSON.stringify([h.host, h.query])}>
-            {!h.items.length && (
+          <div ref={tracks} className="hub-tracks tool-body scroll" key={JSON.stringify([host, h.query])}>
+            {h.folder && (
+              <button className="hub-action" disabled={task.busy}
+                onClick={() => void act('folder', {value: ''})}>
+                <Icon name="back" />{cn('上一级', 'Up one level')}
+              </button>
+            )}
+            {h.folders?.map((folder) => (
+              <div key={folder.id} className="hub-bar">
+                <button className="hub-action" disabled={task.busy}
+                  onClick={() => void act('folder', {value: folder.id})}>
+                  <Folder size={16} /><span className="hub-line" data-tip={folder.name}>{folder.name}</span>
+                </button>
+              </div>
+            ))}
+            {!h.items.length && !h.folders?.length && (
               <MediaEmpty icon={SearchX} title={cn('没有找到音频', 'No audio found')}>
                 {h.query && (
                   <button
@@ -344,21 +399,21 @@ export function HomePanel({ s, en, open, send }: Shared) {
           </div>
         </div>
       )}
-      {tab === 1 && !h.host && (
-        <MediaEmpty icon={CloudOff} title={cn('尚未连接服务器', 'Server disconnected')}>
+      {tab === 1 && (!h.host || !remote) && (
+        <MediaEmpty icon={CloudOff} title={h.host ? cn('当前媒体库不支持遥控', 'Remote control unavailable') : cn('尚未连接服务器', 'Server disconnected')}>
           <p>
             {cn(
-              '连接 Jellyfin 后，即可遥控当前账户下的设备。',
-              'Connect to Jellyfin to control your devices.'
+              '连接 Jellyfin 或 Emby 后，即可遥控当前账户下的设备。',
+              'Connect to Jellyfin or Emby to control your devices.'
             )}
           </p>
           <button className="hub-action strong" onClick={() => choose(0)}>
             <Plug />
-            {cn('前往连接', 'Go to connection')}
+            {h.host ? cn('返回曲库', 'Back to library') : cn('前往连接', 'Go to connection')}
           </button>
         </MediaEmpty>
       )}
-      {tab === 1 && h.host && (
+      {tab === 1 && h.host && remote && (
         <div className="hub-page scroll">
           <div className="hub-bar">
             <div className="hub-copy">
@@ -379,8 +434,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
             <MediaEmpty icon={MonitorSpeaker} title={cn('暂无可遥控的设备', 'No controllable devices')}>
               <p>
                 {cn(
-                  '在其他设备上打开 Jellyfin 客户端，然后刷新设备。',
-                  'Open Jellyfin on another device, then refresh.'
+                  '在其他设备上打开对应客户端，然后刷新设备。',
+                  'Open the matching client on another device, then refresh.'
                 )}
               </p>
             </MediaEmpty>
@@ -427,8 +482,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
           <h3>{cn('跨设备传递进度', 'Transfer listening progress')}</h3>
           <p>
             {cn(
-              '在原设备导出文件，带到另一台设备预览，再逐首合并。无需连接 Jellyfin。',
-              'Export a file on one device, then preview and merge each track on another. No Jellyfin connection needed.'
+              '在原设备导出文件，带到另一台设备预览，再逐首合并。无需连接服务器。',
+              'Export a file on one device, then preview and merge each track on another. No server connection needed.'
             )}
           </p>
           <div className="hub-transfer">

@@ -346,6 +346,21 @@ try {
 
   await open('家庭媒体库')
   await shot('home')
+  const selector = button('媒体库类型')
+  const pickLibrary = async (name) => {
+    await selector.focus()
+    await selector.press('ArrowDown')
+    await w.getByRole('menuitemradio', { name, exact: true }).click()
+    await waitForState((s) => !s.home.busy)
+    assert.equal(await selector.innerText(), name)
+  }
+  await panel.getByLabel('用户令牌').fill('discard-on-switch')
+  for (const name of ['Subsonic / Navidrome', 'OpenSubsonic · API Key', 'WebDAV', 'Plex', 'Emby', 'Jellyfin']) {
+    await pickLibrary(name)
+    assert.equal(await panel.locator('input[name=token]').inputValue(), '')
+    assert.equal(await panel.locator('input[name=username]').count(), /Subsonic|WebDAV/.test(name) ? 1 : 0)
+    await shot('home-' + name.split(' ')[0])
+  }
   await checkPrimary('连接服务器')
   await button('遥控设备').click()
   await checkPrimary('前往连接')

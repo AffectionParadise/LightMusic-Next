@@ -1078,8 +1078,8 @@ export function connectionSections(
     },
     {
       title: tr('音乐服务', 'Music services'),
-      keywords: 'Navidrome Subsonic Jellyfin 自建 媒体库 家庭音乐库 局域网 服务器 本地音乐',
-      entries: ['Navidrome', 'Jellyfin'],
+      keywords: 'Navidrome Subsonic OpenSubsonic Jellyfin Emby Plex WebDAV Nextcloud ownCloud 自建 媒体库 家庭音乐库 局域网 服务器 本地音乐',
+      entries: ['Navidrome', 'Jellyfin', 'Emby', 'Plex', 'Subsonic', 'WebDAV'],
       body: (
         <>
           <AccountCard m={m} id="navidrome" />
@@ -1089,12 +1089,12 @@ export function connectionSections(
                 <HardDrive size={20} />
               </i>
               <div>
-                <strong>Jellyfin</strong>
+                <strong>{tr('家庭媒体库', 'Home library')}</strong>
                 <small>
                   {s.home?.host ||
                     tr(
-                      '管理家庭音乐库、设备遥控与播放书签。',
-                      'Manage your library, remote devices and bookmarks.'
+                      'Jellyfin、Emby、Plex、Subsonic、WebDAV 与播放书签。',
+                      'Jellyfin, Emby, Plex, Subsonic, WebDAV and bookmarks.'
                     )}
                 </small>
               </div>

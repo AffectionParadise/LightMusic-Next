@@ -97,3 +97,173 @@ it('previews only unambiguous progress without copying paths, tags or access tok
   expect(compareNotes(raw, [other, t]).size).toBe(0)
   expect(() => compareNotes(raw.replace('"position":8', '"position":-1'), [other])).toThrow()
 })
+
+it.each(['subsonic', 'openSubsonic'] as const)(
+  'uses %s authentication and respects download roles',
+  async (protocol) => {
+    const signal = new AbortController().signal
+    const salts = new Set<string>()
+    const secret = 'test app key'
+    let allowed = false
+    const responder = vi.fn(async (url: URL, init: RequestInit) => {
+      expect(init.redirect).toBe('error')
+      expect(url.pathname.startsWith('/music/rest/')).toBe(true)
+      const params = url.searchParams
+      if (protocol === 'openSubsonic') {
+        expect(params.get('apiKey')).toBe(secret)
+        expect(['s', 'u', 't'].some((k) => params.has(k))).toBe(false)
+      } else {
+        expect(params.get('u')).toBe('小明')
+        expect(params.has('apiKey')).toBe(false)
+        expect(params.get('t')).toMatch(/^[a-f0-9]{32}$/)
+        const salt = params.get('s')!
+        expect(salts.has(salt)).toBe(false)
+        salts.add(salt)
+      }
+      if (url.pathname.endsWith('/download.view')) {
+        expect(params.get('id')).toBe('song/0')
+        return new Response('ID3-data', { headers: { 'content-type': 'audio/mpeg' } })
+      }
+      const send = (body: object) => Response.json({ 'subsonic-response': { status: 'ok', ...body } })
+      if (url.pathname.endsWith('/ping.view')) return send({})
+      if (url.pathname.endsWith('/getUser.view'))
+        return send({ user: { username: '小明', downloadRole: allowed } })
+      expect(params.get('query')).toBe('River & sea')
+      const start = Number(params.get('songOffset'))
+      return send({
+        searchResult3: {
+          song: Array.from({ length: start ? 1 : 40 }, (_, i) => ({
+            id: 'song/' + (start + i),
+            title: 'Title',
+            artist: 'Artist',
+            album: 'Album'
+          }))
+        }
+      })
+    })
+    vi.stubGlobal('fetch', responder)
+    const dir = await mkdtemp(join(tmpdir(), 'lm-sonic-'))
+    try {
+      for (allowed of [false, true]) {
+        const home = new HomeServer('https://library.test/music', secret, protocol, '小明')
+        await home.login(signal)
+        const first = await home.browse('River & sea', 0, signal)
+        expect(first.items[0].download).toBe(allowed)
+        expect(first.more).toBe(true)
+        expect((await home.browse('River & sea', 1, signal)).items).toHaveLength(41)
+        await expect(home.devices(signal)).rejects.toThrow()
+        if (!allowed) await expect(home.download('song/0', dir, signal)).rejects.toThrow()
+        else expect((await home.download('song/0', dir, signal)).entry.title).toBe('Title')
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+)
+
+it('supports Emby user paths, numeric item IDs and server-wide download denial', async () => {
+  const signal = new AbortController().signal
+  const home = new HomeServer('https://library.test/emby', 'session-token', 'emby')
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    expect(new Headers(init.headers).get('X-Emby-Token')).toBe('session-token')
+    expect(url.href).not.toContain('session-token')
+    if (url.pathname === '/emby/Users/Me')
+      return Response.json({ Id: 'a'.repeat(32), Policy: { EnableContentDownloading: false } })
+    expect(url.pathname).toBe('/emby/Users/' + 'a'.repeat(32) + '/Items')
+    return Response.json({
+      Items: [{ Id: '14', Type: 'Audio', Name: 'Song', CanDownload: true }],
+      TotalRecordCount: 1
+    })
+  })
+  await home.login(signal)
+  expect((await home.browse('', 0, signal)).items).toMatchObject([{ id: '14', download: false }])
+  await expect(home.download('14', '', signal)).rejects.toThrow()
+})
+it('merges Plex music sections and only requests validated original part downloads', async () => {
+  const signal = new AbortController().signal
+  const home = new HomeServer('https://library.test/plex/', 'session-token', 'plex')
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    expect(new Headers(init.headers).get('X-Plex-Token')).toBe('session-token')
+    expect(url.origin).toBe('https://library.test')
+    const send = (v: object) => Response.json({ MediaContainer: v })
+    if (url.pathname.endsWith('/sections'))
+      return send({
+        Directory: [
+          { type: 'artist', key: '2' },
+          { type: 'movie', key: '3' },
+          { type: 'artist', key: '4' }
+        ]
+      })
+    if (url.pathname.includes('/parts/')) {
+      expect(url.pathname).toBe('/plex/library/parts/15/3000/file.flac')
+      expect(url.search).toBe('?download=1')
+      return new Response(null, { status: 403 })
+    }
+    expect(url.searchParams.get('type')).toBe('10')
+    const key = url.pathname.endsWith('2/all') ? '2' : '4'
+    expect(url.pathname).toBe('/plex/library/sections/' + key + '/all')
+    const part = key === '2' ? '/library/parts/15/3000/file.flac' : 'https://elsewhere.test/file.mp3'
+    return send({
+      totalSize: 1,
+      Metadata: [{ type: 'track', ratingKey: key, title: 'Song', Media: [{ Part: [{ key: part }] }] }]
+    })
+  })
+  await home.login(signal)
+  const page = await home.browse('', 0, signal)
+  expect(page.items.map((i) => i.download)).toEqual([true, false])
+  expect(JSON.stringify(page)).not.toMatch(/file.flac|elsewhere|session-token/)
+  await expect(home.download('4', '', signal)).rejects.toThrow('Unavailable')
+  await expect(home.download('2', '', signal)).rejects.toThrow('denied')
+})
+
+it('bounds WebDAV to direct children, hides paths and revokes stale directory actions', async () => {
+  const home = new HomeServer('https://host.test/Music/', 'app pass', 'webdav', 'listener')
+  const signal = new AbortController().signal
+  const dir = await mkdtemp(join(tmpdir(), 'lm-dav-'))
+  const row = (href: string, folder = false) =>
+    '<d:response><d:href>' +
+    href +
+    '</d:href><d:propstat><d:prop><d:resourcetype>' +
+    (folder ? '<d:collection/>' : '') +
+    '</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    expect(url.origin).toBe('https://host.test')
+    expect(init.redirect).toBe('error')
+    expect(new Headers(init.headers).get('authorization')).toMatch(/^Basic /)
+    if (init.method === 'GET') {
+      expect(url.pathname).toBe('/Music/Live/A%20B.mp3')
+      return new Response('ID3-audio', { headers: { 'content-type': 'application/octet-stream' } })
+    }
+    expect(init.method).toBe('PROPFIND')
+    expect(new Headers(init.headers).get('depth')).toBe('1')
+    return new Response(
+      '<d:multistatus xmlns:d="DAV:">' +
+        (url.pathname === '/Music/'
+          ? row('/Music/Live/', true) +
+            row('https://others.test/other.mp3') +
+            row('/Music/../other.mp3') +
+            row('/Music/x%2fy.mp3') +
+            row('/Music/%252e%252e%252fother.mp3') +
+            row('/Music/other.mp3?x=1')
+          : row('/Music/Live/A%20B.mp3')) +
+        '</d:multistatus>',
+      { status: 207 }
+    )
+  })
+  try {
+    await home.login(signal)
+    const root = await home.browse('', 0, signal)
+    expect(root.items).toEqual([])
+    expect(root.folders).toHaveLength(1)
+    const next = await home.folder(root.folders![0].id, signal)
+    expect(next.items).toMatchObject([{ title: 'A B.mp3' }])
+    expect(JSON.stringify(next)).not.toContain('/Music/')
+    const id = next.items[0].id
+    expect(await readFile((await home.download(id, dir, signal)).path, 'utf8')).toBe('ID3-audio')
+    await home.folder('', signal)
+    await expect(home.download(id, dir, signal)).rejects.toThrow()
+    await expect(home.folder(root.folders![0].id, signal)).rejects.toThrow()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
