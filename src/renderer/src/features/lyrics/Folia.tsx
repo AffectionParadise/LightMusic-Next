@@ -3,6 +3,7 @@ import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
 import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
+import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { timeline } from '../../../../core/lyrics'
 import type { Theme } from '../../../../core/theme'
@@ -38,11 +39,12 @@ type Props = {
   preview: boolean
   studio?: boolean
   wallpaper?: boolean
+  content?: ReturnType<typeof foliaContent>
 }
 
 // The sandbox owns the WebGL contexts. Only its private port receives the
 // selected song, lyric timeline and audio samples, never the player API.
-export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper }: Props) {
+export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper, content }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const stageFrame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
@@ -71,10 +73,18 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     [scale, tuning, params, section]
   )
   const stageProfile = studio ? previewProfile : profile
-  const roman = p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
+  const kind = useMemo(() => studio ? 'timed' : content ?? foliaContent(s.lines), [s.lines, studio, content])
+  const needsTitle = kind === 'empty' || kind === 'reading'
+  const placeholder = useMemo(
+    () => needsTitle ? foliaPlaceholder(song?.title, song?.artist, song?.album) : undefined,
+    [needsTitle, song?.title, song?.artist, song?.album]
+  )
+  const stageDuration = placeholder?.duration ?? duration
+  const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
+  const roman = !placeholder && p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
   const lines = useMemo(
-    () => timeline(s.lines, duration, p.translation, roman).lines,
-    [s.lines, duration, p.translation, roman]
+    () => placeholder?.lines ?? timeline(s.lines, duration, p.translation, roman).lines,
+    [placeholder, s.lines, duration, p.translation, roman]
   )
   // Folium uses the lyric array as part of its mount key. A structured clone
   // on every adjustment would recreate the preview and interrupt text entry.
@@ -107,7 +117,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         seed: song?.id,
         lines: sent.current?.port === port && sent.current.lines === lines ? undefined : lines,
         paused,
-        duration,
+        duration: stageDuration,
         language: p.language === 'en' ? 'en' : 'zh-CN',
         theme: {
           name: 'LightMusic',
@@ -126,7 +136,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         },
         isDaylight: !original && theme.mode === 'LIGHT',
         subtitleContentMode: track,
-        subtitleOverlayLayout: lines.some((l) => l[track]) ? track + '|only' : track,
+        subtitleOverlayLayout: placeholder || lines.some((l) => l[track]) ? track + '|only' : track,
         background: { transparent: true }
       }
     })
@@ -154,8 +164,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     theme,
     song,
     lines,
+    placeholder,
     paused,
-    duration,
+    stageDuration,
     roman
   ])
   // Send an anchor immediately after a style change, even with a paused clock.
@@ -166,7 +177,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       {
         session: s.session,
         buffering: clock.session !== s.session || !!clock.buffering,
-        time: time + p.offset,
+        time: stageTime,
         speed: p.speed,
         paused,
         sent: Date.now(),
@@ -176,11 +187,12 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, p.style, p.offset, p.speed, paused, still, previewDuration])
+  }, [port, clock, s.session, stageTime, p.style, p.speed, paused, still, previewDuration])
   return (
     <iframe
       ref={stageFrame}
       className="folia"
+      data-content={studio ? undefined : kind}
       style={{ opacity: profile?.opacity ?? 1 }}
       src="light://folia/index.html"
       aria-label="Folia"

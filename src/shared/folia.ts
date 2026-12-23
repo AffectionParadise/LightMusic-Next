@@ -1,4 +1,4 @@
-import type { Line } from '../core/lyrics'
+import type { Line, timeline } from '../core/lyrics'
 import catalog from './catalog.json'
 
 const effects = catalog.styles.map(({ id }) => id).filter((id) => id !== 'normal')
@@ -10,8 +10,49 @@ export function nextFoliaStyle(current: string, random = Math.random) {
   return candidates[Math.floor(random() * candidates.length)] ?? current
 }
 
-export function supportsFolia(style: string, lines: Line[]) {
-  if (style === 'normal') return false
-  if (!lines.length) return style.includes('52hz')
-  return lines[0].time >= 0 && !lines.some((line) => line.before?.length || line.after?.length)
+export function supportsFolia(style: string) {
+  return effects.includes(style)
+}
+
+// A reading-only row never acquires a playback position. Mixed lyrics keep
+// their real clock on stage, with the prose available in the full reader.
+export function foliaContent(lines: Line[]) {
+  let timed = false
+  let reading = false
+  for (const line of lines) {
+    if (line.before?.length || line.after?.length) reading = true
+    if (line.kind === 'instrumental' || !line.text.trim()) continue
+    if (line.time >= 0 && Number.isFinite(line.time)) timed = true
+    else reading = true
+  }
+  if (timed) return reading ? 'mixed' : 'timed'
+  return reading ? 'reading' : 'empty'
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+function caption(value?: string) {
+  const text = value?.replace(/\s+/g, ' ').trim() ?? ''
+  if (text.length <= 36) return text
+  let count = 0
+  for (const { index } of graphemes.segment(text)) {
+    if (++count === 36) return text.slice(0, index) + '…'
+  }
+  return text
+}
+
+// A short, display-only cycle for lyric-less tracks and live streams. Stretching
+// a word across a whole track leaves some renderers on one glyph for minutes.
+export function foliaPlaceholder(title?: string, artist?: string, album?: string) {
+  const labels = new Set([caption(title) || 'LightMusic', caption(artist), caption(album)])
+  labels.delete('')
+  const lines: ReturnType<typeof timeline>['lines'] = Array.from(labels, (fullText, index) => {
+    const startTime = index * 8
+    return {
+      id: String(index), fullText, startTime, endTime: startTime + 8,
+      words: [{ text: fullText, startTime, endTime: startTime + 2 }],
+      translation: undefined,
+      romanization: undefined
+    }
+  })
+  return { lines, duration: lines.length * 8 }
 }

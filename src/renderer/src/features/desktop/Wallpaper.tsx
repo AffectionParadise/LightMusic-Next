@@ -39,8 +39,7 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
   const time = synced ? clock.time : s.time
   const duration = (synced && clock.duration) || s.duration || t?.duration || 0
   const showLyrics = p.wallpaperStyle !== 'cover' && !t?.video
-  const canAnimate = useMemo(() => supportsFolia(p.style, s.lines), [p.style, s.lines])
-  const visual = showLyrics && p.wallpaperStyle === 'follow' && !s.lyricGraphic && canAnimate
+  const visual = showLyrics && p.wallpaperStyle === 'follow' && !s.lyricGraphic && supportsFolia(p.style)
   const i = showLyrics ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)) : -1
   const line = s.lines[i]
   const caption = line?.text?.trim()

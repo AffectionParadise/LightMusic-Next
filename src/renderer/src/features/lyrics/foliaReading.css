@@ -1,0 +1,80 @@
+/* Keep the stage clear. Use the same hit area for loading, import and reading. */
+header .folia-status {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  height: 29px;
+  padding-inline: 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  background: var(--flyout-background);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+.folia-status span {
+  color: color-mix(in srgb, var(--fg) 82%, transparent);
+}
+.folia-status b {
+  font-weight: 600;
+  color: var(--overlay-accent);
+}
+main:not(.reduce, .still-feedback) header .folia-status {
+  animation: shade-in 160ms var(--ease-out);
+}
+main:not(.reduce, .still-feedback) header .folia-status[role='status'] {
+  animation-delay: 220ms;
+  animation-fill-mode: backwards;
+}
+@media (max-width: 770px) {
+  header .folia-status span {
+    display: none;
+  }
+  /* Keep the return target in flow once it can no longer fit at centre. */
+  main.full.visual-page > header .collapse {
+    position: relative;
+    inset: auto;
+    transform: none;
+    padding-inline: 6px;
+    isolation: isolate;
+  }
+}
+@media (max-width: 540px) {
+  header .folia-status {
+    padding-inline: 7px;
+  }
+  header .folia-status b {
+    display: none;
+  }
+  main.visual-page > header {
+    padding-inline-end: 6px;
+    gap: 2px;
+  }
+  main.visual-page > header:not([data-controls='native']) {
+    padding-inline-start: 6px;
+  }
+  main.visual-page > header .window-controls {
+    gap: 1px;
+    margin: 0;
+  }
+  main.visual-page > header .divider {
+    display: none;
+  }
+  main.full.visual-page > header :is(.btn, .collapse) {
+    width: 28px;
+    height: 30px;
+    padding: 0;
+    flex: none;
+  }
+  main.visual-page > header .title-drag {
+    min-width: 12px;
+  }
+}
+.folia-reading .dialog {
+  width: min(720px, 92vw);
+  height: min(720px, 84vh);
+  gap: 12px;
+}
+.folia-reading .words {
+  --size: clamp(16px, 2vw, 24px);
+  --lyric-ink: var(--fg);
+}

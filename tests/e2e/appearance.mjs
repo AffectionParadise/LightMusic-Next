@@ -626,6 +626,9 @@ try {
     })
     writeFileSync(readingFile, '<tt><body><p>题记</p><p begin="1s">定时句</p><p>独白</p></body></tt>')
     await send({ type: 'openLyrics' })
+    const reading = w.getByRole('button', { name: '阅读歌词', exact: true })
+    await w.locator('main > iframe.folia[data-content=mixed]').waitFor()
+    await reading.click()
     const note = w.getByText('独白', { exact: true })
     await note.waitFor()
     assert.equal(await w.locator('.lyric-scroll .stamp').count(), 1)
@@ -636,12 +639,16 @@ try {
     const before = await read()
     writeFileSync(readingFile, '<tt><body><p>静读第一行</p><p begin="bad">静读第二行</p></body></tt>')
     await send({ type: 'openLyrics' })
+    await w.locator('main > iframe.folia[data-content=reading]').waitFor()
     await w.locator('.lyric-unsynced').waitFor()
     assert.deepEqual(await w.locator('.lyric-scroll .line-body').allTextContents(), [
       '静读第一行',
       '静读第二行'
     ])
     assert.equal(await w.locator('.lyric-scroll .stamp,.lyric-scroll .line.now').count(), 0)
+    await w.keyboard.press('Escape')
+    await w.locator('.folia-reading').waitFor({ state: 'detached' })
+    assert.ok(await reading.evaluate((el) => document.activeElement === el))
     const desktop = app.windows().find((x) => x.url().endsWith('#desktop')) || app.waitForEvent('window')
     await send({ type: 'desktop' })
     const window = await desktop

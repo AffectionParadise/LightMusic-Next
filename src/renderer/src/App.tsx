@@ -59,7 +59,8 @@ import {
 import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen } from '../../shared/keys'
 import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteKey } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
-import { supportsFolia } from '../../shared/folia'
+import { foliaContent, supportsFolia } from '../../shared/folia'
+import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
@@ -253,11 +254,12 @@ export function App() {
     <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
   )
   const picking = full && browse && !t?.video
-  const canAnimate = useMemo(() => supportsFolia(p.style, s.lines), [p.style, s.lines])
-  const animated = full && !picking && !s.lyricGraphic && !t?.video && canAnimate
+  const animated = full && !picking && !s.lyricGraphic && !t?.video && supportsFolia(p.style)
+  const content = useMemo(() => animated ? foliaContent(s.lines) : undefined, [animated, s.lines])
   useEffect(() => {
-    if (panel === 'foliaTools' && !animated) open('')
-  }, [panel, animated])
+    if ((panel === 'foliaTools' && !animated) ||
+      (panel === 'foliaReading' && content !== 'reading' && content !== 'mixed')) open('')
+  }, [panel, animated, content])
   const musicPage = full && !animated && !t?.video && !picking
   const immersiveLayout = musicPage && p.immersiveCover
   const switchable = immersiveLayout && narrow
@@ -1114,6 +1116,7 @@ export function App() {
       )}
       <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}>
         {controlsLeft && controls}
+        {t && content && content !== 'timed' && <FoliaStatus {...shared} content={content} />}
         {switchable && (
           <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}>
             <Icon name={showLyrics ? 'coverView' : 'lyricsView'} />
@@ -1249,6 +1252,7 @@ export function App() {
       {full && animated && !parked && (
         <Folia
           s={s}
+          content={content}
           theme={theme}
           coverColor={sampled}
           clock={clock}
@@ -1377,6 +1381,8 @@ export function App() {
             playback={<>{modesBtn}{speeds}{effects}{queue}</>}
             lyrics={<>{lyricOptions}{browseCovers}</>}
             autoHide={p.foliaAutoHide} change={(foliaAutoHide) => set({ foliaAutoHide })} />
+        ) : panel === 'foliaReading' ? (
+          <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
         ) : panel === 'sourceLogin' ? (
           <SourceLoginDialog en={en} close={() => open('')} />
         ) : panel === 'homeLibrary' ? (

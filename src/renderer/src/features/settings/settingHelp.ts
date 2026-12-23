@@ -1143,8 +1143,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Click a theme to apply and save it. Double-click to also close this window. Edit a copy to customize the colors. Restore archived themes to use them after previewing.'
   ],
   style: [
-    '切换播放页歌词的布局和动画。部分样式使用自己的排版规则。',
-    'Choose a layout and animation for lyrics on the player page. Some styles use their own typography.'
+    '选择播放页歌词的布局和动画。没有同步歌词时，Folia 用歌名、歌手和专辑名展示所选效果。有未同步的文字时，点左上角的「阅读」可查看全文。',
+    'Choose the lyric layout and animation. Without synced lyrics, Folia displays the title, artist and album. Select Read at the top left to see untimed text.'
   ],
   translation: [
     '有译文时在主歌词下方显示，可与罗马音同时开启。关闭只隐藏译文。',
@@ -1226,8 +1226,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
   nativeMacFullscreen: ['轻音的全屏命令使用独立空间。关闭后在当前空间铺满屏幕，系统绿灯仍遵循 macOS 行为。','Use a separate Space for the app fullscreen command. Turn off to fill the current Space. The system green button keeps its macOS behavior.'],
   wallpaperMode: ['在桌面图标下显示当前歌曲，主窗口仍可独立使用。停止壁纸后恢复原桌面，不改写系统壁纸文件。','Show the current song behind desktop icons while keeping the player usable. Turning this off reveals your original wallpaper.'],
   wallpaperStyle: [
-    '跟随播放页时沿用已选的 Folia 效果和参数。纯歌词显示当前行和译文或下一行。歌词没有时间轴时显示首行，没有歌词时显示歌曲信息。',
-    'Follow uses the selected Folia effect and its settings. Lyrics shows the current line with a translation or the next line. Untimed lyrics start at the first line. Track details appear when lyrics are unavailable.'
+    '跟随播放页时沿用已选的 Folia 效果和参数，没有同步歌词时用歌曲信息占位。同步歌词模式显示当前行和译文或下一行，无时间轴时显示首行，无歌词时显示歌曲信息。',
+    'Follow keeps the selected Folia effect and uses track details without synced lyrics. Lyrics shows the current line with a translation or the next line, the first untimed line, or track details if no lyrics are available.'
   ],
   wallpaperShade: ['调高后压暗整个壁纸画面，使桌面文件名更易辨认。','Darken the wallpaper to improve the contrast of desktop icon labels.'],
   wallpaperIdle: ['暂停时保留画面、淡化内容，或隐藏整个壁纸窗口。继续播放后自动恢复。','Keep the frame, dim the content or hide the entire wallpaper while paused. Playback restores it automatically.'],
