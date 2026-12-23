@@ -67,6 +67,10 @@ option.source-option[value='ALL']::before {
   mask: url('../../../../../resources/icon/nav/hall.svg') center / contain no-repeat;
   background: var(--accent);
 }
+option.source-option[value='manage-account']::before {
+  mask: url('../../../../../resources/icon/action/users.svg') center / contain no-repeat;
+  background: currentColor;
+}
 .source-picker::before {
   position: absolute;
   left: 11px;

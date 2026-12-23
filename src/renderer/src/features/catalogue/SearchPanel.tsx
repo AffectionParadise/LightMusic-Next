@@ -155,7 +155,7 @@ export function SourcePicker({
           )
         })}
         {bound && actions && bound.phase !== 'public' && (
-          <option value="manage-account">{en ? 'Manage music accounts…' : '管理音源账号…'}</option>
+          <option className="source-option" value="manage-account">{en ? 'Manage music accounts…' : '管理音源账号…'}</option>
         )}
       </select>
     </label>
