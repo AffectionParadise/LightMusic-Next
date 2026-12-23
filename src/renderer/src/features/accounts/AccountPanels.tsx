@@ -42,6 +42,13 @@ export function PersonalBanner({
   const lines: Partial<Record<PersonalFeed, [string, string]>> = {
     daily: ['为你选取的曲目', 'Today’s picks for you'],
     dailyHistory: ['回顾往日推荐', 'Rediscover your past mixes'],
+    newSongs:
+      account.source === 'QQ'
+        ? ['近期发行的单曲', 'Recently released singles']
+        : ['关注歌手的最新作品', 'New releases by artists you follow'],
+    newVideos: ['关注歌手的最新影像', 'Latest videos by artists you follow'],
+    suggestedRadios: ['发现感兴趣的声音', 'Discover stations for you'],
+    suggestedVideos: ['为你挑选的音乐视频', 'Music videos picked for you'],
     recommended:
       account.source === 'KG'
         ? ['按你喜欢的风格选曲', 'Songs in your favorite styles']

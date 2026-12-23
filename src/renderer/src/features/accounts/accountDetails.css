@@ -204,11 +204,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.account-items[data-feed='myComments'] .account-item {
+.account-items:is([data-feed='myComments'], [data-feed='receivedComments']) .account-item {
   align-items: flex-start;
   padding-block: 16px;
 }
-.account-items[data-feed='myComments'] .account-name > b {
+.account-items:is([data-feed='myComments'], [data-feed='receivedComments']) .account-name > b {
   white-space: pre-wrap;
   font-weight: 450;
   overflow-wrap: anywhere;
@@ -244,65 +244,162 @@
 .account-item[tabindex]:hover .account-folder {
   transform: translateY(-2px);
 }
-.account-items .account-item[data-kind='info']:not([tabindex]) {
+.account-items .account-entry[data-kind='info']:not([tabindex]) {
   cursor: default;
 }
-@container (width >= 610px) {
-  .account-items[data-tiles] {
+/* Keep account actions independent of directory scroll and pagination, including at high zoom. */
+.account-top {
+  flex: none;
+  min-width: 0;
+  margin-inline-end: 6px;
+}
+.account-heading .pill.account-session-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  padding-inline: 12px 9px;
+  background: var(--account-fill);
+  border: 1px solid var(--account-outline);
+}
+.account-heading .account-session-toggle:is(:hover, [aria-expanded='true']) {
+  background: var(--selected);
+  color: var(--control-focus);
+}
+.account-session-toggle[aria-expanded='true'] svg:last-child {
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-session-toggle svg:last-child {
+    transition: rotate 180ms ease-out;
+  }
+}
+.account-top .account-session-scroll {
+  max-height: min(27vh, 230px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: var(--account-gap);
+}
+.account-top .account-session {
+  margin: 0;
+  padding: 14px 16px;
+  animation: none;
+}
+.account-top .account-session p {
+  margin: 8px 0 12px;
+}
+@container (width >= 810px) {
+  .account-top .account-session {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 282px), 1fr));
-    gap: 12px;
-    padding: 2px;
+    grid-template-columns: minmax(190px, 1fr) fit-content(64%);
+    gap: 5px 18px;
+    align-items: center;
   }
-  .account-items[data-tiles] .account-item {
-    padding: 13px;
-    min-height: 96px;
-    contain-intrinsic-block-size: auto 70px;
-    content-visibility: visible;
-    border: 1px solid var(--account-outline);
-    background-color: var(--account-fill);
-    border-radius: 15px;
-    display: grid;
-    align-content: center;
-    gap: 6px 12px;
-    grid-template-columns: 64px minmax(0, 1fr) auto;
-  }
-  .account-items[data-tiles] .account-item::before {
-    display: none;
-  }
-  .account-items[data-tiles] .account-item[tabindex]:is(:hover, :focus-within, [data-picked]) {
-    background: var(--selected);
-  }
-  .account-items[data-tiles] .account-folder {
-    width: 64px;
-    height: 64px;
-    grid-area: 1/1/3/2;
-    border-radius: 12px;
-  }
-  .account-items[data-layout='people'] .account-item .account-folder {
-    border-radius: 50%;
-  }
-  .account-items[data-tiles] .account-name {
-    grid-area: 1/2/2/3;
-  }
-  .account-items[data-tiles] .account-item:not(:has(> .pill)) .account-name {
+  .account-top .session-actions {
+    grid-column: 2;
     grid-row: 1/3;
+    justify-content: flex-end;
   }
-  .account-items[data-tiles] .account-item > .pill {
-    grid-area: 2/2/3/3;
-    justify-self: start;
-    font-size: 12px;
-    height: 32px;
-    max-width: 100%;
-    padding-inline: 10px;
+  .account-top .account-session p {
+    grid-column: 1;
+    margin: 0;
   }
-  .account-items[data-tiles] .account-item > .btn {
-    grid-area: 1/3/3/4;
+}
+@container (width < 480px) {
+  .account-heading .pill.account-session-toggle {
+    padding-inline: 8px;
+    gap: 3px;
   }
-  .account-items .account-item[data-kind='playlist'] > .pill ~ .pill,
-  .account-items .account-item .account-forward:has(~ .btn) {
+  .account-session-toggle span {
     display: none;
   }
+  .account-top .session-actions > .pill {
+    flex: auto;
+  }
+}
+.account-items.tiles[data-mixed] {
+  row-gap: 0;
+}
+.account-destination {
+  color: var(--control-focus);
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-items button:disabled .account-destination {
+  color: var(--muted);
+}
+.account-items.tiles[data-mixed] > .tile {
+  margin-block-start: 20px;
+}
+.account-items.video-grid > .tile {
+  padding: 5px 5px 8px;
+}
+.account-items.video-grid > .tile > button:first-child > strong {
+  font-size: 14px;
+}
+.account-items.video-grid .cover-stats small {
+  color: inherit;
+}
+.account-items.tiles .tile > button:first-child:focus-visible {
+  border-radius: 12px;
+  outline-offset: 2px;
+}
+.account-viewport {
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.account-viewport > :is(.account-top, .account-tabs, .recommendation-choices) {
+  margin-bottom: var(--account-gap);
+}
+.account-viewport .account-results {
+  scrollbar-gutter: auto;
+}
+@media (max-height: 445px) {
+  .account-top .account-session-scroll {
+    max-height: none;
+    overflow: visible;
+    padding-top: 4px;
+  }
+  .account-top .account-session {
+    padding: 8px;
+  }
+}
+.account-items.tiles > :not(.tile) {
+  grid-column: 1/-1;
+}
+.account-items.tiles .tile-art:has(.directory-avatar) {
+  border-radius: 50%;
+  margin-inline: 7%;
+}
+.account-items.tiles .directory-avatar {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  font-size: clamp(30px, 4cqw, 52px);
+}
+.account-items.tiles .tile:has(.directory-avatar) > button:first-child {
+  text-align: center;
+}
+.account-items.tiles .tile-art img {
+  object-fit: cover;
+}
+.account-items[data-layout='videos'] .tile-art img {
+  aspect-ratio: 16/9;
+}
+.account-collection-head .account-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-results > .account-collection-head .account-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.account-items .account-item .account-forward:has(~ .btn) {
+  display: none;
 }
 @container (width<610px) {
   .account-actions {
@@ -310,10 +407,6 @@
   }
   .account-toolbar {
     flex-wrap: wrap;
-  }
-  .account-items .account-item[data-kind='playlist'] > .pill ~ .pill,
-  .account-items .account-item .account-forward:has(~ .btn) {
-    display: none;
   }
 }
 @container (width<500px) {

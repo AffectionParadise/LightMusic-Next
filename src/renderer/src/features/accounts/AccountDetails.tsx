@@ -21,6 +21,7 @@ import { Choice, MenuButton } from '../../ui/Popups'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
 import { SourceBadge } from '../tracks/TrackBadges'
+import { UserAvatar } from '../../ui/UserAvatar'
 import { TileButton } from '../catalogue/TileButton'
 import { localizedCount } from '../../../../shared/playCount'
 import { duration } from '../../../../shared/model'
@@ -32,8 +33,28 @@ import type {
 } from '../../../../shared/sourceAccounts'
 import { AccountCover } from './AccountPanels'
 
-export function RecommendedPlaylist({
+function cardSummary(item: PersonalItem, en: boolean) {
+  const metric = (value: number | undefined, zh: string, english: string) =>
+    value != null && localizedCount(value, en) + ' ' + (en ? english : zh)
+  return [
+    metric(item.followers, '粉丝', 'followers'),
+    metric(item.trackCount, '首', 'tracks'),
+    metric(item.episodes, '期', 'episodes'),
+    metric(item.albums, '张专辑', 'albums'),
+    metric(item.playlists, '个歌单', 'playlists'),
+    item.subtitle,
+    metric(item.following, '关注', 'following'),
+    metric(item.saves, '收藏', 'saves'),
+    item.published && new Date(item.published).toLocaleDateString(en ? 'en' : 'zh-CN')
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function AccountTile({
   item,
+  portrait,
+  choosing,
   source,
   en,
   busy,
@@ -41,27 +62,42 @@ export function RecommendedPlaylist({
   open
 }: {
   item: PersonalItem
+  portrait: boolean
+  choosing: boolean
   source: string
   en: boolean
   busy: boolean
   showPlays: boolean
   open: () => void
 }) {
-  const subtitle = [
-    item.trackCount != null && localizedCount(item.trackCount, en) + (en ? ' tracks' : ' 首'),
-    item.subtitle || source
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const summary = cardSummary(item, en)
+  const date = item.playedAt && new Date(item.playedAt).toLocaleDateString(en ? 'en' : 'zh-CN')
+  const subtitle = [date, summary || item.description || source].filter(Boolean).join(' · ')
+  const action = choosing
+    ? item.editable
+      ? en
+        ? 'Add here'
+        : '添加到此歌单'
+      : en
+        ? 'Read only'
+        : '不可编辑'
+    : undefined
   return (
     <TileButton
+      imageKey={item.key}
+      artwork={
+        portrait && item.title ? (
+          <UserAvatar className="directory-avatar" name={item.title} src={item.cover} en={en} />
+        ) : undefined
+      }
       en={en}
       disabled={busy}
       cover={item.cover}
       plays={showPlays ? item.plays : undefined}
       title={item.title}
       subtitle={subtitle}
-      hint={[item.title, subtitle, item.description].filter(Boolean).join(' · ')}
+      hint={[item.title, subtitle, summary && item.description, action].filter(Boolean).join(' · ')}
+      after={action && <span className="account-destination">{action}</span>}
       open={open}
     />
   )
@@ -173,7 +209,7 @@ export function PersonalTrack({
 }
 
 export function cardLayout(feed: PersonalFeed) {
-  if (['artists', 'followers', 'following'].includes(feed)) return 'people'
+  if (['artists', 'followers', 'following', 'friends'].includes(feed)) return 'people'
   if (
     [
       'playlists',
@@ -184,13 +220,18 @@ export function cardLayout(feed: PersonalFeed) {
       'albums',
       'purchasedAlbums',
       'recentAlbums',
+      'suggestedRadios',
+      'programs',
+      'recentVoices',
+      'topics',
       'myRadio',
       'recentRadios',
       'radios'
     ].includes(feed)
   )
     return 'library'
-  if (['videos', 'likedVideos', 'recentVideos'].includes(feed)) return 'videos'
+  if (['videos', 'likedVideos', 'recentVideos', 'newVideos', 'suggestedVideos'].includes(feed))
+    return 'videos'
   if (['level', 'membership'].includes(feed)) return 'status'
   return 'rows'
 }
@@ -220,7 +261,7 @@ export function MediaMark({ item, feed }: { item: PersonalItem; feed: PersonalFe
   return (
     <span aria-hidden className="account-folder" data-shape={layout}>
       {item.cover && !failed ? (
-        <img src={item.cover} alt="" loading="lazy" onError={() => fail(true)} />
+        <img data-entity-key={item.key} src={item.cover} alt="" loading="lazy" onError={() => fail(true)} />
       ) : (
         <Glyph size={23} />
       )}
@@ -247,17 +288,23 @@ type BatchProps = { songs: PersonalItem[]; selected: boolean; run: Action; en: b
 export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps) {
   const cn = (a: string, b: string) => (en ? b : a)
   const count = ' · ' + songs.length
+  const video = songs.every((item) => item.video)
   return (
     <>
       {songs.length > 500 ? (
         <button disabled role="menuitem">
-          {cn('一次最多操作 500 首，请缩小选择范围', 'Select up to 500 tracks')}
+          {video
+            ? cn('一次最多操作 500 个视频，请缩小选择范围', 'Select up to 500 videos')
+            : cn('一次最多操作 500 首，请缩小选择范围', 'Select up to 500 tracks')}
         </button>
       ) : (
         <>
           <Choice icon={selected ? 'playResults' : 'playAll'} click={() => run('play', songs)}>
-            {(selected ? cn('播放所选', 'Play selected') : cn('播放已加载歌曲', 'Play loaded tracks')) +
-              count}
+            {(selected
+              ? cn('播放所选', 'Play selected')
+              : video
+                ? cn('播放已加载视频', 'Play loaded videos')
+                : cn('播放已加载歌曲', 'Play loaded tracks')) + count}
           </Choice>
           {selected && (
             <Choice icon="playNext" click={() => run('insert', songs)}>
@@ -267,13 +314,17 @@ export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps)
           <Choice icon={selected ? 'append' : 'appendVisible'} click={() => run('append', songs)}>
             {(selected
               ? cn('所选歌曲加入队列', 'Queue selected tracks')
-              : cn('已加载歌曲加入队列', 'Queue loaded tracks')) + count}
+              : video
+                ? cn('已加载视频加入队列', 'Queue loaded videos')
+                : cn('已加载歌曲加入队列', 'Queue loaded tracks')) + count}
           </Choice>
           {songs.every((item) => item.download) && (
             <Choice icon="download" click={() => run('download', songs)}>
               {(selected
                 ? cn('下载所选', 'Download selected')
-                : cn('下载已加载歌曲', 'Download loaded tracks')) + count}
+                : video
+                  ? cn('下载已加载视频', 'Download loaded videos')
+                  : cn('下载已加载歌曲', 'Download loaded tracks')) + count}
             </Choice>
           )}
         </>
@@ -289,8 +340,13 @@ export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps)
 export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }) {
   const { en, songs, selected, run, clear } = props
   if (!songs.length) return null
+  const video = songs.every((item) => item.video)
   const cn = (a: string, b: string) => (en ? b : a)
-  const play = selected ? cn('播放所选', 'Play selected') : cn('播放已加载歌曲', 'Play loaded tracks')
+  const play = selected
+    ? cn('播放所选', 'Play selected')
+    : video
+      ? cn('播放已加载视频', 'Play loaded videos')
+      : cn('播放已加载歌曲', 'Play loaded tracks')
   const cancel = cn('取消选择', 'Clear selection')
   return (
     <>
@@ -322,8 +378,12 @@ export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }
       <MenuButton
         title={
           selected
-            ? cn('所选歌曲操作', 'Selected track actions')
-            : cn('已加载歌曲操作', 'Loaded track actions')
+            ? video
+              ? cn('所选视频操作', 'Selected video actions')
+              : cn('所选歌曲操作', 'Selected track actions')
+            : video
+              ? cn('已加载视频操作', 'Loaded video actions')
+              : cn('已加载歌曲操作', 'Loaded track actions')
         }
         cls="account-batch"
         disabled={busy}
@@ -334,11 +394,54 @@ export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }
     </>
   )
 }
+export function DirectoryInfo({
+  item,
+  feed,
+  label,
+  en,
+  back,
+  showPlays
+}: {
+  item: PersonalItem
+  feed: PersonalFeed
+  label: string
+  en: boolean
+  back: () => void
+  showPlays: boolean
+}) {
+  const summary = cardSummary(item, en)
+  return (
+    <section className="account-recording">
+      <div className="account-collection-head">
+        <MediaMark item={item} feed={feed} />
+        <div>
+          <small>{label}</small>
+          <h2>{item.title}</h2>
+          {summary && <p>{summary}</p>}
+          {showPlays && item.plays != null && (
+            <p>
+              {localizedCount(item.plays, en)}
+              {en ? ' plays' : ' 次播放'}
+            </p>
+          )}
+          {item.description && <p className="account-description">{item.description}</p>}
+          <div className="account-recording-actions">
+            <button className="pill" type="button" onClick={back}>
+              {en ? 'Back to list' : '返回列表'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function CollectionHeader({
   item,
   feed,
   en,
   count,
+  showPlays,
   more,
   songs
 }: {
@@ -346,6 +449,7 @@ export function CollectionHeader({
   feed: PersonalFeed
   en: boolean
   count?: number
+  showPlays: boolean
   more?: boolean
   songs: PersonalItem[]
 }) {
@@ -362,6 +466,10 @@ export function CollectionHeader({
         <p>
           {[
             item.subtitle,
+            (more || count == null) &&
+              item.trackCount != null &&
+              localizedCount(item.trackCount, en) + (en ? ' tracks total' : ' 首'),
+            showPlays && item.plays != null && localizedCount(item.plays, en) + (en ? ' plays' : ' 次播放'),
             count === undefined
               ? ''
               : (more ? (en ? 'Loaded ' : '已加载 ') : '') + count + (en ? ' tracks' : ' 首'),
@@ -370,6 +478,11 @@ export function CollectionHeader({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {item.description && (
+          <p className="account-description" data-tip={item.description}>
+            {item.description}
+          </p>
+        )}
       </div>
     </section>
   )

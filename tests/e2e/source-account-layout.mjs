@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { matrix, labels, overrides } from './account-fixtures.mjs'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-personal-layout-'))
@@ -80,11 +81,13 @@ try {
             kind:
               q.target === 'artist'
                 ? 'artistId'
-                : q.key.includes('radios')
-                  ? 'radioId'
-                  : q.key.includes('artists')
-                    ? 'artistId'
-                    : 'albumId',
+                : q.key.includes('following')
+                  ? 'userId'
+                  : q.key.includes('radios')
+                    ? 'radioId'
+                    : q.key.includes('artists')
+                      ? 'artistId'
+                      : 'albumId',
             name: '青蓝之间',
             term: '123'
           }
@@ -103,6 +106,7 @@ try {
           'daily',
           'fm',
           'dailyHistory',
+          'newSongs',
           'radar',
           'likes',
           'purchases',
@@ -113,20 +117,36 @@ try {
           'recentVoices',
           'recommended'
         ].includes(feed) && !cards
-      const entity = ['albums', 'recentAlbums', 'purchasedAlbums'].includes(feed)
-        ? 'albumId'
-        : feed === 'artists'
-          ? 'artistId'
-          : ['myRadio', 'radios', 'recentRadios'].includes(feed)
-            ? 'radioId'
-            : undefined
+      const entity =
+        feed === 'following' && source === 'NC'
+          ? 'userId'
+          : ['albums', 'recentAlbums', 'purchasedAlbums'].includes(feed)
+            ? 'albumId'
+            : feed === 'artists'
+              ? 'artistId'
+              : ['myRadio', 'radios', 'recentRadios'].includes(feed)
+                ? 'radioId'
+                : undefined
       const items = Array.from(
         { length: ['level', 'membership'].includes(feed) ? 1 : feed === 'counts' ? 4 : 7 },
         (_, i) => {
           const [name, singer, album] = songs[i % 6]
           const key = source + '-' + feed + '-' + i
           const title = i === 6 ? titles[i].repeat(4) : name
-          if (isSong)
+          if (
+            ['videos', 'likedVideos', 'newVideos', 'recentVideos', 'suggestedVideos'].includes(feed) &&
+            i < 6
+          )
+            return {
+              key,
+              kind: 'song',
+              title,
+              subtitle: singer,
+              video: true,
+              plays: i * 5500,
+              duration: 122
+            }
+          if (isSong || (source === 'QS' && feed === 'collection' && i === 3))
             return {
               key,
               kind: 'song',
@@ -151,6 +171,9 @@ try {
               kind: 'playlist',
               title: titles[i],
               subtitle: singer,
+              trackCount: i * 3 + 10,
+              plays: i * 100000 + 3200,
+              description: titles[6].repeat(5),
               editable: !i,
               subscription: i > 1 && source === 'NC' ? true : undefined
             }
@@ -176,7 +199,9 @@ try {
                       : title,
             subtitle: singer,
             entity,
-            subscription: entity && source === 'NC' ? true : undefined
+            followers: feed === 'following' ? i * 12000 : undefined,
+            description: feed === 'following' ? '在这里分享我的音乐日记' : undefined,
+            subscription: entity && entity !== 'userId' && source === 'NC' ? true : undefined
           }
         }
       )
@@ -215,7 +240,7 @@ try {
   const shot = async (name) => {
     if (!process.env.LM_ACCOUNT_SHOTS) return
     await w.mouse.move(2, 2)
-    await panel.locator('.account-results').evaluate((el) => (el.scrollTop = 0))
+    await panel.locator(':scope > .scroll').evaluate((el) => (el.scrollTop = 0))
     await w.waitForTimeout(310)
     const snap = await main.evaluate(async (b) => (await b.webContents.capturePage()).toPNG())
     writeFileSync(join(process.env.LM_ACCOUNT_SHOTS, name + '.png'), Buffer.from(snap))
@@ -236,6 +261,7 @@ try {
     if (found.length) bad.push([label, ...new Set(found)])
   }
   const row = (key) => panel.locator('[data-item="' + key + '"]')
+  const tile = (key) => row(key).locator('button:first-child').first()
   const wait = async (key) => {
     await row(key).first().waitFor()
     await panel.locator('.account-results[aria-busy=false]').waitFor()
@@ -267,20 +293,64 @@ try {
           assert.equal(await panel.locator('.account-toolbar').count(), 1, key)
           assert.equal(await panel.locator('.account-hero').count(), i === 0 ? 1 : 0, key)
           if (feed === 'recent') assert.equal(await panel.locator('.account-item[data-group]').count(), 2)
-          if (source === 'NC' && ['albums', 'artists', 'radios'].includes(feed)) {
-            await tap(row(key))
+          if (source === 'QS' && feed === 'collection') {
+            assert.equal(await panel.locator('.account-items .tile').count(), 6)
+            await panel.locator('.account-items .account-item.track-line').waitFor()
+          }
+          if (feed === 'videos' && source === 'NC') {
+            const poster = row(key).locator('.video-poster')
+            await poster.waitFor()
+            await poster.focus()
+            await w.keyboard.press('ArrowRight')
+            assert.ok(
+              await row('NC-videos-1')
+                .locator('.video-poster')
+                .evaluate((el) => el === document.activeElement)
+            )
+            await w.keyboard.press('Shift+F10')
+            await w.getByRole('menuitem', { name: '视频详情', exact: true }).waitFor()
+            await w.keyboard.press('Escape')
+            if (zoom === 1) await shot('videos')
+          }
+          if (feed === 'following') {
+            await row(key).locator('.tile-art .user-avatar').waitFor()
+            assert.match(await tile(key).innerText(), /0 粉丝/)
+            if (source === 'NC') {
+              if (zoom === 1) await shot('people')
+              const toggle = button(panel, '登录状态')
+              assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+              await tap(toggle)
+              await panel.locator('.account-top .account-session').waitFor()
+              assert.equal(await panel.locator('.account-results .account-session').count(), 0)
+              await check('session@' + zoom)
+              if (zoom === 1 || zoom === 2) await shot(zoom === 1 ? 'session' : 'small-session')
+              await checkControls(w, 'account session')
+              await button(panel, '重新验证').focus()
+              await w.keyboard.press('Escape')
+              assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+              assert.ok(await toggle.evaluate((el) => el === document.activeElement))
+              await panel.locator('.account-session').waitFor({ state: 'detached' })
+            } else {
+              await tap(tile(key))
+              await panel.locator('.account-recording .account-description').waitFor()
+              await w.keyboard.press('Escape')
+              assert.ok(await tile(key).evaluate((el) => el === document.activeElement))
+            }
+          }
+          if (source === 'NC' && ['albums', 'artists', 'radios', 'following'].includes(feed)) {
+            await tap(tile(key))
             const dest = w.locator('.player-credit-page')
             await dest.waitFor()
             assert.equal(
               await dest.getAttribute('data-kind'),
-              { albums: 'albumId', artists: 'artistId', radios: 'radioId' }[feed]
+              { albums: 'albumId', artists: 'artistId', radios: 'radioId', following: 'userId' }[feed]
             )
             assert.ok(
               await dest.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 2)
             )
             await tap(button(dest, '返回'))
             await wait(key)
-            assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+            assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
           }
           if (zoom === 1.25 && source === 'NC' && feed === 'albums') await shot('compact')
           if (zoom === 2 && source === 'NC' && feed === 'likes') await shot('tiny')
@@ -305,7 +375,7 @@ try {
               source === 'KG' ? '推荐歌曲' : '推荐歌单'
             )
           if (feed === 'playlists') {
-            await tap(row(key))
+            await tap(tile(key))
             await wait(source + '-playlist-0')
             assert.equal(await panel.locator('.account-collection-head h2').innerText(), '城市夜航')
             await check(source + '-playlist@' + zoom)
@@ -319,14 +389,14 @@ try {
             await wait(source + '-playlist-0')
             await w.keyboard.press('Escape')
             await wait(key)
-            assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+            assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
           }
           n++
         }
       }
     }
     console.log('Layout', width, height, zoom, n, JSON.stringify(bad.slice(-4)))
-    assert.equal(n, 57)
+    assert.equal(n, 68)
   }
   await size(1180, 800, 1)
   await tap(nav('NC'))
@@ -402,7 +472,7 @@ try {
     await select(labels[feed])
     const key = 'NC-' + feed + '-0'
     await wait(key)
-    await tap(row(key))
+    await tap(tile(key))
     const external = w.locator('.player-credit-page')
     await external.waitFor()
     assert.equal(
@@ -411,12 +481,12 @@ try {
     )
     await button(external, '返回').click()
     await wait(key)
-    assert.ok(await row(key).evaluate((node) => node === document.activeElement))
+    assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
   }
   assert.deepEqual(bad, [])
   assert.deepEqual(failures, [])
   console.log(
-    'PASS 228 feed layouts, 16 playlist and recording returns, ordered commands and catalogue navigation'
+    'PASS 272 feed layouts, 16 playlist and recording returns, ordered commands and catalogue navigation'
   )
 } finally {
   if (app) await app.close()

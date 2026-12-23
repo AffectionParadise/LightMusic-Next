@@ -13,6 +13,7 @@ type Props = {
   plays?: number
   open: (origin: HTMLButtonElement) => void
   disabled?: boolean
+  artwork?: ReactNode
   overlay?: ReactNode
   before?: ReactNode
   after?: ReactNode
@@ -28,6 +29,7 @@ export function TileButton({
   plays,
   open,
   disabled,
+  artwork,
   overlay,
   before,
   after
@@ -44,15 +46,17 @@ export function TileButton({
     >
       {before}
       <span className="tile-art">
-        <img
-          loading="lazy"
-          data-entity-key={imageKey}
-          src={cover || fallback}
-          alt=""
-          onError={(e) => {
-            if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
-          }}
-        />
+        {artwork ?? (
+          <img
+            loading="lazy"
+            data-entity-key={imageKey}
+            src={cover || fallback}
+            alt=""
+            onError={(e) => {
+              if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
+            }}
+          />
+        )}
         {overlay}
         {plays != null && (
           <span className="cover-stats">

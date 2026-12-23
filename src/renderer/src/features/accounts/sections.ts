@@ -94,7 +94,10 @@ export const countLabels = new Map<string, [string, string]>([
 export type Section = ReturnType<typeof sectionOf>
 export function sectionsOf(a: SourceAccount) {
   return ([0, 1, 2, 3] as const).filter(
-    (id) => id === 3 || a.feeds.some((feed) => sectionOf(feed) === id) || (id === 1 && a.sync)
+    (id) =>
+      (id === 3 && !a.feeds.length) ||
+      a.feeds.some((feed) => sectionOf(feed) === id) ||
+      (id === 1 && a.sync)
   )
 }
 export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {

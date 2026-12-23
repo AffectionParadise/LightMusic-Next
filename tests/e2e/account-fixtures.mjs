@@ -1,26 +1,33 @@
 export const matrix = {
   NC: [
-    'daily fm recommended',
-    'likes playlists albums artists videos radios cloud purchases',
+    'daily fm recommended dailyHistory newSongs newVideos suggestedRadios suggestedVideos',
+    'likes playlists albums artists videos radios cloud purchases topics',
     'recent recentVideos recentAlbums recentPlaylists recentRadios recentVoices week allTime',
-    'myRadio programs following followers counts level membership myComments'
+    'myRadio programs following followers counts level membership myComments receivedComments'
   ],
   KG: [
     'daily fm recommended dailyHistory',
     'playlists likes videos likedVideos cloud purchases purchasedAlbums',
     'recent',
-    'following followers membership'
+    'following followers friends membership'
   ],
   QQ: [
-    'fm radar home recommended',
+    'fm radar home recommended newSongs',
     'likes playlists collection albums videos artists',
     '',
-    'following followers'
+    'following followers friends'
   ],
-  QS: ['daily', 'playlists collection', '', '']
+  QS: ['daily', 'playlists collection likes', '', '']
 }
 export const labels = {
   daily: '每日推荐',
+  newSongs: '关注歌手新歌',
+  newVideos: '关注歌手新 MV',
+  suggestedRadios: '推荐电台',
+  suggestedVideos: '推荐 MV',
+  topics: '收藏专栏',
+  receivedComments: '收到的评论',
+  friends: '我的好友',
   fm: '私人 FM',
   recommended: '推荐歌单',
   dailyHistory: '历史日推',
@@ -56,5 +63,5 @@ export const labels = {
 }
 export const overrides = {
   KG: { membership: '会员状态', recommended: '风格推荐' },
-  QQ: { fm: '猜你喜欢', collection: '收藏歌单' }
+  QQ: { fm: '猜你喜欢', newSongs: '新歌推荐', collection: '收藏歌单' }
 }

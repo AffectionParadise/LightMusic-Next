@@ -31,7 +31,7 @@ try {
       source,
       revision: 1,
       phase: i < 4 ? 'guest' : 'public',
-      feeds: ['daily', 'likes', 'playlists', 'recent']
+      feeds: ['daily', 'likes', 'playlists', 'recent', 'following']
     }))
     let firstLogin = true
     ipcMain.handle('source-account', (_, q) => {
@@ -253,10 +253,17 @@ try {
   await escape()
   await settings({ showTabText: true })
   await w.locator('aside.icons-only .account-login-trigger').waitFor()
+  // The short viewport scrolls the header and results together. Verify that the list
+  // can actually occupy the space above the player once the header has scrolled out.
+  await w.locator('.account-viewport .account-results').evaluate((el) =>
+    el.scrollIntoView({ block: 'start', behavior: 'instant' })
+  )
   assert.ok(
     await w.locator('.account-results').evaluate((el) => {
       const bar = document.querySelector('.playback-bar')
-      return bar.getBoundingClientRect().top - el.getBoundingClientRect().top >= 72
+      const viewport = el.closest('.scroll').getBoundingClientRect()
+      const results = el.getBoundingClientRect()
+      return Math.min(bar.getBoundingClientRect().top, results.bottom) - Math.max(viewport.top, results.top) >= 72
     })
   )
   const more = tabs.getByRole('button', { name: 'More categories' })

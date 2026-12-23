@@ -107,7 +107,8 @@ try {
     writeFileSync(join(process.env.LIGHTMUSIC_SHOTS, name + '.png'), Buffer.from(image))
   }
   const segment = panel.locator('.segment-track.recommendation-filters')
-  assert.equal(await segment.locator('button.choice-item').count(), 4)
+  assert.equal(await segment.locator('button.choice-item').count(), 5)
+  await segment.getByRole('button', { name: '新歌推荐', exact: true }).waitFor()
   await segment.getByRole('button', { name: '猜你喜欢' }).press('ArrowRight')
   const row = panel.locator('[data-item="radar-0"]')
   await row.waitFor()
@@ -228,6 +229,11 @@ try {
   assert.equal(await first.locator('small').textContent(), '52 tracks · 演示作者')
   assert.equal(await first.locator('.play-count').count(), 0)
   assert.ok(await segment.evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+  await select('Sign-in status')
+  await panel.locator('.account-top').getByRole('button', { name: 'Verify', exact: true }).waitFor()
+  await w.keyboard.press('Escape')
+  await panel.locator('.account-session').waitFor({ state: 'detached' })
+  assert.ok(await panel.getByRole('button', { name: 'Sign-in status' }).evaluate((el) => el === document.activeElement))
   assert.equal(
     await app.evaluate(() => globalThis.requests.filter((q) => q.feed === 'radar' && q.page === 2).length),
     4

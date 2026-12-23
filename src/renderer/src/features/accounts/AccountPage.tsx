@@ -1,14 +1,18 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import type { Track } from '../../../../shared/model'
+import { entityKey, type Track } from '../../../../shared/model'
+import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
+import { Reveal } from '../../ui/Disclosure'
 import { Choice, Layer } from '../../ui/Popups'
 import { selectedTextIn } from '../../ui/textSelection'
+import { VideoPoster } from '../catalogue/VideoPoster'
 import { TrackHeading } from '../tracks/TrackRow'
 import { Comments } from '../comments/Comments'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
 import {
   CollectionHeader,
   PersonalTrack,
-  RecommendedPlaylist,
+  AccountTile,
+  DirectoryInfo,
   DetailArrow,
   ListCaption,
   LoadedActions,
@@ -42,6 +46,8 @@ import { PersonalBanner, AccountLoading, AccountMessage, SessionPanel, SyncPanel
 import { useShortAccount } from './accountViewport'
 import { SourceBadge } from '../tracks/TrackBadges'
 import {
+  ShieldCheck,
+  ChevronDown,
   Sparkles,
   Heart,
   History,
@@ -74,6 +80,7 @@ type Snapshot = {
 }
 type Props = {
   account: SourceAccount
+  covers: ArtworkMotion
   covered: boolean
   pageSize: number
   showPlays: boolean
@@ -92,6 +99,7 @@ export function AccountPage({
   back,
   notice,
   discover,
+  covers,
   covered,
   showPlays,
   pageSize
@@ -104,6 +112,8 @@ export function AccountPage({
     [route, move] = useState<Page>(),
     [plan, preview] = useState<SyncPreview>()
   const short = useShortAccount()
+  const [sessionOpen, showSession] = useState(false)
+  const sessionTrigger = useRef<HTMLButtonElement>(null)
   const section = initial.section
   const [parent, remember] = useState<Snapshot>()
   const [picked, pick] = useState(new Set<string>())
@@ -161,11 +171,25 @@ export function AccountPage({
     const fallback =
       view.current?.querySelector<HTMLElement>('.account-recording button') ??
       heading.current?.querySelector('button')
-    ;(el ?? fallback)?.focus({ preventScroll: true })
+    const target = el?.matches('.tile') ? el.querySelector('button') : el
+    ;(target ?? fallback)?.focus({ preventScroll: true })
   }, [covered])
   function goTo(page: Omit<CatalogueRequest, 'id'>, focus?: string) {
     publicOrigin.current = { top: view.current?.scrollTop ?? 0, focus }
-    discover(page)
+    const art =
+      !page.coverOrigin &&
+      focus &&
+      view.current?.querySelector<HTMLElement>('[data-item="' + CSS.escape(focus) + '"] .tile-art')
+    const kind =
+      page.kind === 'artistId'
+        ? 'artist'
+        : page.kind === 'albumId'
+          ? 'album'
+          : page.kind === 'userId'
+            ? 'user'
+            : 'radio'
+    const key = entityKey({ kind, source, id: page.term })
+    discover(art ? { ...page, coverOrigin: coverPosition(art, key) } : page)
   }
   function save(focus: string) {
     if (data && route)
@@ -208,6 +232,9 @@ export function AccountPage({
       target?.focus({ preventScroll: true })
     }
   }, [data, plan, recording])
+  useLayoutEffect(() => {
+    covers.arrive(view.current)
+  }, [covers, detail, recording])
   useEffect(() => {
     if (!plan?.expires) return
     const id = setTimeout(
@@ -239,6 +266,7 @@ export function AccountPage({
     block(false)
     if (!append || paused) show('')
     if (q.op === 'feed' && !append) {
+      showSession(false)
       inspect(undefined)
       pause(false)
       requireCheck(false)
@@ -477,7 +505,7 @@ export function AccountPage({
     )
     observer.observe(end)
     return () => observer.disconnect()
-  }, [pending, plan, paused, route, data, recheck, recording, covered, discussion])
+  }, [pending, plan, paused, route, data, recheck, recording, covered, discussion, short])
   function act(action: PersonalAction, items: PersonalItem[]) {
     if (!items.length || items.length > 500 || busy) return
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
@@ -488,7 +516,7 @@ export function AccountPage({
   function see(item: PersonalItem) {
     if (busy) return
     recordOrigin.current = { top: view.current?.scrollTop ?? 0, focus: item.key }
-    if (!picked.has(item.key)) select(item.key)
+    if (item.kind === 'song' && !picked.has(item.key)) select(item.key)
     inspect(item)
     show('')
     view.current?.scrollTo(0, 0)
@@ -575,6 +603,7 @@ export function AccountPage({
   }
   function openSection(id: Section, feed = choices(id)[0]) {
     if (feed) return load(feed)
+    showSession(id === 3)
     inspect(undefined)
     select(undefined)
     ++request.current
@@ -594,6 +623,13 @@ export function AccountPage({
     show('')
   }
   function previous() {
+    if (sessionOpen) {
+      showSession(false)
+      sessionTrigger.current?.focus({ preventScroll: !short })
+      return
+    }
+    if (!writing && (detail || recording?.kind === 'info'))
+      covers.capture(view.current?.querySelector<HTMLElement>('.account-collection-head [data-entity-key]'))
     if (recording) {
       if (!writing) {
         anchor.current = recordOrigin.current
@@ -676,32 +712,46 @@ export function AccountPage({
   const hero = section === 0 && route && !detail && !plan && !adding
   const songs = data?.items.filter((item) => item.kind === 'song') ?? []
   const selectedSongs = songs.filter((item) => picked.has(item.key))
+  // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.
+  const rows =
+    route &&
+    data &&
+    songs.length &&
+    songs.length !== data.items.length &&
+    cardLayout(route.feed) === 'library'
+      ? [...songs, ...data.items.filter((item) => item.kind !== 'song')]
+      : (data?.items ?? [])
   function chooseSong(index: number, shift: boolean, toggle: boolean) {
     if (!data) return
     const mark = {
       current: Math.max(
         0,
-        data.items.findIndex((item) => item.key === pivot.current)
+        rows.findIndex((item) => item.key === pivot.current)
       )
     }
-    const previous = data.items.flatMap((item, i) => (picked.has(item.key) ? [i] : []))
+    const previous = rows.flatMap((item, i) => (picked.has(item.key) ? [i] : []))
     const indices = pickRows(previous, index, mark, shift, toggle)
-    pivot.current = data.items[mark.current]?.key
-    pick(new Set(indices.filter((i) => data.items[i]?.kind === 'song').map((i) => data.items[i].key)))
+    pivot.current = rows[mark.current]?.key
+    pick(new Set(indices.filter((i) => rows[i]?.kind === 'song').map((i) => rows[i].key)))
   }
   const shelves = route?.feed === 'home' || (route?.feed === 'recommended' && source !== 'KG')
-  const directory = shelves && !!data?.items.length && data.items.every((item) => item.kind === 'playlist')
   const listeningTime = songs.some((song) => song.playedAt !== undefined)
   const metrics = listeningTime || songs.some((song) => song.plays !== undefined)
-  const layout = route && !songs.length && !adding ? cardLayout(route.feed) : 'rows'
+  const layout = route ? cardLayout(route.feed) : 'rows'
+  const videoGrid = layout === 'videos' && songs.some((item) => item.video)
+  const directory =
+    !videoGrid &&
+    ['people', 'library', 'videos'].includes(layout) &&
+    data?.items.some((item) => item.kind !== 'song')
   const showStatus =
     message ||
     (fallbackNotice
       ? cn('此音源没有对应栏目，已显示可用内容。', 'Category unavailable. Showing a supported category.')
       : '')
   const fail = !!message && !data && !!route && !plan
-  const controls = (
-    <>
+  const sessionLabel = cn('登录状态', 'Sign-in status')
+  const top = (
+    <div className="account-top">
       <div className="account-heading" ref={heading}>
         <ResultBack back={previous} en={en} />
         <div className="account-portrait">
@@ -712,7 +762,8 @@ export function AccountPage({
           <h1 data-tip={nickname}>{nickname}</h1>
           <small data-tip={identity}>
             <i aria-hidden />
-            {sourceName(source)} · {cn('本次登录', 'This session')}
+            {sourceName(source)}
+            <span className="account-sign-in"> · {cn('本次登录', 'This session')}</span>
             <span>
               {a.checked
                 ? ' · ' +
@@ -728,7 +779,70 @@ export function AccountPage({
             <small>{showStatus}</small>
           </div>
         )}
+        <button
+          type="button"
+          ref={sessionTrigger}
+          className="pill account-session-toggle"
+          aria-label={sessionLabel}
+          aria-expanded={sessionOpen}
+          aria-controls="account-session-panel"
+          data-tip={sessionLabel}
+          onClick={() => showSession(!sessionOpen)}
+        >
+          <ShieldCheck size={17} aria-hidden />
+          <span>{sessionLabel}</span>
+          <ChevronDown size={14} aria-hidden />
+        </button>
       </div>
+      <div id="account-session-panel">
+        <Reveal mode="details" keepTriggerVisible={false}>
+          {sessionOpen && (
+            <div className="account-session-scroll scroll">
+              <SessionPanel en={en} account={a}>
+                {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
+                {(a.canRenew || a.sessionControls) &&
+                  button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
+                {button(
+                  cn('退出本机账号', 'Sign out locally'),
+                  () =>
+                    void confirm(
+                      { ...base, op: 'disconnect' },
+                      cn('退出本机账号', 'Sign out locally'),
+                      nickname +
+                        cn(
+                          '。清除本机保存的登录信息，保留已导入的本地收藏。',
+                          '. Remove the saved sign-in from this device and keep imported favorites.'
+                        )
+                    )
+                )}
+                {a.sessionControls && (
+                  <button
+                    className="pill session-exit"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void confirm(
+                        { ...base, op: 'logout' },
+                        cn('结束平台会话', 'End platform session'),
+                        cn(
+                          '向网易云请求退出当前会话并清除轻音中的登录信息。',
+                          'Ask NetEase to end this session and clear your local sign-in.'
+                        )
+                      )
+                    }
+                  >
+                    {cn('结束平台会话', 'End platform session')}
+                  </button>
+                )}
+              </SessionPanel>
+            </div>
+          )}
+        </Reveal>
+      </div>
+    </div>
+  )
+  const controls = (
+    <>
       {sections.length > 1 && (
         <PageTabs
           className="account-tabs"
@@ -773,12 +887,26 @@ export function AccountPage({
   )
   const retry = () =>
     route && void run({ ...base, op: 'feed', feed: route.feed, page: 1, list: route.list }, !!adding)
-  return (
+  const page = (
     <>
-      {!short && controls}
-      <div className="scroll account-results" ref={view} aria-busy={busy}>
-        {short && controls}
-        {recording && (
+      {top}
+      {controls}
+      <div
+        className={short ? 'account-results' : 'scroll account-results'}
+        ref={short ? undefined : view}
+        aria-busy={busy}
+      >
+        {recording?.kind === 'info' && route && (
+          <DirectoryInfo
+            item={recording}
+            feed={route.feed}
+            label={headingText}
+            en={en}
+            back={previous}
+            showPlays={showPlays}
+          />
+        )}
+        {recording?.kind === 'song' && (
           <RecordingPanel
             item={recording}
             en={en}
@@ -790,50 +918,12 @@ export function AccountPage({
         )}
         {!recording && (
           <>
-            {section === 3 && !plan && (
-              <SessionPanel en={en} account={a}>
-                {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
-                {(a.canRenew || a.sessionControls) &&
-                  button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
-                {button(
-                  cn('退出本机账号', 'Sign out locally'),
-                  () =>
-                    void confirm(
-                      { ...base, op: 'disconnect' },
-                      cn('退出本机账号', 'Sign out locally'),
-                      nickname +
-                        cn(
-                          '。清除本机保存的登录信息，保留已导入的本地收藏。',
-                          '. Remove the saved sign-in from this device and keep imported favorites.'
-                        )
-                    )
-                )}
-                {a.sessionControls && (
-                  <button
-                    className="pill session-exit"
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void confirm(
-                        { ...base, op: 'logout' },
-                        cn('结束平台会话', 'End platform session'),
-                        cn(
-                          '向网易云请求退出当前会话并清除轻音中的登录信息。',
-                          'Ask NetEase to end this session and clear your local sign-in.'
-                        )
-                      )
-                    }
-                  >
-                    {cn('结束平台会话', 'End platform session')}
-                  </button>
-                )}
-              </SessionPanel>
-            )}
             {detail && !plan && !adding && (
               <CollectionHeader
                 item={detail}
                 feed={parent?.route.feed ?? 'playlists'}
                 en={en}
+                showPlays={showPlays}
                 count={data?.items.length}
                 more={data?.more || data?.stopped || !!data?.missing}
                 songs={songs}
@@ -854,18 +944,28 @@ export function AccountPage({
                   {!hero && !plan && <ListCaption feed={route!.feed} section={section} />}
                   {hero ? (
                     <strong>
-                      {shelves ? cn('推荐歌单', 'Playlists for you') : cn('推荐歌曲', 'Tracks for you')}
+                      {shelves
+                        ? cn('推荐歌单', 'Playlists for you')
+                        : layout === 'videos'
+                          ? cn('视频', 'Videos')
+                          : route.feed === 'suggestedRadios'
+                            ? cn('电台', 'Stations')
+                            : cn('推荐歌曲', 'Tracks for you')}
                     </strong>
                   ) : (
                     <b>{headingText}</b>
                   )}
-                  {!plan && data && section !== 3 && !detail && (
+                  {!plan && data && !detail && (
                     <small className="account-total">
                       {cn('已加载 ', 'Loaded ')}
                       {data.items.length}
-                      {songs.length === data.items.length && songs.length > 0
-                        ? cn(' 首', ' tracks')
-                        : cn(' 项', ' items')}
+                      {videoGrid
+                        ? cn(' 个视频', ' videos')
+                        : songs.length === data.items.length && songs.length > 0
+                          ? cn(' 首', ' tracks')
+                          : layout === 'people'
+                            ? cn(' 人', ' people')
+                            : cn(' 项', ' items')}
                     </small>
                   )}
                   <div className="account-actions">
@@ -992,12 +1092,61 @@ export function AccountPage({
             )}
             <div
               key={route.feed + route.list}
-              className={'account-items' + (directory ? ' tiles' : songs.length ? ' song-results' : '')}
+              className={
+                'account-items' +
+                (videoGrid ? ' video-grid' : directory ? ' tiles' : songs.length ? ' song-results' : '')
+              }
+              data-mixed={(directory && !!songs.length) || undefined}
               data-feed={route.feed}
               data-layout={layout}
-              data-tiles={(!directory && ['people', 'library', 'videos'].includes(layout)) || undefined}
+              onKeyDown={(e) => {
+                if (!directory && !videoGrid) return
+                if (
+                  e.defaultPrevented ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.altKey ||
+                  e.shiftKey ||
+                  e.nativeEvent.isComposing
+                )
+                  return
+                const target = e.target
+                if (
+                  !(target instanceof HTMLButtonElement) ||
+                  !target.matches('.tile > button:first-child, .video-poster')
+                )
+                  return
+                if (!['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key))
+                  return
+                const buttons = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    ':scope > .tile > button:first-child:enabled, :scope > .video-card > .video-poster:enabled'
+                  )
+                )
+                const position = buttons.indexOf(target)
+                if (position < 0) return
+                e.preventDefault()
+                e.stopPropagation()
+                const columns = getComputedStyle(e.currentTarget).gridTemplateColumns.split(' ').length
+                const next =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? buttons.length - 1
+                      : position +
+                        (e.key === 'ArrowDown'
+                          ? columns
+                          : e.key === 'ArrowUp'
+                            ? -columns
+                            : e.key === 'ArrowRight'
+                              ? 1
+                              : -1)
+                const button = buttons[Math.max(0, Math.min(buttons.length - 1, next))]
+                button.focus({ preventScroll: true })
+                button.scrollIntoView({ block: 'nearest' })
+              }}
             >
-              {!!songs.length && (
+              {!!songs.length && !videoGrid && (
                 <TrackHeading
                   en={en}
                   extra
@@ -1005,10 +1154,12 @@ export function AccountPage({
                   metric={listeningTime ? cn('收听时间', 'Played') : cn('次数', 'Plays')}
                 />
               )}
-              {data.items.map((item, index) => {
+              {rows.map((item, index) => {
                 const song = item.kind === 'song',
                   list = item.kind === 'playlist'
-                const track = song && item.track !== false
+                const video = videoGrid && song && item.video
+                const tile = (directory || videoGrid) && !song
+                const track = song && !item.video && item.track !== false
                 const countFeed =
                   route.feed === 'counts' ? accountCountFeed(item.title, a.feeds) : undefined
                 const selected = picked.has(item.key)
@@ -1016,7 +1167,7 @@ export function AccountPage({
                   ? cn('视频详情', 'Video details')
                   : cn('歌曲详情', 'Track details')
                 const detailName = cn('查看详情', 'Open details')
-                const previousItem = data.items[index - 1]
+                const previousItem = rows[index - 1]
                 const day = (time?: number) =>
                   time ? new Date(time).toLocaleDateString(en ? 'en' : 'zh-CN') : undefined
                 const group =
@@ -1026,7 +1177,22 @@ export function AccountPage({
                       ? day(item.playedAt)
                       : undefined
                 const open = () => {
-                  if (busy || adding) return
+                  if (busy) return
+                  if (adding) {
+                    if (list && item.editable && !recheck)
+                      void confirm(
+                        { ...base, op: 'member', list: item.key, key: adding.key, value: true },
+                        cn('添加到云端歌单', 'Add to online playlist'),
+                        [a.name, adding.title, item.title].join(' · ')
+                      )
+                    return
+                  }
+                  if (tile && !item.entity)
+                    covers.capture(
+                      view.current?.querySelector<HTMLElement>(
+                        '[data-entity-key="' + CSS.escape(item.key) + '"]'
+                      )
+                    )
                   if (item.entity) link(item, 'entity')
                   else if (countFeed) {
                     save(item.key)
@@ -1037,7 +1203,7 @@ export function AccountPage({
                     setDetail(item)
                     editList(item.editable ? item : undefined)
                     load('playlist', 1, item.key)
-                  }
+                  } else if (tile) see(item)
                 }
                 const more = cn('更多操作', 'More actions')
                 const read = list ? cn('查看歌曲', 'Tracks') : song ? play : detailName
@@ -1062,20 +1228,21 @@ export function AccountPage({
                     a.name + ' · ' + item.title
                   )
                 const canSubscribe = item.subscription !== undefined && !recheck
-                const actionable = !adding && (list || song || canSubscribe || !!item.entity || !!countFeed)
+                const actionable =
+                  !adding && (tile || list || song || canSubscribe || !!item.entity || !!countFeed)
                 const events = menu.bind(item.key)
                 const moreButton = actionable && (
                   <button
                     type="button"
                     className={
-                      song ? 'search-row-more resource-more' : directory ? 'btn resource-more' : 'btn'
+                      tile || video ? 'btn resource-more' : song ? 'search-row-more resource-more' : 'btn'
                     }
                     aria-label={more}
                     data-tip={more}
                     disabled={busy}
                     {...menu.trigger(item.key)}
                   >
-                    <Icon name={directory ? 'entityActions' : 'more'} size={17} />
+                    <Icon name={tile || video ? 'entityActions' : 'more'} size={17} />
                   </button>
                 )
                 const actions =
@@ -1153,7 +1320,7 @@ export function AccountPage({
                             )}
                           </>
                         ) : (
-                          (list || item.entity || countFeed) && (
+                          (tile || list || item.entity || countFeed) && (
                             <Choice icon="open" click={open}>
                               {read}
                             </Choice>
@@ -1208,24 +1375,43 @@ export function AccountPage({
                       </>
                     )
                   )
-                if (directory)
+                if (tile)
                   return (
                     <div
                       key={item.key}
                       className="account-item tile"
                       data-kind={item.kind}
                       data-item={item.key}
-                      {...events}
+                      {...(actionable && !busy ? events : {})}
                     >
-                      <RecommendedPlaylist
+                      <AccountTile
+                        portrait={layout === 'people' || item.entity === 'artistId'}
                         item={item}
                         en={en}
                         source={sourceName(source)}
-                        busy={busy}
+                        choosing={!!adding}
+                        busy={busy || (!!adding && (recheck || !list || !item.editable))}
                         showPlays={showPlays}
                         open={open}
                       />
                       {moreButton}
+                      {canSubscribe && !adding && (
+                        <button
+                          type="button"
+                          className="btn"
+                          aria-label={subscription}
+                          data-tip={subscription}
+                          aria-pressed={item.subscription}
+                          disabled={busy}
+                          onClick={subscribe}
+                        >
+                          {item.subscription ? (
+                            <BookmarkMinus size={16} aria-hidden />
+                          ) : (
+                            <BookmarkPlus size={16} aria-hidden />
+                          )}
+                        </button>
+                      )}
                       {actions}
                     </div>
                   )
@@ -1234,13 +1420,15 @@ export function AccountPage({
                     key={item.key}
                     className={
                       song
-                        ? 'account-item resource-song track item track-line' + (selected ? ' selected' : '')
+                        ? 'account-item resource-song ' +
+                          (video ? 'video-card' : 'track item track-line') +
+                          (selected ? ' selected' : '')
                         : 'account-item account-entry'
                     }
                     data-plays={(song && metrics) || undefined}
                     data-extra={song || undefined}
                     data-kind={item.kind}
-                    data-group={group}
+                    data-group={video ? undefined : group}
                     data-item={item.key}
                     data-picked={selected || undefined}
                     onMouseDown={(e) => {
@@ -1259,7 +1447,11 @@ export function AccountPage({
                         : undefined
                     }
                     onClick={(e) => {
-                      if (actionable && isRowContent(e) && !selectedTextIn(e)) {
+                      const modifiedPoster =
+                        video &&
+                        (e.ctrlKey || e.metaKey || e.shiftKey) &&
+                        (e.target as Element).closest('.video-poster')
+                      if (actionable && (modifiedPoster || isRowContent(e)) && !selectedTextIn(e)) {
                         if (song) chooseSong(index, e.shiftKey, e.ctrlKey || e.metaKey)
                         else select(item.key)
                         e.currentTarget.focus({ preventScroll: true })
@@ -1281,9 +1473,9 @@ export function AccountPage({
                       }
                       const to =
                         song && !e.ctrlKey && !e.metaKey && !e.altKey
-                          ? rowDestination(e.key, index, data.items.length)
+                          ? rowDestination(e.key, index, directory ? songs.length : rows.length)
                           : undefined
-                      if (to !== undefined && data.items[to]?.kind === 'song') {
+                      if (to !== undefined && rows[to]?.kind === 'song') {
                         e.preventDefault()
                         e.stopPropagation()
                         chooseSong(to, e.shiftKey, false)
@@ -1305,7 +1497,36 @@ export function AccountPage({
                       }
                     }}
                   >
-                    {song ? (
+                    {video ? (
+                      <>
+                        <VideoPoster
+                          title={item.title}
+                          en={en}
+                          disabled={busy}
+                          cover={item.cover}
+                          seconds={item.duration}
+                          plays={showPlays ? item.plays : undefined}
+                          open={open}
+                        />
+                        <div className="song grow">
+                          <strong data-tip={item.title}>{item.title}</strong>
+                          <span data-tip={item.subtitle}>{item.subtitle || sourceName(source)}</span>
+                        </div>
+                        <div className="video-actions">
+                          {moreButton}
+                          <button
+                            className="btn"
+                            type="button"
+                            disabled={busy}
+                            aria-label={inspectName}
+                            data-tip={inspectName}
+                            onClick={() => see(item)}
+                          >
+                            <Icon name="videoInfo" />
+                          </button>
+                        </div>
+                      </>
+                    ) : song ? (
                       <PersonalTrack
                         item={item}
                         index={index}
@@ -1355,19 +1576,6 @@ export function AccountPage({
 
                           {item.subtitle && <small data-tip={item.subtitle}>{item.subtitle}</small>}
                         </div>
-                        {item.kind === 'playlist' &&
-                          item.editable &&
-                          adding &&
-                          button(
-                            cn('添加到此歌单', 'Add here'),
-                            () =>
-                              void confirm(
-                                { ...base, op: 'member', list: item.key, key: adding.key, value: true },
-                                cn('添加到云端歌单', 'Add to online playlist'),
-                                [a.name, adding.title, item.title].join(' · ')
-                              ),
-                            true
-                          )}
                         {list && !adding && button(read, open)}
                         {(item.entity || countFeed) && !adding && (
                           <DetailArrow label={detailName} click={open} busy={busy} />
@@ -1415,6 +1623,17 @@ export function AccountPage({
           </>
         )}
       </div>
+    </>
+  )
+  return (
+    <>
+      {short ? (
+        <div className="scroll account-viewport" ref={view}>
+          {page}
+        </div>
+      ) : (
+        page
+      )}
       <Layer portal>
         {discussion && (
           <Comments

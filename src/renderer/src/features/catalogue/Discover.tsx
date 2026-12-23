@@ -17,7 +17,7 @@ import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
 import { localizedCount } from '../../../../shared/playCount'
-import { PlayCount } from '../tracks/PlayCount'
+import { VideoPoster } from './VideoPoster'
 import { QqPanel } from './QqPanel'
 import { QiPanel } from './QiPanel'
 import { Gallery } from './Gallery'
@@ -33,7 +33,7 @@ import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, ExternalLink, LoaderCircle } from 'lucide-react'
+import { ArrowUpRight, LoaderCircle } from 'lucide-react'
 import type { PlaylistInfo } from '../../../../shared/playlist'
 import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
 import { sourceIcon } from '../tracks/TrackBadges'
@@ -42,7 +42,7 @@ import { currentEntity, profileTabs, detailTitle } from '../../../../shared/prof
 import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
 import { canRequestDownload } from '../../../../shared/download'
 import { supports, sourceName, sourcesFor, pageable } from '../../../../shared/catalogue'
-import { active as activeTrack, duration, entityKey } from '../../../../shared/model'
+import { active as activeTrack, entityKey } from '../../../../shared/model'
 import { KugouPanel } from './KugouPanel'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { canComment, type CommentTarget, type CommentAuthor } from '../../../../shared/comments'
@@ -2150,41 +2150,22 @@ function Station({
                 </TrackCells>
               ) : (
                 <>
-                <button
-                  className="video-poster"
-                  data-tip={playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')}
-                  aria-label={
-                    (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
-                    ' · ' +
-                    t.title
-                  }
-                  onClick={(e) => {
-                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.detail < 2) play(i)
-                  }}
+                <VideoPoster
+                  title={t.title}
+                  cover={t.cover}
+                  en={en}
+                  external={!playable(t.id)}
+                  open={() => play(i)}
+                  plays={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays}
+                  seconds={t.duration}
                 >
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    alt=""
-                    src={tileCover(t.cover) || fallback}
-                    onError={(e) => {
-                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
-                    }}
-                  />
                   {result?.ended && (
                     <span className="lookup-video-source">
                       {sourceName(t.source)}
                       {t.catalogueMatch && cn(' · 目录匹配', ' · Catalogue match')}
                     </span>
                   )}
-                  <span className="video-launch">
-                    {playable(t.id) ? <Icon name="playSolid" size={21} /> : <ExternalLink />}
-                  </span>
-                  <span className="cover-stats">
-                    <PlayCount value={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays} en={en} video />
-                    <small>{duration(t.duration)}</small>
-                  </span>
-                </button>
+                </VideoPoster>
               <div className="song grow">
                 <strong data-tip={t.title}>{favoriteMark(t)}{t.title}</strong>
                 <span>

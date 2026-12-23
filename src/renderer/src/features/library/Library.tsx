@@ -1307,7 +1307,7 @@ export function Library({
       {account && personal.route && (
         <section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content account-content">
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
-            covered={!!creditPage} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
+            covered={!!creditPage} covers={covers} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
             discover={target => showCredit({...target,id:++creditSequence.current,accountVisit:personal.route?.visitId})}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
         </section>
