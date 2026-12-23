@@ -1078,17 +1078,21 @@ main[data-immersive] .art-switch:hover {
     -webkit-line-clamp: 1;
   }
 }
-/* The stage owns the full canvas. Keep the transport centered independently
-   of the options button and reserve room on both sides at narrow widths. */
+/* Keep the same seek travel with or without the two optional 32px buttons.
+   Only shift off center when the options button needs the space. */
 .playback-bar[data-mode='compact'] {
-  inset: auto 72px 16px;
+  --compact-width: 400px;
+  inset: auto 72px 16px clamp(12px, 100% - var(--compact-width) - 72px, 72px);
   margin-inline: auto;
-  max-width: 536px;
+  max-width: var(--compact-width);
   border-radius: 20px;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 40px;
   gap: 14px;
   padding: 7px 16px 7px 10px;
+}
+.playback-bar[data-mode='compact']:where(:has(.center > :nth-child(5))) {
+  --compact-width: 472px;
 }
 main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   transition: opacity 180ms ease, translate 220ms cubic-bezier(.2,.7,.2,1);
@@ -1124,11 +1128,14 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
 .playback-bar[data-mode='compact'] .progress .tip {
   bottom: calc(100% + 16px);
 }
+.playback-bar[data-mode='compact'] .progress input[type='range'] {
+  height: 24px;
+}
 @media (max-width: 540px) {
   .playback-bar[data-mode='compact'] {
-    inset-inline: 12px 68px;
+    --compact-width: 274px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 38px 23px;
+    grid-template-rows: 38px 24px;
     gap: 2px;
     padding: 7px 12px;
   }
