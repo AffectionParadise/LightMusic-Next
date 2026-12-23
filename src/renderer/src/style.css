@@ -436,6 +436,8 @@ aside {
 .library > aside .caption.row {
   /* Keep the heading row height while giving the icon a full hit target. */
   padding-block: 10px 3px;
+  gap: 0;
+  white-space: nowrap;
 }
 .caption .btn {
   width: 34px;

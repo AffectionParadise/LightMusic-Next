@@ -108,6 +108,35 @@ try {
     )
   }
 
+  async function checkSidebar() {
+    const metrics = await w.locator('.library > aside').evaluate((aside) => {
+      function label(el) {
+        const range = document.createRange()
+        const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())
+        range.selectNodeContents(node)
+        return range.getBoundingClientRect().left
+      }
+      const centers = [...aside.querySelectorAll('.caption .btn')].map((button) => {
+        const rect = button.getBoundingClientRect()
+        return rect.left + rect.width / 2
+      })
+      if (aside.classList.contains('icons-only')) return { centers }
+      const captions = [...aside.querySelectorAll('.caption')]
+      const names = [...aside.querySelectorAll('.account-nav > span:last-child')]
+      return {
+        centers,
+        captions: captions.map(label),
+        names: [label(aside.querySelector('.nav:not(.account-nav)')), ...names.map(label)],
+        clipped: captions.some((el) => el.scrollWidth > el.clientWidth + 1)
+      }
+    })
+    for (const values of [metrics.centers, metrics.captions, metrics.names]) {
+      if (values)
+        assert.ok(values.length >= 2 && Math.max(...values) - Math.min(...values) < 1, JSON.stringify(metrics))
+    }
+    assert.ok(!metrics.clipped)
+  }
+
   await main.evaluate((win) => win.setSize(1120, 740))
   await settings({ language: 'zh', appearanceMode: 'dark', followOS: false })
   await trigger.focus()
@@ -157,6 +186,7 @@ try {
   await row('NC').locator('.account-avatar img[data-ready]').waitFor()
   await escape()
   assert.equal(await w.locator('.account-caption').innerText(), '已登录音源')
+  await checkSidebar()
   await trigger.click()
   await checkDialog()
   await row('NC').locator('.account-avatar img[data-ready]').waitFor()
@@ -201,10 +231,15 @@ try {
   await action('KG', '登录').waitFor()
   await escape()
   assert.equal(await nav('KG').count(), 0)
+  await settings({ language: 'en', appearanceMode: 'light' })
+  await main.evaluate((win) => win.setSize(790, 540))
+  await w.locator('aside:not(.icons-only) .account-caption', { hasText: 'SIGNED IN' }).waitFor()
+  await checkSidebar()
   await nav('NC').click()
   await settings({ language: 'en', appearanceMode: 'light', showTabText: false })
   await main.evaluate((win) => win.setSize(690, 490))
   await w.locator('main.light aside.icons-only .account-login-trigger').click()
+  await checkSidebar()
   await checkDialog()
   await action('KG', 'Sign in').waitFor()
   await shot('narrow')
