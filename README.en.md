@@ -165,8 +165,8 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 
 | Page | Look here for |
 | --- | --- |
-| Appearance | Fonts, window size, list density, cover motion, spectrum and sidebar shortcuts. Open Controls to show seek buttons or sheet music in More actions |
-| Lyrics | Word timing, furigana, Tune, offsets and desktop lyrics |
+| Appearance | Fonts, sidebar shortcuts, cover browser, now playing card and [toolbar order and visibility](docs/guides/settings.md#自定义播放底栏) |
+| Lyrics | [Lyric matching, filters and millisecond calibration](docs/guides/settings.md#选择并校准歌词), word timing, furigana, desktop lyrics and transparent video export |
 | Themes | Theme library, window materials, player bar backgrounds (Frosted, Liquid glass, Aurora or Solid), blur and shade per scene |
 | Mini player | [Preview the player and lyrics](docs/screenshots/mini-settings.png), pin the window, set docking and hide delay, adjust wheel volume and queue height |
 | [Desktop](docs/guides/desktop.md) | Interface scale, close action, tray, title bar, live wallpaper and display selection |

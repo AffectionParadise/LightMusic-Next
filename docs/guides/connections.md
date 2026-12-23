@@ -57,7 +57,9 @@ Stage API 示例使用本地 LRC 文本，时间单位为毫秒。
 
 - **Navidrome** 使用自己的服务器、用户名和密码连接。通过 [Subsonic API](https://www.subsonic.org/pages/api.jsp) 搜索歌曲，每次最多展示 24 条。点击「导入」会将获准下载的音频保存到资料目录中的 `home-library` 并加入本地音乐。断开或忘记账号会保留已导入的音频。
 - **家庭媒体库** 通过「管理」进入，选择 Jellyfin、Emby、Plex、Subsonic / Navidrome、OpenSubsonic 或 WebDAV。填写可信的 HTTPS 地址和本人凭证，连接后可搜索、浏览并将获权音频保存到本地。WebDAV 按当前文件夹搜索。设备遥控限 Jellyfin 和 Emby。勾选记住后可手动重连，选择「清除保存的凭证」可删除记录。参见[协议、权限与兼容清单](../architecture/account-media.md)和[实测范围](../reports/account-media-verification.md)。
-- **Folia 同步服务器** 使用兼容的 `/health` 和 `/settings` 接口。点击上传或应用并确认后，同步双方支持的动效、缩放、不透明度和翻译开关。上传会先读取服务器设置并保留其他视觉字段。不会上传本地曲库、歌词或账号。主题包和整库同步不在此接口的范围内。
+- **Folia 同步服务器** 使用兼容的 `/health` 和 `/settings` 接口。点击上传或应用并确认后，同步双方支持的动效、缩放、不透明度和翻译开关。上传会先读取服务器设置并保留其他视觉字段。不会上传本地曲库、歌词或账号。单曲配色另用下方的「Folia 主题同步库」管理。
+- **Folia 主题同步库** 可离线导入 Folia 同步库 ZIP 或 JSON，导出 ZIP。包含兼容的舞台参数和配色，可能含本地曲名、歌手、时长和网易云单曲编号。音频、歌词、背景图、字体和登录资料均不包含。按本地歌曲信息或网易云编号匹配，重名且无法区分的曲目跳过。导入采用当前明暗模式的配色，可跳过既有绑定，最多关联 256 首。启用「切歌自动配色」后生效。
+- 连接兼容服务器后，可获取或上传当前单曲的配色。确认歌曲标识后调用 `/themes/get`，上传前还需确认写入 `/themes/put`。断开连接不会删除本机导入的自定义主题。
 - **Discord Rich Presence** 需运行桌面客户端，并提供自己的 Discord 应用 ID。通过[本机 RPC](https://docs.discord.com/developers/topics/rpc)发送当前曲名，可选附带歌手、专辑和已播时间。暂停时清除状态。不需要 Discord 用户令牌。只有在希望向其他人分享听歌动态时才启用。
 
 连接设置立即保存，独立于曲库备份。端口、显示偏好、Discord 应用 ID 和本机访问令牌在资料目录的 `connections.json` 中，请勿共享此文件。关闭监听会保留端口与令牌，泄露后应重置。Navidrome 和同步服务接受 HTTPS 地址或本机 HTTP 地址，默认退出即断开。选择记住连接会使用系统密钥库加密登录资料，保存在 `integration-navidrome.bin` 或 `integration-sync.bin`。重启后需手动重连。在相应服务下选择「忘记已保存的连接」可删除保存的登录资料。

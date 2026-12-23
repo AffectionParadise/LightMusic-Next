@@ -6,6 +6,8 @@
 
 **建议先做 A1、A3、A4 和 B3。** 这四项分别解决点歌后队列范围不合预期、同名歌词选错版本、歌词微调不够精细、制作信息干扰阅读。旧配置保留筛选后只播结果、歌词自动择优和当前偏移值，过滤规则初始留空。四项都可以用本地样本复查。
 
+后续开发与实测见[逐项实现与验证](folia-settings-checks.md)。以下保留调研时的实现状态，供核对范围。
+
 ## 核对范围
 
 - 上游采用 [Folia 主分支固定提交](https://github.com/chthollyphile/folia-major/tree/20381e2ad5faa65f5effd6419c918ab10c8d1761) `20381e2`。轻音[随包的歌词舞台](../../third-party/folia/README.md)基于 v0.8.4。上游此后增加了[筛选点歌策略](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/components/modal/settings/pages/PlaybackPage.tsx#L238-L244)和 [Windows 系统媒体控制](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/components/modal/settings/pages/desktop/SystemMediaControlsGroup.tsx#L18-L94)等选项。
