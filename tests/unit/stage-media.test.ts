@@ -73,7 +73,9 @@ describe('Offline transparent lyric movie', () => {
     const start = { type: 'start', format, session: 12 }
     expect(await run({ type: 'probe' })).toBe('ok')
     expect(validFormat({ ...format, fps: 25 })).toBe(false)
-    expect(validFormat({ ...format, frames: 721 })).toBe(false)
+    expect(validFormat({ ...format, frames: 721 })).toBe(true)
+    expect(validFormat({ ...format, frames: 24 * 21600 + 1 })).toBe(false)
+    expect(validFormat({ ...format, width:1080,height:1920,frames:60*3600,fps:60 })).toBe(true)
     expect(validFormat({ ...format, width: 1920, height: 1080, frames: 900, fps: 30 })).toBe(true)
     expect(await run({ ...start, session: 11 })).toBe('error')
     expect(await run({ ...start, path: output })).toBe('error')

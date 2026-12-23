@@ -1,0 +1,243 @@
+// Real local decode, render and mux. Never use the default music profile or speakers.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  openSync,
+  readSync,
+  closeSync,
+  readdirSync,
+  statSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { guideWave } from '../helpers/guide-wave.mjs'
+
+const dir = mkdtempSync(join(tmpdir(), 'lm-export-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const gst = resolve('resources/gstreamer')
+const run = (args) =>
+  execFileSync(join(gst, 'bin/gst-launch-1.0.exe'), ['-q', ...args], {
+    cwd: dir,
+    windowsHide: true,
+    env: {
+      ...process.env,
+      PATH: join(gst, 'bin') + ';' + process.env.PATH,
+      GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
+      GST_PLUGIN_PATH: '',
+      GST_REGISTRY_FORK: 'no',
+      GST_REGISTRY: join(dir, 'gst.bin')
+    }
+  })
+let app
+try {
+  const id = 'c'.repeat(64),
+    duration = process.argv.includes('--long') ? 240 : 32
+  const stamp = (t) =>
+    '[' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + (t % 60).toFixed(2).padStart(5, '0') + ']'
+  const filename = '晨光 #1.wav',
+    path = join(dir, filename)
+  writeFileSync(path, guideWave(duration))
+  writeFileSync(
+    join(dir, '晨光 #1.lrc'),
+    '[00:00.00]风从林间吹过\n[00:05.00]每一段旅程都有新的故事\n[00:15.00]沿着山路向前\n[00:25.00]远处传来清脆的歌声\n' +
+      Array.from(
+        { length: Math.floor((duration - 26) / 5) },
+        (_, i) => stamp(30 + 5 * i) + (i % 2 ? '清晨的第一束阳光穿过树梢' : '听风吹过远处的田野') + '\n'
+      ).join('') +
+      stamp(duration - 1.5) +
+      '下次再见\n'
+  )
+  writeFileSync(
+    join(dir, 'library.json'),
+    JSON.stringify({
+      version: 1,
+      data: {
+        [id]: {
+          id,
+          path,
+          filename,
+          title: '晨光 · 录音室版',
+          artist: '合成样本',
+          format: 'WAV',
+          duration,
+          qualityChecked: true
+        }
+      },
+      lists: [{ id: 'local', title: '本地音乐', kind: 'local', ids: [id] }],
+      queue: [{ id, key: 'demo' }],
+      current: 'demo',
+      prefs: {
+        language: 'zh',
+        autoResume: false,
+        autoCheckUpdates: false,
+        onlineLyrics: false,
+        hotSearch: false,
+        output: 'browser',
+        wordByWord: false
+      }
+    })
+  )
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--disable-audio-output'], env })
+  const page = await app.firstWindow()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const destination = async (file, input = path) =>
+    app.evaluate(
+      ({ dialog }, { path, output }) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: output })
+      },
+      { path: input, output: join(dir, file) }
+    )
+  const win = await app.browserWindow(page)
+  const resize = (width, height) =>
+    win.evaluate((w, [width, height]) => w.setContentSize(width, height), [width, height])
+  const panel = page.locator('.lyric-movie')
+  const click = (label) => panel.getByRole('button', { name: label, exact: true }).click()
+  const status = panel.locator('.movie-actions [role=status]')
+  const shot = async (name) => {
+    const base = process.env.LIGHTMUSIC_SHOTS
+    if (!base) return
+    await panel.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+    await page
+      .locator('.settings .dialog')
+      .screenshot({ path: join(base, name + '.png'), animations: 'disabled' })
+  }
+  await page.waitForFunction(async () => (await window.light.initial()).lines.length >= 5)
+  await resize(1150, 900)
+  await page.getByRole('button', { name: '设置', exact: true }).first().click()
+  await page.locator('.pref-grid nav [data-page=lyrics]').click()
+  await panel.locator('canvas').waitFor()
+  await click('预览歌词动效')
+  await click('停止预览')
+  await click('当前歌曲')
+  await shot('movie-whole')
+  await destination('whole.mov')
+  const wall = Date.now()
+  await click('导出透明视频')
+  await status.filter({ hasText: /已保存|失败|短于|解码|已取消/ }).waitFor()
+  assert.equal(await status.textContent(), '已保存')
+  const size = statSync(join(dir, 'whole.mov')).size
+  console.log('Export duration in ms', Date.now() - wall, 'bytes', size)
+  if (duration === 240) assert.ok(size > 512 * 1024 * 1024)
+  run([
+    'filesrc',
+    'location=whole.mov',
+    '!',
+    'qtdemux',
+    'name=demux',
+    'demux.audio_0',
+    '!',
+    'queue',
+    '!',
+    'audio/x-raw,format=S16LE,channels=2,rate=48000',
+    '!',
+    'filesink',
+    'location=audio.raw',
+    'demux.video_0',
+    '!',
+    'queue',
+    '!',
+    'avdec_qtrle',
+    '!',
+    'videoconvert',
+    '!',
+    'videoscale',
+    '!',
+    'video/x-raw,width=160,height=90,format=RGBA',
+    '!',
+    'filesink',
+    'location=scaled.rgba'
+  ])
+  const audio = readFileSync(join(dir, 'audio.raw'))
+  const scaled = join(dir, 'scaled.rgba')
+  assert.equal(audio.length, duration * 48000 * 4)
+  assert.ok(audio.subarray(-48000).some((b) => b > 0))
+  const frame = 160 * 90 * 4
+  assert.equal(statSync(scaled).size, duration * 24 * frame)
+  const last = Buffer.alloc(frame)
+  const fd = openSync(scaled, 'r')
+  try {
+    assert.equal(readSync(fd, last, 0, frame, (duration * 24 - 12) * frame), frame)
+  } finally {
+    closeSync(fd)
+  }
+  assert.equal(last[3], 0)
+  assert.ok(last.some((v, i) => i % 4 === 3 && v > 0 && v < 255))
+  assert.equal((await page.evaluate(() => window.light.initial())).playing, false)
+  console.log(
+    'PASS whole',
+    duration,
+    's /',
+    duration * 24,
+    'video frames, final caption,',
+    audio.length / 4,
+    'stereo samples and paused player'
+  )
+  await click('竖屏 9∶16')
+  await click('居中')
+  await click('60 FPS')
+  await click('自选片段')
+  await click('选择文件')
+  writeFileSync(join(dir, 'alternate.wav'), guideWave(11))
+  run([
+    'filesrc',
+    'location=alternate.wav',
+    '!',
+    'wavparse',
+    '!',
+    'audioconvert',
+    '!',
+    'flacenc',
+    '!',
+    'filesink',
+    'location=alternate.flac'
+  ])
+  await destination('custom.mov', join(dir, 'alternate.flac'))
+  await click('导出透明视频')
+  await status.filter({ hasText: /已保存|失败|短于|解码|已取消/ }).waitFor()
+  assert.equal(await status.textContent(), '已保存')
+  const custom = readFileSync(join(dir, 'custom.mov'))
+  assert.ok(custom.includes('sowt'))
+  assert.equal(custom.readUInt32BE(custom.indexOf('stts') + 12), 10 * 60)
+  await click('整首歌曲')
+  await click('1080p')
+  await destination('protected.mov')
+  writeFileSync(join(dir, 'protected.mov'), 'existing')
+  await click('导出透明视频')
+  await panel.locator('[role=progressbar]:not([aria-valuenow="0"])').waitFor()
+  await click('取消导出')
+  await status.filter({ hasText: '已取消' }).waitFor()
+  assert.equal(readFileSync(join(dir, 'protected.mov'), 'utf8'), 'existing')
+  assert.equal(
+    readdirSync(dir).some((name) => name.endsWith('.part')),
+    false
+  )
+  console.log('PASS FLAC file picker, 60 FPS portrait, custom range, cancel and retain existing file')
+  await page.evaluate(() =>
+    window.light.send({ type: 'settings', patch: { language: 'en', reduce: true } })
+  )
+  await resize(690, 520)
+  await panel.getByText('Full song', { exact: true }).waitFor()
+  await shot('movie-narrow')
+  await page.waitForFunction(() => {
+    const bar = document.querySelector('.pref-anchors')
+    const selected = bar?.querySelector('[aria-current="location"]')
+    if (selected?.textContent !== 'Transparent lyric video') return false
+    const bounds = bar.getBoundingClientRect()
+    const tab = selected.getBoundingClientRect()
+    return bounds.left <= tab.left + 1 && tab.right <= bounds.right + 1
+  })
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.deepEqual(errors, [])
+  console.log('PASS narrow English and reduced motion')
+} finally {
+  await app?.close()
+  rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+}

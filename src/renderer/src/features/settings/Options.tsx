@@ -922,7 +922,7 @@ export function Options({
                   },
                   {
                     title: cn('透明歌词视频', 'Transparent lyric video'),
-                    keywords: '导出透明背景 字幕 视频 MOV Alpha QuickTime Animation RGBA export',
+                    keywords: '导出透明背景 整首歌曲 合并音频 片段 字幕 竖屏 视频 MOV Alpha QuickTime Animation RGBA export audio full song portrait clip',
                     body: <MovieSettings key={s.session} s={s} en={en} time={time} />
                   },
                   {

@@ -297,9 +297,19 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     }
   }, [tab, searching])
   useLayoutEffect(() => {
-    if (!searching)
-      anchors.current?.children[current]?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-    else if (!hovered) list.current?.children[selection]?.scrollIntoView({ block: 'nearest' })
+    if (searching) {
+      if (!hovered) list.current?.children[selection]?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    const bar = anchors.current
+    const active = bar?.children[current]
+    if (!bar || !active) return
+    const reveal = () => active.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    reveal()
+    const resize = new ResizeObserver(reveal)
+    resize.observe(bar)
+    resize.observe(active)
+    return () => resize.disconnect()
   }, [current, selection, searching, tab, hovered, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {

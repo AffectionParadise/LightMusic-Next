@@ -1,188 +1,227 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { currentLine, lineEnd, lyricWords, wordProgress } from '../../../../core/lyrics'
+import { lineEnd } from '../../../../core/lyrics'
 import { active, type State } from '../../../../shared/model'
-import { lyricFamily } from '../../../../shared/fonts'
-import { lyricBand } from '../../../../shared/lyricMovie'
-import { SegmentSetting } from '../../ui/Controls'
+import {
+  movieRates,
+  movieSeconds,
+  movieTimeline,
+  type MovieAudio,
+  type MovieStatus
+} from '../../../../shared/lyricMovie'
+import { PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
+import { exportFrames, framePainter, type CaptionPosition } from './movieFrames'
 import './movie.css'
 
-function framePainter(ctx: CanvasRenderingContext2D, s: State, accent: string) {
-  const { lines, prefs: p } = s
-  const duration = s.duration || active(s)?.duration || 0
-  const { width, height } = ctx.canvas
-  const size = width * 0.044
-  const family = JSON.stringify(lyricFamily(p) || 'Segoe UI') + ', sans-serif'
-  const font = '700 ' + size + 'px ' + family
-  const y = height * 0.78
-  let previous = -2
-  let words: ReturnType<typeof lyricWords> = []
-  let widths: number[] = []
-  let textWidth = 0
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  return (position: number) => {
-    const time = position + p.offset
-    const index = currentLine(lines, time)
-    const line = lines[index]
-    ctx.clearRect(0, 0, width, height)
-    if (!line || !line.text || line.kind === 'instrumental') return
-    const end = lineEnd(lines, index, duration, p.offset)
-    if (time >= end) return
-    ctx.font = font
-    if (index !== previous) {
-      words = p.wordByWord ? (p.simulateLyrics ? lyricWords(line, end) : line.words) : []
-      widths = words.map((w) => ctx.measureText(w.text).width)
-      textWidth = Math.min(ctx.measureText(line.text).width, width * 0.9)
-      previous = index
-    }
-    ctx.save()
-    ctx.globalAlpha = Math.max(0, Math.min(1, (time - line.time) * 8, (end - time) * 8))
-    ctx.fillStyle = '#ffffff'
-    ctx.shadowColor = 'rgba(0,0,0,0.65)'
-    ctx.shadowBlur = size * 0.12
-    ctx.shadowOffsetY = size * 0.04
-    ctx.fillText(line.text, width / 2, y, width * 0.9)
-    if (p.translation && line.sub) {
-      ctx.font = '500 ' + size * 0.52 + 'px ' + family
-      ctx.fillText(line.sub, width / 2, y + size * 1.14, width * 0.85)
-    }
-    if (widths.length) {
-      const sum = widths.reduce((a, b) => a + b, 0)
-      const sung = widths.reduce((a, b, i) => a + b * wordProgress(words, i, time), 0)
-      ctx.beginPath()
-      ctx.rect((width - textWidth) / 2, y - size, (textWidth * sung) / Math.max(1, sum), size * 1.8)
-      ctx.clip()
-      ctx.font = font
-      ctx.shadowColor = 'transparent'
-      ctx.fillStyle = accent
-      ctx.fillText(line.text, width / 2, y, width * 0.9)
-    }
-    ctx.restore()
-  }
+const timecode = (seconds: number) => {
+  const ms = Math.max(0, Math.round(seconds * 1000))
+  const n = Math.floor(ms / 1000)
+  return (
+    [...(n >= 3600 ? [Math.floor(n / 3600)] : []), Math.floor(n / 60) % 60, n % 60]
+      .map((v) => String(v).padStart(2, '0'))
+      .join(':') +
+    (ms % 1000
+      ? '.' +
+        String(ms % 1000)
+          .padStart(3, '0')
+          .replace(/0+$/, '')
+      : '')
+  )
 }
-
 async function detectEncoder() {
-  try {
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently: true })
-    if (!ctx) return false
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'
-    ctx.fillRect(1, 0, 1, 1)
-    const rgba = ctx.getImageData(0, 0, 2, 1).data
-    if (rgba[3] !== 0 || rgba[7] < 126 || rgba[7] > 129) return false
-    return (await window.light.lyricMovie({ type: 'probe', token: crypto.randomUUID() })) === 'ok'
-  } catch {
-    return false
-  }
+  const ctx = document.createElement('canvas').getContext('2d', { alpha: true, willReadFrequently: true })
+  if (!ctx) return false
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'
+  ctx.fillRect(1, 0, 1, 1)
+  const rgba = ctx.getImageData(0, 0, 2, 1).data
+  if (rgba[3] !== 0 || rgba[7] < 126 || rgba[7] > 129) return false
+  return (await window.light.lyricMovie({ type: 'probe', token: crypto.randomUUID() })) === 'ok'
+}
+function accent(el: HTMLCanvasElement) {
+  return getComputedStyle(el).getPropertyValue('--accent').trim()
 }
 
+type Choice = 'whole' | 'remaining' | 'clip'
+type Task = { done: number; stage: 'start' | 'render' | 'finish' | 'cancel' }
 export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: number }) {
   const tr = (zh: string, english: string) => (en ? english : zh)
   const [supported, setSupported] = useState<boolean>()
-  useEffect(() => {
-    let mounted = true
-    void detectEncoder().then((ok) => {
-      if (mounted) setSupported(ok)
-    })
-    return () => {
-      mounted = false
-    }
-  }, [])
+  const [available, setAvailable] = useState<MovieStatus>()
+  const [mode, select] = useState<Choice>('whole')
+  const [audio, sound] = useState<MovieAudio>('none')
+  const [fps, rate] = useState(24)
+  const [size, resize] = useState(720)
+  const [portrait, rotate] = useState(false)
+  const [placement, place] = useState<CaptionPosition>('lower')
+  const [startValue, choose] = useState(0)
+  const [length, change] = useState(10)
+  const [task, update] = useState<Task>()
+  const [status, report] = useState<MovieStatus>()
+  const [preview, play] = useState(false)
   const ref = useRef<HTMLCanvasElement>(null)
+  const pending = useRef<string | undefined>(undefined)
+  const track = active(s)
+  const offset = s.prefs.offset
   const first = useMemo(
-    () => s.lines.find((line) => line.time >= 0 && line.text && line.kind !== 'instrumental'),
+    () => s.lines.find((l) => l.time >= 0 && l.text && l.kind !== 'instrumental'),
     [s.lines]
   )
-  const duration = s.duration || active(s)?.duration || 0
-  const max = Math.max(0, Math.floor((duration - 1) * 10) / 10)
-  const [cue, choose] = useState(() => Math.min(max, Math.max(0, Math.floor(time))))
-  const start = Math.min(cue, max)
-  const [seconds, change] = useState(10)
-  const [fps, rate] = useState(24)
-  const [width, resize] = useState(1280)
-  const height = (width * 9) / 16
-  const frames = Math.floor(Math.min(seconds, duration - start) * fps)
-  const [progress, update] = useState<number>()
-  const [status, report] = useState<'ok' | 'error' | 'cancel'>()
-  const pending = useRef<string | undefined>(undefined)
-  const busy = progress !== undefined
-  const hasLyrics = !!first && s.lines[0].time >= 0 && !active(s)?.video && duration > 0
-  const inRange = useMemo(
-    () =>
-      hasLyrics &&
-      s.lines.some(
-        (line, i) =>
-          line.text &&
-          line.kind !== 'instrumental' &&
-          line.time - s.prefs.offset < start + frames / fps &&
-          lineEnd(s.lines, i, duration, s.prefs.offset) - s.prefs.offset > start
-      ),
-    [hasLyrics, s.lines, s.prefs.offset, start, frames, fps, duration]
+  const { duration, estimated } = useMemo(
+    () => movieTimeline(s.duration || track?.duration || 0, s.lines, offset),
+    [s.duration, track?.duration, s.lines, offset]
   )
-  const accent = () => getComputedStyle(ref.current!).getPropertyValue('--accent').trim()
-  useEffect(() => {
-    if (!ref.current || !inRange) return
-    const ctx = ref.current.getContext('2d')
-    if (!ctx) return
-    const head = s.lines.find(
-      (line) => line.time >= start + s.prefs.offset && line.text && line.kind !== 'instrumental'
+  const timed =
+    !!first && s.lines[0].time >= 0 && !track?.video && duration > 0 && Number.isFinite(duration)
+  const max = Math.max(0, Math.floor((duration - 0.1) * 10) / 10)
+  const start = mode === 'whole' ? 0 : Math.min(max, startValue)
+  const span = mode === 'clip' ? Math.min(length, duration - start) : duration - start
+  const frames = Math.max(0, Math.ceil(span * fps - 1e-6))
+  const end = start + span
+  const width = portrait ? size : (size * 16) / 9,
+    height = portrait ? (size * 16) / 9 : size
+  const busy = !!task
+  const progress = task ? task.done / frames : 0
+  const anchor = useMemo(() => {
+    if (!timed || !frames) return
+    const index = s.lines.findIndex(
+      (line, i) =>
+        line.text &&
+        line.kind !== 'instrumental' &&
+        line.time - offset < end &&
+        lineEnd(s.lines, i, duration, offset) - offset > start
     )
-    const anchor = currentLine(s.lines, start + s.prefs.offset)
-    const current = s.lines[anchor]
-    const visible =
-      current &&
-      current.kind !== 'instrumental' &&
-      lineEnd(s.lines, anchor, duration, s.prefs.offset) > start + s.prefs.offset
-    const preview = visible ? start : (head?.time ?? start) - s.prefs.offset
-    framePainter(ctx, s, accent())(Math.min(preview + 0.4, start + (frames - 1) / fps))
-  }, [s.lines, s.prefs, start, frames, inRange, fps, duration, supported])
-  function cancel() {
-    const token = pending.current
-    pending.current = undefined
-    if (token) void window.light.lyricMovie({ type: 'cancel', token }).catch(() => undefined)
-  }
-  useEffect(() => cancel, [])
-  async function save() {
-    if (pending.current || !inRange || !frames) return
-    const token = (pending.current = crypto.randomUUID())
-    report(undefined)
-    update(0)
-    try {
-      const result = await window.light.lyricMovie({
-        token,
-        type: 'start',
-        session: s.session,
-        format: { width, height, fps, frames }
+    if (index < 0) return
+    const from = Math.max(start, s.lines[index].time - offset)
+    const to = Math.min(end, lineEnd(s.lines, index, duration, offset) - offset)
+    return Math.min(from + 0.4, (to + from) / 2)
+  }, [timed, s.lines, offset, start, end, duration, frames])
+  useEffect(() => {
+    let mounted = true
+    void detectEncoder()
+      .then((ok) => {
+        if (mounted) setSupported(ok)
       })
-      if (pending.current !== token) return
-      if (result !== 'ok') {
-        report(result)
+      .catch(() => {
+        if (mounted) setSupported(false)
+      })
+    void window.light
+      .lyricMovie({ type: 'audio', session: s.session, token: crypto.randomUUID() })
+      .then((v) => {
+        if (mounted) setAvailable(v)
+      })
+      .catch(() => {
+        if (mounted) setAvailable('unavailable')
+      })
+    return () => {
+      mounted = false
+      const token = pending.current
+      pending.current = undefined
+      if (token) void window.light.lyricMovie({ type: 'cancel', token }).catch(() => undefined)
+    }
+  }, [s.session])
+  useEffect(() => {
+    report(undefined)
+    play(false)
+  }, [mode, start, length, fps, width, audio, placement])
+  const latest = useRef(s)
+  latest.current = s
+  useEffect(() => {
+    const canvas = ref.current
+    if (!canvas || anchor === undefined || !supported) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const { paint } = framePainter(ctx, latest.current, accent(canvas), placement, duration)
+    paint(anchor)
+    if (!preview) return
+    const begin = performance.now()
+    let raf = 0,
+      previous = -1
+    const draw = (at: number) => {
+      const elapsed = (at - begin) / 1000
+      if (elapsed >= Math.min(8, end - anchor)) {
+        play(false)
         return
       }
-      const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-      const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently: true })
-      if (!ctx) throw Error('Canvas')
-      const paint = framePainter(ctx, s, accent())
-      for (let index = 0; index < frames; index++) {
-        if (pending.current !== token) return
-        paint(start + index / fps)
-        const band = lyricBand(height)
-        const rgba = new Uint8Array(ctx.getImageData(0, height - band, width, band).data.buffer)
-        const result = await window.light.lyricMovie({ token, type: 'append', index, rgba })
-        if (pending.current !== token) return
-        if (result !== 'ok') throw Error('Frame')
-        update(index + 1)
+      const tick = Math.floor(elapsed * fps)
+      if (tick !== previous) paint(anchor + tick / fps)
+      previous = tick
+      raf = requestAnimationFrame(draw)
+    }
+    raf = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(raf)
+  }, [
+    anchor,
+    duration,
+    end,
+    placement,
+    portrait,
+    preview,
+    fps,
+    supported,
+    offset,
+    s.prefs.wordByWord,
+    s.prefs.translation,
+    s.prefs.lyricFont,
+    s.prefs.simulateLyrics,
+    s.session
+  ])
+  function cancel() {
+    const token = pending.current
+    if (!token) return
+    update((old) => old && { ...old, stage: 'cancel' })
+    void window.light
+      .lyricMovie({ type: 'cancel', token })
+      .catch(() => undefined)
+      .finally(() => {
+        if (token === pending.current) {
+          pending.current = undefined
+          update(undefined)
+          report('cancel')
+        }
+      })
+  }
+  async function save() {
+    if (pending.current || !ref.current || anchor === undefined || !frames || span > movieSeconds) return
+    const token = (pending.current = crypto.randomUUID())
+    const color = accent(ref.current)
+    const format = { width, height, fps, frames }
+    report(undefined)
+    play(false)
+    update({ stage: 'start', done: 0 })
+    const call = window.light.lyricMovie
+    try {
+      const ready = await call({ token, type: 'start', session: s.session, format, audio, start })
+      if (pending.current !== token) return
+      if (ready !== 'ok') {
+        report(ready)
+        return
       }
-      const finished = await window.light.lyricMovie({ token, type: 'finish' })
+      const render = exportFrames(format, s, color, placement, start, duration)
+      let last = -Infinity
+      for (let index = 0; index < frames;) {
+        if (pending.current !== token) return
+        const sample = render(index)
+        const result = await call({ token, type: 'append', index, ...sample })
+        if (pending.current !== token) return
+        if (result !== 'ok') {
+          await call({ token, type: 'cancel' }).catch(() => undefined)
+          if (pending.current === token) report(result)
+          return
+        }
+        index += sample.repeat
+        if (performance.now() - last > 90) {
+          update({ stage: 'render', done: index })
+          last = performance.now()
+        }
+      }
+      update({ stage: 'finish', done: frames })
+      const finished = await call({ token, type: 'finish' })
       if (pending.current === token) report(finished)
     } catch {
       if (pending.current === token) {
-        report('error')
-        cancel()
-        update(undefined)
+        await call({ token, type: 'cancel' }).catch(() => undefined)
+        if (pending.current === token) report('error')
       }
     } finally {
       if (pending.current === token) {
@@ -191,94 +230,231 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       }
     }
   }
+  const feedback: Partial<Record<MovieStatus, string>> = {
+    ok: tr('已保存', 'Saved'),
+    cancel: tr('已取消', 'Cancelled'),
+    short: tr(
+      '音频短于所选范围，请缩短片段或更换音频。',
+      'Audio is too short. Trim the range or choose another file.'
+    ),
+    decode: tr(
+      '无法解码所选音频，请更换文件或选择无声。',
+      'Cannot decode audio. Choose another file or export without sound.'
+    ),
+    space: tr('保存位置空间不足，请更换目录。', 'Not enough storage. Choose another folder.'),
+    changed: tr('歌曲已切换，请重新导出。', 'Track changed. Start a new export.'),
+    error: tr('导出失败，请检查文件名与保存权限。', 'Export failed. Check the file name and write access.')
+  }
+  const live = task
+    ? task.stage === 'start'
+      ? tr('准备导出与音轨…', 'Preparing export…')
+      : task.stage === 'cancel'
+        ? tr('正在取消…', 'Cancelling…')
+        : task.stage === 'finish'
+          ? tr('正在封装…', 'Finalizing…')
+          : Math.floor(progress * 100) + '% · ' + task.done + ' / ' + frames
+    : undefined
+  const summary = audio === 'none' ? tr('无声', 'Silent') : tr('立体声 · 48 kHz', 'Stereo · 48 kHz')
+  const previewLabel = preview ? tr('停止预览', 'Stop preview') : tr('预览歌词动效', 'Preview captions')
+  function range(value: string) {
+    const next = value as Choice
+    if (next === 'remaining' || mode === 'whole')
+      choose(Math.min(max, Math.max(0, Math.floor(time * 10) / 10)))
+    select(next)
+  }
+  const audioItems = [['none', tr('无声', 'Silent')]]
+  if (available === 'local') audioItems.push(['track', tr('当前歌曲', 'Current track')])
+  if (available === 'local' || available === 'external')
+    audioItems.push(['file', tr('选择文件', 'Choose file')])
   return (
     <div className="lyric-movie">
-      <p>
-        {tr(
-          '无声 MOV · 内置 QuickTime Animation 编码。导出当前歌曲的定时歌词，保留逐字高亮、翻译和透明背景。',
-          'Silent MOV · Built-in QuickTime Animation. Exports timed lyrics with word highlighting, translation and alpha.'
-        )}
-      </p>
       {supported === undefined ? (
         <p role="status">{tr('正在验证透明编码…', 'Checking alpha support…')}</p>
       ) : !supported ? (
         <p role="alert">{tr('透明画布或编码器不可用。', 'Alpha canvas or encoder unavailable.')}</p>
-      ) : !hasLyrics ? (
+      ) : !timed ? (
         <p role="status">{tr('请播放带时间轴歌词的歌曲。', 'Choose a song with timed lyrics.')}</p>
       ) : (
         <>
-          <div className="movie-preview">
-            {inRange ? (
-              <canvas
-                ref={ref}
-                width={640}
-                height={360}
-                aria-label={tr('歌词视频预览', 'Lyric video preview')}
-              />
-            ) : (
-              <span>{tr('此范围没有歌词', 'No lyrics in this range')}</span>
-            )}
-          </div>
+          <section className="movie-composition">
+            <div className="movie-preview" data-portrait={portrait || undefined}>
+              {anchor !== undefined ? (
+                <canvas
+                  ref={ref}
+                  width={portrait ? 360 : 640}
+                  height={portrait ? 640 : 360}
+                  aria-label={tr('歌词视频预览', 'Lyric video preview')}
+                />
+              ) : (
+                <span>{tr('此范围没有歌词', 'No lyrics in range')}</span>
+              )}
+              {anchor !== undefined && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  data-tip={previewLabel}
+                  aria-label={previewLabel}
+                  aria-pressed={preview}
+                  onClick={() => play(!preview)}
+                >
+                  <PlaybackToggleIcon playing={preview} size={15} />
+                </button>
+              )}
+            </div>
+            <div className="movie-meta">
+              <div className="movie-tags">
+                <span>MOV</span>
+                <span>{tr('透明背景', 'Alpha')}</span>
+              </div>
+              <strong>{track?.title}</strong>
+              <small>
+                {width} × {height} · {fps} FPS
+              </small>
+              <small>{summary}</small>
+              <div className="movie-range">
+                {timecode(start)} – {timecode(end)}
+                <small>
+                  {frames.toLocaleString(en ? 'en' : 'zh-CN')}
+                  {tr(' 帧', ' frames')}
+                </small>
+              </div>
+            </div>
+          </section>
           <fieldset disabled={busy}>
             <SegmentSetting
-              title={tr('画面尺寸', 'Resolution')}
-              value={String(width)}
+              title={tr('导出范围', 'Range')}
+              value={mode}
+              change={range}
               options={[
-                ['1280', '1280 × 720'],
-                ['1920', '1920 × 1080']
+                ['whole', estimated ? tr('全部歌词', 'All lyrics') : tr('整首歌曲', 'Full song')],
+                ['remaining', tr('从当前位置', 'From playhead')],
+                ['clip', tr('自选片段', 'Clip')]
               ]}
+            />
+            {estimated && (
+              <p className="movie-note">
+                {tr(
+                  '歌曲时长未知，暂时导出至末句后 2 秒。完整音轨请等待读取歌曲时长。',
+                  'Track length unknown. Export ends two seconds after the last lyric. Wait for the track length to include the full recording.'
+                )}
+              </p>
+            )}
+            <Reveal>
+              {mode !== 'whole' && (
+                <div className="movie-trim">
+                  <Slider
+                    label={tr('起点', 'Start')}
+                    value={start}
+                    min={0}
+                    max={max || 0.1}
+                    disabled={!max || busy}
+                    step={0.1}
+                    unit=" s"
+                    change={choose}
+                  />
+                  {mode === 'clip' && (
+                    <Slider
+                      label={tr('时长', 'Length')}
+                      min={0.1}
+                      max={Math.max(0.1, Math.ceil((duration - start) * 10) / 10)}
+                      step={0.1}
+                      value={Math.min(length, Math.ceil((duration - start) * 10) / 10)}
+                      unit=" s"
+                      disabled={busy}
+                      change={change}
+                    />
+                  )}
+                </div>
+              )}
+            </Reveal>
+            {audioItems.length > 1 && (
+              <SegmentSetting
+                title={tr('合并音频', 'Audio')}
+                options={audioItems}
+                value={audio}
+                change={(v) => sound(v as MovieAudio)}
+              />
+            )}
+            <p className="movie-note">
+              {available === 'unavailable'
+                ? tr(
+                    '当前环境缺少音频解码器，可导出无声视频。',
+                    'No audio decoder found. Silent export is available.'
+                  )
+                : audio === 'file'
+                  ? tr(
+                      '导出时选择本地音频。音频和歌词按同一起点裁切。',
+                      'Pick a local file when exporting. Audio and lyrics share the same start time.'
+                    )
+                  : audio === 'track'
+                    ? tr(
+                        '使用本地原曲，不应用播放速度、音量或音效。',
+                        'Uses the local recording without playback speed, volume or effects.'
+                      )
+                    : tr(
+                        '适合导入剪辑软件叠加使用。保留逐字高亮、翻译和歌词偏移。',
+                        'Layer over footage with word highlighting, translations and lyric timing intact.'
+                      )}
+            </p>
+            <SegmentSetting
+              title={tr('画面方向', 'Orientation')}
+              value={portrait ? 'portrait' : 'landscape'}
+              change={(v) => rotate(v === 'portrait')}
+              options={[
+                ['landscape', tr('横屏 16∶9', 'Landscape')],
+                ['portrait', tr('竖屏 9∶16', 'Portrait')]
+              ]}
+            />
+            <SegmentSetting
+              title={tr('画面尺寸', 'Resolution')}
+              value={String(size)}
               change={(v) => resize(Number(v))}
+              options={[
+                ['720', '720p'],
+                ['1080', '1080p']
+              ]}
             />
             <SegmentSetting
               title={tr('帧率', 'Frame rate')}
               value={String(fps)}
-              options={[
-                ['24', '24 FPS'],
-                ['30', '30 FPS']
-              ]}
               change={(v) => rate(Number(v))}
+              options={movieRates.map((v) => [String(v), v + ' FPS'])}
             />
-            <Slider
-              label={tr('起点', 'Start')}
-              value={start}
-              disabled={!max || busy}
-              min={0}
-              max={max || 1}
-              step={0.1}
-              unit=" s"
-              change={choose}
-            />
-            <Slider
-              label={tr('片段时长上限', 'Clip limit')}
-              value={seconds}
-              min={1}
-              max={30}
-              unit=" s"
-              disabled={busy}
-              change={change}
+            <SegmentSetting
+              title={tr('字幕位置', 'Position')}
+              value={placement}
+              change={(v) => place(v as CaptionPosition)}
+              options={[
+                ['upper', tr('上方', 'Top')],
+                ['center', tr('居中', 'Middle')],
+                ['lower', tr('下方', 'Bottom')]
+              ]}
             />
           </fieldset>
+          {busy && (
+            <p className="movie-note">
+              {tr(
+                '请留在本页，切歌或离开歌词设置会取消导出。',
+                'Stay on this page. Changing tracks or leaving lyric settings cancels the export.'
+              )}
+            </p>
+          )}
           <div className="movie-actions">
             <span role="status">
-              {busy
-                ? progress + ' / ' + frames
-                : status === 'ok'
-                  ? tr('已保存', 'Saved')
-                  : status === 'error'
-                    ? tr('导出失败，请检查空间和文件名。', 'Export failed. Check space and file name.')
-                    : status === 'cancel'
-                      ? tr('已取消', 'Cancelled')
-                      : (frames / fps).toFixed(1) + ' s · ' + frames + tr(' 帧', ' frames')}
+              {live ??
+                (status && feedback[status]) ??
+                (span > movieSeconds
+                  ? tr('范围超过 6 小时，请分段导出。', 'Select up to six hours per export.')
+                  : anchor === undefined
+                    ? tr('请更换时间范围', 'Choose another range')
+                    : tr('无损透明编码 · 文件可能较大', 'Lossless alpha · Large files'))}
             </span>
             {busy ? (
               <button
                 className="pill"
-                disabled={progress === frames}
-                onClick={() => {
-                  cancel()
-                  update(undefined)
-                  report('cancel')
-                }}
+                disabled={task.stage === 'finish' || task.stage === 'cancel'}
+                onClick={cancel}
               >
                 {tr('取消导出', 'Cancel export')}
               </button>
@@ -286,18 +462,35 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
               <>
                 <button
                   className="pill"
-                  onClick={() =>
-                    choose(Math.min(max, Math.max(0, Math.floor((first.time - s.prefs.offset) * 10) / 10)))
-                  }
+                  onClick={() => {
+                    choose(Math.min(max, Math.max(0, Math.floor((first.time - offset) * 10) / 10)))
+                    select('remaining')
+                  }}
                 >
                   {tr('从首句开始', 'First line')}
                 </button>
-                <button className="pill primary" disabled={!frames || !inRange} onClick={() => void save()}>
+                <button
+                  className="pill primary"
+                  disabled={!frames || anchor === undefined || span > movieSeconds}
+                  onClick={() => void save()}
+                >
                   {tr('导出透明视频', 'Export alpha video')}
                 </button>
               </>
             )}
           </div>
+          {busy && (
+            <div
+              className="movie-progress"
+              role="progressbar"
+              aria-label={tr('导出进度', 'Export progress')}
+              aria-valuemin={0}
+              aria-valuemax={frames}
+              aria-valuenow={task.done}
+            >
+              <span style={{ transform: 'scaleX(' + progress + ')' }} />
+            </div>
+          )}
         </>
       )}
     </div>

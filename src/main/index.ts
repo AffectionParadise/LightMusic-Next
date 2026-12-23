@@ -179,6 +179,7 @@ import { analyzeChorus } from './playback/chorusAnalysis'
 import { MixInstaller } from './playback/mixInstaller'
 import { StageProbe } from './playback/stageProbe'
 import { MovieExport } from './playback/movieExport'
+import { movieTrack, movieAudioFormats } from './playback/movieAudio'
 import { backgroundVideo, videoFormats } from './playback/backgroundVideo'
 import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
@@ -3888,12 +3889,25 @@ function connect() {
   app.once('before-quit', () => void movieExport.cancel())
   ipcMain.handle('lyric-movie', (e, request: unknown) => {
     if (!trusted(e, true)) return 'error'
-    return movieExport.handle(request, s.session, async () => {
+    const session = s.session
+    const track = lib.data[active(s)?.id ?? '']
+    return movieExport.handle(request, session, async () => {
       const choice = await dialog.showSaveDialog(windows.get('main')!, {
-        defaultPath: 'LightMusic-lyrics.mov',
+        defaultPath: ((track?.title || 'LightMusic').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100).trim() || 'LightMusic') + '-lyrics.mov',
         filters: [{ name: 'QuickTime Animation · RGBA', extensions: ['mov'] }]
       })
       return choice.canceled ? undefined : choice.filePath
+    }, {
+      root, cache,
+      track: movieTrack(track),
+      current: () => s.session === session,
+      choose: async () => {
+        const result = await dialog.showOpenDialog(windows.get('main')!, {
+          properties: ['openFile'],
+          filters: [{name:s.prefs.language==='en'?'Local audio':'本地音频',extensions:movieAudioFormats}]
+        })
+        return result.canceled ? undefined : result.filePaths[0]
+      }
     })
   })
   let choosingBackdrop = false

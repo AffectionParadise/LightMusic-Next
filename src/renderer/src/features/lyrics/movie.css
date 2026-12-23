@@ -1,38 +1,180 @@
-.lyric-movie > p {
-  line-height: 1.55;
-  color: var(--muted);
+.lyric-movie {
+  container-type: inline-size;
+  padding-block: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.lyric-movie > p,
+.movie-note {
   font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-block: 6px 12px;
 }
 .lyric-movie fieldset {
   border: 0;
-  padding: 0;
-  margin: 0;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.movie-composition {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(168px, 1fr);
+  align-items: center;
+  padding: 12px;
+  gap: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--hover) 42%, transparent);
+  margin-bottom: 10px;
+}
+.movie-preview {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--muted);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+  aspect-ratio: 16/9;
+}
+.movie-preview canvas {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background: repeating-conic-gradient(#222733 0 25%, #2a303c 0 50%) center/20px 20px;
+  object-fit: contain;
+}
+.movie-preview[data-portrait] canvas {
+  width: auto;
+  max-width: 100%;
+}
+.movie-preview .btn {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  width: 30px;
+  height: 30px;
+  color: var(--fg);
+  background: var(--panel);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.movie-meta {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding-right: 4px;
+}
+.movie-tags,
+.movie-range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.movie-meta strong {
+  font-size: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-block: 2px;
+}
+.movie-meta small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.movie-tags span {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-radius: 12px;
+  color: var(--accent);
+}
+.movie-range {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  padding-top: 8px;
+  margin-top: 5px;
+}
+.movie-trim {
+  padding-inline: 8px;
 }
 .movie-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  padding-block: 14px 4px;
 }
-.movie-actions > span {
-  margin-right: auto;
+.movie-actions [role='status'] {
+  flex: 1 1 150px;
   color: var(--muted);
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
 }
-.movie-preview {
-  display: grid;
-  place-items: center;
-  background: repeating-conic-gradient(from 0deg, #313440 0 25%, #272934 0 50%) 50% / 24px 24px;
-  border-radius: var(--field-radius);
-  color: white;
+.movie-progress {
+  margin-top: 8px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 4px;
   overflow: hidden;
-  aspect-ratio: 16 / 5;
 }
-.movie-preview canvas {
-  width: 100%;
-  align-self: end;
-  margin-top: -25%;
+.movie-progress span {
   display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+main:not(.reduce, .still-feedback) .movie-progress span {
+  transition: transform 100ms linear;
+}
+main:not(.reduce, .still-feedback) .movie-preview canvas {
+  animation: movie-enter 0.18s ease-out;
+}
+@keyframes movie-enter {
+  from {
+    opacity: 0;
+    scale: 0.987;
+  }
+}
+@container (max-width:450px) {
+  .movie-composition {
+    grid-template-columns: minmax(0, 1fr) minmax(125px, 0.9fr);
+    gap: 10px;
+    padding: 9px;
+  }
+  .movie-preview {
+    aspect-ratio: 1.22;
+  }
+  .movie-meta {
+    gap: 3px;
+  }
+  .movie-meta strong {
+    font-size: 14px;
+  }
+  .movie-tags span {
+    font-size: 10px;
+  }
+  .movie-actions [role='status'] {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:330px) {
+  .movie-composition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .movie-preview {
+    aspect-ratio: 16/9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-movie .movie-preview canvas,
+  .lyric-movie .movie-progress span {
+    animation: none !important;
+    transition: none !important;
+  }
 }
