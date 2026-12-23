@@ -141,6 +141,42 @@
   padding: var(--hub-pad);
   gap: 5cqi;
 }
+.dialog.media-hub:has(> .hub-connect) {
+  height: auto;
+  max-height: calc(100% - 24px);
+}
+.hub-connect {
+  flex: 0 1 auto;
+  grid-auto-rows: max-content;
+}
+.hub-connect .hub-form {
+  flex: none;
+  min-width: 0;
+}
+.hub-section > div {
+  display: flow-root;
+}
+.hub-form form > .hub-section {
+  gap: inherit;
+}
+.hub-form form > .hub-section > div {
+  display: grid;
+  gap: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays) .hub-section {
+    height: var(--section-height, auto);
+    overflow: clip;
+    overflow-clip-margin: 5px;
+    transition: height var(--disclosure-time) var(--ease-out);
+  }
+  main:not(.reduce, .still-overlays) .hub-section :is(p, .hub-field + .hub-field) {
+    transition: opacity var(--disclosure-fade) ease-out;
+    @starting-style {
+      opacity: 0.5;
+    }
+  }
+}
 .hub-poster {
   position: relative;
   border-radius: 15px;
@@ -645,9 +681,52 @@
     padding-inline: 10px;
   }
 }
+@media (max-height: 660px) {
+  .hub-connect {
+    padding-block: 14px;
+  }
+  .hub-connect .hub-form {
+    padding-block: 0;
+  }
+  .hub-connect .hub-form form {
+    margin-top: 14px;
+    gap: 10px;
+  }
+  .hub-connect .hub-field input {
+    min-height: 36px;
+  }
+}
 @media (max-height: 610px) {
   .hub-intro {
     padding-block: 14px;
+  }
+}
+@media (max-height: 580px) {
+  .hub-connect .hub-form h3 + p {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .hub-connect .hub-form form {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .hub-connect label.hub-field {
+    gap: 5px;
+  }
+  .media-hub .hub-connect form > .hub-action {
+    margin-top: 0;
+    min-height: 36px;
+  }
+}
+@media (max-height: 530px) {
+  @container (min-width: 450px) {
+    .hub-connect label.hub-field {
+      grid-template-columns: 28% minmax(0, 1fr);
+      overflow-wrap: anywhere;
+    }
+    :where(.hub-connect) .hub-poster {
+      min-height: 280px;
+    }
   }
 }
 @container (max-width: 600px) {
@@ -717,6 +796,17 @@
   }
   .hub-server .hub-copy {
     min-width: 120px;
+  }
+}
+@container (max-width: 500px) {
+  .media-hub:has(> .hub-connect) .hub-nav button {
+    flex-shrink: 1;
+    align-self: stretch;
+    height: auto;
+    min-height: 36px;
+    padding-block: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @container (max-width: 480px) {

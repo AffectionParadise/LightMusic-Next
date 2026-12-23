@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
@@ -42,6 +42,26 @@ const remoteActions = {
   NextTrack: ['next', '下一首', 'Next'],
   Stop: ['stopPlayback', '停止', 'Stop']
 } satisfies Record<(typeof remoteKeys)[number], [IconName, string, string]>
+
+// Only the instructions and address fields change height. Keep the credential,
+// remember switch and submit button in normal flow throughout the transition.
+function ConnectionSection({ children }: { children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const content = body.current!
+    const frame = content.parentElement!
+    const observer = new ResizeObserver(([entry]) => {
+      frame.style.setProperty('--section-height', entry.borderBoxSize[0].blockSize + 'px')
+    })
+    observer.observe(content, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="hub-section">
+      <div ref={body}>{children}</div>
+    </div>
+  )
+}
 
 export function HomePanel({ s, en, open, send }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
@@ -138,31 +158,33 @@ export function HomePanel({ s, en, open, send }: Shared) {
             'Browse music, save tracks locally and control your own devices.'
           )}
         >
-          <h3 className="hub-type">
-            {cn('媒体库类型', 'Library type')}
-            <MenuButton
-              cls="hub-action"
-              title={cn('媒体库类型', 'Library type')}
-              disabled={task.busy}
-              content={homeProtocols.map((key) => (
-                <Choice key={key} icon={Server} active={protocol === key} click={() => {
-                  select(key)
-                  task.clear()
-                }}>
-                  {homeNames[key]}
-                </Choice>
-              ))}
-            >
-              <Server size={16} />{name}<Icon name="down" size={14} />
-            </MenuButton>
-          </h3>
-          <p>
-            {protocol === 'webdav'
-              ? cn('填写 HTTPS 音乐目录地址，建议使用独立应用密码。', 'Use the HTTPS URL of your music folder and a dedicated app password.')
-              : protocol === 'openSubsonic'
-                ? cn('仅连接可信 HTTPS 服务。此协议会将 API Key 放入查询参数，请避免服务器记录查询串。', 'Use trusted HTTPS only. This protocol sends the API key in the query. Disable query logging.')
-                : cn('仅连接你信任的 HTTPS 服务器，使用本人的凭证。', 'Use your own credentials with a trusted HTTPS server.')}
-          </p>
+          <ConnectionSection>
+            <h3 className="hub-type">
+              {cn('媒体库类型', 'Library type')}
+              <MenuButton
+                cls="hub-action"
+                title={cn('媒体库类型', 'Library type')}
+                disabled={task.busy}
+                content={homeProtocols.map((key) => (
+                  <Choice key={key} icon={Server} active={protocol === key} click={() => {
+                    select(key)
+                    task.clear()
+                  }}>
+                    {homeNames[key]}
+                  </Choice>
+                ))}
+              >
+                <Server size={16} />{name}<Icon name="down" size={14} />
+              </MenuButton>
+            </h3>
+            <p key={protocol}>
+              {protocol === 'webdav'
+                ? cn('填写 HTTPS 音乐目录地址，建议使用独立应用密码。', 'Use the HTTPS URL of your music folder and a dedicated app password.')
+                : protocol === 'openSubsonic'
+                  ? cn('仅连接可信 HTTPS 服务。此协议会将 API Key 放入查询参数，请避免服务器记录查询串。', 'Use trusted HTTPS only. This protocol sends the API key in the query. Disable query logging.')
+                  : cn('仅连接你信任的 HTTPS 服务器，使用本人的凭证。', 'Use your own credentials with a trusted HTTPS server.')}
+            </p>
+          </ConnectionSection>
           {h.saved && (
             <div className="hub-buttons">
               <button
@@ -177,7 +199,6 @@ export function HomePanel({ s, en, open, send }: Shared) {
             </div>
           )}
           <ValidatedForm
-            key={protocol}
             en={en}
             autoComplete="off"
             onSubmit={(e) => {
@@ -200,38 +221,42 @@ export function HomePanel({ s, en, open, send }: Shared) {
               search('')
             }}
           >
-            <label className="hub-field">
-              {cn('服务器地址', 'Server address')}
-              <span className="hub-input">
-                <Server aria-hidden="true" />
-                <input
-                  required
-                  type="url"
-                  name="url"
-                  maxLength={2048}
-                  disabled={task.busy}
-                  onChange={task.clear}
-                  placeholder={protocol === 'emby' ? 'https://media.example.org/emby/' : protocol === 'webdav' ? 'https://cloud.example.org/dav/Music/' : 'https://media.example.org/'}
-                  aria-label={cn('服务器地址', 'Server address')}
-                />
-              </span>
-            </label>
-            {(needsUsername(protocol) || protocol === 'emby') && (
+            <ConnectionSection>
               <label className="hub-field">
-                {accountLabel}
+                {cn('服务器地址', 'Server address')}
                 <span className="hub-input">
-                  <User aria-hidden="true" />
-                  <input required={needsUsername(protocol)} name="username" maxLength={128} disabled={task.busy}
-                    onChange={task.clear} aria-label={accountLabel} />
+                  <Server aria-hidden="true" />
+                  <input
+                    required
+                    key={protocol}
+                    type="url"
+                    name="url"
+                    maxLength={2048}
+                    disabled={task.busy}
+                    onChange={task.clear}
+                    placeholder={protocol === 'emby' ? 'https://media.example.org/emby/' : protocol === 'webdav' ? 'https://cloud.example.org/dav/Music/' : 'https://media.example.org/'}
+                    aria-label={cn('服务器地址', 'Server address')}
+                  />
                 </span>
               </label>
-            )}
+              {(needsUsername(protocol) || protocol === 'emby') && (
+                <label className="hub-field">
+                  {accountLabel}
+                  <span className="hub-input">
+                    <User aria-hidden="true" />
+                    <input key={protocol} required={needsUsername(protocol)} name="username" maxLength={128} disabled={task.busy}
+                      onChange={task.clear} aria-label={accountLabel} />
+                  </span>
+                </label>
+              )}
+            </ConnectionSection>
             <label className="hub-field">
               {credential}
               <span className="hub-input">
                 <LockKeyhole aria-hidden="true" />
                 <input
                   required
+                  key={protocol}
                   type="password"
                   name="token"
                   autoComplete="off"
@@ -244,7 +269,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               </span>
             </label>
             <label className="hub-remember">
-              <input type="checkbox" name="save" disabled={task.busy} />
+              <input key={protocol} type="checkbox" name="save" disabled={task.busy} />
               {h.saved
                 ? cn('记住连接，替换已保存的凭证', 'Remember and replace saved credentials')
                 : cn('使用系统密钥库记住连接', 'Remember with system secure storage')}

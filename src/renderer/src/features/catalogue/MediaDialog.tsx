@@ -182,7 +182,7 @@ export function MediaIntro({
   children: ReactNode
 }) {
   return (
-    <div className="hub-intro scroll">
+    <div className={home ? 'hub-intro scroll hub-connect' : 'hub-intro scroll'}>
       <div className="hub-poster">
         <MediaLandscape home={home} />
         <div>

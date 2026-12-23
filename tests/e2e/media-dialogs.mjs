@@ -231,7 +231,16 @@ try {
     )
     assert.deepEqual(clipped, [], name)
     for (const field of await panel.locator('.hub-field .hub-input').all()) {
-      assert.ok(await field.evaluate((el) => el.clientWidth >= el.parentElement.clientWidth - 3), name)
+      assert.ok(await field.evaluate((el) => {
+        const label = el.parentElement
+        const columns = getComputedStyle(label).gridTemplateColumns.split(' ')
+        if (columns.length === 1) return el.clientWidth >= label.clientWidth - 3
+        // A short window places the label beside the input. The input must
+        // fill its whole column and still have most of the row available.
+        return columns.length === 2 && el.clientWidth >= label.clientWidth * 0.65 &&
+          el.clientWidth >= parseFloat(columns[1]) - 3 &&
+          Math.abs(el.getBoundingClientRect().right - label.getBoundingClientRect().right) < 1
+      }), name)
     }
   }
   await open('播客订阅')
@@ -346,21 +355,79 @@ try {
 
   await open('家庭媒体库')
   await shot('home')
-  const selector = button('媒体库类型')
-  const pickLibrary = async (name) => {
+  const pickLibrary = async (name, selector = button('媒体库类型')) => {
     await selector.focus()
     await selector.press('ArrowDown')
     await w.getByRole('menuitemradio', { name, exact: true }).click()
     await waitForState((s) => !s.home.busy)
     assert.equal(await selector.innerText(), name)
+    assert.ok(await selector.evaluate((el) => el === document.activeElement))
   }
+  const connectionHeight = async () => {
+    const { height, fits } = await panel.evaluate((root) => {
+      const intro = root.querySelector('.hub-intro')
+      const bounds = intro.getBoundingClientRect()
+      const bottom = (selector) => intro.querySelector(selector).getBoundingClientRect().bottom
+      return {
+        height: root.offsetHeight,
+        fits:
+          root.getBoundingClientRect().bottom <= innerHeight &&
+          intro.scrollHeight <= intro.clientHeight + 1 &&
+          bottom('button[type=submit]') <= bounds.bottom &&
+          bottom('.hub-poster > div') <= bounds.bottom
+      }
+    })
+    assert.ok(fits, 'connection form and poster must fit without scrolling')
+    return height
+  }
+  const shortHeight = await connectionHeight()
+  await panel.locator('input[name=url]').fill('https://media.test/')
   await panel.getByLabel('用户令牌').fill('discard-on-switch')
+  await panel.locator('input[name=save]').check()
   for (const name of ['Subsonic / Navidrome', 'OpenSubsonic · API Key', 'WebDAV', 'Plex', 'Emby', 'Jellyfin']) {
     await pickLibrary(name)
+    const account = /Subsonic|WebDAV|Emby/.test(name)
+    assert.equal(await panel.locator('input[name=url]').inputValue(), '')
     assert.equal(await panel.locator('input[name=token]').inputValue(), '')
-    assert.equal(await panel.locator('input[name=username]').count(), /Subsonic|WebDAV|Emby/.test(name) ? 1 : 0)
+    assert.equal(await panel.locator('input[name=save]').isChecked(), false)
+    assert.equal(await panel.locator('input[name=username]').count(), account ? 1 : 0)
+    if (account) assert.equal(await panel.locator('input[name=username]').inputValue(), '')
+    const height = await connectionHeight()
+    assert.ok(account ? height > shortHeight : height === shortHeight, name)
     await shot('home-' + name.split(' ')[0])
+    if (account) await panel.locator('input[name=username]').fill('discard-on-switch')
   }
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
+  await w.waitForSelector('main:not(.reduce)')
+  for (const name of ['OpenSubsonic · API Key', 'Jellyfin']) {
+    const start = await connectionHeight()
+    await panel.evaluate((root) => {
+      const section = root.querySelector('form .hub-section')
+      window.libraryMotion = []
+      const sample = () => {
+        const intro = root.querySelector('.hub-intro').getBoundingClientRect()
+        const submit = root.querySelector('button[type=submit]').getBoundingClientRect()
+        window.libraryMotion.push({ height: root.offsetHeight, visible: submit.bottom <= intro.bottom })
+        if (section.getAnimations().length) requestAnimationFrame(sample)
+      }
+      function onHeight(event) {
+        if (event.target !== section || event.propertyName !== 'height') return
+        section.removeEventListener('transitionstart', onHeight)
+        sample()
+      }
+      section.addEventListener('transitionstart', onHeight)
+    })
+    await pickLibrary(name)
+    await w.waitForFunction(
+      () => window.libraryMotion.length && !document.querySelector('form .hub-section').getAnimations().length
+    )
+    const end = await connectionHeight()
+    const frames = await w.evaluate(() => window.libraryMotion)
+    assert.ok(frames.every((frame) => frame.visible), 'submit stays in view during the transition')
+    assert.ok(frames.some(({ height }) => height > Math.min(start, end) && height < Math.max(start, end)))
+  }
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: true } }))
+  console.log('PASS media library fitting, animated expansion and collapse, focus and credential reset')
   await checkPrimary('连接服务器')
   await button('遥控设备').click()
   await checkPrimary('前往连接')
@@ -485,6 +552,10 @@ try {
   await button('Connect').click()
   await checkValidation(panel.getByLabel('Server address'), 'Please fill out this field.')
   assert.ok(await panel.locator('.hub-intro').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  await pickLibrary('OpenSubsonic · API Key', button('Library type'))
+  await shot('home-small-key')
+  await connectionHeight()
+  await pickLibrary('Jellyfin', button('Library type'))
   await button('Progress & bookmarks').click()
   await shot('transfer-small')
   await button('Close').click()
@@ -532,10 +603,29 @@ try {
       (el) => el.getBoundingClientRect().bottom <= el.closest('.hub-intro').getBoundingClientRect().bottom
     )
   )
+  await pickLibrary('OpenSubsonic · API Key', button('Library type'))
+  await shot('home-key-zoom')
+  assert.ok(await button('Connect').evaluate(
+    (el) => el.getBoundingClientRect().bottom <= el.closest('.hub-intro').getBoundingClientRect().bottom
+  ))
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('index.html'))
+    win.setSize(900, 680)
+    win.webContents.setZoomFactor(2)
+  })
+  await w.waitForFunction(() => innerWidth <= 455)
+  await shot('home-key-200')
+  await panel.locator('input[name=save]').focus()
+  await w.keyboard.press('Tab')
+  assert.ok(await button('Connect').evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const view = el.closest('.hub-intro').getBoundingClientRect()
+    return document.activeElement === el && rect.top >= view.top && rect.bottom <= view.bottom + 1
+  }))
   await button('Remote').click()
   await button('Go to connection').click()
   await button('Connect').scrollIntoViewIfNeeded()
-  console.log('PASS English narrow layout, dark mode, long titles and 125% zoom')
+  console.log('PASS English narrow layout, dark mode, long titles and 125% / 200% zoom')
 } finally {
   await app.close()
   profile.remove()
