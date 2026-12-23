@@ -1,3 +1,4 @@
+import { renderSVG } from 'uqr'
 import { accountCard, cardDate, cardText } from '../../integrations/accountCards'
 import {
   accountAvatar,
@@ -202,6 +203,30 @@ export const account: ProviderAccount = {
     'cloud',
     'purchases'
   ],
+  async challenge(client) {
+    const data = await call(client, 'login/qrcode/unikey', { type: 3 })
+    const key = data.unikey ?? obj(data.data).unikey
+    if (typeof key !== 'string' || !/^[\w-]{8,256}$/.test(key)) throw Error('invalid')
+    const svg = renderSVG('https://music.163.com/login?codekey=' + key, { border: 4, ecc: 'M' })
+    return {
+      image: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'),
+      async check() {
+        const result = await call(client, 'login/qrcode/client/login', { key, type: 3 })
+        switch (Number(result.code)) {
+          case 800:
+            return 'expired'
+          case 801:
+            return 'pending'
+          case 802:
+            return 'scanned'
+          case 803:
+            return 'confirmed'
+          default:
+            throw Error('invalid')
+        }
+      }
+    }
+  },
   async self(client) {
     const data = await call(client, 'w/nuser/account/get')
     const profile = obj(data.profile)

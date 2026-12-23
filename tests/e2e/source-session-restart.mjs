@@ -7,20 +7,87 @@ import { _electron as electron } from 'playwright'
 
 // Install synthetic platform responses before the real app's startup check.
 // Keep the production IPC handlers, source adapters, cookie jars and OS vault.
-function platforms(app, root) {
+function platforms(app, root, mqtt) {
   app.getAppPath = () => root
   const initial = process.env.LM_TEST_START === 'login'
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  const id = 'local-qq-challenge'
+  globalThis.WebSocket = class {
+    constructor(url, protocol) {
+      if (!initial || url !== 'wss://mu.y.qq.com/ws/handshake' || protocol !== 'mqtt')
+        throw Error('Unexpected connection')
+      const options = { protocolVersion: 5 }
+      this.decoder = mqtt.parser(options)
+      const reply = (p) => {
+        const data = Uint8Array.from(mqtt.generate(p, options)).buffer
+        queueMicrotask(() => this.onmessage?.({ data }))
+      }
+      this.decoder.on('packet', (p) => {
+        if (p.cmd === 'connect' && p.properties.userProperties.userID === id) {
+          if (!globalThis.redirected) {
+            globalThis.redirected = true
+            return reply({
+              cmd: 'connack',
+              reasonCode: 0x9d,
+              sessionPresent: false,
+              properties: { serverReference: 'untrusted.invalid' }
+            })
+          }
+          return reply({ cmd: 'connack', reasonCode: 0, sessionPresent: false })
+        }
+        const topic = 'management.qrcode_login/' + id
+        if (p.cmd !== 'subscribe' || p.subscriptions[0].topic !== topic)
+          throw Error('Unexpected subscription')
+        reply({ cmd: 'suback', messageId: p.messageId, granted: [0] })
+        const cookies = { qqmusic_uin: { value: '7' }, qqmusic_key: { value: 'fixture-secret-approval' } }
+        const push = (topic, type, payload) =>
+          reply({
+            cmd: 'publish',
+            qos: 0,
+            topic,
+            payload: JSON.stringify(payload),
+            properties: { userProperties: { type } }
+          })
+        push(topic + '-other', 'loginFailed', {})
+        push(topic, 'scanned', {})
+        push(topic, 'cookies', { cookies })
+      })
+      queueMicrotask(() => this.onopen?.())
+    }
+    send(packet) {
+      this.decoder.parse(packet)
+    }
+    close() {
+      globalThis.socketClosed = (globalThis.socketClosed ?? 0) + 1
+    }
+  }
   app.on('session-created', (ses) => {
     if (ses.storagePath && !ses.storagePath.includes('source-website-')) return
     ses.protocol.handle(
       'https',
       () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
     )
-    ses.fetch = async (raw) => {
+    ses.fetch = async (raw, init) => {
       const { hostname, pathname, origin } = new URL(raw)
       const json = (data) => Response.json(data)
       const challenge = (data) => json({ status: 1, error_code: 0, data })
+      if (initial && pathname.endsWith('/login/qrcode/unikey'))
+        return json({ code: 200, unikey: 'local-netease' })
+      if (initial && pathname.endsWith('/login/qrcode/client/login')) return json({ code: 803 })
+      if (hostname === 'u.y.qq.com') {
+        const { req } = JSON.parse(init.body)
+        const rpc = (data) => json({ code: 0, req: { code: 0, data } })
+        if (initial && req.method === 'CreateQRCode')
+          return rpc({ qrcodeID: id, qrcode: 'data:image/png;base64,' + png })
+        if (initial && req.method === 'Login') {
+          if (req.param.qrCodeID !== id || req.param.token !== 'fixture-secret-approval')
+            throw Error('Invalid approval')
+          return rpc({ musicid: 7, musickey: 'fixture-secret-music' })
+        }
+        const [key] = await ses.cookies.get({ url: origin + '/', name: 'qqmusic_key' })
+        if (!key?.httpOnly || !key.secure || key.value !== 'fixture-secret-music')
+          throw Error('Missing QR session')
+      }
       if (initial && pathname.endsWith('/qrcode')) return challenge({ qrcode: 'test', qrcode_img: png })
       if (initial && pathname.endsWith('/get_userinfo_qrcode'))
         return challenge({ status: 4, userid: '7', nickname: 'test', token: 'fixture-secret-KG' })
@@ -53,13 +120,20 @@ function platforms(app, root) {
         cookie.session !== (source !== 'QQ')
       )
         throw Error('Bad cookie')
-      if (!initial && (await ses.cookies.get({})).length !== 1) throw Error('Foreign cookie')
+      if (!initial && (await ses.cookies.get({})).length !== (source === 'QQ' ? 3 : 1))
+        throw Error('Foreign cookie')
       if (source === 'NC' && process.env.LM_TEST_START === 'restart' && !globalThis.reconnected)
         throw Error('offline')
       if (source === 'NC')
         return json({ code: 200, account: { id: 7 }, profile: { userId: 7, nickname: 'test' } })
-      if (source === 'QQ')
-        return json({ code: 0, req: { code: 0, data: { userinfo: { uin: 7, nick: 'test' } } } })
+      if (source === 'QQ') {
+        if (hostname === 'c6.y.qq.com')
+          return json({
+            code: 0,
+            data: { creator: { ishost: 1, uin: 0, encrypt_uin: 'test-owner', nick: 'test' } }
+          })
+        return json({ code: 0, req: { code: 0, data: { info: { retCode: 0, nick: 'test' } } } })
+      }
       return json({ status_code: 0, my_info: { id: 7, nickname: 'test' } })
     }
   })
@@ -76,7 +150,8 @@ try {
     launcher,
     [
       "import { app } from 'electron'",
-      '(' + platforms.toString() + ')(app, ' + JSON.stringify(resolve('.')) + ')',
+      'import * as mqtt from ' + JSON.stringify(import.meta.resolve('mqtt-packet')),
+      '(' + platforms.toString() + ')(app, ' + JSON.stringify(resolve('.')) + ', mqtt)',
       'await import(' + JSON.stringify(pathToFileURL(resolve('out/main/index.js')).href) + ')'
     ].join('\n')
   )
@@ -99,6 +174,10 @@ try {
       const result = await send({ op, source, revision })
       assert.equal(result.error, undefined, [stage, source, op, result.error].join(' '))
       assert.ok(!JSON.stringify(result).includes('fixture-secret'))
+      if (op === 'login') {
+        assert.ok(result.qr?.startsWith('data:image/'))
+        assert.equal(app.windows().length, 1, 'A QR sign-in must not create a browser window')
+      }
     }
     if (stage === 'login') {
       for (const source of sources) {
@@ -109,12 +188,16 @@ try {
         assert.equal(row.temporary, false, source)
         assert.ok(!readFileSync(record(source)).includes('fixture-secret'))
       }
+      assert.equal(await app.evaluate(() => globalThis.socketClosed), 2)
     } else {
       assert.equal(app.windows().length, 1, 'Startup must not reopen platform windows')
       if (stage === 'restart') {
         await w.waitForFunction(() => document.querySelectorAll('aside .account-nav').length === 3)
         await w.locator('.account-login-trigger').click()
-        await w.locator('[data-account="NC"]').getByText(/将自动重试/).waitFor()
+        await w
+          .locator('[data-account="NC"]')
+          .getByText(/将自动重试/)
+          .waitFor()
         assert.equal((await status()).find((a) => a.source === 'NC').phase, 'pending')
         await app.evaluate(() => {
           globalThis.reconnected = true
@@ -138,7 +221,9 @@ try {
       await act('website', source)
       const site = await opened
       await site.waitForURL(source === 'KW' ? 'https://www.kuwo.cn/**' : 'https://music.migu.cn/**')
-      const names = await (await app.browserWindow(site)).evaluate(
+      const names = await (
+        await app.browserWindow(site)
+      ).evaluate(
         async (win, { source, stage }) => {
           const { cookies } = win.webContents.session
           const url = 'https://example.invalid/'

@@ -1,6 +1,12 @@
 import type { AccountClient } from './sourceAccount'
 import { obj, json, responseBytes } from '../media/remote'
 
+export function qqProfileKey(value: unknown) {
+  return typeof value === 'string' && /^[\w+/=-]{4,160}\*{0,2}$/.test(value) && !/^0+$/.test(value)
+    ? value
+    : undefined
+}
+
 export async function musicRpc(
   client: AccountClient,
   module: string,
@@ -11,9 +17,11 @@ export async function musicRpc(
   const writing = module === 'music.globalComment.CommentWriteServer'
   const csrf = writing ? await client.csrf() : ''
   if (writing && !/^\d+$/.test(csrf)) throw Error('unsupported')
+  const login = module === 'music.login.LoginServer'
   const comm = {
-    ct: 24,
+    ct: login ? 23 : 24,
     cv: 0,
+    ...(login && method === 'Login' ? { tmeLoginType: 6 } : {}),
     ...(csrf
       ? { g_tk: Number(csrf), g_tk_new_20200303: Number(csrf), platform: 'yqq.json', format: 'json' }
       : {})

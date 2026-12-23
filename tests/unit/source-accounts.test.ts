@@ -226,6 +226,64 @@ describe('account boundaries', () => {
     expect(self).not.toHaveBeenCalled()
     expect((await act({ op: 'check', revision: 1 })).accounts[0].phase).toBe('active')
   })
+  it('invalidates an in-flight scan before refresh and cannot refresh a verified account', async () => {
+    let approve!: () => void
+    const waiting = new Promise<'confirmed'>((resolve) => { approve = () => resolve('confirmed') })
+    const refresh = vi.fn(async () => ({ image: 'second', check: async () => 'confirmed' as const }))
+    const { act, self, open } = fixture({
+      challenge: async () => ({ image: 'first', refresh, check: () => waiting })
+    })
+    const first = await act({ op: 'login', revision: 0 })
+    const revision = first.accounts[0].revision
+    const poll = act({ op: 'check', revision })
+    const next = await act({ op: 'refreshQr', revision })
+    expect(next.qr).toBe('second')
+    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    approve()
+    expect((await poll).error).toBe('changed')
+    expect(self).not.toHaveBeenCalled()
+    expect((await act({ op: 'refreshQr', revision })).error).toBe('changed')
+    const verified = await act({ op: 'check', revision: next.accounts[0].revision })
+    expect(verified.accounts[0].phase).toBe('active')
+    const late = await act({ op: 'refreshQr', revision: verified.accounts[0].revision })
+    expect(late.error).toBe('changed')
+    expect(late.accounts[0].phase).toBe('active')
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+  it('keeps the cooldown after a rate-limited refresh and never registers a device on refresh', async () => {
+    const challenge = vi.fn().mockResolvedValueOnce({ image: 'first', check: vi.fn() })
+      .mockRejectedValueOnce(Error('qrLimited'))
+    const { act, open } = fixture({ challenge })
+    await act({ op: 'login', revision: 0 })
+    await expect(act({ op: 'refreshQr', revision: 1, registerDevice: true })).rejects.toThrow('Invalid')
+    const next = await act({ op: 'refreshQr', revision: 1 })
+    expect(next.error).toBe('qrLimited')
+    expect(next.accounts[0].loginRetryAt).toBeGreaterThan(Date.now())
+    expect((await act({ op: 'login', revision: next.accounts[0].revision })).error).toBe('qrLimited')
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+  it('exposes a cancellable revision during slow QR replacement and drops the late image', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const challenge = vi.fn().mockResolvedValueOnce({ image: 'first', check: vi.fn() })
+      .mockImplementationOnce(async () => {
+        await gate
+        return { image: 'late', check: vi.fn() }
+      })
+    const { act, manager, open } = fixture({ challenge })
+    await act({ op: 'login', revision: 0 })
+    const next = act({ op: 'refreshQr', revision: 1 })
+    const { accounts: [row] } = await manager.handle({ op: 'status' })
+    expect(row).toMatchObject({ phase: 'pending', issuingQr: true, revision: 2 })
+    expect((await act({ op: 'disconnect', revision: 1 })).error).toBe('changed')
+    const canceled = await act({ op: 'disconnect', revision: row.revision })
+    expect(canceled.accounts[0].phase).toBe('guest')
+    expect(open.mock.results[1].value.client.signal.aborted).toBe(true)
+    release()
+    expect((await next).error).toBe('changed')
+    expect((await next).qr).toBeUndefined()
+  })
 })
 describe('additive cloud synchronization', () => {
   it('merges only a confirmed batch and re-reads likes without deleting either side', async () => {
@@ -303,6 +361,26 @@ function client(...results: unknown[]) {
   const fetch = vi.fn(async () => Response.json(results.shift()))
   return { signal: AbortSignal.timeout(3000), fetch, csrf: async () => '' }
 }
+describe('in-app sign-in', () => {
+  it('renders the NetEase URL locally and accepts only recognized scan states', async () => {
+    const code = 'one_time-key'
+    const c = client({ code: 200, data: { unikey: code } }, ...[801, 802, 803, 800, 200].map((code) => ({ code })))
+    const qr = await nc.challenge!(c)
+    expect(qr.image).toMatch(/^data:image\/svg\+xml;base64,/)
+    expect(Buffer.from(qr.image.split(',')[1], 'base64').toString()).not.toContain(code)
+    for (const state of ['pending', 'scanned', 'confirmed', 'expired']) expect(await qr.check()).toBe(state)
+    await expect(qr.check()).rejects.toThrow()
+    await expect(nc.challenge!(client({ code: 200, unikey: 'https://example.com' }))).rejects.toThrow()
+    expect(c.fetch).toHaveBeenCalledTimes(6)
+  })
+  it('rejects malformed QQ images and topic wildcards before opening a socket', async () => {
+    const data = { qrcodeID: 'local-example', qrcode: 'data:image/png;base64,iVBORw0KGgoAAA=' }
+    for (const patch of [{ qrcodeID: 'example/#' }, { qrcode: 'https://example.com/' }]) {
+      const c = client({ code: 0, req: { code: 0, data: { ...data, ...patch } } })
+      await expect(qq.challenge!(c)).rejects.toThrow('invalid')
+    }
+  })
+})
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
   it('keeps same-name profiles distinct and exposes only safe facts until an explicit visit', async () => {

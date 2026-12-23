@@ -17,7 +17,7 @@ import {
   type AccountResult,
   type SyncPreview
 } from '../../shared/sourceAccounts'
-import type { AccountItem, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
+import type { AccountItem, LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { publishListener } from '../../services/integrations/sourceAccount'
 import { accountTargets } from './accountTargets'
 import { canComment } from '../../shared/comments'
@@ -36,7 +36,7 @@ export const accountSchema = z
     z.strictObject({ ...base, op: z.literal('login'), registerDevice: z.boolean().optional() }),
     z.strictObject({
       ...base,
-      op: z.enum(['check', 'disconnect', 'preview', 'website', 'renew', 'logout'])
+      op: z.enum(['check', 'refreshQr', 'disconnect', 'preview', 'website', 'renew', 'logout'])
     }),
     z.strictObject({
       ...base,
@@ -138,8 +138,10 @@ type Entry = {
   items: Map<string, AccountItem>
   preview?: Preview
   working?: boolean
+  issuingQr?: boolean
   lastPoll?: { time: number; scanned: boolean }
-  poll?: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'>
+  poll?: LoginChallenge['check']
+  refresh?: LoginChallenge['refresh']
 }
 type Options = {
   artwork?: (song: Local) => string | undefined
@@ -236,6 +238,7 @@ export class SourceAccounts {
                 : 'guest',
         name: entry?.user?.name,
         restoring: !!entry?.restoring,
+        issuingQr: entry?.issuingQr,
         retryAt: entry?.restoring?.retryAt,
         temporary: entry?.temporary,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
@@ -301,9 +304,15 @@ export class SourceAccounts {
       this.close(source)
       return {}
     }
-    if (q.op === 'login') {
-      if (entry) throw Error('busy')
+    if (q.op === 'login' || q.op === 'refreshQr') {
+      if (q.op === 'login' && entry) throw Error('busy')
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
+      if (q.op === 'refreshQr') {
+        // Cancel the old poll and its entire cookie partition before issuing a new code.
+        // A late refresh must never disconnect an authenticated or restoring account.
+        if (!entry?.poll || entry.user || entry.restoring || !api.challenge) throw Error('changed')
+        this.close(source)
+      }
       const window = this.options.open(source, () => {
         if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
       })
@@ -316,15 +325,21 @@ export class SourceAccounts {
       this.sessions.set(source, pending)
       if (api.challenge) {
         pending.working = true
+        pending.issuingQr = true
         try {
-          const { image, check } = await api.challenge(window.client, q.registerDevice)
+          const { image, check, refresh } = entry?.refresh
+            ? await entry.refresh(window.client)
+            : await api.challenge(window.client, q.op === 'login' && q.registerDevice)
           if (this.sessions.get(source) !== pending) throw Error('changed')
           pending.poll = check
+          pending.refresh = refresh
           return { qr: image }
         } catch (e) {
-          if (this.sessions.get(source) === pending) this.close(source)
+          if (this.sessions.get(source) !== pending) throw Error('changed')
+          this.close(source)
           throw e
         } finally {
+          pending.issuingQr = false
           pending.working = false
         }
       }
@@ -364,6 +379,7 @@ export class SourceAccounts {
           return { scanned, error: 'pending' }
         }
         entry.poll = undefined
+        entry.refresh = undefined
       }
       const user = await api.self(client)
       validate()
@@ -763,7 +779,7 @@ export class SourceAccounts {
         this.close(source)
         return { error: 'uncertain' }
       }
-      if (['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed'].includes(message) && entry.poll) this.close(source)
+      if (['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrInterrupted'].includes(message) && entry.poll) this.close(source)
       if (entry.restoring && message !== 'expired') entry.restoring.retryAt = Date.now() + 60000
       if (message === 'expired') {
         if (!entry.user && !entry.restoring && !api.challenge) return { error: 'pending' }
@@ -792,7 +808,7 @@ export class SourceAccounts {
       const error = e instanceof Error ? e.message : 'network'
       if (
         error === 'qrLimited' &&
-        (q.op === 'login' || q.op === 'check') &&
+        (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') &&
         !this.sessions.has(q.source) &&
         Date.now() >= (this.qrRetry.get(q.source) ?? 0)
       )
@@ -810,6 +826,7 @@ export class SourceAccounts {
         'renewDenied',
         'renewUnchanged',
         'qrLimited',
+        'qrInterrupted',
         'qrRejected',
         'qrFailed',
         'qrUnconfirmed',

@@ -5,6 +5,7 @@ import { lstat, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { bindKugou, kugouSession } from '../../services/integrations/kgSession'
+import { qqProfileKey } from '../../services/integrations/qqAccount'
 import type { AccountSource } from '../../shared/sourceAccounts'
 import type { PlatformWindow } from './platformWindow'
 
@@ -39,10 +40,13 @@ const kugou = z.object({
 const record = z.strictObject({
   version: z.literal(1),
   source: z.enum(['NC', 'QQ', 'QS', 'KG']),
-  owner: z.string().regex(/^[1-9]\d{0,23}$/),
+  owner: z.string().max(165),
   cookies: z.array(cookie).max(256),
   kugou: kugou.optional()
-})
+}).refine(({ source, owner }) =>
+  /^[1-9]\d{0,23}$/.test(owner) ||
+  (source === 'QQ' && owner.startsWith('QQ:') && !!qqProfileKey(owner.slice(3)))
+)
 function hostFor(row: z.infer<typeof cookie>, hosts: string[]) {
   if (row.expirationDate != null && row.expirationDate <= Date.now() / 1000) return
   const domain = row.domain.replace(/^\./, '')

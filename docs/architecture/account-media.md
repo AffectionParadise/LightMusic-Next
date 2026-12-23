@@ -10,6 +10,17 @@
 | 让歌词随音频携带 | 设置 → 下载 → 音质与歌词 → 将歌词嵌入音频文件 | 新下载的歌曲会尝试写入原文。关闭后不再写入，已保存文件不变 |
 | 接入自建服务 | 主菜单 → 家庭媒体库，或设置 → 连接与集成 → 音乐服务 → 家庭媒体库 → 管理 | 先选协议再填地址与凭证。切换类型会清空草稿。可断开、清除保存的凭证，导入的音频保留 |
 
+## 应用内扫码
+
+侧栏、设置和评论区共用[二维码控件](../../src/renderer/src/features/accounts/AccountQr.tsx)与[会话状态](../../src/renderer/src/features/accounts/session.tsx)。只有取码和换码请求返回图片。主进程为每次扫码建立独立的临时分区。刷新时撤销旧分区、检查任务和连接，按会话版本丢弃迟到结果。已验证的账号和启动恢复中的账号不能换码。酷狗在同一次登录中沿用已确认的设备登记，汽水保留限频等待。
+
+- [网易云](../../src/services/sources/nc/account.ts)通过现有请求客户端取码，用 uqr 在本机编码登录网址。[扫码状态参考](https://github.com/darknessomi/musicbox/blob/master/NEMbox/api.py)
+- [QQ 音乐](../../src/services/sources/qq/qr.ts)使用音乐 App 扫码，收到状态订阅确认后才显示图片。mqtt-packet 负责 MQTT 5 编解码。服务迁移时只向固定的官方域名限次重连。扫码确认后再核验本人。两项新增依赖随主进程构建打包，无需安装本地服务或原生扩展。[移动端扫码参考](https://github.com/L-1124/QQMusicApi/blob/main/qqmusic_api/modules/login.py) · [MQTT 5 状态码](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html)
+
+QQ 音乐的本人主页有时只提供非数字用户标识。仅在本人核验成功后允许将该标识作为 QQ 音乐的会话所有者，沿用原加密记录、保留周期和退出清理流程。旧数字编号仍可读取。重启时必须重新核验为同一身份。
+
+构建后运行 `node tests/e2e/source-session-restart.mjs` 检查模拟确认、加密保存与重启。运行 `node tests/live/source-account-read.mjs NC --cancel` 可联网检查取码、等待、手动刷新及取消。来源参数也可用 QQ、KG 或 QS。该检查不扫码、不访问个人目录。
+
 ## 登录后业务
 
 账号页顶部的「登录状态」在分类上方展开，所有栏目共用同一入口。目录复用公共封面卡片、人物头像、视频海报和歌曲行。歌单详情返回时按条目键恢复焦点与滚动位置。高度不足时页头和目录一起滚动，避免固定页头挡住内容。

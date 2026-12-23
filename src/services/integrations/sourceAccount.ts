@@ -6,6 +6,7 @@ export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
   fetch: AccountFetch
   csrf: () => Promise<string>
+  acceptQQLogin?: (uin: string, key: string) => Promise<void>
   confirmFavorite?: (mid: string) => Promise<void>
   signal: AbortSignal
 }
@@ -83,13 +84,15 @@ export function playlistStats(count: unknown, plays: unknown, description?: unkn
     description: typeof description === 'string' ? description.trim().slice(0, 300) || undefined : undefined
   }
 }
+export type LoginChallenge = {
+  image: string
+  check: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'>
+  refresh?: (client: AccountClient) => Promise<LoginChallenge>
+}
 export interface ProviderAccount {
   feeds: PersonalFeed[]
   // Authorization checks are tied to the actual requested operation.
-  challenge?(
-    client: AccountClient,
-    registerDevice?: boolean
-  ): Promise<{ image: string; check: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'> }>
+  challenge?(client: AccountClient, registerDevice?: boolean): Promise<LoginChallenge>
   revalidate?(client: AccountClient, song: Local, purpose: 'play' | 'download'): Promise<Local>
   self(client: AccountClient): Promise<Self | undefined>
   renew?(client: AccountClient): Promise<void>

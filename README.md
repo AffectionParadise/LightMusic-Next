@@ -108,6 +108,8 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 搜索与收藏在线歌单
 
+在侧栏点 **登录音源**，选择网易云音乐、QQ 音乐、酷狗音乐或汽水音乐，用对应手机 App 扫描轻音内的二维码。需要换码时点 **刷新二维码**。[登录、恢复与退出](docs/reports/source-account-verification.md#从哪里进入)
+
 - 在「推荐」选择**酷狗**，可直接切换到「推荐榜单」「免费听书」或「曲谱目录」。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
 
 - **哔哩哔哩**支持直接输入 `au13598`、`av170001`、BV 号或带分 P 的视频链接。从「榜单」选择哔哩哔哩，可按期浏览音乐热榜和原创榜。[恢复旧歌单、查看投稿和核对画质](docs/guides/library.md#哔哩哔哩音乐和视频) · [接入与复测](docs/reports/bilibili-api-audit.md#接入与复测)

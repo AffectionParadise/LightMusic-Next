@@ -115,18 +115,16 @@ try {
   assert.equal(view?.phase, 'guest')
   if (login) {
     console.log(
-      'Complete the official platform sign-in window to verify identity. No favorites, comments or recommendations will be modified.'
+      'Scan the QR code in LightMusic with the matching mobile app. No favorites, comments or recommendations will be modified.'
     )
-    if (kg) {
-      await showAccountQr(app, w, source)
-      await act({ op: 'status' })
-    } else await act({ op: 'login' })
+    await showAccountQr(app, w, source)
+    await act({ op: 'status' })
     console.log('login', view.phase)
     let started = Date.now(),
       last = ''
     while (view.phase === 'pending' && Date.now() - started < 295000) {
       await w.waitForTimeout(4200)
-      const out = await act({ op: kg ? 'status' : 'check' })
+      const out = await act({ op: 'status' })
       if (out.error !== last) {
         last = out.error
         console.log('check', view.phase, out.error)
@@ -134,7 +132,7 @@ try {
     }
     assert.equal(view.phase, 'active')
     console.log('verified')
-    if (kg) await w.keyboard.press('Escape')
+    await w.keyboard.press('Escape')
     if (flags.has('--renew')) {
       const renewal = await act({ op: 'renew' })
       console.log('renew', renewal.error || 'ok', view.phase)

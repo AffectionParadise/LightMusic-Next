@@ -110,6 +110,8 @@ In **[Favorites](docs/guides/library.md#我的收藏)**, press Ctrl+F to search 
 
 ### Search and save online playlists
 
+Select **Sign in to a music source** in the sidebar. Choose NetEase Cloud Music, QQ Music, Kugou Music or Soda Music and scan the code in LightMusic with the matching mobile app. Select **Refresh QR code** to replace it. [Sign-in, restoration and sign-out (Chinese)](docs/reports/source-account-verification.md#从哪里进入)
+
 In **Discover**, select **KuGou** and open **Featured charts**, **Free audiobooks** or **Sheet music** in the top row. The score button beside a song opens public excerpts, locally rendered numbered notation and ukulele chord shapes when available. Under **Charts**, open the Tencent Music chart to switch between UNI and Wave. A song’s related versions include its music index and chart history. [Score reader and chart tests (Chinese)](docs/reports/kugou-reader.md) · [Playback and download tests (Chinese)](docs/reports/kugou-full-verification.md)
 
 Enter a Bilibili AU, AV or BV ID in Search, or paste a video link with a part number. Select Bilibili in **Charts** to browse the music and original song charts by issue. [Legacy playlists, uploads and video resolution (Chinese)](docs/guides/library.md#哔哩哔哩音乐和视频) · [Integration checks and limitations (Chinese)](docs/reports/bilibili-api-audit.md#接入与复测)

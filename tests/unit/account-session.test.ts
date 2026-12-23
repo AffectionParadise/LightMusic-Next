@@ -27,6 +27,45 @@ async function fixture() {
   return { queue, requestAccount, sourceAccount, currentSession }
 }
 describe('private request scheduling', () => {
+  it('uses the new revision for cancellation and keeps a QR delivered after a slow-request snapshot', async () => {
+    vi.useFakeTimers()
+    try {
+      const { queue, requestAccount, sourceAccount } = await fixture()
+      const creating = { ...account, phase: 'pending' as const, issuingQr: true }
+      const request = requestAccount({ op: 'login', source: 'NC', revision: 1 })
+      await vi.advanceTimersByTimeAsync(300)
+      expect(sourceAccount).toHaveBeenLastCalledWith({ op: 'status' })
+      queue.pop()!({ accounts: [creating] })
+      await vi.advanceTimersByTimeAsync(0)
+      const delayed = requestAccount({ op: 'status' })
+      queue.shift()!({ accounts: [{ ...creating, issuingQr: false }], qr: 'image' })
+      expect((await request).accounts[0]).toMatchObject({ issuingQr: false, login: { qr: 'image' } })
+      queue.shift()!({ accounts: [creating] })
+      expect((await delayed).accounts[0]).toMatchObject({ issuingQr: false, login: { qr: 'image' } })
+      expect(sourceAccount).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('refreshes immediately, forgets the previous scan and ignores out-of-order checks', async () => {
+    const { queue, requestAccount, sourceAccount } = await fixture()
+    const pending = { ...account, phase: 'pending' as const }
+    const login = requestAccount({ op: 'login', source: 'NC', revision: 1 })
+    queue.shift()!({ accounts: [pending], qr: 'first' })
+    await login
+    const old = requestAccount({ op: 'check', source: 'NC', revision: 2 })
+    const refresh = requestAccount({ op: 'refreshQr', source: 'NC', revision: 2 })
+    expect(sourceAccount).toHaveBeenCalledTimes(3)
+    queue.pop()!({ accounts: [{ ...pending, revision: 3 }], qr: 'second' })
+    expect((await refresh).accounts[0]).toMatchObject({ login: { qr: 'second', scanned: undefined } })
+    queue.pop()!({ accounts: [pending], scanned: true, error: 'pending' })
+    expect((await old).accounts[0]).toMatchObject({ revision: 3, login: { qr: 'second', scanned: undefined } })
+    const check = requestAccount({ op: 'status' })
+    queue.shift()!({ accounts: [{ ...pending, phase: 'expired', revision: 4 }] })
+    const result = await check
+    expect(result.accounts[0]).toMatchObject({ login: { expired: true } })
+    expect(JSON.stringify(result)).not.toContain('second')
+  })
   it('coalesces the same page and skips an obsolete queued read', async () => {
     const { queue, requestAccount, sourceAccount } = await fixture()
     const one = requestAccount(feed),

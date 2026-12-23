@@ -7,7 +7,8 @@ import { Icon } from '../../ui/Controls'
 import { Disclosure } from '../../ui/Disclosure'
 import { CommentComposer } from './CommentComposer'
 import { askUser } from '../../ui/DecisionDialog'
-import { AccountQr, accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
+import { accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
+import { AccountQr } from '../accounts/AccountQr'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
@@ -22,10 +23,15 @@ export function useCommentActions(
   const viewer = useAccounts(!!song)?.find((a) => a.source === platform && a.comments)
   const qr = viewer?.login?.qr
   const refresh = useEffectEvent(reload)
-  const loginMessage = accountError(viewer?.login?.error, en)
+  const loginMessage = viewer?.login?.expired
+    ? en
+      ? 'QR code expired.'
+      : '二维码已失效。'
+    : accountError(viewer?.login?.error, en)
   const [message, show] = useState(''),
     [busy, wait] = useState(false)
   const writing = useRef(false)
+  const signInRequest = useRef(0)
   const [pendingVote, voteFor] = useState<string>()
   const [target, reply] = useState<{ id: string; button: HTMLButtonElement }>()
   const [notice, feedback] = useState<{ id: string; text: string }>()
@@ -63,40 +69,44 @@ export function useCommentActions(
   }, [song, kind, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
   if (!song || !viewer || viewer.source !== platform) return {}
   const { source, revision } = viewer
-  async function connect() {
+  async function connect(refreshCode = false) {
+    const id = ++signInRequest.current
     wait(true)
     try {
       const result = await requestAccount({
-        op: viewer?.phase === 'pending' ? 'disconnect' : 'login',
+        op: refreshCode ? 'refreshQr' : viewer?.phase === 'pending' ? 'disconnect' : 'login',
         source,
         revision
       })
-      show(accountError(result.error, en))
+      if (id === signInRequest.current) show(accountError(result.error, en))
     } catch {
-      show(accountError('network', en))
+      if (id === signInRequest.current) show(accountError('network', en))
     } finally {
-      wait(false)
+      if (id === signInRequest.current) wait(false)
     }
   }
+  if (viewer.restoring) return { login: <small role="status">{cn('正在恢复登录…', 'Restoring sign-in…')}</small> }
   if (viewer.phase !== 'active')
     return {
       login: (
-        <button type="button" className="pill" disabled={busy} onClick={() => void connect()}>
+        <button type="button" className="pill" disabled={busy && !viewer.issuingQr} onClick={() => void connect()}>
           {viewer.phase === 'pending'
             ? cn('取消登录', 'Cancel sign-in')
-            : cn(
-                source === 'KG'
-                  ? '登录酷狗音乐后评论'
-                  : source === 'QQ'
-                    ? '登录 QQ 音乐后评论'
-                    : '登录网易云后评论',
-                'Sign in to comment'
-              )}
+            : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
+              ? cn('刷新二维码', 'Refresh QR code')
+              : cn(
+                  source === 'KG'
+                    ? '登录酷狗音乐后评论'
+                    : source === 'QQ'
+                      ? '登录 QQ 音乐后评论'
+                      : '登录网易云后评论',
+                  'Sign in to comment'
+                )}
         </button>
       ),
       editor:
-        qr && viewer.phase === 'pending' ? (
-          <AccountQr qr={qr} en={en} />
+        (qr || viewer.issuingQr) && viewer.phase === 'pending' ? (
+          <AccountQr account={viewer} en={en} busy={busy || !!viewer.issuingQr} refresh={() => void connect(true)} />
         ) : (
           (loginMessage || message) && (
             <small className="comment-editor" role="status">

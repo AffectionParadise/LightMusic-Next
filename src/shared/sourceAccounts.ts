@@ -57,6 +57,8 @@ export type SourceAccount = {
   avatar?: string
   checked?: number
   loginRetryAt?: number
+  /** The new QR session exists, but the provider has not yet delivered its image. */
+  issuingQr?: boolean
   feeds: PersonalFeed[]
   likes: boolean
   sync: boolean
@@ -110,7 +112,7 @@ export type AccountRequest =
   | (Bound &
       (
         | { op: 'login'; registerDevice?: boolean }
-        | { op: 'check' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
+        | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
         | { op: 'tracks'; keys: string[]; action: PersonalAction }
@@ -157,6 +159,7 @@ export type AccountResult = {
     | 'qrFailed'
     | 'qrUnconfirmed'
     | 'qrLimited'
+    | 'qrInterrupted'
     | 'listRestricted'
     | 'unavailable'
     | 'network'

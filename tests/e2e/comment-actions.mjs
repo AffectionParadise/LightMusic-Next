@@ -3,12 +3,13 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { renderSVG } from 'uqr'
 
 // All reads and writes use local fixtures. No comment or vote leaves this profile.
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 
-async function check(source) {
+async function check(source, qrOnly = false) {
   const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-comment-actions-'))
   const track = {
     id: source + '-11', title: '水为媒', artist: '礼越', duration: 185, format: source, source,
@@ -36,16 +37,26 @@ async function check(source) {
     const errors = []
     w.on('pageerror', e => errors.push(e.message))
     await w.waitForSelector('main')
-    await app.evaluate(({ ipcMain }, source) => {
+    const qr = qrOnly && 'data:image/svg+xml;base64,' + Buffer.from(renderSVG('Local comment layout')).toString('base64')
+    await app.evaluate(({ ipcMain }, { source, qr }) => {
       globalThis.writes = []
       globalThis.reads = []
       const accounts = [{
-        source, phase: 'active', revision: 32, name: '云村听众小岚', feeds: [], likes: true, sync: true,
+        source, phase: qr ? 'guest' : 'active', revision: 32, name: '云村听众小岚', feeds: [], likes: true, sync: true,
         comments: true, editPlaylists: false, sessionControls: false
       }]
       ipcMain.removeHandler('source-account')
       ipcMain.handle('source-account', async (_, q) => {
         if (q.op === 'status') return { accounts }
+        if (qr) {
+          const [row] = accounts
+          if (q.revision !== row.revision) throw Error('Stale comment login')
+          if (q.op === 'check') return { accounts, error: 'pending' }
+          if (!['login', 'refreshQr', 'disconnect'].includes(q.op)) throw Error('Unexpected operation')
+          row.phase = q.op === 'disconnect' ? 'guest' : 'pending'
+          row.revision++
+          return { accounts, qr: row.phase === 'pending' ? qr + '#' + row.revision : undefined }
+        }
         if (q.op === 'trackLike' && q.value === undefined) return { accounts, liked: false }
         if (q.op !== 'comment') throw Error('Unexpected operation')
         globalThis.writes.push(q)
@@ -78,7 +89,7 @@ async function check(source) {
         })
         return { items: [], songs: [], threads, more: page === 1, total: 9902 }
       })
-    }, source)
+    }, { source, qr })
     const panel = w.locator('.comment-panel')
     const snap = async (name) => {
       if (!shots) return
@@ -88,6 +99,35 @@ async function check(source) {
     }
     await w.locator('.track-more:visible').first().click()
     await w.getByRole('menuitem', { name: /歌曲评论|查看评论/ }).first().click()
+    if (qrOnly) {
+      const signIn = panel.getByRole('button', { name: /登录.*后评论/ })
+      await signIn.click()
+      const photo = panel.locator('.account-qr img')
+      await photo.evaluate(el => el.decode())
+      for (const [width, height] of [[494, 480], [346, 465], [346, 246]]) {
+        await w.setViewportSize({ width, height })
+        assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+          (el.scrollHeight <= el.clientHeight + 1 || getComputedStyle(el).overflowY === 'auto')))
+        await photo.scrollIntoViewIfNeeded()
+        assert.ok(await photo.evaluate(el => {
+          const view = el.closest('.comment-panel').getBoundingClientRect()
+          const box = el.getBoundingClientRect()
+          return box.top >= view.top && box.bottom <= view.bottom && box.width >= 120
+        }), 'QR image clipped at ' + width)
+        const previous = await photo.getAttribute('src')
+        await panel.getByRole('button', { name: '刷新二维码' }).click()
+        await w.waitForFunction(before => {
+          const img = document.querySelector('.comment-panel .account-qr img')
+          return img && img.src !== before && img.complete && img.naturalWidth > 0
+        }, previous)
+      }
+      await panel.getByRole('button', { name: '取消登录' }).click()
+      await signIn.waitFor()
+      assert.equal(await photo.count(), 0)
+      assert.deepEqual(errors, [])
+      console.log('PASS QR refresh and cancellation from compact comment panels')
+      return
+    }
     const top = panel.locator('.comment-editor')
     const input = top.locator('textarea')
     const body = panel.locator('.body')
@@ -259,4 +299,5 @@ async function check(source) {
   }
 }
 
+await check('NC', true)
 for (const source of ['NC', 'QQ', 'KG']) await check(source)

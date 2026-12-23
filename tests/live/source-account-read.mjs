@@ -8,14 +8,12 @@ import { basename, dirname, join, resolve } from 'node:path'
 const [source, flag, ...extra] = process.argv.slice(2)
 if (!source) {
   console.log(
-    'Use NC, QQ, KG or QS with --login for a read-only sign-in check or QS or KG with --cancel to test QR creation and cancellation.'
+    'Use NC, QQ, KG or QS with --login for a read-only sign-in check or --cancel to test QR creation, refresh and cancellation.'
   )
   process.exit(0)
 }
 assert.ok(
-  !extra.length &&
-    ((['NC', 'QQ', 'KG', 'QS'].includes(source) && flag === '--login') ||
-      (['QS', 'KG'].includes(source) && flag === '--cancel'))
+  !extra.length && ['NC', 'QQ', 'KG', 'QS'].includes(source) && ['--login', '--cancel'].includes(flag)
 )
 const root = realpathSync(tmpdir())
 const profile = mkdtempSync(join(root, 'lm-account-read-'))
@@ -39,16 +37,37 @@ try {
     view = find(r)
     return r
   }
-  const visibleQr = ['KG', 'QS'].includes(source) && flag === '--login'
+  const visibleQr = flag === '--login'
+  let extraWindow = false
+  app.on('window', () => {
+    extraWindow = true
+  })
   if (visibleQr) await showAccountQr(app, w, source)
   const result = visibleQr ? await act({ op: 'status' }) : await act({ op: 'login' })
   console.log(source, view.phase, result.error || 'ok')
   assert.equal(view.phase, 'pending')
   if (flag === '--cancel') {
-    assert.ok(result.qr?.startsWith('data:image/png;base64,'))
+    const valid = (image) =>
+      image?.startsWith(source === 'NC' ? 'data:image/svg+xml;base64,' : 'data:image/png;base64,')
+    assert.ok(valid(result.qr))
+    const previous = view.revision
     const state = await act({ op: 'check' })
     console.log('challenge', view.phase, state.error)
     assert.equal(state.error, 'pending')
+    await w.waitForTimeout(4500)
+    const fresh = await act({ op: 'refreshQr' })
+    console.log('refresh', view.phase, fresh.error || 'ok')
+    assert.ok(view.revision > previous && valid(fresh.qr) && fresh.qr !== result.qr)
+    assert.ok(
+      await w.evaluate(async (url) => {
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        return img.naturalWidth > 0 && img.naturalWidth === img.naturalHeight
+      }, fresh.qr)
+    )
+    assert.equal((await account({ op: 'check', source, revision: previous })).error, 'changed')
+    assert.equal(extraWindow, false)
   } else {
     const started = Date.now()
     let last

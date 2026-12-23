@@ -10,6 +10,7 @@ import {
   accountAvatar,
   identity,
   type ProviderAccount,
+  type LoginChallenge,
   type AccountClient
 } from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
@@ -88,6 +89,54 @@ async function renew(client: AccountClient) {
   session.token = token
 }
 
+async function issue(client: AccountClient, mid: string, dfid: string): Promise<LoginChallenge> {
+  const result = await challengeRequest(client, mid, dfid)
+  const code = result.qrcode
+  const png = String(result.qrcode_img ?? '').replace(/^data:image\/png;base64,/, '')
+  if (
+    typeof code !== 'string' ||
+    !code ||
+    code.length > 512 ||
+    png.length > 300000 ||
+    !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(png)
+  )
+    throw Error('invalid')
+  return {
+    image: 'data:image/png;base64,' + png,
+    refresh: (next) => issue(next, mid, dfid),
+    async check() {
+      const data = await challengeRequest(client, mid, dfid, code)
+      const status = Number(data.status)
+      if (status === 0) return 'expired'
+      if (status === 1) return 'pending'
+      if (status === 2) return 'scanned'
+      const userid = String(data.userid),
+        token = data.token
+      if (
+        status !== 4 ||
+        !/^([1-9]\d{0,15})$/.test(userid) ||
+        !Number.isSafeInteger(Number(userid)) ||
+        typeof token !== 'string' ||
+        !token ||
+        token.length > 512
+      )
+        throw Error('invalid')
+      client.signal.throwIfAborted()
+      const confirmed = identity(userid, data.nickname)
+      if (!confirmed) throw Error('invalid')
+      bindKugou(client, {
+        mid,
+        dfid,
+        userid,
+        token,
+        name: confirmed.name,
+        avatar: accountAvatar(data.pic, data.user_pic, data.avatar, data.headurl)
+      })
+      return 'confirmed'
+    }
+  }
+}
+
 export const account: ProviderAccount = {
   renew,
   feeds,
@@ -98,50 +147,7 @@ export const account: ProviderAccount = {
   async challenge(client, registerDevice) {
     const mid = createHash('md5').update(randomUUID()).digest('hex')
     const dfid = registerDevice ? await register(client, mid) : '-'
-    const result = await challengeRequest(client, mid, dfid)
-    const code = result.qrcode
-    const png = String(result.qrcode_img ?? '').replace(/^data:image\/png;base64,/, '')
-    if (
-      typeof code !== 'string' ||
-      !code ||
-      code.length > 512 ||
-      png.length > 300000 ||
-      !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(png)
-    )
-      throw Error('invalid')
-    return {
-      image: 'data:image/png;base64,' + png,
-      async check() {
-        const data = await challengeRequest(client, mid, dfid, code)
-        const status = Number(data.status)
-        if (status === 0) return 'expired'
-        if (status === 1) return 'pending'
-        if (status === 2) return 'scanned'
-        const userid = String(data.userid),
-          token = data.token
-        if (
-          status !== 4 ||
-          !/^([1-9]\d{0,15})$/.test(userid) ||
-          !Number.isSafeInteger(Number(userid)) ||
-          typeof token !== 'string' ||
-          !token ||
-          token.length > 512
-        )
-          throw Error('invalid')
-        client.signal.throwIfAborted()
-        const confirmed = identity(userid, data.nickname)
-        if (!confirmed) throw Error('invalid')
-        bindKugou(client, {
-          mid,
-          dfid,
-          userid,
-          token,
-          name: confirmed.name,
-          avatar: accountAvatar(data.pic, data.user_pic, data.avatar, data.headurl)
-        })
-        return 'confirmed'
-      }
-    }
+    return issue(client, mid, dfid)
   },
   async self(client) {
     const { params, time, userid, token } = authorized(client)

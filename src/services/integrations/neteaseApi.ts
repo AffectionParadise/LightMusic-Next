@@ -75,6 +75,8 @@ export async function ncWeapi(
   path:
     | 'v3/song/detail'
     | 'w/nuser/account/get'
+    | 'login/qrcode/unikey'
+    | 'login/qrcode/client/login'
     | 'logout'
     | 'cloudvideo/video/sub'
     | 'cloudvideo/video/unsub'
@@ -177,6 +179,7 @@ export async function ncWeapi(
   )
     throw Error(client && [301, 401].includes(Number(data.code)) ? 'expired' : 'restricted')
   if (Number(data.code) === 429) throw Error('HTTP 429')
+  if (path === 'login/qrcode/client/login' && [800, 801, 802, 803].includes(Number(data.code))) return data
   if (data.code != null && Number(data.code) !== 200) throw Error('schema ' + data.code)
   return data
 }

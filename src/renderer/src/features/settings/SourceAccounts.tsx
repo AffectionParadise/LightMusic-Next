@@ -3,12 +3,12 @@ import { sourceName } from '../../../../shared/catalogue'
 import type { AccountRequest } from '../../../../shared/sourceAccounts'
 import {
   type AccountView,
-  AccountQr,
   accountError,
   requestAccount,
   useAccounts,
   refreshAccounts
 } from '../accounts/session'
+import { AccountQr } from '../accounts/AccountQr'
 import { askUser } from '../../ui/DecisionDialog'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
@@ -50,8 +50,8 @@ export function SourceLoginDialog({ en, close }: { en: boolean; close: () => voi
         <div className="body">
           <p className="source-login-note" id="source-login-note">
             {en
-              ? 'Verified sign-ins are encrypted on this device and checked again when LightMusic starts.'
-              : '可同时登录多个音源。已验证的登录信息会在本机加密保存，重启轻音时自动验证并恢复。'}
+              ? 'Choose a source and scan with its mobile app. Verified sign-ins are encrypted on this device and restored on startup.'
+              : '选择音源，用对应的手机 App 扫码。已验证的登录信息会在本机加密保存，重启轻音时自动恢复。'}
           </p>
           <AccountList accounts={accounts} en={en} dialog />
         </div>
@@ -88,16 +88,20 @@ function AccountList({
   if (!accounts.length)
     return <p role="status">{cn('暂无可用的音源账号。', 'No music sources available.')}</p>
   const row = (account: AccountView) => <LoginRow key={account.source} account={account} en={en} />
+  const native = accounts.filter((a) => a.phase !== 'public')
+  const websites = accounts.filter((a) => a.phase === 'public')
   if (dialog) {
-    const websites = accounts.filter((a) => a.phase === 'public')
     return (
       <div className="source-accounts">
-        {accounts.filter((a) => a.phase !== 'public').map(row)}
+        {native.map(row)}
         {!!websites.length && (
-          <>
-            <h3>{cn('仅支持官网登录', 'Website sign-in only')}</h3>
-            {websites.map(row)}
-          </>
+          <small className="account-public-note">
+            {websites.map((a) => sourceName(a.source)).join(en ? ', ' : '、')}
+            {cn(
+              ' 暂不支持扫码登录，可直接浏览公开内容。',
+              ' · Public content only. QR sign-in is unavailable.'
+            )}
+          </small>
         )}
       </div>
     )
@@ -110,15 +114,27 @@ function AccountList({
           'LightMusic restores valid sign-ins on startup. Sign out to remove a saved sign-in from this device.'
         )}
       </small>
-      {accounts.map(row)}
+      {native.map(row)}
+      {!!websites.length && (
+        <>
+          <small>
+            {cn(
+              '独立官网会话 · 仅供管理网站登录，不接入轻音账号',
+              'Website sessions · Separate from LightMusic sign-in'
+            )}
+          </small>
+          {websites.map(row)}
+        </>
+      )}
     </div>
   )
 }
 function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
-  const [busy, wait] = useState(false),
+  const [operation, wait] = useState<AccountRequest['op']>(),
     [message, show] = useState('')
-  const { qr, scanned, error } = a.login ?? {}
+  const busy = !!operation || !!a.issuingQr
+  const { qr, scanned, error, expired } = a.login ?? {}
   const retryAt = a.loginRetryAt ?? 0
   const [elapsed, markElapsed] = useState(() => Date.now())
   const cooling = retryAt > elapsed
@@ -131,11 +147,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     ? accountError('qrLimited', en)
     : error === 'qrLimited'
       ? cn('已结束本地等待，可手动重试。', 'You can try signing in again.')
-      : a.login
-        ? scanned
-          ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
-          : accountError(error, en)
-        : message
+      : accountError(error, en) || message
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
@@ -158,20 +170,25 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
       ? a.retryAt
         ? cn('暂时无法恢复，将自动重试', 'Could not restore sign-in. Will retry automatically.')
         : cn('正在恢复登录…', 'Restoring sign-in…')
-      : qr
-        ? scanned
-          ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
-          : cn('等待扫码', 'Waiting for scan')
-        : cn('等待平台确认', 'Awaiting confirmation'),
+      : a.issuingQr
+        ? cn('正在获取二维码…', 'Getting QR code…')
+        : qr
+          ? scanned
+            ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
+            : cn('等待扫码', 'Waiting for scan')
+          : cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 请在官网退出登录', 'Public content only · Sign out on the website'),
-    expired: cn('登录已过期', 'Expired')
+    expired: expired ? cn('二维码已失效', 'QR code expired') : cn('登录已过期', 'Expired')
   }
   useLayoutEffect(() => {
     if (busy || !returnTo.current) return
     const previous = returnTo.current
     returnTo.current = null
     if (document.activeElement !== document.body) return
-    const target = previous.isConnected ? previous : heading.current?.querySelector('button:enabled')
+    const target =
+      previous.isConnected && !previous.matches(':disabled')
+        ? previous
+        : heading.current?.querySelector('button:enabled')
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }, [busy, revision, message])
   async function run(q: AccountRequest) {
@@ -179,18 +196,21 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     const focused = document.activeElement
     if (focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
       returnTo.current = focused
-    wait(true)
+    wait(q.op)
+    show('')
     try {
       const result = await requestAccount(q)
       if (request.current !== id) return
       const fresh = result.accounts.find((item) => item.source === source)
       if (!fresh) return
 
-      show(fresh.phase === 'pending' ? '' : accountError(result.error, en))
+      show(
+        fresh.phase === 'pending' || (qr && fresh.phase === 'expired') ? '' : accountError(result.error, en)
+      )
     } catch {
       if (request.current === id) show(accountError('network', en))
     } finally {
-      if (request.current === id) wait(false)
+      if (request.current === id) wait(undefined)
     }
   }
   const button = (text: string, click: () => void, primary = false) => (
@@ -229,14 +249,19 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
             )}
           </span>
         </div>
-        {busy && <BusyIcon />}
+        {busy && operation !== 'refreshQr' && !a.issuingQr && <BusyIcon />}
         {a.phase === 'public' &&
-          button(cn('仅在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'website' }))}
+          button(cn('管理官网会话', 'Manage website session'), () => void run({ ...base, op: 'website' }))}
         {pending &&
           (!a.restoring || !!a.retryAt) &&
           button(cn('检查登录', 'Check sign-in'), () => void run({ ...base, op: 'check' }))}
         {(active || pending) && (
-          <button className="pill" type="button" onClick={() => void run({ ...base, op: 'disconnect' })}>
+          <button
+            className="pill"
+            type="button"
+            disabled={(operation === 'refreshQr' && !a.issuingQr) || operation === 'disconnect'}
+            onClick={() => void run({ ...base, op: 'disconnect' })}
+          >
             {pending && !a.restoring ? cn('取消', 'Cancel') : cn('退出账号', 'Sign out')}
           </button>
         )}
@@ -255,9 +280,23 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
               )
           )}
         {(a.phase === 'guest' || a.phase === 'expired') &&
-          button(cn('登录', 'Sign in'), () => void run({ ...base, op: 'login' }), true)}
+          button(
+            expired || error === 'qrInterrupted'
+              ? cn('刷新二维码', 'Refresh QR code')
+              : cn('登录', 'Sign in'),
+            () => void run({ ...base, op: 'login' }),
+            true
+          )}
       </div>
-      {qr && pending && <AccountQr qr={qr} en={en} />}
+      {(qr || a.issuingQr) && pending && (
+        <AccountQr
+          account={a}
+          en={en}
+          busy={busy}
+          refreshing={operation === 'refreshQr' || a.issuingQr}
+          refresh={() => void run({ ...base, op: 'refreshQr' })}
+        />
+      )}
       {active && a.temporary && (
         <small role="status">
           {cn(
@@ -266,7 +305,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           )}
         </small>
       )}
-      {feedback && !scanned && <small role="status">{feedback}</small>}
+      {feedback && <small role="status">{feedback}</small>}
     </div>
   )
 }

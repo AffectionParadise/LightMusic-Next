@@ -3,7 +3,9 @@ import type { AccountRequest, AccountResult, SourceAccount } from '../../../../s
 
 // Keep QR challenges in this window only until confirmation, cancellation or
 // expiry. Private pages and synchronization previews belong to AccountPage.
-export type AccountView = SourceAccount & { login?: Pick<AccountResult, 'qr' | 'scanned' | 'error'> }
+export type AccountView = SourceAccount & {
+  login?: Pick<AccountResult, 'qr' | 'scanned' | 'error'> & { expired?: boolean }
+}
 let accounts: AccountView[] | undefined | null
 const listeners = new Set<() => void>()
 function subscribe(change: () => void) {
@@ -36,7 +38,10 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
     pending.wanted.add(wanted)
     return pending.promise
   }
-  const lane = q.op === 'status' || q.op === 'disconnect' ? undefined : q.source + ':' + q.revision
+  const lane =
+    q.op === 'status' || q.op === 'disconnect' || q.op === 'refreshQr'
+      ? undefined
+      : q.source + ':' + q.revision
   const previous = lane ? tails.get(lane) : undefined
   const listenersForRead = new Set([wanted])
   const promise = (async (): Promise<AccountResult> => {
@@ -47,7 +52,11 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
     )
       return { accounts: accounts ?? [], error: 'changed' }
     const id = ++issued
-    const result = await window.light.sourceAccount(q)
+    // Slow QR requests already have a cancellable revision in the main process.
+    // Read that revision once, without triggering another provider request.
+    const timer =
+      q.op === 'login' || q.op === 'refreshQr' ? setTimeout(() => void refreshAccounts(), 300) : undefined
+    const result = await window.light.sourceAccount(q).finally(() => clearTimeout(timer))
     const rows = new Map(result.accounts.map((v) => [v.source, v]))
     const snapshot = id < latest && accounts ? accounts : result.accounts
     latest = Math.max(latest, id)
@@ -56,18 +65,19 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       if (!view) return row
       const old = accounts?.find((a) => a.source === row.source)
       const same = old?.revision === view.revision
-      const own = (q.op === 'login' || q.op === 'check') && q.source === row.source
+      const own = (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') && q.source === row.source
       const prior = applied.get(row.source) ?? 0
       if (
         old &&
         (old.revision > view.revision ||
           (same &&
             ((old.checked ?? 0) > (view.checked ?? 0) ||
+              (old.issuingQr === false && view.issuingQr) ||
               (prior > id && (old.checked ?? 0) === (view.checked ?? 0)))))
       ) {
         // A concurrent status request has no QR or challenge result of its own.
         if (same && own && old.phase === 'pending' && result.qr && !old.login?.qr)
-          return { ...old, login: { ...old.login, qr: result.qr } }
+          return { ...old, issuingQr: false, login: { ...old.login, qr: result.qr } }
         return old
       }
       applied.set(row.source, id)
@@ -76,15 +86,22 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
         return {
           ...view,
           login: own
-            ? { qr: result.qr ?? login?.qr, scanned: result.scanned ?? login?.scanned, error: result.error }
+            ? {
+                qr: result.qr ?? login?.qr,
+                scanned: result.scanned ?? login?.scanned,
+                error: result.error === 'pending' || result.error === 'changed' ? undefined : result.error
+              }
             : login
         }
+      if (view.phase === 'expired' && (old?.login?.qr || login?.expired))
+        return { ...view, login: { expired: true } }
       if (
         own &&
         result.error &&
         (view.phase === 'expired' ||
           result.error === 'qrLimited' ||
           result.error === 'qrRejected' ||
+          result.error === 'qrInterrupted' ||
           result.error === 'qrFailed' ||
           result.error === 'qrUnconfirmed')
       )
@@ -132,8 +149,7 @@ export function useAccounts(refresh = true) {
   return snapshot
 }
 
-// One poller for the main window. Closing settings or a comments panel must
-// not interrupt verification in an already-open platform window.
+// The dialog, settings and comments share one challenge and poller per source.
 export function useSignedInAccounts() {
   const list = useAccounts()
   const pending = list?.some((a) => a.phase === 'pending')
@@ -148,8 +164,8 @@ export function useSignedInAccounts() {
     if (!pending) return
     const checking = new Set<string>()
     function check(online = false) {
-      for (const { phase, source, revision, restoring, retryAt } of accounts ?? []) {
-        if (phase !== 'pending' || checking.has(source)) continue
+      for (const { phase, source, revision, restoring, retryAt, issuingQr } of accounts ?? []) {
+        if (phase !== 'pending' || issuingQr || checking.has(source)) continue
         if (online && !restoring) continue
         if (restoring && (!retryAt || (!online && Date.now() < retryAt))) continue
         checking.add(source)
@@ -202,10 +218,8 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   ],
   unchanged: ['已回读 QQ 音乐，喜欢状态未改变。', 'QQ Music confirmed no change to your likes.'],
   changed: ['账号或列表已变化，请重新获取', 'Account or list changed. Refresh to continue.'],
-  pending: [
-    '请在平台窗口完成登录，等待身份确认',
-    'Sign in on the official site and wait for verification.'
-  ],
+  pending: ['等待扫码确认', 'Waiting for confirmation.'],
+  qrInterrupted: ['扫码连接已中断，请刷新二维码。', 'Connection lost. Refresh the QR code.'],
   busy: ['正在处理上一个请求', 'Another request is in progress.'],
   network: ['无法验证平台响应，请稍后重试', 'Could not verify the response. Try again later.'],
   unsupported: ['此操作暂不可用', 'Action unavailable.'],
@@ -218,13 +232,4 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
 }
 export function accountError(error: AccountResult['error'], en: boolean) {
   return error ? errors[error][Number(en)] : ''
-}
-export function AccountQr({ qr, en }: { qr: string; en: boolean }) {
-  const cn = (zh: string, english: string) => (en ? english : zh)
-  return (
-    <div className="account-qr">
-      <img src={qr} width="208" height="208" alt={cn('登录二维码', 'Sign-in QR code')} />
-      <small>{cn('使用手机扫码并确认登录', 'Scan with your phone and confirm')}</small>
-    </div>
-  )
 }

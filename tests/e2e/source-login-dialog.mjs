@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { renderSVG } from 'uqr'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-login-dialog-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -22,62 +23,84 @@ try {
     await w.waitForTimeout(300)
     await w.screenshot({ path: join(shots, name + '.png') })
   }
-  // Local image stands in for both a QR challenge and the verified portrait.
+  // A local, non-login QR and a bundled portrait. No live credentials in screenshots.
   const image =
     'data:image/jpeg;base64,' + readFileSync('resources/theme/images/autumn.jpg').toString('base64')
-  await app.evaluate(({ ipcMain }, image) => {
-    ipcMain.removeHandler('source-account')
-    const accounts = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'].map((source, i) => ({
-      source,
-      revision: 1,
-      phase: i < 4 ? 'guest' : 'public',
-      feeds: ['daily', 'likes', 'playlists', 'recent', 'following']
-    }))
-    let firstLogin = true
-    ipcMain.handle('source-account', (_, q) => {
-      if (q.op === 'status') return { accounts: globalThis.noSources ? [] : accounts }
-      const row = accounts.find((a) => a.source === q.source)
-      if (q.revision !== row.revision) throw Error('Stale account')
-      if (q.op === 'login') {
-        if (firstLogin) {
-          firstLogin = false
-          return { accounts, error: 'network' }
+  const sample =
+    'data:image/svg+xml;base64,' +
+    Buffer.from(renderSVG('LightMusic offline sample for QR layout only', { border: 4 })).toString('base64')
+  await app.evaluate(
+    ({ ipcMain }, { image, sample }) => {
+      ipcMain.removeHandler('source-account')
+      const accounts = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'].map((source, i) => ({
+        source,
+        revision: 1,
+        phase: i < 4 ? 'guest' : 'public',
+        feeds: ['daily', 'likes', 'playlists', 'recent', 'following']
+      }))
+      let firstLogin = true
+      ipcMain.handle('source-account', (_, q) => {
+        if (q.op === 'status') return { accounts: globalThis.noSources ? [] : accounts }
+        const row = accounts.find((a) => a.source === q.source)
+        if (q.revision !== row.revision) throw Error('Stale account')
+        if (q.op === 'login' || q.op === 'refreshQr') {
+          if (q.op === 'refreshQr') {
+            if (row.phase !== 'pending') throw Error('Not pending')
+            globalThis.refreshCount = (globalThis.refreshCount ?? 0) + 1
+          }
+          if (firstLogin) {
+            firstLogin = false
+            return { accounts, error: 'network' }
+          }
+          row.phase = 'pending'
+          row.revision++
+          if (q.source === 'QQ' && q.op === 'refreshQr') {
+            row.issuingQr = true
+            return new Promise((resolve) => {
+              globalThis.finishQr = () => resolve({ accounts, error: 'changed' })
+            })
+          }
+          return { accounts, qr: sample + '#' + row.revision }
         }
-        row.phase = 'pending'
-        row.revision++
-        return { accounts, qr: image }
-      }
-      if (q.op === 'check') {
-        if (q.source === 'QS') {
+        if (q.op === 'check') {
+          if (q.source === 'QQ') {
+            Object.assign(row, { phase: 'expired', revision: row.revision + 1 })
+            return { accounts, error: 'expired' }
+          }
+          if (q.source === 'QS') {
+            Object.assign(row, {
+              phase: 'guest',
+              revision: row.revision + 1,
+              loginRetryAt: Date.now() + 2300
+            })
+            return { accounts, error: 'qrLimited' }
+          }
+          if (globalThis.acceptScan) {
+            Object.assign(row, {
+              phase: 'active',
+              revision: row.revision + 1,
+              name: row.source === 'NC' ? '听风' : '秋日' + '音乐'.repeat(40),
+              avatar: row.source === 'NC' ? image : undefined,
+              checked: Date.now()
+            })
+          }
+        } else if (q.op === 'disconnect') {
           Object.assign(row, {
             phase: 'guest',
+            issuingQr: false,
             revision: row.revision + 1,
-            loginRetryAt: Date.now() + 2300
+            avatar: undefined,
+            name: undefined,
+            checked: undefined
           })
-          return { accounts, error: 'qrLimited' }
-        }
-        if (globalThis.acceptScan) {
-          Object.assign(row, {
-            phase: 'active',
-            revision: row.revision + 1,
-            name: row.source === 'NC' ? '听风' : '秋日' + '音乐'.repeat(40),
-            avatar: row.source === 'NC' ? image : undefined,
-            checked: Date.now()
-          })
-        }
-      } else if (q.op === 'disconnect') {
-        Object.assign(row, {
-          phase: 'guest',
-          revision: row.revision + 1,
-          avatar: undefined,
-          name: undefined,
-          checked: undefined
-        })
-      } else if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
-      else throw Error('Unexpected account operation')
-      return { accounts }
-    })
-  }, image)
+          if (q.source === 'QQ') globalThis.finishQr?.()
+        } else if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
+        else throw Error('Unexpected account operation')
+        return { accounts }
+      })
+    },
+    { image, sample }
+  )
   const trigger = w.locator('.account-login-trigger')
   const dialog = w.locator('.source-login-dialog')
   const row = (source) => w.locator('.source-account[data-account="' + source + '"]')
@@ -93,14 +116,19 @@ try {
     await w.locator('.source-accounts').waitFor({ state: 'detached' })
   }
   const checkDialog = async () => {
-    await row('MG').waitFor()
-    assert.equal(await dialog.locator('.source-account').count(), 6)
+    await row('QS').waitFor()
+    assert.equal(await dialog.locator('.source-account').count(), 4)
+    assert.equal(await dialog.locator('[data-account="MG"],[data-account="KW"]').count(), 0)
+    assert.ok(await dialog.locator('.account-public-note').isVisible())
     assert.equal(await dialog.getAttribute('aria-modal'), 'true')
     assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
     assert.ok(await trigger.evaluate((el) => !!el.closest('[inert]')))
     assert.deepEqual(
       await dialog.evaluate((el) =>
-        [el, ...el.querySelectorAll('.body,.account-line,.source-login-title')]
+        [
+          el,
+          ...el.querySelectorAll('.body,.account-line,.source-login-title,.account-qr,.account-qr-actions')
+        ]
           .filter((r) => r.scrollWidth > r.clientWidth + 1)
           .map((r) => r.className)
       ),
@@ -132,7 +160,10 @@ try {
     })
     for (const values of [metrics.centers, metrics.captions, metrics.names]) {
       if (values)
-        assert.ok(values.length >= 2 && Math.max(...values) - Math.min(...values) < 1, JSON.stringify(metrics))
+        assert.ok(
+          values.length >= 2 && Math.max(...values) - Math.min(...values) < 1,
+          JSON.stringify(metrics)
+        )
     }
     assert.ok(!metrics.clipped)
   }
@@ -143,7 +174,7 @@ try {
   await w.keyboard.press('Enter')
   await checkDialog()
   await w.keyboard.press('Shift+Tab')
-  assert.ok(await action('MG', '仅在官网登录').evaluate((e) => e === document.activeElement))
+  assert.ok(await action('QS', '登录').evaluate((e) => e === document.activeElement))
   await w.keyboard.press('Tab')
   assert.ok(
     await dialog.getByRole('button', { name: '关闭' }).evaluate((e) => e === document.activeElement)
@@ -157,7 +188,31 @@ try {
   assert.equal(await nav('NC').count(), 0)
   await action('NC', '登录').click()
   await row('NC').locator('.account-qr img').waitFor()
+  const code = row('NC').locator('.account-qr img')
+  const original = await code.getAttribute('src')
+  await action('NC', '刷新二维码').focus()
+  await w.keyboard.press('Enter')
+  await row('NC').locator('.account-qr img[src$="#3"]').waitFor()
+  await code.evaluate((image) => image.decode())
+  assert.ok((await code.getAttribute('src')) !== original)
+  assert.equal(await app.evaluate(() => globalThis.refreshCount), 1)
+  assert.ok(await action('NC', '刷新二维码').evaluate((e) => e === document.activeElement))
+  await checkDialog()
   await shot('pending')
+  await action('QQ', '登录').click()
+  await action('QQ', '检查登录').click()
+  await row('QQ').getByText('二维码已失效').waitFor()
+  assert.equal(await row('QQ').locator('.account-qr img').count(), 0)
+  await action('QQ', '刷新二维码').click()
+  await row('QQ').locator('.account-qr img').waitFor()
+  await action('QQ', '刷新二维码').click()
+  await row('QQ').getByText('正在获取二维码…').waitFor()
+  assert.equal(await row('QQ').locator('.account-qr img').count(), 0)
+  assert.ok(await action('QQ', '检查登录').isDisabled())
+  await action('QQ', '取消').click()
+  await action('QQ', '登录').waitFor()
+  assert.equal(await row('QQ').locator('.account-qr img').count(), 0)
+  assert.equal(app.windows().length, 1)
   await action('QS', '登录').click()
   await action('QS', '检查登录').click()
   await row('QS')
@@ -169,6 +224,9 @@ try {
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await openSettings()
   await row('NC').locator('.account-qr img').waitFor()
+  await action('NC', '刷新二维码').click()
+  await row('NC').locator('.account-qr img[src$="#4"]').waitFor()
+  assert.equal(await app.evaluate(() => globalThis.refreshCount), 3)
   await row('QS')
     .getByText(/操作频繁/)
     .waitFor()
@@ -249,21 +307,27 @@ try {
   await shot('zoom')
   await main.evaluate((win) => win.webContents.setZoomFactor(2))
   await w.waitForFunction(() => innerWidth < 370)
+  await action('KG', 'Sign in').click()
+  await action('KG', 'Refresh QR code').click()
   await checkDialog()
+  await action('KG', 'Cancel').click()
   await escape()
   await settings({ showTabText: true })
   await w.locator('aside.icons-only .account-login-trigger').waitFor()
   // The short viewport scrolls the header and results together. Verify that the list
   // can actually occupy the space above the player once the header has scrolled out.
-  await w.locator('.account-viewport .account-results').evaluate((el) =>
-    el.scrollIntoView({ block: 'start', behavior: 'instant' })
-  )
+  await w
+    .locator('.account-viewport .account-results')
+    .evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
   assert.ok(
     await w.locator('.account-results').evaluate((el) => {
       const bar = document.querySelector('.playback-bar')
       const viewport = el.closest('.scroll').getBoundingClientRect()
       const results = el.getBoundingClientRect()
-      return Math.min(bar.getBoundingClientRect().top, results.bottom) - Math.max(viewport.top, results.top) >= 72
+      return (
+        Math.min(bar.getBoundingClientRect().top, results.bottom) - Math.max(viewport.top, results.top) >=
+        72
+      )
     })
   )
   const more = tabs.getByRole('button', { name: 'More categories' })

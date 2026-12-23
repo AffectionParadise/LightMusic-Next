@@ -13,18 +13,15 @@ import {
 import { obj, json, responseBytes, rowsOf } from '../../media/remote'
 import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
-import { commentLocation, musicRpc } from '../../integrations/qqAccount'
+import { commentLocation, musicRpc, qqProfileKey } from '../../integrations/qqAccount'
+import { qqChallenge, verifyQQOwner } from './qr'
 import { qqKey, qqNumber, verifyTrack } from '../../catalogue/qqTracks'
 import { qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
 
-// QQ's opaque profile identifier is scoped to this verified user object. It is
-// needed by the favorites RPCs, never passed to the renderer or stored on disk.
+// Keep profile data out of the renderer. Only the verified owner identifier
+// can enter the encrypted session record when no numeric ID is available.
 type Profile = { key?: string; created?: ReturnType<typeof playlistCard>[]; total?: number }
 const profiles = new WeakMap<Self, Profile>()
-const profileKey = (value: unknown) =>
-  typeof value === 'string' && /^[\w+/=-]{4,160}\*{0,2}$/.test(value) && !/^0+$/.test(value)
-    ? value
-    : undefined
 
 function tracks(list: unknown, total?: unknown, offset = 0): FeedResult {
   if (!Array.isArray(list)) throw Error('invalid')
@@ -175,6 +172,7 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
 }
 
 export const account: ProviderAccount = {
+  challenge: qqChallenge,
   feeds: [
     'fm',
     'radar',
@@ -290,7 +288,8 @@ export const account: ProviderAccount = {
       user.pic
     )
     const me = identity(id, user.nick ?? user.nickname ?? user.Nick ?? user.nickName, avatar)
-    const key = profileKey(user.encrypt_uin ?? user.encryptUin ?? user.encUin)
+    if (me) verifyQQOwner(client, me.id)
+    const key = qqProfileKey(user.encrypt_uin ?? user.encryptUin ?? user.encUin)
     if (user.retCode != null && user.retCode !== 0) throw Error('unavailable')
     if (me && key) profiles.set(me, { key })
     if (!data.info || (key && me)) return me
@@ -304,7 +303,7 @@ export const account: ProviderAccount = {
     if (profile.code === 1000) throw Error('expired')
     const details = obj(profile.data)
     const creator = obj(details.creator)
-    const encrypted = profileKey(creator.encrypt_uin)
+    const encrypted = qqProfileKey(creator.encrypt_uin)
     const portrait =
       accountAvatar(creator.headpic, creator.headurl, creator.avatar, creator.pic, creator.logo) ?? avatar
     const numeric = identity(creator.uin, creator.nick, portrait)
@@ -321,6 +320,9 @@ export const account: ProviderAccount = {
         ? { id: 'QQ:' + encrypted, name: user.nick.trim().slice(0, 80), avatar: portrait }
         : undefined)
     if (!host) throw Error('unavailable')
+    // A verified web profile can expose only an opaque encrypt_uin. Keep that
+    // stable owner for restoration. Compare mobile IDs only with numeric IDs.
+    if (numeric) verifyQQOwner(client, numeric.id)
     const lists = obj(details.mydiss)
     const created = Array.isArray(lists.list)
       ? rowsOf(lists.list).map((row) => playlistCard(row,

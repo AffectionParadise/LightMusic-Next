@@ -566,6 +566,17 @@ details.comment-thread::details-content {
   }
 }
 
+/* A wrapped QR and its refresh action must both be reachable with the wheel. */
+@media (max-width: 580px), (max-height: 610px) {
+  .dialog.comment-panel:has(> .account-qr) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .comment-panel > .account-qr + .body {
+    flex: none;
+    overflow: visible;
+  }
+}
 /* At high scaling, let the heading scroll away with the list so a reply
    and its send button fit in one viewport without nested scrollbars. */
 @media (max-height: 440px) {

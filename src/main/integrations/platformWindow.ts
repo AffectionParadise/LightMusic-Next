@@ -115,7 +115,8 @@ export function platformWindow(
     })
     return child
   }
-  const win = restoring || source === 'QS' || source === 'KG' ? undefined : createWindow()
+  // Native sign-ins use only the isolated cookie jar. Never open a page on QR failure.
+  const win = website && !restoring ? createWindow() : undefined
   let pending = true
   function finish() {
     pending = false
@@ -192,6 +193,34 @@ export function platformWindow(
     focus: () => win?.focus(),
     client: {
       signal: lifetime.signal,
+      acceptQQLogin:
+        source === 'QQ'
+          ? async (uin, key) => {
+              if (!/^[1-9]\d{0,15}$/.test(uin) || !/^[\x21-\x7e]{1,2048}$/.test(key) || /[;,]/.test(key))
+                throw Error('invalid')
+              // The mobile sign-in RPC can return credentials in JSON instead of Set-Cookie.
+              // Only the QQ Music API partition may receive them, never the renderer.
+              for (const [name, value] of [
+                ['qqmusic_uin', uin],
+                ['qqmusic_key', key]
+              ]) {
+                lifetime.signal.throwIfAborted()
+                const url = 'https://u.y.qq.com/'
+                const [existing] = await ses.cookies.get({ url, name })
+                if (existing?.value) continue
+                lifetime.signal.throwIfAborted()
+                await ses.cookies.set({
+                  url,
+                  name,
+                  value,
+                  domain: '.y.qq.com',
+                  secure: true,
+                  httpOnly: true,
+                  path: '/'
+                })
+              }
+            }
+          : undefined,
       confirmFavorite: source === 'QQ' ? confirmFavorite : undefined,
       csrf: async () => {
         lifetime.signal.throwIfAborted()
