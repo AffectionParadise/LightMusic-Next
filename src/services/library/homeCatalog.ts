@@ -7,9 +7,10 @@ export function subsonicPath(
   username: string,
   secret: string,
   params: Record<string, string>,
-  apiKey = false
+  apiKey = false,
+  version = '1.16.1'
 ) {
-  const query = new URLSearchParams({ v: '1.16.1', c: 'LightMusic', f: 'json', ...params })
+  const query = new URLSearchParams({ v: version, c: 'LightMusic', f: 'json', ...params })
   if (apiKey) query.set('apiKey', secret)
   else {
     const salt = randomBytes(16).toString('hex')

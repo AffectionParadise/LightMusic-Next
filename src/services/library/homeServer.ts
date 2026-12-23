@@ -55,6 +55,7 @@ export class HomeServer {
   private items: HomeAudio[] = []
   private sessions: HomeView['sessions'] = []
   private canDownload = true
+  private sonicVersion = '1.16.1'
   private sections: string[] = []
   private nextSection = { index: 0, offset: 0 }
   private folderStack: DavFolder[] = []
@@ -69,6 +70,8 @@ export class HomeServer {
     this.base = new URL(address)
     if (
       !homeProtocols.includes(protocol) ||
+      (protocol === 'emby' && (typeof username !== 'string' ||
+        (!!username && !valid(username) && !positive(username)))) ||
       this.base.protocol !== 'https:' ||
       this.base.username ||
       this.base.password ||
@@ -154,10 +157,16 @@ export class HomeServer {
     return JSON.parse(await this.metadata(path, signal))
   }
   private sonicPath(method: string, params: Record<string, string> = {}) {
-    return subsonicPath(method, this.username, this.token, params, this.protocol === 'openSubsonic')
+    return subsonicPath(method, this.username, this.token, params, this.protocol === 'openSubsonic', this.sonicVersion)
   }
-  private async sonic(method: string, signal: AbortSignal, params?: Record<string, string>) {
+  private async sonic(method: string, signal: AbortSignal, params?: Record<string, string>): Promise<Json> {
     const data = (await this.json(this.sonicPath(method, params), signal))?.['subsonic-response']
+    if (method === 'ping' && this.protocol === 'subsonic' && data?.status === 'failed' &&
+        Number(data.error?.code) === 30 && this.sonicVersion === '1.16.1') {
+      // Older servers can provide all required operations from the salted-auth version onward.
+      this.sonicVersion = '1.13.0'
+      return this.sonic(method, signal)
+    }
     if (data?.status !== 'ok') throw Error('Server denied request')
     return data
   }
@@ -179,13 +188,16 @@ export class HomeServer {
       this.canDownload = false
       try {
         const result = await this.sonic('getUser', signal, { username: this.username })
-        this.canDownload = result.user?.username === this.username && result.user?.downloadRole === true
+        const user = result.user as Json | undefined
+        this.canDownload = user?.username === this.username && user?.downloadRole === true
       } catch {
         // Some servers do not implement getUser. Keep browsing available.
         signal.throwIfAborted()
       }
     } else {
-      const user = await this.json('Users/Me', signal)
+      const embyId = this.protocol === 'emby' ? this.username : ''
+      const user = await this.json('Users/' + (embyId || 'Me'), signal)
+      if (embyId && String(user?.Id) !== embyId) throw Error('Wrong user')
       if (!valid(text(user?.Id)) && !(this.protocol === 'emby' && positive(user?.Id)))
         throw Error('No user')
       this.uid = String(user.Id)
@@ -261,7 +273,8 @@ export class HomeServer {
         albumCount: '0'
       })
       if (!data.searchResult3 || typeof data.searchResult3 !== 'object') throw Error('Invalid page')
-      const raw = data.searchResult3.song ?? []
+      const raw = (data.searchResult3 as Json).song ?? []
+      if (!Array.isArray(raw)) throw Error('Invalid page')
       return { rows: sonicTracks(raw, this.canDownload).slice(0, 40), more: raw.length >= 40 }
     }
     const params = new URLSearchParams({

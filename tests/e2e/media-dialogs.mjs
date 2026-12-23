@@ -358,7 +358,7 @@ try {
   for (const name of ['Subsonic / Navidrome', 'OpenSubsonic · API Key', 'WebDAV', 'Plex', 'Emby', 'Jellyfin']) {
     await pickLibrary(name)
     assert.equal(await panel.locator('input[name=token]').inputValue(), '')
-    assert.equal(await panel.locator('input[name=username]').count(), /Subsonic|WebDAV/.test(name) ? 1 : 0)
+    assert.equal(await panel.locator('input[name=username]').count(), /Subsonic|WebDAV|Emby/.test(name) ? 1 : 0)
     await shot('home-' + name.split(' ')[0])
   }
   await checkPrimary('连接服务器')

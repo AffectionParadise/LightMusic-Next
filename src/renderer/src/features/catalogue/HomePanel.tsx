@@ -52,6 +52,9 @@ export function HomePanel({ s, en, open, send }: Shared) {
   const protocol = h?.protocol || selected
   const name = homeNames[protocol]
   const remote = supportsRemote(protocol)
+  const accountLabel = protocol === 'emby'
+    ? cn('本人用户 ID（可选）', 'Your user ID (optional)')
+    : cn('用户名', 'Username')
   const password = protocol === 'webdav' || protocol === 'subsonic'
   const credential = password
     ? cn('密码或应用密码', 'Password or app password')
@@ -213,13 +216,13 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 />
               </span>
             </label>
-            {needsUsername(protocol) && (
+            {(needsUsername(protocol) || protocol === 'emby') && (
               <label className="hub-field">
-                {cn('用户名', 'Username')}
+                {accountLabel}
                 <span className="hub-input">
                   <User aria-hidden="true" />
-                  <input required name="username" maxLength={128} disabled={task.busy}
-                    onChange={task.clear} aria-label={cn('用户名', 'Username')} />
+                  <input required={needsUsername(protocol)} name="username" maxLength={128} disabled={task.busy}
+                    onChange={task.clear} aria-label={accountLabel} />
                 </span>
               </label>
             )}

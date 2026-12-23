@@ -267,3 +267,31 @@ it('bounds WebDAV to direct children, hides paths and revokes stale directory ac
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('checks the Emby user ID before browsing and keeps query input out of the route', async () => {
+  const signal = new AbortController().signal
+  expect(() => new HomeServer('https://library.test', 'user-token', 'emby', '../admin')).toThrow()
+  const home = new HomeServer('https://library.test/emby/', 'user-token', 'emby', '125')
+  vi.stubGlobal('fetch', async (url: URL) => {
+    expect(url.pathname).toBe('/emby/Users/125')
+    return Response.json({ Id: 126 })
+  })
+  await expect(home.login(signal)).rejects.toThrow('Wrong user')
+})
+it('negotiates older Subsonic only for version errors and never sends a plaintext password', async () => {
+  const signal = new AbortController().signal
+  const home = new HomeServer('https://library.test', 'sample-password', 'subsonic', 'me')
+  const versions: string[] = []
+  vi.stubGlobal('fetch', async (url: URL) => {
+    expect(url.href).not.toContain('sample-password')
+    expect(url.searchParams.has('p')).toBe(false)
+    versions.push(url.searchParams.get('v')!)
+    const data = versions.length === 1
+      ? { status: 'failed', error: { code: 30 } }
+      : { status: 'ok', searchResult3: {}, user: { username: 'me', downloadRole: false } }
+    return Response.json({ 'subsonic-response': data })
+  })
+  await home.login(signal)
+  expect((await home.browse('', 0, signal)).items).toEqual([])
+  expect(versions).toEqual(['1.16.1', '1.13.0', '1.13.0', '1.13.0'])
+})
