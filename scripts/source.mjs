@@ -214,6 +214,7 @@ const files = [
   'docs/planning/source-account-wide.png',
   'docs/planning/source-account-compact.png',
   'docs/reports/source-account-verification.md',
+  'docs/reports/account-api-audit.md',
   'docs/reports/verification.md',
   ...[
     'bad-apple',
