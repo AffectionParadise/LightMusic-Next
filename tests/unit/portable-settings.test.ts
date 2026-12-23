@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { empty } from '../../src/shared/model'
+import catalog from '../../src/shared/catalog.json'
 import { emptyFolder } from '../../src/shared/localLibrary'
 import { portableIds } from '../../src/shared/portable'
 import { commandSchema } from '../../src/main/commands'
@@ -60,6 +61,7 @@ it('previews only portable fields and validates selected groups at application t
     'autoDownloadUpdates'
   ])
     expect(packet.settings).not.toHaveProperty(key)
+  expect(packet.settings.persistentBack).toBe(p.persistentBack)
   packet.settings.unknown = 1
   const plan = transferPlan(JSON.stringify(packet), p)
   expect(plan.preview.skipped).toBe(1)
@@ -72,6 +74,104 @@ it('previews only portable fields and validates selected groups at application t
   expect(() => transferPlan(JSON.stringify(packet), p)).toThrow()
   expect(
     commandSchema.safeParse({ type: 'transferPrefs', action: 'export', groups: ['passwords'] }).success
+  ).toBe(false)
+})
+it('maps Folia visual codes and JSON without carrying active content or external resources', () => {
+  const p = empty().prefs
+  const mode = catalog.styles.find((s) => s.id !== 'normal')!.id
+  const code =
+    'folia-theme://' +
+    Buffer.from(
+      JSON.stringify({
+        vm: mode,
+        vo: 0.65,
+        lfn: 1.2,
+        stp: 'always',
+        stph: false,
+        sst: !p.translation,
+        ubl: ['https://example.org/private'],
+        t: { name: 'foreign' }
+      })
+    ).toString('base64')
+  const plan = transferPlan(decodeDisplay(code), p)
+  expect(plan.preview).toMatchObject({ source: 'folia', skipped: 2 })
+  expect(plan.after).toMatchObject({
+    style: mode,
+    cardMode: 'always',
+    cardOnHome: false,
+    translation: !p.translation,
+    foliaProfiles: { [mode]: { scale: 1.2, opacity: 0.65 } }
+  })
+  expect(JSON.stringify(plan)).not.toContain('https:')
+  const appearance = JSON.stringify({
+    visualizerMode: mode,
+    lyricsFontScale: 1.2,
+    visualizerOpacity: 0.65,
+    stageTrackPillMode: 'always',
+    stageTrackPillOnHome: false,
+    showSubtitleTranslation: !p.translation
+  })
+  expect(transferPlan(decodeDisplay(appearance), p).after).toEqual(plan.after)
+  expect(() => decodeDisplay('folia-theme://:bad')).toThrow()
+  expect(() => transferPlan('{"theme":{"name":"foreign"}}', p)).toThrow()
+  const old = JSON.parse(exportDisplay(p))
+  old.settings.cardMode = 'always'
+  expect(transferPlan(JSON.stringify(old), p).after).toEqual({})
+})
+it('converts relative Folia card positions and accepts the same duration range as the player', () => {
+  const p = empty().prefs
+  const plan = (stpt: number, stpp: object) => {
+    const code =
+      'folia-theme://' +
+      Buffer.from(JSON.stringify({ stp: 'always', stpt, stpp, stpo: true })).toString('base64')
+    return transferPlan(decodeDisplay(code), p)
+  }
+  const good = plan(60, { x: 0.335, y: 1 })
+  expect(good.after).toEqual({ cardMode: 'always', cardSeconds: 60, cardX: 34, cardY: 100 })
+  expect(good.preview.skipped).toBe(1)
+  const invalid = plan(61, { x: -1, y: 0.5 })
+  expect(invalid.after).toEqual({ cardMode: 'always' })
+  expect(invalid.preview.skipped).toBe(3)
+})
+it('reads only mapped keys from their declared Folia settings v1 group', () => {
+  const p = empty().prefs
+  const file = {
+    format: 'folia-settings',
+    version: 1,
+    settings: {
+      player: { player_bottom_bar_offset: 16, hide_player_progress_bar: true },
+      lyrics: { lyrics_keep_provider_word_timing: false },
+      playback: { folia_shuffle_round_no_repeat: !p.shuffleRoundNoRepeat, folia_crossfade_max_sec: 300 },
+      storage: { proxy: 'https://example.org', cacheLimit: 1, historyDays: 1, player_bottom_bar_offset: 30 }
+    },
+    appearance: { stageTrackPillMode: 'auto', stageTrackPillTimeoutSec: 9 }
+  }
+  const plan = transferPlan(JSON.stringify(file), p)
+  expect(plan.preview.skipped).toBe(5)
+  expect(selectedPatch(plan, plan.preview.token, ['appearance'], p)).toEqual({
+    barLift: 16,
+    hideAudioProgress: true,
+    cardMode: 'timed',
+    cardSeconds: 9
+  })
+  expect(selectedPatch(plan, plan.preview.token, ['playback'], p)).toEqual({
+    shuffleRoundNoRepeat: !p.shuffleRoundNoRepeat
+  })
+  expect(() => transferPlan(JSON.stringify({ ...file, version: 2 }), p)).toThrow()
+})
+it('limits new subfolder rules to the directory approved in the current library', async () => {
+  const selected = { id: '1'.repeat(64), file: 'draft/.foliaignore' }
+  const lib = { s: empty(), scans: {} } as unknown as Library
+  mkdirSync(join(root, 'draft'))
+  const open = { type: 'catalogFile' as const, action: 'read' as const, ...selected }
+  expect((await editIgnore(lib, root, open, () => true)).error).toBeTruthy()
+  expect((await editIgnore(lib, root, open, () => true, selected)).version).toBe('new')
+  expect(
+    (await editIgnore(lib, root, { ...open, id: '2'.repeat(64) }, () => true, selected)).error
+  ).toBeTruthy()
+  expect(
+    commandSchema.safeParse({ type: 'catalogFile', action: 'choose', id: selected.id, file: selected.file })
+      .success
   ).toBe(false)
 })
 it('respects nested negations and in-app overrides, then refuses stale or unsafe disk rules', async () => {

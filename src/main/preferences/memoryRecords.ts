@@ -9,6 +9,7 @@ const ttl = 120000
 export class MemoryRecords {
   private lyrics = new Map<string, CachedLyric>()
   private generation = 0
+  private sourceGeneration = new Map<string, number>()
   constructor(
     private browse: Map<string, unknown>,
     private details: Map<string, CatalogueValue>
@@ -32,9 +33,17 @@ export class MemoryRecords {
     const hit = this.lyrics.get(id)
     if (hit) return hit.data
     const generation = this.generation
+    const revision = this.sourceGeneration.get(source)
     const result = await read(track, signal)
     signal.throwIfAborted()
-    if (!result?.lyric || result.graphic || !allowed() || generation !== this.generation) return result
+    if (
+      !result?.lyric ||
+      result.graphic ||
+      !allowed() ||
+      generation !== this.generation ||
+      revision !== this.sourceGeneration.get(source)
+    )
+      return result
     // Copy only what the lyric renderer accepts. Native download bytes,
     // signed links, account state and the original media stay out of this map.
     const { lyric, translation, roman, kana, format, voices, rawTtml, sourceText } = result
@@ -97,7 +106,12 @@ export class MemoryRecords {
     return { sources: [...rows.values()], mix, playlists, lyricCount, lyricBytes, shared }
   }
   clear(kind: 'lyrics' | 'playlists' | 'source', source?: string) {
-    if (kind !== 'playlists') this.generation++
+    if (kind === 'lyrics') {
+      this.generation++
+      this.sourceGeneration.clear()
+    } else if (kind === 'source' && source) {
+      this.sourceGeneration.set(source, (this.sourceGeneration.get(source) ?? 0) + 1)
+    }
     let count = 0
     for (const entry of this.entries()) {
       if (

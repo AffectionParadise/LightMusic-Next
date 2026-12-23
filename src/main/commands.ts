@@ -114,6 +114,7 @@ export const commandSchema = z.union([
   }).strict().refine(v=>!v.watch||v.register)}).strict(),
   z.object({type:z.literal('musicImport'),action:z.enum(['pause','resume','cancel','status','dismiss'])}).strict(),
   z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('catalogFile'),id:catalogId,action:z.literal('choose')}).strict(),
   z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.literal('read')}).strict(),
   z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.enum(['preview','save','remove']),text:z.string().max(ruleLimit),version:z.string().regex(/^(?:new|[0-9a-f]{64})$/)}).strict(),
   z.object({type:z.literal('catalogDefaults'),id:catalogId}).strict(),

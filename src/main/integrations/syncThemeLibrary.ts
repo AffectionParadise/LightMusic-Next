@@ -141,21 +141,33 @@ export async function syncThemeLibrary(
     }
     const tracks = action === 'read' ? Object.values(data) : currentTrack ? [currentTrack] : []
     const matched = mappedThemes(items, tracks)
-    const changes = matched.map(({ track, record }) => ({
+    let capacity = 256 - Object.keys(old).length
+    const accepted = matched.filter(({ track }) => {
+      if (old[track.id]) return true
+      if (capacity <= 0) return false
+      capacity--
+      return true
+    })
+    const overflow = matched.length - accepted.length
+    const changes = accepted.map(({ track, record }) => ({
       track,
       fingerprint: record.fingerprint,
       theme: paletteTheme(record, s.dark)
     }))
     const conflicts = changes.filter(({ track }) => old[track.id]).length
     if (!changes.length && !patch.style)
-      return tr('未找到可匹配的曲目或兼容样式。', 'No matching tracks or supported style.')
+      return overflow
+        ? tr('已关联 256 首，请先解除部分绑定。', 'All 256 slots are in use. Remove a binding first.')
+        : tr('未找到可匹配的曲目或兼容样式。', 'No matching tracks or supported style.')
     const answer = await ask({
       kind: 'settings',
       title: tr('导入 Folia 配色与样式？', 'Import Folia colors and style?'),
       description: [
         tr('匹配 ', 'Matched ') + changes.length,
         tr('已有绑定 ', 'Conflicts ') + conflicts,
-        tr('未匹配或不支持 ', 'Unmatched or unsupported ') + (items.length - changes.length),
+        tr('未匹配、重复或不支持 ', 'Unmatched, duplicate or unsupported ') +
+          (items.length - matched.length),
+        overflow ? tr('超出上限，将跳过 ', 'Over capacity, skipping ') + overflow : '',
         patch.style || '',
         tr(
           '保留原主题，按当前明暗导入。最多绑定 256 首。',
@@ -185,7 +197,6 @@ export async function syncThemeLibrary(
     let bound = 0
     for (const { track, theme } of changes) {
       if (old[track.id] && answer === 'alternate') continue
-      if (!old[track.id] && Object.keys(old).length >= 256) continue
       const same = [...s.themes, ...added].find(
         (v) =>
           !s.themeArchive.includes(v.id) &&

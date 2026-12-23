@@ -17,6 +17,7 @@ export type TransferCommand = { type: 'transferPrefs' } & (
   | { action: 'apply'; token: string; groups: PortableGroup[] }
 )
 export type TransferPreview = {
+  source?: 'folia'
   token: string
   groups: { id: PortableGroup; changes: { key: string; from: string; to: string }[] }[]
   skipped: number

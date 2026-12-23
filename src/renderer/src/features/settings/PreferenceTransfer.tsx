@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   portableIds,
   portableGroups,
@@ -15,25 +15,236 @@ import { SettingExplanation } from './SettingExplanation'
 import './preferenceTransfer.css'
 
 type Task = TransferCommand extends infer T ? (T extends TransferCommand ? Omit<T, 'type'> : never) : never
-export function PreferenceTransfer({ en }: { en: boolean }) {
+const groupExamples: Record<PortableGroup, [string, string]> = {
+  appearance: ['主题、动效、封面', 'Theme, motion, artwork'],
+  lyrics: ['排版、翻译、舞台效果', 'Layout, translation, effects'],
+  spectrum: ['形态、响应、配色', 'Shape, response, color'],
+  general: ['语言、导航、浏览记忆', 'Language, tabs, navigation'],
+  playback: ['队列、淡入淡出、混音', 'Queue, fades, mixing'],
+  shortcuts: ['按键组合与快捷操作', 'Key bindings and actions']
+}
+
+type Tr = (zh: string, en: string) => string
+const transferNames: Record<string, [string, string]> = {
+  theme: ['内置主题', 'Built-in theme'],
+  appearanceMode: ['明暗模式', 'Appearance mode'],
+  followOS: ['跟随系统', 'Follow system theme'],
+  coverAccent: ['封面主色', 'Cover accent'],
+  barLayout: ['底栏工具编排', 'Toolbar arrangement'],
+  barLift: ['底栏位置', 'Bar offset'],
+  hideAudioProgress: ['隐藏进度条', 'Hide progress'],
+  hideAudioTools: ['隐藏工具组', 'Hide tools'],
+  persistentTransport: ['收起时保留播放和切歌键', 'Keep transport visible'],
+  persistentBack: ['收起时保留返回键', 'Keep Back visible'],
+  cardInPlayer: ['播放页歌曲卡片', 'Card in player'],
+  cardX: ['卡片横向位置（%）', 'Card horizontal position (%)'],
+  cardY: ['卡片纵向位置（%）', 'Card vertical position (%)'],
+  cardMode: ['歌曲卡片', 'Track card'],
+  cardSeconds: ['卡片显示时长（秒）', 'Card duration (s)'],
+  cardOnHome: ['首页歌曲卡片', 'Card on home page'],
+  style: ['歌词样式', 'Lyric style'],
+  fontSize: ['歌词字号', 'Lyric size'],
+  translation: ['显示翻译', 'Show translation'],
+  foliaRandom: ['随机舞台效果', 'Random stage effect'],
+  foliaProfiles: ['舞台参数', 'Stage parameters'],
+  lyricAlign: ['歌词对齐', 'Lyric alignment'],
+  wordByWord: ['逐字歌词', 'Word timing'],
+  keepWordLyrics: ['保留逐字时间', 'Preserve word timing'],
+  hideLyricCredits: ['隐藏制作信息', 'Hide lyric credits'],
+  showChorus: ['副歌标记', 'Chorus markers'],
+  spectrum: ['显示频谱', 'Show spectrum'],
+  spectrumType: ['频谱样式', 'Spectrum style'],
+  spectrumColor: ['频谱颜色', 'Spectrum color'],
+  shuffleRoundNoRepeat: ['随机播放不重复', 'Shuffle without repeats'],
+  crossfadeSeconds: ['交叉淡化（秒）', 'Crossfade (s)'],
+  mixRing: ['混音圆环', 'Mix ring'],
+  mixCard: ['混音卡片', 'Mix card'],
+  smoothPause: ['播放淡入淡出', 'Playback fades'],
+  language: ['界面语言', 'Language'],
+  albumTabEnabled: ['专辑入口', 'Albums tab'],
+  playlistTabEnabled: ['歌单入口', 'Playlists tab'],
+  radioTabEnabled: ['电台入口', 'Radio tab'],
+  seekStep: ['快进快退步长', 'Seek step'],
+  queuePlacement: ['队列添加位置', 'Queue placement']
+}
+function displayValue(value: string, tr: Tr) {
+  if (value === 'true') return tr('开启', 'On')
+  if (value === 'false') return tr('关闭', 'Off')
+  return value || '—'
+}
+function GroupPicker({
+  preview,
+  selected,
+  choose,
+  busy,
+  tr
+}: {
+  preview?: TransferPreview
+  selected: PortableGroup[]
+  choose: (groups: PortableGroup[]) => void
+  busy: boolean
+  tr: Tr
+}) {
+  const [expanded, expand] = useState<PortableGroup>()
+  const groupIds = preview ? preview.groups.map((g) => g.id) : portableIds
+  const all = selected.length === groupIds.length
+  const groupName = (id: PortableGroup) => tr(portableGroups[id][0], portableGroups[id][1])
+  const count = preview?.groups.reduce((n, g) => n + (selected.includes(g.id) ? g.changes.length : 0), 0)
+  const label = preview ? tr('确认设置更改', 'Review changes') : tr('选择导出分组', 'Export groups')
+  const toggleGroup = (id: PortableGroup, next: boolean) =>
+    choose(groupIds.filter((k) => (k === id ? next : selected.includes(k))))
+  const status = tr(
+    '已选 ' + selected.length + ' / ' + groupIds.length + ' 组',
+    selected.length + ' of ' + groupIds.length + ' groups'
+  )
+  const name = (n: number) => tr(n + ' 项更改', n + (n === 1 ? ' change' : ' changes'))
+  return (
+    <div className="transfer-picker" role="group" aria-label={label}>
+      <div className="transfer-head">
+        <div className="transfer-heading">
+          <strong>{label}</strong>
+          <span className="transfer-total" role="status" aria-atomic="true">
+            {status}
+            {count === undefined ? '' : ' · ' + name(count)}
+          </span>
+        </div>
+        {!!groupIds.length && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => choose(all ? [] : groupIds)}
+          >
+            {all ? tr('取消全选', 'Clear selection') : tr('全选', 'Select all')}
+          </button>
+        )}
+      </div>
+      {!preview && (
+        <p>
+          {tr(
+            '仅导出已选偏好。账号、路径、设备、网络和历史保留策略留在本机。',
+            'Only selected preferences travel. Accounts, paths, devices, network and history retention stay local.'
+          )}
+        </p>
+      )}
+      {preview?.source === 'folia' && (
+        <p>
+          {tr(
+            '来自 Folia，仅迁移兼容设置。保留本机主题、字体和资源。',
+            'From Folia. Only compatible settings will be imported. Local themes, fonts and assets are kept.'
+          )}
+        </p>
+      )}
+      {!!preview?.skipped && (
+        <p>
+          {tr('已跳过未知或不可迁移字段', 'Skipped unknown or private fields')} · {preview.skipped}
+        </p>
+      )}
+      {!groupIds.length ? (
+        <p>{tr('没有可应用的差异。', 'No changes to apply.')}</p>
+      ) : (
+        <div className={preview ? 'transfer-review' : 'transfer-groups'}>
+          {groupIds.map((id) => {
+            const checked = selected.includes(id)
+            const changes = preview?.groups.find((g) => g.id === id)?.changes
+            const show = expanded === id
+            return (
+              <div key={id} className="transfer-option" data-selected={checked} data-group={id}>
+                <div className="transfer-choice">
+                  <label>
+                    <ListCheckbox
+                      title={groupName(id)}
+                      checked={checked}
+                      disabled={busy}
+                      toggle={(next) => toggleGroup(id, next)}
+                    />
+                    <span>
+                      <b>{groupName(id)}</b>
+                      <small>{changes ? name(changes.length) : tr(...groupExamples[id])}</small>
+                    </span>
+                  </label>
+                  {changes && (
+                    <button
+                      type="button"
+                      className="pill"
+                      disabled={busy}
+                      aria-expanded={show}
+                      onClick={() => expand(show ? undefined : id)}
+                    >
+                      {show ? tr('收起', 'Collapse') : tr('查看差异', 'Show changes')}
+                    </button>
+                  )}
+                </div>
+                {changes && (
+                  <Reveal>
+                    {show && (
+                      <div
+                        className="transfer-changes"
+                        tabIndex={0}
+                        role="region"
+                        aria-label={groupName(id)}
+                      >
+                        {changes.map((item) => (
+                          <div key={item.key}>
+                            <strong data-tip={transferNames[item.key] ? item.key : undefined}>
+                              {transferNames[item.key] ? tr(...transferNames[item.key]) : item.key}
+                            </strong>
+                            <span>{displayValue(item.from, tr)}</span>
+                            <span>→ {displayValue(item.to, tr)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Reveal>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: boolean }) {
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const [open, toggle] = useState(false)
   const [code, enter] = useState('')
   const [theme, include] = useState(true)
   const [preview, show] = useState<TransferPreview>()
-  const [selected, choose] = useState<PortableGroup[]>(portableIds)
-  const [expanded, expand] = useState<PortableGroup>()
+  const [exportGroups, chooseExport] = useState<PortableGroup[]>(portableIds)
+  const [previewGroups, choosePreview] = useState<PortableGroup[]>([])
+  const selected = preview ? previewGroups : exportGroups
+  const [shareNotice, markShare] = useState(false)
+  const pasteButton = useRef<HTMLButtonElement>(null)
+  const openButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const origin = useRef<'open' | 'paste' | undefined>(undefined)
+  const wasPreview = useRef(false)
+  useEffect(() => {
+    if (preview) {
+      wasPreview.current = true
+      cancelButton.current?.focus()
+    } else if (wasPreview.current) {
+      wasPreview.current = false
+      if (origin.current === 'paste') {
+        const button = pasteButton.current
+        if (button?.disabled) button.parentElement?.querySelector('input')?.focus()
+        else button?.focus()
+      } else openButton.current?.focus()
+    }
+  }, [preview])
   const [message, notify] = useState('')
   const [busy, mark] = useState(false)
   function clean() {
     show(undefined)
-    expand(undefined)
-    choose(portableIds)
+    choosePreview([])
     notify('')
   }
   async function run(task: Task) {
     if (busy) return
     mark(true)
+    markShare(task.action === 'share' || task.action === 'paste')
     notify('')
     try {
       const result: TransferReply = JSON.parse(await window.light.send({ type: 'transferPrefs', ...task }))
@@ -49,12 +260,13 @@ export function PreferenceTransfer({ en }: { en: boolean }) {
       }
       if (result.preview) {
         show(result.preview)
-        expand(undefined)
-        choose(result.preview.groups.map((g) => g.id))
+        choosePreview(result.preview.groups.map((g) => g.id))
       }
       if (result.saved) {
-        clean()
-        if (task.action === 'apply') enter('')
+        if (task.action === 'apply') {
+          clean()
+          if (origin.current === 'paste') enter('')
+        }
         notify(
           task.action === 'apply'
             ? tr('已应用所选设置。关闭设置前可还原。', 'Applied. Revert before closing Settings to undo.')
@@ -77,10 +289,20 @@ export function PreferenceTransfer({ en }: { en: boolean }) {
       mark(false)
     }
   }
-  const toggleGroup = (id: PortableGroup) =>
-    choose((items) => (items.includes(id) ? items.filter((k) => k !== id) : [...items, id]))
-  const count = preview?.groups.reduce((n, g) => n + (selected.includes(g.id) ? g.changes.length : 0), 0)
-  const groupName = (id: PortableGroup) => portableGroups[id][en ? 1 : 0]
+  const openPreview = (action: 'open' | 'paste') => {
+    if (action === 'paste' && !code.trim()) return
+    origin.current = action
+    void run(action === 'paste' ? { action, code } : { action })
+  }
+  const codeUpdated = (v: string) => {
+    enter(v)
+    notify('')
+  }
+  const picker = (value: PortableGroup[]) => {
+    if (preview) choosePreview(value)
+    else chooseExport(value)
+    notify('')
+  }
   return (
     <>
       <SettingExplanation
@@ -95,161 +317,125 @@ export function PreferenceTransfer({ en }: { en: boolean }) {
       />
       <Reveal>
         {open && (
-          <div className="pref-transfer">
+          <div className="pref-transfer" aria-busy={busy}>
             {!preview && (
-              <>
-                <strong>{tr('外观分享码', 'Display code')}</strong>
+              <section className="transfer-share" aria-label={tr('外观分享码', 'Display code')}>
+                <div className="transfer-head">
+                  <div className="transfer-heading">
+                    <strong>{tr('外观分享码', 'Display code')}</strong>
+                    <span className="transfer-format">LM1</span>
+                  </div>
+                  <label>
+                    {builtIn
+                      ? tr('附带内置主题', 'Include built-in theme')
+                      : tr('不含自定义主题', 'Custom theme excluded')}
+                    <input
+                      type="checkbox"
+                      disabled={!builtIn || busy}
+                      checked={builtIn && theme}
+                      onChange={(e) => {
+                        include(e.target.checked)
+                        notify('')
+                      }}
+                    />
+                  </label>
+                </div>
                 <p>
                   {tr(
-                    '包含界面、歌词样式和频谱，可能包含自定义着色词。仅限轻音。',
-                    'Includes appearance, lyrics and spectrum, including highlighted words. For LightMusic only.'
+                    '复制轻音的界面、歌词和频谱样式，可能包含自定义着色词。也可预览 Folia 分享码。',
+                    'Copy LightMusic appearance, lyrics and spectrum styles, including highlighted words. Folia codes can also be previewed.'
                   )}
                 </p>
-                <div className="storage-buttons">
-                  <label>
-                    {tr('附带内置主题', 'Include built-in theme')}
-                    <input type="checkbox" checked={theme} onChange={() => include(!theme)} />
-                  </label>
+                <div className="transfer-code">
                   <button
                     type="button"
-                    className="pill"
+                    className="pill primary"
                     disabled={busy}
-                    onClick={() => void run({ action: 'share', theme })}
+                    onClick={() => void run({ action: 'share', theme: builtIn && theme })}
                   >
                     {tr('复制分享码', 'Copy code')}
                   </button>
-                </div>
-                <div className="storage-buttons">
                   <ClearField
                     className="pattern"
                     aria-label={tr('轻音分享码', 'LightMusic display code')}
                     value={code}
                     maxLength={shareLimit}
-                    change={(v) => {
-                      enter(v)
-                      notify('')
+                    change={codeUpdated}
+                    readOnly={busy}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                      e.stopPropagation()
+                      e.preventDefault()
+                      openPreview('paste')
                     }}
                     clearLabel={tr('清空分享码', 'Clear code')}
-                    placeholder={tr('粘贴 LM1 分享码', 'Paste an LM1 code')}
+                    placeholder={tr('粘贴 LM1 或 Folia 分享码', 'Paste an LM1 or Folia code')}
                   />
                   <button
+                    ref={pasteButton}
                     type="button"
                     className="pill"
                     disabled={!code.trim() || busy}
-                    onClick={() => void run({ action: 'paste', code })}
+                    onClick={() => openPreview('paste')}
                   >
                     {tr('预览分享码', 'Preview code')}
                   </button>
                 </div>
-                <h5>{tr('选择导出分组', 'Export groups')}</h5>
-                <p>
-                  {tr(
-                    '仅迁移个人偏好。保留本机的账号、目录、设备、网络和历史记录策略。',
-                    'Transfers preferences only. Accounts, paths, devices, network and history retention remain local.'
-                  )}
-                </p>
-                <div className="transfer-groups">
-                  {portableIds.map((id) => (
-                    <label key={id}>
-                      <ListCheckbox
-                        title={groupName(id)}
-                        checked={selected.includes(id)}
-                        toggle={() => toggleGroup(id)}
-                      />
-                      {groupName(id)}
-                    </label>
-                  ))}
-                </div>
-                <div className="storage-buttons">
+                {message && shareNotice && (
+                  <p className="storage-feedback" role="status">
+                    {message}
+                  </p>
+                )}
+              </section>
+            )}
+            <section className="transfer-library">
+              <GroupPicker
+                key={preview?.token ?? 'export'}
+                tr={tr}
+                preview={preview}
+                selected={selected}
+                choose={picker}
+                busy={busy}
+              />
+              <div className="transfer-footer">
+                {preview ? (
+                  <button type="button" ref={cancelButton} className="pill" disabled={busy} onClick={clean}>
+                    {tr('取消', 'Cancel')}
+                  </button>
+                ) : (
                   <button
                     type="button"
+                    ref={openButton}
                     className="pill"
                     disabled={busy}
-                    onClick={() => void run({ action: 'open' })}
+                    onClick={() => openPreview('open')}
                   >
                     {tr('打开设置文件', 'Open settings file')}
                   </button>
-                  <button
-                    type="button"
-                    className="pill primary"
-                    disabled={busy || !selected.length}
-                    onClick={() => void run({ action: 'export', groups: selected })}
-                  >
-                    {tr('导出所选', 'Export selected')} · {selected.length}
-                  </button>
-                </div>
-              </>
-            )}
-            {preview && (
-              <>
-                <strong>
-                  {tr('确认设置更改', 'Review changes')} · {count}
-                </strong>
-                {!preview.groups.length && <p>{tr('没有可应用的差异。', 'No changes to apply.')}</p>}
-                {!!preview.skipped && (
-                  <p>
-                    {tr('已跳过未知或不可迁移字段', 'Skipped unknown or private fields')} ·{' '}
-                    {preview.skipped}
-                  </p>
                 )}
-                {preview.groups.map(({ id, changes }) => (
-                  <div key={id}>
-                    <div className="storage-buttons">
-                      <label>
-                        <ListCheckbox
-                          title={groupName(id)}
-                          checked={selected.includes(id)}
-                          toggle={() => toggleGroup(id)}
-                        />
-                        {groupName(id)}
-                      </label>
-                      <button
-                        type="button"
-                        className="pill"
-                        aria-expanded={id === expanded}
-                        onClick={() => expand(id === expanded ? undefined : id)}
-                      >
-                        {id === expanded ? tr('收起', 'Collapse') : tr('查看差异', 'Show changes')} ·{' '}
-                        {changes.length}
-                      </button>
-                    </div>
-                    <Reveal>
-                      {id === expanded && (
-                        <div className="transfer-changes">
-                          {changes.map((item) => (
-                            <div key={item.key}>
-                              <strong>{item.key}</strong>
-                              <span>{item.from || '—'}</span>
-                              <span>→ {item.to || '—'}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </Reveal>
-                  </div>
-                ))}
-                <div className="storage-buttons">
-                  <button type="button" className="pill" disabled={busy} onClick={clean}>
-                    {tr('取消', 'Cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="pill primary"
-                    disabled={busy || !count}
-                    onClick={() => void run({ action: 'apply', token: preview.token, groups: selected })}
-                  >
-                    {tr('应用所选', 'Apply selected')}
-                  </button>
-                </div>
-              </>
-            )}
-            <Reveal>
-              {message && (
+                <button
+                  type="button"
+                  className="pill primary"
+                  disabled={busy || !selected.length}
+                  onClick={() =>
+                    void run(
+                      preview
+                        ? { action: 'apply', token: preview.token, groups: selected }
+                        : { action: 'export', groups: selected }
+                    )
+                  }
+                >
+                  {preview ? tr('应用所选', 'Apply selected') : tr('导出所选', 'Export selected')}
+                </button>
+              </div>
+              {message && !shareNotice && (
                 <p className="storage-feedback" role="status">
                   {message}
                 </p>
               )}
-            </Reveal>
+            </section>
           </div>
         )}
       </Reveal>

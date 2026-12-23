@@ -18,6 +18,7 @@ export function MemoryDetails({
   const [open, toggle] = useState(false)
   const [query, filter] = useState('')
   const [busy, wait] = useState(false)
+  const [usedOnly, showUsed] = useState(false)
   const [notice, tell] = useState('')
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   if (!detail) return null
@@ -69,7 +70,8 @@ export function MemoryDetails({
       </button>
     </div>
   )
-  const shown = detail.sources
+  const used = detail.sources.filter((v) => v.browse + v.details + v.lyrics > 0)
+  const shown = (usedOnly ? used : detail.sources)
     .filter((v) =>
       (sourceName(v.source) + ' ' + v.source).toLowerCase().includes(query.trim().toLowerCase())
     )
@@ -112,14 +114,31 @@ export function MemoryDetails({
                 'Module status does not test connectivity. Counts cover attributable catalogue and lyric records. Shared data and sessions stay intact.'
               )}
             </p>
-            <ClearField
-              searchIcon="search"
-              value={query}
-              change={filter}
-              clearLabel={tr('清空筛选', 'Clear filter')}
-              aria-label={tr('筛选音源', 'Filter sources')}
-              placeholder={tr('搜索音源', 'Find source')}
-            />
+            <div className="memory-source-tools">
+              <ClearField
+                searchIcon="search"
+                value={query}
+                change={filter}
+                clearLabel={tr('清空筛选', 'Clear filter')}
+                aria-label={tr('筛选音源', 'Filter sources')}
+                placeholder={tr('搜索音源', 'Find source')}
+              />
+              <button
+                type="button"
+                className="pill"
+                aria-pressed={usedOnly}
+                onClick={() => showUsed((v) => !v)}
+              >
+                {usedOnly ? tr('显示全部', 'Show all') : tr('仅看有记录', 'With records')} ·{' '}
+                {usedOnly ? detail.sources.length : used.length}
+              </button>
+            </div>
+            <p role="status">
+              {tr('当前显示 ' + shown.length + ' 个音源', 'Showing ' + shown.length + ' sources') +
+                ' · ' +
+                tr('共享记录 ', 'Shared records ') +
+                detail.shared}
+            </p>
             {!shown.length && <p>{tr('未找到匹配的音源', 'No matching source')}</p>}
             {shown.map((v) =>
               line(

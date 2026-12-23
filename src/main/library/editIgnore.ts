@@ -8,14 +8,16 @@ export async function editIgnore(
   lib: Library,
   root: string,
   edit: IgnoreEdit,
-  current: () => boolean
+  current: () => boolean,
+  selected?: { id: string; file: string }
 ): Promise<IgnoreReply> {
   const tr = (zh: string, en: string) => (lib.s.prefs.language === 'en' ? en : zh)
   const stale = {
     error: tr('规则文件或曲库已变化，请重新读取。', 'The file or library changed. Reload to continue.')
   }
   const { id, file } = edit
-  if (file !== '.foliaignore' && !lib.scans[id]?.files.includes(file)) return stale
+  const picked = selected?.id === id && selected.file === file
+  if (!picked && file !== '.foliaignore' && !lib.scans[id]?.files.includes(file)) return stale
   try {
     const source = await ignoreSource(root, file)
     if (edit.action === 'read') return source

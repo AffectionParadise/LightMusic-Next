@@ -36,6 +36,23 @@ const sources = [
   { source: 'QQ', active: true }
 ]
 describe('session cache ownership', () => {
+  it('keeps pending lyrics from unrelated sources after selective cleanup', async () => {
+    const cache = new MemoryRecords(new Map(), new Map())
+    const request = (source: string) =>
+      cache.lyric(
+        { ...song, source },
+        new AbortController().signal,
+        async () => ({ lyric: 'test' }),
+        () => true
+      )
+    const active = Promise.all([request('NC'), request('QQ')])
+    cache.clear('source', 'NC')
+    await active
+    expect(cache.report(sources, 0).sources).toMatchObject([
+      { source: 'NC', lyrics: 0 },
+      { source: 'QQ', lyrics: 1 }
+    ])
+  })
   it('evicts only the selected source and keeps independent playlist and lyric counts', async () => {
     const browse = new Map([
       ['["NC","playlists"]', {}],
@@ -157,6 +174,18 @@ it('checks permissions before each local sync request, download, overwrite and d
 })
 
 describe('Folia archive', () => {
+  it('keeps the latest supported color record for duplicate fingerprints regardless of archive order', () => {
+    const latest = foliaRecord(foliaFingerprint(track)!, catalog.themes[0])
+    const previous = { ...latest, updatedAt: '2020-01-01T00:00:00Z' }
+    for (const rows of [
+      [latest, previous],
+      [previous, latest]
+    ]) {
+      const matched = mappedThemes(rows, [track])
+      expect(matched).toHaveLength(1)
+      expect(matched[0].record.updatedAt).toBe(latest.updatedAt)
+    }
+  })
   it('round-trips only supported song colors through a bounded Folia ZIP', () => {
     const entry = foliaRecord(foliaFingerprint(track)!, catalog.themes[0])
     expect(entry.fingerprint).toBe('local|piano sonata|muse|125')

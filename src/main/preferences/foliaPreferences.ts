@@ -1,0 +1,132 @@
+import type { Prefs } from '../../shared/model'
+import catalog from '../../shared/catalog.json'
+import { validPlayerChoice } from '../../shared/playerChoices'
+import { effectProfile } from '../../shared/effectProfiles'
+
+// Folia's appearanceCodec and settingsTransfer/settingDestinations at 20381e2.
+// Only equivalent primitive preferences cross formats. Never treat a foreign
+// theme, mod, endpoint, font family, URL or localStorage key as an app setting.
+const shortFields = {
+  vm: 'visualizerMode',
+  vo: 'visualizerOpacity',
+  lfn: 'lyricsFontScale',
+  sst: 'showSubtitleTranslation',
+  rvms: 'randomVisualizerModePerSong',
+  fst: 'followSystemTheme',
+  stp: 'stageTrackPillMode',
+  stpt: 'stageTrackPillTimeoutSec',
+  stph: 'stageTrackPillOnHome',
+  stpp: 'stageTrackPillPosition'
+} as const
+const visual = {
+  showSubtitleTranslation: 'translation',
+  randomVisualizerModePerSong: 'foliaRandom',
+  followSystemTheme: 'followOS',
+  stageTrackPillOnHome: 'cardOnHome'
+} as const
+const fileFields = {
+  player: {
+    player_bottom_bar_offset: 'barLift',
+    hide_player_progress_bar: 'hideAudioProgress',
+    progress_bar_chorus_marker: 'showChorus'
+  },
+  home: {
+    show_home_tab_albums: 'albumTabEnabled',
+    show_home_tab_playlist: 'playlistTabEnabled',
+    show_home_tab_radio: 'radioTabEnabled'
+  },
+  lyrics: { lyrics_keep_provider_word_timing: 'keepWordLyrics' },
+  playback: {
+    folia_shuffle_round_no_repeat: 'shuffleRoundNoRepeat',
+    folia_transition_animation: 'mixRing',
+    folia_transition_animation_card: 'mixCard',
+    folia_playback_fade_enabled: 'smoothPause',
+    folia_crossfade_max_sec: 'crossfadeSeconds'
+  }
+} as const satisfies Record<string, Record<string, keyof Prefs>>
+
+function object(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+const prefix = 'folia-theme://'
+export function decodeFoliaCode(code: string) {
+  const encoded = code.slice(prefix.length)
+  if (!code.startsWith(prefix) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 === 1)
+    throw Error('Invalid Folia code')
+  const bytes = Buffer.from(encoded, 'base64')
+  const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (!object(value)) throw Error('Invalid Folia settings')
+  // Unknown short names cannot become a format marker or a file command.
+  const fields = Object.entries(value).map(([k, v], i) => [
+    Object.hasOwn(shortFields, k) ? shortFields[k as keyof typeof shortFields] : 'unknown' + i,
+    v
+  ])
+  return JSON.stringify(Object.fromEntries(fields))
+}
+export function foliaPreferences(packet: unknown, prefs: Prefs) {
+  if (!object(packet)) return
+  const bundle = packet.format === 'folia-settings'
+  if (!bundle && packet.format !== undefined) return
+  if (bundle && (packet.version !== 1 || !object(packet.settings))) throw Error('Unsupported Folia bundle')
+  const view = bundle ? (packet.appearance ?? {}) : packet
+  if (!object(view)) throw Error('Invalid Folia appearance')
+  const settings: Partial<Prefs> = {}
+  let skipped = Object.keys(view).length
+  for (const [key, target] of Object.entries(visual)) {
+    if (typeof view[key] === 'boolean') {
+      settings[target] = view[key]
+      skipped--
+    }
+  }
+  const card = view.stageTrackPillMode
+  if (card === 'auto' || card === 'never' || card === 'always') {
+    settings.cardMode = card === 'auto' ? 'timed' : card === 'never' ? 'off' : 'always'
+    skipped--
+  }
+  const seconds = view.stageTrackPillTimeoutSec
+  if (typeof seconds === 'number' && validPlayerChoice('cardSeconds', seconds)) {
+    settings.cardSeconds = seconds
+    skipped--
+  }
+  const point = view.stageTrackPillPosition
+  const ratio = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
+  if (object(point) && ratio(point.x) && ratio(point.y)) {
+    settings.cardX = Math.round(point.x * 100)
+    settings.cardY = Math.round(point.y * 100)
+    skipped--
+  }
+  const mode = view.visualizerMode
+  if (typeof mode === 'string' && mode !== 'normal' && catalog.styles.some((s) => s.id === mode)) {
+    settings.style = mode
+    skipped--
+    const scale = view.lyricsFontScale,
+      opacity = view.visualizerOpacity
+    const patch: { scale?: number; opacity?: number } = {}
+    if (typeof scale === 'number' && scale >= 0.5 && scale <= 2) patch.scale = scale
+    if (typeof opacity === 'number' && opacity >= 0.1 && opacity <= 1) patch.opacity = opacity
+    const next = effectProfile(mode, { ...prefs.foliaProfiles[mode], ...patch })
+    if (next && Object.keys(patch).length) {
+      settings.foliaProfiles = { ...prefs.foliaProfiles, [mode]: next }
+      skipped -= Object.keys(patch).length
+    }
+  }
+  if (bundle && object(packet.settings)) {
+    for (const [name, group] of Object.entries(packet.settings)) {
+      if (!object(group)) throw Error('Invalid Folia group')
+      skipped += Object.keys(group).length
+      if (!Object.hasOwn(fileFields, name)) continue
+      for (const [key, target] of Object.entries(fileFields[name as keyof typeof fileFields])) {
+        const v = group[key]
+        if (target === 'barLift' || target === 'crossfadeSeconds') {
+          if (typeof v !== 'number' || !Number.isInteger(v)) continue
+          if (target === 'barLift' ? v < 0 || v > 96 : v < 1 || v > 12) continue
+          settings[target] = v
+        } else if (typeof v === 'boolean') settings[target] = v
+        else continue
+        skipped--
+      }
+    }
+  }
+  if (!bundle && !Object.keys(settings).length) throw Error('No compatible settings')
+  return { settings, skipped }
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ruleLimit, type IgnoreEdit, type IgnoreReply } from '../../../../shared/localLibrary'
 import { Reveal } from '../../ui/Disclosure'
+import { askUser } from '../../ui/DecisionDialog'
 
 export function IgnoreFiles({
   id,
@@ -19,16 +20,33 @@ export function IgnoreFiles({
   const [pending, wait] = useState(false)
   const [message, tell] = useState('')
   const dirty = draft && draft.text !== draft.original
-  async function run(action: IgnoreEdit['action'], file = draft?.file) {
-    if (pending || !file) return
+  async function discard() {
+    if (
+      dirty &&
+      (await askUser({
+        kind: 'settings',
+        title: tr('放弃未保存的规则？', 'Discard unsaved rules?'),
+        description: tr('磁盘文件将保持原样。', 'The file on disk will stay unchanged.'),
+        confirm: tr('放弃更改', 'Discard changes')
+      })) !== 'confirm'
+    )
+      return
+    setDraft(undefined)
+    preview(undefined)
+    tell('')
+  }
+  async function run(action: IgnoreEdit['action'] | 'choose', file = draft?.file) {
+    if (pending || (action !== 'choose' && !file)) return
     wait(true)
     tell('')
     try {
-      const base = { type: 'catalogFile' as const, id, file }
-      const command: IgnoreEdit =
-        action === 'read'
-          ? { ...base, action }
-          : { ...base, action, version: draft!.version, text: draft!.text }
+      const base = { type: 'catalogFile' as const, id, file: file! }
+      const command =
+        action === 'choose'
+          ? { type: 'catalogFile' as const, id, action: 'choose' as const }
+          : action === 'read'
+            ? { ...base, action }
+            : { ...base, action, version: draft!.version, text: draft!.text }
       const result: IgnoreReply = JSON.parse(await window.light.send(command))
       if (result.error) {
         tell(result.error)
@@ -36,7 +54,12 @@ export function IgnoreFiles({
         return
       }
       if (result.version && typeof result.text === 'string') {
-        setDraft({ file, version: result.version, text: result.text, original: result.text })
+        setDraft({
+          file: result.file ?? file!,
+          version: result.version,
+          text: result.text,
+          original: result.text
+        })
         preview(undefined)
       }
       if (result.impact) preview(result.impact)
@@ -76,6 +99,14 @@ export function IgnoreFiles({
             </button>
           )
         )}
+        <button
+          type="button"
+          className="pill"
+          disabled={pending || !!dirty}
+          onClick={() => void run('choose')}
+        >
+          {tr('选择子目录…', 'Choose subfolder…')}
+        </button>
       </div>
       <Reveal>
         {draft && (
@@ -126,16 +157,7 @@ export function IgnoreFiles({
               )}
             </Reveal>
             <div className="library-buttons">
-              <button
-                type="button"
-                className="pill"
-                disabled={pending}
-                onClick={() => {
-                  setDraft(undefined)
-                  preview(undefined)
-                  tell('')
-                }}
-              >
+              <button type="button" className="pill" disabled={pending} onClick={() => void discard()}>
                 {tr('取消', 'Cancel')}
               </button>
               {impact ? (

@@ -183,15 +183,15 @@ export function mappedThemes(items: unknown[], tracks: Local[]) {
     const id = foliaFingerprint(track)
     if (id) ids.set(id, ids.has(id) ? null : track)
   }
-  const seen = new Set<string>()
-  const rows: { track: Local; record: ThemeRecord }[] = []
+  const rows = new Map<string, { track: Local; record: ThemeRecord }>()
   for (const item of items) {
     const parsed = row.safeParse(item)
     if (!parsed.success) continue
     const track = ids.get(parsed.data.fingerprint)
-    if (!track || seen.has(track.id)) continue
-    seen.add(track.id)
-    rows.push({ track, record: parsed.data })
+    if (!track) continue
+    const previous = rows.get(track.id)
+    if (previous && Date.parse(previous.record.updatedAt) >= Date.parse(parsed.data.updatedAt)) continue
+    rows.set(track.id, { track, record: parsed.data })
   }
-  return rows
+  return [...rows.values()]
 }

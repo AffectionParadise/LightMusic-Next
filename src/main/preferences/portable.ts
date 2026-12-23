@@ -5,6 +5,7 @@ import { portableIds, shareLimit, type PortableGroup, type TransferPreview } fro
 import { pageGroups } from '../../shared/settingsDefaults'
 import { displayFields, exportDisplay } from './displayTransfer'
 import { update } from './preferences'
+import { decodeFoliaCode, foliaPreferences } from './foliaPreferences'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 
@@ -12,6 +13,22 @@ import catalog from '../../shared/catalog.json'
 // carry location, account, network, device or deletion settings across profiles.
 const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
   ...displayFields,
+  appearance: [
+    ...displayFields.appearance,
+    'cardMode',
+    'cardSeconds',
+    'cardOnHome',
+    'cardInPlayer',
+    'cardX',
+    'cardY',
+    'barLift',
+    'barLayout',
+    'hideAudioProgress',
+    'hideAudioTools',
+    'persistentTransport',
+    'persistentBack'
+  ],
+  lyrics: [...displayFields.lyrics, 'keepWordLyrics', 'hideLyricCredits', 'lyricPreference'],
   general: [
     'language',
     'wheelStep',
@@ -97,6 +114,11 @@ export function displayCode(prefs: Prefs, theme: boolean) {
 }
 export function decodeDisplay(input: string) {
   const code = input.trim()
+  if (code.length <= shareLimit && code.startsWith('folia-theme://')) return decodeFoliaCode(code)
+  if (code.length <= shareLimit && code.startsWith('{')) {
+    const raw = JSON.parse(code)
+    if (raw.format === undefined || raw.format === display) return code
+  }
   if (code.length > shareLimit || !/^LM1\.[a-zA-Z0-9_-]+$/.test(code)) throw Error('Invalid share code')
   const json = gunzipSync(Buffer.from(code.slice(prefix.length), 'base64url'), {
     maxOutputLength: bytes
@@ -107,7 +129,9 @@ export function decodeDisplay(input: string) {
 type Plan = { preview: TransferPreview; before: Partial<Prefs>; after: Partial<Prefs> }
 export function transferPlan(json: string, prefs: Prefs): Plan {
   if (Buffer.byteLength(json) > bytes) throw Error('Too large')
-  const packet = JSON.parse(json)
+  const raw = JSON.parse(json.replace(/^\uFEFF/, ''))
+  const folia = foliaPreferences(raw, prefs)
+  const packet = folia ? { format: portable, version, settings: folia.settings } : raw
   if (
     ![display, portable].includes(packet?.format) ||
     packet?.version !== version ||
@@ -118,7 +142,9 @@ export function transferPlan(json: string, prefs: Prefs): Plan {
     throw Error('Invalid file')
   const fields = packet.settings
   const allowed = portableIds.filter((id) => packet.format === portable || Object.hasOwn(displayFields, id))
-  const known = allowed.flatMap((id) => groups[id]).filter((k) => Object.hasOwn(fields, k))
+  const keys = (id: PortableGroup): readonly (keyof Prefs)[] =>
+    packet.format === display ? displayFields[id as keyof typeof displayFields] : groups[id]
+  const known = allowed.flatMap(keys).filter((k) => Object.hasOwn(fields, k))
   const before: Partial<Prefs> = {},
     after: Partial<Prefs> = {}
   const candidate = { ...prefs }
@@ -126,11 +152,12 @@ export function transferPlan(json: string, prefs: Prefs): Plan {
   const preview: TransferPreview = {
     token: randomUUID(),
     groups: [],
-    skipped: Object.keys(fields).length - new Set(known).size
+    ...(folia ? { source: 'folia' as const } : {}),
+    skipped: (folia?.skipped ?? 0) + Object.keys(fields).length - new Set(known).size
   }
   for (const id of allowed) {
     const changes: TransferPreview['groups'][number]['changes'] = []
-    for (const key of groups[id]) {
+    for (const key of keys(id)) {
       if (!Object.hasOwn(fields, key)) continue
       if (
         !isDeepStrictEqual(candidate[key], fields[key]) ||

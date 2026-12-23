@@ -189,6 +189,16 @@
   text-align: right;
   font-weight: 550;
 }
+.memory-source-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.memory-source-tools .clear-field {
+  flex: 1 1 170px;
+  min-width: 0;
+}
 .memory-details .storage-item {
   grid-template-columns: minmax(0, 1fr) auto 66px;
 }

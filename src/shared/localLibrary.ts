@@ -39,11 +39,12 @@ export type IgnoreEdit = { type:'catalogFile'; id:string; file:string } & (
   | { action:'preview'|'save'|'remove'; text:string; version:string }
 )
 export type IgnoreReply = {
-  text?:string; version?:string; error?:string; saved?:boolean
+  file?:string; text?:string; version?:string; error?:string; saved?:boolean
   impact?: { count:number; restored:number; songs:string[]; lists:string[] }
 }
 export type LocalCommand =
   | IgnoreEdit
+  | {type:'catalogFile';id:string;action:'choose'}
   | {type:'musicImport'; action:'start'; options:ImportOptions}
   | {type:'musicImport'; action:'pause'|'resume'|'cancel'|'status'|'dismiss'}
   | { type: 'librarySettings'; action: 'status' | 'fill' | 'stop' | 'restore' | 'retry' }

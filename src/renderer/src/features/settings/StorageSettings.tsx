@@ -35,6 +35,7 @@ import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
 import { MemoryDetails } from './MemoryDetails'
 import { PreferenceTransfer } from './PreferenceTransfer'
+import catalog from '../../../../shared/catalog.json'
 import './storage.css'
 
 type Part = Pick<Shared, 's' | 'en' | 'set'>
@@ -152,8 +153,8 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
         )
       : '',
     analysis: cn(
-      '保留正在播放和已应用响度目标的分析。重新分析可恢复其余结果。',
-      'Keeps active and applied loudness measurements. Other results can be recalculated.'
+      '清理曲库中未使用的响度测量。保留当前曲目、已应用的响度目标和播放标记。',
+      'Remove unused loudness measurements from the library. Keep the active track, applied targets and playback markers.'
     )
   }
   function feedback(scope: CacheScope) {
@@ -628,7 +629,7 @@ function Copies({ en, store }: { en: boolean; store: Storage }) {
   )
 }
 
-function Backup({ en, store }: { en: boolean; store: Storage }) {
+function Backup({ en, store,theme }: { en: boolean; store: Storage;theme:string }) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const [pending, mark] = useState('')
   const [display, selecting] = useState(false)
@@ -697,7 +698,7 @@ function Backup({ en, store }: { en: boolean; store: Storage }) {
         )}
       </p>
       {display && feedback}
-      <PreferenceTransfer en={en} />
+      <PreferenceTransfer en={en} builtIn={catalog.themes.some(t=>t.id===theme)} />
       <h5 className="storage-subheading">{cn('歌单与曲库', 'Playlists & library')}</h5>
       <p>
         {cn(
@@ -797,11 +798,12 @@ export function storageSections(parts: Part, store: Storage): SettingSection[] {
     {
       title: cn('导入与备份', 'Import & backup'),
       keywords:
-        'Java 迁移 旧版 config.lmd.bak JSON 恢复 快照 合并 歌单 收藏 回滚 历史 导入与备份 Import backup restore migration snapshot merge rollback',
+        'LM1 Folia 外观分享码 分组迁移 Java 迁移 旧版 config.lmd.bak JSON 恢复 快照 合并 歌单 收藏 回滚 历史 导入与备份 Import backup restore migration snapshot merge rollback',
       entries: [
         cn('显示偏好', 'Display preferences'),
         cn('分享与分组迁移','Sharing and migration'),
         cn('外观分享码','Display code'),
+        cn('选择导出分组','Export groups'),
         cn('导出偏好', 'Export'),
         cn('导入偏好', 'Import'),
         cn('导入旧版目录', 'Import legacy folder'),
@@ -809,7 +811,7 @@ export function storageSections(parts: Part, store: Storage): SettingSection[] {
         cn('备份列表', 'Backup'),
         cn('回滚导入', 'Rollback')
       ],
-      body: <Backup en={en} store={store} />
+      body: <Backup en={en} store={store} theme={parts.s.prefs.theme} />
     }
   ]
 }

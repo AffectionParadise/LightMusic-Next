@@ -24,6 +24,7 @@ export class LocalLibrary {
   private queued = new Set<string>()
   private active?: AbortController
   private changing = false
+  private selectedRule?: {id:string;file:string}
   private closed = false
   constructor(
     private lib: Library,
@@ -44,6 +45,7 @@ export class LocalLibrary {
   }
   close() {
     this.closed = true
+    this.selectedRule = undefined
     this.detach()
     this.fill.stop()
   }
@@ -202,11 +204,27 @@ export class LocalLibrary {
       return tr('正在管理目录，请稍后重试。', 'A folder operation is pending.')
     this.changing = true
     try {
-      if(c.type==='catalogFile') {
-        const dir=roots.get(c.id)
-        if (!dir || !(await this.available(c.id,dir))) return ''
-        const result=await editIgnore(lib,dir,c,()=>roots===lib.catalogs && !this.closed && !managingFolders(lib))
-        if(result.saved){this.sync();this.refresh()}
+      if (c.type === 'catalogFile') {
+        const dir = roots.get(c.id)
+        if (!dir || !(await this.available(c.id, dir))) return ''
+        const valid = () => roots === lib.catalogs && !this.closed && !managingFolders(lib)
+        if (c.action === 'choose') {
+          const pick = await dialog.showOpenDialog(main, { defaultPath: dir, properties: ['openDirectory'] })
+          if (pick.canceled || !pick.filePaths[0] || !valid()) return '{}'
+          const target = await realpath(pick.filePaths[0]).catch(() => undefined)
+          const name = target && subfolder(dir, target)
+          if (!name || name.length > 2035 || name.includes('\\'))
+            return JSON.stringify({error: tr('请选择此音乐目录内的子目录。', 'Choose a subfolder of this music folder.')})
+          const file = name + '/.foliaignore'
+          this.selectedRule = { id: c.id, file }
+          const result = await editIgnore(lib, dir, {...c,action:'read',file}, valid, this.selectedRule)
+          return JSON.stringify({...result,file})
+        }
+        const result = await editIgnore(lib, dir, c, valid, this.selectedRule)
+        if (result.saved) {
+          this.sync()
+          this.refresh()
+        }
         return JSON.stringify(result)
       }
       if (c.type === 'catalogWatch') {
