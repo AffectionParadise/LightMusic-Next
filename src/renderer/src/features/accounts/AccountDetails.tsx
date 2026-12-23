@@ -2,14 +2,10 @@ import { useState, type ReactNode } from 'react'
 import {
   Disc3,
   AudioLines,
-  BookmarkCheck,
-  ChartNoAxesColumn,
   ChevronRight,
   CircleUserRound,
   Crown,
   FolderClosed,
-  History,
-  Library,
   ListMusic,
   MessageCircle,
   MicVocal,
@@ -271,17 +267,6 @@ export function MediaMark({ item, feed }: { item: PersonalItem; feed: PersonalFe
 export function accountCountFeed(field: string, available: PersonalFeed[]) {
   const name = field === 'created' || field === 'subscribed' ? 'playlists' : field
   return available.find((x) => x === name)
-}
-export function ListCaption({ feed, section }: { feed: PersonalFeed; section: number }) {
-  const Glyph =
-    section === 2
-      ? ['week', 'allTime'].includes(feed)
-        ? ChartNoAxesColumn
-        : History
-      : section === 1
-        ? BookmarkCheck
-        : Library
-  return <Glyph aria-hidden size={17} className="account-caption-icon" />
 }
 type Action = (action: PersonalAction, items: PersonalItem[]) => void
 type BatchProps = { songs: PersonalItem[]; selected: boolean; run: Action; en: boolean; clear: () => void }

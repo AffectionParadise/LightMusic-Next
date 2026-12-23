@@ -14,7 +14,6 @@ import {
   AccountTile,
   DirectoryInfo,
   DetailArrow,
-  ListCaption,
   LoadedActions,
   TrackBatchItems,
   MediaMark,
@@ -157,7 +156,7 @@ export function AccountPage({
     const previous = returnTo.current
     returnTo.current = null
     if (document.activeElement !== document.body) return
-    const target = previous.isConnected ? previous : heading.current?.querySelector('button:enabled')
+    const target = previous.isConnected ? previous : backButton()
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }, [busy, revision, message])
   useLayoutEffect(() => {
@@ -168,9 +167,7 @@ export function AccountPage({
     const el = Array.from(view.current?.querySelectorAll<HTMLElement>('[data-item]') ?? []).find(
       (r) => r.dataset.item === origin.focus
     )
-    const fallback =
-      view.current?.querySelector<HTMLElement>('.account-recording button') ??
-      heading.current?.querySelector('button')
+    const fallback = view.current?.querySelector<HTMLElement>('.account-recording button') ?? backButton()
     const target = el?.matches('.tile') ? el.querySelector('button') : el
     ;(target ?? fallback)?.focus({ preventScroll: true })
   }, [covered])
@@ -622,6 +619,9 @@ export function AccountPage({
     editList(undefined)
     show('')
   }
+  function backButton() {
+    return heading.current?.closest('.account-content')?.querySelector<HTMLButtonElement>('.result-back')
+  }
   function previous() {
     if (sessionOpen) {
       showSession(false)
@@ -753,7 +753,7 @@ export function AccountPage({
   const top = (
     <div className="account-top">
       <div className="account-heading" ref={heading}>
-        <ResultBack back={previous} en={en} />
+        {(recording || (!route && !plan && !visible.length)) && <ResultBack back={previous} en={en} />}
         <div className="account-portrait">
           <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
           <SourceBadge source={source} en={en} />
@@ -941,20 +941,22 @@ export function AccountPage({
                   />
                 )}
                 <div className="account-toolbar" key={plan ? 'preview' : route?.feed}>
-                  {!hero && !plan && <ListCaption feed={route!.feed} section={section} />}
-                  {hero ? (
-                    <strong>
-                      {shelves
-                        ? cn('推荐歌单', 'Playlists for you')
-                        : layout === 'videos'
-                          ? cn('视频', 'Videos')
-                          : route.feed === 'suggestedRadios'
-                            ? cn('电台', 'Stations')
-                            : cn('推荐歌曲', 'Tracks for you')}
-                    </strong>
-                  ) : (
-                    <b>{headingText}</b>
-                  )}
+                  <div className="account-list-title">
+                    <ResultBack back={previous} en={en} />
+                    {hero ? (
+                      <strong>
+                        {shelves
+                          ? cn('推荐歌单', 'Playlists for you')
+                          : layout === 'videos'
+                            ? cn('视频', 'Videos')
+                            : route.feed === 'suggestedRadios'
+                              ? cn('电台', 'Stations')
+                              : cn('推荐歌曲', 'Tracks for you')}
+                      </strong>
+                    ) : (
+                      <b>{headingText}</b>
+                    )}
+                  </div>
                   {!plan && data && !detail && (
                     <small className="account-total">
                       {cn('已加载 ', 'Loaded ')}

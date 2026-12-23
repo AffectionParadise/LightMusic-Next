@@ -53,9 +53,12 @@
   text-decoration: underline;
   color: var(--control-focus);
 }
-.account-toolbar .account-caption-icon {
-  flex: none;
-  color: var(--control-focus);
+.account-list-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 .account-toolbar > .account-actions .account-play-loaded {
   color: var(--control-focus);
@@ -410,8 +413,7 @@
   }
 }
 @container (width<500px) {
-  .account-content .account-toolbar .account-total,
-  .account-toolbar .account-caption-icon {
+  .account-content .account-toolbar .account-total {
     display: none;
   }
   .account-toolbar .account-actions {
