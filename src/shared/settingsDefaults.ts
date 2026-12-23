@@ -86,7 +86,7 @@ export const pageGroups = {
     group('任务与下载策略', 'Tasks and download policy', 'concurrency', 'downloadLimit', 'downloadReserve',
       'downloadPreview', 'downloadCompact', 'downloadAfter', 'duplicate'),
     group('命名与质量', 'Naming and quality', 'customTemplate', 'downloadPattern', 'downloadQuality', 'mvDownloadQuality'),
-    group('歌词文件', 'Lyric files', 'downloadLyrics', 'downloadLyricTracks', 'verbatimTimeline', 'lyricLrcCopy')
+    group('歌词文件', 'Lyric files', 'downloadLyrics', 'embedLyrics', 'downloadLyricTracks', 'verbatimTimeline', 'lyricLrcCopy')
   ],
   general: [
     group('启动与音量', 'Startup and volume', 'startup', 'rememberLibraryPage', 'fixedPage', 'fixedSource',

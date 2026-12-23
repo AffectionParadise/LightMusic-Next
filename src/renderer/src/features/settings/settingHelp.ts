@@ -1502,6 +1502,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Sort the view by a field. Use More → Save current order to keep this order in the playlist.'
   ],
   desc: ['反转当前排序字段的排列方向。', 'Reverse the order of the current sort field.'],
+  embedLyrics: [
+    '下载新歌曲时，把原文写入音频标签。有时间轴时写入逐行 LRC。可单独开启，无需另存歌词文件。若不支持写入，保留音频并在下载列表中提示。',
+    'Embed the original lyrics in new audio downloads, using line-timed LRC when available. Works without a separate lyric file. Unsupported files are kept with a warning in Downloads.'
+  ],
   downloadLyrics: [
     '根据「保留逐字时间轴」的设置另存同名歌词，跳过已有文件。关闭此项仍会尝试写入歌名、歌手、专辑和封面。',
     'Save lyrics beside the song using the word timing preference. Existing files are skipped. Title, artist, album and cover tagging works independently.'

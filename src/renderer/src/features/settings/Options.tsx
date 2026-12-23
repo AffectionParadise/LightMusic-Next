@@ -1371,13 +1371,14 @@ export function Options({
                   },
                   {
                     title: cn('音质与歌词', 'Quality & lyrics'),
-                    keywords: '音质 歌词 原格式 LRC YRC KRC 翻译 罗马音 逐字 音质与歌词 Quality & lyrics',
+                    keywords: '音质 歌词 内嵌 嵌入 Embed lyrics 原格式 LRC YRC KRC 翻译 罗马音 逐字 音质与歌词 Quality & lyrics',
                     body: (
                       <>
                         {quality('downloadQuality', cn('下载音质偏好', 'Download quality'))}
 
                         {quality('mvDownloadQuality', cn('MV 下载画质上限', 'MV download limit'))}
                         {check('downloadLyrics', cn('随歌曲下载歌词', 'Download lyrics'))}
+                        {check('embedLyrics', cn('将歌词嵌入音频文件', 'Embed lyrics in audio files'))}
                         {check(
                           'downloadLyricTracks',
                           cn('保存独立译文和罗马音', 'Save translation and romanization files')

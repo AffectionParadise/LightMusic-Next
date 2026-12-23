@@ -590,6 +590,7 @@ function DownloadRow({
                 .filter(Boolean)
                 .join(' · ')}
             </span>
+            {j.embeddedLyrics === false && <b>{cn('歌词未嵌入', 'Lyrics not embedded')}</b>}
             {j.lyricWarning && <b>{cn('缺少歌词', 'Missing lyrics')}</b>}
             {j.tagWarning && (
               <span>{cn('音频已保存，标签未写入', 'Audio saved without updated tags')}</span>

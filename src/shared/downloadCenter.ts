@@ -38,6 +38,7 @@ export type DownloadInfo = {
   bitrate?: number
   duplicateOf?: string
   lyricWarning?: boolean
+  embeddedLyrics?: boolean
   busy?: boolean
   coverFile?: { suffix: string; bytes: number; sha256: string }
 }

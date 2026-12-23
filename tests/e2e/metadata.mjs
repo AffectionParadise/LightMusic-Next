@@ -153,6 +153,17 @@ for (const [i, path] of fresh.entries()) {
   }
 }
 console.log('PASS automatic tags on seven new audio files')
+const embedded = copies('embedded')
+assert.deepEqual(await task(embedded, { ...download, cover, lyrics: fields.lyrics }, true), embedded)
+for (const [i, path] of embedded.entries()) {
+  const check = await task([path])
+  assert.equal(check.values.lyrics.replaceAll('\r\n', '\n'), fields.lyrics)
+  assert.equal((await tags(path)).cover, 'image/png')
+  if (/\.(mp3|flac|m4a)$/.test(path)) {
+    assert.equal(payloadHash(readFileSync(path)), payloadHash(original[i]))
+  }
+}
+console.log('PASS embedded download lyrics, cover and audio payload')
 
 if (process.argv.includes('--java')) {
   const reference = copies('java')

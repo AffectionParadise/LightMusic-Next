@@ -405,6 +405,8 @@ export function DownloadDetails(props: ToolsProps) {
       [
         j.reason,
         j.tagWarning && tr('标签未写入', 'Tags pending'),
+        j.embeddedLyrics === false && tr('歌词未嵌入', 'Lyrics not embedded'),
+        j.embeddedLyrics && tr('已嵌入歌词', 'Lyrics embedded'),
         j.lyricWarning && tr('歌词待补全', 'Lyrics pending')
       ]
         .filter(Boolean)

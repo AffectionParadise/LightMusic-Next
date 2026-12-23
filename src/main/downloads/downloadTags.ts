@@ -130,7 +130,8 @@ export async function tagDownload(
   control: AbortSignal,
   recording = track,
   contents?: WebContents,
-  mode: 'all' | 'tags' | 'cover' = 'all'
+  mode: 'all' | 'tags' | 'cover' = 'all',
+  lyric?: { text: string; written: boolean }
 ) {
   if (!/^\.(mp3|m4a|mp4|flac|aiff?|ogg|opus|wav)$/.test(ext)) return
   if ((ext === '.m4a' || ext === '.mp4') && !(await regularM4a(part).catch(() => false))) return
@@ -148,6 +149,21 @@ export async function tagDownload(
       coverImage(recording, recording, signal, contents)
     )
   if (mode === 'cover') return cover ? stagedTags(part, ext, { cover }, control) : undefined
+  if (lyric?.text) {
+    const withLyrics = { ...patch, lyrics: lyric.text }
+    const tagged = await stagedTags(part, ext, cover ? { ...withLyrics, cover } : withLyrics, control)
+    if (tagged !== undefined) {
+      lyric.written = true
+      return tagged
+    }
+    if (cover) {
+      const textOnly = await stagedTags(part, ext, withLyrics, control)
+      if (textOnly !== undefined) {
+        lyric.written = true
+        return textOnly
+      }
+    }
+  }
   if (cover) {
     const tagged = await stagedTags(part, ext, { ...patch, cover }, control)
     if (tagged !== undefined) return tagged

@@ -106,6 +106,7 @@ export async function recordsFile(lib: Library, mode: 'export' | 'import' | 'rep
               j.issue ||
               j.tagWarning ||
               j.lyricWarning ||
+              j.embeddedLyrics === false ||
               j.integrity === 'changed' ||
               j.integrity === 'missing'
           )
@@ -120,6 +121,7 @@ export async function recordsFile(lib: Library, mode: 'export' | 'import' | 'rep
             integrity: j.integrity,
             tagsMissing: j.tagWarning,
             lyricsMissing: j.lyricWarning,
+            embeddedLyrics: j.embeddedLyrics,
             requested: j.requested,
             actual: j.actualQuality,
             reason: j.reason?.replace(/(?:https?:|[a-z]:[\\/]|\/)[^\s]+/gi, '…').slice(0, 140)

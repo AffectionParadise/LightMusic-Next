@@ -288,6 +288,7 @@ export const defaults = {
   sort: '',
   desc: false,
   downloadLyrics: true,
+  embedLyrics: false,
   downloadLyricTracks: true,
   verbatimTimeline: true,
   lyricLrcCopy: false,

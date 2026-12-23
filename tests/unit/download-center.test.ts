@@ -9,7 +9,8 @@ import * as online from '../../src/services/online'
 import { downloadMirror } from '../../src/services/media/mediaResponse'
 import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
-import { Downloads } from '../../src/main/downloads/downloads'
+import { metadataTask } from '../../src/main/worker'
+import { Downloads, embeddedText } from '../../src/main/downloads/downloads'
 import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
@@ -1008,4 +1009,56 @@ it('rejects invented operations, empty selections, path injection and invalid da
   expect(commandSchema.safeParse(c).success).toBe(true)
   for (const invalid of [{ operation: 'delete' }, { jobIds: [] }, { path: 'C:/elsewhere' }, { at: -1 }])
     expect(commandSchema.safeParse({ ...c, ...invalid }).success).toBe(false)
+})
+
+it.each([
+  [false, false, true],
+  [true, false, true],
+  [true, true, true],
+  [true, true, false],
+  [false, true, true]
+])('downloads with embedding %s, sidecar %s, lyric tag accepted %s', async (embed, sidecar, accepted) => {
+  expect(lib.s.prefs.embedLyrics).toBe(false)
+  lib.s.prefs.embedLyrics = embed
+  lib.s.prefs.downloadLyrics = sidecar
+  lib.save()
+  expect(new Library(dir).s.prefs.embedLyrics).toBe(embed)
+  const open = vi
+    .spyOn(online, 'stream')
+    .mockResolvedValue(
+      new Response('ID3-Audio-Example', {
+        headers: { 'content-type': 'audio/mpeg', 'content-length': '17' }
+      })
+    )
+  const source = {
+    lyric: '[00:01.00]<1000,500>海<1500,200>风\r\n[00:03.00]再次相遇',
+    native: { format: 'lrc' as const, bytes: Buffer.from('[00:01.00]海风') },
+    tracks: {}
+  }
+  expect(embeddedText({ ...source, lyric: 'a\0b' })).toBe('')
+  expect(embeddedText({ ...source, lyric: 'a'.repeat(1000001) })).toBe('')
+  const fetchLyrics = vi.spyOn(online, 'lyrics').mockResolvedValue(source)
+  const writer = vi.mocked(metadataTask)
+  const attempts: (string | undefined)[] = []
+  writer.mockImplementation(async (task) => {
+    const { files, patch } = task as { files: string[]; patch: { lyrics?: string } }
+    attempts.push(patch.lyrics)
+    return patch.lyrics && !accepted ? [] : files
+  })
+  try {
+    await d.enqueue({ type: 'queueDownloads', ids: ['a'] })
+    await vi.waitFor(() => expect(lib.s.jobs[0].state).toBe('已完成'), { timeout: 4000 })
+    const job = lib.s.jobs[0]
+    expect(job.embeddedLyrics).toBe(embed ? accepted : undefined)
+    expect(job.tagWarning).toBeUndefined()
+    expect(!!job.lyricFiles?.length).toBe(sidecar)
+    expect(fetchLyrics).toHaveBeenCalledTimes(embed || sidecar ? 1 : 0)
+    expect(attempts[0]).toBe(embed ? '[00:01.00]海风\n[00:03.00]再次相遇' : undefined)
+    if (embed && !accepted) expect(attempts).toHaveLength(2)
+    expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+  } finally {
+    open.mockRestore()
+    fetchLyrics.mockRestore()
+    writer.mockImplementation(async () => [])
+  }
 })

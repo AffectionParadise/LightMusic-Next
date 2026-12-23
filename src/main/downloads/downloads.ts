@@ -28,6 +28,7 @@ import { lyricSources } from '../../shared/sources'
 import { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
+import { tagLength } from '../../shared/tags'
 import { tagDownload } from './downloadTags'
 import { supplementLyrics } from './supplementLyrics'
 import { dialog, shell, type WebContents } from 'electron'
@@ -119,6 +120,11 @@ async function publishSidecar(
   } finally {
     if (owned) await unlink(part).catch(() => {})
   }
+}
+
+export function embeddedText(source?: SourceLyrics) {
+  const text = source?.lyric.replace(/<-?\d+,-?\d+>/g, '').replaceAll('\r\n', '\n').trim()
+  return text && !text.includes('\0') && text.length <= tagLength('lyrics') ? text : ''
 }
 
 export function lyricFile(source: SourceLyrics, verbatim: boolean): LyricAsset {
@@ -1206,6 +1212,7 @@ export class Downloads {
     delete job.issue
     delete job.tagWarning
     delete job.lyricWarning
+    delete job.embeddedLyrics
     job.phase = 'resolve'
     job.startedAt = Date.now()
     job.attempts = (job.attempts || 0) + 1
@@ -1450,6 +1457,15 @@ export class Downloads {
           job.higherPlaybackQuality = context?.quality
       }
       const audio = !recording.video && job.kind !== 'video' && job.kind !== 'lyrics'
+      const { downloadLyrics, embedLyrics, downloadSwitchAudioOnly, downloadLyricTracks } = this.lib.s.prefs
+      const preferOriginal = downloadSwitchAudioOnly && (t.source !== recording.source || t.id !== recording.id)
+      const lyricCandidates =
+        audio && (downloadLyrics || embedLyrics)
+          ? (preferOriginal ? [t, recording] : [recording]).filter((item) =>
+              lyricSources.includes(item.source || '')
+            )
+          : []
+      let fetched: SourceLyrics | undefined
       if (audio || (job.kind === 'video' && ext === '.mp4')) {
         if (audio && job.upgradeOf && !betterQuality(job.previousQuality, job.actualQuality)) {
           job.state = '已跳过'
@@ -1459,6 +1475,12 @@ export class Downloads {
           )
           return
         }
+        if (audio && embedLyrics && lyricCandidates.length) {
+          job.phase = 'lyrics'
+          this.refresh()
+          fetched = await downloadSidecar(lyricCandidates, control.signal, downloadLyrics && downloadLyricTracks)
+          control.signal.throwIfAborted()
+        }
         job.phase = 'tags'
         this.refresh()
         // A forum may deliver the embedded catalogue file directly. Keep
@@ -1467,7 +1489,9 @@ export class Downloads {
           recording === t && this.lib.s.prefs.downloadSwitchAudioOnly && embedded?.source === job.actualSource
             ? embedded
             : recording
-        const size = await tagDownload(temp, ext, t, control.signal, details, this.coverWindow?.())
+        const lyric = audio && embedLyrics ? { text: embeddedText(fetched), written: false } : undefined
+        const size = await tagDownload(temp, ext, t, control.signal, details, this.coverWindow?.(), 'all', lyric)
+        if (lyric) job.embeddedLyrics = lyric.written
         // Playback, relinking and removal verify against the published file size.
         if (size !== undefined) job.bytes = job.total = size
         else job.tagWarning = true
@@ -1487,16 +1511,8 @@ export class Downloads {
       })
       // Different audio extensions can share the same lyric path. Keep each
       // downloaded copy, including upgrades, with its own companion files.
-      const { downloadLyrics, downloadSwitchAudioOnly } = this.lib.s.prefs
-      const preferOriginal = downloadSwitchAudioOnly && (t.source !== recording.source || t.id !== recording.id)
-      const lyricCandidates =
-        !t.video && job.kind !== 'lyrics' && downloadLyrics
-          ? (preferOriginal ? [t, recording] : [recording]).filter((item) =>
-              lyricSources.includes(item.source || '')
-            )
-          : []
       const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
-      const existing = lyricCandidates.length && duplicate === 'rename' ? new Set<string>() : undefined
+      const existing = downloadLyrics && lyricCandidates.length && duplicate === 'rename' ? new Set<string>() : undefined
       if (existing) {
         // An audio file may have moved while its lyrics stayed behind. Never
         // pair the new recording with another release's orphaned sidecars.
@@ -1556,16 +1572,14 @@ export class Downloads {
         job.fileName = basename(target + ext)
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
-        if (lyricCandidates.length) {
+        if (downloadLyrics && lyricCandidates.length) {
           // The media file has already been committed. An optional provider
           // ignoring cancellation must not hold the queue at 100% forever.
           job.phase = 'lyrics'
           this.refresh()
-          const side = await downloadSidecar(
-            lyricCandidates,
-            control.signal,
-            this.lib.s.prefs.downloadLyricTracks
-          )
+          const side = embedLyrics
+            ? fetched
+            : await downloadSidecar(lyricCandidates, control.signal, downloadLyricTracks)
           const asset = side && lyricFile(side, this.lib.s.prefs.verbatimTimeline)
           if (asset && (await publishSidecar(job, dir, target, asset, control.signal))) {
             job.lyricFormat = asset.format
