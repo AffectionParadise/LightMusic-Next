@@ -14,6 +14,7 @@ import { AlphaMovie, validFormat } from '../../src/services/media/alphaMovie'
 import { videoCue } from '../../src/shared/videoCue'
 import { lyricBand } from '../../src/shared/lyricMovie'
 import type { State } from '../../src/shared/model'
+import { useMovieDecoder } from '../helpers/movieDecoder'
 
 vi.mock('../../src/main/playback/mixTask', () => ({ runMixTask: vi.fn() }))
 
@@ -61,6 +62,7 @@ describe('Muted background', () => {
 })
 
 describe('Offline transparent lyric movie', () => {
+  const prepareDecoder = useMovieDecoder()
   const format = { width: 1280, height: 720, fps: 24, frames: 3 }
   it('validates dimensions, frame bounds, session and cancellation before publishing', async () => {
     const dir = temp()
@@ -110,6 +112,7 @@ describe('Offline transparent lyric movie', () => {
     expect(file.readUInt32BE(file.indexOf('stts') + 12)).toBe(format.frames)
     expect(file.readUInt32BE(file.indexOf('stts') + 16)).toBe(1)
     if (process.platform === 'win32') {
+      prepareDecoder(dir)
       const { gstCommand, env } = mediaRuntime(resolve('resources'), dir)
       const result = spawnSync(
         gstCommand!,

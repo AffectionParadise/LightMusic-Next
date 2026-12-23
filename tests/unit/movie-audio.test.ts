@@ -10,6 +10,7 @@ import { mediaRuntime } from '../../src/main/playback/mediaRuntime'
 import { rgbaFrame } from '../../src/services/media/alphaMovie'
 import { movieTimeline } from '../../src/shared/lyricMovie'
 import type { Local } from '../../src/shared/model'
+import { useMovieDecoder } from '../helpers/movieDecoder'
 
 const root = resolve('resources')
 const format = { width: 720, height: 1280, fps: 30, frames: 30 }
@@ -65,6 +66,7 @@ function setup() {
 }
 const start = { type: 'start', audio: 'track', start: 1, session: 12, format }
 describe('Alpha video with local PCM', () => {
+  const prepareDecoder = useMovieDecoder()
   it('distinguishes a known recording from a caption-only timeline and preserves the offset sign', () => {
     const words = [{ text: '雪', startTime: 20, endTime: 21.75 }]
     const lines = [{ time: 20, words, text: '雪' }]
@@ -129,6 +131,7 @@ describe('Alpha video with local PCM', () => {
       const { run, output, track, cache, clean } = setup()
       const data = sample()
       try {
+        prepareDecoder(cache)
         writeFileSync(track, data)
         expect(await run({ type: 'audio', session: 12 })).toBe('local')
         expect(await run(start)).toBe('ok')
