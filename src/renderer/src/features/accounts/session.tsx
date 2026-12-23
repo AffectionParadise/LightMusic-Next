@@ -104,6 +104,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
           result.error === 'qrRejected' ||
           result.error === 'qrInterrupted' ||
           result.error === 'qrFailed' ||
+          result.error === 'qrNotCompleted' ||
           result.error === 'qrUnconfirmed')
       )
         return { ...view, login: { error: result.error } }
@@ -201,9 +202,13 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     '汽水音乐未确认本次登录（7），请在手机端核对后重新扫码。',
     'Soda Music did not confirm sign-in (7). Check your phone before retrying.'
   ],
+  qrNotCompleted: [
+    '汽水音乐未完成登录（1049），已停止检查。请先核对手机端提示。',
+    'Soda Music sign-in did not complete (1049). Checking stopped. Check your phone for details.'
+  ],
   qrFailed: [
-    '汽水音乐未完成扫码验证，已停止检查。请核对手机端提示后重新登录。',
-    'Soda Music could not verify the QR sign-in. Checking stopped. Check your phone before retrying.'
+    '未完成扫码验证，已停止检查。请核对手机端提示后重新登录。',
+    'QR sign-in could not be verified. Checking stopped. Check your phone before retrying.'
   ],
   qrRejected: [
     '汽水音乐未接受本次扫码（2156），请稍后重新登录。',

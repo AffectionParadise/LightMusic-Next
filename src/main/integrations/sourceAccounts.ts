@@ -95,7 +95,8 @@ export const accountSchema = z
   ])
   .refine((q) => {
     if (q.op === 'login')
-      return (q.registerDevice === undefined || q.source === 'KG') && (!q.official || q.source === 'NC')
+      return (q.registerDevice === undefined || q.source === 'KG') &&
+        (!q.official || q.source === 'NC' || q.source === 'QQ')
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
     if (q.source === 'KG' && q.op === 'comment') {
       if (q.action === 'like' || q.action === 'unlike') return false
@@ -145,6 +146,7 @@ type Entry = {
   preview?: Preview
   working?: boolean
   issuingQr?: boolean
+  official?: boolean
   lastPoll?: { time: number; scanned: boolean }
   poll?: LoginChallenge['check']
   refresh?: LoginChallenge['refresh']
@@ -248,7 +250,9 @@ export class SourceAccounts {
         name: entry?.user?.name,
         restoring: !!entry?.restoring,
         issuingQr: entry?.issuingQr,
-        officialLogin: source === 'NC' && this.ncVerification ? (entry ? 'pending' : 'offered') : undefined,
+        officialLogin: entry?.official && !entry.user
+          ? 'pending'
+          : source === 'NC' && this.ncVerification && !entry ? 'offered' : undefined,
         retryAt: entry?.restoring?.retryAt,
         temporary: entry?.temporary,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
@@ -317,7 +321,7 @@ export class SourceAccounts {
     if (q.op === 'login' || q.op === 'refreshQr') {
       if (q.op === 'login' && entry) throw Error('busy')
       const official = q.op === 'login' && q.official
-      if (official && !this.ncVerification) throw Error('unsupported')
+      if (official && source === 'NC' && !this.ncVerification) throw Error('unsupported')
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       if (q.op === 'refreshQr') {
         // Cancel the old poll and its entire cookie partition before issuing a new code.
@@ -338,7 +342,7 @@ export class SourceAccounts {
       const expires = setTimeout(() => {
         if (this.sessions.get(source)?.window === window) this.close(source, 'expired')
       }, 300000)
-      const pending: Entry = { window, expires, salt: randomUUID(), items: new Map() }
+      const pending: Entry = { window, expires, official, salt: randomUUID(), items: new Map() }
       this.sessions.set(source, pending)
       if (api.challenge && !official) {
         pending.working = true
@@ -799,12 +803,12 @@ export class SourceAccounts {
       }
       if (
         entry.poll &&
-        ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrInterrupted', 'qrVerification'].includes(message)
+        ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrNotCompleted', 'qrInterrupted', 'qrVerification'].includes(message)
       )
         this.close(source)
       if (entry.restoring && message !== 'expired') entry.restoring.retryAt = Date.now() + 60000
       if (message === 'expired') {
-        if (!entry.user && !entry.restoring && (!api.challenge || (source === 'NC' && this.ncVerification)))
+        if (!entry.user && !entry.restoring && (!api.challenge || entry.official))
           return { error: 'pending' }
         this.close(source, 'expired')
       }
@@ -855,6 +859,7 @@ export class SourceAccounts {
         'qrRejected',
         'qrVerification',
         'qrFailed',
+        'qrNotCompleted',
         'qrUnconfirmed',
         'listRestricted'
       ]

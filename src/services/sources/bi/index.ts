@@ -1,4 +1,5 @@
 import { browse, hints } from './browse'
+import { account } from './account'
 import { collectionDetails } from './collections'
 import { videoPart } from '../../../shared/related'
 import { search } from './search'
@@ -7,6 +8,7 @@ import { media, videoLink, dash } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   search,
   lyrics,
   media,

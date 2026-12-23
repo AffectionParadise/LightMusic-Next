@@ -32,10 +32,10 @@ try {
   await app.evaluate(
     ({ ipcMain }, { image, sample }) => {
       ipcMain.removeHandler('source-account')
-      const accounts = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'].map((source, i) => ({
+      const accounts = ['NC', 'KG', 'QQ', 'QS', 'BI', 'MG', 'KW'].map((source, i) => ({
         source,
         revision: 1,
-        phase: i < 4 ? 'guest' : 'public',
+        phase: i < 6 ? 'guest' : 'public',
         feeds: ['daily', 'likes', 'playlists', 'recent', 'following']
       }))
       let firstLogin = true
@@ -117,8 +117,10 @@ try {
   }
   const checkDialog = async () => {
     await row('QS').waitFor()
-    assert.equal(await dialog.locator('.source-account').count(), 4)
-    assert.equal(await dialog.locator('[data-account="MG"],[data-account="KW"]').count(), 0)
+    assert.equal(await dialog.locator('.source-account').count(), 6)
+    assert.ok(await row('BI').isVisible())
+    assert.ok(await row('MG').getByRole('button', { name: /在官网登录|Sign in on website/ }).isVisible())
+    assert.equal(await dialog.locator('[data-account="KW"]').count(), 0)
     assert.ok(await dialog.locator('.account-public-note').isVisible())
     assert.equal(await dialog.getAttribute('aria-modal'), 'true')
     assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
@@ -174,7 +176,7 @@ try {
   await w.keyboard.press('Enter')
   await checkDialog()
   await w.keyboard.press('Shift+Tab')
-  assert.ok(await action('QS', '登录').evaluate((e) => e === document.activeElement))
+  assert.ok(await action('MG', '在官网登录').evaluate((e) => e === document.activeElement))
   await w.keyboard.press('Tab')
   assert.ok(
     await dialog.getByRole('button', { name: '关闭' }).evaluate((e) => e === document.activeElement)

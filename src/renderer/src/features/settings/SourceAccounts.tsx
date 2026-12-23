@@ -180,8 +180,12 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
             ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
             : cn('等待扫码', 'Waiting for scan')
           : a.officialLogin === 'pending'
-            ? cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
-            : cn('等待平台确认', 'Awaiting confirmation'),
+            ? source === 'QQ'
+              ? cn('请在 QQ 音乐窗口完成登录', 'Finish signing in on the QQ Music website')
+              : cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
+            : source === 'MG'
+              ? cn('请在咪咕音乐窗口完成登录', 'Finish signing in on the Migu website')
+              : cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 请在官网退出登录', 'Public content only · Sign out on the website'),
     expired: expired ? cn('二维码已失效', 'QR code expired') : cn('登录已过期', 'Expired')
   }
@@ -284,6 +288,8 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
                 )
               )
           )}
+        {source === 'QQ' && (a.phase === 'guest' || a.phase === 'expired') &&
+          button(cn('在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'login', official: true }))}
         {offered ? (
           <>
             {button(cn('重新扫码', 'Scan again'), () => void run({ ...base, op: 'login' }))}
@@ -297,7 +303,9 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           button(
             expired || error === 'qrInterrupted'
               ? cn('刷新二维码', 'Refresh QR code')
-              : cn('登录', 'Sign in'),
+              : source === 'MG'
+                ? cn('在官网登录', 'Sign in on website')
+                : cn('登录', 'Sign in'),
             () => void run({ ...base, op: 'login' }),
             true
           )}

@@ -396,9 +396,42 @@ describe('in-app sign-in', () => {
     expect((await manager.handle({ op: 'status' })).accounts[0].officialLogin).toBeUndefined()
     expect(open.mock.results[1].value.finish).toHaveBeenCalledTimes(1)
   })
-  it('limits official sign-in to NetEase and drops the offer when starting a new QR', async () => {
+  it('isolates QQ website verification from a cancelled QR and never reuses the old poll', async () => {
+    const check = vi.fn()
+    const challenge = vi.fn(async () => ({ image: 'mock', check }))
+    const self = vi.fn<ProviderAccount['self']>()
+      .mockRejectedValueOnce(Error('expired'))
+      .mockResolvedValueOnce({ id: '71', name: 'Sample' })
+    const { open, accept } = fixture()
+    const manager = new SourceAccounts({
+      installed: (s) => s === 'QQ',
+      provider: () => ({ ...qq, self, challenge }),
+      open,
+      local: () => [],
+      accept
+    })
+    services.push(manager)
+    const act = (op: string, revision: number, official?: boolean) =>
+      manager.handle({ source: 'QQ', op, revision, ...(official && { official }) })
+    expect((await act('login', 0)).qr).toBe('mock')
+    await act('disconnect', 1)
+    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+    const web = await act('login', 2, true)
+    expect(web.qr).toBeUndefined()
+    expect(web.accounts[0]).toMatchObject({ phase: 'pending', officialLogin: 'pending', revision: 3 })
+    expect(open).toHaveBeenLastCalledWith('QQ', expect.any(Function), 'official')
+    expect((await act('check', 1)).error).toBe('changed')
+    expect((await act('check', 3)).error).toBe('pending')
+    expect((await act('check', 3)).accounts[0]).toMatchObject({ phase: 'active', revision: 4 })
+    expect(challenge).toHaveBeenCalledTimes(1)
+    expect(check).not.toHaveBeenCalled()
+    expect((await act('disconnect', 4)).accounts[0].phase).toBe('guest')
+  })
+  it('limits optional official sign-in to NetEase and QQ and drops the NetEase offer on a new QR', async () => {
     const login = { op: 'login', official: true, revision: 0 }
-    for (const source of ['KG', 'QQ', 'KW', 'QS'])
+    expect(accountSchema.safeParse({ ...login, source: 'QQ' }).success).toBe(true)
+    expect(accountSchema.safeParse({ ...login, source: 'QQ', url: 'https://example.org' }).success).toBe(false)
+    for (const source of ['KG', 'KW', 'QS', 'BI', 'MG'])
       expect(accountSchema.safeParse({ ...login, source }).success).toBe(false)
     expect(accountSchema.safeParse({ ...login, source: 'NC', url: 'https://example.org' }).success).toBe(false)
     const scan = client({ code: '8821' }, { code: 200, unikey: 'test-netease' }, { code: 801 })

@@ -5,6 +5,8 @@ export const feeds: Record<PersonalFeed, [string, string]> = {
   newSongs: ['关注歌手新歌', 'New songs from followed artists'],
   newVideos: ['关注歌手新 MV', 'New MVs from followed artists'],
   suggestedRadios: ['推荐电台', 'Recommended stations'],
+  suggestedPrograms: ['推荐节目', 'Recommended episodes'],
+  familiar: ['熟悉的旋律', 'Familiar favorites'],
   suggestedVideos: ['推荐 MV', 'Recommended MVs'],
   topics: ['收藏专栏', 'Saved columns'],
   receivedComments: ['收到的评论', 'Received comments'],
@@ -21,6 +23,7 @@ export const feeds: Record<PersonalFeed, [string, string]> = {
   albums: ['收藏专辑', 'Albums'],
   artists: ['关注歌手', 'Artists'],
   likedVideos: ['赞过的视频', 'Liked videos'],
+  watchLater: ['稍后再看', 'Watch later'],
   videos: ['收藏视频', 'Videos'],
   radios: ['订阅电台', 'Radio'],
   cloud: ['我的云盘', 'Cloud files'],
@@ -39,6 +42,9 @@ export const feeds: Record<PersonalFeed, [string, string]> = {
   counts: ['收藏统计', 'Collection counts'],
   level: ['账号等级', 'Account level'],
   membership: ['黑胶等级', 'VIP level'],
+  dislikedSongs: ['不喜欢的歌曲', 'Disliked songs'],
+  dislikedArtists: ['不喜欢的歌手', 'Disliked artists'],
+  dislikedStyles: ['不喜欢的风格', 'Disliked styles'],
   myComments: ['我的评论', 'My comments'],
   purchases: ['已购歌曲', 'Purchases'],
   collection: ['云端收藏', 'Collections']
@@ -55,6 +61,8 @@ export function sectionOf(feed: PersonalFeed) {
       'newSongs',
       'newVideos',
       'suggestedRadios',
+      'suggestedPrograms',
+      'familiar',
       'suggestedVideos'
     ].includes(feed)
   )
@@ -70,6 +78,7 @@ export function sectionOf(feed: PersonalFeed) {
       'artists',
       'videos',
       'likedVideos',
+      'watchLater',
       'radios',
       'purchases',
       'purchasedAlbums',
@@ -102,11 +111,15 @@ export function sectionsOf(a: SourceAccount) {
 }
 export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   const cn = (a: string, b: string) => (en ? b : a)
-  if (a.source === 'KG' && feed === 'membership') return cn('会员状态', 'Membership')
+  if (a.source === 'BI' && feed === 'playlists') return cn('我的收藏夹', 'Favorites folders')
+  if (a.source === 'BI' && feed === 'playlist') return cn('收藏夹内容', 'Folder contents')
+  if (a.source === 'BI' && feed === 'suggestedVideos') return cn('首页推荐视频', 'Home videos')
+  if (['KG', 'QQ'].includes(a.source) && feed === 'membership') return cn('会员状态', 'Membership')
   if (a.source === 'KG' && feed === 'recommended') return cn('风格推荐', 'Style mix')
   if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
   if (a.source === 'QQ' && feed === 'newSongs') return cn('新歌推荐', 'New releases')
-  if (a.source === 'QQ' && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
+  if (a.source === 'MG' && feed === 'playlists') return cn('自建歌单', 'Created playlists')
+  if (['NC', 'QQ', 'MG'].includes(a.source) && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
   if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')
   return feeds[feed][Number(en)]
 }

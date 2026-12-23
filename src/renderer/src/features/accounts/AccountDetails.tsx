@@ -205,7 +205,7 @@ export function PersonalTrack({
 }
 
 export function cardLayout(feed: PersonalFeed) {
-  if (['artists', 'followers', 'following', 'friends'].includes(feed)) return 'people'
+  if (['artists', 'followers', 'following', 'friends', 'dislikedArtists'].includes(feed)) return 'people'
   if (
     [
       'playlists',
@@ -226,7 +226,7 @@ export function cardLayout(feed: PersonalFeed) {
     ].includes(feed)
   )
     return 'library'
-  if (['videos', 'likedVideos', 'recentVideos', 'newVideos', 'suggestedVideos'].includes(feed))
+  if (['videos', 'likedVideos', 'recentVideos', 'newVideos', 'suggestedVideos', 'watchLater'].includes(feed))
     return 'videos'
   if (['level', 'membership'].includes(feed)) return 'status'
   return 'rows'

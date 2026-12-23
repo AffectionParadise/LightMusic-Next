@@ -1,26 +1,34 @@
 export const matrix = {
   NC: [
-    'daily fm recommended dailyHistory newSongs newVideos suggestedRadios suggestedVideos',
-    'likes playlists albums artists videos radios cloud purchases topics',
+    'daily fm recommended dailyHistory newSongs newVideos suggestedRadios suggestedVideos suggestedPrograms',
+    'likes playlists collection albums artists videos radios cloud purchases purchasedAlbums topics',
     'recent recentVideos recentAlbums recentPlaylists recentRadios recentVoices week allTime',
     'myRadio programs following followers counts level membership myComments receivedComments'
   ],
   KG: [
     'daily fm recommended dailyHistory',
     'playlists likes videos likedVideos cloud purchases purchasedAlbums',
-    'recent',
+    'recent week allTime',
     'following followers friends membership'
   ],
   QQ: [
     'fm radar home recommended newSongs',
     'likes playlists collection albums videos artists',
     '',
-    'following followers friends'
+    'following followers friends membership dislikedSongs dislikedArtists dislikedStyles'
   ],
-  QS: ['daily', 'playlists collection likes', '', '']
+  QS: ['daily familiar', 'playlists collection likes', '', ''],
+  BI: ['suggestedVideos', 'playlists watchLater', 'recentVideos', 'following followers'],
+  MG: ['daily', 'likes playlists collection', '', '']
 }
 export const labels = {
   daily: '每日推荐',
+  familiar: '熟悉的旋律',
+  suggestedPrograms: '推荐节目',
+  watchLater: '稍后再看',
+  dislikedSongs: '不喜欢的歌曲',
+  dislikedArtists: '不喜欢的歌手',
+  dislikedStyles: '不喜欢的风格',
   newSongs: '关注歌手新歌',
   newVideos: '关注歌手新 MV',
   suggestedRadios: '推荐电台',
@@ -63,5 +71,8 @@ export const labels = {
 }
 export const overrides = {
   KG: { membership: '会员状态', recommended: '风格推荐' },
-  QQ: { fm: '猜你喜欢', newSongs: '新歌推荐', collection: '收藏歌单' }
+  NC: { collection: '收藏歌单' },
+  MG: { playlists: '自建歌单', collection: '收藏歌单' },
+  BI: { suggestedVideos: '首页推荐视频', playlists: '我的收藏夹' },
+  QQ: { fm: '猜你喜欢', newSongs: '新歌推荐', collection: '收藏歌单', membership: '会员状态' }
 }

@@ -88,6 +88,9 @@ export async function ncWeapi(
     | 'topic/sublist'
     | 'djradio/personalize/rcmd'
     | 'personalized/mv'
+    | 'personalized/djprogram'
+    | 'digitalAlbum/purchased'
+    | 'user/playlist/collect'
     | `v1/user/comments/${string}`
     | 'v1/discovery/recommend/resource'
     | 'v1/radio/get'

@@ -48,7 +48,11 @@ export function PersonalBanner({
         : ['关注歌手的最新作品', 'New releases by artists you follow'],
     newVideos: ['关注歌手的最新影像', 'Latest videos by artists you follow'],
     suggestedRadios: ['发现感兴趣的声音', 'Discover stations for you'],
-    suggestedVideos: ['为你挑选的音乐视频', 'Music videos picked for you'],
+    suggestedPrograms: ['为你挑选的电台节目', 'Radio episodes picked for you'],
+    familiar: ['重听熟悉的歌曲', 'Rediscover songs you know'],
+    suggestedVideos: account.source === 'BI'
+      ? ['来自哔哩哔哩首页的推荐', 'Picks from your Bilibili home feed']
+      : ['为你挑选的音乐视频', 'Music videos picked for you'],
     recommended:
       account.source === 'KG'
         ? ['按你喜欢的风格选曲', 'Songs in your favorite styles']

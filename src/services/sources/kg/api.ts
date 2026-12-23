@@ -34,13 +34,16 @@ export async function request(
   const web = path === '/v2/qrcode' || path === '/v2/get_userinfo_qrcode'
   const body = payload && JSON.stringify(payload)
   if (!fans) signKg(params, web, body)
-  const origin = fans
-    ? 'https://relationuser.kugou.com'
-    : vip
-      ? 'https://kugouvip.kugou.com'
-      : web
-        ? 'https://login-user.kugou.com'
-        : 'https://gateway.kugou.com'
+  const origin =
+    path === '/v2/get_list'
+      ? 'https://listenservice.kugou.com'
+      : fans
+        ? 'https://relationuser.kugou.com'
+        : vip
+          ? 'https://kugouvip.kugou.com'
+          : web
+            ? 'https://login-user.kugou.com'
+            : 'https://gateway.kugou.com'
   const headers: Record<string, string> = {
     ...(!fans ? { clienttime: params.get('clienttime')!, mid: params.get('mid')! } : {}),
     dfid: params.get('dfid') || '-'

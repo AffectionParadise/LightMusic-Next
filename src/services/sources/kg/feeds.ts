@@ -10,7 +10,7 @@ import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { metadata } from '../../catalogue/catalogue'
 import { obj, rowsOf, remoteTrack } from '../../media/remote'
-import { gateway, seal, seconds, request } from './api'
+import { authorized, gateway, seal, seconds, request } from './api'
 import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
 import { numeric } from './records'
 import { cloud } from './cloud'
@@ -23,6 +23,8 @@ export const feeds: PersonalFeed[] = [
   'playlists',
   'likes',
   'recent',
+  'week',
+  'allTime',
   'videos',
   'likedVideos',
   'cloud',
@@ -155,6 +157,29 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       throw Error('changed')
     return songs(client, chunk.ids, heart.count > page * 100)
   }
+  if (feed === 'week' || feed === 'allTime') {
+    const { params, time } = authorized(client)
+    params.set('plat', '0')
+    const data = await request(client, '/v2/get_list', params, undefined, {
+      t_userid: userid, userid, list_type: feed === 'week' ? 0 : 1,
+      area_code: 1, cover: 2, p: seal({ clienttime: time, token })
+    })
+    for (const owner of [data.t_userid, data.userid])
+      if (owner != null && numeric(owner) !== user.id) throw Error('changed')
+    const rows = data.lists ?? data.list ?? data.songs ?? data.info
+    if (!Array.isArray(rows)) throw Error('invalid')
+    const offset = (page - 1) * 30
+    const slice = rows.slice(offset, offset + 30)
+    const plays = new Map<string, number>()
+    const ids = slice.map((row) => {
+      const r = obj(row)
+      const id = numeric(r.mixsongid ?? r.mix_song_id ?? r.album_audio_id ?? r.mxid)
+      const count = Number(r.play_count ?? r.playcount ?? r.listen_count)
+      if (id && Number.isSafeInteger(count) && count > 0) plays.set(id, count)
+      return id
+    })
+    return { ...(await songs(client, ids, offset + 30 < rows.length)), plays }
+  }
   if (feed === 'recent') {
     const pages = page === 1 ? new Map<number, unknown>() : cursors.get(client.signal)
     if (!pages || (page > 1 && !pages.has(page))) throw Error('changed')
@@ -169,8 +194,8 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     const more =
       !!Number(data.has_more) &&
       !Number(data.bp_finished) &&
-      data.bp != null &&
-      data.bp !== pages.get(page) &&
+      (typeof data.bp === 'string' ? data.bp.length > 0 && data.bp.length <= 2048 : Number.isSafeInteger(data.bp)) &&
+      !Array.from(pages.values()).includes(data.bp) &&
       data.songs.length > 0
     if (more) pages.set(page + 1, data.bp)
     cursors.set(client.signal, pages)

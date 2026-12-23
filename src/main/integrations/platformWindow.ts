@@ -4,6 +4,11 @@ import type { AccountSource } from '../../shared/sourceAccounts'
 import type { AccountClient } from '../../services/integrations/sourceAccount'
 
 const sites: Partial<Record<AccountSource, { start: string; navigation: string[]; api: string[] }>> = {
+  BI: {
+    start: 'https://www.bilibili.com/',
+    navigation: [],
+    api: ['passport.bilibili.com', 'api.bilibili.com']
+  },
   NC: {
     start: 'https://music.163.com/#/login',
     navigation: ['music.163.com', 'reg.163.com', 'dl.reg.163.com'],
@@ -28,6 +33,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
       'gateway.kugou.com',
       'kugouvip.kugou.com',
       'relationuser.kugou.com',
+      'listenservice.kugou.com',
       'mcloudservice.kugou.com',
       'userservice.kugou.com'
     ]
@@ -36,7 +42,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   MG: {
     start: 'https://music.migu.cn/v5/',
     navigation: ['music.migu.cn', 'passport.migu.cn', 'passport.miguvideo.com'],
-    api: []
+    api: ['app.c.nf.migu.cn']
   },
   QS: {
     start: 'https://www.qishui.com/',
@@ -116,11 +122,11 @@ export function platformWindow(
     })
     return child
   }
-  // A failed scan never opens a page. An explicit NetEase sign-in gets a fresh,
-  // non-persistent partition and the fixed first-party URL, never a URL from a QR response.
-  const win = (website && mode !== 'restore') || (source === 'NC' && mode === 'official')
-    ? createWindow()
-    : undefined
+  // Website authentication is user initiated. Never follow a URL from a QR reply.
+  const interactive =
+    ((website || source === 'MG') && mode !== 'restore') ||
+    ((source === 'NC' || source === 'QQ') && mode === 'official')
+  const win = interactive ? createWindow() : undefined
   let pending = true
   function finish() {
     pending = false
@@ -249,6 +255,16 @@ export function platformWindow(
         signal.throwIfAborted()
         const requestHeaders = new Headers(init.headers)
         for (const key of ['cookie', 'authorization', 'host']) requestHeaders.delete(key)
+        if (source === 'MG') {
+          // The first-party H5 client takes the current login partition's own credentials as headers.
+          const site = 'https://app.c.nf.migu.cn/'
+          if (!url.startsWith(site)) throw Error('unsupported')
+          for (const name of ['uid', 'pacmtoken']) {
+            const [field] = await ses.cookies.get({ url: site, name })
+            if (field?.value) requestHeaders.set(name, field.value)
+          }
+          signal.throwIfAborted()
+        }
         const result = await ses.fetch(url, {
           ...init,
           headers: requestHeaders,

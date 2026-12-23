@@ -37,6 +37,7 @@ function checkPassport(result: Record<string, unknown>) {
     if (/频繁|頻繁|too many|rate.?limit|frequent/i.test(reason)) throw Error('qrLimited')
     throw Error('qrUnconfirmed')
   }
+  if (code === 1049) throw Error('qrNotCompleted')
   if (code === 2156) throw Error('qrRejected')
   if (code !== 0 || result.message === 'error') throw Error('qrFailed')
 }
@@ -62,7 +63,10 @@ async function request(
   if (passport && res.status === 429) throw Error('qrLimited')
   const data = obj(json((await responseBytes(res)).toString('utf8')))
   if (passport) checkPassport(data)
-  if (Number(data.status_code) === 1000016) throw Error('expired')
+  const status = obj(data.status_info)
+  const codes = [data.status_code, status.status_code, status.error_code, status.code]
+  if (codes.some((code) => Number(code) === 1000016)) throw Error('expired')
+  if (!passport && codes.some((code) => code != null && code !== 0 && code !== '0')) throw Error('unavailable')
   // Some PC directory responses include status_info and the result array only.
   const directory =
     path.startsWith('/luna/pc/me/') &&
@@ -70,11 +74,11 @@ async function request(
     data.status_info &&
     typeof data.status_info === 'object' &&
     !Array.isArray(data.status_info)
-  if (!passport && data.status_code !== 0 && !directory) throw Error('unavailable')
+  if (!passport && data.status_code !== 0 && data.status_code !== '0' && !directory) throw Error('unavailable')
   return data
 }
 export const account: ProviderAccount = {
-  feeds: ['daily', 'likes', 'playlists', 'collection'],
+  feeds: ['daily', 'familiar', 'likes', 'playlists', 'collection'],
   async challenge(client) {
     const query = 'passport_jssdk_version=2.4.13&passport_jssdk_type=normal&is_from_ttaccountsdk=1&' + app
     const data = obj(

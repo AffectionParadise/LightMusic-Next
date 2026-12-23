@@ -173,12 +173,15 @@ export const account: ProviderAccount = {
     'newSongs',
     'newVideos',
     'suggestedRadios',
+    'suggestedPrograms',
     'suggestedVideos',
     'topics',
     'receivedComments',
     'fm',
     'likes',
     'playlists',
+    'collection',
+    'purchasedAlbums',
     'recommended',
     'albums',
     'artists',
@@ -301,6 +304,11 @@ export const account: ProviderAccount = {
         const result = await call(client, 'djradio/personalize/rcmd', { limit: size })
         return cards(result.data ?? result.djRadios, {}, 0, false, undefined, 'radioId')
       }
+      case 'suggestedPrograms': {
+        const { result } = await call(client, 'personalized/djprogram')
+        if (!Array.isArray(result)) throw Error('invalid')
+        return cards(result.map((entry) => obj(entry).program), {}, 0, false, undefined, 'program')
+      }
       case 'suggestedVideos':
         return recommendedMvs((await call(client, 'personalized/mv')).result)
       case 'topics': {
@@ -370,6 +378,14 @@ export const account: ProviderAccount = {
           chunk = ids.slice(offset, offset + size)
         const items = (await resolve(client, chunk)).map((song) => ({ song }))
         return { items, more: offset + size < ids.length, missing: chunk.length - items.length }
+      }
+      case 'collection': {
+        const data = await call(client, 'user/playlist/collect', {
+          userId: user.id, ...paging, isWebview: 'true', includeRedHeart: 'true', includeTop: 'true'
+        })
+        const body = obj(data.data)
+        return cards(body.playlists ?? body.playlist ?? data.playlist ?? data.playlists ?? data.data,
+          { ...data, ...body }, offset, true)
       }
       case 'playlists': {
         const data = await call(client, 'user/playlist', { uid: user.id, ...paging, includeVideo: true })
@@ -583,6 +599,18 @@ export const account: ProviderAccount = {
           }),
           data,
           offset
+        )
+      }
+      case 'purchasedAlbums': {
+        const result = await call(client, 'digitalAlbum/purchased', { ...paging, total: true })
+        const data = { ...result, ...obj(result.data) }
+        const rows = data.paidAlbums ?? data.albums ?? data.list ?? data.data
+        if (rows == null && (data.count === 0 || data.total === 0)) return { items: [], more: false }
+        if (!Array.isArray(rows)) throw Error('invalid')
+        return cards(
+          rows.map((row) => obj(row).album ?? row),
+          { ...data, count: data.count ?? data.total },
+          offset, false, undefined, 'albumId'
         )
       }
       case 'purchases': {

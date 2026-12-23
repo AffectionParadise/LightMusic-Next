@@ -19,7 +19,7 @@ try {
   await w.locator('.pref-side nav button[data-page="sources"]').click()
   const list = w.locator('.source-accounts')
   await list.locator('[data-account="NC"]').waitFor()
-  assert.equal(await list.locator('[data-account]').count(), 6)
+  assert.equal(await list.locator('[data-account]').count(), 7)
   for (const width of [1120, 850]) {
     await (await app.browserWindow(w)).evaluate((win, width) => win.setSize(width, 690), width)
     await w.waitForTimeout(260)
@@ -52,7 +52,8 @@ try {
     .locator('[data-account="KG"]')
     .getByRole('button', { name: 'Register device and sign in', exact: true })
     .waitFor()
-  console.log('PASS six guest sources, widths, keyboard and English')
+  await list.locator('[data-account="MG"]').getByRole('button', { name: 'Sign in on website' }).waitFor()
+  console.log('PASS seven installed sources, widths, keyboard and English')
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'zh' } })
   // Renderer-only fixture. No login, cloud call or access to a user profile.
@@ -463,8 +464,8 @@ try {
       name: '很长的账号昵称'.repeat(10),
       revision: 9,
       feeds: sections.flatMap((s) => (s ? s.split(' ') : [])),
-      likes: source !== 'QS',
-      sync: source !== 'QS',
+      likes: ['NC', 'KG', 'QQ'].includes(source),
+      sync: ['NC', 'KG', 'QQ'].includes(source),
       sessionControls: false,
       editPlaylists: false
     }))
@@ -682,7 +683,7 @@ try {
   await panel.waitFor({ state: 'detached' })
   await send({ type: 'musicAccounts' })
   await list.waitFor()
-  assert.equal(await list.locator('[data-account]').count(), 4)
+  assert.equal(await list.locator('[data-account]').count(), 6)
   console.log('PASS account commands, source binding, cancel preview and secondary window destination')
 } finally {
   if (app) await app.close().catch(() => {})

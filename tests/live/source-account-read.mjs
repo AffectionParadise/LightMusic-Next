@@ -8,19 +8,22 @@ import { basename, dirname, join, resolve } from 'node:path'
 const [source, flag, ...extra] = process.argv.slice(2)
 if (!source) {
   console.log(
-    'Use NC, QQ, KG or QS with --login for a read-only sign-in check or --cancel to test QR creation, refresh and cancellation.'
+    'Use NC, QQ, KG, QS, BI or MG with --login. QR providers also support --cancel. Use QQ --website for official website sign-in.'
   )
   process.exit(0)
 }
 assert.ok(
-  !extra.length && ['NC', 'QQ', 'KG', 'QS'].includes(source) && ['--login', '--cancel'].includes(flag)
+  !extra.length && (source === 'MG'
+    ? flag === '--login'
+    : (source === 'QQ' && flag === '--website') ||
+      (['NC', 'QQ', 'KG', 'QS', 'BI'].includes(source) && ['--login', '--cancel'].includes(flag)))
 )
 const root = realpathSync(tmpdir())
 const profile = mkdtempSync(join(root, 'lm-account-read-'))
 const env = {
   ...process.env,
   LIGHTMUSIC_PROFILE: profile,
-  LIGHTMUSIC_TEST_WINDOWS: flag === '--login' ? 'visible' : 'hidden'
+  LIGHTMUSIC_TEST_WINDOWS: flag === '--cancel' ? 'hidden' : 'visible'
 }
 delete env.ELECTRON_RUN_AS_NODE
 let app
@@ -37,18 +40,24 @@ try {
     view = find(r)
     return r
   }
-  const visibleQr = flag === '--login'
+  const interactive = flag !== '--cancel'
   let extraWindow = false
   app.on('window', () => {
     extraWindow = true
   })
-  if (visibleQr) await showAccountQr(app, w, source)
-  const result = visibleQr ? await act({ op: 'status' }) : await act({ op: 'login' })
+  if (source === 'MG' || flag === '--website') {
+    await w.getByRole('button', { name: '设置', exact: true }).first().click()
+    await w.locator('.pref-side nav button[data-page="sources"]').click()
+    const row = w.locator('.source-accounts [data-account="' + source + '"]')
+    await row.getByRole('button', { name: '在官网登录', exact: true }).click()
+    await row.getByRole('button', { name: '取消', exact: true }).waitFor()
+  } else if (interactive) await showAccountQr(app, w, source)
+  const result = interactive ? await act({ op: 'status' }) : await act({ op: 'login' })
   console.log(source, view.phase, result.error || 'ok')
   assert.equal(view.phase, 'pending')
   if (flag === '--cancel') {
     const valid = (image) =>
-      image?.startsWith(source === 'NC' ? 'data:image/svg+xml;base64,' : 'data:image/png;base64,')
+      image?.startsWith(['NC', 'BI'].includes(source) ? 'data:image/svg+xml;base64,' : 'data:image/png;base64,')
     assert.ok(valid(result.qr))
     const previous = view.revision
     const state = await act({ op: 'check' })
@@ -71,18 +80,22 @@ try {
   } else {
     const started = Date.now()
     let last
-    while (view.phase === 'pending' && Date.now() - started < 295000) {
+    while ((view.phase === 'pending' || view.officialLogin === 'offered') && Date.now() - started < 295000) {
       await w.waitForTimeout(5000)
-      const r = visibleQr ? await act({ op: 'status' }) : await act({ op: 'check' })
-      if (last !== r.error || view.phase !== 'pending') console.log('check', view.phase, r.error || 'ok')
-      last = r.error
+      const r = await act({ op: 'status' })
+      const state = view.officialLogin ?? r.error ?? view.phase
+      if (last !== state) console.log('check', view.phase, state)
+      last = state
       if (r.error === 'limit') break
     }
-    if (visibleQr && view.phase !== 'active') {
+    if (view.phase !== 'active') {
       // Report only known error categories, never a profile, QR image or upstream message.
       const row = w.locator('.source-account[data-account="' + source + '"]').first()
       const reason = await row.getAttribute('data-login-error')
-      const known = ['qrFailed', 'qrLimited', 'qrRejected', 'qrUnconfirmed', 'expired', 'network']
+      const known = [
+        'qrFailed', 'qrLimited', 'qrInterrupted', 'qrVerification', 'qrRejected',
+        'qrNotCompleted', 'qrUnconfirmed', 'expired', 'network'
+      ]
       console.log('qr', known.includes(reason) ? reason : 'unavailable')
     }
     assert.equal(view.phase, 'active')

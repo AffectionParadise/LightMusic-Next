@@ -1,3 +1,4 @@
+import { account } from './account'
 import { completeMiguTrack } from './songs'
 import { miguArtistVideo, miguLinkedVideo } from './video'
 import { miguInfo } from '../../catalogue/miguInfo'
@@ -10,6 +11,7 @@ import { migu as browse } from './browse'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   completeTrack: completeMiguTrack,
   artistVideo: miguArtistVideo,
   linkedVideo: miguLinkedVideo,

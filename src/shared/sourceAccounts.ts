@@ -1,4 +1,4 @@
-export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'] as const
+export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'KW', 'MG'] as const
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
@@ -6,6 +6,8 @@ export const personalFeeds = [
   'newSongs',
   'newVideos',
   'suggestedRadios',
+  'suggestedPrograms',
+  'familiar',
   'suggestedVideos',
   'topics',
   'receivedComments',
@@ -22,6 +24,7 @@ export const personalFeeds = [
   'artists',
   'videos',
   'likedVideos',
+  'watchLater',
   'radios',
   'cloud',
   'recent',
@@ -39,6 +42,9 @@ export const personalFeeds = [
   'counts',
   'level',
   'membership',
+  'dislikedSongs',
+  'dislikedArtists',
+  'dislikedStyles',
   'myComments',
   'purchases',
   'collection'
@@ -59,7 +65,7 @@ export type SourceAccount = {
   loginRetryAt?: number
   /** The new QR session exists, but the provider has not yet delivered its image. */
   issuingQr?: boolean
-  /** Explicit, isolated website sign-in after NetEase declines the in-app QR challenge. */
+  /** Explicit website sign-in, offered for NetEase verification or pending in a separate window. */
   officialLogin?: 'offered' | 'pending'
   feeds: PersonalFeed[]
   likes: boolean
@@ -160,6 +166,7 @@ export type AccountResult = {
     | 'qrRejected'
     | 'qrVerification'
     | 'qrFailed'
+    | 'qrNotCompleted'
     | 'qrUnconfirmed'
     | 'qrLimited'
     | 'qrInterrupted'

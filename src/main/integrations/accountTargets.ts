@@ -18,8 +18,8 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
   ) {
     if (!name || typeof term !== 'string' || !term) return
     if (kind === 'userId') {
-      if (source !== 'NC' || slot !== 'entity' || !validUserId(source, term)) return
-    } else if (source === 'QS') {
+      if (!['NC', 'BI'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
+    } else if (source === 'QS' || source === 'MG') {
       if (
         kind === 'albumId'
           ? !validAlbumId(source, term)

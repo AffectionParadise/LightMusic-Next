@@ -17,10 +17,10 @@ try {
     'data:image/jpeg;base64,' + readFileSync('resources/theme/images/autumn.jpg').toString('base64')
   await app.evaluate(({ ipcMain }, image) => {
     ipcMain.removeHandler('source-account')
-    const accounts = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'].map((source, i) => ({
+    const accounts = ['NC', 'KG', 'QQ', 'QS', 'BI', 'MG', 'KW'].map((source) => ({
       source,
       revision: 1,
-      phase: i >= 4 ? 'public' : 'guest',
+      phase: source === 'KW' ? 'public' : 'guest',
       feeds: []
     }))
     ipcMain.handle('source-account', (_, q) => {
@@ -99,7 +99,7 @@ try {
       () =>
         [...document.querySelectorAll('.source-account .track-mark img')].filter(
           (img) => img.getClientRects().length && img.naturalWidth > 0
-        ).length === 6
+        ).length === 7
     )
     await w.waitForTimeout(250)
     const layout = await section.evaluate((container) => {
@@ -117,7 +117,7 @@ try {
       })
       return [visible, overflow.length, overlapping.length]
     })
-    assert.deepEqual(layout, [6, 0, 0])
+    assert.deepEqual(layout, [7, 0, 0])
     if (process.env.LIGHTMUSIC_SHOTS) {
       mkdirSync(process.env.LIGHTMUSIC_SHOTS, { recursive: true })
       await w.screenshot({
@@ -131,7 +131,7 @@ try {
   assert.equal(await row('NC').getByText(/听风/).count(), 0)
   assert.equal(await count(), 2)
   console.log(
-    'PASS six source marks, pending and active sign-in, portrait loading, missing and broken images, long names, narrow English, light and dark, sign-out'
+    'PASS seven source marks, pending and active sign-in, portrait loading, missing and broken images, long names, narrow English, light and dark, sign-out'
   )
 } finally {
   try {

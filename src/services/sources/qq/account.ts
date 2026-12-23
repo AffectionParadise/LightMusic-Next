@@ -23,6 +23,42 @@ import { qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
 type Profile = { key?: string; created?: ReturnType<typeof playlistCard>[]; total?: number }
 const profiles = new WeakMap<Self, Profile>()
 
+const filters = {
+  dislikedArtists: [2, 'Singers', 'SingersLastid'],
+  dislikedSongs: [3, 'Songs', 'SongLastid'],
+  dislikedStyles: [4, 'Styles', 'StyleLastid']
+} as const
+type FilterCursor = { page: number; last: string; seen: Set<string> }
+const filterPages = new WeakMap<AbortSignal, Map<string, FilterCursor>>()
+
+async function dislikes(client: AccountClient, user: Self, feed: keyof typeof filters, page: number) {
+  const [cmd, field, cursor] = filters[feed]
+  const pages = filterPages.get(client.signal) ?? new Map<string, FilterCursor>()
+  filterPages.set(client.signal, pages)
+  const key = user.id + ':' + feed
+  if (page === 1) pages.delete(key)
+  const state = pages.get(key)
+  if (page > 1 && state?.page !== page) throw Error('changed')
+  const data = await musicRpc(client, 'music.feedback.FeedbackBlack', 'GetDislikeList', {
+    Cmd: cmd, Page: page, ...(state && { [cursor]: state.last })
+  })
+  // Page is not a reliable echo of the requested page. Follow the provider's per-kind ID cursor.
+  if (data.Retcode !== 0) throw Error('unavailable')
+  const rows = data[field]
+  if (!Array.isArray(rows)) throw Error('invalid')
+  const items = rowsOf(rows).flatMap((row) => {
+    const title = cardText(row.Name)
+    return title ? [{ title, ...cardImage(row.Img) }] : []
+  })
+  const id = obj(rows.at(-1)).ID
+  const seen = state?.seen ?? new Set<string>()
+  const last = typeof id === 'string' || Number.isSafeInteger(id) ? String(id) : ''
+  const more = /^[1-9]\d{0,23}$/.test(last) && !seen.has(last)
+  if (more) pages.set(key, { page: page + 1, last, seen: seen.add(last) })
+  else pages.delete(key)
+  return { items, missing: rows.length - items.length, more }
+}
+
 function tracks(list: unknown, total?: unknown, offset = 0): FeedResult {
   if (!Array.isArray(list)) throw Error('invalid')
   const items = rowsOf(list).flatMap((row) =>
@@ -175,6 +211,10 @@ export const account: ProviderAccount = {
   challenge: qqChallenge,
   feeds: [
     'fm',
+    'membership',
+    'dislikedSongs',
+    'dislikedArtists',
+    'dislikedStyles',
     'radar',
     'newSongs',
     'friends',
@@ -336,6 +376,17 @@ export const account: ProviderAccount = {
     const offset = (page - 1) * 30
     const profile = profiles.get(user)
     const owner = profile?.key
+    if (feed === 'membership') {
+      const data = await musicRpc(client, 'VipLogin.VipLoginInter', 'vip_login_base', {})
+      const info = obj(data.identity)
+      if (info.vip !== 0 && info.vip !== 1) throw Error('invalid')
+      const title = data.svip === 1 ? 'SVIP' : info.HugeVip === 1 || info.vip === 1 ? 'VIP' : '普通用户'
+      const level = Number(info.level)
+      const subtitle = title !== '普通用户' && Number.isSafeInteger(level) && level > 0 ? 'Lv.' + level : undefined
+      return { items: [{ title, subtitle }], more: false }
+    }
+    if (feed === 'dislikedSongs' || feed === 'dislikedArtists' || feed === 'dislikedStyles')
+      return dislikes(client, user, feed, page)
     if (feed === 'home') return homeFeed(client, page)
     if (feed === 'newSongs') {
       const data = await musicRpc(client, 'newsong.NewSongServer', 'get_new_song_info', { type: 5 })

@@ -25,7 +25,9 @@ export function useCommentActions(
   const refresh = useEffectEvent(reload)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const loginMessage = viewer?.officialLogin === 'pending'
-    ? cn('请在网易云窗口完成登录。', 'Finish signing in on the NetEase website.')
+    ? viewer.source === 'QQ'
+      ? cn('请在 QQ 音乐窗口完成登录。', 'Finish signing in on the QQ Music website.')
+      : cn('请在网易云窗口完成登录。', 'Finish signing in on the NetEase website.')
     : viewer?.login?.expired
       ? cn('二维码已失效。', 'QR code expired.')
       : accountError(viewer?.login?.error, en)

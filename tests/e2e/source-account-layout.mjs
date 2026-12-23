@@ -30,12 +30,12 @@ try {
     const accounts = Object.entries(matrix).map(([source, groups], i) => ({
       source,
       revision: 2,
-      name: ['林间', '海岸线', '春风', '北岛'][i],
+      name: ['林间', '海岸线', '春风', '北岛', '山谷', '月光'][i],
       checked: Date.now(),
       phase: 'active',
       feeds: groups.flatMap((group) => (group ? group.split(' ') : [])),
-      likes: i !== 3,
-      sync: i !== 3,
+      likes: i < 3,
+      sync: i < 3,
       editPlaylists: i === 0,
       sessionControls: i === 0,
       canRenew: i < 2
@@ -104,6 +104,8 @@ try {
       const isSong =
         [
           'daily',
+          'familiar',
+          'suggestedPrograms',
           'fm',
           'dailyHistory',
           'newSongs',
@@ -118,7 +120,7 @@ try {
           'recommended'
         ].includes(feed) && !cards
       const entity =
-        feed === 'following' && source === 'NC'
+        feed === 'following' && (source === 'NC' || source === 'BI')
           ? 'userId'
           : ['albums', 'recentAlbums', 'purchasedAlbums'].includes(feed)
             ? 'albumId'
@@ -134,7 +136,7 @@ try {
           const key = source + '-' + feed + '-' + i
           const title = i === 6 ? titles[i].repeat(4) : name
           if (
-            ['videos', 'likedVideos', 'newVideos', 'recentVideos', 'suggestedVideos'].includes(feed) &&
+            ['videos', 'likedVideos', 'newVideos', 'recentVideos', 'suggestedVideos', 'watchLater'].includes(feed) &&
             i < 6
           )
             return {
@@ -284,6 +286,7 @@ try {
     await row(key).first().waitFor()
     await panel.locator('.account-results[aria-busy=false]').waitFor()
   }
+  let layouts = 0
   for (const [width, height, zoom] of [
     [1180, 800, 1],
     [920, 650, 1.25],
@@ -349,14 +352,17 @@ try {
               assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
               assert.ok(await toggle.evaluate((el) => el === document.activeElement))
               await panel.locator('.account-session').waitFor({ state: 'detached' })
-            } else {
+            } else if (source !== 'BI') {
               await tap(tile(key))
               await panel.locator('.account-recording .account-description').waitFor()
               await w.keyboard.press('Escape')
               assert.ok(await tile(key).evaluate((el) => el === document.activeElement))
             }
           }
-          if (source === 'NC' && ['albums', 'artists', 'radios', 'following'].includes(feed)) {
+          if (
+            (source === 'NC' && ['albums', 'artists', 'radios', 'following'].includes(feed)) ||
+            (source === 'BI' && feed === 'following')
+          ) {
             await tap(tile(key))
             const dest = w.locator('.player-credit-page')
             await dest.waitFor()
@@ -425,7 +431,8 @@ try {
       }
     }
     console.log('Layout', width, height, zoom, n, JSON.stringify(bad.slice(-4)))
-    assert.equal(n, 68)
+    assert.equal(n, 88)
+    layouts += n
   }
   await size(1180, 800, 1)
   await tap(nav('NC'))
@@ -515,7 +522,7 @@ try {
   assert.deepEqual(bad, [])
   assert.deepEqual(failures, [])
   console.log(
-    'PASS 272 feed layouts, 16 playlist and recording returns, ordered commands and catalogue navigation'
+    'PASS', layouts, 'feed layouts, playlist and recording returns, ordered commands and catalogue navigation'
   )
 } finally {
   if (app) await app.close()

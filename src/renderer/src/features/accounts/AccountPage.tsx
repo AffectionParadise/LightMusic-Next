@@ -738,7 +738,10 @@ export function AccountPage({
   const listeningTime = songs.some((song) => song.playedAt !== undefined)
   const metrics = listeningTime || songs.some((song) => song.plays !== undefined)
   const layout = route ? cardLayout(route.feed) : 'rows'
-  const videoGrid = layout === 'videos' && songs.some((item) => item.video)
+  const videoGrid =
+    (layout === 'videos' && songs.some((item) => item.video)) ||
+    (source === 'BI' && route?.feed === 'playlist' && songs.length > 0 &&
+      songs.length === data?.items.length && songs.every((item) => item.video))
   const directory =
     !videoGrid &&
     ['people', 'library', 'videos'].includes(layout) &&
@@ -951,7 +954,9 @@ export function AccountPage({
                             ? cn('视频', 'Videos')
                             : route.feed === 'suggestedRadios'
                               ? cn('电台', 'Stations')
-                              : cn('推荐歌曲', 'Tracks for you')}
+                              : route.feed === 'suggestedPrograms'
+                                ? cn('节目', 'Episodes')
+                                : cn('推荐歌曲', 'Tracks for you')}
                       </strong>
                     ) : (
                       <b>{headingText}</b>
@@ -1569,7 +1574,7 @@ export function AccountPage({
                           <b data-tip={route.feed === 'counts' ? undefined : item.title}>
                             {route.feed === 'counts'
                               ? (countLabels.get(item.title)?.[Number(en)] ?? item.title)
-                              : a.source === 'KG' &&
+                              : ['KG', 'QQ'].includes(a.source) &&
                                   route.feed === 'membership' &&
                                   item.title === '普通用户'
                                 ? cn('普通用户', 'Free account')

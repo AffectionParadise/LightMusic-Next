@@ -71,7 +71,7 @@ describe('Soda account', () => {
     const active = await act('check')
     expect(active.accounts[0]).toMatchObject({
       phase: 'active',
-      feeds: ['daily', 'likes', 'playlists', 'collection'],
+      feeds: ['daily', 'familiar', 'likes', 'playlists', 'collection'],
       sync: false
     })
     expect(JSON.stringify(active)).not.toContain(user.id)
@@ -103,6 +103,16 @@ describe('Soda account', () => {
     const { act } = create(code, { data: { status: 'confirmed' } }, { status_code: 1000016 })
     await act('login', 0)
     expect(await act('check')).toMatchObject({ error: 'expired', accounts: [{ phase: 'expired' }] })
+  })
+
+  it('ends the challenge on 1049 without attributing a cause or forwarding upstream text', async () => {
+    const { act, fetch } = create(code, { data: { error_code: 1049, description: 'private detail' } })
+    await act('login', 0)
+    const result = await act('check')
+    expect(result).toMatchObject({ error: 'qrNotCompleted', accounts: [{ phase: 'guest' }] })
+    expect(JSON.stringify(result)).not.toContain('private detail')
+    await act('check')
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it('stops polling on terminal passport errors after a scan and never exposes details', async () => {
@@ -182,6 +192,37 @@ describe('Soda account', () => {
     expect((await account.feed(client, user, 'playlists', 1)).items).toEqual([])
     await expect(account.feed(client, user, 'playlists', 1)).rejects.toThrow('changed')
     await expect(account.feed(client, user, 'playlists', 2)).rejects.toThrow('changed')
+  })
+  it('locates likes on a later directory page and never passes its cursor to the track list', async () => {
+    const first = { status_code: 0, playlists: [{ id: '8', type: 2 }], has_more: true, next_cursor: 'a+/=' }
+    const heart = { ...list, type: '1', owner: { id: user.id } }
+    const { client, fetch } = create(first, { status_code: 0, playlists: [heart] }, page, first, first)
+    expect((await account.feed(client, user, 'likes', 1)).items).toHaveLength(1)
+    expect(new URL(fetch.mock.calls[1][0]).searchParams.get('cursor')).toBe('a+/=')
+    expect(new URL(fetch.mock.calls[2][0]).searchParams.get('cursor')).toBe('')
+    await expect(account.feed(client, user, 'likes', 1)).rejects.toThrow('unavailable')
+    expect(fetch).toHaveBeenCalledTimes(5)
+  })
+  it('keeps familiar recommendations distinct from fresh picks', async () => {
+    const { client, fetch } = create({ status_code: 0, items: [{ card: { track } }] })
+    expect((await account.feed(client, user, 'familiar', 1)).items).toHaveLength(1)
+    expect(JSON.parse(String(fetch.mock.calls[0][1].body)).preference_mode).toBe('familiar')
+  })
+  it('follows explicit directory cursors without counting later pages as missing', async () => {
+    const response = { status_code: 0, playlists: [list], total_num: 2, next_cursor: 'long+/=', has_more: true }
+    const { client, fetch } = create(response, {
+      ...response, playlists: [{ ...list, id: '999' }]
+    }, { status_info: { status_code: 1000016 }, playlists: [] }, {
+      status_code: 0, status_info: { error_code: 42 }, playlists: []
+    })
+    const read = (page: number) => account.feed(client, user, 'playlists', page)
+    expect(await read(1)).toMatchObject({ missing: 0, more: true })
+    await expect(account.feed(client, user, 'collection', 2)).rejects.toThrow('changed')
+    expect(await read(2)).toMatchObject({ missing: 0, more: false })
+    expect(new URL(fetch.mock.calls[1][0]).searchParams.get('cursor')).toBe('long+/=')
+    await expect(read(3)).rejects.toThrow('changed')
+    await expect(read(1)).rejects.toThrow('expired')
+    await expect(read(1)).rejects.toThrow('unavailable')
   })
   it('normalizes nested feed items, honors has_more and changes first-request flags', async () => {
     const { client, fetch } = create(

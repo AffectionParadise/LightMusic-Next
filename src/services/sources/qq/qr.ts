@@ -155,7 +155,8 @@ async function subscribe(id: string, signal: AbortSignal) {
 }
 
 export const qqChallenge: NonNullable<ProviderAccount['challenge']> = async (client) => {
-  const data = await musicRpc(client, moduleName, 'CreateQRCode', { tmeAppID: 'qqmusic' })
+  // The web caller's version belongs in the request parameters, separate from LoginServer's comm.
+  const data = await musicRpc(client, moduleName, 'CreateQRCode', { tmeAppID: 'qqmusic', ct: 24, cv: 4747474 })
   const id = data.qrcodeID
   const image = data.qrcode
   if (

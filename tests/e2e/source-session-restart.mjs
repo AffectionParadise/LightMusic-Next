@@ -71,14 +71,24 @@ function platforms(app, root, mqtt) {
       const { hostname, pathname, origin } = new URL(raw)
       const json = (data) => Response.json(data)
       const challenge = (data) => json({ status: 1, error_code: 0, data })
+      if (initial && hostname === 'passport.bilibili.com') {
+        if (pathname.endsWith('/generate'))
+          return json({ code: 0, data: {
+            qrcode_key: 'fixture-bili',
+            url: 'https://account.bilibili.com/h5/account-h5/auth/scan-web?from=&qrcode_key=fixture-bili'
+          } })
+        if (pathname.endsWith('/poll')) return json({ code: 0, data: { code: 0 } })
+      }
       if (initial && pathname.endsWith('/login/qrcode/unikey'))
         return json({ code: 200, unikey: 'local-netease' })
       if (initial && pathname.endsWith('/login/qrcode/client/login')) return json({ code: 803 })
       if (hostname === 'u.y.qq.com') {
         const { req } = JSON.parse(init.body)
         const rpc = (data) => json({ code: 0, req: { code: 0, data } })
-        if (initial && req.method === 'CreateQRCode')
+        if (initial && req.method === 'CreateQRCode') {
+          if (req.param.ct !== 24 || req.param.cv !== 4747474) throw Error('Missing web version')
           return rpc({ qrcodeID: id, qrcode: 'data:image/png;base64,' + png })
+        }
         if (initial && req.method === 'Login') {
           if (req.param.qrCodeID !== id || req.param.token !== 'fixture-secret-approval')
             throw Error('Invalid approval')
@@ -95,7 +105,9 @@ function platforms(app, root, mqtt) {
       if (initial && pathname.includes('/get_qrcode/'))
         return json({ data: { qrcode: png, token: 'test' } })
       if (initial && pathname.includes('/check_qrconnect/')) return json({ data: { status: 'confirmed' } })
-      const source = hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
+      const source = hostname === 'api.bilibili.com' ? 'BI'
+        : hostname === 'app.c.nf.migu.cn' ? 'MG'
+        : hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
       const url = origin + '/'
       const value = 'fixture-secret-' + source
       if (initial) {
@@ -122,6 +134,8 @@ function platforms(app, root, mqtt) {
         throw Error('Bad cookie')
       if (!initial && (await ses.cookies.get({})).length !== (source === 'QQ' ? 3 : 1))
         throw Error('Foreign cookie')
+      if (source === 'BI') return json({ code: 0, data: { mid: 7, uname: 'test', isLogin: true } })
+      if (source === 'MG') return json({ code: '000000', data: { userId: 7, nickName: 'test' } })
       if (source === 'NC' && process.env.LM_TEST_START === 'restart' && !globalThis.reconnected)
         throw Error('offline')
       if (source === 'NC')
@@ -141,8 +155,8 @@ function platforms(app, root, mqtt) {
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
 const launcher = join(profile.path, 'launch.mjs')
-const sources = ['NC', 'QQ', 'KG', 'QS']
-const websites = ['KW', 'MG']
+const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', 'MG']
+const websites = ['KW']
 const record = (source) => join(profile.path, 'source-session-' + source + '.bin')
 let app
 try {
@@ -171,10 +185,15 @@ try {
     const status = async () => (await send({ op: 'status' })).accounts
     const act = async (op, source) => {
       const { revision } = (await status()).find((a) => a.source === source)
+      const official = op === 'login' && source === 'MG' ? app.waitForEvent('window') : undefined
       const result = await send({ op, source, revision })
       assert.equal(result.error, undefined, [stage, source, op, result.error].join(' '))
       assert.ok(!JSON.stringify(result).includes('fixture-secret'))
-      if (op === 'login') {
+      if (official) {
+        assert.equal(result.qr, undefined)
+        await (await official).waitForURL('https://music.migu.cn/**')
+        assert.equal(app.windows().length, 2, 'Migu opens an official login window')
+      } else if (op === 'login') {
         assert.ok(result.qr?.startsWith('data:image/'))
         assert.equal(app.windows().length, 1, 'A QR sign-in must not create a browser window')
       }
@@ -192,7 +211,7 @@ try {
     } else {
       assert.equal(app.windows().length, 1, 'Startup must not reopen platform windows')
       if (stage === 'restart') {
-        await w.waitForFunction(() => document.querySelectorAll('aside .account-nav').length === 3)
+        await w.waitForFunction((n) => document.querySelectorAll('aside .account-nav').length === n, sources.length - 1)
         await w.locator('.account-login-trigger').click()
         await w
           .locator('[data-account="NC"]')
@@ -203,7 +222,7 @@ try {
           globalThis.reconnected = true
         })
         await w.evaluate(() => window.dispatchEvent(new Event('online')))
-        await w.waitForFunction(() => document.querySelectorAll('aside .account-nav').length === 4)
+        await w.waitForFunction((n) => document.querySelectorAll('aside .account-nav').length === n, sources.length)
         for (const source of sources) {
           assert.equal((await status()).find((a) => a.source === source).phase, 'active')
           await act('disconnect', source)
@@ -220,7 +239,7 @@ try {
       const opened = app.waitForEvent('window')
       await act('website', source)
       const site = await opened
-      await site.waitForURL(source === 'KW' ? 'https://www.kuwo.cn/**' : 'https://music.migu.cn/**')
+      await site.waitForURL('https://www.kuwo.cn/**')
       const names = await (
         await app.browserWindow(site)
       ).evaluate(
