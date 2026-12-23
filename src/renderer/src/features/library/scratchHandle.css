@@ -1,10 +1,59 @@
+.scratch-menu:is(.popup-menu, .menu-exit) {
+  width: min(238px, calc(100vw - 16px));
+  max-height: calc(100vh - 20px);
+}
+.scratch-menu .menu-heading,
+.scratch-menu button > span:has(.scratch-selection) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scratch-menu .menu-heading {
+  padding: 7px 11px 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.scratch-menu .menu-heading small,
+.scratch-menu .scratch-selection {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--muted);
+}
+.scratch-menu .menu-heading small {
+  color: var(--accent);
+  background: var(--selected);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.scratch-menu:is(.popup-menu, .menu-exit) button:has(.scratch-track) {
+  height: auto;
+  padding-block: 8px;
+}
+.scratch-menu .scratch-track,
+.scratch-menu .scratch-empty {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.scratch-menu .scratch-track {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scratch-menu .scratch-empty {
+  padding: 5px 11px 7px;
+}
 .library-wrap:has(> .scratch-edge) {
   position: relative;
 }
 .scratch-edge {
   position: absolute;
   z-index: 2;
-  inset: 36px 0 36px auto;
+  /* Position the full handle above the measured playback bar, including its lift. */
+  inset: 36px 0 calc(30px + var(--bar-space)) auto;
   pointer-events: none;
 }
 .scratch-position {

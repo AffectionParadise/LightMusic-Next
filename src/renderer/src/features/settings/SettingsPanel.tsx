@@ -66,7 +66,9 @@ export type SettingSection = {
   body: ReactNode
   entries?: (string | SearchItem)[]
 }
-export type SectionRequest = { index: number; word?: string } | { pref: string; focus?: boolean }
+export type SectionRequest =
+  | { index: number; word?: string }
+  | { pref: string; focus?: boolean; align?: 'section' | 'row' }
 type Props = {
   lesson?: ReactNode
   pageAction: ReactNode
@@ -184,13 +186,13 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     const el = page.current
     if (el?.scrollTop) el.style.setProperty('--held-offset', el.scrollTop + 'px')
   }
-  function jump(index: number, word?: string, smooth = true) {
+  function jump(index: number, match?: string | HTMLElement, smooth = true) {
     const scroller = page.current
     const section = scroller?.children[index] as HTMLElement | undefined
     if (!scroller || !section) return
-    let target: HTMLElement | undefined
-    if (word) {
-      const key = normalize(word)
+    let target = match instanceof HTMLElement ? match : undefined
+    if (typeof match === 'string' && match) {
+      const key = normalize(match)
       const elements = Array.from(
         section.querySelectorAll<HTMLElement>('[data-setting-label],label,button,summary,h3,[aria-label]')
       ).filter((element) => !element.closest('.reveal-block[inert]'))
@@ -200,12 +202,14 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         elements.find((el) => normalize(el.textContent || '').includes(key))
       if (target?.matches('input,select')) target = target.closest('label') || target
       target = target?.closest<HTMLElement>('[data-pref]') || target
-      const details = target?.closest('details')
+    }
+    if (target) {
+      const details = target.closest('details')
       if (details) details.open = true
-      const control = 'input:enabled,select:enabled,textarea:enabled,button:enabled:not(.setting-info),summary'
-      const focus = target?.matches(control)
+      const control = 'input:enabled,select:enabled,textarea:enabled,button:enabled:not(.setting-info,[tabindex="-1"]),summary'
+      const focus = target.matches(control)
         ? target
-        : target?.querySelector<HTMLElement>(control) ?? target?.querySelector<HTMLElement>('.setting-info')
+        : target.querySelector<HTMLElement>(control) ?? target.querySelector<HTMLElement>('.setting-info')
       focus?.focus({ preventScroll: true })
     }
     const row = target || section
@@ -248,7 +252,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       jumpFrame.current = requestAnimationFrame(tick)
     }
     mark(index)
-    if (word && !reduce)
+    if (target && !reduce)
       row.animate([{ backgroundColor: 'var(--selected)' }, { backgroundColor: 'transparent' }], {
         duration: 950
       })
@@ -277,7 +281,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     if (target && 'pref' in target) {
       const row = scroller.querySelector<HTMLElement>('[data-pref="' + CSS.escape(target.pref) + '"]')
       const index = Array.from(scroller.children).findIndex((section) => section.contains(row))
-      jump(Math.max(0, index), undefined, false)
+      jump(Math.max(0, index), target.align === 'row' && row ? row : undefined, false)
       if (target.focus)
         row?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
           ?.focus({ preventScroll: true })
@@ -483,9 +487,10 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
                 followScroll()
               }}
             >
-              {lesson}
               {pages[tab].map(({ title, body }, i) => (
                 <section key={i} aria-label={title}>
+                  {/* Anchor indices must always refer to sections, even when help is visible. */}
+                  {i === 0 && lesson}
                   <div className="pref-card">
                     {pages[tab].length > 1 && <h4>{title}</h4>}
                     {body}

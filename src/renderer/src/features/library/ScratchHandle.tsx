@@ -9,15 +9,48 @@ import './scratchHandle.css'
 // parent render, and the clock can be stopped while browsing.
 function ScratchChoices({ ctx }: { ctx: PaletteContext }) {
   const { en } = ctx
+  const { actions, track, saved, count, selected } = scratchpadCommands(ctx)
+  const { jotSelected, scratchpad, playLater } = actions
+  const song = track && [track.title, track.artist].filter(Boolean).join(' · ')
+  const current = saved ? actions.unjot : actions.jot
+  const quantity = (n: number) => en ? (n === 1 ? '1 track' : n + ' tracks') : n + ' 首'
   return <>
-    <div className="menu-heading">{en ? 'Listen later' : '稍后再听'}</div>
-    {scratchpadCommands(ctx).map(action =>
-      <Choice key={action.id} icon={action.icon} click={action.run}
-        disabled={!!action.disabled} hint={action.disabled}>
-        {en ? action.en : action.zh}{action.detail && ' · ' + action.detail}
-      </Choice>)}
+    <div className="menu-heading" aria-hidden="true">
+      {en ? 'Listen later' : '稍后再听'}
+      <small>{quantity(count)}</small>
+    </div>
+    {track && (
+      <Choice icon={current.icon} click={current.run} disabled={!!current.disabled} hint={current.disabled || song}>
+        {saved
+          ? en ? 'Remove current track' : '移除当前曲目'
+          : en ? 'Save current track' : '加入当前曲目'}
+        <small className="scratch-track" aria-hidden="true">{song}</small>
+      </Choice>
+    )}
+    {selected > 0 && (
+      <Choice icon={jotSelected.icon} click={jotSelected.run}>
+        {en ? 'Save selection' : '加入所选曲目'}
+        <small className="scratch-selection">{quantity(selected)}</small>
+      </Choice>
+    )}
+    {!track && !selected && (
+      <div className="scratch-empty">
+        {en ? 'Play or select tracks to save them here.' : '播放或选中曲目后，可在这里添加。'}
+      </div>
+    )}
+    {!scratchpad.disabled && <>
+      <hr />
+      <Choice icon={scratchpad.icon} click={scratchpad.run}>
+        {en ? 'Open list' : '打开列表'}
+      </Choice>
+      {count > 0 && (
+        <Choice icon={playLater.icon} click={playLater.run} disabled={!!playLater.disabled} hint={playLater.disabled}>
+          {en ? 'Play all' : '播放全部'}
+        </Choice>
+      )}
+    </>}
     <hr />
-    <Choice icon="settings" click={() => ctx.open('settings:appearance')}>
+    <Choice icon="appearanceSettings" click={() => ctx.open('settings:appearance:scratchHandle')}>
       {en ? 'Appearance settings' : '外观设置'}
     </Choice>
   </>

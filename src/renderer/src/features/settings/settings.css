@@ -622,6 +622,66 @@
     font-size: 13px;
   }
 }
+/* At high zoom leave space for a linked setting and its wrapped controls. */
+@media (max-width: 560px) {
+  .settings .dialog {
+    padding-inline: 10px;
+  }
+  .settings .pref-grid {
+    grid-template-columns: clamp(108px, 27vw, 140px) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .settings .pref-side,
+  .settings .pref-side nav {
+    padding-right: 2px;
+  }
+  .settings .pref-search {
+    margin-right: 0;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .settings .pref-grid nav button {
+    overflow-wrap: anywhere;
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .pref-page-heading {
+    gap: 4px;
+    margin-right: 0;
+  }
+  .pref-page-heading h3 {
+    font-size: 16px;
+  }
+  .pref-page-heading .pref-page-reset {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .pref-card {
+    padding-inline: 6px;
+  }
+  .segment-setting .segments:has(button:nth-child(5)) button {
+    padding-inline: 2px;
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 360px) {
+  .settings .dialog {
+    padding-block: 6px;
+  }
+  .settings .dialog > .row:first-of-type {
+    margin-bottom: 0;
+  }
+  .settings .pref-grid {
+    padding-block: 4px;
+  }
+  .pref-page-heading,
+  .settings .pref-anchors {
+    margin-bottom: 4px;
+  }
+  .settings .dialog > .end {
+    padding-top: 5px;
+  }
+}
 .library > aside.icons-only {
   flex: 0 0 61px;
   padding-top: 6px;

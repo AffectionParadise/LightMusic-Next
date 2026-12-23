@@ -154,12 +154,15 @@ export function Options({
     sourceChoice: cn('手动换源', 'Switch source'),
     info: t?.video ? cn('视频信息', 'Video details') : cn('音频信息', 'Track information')
   }
-  // The empty-library launcher disappears after a successful import.
+  // The floating handle leaves the tree while a panel is open.
+  const fromScratch = panel === 'settings:appearance:scratchHandle'
   const dialog = useDialogFocus<HTMLElement>(
     kind,
     fromQueue
       ? '.qb-content:not([hidden]) .qb-manage, .queue-trigger'
-      : kind === 'guide' ? '.library .nav[aria-current]' : undefined
+      : fromScratch
+        ? '.scratch-handle, .library-wrap:not(:has(.scratch-handle)) .nav[aria-current]'
+        : kind === 'guide' ? '.library .nav[aria-current]' : undefined
   )
   const [lyricSource, showLyricSource] = useState('')
   useEffect(() => {
@@ -178,7 +181,7 @@ export function Options({
   const linkedTab = destination && Object.hasOwn(settingsPages, destination) ? destination as SettingsTab : undefined
   const linkedPref = id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : pref
   const sectionRequest = useRef<SectionRequest | undefined>(
-    linkedTab ? (linkedPref ? { pref: linkedPref } : { index: 0 }) : undefined
+    linkedTab ? (linkedPref ? { pref: linkedPref, align: fromScratch ? 'row' : 'section' } : { index: 0 }) : undefined
   )
   const [tab, changeTab] = useState<SettingsTab>(() => {
     if (linkedTab) return linkedTab
