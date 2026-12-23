@@ -71,7 +71,7 @@ describe('Soda account', () => {
     const active = await act('check')
     expect(active.accounts[0]).toMatchObject({
       phase: 'active',
-      feeds: ['daily', 'playlists', 'collection'],
+      feeds: ['daily', 'likes', 'playlists', 'collection'],
       sync: false
     })
     expect(JSON.stringify(active)).not.toContain(user.id)
@@ -105,6 +105,52 @@ describe('Soda account', () => {
     expect(await act('check')).toMatchObject({ error: 'expired', accounts: [{ phase: 'expired' }] })
   })
 
+  it('stops polling on terminal passport errors after a scan and never exposes details', async () => {
+    vi.useFakeTimers()
+    const { act, fetch } = create(
+      code,
+      { data: { status: 'scanned' } },
+      {
+        message: 'error',
+        data: { error_code: 999, description: 'private detail' }
+      }
+    )
+    await act('login', 0)
+    expect((await act('check')).scanned).toBe(true)
+    vi.advanceTimersByTime(4500)
+    const failed = await act('check')
+    expect(failed).toMatchObject({ error: 'qrFailed', accounts: [{ phase: 'guest' }] })
+    expect(JSON.stringify(failed)).not.toContain('private detail')
+    await act('check')
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+  it('opens only the typed liked playlist, preserves cursor identity and reads mixed entries', async () => {
+    const owner = { id: user.id }
+    const { client } = create(
+      { status_code: 0, playlist_list: [{ base_info: { ...list, type: 1 }, owner }] },
+      page,
+      { ...page, has_more: false },
+      {
+        status_code: 0,
+        mixed_collections: [
+          { item_type: 'track', track },
+          { item_type: 'artist', artist: { id: '7', name: 'Music' } },
+          { item_type: 'album', album: { id: '8', title: 'Collection' } }
+        ]
+      },
+      { status_code: 0, playlists: [{ ...list, type: 1, owner: { id: '42' } }] }
+    )
+    expect(await account.feed(client, user, 'likes', 1)).toMatchObject({
+      more: true,
+      items: [{ song: { title: 'Track' } }]
+    })
+    expect(await account.feed(client, user, 'likes', 2)).toMatchObject({ more: false })
+    expect(await account.feed(client, user, 'collection', 1)).toMatchObject({
+      items: [{ song: { title: 'Track' } }, { title: 'Music' }, { title: 'Collection' }],
+      missing: 0
+    })
+    await expect(account.feed(client, user, 'likes', 1)).rejects.toThrow('changed')
+  })
   it('uses authenticated route-specific queries, preserving long IDs and excluding non-playlists', async () => {
     const created = { status_info: { now: 0 }, playlists: [{ ...list, owner: { id: user.id } }] }
     const { client, fetch } = create(

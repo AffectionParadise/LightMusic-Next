@@ -208,7 +208,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     }
   }
   return (
-    <div className="source-account" data-account={source} data-phase={a.phase}>
+    <div className="source-account" data-account={source} data-phase={a.phase} data-login-error={error}>
       <div className="account-line" ref={heading}>
         <span className="login-source">
           <SourceBadge source={source} en={en} />

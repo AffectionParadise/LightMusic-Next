@@ -305,6 +305,85 @@ function client(...results: unknown[]) {
 }
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
+  it('reads recent voices from the nested program envelope, preserving episode and station names', async () => {
+    const row = { data: { pubDJProgramData: { name: 'Episode', radio: { name: 'Station' } } } }
+    const c = client({ code: 200, data: { list: [row, row, row] } })
+    const result = await nc.feed(c, user, 'recentVoices', 1)
+    expect(result.items).toHaveLength(3)
+    expect(result.items[0]).toMatchObject({ title: 'Episode', subtitle: 'Station' })
+    expect(result.missing).toBe(0)
+  })
+  it('uses episode and MV identifiers for playback without granting media rights', async () => {
+    const c = client(
+      {
+        code: 200,
+        data: {
+          list: [
+            { data: { pubDJProgramData: { id: 32, name: 'Talk', mainSong: { id: 57, duration: 14000 } } } }
+          ]
+        }
+      },
+      { code: 200, result: [{ id: 8, name: 'MV', artistName: 'Test', duration: 30000 }] }
+    )
+    expect((await nc.feed(c, user, 'recentVoices', 1)).items).toMatchObject([
+      { song: { title: 'Talk', remote: { id: '57', programId: 32 } } }
+    ])
+    expect((await nc.feed(c, user, 'suggestedVideos', 1)).items).toMatchObject([
+      { song: { video: true, duration: 30, remote: { id: '8' } } }
+    ])
+    const me = client({
+      code: 0,
+      req: { code: 0, data: { list: [{ vid: 'abc1234567', name: 'Video' }, { name: 'Card' }] } }
+    })
+    expect((await qq.feed(me, user, 'videos', 1)).items).toMatchObject([
+      { song: { video: true, remote: { id: 'abc1234567' } } },
+      { title: 'Card' }
+    ])
+  })
+  it('reads dated daily songs and isolates comment and artist release cursors', async () => {
+    const c = client(
+      { code: 200, data: { dates: ['2026-01-02', '2026-01-01'] } },
+      { code: 200, data: { songs: [{ id: 13, name: 'Past' }] } },
+      { code: 200, comments: [{ time: 200, content: 'Hello', user: { nickname: 'Reader' } }], more: true },
+      {
+        code: 200,
+        data: { newWorks: [{ song: { id: 17, name: 'Today' }, publishTime: 400 }], more: true }
+      },
+      { code: 200, comments: [{ time: 200, content: 'Same' }], more: true },
+      { code: 200, data: { newWorks: [], more: false } }
+    )
+    expect(await nc.feed(c, user, 'dailyHistory', 1)).toMatchObject({
+      group: '2026-01-02',
+      more: true,
+      items: [{ song: { title: 'Past' } }]
+    })
+    expect(await nc.feed(c, user, 'receivedComments', 1)).toMatchObject({
+      more: true,
+      items: [{ title: 'Hello', subtitle: 'Reader' }]
+    })
+    await expect(nc.feed(c, user, 'newSongs', 2)).rejects.toThrow('changed')
+    expect(await nc.feed(c, user, 'newSongs', 1)).toMatchObject({
+      more: true,
+      items: [{ song: { title: 'Today' } }]
+    })
+    expect((await nc.feed(c, user, 'receivedComments', 2)).more).toBe(false)
+    expect((await nc.feed(c, user, 'newSongs', 2)).items).toEqual([])
+  })
+  it('normalizes QQ friends and new releases and rejects absent lists', async () => {
+    const ok = (data: object) => ({ code: 0, req: { code: 0, data } })
+    const c = client(
+      ok({ Friends: [{ UserName: 'Friend', EncryptUin: 'private' }], HasMore: 1 }),
+      ok({ songlist: [{ id: 17, mid: 'abcdefghijklm1', title: 'Release', name: 'Release' }] }),
+      ok({})
+    )
+    expect(await qq.feed(c, user, 'friends', 1)).toEqual({
+      more: true,
+      items: [{ title: 'Friend' }],
+      missing: 0
+    })
+    expect(await qq.feed(c, user, 'newSongs', 1)).toMatchObject({ items: [{ song: { title: 'Release' } }] })
+    await expect(qq.feed(c, user, 'friends', 2)).rejects.toThrow('invalid')
+  })
   it('keeps NetEase playlist counts and credit but only exposes session-bound artwork', async () => {
     const cover = 'https://p1.music.126.net/public/spring.jpg'
     const response = client({

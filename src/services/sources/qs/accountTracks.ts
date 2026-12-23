@@ -1,4 +1,10 @@
-import { cardImage, type AccountClient, type ProviderAccount } from '../../integrations/sourceAccount'
+import {
+  cardImage,
+  playlistStats,
+  type AccountItem,
+  type AccountClient,
+  type ProviderAccount
+} from '../../integrations/sourceAccount'
 import { obj, rowsOf } from '../../media/remote'
 import { decode } from './search'
 
@@ -62,19 +68,33 @@ function feedRows(data: Row) {
 }
 
 function directory(data: Row, mixed: boolean, user: string) {
-  const raw = mixed ? data.mixed_collections : data.playlists
+  const raw = mixed ? data.mixed_collections : (data.playlists ?? data.playlist_list)
   const total = Number(data.total_num)
   const rows = raw === undefined && (data.total_num === 0 || data.total_num === '0') ? [] : raw
   if (!Array.isArray(rows)) throw Error('invalid')
-  const items = rowsOf(rows).flatMap((entry) => {
+  const items = rowsOf(rows).flatMap<AccountItem>((entry) => {
+    if (mixed && entry.item_type === 'track' && entry.track) return song(entry).map((song) => ({ song }))
+    if (mixed && (entry.item_type === 'album' || entry.item_type === 'artist')) {
+      const detail = obj(entry[entry.item_type])
+      const title = detail.name ?? detail.title
+      return typeof title === 'string' && title.trim() && identifier(detail.id)
+        ? [{ title, ...cardImage(detail.cover_url, detail.avatar_url, detail.cover) }]
+        : []
+    }
     if (mixed && entry.item_type != null && entry.item_type !== 'playlist') return []
-    const row = mixed ? obj(entry.playlist) : entry
+    const info = mixed ? obj(entry.playlist) : entry
+    const row = obj(info.base_info ?? info)
     if (typeof row.title !== 'string' || !row.title.trim() || !identifier(row.id)) return []
-    if (!mixed && obj(row.owner).id != null && String(obj(row.owner).id) !== user) throw Error('changed')
+    if (!mixed) checkOwner(info, user)
     return [
       {
         title: row.title,
         playlist: String(row.id),
+        ...playlistStats(
+          row.count_tracks ?? row.track_count ?? row.media_count,
+          row.play_count,
+          row.description
+        ),
         ...cardImage(
           row.cover_url,
           row.cover,
@@ -91,7 +111,17 @@ function directory(data: Row, mixed: boolean, user: string) {
   }
 }
 
-type Progress = { page: number; cursor: string; previous: Set<string> }
+function checkOwner(entry: Row, user: string) {
+  for (const owner of [
+    entry.owner,
+    entry.owner_info,
+    obj(entry.base_info).owner,
+    obj(entry.relation_info).owner
+  ])
+    if (obj(owner).id != null && String(obj(owner).id) !== user) throw Error('changed')
+}
+
+type Progress = { page: number; cursor: string; previous: Set<string>; list?: string }
 export function accountTracks(read: Read): ProviderAccount['feed'] {
   const sessions = new WeakMap<AbortSignal, Map<string, Progress>>()
   return async (client, user, feed, page, list) => {
@@ -100,11 +130,11 @@ export function accountTracks(read: Read): ProviderAccount['feed'] {
       const mixed = feed === 'collection'
       return directory(await read(client, mixed ? 'me/collection/mixed' : 'me/playlist'), mixed, user.id)
     }
-    if (feed !== 'daily' && feed !== 'playlist') throw Error('unsupported')
+    if (feed !== 'daily' && feed !== 'playlist' && feed !== 'likes') throw Error('unsupported')
     if (feed === 'playlist' ? !identifier(list) : !!list) throw Error('changed')
     const pages = sessions.get(client.signal) ?? new Map<string, Progress>()
     sessions.set(client.signal, pages)
-    const key = user.id + ':' + (list ?? 'daily')
+    const key = user.id + ':' + (list ?? feed)
     if (page === 1) pages.delete(key)
     const state = pages.get(key) ?? {
       page: 1,
@@ -112,6 +142,19 @@ export function accountTracks(read: Read): ProviderAccount['feed'] {
       previous: new Set<string>()
     }
     if (state.page !== page) throw Error('changed')
+    if (feed === 'likes') {
+      if (page === 1) {
+        const data = await read(client, 'me/playlist')
+        const matches = rowsOf(data.playlists ?? data.playlist_list).filter(
+          (row) => Number(obj(row.base_info ?? row).type) === 1
+        )
+        if (matches.length !== 1) throw Error('unavailable')
+        checkOwner(matches[0], user.id)
+        list = String(obj(matches[0].base_info ?? matches[0]).id)
+      } else list = state.list
+      if (!identifier(list)) throw Error('changed')
+      state.list = list
+    }
     const data = list
       ? await read(
           client,
@@ -129,7 +172,9 @@ export function accountTracks(read: Read): ProviderAccount['feed'] {
           with_client_cache: false,
           full_media: true
         })
-    if (list && String(obj(data.playlist).id) !== list) throw Error('changed')
+    if (list && String(obj(data.playlist).id ?? obj(obj(data.playlist).base_info).id) !== list)
+      throw Error('changed')
+    if (feed === 'likes') checkOwner(obj(data.playlist), user.id)
     if (list && !Array.isArray(data.media_resources)) throw Error('invalid')
     const raw = list ? rowsOf(data.media_resources) : undefined
     const { tracks, total } = raw ? { tracks: raw.flatMap(song), total: raw.length } : feedRows(data)

@@ -3,6 +3,13 @@ export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
   'dailyHistory',
+  'newSongs',
+  'newVideos',
+  'suggestedRadios',
+  'suggestedVideos',
+  'topics',
+  'receivedComments',
+  'friends',
   'purchasedAlbums',
   'fm',
   'radar',
@@ -134,6 +141,7 @@ export type AccountResult = {
     | 'renewDenied'
     | 'renewUnchanged'
     | 'qrRejected'
+    | 'qrFailed'
     | 'qrUnconfirmed'
     | 'qrLimited'
     | 'listRestricted'

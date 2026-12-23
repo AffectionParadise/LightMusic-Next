@@ -10,6 +10,7 @@ import {
   type FeedResult
 } from '../../integrations/sourceAccount'
 import { obj, json, responseBytes, rowsOf } from '../../media/remote'
+import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
 import { commentLocation, musicRpc } from '../../integrations/qqAccount'
 import { qqKey, qqNumber, verifyTrack } from '../../catalogue/qqTracks'
@@ -178,6 +179,8 @@ export const account: ProviderAccount = {
   feeds: [
     'fm',
     'radar',
+    'newSongs',
+    'friends',
     'home',
     'recommended',
     'likes',
@@ -334,6 +337,27 @@ export const account: ProviderAccount = {
     const profile = profiles.get(user)
     const owner = profile?.key
     if (feed === 'home') return homeFeed(client, page)
+    if (feed === 'newSongs') {
+      const data = await musicRpc(client, 'newsong.NewSongServer', 'get_new_song_info', { type: 5 })
+      return tracks(data.songlist)
+    }
+    if (feed === 'friends') {
+      const data = await musicRpc(client, 'music.homepage.Friendship', 'GetFriendList', {
+        Page: page - 1,
+        PageSize: 30
+      })
+      if (!Array.isArray(data.Friends)) throw Error('invalid')
+      const items = rowsOf(data.Friends).flatMap((row) =>
+        typeof row.UserName === 'string' && row.UserName.trim()
+          ? [{ title: row.UserName, ...cardImage(row.AvatarUrl) }]
+          : []
+      )
+      return {
+        items,
+        missing: data.Friends.length - items.length,
+        more: !!items.length && Number(data.HasMore) === 1
+      }
+    }
     if (feed === 'recommended') return recommendations(client, page)
     if (feed === 'radar') {
       const data = await musicRpc(client, 'music.recommend.TrackRelationServer', 'GetRadarSong', {
@@ -460,9 +484,12 @@ export const account: ProviderAccount = {
       })
       const list = data.list ?? data.v_mv ?? data.mvlist ?? data.vecMV
       if (!Array.isArray(list)) throw Error('invalid')
-      const items = rowsOf(list).flatMap((row) => {
+      const items = rowsOf(list).flatMap<AccountItem>((row) => {
         const mv = obj(row.mv ?? row)
         const title = String(mv.name ?? mv.title ?? mv.mvname ?? '')
+        const vid = mv.vid ?? mv.v_id
+        if (typeof vid === 'string' && /^[a-z0-9]{8,20}$/i.test(vid) && title)
+          return qqVideoRow({ ...mv, title, vid, picurl: mv.picurl ?? mv.cover ?? mv.picUrl }).map((song) => ({ song }))
         return title ? [{ title, ...cardImage(mv.picurl, mv.cover, mv.picUrl) }] : []
       })
       return {

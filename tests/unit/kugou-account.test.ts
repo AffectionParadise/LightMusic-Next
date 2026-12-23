@@ -28,6 +28,27 @@ const all = ok({ userid: 7, info: [{ ...heart, is_def: 1, listid: 1 }, heart] })
 const member = ok({ userid: 7, listid: 23, info: [{ fileid: 109, mixsongid: 13 }] })
 afterEach(() => vi.unstubAllGlobals())
 describe('Kugou account', () => {
+  it('only opens saved videos with a valid MV hash', async () => {
+    const { client } = fixture(
+      ok({ info: [{ mvhash: hash, videoname: 'Release' }, { video_name: 'Unavailable' }] })
+    )
+    expect((await kg.feed(client, user, 'videos', 1)).items).toMatchObject([
+      { song: { title: 'Release', video: true, remote: { hash } } },
+      { title: 'Unavailable' }
+    ])
+  })
+  it('reads Kugou friends from the relation service, rejecting changed owners', async () => {
+    const { client } = fixture(
+      ok({ userid: 7, friends: [{ nickname: 'F' }] }),
+      ok({ userid: 9, friends: [] })
+    )
+    expect((await kg.feed(client, user, 'friends', 1)).items).toMatchObject([{ title: 'F' }])
+    const [url, options] = client.fetch.mock.calls[0]
+    expect(new URL(url).pathname).toBe('/v1/friends_list')
+    expect(url).not.toContain('fixture')
+    expect(options.method).toBe('POST')
+    await expect(kg.feed(client, user, 'friends', 1)).rejects.toThrow('changed')
+  })
   it('sends the cloud list request with a full-length session, never leaking it into the URL', async () => {
     const { client } = fixture()
     const session = kugouSession(client)

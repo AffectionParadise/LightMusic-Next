@@ -3,11 +3,13 @@ import {
   cardImage,
   recentTracks,
   type AccountClient,
+  type AccountItem,
   type ProviderAccount
 } from '../../integrations/sourceAccount'
 import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
-import { obj, rowsOf } from '../../media/remote'
+import { metadata } from '../../catalogue/catalogue'
+import { obj, rowsOf, remoteTrack } from '../../media/remote'
 import { gateway, seal, seconds, request } from './api'
 import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
 import { numeric } from './records'
@@ -27,6 +29,7 @@ export const feeds: PersonalFeed[] = [
   'purchases',
   'purchasedAlbums',
   'following',
+  'friends',
   'followers',
   'membership'
 ]
@@ -199,7 +202,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
   }
   const goods = feed === 'purchases' || feed === 'purchasedAlbums'
   const fans = feed === 'followers'
-  const social = fans || feed === 'following'
+  const social = fans || feed === 'following' || feed === 'friends'
   const size = goods ? 15 : 30
   const info = async () => {
     if (goods) {
@@ -216,8 +219,8 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       const clienttime = seconds()
       const p = seal({ clienttime, token })
       const { mid, dfid = '-' } = kugouSession(client)
-      return fans
-        ? request(client, '/v2/fans_list', new URLSearchParams({ dfid }), undefined, {
+      return fans || feed === 'friends'
+        ? request(client, fans ? '/v2/fans_list' : '/v1/friends_list', new URLSearchParams({ dfid }), undefined, {
             userid,
             dfid,
             plat: 1,
@@ -269,11 +272,11 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
   const raw =
     (social || feed === 'likedVideos' || feed === 'cloud') &&
     total === 0 &&
-    ![data.info, data.list, data.lists, data.files, data.video_list].some(
+    ![data.info, data.list, data.lists, data.files, data.video_list, data.fans, data.friends].some(
       (rows) => Array.isArray(rows) && rows.length
     )
       ? []
-      : (data.goods ?? data.info ?? data.list ?? data.lists ?? data.fans ?? data.files ?? data.video_list)
+      : (data.goods ?? data.info ?? data.list ?? data.lists ?? data.fans ?? data.friends ?? data.files ?? data.video_list)
   if (!Array.isArray(raw)) throw Error('invalid')
   const rows = rowsOf(raw)
   const more = !social && rows.length > 0 && total > page * size
@@ -283,18 +286,26 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       rows.map((r) => numeric(r.mixsongid ?? r.album_audio_id ?? obj(r.audio_info).album_audio_id)),
       more
     )
-  const items = rows.flatMap((r) => {
+  const items = rows.flatMap<AccountItem>((r) => {
     const title =
       r.name ??
       r.nickname ??
       r.nick_name ??
       r.title ??
       r.video_name ??
+      r.videoname ??
       r.file_name ??
       r.filename ??
       r.listname ??
       r.album_name ??
       obj(r.album_info).album_name
+    if ((feed === 'videos' || feed === 'likedVideos') && typeof title === 'string' && title.trim()) {
+      const hash = String(r.mvhash ?? r.mv_hash ?? '').toLowerCase()
+      if (/^[a-f0-9]{32}$/.test(hash)) {
+        const track = remoteTrack('KG', hash, title, r.singername ?? r.singer_name, 'MV', 0, true)
+        return metadata(track, r.img ?? r.cover ?? r.pic, { hash }).map((song) => ({ song }))
+      }
+    }
     const album = feed === 'purchasedAlbums' && numeric(r.album_id ?? obj(r.album_info).album_id)
     return typeof title === 'string' && title
       ? [

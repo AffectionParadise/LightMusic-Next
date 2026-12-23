@@ -2,6 +2,13 @@ import type { PersonalFeed, SourceAccount } from '../../../../shared/sourceAccou
 
 export const feeds: Record<PersonalFeed, [string, string]> = {
   dailyHistory: ['历史日推', 'Past daily mixes'],
+  newSongs: ['关注歌手新歌', 'New songs from followed artists'],
+  newVideos: ['关注歌手新 MV', 'New MVs from followed artists'],
+  suggestedRadios: ['推荐电台', 'Recommended stations'],
+  suggestedVideos: ['推荐 MV', 'Recommended MVs'],
+  topics: ['收藏专栏', 'Saved columns'],
+  receivedComments: ['收到的评论', 'Received comments'],
+  friends: ['我的好友', 'Friends'],
   purchasedAlbums: ['已购专辑', 'Purchased albums'],
   daily: ['每日推荐', 'Daily mix'],
   home: ['首页推荐', 'Home picks'],
@@ -37,11 +44,26 @@ export const feeds: Record<PersonalFeed, [string, string]> = {
   collection: ['云端收藏', 'Collections']
 }
 export function sectionOf(feed: PersonalFeed) {
-  if (['daily', 'dailyHistory', 'recommended', 'fm', 'radar', 'home'].includes(feed)) return 0
+  if (
+    [
+      'daily',
+      'dailyHistory',
+      'recommended',
+      'fm',
+      'radar',
+      'home',
+      'newSongs',
+      'newVideos',
+      'suggestedRadios',
+      'suggestedVideos'
+    ].includes(feed)
+  )
+    return 0
   if (
     [
       'likes',
       'collection',
+      'topics',
       'playlists',
       'playlist',
       'albums',
@@ -80,6 +102,7 @@ export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   if (a.source === 'KG' && feed === 'membership') return cn('会员状态', 'Membership')
   if (a.source === 'KG' && feed === 'recommended') return cn('风格推荐', 'Style mix')
   if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
+  if (a.source === 'QQ' && feed === 'newSongs') return cn('新歌推荐', 'New releases')
   if (a.source === 'QQ' && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
   if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')
   return feeds[feed][Number(en)]

@@ -59,6 +59,13 @@ try {
       last = r.error
       if (r.error === 'limit') break
     }
+    if (visibleQr && view.phase !== 'active') {
+      // Report only known error categories, never a profile, QR image or upstream message.
+      const row = w.locator('.source-account[data-account="' + source + '"]').first()
+      const reason = await row.getAttribute('data-login-error')
+      const known = ['qrFailed', 'qrLimited', 'qrRejected', 'qrUnconfirmed', 'expired', 'network']
+      console.log('qr', known.includes(reason) ? reason : 'unavailable')
+    }
     assert.equal(view.phase, 'active')
     let limited = false
     const read = async (feed, list, page = 1) => {

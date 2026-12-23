@@ -685,7 +685,7 @@ export class SourceAccounts {
         this.close(source)
         return { error: 'uncertain' }
       }
-      if (['qrRejected', 'qrUnconfirmed', 'qrLimited'].includes(message) && entry.poll) this.close(source)
+      if (['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed'].includes(message) && entry.poll) this.close(source)
       if (message === 'expired') {
         if (!entry.user && !api.challenge) return { error: 'pending' }
         this.close(source, true)
@@ -731,6 +731,7 @@ export class SourceAccounts {
         'renewUnchanged',
         'qrLimited',
         'qrRejected',
+        'qrFailed',
         'qrUnconfirmed',
         'listRestricted'
       ]

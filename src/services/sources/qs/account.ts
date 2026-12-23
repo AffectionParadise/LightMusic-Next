@@ -38,7 +38,7 @@ function checkPassport(result: Record<string, unknown>) {
     throw Error('qrUnconfirmed')
   }
   if (code === 2156) throw Error('qrRejected')
-  if (code !== 0 || result.message === 'error') throw Error('unavailable')
+  if (code !== 0 || result.message === 'error') throw Error('qrFailed')
 }
 async function request(
   client: AccountClient,
@@ -74,7 +74,7 @@ async function request(
   return data
 }
 export const account: ProviderAccount = {
-  feeds: ['daily', 'playlists', 'collection'],
+  feeds: ['daily', 'likes', 'playlists', 'collection'],
   async challenge(client) {
     const query = 'passport_jssdk_version=2.4.13&passport_jssdk_type=normal&is_from_ttaccountsdk=1&' + app
     const data = obj(
@@ -115,7 +115,7 @@ export const account: ProviderAccount = {
         if (status === 'new') return 'pending'
         if (status === 'scanned' || status === 'confirmed') return status
         if (status === 'expired') return 'expired'
-        throw Error('unavailable')
+        throw Error('qrFailed')
       }
     }
   },

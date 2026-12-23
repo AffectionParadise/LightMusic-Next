@@ -10,7 +10,9 @@ import {
   type FeedResult
 } from '../../integrations/sourceAccount'
 import { ncWeapi, ncEapi } from '../../integrations/neteaseApi'
-import { obj, rowsOf } from '../../media/remote'
+import { metadata } from '../../catalogue/catalogue'
+import { episode } from './program'
+import { obj, rowsOf, remoteTrack, credits } from '../../media/remote'
 import { decode, playlistTracks } from './search'
 import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
@@ -41,6 +43,26 @@ async function resolve(client: AccountClient, ids: string[]) {
 function songs(raw: unknown): FeedResult {
   if (!Array.isArray(raw)) throw Error('invalid')
   const items = decode({ result: { songs: raw } }).map((song) => ({ song }))
+  return { items, more: false, missing: raw.length - items.length }
+}
+function recommendedMvs(raw: unknown): FeedResult {
+  if (!Array.isArray(raw)) throw Error('invalid')
+  const items = rowsOf(raw).flatMap((row) => {
+    const id = row.mvId ?? row.id
+    if (!valid(id)) return []
+    const tracks = remoteTrack(
+      'NC',
+      id,
+      row.name ?? row.title,
+      row.artists ?? row.artistName,
+      'MV',
+      Number(row.duration) / 1000,
+      true
+    )
+    return metadata(tracks, row.picUrl ?? row.cover, { credits: credits(row.artists), videoType: 0 }).map(
+      (song) => ({ song })
+    )
+  })
   return { items, more: false, missing: raw.length - items.length }
 }
 function cards(
@@ -123,9 +145,21 @@ async function hasSaved(client: AccountClient, target: Subscription) {
   throw Error('limit')
 }
 const historyCursors = new WeakMap<AbortSignal, Map<number, number>>()
+const cursors = {
+  newSongs: new WeakMap<AbortSignal, Map<number, number>>(),
+  newVideos: new WeakMap<AbortSignal, Map<number, number>>(),
+  receivedComments: new WeakMap<AbortSignal, Map<number, number>>()
+}
 export const account: ProviderAccount = {
   feeds: [
     'daily',
+    'dailyHistory',
+    'newSongs',
+    'newVideos',
+    'suggestedRadios',
+    'suggestedVideos',
+    'topics',
+    'receivedComments',
     'fm',
     'likes',
     'playlists',
@@ -212,6 +246,79 @@ export const account: ProviderAccount = {
     const offset = (page - 1) * size,
       paging = { limit: size, offset }
     switch (feed) {
+      case 'dailyHistory': {
+        const history = obj((await call(client, 'discovery/recommend/songs/history/recent')).data)
+        const dates = history.dates
+        if (!Array.isArray(dates)) throw Error('unavailable')
+        if (!dates.length && page === 1) return { items: [], more: false }
+        const date = dates[page - 1]
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('changed')
+        const result = await call(client, 'discovery/recommend/songs/history/detail', { date })
+        const data = obj(result.data)
+        return { ...songs(data.songs ?? data.dailySongs), group: date, more: page < dates.length }
+      }
+      case 'suggestedRadios': {
+        const result = await call(client, 'djradio/personalize/rcmd', { limit: size })
+        return cards(result.data ?? result.djRadios, {}, 0, false, undefined, 'radioId')
+      }
+      case 'suggestedVideos':
+        return recommendedMvs((await call(client, 'personalized/mv')).result)
+      case 'topics': {
+        const result = await call(client, 'topic/sublist', { ...paging, total: true })
+        return cards(result.data ?? result.topics, result, offset)
+      }
+      case 'receivedComments':
+      case 'newSongs':
+      case 'newVideos': {
+        const state = cursors[feed]
+        const pages = page === 1 ? new Map<number, number>() : state.get(client.signal)
+        if (!pages || (page > 1 && !pages.has(page))) throw Error('changed')
+        const before = pages.get(page) ?? Date.now()
+        const comments = feed === 'receivedComments'
+        const result = comments
+          ? await call(client, `v1/user/comments/${user.id}`, {
+              beforeTime: page === 1 ? -1 : before,
+              limit: size,
+              total: true,
+              uid: user.id
+            })
+          : await call(
+              client,
+              feed === 'newSongs' ? 'sub/artist/new/works/song/list' : 'sub/artist/new/works/mv/list',
+              { limit: size, startTimestamp: before }
+            )
+        const data = obj(result.data ?? result)
+        const raw = comments ? data.comments : (data.newWorks ?? data.list)
+        if (!Array.isArray(raw)) throw Error('invalid')
+        const rows = rowsOf(raw)
+        const last = rows.at(-1)
+        const next = Number(data.lastTime ?? data.lastTimestamp ?? last?.publishTime ?? last?.time)
+        const more =
+          !!rows.length &&
+          (data.more === true || data.hasMore === true) &&
+          Number.isSafeInteger(next) &&
+          next > 0 &&
+          next < before
+        if (more) pages.set(page + 1, next)
+        state.set(client.signal, pages)
+        if (comments) {
+          const items = rows.flatMap((row) =>
+            typeof row.content === 'string' && row.content.trim()
+              ? [
+                  {
+                    title: row.content,
+                    subtitle: String(obj(row.user).nickname ?? ''),
+                    ...cardImage(obj(row.user).avatarUrl)
+                  }
+                ]
+              : []
+          )
+          return { items, missing: raw.length - items.length, more }
+        }
+        const works = rows.map((row) => row.song ?? row.mv ?? row.work ?? row)
+        const collection = feed === 'newSongs' ? songs(works) : recommendedMvs(works)
+        return { ...collection, more }
+      }
       case 'daily':
         return songs(obj((await call(client, 'v3/discovery/recommend/songs')).data).dailySongs)
       case 'fm':
@@ -268,6 +375,29 @@ export const account: ProviderAccount = {
         } as const
         const data = obj((await call(client, path[feed], { limit: 100 })).data)
         if (!Array.isArray(data.list)) throw Error('invalid')
+        if (feed === 'recentVoices') {
+          const items = rowsOf(data.list).flatMap<FeedResult['items'][number]>((row) => {
+            const detail = obj(row.data)
+            const voice = obj(detail.pubDJProgramData ?? detail.voice ?? detail.program ?? detail)
+            const program = episode(voice)[0]
+            if (program) return [{ song: program }]
+            const title = voice.name || voice.title || voice.voiceName || obj(voice.mainSong).name
+            if (typeof title !== 'string' || !title.trim()) return []
+            const radio = obj(voice.radio)
+            return cards(
+              [
+                {
+                  name: title,
+                  artistName: radio.name || obj(voice.dj).nickname,
+                  cover: voice.coverUrl || voice.picUrl || radio.picUrl
+                }
+              ],
+              {},
+              0
+            ).items
+          })
+          return { items, missing: data.list.length - items.length, more: false }
+        }
         return cards(
           rowsOf(data.list).map((row) => row.data),
           {},

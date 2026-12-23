@@ -29,7 +29,7 @@ export async function request(
 ) {
   const memberRequest = path === '/v4/get_list_all_file_v3'
   if (memberRequest && Date.now() < (memberRetry.get(client.signal) ?? 0)) throw Error('listRestricted')
-  const fans = path === '/v2/fans_list',
+  const fans = path === '/v2/fans_list' || path === '/v1/friends_list',
     vip = path === '/v1/get_union_vip'
   const web = path === '/v2/qrcode' || path === '/v2/get_userinfo_qrcode'
   const body = payload && JSON.stringify(payload)
