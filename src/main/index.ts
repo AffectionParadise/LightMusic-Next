@@ -1729,7 +1729,7 @@ let nextQuality: { id: string; key?: string; session: number; label: string; via
 let lyricRequest: AbortController | undefined
 let manualLyricSession = -1
 function select(key: string, play = true, time = 0, options: {
-  afterFailure?: boolean; prepared?: boolean; explicit?: boolean; requested?: boolean
+  afterFailure?: boolean; prepared?: boolean; explicit?: boolean; requested?: boolean; startup?: boolean
 } = {}) {
   const { afterFailure, prepared, explicit, requested } = options
   play = tools.sleep.select(key, play, !!requested)
@@ -1764,7 +1764,10 @@ function select(key: string, play = true, time = 0, options: {
   const adjusted = tools.start(t, key, time)
   time = explicit ? Math.min(time, t?.duration || time) : adjusted
   const session = ++s.session
-  s.deferred = !!t?.remote && !play
+  // Restore the paused decoder at the saved position. Reuse this session on
+  // first play, but don't open a live station or a video in the background.
+  const prebuffer = options.startup && !t?.video && !isXmLive(t)
+  s.deferred = !!t?.remote && !play && !prebuffer
   const same = key === s.current && (s.lines.length > 0 || !!s.lyricGraphic) && play
   Object.assign(s, {
     current: t ? key : '',
@@ -1787,7 +1790,6 @@ function loadSongLyrics(t?: Local) {
   lyricRequest?.abort()
   displayLyrics(s, refresh, {})
   if (!t) return
-  // Restoring a paused online recording defers only its audio connection.
   const request = (lyricRequest = new AbortController())
   s.loadingLyrics = true
   void (async () => {
@@ -4812,7 +4814,7 @@ else {
       screen.on('display-removed', rescueWindows)
       screen.on('display-added', rescueWindows)
       screen.on('display-metrics-changed', rescueWindows)
-      if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time)
+      if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time, { startup: true })
       s.dark = nativeTheme.shouldUseDarkColors
       nativeTheme.on('updated', () => {
         s.dark = nativeTheme.shouldUseDarkColors

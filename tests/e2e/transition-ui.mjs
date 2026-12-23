@@ -126,14 +126,13 @@ try {
   await w.getByRole('button', { name: '打开播放页', exact: true }).click()
   await w.locator('.lyric-scroll .line-body').filter({ hasText: startup.lines[0].text }).first().waitFor()
   if (online) {
-    assert.equal(startup.deferred, true)
+    assert.equal(startup.deferred, false)
     assert.equal(startup.lyricFormat, 'json')
-    assert.equal(
-      await w.evaluate(() =>
-        performance.getEntriesByType('resource').some((e) => e.name.startsWith('light://media/'))
-      ),
-      false
-    )
+    await wait(() => document.querySelector('#audio-system').dataset.engine === 'media')
+    const ready = await state()
+    assert.equal(ready.playing, false)
+    assert.equal(ready.session, startup.session)
+    assert.ok(Math.abs(ready.time - 0.55) < 0.05)
   } else {
     await wait(async () => (await window.light.initial()).lines.find((l) => l.text === 'ありがとう')?.roman)
     const lines = (await state()).lines

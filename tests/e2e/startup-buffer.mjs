@@ -82,6 +82,9 @@ try {
       skipFailed: false,
       autoSwitch: false,
       autoUpgrade: false,
+      // This test measures network reuse across the handoff. Replaying the
+      // completed first sample from memory would suppress the request entirely.
+      memoryReplay: false,
       diskCache: false,
       hotSearch: false,
       preload: false,

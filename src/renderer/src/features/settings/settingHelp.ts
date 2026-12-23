@@ -553,8 +553,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Buffer the next song in normal mode and play it after the current song ends. Online tracks use network data near the end. Gapless and crossfade always prepare the next song.'
   ],
   autoResume: [
-    '启动时自动播放上次的歌曲。开启「记住播放进度」可从上次停下的位置继续，否则从头播放。',
-    'Play the last track on launch. Enable Remember position to continue where you stopped, or leave it off to start from the beginning.'
+    '开启后启动时自动播放上次的歌曲。关闭时仍会预缓冲在线歌曲，可能使用网络流量，但保持暂停。开启「记住播放进度」可从上次停下的位置继续。',
+    'Play the last track on launch. When off, online tracks still buffer while paused and may use data. Enable Remember position to continue where you stopped.'
   ],
   skipFailed: [
     '加载失败后等待 2 秒再切歌，连续跳过达到上限时停止。单曲循环、播完暂停或队列只有一首歌时不会跳过。',

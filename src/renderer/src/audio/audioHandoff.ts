@@ -304,6 +304,11 @@ export function audioHandoff(
   // At natural end, reuse an in-flight request instead of starting over.
   // It is still a buffered fallback, not a successful fade.
   function finish() {
+    // A plain online request may still be reading its header at EOF. Keep
+    // that decoder alive. Local conversion and automatic source selection
+    // must finish first because they can still change the promoted resource.
+    const inFlight = prepared?.autoSwitch === false &&
+      spare.el.src.startsWith('light://media/') && spare.el.networkState === HTMLMediaElement.NETWORK_LOADING
     if (
       !prepared ||
       prepared.session !== session() ||
@@ -311,7 +316,7 @@ export function audioHandoff(
       !live.el.ended ||
       spare.el.error ||
       decoder.busy() ||
-      spare.el.readyState < 3 ||
+      (spare.el.readyState < 3 && !inFlight) ||
       isPlaybackExcerpt(prepared.duration, spare.el.duration) ||
       liveStream(live.el) ||
       liveStream(spare.el) ||

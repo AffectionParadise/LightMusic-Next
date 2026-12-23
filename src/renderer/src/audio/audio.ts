@@ -223,6 +223,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   // Live playlists slide out of the server window during an outage. Once
   // HLS tears down its MediaSource we need a new manifest at the live edge.
   let openLive: (() => void) | undefined
+  let retryManifest: (() => void) | undefined
   function resumeLive() {
     if (!live || !playing || !reconnect || !openLive) return
     clearTimeout(reconnect)
@@ -628,6 +629,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       engine.waiting = false
     }
     if (changed) {
+      retryManifest = undefined
       openLive = undefined
       engine.attempt = retry = 0
     }
@@ -675,7 +677,14 @@ export function attachAudio(notify: (c: Clock) => void) {
             id,
             () => session === token && playing && !waitingOutput,
             () => {
-              if (session === token && (!live || (playing && !retryStream()))) report('failed', 'HLS 播放失败')
+              if (session !== token) return
+              // A failed paused manifest leaves a detached MediaSource. Only
+              // reconnect on explicit play, never skip or retry while idle.
+              if (!playing) {
+                if (!live) retryManifest = attach
+                return
+              }
+              if (!live || !retryStream()) report('failed', 'HLS 播放失败')
             },
             p,
             String(token)
@@ -692,6 +701,11 @@ export function attachAudio(notify: (c: Clock) => void) {
         media.removeAttribute('src')
         media.load()
       }
+    }
+    const reopen = !changed && start && retryManifest
+    if (reopen) {
+      retryManifest = undefined
+      reopen()
     }
     if (live && !changed) {
       const loader = streamInfo(media)
@@ -741,7 +755,16 @@ export function attachAudio(notify: (c: Clock) => void) {
         pauseTimer = window.setTimeout(finishPause, p.pauseFadeMs + 10)
       } else if (!pauseTimer) media.pause()
     } else if (!next && (start || changed)) {
-      if (!changed && media.error && network && !live) media.load()
+      if (!changed && !reopen && media.error && network && !live) {
+        // Chromium can reuse a failed paused response on load(). Keep the
+        // session and playhead, but give this retry a fresh resource URL.
+        if (media.src.startsWith('light://media/')) {
+          const address = new URL(media.src)
+          address.searchParams.set('resume', String(outputEpoch))
+          media.src = address.href
+        }
+        media.load()
+      }
       monitor(true)
     }
     media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
@@ -759,7 +782,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     glide(ctx, high.frequency, fx.high <= 20 ? 0 : fx.high)
     glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
     balance(fx)
-    if (playing && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
+    if (playing && !reopen && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
     // Start the following local read without waiting for the playing event
     // or the 40 ms clock. Network and device handoffs keep their own timing.
     if (
