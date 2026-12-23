@@ -75,6 +75,7 @@ const files = [
   'docs/screenshots/folia-studio.png',
   'docs/screenshots/sleep-timer.png',
   'docs/guides/settings.md',
+  'docs/reports/folia-settings-gap.md',
   'docs/guides/donation.md',
   'docs/screenshots/settings-themes.png',
   'docs/guides/desktop.md',
