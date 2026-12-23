@@ -75,7 +75,19 @@ const themedControls = {
           if (!/\/ui\/(Inputs|ExactValue)\.tsx$/.test(file))
             reject('请复用 Spinner、SpinnerField 或 ExactValue。')
         } else if (kind === 'range') {
-          const hasRangeStyle = (el) => attr('style', el)?.value?.expression?.callee?.name === 'rangeStyle'
+          const hasRangeStyle = (el) => {
+            const style = attr('style', el)?.value?.expression
+            if (style?.type !== 'Identifier') return style?.callee?.name === 'rangeStyle'
+            // A shared range may reuse one computed fill on the field and
+            // readout. Accept only a const initialized by the same helper.
+            for (let scope = context.sourceCode.getScope(el); scope; scope = scope.upper) {
+              const binding = scope.set.get(style.name)
+              if (!binding) continue
+              const [decl] = binding.defs
+              return decl?.parent?.kind === 'const' && decl.node.init?.callee?.name === 'rangeStyle'
+            }
+            return false
+          }
           if (
             !/\/ui\/(Inputs|ColorPicker|Progress)\.tsx$/.test(file) &&
             !hasRangeStyle(node) &&

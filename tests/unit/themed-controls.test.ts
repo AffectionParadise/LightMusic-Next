@@ -33,7 +33,33 @@ it('keeps browser-only widgets out of renderer features while allowing themed co
     '<select multiple />',
     '<datalist />',
     '<video controls />',
-    '<dialog />'
+    '<dialog />',
+    '<button title="native">Help</button>',
+    '<svg><title>native</title></svg>',
+    '<button onClick={() => window.alert("native")}>Help</button>',
+    '<button ref={el => el?.setAttribute("title", "native")}>Help</button>'
   ]
   expect(await lint(unsupported.join('\n'))).toEqual(unsupported.map(() => 'lightmusic/themed-controls'))
+})
+
+it('checks the local binding of a reused slider fill in renderer and Folia controls', async () => {
+  const eslint = new ESLint()
+  for (const filePath of ['src/renderer/src/ui/Probe.tsx', 'src/folia/Probe.jsx']) {
+    const [result] = await eslint.lintText(
+      `
+      const style = rangeStyle(0.5)
+      export const slider = <input type="range" style={style} />
+      export function custom(style) { return <input type="range" style={style} /> }
+      export const wrong = <input type="range" style={other} />
+      const other = { width: 30 }
+      export const hint = <span title="native" />
+      `,
+      { filePath }
+    )
+    expect(result.messages.map(({ line, ruleId }) => [line, ruleId])).toEqual([
+      [4, 'lightmusic/themed-controls'],
+      [5, 'lightmusic/themed-controls'],
+      [7, 'lightmusic/themed-controls']
+    ])
+  }
 })
