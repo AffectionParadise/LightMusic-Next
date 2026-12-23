@@ -129,6 +129,8 @@ async function compile(work, outDir) {
                     "const Row = param.type === 'select'",
                     "const Row = param.type === 'number' || param.type === 'select'"
                   )
+                  // Row resolves to a native label or div in the community panel.
+                  .replace('title={title}', 'data-tip={title}')
                   .replace('type="range"', 'type="range" aria-label={label}')
                   .replace(
                     'style={token.rangeStyle}',
@@ -178,6 +180,7 @@ export async function buildFolia(output) {
     join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),
     join(root, 'src/renderer/src/ui/textFields.css'),
+    join(root, 'src/renderer/src/ui/focus.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),
     join(root, 'src/shared/registerFont.ts'),

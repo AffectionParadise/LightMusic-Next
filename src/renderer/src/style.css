@@ -1,3 +1,5 @@
+@import './ui/focus.css';
+
 * {
   box-sizing: border-box;
 }
@@ -70,15 +72,6 @@ button:disabled {
 /* Keep the default hover below component state and filled-button colors. */
 :where(html:not([data-list-keys])) button:enabled:where(:hover:not([aria-disabled='true'])) {
   color: var(--accent);
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-/* A focus trap or restoration target can receive focus before its controls.
-   Keep the indicator on the control reached by keyboard navigation. */
-:where(dialog, [role='dialog'], [role='alertdialog'], [role='status'], iframe, .jobs)[tabindex='-1']:focus {
-  outline: none;
 }
 button svg,
 .nav svg,

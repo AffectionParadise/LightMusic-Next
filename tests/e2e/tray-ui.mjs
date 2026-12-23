@@ -1,6 +1,7 @@
 import { checkSurface } from './dialog-surfaces.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 
 // Compare the actual windows with the same theme, device scale and playback session.
 function toolStyle(panel) {
@@ -43,6 +44,7 @@ export async function testTray({ app, w, send, read, snap }) {
   const button = (name) => menu.getByRole('button', { name, exact: true })
   await button('暂停').waitFor()
   await button('暂停').locator('[data-icon="pauseSolid"]').waitFor()
+  await checkControls(menu, 'tray menu')
   await button('上一首').locator('[data-icon="previousSolid"]').waitFor()
   await button('下一首').locator('[data-icon="nextSolid"]').waitFor()
   await menu.waitForTimeout(320)

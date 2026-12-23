@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { mkdtempDisposableSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
@@ -41,6 +42,7 @@ async function open() {
   pip.setDefaultTimeout(6000)
   pip.on('pageerror', e => errors.push(e.message))
   await pip.locator('.pip-player').waitFor()
+  await checkControls(pip, 'picture in picture')
   await pip.waitForFunction(() => document.querySelector('.pip-player > canvas')?.width > 300)
   assert.equal(await pip.evaluate(() => !!window.light || !!window.require), false)
   assert.equal(await pip.locator('audio,video').count(), 0)

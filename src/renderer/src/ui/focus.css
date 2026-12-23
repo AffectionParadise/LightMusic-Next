@@ -1,0 +1,29 @@
+/* Every document, including the sandboxed lyric stage, has its own focus
+   context. Use an inset ring so clipped list rows and edge controls keep it.
+   Fields, slider thumbs and roving lists can provide a more specific cue. */
+:focus:where(:not(:focus-visible)) {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent, var(--st-accent, var(--text-accent, currentColor)));
+  outline-offset: -2px;
+}
+/* The accent itself is the fill on primary and selected actions. */
+:where(button.primary, button[aria-pressed='true'], button[aria-selected='true']):focus-visible {
+  outline-color: currentColor;
+}
+/* Programmatic focus lands here before moving to the first control. */
+:where(dialog, [role='dialog'], [role='alertdialog'], [role='status'], iframe, .jobs)[tabindex='-1']:focus {
+  outline: none;
+}
+/* A click on the current keyboard target does not fire a new focus event. */
+@media (forced-colors: none) {
+  [data-pointer-focus]:focus-visible {
+    outline: none;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -11,6 +11,14 @@ const themedControls = {
       'CallExpression[callee.property.name="reportValidity"]'(node) {
         context.report({ node, message: '请使用 ValidatedForm 或行内校验，避免浏览器原生校验气泡。' })
       },
+      'CallExpression[callee.property.name="setAttribute"]'(node) {
+        if (node.arguments[0]?.value?.toLowerCase?.() === 'title')
+          context.report({ node, message: '动态提示使用 data-tip 并提供可访问名称。' })
+      },
+      'CallExpression[callee.object.name="window"]'(node) {
+        if (['alert', 'confirm', 'prompt'].includes(node.callee.property.name))
+          context.report({ node, message: '请使用应用内提示、确认框或输入弹层。' })
+      },
       JSXOpeningElement(node) {
         const tag = node.name.name
         const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name)
@@ -87,7 +95,8 @@ const themedControls = {
 export default [
   ...ts.configs.recommended,
   {
-    files: ['src/renderer/**/*.{jsx,tsx}'],
+    files: ['src/renderer/**/*.{ts,jsx,tsx}', 'src/folia/**/*.jsx'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { lightmusic: { rules: { 'themed-controls': themedControls } } },
     rules: { 'lightmusic/themed-controls': 'error' }
   },

@@ -197,7 +197,15 @@ function connect(tip: HTMLDivElement) {
   // A portal in a video window has its own viewport, focus and DOM constructors.
   const document = tip.ownerDocument
   const window = document.defaultView!
-  const { Element, HTMLElement, HTMLInputElement, HTMLTextAreaElement, PointerEvent, InputEvent, EventTarget } = window
+  const {
+    Element,
+    HTMLElement,
+    HTMLInputElement,
+    HTMLTextAreaElement,
+    PointerEvent,
+    InputEvent,
+    EventTarget
+  } = window
   let owner: Trigger | null = null
   let timer = 0,
     warmUntil = 0
@@ -300,7 +308,31 @@ function connect(tip: HTMLDivElement) {
     tip.hidePopover()
     tip.hidden = true
   }
+  const importedLabels = new WeakMap<Trigger, string>()
+  function migrateTitle(node: Trigger) {
+    const text = node.getAttribute('title')?.trim()
+    if (text == null) return
+    const previous = importedLabels.get(node)
+    node.removeAttribute('title')
+    // Never overwrite an explicit label or hint provided by the application.
+    if (node.dataset.tip === previous) {
+      if (text) node.dataset.tip = text
+      else delete node.dataset.tip
+    }
+    if (
+      node.matches(actions) &&
+      !node.textContent?.trim() &&
+      !node.hasAttribute('aria-labelledby') &&
+      (node.getAttribute('aria-label') ?? undefined) === previous
+    ) {
+      if (text) node.setAttribute('aria-label', text)
+      else node.removeAttribute('aria-label')
+    }
+    if (text) importedLabels.set(node, text)
+    else importedLabels.delete(node)
+  }
   function update() {
+    if (owner) migrateTitle(owner)
     // A small entry animation (notably mini mode) can finish during the
     // first dwell. Require fresh hover and hit tests after movement settles.
     if (owner && tip.hidden && stalePoint()) {
@@ -347,6 +379,7 @@ function connect(tip: HTMLDivElement) {
     changes.observe(owner, {
       attributes: true,
       attributeFilter: [
+        'title',
         'data-tip',
         'data-tip-key',
         'min',
@@ -404,6 +437,17 @@ function connect(tip: HTMLDivElement) {
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
     if (!(source instanceof Element)) return hide()
+    // Some embedded renderers create accessible buttons dynamically. Migrate
+    // only the event path, before Chromium starts its own tooltip timer.
+    if (event.type !== 'pointermove') {
+      for (
+        let node = source.closest<Trigger>('[title]');
+        node;
+        node = node.parentElement?.closest<Trigger>('[title]') ?? null
+      ) {
+        migrateTitle(node)
+      }
+    }
     if (event instanceof PointerEvent) {
       if (event.pointerType === 'touch' || event.buttons) return hide('now')
       if (owner && !pointer && !tip.hidden && tip.dataset.kind === 'validation' && valid(owner)) return
@@ -437,7 +481,23 @@ function connect(tip: HTMLDivElement) {
     hide('now')
     warmUntil = 0
   }
+  // Chromium retains :focus-visible if a pointer clicks the very button
+  // reached by Tab. Do not blur it or suppress keyboard focus on mouse move.
+  let pressedByPointer: Element | undefined
+  function clearPress() {
+    pressedByPointer?.removeAttribute('data-pointer-focus')
+    pressedByPointer = undefined
+  }
   function dismiss(event: Event) {
+    if (event.type === 'pointerdown') {
+      clearPress()
+      const active = document.activeElement
+      if (active?.matches(actions) && event.target instanceof Element && active.contains(event.target)) {
+        pressedByPointer = active
+        active.setAttribute('data-pointer-focus', '')
+      }
+    } else if (event.type === 'keydown' || event.type === 'focusout' || event.type === 'pointercancel' || event.type === 'blur')
+      clearPress()
     // Chromium can dispatch pointerover on the newly exposed row before
     // scroll. Also cancel the previous row's exit when owner is already null.
     if (
@@ -514,6 +574,7 @@ function connect(tip: HTMLDivElement) {
   return () => {
     unsubscribe?.()
     layout.disconnect()
+    clearPress()
     controller.abort()
     reset()
   }

@@ -1,5 +1,6 @@
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -35,6 +36,7 @@ try {
     page.setDefaultTimeout(5000)
     page.on('pageerror', (err) => errors.push(err.message))
     await page.locator(selector).waitFor()
+    await checkControls(page, selector)
     return page
   }
   const send = (c) => w.evaluate((c) => window.light.send(c), c)

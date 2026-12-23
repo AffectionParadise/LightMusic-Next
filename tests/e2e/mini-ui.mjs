@@ -1,5 +1,6 @@
 import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 
 async function checkPlayerSwitch(app, w, player, send, read, transparent) {
@@ -95,6 +96,7 @@ async function checkMiniPlayback(w, mini, send, read) {
   await send({ type: 'seek', session, time: 4.1 })
   await send({ type: 'toggle' })
   await mini.locator('.mini-transport .play [data-icon="pauseSolid"]').waitFor()
+  await checkControls(mini, 'mini player')
   await mini.waitForFunction(
     () => Number(document.querySelector('.mini-strip .seek-rail input')?.value) > 4.3
   )

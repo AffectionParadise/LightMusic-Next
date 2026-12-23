@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { testTooltipMotion } from './tooltip-motion.mjs'
 import { testDisplays } from './tooltip-displays.mjs'
 
@@ -103,6 +104,24 @@ try {
   await first.evaluate((el) => el.remove())
   await w.waitForTimeout(480)
   await closed()
+  const imported = await w.evaluateHandle(() => {
+    const button = document.createElement('button')
+    button.title = 'Imported control'
+    button.style.cssText = 'position:fixed;inset:30% auto auto 30%;width:55px;height:38px'
+    document.querySelector('#tip-test').append(button)
+    return button
+  })
+  await imported.hover()
+  await visible('Imported control')
+  assert.equal(await imported.getAttribute('title'), null)
+  assert.equal(await imported.getAttribute('aria-label'), 'Imported control')
+  await imported.evaluate(el=>{el.title='Reused control'})
+  await visible('Reused control')
+  assert.equal(await imported.getAttribute('aria-label'), 'Reused control')
+  await second.focus()
+  await w.keyboard.press('Tab')
+  assert.equal(await imported.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle), 'solid')
+  await checkControls(w, 'toolbar and keyboard focus')
   await w.locator('#tip-test').evaluate((el) => el.remove())
   console.log('PASS keyboard, existing ARIA descriptions, SVG, long text, recycling and Escape')
 
@@ -131,7 +150,7 @@ try {
   assert.equal(await localHint.textContent(), await parameter.getAttribute('data-tip'))
   await closed()
   assert.equal(await inspector.locator('[title],svg title').count(), 0)
-  const switchButton = inspector.locator('button[role="switch"][aria-labelledby]').first()
+  const switchButton = inspector.locator('[role="switch"][aria-labelledby]').first()
   await switchButton.hover()
   const name = await switchButton.evaluate(
     (el) => document.getElementById(el.getAttribute('aria-labelledby')).textContent

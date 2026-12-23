@@ -101,3 +101,25 @@ textarea {
   line-height: 1.5;
   resize: vertical;
 }
+/* Keep the drag target of resizable editors, including tag and lyric fields. */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+textarea::-webkit-resizer {
+  background:
+    linear-gradient(135deg, transparent 38%, currentColor 38% 48%, transparent 48% 65%, currentColor 65% 75%, transparent 75%)
+    center / 9px 9px no-repeat;
+  color: var(--muted, currentColor);
+}
+textarea:where(:enabled:hover, :focus)::-webkit-resizer {
+  color: var(--accent, currentColor);
+}
+@media (forced-colors: none) {
+  :is(input, textarea):autofill {
+    -webkit-text-fill-color: var(--fg, currentColor);
+    box-shadow: var(--field-stroke), inset 0 0 0 100vmax var(--base);
+  }
+  :is(input, textarea):autofill:focus {
+    box-shadow: var(--field-ring), inset 0 0 0 100vmax var(--base);
+  }
+}

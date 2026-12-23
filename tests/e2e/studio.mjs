@@ -4,6 +4,7 @@ import { resolve, join } from 'node:path'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { scenePicture } from '../../src/shared/appearance.ts'
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-'))
@@ -110,6 +111,8 @@ try {
     } else await w.waitForTimeout(430)
     const readouts = frame.locator('.exact-readout')
     await checkLayout(id, frame)
+    await checkControls(frame, id + ' inspector')
+    await checkControls(w.frameLocator('.fx-screen iframe'), id + ' preview')
     const value = frame.locator('.exact-editor input')
     assert.equal(await value.count(), 0)
     const sliders = frame.locator('input[type=range]')

@@ -87,6 +87,18 @@
 .lm-inspector .st-slider-stacked > span {
   margin-block: 4px 0;
 }
+.lm-inspector button {
+  appearance: none;
+}
+.lm-inspector.st-window :focus-visible:not(input, textarea, select) {
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .lm-inspector.st-window :focus-visible:not(input, textarea, select),
+  .lm-inspector :is(.st-slider, .lm-param-track):focus-visible::-webkit-slider-thumb {
+    outline: 2px solid Highlight;
+  }
+}
 .lm-inspector :is(input, button, select) {
   -webkit-app-region: no-drag;
 }

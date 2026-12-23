@@ -1,5 +1,6 @@
 import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 import { testDesktopLyrics } from './desktop-lyrics.mjs'
 
 export async function testDesktop({ app, w, send, read, snap, click }) {
@@ -47,6 +48,7 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await $('.desk-reading').hover()
   await $('.desktop.editing').waitFor()
   await $('.desk-playback .play [data-icon="playSolid"]').waitFor()
+  await checkControls(desk, 'desktop lyrics')
   await $('.desk-playback [data-icon="previousSolid"]').waitFor()
   await $('.desk-playback [data-icon="nextSolid"]').waitFor()
   await $('.desk-reset-size').hover()

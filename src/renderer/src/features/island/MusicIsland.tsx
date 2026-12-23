@@ -311,6 +311,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
         }
       }}
       aria-label={cn('音乐岛', 'Music Island')}
+      aria-keyshortcuts="Shift+F10"
       style={
         {
           ...tint,
@@ -345,7 +346,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
             data-action="expand"
             aria-expanded={expanded}
             aria-label={expandLabel}
-            aria-keyshortcuts="Shift+F10"
+            data-tip={expandLabel}
             aria-description={[title, track?.artist].filter(Boolean).join(' · ')}
             onClick={(e) => {
               if (!e.detail || !move.suppress.current) act('expand')

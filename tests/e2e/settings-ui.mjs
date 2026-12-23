@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkControls } from '../helpers/browser-ui.mjs'
 
 // Measure hit targets, including wrapped rows, at the player's minimum supported size.
 function spacing(root, settings) {
@@ -187,7 +188,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   assert.equal(await page.locator('.lx-panel,[data-pref="autoSwitch"],[data-pref="autoUpgrade"]').count(), 0)
   await w.locator('.pref-grid nav [data-page="sources"]').click()
   await page.locator('.lx-current').getByText('内置解析', { exact: true }).waitFor()
-  assert.deepEqual(await w.locator('.pref-anchors button').allTextContents(), ['LX 音源', '搜索来源', '换源与重试'])
+  assert.deepEqual(await w.locator('.pref-anchors button').allTextContents(), ['音源账号', 'LX 音源', '搜索来源', '换源与重试'])
   await page.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   await snap('sources')
   const source = page.locator('[data-pref="defaultSource"] select')
@@ -235,6 +236,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     await send({ type: 'settings', patch: { language, reduce: true } })
     for (let index = 0; index < (await tabs.count()); index++) {
       await tabs.nth(index).click()
+      await checkControls(w, 'settings ' + language + ' ' + index)
       const problems = await page.evaluate(spacing, true)
       if (['sources', 'downloads', 'general', 'network'].includes(await page.getAttribute('data-page')) || problems.length) await snap('prefs-' + language + '-' + index)
       if (problems.length) issues.push({ language, index, problems })
