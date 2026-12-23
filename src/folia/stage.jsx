@@ -87,10 +87,28 @@ const audioBands = {
   spectrum: motionValue(new Uint8Array(0))
 }
 
+// Expose the committed renderer, not a requested mode still loading in Suspense.
+function ActiveMode({ mode }) {
+  React.useLayoutEffect(() => {
+    const root = document.getElementById('stage')
+    root.dataset.mode = mode
+    return () => { delete root.dataset.mode }
+  }, [mode])
+  return null
+}
+
 function Stage({ port }) {
   const [settings, configure] = useState(null)
   const [index, setIndex] = useState(-1)
   useEffect(() => {
+    let relay = false, lastActivity = -Infinity
+    const wake = () => {
+      if (!relay || performance.now() - lastActivity < 120) return
+      lastActivity = performance.now()
+      port.postMessage({ activity: true })
+    }
+    const events = ['pointermove', 'pointerdown', 'keydown']
+    for (const event of events) window.addEventListener(event, wake, true)
     let clock,
       frame,
       staticTimer,
@@ -126,6 +144,7 @@ function Stage({ port }) {
           language,
           fontKey,
           wallpaper,
+          relayActivity,
           profile = {},
           frameLimit,
           quantize,
@@ -133,6 +152,7 @@ function Stage({ port }) {
           antialias,
           ...props
         } = data.config
+        relay = !!relayActivity
         // The limiter is scoped to this sandbox, never the host UI or the audio clock.
         still = !!props.staticMode
         setGlobalVisualizerFrameRate(frameLimit || 'off')
@@ -178,6 +198,7 @@ function Stage({ port }) {
       tick()
     }
     return () => {
+      for (const event of events) window.removeEventListener(event, wake, true)
       cancelAnimationFrame(frame)
       clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
@@ -191,6 +212,7 @@ function Stage({ port }) {
   return (
     <LyricRenderQualityGlobalContext.Provider value={quality}>
       <Suspense fallback={null}>
+        <ActiveMode mode={settings.mode} />
         <Visualizer
           {...visualProps}
           {...assets}

@@ -1437,6 +1437,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Separate words with commas. The first 16 distinct words of up to 24 characters use five colours in order.'
   ],
   foliaProfiles: ['分别预览和调整每种歌词效果。恢复默认只影响选中的效果。','Preview and tune each lyric effect independently. Reset only affects this effect.'],
+  foliaRandom: [
+    '使用 Folia 时，每次切歌会换一种效果。选择普通歌词可暂停随机切换，保留各效果的参数。',
+    'Pick a different Folia effect on each track change. Standard lyrics suspend shuffle. Each effect keeps its own settings.'
+  ],
+  foliaAutoHide: [
+    '播放时停止操作片刻，底栏会自动收起。移动指针、按键或暂停即可显示，右下角的播放选项始终可用。',
+    'Hide the bar after a short period of inactivity during playback. Move the pointer, press a key or pause to reveal it. Playback options remain available in the lower right.'
+  ],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',
     'Choose the Folia lyric palette. Original uses the style defaults. Cover follows each track.'

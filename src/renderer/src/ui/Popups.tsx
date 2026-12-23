@@ -231,7 +231,7 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     if (!el.contains(last)) el.focus({ preventScroll: true })
     const behind = [
       ...document.querySelectorAll<HTMLElement>(
-        'main > :is(header,footer,.library-wrap,.playpage,.folia):not([inert]), main > .popup-layer:not([inert]) > .backdrop:not([inert])'
+        'main > :is(header,footer,.library-wrap,.playpage,.folia,.folia-launch):not([inert]), main > .popup-layer:not([inert]) > .backdrop:not([inert])'
       )
     ].filter((node) => !node.contains(el))
     for (const item of behind) item.inert = true

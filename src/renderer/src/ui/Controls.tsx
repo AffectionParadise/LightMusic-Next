@@ -374,6 +374,7 @@ import tagCheck from '../../../../resources/icon/action/tagCheck.svg?inline'
 import tagSave from '../../../../resources/icon/action/tagSave.svg?inline'
 import unbindKey from '../../../../resources/icon/action/unbindKey.svg?inline'
 import wallpaperAdd from '../../../../resources/icon/action/wallpaperAdd.svg?inline'
+import background from '../../../../resources/icon/action/background.svg?inline'
 import wallpaperDelete from '../../../../resources/icon/action/wallpaperDelete.svg?inline'
 import wallpaperReset from '../../../../resources/icon/action/wallpaperReset.svg?inline'
 import wallpaperSave from '../../../../resources/icon/action/wallpaperSave.svg?inline'
@@ -1234,6 +1235,7 @@ const art = {
   tagSave,
   unbindKey,
   wallpaperAdd,
+  background,
   wallpaperDelete,
   wallpaperReset,
   wallpaperSave,

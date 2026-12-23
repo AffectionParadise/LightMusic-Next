@@ -31,6 +31,7 @@ export const pageGroups = {
       'radioTabEnabled', 'mvTabEnabled', 'userTabEnabled')
   ],
   lyrics: [
+    group('Folia 动效', 'Folia effects', 'foliaRandom', 'foliaAutoHide'),
     group('翻译与文字转换', 'Translation and script', 'translation', 'furigana', 'romaji', 'traditionalLyric', 'script'),
     group('排版与同步', 'Layout and timing', 'lyricAlign', 'wordByWord', 'simulateLyrics', 'fontSize', 'offset', 'follow'),
     group('桌面歌词样式', 'Desktop lyric style', 'deskMode', 'deskAlign', 'deskBackground', 'deskSize', 'opacity',

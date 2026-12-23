@@ -176,7 +176,8 @@ try {
     )
     // Local silence and synchronized lyrics exercise the real clock and Folia iframe offline.
     const file = join(profile, '晚风.wav')
-    const wav = Buffer.alloc(44 + 16000 * 30)
+    const allStyles = process.argv.includes('--styles')
+    const wav = Buffer.alloc(44 + 16000 * (allStyles ? 300 : 30))
     wav.write('RIFF')
     wav.writeUInt32LE(wav.length - 8, 4)
     wav.write('WAVEfmt ', 8)
@@ -235,6 +236,42 @@ try {
     assert.equal((await read()).windowing.wallpaper, 'active')
     await switchStyle('sonnet', 0.73)
     await switchStyle('mod:visualizer52hz:rings', 1)
+    if (allStyles) {
+      const { styles } = (await import('../../src/shared/catalog.json', { with: { type: 'json' } })).default
+      const scene = await sandbox.contentFrame()
+      const failures = []
+      stage.on('console', (msg) => {
+        if (msg.type() === 'error') failures.push(msg.text().split('\n')[0].slice(0, 120))
+      })
+      await send({ type: 'toggle' })
+      for (const { id } of styles.filter(({ id }) => id !== 'normal')) {
+        await patch({ style: id })
+        await scene.waitForFunction((mode) => document.querySelector('#stage')?.dataset.mode === mode, id, { timeout: 7000 })
+        await delay(id.includes('go-code') ? 2800 : 850)
+        const painted = async () => {
+          for (const surface of [scene, ...scene.childFrames()]) {
+            if (await surface.evaluate(() => {
+              const visible = (el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0
+              const nodes = [...document.querySelectorAll('*')]
+              return !!document.body?.innerText.trim() ||
+                nodes.some((el) => (el.matches('canvas,svg,img') || el.shadowRoot?.childElementCount) && visible(el))
+            }).catch(() => false)) return true
+          }
+          return false
+        }
+        try {
+          await until(painted)
+        } catch {
+          failures.push(id + ' did not render')
+        }
+        assert.ok(await sandbox.evaluate((el) => el.isConnected && el.clientWidth === innerWidth && el.clientHeight === innerHeight), id)
+        assert.equal((await read()).windowing.wallpaper, 'active', id)
+        console.log('Wallpaper', id, failures.length, 'failures')
+      }
+      assert.deepEqual(failures, [])
+      await send({ type: 'toggle' })
+      await send({ type: 'seek', session: (await read()).session, time: 16 })
+    }
     await patch({ style: 'tempera' })
     await patch({ style: 'tune' })
     await patch({ style: 'sonnet' })

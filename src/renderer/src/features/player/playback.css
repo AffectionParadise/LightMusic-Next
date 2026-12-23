@@ -166,9 +166,6 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 .playback-bar:has(> [data-finish='liquid']) .open-cover .cover {
   border-radius: 15px;
 }
-.playback-bar[data-mode='compact']:has(> [data-finish='liquid']) .open-cover .cover {
-  border-radius: 14px;
-}
 .bar-surface[data-finish='liquid'] {
   --bar-tint: calc(31% + var(--bar-strength, 0%));
   --glass-range: saturate(148%) contrast(80%) brightness(82%);
@@ -554,10 +551,6 @@ main:not(.still-feedback) .bar-surface {
   margin: auto;
   width: 32vmin;
   height: 32vmin;
-}
-.playback-bar[data-mode='compact'] .playback-mix-card {
-  inset: -4px -3px -4px -6px;
-  --beam-radius: 13px;
 }
 @media (max-width: 980px) {
   .playback-mix-card {
@@ -1085,70 +1078,206 @@ main[data-immersive] .art-switch:hover {
     -webkit-line-clamp: 1;
   }
 }
-/* Keep the animated lyric canvas clear, even with extra seek controls enabled. */
+/* The stage owns the full canvas. Keep the transport centered independently
+   of the options button and reserve room on both sides at narrow widths. */
 .playback-bar[data-mode='compact'] {
-  max-width: 812px;
+  inset: auto 72px 16px;
   margin-inline: auto;
-  bottom: 14px;
-  border-radius: 17px;
-  grid-template-columns: minmax(136px, 1fr) auto minmax(142px, 1.35fr) auto;
+  max-width: 536px;
+  border-radius: 20px;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 40px;
-  gap: clamp(8px, 1.45vw, 16px);
-  padding: 8px 12px;
+  gap: 14px;
+  padding: 7px 16px 7px 10px;
 }
-.playback-bar[data-mode='compact'] .dock-card {
+main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
+  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2,.7,.2,1);
+}
+.playback-bar[data-mode='compact'][data-idle] {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 12px;
+}
+.playback-bar[data-mode='compact'] .center {
   grid-area: 1/1;
   gap: 4px;
 }
-.playback-bar[data-mode='compact'] .openSong {
-  gap: 9px;
-}
-.playback-bar[data-mode='compact'] .cover {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-}
-.playback-bar[data-mode='compact'] .song {
-  line-height: 1.35;
-}
-.playback-bar[data-mode='compact'] .song strong {
-  font-size: 13px;
-}
-.playback-bar[data-mode='compact'] .song span {
-  margin-top: 1px;
-}
-.playback-bar[data-mode='compact'] .center {
-  grid-area: 1/2;
-  gap: 3px;
-}
-.playback-bar[data-mode='compact'] .btn:not(.play) {
-  width: 30px;
-  height: 30px;
+.playback-bar[data-mode='compact'] .center .btn:not(.play) {
+  width: 32px;
+  height: 32px;
 }
 .playback-bar[data-mode='compact'] .center .play {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
 }
 .playback-bar[data-mode='compact'] .center .control-icon {
   width: 18px;
   height: 18px;
 }
 .playback-bar[data-mode='compact'] .progress {
-  grid-area: 1/3;
+  grid-area: 1/2;
   min-width: 0;
-  gap: 4px;
+  gap: 6px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .playback-bar[data-mode='compact'] .progress .tip {
   bottom: calc(100% + 16px);
 }
-.playback-bar[data-mode='compact'] .right {
-  grid-area: 1/4;
-  gap: 2px;
+@media (max-width: 540px) {
+  .playback-bar[data-mode='compact'] {
+    inset-inline: 12px 68px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 38px 23px;
+    gap: 2px;
+    padding: 7px 12px;
+  }
+  .playback-bar[data-mode='compact'] .progress {
+    grid-area: 2/1;
+  }
+  .playback-bar[data-mode='compact'] .progress .tip {
+    bottom: calc(100% + 52px);
+  }
 }
-.playback-bar[data-mode='compact'] .bar-tools::before {
-  display: none;
+.btn.folia-launch {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  bottom: 22px;
+  width: 42px;
+  height: 42px;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--base) 76%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px #05091024;
+  -webkit-app-region: no-drag;
+}
+.btn.folia-launch:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--action-ink);
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+.backdrop.folia-tools {
+  place-items: end;
+  padding: 12px 16px 74px;
+  background: transparent;
+}
+.folia-tools > .dialog {
+  width: min(350px, 100%);
+  max-height: calc(100vh - 86px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 15px;
+  background: var(--flyout-background);
+  border-radius: var(--card-radius);
+  transform-origin: bottom right;
+  font-size: 14px;
+}
+.folia-tools .dialog > * {
+  flex: none;
+}
+.folia-tools :is(.dock-card, .openSong, .folia-audio) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.folia-tools .openSong {
+  position: relative;
+  width: auto;
+  flex: 1;
+}
+.folia-tools .song {
+  flex: 1;
+}
+.folia-tools .song > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.folia-tools .open-cover .cover {
+  width: 44px;
+  height: 44px;
+}
+.folia-tools .dock-card .now-actions {
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.folia-tools .btn {
+  width: 32px;
+  height: 32px;
+}
+.folia-tools .folia-audio {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.folia-audio .volume {
+  flex: 1;
+  min-width: 0;
+  gap: 9px;
+}
+.folia-audio .volume input {
+  flex: 1;
+  min-width: 0;
+}
+.folia-audio .volume > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.folia-tools h4 {
+  margin: 12px 4px 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.folia-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.folia-actions .btn {
+  width: 100%;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 10px;
+  justify-content: flex-start;
+  gap: 9px;
+  border-radius: 10px;
+  background: var(--card-fill);
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.folia-actions .btn .control-icon {
+  color: var(--action-ink);
+}
+.folia-actions .btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 17%, var(--hover));
+}
+.folia-tools .dialog > label {
+  margin-top: 12px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  font-size: 13px;
+}
+@media (max-height: 525px) {
+  .folia-tools > .dialog {
+    padding: 12px;
+  }
+  .folia-tools .folia-audio {
+    padding-block: 6px;
+  }
+  .folia-tools h4 {
+    margin-block: 8px 5px;
+  }
+  .folia-tools .dialog > label {
+    margin-top: 8px;
+    min-height: 36px;
+    padding-top: 7px;
+  }
 }
 @media (forced-colors: active) {
   main .bar-glass.bar-surface[data-finish],

@@ -137,7 +137,7 @@ Choose **More actions → Immersive cover** in the standard player to place trac
 
 **Set a sleep timer.** In the current track’s More menu, choose Sleep timer. Set a duration, a local time or a count of completed tracks. You can let the current track finish when time runs out. Click the elapsed time to enter a position in seconds, or click the large artwork to zoom, rotate or save the image.
 
-**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Use the sliders icon next to a style to preview its controls, then save the settings or apply the style. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
+**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Turn on **Shuffle Folia styles on track change** for a different scene with each song. Open **Playback options** in the lower right to choose a style, change the background or auto-hide the player bar. Use the sliders icon next to a style to preview its controls, then save the settings or apply the style. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
 
 Open **Main menu → Music Island** for floating lyrics and transport controls. Click the lyrics to open a [landscape card](docs/screenshots/island-card.png), switch to portrait, or enter full-screen focus mode. Press `Esc` to return one step at a time. Drag the cover or lyrics to move the strip. Drag the card header for independent placement. Reopening restores the layout. Choose **Move Music Island to this display** in the main menu to bring it back. [Window tests](docs/reports/music-island.md)
 
@@ -155,7 +155,7 @@ Open the palette and click a theme to apply and save it. Double-click to also cl
 
 ### Background effects
 
-In **Settings → Themes**, open the background editor. Pick the target scene before choosing an image, cover or color. For smooth color motion, select the fluid style and flowing motion, then set grain to zero. The main window, regular player and Folia can have separate scenes. Dialogs and the mini player use static backgrounds. An active system material hides the application background until you turn it off. Click the spectrum to compare styles and adjust response, colors and frame rate.
+Open **Settings → Themes → Background** or **Lyric options → Background**. Pick the target scene before choosing an image, cover or color. For smooth color motion, select the fluid style and flowing motion, then set grain to zero. The main window, regular player and Folia can have separate scenes. Dialogs and the mini player use static backgrounds. An active system material hides the application background until you turn it off. Click the spectrum to compare styles and adjust response, colors and frame rate.
 
 ### Settings reference
 

@@ -177,6 +177,8 @@ export const defaults = {
   speed: 1,
   theme: 'default',
   style: 'normal',
+  foliaRandom: false,
+  foliaAutoHide: false,
   offset: 0,
   ...spectrumDefaults,
   powerSave: false,

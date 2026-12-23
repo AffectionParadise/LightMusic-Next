@@ -133,6 +133,7 @@ export function Options({
     guide: cn('首次使用指南', 'Quick start'),
     theme: draft ? cn('编辑主题副本', 'Edit theme copy') : cn('主题与配色', 'Themes'),
     style: cn('歌词样式', 'Lyric style'),
+    background: cn('背景', 'Background'),
     lyricFile:
       cn('查看歌词文件', 'View lyrics file') + (s.lyricFormat ? ' · ' + s.lyricFormat.toUpperCase() : ''),
     spectrum: cn('频谱设置', 'Spectrum settings'),
@@ -252,6 +253,7 @@ export function Options({
         <input type="checkbox" disabled={disabled} checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
       </label>
     )
+  const shuffleStyles = check('foliaRandom', cn('切歌时随机切换 Folia 样式', 'Shuffle Folia styles on track change'))
   const quality = (
     k: 'playQuality' | 'downloadQuality' | 'mvQuality' | 'mvDownloadQuality',
     label: string
@@ -551,9 +553,16 @@ export function Options({
               back={backToStyles}
             />
           )}
+          {kind === 'background' && (
+            <div className="pref-card">
+              <Background {...sharedParts} theme={theme} bins={bins}
+                initialScene={id === 'visual' || id === 'player' ? id : 'home'} />
+            </div>
+          )}
           {kind === 'style' && !editing && (
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
+              {shuffleStyles}
               <div className="row style-tools">
                 {p.style !== 'normal' && (
                   <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
@@ -795,7 +804,7 @@ export function Options({
                   {
                     title: cn('Folia 动效', 'Folia effects'),
                     keywords:
-                      '歌词样式 lyric style Folia 动效 参数 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
+                      '歌词样式 lyric style Folia 动效 参数 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
                       catalog.styles.map((l) => l.zh + ' ' + l.en).join(' '),
                     body: (
                       <>
@@ -810,6 +819,8 @@ export function Options({
                             </button>
                           }
                         />
+                        {shuffleStyles}
+                        {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         <p className="folia-panel-guide">
                           {cn(
                             '每种效果都需要在自己的参数面板中单独设置。打开「样式与参数」，点击效果名称旁的调节图标，即可预览并保存。修改只对该效果生效。',
@@ -961,7 +972,7 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('背景编辑器', 'Background editor'),
+                    title: cn('背景', 'Background'),
                     entries: Object.values(backgroundFields(en)),
                     keywords:
                       '背景与配色 模糊 遮罩 图片 壁纸 渐变 场景 透明度 blur shade opacity wallpaper scene backdrop',

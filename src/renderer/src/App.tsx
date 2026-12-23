@@ -33,10 +33,11 @@ import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
-import { Choice, MenuButton, Hints, Layer, Submenu, useToastAnchor } from './ui/Popups'
+import { Choice, MenuButton, Hints, Layer, useToastAnchor } from './ui/Popups'
 import { UpdateAction, UpdateMeter } from './ui/UpdateStatus'
 import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
+import { FoliaTools } from './features/player/FoliaTools'
 import { PlaybackBar } from './features/player/PlaybackBar'
 import { Folia } from './features/lyrics/Folia'
 import { rangeStyle } from './ui/Inputs'
@@ -57,6 +58,7 @@ import {
 import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen } from '../../shared/keys'
 import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteKey } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
+import { supportsFolia } from '../../shared/folia'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
@@ -250,17 +252,11 @@ export function App() {
     <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
   )
   const picking = full && browse && !t?.video
-  const needsReadingView = useMemo(
-    () => s.lines[0]?.time < 0 || s.lines.some((line) => line.before?.length || line.after?.length),
-    [s.lines]
-  )
-  const animated =
-    !s.lyricGraphic &&
-    full &&
-    !picking &&
-    p.style !== 'normal' &&
-    (s.lines.length ? !needsReadingView : p.style.includes('52hz')) &&
-    !t?.video
+  const canAnimate = useMemo(() => supportsFolia(p.style, s.lines), [p.style, s.lines])
+  const animated = full && !picking && !s.lyricGraphic && !t?.video && canAnimate
+  useEffect(() => {
+    if (panel === 'foliaTools' && !animated) open('')
+  }, [panel, animated])
   const musicPage = full && !animated && !t?.video && !picking
   const immersiveLayout = musicPage && p.immersiveCover
   const switchable = immersiveLayout && narrow
@@ -463,7 +459,10 @@ export function App() {
   const commandContext: PaletteContext = {
     position: () => position.current,
     s, en, send, set, open, time, total, liked: guide.liked,
-    openQuality: () => requestAnimationFrame(() => qualityTrigger.current?.click()),
+    openQuality: () => {
+      if (animated) open('foliaTools')
+      requestAnimationFrame(() => qualityTrigger.current?.click())
+    },
     videoControls: () => full ? videoControls.current : null,
     restorePip: videoPip.host ? videoPip.restore : undefined,
     selection: () => full ? undefined : listControls.current,
@@ -675,6 +674,7 @@ export function App() {
       <Icon name={liked ? 'favorited' : 'favorite'} />
     </Btn>
   )
+  const VolumeReadout = animated ? 'span' : 'output'
   const volume = (
     <div
       className="volume"
@@ -702,7 +702,7 @@ export function App() {
         aria-label={cn('音量', 'Volume')}
         aria-valuetext={Math.round(100 * p[volumeKey]) + '%'}
         onKeyDown={(e) => {
-          e.stopPropagation()
+          if (e.key !== 'Escape') e.stopPropagation()
           if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault()
             set({
@@ -713,9 +713,9 @@ export function App() {
         }}
         onChange={(e) => set({ [volumeKey]: +e.target.value, mute: false })}
       />
-      <output>
+      <VolumeReadout>
         <VolumeValue en={en} value={p[volumeKey]} change={(v) => set({ [volumeKey]: v, mute: false })} />
-      </output>
+      </VolumeReadout>
     </div>
   )
   const names = en ? modeEnglish : modeLabels
@@ -738,6 +738,7 @@ export function App() {
   const modesBtn = (
     <MenuButton title={names[mode]} content={modeItems}>
       <Icon name={modes[mode] || 'repeat'} />
+      {animated && <span>{names[mode]}</span>}
     </MenuButton>
   )
   const { value: speed, change: changeSpeed } = speedControl(shared)
@@ -762,7 +763,8 @@ export function App() {
   )
   const speeds = (
     <MenuButton title={cn('播放速度', 'Playback speed')} cls="rate-button" content={speedItems}>
-      {speed === 1 ? <Icon name="speed" /> : <small>{speed}×</small>}
+      {animated || speed === 1 ? <Icon name="speed" /> : <small>{speed}×</small>}
+      {animated && <span>{cn('速度', 'Speed')} · {speed}×</span>}
     </MenuButton>
   )
   const lyricOptions = (
@@ -770,9 +772,17 @@ export function App() {
       title={cn('歌词选项', 'Lyric options')}
       content={
         <>
-          <Choice icon="style" hint={settingHelp('style', en)} click={() => open('style')}>
-            {cn('歌词样式', 'Lyric style')}
-          </Choice>
+          {!animated && (
+            <>
+              <Choice icon="style" hint={settingHelp('style', en)} click={() => open('style')}>
+                {cn('歌词样式', 'Lyric style')}
+              </Choice>
+              <Choice icon="background" click={() => open(full ? 'background:player' : 'background:home')}>
+                {cn('背景', 'Background')}
+              </Choice>
+              <hr />
+            </>
+          )}
           <Choice
             icon="desktop"
             hint={settingHelp('desktop', en)}
@@ -851,6 +861,7 @@ export function App() {
       }
     >
       <Icon name="lyricsOptions" />
+      {animated && <span>{cn('歌词选项', 'Lyric options')}</span>}
     </MenuButton>
   )
   const pos = drag && drag.session === s.session ? drag.time : time
@@ -861,11 +872,13 @@ export function App() {
   const effects = (
     <Btn title={cn('音效', 'Effects')} cls="effects-trigger" click={() => open('effects')}>
       <Icon name="effects" />
+      {animated && <span>{cn('音效', 'Effects')}</span>}
     </Btn>
   )
   const queue = (
     <Btn title={cn('播放队列', 'Play queue')} hint={s.queueView?.next ? cn('下一首 · ','Next · ')+(s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title??'') : String(s.queue.length)} cls="queue-trigger" click={() => open('queue')}>
       <Icon name="queue" />
+      {animated && <span>{cn('播放队列', 'Play queue')}</span>}
     </Btn>
   )
   const cover = (
@@ -929,7 +942,7 @@ export function App() {
   const toolTrack = toolId ? s.tracks[toolId] : t
   const trackActions = (
     <div className="end now-actions" role="group" aria-label={cn('曲目操作', 'Track actions')}>
-      {!animated && like}
+      {like}
       <MenuButton
         key={t?.id}
         cls="track-more"
@@ -937,26 +950,6 @@ export function App() {
         disabled={!t}
         content={
           <>
-            {animated && (
-              <>
-                <Choice
-                  icon={liked ? 'favorited' : 'favorite'}
-                  click={() => t && send({ type: 'like', ids: [t.id] })}
-                >
-                  {liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
-                </Choice>
-                <Submenu icon={modes[mode] || 'repeat'} label={cn('播放模式', 'Play mode')}>
-                  {modeItems}
-                </Submenu>
-                <Submenu icon="speed" label={cn('播放速度', 'Playback speed')}>
-                  {speedItems}
-                </Submenu>
-                <Choice icon="effects" click={() => open('effects')}>
-                  {cn('音效', 'Effects')}
-                </Choice>
-                <hr />
-              </>
-            )}
             {musicPage && (
               <Choice
                 icon="immersiveArt"
@@ -1000,6 +993,47 @@ export function App() {
       </MenuButton>
     </div>
   )
+  const dockCard = (
+    <div className="dock-card">
+      <div className="openSong">
+        <button
+          className="open-cover"
+          {...iconHint(full ? cn('收起播放页', 'Collapse player') : cn('打开播放页', 'Now playing'))}
+          onClick={() => {
+            if (animated) open('')
+            if (guidePlayer) readLyrics()
+            else expand(!full)
+          }}
+        >
+          {cover}
+        </button>
+        {info(animated)}
+        {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
+      </div>
+      {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
+        <TimerBadge plan={s.tools} en={en} open={() => open('sleepTimer')} />}
+      {!sidebar && !picking && trackActions}
+    </div>
+  )
+  const browseCovers = !t?.video && (
+    <button
+      type="button"
+      className="btn cover-trigger"
+      aria-label={cn('选歌', 'Covers')}
+      aria-pressed={picking}
+      data-tip={picking ? cn('返回播放页', 'Back to player') : cn('按封面选歌', 'Browse covers')}
+      onClick={() => {
+        if (animated) open('')
+        if (!full) expand(true)
+        setBrowse(!picking)
+      }}
+    >
+      {picking ? <Icon name="backToPlayer" size={18} /> : <Icon name="browseCovers" size={18} />}
+      {animated && <span>{cn('按封面选歌', 'Covers')}</span>}
+    </button>
+  )
+  const quality = <QuickQuality s={s} en={en} trigger={qualityTrigger} />
+  const toolsTitle = cn('播放选项', 'Playback options')
   const nativeButtons = s.windowing?.platform === 'darwin' && p.nativeMacTrafficLights
   const controlsLeft = !nativeButtons && p.titlebarSide === 'left'
   const controls = !nativeButtons && (
@@ -1287,28 +1321,14 @@ export function App() {
       )}
       {!watching && (
         <PlaybackBar
+          autoHide={p.foliaAutoHide && s.playing && !panel && !drag}
           mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'}
           finish={p.barStyle}
           lightTheme={theme.mode === 'LIGHT'}
           powerSave={p.powerSave}
           reduce={motion.feedback}
         >
-          <div className="dock-card">
-            <div className="openSong">
-              <button
-                className="open-cover"
-                {...iconHint(full ? cn('收起播放页', 'Collapse player') : cn('打开播放页', 'Now playing'))}
-                onClick={() => guidePlayer ? readLyrics() : expand(!full)}
-              >
-                {cover}
-              </button>
-              {info()}
-              {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
-            </div>
-            {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
-              <TimerBadge plan={s.tools} en={en} open={() => open('sleepTimer')} />}
-            {!sidebar && !picking && trackActions}
-          </div>
+          {!animated && dockCard}
           <div className="transport">
             <div className="center" data-group="transport">
               {!animated && modesBtn}
@@ -1317,9 +1337,9 @@ export function App() {
             </div>
             {progress}
           </div>
-          <div className="right">
-            <QuickQuality s={s} en={en} trigger={qualityTrigger} />
-            {!animated && speeds}
+          {!animated && <div className="right">
+            {quality}
+            {speeds}
             {volume}
             <div className="bar-tools" data-group="lyrics">
               {lyricOptions}
@@ -1329,24 +1349,16 @@ export function App() {
                 <Icon name="exitPip" />
               </Btn>
             )}
-            {!t?.video && (
-              <button
-                type="button"
-                className="btn cover-trigger"
-                aria-label={cn('选歌', 'Covers')}
-                aria-pressed={picking}
-                data-tip={picking ? cn('返回播放页', 'Back to player') : cn('按封面选歌', 'Browse covers')}
-                onClick={() => {
-                  if (!full) expand(true)
-                  setBrowse(!picking)
-                }}
-              >
-                {picking ? <Icon name="backToPlayer" size={18} /> : <Icon name="browseCovers" size={18} />}
-              </button>
-            )}
+            {browseCovers}
             {queue}
-          </div>
+          </div>}
         </PlaybackBar>
+      )}
+      {animated && (
+        <button className="btn folia-launch" {...iconHint(toolsTitle)} aria-haspopup="dialog"
+          aria-expanded={panel === 'foliaTools'} onClick={() => open('foliaTools')}>
+          <Icon name="more" size={21} />
+        </button>
       )}
       {!narrow && playerHint}
       <Layer fullscreen>
@@ -1358,7 +1370,13 @@ export function App() {
       )}
       {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
       <Layer fullscreen>
-        {panel === 'sourceLogin' ? (
+        {panel === 'foliaTools' ? (
+          <FoliaTools title={toolsTitle} en={en} open={open}
+            song={dockCard} audio={<>{volume}{quality}</>}
+            playback={<>{modesBtn}{speeds}{effects}{queue}</>}
+            lyrics={<>{lyricOptions}{browseCovers}</>}
+            autoHide={p.foliaAutoHide} change={(foliaAutoHide) => set({ foliaAutoHide })} />
+        ) : panel === 'sourceLogin' ? (
           <SourceLoginDialog en={en} close={() => open('')} />
         ) : panel === 'homeLibrary' ? (
           <HomePanel {...shared} />

@@ -5,6 +5,7 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { resolvePalette } from '../../../../core/palette'
 import { currentLine } from '../../../../core/lyrics'
 import catalog from '../../../../shared/catalog.json'
+import { supportsFolia } from '../../../../shared/folia'
 import { Ambient } from '../../ui/Ambient'
 import { useCover } from '../settings/Appearance'
 import { Folia } from '../lyrics/Folia'
@@ -38,12 +39,8 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
   const time = synced ? clock.time : s.time
   const duration = (synced && clock.duration) || s.duration || t?.duration || 0
   const showLyrics = p.wallpaperStyle !== 'cover' && !t?.video
-  const visual =
-    showLyrics &&
-    p.wallpaperStyle === 'follow' &&
-    !s.lyricGraphic &&
-    p.style !== 'normal' &&
-    (s.lines[0]?.time >= 0 || (!s.lines.length && p.style.includes('52hz')))
+  const canAnimate = useMemo(() => supportsFolia(p.style, s.lines), [p.style, s.lines])
+  const visual = showLyrics && p.wallpaperStyle === 'follow' && !s.lyricGraphic && canAnimate
   const i = showLyrics ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)) : -1
   const line = s.lines[i]
   const caption = line?.text?.trim()

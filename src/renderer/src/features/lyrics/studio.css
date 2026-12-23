@@ -236,6 +236,9 @@
 .style .style-tools {
   flex-wrap: wrap;
 }
+.style .explained-setting[data-pref='foliaRandom'] {
+  margin: 6px 0 10px;
+}
 .style .style-tools .pattern {
   flex: 1;
   min-width: 106px;

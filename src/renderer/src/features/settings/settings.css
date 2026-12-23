@@ -189,6 +189,14 @@
   overflow-anchor: none;
   padding-right: 7px;
 }
+.background > .dialog {
+  width: min(720px, 92vw);
+  max-height: 90vh;
+}
+.background > .dialog .body {
+  margin: 12px -8px 0 0;
+  padding: 0 8px 0 0;
+}
 .pref-card {
   position: relative;
   padding: 14px 18px 9px;

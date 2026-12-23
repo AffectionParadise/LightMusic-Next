@@ -11,6 +11,7 @@ export function PlaybackBar({
   finish,
   lightTheme,
   powerSave,
+  autoHide,
   reduce,
   children
 }: {
@@ -18,11 +19,35 @@ export function PlaybackBar({
   finish: BarStyle
   lightTheme: boolean
   powerSave: boolean
+  autoHide: boolean
   reduce: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
   const animations = useRef<Animation[]>([])
+  useLayoutEffect(() => {
+    if (!autoHide || mode !== 'compact') return
+    const bar = ref.current!
+    const controller = new AbortController()
+    let timer: number
+    const wake = () => {
+      if (bar.hasAttribute('data-idle')) delete bar.dataset.idle
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (!bar.matches(':hover, :has(:focus-visible, .exact-editor, :active)') &&
+            !document.querySelector('.popup-menu')) bar.dataset.idle = ''
+      }, 2600)
+    }
+    for (const event of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'focusout', 'folia-activity'])
+      window.addEventListener(event, wake, { signal: controller.signal, capture: true })
+    bar.addEventListener('pointerleave', wake, { signal: controller.signal })
+    wake()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+      delete bar.dataset.idle
+    }
+  }, [autoHide, mode])
   useLayoutEffect(() => {
     const bar = ref.current!
     const volume = bar.querySelector<HTMLElement>('.volume')

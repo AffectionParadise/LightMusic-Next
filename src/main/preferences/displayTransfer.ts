@@ -62,6 +62,8 @@ const groups = {
     'subtitleSize',
     'highContrastCaptions',
     'foliaColor',
+    'foliaRandom',
+    'foliaAutoHide',
     'foliaProfiles',
     'tuneCharacter',
     'tuneScene',

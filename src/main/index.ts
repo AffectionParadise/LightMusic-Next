@@ -243,6 +243,7 @@ import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
 import { gpuStartup } from './preferences/graphics'
 import { defaultProfile } from './preferences/profile'
 import catalog from '../shared/catalog.json'
+import { nextFoliaStyle } from '../shared/folia'
 
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
 const appTitle = 'LightMusic'
@@ -1755,6 +1756,8 @@ function select(key: string, play = true, time = 0, options: {
   cancelSourceMenu()
   clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
+  if (t && !t.video && key !== s.current && s.prefs.foliaRandom)
+    s.prefs.style = nextFoliaStyle(s.prefs.style)
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
     lib.deviceEffects.afterTrackReset(s.prefs)

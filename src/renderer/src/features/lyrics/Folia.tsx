@@ -49,6 +49,16 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     if (port && stageFrame.current) return watchFrameRegions(stageFrame.current, port)
   }, [port])
   const p = s.prefs
+  const relayActivity = !wallpaper && !studio && p.foliaAutoHide
+  useEffect(() => {
+    if (!port || !relayActivity) return
+    const wake = (e: MessageEvent) => {
+      if (e.data?.activity === true) window.dispatchEvent(new Event('folia-activity'))
+    }
+    port.addEventListener('message', wake)
+    port.start()
+    return () => port.removeEventListener('message', wake)
+  }, [port, relayActivity])
   const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
   const paused = !s.playing || preview
@@ -79,6 +89,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
         wallpaper,
+        relayActivity,
         staticMode: still,
         frameLimit: fps,
         renderScale: p.lyricRenderScale,
@@ -124,6 +135,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     port,
     p.style,
     wallpaper,
+    relayActivity,
     still,
     fps,
     p.lyricRenderScale,

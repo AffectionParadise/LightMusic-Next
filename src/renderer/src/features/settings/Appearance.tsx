@@ -314,9 +314,11 @@ export function backgroundFields(en: boolean) {
   }
 }
 
-export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; bins: number[] }) {
+export function Background({ s, en, send, theme, bins, initialScene = 'home' }: Part & {
+  theme: Theme; bins: number[]; initialScene?: Scene
+}) {
   const fields = backgroundFields(en)
-  const [key, choose] = useState<Scene>('home'),
+  const [key, choose] = useState<Scene>(initialScene),
     [name, label] = useState('')
   const style = scenePicture(s, key)
   const still = useMotion(s.prefs).backdrop || (key === 'home' && s.prefs.stillHome)

@@ -1,0 +1,155 @@
+// Run against a built player. Both recordings, lyrics and all settings are temporary.
+import { _electron as electron } from 'playwright'
+import { resolve, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { guideWave } from '../helpers/guide-wave.mjs'
+import assert from 'node:assert/strict'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-player-'))
+const ids = ['a'.repeat(64), 'b'.repeat(64)]
+const data = {}
+for (const [index, id] of ids.entries()) {
+  const filename = id + '.wav'
+  const path = join(profile.path, filename)
+  writeFileSync(path, guideWave(90))
+  writeFileSync(join(profile.path, id + '.lrc'), '[00:00.00]晚风吹过山岗\n[00:10.00]秋日回声\n[00:36.00]花开')
+  data[id] = { id, path, filename, format: 'WAV', title: index ? '秋日回声' : '晚风来信'.repeat(12),
+    artist: '轻音 · 测试样本', duration: 90, qualityChecked: true }
+}
+writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
+  version: 1, data, lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids }],
+  queue: ids.map((id) => ({ id, key: id })), current: ids[0],
+  prefs: { autoCheckUpdates: false, onlineLyrics: false, autoResume: false, hotSearch: false, output: 'browser',
+    style: 'sonnet', followOS: false, showSeekButtons: true, mode: 101 }
+}))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const w = await app.firstWindow()
+w.setDefaultTimeout(8000)
+const errors = []
+w.on('pageerror', (e) => errors.push(e.message))
+const send = (cmd) => w.evaluate((c) => window.light.send(c), cmd)
+const set = (patch) => send({ type: 'settings', patch })
+const state = () => w.evaluate(() => window.light.initial())
+const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+const snap = async (name) => {
+  if (!process.env.LIGHTMUSIC_SHOTS) return
+  await w.waitForTimeout(350)
+  await w.screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, name + '.png'), scale: 'css' })
+}
+const tools = w.locator('.folia-tools .dialog')
+const scene = w.locator('[data-pref=scene]')
+const close = async () => {
+  await w.keyboard.press('Escape')
+  await w.locator('.backdrop').waitFor({ state: 'hidden' })
+}
+const stage = w.frameLocator('main > .folia').locator('#stage')
+try {
+  await w.locator('header').waitFor()
+  await send({ type: 'play', ids, index: 0 })
+  await click('打开播放页')
+  await stage.locator('canvas').first().waitFor()
+  await snap('transport')
+  await click('播放选项')
+  await snap('options')
+  await tools.locator('label input').check()
+  await tools.getByText('歌词样式', { exact: true }).click()
+  await w.locator('[data-pref=foliaRandom] input').check()
+  await snap('shuffle')
+  await close()
+  const before = await state()
+  assert.ok(before.prefs.foliaRandom && before.prefs.foliaAutoHide)
+  await send({ type: 'seek', time: 3, session: before.session })
+  await send({ type: 'toggle' })
+  assert.equal((await state()).prefs.style, 'sonnet')
+  await send({ type: 'toggle' })
+  await w.mouse.move(0, 180)
+  await w.locator('footer[data-idle]').waitFor({ state: 'attached' })
+  await snap('idle')
+  assert.ok(await w.locator('.folia-launch').isVisible())
+  await w.mouse.move(225, 220)
+  await w.locator('footer:not([data-idle])').waitFor()
+  await click('下一首')
+  const after = await state()
+  assert.notEqual(after.current, before.current)
+  assert.ok(!['normal', 'sonnet'].includes(after.prefs.style))
+  await stage.locator('xpath=self::*[@data-mode="' + after.prefs.style + '"]').waitFor()
+  assert.deepEqual(after.styleRecent, before.styleRecent)
+  console.log('Shuffle, clock stability, idle and iframe pointer wake passed')
+  await set({ style: 'sonnet' })
+  if ((await state()).windowing.wallpaper !== 'unsupported') {
+    const created = app.waitForEvent('window', { timeout: 8000 })
+    const enabling = send({ type: 'wallpaperMode' })
+    await w.locator('.decision-actions [data-answer=confirm]').click()
+    await enabling
+    await w.waitForFunction(async () => (await window.light.initial()).windowing.wallpaper === 'active')
+    const desktop = await created
+    await desktop.waitForURL(/#wallpaper$/, { timeout: 8000 })
+    const checkBoth = async (mode) => {
+      for (const page of [w, desktop])
+        await page.frameLocator('iframe.folia').locator('#stage[data-mode="' + mode + '"]').waitFor()
+    }
+    await checkBoth('sonnet')
+    await click('上一首')
+    const random = (await state()).prefs.style
+    assert.notEqual(random, 'sonnet')
+    await checkBoth(random)
+    await set({ style: 'sonnet' })
+    await checkBoth('sonnet')
+    await send({ type: 'wallpaperMode' })
+    console.log('Player and follow wallpaper committed the same shuffled effect')
+  }
+  await click('播放选项')
+  await tools.getByText('背景', { exact: true }).click()
+  await w.locator('.background .pref-card').waitFor()
+  assert.equal(await scene.locator('[aria-pressed=true]').getAttribute('data-value'), 'visual')
+  await w.locator('[data-pref=source] [data-value=gradient]').click()
+  await snap('background')
+  assert.equal((await state()).scenes.visual.source, 'gradient')
+  await close()
+  await click('设置')
+  const tabs = w.locator('.pref-grid nav button')
+  await tabs.nth(1).click()
+  for (const key of ['foliaAutoHide', 'foliaRandom']) assert.ok(await w.locator('[data-pref=' + key + '] input').isChecked())
+  await tabs.nth(2).click()
+  await scene.locator('[data-value=visual]').click()
+  assert.equal(await w.locator('[data-pref=source] [aria-pressed=true]').getAttribute('data-value'), 'gradient')
+  await w.locator('[data-pref=source] [data-value=cover]').click()
+  await close()
+  await click('播放选项')
+  await tools.getByText('背景', { exact: true }).click()
+  assert.equal(await w.locator('[data-pref=source] [aria-pressed=true]').getAttribute('data-value'), 'cover')
+  await close()
+  console.log('Background and settings synchronized in both directions')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
+    .find((win) => win.webContents.getURL().endsWith('#main')).setContentSize(690, 490))
+  await set({ theme: 'day', language: 'en', reduce: true, uiZoomEnabled: true, uiZoomStep: 125 })
+  await click('Playback options')
+  await snap('english')
+  assert.ok(await tools.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))
+  await tools.locator('.rate-button').press('ArrowDown')
+  await w.locator('.popup-menu').waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.popup-menu').waitFor({ state: 'hidden' })
+  assert.ok(await tools.isVisible())
+  await close()
+  assert.ok(await w.locator('.folia-launch').evaluate((button) => document.activeElement === button))
+  await set({ style: 'normal' })
+  await send({ type: 'previous' })
+  assert.equal((await state()).prefs.style, 'normal')
+  await w.locator('footer:not([data-mode=compact])').waitFor()
+  await click('Lyric options')
+  await w.getByRole('menuitem', { name: 'Background', exact: true }).click()
+  assert.equal(await scene.locator('[aria-pressed=true]').getAttribute('data-value'), 'player')
+  await close()
+  assert.deepEqual(errors, [])
+  console.log('English, narrow window, nested Escape, standard lyrics and background entry passed')
+} catch (error) {
+  await snap('failed')
+  throw error
+} finally {
+  await app.close()
+  profile.remove()
+}
