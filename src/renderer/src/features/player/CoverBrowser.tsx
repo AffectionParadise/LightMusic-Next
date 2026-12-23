@@ -398,6 +398,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
   const [query, search] = useState('')
   const [locate, follow] = useState(0)
   const swipe=useRef<{x:number;y:number;pointer:number}|undefined>(undefined)
+  const consumedSwipe=useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const controls = useRef<WallControls>(null)
   useEffect(() => {
@@ -408,11 +409,15 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu,[role="dialog"]')
       )
         return
-      if(s.prefs.wallShortcut && !e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey && e.key.toLowerCase()==='s' &&
-        !(e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true]')){
+      if(s.prefs.wallShortcut && !e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey && e.key.toUpperCase()===s.prefs.wallShortcutKey &&
+        !(e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true],[role=textbox]')){
         e.preventDefault()
         e.stopPropagation()
-        open('commands')
+        if (e.repeat) return
+        if (s.prefs.wallAction === 'search') {
+          input.current?.focus()
+          input.current?.select()
+        } else open('commands')
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
@@ -425,7 +430,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
     }
     window.addEventListener('keydown', find, true)
     return () => window.removeEventListener('keydown', find, true)
-  }, [query,s.prefs.wallShortcut,open])
+  }, [query,s.prefs.wallShortcut,s.prefs.wallShortcutKey,s.prefs.wallAction,open])
   const list = s.lists.find((l) => l.id === id)
   // Cover commands capture an occurrence index. A reorder must invalidate it, including duplicate tracks.
   useLayoutEffect(() => {
@@ -455,14 +460,26 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
     <section className="cover-browser" style={{touchAction:s.prefs.wallGesture==='off'?undefined:'pan-y pinch-zoom'}} aria-label={en ? 'Cover browser' : '封面选歌'}
       onPointerDown={e=>{
         swipe.current=undefined
-        if(s.prefs.wallGesture==='off'||e.button!==0||(e.target as HTMLElement).closest('button,input,select,a,label'))return
+        consumedSwipe.current=false
+        const button=(e.target as HTMLElement).closest('button,input,select,a,label')
+        const touchTile = e.pointerType!=='mouse' && button?.matches('.wall-tile')
+        if(!e.isPrimary||s.prefs.wallGesture==='off'||e.button!==0||(button&&!touchTile))return
         swipe.current={x:e.clientX,y:e.clientY,pointer:e.pointerId}
+      }}
+      onClickCapture={e=>{
+        if (consumedSwipe.current && e.detail && (e.target as Element).closest('.wall-tile')) {
+          e.preventDefault()
+          e.stopPropagation()
+          consumedSwipe.current=false
+        }
       }}
       onPointerCancel={()=>{swipe.current=undefined}}
       onPointerUp={e=>{
         const start=swipe.current
         swipe.current=undefined
         if(start?.pointer!==e.pointerId || start.x-e.clientX<70 || Math.abs(start.y-e.clientY)>32)return
+        consumedSwipe.current=true
+        e.preventDefault()
         if(s.prefs.wallGesture==='search')input.current?.focus()
         if(s.prefs.wallGesture==='commands')open('commands')
       }}>

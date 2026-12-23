@@ -8,37 +8,55 @@ export function SongCard({
   set,
   en,
   full,
-  covered
-}: Pick<Shared, 's' | 'set' | 'en'> & { full: boolean; covered: boolean }) {
+  covered,
+  preview = false
+}: Pick<Shared, 's' | 'set' | 'en'> & { full: boolean; covered: boolean; preview?:boolean }) {
   const t = active(s),
     p = s.prefs
   const [drag, move] = useState<{ x: number; y: number }>()
   const [hover, enter] = useState(false)
+  const [focused, focus] = useState(false)
   const [expired, expire] = useState(false)
   const start = useRef({ x: 0, y: 0 })
-  useEffect(() => {
+  const visible = preview || (!!t && !t.video && p.cardMode !== 'off' && !covered && (full ? p.cardInPlayer : p.cardOnHome))
+  const remaining = useRef(p.cardSeconds*1000)
+  useEffect(()=>{
+    remaining.current=p.cardSeconds*1000
     expire(false)
-    if (hover || p.cardMode !== 'timed') return
-    const timer = setTimeout(() => expire(true), p.cardSeconds * 1000)
-    return () => clearTimeout(timer)
-  }, [hover, p.cardSeconds, p.cardMode])
-  if (!t || t.video || p.cardMode === 'off' || covered || !(full ? p.cardInPlayer : p.cardOnHome))
-    return null
+  },[p.cardMode,p.cardSeconds])
+  useEffect(() => {
+    if (!visible) {
+      enter(false)
+      focus(false)
+      move(undefined)
+      return
+    }
+    if (preview || hover || focused || p.cardMode !== 'timed') return
+    const shown = performance.now()
+    const timer = setTimeout(() => expire(true), remaining.current)
+    return () => {
+      clearTimeout(timer)
+      remaining.current=Math.max(0,remaining.current-(performance.now()-shown))
+    }
+  }, [visible, focused, hover, p.cardSeconds, p.cardMode, preview])
+  if (!visible) return null
   const x = drag?.x ?? p.cardX,
     y = drag?.y ?? p.cardY
   const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
   return (
-    <div className="song-card-bounds">
+    <div className={preview ? 'song-card-placement' : 'song-card-bounds'}>
       <div
         className="song-card"
         role="group"
         tabIndex={expired ? -1 : 0}
         data-expired={expired || undefined}
-        aria-label={(en ? 'Now playing · ' : '正在播放 · ') + t.title}
+        aria-label={preview ? (en ? 'Position card' : '调整卡片位置') : (en ? 'Now playing · ' : '正在播放 · ') + t?.title}
         data-tip={en ? 'Drag or move with arrow keys' : '拖动或按方向键移动'}
         style={{ left: x + '%', top: y + '%', transform: 'translate(-' + x + '%, -' + y + '%)' }}
-        onPointerEnter={() => enter(true)}
+        onPointerEnter={e => { if(e.pointerType!=='touch') enter(true) }}
         onPointerLeave={() => enter(false)}
+        onFocus={e=>focus(e.currentTarget.matches(':focus-visible'))}
+        onBlur={()=>focus(false)}
         onKeyDown={(e) => {
           if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
           e.preventDefault()
@@ -49,7 +67,7 @@ export function SongCard({
           })
         }}
         onPointerDown={(e) => {
-          if (e.button !== 0) return
+          if (!e.isPrimary || e.button !== 0) return
           const el = e.currentTarget,
             box = el.getBoundingClientRect()
           el.setPointerCapture(e.pointerId)
@@ -74,11 +92,10 @@ export function SongCard({
         }}
         onLostPointerCapture={() => move(undefined)}
       >
-        {t.cover && <img alt="" src={t.cover} draggable={false} />}
+        {t?.cover && !preview && <img alt="" src={t.cover} draggable={false} />}
         <div>
           <small>{en ? 'Now playing' : '正在播放'}</small>
-          <strong>{t.title}</strong>
-          <span>{t.artist}</span>
+          {preview ? <strong>{x}% · {y}%</strong> : <><strong>{t?.title}</strong><span>{t?.artist}</span></>}
         </div>
       </div>
     </div>

@@ -108,7 +108,7 @@ try {
       ['rememberLibraryPage', 'fixedPage', 1, 0]
     ],
     themes: [['source', 'color', 1, 0]],
-    desktop: [['close', '.desk-hint', 1, 0]],
+    desktop: [['close', '.desk-close-hint', 1, 0]],
     storage: [
       ['diskCache', 'streamCacheLimit'],
       ['streamCacheLimit', '.storage-online-limit']

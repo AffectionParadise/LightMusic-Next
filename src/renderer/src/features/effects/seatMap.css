@@ -42,8 +42,12 @@
 .seat-meters {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px 12px;
   justify-content: space-between;
   font-variant-numeric: tabular-nums;
+}
+.seat-meters span {
+  white-space: nowrap;
 }
 @media (forced-colors: active) {
   .seat-grid button[aria-pressed='true'] {

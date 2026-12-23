@@ -5,6 +5,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { empty, type Local } from '../../src/shared/model'
 import {
   barActions,
+  bindSongTheme,
   companionTypes,
   linePattern,
   playerChoices,
@@ -53,6 +54,8 @@ it('filters only displayed text and preserves translations, times and original l
   const filter = { hideLyricCredits: true, lyricKeywords: '伴奏,无关', lyricPattern: '^Intro' }
   const result = displayLines(lines, filter)
   expect(result.lines.map((l) => l.time)).toEqual([2, 3, 6])
+  expect(result.lines[1].endTime).toBe(4)
+  expect(displayLines(lines, {...filter, lyricRulesPaused:true}).lines).toBe(lines)
   expect(result.lines[1].sub).toBe('译3')
   expect(lines).toEqual(raw)
   const plain = [{ ...lines[0], time: -1 }]
@@ -69,10 +72,16 @@ it('chooses the requested timed format and falls back on corruption and plain te
     const pick = () => sidecar(file, undefined, undefined, companionTypes.join(','))
     expect((await sidecar(file))?.format).toBe('qrc')
     expect((await pick())?.format).toBe('lrc')
+    await writeFile(join(dir,'song.t.vtt'),'WEBVTT\n\n00:00:02.000 --> 00:00:03.000\nWeb subtitle\n')
+    await writeFile(join(dir,'song.t.lrc'),'[00:02]LRC translation')
+    expect((await sidecar(file,undefined,undefined,'vtt,lrc,ttml,qrc,krc,yrc,srt,ass'))?.translation).toContain('Web subtitle')
+    expect((await pick())?.translation).toContain('LRC translation')
     await writeFile(join(dir, 'song.lrc'), 'untimed')
     expect((await pick())?.format).toBe('qrc')
     await writeFile(join(dir, 'song.qrc'), '')
     expect((await pick())?.lyric).toContain('untimed')
+    await writeFile(join(dir,'song.lml'),'[00:02]legacy')
+    expect((await pick())?.lyric).toContain('legacy')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -198,4 +207,43 @@ it('backs off a failed cross-source lookup and reports its actual pause to the u
   await run()
   expect(report.KG).toMatchObject({ pausedUntil: expect.any(Number) })
   expect(search.mock.calls.filter(([, id]) => id === 'KG')).toHaveLength(1)
+})
+
+it('keeps original lookup independent from secondary provider consent and retries a missing release once', async () => {
+  const song: Local = {source:'NC', title:'River', artist:'April', duration:140, album:'Lake', id:'song', remote:{}, format:'mp3'}
+  const report: LookupReport = {}
+  const providers = {
+    search:vi.fn(async (_query:string, source:string)=> ['empty','empty','match','unused'].map(id=>({...song,id,source}))),
+    lyrics:vi.fn(async (track:Local)=> track.id==='match'?{lyric:'[00:03]second issue'}:undefined)
+  }
+  const result = await resolveLyrics(song, false, new AbortController().signal, providers, 'local',
+    {...playerChoices, crossLyrics:'missing', excludedLyrics:'MG,KW,KG,NC'},report)
+  expect(result?.matchedSource).toBe('QQ')
+  expect(providers.search).toHaveBeenCalledTimes(1)
+  expect(providers.lyrics.mock.calls.map(([track])=>track.id)).toEqual(['song','empty','match'])
+  expect(report).toEqual({NC:'missing', MG:'disabled', KW:'disabled', KG:'disabled', QQ:'timed'})
+})
+it('rejects invalid secondary provider lists and wall shortcuts, restoring all affected controls', () => {
+  const s = empty()
+  for(const excludedLyrics of ['UNKNOWN','QQ,QQ',',QQ','QQ,','qq'])
+    update(s.prefs,{excludedLyrics,wallAction:'other',wallShortcutKey:'Ctrl+S'})
+  expect(s.prefs).toMatchObject(playerChoices)
+  update(s.prefs,{excludedLyrics:'KG,MG', lyricRulesPaused:true,wallAction:'search',wallShortcutKey:'F',persistentBack:false})
+  expect(pageReset('appearance',s).patch).toMatchObject({wallAction:'commands',wallShortcutKey:'S',persistentBack:true})
+  expect(pageReset('lyrics',s).patch).toMatchObject({excludedLyrics:'',lyricRulesPaused:false})
+  update(s.prefs,{cardSeconds:60})
+  update(s.prefs,{cardSeconds:61})
+  expect(s.prefs.cardSeconds).toBe(60)
+})
+it('evicts only derived colors for manual bindings at capacity',()=>{
+  const full = Object.fromEntries(Array.from({length:256},(_,i)=>['k'+i,i===0?'-':'dark']))
+  expect(bindSongTheme(full,'new','light')).toBeUndefined()
+  expect(bindSongTheme(full,'k5','light')?.k5).toBe('light')
+  full.k10='#334455'
+  const after=bindSongTheme(full,'new','light')!
+  expect(Object.keys(after)).toHaveLength(256)
+  expect(after).toMatchObject({new:'light',k0:'-',k5:'dark'})
+  expect(after.k10).toBeUndefined()
+  expect(full.k10).toBe('#334455')
+  expect(bindSongTheme(full,'__proto__','red')).toBeUndefined()
 })

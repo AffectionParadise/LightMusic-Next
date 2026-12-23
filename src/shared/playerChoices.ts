@@ -7,15 +7,18 @@ export const playerChoices = {
   clickView: 'stay',
   lyricPreference: '',
   crossLyrics: 'off',
+  excludedLyrics: '',
   preferredLyrics: '',
   keepWordLyrics: true,
   hideLyricCredits: false,
+  lyricRulesPaused: false,
   lyricKeywords: '',
   lyricPattern: '',
   cursorMode: 'visible',
   hideAudioProgress: false,
   hideAudioTools: false,
   persistentTransport: false,
+  persistentBack: true,
   barLayout: '',
   barLift: 0,
   cardMode: 'off',
@@ -33,6 +36,8 @@ export const playerChoices = {
   wallMinSize: 100,
   wallMinOpacity: 100,
   wallShortcut: false,
+  wallShortcutKey: 'S',
+  wallAction: 'commands',
   wallGesture: 'off',
   tipsMode: 'off',
   tipsTouch: false
@@ -47,6 +52,7 @@ export type LyricLookup =
   | 'plain'
   | 'retained'
   | 'excluded'
+  | 'disabled'
   | 'local'
   | 'incomplete'
   | 'enough'
@@ -83,6 +89,20 @@ export function validBindings(value: unknown): value is Record<string, string> {
     )
   )
 }
+
+// Only derived cover colours may be evicted. A user binding or an opt-out
+// must never disappear merely because a different song started playing.
+export function bindSongTheme(bindings: Record<string, string>, track: string, value: string) {
+  if (!validBindings({[track]:value})) return
+  const next = { ...bindings }
+  if (!Object.hasOwn(next, track) && Object.keys(next).length >= 256) {
+    const derived = Object.keys(next).find(id => next[id].startsWith('#'))
+    if (!derived) return
+    delete next[derived]
+  }
+  next[track] = value
+  return next
+}
 export function validPlayerChoice(key: string, value: unknown) {
   if (!Object.hasOwn(playerChoices, key)) return true
   if (typeof value !== typeof Reflect.get(playerChoices, key)) return false
@@ -95,6 +115,12 @@ export function validPlayerChoice(key: string, value: unknown) {
       return ['visible', 'bar', 'idle'].includes(String(value))
     case 'preferredLyrics':
       return !value || lyricProviders.includes(String(value))
+    case 'excludedLyrics': {
+      if (!value) return true
+      const sources = String(value).split(',')
+      return sources.length <= lyricProviders.length && sources.every((id, i) =>
+        lyricProviders.includes(id) && sources.indexOf(id) === i)
+    }
     case 'lyricPreference':
       return !value || permutation(String(value), companionTypes)
     case 'lyricPattern':
@@ -109,12 +135,16 @@ export function validPlayerChoice(key: string, value: unknown) {
       return ['off', 'new', 'always'].includes(String(value))
     case 'wallGesture':
       return ['off', 'search', 'commands'].includes(String(value))
+    case 'wallAction':
+      return ['search', 'commands'].includes(String(value))
+    case 'wallShortcutKey':
+      return /^[A-Z]$/.test(String(value))
     case 'songThemeMode':
       return ['off', 'manual', 'auto'].includes(String(value))
     case 'songThemes':
       return validBindings(value)
     case 'cardSeconds':
-      return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 30
+      return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 60
     case 'cardX':
     case 'cardY':
       return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100

@@ -15,6 +15,8 @@
 }
 .btn.scratch-handle {
   pointer-events: auto;
+  touch-action: none;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -35,18 +37,57 @@
 .btn.scratch-handle:focus-visible {
   outline-offset: -3px;
 }
+.scratch-position[data-dragging] {
+  transition: none;
+}
+.scratch-position[data-dragging] .btn.scratch-handle {
+  cursor: grabbing;
+}
 .btn.scratch-handle.slim:not(.on, :hover, :focus-visible) {
   translate: 20px;
   background: color-mix(in srgb, var(--accent) 52%, var(--panel));
 }
-.scratch-handle.slim :is(i, b, .control-icon) {
+.btn.scratch-handle:is(.dot, .shapes):not(.on, :hover, :focus-visible) {
+  translate: 14px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.scratch-handle.dot::after, .scratch-shapes {
+  position: absolute;
+  left: 4px;
+  display: grid;
+  gap: 5px;
+  opacity: 0;
+  color: var(--accent);
+}
+.scratch-handle.dot::after, .scratch-shapes > i {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.scratch-shapes > i:nth-child(2) {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(.8);
+}
+.scratch-shapes > i:last-child {
+  border-radius: 2px;
+}
+.scratch-handle:not(.badge) > :is(b, .control-icon), .scratch-shapes, .scratch-handle.dot::after {
   transition: opacity 140ms var(--ease-out);
 }
-.scratch-handle.slim:not(.on, :hover, :focus-visible) :is(i, b, .control-icon) {
+.scratch-handle:not(.badge, .on, :hover, :focus-visible) > :is(b, .control-icon) {
   opacity: 0;
 }
+.scratch-handle.shapes:not(.on, :hover, :focus-visible) .scratch-shapes,
+.scratch-handle.dot:not(.on, :hover, :focus-visible)::after {
+  opacity: 1;
+}
 @media (prefers-reduced-motion: reduce) {
-  .scratch-position, .btn.scratch-handle, .scratch-handle.slim :is(i, b, .control-icon) {
+  .scratch-position, .btn.scratch-handle, .scratch-handle:not(.badge) > :is(b, .control-icon),
+  .scratch-shapes, .scratch-handle.dot::after {
     transition: none;
   }
 }

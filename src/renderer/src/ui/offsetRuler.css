@@ -1,0 +1,48 @@
+.offset-ruler {
+  position: relative;
+  height: 50px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--field-radius);
+  background: var(--card-well);
+}
+.offset-ruler > div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
+}
+.offset-ruler span {
+  position: absolute;
+  top: 5px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.offset-ruler span::after {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: 50%;
+  width: 100px;
+  height: 14px;
+  border-left: 1px solid currentColor;
+  background: repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 10px) left bottom/100%
+    6px no-repeat;
+}
+.offset-ruler::after {
+  content: '';
+  position: absolute;
+  inset: 20px auto 5px 50%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+@media (forced-colors: active) {
+  .offset-ruler::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

@@ -847,7 +847,8 @@ function material() {
   const w = windows.get('main')
   if (!w) return
   const winBuild = process.platform === 'win32' ? Number(process.getSystemVersion().split('.')[2]) : 0
-  const surface = playbackSurface(s.prefs.playerMaterial, playerPageVisible, process.platform, winBuild, alphaMainWindow)
+  const surface = playbackSurface(s.prefs.playerMaterial, playerPageVisible, process.platform, winBuild,
+    alphaMainWindow, s.prefs.material)
   const selected = surface.override ?? s.prefs.material
   s.playerSurface = surface.override ?? surface.status
   s.materialActive = false
@@ -1152,7 +1153,7 @@ function traySnapshot(): TrayView {
     desktop: s.desktop,
     uiFont: p.uiFont,
     locked: p.lock,
-    miniLocked: !!tray && p.miniClickThrough,
+    miniLocked: s.mini && !!tray && !tray.isDestroyed() && p.miniClickThrough,
     mini: s.mini,
     en: p.language === 'en',
     reduce: p.reduce,
@@ -1845,11 +1846,11 @@ function select(key: string, play = true, time = 0, options: {
   }
   loadSongLyrics(t)
 }
-function loadSongLyrics(t?: Local) {
+function loadSongLyrics(t?: Local, rematching = false) {
   const { session, current: key } = s
   if (session === manualLyricSession) return
   lyricRequest?.abort()
-  displayLyrics(s, refresh, {})
+  if (!rematching) displayLyrics(s, refresh, {})
   s.lyricLookup = s.lyricProvider = undefined
   if (!t) return
   const request = (lyricRequest = new AbortController())
@@ -1869,6 +1870,7 @@ function loadSongLyrics(t?: Local) {
     )
     if (
       request.signal.aborted ||
+      session !== s.session ||
       key !== s.current ||
       session === manualLyricSession ||
       (s.handoff && s.lines.length)
@@ -2841,10 +2843,13 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           displayLyrics(s, refresh)
         if ('recursive' in c.patch || 'minimum' in c.patch) localLibrary?.sync()
         if (matchFields.some(field => field in c.patch)) localLibrary?.fill.stop()
-        if (['onlineLyrics','localLyricsPriority','lyricPreference','crossLyrics','preferredLyrics','keepWordLyrics'].some(k=>k in c.patch)) {
+        if (['onlineLyrics','localLyricsPriority','lyricPreference','crossLyrics','preferredLyrics','keepWordLyrics','excludedLyrics'].some(k=>k in c.patch)) {
           const current = lib.data[active(s)?.id ?? '']
-          if (current && (current.path || (!current.video && ['crossLyrics','preferredLyrics','keepWordLyrics'].some(k=>k in c.patch))))
-            loadSongLyrics(current)
+          const rematch = current?.path
+            ? ['onlineLyrics','localLyricsPriority','lyricPreference','preferredLyrics']
+            : ['crossLyrics','preferredLyrics','keepWordLyrics','excludedLyrics']
+          if (current && (current.path || !current.video) && rematch.some(k=>k in c.patch))
+            loadSongLyrics(current, true)
         }
         if (c.patch.theme) applyTheme(s.prefs.theme)
         if ('concurrency' in c.patch) downloads.pump()
@@ -3883,7 +3888,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
     return false
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
-const stageProbe = new StageProbe()
+const stageProbe = new StageProbe(() => app.getAppMetrics())
 const movieExport = new MovieExport()
 function connect() {
   app.once('before-quit', () => void movieExport.cancel())

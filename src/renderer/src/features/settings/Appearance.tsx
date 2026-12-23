@@ -167,7 +167,8 @@ export function PaletteSettings({ s, set, en }: Part) {
         />
       </SettingExplanation>
       <Reveal>
-        {s.prefs.material !== 'none' && !s.materialActive && (
+        {s.prefs.material !== 'none' && !s.materialActive && s.playerSurface !== 'restart' &&
+          !(s.prefs.playerMaterial === 'transparent' && s.windowing?.platform === 'win32') && (
           <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
         )}
       </Reveal>
@@ -184,7 +185,9 @@ export function PaletteSettings({ s, set, en }: Part) {
         />
       </SettingExplanation>
       <Reveal>
-        {s.playerSurface === 'restart' && <p>{cn('重启后更换窗口合成方式。当前继续使用主窗背景。', 'Restart to change the window surface. The main background remains in use.')}</p>}
+        {s.playerSurface === 'restart' && <p role="status">{s.prefs.playerMaterial === 'follow'
+          ? cn('重启后恢复主窗口的系统材质。', 'Restart to restore the main window material.')
+          : cn('重启后更换窗口合成方式。当前继续使用主窗背景。', 'Restart to change the window surface. The main background remains in use.')}</p>}
         {s.playerSurface === 'unavailable' && <p>{cn('当前系统不支持所选效果，已回退。', 'This effect is unavailable. The fallback background is in use.')}</p>}
         {s.windowing?.platform === 'win32' && s.prefs.playerMaterial === 'transparent' && s.prefs.material !== 'none' &&
           <p>{cn('Windows 透明窗口与系统材质互斥。启用后，曲库使用应用背景。', 'Transparent windows on Windows use the app background in the library.')}</p>}

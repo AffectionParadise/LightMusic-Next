@@ -10,11 +10,24 @@ export const sceneDefaults = {
 export const earBands = [125, 250, 500, 1000, 3000, 8000]
 export const seatDefaults = { seatMode: 'off', seatPosition: 7 }
 
+export function moveSeat(position: number, key: string, wholeGrid = false) {
+  const column = position % 5
+  switch (key) {
+    case 'ArrowLeft': return column > 0 ? position - 1 : position
+    case 'ArrowRight': return column < 4 ? position + 1 : position
+    case 'ArrowUp': return position >= 5 ? position - 5 : position
+    case 'ArrowDown': return position < 10 ? position + 5 : position
+    case 'Home': return wholeGrid ? 0 : position - column
+    case 'End': return wholeGrid ? 14 : position + 4 - column
+  }
+}
+
 // A symmetric virtual pair, 2 m apart. Headphones recreate the displaced
 // listener's perspective. Speakers compensate for sitting off the centre line.
 // Normalising to the louder side keeps both gains at or below unity.
 export function seatResponse(mode: string, position: number) {
   if (mode !== 'headphones' && mode !== 'speakers') return null
+  if (!Number.isInteger(position) || position < 0 || position >= 15) return null
   const x = ((position % 5) - 2) * 0.32
   const row = Math.floor(position / 5)
   const y = 1.25 + row * 0.9

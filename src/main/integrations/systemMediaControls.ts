@@ -3,7 +3,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nativeImage, net } from 'electron'
 import { active, type State, type Command } from '../../shared/model'
-import { artworkDimensions, smtcCommand, systemArtworkURL } from '../../shared/mediaSession'
+import { artworkDimensions, smtcCommand, smtcDisplay } from '../../shared/mediaSession'
 import { responseBytes } from '../../services/media/remote'
 import script from './smtc.ps1?raw'
 
@@ -85,23 +85,21 @@ export function registerSystemMedia(
   function clock(force = false) {
     if (closed || !ready) return
     const s = state()
-    if (!s.current || s.prefs.privateControls) return
-    if (!force && lastClock?.playing === s.playing && lastClock.duration === s.duration &&
-        (s.playing ? Date.now() - lastPosition < 1000 : lastClock.time === s.time)) return
+    if (!s.current) return
+    const duration = s.prefs.privateControls ? 0 : s.duration
+    const time = Math.min(duration, Math.max(0, s.time))
+    if (!force && lastClock?.playing === s.playing && lastClock.duration === duration &&
+        (duration && s.playing ? Date.now() - lastPosition < 1000 : lastClock.time === time)) return
     lastPosition = Date.now()
-    lastClock = { playing: s.playing, duration: s.duration, time: s.time }
-    write({ kind: 'clock', session: s.session, ...lastClock, time: Math.min(s.duration, Math.max(0, s.time)) })
+    lastClock = { playing: s.playing, duration, time }
+    write({ kind: 'clock', session: s.session, ...lastClock })
   }
   function sync() {
     if (closed || !ready) return
     const s = state()
-    const t = !s.prefs.privateControls && active(s)
     const size = s.prefs.systemMediaCover
-    const src = t && systemArtworkURL(t.cover, size)
+    const { info, src } = smtcDisplay(active(s), s.prefs.privateControls, size) ?? {}
     const session = s.session
-    const info = t ? {
-      title: t.title?.slice(0, 384), artist: t.artist?.slice(0, 384), album: t.album?.slice(0, 384)
-    } : undefined
     const identity = JSON.stringify([session, info, src, size])
     const changed = identity !== previous
     if (changed) {
@@ -139,8 +137,8 @@ export function registerSystemMedia(
         if (pending > 0 && !--pending) clearTimeout(timer)
       } else {
         const s = state()
-        const action = smtcCommand(line, s.session, s.playing, s.duration)
-        if (ready && action && s.current && !s.prefs.privateControls) run(action)
+        const action = smtcCommand(line, s.session, s.playing, s.prefs.privateControls ? 0 : s.duration)
+        if (ready && action && s.current) run(action)
       }
     }
   })

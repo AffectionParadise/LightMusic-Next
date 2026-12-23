@@ -47,7 +47,7 @@ import { CoverBrowser } from './features/player/CoverBrowser'
 import { QuickQuality } from './features/tracks/QuickQuality'
 import { SongCard } from './features/player/SongCard'
 import { Fragment } from 'react'
-import { barActions } from '../../shared/playerChoices'
+import { barActions, bindSongTheme } from '../../shared/playerChoices'
 import { displayLines } from '../../core/lyricDisplay'
 import { Cover, usePlaybackPage } from './ui/Cover'
 import {
@@ -205,7 +205,6 @@ export function App() {
   const [mainVisible, setMainVisible] = useState(true)
   const suspended = role === 'main' && !mainVisible
   const [parkVisuals, park] = useState(false)
-  const [failedBackdrop, rejectBackdrop] = useState<string>()
   useEffect(() => {
     if (!suspended) {
       park(false)
@@ -250,12 +249,12 @@ export function App() {
     initialView.current=true
     if(p.startupPlayer && t && !s.mini && p.startup!=='tray' && p.startup!=='mini') expand(true)
   },[ready])
-  const requestedView=useRef<{id:string;session:number}|undefined>(undefined)
+  const requestedView=useRef<{id:string;session:number;view:string}|undefined>(undefined)
   useEffect(()=>{
     const pending=requestedView.current
     if(!pending || pending.session===s.session)return
     requestedView.current=undefined
-    if(t?.id===pending.id && !t.video && !s.mini && !suspended && p.clickView!=='stay'){
+    if(t?.id===pending.id && !t.video && !s.mini && !suspended && p.clickView===pending.view){
       expand(true)
       setBrowse(p.clickView==='covers')
     }
@@ -316,13 +315,8 @@ export function App() {
   const tint = assigned ? '' : generated || (p.coverAccent || generate ? sampled : '')
   useEffect(()=>{
     if(role!=='main'||!generate||!sampled||!t)return
-    const cache={...p.songThemes}
-    if(Object.keys(cache).length>=256){
-      const oldest=Object.keys(cache).find(k=>cache[k].startsWith('#'))
-      if(!oldest)return
-      delete cache[oldest]
-    }
-    void api.send({type:'settings',patch:{songThemes:{...cache,[t.id]:sampled}}})
+    const songThemes=bindSongTheme(p.songThemes,t.id,sampled)
+    if(songThemes) void api.send({type:'settings',patch:{songThemes}})
   },[generate,t?.id,sampled])
   const selectedTheme: Theme =
     typeof preview === 'object'
@@ -378,8 +372,10 @@ export function App() {
         : c.type === 'select'
           ? s.tracks[s.queue.find((e) => e.key === c.id)?.id || '']
           : undefined
-    if (role==='main' && target && !guide.active && !target.video && p.clickView!=='stay' && !s.mini)
-      requestedView.current={id:target.id,session:s.session}
+    const viewRequest = role==='main' && target && !guide.active && !target.video &&
+      p.clickView!=='stay' && !s.mini && !suspended
+      ? {id:target.id,session:s.session,view:p.clickView} : undefined
+    if (c.type==='play'||c.type==='select') requestedView.current=viewRequest
     const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
       c.type === 'downloadDirectory'
@@ -392,6 +388,16 @@ export function App() {
     void api
       .send(c)
       .then((m) => {
+        if (viewRequest && requestedView.current === viewRequest) {
+          if (m) requestedView.current = undefined
+          else {
+            // A cancelled queue confirmation may resolve successfully without
+            // starting a session. Do not apply its view to a later auto advance.
+            window.setTimeout(() => {
+              if (requestedView.current === viewRequest) requestedView.current = undefined
+            }, 1500)
+          }
+        }
         if (m) failure?.(m)
         if (m && target?.video && target.source === 'LZ')
           note({ message: m, kind: 'error', sourceId: target.id })
@@ -1168,13 +1174,12 @@ export function App() {
         />
       )}
       {full && t && !t.video && !liveFm && !picking && !suspended && !s.mini &&
-        p.videoBackdrop && p.backdropOpacity > 0 && !motion.backdrop && s.videoBackdropFile?.id &&
-        failedBackdrop !== s.videoBackdropFile.id && (
+        p.videoBackdrop && p.backdropOpacity > 0 && !motion.backdrop && s.videoBackdropFile?.id && (
         <VideoBackdrop key={s.videoBackdropFile.id + s.session} id={s.videoBackdropFile.id} p={p}
           time={pos} playing={s.playing && !drag && !clock.buffering} speed={s.tools?.notes.speed || p.speed}
           failed={() => {
-            rejectBackdrop(s.videoBackdropFile?.id)
-            note({ kind: 'error', message: cn('背景视频不可用，已恢复原背景。', 'Video unavailable. Showing the original background.') })
+            set({ videoBackdrop: false })
+            note({ kind: 'error', message: cn('背景视频无法播放，已恢复原背景。可在背景设置中重新开启。', 'The video could not play. Turn it back on in Background settings to retry.') })
           }} />
       )}
       <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}>
@@ -1198,6 +1203,7 @@ export function App() {
         {full && (
           <button
             className="collapse"
+            data-auto-hide={p.persistentBack ? undefined : ''}
             onClick={() => expand(false)}
             {...iconHint(cn(onGuideTrack ? '返回曲库' : '返回', 'Back'))}
             onTransitionRun={trackReturnMotion}

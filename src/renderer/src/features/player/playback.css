@@ -712,6 +712,11 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
   bottom: calc(100% + 8px + 44px + 2px + 8px);
 }
 main[data-idle-cursor],main[data-idle-cursor] * {cursor:none!important}
+main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-auto-hide]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
 .playback-bar[data-custom] .right .bar-tools {order:0}
 .playback-bar[data-custom] .right .rate-button {margin-right:0}
 .playback-bar[data-custom] .right .bar-tools::before {display:none}

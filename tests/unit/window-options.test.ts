@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { interfaceLanguage, miniInteraction, miniRows, playbackSurface } from '../../src/shared/windowOptions'
-import { artworkDimensions, smtcCommand, systemArtworkURL } from '../../src/shared/mediaSession'
+import { artworkDimensions, smtcCommand, smtcDisplay, systemArtworkURL } from '../../src/shared/mediaSession'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { pageReset } from '../../src/shared/settingsDefaults'
+import { stageModels, stageMemoryPeak } from '../../src/shared/stageMeasurement'
+import { moveSeat, seatResponse } from '../../src/shared/listening'
 
 it('keeps the old language, window and lyric behaviour and rejects invalid saved settings', () => {
   const prefs = structuredClone(defaults)
@@ -23,6 +25,41 @@ it('chooses the first supported OS language and supports regional tags', () => {
   expect(interfaceLanguage(['es', 'zh-Hant-HK', 'en'])).toEqual('zh')
   expect(interfaceLanguage(['EN_uk', 'zh'])).toEqual('en')
   expect(interfaceLanguage(['vi'])).toEqual('en')
+})
+
+it('distinguishes disabled, suspended and incomplete analysis models before the benchmark', () => {
+  const prefs = structuredClone(defaults)
+  expect(stageModels({ prefs }).reason).toBe('off')
+  Object.assign(prefs, { mixBeatModel: true, mixKeyModel: true })
+  expect(stageModels({ prefs, mixFiles: [1, 0, 0, 0] }).reason).toBe('missing')
+  expect(stageModels({ prefs, mixFiles: [1, 1, 0, 0] })).toEqual({ models: [false, true, false], reason: 'partial' })
+  expect(stageModels({ prefs, mixFiles: [1, 1, 0, 1] }).reason).toBe('ready')
+  prefs.mixSuspend = true
+  expect(stageModels({ prefs, mixFiles: [1, 1, 0, 1] })).toEqual({ models: [false, false, false], reason: 'paused' })
+})
+
+it('uses independent peaks for app and GPU working sets and ignores missing process metrics', () => {
+  const sample = (type: string, workingSetSize: number) => ({ type, memory: { workingSetSize } })
+  const first = stageMemoryPeak([sample('GPU', 1024), sample('Browser', 4096)])
+  expect(first).toEqual({ total: 5, gpu: 1 })
+  const second = stageMemoryPeak([sample('GPU', 2048), sample('Browser', NaN)], first)
+  expect(second).toEqual({ total: 5, gpu: 2 })
+  expect(stageMemoryPeak([], second)).toEqual(second)
+  expect(stageMemoryPeak([])).toBeUndefined()
+})
+
+it('keeps keyboard moves in the current seat row and supports row and hall boundaries', () => {
+  expect(moveSeat(5, 'ArrowLeft')).toBe(5)
+  expect(moveSeat(4, 'ArrowRight')).toBe(4)
+  expect(moveSeat(7, 'ArrowDown')).toBe(12)
+  expect(moveSeat(12, 'ArrowDown')).toBe(12)
+  expect(moveSeat(7, 'Home')).toBe(5)
+  expect(moveSeat(7, 'End')).toBe(9)
+  expect(moveSeat(7, 'Home', true)).toBe(0)
+  expect(moveSeat(7, 'End', true)).toBe(14)
+  expect(moveSeat(7, 'Escape')).toBeUndefined()
+  expect(seatResponse('speakers', 15)).toBeNull()
+  expect(seatResponse('headphones', NaN)).toBeNull()
 })
 
 it('keeps the scratchpad handle opt-in and resets its position with appearance', () => {
@@ -54,7 +91,21 @@ it('restores the normal material and reports platform limitations before switchi
   expect(playbackSurface('transparent', true, 'darwin', 0, false)).toEqual({ status: 'restart' })
   expect(playbackSurface('transparent', true, 'win32', 22621, true)).toEqual({ override: 'transparent' })
   expect(playbackSurface('transparent', false, 'win32', 22621, true)).toEqual({})
+  expect(playbackSurface('follow', false, 'win32', 22621, true, 'mica')).toEqual({ status: 'restart' })
+  expect(playbackSurface('follow', false, 'win32', 22621, true, 'none')).toEqual({})
+  expect(playbackSurface('follow', true, 'win32', 22621, false, 'acrylic')).toEqual({})
   expect(playbackSurface('transparent', true, 'linux', 0, false)).toEqual({ status: 'unavailable' })
+})
+
+it('hides duplicate secondary text and falls back to an upcoming lyric only for a single automatic pair', () => {
+  const lines = [{ time: 1, text: '夜', sub: ' 夜 ', providedRoman: 'yoru', words: [] },
+    { time: 2, text: '光', sub: 'light', roman: 'hikari', words: [] }]
+  const p = { ...miniDefaults, miniCurrentExtra: 'auto', miniNextExtra: 'auto', translation: true, romaji: true }
+  expect(miniRows(lines, 0, p).map(r => r.text)).toEqual(['夜', 'yoru'])
+  expect(miniRows(lines, 0, { ...p, romaji: false }).map(r => r.text)).toEqual(['夜', '光'])
+  expect(miniRows(lines, 0, { ...p, miniCurrentExtra: 'sub' }).map(r => r.text)).toEqual(['夜'])
+  expect(miniRows(lines, 0, { ...p, miniNext: true }).map(r => r.text)).toEqual(['夜', 'yoru', '光', 'light'])
+  expect(miniRows(lines, 1, { ...p, miniCurrentRow: 'sub' }).map(r => r.text)).toEqual(['light', 'hikari'])
 })
 
 it('caps artwork, preserves aspect ratio and rejects stale or out-of-range media events', () => {
@@ -69,4 +120,13 @@ it('caps artwork, preserves aspect ratio and rejects stale or out-of-range media
   expect(smtcCommand('4 Pause', 3, true, 1)).toBeUndefined()
   expect(smtcCommand('4 Play', 4, true, 1)).toBeUndefined()
   expect(smtcCommand('4 Pause', 4, true, 1)).toEqual({ type: 'toggle' })
+  expect(smtcCommand('4 Pause 90', 4, true, 1)).toBeUndefined()
+  expect(smtcCommand('4 Seek 0', 4, true, 0)).toBeUndefined()
+})
+
+it('retains anonymous transport controls without title, artwork or artist in private mode', () => {
+  const track = { id: 'a', title: 'Track', artist: 'Artist', album: 'Album', duration: 42, format: 'WAV', cover: 'light://art/abc' }
+  expect(smtcDisplay(track, true, '300')).toEqual({ info: { title: 'LightMusic', artist: '', album: '' } })
+  expect(smtcDisplay(track, false, '300')?.src).toBe(track.cover)
+  expect(smtcDisplay(undefined, true, '300')).toBeUndefined()
 })

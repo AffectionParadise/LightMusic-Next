@@ -4,8 +4,8 @@ import type { Local } from '../../shared/model'
 import type { Mark } from '../../shared/playbackTools'
 import type { ImportNotesReport } from '../../shared/home'
 
-// Folia 0.8.4 songNotesFile.ts and foliaPlaylistFile.ts. Never read addresses,
-// credentials, providerData or files from the imported document.
+// Folia 0.8.4 songNotesFile.ts and foliaPlaylistFile.ts. Match only local
+// catalogue entries. Never open paths, fetch URLs or preserve providerData.
 const envelope = z.object({
   format: z.literal('folia-song-notes'),
   version: z.literal(1),
@@ -14,10 +14,12 @@ const envelope = z.object({
 const song = z.object({
   source: z.enum(['online', 'local']),
   song: z.object({
+    id: z.union([z.string().min(1).max(256), z.number().int().nonnegative()]).optional(),
     sourceRef: z.object({
       kind: z.literal('online'),
       providerId: z.string().max(64),
       mediaId: z.string().trim().min(1).max(512),
+      providerData: z.unknown().optional(),
       variant: z.literal('').optional()
     }).optional()
   }),
@@ -37,6 +39,17 @@ const comment = z.object({
 const providers = new Map([
   ['netease', 'NC'], ['qq', 'QQ'], ['qqmusic', 'QQ'], ['kuwo', 'KW'], ['kugou', 'KG'], ['migu', 'MG']
 ])
+
+function sameOnlineSong({ id, sourceRef }: z.infer<typeof song>['song']) {
+  if (!sourceRef) return false
+  if (id == null || String(id) === sourceRef.mediaId) return true
+  // Some providers publish a catalogue ID in addition to the playback ID.
+  // Match only top-level ID fields, never a title or arbitrary text field.
+  const data = sourceRef.providerData
+  return !!data && typeof data === 'object' && !Array.isArray(data) &&
+    Object.entries(data).some(([key, value]) => /^(?:public_?|song_?|audio_?|media_?)?(?:id|mid)$/i.test(key) &&
+      (typeof value === 'string' || typeof value === 'number') && String(value) === String(id))
+}
 
 // Folia deliberately removes the volume and leading slash. Index complete
 // normalized paths only, and reject collisions across disks and file versions.
@@ -82,7 +95,7 @@ export function readFoliaNotes(value: unknown, library: Local[], report: ImportN
     const row = song.safeParse(raw).data
     const ref = row?.song.sourceRef
     const file = row?.source === 'local' ? row.local : undefined
-    const provider = row?.source === 'online' && ref && providers.get(ref.providerId)
+    const provider = row?.source === 'online' && ref && sameOnlineSong(row.song) && providers.get(ref.providerId)
     const item = file ? index.get(localKey(file.path)) : provider && ref ? index.get(provider + ':' + ref.mediaId) : undefined
     if (!item || !row ||
         (file?.fileSize && item.bytes && file.fileSize !== item.bytes) ||

@@ -1026,17 +1026,21 @@ export async function sidecar(
     }
     return best
   }
-  const main = ['amll.ttml', 'amll.json', ...songExtensions]
-  if (preference) {
-    const order = preference.split(',')
-    const rank = (format: string) => {
-      const index = order.indexOf(format.startsWith('amll.') || format === 'amll' ? 'ttml' : format)
-      return index < 0 ? order.length : index
-    }
-    main.sort((a,b) => rank(a)-rank(b))
+  const order = preference.split(',')
+  const rank = (suffix: string) => {
+    const format = suffix.startsWith('amll.') || suffix === 'amll' ? 'ttml' : suffix.split('.').at(-1)!
+    const index = order.indexOf(format)
+    return index < 0 ? order.length : index
   }
-  let data: LyricsData | undefined =
-    (await first(main, !!preference)) ?? (await first([legacyLyric]))
+  function ordered(suffixes: string[]) {
+    if (preference) suffixes.sort((a,b) => rank(a)-rank(b))
+    return first(suffixes, !!preference)
+  }
+  let data: LyricsData | undefined = await ordered(['amll.ttml', 'amll.json', ...songExtensions])
+  if (!data || lyricQuality(data) < 2) {
+    const legacy = await first([legacyLyric])
+    if (legacy && (!data || lyricQuality(legacy) > lyricQuality(data))) data = legacy
+  }
   signal?.throwIfAborted()
   // Choose the main clock first. Companion files also work with embedded lyrics.
   if (embedded && (!data || lyricQuality(data) < (preference ? 2 : 3))) {
@@ -1047,10 +1051,11 @@ export async function sidecar(
   const [trans, roman, kana] = await Promise.all([
     data.translation
       ? undefined
-      : first([
+      : ordered([
           ...sidecarExtensions.map((ext) => 'trans.' + ext),
           'translation.lrc',
           't.lrc',
+          't.vtt',
           'tlyric.lrc',
           'zh-hans.lrc',
           'zh-hant.lrc',
@@ -1062,8 +1067,8 @@ export async function sidecar(
         ]),
     data.roman
       ? undefined
-      : first([...sidecarExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc', 'romalrc.lrc']),
-    data.kana ? undefined : first([...sidecarExtensions.map((ext) => 'kana.' + ext), 'furigana.lrc'])
+      : ordered([...sidecarExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc', 'romalrc.lrc']),
+    data.kana ? undefined : ordered([...sidecarExtensions.map((ext) => 'kana.' + ext), 'furigana.lrc'])
   ])
   return {
     ...data,

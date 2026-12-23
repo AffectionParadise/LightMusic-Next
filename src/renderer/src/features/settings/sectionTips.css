@@ -1,0 +1,23 @@
+.setting-lesson {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.setting-lesson .link {
+  color: var(--accent);
+  padding: 6px 0;
+}
+.setting-lesson[data-touch] .link {
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--card-well);
+  border-radius: var(--field-radius);
+}
+.setting-lesson p {
+  padding: 8px 14px;
+  border-left: 2px solid var(--accent);
+  margin: 4px 0 0;
+  background: var(--card-well);
+  border-radius: 0 var(--field-radius) var(--field-radius) 0;
+}

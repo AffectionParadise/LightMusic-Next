@@ -1,4 +1,4 @@
-import type { Command } from './model'
+import type { Command, Track } from './model'
 
 export function artworkDimensions(width: number, height: number, size: string) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
@@ -13,9 +13,22 @@ export function systemArtworkURL(src: string | undefined, size: string) {
   return size === 'original' && src.startsWith('light://art/') ? src.split('?')[0] + '?large' : src
 }
 
+export function smtcDisplay(track: Track | undefined, hidden: boolean, size: string) {
+  if (!track) return
+  if (hidden) return { info: { title: 'LightMusic', artist: '', album: '' } }
+  return {
+    info: {
+      title: track.title?.slice(0, 384),
+      artist: track.artist?.slice(0, 384),
+      album: track.album?.slice(0, 384)
+    },
+    src: systemArtworkURL(track.cover, size)
+  }
+}
+
 export function smtcCommand(line: string, session: number, playing: boolean, duration: number): Command | undefined {
   const match = /^(\d+) (Play|Pause|Previous|Next|Seek)(?: (\d+))?$/.exec(line)
-  if (!match || Number(match[1]) !== session) return
+  if (!match || Number(match[1]) !== session || (match[2] !== 'Seek' && match[3])) return
   switch (match[2]) {
     case 'Play': return playing ? undefined : { type: 'toggle' }
     case 'Pause': return playing ? { type: 'toggle' } : undefined

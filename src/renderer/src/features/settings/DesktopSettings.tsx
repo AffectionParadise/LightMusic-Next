@@ -290,7 +290,7 @@ export function desktopSections(props: Controls): SettingSection[] {
           ])}
           <Reveal>
             {s.prefs.close === 'ask' && (
-              <p className="desk-hint">
+              <p className="desk-hint desk-close-hint">
                 {cn(
                   '关闭时可以选择退出、收到托盘或切换到迷你模式，也可以记住选择。',
                   'Choose Quit, Tray or Mini player when closing. You can remember your choice.'
@@ -346,7 +346,9 @@ export function desktopSections(props: Controls): SettingSection[] {
             <p className="desk-hint" role="status">
               {s.mediaBackend === 'native' ? cn('当前使用 Windows 原生媒体控制', 'Windows media session active')
                 : s.mediaBackend === 'starting' ? cn('正在登记媒体会话…', 'Starting media session…')
-                : s.mediaBackend === 'failed' ? cn('原生会话不可用，已回退到 Chromium。重启后恢复系统媒体键。', 'Native session unavailable. Using Chromium. Restart to restore media keys.')
+                : s.mediaBackend === 'failed' ? s.prefs.nativeSmtc
+                  ? cn('本次登记失败，当前使用 Chromium。重启后重试原生媒体控制。', 'Registration failed. Using Chromium. Restart to retry native media controls.')
+                  : cn('原生会话不可用，已回退到 Chromium。重启后恢复系统媒体键。', 'Native session unavailable. Using Chromium. Restart to restore media keys.')
                 : cn('当前使用 Chromium 媒体控制', 'Chromium media session active')}
               {s.smtcSaveFailed ? cn(' · 无法保存启动设置', ' · Could not save startup setting')
                 : s.startupSmtc !== s.prefs.nativeSmtc && s.mediaBackend !== 'failed' && cn(' · 重启后生效', ' · Restart required')}

@@ -17,15 +17,30 @@ export type MiniSource = (typeof miniRowSources)[number]
 export type MiniRow = { source: MiniSource; text: string; line: Line; next: boolean; extra: boolean }
 
 // Never reuse the previous line's translation for a missing secondary row.
-export function miniRows(lines: Line[], index: number, prefs: typeof miniDisplayDefaults) {
+type MiniRowSettings = typeof miniDisplayDefaults & { translation?: boolean; romaji?: boolean }
+
+export function miniRows(lines: Line[], index: number, prefs: MiniRowSettings) {
   const rows: MiniRow[] = []
   function addPair(line: Line | undefined, main: string, extra: string, next: boolean) {
     if (!line) return
     if (!line.roman && line.providedRoman) line = { ...line, roman: line.providedRoman }
-    const source = miniRowSources.find(key => key === main && line[key]?.trim()) ?? 'text'
-    if (line[source]?.trim()) rows.push({ source, text: line[source]!, line, next, extra: false })
-    const second = miniRowSources.find(key => key === extra && key !== source && line[key]?.trim())
-    if (second) rows.push({ source: second, text: line[second]!, line, next, extra: true })
+    const original = line.text.trim()
+    const source = miniRowSources.find(key => key === main && line[key]?.trim() && line[key]?.trim() !== original) ?? 'text'
+    const text = line[source]?.trim()
+    if (!text) return
+    rows.push({ source, text, line, next, extra: false })
+    const second = miniRowSources.find(key => {
+      const candidate = line[key]?.trim()
+      if (!candidate || candidate === text || (key !== 'text' && candidate === original)) return false
+      return extra === 'auto'
+        ? (key === 'sub' && prefs.translation) || (key === 'roman' && prefs.romaji)
+        : key === extra
+    })
+    if (second) rows.push({ source: second, text: line[second]!.trim(), line, next, extra: true })
+    else if (extra === 'auto' && !prefs.miniNext && lines[index + 1]?.text.trim()) {
+      const upcoming = lines[index + 1]
+      rows.push({ source: 'text', text: upcoming.text.trim(), line: upcoming, next: true, extra: true })
+    }
   }
   if (index < 0) return rows
   addPair(lines[index], prefs.miniCurrentRow, prefs.miniCurrentExtra, false)
@@ -37,14 +52,14 @@ export function windowOptionValid(key: string, value: unknown) {
   switch (key) {
     case 'miniCurrentExtra':
     case 'miniNextExtra':
-      return value === 'off' || miniRowSources.some(s => s === value)
+      return value === 'off' || value === 'auto' || miniRowSources.some(s => s === value)
     case 'miniCurrentRow':
     case 'miniNextRow':
       return miniRowSources.some(s => s === value)
     case 'playerMaterial':
       return value === 'follow' || value === 'transparent' || value === 'acrylic'
     case 'scratchHandle':
-      return value === 'off' || value === 'slim' || value === 'badge'
+      return value === 'off' || value === 'slim' || value === 'dot' || value === 'shapes' || value === 'badge'
     default:
       return true
   }
@@ -67,9 +82,13 @@ export function playbackSurface(
   shown: boolean,
   platform: string,
   build: number,
-  alphaWindow: boolean
+  alphaWindow: boolean,
+  mainMaterial = 'none'
 ): { override?: 'transparent' | 'acrylic'; status?: 'restart' | 'unavailable' } {
-  if (setting === 'follow') return {}
+  if (setting === 'follow') {
+    return platform === 'win32' && alphaWindow && build >= 22621 && mainMaterial !== 'none'
+      ? { status: 'restart' } : {}
+  }
   if (platform !== 'darwin' && platform !== 'win32') return { status: 'unavailable' }
   if (setting === 'transparent') {
     if (!alphaWindow) return { status: 'restart' }

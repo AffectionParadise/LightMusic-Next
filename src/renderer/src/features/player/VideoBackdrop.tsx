@@ -12,12 +12,20 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
   const deferredCue = useRef<number | undefined>(undefined)
   const onFailure = useRef(failed)
   onFailure.current = failed
+  const active = useRef(false)
+  function fail() {
+    if (!active.current) return
+    active.current = false
+    onFailure.current()
+  }
   useEffect(() => {
     const el = video.current!
+    active.current = true
     el.muted = true
     el.volume = 0
     el.src = 'light://backdrop/' + id
     return () => {
+      active.current = false
       deferredCue.current = undefined
       el.pause()
       el.removeAttribute('src')
@@ -26,7 +34,7 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
   }, [id])
   useEffect(() => {
     const el = video.current
-    if (!ready || !el) return
+    if (!ready || !el || !active.current) return
     const cue = videoCue(time, el.duration, el.currentTime, playing)
     // The final drag event can arrive during an outstanding seek. A paused
     // song will not send another tick, so apply the latest target on seeked.
@@ -36,7 +44,7 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
     if (!playing) el.pause()
     else if (el.paused) {
       void el.play().catch((error) => {
-        if (el.isConnected && error.name !== 'AbortError') onFailure.current()
+        if (el.isConnected && error.name !== 'AbortError') fail()
       })
     }
   }, [ready, time, playing, speed])
@@ -55,7 +63,11 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
         objectFit: p.backdropFit === 'contain' ? 'contain' : 'cover',
         opacity: loaded ? p.backdropOpacity / 100 : 0
       }}
-      onLoadedMetadata={() => setReady(true)}
+      onLoadedMetadata={({ currentTarget: el }) => {
+        // Audio-only MP4/WebM can load successfully but has no usable picture.
+        if (!el.videoWidth || !el.videoHeight || !Number.isFinite(el.duration) || el.duration <= 0) fail()
+        else setReady(true)
+      }}
       onLoadedData={() => setLoaded(true)}
       onSeeked={({ currentTarget }) => {
         const cue = deferredCue.current
@@ -63,7 +75,7 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
         if (cue !== undefined) currentTarget.currentTime = cue
       }}
       onError={({ currentTarget }) => {
-        if (currentTarget.isConnected && currentTarget.hasAttribute('src')) onFailure.current()
+        if (currentTarget.isConnected && currentTarget.hasAttribute('src')) fail()
       }}
     />
   )

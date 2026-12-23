@@ -277,7 +277,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
   const dockTitle = cn('停靠位置', 'Dock position')
   function source(key: 'miniCurrentRow' | 'miniCurrentExtra' | 'miniNextRow' | 'miniNextExtra', title: string) {
     const choices = [['text', cn('原文', 'Original')], ['sub', cn('翻译', 'Translation')], ['roman', cn('音译', 'Romaji')]]
-    if (key.endsWith('Extra')) choices.unshift(['off', cn('关闭', 'Off')])
+    if (key.endsWith('Extra')) choices.unshift(['off', cn('关闭', 'Off')], ['auto', cn('自动', 'Auto')])
     return (
       <SettingExplanation pref={key} title={title} en={en}>
         <SegmentSetting title={title} value={p[key]} options={choices} change={value => set({ [key]: value })} />

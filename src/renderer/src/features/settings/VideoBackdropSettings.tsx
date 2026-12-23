@@ -35,8 +35,8 @@ export function VideoBackdropSettings({
       </SettingRow>
       <p>
         {tr(
-          '跟随歌曲播放、暂停和跳转，普通播放页与 Folia 共用。',
-          'Follows play, pause and seek on both the regular player and Folia.'
+          '普通播放页与 Folia 共用，跟随歌曲播放、暂停和跳转。背景视频不随歌词视频导出。',
+          'Follows play, pause and seek on the regular player and Folia. Lyric video exports omit this layer.'
         )}
       </p>
       <div className="backdrop-file">

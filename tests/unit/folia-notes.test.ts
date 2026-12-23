@@ -58,3 +58,14 @@ it('uses the full Folia path after drive removal and refuses collisions and stal
   expect(compareNotes(raw, [{ ...local, duration: 20 }]).size).toBe(0)
   expect(compareNotes(raw, [{ ...local, path: 'C:/different/A.mp3' }]).size).toBe(0)
 })
+
+it('checks the exported catalogue ID against the playback reference without importing provider data', () => {
+  const raw = (providerData?: unknown) => fixture([{
+    ...online, song: { ...online.song, id: 552, sourceRef: { ...ref, providerData } }, comments: [{ text: 'Safe' }]
+  }])
+  expect(compareNotes(raw(), [track]).size).toBe(0)
+  expect(compareNotes(raw({ title: '552' }), [track]).size).toBe(0)
+  const [change] = compareNotes(raw({ publicId: '552', token: 'private' }), [track]).values()
+  expect(change.marks.at(0)?.label).toBe('Safe')
+  expect(JSON.stringify(change)).not.toContain('private')
+})

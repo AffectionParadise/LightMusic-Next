@@ -1,5 +1,6 @@
 import { selectedMixDevice } from '../../core/autoMix'
 import type { State, StageProbeResult } from '../../shared/model'
+import { stageMemoryPeak, stageModels } from '../../shared/stageMeasurement'
 import { runMixTask } from './mixTask'
 
 // A fixed 120 BPM stereo excerpt exercises the same analysis as a playback
@@ -18,6 +19,7 @@ export function probePcm() {
 }
 
 export class StageProbe {
+  constructor(private metrics?: () => Electron.ProcessMetric[]) {}
   private active?: { token: string; controller: AbortController; result: StageProbeResult }
   stop(token?: string) {
     const job = this.active
@@ -29,20 +31,23 @@ export class StageProbe {
   async begin(token: string, state: State, dir: string) {
     if (this.active) return
     const p = state.prefs
-    const models = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].map(
-      (enabled, i) =>
-        !!(
-          enabled &&
-          !p.mixSuspend &&
-          (state.mixFiles?.[i] ?? 0) > 0 &&
-          (i || (state.mixFiles?.[3] ?? 0) > 0)
-        )
-    )
+    const { models } = stageModels(state)
     const device = p.mixGpu ? selectedMixDevice(state.mixDevices ?? [], p.mixAdapter)?.index : undefined
     const result: StageProbeResult = { passes: 0, models: [], failed: false }
     const controller = new AbortController()
     const job = (this.active = { token, controller, result })
     const signal = controller.signal
+    if (this.metrics) {
+      const metrics = this.metrics
+      const sample = () => {
+        try {
+          result.memory = stageMemoryPeak(metrics(), result.memory)
+        } catch { /* Missing platform metrics must not cancel the rendering test. */ }
+      }
+      sample()
+      const timer = setInterval(sample, 1000)
+      signal.addEventListener('abort', () => clearInterval(timer), { once: true })
+    }
     const pcm = probePcm()
     const options = {
       dir,
@@ -73,7 +78,10 @@ export class StageProbe {
             result.passes++
           }
         } catch {
-          if (!signal.aborted) result.failed = true
+          if (!signal.aborted) {
+            result.failed = true
+            controller.abort()
+          }
         } finally {
           clearTimeout(timeout)
           if (this.active === job && !result.passes && result.failed) this.stop(token)

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Shared } from '../../App'
-import { currentLine } from '../../../../core/lyrics'
+import { currentLine, lineEnd } from '../../../../core/lyrics'
+import { OffsetRuler } from '../../ui/OffsetRuler'
 import { displayLines } from '../../../../core/lyricDisplay'
 import { sourceName } from '../../../../shared/catalogue'
 import {
@@ -102,6 +103,11 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
     }
   }, [raw, reduce])
   const held = useRef('')
+  const touch = useRef<number | null>(null)
+  function hit(x: number, y: number) {
+    const found = document.elementFromPoint(x,y)?.closest('button[data-order]')
+    if (found instanceof HTMLButtonElement && group.current?.contains(found)) return found.dataset.order
+  }
   const [over, mark] = useState('')
   const tip = en ? 'Drag or use arrow keys to reorder' : '拖动或按方向键调整顺序'
   function move(item: string, index: number) {
@@ -131,10 +137,35 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
           <button
             type="button"
             key={item}
+            data-order={item}
             draggable
             className={'pill' + (item === 'float' ? ' separator' : '') + (over === item ? ' over' : '')}
             data-tip={tip}
             aria-label={(labels[item] ?? item.toUpperCase()) + ' · ' + (i + 1) + ' / ' + items.length}
+            onPointerDown={e => {
+              if (e.pointerType==='mouse' || !e.isPrimary || e.button!==0) return
+              e.preventDefault()
+              e.currentTarget.setPointerCapture(e.pointerId)
+              touch.current=e.pointerId
+              held.current=item
+              mark(item)
+            }}
+            onPointerMove={e => {
+              if (touch.current===e.pointerId) mark(hit(e.clientX,e.clientY)??'')
+            }}
+            onPointerUp={e => {
+              if (touch.current!==e.pointerId) return
+              move(item,items.indexOf(hit(e.clientX,e.clientY)??''))
+              touch.current=null
+              held.current=''
+              mark('')
+            }}
+            onLostPointerCapture={e=>{
+              if (touch.current!==e.pointerId) return
+              touch.current=null
+              held.current=''
+              mark('')
+            }}
             onDragStart={(e) => {
               held.current = item
               e.dataTransfer.effectAllowed = 'move'
@@ -162,10 +193,10 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
                 : ['ArrowRight', 'ArrowDown'].includes(e.key)
                   ? 1
                   : 0
-              if (step) {
+              if (step || e.key==='Home' || e.key==='End') {
                 e.preventDefault()
                 e.stopPropagation()
-                move(item, i + step)
+                move(item, e.key==='Home' ? 0 : e.key==='End' ? items.length-1 : i+step)
               }
             }}
           >
@@ -177,8 +208,8 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
       <small>
         {bar
           ? en
-            ? 'Tools after the divider appear on hover or focus.'
-            : '拖至高亮分隔项之后，悬停或键盘聚焦时显示。'
+            ? 'Pinned · ' + items.indexOf('float') + '　On hover or focus · ' + (items.length-1-items.indexOf('float'))
+            : '常驻 ' + items.indexOf('float') + ' 项　分隔项后 ' + (items.length-1-items.indexOf('float')) + ' 项在悬停或聚焦时显示'
           : en
             ? 'Drag to prioritize a format. Untimed text is kept as a fallback.'
             : '拖动排序后重新匹配，保留无时间轴文本作为后备。'}
@@ -187,7 +218,8 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
   )
 }
 
-export function LookupStatus({ s, en }: Pick<Props, 's' | 'en'>) {
+export function LookupStatus({ s, en, set }: Props) {
+  const excluded = s.prefs.excludedLyrics.split(',')
   const paused = Object.values(s.lyricLookup ?? {}).some((code) => typeof code === 'object')
   const [now, tick] = useState(Date.now)
   useEffect(() => {
@@ -206,6 +238,7 @@ export function LookupStatus({ s, en }: Pick<Props, 's' | 'en'>) {
         searching: 'Searching',
         retained: 'Original kept',
         excluded: 'Unavailable',
+        disabled: 'Off',
         local: 'Local policy',
         incomplete: 'Missing tags',
         enough: 'Match found',
@@ -221,6 +254,7 @@ export function LookupStatus({ s, en }: Pick<Props, 's' | 'en'>) {
         searching: '查询中',
         retained: '原词已满足',
         excluded: '不适用',
+        disabled: '已停用',
         local: '由曲库管理',
         incomplete: '信息不足',
         enough: '已有逐字',
@@ -228,10 +262,11 @@ export function LookupStatus({ s, en }: Pick<Props, 's' | 'en'>) {
       }
   return (
     <div className="choice-studio">
+      <SettingExplanation title={en ? 'Secondary providers' : '允许补查的平台'} en={en} pref="excludedLyrics"/>
       <small>
         {en
-          ? 'Public matching uses title and artist. Local matching stays separate.'
-          : '仅使用曲名和歌手跨源查询公开歌词。本地歌曲仍遵循曲库联网设置。'}
+          ? 'Choose where to search by title and artist. A track’s own provider remains available.'
+          : '点击平台切换补查权限。只发送曲名和歌手，歌曲所属平台始终可以直接取词。'}
       </small>
       <div className="choice-status" aria-live="polite">
         {lyricProviders.map((id) => {
@@ -254,14 +289,20 @@ export function LookupStatus({ s, en }: Pick<Props, 's' | 'en'>) {
                     ? 'Skipped'
                     : '未查询'
           const selected = s.lyricProvider === id
+          const enabled = !excluded.includes(id)
+          const name = en ? id : sourceName(id)
           return (
-            <span key={id} data-selected={selected || undefined}>
-              {en ? id : sourceName(id)}
+            <button key={id} type="button" className="pill" aria-pressed={enabled}
+              aria-label={(en ? 'Search ' : '允许补查') + name}
+              data-selected={selected || undefined}
+              onClick={() => set({ excludedLyrics: lyricProviders.filter(source =>
+                source === id ? enabled : excluded.includes(source)).join(',') })}>
+              <b>{name}</b>
               <small>
                 {selected ? (en ? 'Used · ' : '已采用 · ') : ''}
-                {state}
+                {!enabled && !selected ? status.disabled : state}
               </small>
-            </span>
+            </button>
           )
         })}
       </div>
@@ -274,7 +315,7 @@ export function LyricRules({ s, set, en }: Props) {
   const [draft, edit] = useState<{ lyricKeywords: string; lyricPattern: string }>()
   const rules = draft ?? p
   const invalid = !!rules.lyricPattern && !linePattern(rules.lyricPattern)
-  const preview = useMemo(() => displayLines(s.lines, { ...p, ...rules }), [s.lines, p, rules])
+  const preview = useMemo(() => displayLines(s.lines, { ...p, ...rules, lyricRulesPaused: false }), [s.lines, p, rules])
   const fields = ['lyricKeywords', 'lyricPattern'] as const
   return (
     <div className="choice-studio">
@@ -313,20 +354,21 @@ export function LyricRules({ s, set, en }: Props) {
         <button
           className="pill"
           type="button"
-          onClick={() => {
-            edit(undefined)
-            set({ lyricKeywords: '', lyricPattern: '', hideLyricCredits: false })
-          }}
+          disabled={!p.lyricKeywords && !p.lyricPattern && !p.hideLyricCredits && !p.lyricRulesPaused}
+          aria-pressed={p.lyricRulesPaused}
+          data-tip={en ? 'Toggle filtering without deleting the rules' : '暂停或恢复过滤，保留已保存的规则'}
+          onClick={() => set({ lyricRulesPaused: !p.lyricRulesPaused })}
         >
-          {en ? 'Show original' : '显示原文'}
+          {p.lyricRulesPaused ? (en ? 'Resume filtering' : '恢复过滤') : (en ? 'Show original' : '显示原文')}
         </button>
       </div>
       <Reveal>
         {!!preview.hidden.length && (
-          <div className="choice-sample">
-            {preview.hidden.slice(0, 4).map((line, i) => (
-              <span key={i}>{line}</span>
+          <div className="choice-sample scroll" tabIndex={0} aria-label={en ? 'Hidden line preview' : '过滤命中预览'}>
+            {preview.hidden.slice(0, 80).map((line, i) => (
+              <span key={i} data-tip={line}>{line}</span>
             ))}
+            {preview.hidden.length>80&&<small>{en ? 'Showing the first 80 matches' : '仅预览前 80 项命中'}</small>}
           </div>
         )}
       </Reveal>
@@ -340,7 +382,7 @@ export function LyricRules({ s, set, en }: Props) {
               className="pill primary"
               disabled={invalid}
               onClick={() => {
-                set(draft!)
+                set({ ...draft!, lyricRulesPaused: false })
                 edit(undefined)
               }}
             >
@@ -359,7 +401,7 @@ export function FineTiming({ s, set, time, en }: Props & { time: number }) {
   const now = time + value / 1000
   const index = currentLine(s.lines, now)
   const line = index >= 0 ? s.lines[index] : undefined
-  const end = line?.endTime ?? s.lines[index + 1]?.time
+  const end = line && lineEnd(s.lines, index, s.duration, value / 1000)
   const fraction = line && end && end > line.time ? Math.min(1, (now - line.time) / (end - line.time)) : 0
   const title = en ? 'Lyric offset' : '歌词偏移'
   return (
@@ -386,7 +428,7 @@ export function FineTiming({ s, set, time, en }: Props & { time: number }) {
               ? 'Play a timed song to preview'
               : '播放带时间轴的歌曲以预览'}
         </strong>
-        <div className="timing-ruler" style={{ backgroundPositionX: -value / 2 + 'px' }} />
+        <OffsetRuler en={en} value={value} change={edit}/>
         <div className="timing-fill" aria-hidden>
           <span style={{ transform: 'scaleX(' + fraction + ')' }} />
         </div>

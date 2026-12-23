@@ -38,10 +38,17 @@ export function PlaybackBar({
     const controller = new AbortController()
     let timer: number
     const root = bar.parentElement!
-    const wake = () => {
+    const pressed = new Set<number>()
+    const wake = (event?: Event) => {
       delete root.dataset.idleCursor
       if (bar.hasAttribute('data-idle')) delete bar.dataset.idle
       clearTimeout(timer)
+      if (event?.type === 'blur') pressed.clear()
+      if (event instanceof PointerEvent) {
+        if (event.type === 'pointerdown') pressed.add(event.pointerId)
+        else if (!event.buttons || event.type === 'pointercancel') pressed.delete(event.pointerId)
+      }
+      if (pressed.size) return
       timer = window.setTimeout(() => {
         // Esc restores focus to the separate Folia launcher. It remains visible
         // while idle and must not pin the transport open after the pointer moves.
@@ -51,8 +58,9 @@ export function PlaybackBar({
         if (cursor === 'idle' || (cursor === 'bar' && fade)) root.dataset.idleCursor = ''
       }, 2600)
     }
-    for (const event of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'focusout', 'folia-activity'])
+    for (const event of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'keydown', 'focusin', 'focusout', 'wheel', 'folia-activity'])
       window.addEventListener(event, wake, { signal: controller.signal, capture: true })
+    window.addEventListener('blur', wake, { signal: controller.signal })
     bar.addEventListener('pointerleave', wake, { signal: controller.signal })
     wake()
     return () => {

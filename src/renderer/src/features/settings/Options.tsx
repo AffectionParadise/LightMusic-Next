@@ -23,10 +23,11 @@ import { graphicsSections } from './GraphicsSettings'
 import { storageSections, useStorage } from './StorageSettings'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { miniSections } from './MiniSettings'
-import { SectionTips } from './SectionTips'
+import { SectionTips, ResetTips } from './SectionTips'
 import { BarPreview, FineTiming, LookupStatus, LyricRules, OrderEditor } from './PlayerChoices'
+import { SongCard } from '../player/SongCard'
 import { sourceName } from '../../../../shared/catalogue'
-import { lyricProviders } from '../../../../shared/playerChoices'
+import { lyricProviders, bindSongTheme } from '../../../../shared/playerChoices'
 import { playbackSections } from './PlaybackSettings'
 import { sourceSections } from './SourceSettings'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
@@ -757,7 +758,8 @@ export function Options({
                         {segmented('cursorMode',cn('空闲时指针','Idle cursor'),[
                           ['visible',cn('显示','Visible')],['bar',cn('随播放栏','With bar')],['idle',cn('隐藏','Hide')]
                         ])}
-                        {check('persistentTransport',cn('收起时保留切歌和返回','Keep transport and back visible'))}
+                        {check('persistentBack',cn('收起时保留返回键','Keep Back visible'))}
+                        {check('persistentTransport',cn('收起时保留播放和切歌键','Keep transport visible'))}
                         {check('hideAudioProgress',cn('隐藏播放页进度条','Hide player timeline'))}
                         {check('hideAudioTools',cn('隐藏播放页右侧工具','Hide player tools'))}
                         {check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))}
@@ -776,10 +778,11 @@ export function Options({
                     body:<>
                       {segmented('cardMode',cn('切歌时显示','On track change'),[['off',cn('关闭','Off')],['timed',cn('限时','Timed')],['always',cn('常驻','Always')]])}
                       <Reveal>{p.cardMode!=='off'&&<>
-                        {p.cardMode==='timed'&&range('cardSeconds',cn('显示秒数','Seconds'),1,30)}
+                        {p.cardMode==='timed'&&range('cardSeconds',cn('显示秒数','Seconds'),1,60)}
                         {check('cardOnHome',cn('浏览时显示','In library'))}
                         {check('cardInPlayer',cn('播放页显示','In player'))}
                         {check('cardInObs',cn('在 OBS 中显示卡片','Show card in OBS'))}
+                        <SongCard s={s} en={en} set={set} preview covered={false} full={false}/>
                         {range('cardX',cn('水平位置 %','Horizontal %'),0,100)}
                         {range('cardY',cn('垂直位置 %','Vertical %'),0,100)}
                       </>}</Reveal>
@@ -794,7 +797,11 @@ export function Options({
                       {check('wallSquare',cn('直角封面','Square corners'))}
                       {range('wallMinSize',cn('边缘尺寸 %','Edge size %'),65,100)}
                       {range('wallMinOpacity',cn('边缘不透明度 %','Edge opacity %'),30,100)}
-                      {check('wallShortcut',cn('按 S 打开命令面板','S opens commands'))}
+                      {check('wallShortcut',cn('封面选歌快捷键','Cover browser shortcut'))}
+                      <Reveal>{p.wallShortcut&&<>
+                        {selectOne('wallShortcutKey',cn('快捷字母','Shortcut key'),Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',key=>[key,key]))}
+                        {segmented('wallAction',cn('按键操作','Key action'),[['search',cn('筛选','Filter')],['commands',cn('命令面板','Commands')]])}
+                      </>}</Reveal>
                       {segmented('wallGesture',cn('向左滑动','Swipe left'),[['off',cn('关闭','Off')],['search',cn('筛选','Filter')],['commands',cn('命令','Commands')]])}
                     </>
                   },
@@ -806,7 +813,8 @@ export function Options({
                         {check('showTabText', cn('显示侧栏文字', 'Show sidebar labels'))}
                         {check('showMotto', cn('侧栏显示一言', 'Sidebar quotes'))}
                         {segmented('scratchHandle', cn('稍后再听浮签', 'Listen later handle'), [
-                          ['off', cn('关闭', 'Off')], ['slim', cn('细线', 'Slim')], ['badge', cn('计数', 'Count')]
+                          ['off', cn('关闭', 'Off')], ['slim', cn('细线', 'Slim')], ['dot', cn('圆点', 'Dot')],
+                          ['shapes', cn('几何', 'Shapes')], ['badge', cn('计数', 'Count')]
                         ])}
                         <Reveal>{p.scratchHandle !== 'off' && range('scratchPosition', cn('浮签位置 %', 'Handle position %'), 0, 100)}</Reveal>
                         {check('annualTabEnabled', cn('听歌报告', 'Listening report'))}
@@ -898,7 +906,7 @@ export function Options({
                       {selectOne('preferredLyrics',cn('首选歌词源','Preferred provider'),[
                         ['',cn('自动','Auto')],...lyricProviders.map(id=>[id,en?id:sourceName(id)])
                       ])}
-                      <Reveal>{p.crossLyrics!=='off'&&<LookupStatus s={s} en={en}/>}</Reveal>
+                      <Reveal>{p.crossLyrics!=='off'&&<LookupStatus s={s} en={en} set={set}/>}</Reveal>
                       <OrderEditor {...sharedParts}/>
                       {check('hideLyricCredits',cn('隐藏片头署名','Hide opening credits'))}
                       <LyricRules {...sharedParts}/>
@@ -1060,7 +1068,16 @@ export function Options({
                         <div className="choice-studio">
                           <small>{privateSong?cn('隐私播放期间暂停关联','Bindings paused in private playback'):t?.title||cn('暂无歌曲','No track')} · {Object.keys(p.songThemes).length} / 256</small>
                           <div className="choice-head">
-                            <button className="pill" disabled={privateSong||!t||!!t.video||(!p.songThemes[t.id]&&Object.keys(p.songThemes).length>=256)} onClick={()=>t&&set({songThemes:{...p.songThemes,[t.id]:p.theme}})}>{cn('绑定手选主题','Bind selected theme')}</button>
+                            <button className="pill" disabled={privateSong||!t||!!t.video||!bindSongTheme(p.songThemes,t.id,p.theme)} onClick={()=>{
+                              const songThemes=t && bindSongTheme(p.songThemes,t.id,p.theme)
+                              if(songThemes)set({songThemes})
+                            }}>{cn('绑定手选主题','Bind selected theme')}</button>
+                            {p.songThemeMode==='auto' && t && !privateSong && !t.video && !!t.cover && !!p.songThemes[t.id] &&
+                              <button className="pill" onClick={()=>{
+                                const songThemes={...p.songThemes}
+                                delete songThemes[t.id]
+                                set({songThemes})
+                              }}>{p.songThemes[t.id]==='-' ? cn('恢复自动配色','Resume automatic color') : cn('重新取色','Resample cover')}</button>}
                             <button className="pill" disabled={privateSong||!t||!p.songThemes[t.id]||p.songThemes[t.id]==='-'} onClick={()=>{
                               if(!t)return
                               const songThemes={...p.songThemes}
@@ -1590,6 +1607,9 @@ export function Options({
                             change={language => set(language === 'system' ? { languageSystem: true } : { languageSystem: false, language })}
                           />
                         </SettingExplanation>
+                        <Reveal>{p.languageSystem && <p className="pref-note" role="status">
+                          {cn('当前界面语言', 'Current display language')} · {en ? 'English' : '简体中文'}
+                        </p>}</Reveal>
 
                         {settingLink(
                           'about',
@@ -1621,6 +1641,7 @@ export function Options({
                     body:<>
                       {segmented('tipsMode',cn('本页使用提示','Page tips'),[['off',cn('关闭','Off')],['new',cn('仅未读','Unread')],['always',cn('始终','Always')]])}
                       {check('tipsTouch',cn('始终显示触屏帮助入口','Keep touch help available'))}
+                      <ResetTips en={en}/>
                     </>
                   }
                 ],

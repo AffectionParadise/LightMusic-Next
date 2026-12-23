@@ -497,6 +497,12 @@ export function Library({
     (creditPage || discovering ? motion.collections : motion.lists || page === 'history' || page === 'annual')
   usePaneMotion(content, creditPage?.id ?? account?.source ?? selectedPage, skipPageFade)
   const scoped = !!filter || (local && music.narrowed) || (fav.on && fav.narrowed)
+  const playlistRows = useMemo(() => {
+    if (local || fav.on) return []
+    const values = online ? results : (list?.ids ?? []).map(id => s.tracks[id])
+      .filter(t => t && (page !== 'liked' || !t.video))
+    return values.map((t, i) => ({t, i}))
+  }, [local, fav.on, online, results, list, s.tracks, page])
   const manual=useMemo(()=>fav.on?fav.sort==='manual'&&!fav.rows.some(r=>r.pinned):!p.sort,[fav.on,fav.rows,fav.sort,p.sort])
   const tracks = useMemo(() => {
     if(fav.on)return saved?[]:fav.rows.map(row=>({t:row.track!,i:row.position}))
@@ -507,21 +513,17 @@ export function Library({
       const compare=compareTracks(p.sort,p.desc)
       return result.slice().sort((a,b)=>compare(a.t,b.t))
     }
-    const ids = list?.ids || ([])
-    const values = online
-      ? results
-      : ids.map((id) => s.tracks[id]).filter((t) => t && (page !== 'liked' || !t.video))
-    const rows = values.map((t, i) => ({ t, i }))
     const query = filter.toLocaleLowerCase()
     const filtered = query
-      ? rows.filter(({ t }) => [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(query))
-      : rows
+      ? playlistRows.filter(({ t }) => [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(query))
+      : list && p.sort ? playlistRows.slice() : playlistRows
     if (list && p.sort) {
       const compare = compareTracks(p.sort, p.desc)
       filtered.sort((a, b) => compare(a.t, b.t))
     }
     return online && !filter ? filtered.slice(0, batch.limit) : filtered
   }, [
+    playlistRows,
     batch.limit,
     fav.on,fav.rows,saved,
     local,
@@ -830,7 +832,7 @@ export function Library({
       if (!bulk && !p.filteredQueue && scoped && row) {
         const original = local ? music.originalRows() : fav.on
           ? fav.originalSongs().map(item=>({t:item.track!,i:item.position}))
-          : (online ? results : (list?.ids??[]).map(id=>s.tracks[id]).filter(Boolean)).map((t,i)=>({t,i}))
+          : playlistRows
         const compare = p.sort && !fav.on && (local ? !music.rule && music.view === 'songs' : !!list)
           ? compareTracks(p.sort, p.desc) : undefined
         const ordered = compare ? original.slice().sort((a, b) => compare(a.t, b.t)) : original

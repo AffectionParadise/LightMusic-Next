@@ -435,7 +435,13 @@ export const defaults = {
   videoOnly: false
 }
 export type Prefs = typeof defaults
-export type StageProbeResult = { passes: number; models: string[]; backend?: string; failed: boolean }
+export type StageProbeResult = {
+  passes: number
+  models: string[]
+  backend?: string
+  failed: boolean
+  memory?: import('./stageMeasurement').StageMemory
+}
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
   shortcutFailures?: string[]

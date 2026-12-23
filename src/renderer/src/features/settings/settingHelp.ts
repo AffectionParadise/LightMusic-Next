@@ -530,8 +530,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Resume media of ten minutes or longer unless finished.'
   ],
   privateControls: [
-    '不向系统媒体面板提供曲名、专辑与歌手。',
-    'Omit title, album and artist from system controls.'
+    '隐藏系统媒体卡片中的曲名、专辑、歌手与封面。仍可播放、暂停和切歌。',
+    'Hide title, album, artist and artwork. Play, pause and track controls remain available.'
   ],
   nativeSmtc: [
     '重启后由轻音登记 Windows 媒体会话。支持播放、暂停、切歌和定位，运行时使用 Windows PowerShell。关闭后重启恢复 Chromium。',
@@ -1183,7 +1183,11 @@ export const explanations: Record<SettingKey, [string, string]> = {
   wallSquare:['使用直角封面。','Use square corners.'],
   wallMinSize:['越靠近边缘，封面越接近此比例。','Scale covers near the edges to this percentage.'],
   wallMinOpacity:['降低边缘封面亮度，中心封面保持清晰。','Fade peripheral covers, keeping central ones clear.'],
-  wallShortcut:['输入时保留字母键原有功能。','Text fields always keep normal typing.'],
+  wallShortcut:['仅在封面选歌中启用，输入文字或打开弹窗时不生效。','Only in Cover browser. Suspended while typing or using dialogs.'],
+  wallShortcutKey:['选择一个字母，按下时执行下方操作。','Choose one letter to trigger the selected action.'],
+  wallAction:['在封面墙聚焦筛选框或打开命令面板。','Focus the wall filter or open the command palette.'],
+  excludedLyrics:['仅管理跨源补查。歌曲所属平台仍按原有方式取词，关闭平台会停止当前补查。','Only affects secondary searches. Original lyrics remain available. Disabling a provider cancels the current lookup.'],
+  lyricRulesPaused:['暂停显示过滤，可保留并重新使用已保存的规则。','Pause filtering without deleting your saved rules.'],
   wallGesture:['在封面墙空白处向左滑动以快速打开搜索或命令。','Swipe left on the empty wall to open search or commands.'],
   tipsMode:['按设置页面记录已读状态。关闭后仍保留普通提示。','Track viewed tips per settings page. Regular tooltips stay available.'],
   tipsTouch:['点击页面帮助查看当前分类的操作说明。','Tap to see tips for this page.'],
@@ -1200,7 +1204,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
   cursorMode:['仅在音乐播放页空闲时生效，移动指针即可恢复。','On the music page, move the pointer to reveal it again.'],
   hideAudioProgress:['播放页隐藏时间条。仍可使用快捷键定位。','Hide the audio timeline. Seek shortcuts remain available.'],
   hideAudioTools:['在播放页隐藏右侧工具，仍可从命令面板操作。','Hide the right tools in the player. Commands remain available.'],
-  persistentTransport:['自动收起时仍然显示返回和切歌控件。','Keep back and transport actions visible when the bar fades.'],
+  persistentTransport:['Folia 底栏自动收起时保留播放和切歌键。','Keep transport controls visible while the Folia bar fades.'],
+  persistentBack:['关闭后返回按钮随 Folia 播放栏隐藏，移动指针或按 Esc 即可返回。','When off, Back fades with the Folia bar. Move the pointer to reveal it or press Esc to return.'],
   barLayout:['拖动或用方向键调整位置。分隔线之后的工具在悬停或键盘聚焦时显示。','Drag or use the arrow keys. Tools after the divider appear on hover or focus.'],
   barLift:['向上移动底栏，并为列表和歌词预留空间。','Lift the bar and reserve space below lists and lyrics.'],
   onlineLyrics: [
@@ -1368,7 +1373,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在列表右侧显示速记簿。跨页暂存当前或选中曲目，打开「稍后再听」批量整理。关闭浮签或移出歌曲都保留笔记。',
     'Collect the current track or selection across pages. Open Listen later to organize tracks together. Hiding the handle or removing tracks keeps notes.'
   ],
-  scratchPosition: ['调整浮签在内容区的高度，0 靠上、100 靠下。', 'Move the handle from the top (0) to the bottom (100) of the content area.'],
+  scratchPosition: ['调整浮签在内容区的高度，0 靠上、100 靠下。也可以在列表边缘上下拖动浮签。', 'Move the handle from the top (0) to the bottom (100). You can also drag it along the edge of the list.'],
   playerMaterial: [
     '只在展开音频播放页时改变窗口背景，返回曲库自动恢复主窗口材质。透明窗口需重启生效。',
     'Override the background on the audio player page. Returning restores the main material. Transparent windows require a restart.'
@@ -1380,9 +1385,9 @@ export const explanations: Record<SettingKey, [string, string]> = {
   miniSkipTaskbar: ['只隐藏迷你窗口图标。托盘不可用时保留任务栏入口。', 'Hide only the mini player icon. It stays visible if the tray is unavailable.'],
   miniNext: ['指针移出后显示下一句。播放到最后一句时自动收起。', 'Show the next line when idle. It disappears at the end of the lyrics.'],
   miniCurrentRow: ['没有所选内容时回到当前句原文。', 'Fall back to the current original line if unavailable.'],
-  miniCurrentExtra: ['当前句下方的辅助文字。没有内容或与主行同源时收起。', 'Extra text for the current line. Missing and duplicate sources are hidden.'],
+  miniCurrentExtra: ['自动跟随歌词设置，优先译文，其次音译。仅显示一组时，缺失的自动副行可显示下一句。重复文字只显示一次。', 'Auto uses enabled translations, then romaji. With one pair, the next lyric can fill an empty Auto row. Duplicate text is hidden.'],
   miniNextRow: ['下一句的主要文字。没有所选内容时回到原文。', 'Main text for the upcoming line. Falls back to the original.'],
-  miniNextExtra: ['下一句下方的辅助文字。缺失时自动收起。', 'Extra text for the upcoming line. Hidden if unavailable.'],
+  miniNextExtra: ['自动跟随歌词设置，优先译文，其次音译。缺失或与主行重复时收起。', 'Auto uses enabled translations, then romaji. Missing or repeated text is hidden.'],
   miniTextShade: ['为闲置时的歌词增加深色底衬，提高亮色背景下的可读性。', 'Add a dark backing behind idle lyrics for contrast on bright artwork.'],
   miniExpandCover: ['移开指针后放大封面，指针移回或按 Tab 时恢复控制区。', 'Enlarge artwork when idle. Move the pointer back or press Tab to restore controls.'],
   showSongPlays: [

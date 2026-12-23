@@ -47,6 +47,16 @@ try {
   assert.equal((await state()).prefs.scratchHandle, 'off')
   await set({ scratchHandle: 'badge', scratchPosition: 70 })
   const handle = page.locator('.scratch-handle')
+  await handle.waitFor()
+  const box = await handle.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 24, y - 60, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForFunction(async () => (await window.light.initial()).prefs.scratchPosition < 70)
+  assert.equal(await handle.getAttribute('aria-expanded'), 'false')
+  await set({ scratchPosition: 70 })
   await handle.click()
   await menu('加入稍后再听').click()
   await page.locator('.scratch-handle b', { hasText: '1' }).waitFor()
@@ -57,6 +67,15 @@ try {
   await menu('从稍后再听移除当前曲目').click()
   await page.locator('.scratch-handle b', { hasText: '0' }).waitFor()
   assert.equal((await state()).queue.length, 1)
+  for (const style of ['slim', 'dot', 'shapes']) {
+    await set({ scratchHandle: style })
+    const tab = page.locator('.scratch-handle.' + style)
+    await tab.waitFor()
+    await tab.press('ArrowDown')
+    await menu('加入稍后再听').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('.scratch-menu').waitFor({ state: 'hidden' })
+  }
   await app.evaluate(({ dialog }, filename) => {
     dialog.showOpenDialog = async () => ({ filePaths: [filename] })
   }, notes)
@@ -75,7 +94,26 @@ try {
   await button('关闭预览').click()
   await page.keyboard.press('Escape')
   await page.locator('.media-hub').waitFor({ state: 'hidden' })
-  console.log('PASS scratchpad save, keyboard navigation, removal and Folia preview with unchanged progress')
+  console.log('PASS scratchpad drag, four handle styles, save, keyboard navigation, removal and Folia preview with unchanged progress')
+
+  const invalidClip = join(profile.path, 'no-picture.webm')
+  writeFileSync(invalidClip, guideWave(1))
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
+  }, invalidClip)
+  await set({ reduce: false, reduceBackground: false, followSystemMotion: false })
+  assert.equal(await page.evaluate(() => window.light.chooseVideoBackdrop(false)), 'ok')
+  const videoId = (await state()).videoBackdropFile.id
+  await page.getByRole('button', { name: '打开播放页', exact: true }).first().click()
+  await page.waitForFunction(async () => !(await window.light.initial()).prefs.videoBackdrop)
+  await set({ videoBackdrop: true })
+  await page.waitForFunction(async () => !(await window.light.initial()).prefs.videoBackdrop)
+  assert.equal((await state()).videoBackdropFile.id, videoId)
+  assert.equal(await page.evaluate(() => window.light.chooseVideoBackdrop(true)), 'ok')
+  await page.keyboard.press('Escape')
+  await page.locator('header .collapse').waitFor({ state: 'detached' })
+  await set({ reduce: true, followSystemMotion: true })
+  console.log('PASS an invalid local background falls back on first load and on retry with the same file')
 
   await set({ languageSystem: true, systemMediaCover: '300', miniNext: true, miniExpandCover: true,
     miniTextShade: true, miniHide: false, miniLyric: true, miniSkipTaskbar: true, miniClickThrough: true })
@@ -90,6 +128,11 @@ try {
     await app.waitForEvent('window', w => w.url().endsWith('#mini'))
   const rows = mini.locator('.mini-strip.mini-pairs.text-shade.expand-art .mini-lyric b')
   await rows.nth(1).waitFor({ state: 'attached' })
+  assert.deepEqual(await rows.allTextContents(), ['First line', 'Second line'])
+  await send({ type: 'main' })
+  await set({ miniCurrentExtra: 'auto', miniNext: false })
+  await send({ type: 'mini' })
+  await mini.locator('.mini-strip .mini-lyric b[data-extra][data-next]').waitFor({ state: 'attached' })
   assert.deepEqual(await rows.allTextContents(), ['First line', 'Second line'])
   await send({ type: 'main' })
   await set({ miniClickThrough: false, miniSkipTaskbar: false, playerMaterial: 'transparent' })
@@ -108,6 +151,10 @@ try {
     await page.waitForFunction(async () => (await window.light.initial()).playerSurface === 'transparent')
     await page.evaluate(() => window.light.playerPage(false))
     await page.waitForFunction(async () => !(await window.light.initial()).playerSurface)
+    if (process.platform === 'win32' && Number((await app.evaluate(() => process.getSystemVersion())).split('.')[2]) >= 22621) {
+      await set({ playerMaterial: 'follow', material: 'mica' })
+      assert.equal((await state()).playerSurface, 'restart')
+    }
   }
   console.log('PASS persisted settings and playback material transitions')
 } finally {

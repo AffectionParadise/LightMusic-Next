@@ -1,10 +1,11 @@
 import type { Line } from './lyrics'
 import { linePattern, type playerChoices } from '../shared/playerChoices'
 
-type Filter = Pick<typeof playerChoices, 'lyricKeywords' | 'lyricPattern' | 'hideLyricCredits'>
+type Filter = Pick<typeof playerChoices, 'lyricKeywords' | 'lyricPattern' | 'hideLyricCredits'> & { lyricRulesPaused?: boolean }
 const credits =
   /^(?:作[词詞曲]|填[词詞]|[词詞曲]|编曲|編曲|制作人|製作人|录音|混音|母带|发行|出品|监制|和声|演唱|翻译|企划|制作|词曲|歌曲|原唱|lyrics?(?: by)?|music(?: by)?|composer|producer|arrang(?:ed by|ement)|vocals?)\s*[:：]/i
 export function displayLines(lines: Line[], filter: Filter) {
+  if (filter.lyricRulesPaused) return { lines, hidden: [], fallback: false }
   const words = filter.lyricKeywords
     .split(/[,，]/)
     .map((w) => w.trim().toLowerCase())
@@ -32,7 +33,14 @@ export function displayLines(lines: Line[], filter: Filter) {
     if (show) {
       result.push({ ...line, before: pending.length ? pending : undefined, after })
       pending = []
-    } else if (after) pending.push(...after)
+    } else {
+      // A hidden cue still ends the previous line. Do not stretch a simulated
+      // word sweep across the time occupied by filtered credits.
+      const previous = result[result.length-1]
+      if (previous && previous.time >= 0 && previous.time < line.time && previous.endTime == null)
+        previous.endTime = line.time
+      if (after) pending.push(...after)
+    }
   }
   if (pending.length && result.length) {
     const last = result[result.length - 1]

@@ -68,6 +68,7 @@ try {
             }
             $display.Update()
         } elseif ($msg.session -ne [PlayerButtons]::Session) {
+            [Console]::WriteLine('ok')
             continue
         } elseif ($msg.kind -eq 'cover' -and $controls.IsEnabled) {
             try {
@@ -83,13 +84,13 @@ try {
             } catch { [Console]::WriteLine('artwork-failed') }
         } elseif ($msg.kind -eq 'clock' -and $controls.IsEnabled) {
             $controls.PlaybackStatus = if ($msg.playing) { $playing } else { $paused }
-            if ($msg.duration -gt 0) {
-                $clock = New-Object $timelineType
-                $clock.EndTime = [TimeSpan]::FromSeconds($msg.duration)
-                $clock.MaxSeekTime = $clock.EndTime
-                $clock.Position = [TimeSpan]::FromSeconds($msg.time)
-                $controls.UpdateTimelineProperties($clock)
-            }
+            # A zeroed clock clears the previous track's seek bar when
+            # metadata is hidden or the new track has no known duration.
+            $clock = New-Object $timelineType
+            $clock.EndTime = [TimeSpan]::FromSeconds($msg.duration)
+            $clock.MaxSeekTime = $clock.EndTime
+            $clock.Position = [TimeSpan]::FromSeconds($msg.time)
+            $controls.UpdateTimelineProperties($clock)
         }
         [Console]::WriteLine('ok')
     }

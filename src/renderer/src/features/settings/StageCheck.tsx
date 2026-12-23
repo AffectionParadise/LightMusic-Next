@@ -5,6 +5,7 @@ import { Check } from 'lucide-react'
 import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
 import type { StageProbeResult } from '../../../../shared/model'
+import { stageModels } from '../../../../shared/stageMeasurement'
 
 type Settings = { frameRate: number | 'off'; scale: number; antialias: string }
 type TestResult = {
@@ -34,11 +35,14 @@ export function StageCheck({
     motion = useMotion(p)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const selected = report?.results[report.best].settings
-  const modelReady = !p.mixSuspend && (
-    (p.mixBeatModel && (s.mixFiles?.[0] ?? 0) > 0 && (s.mixFiles?.[3] ?? 0) > 0) ||
-    (p.mixKeyModel && (s.mixFiles?.[1] ?? 0) > 0) ||
-    (p.mixVocalModel && (s.mixFiles?.[2] ?? 0) > 0)
-  )
+  const modelNote = {
+    paused: cn('外部模型已暂停，本次使用内置分析。', 'External models are paused. Using built-in analysis.'),
+    off: cn('未启用外部模型，本次使用内置节拍与调性分析。', 'No external models enabled. Using built-in beat and key analysis.'),
+    missing: cn('缺少所选模型或配套文件，本次使用内置分析。', 'Selected models or required files are missing. Using built-in analysis.'),
+    partial: cn('部分模型文件缺失，仅加载可用项。', 'Some model files are missing. Only available models will run.'),
+    ready: ''
+  }[stageModels(s).reason]
+  const memory = report?.probe?.memory
   const same =
     selected &&
     selected.scale === p.lyricRenderScale &&
@@ -139,7 +143,7 @@ export function StageCheck({
               'Compare the current quality with lighter settings using the Tempera demo. Rendering only, up to a minute. Playback continues.'
             )}
           </p>
-          {analysis && !modelReady && <p>{cn('无可用的已启用模型，将使用内置节拍与调性分析。', 'No enabled model is available. Using built-in beat and key analysis.')}</p>}
+          {analysis && modelNote && <p>{modelNote}</p>}
         </div>
         <button
           className="pill"
@@ -202,6 +206,11 @@ export function StageCheck({
               ? [...report.probe.models, report.probe.backend].filter(Boolean).join(' · ')
               : cn('内置分析，未检测到模型结果', 'Built-in analysis, no model results')}
           </p>}
+          {memory && <p className="graphics-caption">
+            {cn('分析期间工作集峰值', 'Peak working sets during analysis')}
+            {' · '}{cn('全部进程', 'All processes')} {Math.round(memory.total)} MiB
+            {memory.gpu != null && <> · {cn('GPU 进程', 'GPU process')} {Math.round(memory.gpu)} MiB</>}
+          </p>}
           {report.results.map(({ settings, picture, withAnalysis: stats }, index) => (
             <div className="graphics-result" key={index} data-best={index === report.best}>
               <div>
@@ -210,14 +219,17 @@ export function StageCheck({
               {picture ? (
                 <dl className="stage-readings">
                   <div><dt>{cn('仅渲染', 'Render')}</dt><dd>{reading(picture)}</dd></div>
-                  <div><dt>AutoMix</dt><dd>{reading(stats)}</dd></div>
+                  <div>
+                    <dt>AutoMix · {cn('帧率变化', 'FPS change')} {stats.fps > picture.fps ? '+' : ''}{(stats.fps - picture.fps).toFixed(1)}</dt>
+                    <dd>{reading(stats)}</dd>
+                  </div>
                 </dl>
               ) : reading(stats)}
             </div>
           ))}
           <div className="graphics-actions">
             <p>
-              {report.probe && <strong>{cn('建议画质', 'Recommended')} · {label(selected)}<br /></strong>}
+              <strong>{cn('建议画质', 'Recommended')} · {label(selected)}<br /></strong>
               {report.results[report.best].smooth
                 ? cn(
                     '已标出达到流畅标准且最接近原画质的一档。',

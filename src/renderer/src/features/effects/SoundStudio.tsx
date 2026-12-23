@@ -13,6 +13,7 @@ import { moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { engine } from '../../audio/dsp'
 import { SettingRow } from '../settings/SettingExplanation'
+import { SectionTips } from '../settings/SectionTips'
 import { helpTip } from '../settings/settingHelp'
 import { ToneControls, speedControl } from '../settings/ToneControls'
 import { Advanced, Channels } from './Effects'
@@ -114,6 +115,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
         </nav>
         <div className="body studio-body" ref={area}>
           <StageStatus en={en} enabled={p.effectsOn} />
+          <SectionTips key={page} page={'fx-'+page} en={en} mode={p.tipsMode} touch={p.tipsTouch}/>
           {page === 'scenes' && <SoundScenes {...shared} />}
           {page === 'acoustics' && <Acoustics key={tuningSession} {...shared} />}
           {page === 'equalizer' && (

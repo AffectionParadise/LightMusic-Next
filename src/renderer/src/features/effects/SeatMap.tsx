@@ -1,4 +1,4 @@
-import { seatResponse } from '../../../../shared/listening'
+import { moveSeat, seatResponse } from '../../../../shared/listening'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { ChoiceSetting, SettingExplanation } from '../settings/SettingExplanation'
@@ -47,16 +47,15 @@ export function SeatMap({ p, en, set }: Pick<Shared, 'en' | 'set'> & { p: Prefs 
                   tabIndex={p.seatPosition === i ? 0 : -1}
                   onClick={() => set({ seatPosition: i })}
                   onKeyDown={(e) => {
-                    const delta = (
-                      { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5 } as Record<string, number>
-                    )[e.key]
-                    if (!delta) return
+                    const next = moveSeat(i, e.key, e.ctrlKey || e.metaKey)
+                    if (next == null) return
                     e.stopPropagation()
                     e.preventDefault()
-                    const target = e.currentTarget.parentElement?.children.item(i + delta)
+                    if (next === i) return
+                    const target = e.currentTarget.parentElement?.children.item(next)
                     if (target instanceof HTMLButtonElement) {
                       target.focus()
-                      set({ seatPosition: i + delta })
+                      set({ seatPosition: next })
                     }
                   }}
                 >
@@ -65,12 +64,15 @@ export function SeatMap({ p, en, set }: Pick<Shared, 'en' | 'set'> & { p: Prefs 
               ))}
             </div>
             <p role="status" className="seat-meters">
-              {p.mono ? (
+              {!p.effectsOn ? (
+                tr('音效已旁路，座位选择已保留。', 'Effects bypassed. Your seat is saved.')
+              ) : p.mono ? (
                 tr('单声道已开启，听音位置暂停生效。', 'Listening position is paused in mono.')
               ) : (
                 <>
                   <span>L　{readings(seat.leftGain, seat.leftDelay)}</span>
                   <span>R　{readings(seat.rightGain, seat.rightDelay)}</span>
+                  {seat.crossfeed > 0 && <span>{tr('交叉馈送', 'Crossfeed')}　{Number((seat.crossfeed * 100).toFixed(1))}%</span>}
                 </>
               )}
             </p>
