@@ -101,7 +101,7 @@
     "test:background": "npm run build && node tests/e2e/background-ui.mjs",
     "test:comment-users": "node tests/live/comment-users.mjs",
     "test:comments-java": "node tests/reference/comments-reference.mjs",
-    "test:comments-ui": "npm run build && node tests/e2e/comments-ui.mjs",
+    "test:comments-ui": "npm run build && node tests/e2e/comments-ui.mjs && node tests/e2e/comment-actions.mjs",
     "test:threads": "node tests/live/threads-live.mjs",
     "test:related": "node tests/live/comments-live.mjs && node tests/live/related-live.mjs",
     "test:categories": "node tests/live/categories-live.mjs",

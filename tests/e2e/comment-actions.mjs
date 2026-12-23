@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+
+// All reads and writes use local fixtures. No comment or vote leaves this profile.
+const shots = process.env.LIGHTMUSIC_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+
+async function check(source) {
+  const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-comment-actions-'))
+  const track = {
+    id: source + '-11', title: '水为媒', artist: '礼越', duration: 185, format: source, source,
+    remote: { id: '11', ...(source === 'KG' && { kgMixId: '11', hash: 'a'.repeat(32) }) }
+  }
+  writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
+    version: 1,
+    prefs: { autoResume: false, autoCheckUpdates: false, hotSearch: false, suggest: false,
+      onlineLyrics: false, followOS: false, appearanceMode: 'dark' },
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids: [] },
+      { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+    ],
+    data: { [track.id]: track },
+    queue: [{ id: track.id, key: 'k1' }],
+    current: 'k1'
+  }))
+  const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  delete env.ELECTRON_RUN_AS_NODE
+  let app
+  try {
+    app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--disable-audio-output'], env })
+    const w = await app.firstWindow()
+    w.setDefaultTimeout(8500)
+    const errors = []
+    w.on('pageerror', e => errors.push(e.message))
+    await w.waitForSelector('main')
+    await app.evaluate(({ ipcMain }, source) => {
+      globalThis.writes = []
+      globalThis.reads = []
+      const accounts = [{
+        source, phase: 'active', revision: 32, name: '云村听众小岚', feeds: [], likes: true, sync: true,
+        comments: true, editPlaylists: false, sessionControls: false
+      }]
+      ipcMain.removeHandler('source-account')
+      ipcMain.handle('source-account', async (_, q) => {
+        if (q.op === 'status') return { accounts }
+        if (q.op === 'trackLike' && q.value === undefined) return { accounts, liked: false }
+        if (q.op !== 'comment') throw Error('Unexpected operation')
+        globalThis.writes.push(q)
+        await new Promise(resolve => setTimeout(resolve, 80))
+        if (globalThis.failWrite) {
+          globalThis.failWrite = false
+          return { accounts, error: 'network' }
+        }
+        return { accounts }
+      })
+      const rows = [
+        ['北屿', '喜欢这首歌里清亮的笛声，像在水面上轻轻点了一下。', '浙江'],
+        ['夏至未至', '耳机里能听到很多细节。', '四川'],
+        ['拾光', '今晚的单曲循环。', '广东'],
+        ['一叶小舟', '前奏一响就想起那年夏天。', '江苏']
+      ]
+      ipcMain.removeHandler('discover')
+      ipcMain.handle('discover', (_, kind, term, page) => {
+        if (kind !== 'comments') return { items: [], songs: [] }
+        globalThis.reads.push([term, page])
+        const threads = Array.from({ length: 12 }, (_, i) => {
+          const [author, text, location] = rows[i % rows.length]
+          const id = String(page * 100 + i)
+          return {
+            id, author, text, location, timestamp: Date.now() - (i + 1) * 3700000,
+            likes: [351, 9, 0, 26][i % 4], mine: i === 2,
+            likedByMe: source === 'QQ' && i === 1 ? undefined : i === 0,
+            replies: i ? [] : [{ author: '晚风', text: '我也很喜欢', likes: 2, replies: [] }]
+          }
+        })
+        return { items: [], songs: [], threads, more: page === 1, total: 9902 }
+      })
+    }, source)
+    const panel = w.locator('.comment-panel')
+    const snap = async (name) => {
+      if (!shots) return
+      await w.mouse.move(0, 0)
+      await w.waitForTimeout(350)
+      await panel.screenshot({ path: join(shots, name + '.png') })
+    }
+    await w.locator('.track-more:visible').first().click()
+    await w.getByRole('menuitem', { name: /歌曲评论|查看评论/ }).first().click()
+    const top = panel.locator('.comment-editor')
+    const input = top.locator('textarea')
+    const body = panel.locator('.body')
+    const rows = body.locator(':scope > .comment-row')
+    const first = rows.first()
+    const second = rows.nth(1)
+    const vote = first.locator('.comment-heart')
+    const writes = () => app.evaluate(() => globalThis.writes)
+    const reads = () => app.evaluate(() => globalThis.reads)
+    await vote.waitFor()
+    await rows.nth(13).waitFor()
+    assert.ok((await reads()).every(([, page]) => page <= 2))
+    await top.locator('.comment-send:disabled').waitFor()
+    await snap(source + '-comments')
+    assert.equal(await vote.getAttribute('aria-pressed'), 'true')
+    assert.equal(await first.locator('.comment-likes').count(), 0)
+    assert.equal(await vote.isDisabled(), source === 'KG')
+    assert.equal(await second.locator('.comment-heart').isDisabled(), source !== 'NC')
+    await input.fill('独立的草稿')
+    const reply = first.locator('.comment-reply')
+    const editor = first.locator('.comment-composer')
+    const inline = editor.locator('textarea')
+    await reply.click()
+    await inline.waitFor()
+    assert.ok(await inline.evaluate(el => el === document.activeElement))
+    await inline.fill('我也喜欢这一段！')
+    await snap(source + '-reply')
+    await inline.press('Escape')
+    assert.ok(await reply.evaluate(el => el === document.activeElement))
+    assert.ok(await panel.isVisible())
+    await second.locator('.comment-reply').click()
+    assert.equal(await second.locator('textarea').inputValue(), '')
+    await second.locator('textarea').fill('第二条')
+    await reply.click()
+    assert.equal(await inline.inputValue(), '我也喜欢这一段！')
+    assert.equal(await input.inputValue(), '独立的草稿')
+    await editor.getByRole('button', { name: '取消回复' }).click()
+    await editor.waitFor({ state: 'detached' })
+    if (source !== 'KG') {
+      const initial = await reads()
+      await vote.click()
+      await first.locator('.comment-heart[aria-pressed="false"]').waitFor()
+      assert.equal(await vote.innerText(), '350')
+      await vote.click()
+      await first.locator('.comment-heart[aria-pressed="true"]').waitFor()
+      assert.equal(await vote.innerText(), '351')
+      assert.deepEqual(await reads(), initial)
+      assert.deepEqual((await writes()).map(q => [q.action, q.comment]), [['unlike','100'],['like','100']])
+    }
+    await reply.click()
+    await inline.press('Control+Enter')
+    await first.getByText(/已提交/).waitFor()
+    assert.equal(await input.inputValue(), '独立的草稿')
+    const write = (await writes()).at(-1)
+    assert.deepEqual([write.source, write.action, write.comment, write.content, write.revision, write.song],
+      [source, 'reply', '100', '我也喜欢这一段！', 32, '11'])
+    assert.deepEqual(errors, [])
+    console.log('PASS', source, 'vote capability, draft isolation, inline keyboard reply')
+    if (source !== 'NC') return
+    await first.locator('summary').click()
+    await first.getByText('我也很喜欢').waitFor()
+    await app.evaluate(() => { globalThis.failWrite = true })
+    await vote.click()
+    await first.getByText('无法验证平台响应，请稍后重试').waitFor()
+    assert.equal(await vote.getAttribute('aria-pressed'), 'true')
+    assert.equal(await vote.innerText(), '351')
+    assert.ok(await first.getByText('我也很喜欢').isVisible())
+    await first.locator('summary').click()
+    await second.locator('.comment-reply').click()
+    const other = second.locator('textarea')
+    assert.equal(await other.inputValue(), '第二条')
+    await app.evaluate(() => { globalThis.failWrite = true })
+    await second.locator('.comment-send').click()
+    await second.getByText('无法验证平台响应，请稍后重试').waitFor()
+    assert.equal(await other.inputValue(), '第二条')
+    await second.locator('.field-clear').click()
+    assert.equal(await other.inputValue(), '')
+    assert.ok(await other.evaluate(el => el === document.activeElement))
+    await other.press('Escape')
+    const mine = rows.nth(2).locator('.comment-delete')
+    await mine.click()
+    const confirm = w.locator('dialog.decision[open]')
+    await confirm.getByText('删除这条评论？').waitFor()
+    await confirm.getByRole('button', { name: '取消', exact: true }).click()
+    const before = (await writes()).length
+    await mine.click()
+    await confirm.getByRole('button', { name: '删除', exact: true }).click()
+    await top.getByText('已删除评论').waitFor()
+    assert.equal((await writes()).length, before + 1)
+    assert.equal((await writes()).at(-1).action, 'delete')
+    await panel.locator('.comment-toolbar').getByText('9,901').waitFor()
+    assert.equal(await input.inputValue(), '独立的草稿')
+    console.log('PASS failure preserves count, floor and draft, clear/focus, delete confirmation')
+
+    await body.evaluate(el => el.scrollTop = el.scrollHeight)
+    const later = rows.nth(13)
+    await later.waitFor()
+    await later.scrollIntoViewIfNeeded()
+    await later.locator('.comment-reply').click()
+    await later.locator('textarea').fill('后续页的回复')
+    await later.locator('.comment-send').click()
+    await later.getByText(/已提交/).waitFor()
+    assert.equal((await writes()).at(-1).comment, '202')
+    assert.equal((await reads()).at(-1)[1], 2)
+    await later.locator('.comment-notice').scrollIntoViewIfNeeded()
+    const offset = await body.evaluate(el => el.scrollTop)
+    assert.ok(offset > 0)
+    await later.locator('.comment-heart').click()
+    await later.locator('.comment-heart[aria-pressed="true"]').waitFor()
+    assert.equal(await body.evaluate(el => el.scrollTop), offset)
+    console.log('PASS page two reply and like preserve the current list')
+
+    await input.fill(' ')
+    assert.ok(await top.locator('.comment-send').isDisabled())
+    await input.fill('试'.repeat(160))
+    assert.equal((await input.inputValue()).length, 140)
+    await input.fill('第一行')
+    await input.press('Enter')
+    await w.keyboard.insertText('第二行')
+    const previous = (await writes()).length
+    await input.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, isComposing: true })
+    assert.equal((await writes()).length, previous)
+    await top.locator('.comment-send').evaluate(button => {button.click();button.click()})
+    await top.getByText(/已提交/).waitFor()
+    assert.equal((await writes()).length, previous + 1)
+    assert.equal((await writes()).at(-1).action, 'post')
+    assert.equal((await writes()).at(-1).content, '第一行\n第二行')
+    assert.equal(await input.inputValue(), '')
+    console.log('PASS max length, whitespace, IME, multiline submit and double-click protection')
+
+    await w.setViewportSize({ width: 494, height: 574 })
+    await w.evaluate(() => window.light.send({ type: 'settings', patch: {
+      language: 'en', theme: 'day', appearanceMode: 'light', followOS: false, reduce: true
+    } }))
+    await w.locator('main.light').waitFor()
+    await first.getByRole('button', { name: 'Reply' }).click()
+    await inline.fill('Listening again.')
+    await snap('light-compact')
+    for (const box of [top, editor]) {
+      const fit = await box.evaluate(el => {
+        const field = el.querySelector('textarea').getBoundingClientRect()
+        const send = el.querySelector('.comment-send').getBoundingClientRect()
+        return send.left < field.right && send.top - field.bottom < 12 &&
+          [...el.querySelectorAll('.comment-composer,.comment-compose-bar')].every(n => n.scrollWidth <= n.clientWidth)
+      })
+      assert.ok(fit)
+    }
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await w.setViewportSize({ width: 346, height: 246 })
+    await editor.scrollIntoViewIfNeeded()
+    await snap('tiny')
+    assert.ok(await editor.evaluate(el => {
+      const view = el.closest('.comment-panel').getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return box.top >= view.top && box.bottom <= view.bottom
+    }))
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(await body.evaluate(el => el.clientHeight >= 150 && el.scrollWidth <= el.clientWidth))
+    assert.ok(await editor.locator('.comment-compose-bar').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await w.setViewportSize({ width: 800, height: 620 })
+    await inline.press('Escape')
+    await w.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    assert.deepEqual(errors, [])
+    console.log('PASS English light theme, narrow viewport, reduced motion and Escape')
+  } finally {
+    if (app) await app.close()
+    profile.remove()
+  }
+}
+
+for (const source of ['NC', 'QQ', 'KG']) await check(source)

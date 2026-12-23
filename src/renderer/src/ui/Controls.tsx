@@ -42,6 +42,11 @@ import playAll from '../../../../resources/icon/player/playAll.svg?inline'
 import add from '../../../../resources/icon/action/add.svg?inline'
 import clear from '../../../../resources/icon/action/clear.svg?inline'
 import comment from '../../../../resources/icon/action/comment.svg?inline'
+import commentLike from '../../../../resources/icon/action/commentLike.svg?inline'
+import commentLiked from '../../../../resources/icon/action/commentLiked.svg?inline'
+import commentReply from '../../../../resources/icon/action/commentReply.svg?inline'
+import commentSend from '../../../../resources/icon/action/commentSend.svg?inline'
+import commentDelete from '../../../../resources/icon/action/commentDelete.svg?inline'
 import showReplies from '../../../../resources/icon/action/showReplies.svg?inline'
 import hideReplies from '../../../../resources/icon/action/hideReplies.svg?inline'
 import moreReplies from '../../../../resources/icon/action/moreReplies.svg?inline'
@@ -1417,6 +1422,11 @@ const art = {
   add,
   clear,
   comment,
+  commentLike,
+  commentLiked,
+  commentReply,
+  commentSend,
+  commentDelete,
   showReplies,
   hideReplies,
   moreReplies,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import './lazy-tail.css'
 
@@ -52,6 +52,7 @@ export function LazyTail({
   en,
   load,
   batch,
+  scrollRoot,
   fill = false,
   auto = true
 }: {
@@ -59,6 +60,8 @@ export function LazyTail({
   load: () => Promise<void>
   auto?: boolean
   batch?: number
+  /** Stable viewport when a responsive panel moves scrolling to an ancestor. */
+  scrollRoot?: RefObject<HTMLElement | null>
   fill?: boolean
 }) {
   const node = useRef<HTMLButtonElement>(null)
@@ -82,7 +85,7 @@ export function LazyTail({
   }
   useEffect(() => {
     const target = node.current,
-      root = target?.parentElement
+      root = scrollRoot?.current ?? target?.parentElement
     if (!target || !root || !auto || status !== 'ready') return
     // The provider page can end in the middle of a requested batch. Fetch the
     // next cursor once, even if the sentinel has moved below the viewport.
@@ -104,7 +107,7 @@ export function LazyTail({
     )
     observer.observe(target)
     return () => observer.disconnect()
-  }, [status, auto, fill])
+  }, [status, auto, fill, scrollRoot])
   return (
     <button
       ref={node}

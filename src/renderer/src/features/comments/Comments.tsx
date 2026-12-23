@@ -1,3 +1,4 @@
+import type { CommentOperation } from '../../../../shared/sourceAccounts'
 import { Choice } from '../../ui/Popups'
 import { useCommentActions } from './CommentActions'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -9,8 +10,8 @@ import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Heart, MapPin, MessageSquareText } from 'lucide-react'
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { ChevronDown, MapPin, MessageSquareText } from 'lucide-react'
 import {
   commentAuthor,
   type CommentAuthor,
@@ -141,17 +142,19 @@ function useReplies(item: CommentEntry, source: string) {
     page: 0,
     status: item.floor ? 'idle' : 'done'
   }))
-  const loading = useRef(false)
-  async function load() {
-    if (!item.floor || loading.current || floor.status === 'done') return
-    loading.current = true
-    update({ ...floor, status: 'loading' })
+  const loading = useRef(0)
+  const preview = useRef(item.replies)
+  async function load(base = floor) {
+    if (!item.floor || base.status === 'done' || base.status === 'loading') return
+    const request = ++loading.current
+    update({ ...base, status: 'loading' })
     try {
-      const page = floor.page + 1
-      const term = item.floor.term + (floor.cursor ? '.' + floor.cursor : '')
+      const page = base.page + 1
+      const term = item.floor.term + (base.cursor ? '.' + base.cursor : '')
       const next = await api.discover('comments', term, page, source)
-      const seen = new Set(floor.rows.map(commentKey))
-      const rows = [...floor.rows]
+      if (request !== loading.current) return
+      const seen = new Set(base.rows.map(commentKey))
+      const rows = [...base.rows]
       for (const reply of next.threads || []) {
         const key = commentKey(reply)
         if (seen.has(key) || (reply.id && reply.id === item.id)) continue
@@ -163,15 +166,24 @@ function useReplies(item: CommentEntry, source: string) {
       const more =
         next.more &&
         page < 500 &&
-        (rows.length > floor.rows.length || (page === 1 && rows.length > 0)) &&
-        (source !== 'NC' || (next.cursor && next.cursor !== floor.cursor))
+        (rows.length > base.rows.length || (page === 1 && rows.length > 0)) &&
+        (source !== 'NC' || (next.cursor && next.cursor !== base.cursor))
       update({ rows, page, cursor: next.cursor, status: more ? 'more' : 'done' })
     } catch {
-      update({ ...floor, status: 'failed' })
-    } finally {
-      loading.current = false
+      if (request === loading.current) update({ ...base, status: 'failed' })
     }
   }
+  const reset = useEffectEvent(() => {
+    loading.current++
+    const fresh: ReplyPage = { rows: item.replies, page: 0, status: item.floor ? 'idle' : 'done' }
+    if (opened && item.floor) void load(fresh)
+    else update(fresh)
+  })
+  useEffect(() => {
+    if (preview.current === item.replies) return
+    preview.current = item.replies
+    reset()
+  }, [item.replies])
   function change(open: boolean) {
     toggle(open)
     if (open && floor.status === 'idle') void load()
@@ -181,6 +193,7 @@ function useReplies(item: CommentEntry, source: string) {
 
 const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, actions }: RowProps) {
   const menu = useItemMenu()
+  const interaction = actions?.(item)
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
   const { opened, change, floor, load } = useReplies(item, source)
@@ -244,18 +257,18 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
             </span>
           )}
           {item.score != null && <span className="comment-place">{item.score} / 10</span>}
-          {item.likes > 0 && (
+          {interaction?.tools ?? (item.likes > 0 && (
             <span
               className="comment-likes"
               aria-label={en ? item.likes + ' likes' : item.likes + ' 人赞同'}
             >
-              <Heart size={14} />
+              <Icon name={item.likedByMe ? "commentLiked" : "commentLike"} size={15} />
               {item.likes.toLocaleString(en ? 'en' : 'zh-CN')}
             </span>
-          )}
+          ))}
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
-        {actions?.(item)}
+        {interaction?.below}
         {replies && (
           <details className="comment-thread" onToggle={(e) => change(e.currentTarget.open)}>
             <summary className="reply-toggle">
@@ -329,14 +342,17 @@ export function Comments(props: Props) {
 
 function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
   const [avatar, view] = useState<Avatar>()
-  const [page, move] = useState(1),
-    [hot, sort] = useState(false),
+  const [hot, sort] = useState(false),
     [retry, refresh] = useState(0)
-  const [data, set] = useState<CommentPage>(),
+  // Commit the server page with its rows. A sign-in refresh can race a
+  // short first page that has already started loading its continuation.
+  const [loaded, set] = useState<CommentPage & { page: number; retry: number }>(),
     [failed, fail] = useState(false)
+  const data = loaded?.retry === retry ? loaded : undefined
+  const page = data?.page ?? 1
   const source = commentSource(track),
     term = commentTerm(track, hot)
-  const { login, editor, actions } = useCommentActions(
+  const { login, editor, actions, cloud, cancelReply, busy } = useCommentActions(
     data?.commentSource && data.commentSource !== source
       ? undefined
       : source === 'NC'
@@ -348,11 +364,55 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             : undefined,
     en,
     () => refresh(n => n + 1),
+    changed,
+    term,
     source === 'QQ' || source === 'KG' ? source : 'NC'
   )
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)
   const epoch = useRef(0)
+  // Remember which page owns a thread. A reply on page N must not send the
+  // listener back to page one or discard the other expanded discussions.
+  const locations = useRef(new Map<string, { query: string; page: number }>())
+  function changed(action: CommentOperation, item?: CommentEntry) {
+    if (!item) {
+      refresh(n => n + 1)
+      return
+    }
+    if (action === 'reply') {
+      const { query, page } = locations.current.get(commentKey(item)) ?? { query: term, page: 1 }
+      const key = epoch.current
+      void api.discover('comments', query, page, source, true).then((result) => {
+        if (key !== epoch.current || result.commentSource && result.commentSource !== source) return
+        const fresh = result.threads?.find(t => t.id === item.id)
+        if (!fresh) return
+        set(current => current && ({
+          ...current,
+          threads: current.threads?.map(t => t.id === item.id
+            ? { ...t, replies: fresh.replies, floor: fresh.floor, replyCount: fresh.replyCount }
+            : t)
+        }))
+      }).catch(() => {
+        // Posting succeeded. A failed read-back must never invite a duplicate submission.
+      })
+      return
+    }
+    set(current => {
+      if (!current?.threads) return current
+      if (action === 'delete') return {
+        ...current,
+        total: current.total === undefined ? undefined : Math.max(0, current.total - 1),
+        threads: current.threads.filter(t => t.id !== item.id)
+      }
+      const likedByMe = action === 'like'
+      return {
+        ...current,
+        threads: current.threads.map(t => t.id === item.id
+          ? { ...t, likedByMe, likes: Math.max(0, t.likes + (likedByMe ? 1 : -1)) }
+          : t)
+      }
+    })
+  }
   async function moreComments() {
     if (!data) return
     if (batch.pending) {
@@ -360,31 +420,35 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
       return
     }
     const key = epoch.current
-    const next = await api.discover(
-      'comments',
-      term + (data.cursor ? '.' + data.cursor : ''),
-      page + 1,
-      source
-    )
+    const query = term + (data.cursor ? '.' + data.cursor : '')
+    const next = await api.discover('comments', query, page + 1, source)
     if (key !== epoch.current) return
-    const prev = data.threads || []
-    const threads = appendPage(prev, next.threads || [], commentKey)
-    const before = data.notes || [],
-      notes = appendPage(before, next.notes || [], (n) => n)
-    set({
-      ...next,
-      topics: data.topics,
-      classifications: data.classifications,
-      threads,
-      notes,
-      total: next.total ?? data.total,
-      more:
-        !!next.more &&
-        (threads !== prev || notes !== before) &&
-        (!next.cursor || next.cursor !== data.cursor)
+    for (const row of next.threads || []) {
+      const id = commentKey(row)
+      if (!locations.current.has(id)) locations.current.set(id, { query, page: page + 1 })
+    }
+    set(current => {
+      if (!current || current.retry !== retry || current.page !== page) return current
+      const prev = current.threads || []
+      const threads = appendPage(prev, next.threads || [], commentKey)
+      const before = current.notes || [],
+        notes = appendPage(before, next.notes || [], (n) => n)
+      return {
+        ...next,
+        page: page + 1,
+        retry,
+        topics: current.topics,
+        classifications: current.classifications,
+        threads,
+        notes,
+        total: next.total ?? current.total,
+        more:
+          !!next.more &&
+          (threads !== prev || notes !== before) &&
+          (!next.cursor || next.cursor !== current.cursor)
+      }
     })
     reveal(batch.next)
-    move(page + 1)
   }
   const dates = useMemo(() => commentTimeFormatter(en), [en])
   const cn = (a: string, b: string) => (en ? b : a)
@@ -395,14 +459,16 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
     'kind' in track ? (track.image ? 'light://art/tile-' + entityKey(track) : undefined) : track.cover
   useEffect(() => {
     let active = true
-    move(1)
+    locations.current.clear()
     reveal(1)
     fail(false)
     set(undefined)
     void api
       .discover('comments', term, 1, source, retry > 0)
       .then((r) => {
-        if (active) set(r)
+        if (!active) return
+        for (const row of r.threads || []) locations.current.set(commentKey(row), { query: term, page: 1 })
+        set({ ...r, page: 1, retry })
       })
       .catch(() => {
         if (active) fail(true)
@@ -414,15 +480,16 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
   }, [term, source, retry])
   useEffect(() => {
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.isComposing) {
+      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
         e.preventDefault()
         if (avatar) view(undefined)
+        else if (cancelReply) cancelReply()
         else if (!e.repeat) close()
       }
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [avatar, close])
+  }, [avatar, close, cancelReply])
   return (
     <div
       className="backdrop comment-backdrop"
@@ -455,6 +522,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
                 .join(' · ')}
             </p>
           </div>
+          {cloud}
           <Btn title={cn('关闭', 'Close')} click={close}>
             <Icon name="close" />
           </Btn>
@@ -467,6 +535,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           {canSortComments(source, commentKind(track)) && (
             <Segments
               label={cn('评论排序', 'Sort comments')}
+              disabled={[!!busy, !!busy]}
               value={Number(hot)}
               items={en ? ['Latest', 'Top'] : ['最新', '热门']}
               change={(i) => {
@@ -502,7 +571,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               .slice(0, batch.limit)
               .map((r, i) => (
                 <CommentRow
-                  key={i}
+                  key={r.id || i}
                   actions={actions}
                   source={data.commentSource || source}
                   onAuthor={onAuthor}
@@ -521,7 +590,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             </div>
           )}
           {batch.pending || (data?.more && page < 500) ? (
-            <LazyTail key={page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
+            <LazyTail scrollRoot={dialog} key={retry + ':' + page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
           ) : !failed && !data?.more && (data?.threads?.length || data?.notes?.length) ? (
             <ListEnd en={en} kind="comments" />
           ) : null}

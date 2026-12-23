@@ -1,14 +1,20 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { qqCommentId, type CommentEntry, type NcCommentKind } from '../../../../shared/comments'
 import type { CommentOperation } from '../../../../shared/sourceAccounts'
-import { ClearField } from '../../ui/Inputs'
+import { Cloud, CloudCheck } from 'lucide-react'
+import { BusyIcon } from '../../ui/BusyIcon'
+import { Icon } from '../../ui/Controls'
+import { Disclosure } from '../../ui/Disclosure'
+import { CommentComposer } from './CommentComposer'
 import { askUser } from '../../ui/DecisionDialog'
-import { AccountQr, accountError, requestAccount, useAccounts } from '../accounts/session'
+import { AccountQr, accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
   en: boolean,
   reload: () => void,
+  changed: (action: CommentOperation, item?: CommentEntry) => void,
+  term: string,
   platform: 'NC' | 'QQ' | 'KG'
 ) {
   const song = targetResource?.id,
@@ -17,24 +23,32 @@ export function useCommentActions(
   const qr = viewer?.login?.qr
   const refresh = useEffectEvent(reload)
   const loginMessage = accountError(viewer?.login?.error, en)
-  const [draft, edit] = useState(''),
-    [message, show] = useState(''),
+  const [message, show] = useState(''),
     [busy, wait] = useState(false)
-  const [target, reply] = useState<CommentEntry>()
+  const writing = useRef(false)
+  const [pendingVote, voteFor] = useState<string>()
+  const [target, reply] = useState<{ id: string; button: HTMLButtonElement }>()
+  const [notice, feedback] = useState<{ id: string; text: string }>()
   const [liked, mark] = useState<boolean>()
-  const input = useRef<HTMLDivElement>(null)
+  // ThreadList is already keyed by resource. A sort without write support
+  // (Kugou Top) must not discard the draft for the writable Latest view.
+  const session = viewer ? [platform, viewer.revision, viewer.phase].join(':') : ''
+  const drafts = useMemo(() => new Map<string, string>(), [session])
   const cn = (zh: string, english: string) => (en ? english : zh)
   useEffect(() => {
-    edit('')
     reply(undefined)
-    show('')
-    mark(undefined)
-  }, [song, kind, platform, viewer?.revision])
-  const wasPending = useRef(false)
+    feedback(undefined)
+  }, [session, term])
   useEffect(() => {
-    if (wasPending.current && viewer?.phase === 'active' && song) refresh()
-    wasPending.current = viewer?.phase === 'pending'
-  }, [viewer?.phase, song])
+    show('')
+    feedback(undefined)
+  }, [session, en])
+  const previousSession = useRef(session)
+  useEffect(() => {
+    if (previousSession.current && previousSession.current !== session && song) refresh()
+    previousSession.current = session
+    mark(undefined)
+  }, [session, song])
   useEffect(() => {
     if (!song || kind !== 'song' || viewer?.phase !== 'active' || !viewer.sync) return
     let active = true
@@ -91,11 +105,12 @@ export function useCommentActions(
           )
         )
     }
-  async function submit(action: CommentOperation, item?: CommentEntry) {
-    if (busy || !song) return
-    const posting = action === 'post' || action === 'reply'
-    const content = posting ? draft.trim() : undefined
-    if (posting && !content) return
+  function cancelReply() {
+    target?.button.focus({ preventScroll: true })
+    reply(undefined)
+  }
+  async function submit(action: CommentOperation, item?: CommentEntry, content?: string) {
+    if (busy || writing.current || !song) return false
     if (
       action === 'delete' &&
       (await askUser({
@@ -106,8 +121,13 @@ export function useCommentActions(
         danger: true
       })) !== 'confirm'
     )
-      return
+      return false
+    // React can batch two activations before the disabled state is painted.
+    writing.current = true
     wait(true)
+    if (action === 'like' || action === 'unlike') voteFor(item?.id)
+    show('')
+    feedback(undefined)
     try {
       const result = await requestAccount({
         op: 'comment',
@@ -119,29 +139,34 @@ export function useCommentActions(
         comment: item?.id,
         content
       })
-      const fresh = result.accounts.find((a) => a.source === source)
-      if (fresh?.revision !== revision) {
-        edit('')
-        reply(undefined)
-      }
+      if (!currentSession({ source, revision })) return false
       if (result.error) {
-        show(accountError(result.error, en))
-        if (action === 'like' || action === 'unlike') reload()
-        return
+        report(accountError(result.error, en), item)
+        return false
       }
-      if (posting) {
-        edit('')
-        reply(undefined)
+      if (action === 'post' || action === 'reply') {
+        report(cn('已提交，请以平台审核结果为准', 'Submitted for review'), item)
+        if (item) cancelReply()
+        else reply(undefined)
+      } else if (action === 'delete') {
+        if (target?.id === item?.id) reply(undefined)
+        if (item?.id) drafts.delete(item.id)
+        show(cn('已删除评论', 'Comment deleted'))
       }
-      show(
-        posting ? cn('已提交，请以平台审核结果为准', 'Submitted for review') : cn('操作已提交', 'Submitted')
-      )
-      reload()
+      changed(action, item)
+      return true
     } catch {
-      show(accountError('uncertain', en))
+      if (currentSession({ source, revision })) report(accountError('uncertain', en), item)
+      return false
     } finally {
+      writing.current = false
+      voteFor(undefined)
       wait(false)
     }
+  }
+  function report(text: string, item?: CommentEntry) {
+    if (item?.id) feedback({ id: item.id, text })
+    else show(text)
   }
   async function toggle() {
     if (!song || kind !== 'song' || busy || liked === undefined) return
@@ -189,91 +214,113 @@ export function useCommentActions(
       wait(false)
     }
   }
-  const send = () => void submit(target ? 'reply' : 'post', target)
+  const cloudLabel = liked ? cn('取消云端喜欢', 'Unlike in cloud') : cn('云端喜欢', 'Like in cloud')
+  const cloud = liked !== undefined && (
+    <button
+      className="pill comment-cloud"
+      type="button"
+      disabled={busy}
+      aria-pressed={liked}
+      aria-label={cloudLabel}
+      data-tip={cloudLabel + ' · ' + cn('当前歌曲', 'Current song')}
+      onClick={() => void toggle()}
+    >
+      {liked ? <CloudCheck size={17} aria-hidden /> : <Cloud size={17} aria-hidden />}
+      <span>{cloudLabel}</span>
+    </button>
+  )
   const editor = (
-    <div className="comment-editor" ref={input}>
-      <small>
-        {viewer.name}
-        {target && ' · ' + cn('回复 ', 'Replying to ') + target.author}
-      </small>
-      {liked !== undefined && (
-        <button
-          className="pill"
-          type="button"
-          disabled={busy}
-          aria-pressed={liked}
-          onClick={() => void toggle()}
-        >
-          {liked ? cn('取消云端喜欢', 'Unlike') : cn('云端喜欢', 'Like')}
-        </button>
-      )}
-      {target && (
-        <button type="button" className="pill" onClick={() => reply(undefined)}>
-          {cn('取消回复', 'Cancel reply')}
-        </button>
-      )}
-      <ClearField
-        value={draft}
-        maxLength={140}
-        disabled={busy}
-        change={edit}
-        aria-label={cn('评论内容', 'Comment')}
-        placeholder={cn('写评论…', 'Write a comment…')}
-        clearLabel={cn('清空评论', 'Clear comment')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
-            e.preventDefault()
-            send()
-          }
-        }}
+    <div className="comment-editor">
+      <CommentComposer
+        key={session}
+        en={en}
+        busy={busy}
+        drafts={drafts}
+        viewer={viewer}
+        submit={(content) => submit('post', undefined, content)}
       />
-      <button type="button" className="pill primary" disabled={busy || !draft.trim()} onClick={send}>
-        {cn('发布', 'Post')}
-      </button>
       {message && <small role="status">{message}</small>}
     </div>
   )
   const actions = (item: CommentEntry) => {
-    if (!item.id || !(source === 'QQ' ? qqCommentId : /^\d+$/).test(item.id)) return null
-    const liked = item.likedByMe === true
-    return (
-      <div className="comment-actions">
-        <button
-          type="button"
-          className="pill"
-          disabled={busy}
-          onClick={() => {
-            reply(item)
-            input.current?.querySelector('input')?.focus()
-          }}
-        >
-          {cn('回复', 'Reply')}
-        </button>
-        {source !== 'KG' ? (
+    const id = item.id
+    if (!id || !(source === 'QQ' ? qqCommentId : /^[1-9]\d{0,22}$/).test(id)) return
+    const pressed = item.likedByMe === true
+    const readOnly = source === 'KG' || (source === 'QQ' && item.likedByMe === undefined)
+    const vote = pressed ? cn('取消点赞', 'Unlike') : cn('点赞', 'Like')
+    const count = item.likes.toLocaleString(en ? 'en' : 'zh-CN')
+    const hint = source === 'KG'
+      ? cn('酷狗音乐仅支持查看点赞状态', 'Likes are read-only on Kugou')
+      : readOnly ? cn('QQ 音乐未返回点赞状态', 'Like status unavailable on QQ Music') : vote
+    const open = target?.id === id
+    const author = item.author || cn('匿名用户', 'Anonymous')
+    return {
+      tools: (
+        <div className="comment-actions">
+          {item.mine && (
+            <button
+              type="button"
+              className="comment-tool comment-delete"
+              aria-disabled={busy}
+              aria-label={cn('删除评论', 'Delete comment')}
+              data-tip={cn('删除评论', 'Delete comment')}
+              onClick={() => void submit('delete', item)}
+            >
+              <Icon name="commentDelete" size={17} />
+            </button>
+          )}
           <button
             type="button"
-            className="pill"
-            disabled={busy || (source === 'QQ' && item.likedByMe === undefined)}
-            aria-pressed={liked}
-            onClick={() => void submit(liked ? 'unlike' : 'like', item)}
+            className="comment-tool comment-reply"
+            aria-disabled={busy}
+            aria-expanded={open}
+            onClick={(e) => {
+              if (busy) return
+              feedback(undefined)
+              if (open) cancelReply()
+              else reply({ id, button: e.currentTarget })
+            }}
           >
-            {liked ? cn('取消赞', 'Unlike') : cn('赞', 'Like')}
+            <Icon name="commentReply" size={16} />
+            {cn('回复', 'Reply')}
           </button>
-        ) : liked ? (
-          <small>{cn('已赞', 'Liked')}</small>
-        ) : null}
-        {item.mine && (
           <button
             type="button"
-            className="pill"
-            disabled={busy}
-            onClick={() => void submit('delete', item)}
+            className="comment-tool comment-heart"
+            disabled={readOnly}
+            aria-disabled={busy || readOnly}
+            aria-busy={pendingVote === id}
+            data-read-only={readOnly || undefined}
+            aria-pressed={readOnly && item.likedByMe === undefined ? undefined : pressed}
+            aria-label={(readOnly ? hint : vote) + ' · ' + count + cn(' 人赞同', ' likes')}
+            data-tip={hint}
+            onClick={() => void submit(pressed ? 'unlike' : 'like', item)}
           >
-            {cn('删除', 'Delete')}
+            {pendingVote === id ? <BusyIcon size={18} inline={false} /> :
+              <Icon name={pressed ? 'commentLiked' : 'commentLike'} size={18} />}
+            {item.likes > 0 && count}
           </button>
-        )}
-      </div>
-    )
+        </div>
+      ),
+      below: (
+        <>
+          <Disclosure>
+            {open && (
+              <CommentComposer
+                key={session + ':' + id}
+                viewer={viewer}
+                en={en}
+                busy={busy}
+                drafts={drafts}
+                reply={{ id, author, close: cancelReply }}
+                submit={(content) => submit('reply', item, content)}
+              />
+            )}
+          </Disclosure>
+          {notice?.id === id && <small className="comment-notice" role="status">{notice.text}</small>}
+        </>
+      )
+    }
   }
-  return { editor, actions }
+  return { editor, actions, cloud, busy, cancelReply: target && !busy ? cancelReply : undefined }
 }

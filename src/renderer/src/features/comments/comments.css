@@ -28,25 +28,195 @@
     translate: 0 0;
   }
 }
-.comment-editor, .comment-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.comment-editor {
-  padding: 4px 24px 12px;
+.comment-editor,
+.comment-notice {
+  display: block;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.comment-editor .clear-field {
-  flex: 1 1 150px;
+.comment-editor {
+  flex: none;
+  padding: 5px 25px 7px;
 }
-.comment-editor [role="status"]:not(:empty) {
-  flex-basis: 100%;
+.comment-editor [role='status'],
+.comment-notice {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.5;
+  font-size: 12px;
+}
+.comment-content .comment-composer {
+  margin-block: 9px 3px;
+  scroll-margin-block: 10px;
+}
+.comment-composer {
+  container-type: inline-size;
+  padding: 7px 8px 7px 13px;
+  color: var(--fg);
+  background: var(--field-bed);
+  border-radius: calc(var(--field-radius, 11px) + 4px);
+  box-shadow: var(--field-stroke);
+  transition: background-color var(--field-out), box-shadow var(--field-out);
+}
+.comment-composer:has(textarea:hover) {
+  background: var(--field-hot);
+  box-shadow: var(--field-hot-stroke);
+}
+.comment-composer:has(textarea:focus) {
+  background: var(--field-hot);
+  box-shadow: var(--field-ring);
+}
+.comment-writing,
+.comment-compose-bar,
+.comment-actions {
+  display: flex;
+  align-items: center;
+}
+.comment-writing {
+  align-items: flex-start;
+  gap: 4px;
+}
+.comment-composer .comment-writing textarea {
+  field-sizing: content;
+  flex: 1;
+  min-height: 30px;
+  max-height: clamp(3lh, 12vh, 5lh);
+  resize: none;
+  padding: 3px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg);
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.comment-compose-bar {
+  gap: 7px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.comment-compose-bar .comment-viewer {
+  width: 21px;
+  height: 21px;
+  font-size: 11px;
+}
+.comment-identity {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.comment-limit {
+  font-variant-numeric: tabular-nums;
+  margin-inline: 3px;
+}
+.comment-limit[data-full] {
+  color: var(--fg);
+  font-weight: 650;
+}
+.comment-compose-bar .comment-send {
+  gap: 6px;
+  height: 32px;
+  padding-inline: 13px;
 }
 .comment-actions {
-  margin-top: 6px;
+  margin: -5px -6px -5px auto;
+  gap: 3px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.comment-tool {
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--field-in), background-color var(--field-in), scale var(--field-in);
+}
+.comment-tool:is(:enabled:hover, :focus-visible) {
+  color: var(--fg);
+  background-color: var(--hover);
+}
+.comment-tool:enabled:active {
+  background-color: var(--selected);
+  scale: 0.95;
+}
+.comment-reply[aria-expanded='true'] {
+  color: color-mix(in srgb, var(--accent) 80%, var(--fg));
+  background-color: var(--selected);
+}
+.comment-heart {
+  min-width: 61px;
+  justify-content: flex-start;
+}
+.comment-tool[aria-disabled='true'] {
+  cursor: wait;
+}
+.comment-heart[data-read-only] {
+  opacity: 1;
+  cursor: help;
+}
+.comment-delete:enabled:hover,
+.comment-heart:is(:enabled:hover, [aria-pressed='true']) {
+  color: color-mix(in srgb, var(--danger) 76%, var(--fg));
+  background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.comment-heart[aria-pressed='true']:enabled:hover {
+  background-color: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback) .comment-heart[aria-pressed='true'] .control-icon {
+    animation: comment-endorse 220ms ease-out;
+  }
+}
+@keyframes comment-endorse {
+  45% { scale: 1.18; }
+}
+@container (width < 310px) {
+  .comment-compose-bar {
+    gap: 4px;
+  }
+  .comment-compose-bar .comment-send {
+    padding-inline: 8px;
+  }
+  .comment-compose-bar .comment-tool {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 580px) {
+  .comment-editor,
+  .comment-panel :is(.comment-title, .comment-toolbar) {
+    padding-inline: 15px;
+  }
+  .comment-title .comment-cloud {
+    width: 36px;
+    padding: 0;
+  }
+  .comment-cloud span {
+    display: none;
+  }
+  .comment-heart {
+    min-width: 32px;
+  }
+  .comment-panel .comment-meta {
+    gap: 9px 8px;
+  }
+}
+@media (max-height: 520px) {
+  .comment-composer .comment-writing textarea {
+    max-height: 2.5lh;
+  }
+  .comment-composer {
+    padding-block: 4px;
+  }
 }
 .dialog.comment-panel {
   animation: comment-reveal 145ms cubic-bezier(0.2, 0.75, 0.26, 1);
@@ -106,10 +276,9 @@
   font-size: 13px;
 }
 .comment-panel .body {
-  padding: 0 26px;
+  padding: 0 20px 0 26px;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  margin-right: -6px;
 }
 .comment-state {
   flex-direction: column;
@@ -150,7 +319,7 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
 }
 .comment-meta {
   min-height: 21px;
-  gap: 4px 12px;
+  gap: 10px 12px;
   flex-wrap: wrap;
   font-size: 12px;
   color: var(--muted);
@@ -373,6 +542,9 @@ details.comment-thread::details-content {
   padding-block: 6px;
 }
 @media (max-width: 580px) {
+  .comment-panel .body {
+    padding-inline: 15px 9px;
+  }
   .comment-panel .comment-row {
     gap: 8px;
   }
@@ -391,5 +563,40 @@ details.comment-thread::details-content {
   .comment-title img {
     width: 46px;
     height: 46px;
+  }
+}
+
+/* At high scaling, let the heading scroll away with the list so a reply
+   and its send button fit in one viewport without nested scrollbars. */
+@media (max-height: 440px) {
+  .dialog.comment-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    height: 94vh;
+    max-height: 94vh;
+  }
+  .comment-panel .body {
+    flex: none;
+    overflow: visible;
+  }
+  .comment-title {
+    gap: 9px;
+    padding-block: 7px;
+  }
+  .comment-title img {
+    width: 36px;
+    height: 36px;
+  }
+  .comment-title h2 {
+    font-size: 16px;
+  }
+}
+@container (width < 245px) {
+  .comment-limit {
+    margin: 0;
+    font-size: 11px;
+  }
+  .comment-compose-bar .comment-send .control-icon {
+    display: none;
   }
 }
