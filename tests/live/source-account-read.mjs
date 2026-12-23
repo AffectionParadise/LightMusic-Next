@@ -6,14 +6,41 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 const [source, flag, ...extra] = process.argv.slice(2)
+const listsOnly = extra.length === 1 && extra[0] === '--lists' && flag !== '--cancel'
+const coverage = listsOnly || (extra.length === 1 && extra[0] === '--coverage' && flag !== '--cancel')
+// Field presence only. Do not print names, IDs, image handles or response bodies.
+function reportFields(feed, page, items) {
+  const groups = {
+    audio: items.filter((i) => i.kind === 'song' && !i.video),
+    video: items.filter((i) => i.video),
+    list: items.filter((i) => i.kind === 'playlist'),
+    info: items.filter((i) => i.kind === 'info')
+  }
+  for (const [kind, group] of Object.entries(groups)) {
+    if (!group.length) continue
+    const fields = ['title', 'cover', 'subtitle']
+    if (kind === 'audio') fields.push('album', 'duration', 'artistLink', 'albumLink')
+    if (kind === 'video') fields.push('duration')
+    if (kind === 'list' || kind === 'info') fields.push('trackCount', 'plays', 'description')
+    const gaps = fields.map((field) => {
+      const missing = group.filter((row) => {
+        if (field === 'duration') return !(row.duration > 0)
+        if (field === 'artistLink' && row.artists?.some((credit) => credit.linked)) return false
+        return row[field] == null || row[field] === '' || row[field] === false
+      }).length
+      return field + '=' + missing
+    })
+    console.log('gaps', feed, page, kind, group.length, ...gaps)
+  }
+}
 if (!source) {
   console.log(
-    'Use NC, QQ, KG, QS, BI or MG with --login. QR providers also support --cancel. Use QQ --website for official website sign-in.'
+    'Use NC, QQ, KG, QS, BI or MG with --login. QR providers also support --cancel. Use QQ --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
   )
   process.exit(0)
 }
 assert.ok(
-  !extra.length && (source === 'MG'
+  (!extra.length || coverage) && (source === 'MG'
     ? flag === '--login'
     : (source === 'QQ' && flag === '--website') ||
       (['NC', 'QQ', 'KG', 'QS', 'BI'].includes(source) && ['--login', '--cancel'].includes(flag)))
@@ -115,6 +142,28 @@ try {
         r.page?.more
       )
       if (!r.page || r.error) process.exitCode = 1
+      if (coverage && r.page) {
+        reportFields(feed, page, r.page.items)
+        const lists = r.page.items.filter((i) => i.kind === 'playlist')
+        if (lists.length) {
+          const posters = lists.filter((i) => i.cover).slice(0, 4).map((i) => i.cover)
+          const decoded = await w.evaluate(async (covers) => {
+            const checks = await Promise.all(covers.map(async (src) => {
+              const img = new Image()
+              img.src = src
+              try {
+                await img.decode()
+                return img.naturalWidth > 0 && img.naturalHeight > 0
+              } catch {
+                return false
+              }
+            }))
+            return checks.filter(Boolean).length
+          }, posters)
+          console.log('lists', feed, 'empty', lists.filter((i) => i.trackCount === 0).length,
+            'decoded', decoded, 'of', posters.length)
+        }
+      }
       if (page === 1 && r.page?.more) {
         await w.waitForTimeout(700)
         await read(feed, list, 2)
@@ -123,12 +172,13 @@ try {
     }
     for (const feed of view.feeds) {
       if (limited || view.phase !== 'active') break
+      if (listsOnly && !['playlists', 'recommended', 'collection', 'home'].includes(feed)) continue
       const page = await read(feed)
       const list = page?.items.find((i) => i.kind === 'playlist')
       if (list) await read('playlist', list.key)
       await w.waitForTimeout(700)
     }
-    if (!limited && view.sync && view.phase === 'active') {
+    if (!coverage && !limited && view.sync && view.phase === 'active') {
       const r = await act({ op: 'preview' })
       console.log('preview', r.error || 'ok')
       if (!r.preview || r.error) process.exitCode = 1

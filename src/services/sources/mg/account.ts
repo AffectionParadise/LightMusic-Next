@@ -98,12 +98,12 @@ export const account: ProviderAccount = {
           const playlist = identifier(row.musicListId ?? row.id)
           const title = cardText(row.title, row.name)
           if (!playlist || !title) return []
-          const cover = miguCover(row.originalImgUrl, row.imgItems, row.musicListPicUrl)
+          const cover = miguCover(row.originalImgUrl, row.imgItems, row.musicListPicUrl, obj(row.imgItem).img)
           return [
             {
               playlist,
               title,
-              ...accountCard({ cover, description: row.summary }, { tracks: row.musicNum ?? row.songNum })
+              ...accountCard({ ...row, cover: cover ?? row.cover }, { tracks: row.musicNum ?? row.songNum })
             }
           ]
         })

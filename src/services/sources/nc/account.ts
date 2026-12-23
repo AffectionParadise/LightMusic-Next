@@ -409,7 +409,7 @@ export const account: ProviderAccount = {
         return {
           items: result.songs.map((song) => ({ song })),
           more: result.more,
-          missing: result.ncGap?.positions.length
+          missing: result.ncGap && result.ncGap.positions.length + (result.more ? 0 : result.ncGap.unlisted)
         }
       }
       case 'radios':

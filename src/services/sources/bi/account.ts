@@ -54,7 +54,7 @@ function media(rows: unknown[], more: boolean, folder = false) {
       bvid: row.bvid ?? history.bvid,
       author: row.author_name ?? row.author,
       mid: row.author_mid ?? row.mid,
-      playCount: obj(row.cnt_info).play ?? obj(row.stat).view
+      playCount: obj(row.cnt_info).play ?? obj(row.stat).view ?? row.playCount ?? row.play
     }).map((song) => ({ song, playedAt }))
   })
   return { items, missing: rows.length - items.length, more: more && rows.length > 0 }
@@ -136,7 +136,10 @@ export const account: ProviderAccount = {
         const title = cardText(row.title)
         const playlist = accountId(row.id)
         return title && playlist
-          ? [{ playlist, title, ...accountCard(row, { tracks: row.media_count }) }]
+          ? [{ playlist, title, ...accountCard({
+              ...row, playCount: obj(row.cnt_info).play ?? row.playCount,
+              collectCount: obj(row.cnt_info).collect ?? row.collectCount, createTime: row.ctime
+            }, { tracks: row.media_count }) }]
           : []
       })
       return { items, missing: rows.length - items.length, more: page * 30 < all.length }

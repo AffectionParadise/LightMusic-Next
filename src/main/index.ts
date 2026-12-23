@@ -3967,6 +3967,7 @@ function connect() {
   })
   const sourceAccounts = new SourceAccounts({
     describe: publicInfo,
+    enrich: (source, songs, signal) => sourceAdapter(source)?.enrich?.(songs, signal, true),
     async dispatch(songs, action) {
       putSongs(songs)
       const ids = songs.map(t => t.id)
@@ -3983,11 +3984,27 @@ function connect() {
     open: (source, cancel, mode) => platformWindow(source, windows.get('main')!, cancel, mode),
     local: source => (s.lists.find(l => l.id === 'liked')?.ids ?? [])
       .map(id => lib.data[id]).filter(t => t?.source === source),
-    async accept(songs, play) {
+    async accept(songs, play, index = 0) {
       putSongs(songs)
       const ids = songs.map(t => t.id)
-      if (play) await command({ type: 'play', ids })
-      else await command({ type: 'like', ids, value: true })
+      if (!play) {
+        await command({ type: 'like', ids, value: true })
+        return
+      }
+      const before = s.session
+      await command({ type: 'play', ids, index })
+      if (s.session === before || s.queue[index]?.key !== s.current ||
+          s.queue.length !== ids.length || !s.queue.every((e, i) => e.id === ids[i])) return
+      // Matched source pages are part of this queue, not manual requests.
+      // Every edit or replacement creates a different immutable queue.
+      let expected = s.queue
+      return (more) => {
+        if (s.queue !== expected || exiting) return false
+        putSongs(more)
+        s.queue = expected = expected.concat(entries(more.map(t => t.id)))
+        refresh()
+        return true
+      }
     }
   })
   app.once('before-quit', () => sourceAccounts.dispose())

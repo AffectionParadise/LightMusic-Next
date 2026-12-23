@@ -177,6 +177,11 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.account-recording .account-credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
 .account-recording dd button {
   display: inline-flex;
   align-items: center;

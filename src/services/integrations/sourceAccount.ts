@@ -104,6 +104,7 @@ export interface ProviderAccount {
     page: number,
     list?: string
   ): Promise<FeedResult>
+  completeCards?(client: AccountClient, user: Self, feed: PersonalFeed, items: AccountItem[]): Promise<void>
   likes?(client: AccountClient, user: Self): Promise<string[]>
   resolve?(client: AccountClient, ids: string[]): Promise<Local[]>
   like?(client: AccountClient, id: string, value: boolean, user: Self): Promise<void>

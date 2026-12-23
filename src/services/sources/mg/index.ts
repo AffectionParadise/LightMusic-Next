@@ -4,7 +4,7 @@ import { miguArtistVideo, miguLinkedVideo } from './video'
 import { miguInfo } from '../../catalogue/miguInfo'
 import { sectionFields } from '../../catalogue/songSections'
 import { hints } from './hints'
-import { search, searchPage, decode } from './search'
+import { search, searchPage, decode, enrich } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import { migu as browse } from './browse'
@@ -13,6 +13,9 @@ import type { SourceAdapter } from '../contract'
 export default {
   account,
   completeTrack: completeMiguTrack,
+  async enrich(tracks, signal, full) {
+    if (full) await enrich(tracks, signal, true)
+  },
   artistVideo: miguArtistVideo,
   linkedVideo: miguLinkedVideo,
   async songSections(track, signal) {

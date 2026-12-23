@@ -7,14 +7,17 @@ import type { AccountSource, PersonalKind } from '../../shared/sourceAccounts'
 
 // Identifiers stay in the main process until an explicit navigation. Never search by title.
 export function accountTargets(source: AccountSource, item: AccountItem) {
-  const destinations: Partial<
-    Record<'entity' | 'album' | 'artist', { kind: PersonalKind; term: string; name: string }>
-  > = {}
+  type Destination = { kind: PersonalKind; term: string; name: string }
+  type Slot = 'entity' | 'album' | 'artist'
+  const destinations: Partial<Record<Slot, Destination>> & {
+    artists?: { name: string; destination?: Destination }[]
+  } = {}
   function target(
-    slot: keyof typeof destinations,
+    slot: Slot,
     kind: PersonalKind,
     term: string | undefined,
-    name: string | undefined
+    name: string | undefined,
+    individual = false
   ) {
     if (!name || typeof term !== 'string' || !term) return
     if (kind === 'userId') {
@@ -38,7 +41,9 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
       )
         return
     }
-    destinations[slot] = { kind, term, name: name.slice(0, 240) }
+    const destination = { kind, term, name: name.slice(0, 240) }
+    if (!individual) destinations[slot] = destination
+    return destination
   }
   if ('song' in item) {
     // Episode release and credit IDs identify the station and host, not an album and artist.
@@ -47,6 +52,10 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     target('album', 'albumId', releaseId, item.song.album)
     // Don't present one performer's page as the destination of a combined credit.
     if (credits?.length === 1) target('artist', 'artistId', credits[0].id, credits[0].name)
+    else if (credits?.length && source !== 'BI')
+      destinations.artists = credits.map(({ name, id }) => ({
+        name: name.slice(0, 240), destination: target('artist', 'artistId', id, name, true)
+      }))
   } else {
     if (item.profile) target('entity', 'userId', item.profile, item.title)
     else if (item.entity) target('entity', item.entity.kind, item.entity.id, item.title)

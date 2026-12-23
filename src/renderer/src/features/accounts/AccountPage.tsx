@@ -22,6 +22,7 @@ import {
   cardLayout
 } from './AccountDetails'
 import { sourceName } from '../../../../shared/catalogue'
+import { accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
   PersonalLink,
@@ -138,6 +139,7 @@ export function AccountPage({
   const previewTop = useRef(0)
   const sentinel = useRef<HTMLDivElement>(null)
   const running = useRef<Pending>(false)
+  const continuation = useRef<string>(undefined)
   const menu = useItemMenu()
   const sections = sectionsOf(a)
   const feedName = (feed: PersonalFeed) => nameOf(a, feed, en)
@@ -252,6 +254,7 @@ export function AccountPage({
       return
     // Paging must not dim loaded rows, replace a menu, or steal focus. Explicit
     // commands take precedence and invalidate any continuation still in flight.
+    if (!append) continuation.current = undefined
     running.current = append ? 'append' : 'foreground'
     lock(q.op !== 'feed')
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
@@ -332,7 +335,7 @@ export function AccountPage({
           return
         }
         show(accountError(result.error, en))
-        if (result.error === 'changed' && q.op === 'tracks') {
+        if (result.error === 'changed' && (q.op === 'tracks' || q.op === 'play')) {
           select(undefined)
           inspect(undefined)
           show(
@@ -377,6 +380,7 @@ export function AccountPage({
         if (result.discussion) discuss(result.discussion)
       }
       if (q.op === 'tracks' && result.feedback) show(result.feedback)
+      if (q.op === 'play' || append) continuation.current = result.continuation
       if (q.op === 'check') show(cn('已验证本人身份', 'Identity verified'))
       if (q.op === 'feed') {
         if (!result.page) {
@@ -385,9 +389,13 @@ export function AccountPage({
           return
         }
         if (q.feed === 'likes') restrict(false)
-        move(q)
+        move({ feed: q.feed, list: q.list, page: q.page })
         pause(false)
-        set(appendPage(append ? data : undefined, result.page, q.page, q.feed))
+        const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
+        if (!next.more) continuation.current = undefined
+        if (q.continuation && next.more && !result.continuation && next.items.length >= accountItemLimit)
+          show(cn('已达到账号列表的自动续载上限。', 'Reached the account queue loading limit.'))
+        set(next)
       }
       if (q.op === 'preview') {
         restrict(false)
@@ -468,8 +476,13 @@ export function AccountPage({
     }
   }
   const load = (feed: PersonalFeed, page = 1, list?: string) =>
-    void run({ ...base, op: 'feed', feed, page, list })
+    void run({ ...base, op: 'feed', feed, page, list, continuation: page > 1 ? continuation.current : undefined })
   useEffect(() => {
+    // A finite list continues in the background, even before scrolling to its end.
+    if (continuation.current && route && data?.more && !pending && !paused && !plan && !recheck) {
+      const timer = setTimeout(() => load(route.feed, route.page + 1, route.list), 200)
+      return () => clearTimeout(timer)
+    }
     const root = view.current,
       end = sentinel.current
     if (
@@ -507,8 +520,8 @@ export function AccountPage({
     if (!items.length || items.length > 500 || busy) return
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
   }
-  function link(item: PersonalItem, target: PersonalLink) {
-    if (!busy) void run({ ...base, op: 'link', target, key: item.key })
+  function link(item: PersonalItem, target: PersonalLink, artistIndex?: number) {
+    if (!busy) void run({ ...base, op: 'link', target, key: item.key, artistIndex })
   }
   function see(item: PersonalItem) {
     if (busy) return
@@ -711,6 +724,14 @@ export function AccountPage({
       : cn('我的账号', 'My account')
   const hero = section === 0 && route && !detail && !plan && !adding
   const songs = data?.items.filter((item) => item.kind === 'song') ?? []
+  function playFrom(item: PersonalItem) {
+    const keys = songs.filter((song) => !!song.video === !!item.video).map((song) => song.key)
+    if (!keys.includes(item.key) || keys.length > accountItemLimit) {
+      show(cn('列表过长或已变化，请刷新或选择部分歌曲播放。', 'List too long or changed. Refresh or play a selection.'))
+      return
+    }
+    void run({ ...base, op: 'play', key: item.key, keys })
+  }
   const selectedSongs = songs.filter((item) => picked.has(item.key))
   // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.
   const rows =
@@ -915,8 +936,8 @@ export function AccountPage({
             en={en}
             busy={busy}
             run={act}
-            link={(target) => link(recording, target)}
-            play={() => void run({ ...base, op: 'play', key: recording.key })}
+            link={(target, index) => link(recording, target, index)}
+            play={() => playFrom(recording)}
           />
         )}
         {!recording && (
@@ -1204,7 +1225,7 @@ export function AccountPage({
                   else if (countFeed) {
                     save(item.key)
                     void run({ ...base, op: 'feed', feed: countFeed, page: 1 }, true)
-                  } else if (song) void run({ ...base, op: 'play', key: item.key })
+                  } else if (song) playFrom(item)
                   else if (list) {
                     save(item.key)
                     setDetail(item)
@@ -1439,8 +1460,10 @@ export function AccountPage({
                     data-item={item.key}
                     data-picked={selected || undefined}
                     onMouseDown={(e) => {
-                      if (song && e.shiftKey && e.button === 0 && isRowContent(e) && !selectedTextIn(e))
-                        e.preventDefault()
+                      // Chromium selects a word on the second press, which would look like a drag
+                      // to selectedTextIn at dblclick. Keep first-press text dragging and links intact.
+                      if (song && (e.shiftKey || e.detail === 2) && e.button === 0 &&
+                        isRowContent(e) && !selectedTextIn(e)) e.preventDefault()
                     }}
                     tabIndex={actionable ? 0 : undefined}
                     role={actionable ? 'group' : undefined}

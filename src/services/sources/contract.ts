@@ -41,7 +41,7 @@ export interface SourceAdapter {
   searchPage?(q: string, page: number, signal: AbortSignal): Promise<Results>
   program?(id: string, signal: AbortSignal): Promise<Local[]>
   decode?(data: unknown): Local[]
-  enrich?(tracks: Local[], signal: AbortSignal): Promise<void>
+  enrich?(tracks: Local[], signal: AbortSignal, full?: boolean): Promise<void>
   completeTrack?(track: Local, detail: Record<string, unknown>): void
   artistVideo?(row: Record<string, unknown>, artist: string): Local[]
   linkedVideo?(video: Local, purpose: Purpose, signal: AbortSignal): Promise<Local>

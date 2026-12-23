@@ -119,6 +119,7 @@ export async function enrich(songs: Local[], signal: AbortSignal) {
         !t.title ||
         !t.duration ||
         !t.remote.releaseId ||
+        !t.remote.albumThumbUrl ||
         !t.album ||
         !t.remote.id)
   )

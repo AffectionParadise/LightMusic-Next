@@ -93,6 +93,10 @@ try {
           }
         }
       }
+      if (globalThis.pagedLikes && q.op === 'play') {
+        globalThis.uiActions.push(q)
+        return { accounts, continuation: 'next-2' }
+      }
       if (q.op !== 'feed') {
         globalThis.uiActions.push(q)
         return { accounts }
@@ -156,7 +160,8 @@ try {
               subtitle: singer,
               album,
               duration: 261 - i * 8,
-              artistLink: singer,
+              artistLink: i === 3 ? undefined : singer,
+              artists: i === 3 ? [{ name: '岸边', linked: true }, { name: '海面', linked: false }] : undefined,
               albumLink: true,
               comments: true,
               download: true,
@@ -207,6 +212,17 @@ try {
           }
         }
       )
+      if (globalThis.pagedLikes && feed === 'likes') {
+        globalThis.uiActions.push(q)
+        const batch = Array.from({ length: q.page === 3 ? 2 : 30 }, (_, i) => ({
+          ...items[i % items.length], key: 'NC-likes-' + (30 * (q.page - 1) + i)
+        }))
+        return {
+          accounts,
+          page: { items: batch, more: q.page < 3 },
+          continuation: q.page === 2 ? 'next-3' : undefined
+        }
+      }
       return { accounts, page: { items, more: false } }
     })
   }, matrix)
@@ -440,6 +456,25 @@ try {
   await select('每日推荐')
   await wait('NC-daily-0')
   const first = row('NC-daily-0')
+  const middle = row('NC-daily-3')
+  await middle.locator('.track-name strong').dblclick()
+  await wait('NC-daily-3')
+  await middle.focus()
+  await w.keyboard.press('Enter')
+  await wait('NC-daily-3')
+  await middle.locator('.account-show-record').click()
+  await button(panel.locator('.account-credits'), '岸边').waitFor()
+  await panel.locator('.account-credits span').getByText('海面').waitFor()
+  await button(panel.locator('.account-recording'), '播放').click()
+  await w.keyboard.press('Escape')
+  await wait('NC-daily-0')
+  const plays = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'play').slice(-3))
+  assert.equal(plays.length, 3)
+  for (const q of plays) {
+    assert.equal(q.key, 'NC-daily-3')
+    assert.deepEqual(q.keys, Array.from({ length: 7 }, (_, i) => 'NC-daily-' + i))
+  }
+  console.log('PASS double-click, Enter and details play carry the whole list and the selected occurrence')
   await first.click({ button: 'right' })
   await w.getByRole('menuitem', { name: '下一首播放' }).click()
   await button(first, '更多操作').click()
@@ -519,6 +554,19 @@ try {
     await wait(key)
     assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
   }
+  await app.evaluate(() => {
+    globalThis.pagedLikes = true
+    globalThis.uiActions = []
+  })
+  await select(labels.likes)
+  await wait('NC-likes-0')
+  await tap(row('NC-likes-2'))
+  await wait('NC-likes-61')
+  const paged = await app.evaluate(() => globalThis.uiActions)
+  assert.deepEqual(paged.map((q) => q.op), ['feed', 'play', 'feed', 'feed'])
+  assert.equal(paged[1].keys.length, 30)
+  assert.deepEqual(paged.slice(2).map((q) => [q.page, q.continuation]), [[2, 'next-2'], [3, 'next-3']])
+  console.log('PASS finite account queue loads the remaining pages without scrolling')
   assert.deepEqual(bad, [])
   assert.deepEqual(failures, [])
   console.log(

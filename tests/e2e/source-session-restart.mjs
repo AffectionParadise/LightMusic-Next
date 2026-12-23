@@ -135,7 +135,20 @@ function platforms(app, root, mqtt) {
       if (!initial && (await ses.cookies.get({})).length !== (source === 'QQ' ? 3 : 1))
         throw Error('Foreign cookie')
       if (source === 'BI') return json({ code: 0, data: { mid: 7, uname: 'test', isLogin: true } })
-      if (source === 'MG') return json({ code: '000000', data: { userId: 7, nickName: 'test' } })
+      if (source === 'MG') {
+        const ok = (data) => json({ code: '000000', data })
+        if (pathname.includes('/user/home-page/'))
+          return ok({ userId: 7, myCreatedMusicLists: { createdMusicLists: [{ musicListId: 8, title: 'List' }] } })
+        if (pathname.includes('/playlist/song/')) {
+          const page = Number(new URL(raw).searchParams.get('pageNo'))
+          const ids = page === 1 ? Array.from({ length: 30 }, (_, i) => i === 2 ? 0 : i) : [30, 31]
+          return ok({ musicListId: 8, totalCount: 32, songList: ids.map(i => ({
+            copyrightId: 'fixture-' + i, songName: 'Track ' + i, singer: 'Demo', albumId: 12, albumName: 'Demo',
+            length: 165, img3: 'https://d.musicapp.migu.cn/data/oss/fixture.jpg'
+          })) })
+        }
+        return ok({ userId: 7, nickName: 'test' })
+      }
       if (source === 'NC' && process.env.LM_TEST_START === 'restart' && !globalThis.reconnected)
         throw Error('offline')
       if (source === 'NC')
@@ -223,6 +236,34 @@ try {
         })
         await w.evaluate(() => window.dispatchEvent(new Event('online')))
         await w.waitForFunction((n) => document.querySelectorAll('aside .account-nav').length === n, sources.length)
+        // Exercise the real IPC, playlist adapter and queue. Block playback networking in this fixture.
+        await app.evaluate(({ session }) => {
+          session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://*/*', 'http://*/*'] },
+            (_, done) => done({ cancel: true }))
+        })
+        const revision = (await status()).find((a) => a.source === 'MG').revision
+        const migu = (q) => send({ ...q, source: 'MG', revision })
+        const lists = await migu({ op: 'feed', feed: 'playlists', page: 1 })
+        const list = lists.page.items[0].key
+        const first = await migu({ op: 'feed', feed: 'playlist', list, page: 1 })
+        const keys = first.page.items.map((item) => item.key)
+        assert.equal(keys.length, 30)
+        const started = await migu({ op: 'play', keys, key: keys[2] })
+        assert.ok(started.continuation)
+        const snapshot = () => w.evaluate(() => window.light.initial())
+        const before = await snapshot()
+        assert.equal(before.queue.length, 30)
+        assert.equal(before.current, before.queue[2].key)
+        assert.equal(before.queue[0].id, before.queue[2].id)
+        assert.notEqual(before.queue[0].key, before.queue[2].key)
+        const second = await migu({ op: 'feed', feed: 'playlist', list, page: 2, continuation: started.continuation })
+        assert.equal(second.page.more, false)
+        const after = await snapshot()
+        assert.equal(after.queue.length, 32)
+        assert.deepEqual(after.queue.slice(0, 30), before.queue)
+        assert.equal(after.current, before.current)
+        assert.equal(after.session, before.session)
+        console.log('PASS real account queue, repeat occurrence, append second page without restarting')
         for (const source of sources) {
           assert.equal((await status()).find((a) => a.source === source).phase, 'active')
           await act('disconnect', source)

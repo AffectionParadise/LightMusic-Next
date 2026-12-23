@@ -30,6 +30,7 @@ function song(row: Row) {
   if (!identifier(id) || typeof name !== 'string' || !name.trim()) return []
   const artists = rowsOf(raw.artists ?? raw.artist_list ?? raw.artists_v2).map((a) => ({
     ...a,
+    id: a.id ?? a.artist_id,
     name: a.simple_display_name ?? obj(a.user_info).nickname ?? a.name ?? a.artistName ?? a.singerName
   }))
   const track = {
@@ -37,7 +38,11 @@ function song(row: Row) {
     id,
     name,
     artists,
-    album: raw.album ?? { name: raw.album_name },
+    album: {
+      ...obj(raw.album),
+      id: obj(raw.album).id ?? raw.album_id,
+      name: obj(raw.album).name ?? raw.album_name ?? (typeof raw.album === 'string' ? raw.album : undefined)
+    },
     duration: raw.duration ?? raw.duration_ms
   }
   return decode({ result_groups: [{ data: [{ entity: { track } }] }] })

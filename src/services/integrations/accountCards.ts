@@ -29,11 +29,12 @@ export function accountCard(
   row: Row,
   options: { people?: boolean; video?: boolean; tracks?: unknown } = {}
 ) {
-  const creator = obj(row.creator ?? row.creator_info ?? row.owner ?? row.user)
+  const creator = obj(row.creator ?? row.creator_info ?? row.owner ?? row.user ?? row.owner_info)
   const names = row.artists ?? row.singers ?? row.singer ?? row.creator
   const artists = rowsOf(Array.isArray(names) ? names.slice(0, 12) : [])
     .map((artist) =>
-      cardText(artist.name, artist.nickname, artist.userName, artist.singerName, artist.simple_display_name)
+      cardText(artist.name, artist.nickname, artist.userName, artist.singerName, artist.simple_display_name,
+        artist.author_name, artist.Name, obj(artist.base).author_name)
     )
     .filter(Boolean)
     .join(' / ')
@@ -45,10 +46,19 @@ export function accountCard(
         creator.name,
         creator.userName,
         creator.nick_name,
+        creator.user_name,
+        creator.uname,
+        creator.Nick,
+        obj(row.creator_info).nickname,
+        obj(row.owner_info).nickname,
         obj(row.creator_info).nick,
         row.creator,
         row.creatorName,
+        row.ownerName,
         row.creator_name,
+        row.creatorNick,
+        row.creator_nick,
+        row.list_create_username,
         row.author_name,
         row.author,
         row.username,
@@ -73,6 +83,9 @@ export function accountCard(
       row.briefDesc,
       row.intro,
       row.introduction,
+      row.summary,
+      row.list_intro,
+      row.dissdesc,
       row.copywriter,
       row.rcmdtext,
       options.people && row.Signature
@@ -105,6 +118,10 @@ export function accountCard(
       row.song_cnt,
       row.songnum,
       row.song_num,
+      row.songNumStr,
+      row.musicNum,
+      row.file_count,
+      row.media_count,
       row.song_count,
       row.song_total,
       row.SongNum,
@@ -138,6 +155,16 @@ export function accountCard(
       row.picUrl,
       row.coverUrl,
       row.cover_url,
+      row.cover_url_big,
+      row.cover_url_medium,
+      row.sizable_cover,
+      row.cover_large,
+      row.cover_medium,
+      row.albumPic,
+      row.albumPicUrl,
+      row.pic_url,
+      row.Cover,
+      row.PicUrl,
       row.cover,
       row.logo,
       row.coverImg,
@@ -161,6 +188,9 @@ export function accountCard(
       row.HeadPic,
       row.Avatar,
       row.AvatarUrl,
+      row.HeadUrl,
+      row.head_url,
+      row.face,
       obj(row.radio).picUrl,
       obj(row.album_info).img
     )

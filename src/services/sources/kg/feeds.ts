@@ -9,10 +9,10 @@ import {
 import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { metadata } from '../../catalogue/catalogue'
-import { obj, rowsOf, remoteTrack } from '../../media/remote'
+import { obj, rowsOf, remoteTrack, kugouAuthors } from '../../media/remote'
 import { authorized, gateway, seal, seconds, request } from './api'
 import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
-import { numeric } from './records'
+import { numeric, tiers } from './records'
 import { cloud } from './cloud'
 import { decode } from './search'
 export const feeds: PersonalFeed[] = [
@@ -41,19 +41,27 @@ function recommendations(rows: unknown) {
   if (!Array.isArray(rows)) throw Error('invalid')
   const lists = rowsOf(rows).map((r) => {
     const t = obj(r.audio_info ?? r)
-    const length = Number(t.duration ?? r.time_length)
+    const base = obj(r.base)
+    const album = obj(r.album_info)
+    const singers = kugouAuthors(rowsOf(r.authors ?? r.singers).map((a) => a.base ?? a))
+    const hashes = tiers({ ...r, ...t })
+    const length = Number(t.timelength ?? t.duration ?? t.duration_128 ?? r.time_length)
     return {
-      ID: numeric(r.mixsongid ?? t.album_audio_id ?? r.album_audio_id) || undefined,
-      SongName: r.songname ?? r.song_name ?? t.audio_name,
-      SingerName: r.singername ?? r.singer_name ?? t.author_name,
-      AlbumID: r.album_id,
-      AlbumName: r.album_name,
-      FileHash: t.hash ?? t.file_hash,
+      ID: numeric(r.mixsongid ?? r.mix_song_id ?? t.album_audio_id ?? r.album_audio_id ?? base.album_audio_id) || undefined,
+      SongName: r.songname ?? r.song_name ?? t.audio_name ?? base.audio_name,
+      SingerName: r.singername ?? r.singer_name ?? t.author_name ?? base.author_name ??
+        (singers.length ? singers.map((s) => s.name).join(' / ') : undefined),
+      Singers: singers,
+      SingerId: r.singerid ?? r.singer_id ?? t.author_id ?? base.author_id,
+      AlbumID: r.album_id ?? base.album_id ?? album.album_id,
+      AlbumName: r.album_name ?? album.album_name ?? base.album_name,
+      FileHash: t.hash ?? t.file_hash ?? t.hash_128 ?? r.hash,
       Duration: Number.isFinite(length) && length > 0 ? length / (length > 10000 ? 1000 : 1) : undefined,
-      HQFileHash: typeof r.hash_320 === 'string' ? r.hash_320 : undefined,
-      SQFileHash: typeof r.hash_flac === 'string' ? r.hash_flac : undefined,
-      MvHash: r.mv_hash,
-      Image: typeof r.sizable_cover === 'string' ? r.sizable_cover : undefined
+      HQFileHash: hashes.hqHash,
+      SQFileHash: hashes.sqHash,
+      ResFileHash: hashes.hrHash,
+      MvHash: r.mv_hash ?? t.mv_hash,
+      Image: accountCard({ ...album, ...r }).image
     }
   })
   const items = decode({ data: { lists } }).map((song) => ({ song }))

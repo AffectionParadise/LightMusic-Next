@@ -1,4 +1,5 @@
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'KW', 'MG'] as const
+export const accountItemLimit = 1500
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
@@ -94,6 +95,7 @@ export type DirectoryFacts = {
 export type PersonalItem = DirectoryFacts & {
   entity?: PersonalKind
   artistLink?: string
+  artists?: { name: string; linked: boolean }[]
   albumLink?: boolean
   comments?: boolean
   download?: boolean
@@ -121,10 +123,10 @@ export type AccountRequest =
       (
         | { op: 'login'; registerDevice?: boolean; official?: true }
         | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
-        | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
-        | { op: 'play'; key: string }
+        | { op: 'feed'; feed: PersonalFeed; page: number; list?: string; continuation?: string }
+        | { op: 'play'; key: string; keys?: string[] }
         | { op: 'tracks'; keys: string[]; action: PersonalAction }
-        | { op: 'link'; key: string; target: PersonalLink }
+        | { op: 'link'; key: string; target: PersonalLink; artistIndex?: number }
         | { op: 'likeStatus'; key: string }
         | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
@@ -180,6 +182,8 @@ export type AccountResult = {
     | 'limit'
     | 'busy'
   page?: PersonalPage
+  /** Single-use continuation for the next page of the queue started by this account. */
+  continuation?: string
   preview?: SyncPreview
   completed?: number
   liked?: boolean

@@ -498,7 +498,7 @@ export function RecordingPanel({
   en: boolean
   busy: boolean
   run: Action
-  link: (target: PersonalLink) => void
+  link: (target: PersonalLink, artistIndex?: number) => void
   play: () => void
 }) {
   const cn = (a: string, b: string) => (en ? b : a)
@@ -524,14 +524,21 @@ export function RecordingPanel({
         </div>
       </div>
       <dl>
-        {artist && (
+        {(artist || item.artists) && (
           <div>
             <dt>{cn('歌手', 'Artist')}</dt>
-            <dd>
-              <button type="button" disabled={busy} onClick={() => link('artist')}>
-                {artist}
-                <ChevronRight size={15} />
-              </button>
+            <dd className="account-credits">
+              {item.artists ? item.artists.map(({ name, linked }, index) => linked ? (
+                <button key={index} type="button" disabled={busy} onClick={() => link('artist', index)}>
+                  {name}
+                  <ChevronRight size={15} />
+                </button>
+              ) : <span key={index}>{name}</span>) : (
+                <button type="button" disabled={busy} onClick={() => link('artist')}>
+                  {artist}
+                  <ChevronRight size={15} />
+                </button>
+              )}
             </dd>
           </div>
         )}

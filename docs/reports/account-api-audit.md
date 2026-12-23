@@ -52,3 +52,23 @@
 - 运行 `npm run typecheck`、`npm run lint`、`npm test -- --maxWorkers=4`、`npm run test:source-modules` 和 `npm run build`。按[个人栏目用例](../../tests/unit/personal-feeds.test.ts)、[哔哩哔哩用例](../../tests/unit/bilibili-account.test.ts)、[汽水用例](../../tests/unit/qishui-account.test.ts)核查身份不符、合法空页、坏数据和游标重复。
 - 构建完成后依次运行 `node tests/e2e/source-session-restart.mjs`、`node tests/e2e/source-login-dialog.mjs`、`node tests/e2e/source-account-avatars.mjs`、`node tests/e2e/source-accounts.mjs`、`node tests/e2e/source-account-layout.mjs`、`node tests/e2e/netease-login.mjs` 和 `node tests/e2e/comment-actions.mjs`。这些桌面用例使用独立资料与模拟响应，验证重启恢复、退出清理、焦点归还、中英文、头像回退和多档缩放。评论用例不会发送真实评论。
 - 如需联网复测，先征得账号本人同意。[只读脚本](../../tests/live/source-account-read.mjs)用 `node tests/live/source-account-read.mjs BI --cancel` 检查匿名取码和刷新，将 BI 替换为 NC、QQ、KG 或 QS 可检查其他扫码来源。使用 `--login` 时请在独立窗口亲自完成登录。咪咕运行 `node tests/live/source-account-read.mjs MG --login`，QQ 官网运行 `node tests/live/source-account-read.mjs QQ --website`。验证后断开测试会话，测试资料与日常使用的轻音资料分开。
+
+## 账号实体与播放队列复测
+
+2026-12-23，在 Windows 独立轻音资料中通过 QQ 音乐官网登录，两轮均只读。第一轮用 `node tests/live/source-account-read.mjs QQ --website --coverage` 检查 18 个栏目和抽取的歌单明细，修复后用 `node tests/live/source-account-read.mjs QQ --website --lists` 复查歌单与封面。结果按返回行统计，同一首歌可能出现在多个栏目。
+
+| 检查对象 | 观察结果与处理 |
+| --- | --- |
+| 歌曲 | 172 行都有歌名、歌手文本、专辑名、时长、专辑入口及封面引用。封面引用存在不代表图片一定能解码。32 行没有单一歌手入口，不能据此判定歌手信息缺失。合作曲详情现按有效编号分别提供歌手入口，缺少编号时保留文本。新增入口用离线样本验证。 |
+| 歌单 | 首轮 40 条推荐歌单的信息齐全，首页 1 条和自建 2 条缺少作者及曲数。现在每页最多为 4 条信息不足的歌单查询详情，核对歌单编号及访问状态后才补缺。复测 43 条都有标题、作者、曲数和播放量。41 条有封面，其中抽取的 9 张均在 Electron 内解码成功。另 2 条是零首歌的自建歌单，上游未提供封面和简介，保留空态。 |
+| 好友和其他收藏 | 60 条好友记录均有名称及头像引用，未返回简介。该账号的喜欢、收藏歌单、专辑、视频和部分关注栏目返回空列表，无法验证这些栏目的非空数据。 |
+
+[实体样本](../../tests/unit/account-metadata.test.ts)还覆盖网易云歌单中未列出的曲目、酷狗的嵌套专辑和歌手、汽水的专辑与歌手编号、咪咕歌单作者及哔哩哔哩收藏夹计数。其余五个平台本轮未重新登录。账号歌曲复用对应音源的资料补全逻辑，排除云盘、节目、视频和本地文件。补充请求失败时仍显示原始列表。
+
+### 从列表中间开始播放
+
+原来账号页只传被点中的行，主进程用单首歌曲替换队列。双击歌名还可能触发浏览器自动选词，导致行操作被当作拖选。现在在账号页双击歌曲、聚焦歌曲后按回车或打开歌曲详情点播放，都会按显示顺序提交同类媒体，并从选中行开始。歌单中重复出现同一首歌时，按所在行定位。
+
+保持列表打开时，歌单、喜欢、历史等有末页的列表在起播后继续翻页。分页使用一次性标识，遇到重复页、手动改队列、切换栏目或读取失败时停止追加。自动续载以 1500 项为界按页停止。私人 FM 等持续生成内容的栏目只播放已加载项。多选、下一首播放、追加和下载仍按原有操作范围执行。
+
+[队列单测](../../tests/unit/account-playback.test.ts)覆盖失效条目、混合来源、重复歌曲和翻页重叠。构建后依次运行 `node tests/e2e/source-account-layout.mjs`、`node tests/e2e/source-session-restart.mjs` 和 `node tests/e2e/source-accounts.mjs`。桌面模拟覆盖 352 组布局和三个播放入口。三页喜欢列表无需滚动即可从 30 项续载至 62 项。使用模拟咪咕响应经过真实主进程队列，点中第 3 行与第 1 行同曲的记录后，队列由 30 项扩至 32 项，原顺序、当前行和播放会话均未改变。本轮没有验证真实音频播放或下载，也未修改云端收藏。

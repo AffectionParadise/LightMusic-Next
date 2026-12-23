@@ -15,8 +15,10 @@ import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
 import { commentLocation, musicRpc, qqProfileKey } from '../../integrations/qqAccount'
 import { qqChallenge, verifyQQOwner } from './qr'
-import { qqKey, qqNumber, verifyTrack } from '../../catalogue/qqTracks'
-import { qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
+import { qqKey, qqNumber, verifyDiss, verifyTrack } from '../../catalogue/qqTracks'
+import { entityPlays } from '../../../shared/playCount'
+import { qqCover, qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
+import { songFields, supplement } from '../../catalogue/songFields'
 
 // Keep profile data out of the renderer. Only the verified owner identifier
 // can enter the encrypted session record when no numeric ID is available.
@@ -62,7 +64,7 @@ async function dislikes(client: AccountClient, user: Self, feed: keyof typeof fi
 function tracks(list: unknown, total?: unknown, offset = 0): FeedResult {
   if (!Array.isArray(list)) throw Error('invalid')
   const items = rowsOf(list).flatMap((row) =>
-    qqSong(obj(row.track ?? row.song ?? row)).map((song) => ({ song }))
+    songFields(qqSong(obj(row.track ?? row.song ?? row)), row).map((song) => ({ song }))
   )
   return {
     items,
@@ -85,6 +87,7 @@ async function library(client: AccountClient, user: Self, offset: number, list?:
   })
   const info = obj(data.dirinfo)
   const playlistId = String(info.id ?? info.tid ?? info.disstid)
+  if (list) verifyDiss(data, list)
   const returnedOwner = info.enc_host_uin ?? info.encrypt_uin ?? info.enc_uin
   const own =
     owner && returnedOwner != null ? returnedOwner === owner : String(info.uin ?? info.host_uin) === user.id
@@ -141,6 +144,37 @@ function playlistCard(row: Record<string, unknown>, playlist: string, title: str
     ...cardImage(qqPlaylistCover(row))
   }
 }
+// The profile and home shelf may carry just a title and a playlist ID.
+// Use the same authenticated partition and bind every response before merging.
+const completeCards: NonNullable<ProviderAccount['completeCards']> = async (client, user, feed, items) => {
+  if (!['playlists', 'collection', 'recommended', 'home'].includes(feed)) return
+  const sparse = items.flatMap((item) => {
+    if (!('playlist' in item) || !item.playlist || !qqNumber(item.playlist)) return []
+    if (feed === 'playlists' && profiles.get(user)?.created?.some((row) => row === item))
+      item.subtitle ||= user.name
+    return !item.subtitle || item.trackCount == null || (!item.image && item.trackCount !== 0)
+      ? [{ item, id: item.playlist }] : []
+  })
+  await supplement(sparse.slice(0, 4), client.signal, async ({ item, id }, signal) => {
+    const data = await musicRpc(client, 'music.srfDissInfo.DissInfo', 'CgiGetDiss', {
+      disstid: Number(id), onlysong: 0, song_begin: 0, song_num: 1, userinfo: true
+    }, signal)
+    const detail = verifyDiss(data, id)
+    if (signal.aborted || String(detail.id ?? detail.tid ?? detail.disstid) !== id) return
+    const card = accountCard(detail, { tracks: detail.songnum ?? data.total_song_num })
+    item.trackCount ??= card.trackCount
+    item.plays ??= entityPlays('QQ', 'playlist', detail)
+    item.saves ??= card.saves
+    item.published ??= card.published
+    item.subtitle ||= card.subtitle
+    item.description ||= card.description
+    item.image ||= card.image ?? cardImage(detail.picurl2, qqPlaylistCover(detail)).image
+    if (!item.image && item.trackCount !== 0) {
+      const first = rowsOf(data.songlist)[0]
+      if (first) item.image = cardImage(qqSong(first)[0]?.remote?.albumThumbUrl).image
+    }
+  })
+}
 async function homeFeed(client: AccountClient, page: number): Promise<FeedResult> {
   let pages = homePages.get(client.signal)
   if (!pages || page === 1) homePages.set(client.signal, (pages = new Map([[1, { count: 0, seen: [] }]])))
@@ -171,6 +205,7 @@ async function homeFeed(client: AccountClient, page: number): Promise<FeedResult
             lists.set(playlist, {
               playlist,
               title: card.title,
+              ...accountCard(card),
               ...cardImage(qqPlaylistCover(card)),
               ...playlistStats(card.song_cnt, card.cnt, card.subtitle)
             })
@@ -195,7 +230,8 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
   })
   if (!Array.isArray(data.List)) throw Error('invalid')
   const items = rowsOf(data.List).flatMap((record) => {
-    const row = obj(obj(record.Playlist).basic)
+    const playlist = obj(record.Playlist)
+    const row = { ...playlist, ...obj(playlist.basic) }
     const title = cardText(row.title)
     return title && qqNumber(row.tid)
       ? [playlistCard(row, String(row.tid), title)]
@@ -209,6 +245,7 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
 
 export const account: ProviderAccount = {
   challenge: qqChallenge,
+  completeCards,
   feeds: [
     'fm',
     'membership',
@@ -499,17 +536,20 @@ export const account: ProviderAccount = {
           : (data.v_playlist ?? data.playlist ?? data.list))
       if (!Array.isArray(raw)) throw Error('invalid')
       const items = rowsOf(raw).flatMap<AccountItem>((record) => {
-        const row = obj(record.playlist ?? record.album ?? record)
+        const row = { ...record, ...obj(record.playlist ?? record.album) }
         const title = cardText(row.title, row.dirName, row.name, row.albumName, row.dissname)
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
         const image = accountCard(row)
         if (albums) {
-          const mid = row.albumMid ?? row.albummid ?? row.mid ?? row.albumId ?? row.id
+          const albumMid = row.albumMid ?? row.albummid ?? row.mid
+          const mid = albumMid ?? row.albumId ?? row.id
           return title
             ? [
                 {
                   title,
                   ...image,
+                  ...(!image.image && typeof albumMid === 'string' && /^[a-zA-Z0-9]{14}$/.test(albumMid) &&
+                    cardImage(qqCover(albumMid))),
                   ...(mid ? { entity: { kind: 'albumId' as const, id: String(mid) } } : {})
                 }
               ]
@@ -550,6 +590,12 @@ export const account: ProviderAccount = {
     }
     if (feed !== 'playlist' && feed !== 'likes') throw Error('unsupported')
     const { data, total } = await library(client, user, offset, list)
-    return tracks(data.songlist, total, offset)
+    const result = tracks(data.songlist, total, offset)
+    const rows = (data.songlist as unknown[]).length
+    const omitted = Math.max(rowsOf(data.invalid_song).length + rowsOf(data.filtered_song).length,
+      Number.isSafeInteger(data.filter_song_num) ? Number(data.filter_song_num) : 0)
+    const more = rows > 0 && (data.hasmore == null ? result.more : Number(data.hasmore) === 1)
+    const gap = !more && Number.isSafeInteger(total) ? Math.max(0, total - offset - rows) : 0
+    return { ...result, more, missing: (result.missing ?? 0) + Math.max(omitted, gap) }
   }
 }

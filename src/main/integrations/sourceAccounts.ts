@@ -10,6 +10,7 @@ import {
 } from '../../shared/comments'
 import {
   accountSources,
+  accountItemLimit,
   personalFeeds,
   type AccountSource,
   type SourceAccount,
@@ -17,9 +18,10 @@ import {
   type AccountResult,
   type SyncPreview
 } from '../../shared/sourceAccounts'
-import type { AccountItem, LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
+import type { LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { publishListener } from '../../services/integrations/sourceAccount'
 import { accountTargets } from './accountTargets'
+import { continueQueue, queueRows, type AccountRow, type QueueWriter } from './accountQueue'
 import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
@@ -48,9 +50,16 @@ export const accountSchema = z
       op: z.literal('feed'),
       feed: z.enum(personalFeeds),
       page: z.number().int().min(1).max(1700),
-      list: z.uuid().optional()
+      list: z.uuid().optional(),
+      continuation: z.uuid().optional()
     }),
-    z.strictObject({ ...base, op: z.enum(['play', 'likeStatus']), key: z.uuid() }),
+    z.strictObject({ ...base, op: z.literal('likeStatus'), key: z.uuid() }),
+    z.strictObject({
+      ...base,
+      op: z.literal('play'),
+      key: z.uuid(),
+      keys: z.array(z.uuid()).min(1).max(accountItemLimit).refine(keys => new Set(keys).size === keys.length).optional()
+    }),
     z.strictObject({
       ...base,
       op: z.literal('tracks'),
@@ -65,7 +74,8 @@ export const accountSchema = z
       ...base,
       op: z.literal('link'),
       key: z.uuid(),
-      target: z.enum(['entity', 'album', 'artist', 'comments'])
+      target: z.enum(['entity', 'album', 'artist', 'comments']),
+      artistIndex: z.number().int().min(0).max(29).optional()
     }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
@@ -97,6 +107,7 @@ export const accountSchema = z
     if (q.op === 'login')
       return (q.registerDevice === undefined || q.source === 'KG') &&
         (!q.official || q.source === 'NC' || q.source === 'QQ')
+    if (q.op === 'link' && q.artistIndex !== undefined) return q.target === 'artist'
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
     if (q.source === 'KG' && q.op === 'comment') {
       if (q.action === 'like' || q.action === 'unlike') return false
@@ -142,7 +153,8 @@ type Entry = {
   checked?: number
   expires?: NodeJS.Timeout
   salt: string
-  items: Map<string, AccountItem>
+  items: Map<string, AccountRow>
+  queue?: ReturnType<typeof continueQueue>
   preview?: Preview
   working?: boolean
   issuingQr?: boolean
@@ -154,13 +166,14 @@ type Entry = {
 type Options = {
   artwork?: (song: Local) => string | undefined
   describe?: (song: Local) => Track
+  enrich?: (source: AccountSource, songs: Local[], signal: AbortSignal) => Promise<void> | undefined
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: () => void, mode?: LoginMode) => PlatformWindow
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
-  accept: (songs: Local[], play: boolean) => Promise<void>
+  accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
 }
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
@@ -468,22 +481,45 @@ export class SourceAccounts {
         const data = await api.feed(client, user, q.feed, q.page, list)
         validate()
         if (data.items.length > 500) throw Error('limit')
+        if (api.completeCards) {
+          await api.completeCards(client, user, q.feed, data.items)
+          validate()
+        }
+        // Account pages bypass catalogue search. Complete only public recording IDs,
+        // never uploaded files, programme IDs, private list IDs or video IDs.
+        if (this.options.enrich && q.feed !== 'cloud') {
+          const songs = data.items.flatMap((item) => {
+            if (!('song' in item)) return []
+            const t = item.song
+            return t.source === source && !t.path && !t.video && t.remote?.id && !t.remote.programId ? [t] : []
+          })
+          if (songs.length) {
+            const budget = AbortSignal.any([client.signal, AbortSignal.timeout(2500)])
+            try {
+              await this.options.enrich(source, songs, budget)
+            } catch {
+              // A failed optional detail lookup must not discard a valid personal page.
+            }
+            validate()
+          }
+        }
         // Keep the open parent alive across long lists. Evicted action keys fail closed.
         if (q.list && selected) {
           entry.items.delete(q.list)
           entry.items.set(q.list, selected)
         }
         for (const key of entry.items.keys()) {
-          if (entry.items.size + data.items.length <= 1500) break
+          if (entry.items.size + data.items.length <= accountItemLimit) break
           entry.items.delete(key)
         }
+        const origin = { feed: q.feed, list: q.list, page: q.page, more: data.more }
         const items = data.items.map((item) => {
           const links = accountTargets(source, item)
           const track = 'song' in item ? this.options.describe?.(item.song) : undefined
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
-          entry.items.set(key, item)
+          entry.items.set(key, { ...item, origin })
           const fingerprint =
             'song' in item
               ? ['song', nativeId(item.song), item.song.remote?.programId, !!item.song.video]
@@ -501,6 +537,9 @@ export class SourceAccounts {
             ...(links.entity && { entity: links.entity.kind }),
             ...(links.album && { albumLink: true }),
             ...(links.artist && { artistLink: links.artist.name }),
+            ...(links.artists && {
+              artists: links.artists.map(({ name, destination }) => ({ name, linked: !!destination }))
+            }),
             ...('image' in item && item.image && { cover: 'light://art/avatar-account-' + key }),
             ...(!('song' in item) && {
               followers: item.followers,
@@ -549,7 +588,14 @@ export class SourceAccounts {
             subtitle: ('song' in item ? item.song.artist : item.subtitle)?.slice(0, 180)
           }
         })
-        return { page: { items, more: data.more, missing: data.missing } }
+        const queue = entry.queue
+        const proceed = q.continuation && queue?.ticket === q.continuation &&
+          queue.append(origin, data.items, source)
+        if (!proceed) entry.queue = undefined
+        return {
+          page: { items, more: data.more, missing: data.missing },
+          continuation: proceed ? queue?.ticket : undefined
+        }
       }
       if (q.op === 'link') {
         const item = entry.items.get(q.key)
@@ -574,7 +620,8 @@ export class SourceAccounts {
             }
           }
         }
-        const destination = accountTargets(source, item)[q.target]
+        const links = accountTargets(source, item)
+        const destination = q.artistIndex === undefined ? links[q.target] : links.artists?.[q.artistIndex]?.destination
         if (!destination) throw Error('unsupported')
         return { destination }
       }
@@ -684,19 +731,24 @@ export class SourceAccounts {
         validate()
         return {}
       }
-      if (q.op === 'like' || q.op === 'likeStatus' || q.op === 'play') {
+      if (q.op === 'play') {
+        const { items, index } = queueRows(entry.items, source, q.key, q.keys)
+        entry.queue = undefined
+        const write = await this.options.accept(items.map((row) => row.song), true, index)
+        validate()
+        if (write && q.keys) entry.queue = continueQueue(items, write)
+        return { continuation: entry.queue?.ticket }
+      }
+      if (q.op === 'like' || q.op === 'likeStatus') {
         const item = entry.items.get(q.key)
         if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
-        if (q.op === 'play') await this.options.accept([item.song], true)
-        else {
-          const id = nativeId(item.song)
-          if (!api.likes || !api.like || !id || item.song.video || item.song.remote?.programId)
-            throw Error('unsupported')
-          const liked = await readLike(id)
-          validate()
-          if (q.op === 'likeStatus') return { liked }
-          if (liked !== q.value) await writeLike(id, q.value)
-        }
+        const id = nativeId(item.song)
+        if (!api.likes || !api.like || !id || item.song.video || item.song.remote?.programId)
+          throw Error('unsupported')
+        const liked = await readLike(id)
+        validate()
+        if (q.op === 'likeStatus') return { liked }
+        if (liked !== q.value) await writeLike(id, q.value)
         validate()
         return {}
       }
