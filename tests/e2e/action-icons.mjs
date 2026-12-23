@@ -51,6 +51,7 @@ try {
   for (const showTabText of [true, false]) {
     await w.evaluate((showTabText) => window.light.send({ type: 'settings', patch: { showTabText } }), showTabText)
     await w.locator(showTabText ? 'aside:not(.icons-only)' : 'aside.icons-only').waitFor()
+    await verifyIcon('button', '登录音源', 'sourceLogin')
     const create = w.getByRole('button', { name: '新建歌单', exact: true })
     await verifyIcon('button', '新建歌单', 'newPlaylist')
     await create.hover()
