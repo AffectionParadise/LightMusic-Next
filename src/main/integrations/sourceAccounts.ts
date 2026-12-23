@@ -26,6 +26,7 @@ import type { PersonalAction } from '../../shared/sourceAccounts'
 import type { Local, Track } from '../../shared/model'
 import { avatarPicture } from '../../shared/picture'
 import type { PlatformWindow } from './platformWindow'
+import type { SourceSessions } from './sourceSessions'
 
 const base = { source: z.enum(accountSources), revision: z.number().int().nonnegative() }
 const id = z.string().regex(/^[1-9]\d{0,22}$/)
@@ -127,6 +128,8 @@ type Preview = {
 }
 type Entry = {
   window: PlatformWindow
+  restoring?: { owner?: string; retryAt?: number; ready?: Promise<void> }
+  temporary?: boolean
   user?: Self
   portrait?: { key: string; src: string }
   checked?: number
@@ -144,7 +147,8 @@ type Options = {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
-  open: (source: AccountSource, onCancel: () => void) => PlatformWindow
+  open: (source: AccountSource, onCancel: () => void, restoring?: boolean) => PlatformWindow
+  vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean) => Promise<void>
 }
@@ -157,6 +161,45 @@ export class SourceAccounts {
   private revisions = new Map<AccountSource, number>()
   private expired = new Set<AccountSource>()
   constructor(private readonly options: Options) {}
+  restore() {
+    const { vault, installed, provider, open } = this.options
+    if (!vault) return
+    for (const source of accountSources) {
+      if (!installed(source) || !provider(source) || this.sessions.has(source) || !vault.has(source)) continue
+      let window: PlatformWindow
+      try {
+        window = open(
+          source,
+          () => {
+            if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
+          },
+          true
+        )
+      } catch {
+        // A failed partition must not prevent other sources or the app from starting.
+        continue
+      }
+      const revision = this.revision(source) + 1
+      this.revisions.set(source, revision)
+      const restoring: NonNullable<Entry['restoring']> = {}
+      this.sessions.set(source, { window, restoring, salt: randomUUID(), items: new Map() })
+      // One slow provider must not hold up the other accounts or the main window.
+      restoring.ready = this.handle({ source, revision, op: 'check' }).then(() => {})
+    }
+  }
+  startupCheck(source: string) {
+    const key = accountSources.find((s) => s === source)
+    return key && this.sessions.get(key)?.restoring?.ready
+  }
+  private async remember(source: AccountSource, entry: Entry) {
+    if (!this.options.vault || !entry.user) return
+    try {
+      await this.options.vault.save(source, entry.window, entry.user.id)
+      entry.temporary = false
+    } catch {
+      entry.temporary = true
+    }
+  }
   private revision(s: AccountSource) {
     return this.revisions.get(s) ?? 0
   }
@@ -192,6 +235,9 @@ export class SourceAccounts {
                 ? 'expired'
                 : 'guest',
         name: entry?.user?.name,
+        restoring: !!entry?.restoring,
+        retryAt: entry?.restoring?.retryAt,
+        temporary: entry?.temporary,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
         checked: entry?.checked,
         loginRetryAt: (this.qrRetry.get(source) ?? 0) > Date.now() ? this.qrRetry.get(source) : undefined,
@@ -205,21 +251,26 @@ export class SourceAccounts {
       }
     })
   }
-  private close(source: AccountSource, expired = false) {
+  private close(source: AccountSource, reason: 'disconnect' | 'expired' | 'shutdown' = 'disconnect') {
     const entry = this.sessions.get(source)
+    // A failed manual removal can be retried. An expired identity must always
+    // be revoked in memory, even on a read-only profile.
+    const saved = entry?.user || entry?.restoring
+    if (reason === 'disconnect' && saved) this.options.vault?.forget(source)
     this.sessions.delete(source)
     this.revisions.set(source, this.revision(source) + 1)
-    if (expired) this.expired.add(source)
+    if (reason === 'expired') this.expired.add(source)
     else this.expired.delete(source)
     if (entry) {
       clearTimeout(entry.expires)
       entry.window.dispose()
       entry.items.clear()
       entry.preview = undefined
+      if (reason === 'expired' && saved) this.options.vault?.forget(source)
     }
   }
   dispose() {
-    for (const source of this.sessions.keys()) this.close(source)
+    for (const source of this.sessions.keys()) this.close(source, 'shutdown')
     for (const win of this.sites.values()) win.dispose()
     this.sites.clear()
   }
@@ -254,12 +305,12 @@ export class SourceAccounts {
       if (entry) throw Error('busy')
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       const window = this.options.open(source, () => {
-        if (this.sessions.get(source)?.window === window) this.close(source)
+        if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
       })
       this.revisions.set(source, q.revision + 1)
       this.expired.delete(source)
       const expires = setTimeout(() => {
-        if (this.sessions.get(source)?.window === window) this.close(source, true)
+        if (this.sessions.get(source)?.window === window) this.close(source, 'expired')
       }, 300000)
       const pending: Entry = { window, expires, salt: randomUUID(), items: new Map() }
       this.sessions.set(source, pending)
@@ -280,7 +331,7 @@ export class SourceAccounts {
       return {}
     }
     if (!entry) throw Error('expired')
-    if (entry.working) throw Error('busy')
+    if (entry.working || (entry.restoring && q.op !== 'check')) throw Error('busy')
     const { client } = entry.window
     const validate = () => {
       if (this.sessions.get(source) !== entry || client.signal.aborted) throw Error('changed')
@@ -289,6 +340,13 @@ export class SourceAccounts {
     let submitted = false
     let completed = 0
     try {
+      if (entry.restoring) {
+        entry.restoring.retryAt = undefined
+        if (!entry.restoring.owner) {
+          entry.restoring.owner = await this.options.vault!.restore(source, entry.window)
+          validate()
+        }
+      }
       // Authenticate against the provider's own current-user endpoint before any private operation.
       if (entry.poll) {
         // Manual checks and the automatic timer share the same polling budget.
@@ -297,7 +355,7 @@ export class SourceAccounts {
         const status = await entry.poll()
         validate()
         if (status === 'expired') {
-          this.close(source, true)
+          this.close(source, 'expired')
           return { error: 'expired' }
         }
         if (status !== 'confirmed') {
@@ -309,16 +367,23 @@ export class SourceAccounts {
       }
       const user = await api.self(client)
       validate()
+      if (entry.restoring && entry.restoring.owner !== user?.id) throw Error('expired')
       if (!user && !entry.user) return { error: 'pending' }
       if (!user || (entry.user && user.id !== entry.user.id)) throw Error('expired')
-      if (!entry.user) {
+      const first = !entry.user
+      if (first) {
         if (q.op !== 'check') throw Error('changed')
+        entry.restoring = undefined
         clearTimeout(entry.expires)
         entry.window.finish()
         this.revisions.set(source, q.revision + 1)
         publishListener(source, { client, user })
       }
       this.verified(entry, user)
+      if (first || (q.op !== 'logout' && (entry.window.jar?.dirty || entry.temporary))) {
+        await this.remember(source, entry)
+        validate()
+      }
       if (q.op === 'check') return {}
       if (q.op === 'renew') {
         if (!api.renew) throw Error('unsupported')
@@ -338,6 +403,8 @@ export class SourceAccounts {
         validate()
         if (verified?.id !== user.id) throw Error('expired')
         this.verified(entry, verified)
+        await this.remember(source, entry)
+        validate()
         if (!denied) entry.preview = undefined
         return denied ? { error: denied } : {}
       }
@@ -686,9 +753,10 @@ export class SourceAccounts {
         return { error: 'uncertain' }
       }
       if (['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed'].includes(message) && entry.poll) this.close(source)
+      if (entry.restoring && message !== 'expired') entry.restoring.retryAt = Date.now() + 60000
       if (message === 'expired') {
-        if (!entry.user && !api.challenge) return { error: 'pending' }
-        this.close(source, true)
+        if (!entry.user && !entry.restoring && !api.challenge) return { error: 'pending' }
+        this.close(source, 'expired')
       }
       if (submitted && message !== 'unsupported')
         return { error: 'uncertain', ...(q.op === 'sync' && { completed }) }
@@ -719,6 +787,7 @@ export class SourceAccounts {
       )
         this.qrRetry.set(q.source, Date.now() + 60000)
       const known = [
+        'vault',
         'changed',
         'expired',
         'busy',

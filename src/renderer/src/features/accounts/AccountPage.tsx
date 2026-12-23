@@ -803,8 +803,8 @@ export function AccountPage({
                       cn('退出本机账号', 'Sign out locally'),
                       nickname +
                         cn(
-                          '。仅清除本次登录，保留已导入的本地收藏。',
-                          '. Imported favorites will stay in your library.'
+                          '。清除本机保存的登录信息，保留已导入的本地收藏。',
+                          '. Remove the saved sign-in from this device and keep imported favorites.'
                         )
                     )
                 )}

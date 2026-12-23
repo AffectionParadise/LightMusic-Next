@@ -57,6 +57,7 @@ function allowed(raw: string, hosts: string[]) {
 }
 export type PlatformWindow = {
   client: AccountClient
+  jar?: { cookies: Electron.Cookies; hosts: string[]; dirty: boolean }
   finish: () => void
   dispose: () => void
   focus?: () => void
@@ -64,15 +65,26 @@ export type PlatformWindow = {
 export function platformWindow(
   source: AccountSource,
   parent: BrowserWindow,
-  onCancel: () => void
+  onCancel: () => void,
+  restoring = false
 ): PlatformWindow {
   const config = sites[source]
   if (!config) throw Error('unsupported')
   const lifetime = new AbortController()
-  const ses = session.fromPartition('source-account-' + randomUUID(), { cache: false })
+  // Website-only providers keep their own Chromium storage. A verified
+  // account always starts with a clean jar, including silent restoration.
+  const website = config.api.length === 0
+  const partition = website ? 'persist:source-website-' + source : 'source-account-' + randomUUID()
+  const ses = session.fromPartition(partition, { cache: false })
+  const jar = { cookies: ses.cookies, hosts: config.api, dirty: false }
+  const changed = () => {
+    jar.dirty = true
+  }
+  if (!website) ses.cookies.on('changed', changed)
   ses.setPermissionRequestHandler((_w, _p, callback) => callback(false))
   ses.setPermissionCheckHandler(() => false)
-  ses.on('will-download', (event) => event.preventDefault())
+  const blockDownload = (event: Electron.Event) => event.preventDefault()
+  ses.on('will-download', blockDownload)
   // Block renderer-initiated top level navigation, including redirects, before any request leaves the partition.
   ses.webRequest.onBeforeRequest((details, done) => {
     done({ cancel: details.resourceType === 'mainFrame' && !allowed(details.url, config.navigation) })
@@ -103,7 +115,7 @@ export function platformWindow(
     })
     return child
   }
-  const win = source === 'QS' || source === 'KG' ? undefined : createWindow()
+  const win = restoring || source === 'QS' || source === 'KG' ? undefined : createWindow()
   let pending = true
   function finish() {
     pending = false
@@ -112,7 +124,12 @@ export function platformWindow(
   function dispose() {
     lifetime.abort()
     finish()
-    void ses.clearStorageData().catch(() => {})
+    ses.removeListener('will-download', blockDownload)
+    ses.cookies.removeListener('changed', changed)
+    if (website) {
+      ses.flushStorageData()
+      void ses.cookies.flushStore().catch(() => {})
+    } else void ses.clearStorageData().catch(() => {})
     void ses.closeAllConnections().catch(() => {})
   }
   win?.once('closed', () => {
@@ -169,6 +186,7 @@ export function platformWindow(
     }
   }
   return {
+    jar,
     finish,
     dispose,
     focus: () => win?.focus(),

@@ -50,8 +50,8 @@ export function SourceLoginDialog({ en, close }: { en: boolean; close: () => voi
         <div className="body">
           <p className="source-login-note" id="source-login-note">
             {en
-              ? 'Sign in to multiple sources for this session. Manage the same accounts in Settings.'
-              : '可同时登录多个音源，账号与设置同步。登录仅在本次运行有效。'}
+              ? 'Verified sign-ins are encrypted on this device and checked again when LightMusic starts.'
+              : '可同时登录多个音源。已验证的登录信息会在本机加密保存，重启轻音时自动验证并恢复。'}
           </p>
           <AccountList accounts={accounts} en={en} dialog />
         </div>
@@ -106,8 +106,8 @@ function AccountList({
     <div className="source-accounts">
       <small>
         {cn(
-          '登录仅在本次运行有效。登录后可从主界面左侧栏打开对应音源。',
-          'Sign in for this session. Open a signed-in source from the main sidebar.'
+          '轻音重启后会自动恢复有效登录。选择「退出账号」可删除本机保存的对应登录信息。',
+          'LightMusic restores valid sign-ins on startup. Sign out to remove a saved sign-in from this device.'
         )}
       </small>
       {accounts.map(row)}
@@ -154,12 +154,16 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const status = {
     guest: cn('未登录', 'Signed out'),
     active: a.name || cn('已登录', 'Signed in'),
-    pending: qr
-      ? scanned
-        ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
-        : cn('等待扫码', 'Waiting for scan')
-      : cn('等待平台确认', 'Awaiting confirmation'),
-    public: cn('仅公开内容 · 暂无可验证的登录方式', 'Public content only · sign-in unavailable'),
+    pending: a.restoring
+      ? a.retryAt
+        ? cn('暂时无法恢复，将自动重试', 'Could not restore sign-in. Will retry automatically.')
+        : cn('正在恢复登录…', 'Restoring sign-in…')
+      : qr
+        ? scanned
+          ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
+          : cn('等待扫码', 'Waiting for scan')
+        : cn('等待平台确认', 'Awaiting confirmation'),
+    public: cn('仅公开内容 · 请在官网退出登录', 'Public content only · Sign out on the website'),
     expired: cn('登录已过期', 'Expired')
   }
   useLayoutEffect(() => {
@@ -228,10 +232,12 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
         {busy && <BusyIcon />}
         {a.phase === 'public' &&
           button(cn('仅在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'website' }))}
-        {pending && button(cn('检查登录', 'Check sign-in'), () => void run({ ...base, op: 'check' }))}
+        {pending &&
+          (!a.restoring || !!a.retryAt) &&
+          button(cn('检查登录', 'Check sign-in'), () => void run({ ...base, op: 'check' }))}
         {(active || pending) && (
           <button className="pill" type="button" onClick={() => void run({ ...base, op: 'disconnect' })}>
-            {pending ? cn('取消', 'Cancel') : cn('退出账号', 'Sign out')}
+            {pending && !a.restoring ? cn('取消', 'Cancel') : cn('退出账号', 'Sign out')}
           </button>
         )}
         {source === 'KG' &&
@@ -243,7 +249,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
                 { ...base, op: 'login', registerDevice: true },
                 cn('向酷狗登记本次登录设备', 'Register this session with Kugou'),
                 cn(
-                  '登记设备不保证解除歌单限制。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出后轻音会清除标识，酷狗可能保留设备记录。',
+                  '登记设备不保证解除歌单限制。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出账号后轻音会清除标识，酷狗可能保留设备记录。',
                   'Registration may not lift playlist restrictions. Sends a random session ID to Kugou. No hardware serial is collected. LightMusic forgets the ID on sign-out. Kugou may keep the device record.'
                 )
               )
@@ -252,6 +258,14 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           button(cn('登录', 'Sign in'), () => void run({ ...base, op: 'login' }), true)}
       </div>
       {qr && pending && <AccountQr qr={qr} en={en} />}
+      {active && a.temporary && (
+        <small role="status">
+          {cn(
+            '无法安全保存登录信息，重启后可能需要重新登录。',
+            'Could not save this sign-in securely. You may need to sign in again after restarting.'
+          )}
+        </small>
+      )}
       {feedback && !scanned && <small role="status">{feedback}</small>}
     </div>
   )

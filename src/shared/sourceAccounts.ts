@@ -48,6 +48,9 @@ export type CommentOperation = 'post' | 'reply' | 'delete' | 'like' | 'unlike'
 export type SourceAccount = {
   source: AccountSource
   phase: 'public' | 'guest' | 'pending' | 'active' | 'expired'
+  restoring?: boolean
+  retryAt?: number
+  temporary?: boolean
   revision: number
   name?: string
   /** Opaque light://art handle, valid only for this signed-in session. */
@@ -136,6 +139,7 @@ export type AccountResult = {
   qr?: string
   scanned?: boolean
   error?:
+    | 'vault'
     | 'expired'
     | 'unchanged'
     | 'renewDenied'

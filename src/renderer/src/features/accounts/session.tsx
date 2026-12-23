@@ -137,24 +137,40 @@ export function useAccounts(refresh = true) {
 export function useSignedInAccounts() {
   const list = useAccounts()
   const pending = list?.some((a) => a.phase === 'pending')
+  const restoring = list?.some((a) => a.restoring && !a.retryAt)
+  useEffect(() => {
+    if (!restoring) return
+    // The main process already started verification before this window mounted.
+    const timer = setInterval(() => void refreshAccounts(), 650)
+    return () => clearInterval(timer)
+  }, [restoring])
   useEffect(() => {
     if (!pending) return
     const checking = new Set<string>()
-    const timer = setInterval(() => {
-      for (const { phase, source, revision } of accounts ?? []) {
+    function check(online = false) {
+      for (const { phase, source, revision, restoring, retryAt } of accounts ?? []) {
         if (phase !== 'pending' || checking.has(source)) continue
+        if (online && !restoring) continue
+        if (restoring && (!retryAt || (!online && Date.now() < retryAt))) continue
         checking.add(source)
         void requestAccount({ op: 'check', source, revision })
           .catch(() => {})
           .finally(() => checking.delete(source))
       }
-    }, 4500)
-    return () => clearInterval(timer)
+    }
+    const timer = setInterval(check, 4500)
+    const reconnect = () => check(true)
+    window.addEventListener('online', reconnect)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', reconnect)
+    }
   }, [pending])
   return list?.filter((a) => a.phase === 'active') ?? []
 }
 
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
+  vault: ['无法访问本机保存的登录信息，请重试', 'Could not access the saved sign-in. Try again.'],
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
   qrLimited: [
     '汽水音乐提示操作频繁，已停止扫码检查。请至少等 1 分钟，再重新登录。',

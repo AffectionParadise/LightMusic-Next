@@ -150,6 +150,7 @@ import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { installedSources, sourceManifest } from '../shared/sources'
 import { SourceAccounts } from './integrations/sourceAccounts'
+import { SourceSessions } from './integrations/sourceSessions'
 import { listener } from '../services/integrations/sourceAccount'
 import { platformWindow } from './integrations/platformWindow'
 import { sourceAdapter } from '../services/sources/registry'
@@ -3835,7 +3836,8 @@ function connect() {
     },
     installed: source => !!sourceManifest(source),
     provider: source => sourceAdapter(source)?.account,
-    open: (source, cancel) => platformWindow(source, windows.get('main')!, cancel),
+    vault: new SourceSessions(profile),
+    open: (source, cancel, restoring) => platformWindow(source, windows.get('main')!, cancel, restoring),
     local: source => (s.lists.find(l => l.id === 'liked')?.ids ?? [])
       .map(id => lib.data[id]).filter(t => t?.source === source),
     async accept(songs, play) {
@@ -4810,7 +4812,8 @@ else {
           if (!s.nextKey || session !== 'next-' + s.session || track !== lib.data[s.next ?? ''] ||
               !s.prefs.autoSwitch || (!s.playing && !nextSource) || s.deferred || s.stopping || s.error) return
           return nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording)
-        }
+        },
+        source => sourceAccounts.startupCheck(source)
       )
       const sourceAccounts = connect()
       connections.start()
@@ -4824,6 +4827,7 @@ else {
         refresh()
       })
       show('main')
+      sourceAccounts.restore()
       material()
       try {
         const trayIcon =

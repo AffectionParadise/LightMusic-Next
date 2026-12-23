@@ -122,7 +122,8 @@ export function setupProtocol(
   audioCache?: AudioCache,
   profile?: string,
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
-  prepareNext?: (t: Local, session: string | null) => NextSource | undefined
+  prepareNext?: (t: Local, session: string | null) => NextSource | undefined,
+  startupCheck?: (source: string) => Promise<void> | undefined
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -298,6 +299,13 @@ export function setupProtocol(
       if (u.host === 'media' && t) {
         if (t.path) file = t.path
         else {
+          // Startup prebuffering must not choose a guest cache or resolver
+          // while this source is still authenticating a saved account.
+          const checking = t.source && startupCheck?.(t.source)
+          if (checking) {
+            await checking
+            req.signal.throwIfAborted()
+          }
           const session = u.searchParams.get('session')
           const next = prepareNext?.(t, session)
           const settings = prefs(id)

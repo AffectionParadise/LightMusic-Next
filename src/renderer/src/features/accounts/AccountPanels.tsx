@@ -100,8 +100,8 @@ export function SessionPanel({ account: a, en, children }: Locale & { children: 
       </div>
       <p>
         {en
-          ? 'Signing out here clears only this connection. Songs you imported stay in your library.'
-          : '登录仅在本次运行有效。退出本机账号后，已导入的音乐仍会保留。'}
+          ? 'Signing out removes the saved sign-in from this device. Imported songs stay in your library.'
+          : '退出账号会清除本机保存的登录信息，已导入的音乐仍会保留。'}
       </p>
       <div className="session-actions">{children}</div>
     </section>

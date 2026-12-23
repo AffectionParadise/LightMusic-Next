@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { _electron as electron } from 'playwright'
+
+// Install synthetic platform responses before the real app's startup check.
+// Keep the production IPC handlers, source adapters, cookie jars and OS vault.
+function platforms(app, root) {
+  app.getAppPath = () => root
+  const initial = process.env.LM_TEST_START === 'login'
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  app.on('session-created', (ses) => {
+    if (ses.storagePath && !ses.storagePath.includes('source-website-')) return
+    ses.protocol.handle(
+      'https',
+      () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+    )
+    ses.fetch = async (raw) => {
+      const { hostname, pathname, origin } = new URL(raw)
+      const json = (data) => Response.json(data)
+      const challenge = (data) => json({ status: 1, error_code: 0, data })
+      if (initial && pathname.endsWith('/qrcode')) return challenge({ qrcode: 'test', qrcode_img: png })
+      if (initial && pathname.endsWith('/get_userinfo_qrcode'))
+        return challenge({ status: 4, userid: '7', nickname: 'test', token: 'fixture-secret-KG' })
+      if (pathname.endsWith('/get_my_info')) return challenge({ userid: '7', nickname: 'test' })
+      if (initial && pathname.includes('/get_qrcode/'))
+        return json({ data: { qrcode: png, token: 'test' } })
+      if (initial && pathname.includes('/check_qrconnect/')) return json({ data: { status: 'confirmed' } })
+      const source = hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
+      const url = origin + '/'
+      const value = 'fixture-secret-' + source
+      if (initial) {
+        await ses.cookies.set({
+          url,
+          name: 'test',
+          value,
+          secure: true,
+          httpOnly: true,
+          sameSite: 'lax',
+          ...(source === 'QQ' && { domain: '.qq.com', expirationDate: Date.now() / 1000 + 3600 })
+        })
+        await ses.cookies.set({ url: 'https://unrelated.invalid/', name: 'unrelated', value: 'no' })
+      }
+      const [cookie] = await ses.cookies.get({ url, name: 'test' })
+      if (
+        cookie?.value !== value ||
+        !cookie.httpOnly ||
+        !cookie.secure ||
+        cookie.sameSite !== 'lax' ||
+        cookie.hostOnly !== (source !== 'QQ') ||
+        cookie.session !== (source !== 'QQ')
+      )
+        throw Error('Bad cookie')
+      if (!initial && (await ses.cookies.get({})).length !== 1) throw Error('Foreign cookie')
+      if (source === 'NC' && process.env.LM_TEST_START === 'restart' && !globalThis.reconnected)
+        throw Error('offline')
+      if (source === 'NC')
+        return json({ code: 200, account: { id: 7 }, profile: { userId: 7, nickname: 'test' } })
+      if (source === 'QQ')
+        return json({ code: 0, req: { code: 0, data: { userinfo: { uin: 7, nick: 'test' } } } })
+      return json({ status_code: 0, my_info: { id: 7, nickname: 'test' } })
+    }
+  })
+}
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
+const launcher = join(profile.path, 'launch.mjs')
+const sources = ['NC', 'QQ', 'KG', 'QS']
+const websites = ['KW', 'MG']
+const record = (source) => join(profile.path, 'source-session-' + source + '.bin')
+let app
+try {
+  writeFileSync(
+    launcher,
+    [
+      "import { app } from 'electron'",
+      '(' + platforms.toString() + ')(app, ' + JSON.stringify(resolve('.')) + ')',
+      'await import(' + JSON.stringify(pathToFileURL(resolve('out/main/index.js')).href) + ')'
+    ].join('\n')
+  )
+  for (const stage of ['login', 'restart', 'signed-out']) {
+    const env = {
+      ...process.env,
+      LIGHTMUSIC_PROFILE: profile.path,
+      LIGHTMUSIC_TEST_WINDOWS: 'hidden',
+      LM_TEST_START: stage
+    }
+    delete env.ELECTRON_RUN_AS_NODE
+    app = await electron.launch({ env, args: [launcher, '--mute-audio'] })
+    const w = await app.firstWindow()
+    w.setDefaultTimeout(8000)
+    await w.waitForSelector('main')
+    const send = (q) => w.evaluate((q) => window.light.sourceAccount(q), q)
+    const status = async () => (await send({ op: 'status' })).accounts
+    const act = async (op, source) => {
+      const { revision } = (await status()).find((a) => a.source === source)
+      const result = await send({ op, source, revision })
+      assert.equal(result.error, undefined, [stage, source, op, result.error].join(' '))
+      assert.ok(!JSON.stringify(result).includes('fixture-secret'))
+    }
+    if (stage === 'login') {
+      for (const source of sources) {
+        await act('login', source)
+        await act('check', source)
+        const row = (await status()).find((a) => a.source === source)
+        assert.equal(row.phase, 'active', source)
+        assert.equal(row.temporary, false, source)
+        assert.ok(!readFileSync(record(source)).includes('fixture-secret'))
+      }
+    } else {
+      assert.equal(app.windows().length, 1, 'Startup must not reopen platform windows')
+      if (stage === 'restart') {
+        await w.waitForFunction(() => document.querySelectorAll('aside .account-nav').length === 3)
+        await w.locator('.account-login-trigger').click()
+        await w.locator('[data-account="NC"]').getByText(/将自动重试/).waitFor()
+        assert.equal((await status()).find((a) => a.source === 'NC').phase, 'pending')
+        await app.evaluate(() => {
+          globalThis.reconnected = true
+        })
+        await w.evaluate(() => window.dispatchEvent(new Event('online')))
+        await w.waitForFunction(() => document.querySelectorAll('aside .account-nav').length === 4)
+        for (const source of sources) {
+          assert.equal((await status()).find((a) => a.source === source).phase, 'active')
+          await act('disconnect', source)
+        }
+      } else {
+        for (const source of sources) {
+          assert.equal((await status()).find((a) => a.source === source).phase, 'guest')
+          assert.throws(() => readFileSync(record(source)), { code: 'ENOENT' })
+        }
+      }
+    }
+    for (const source of websites) {
+      assert.equal((await status()).find((a) => a.source === source).phase, 'public')
+      const opened = app.waitForEvent('window')
+      await act('website', source)
+      const site = await opened
+      await site.waitForURL(source === 'KW' ? 'https://www.kuwo.cn/**' : 'https://music.migu.cn/**')
+      const names = await (await app.browserWindow(site)).evaluate(
+        async (win, { source, stage }) => {
+          const { cookies } = win.webContents.session
+          const url = 'https://example.invalid/'
+          if (stage === 'login') {
+            await cookies.set({
+              url,
+              name: source,
+              value: 'fixture',
+              expirationDate: Date.now() / 1000 + 3600
+            })
+          }
+          return (await cookies.get({ url })).map((c) => c.name)
+        },
+        { source, stage }
+      )
+      assert.deepEqual(names, [source])
+      await site.close()
+    }
+    await app.close()
+    app = undefined
+    console.log('PASS source sessions', stage)
+  }
+} finally {
+  try {
+    await app?.close()
+  } finally {
+    profile.remove()
+  }
+}
