@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync, linkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, mkdirSync, linkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -24,7 +24,8 @@ import { ask } from '../../src/main/decision'
 vi.mock('../../src/main/decision', () => ({ ask: vi.fn(async () => 'confirm') }))
 let root: string
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'lightmusic-portable-'))
+  // Match the catalog's resolved root even when TEMP uses a short name or a symlink.
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'lightmusic-portable-')))
 })
 afterEach(() => {
   rmSync(root, { recursive: true, force: true })

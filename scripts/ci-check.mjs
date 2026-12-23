@@ -48,5 +48,8 @@ if (key === 'win-x64') {
   await run('pwsh -NoProfile -File tests/integration/clean-dist.ps1')
 }
 await run('npm run dist:' + key.split('-')[0])
-await run((process.platform === 'linux' ? 'xvfb-run -a ' : '') + 'node tests/integration/platform.mjs')
+// A hidden Linux window suspends UI clock and spectrum updates. Show it only
+// inside the private Xvfb display so LX can verify the rendered 440 Hz signal.
+const display = process.platform === 'linux' ? 'xvfb-run -a env LIGHTMUSIC_TEST_WINDOWS=visible ' : ''
+await run(display + 'node tests/integration/platform.mjs')
 if (key === 'win-x64') await run('node scripts/source.mjs') // Validate source packaging separately from binary assets.
