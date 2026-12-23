@@ -1,5 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { useMotion } from '../../lib/useMotion'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Info, RotateCcw, Save, Check } from 'lucide-react'
@@ -117,6 +117,9 @@ export function EffectStudio(props: Props) {
   const [revision, reset] = useState(0)
   const [ready, setReady] = useState(false)
   const [error, fail] = useState(false)
+  const parameters = useRef<HTMLIFrameElement>(null)
+  const resetting = useRef(false)
+  usePaneMotion(parameters, Number(ready), !ready || motion.overlays || p.powerSave)
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
@@ -124,6 +127,7 @@ export function EffectStudio(props: Props) {
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
   function disconnect() {
+    resetting.current = false
     stopRegions.current?.()
     stopRegions.current = undefined
     channel.current?.close()
@@ -136,6 +140,12 @@ export function EffectStudio(props: Props) {
     channel.current = port1
     port1.onmessage = ({ data }) => {
       if (channel.current !== port1) return
+      // A readout can commit on blur just before Reset. Discard earlier
+      // drafts until the inspector has replaced the values in place.
+      if (resetting.current) {
+        if (data?.failed || data?.resetDone) resetting.current = false
+        if (!data?.failed) return
+      }
       if (data?.pickColor) {
         const { id, value, label, swatches } = data.pickColor
         const hex = (v: unknown): v is string => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v)
@@ -174,6 +184,7 @@ export function EffectStudio(props: Props) {
       ...(mode === 'tune' ? { keywords } : {}),
       reduce: motion.reduce || p.powerSave,
       stillFeedback: motion.feedback,
+      stillOverlays: motion.overlays,
       corners: p.corners,
       language: en ? 'en' : 'zh-CN',
       isDaylight: theme.mode === 'LIGHT',
@@ -227,14 +238,19 @@ export function EffectStudio(props: Props) {
         <span className="fx-family">{mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
         <button
           className="fx-reset"
+          disabled={!ready && !error}
           onClick={() => {
-            disconnect()
+            const resetProfile = mode === 'tune'
+              ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
+              : {}
             if (mode === 'tune') setKeywords(defaults.tuneKeywords)
-            update(
-              mode === 'tune'
-                ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
-                : {}
-            )
+            update(resetProfile)
+            if (!error && channel.current) {
+              resetting.current = true
+              channel.current.postMessage({ resetProfile, keywords: defaults.tuneKeywords })
+              return
+            }
+            disconnect()
             reset((n) => n + 1)
             setReady(false)
             fail(false)
@@ -256,6 +272,8 @@ export function EffectStudio(props: Props) {
         <Preview {...props} profile={profile} keywords={keywords} key={s.session} />
         <div className="fx-parameters">
           <iframe
+            ref={parameters}
+            data-ready={ready || undefined}
             aria-label={cn('效果参数', 'Effect controls')}
             key={revision}
             src="light://folia/index.html#controls"

@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
+export function holdDisclosurePosition(el: HTMLElement) {
+  if (el.scrollTop > 0) el.style.setProperty('--disclosure-floor', el.scrollTop + 'px')
+}
+
 // Dynamic forms may shrink past the current scroll offset. Keep just enough
 // scroll range for the active control, then give it back as the user scrolls up.
 // Re-evaluate on pane changes so a retained dialog never inherits a previous floor.
@@ -10,9 +14,7 @@ export function useDisclosureViewport(
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !pane) return
-    const hold = () => {
-      if (el.scrollTop > 0) el.style.setProperty('--disclosure-floor', el.scrollTop + 'px')
-    }
+    const hold = () => holdDisclosurePosition(el)
     const release = () => {
       const floor = parseFloat(el.style.getPropertyValue('--disclosure-floor'))
       if (el.scrollTop < floor) {

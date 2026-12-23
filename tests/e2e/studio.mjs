@@ -100,9 +100,12 @@ try {
         .locator('.lizi504-root canvas.grain')
         .waitFor({ state: 'attached' })
     } else if (id.startsWith('mod:lizi-')) {
-      preview =
-        w.frame({ url: 'about:srcdoc' }) ??
-        (await w.waitForEvent('framenavigated', (f) => f.url() === 'about:srcdoc'))
+      // Chromium can detach the preceding effect's srcdoc after the next
+      // inspector is ready. Only the current preview can satisfy this check.
+      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
+      assert.ok(host, id + ' preview host')
+      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
+      preview = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
       await preview.waitForLoadState('load')
       await preview.waitForFunction(() => {
         const canvas = document.querySelector('canvas')

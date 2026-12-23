@@ -10,6 +10,7 @@ import { SettingsKitThemeContext, settingsTokens } from '@/components/modal/sett
 import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
 import { Hints } from '../renderer/src/ui/Tooltip'
+import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../renderer/src/ui/Disclosure'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
 import './inspector.css'
@@ -24,20 +25,27 @@ export class Inspector extends React.Component {
     this.props.port.postMessage({ failed: true })
   }
   render() {
-    return this.state.failed ? null : <Controls {...this.props} />
+    // Do not notify the host or reveal the common sliders before the lazy
+    // effect panel can commit in the same frame.
+    return this.state.failed ? null : (
+      <Suspense fallback={null}>
+        <Controls {...this.props} />
+      </Suspense>
+    )
   }
 }
 
-function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners, stillFeedback }) {
+function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners,
+  stillFeedback, stillOverlays, hydrate }) {
   useInputModality()
+  const viewport = useRef(null)
+  useDisclosureViewport(viewport, mode)
   const entry = getVisualizerRegistryEntry(mode)
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
   const [words, editWords] = useState(keywords ?? '')
-  const [value, show] = useState(() => ({
-    ...profile,
-    tuning: adapter?.storage?.read(profile.tuning || {})
-  }))
+  const read = (source) => ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
+  const [value, show] = useState(() => read(profile))
   const draft = useRef(value)
   function change(patch) {
     const next = { ...draft.current, ...patch }
@@ -48,20 +56,40 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
     else port.postMessage({ profile: next })
   }
   useEffect(() => {
+    let resetting = false
     const off = useFoliumParamStore.subscribe((state) => {
+      if (resetting) return
       change({
         params: state.byScope['visualizer:' + mode.slice(4)] || {},
         section: state.byScope['section:' + mode] || {}
       })
     })
+    const reset = ({ data }) => {
+      if (!data?.resetProfile) return
+      holdDisclosurePosition(viewport.current)
+      resetting = true
+      try {
+        hydrate(mode, data.resetProfile)
+        draft.current = read(data.resetProfile)
+        show(draft.current)
+        editWords(data.keywords ?? '')
+        port.postMessage({ resetDone: true })
+      } catch {
+        port.postMessage({ failed: true })
+      } finally {
+        resetting = false
+      }
+    }
     const escape = (event) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing &&
           !document.querySelector('select:open, dialog:modal, [role="listbox"]')) port.postMessage({ close: true })
     }
     window.addEventListener('keydown', escape)
+    port.addEventListener('message', reset)
     port.postMessage({ ready: true })
     return () => {
       off()
+      port.removeEventListener('message', reset)
       window.removeEventListener('keydown', escape)
     }
   }, [])
@@ -89,10 +117,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   return (
     <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
       <main
+        ref={viewport}
         lang={en ? 'en' : 'zh-CN'}
         className={
           'st-window lm-inspector corners-' + corners +
-          (reduce ? ' reduce' : stillFeedback ? ' still-feedback' : '')
+          (reduce ? ' reduce' : '') + (stillFeedback ? ' still-feedback' : '') +
+          (stillOverlays ? ' still-overlays' : '')
         }
         style={{
           ...settingsTokens(isDaylight, theme),
@@ -146,7 +176,6 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
           </p>
         )}
         <ColorChannel.Provider value={port}>
-        <Suspense fallback={null}>
           {entry.renderSettingsPanel?.(props)}
           {section && (
             <FoliumSettingsCard
@@ -159,28 +188,29 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
               fallbackTitle={name}
             />
           )}
-        </Suspense>
         </ColorChannel.Provider>
-        {mode === 'tune' && value.tuning?.keywordColors && (
-          <label className="lm-tune-words">
-            <span>{en ? 'Highlighted words' : '着色词语'}</span>
-            <input
-              type="text"
-              value={words}
-              maxLength={192}
-              aria-label={en ? 'Highlighted words' : '着色词语'}
-              onChange={(e) => {
-                editWords(e.target.value)
-                port.postMessage({ keywords: e.target.value })
-              }}
-            />
-            <small>
-              {en
-                ? 'Separate up to 16 words with commas. Each word can have up to 24 characters.'
-                : '用逗号或顿号分隔，最多 16 个不同词语，每个词不超过 24 个字符。'}
-            </small>
-          </label>
-        )}
+        <Reveal>
+          {mode === 'tune' && value.tuning?.keywordColors && (
+            <label className="lm-tune-words">
+              <span>{en ? 'Highlighted words' : '着色词语'}</span>
+              <input
+                type="text"
+                value={words}
+                maxLength={192}
+                aria-label={en ? 'Highlighted words' : '着色词语'}
+                onChange={(e) => {
+                  editWords(e.target.value)
+                  port.postMessage({ keywords: e.target.value })
+                }}
+              />
+              <small>
+                {en
+                  ? 'Separate up to 16 words with commas. Each word can have up to 24 characters.'
+                  : '用逗号或顿号分隔，最多 16 个不同词语，每个词不超过 24 个字符。'}
+              </small>
+            </label>
+          )}
+        </Reveal>
         {!entry.renderSettingsPanel && !section && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}

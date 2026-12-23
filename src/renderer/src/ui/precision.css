@@ -203,8 +203,8 @@
   width: 10ch;
   height: 24px;
 }
-.reduce .exact-value::before,
-.reduce .exact-value > * {
+:is(.reduce, .still-feedback) .exact-value::before,
+:is(.reduce, .still-feedback) .exact-value > * {
   transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {

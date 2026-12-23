@@ -488,13 +488,9 @@
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .slide-mark,
-  .segments::before {
+  .slide-mark {
     transition: none;
   }
-}
-.still-feedback .segments::before {
-  transition: none;
 }
 .sliding :is(.nav.selected, button.chosen) {
   background: transparent !important;

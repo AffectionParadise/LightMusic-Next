@@ -1,6 +1,7 @@
 @import '../renderer/src/ui/forms.css';
 @import '../renderer/src/ui/colorPicker.css';
 @import '../renderer/src/ui/segments.css';
+@import '../renderer/src/ui/disclosure.css';
 
 .lm-inspector {
   --accent: var(--st-accent);
@@ -8,7 +9,12 @@
   --line: color-mix(in srgb, var(--fg) 18%, transparent);
   --panel: color-mix(in srgb, var(--base) 92%, var(--fg));
   --control-background: var(--panel);
-  --ease-out: cubic-bezier(.2,.7,.2,1);
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --st-ease-out: var(--ease-out);
+  --st-ease-standard: ease-out;
+  --st-dur-fast: var(--field-in);
+  --st-dur-move: var(--field-out);
+  --st-dur-unfold: var(--disclosure-time);
   --hover: var(--st-fill);
   --selected: color-mix(in srgb, var(--accent) 17%, transparent);
   --muted: var(--st-t2);
@@ -71,6 +77,19 @@
 .lm-inspector .st-row[data-sub] {
   padding-left: 40px;
 }
+/* A note is a separate flex line. Include its gap in the animated height
+   so adding or removing the wrapper never moves the following row by 8px. */
+.lm-inspector .st-row:not(:has(.st-slider-stacked)) > .reveal-block {
+  margin-top: -8px;
+}
+.lm-inspector .st-row:not(:has(.st-slider-stacked)) > .reveal-block > div {
+  margin-top: 8px;
+}
+.lm-inspector .st-row > div:not(.reveal-block),
+.lm-inspector .st-row span[id],
+.lm-inspector .st-slider-stacked > * {
+  transition: opacity var(--field-out) ease-out;
+}
 .lm-inspector .st-row > div:has(> [role='group'] > button:nth-child(4)) {
   flex-basis: 100%;
 }
@@ -83,6 +102,23 @@
 }
 .lm-inspector [role='group'] [aria-pressed='true'] {
   font-weight: 600;
+}
+.lm-picture-ring {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--accent);
+  border-radius: 11px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--field-in) ease-out;
+}
+[aria-checked='true'] .lm-picture-ring {
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .lm-picture-ring {
+    border-color: Highlight;
+  }
 }
 .lm-inspector .st-row:not([data-sub])::before {
   left: 15px;
@@ -102,7 +138,7 @@
 }
 @media (forced-colors: active) {
   .lm-inspector.st-window :focus-visible:not(input, textarea, select),
-  .lm-inspector :is(.st-slider, .lm-param-track):focus-visible::-webkit-slider-thumb {
+  .lm-inspector input[type='range']:focus-visible::-webkit-slider-thumb {
     outline: 2px solid Highlight;
   }
 }
@@ -150,6 +186,10 @@
 .lm-inspector .color-trigger {
   display: inline-flex;
   align-items: center;
+}
+.lm-inspector :is(.color-trigger, [data-folium-kind] > button) {
+  transition: background-color var(--field-out) ease-out, color var(--field-out) ease-out,
+    box-shadow var(--field-out) ease-out;
 }
 .lm-inspector [data-folium-kind] > .grid > label:has(> [role='switch'], > .color-trigger) {
   flex-direction: row;
@@ -224,8 +264,18 @@
   font: inherit;
   color: inherit;
 }
-.lm-inspector:is(.reduce, .still-feedback) .segments::before,
+/* Some picture grids read their layout before the parent viewport's layout
+   effect. Never animate already-open sections during that first measurement. */
+.lm-inspector:not([data-disclosure-viewport='ready']),
+.lm-inspector:is(.still-feedback, .still-overlays) {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
+.lm-inspector .reveal-block[data-instant],
+.lm-inspector.still-feedback :is(button, input, select, button svg, button span),
 .lm-inspector.reduce *,
-.lm-inspector.reduce *::-webkit-slider-thumb {
+.lm-inspector.reduce *::before,
+.lm-inspector.reduce *::after {
   transition: none !important;
+  animation: none !important;
 }

@@ -1348,8 +1348,7 @@ footer {
   color: var(--on-accent);
   background: var(--accent);
 }
-.theme .dialog,
-.style .dialog {
+.theme .dialog {
   width: min(760px, 90vw);
 }
 .theme {

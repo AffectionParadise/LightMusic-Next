@@ -663,7 +663,9 @@ input[type='range']:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.reduce input[type='range']::-webkit-slider-thumb {
+:is(.reduce, .still-feedback) input[type='range']::-webkit-slider-thumb,
+main:is(.reduce, .still-feedback) input[type='checkbox']:not([data-multi])::after,
+main:is(.reduce, .still-feedback) .switch-indicator::after {
   transition: none;
 }
 .slider-row input[data-neutral] {

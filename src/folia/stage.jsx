@@ -276,7 +276,7 @@ function connect(event) {
         hydrate(mode, profile)
         if (modules.has(mode)) await register(mode, ...modules.get(mode))
         const { Inspector } = await import('./Inspector.jsx')
-        root.render(<Inspector {...data} port={port} section={sections.get(mode)} />)
+        root.render(<Inspector {...data} port={port} section={sections.get(mode)} hydrate={hydrate} />)
       } catch (e) {
         console.error(e)
         port.postMessage({ failed: true })

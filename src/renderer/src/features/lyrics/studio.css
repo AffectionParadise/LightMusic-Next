@@ -5,10 +5,13 @@
   line-height: 1.7;
   color: color-mix(in srgb, var(--fg) 84%, transparent);
 }
-.style-adjust .dialog {
+/* Preserve the same frame when navigating between the list and a panel. */
+:is(.style, .style-adjust) .dialog {
   width: min(1080px, 94vw);
   height: min(720px, 92vh);
   max-height: 92vh;
+}
+.style-adjust .dialog {
   padding: 0;
   backdrop-filter: none;
 }
@@ -212,6 +215,9 @@
   border: none;
   background: transparent;
 }
+.fx-parameters iframe:not([data-ready]) {
+  visibility: hidden;
+}
 .fx-parameters > small {
   position: absolute;
   inset: 0;
@@ -242,6 +248,11 @@
 .style .style-tools .pattern {
   flex: 1;
   min-width: 106px;
+}
+@media (min-width: 1040px) {
+  .style .styles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @media (max-width: 800px) {
   .style .styles {

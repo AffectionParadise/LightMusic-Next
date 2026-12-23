@@ -117,6 +117,39 @@ async function compile(work, outDir) {
           // Reuse LightMusic's controls only in the offline inspector. Keep
           // upstream schemas, marks, conditional fields and coupled values.
           const controls = JSON.stringify(join(entry, 'InspectorControls.jsx').replaceAll('\\', '/'))
+          if (id.endsWith('/settings/kit/Reveal.tsx')) {
+            const adapter = join(entry, 'InspectorDisclosure.jsx').replaceAll('\\', '/')
+            return 'export { default, Reveal, Unfold } from ' + JSON.stringify(adapter)
+          }
+          if (id.endsWith('/settings/kit/PictureGrid.tsx')) {
+            // A shared layoutId flies across unrelated pictures on a row
+            // change. Keep each ring attached to its tile, even while scrolling.
+            const panel = code
+              .replace(/\{state\.chosen && \(\s*\/\/[^\n]+\s*<motion\.span\s+layoutId=\{markId\}[\s\S]*?\/>\s*\)\}/,
+                '<span aria-hidden="true" className="lm-picture-ring" />')
+              .replaceAll('motion.div', 'div')
+              .replace(/\s+layoutScroll\s+role=/, ' role=')
+            if (!panel.includes('lm-picture-ring')) throw Error('Missing Folia picture selection')
+            return panel
+          }
+          // These two panels conditionally return raw rows outside the kit's
+          // Reveal. Keep the exact upstream bindings inside our shared transitions.
+          const disclosure = JSON.stringify(join(root, 'src/renderer/src/ui/Disclosure.tsx').replaceAll('\\', '/'))
+          if (id.endsWith('/machi/MachiSettingsPanel.tsx')) {
+            const panel = code
+              .replace(/\{custom && tuning\.scene === 'auto' && \(([\s\S]*?)\)\}\s*\{custom && MACHI_VIEW_SLIDERS/,
+                '<Expand>{custom && tuning.scene === \'auto\' && ($1)}</Expand>\n<Expand>{custom && MACHI_VIEW_SLIDERS')
+              .replace(/\)\)\}(\s*<ToggleRow\s+label=\{t\('options.machiCameraMotion'\))/, '))}</Expand>$1')
+              .replace(/\{tuning\.focus === 'manual' && \([\s\S]*?\)\}\s*(?=<\/Group>)/, '<Expand>$&</Expand>')
+            if (panel.split('</Expand>').length !== 4) throw Error('Missing Machi row group')
+            return 'import { Reveal as Expand } from ' + disclosure + '\n' + panel
+          }
+          if (id.endsWith('/pendolo/PendoloSettingsPanel.tsx')) {
+            const panel = code.replace(/\{hubView \? \([\s\S]*?<\/>\s*\)\}/,
+              '<ActionSwitch selected={hubView}>$&</ActionSwitch>')
+            if (panel === code) throw Error('Missing Pendolo view controls')
+            return 'import { ActionSwitch } from ' + disclosure + '\n' + panel
+          }
           const kitControl = id.match(/\/settings\/kit\/(Toggle|Segmented|ColorField)\.tsx$/)?.[1]
           if (kitControl) return 'export { ' + kitControl + ', ' + kitControl + ' as default } from ' + controls
           if (id.endsWith('/settings/kit/Select.tsx') || id.endsWith('/params/FoliumSelectField.tsx')) {
@@ -133,7 +166,7 @@ async function compile(work, outDir) {
             const panel = kit
               ? code.replace(/(>\s*)\{text\}(\s*<\/output>)/g, '$1' + field + '$2')
                   .replace(/<input\s+ref=\{inputRef\}\s+type="range"[\s\S]*?\/>/,
-                    '<InspectorRange aria={aria} inputRef={inputRef} className={stacked ? "st-slider w-full" : "st-slider w-[200px]"} value={shown} min={min} max={max} step={step} disabled={disabled} format={format} change={onChange} snapDrag={stops ? (n,width)=>landOnMark(n,stops.map(m=>m.value),(max-min)*MARK_REACH/width) : undefined}/>')
+                    '<InspectorRange aria={aria} inputRef={inputRef} className={stacked ? "lm-slider w-full" : "lm-slider w-[200px]"} value={shown} min={min} max={max} step={step} disabled={disabled} format={format} change={onChange} snapDrag={stops ? (n,width)=>landOnMark(n,stops.map(m=>m.value),(max-min)*MARK_REACH/width) : undefined}/>')
               : code
                   .replace(slot, field)
                   .replace(
@@ -184,6 +217,8 @@ export async function buildFolia(output) {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
+    join(root, 'src/renderer/src/ui/Disclosure.tsx'),
+    join(root, 'src/renderer/src/ui/disclosure.css'),
     join(root, 'src/renderer/src/ui/Segments.tsx'),
     join(root, 'src/renderer/src/ui/segments.css'),
     join(root, 'src/renderer/src/ui/rangeStyle.ts'),

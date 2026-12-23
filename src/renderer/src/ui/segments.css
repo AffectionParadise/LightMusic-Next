@@ -37,6 +37,14 @@
 .segments[data-unselected]::before {
   display: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .segments::before {
+    transition: none;
+  }
+}
+.still-feedback .segments::before {
+  transition: none;
+}
 .segments button,
 .segment-track > button {
   position: relative;

@@ -20,7 +20,7 @@ import { connectionSections, useConnections } from './Connections'
 import { desktopSections } from './DesktopSettings'
 import { graphicsSections } from './GraphicsSettings'
 import { storageSections, useStorage } from './StorageSettings'
-import { useMotion } from '../../lib/useMotion'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { miniSections } from './MiniSettings'
 import { playbackSections } from './PlaybackSettings'
 import { sourceSections } from './SourceSettings'
@@ -204,6 +204,8 @@ export function Options({
   const storage = useStorage(kind === 'settings' && tab === 'storage', p)
   const localStore = useLocalSettings(kind === 'settings' && tab === 'local', s, en)
   const motion = useMotion(p)
+  const stylePane = useRef<HTMLDivElement>(null)
+  usePaneMotion(stylePane, editMode, motion.overlays || p.powerSave)
   useEffect(() => {
     if (kind !== 'settings' || tab !== 'output' || p.output === 'browser') return
     let done = false
@@ -373,7 +375,7 @@ export function Options({
             </Btn>
           </div>
         )}
-        <div className="body" key={draft ? 'editor' : 'body'}>
+        <div className="body" ref={kind === 'style' ? stylePane : undefined} key={draft ? 'editor' : 'body'}>
           {kind === 'lyricFile' && !lyricSource && s.loadingLyrics ? (
             <p role="status"><BusyIcon />{cn('正在加载歌词…', 'Loading lyrics…')}</p>
           ) : kind === 'lyricFile' && (
