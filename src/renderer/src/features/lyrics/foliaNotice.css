@@ -2,6 +2,7 @@
    in their usual layers. Only the card itself accepts pointer input. */
 .toast.folia-notice {
   --inset: clamp(12px, 1.6vw, 22px);
+  --notice-travel: min(16px, var(--inset));
   inset: calc(var(--header-height) + 12px) var(--inset) auto auto;
   z-index: 5;
   transform: none;
@@ -15,7 +16,19 @@
   color: var(--fg);
   pointer-events: auto;
   -webkit-app-region: no-drag;
-  animation: shade-in 180ms var(--ease-out);
+  animation: none;
+  translate: 0 0;
+  transition: opacity 180ms var(--ease-out), translate 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    translate: var(--notice-travel) 0;
+  }
+}
+.popup-layer[inert] > .toast.folia-notice {
+  opacity: 0;
+  translate: var(--notice-travel) 0;
+  transition-duration: 200ms;
+  transition-timing-function: ease-in;
 }
 .toast.folia-notice:lang(en) {
   width: 342px;

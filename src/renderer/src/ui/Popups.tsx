@@ -67,12 +67,15 @@ export function Layer({
   children,
   portal,
   fullscreen,
-  fadeOnly
+  fadeOnly,
+  cssTransition
 }: {
   children: ReactNode
   portal?: boolean
   fullscreen?: boolean
   fadeOnly?: boolean
+  /** Let the surface reverse its own transitions when the layer becomes inert. */
+  cssTransition?: boolean
 }) {
   const [host, setHost] = useState(() => (fullscreen ? document.fullscreenElement : null))
   useLayoutEffect(() => {
@@ -100,6 +103,17 @@ export function Layer({
     }
     const surface = shell.current?.firstElementChild
     if (!surface || surface.closest('.reduce,.still-overlays')) return finish()
+    if (cssTransition) {
+      // Retain the surface until it settles. Reopening lets CSS reverse from
+      // the current frame and invalidates only this pending unmount.
+      const pending = surface.getAnimations().filter((a) => a instanceof CSSTransition)
+      if (!pending.length) return finish()
+      let closing = true
+      void Promise.allSettled(pending.map((a) => a.finished)).then(() => {
+        if (closing) finish()
+      })
+      return () => { closing = false }
+    }
     const panel = surface.querySelector(':scope > [role="dialog"]')
     const comments = surface.matches('.comment-backdrop')
     const timing: KeyframeAnimationOptions = {
@@ -132,7 +146,7 @@ export function Layer({
       fade.cancel()
       slide?.cancel()
     }
-  }, [visible, mounted, fadeOnly])
+  }, [visible, mounted, fadeOnly, cssTransition])
   if (!visible && !mounted) return null
   const layer = (
     <Closing.Provider value={!visible}>

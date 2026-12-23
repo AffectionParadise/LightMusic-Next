@@ -49,7 +49,7 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
   }
 
   return (
-    <Layer fadeOnly>
+    <Layer cssTransition>
       {effect && (
         <div
           ref={card}

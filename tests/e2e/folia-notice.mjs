@@ -65,20 +65,23 @@ try {
     window.noticeFrames = []
     function sample() {
       const card = document.querySelector('.folia-notice')
-      if (card) window.noticeFrames.push({
-        opacity: Number(getComputedStyle(card).opacity),
-        exit: !!card.closest('[inert]'),
-        offset: parseFloat(getComputedStyle(card.querySelector('.folia-notice-ring path')).strokeDashoffset)
-      })
+      if (card) {
+        const { left, top } = card.getBoundingClientRect()
+        window.noticeFrames.push({
+          left, top, opacity: Number(getComputedStyle(card).opacity),
+          exit: !!card.closest('[inert]'),
+          offset: parseFloat(getComputedStyle(card.querySelector('.folia-notice-ring path')).strokeDashoffset)
+        })
+      }
       if (card || !window.noticeFrames.length) requestAnimationFrame(sample)
     }
     sample()
   })
   await w.keyboard.press('Control+F8')
   await text('已切换到凝彩')
-  await checkPosition()
   assert.equal(await card.getByRole('status').count(), 1)
   await w.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('.folia-notice-ring path')).strokeDashoffset) >= 15)
+  await checkPosition()
   await card.hover()
   const held = await progress()
   assert.ok(held > 0 && held < 100)
@@ -92,21 +95,50 @@ try {
   await gone()
   const frames = await w.evaluate(() => window.noticeFrames)
   const fading = (frame) => frame.opacity > 0 && frame.opacity < 1
-  assert.ok(frames.some((frame) => !frame.exit && fading(frame)), 'fade in')
+  const entry = frames.filter((frame) => !frame.exit)
   const exit = frames.filter((frame) => frame.exit)
-  assert.ok(exit.some(fading), 'fade out')
+  const resting = entry.at(-1)
+  assert.ok(entry.some((frame) => fading(frame) && frame.left > resting.left + 1), 'slide left while fading in')
+  assert.ok(exit.some((frame) => fading(frame) && frame.left > resting.left + 1), 'slide right while fading out')
+  assert.ok(frames.every((frame) => frame.top === resting.top), 'no vertical drift')
+  assert.ok(entry.every((frame, i) => !i || frame.left <= entry[i - 1].left), 'entry must not bounce')
+  assert.ok(exit.every((frame, i) => !i || frame.left >= exit[i - 1].left), 'exit must not bounce')
   assert.ok(exit.every((frame) => frame.offset === 100), JSON.stringify(exit))
-  console.log('PASS shortcut, hover beyond expiry, direct resume over stage, zero and fade out')
+  console.log('PASS shortcut, hover beyond expiry, direct resume over stage, zero and slide with fade',
+    { entry: frames[0].left - resting.left, exit: frames.at(-1).left - resting.left })
+
+  await set({ style: 'lumiere' })
+  await text('已切换到绘光')
+  const reversal = await card.evaluate(async (el) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    const opacity = () => Number(getComputedStyle(el).opacity)
+    await Promise.all(el.getAnimations().map((a) => a.finished))
+    const deadline = performance.now() + 1000
+    el.querySelector('button').click()
+    while (el.isConnected && opacity() > 0.55 && performance.now() < deadline) await frame()
+    await window.light.send({ type: 'settings', patch: { style: 'tempera' } })
+    while (el.isConnected && el.closest('[inert]') && performance.now() < deadline) await frame()
+    return { attached: el.isConnected && !el.closest('[inert]'), opacity: opacity(), left: el.getBoundingClientRect().left }
+  })
+  assert.ok(reversal.attached && fading(reversal) && reversal.left > resting.left, JSON.stringify(reversal))
+  await text('已切换到凝彩')
+  await card.evaluate(async (el) => { await Promise.all(el.getAnimations().map((a) => a.finished)) })
+  assert.equal((await card.boundingBox()).x, resting.left)
+  await button.click()
+  await gone()
+  console.log('PASS interrupting dismissal reverses both position and opacity')
 
   await w.getByRole('button', { name: '播放选项' }).click()
   await w.locator('.folia-tools').getByText('歌词样式', { exact: true }).click()
   await w.locator('[data-style=sonnet]').click()
   await text('已切换到商籁')
   await card.hover()
+  const anchored = await card.boundingBox()
   await set({ style: 'lumiere' })
   await set({ style: 'tempera' })
   await text('已切换到凝彩')
   assert.equal(await card.count(), 1)
+  assert.deepEqual(await card.boundingBox(), anchored, 'replacing the style keeps the card in place')
   await w.waitForTimeout(250)
   assert.ok(await progress() < 1, 'a replacement under the pointer starts paused')
   const trigger = w.locator('.folia-launch')
@@ -141,6 +173,7 @@ try {
   await text('Switched to ' + longest.en)
   await checkPosition()
   assert.equal(await card.evaluate((el) => getComputedStyle(el).animationName), 'none')
+  assert.equal(await card.evaluate((el) => el.getAnimations().length), 0, 'no movement with reduced motion')
   assert.equal(await line.isVisible(), false)
   await gone()
   assert.deepEqual(errors, [])
