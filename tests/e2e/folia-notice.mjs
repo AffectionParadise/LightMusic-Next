@@ -1,0 +1,151 @@
+// Run after the desktop build, with a real sandboxed stage and no system audio.
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { guideWave } from '../helpers/guide-wave.mjs'
+import catalog from '../../src/shared/catalog.json' with { type: 'json' }
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-notice-'))
+const ids = ['a'.repeat(64), 'b'.repeat(64)]
+const data = {}
+for (const id of ids) {
+  const filename = id + '.wav'
+  const path = join(profile.path, filename)
+  writeFileSync(path, guideWave(60))
+  writeFileSync(join(profile.path, id + '.lrc'), '[00:00.00]晚风吹过山岗\n[00:10.00]秋日回声')
+  data[id] = { id, path, filename, title: '秋日回声', format: 'WAV', duration: 60, qualityChecked: true }
+}
+writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
+  version: 1, data, lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids }],
+  queue: ids.map((id) => ({ id, key: id })), current: ids[0],
+  prefs: {
+    autoCheckUpdates: false, onlineLyrics: false, autoResume: false, hotSearch: false, output: 'browser',
+    style: 'sonnet', followOS: false, followSystemMotion: false, mode: 101,
+    commandKeys: { visualizerNext: { key: 'Ctrl+F8', global: false } }
+  }
+}))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const w = await app.firstWindow()
+w.setDefaultTimeout(8000)
+const errors = []
+w.on('pageerror', (e) => errors.push(e.message))
+const send = (cmd) => w.evaluate((c) => window.light.send(c), cmd)
+const set = (patch) => send({ type: 'settings', patch })
+const card = w.locator('.folia-notice')
+const line = card.locator('.folia-notice-ring path')
+const progress = () => line.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset))
+const gone = () => card.waitFor({ state: 'detached' })
+const text = (name) => card.getByText(name, { exact: true }).waitFor()
+const button = card.getByRole('button')
+async function checkPosition() {
+  const bounds = await card.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    return {
+      right: innerWidth - rect.right, top: rect.top - document.querySelector('main > header').getBoundingClientRect().bottom,
+      fits: rect.left >= 10 && rect.bottom < innerHeight && el.scrollWidth <= el.clientWidth + 1
+    }
+  })
+  assert.ok(bounds.fits && bounds.right >= 10 && bounds.right <= 24 && bounds.top >= 8 && bounds.top <= 16,
+    JSON.stringify(bounds))
+}
+try {
+  await w.locator('main > header').waitFor()
+  await send({ type: 'play', ids, index: 0 })
+  await w.getByRole('button', { name: '打开播放页' }).click()
+  await w.frameLocator('main > .folia').locator('#stage canvas').first().waitFor()
+  assert.equal(await card.count(), 0, 'initial style must be silent')
+  await w.mouse.move(20, 180)
+  await w.evaluate(() => {
+    // Polling locators can miss the entire 200 ms exit. Sample the rendered
+    // frames, including the inert interval before the shared layer unmounts.
+    window.noticeFrames = []
+    function sample() {
+      const card = document.querySelector('.folia-notice')
+      if (card) window.noticeFrames.push({
+        opacity: Number(getComputedStyle(card).opacity),
+        exit: !!card.closest('[inert]'),
+        offset: parseFloat(getComputedStyle(card.querySelector('.folia-notice-ring path')).strokeDashoffset)
+      })
+      if (card || !window.noticeFrames.length) requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  await w.keyboard.press('Control+F8')
+  await text('已切换到凝彩')
+  await checkPosition()
+  assert.equal(await card.getByRole('status').count(), 1)
+  await w.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('.folia-notice-ring path')).strokeDashoffset) >= 15)
+  await card.hover()
+  const held = await progress()
+  assert.ok(held > 0 && held < 100)
+  await w.waitForTimeout(3600)
+  assert.equal(await progress(), held, 'hover must pause both the line and expiry')
+  // Jump straight to the out-of-process iframe, without crossing the header.
+  await w.mouse.move(25, 200)
+  await w.waitForFunction((last) => parseFloat(getComputedStyle(document.querySelector('.folia-notice-ring path')).strokeDashoffset) > last,
+    held)
+  assert.equal(await w.evaluate(() => document.elementFromPoint(25, 200).matches('iframe.folia')), true)
+  await gone()
+  const frames = await w.evaluate(() => window.noticeFrames)
+  const fading = (frame) => frame.opacity > 0 && frame.opacity < 1
+  assert.ok(frames.some((frame) => !frame.exit && fading(frame)), 'fade in')
+  const exit = frames.filter((frame) => frame.exit)
+  assert.ok(exit.some(fading), 'fade out')
+  assert.ok(exit.every((frame) => frame.offset === 100), JSON.stringify(exit))
+  console.log('PASS shortcut, hover beyond expiry, direct resume over stage, zero and fade out')
+
+  await w.getByRole('button', { name: '播放选项' }).click()
+  await w.locator('.folia-tools').getByText('歌词样式', { exact: true }).click()
+  await w.locator('[data-style=sonnet]').click()
+  await text('已切换到商籁')
+  await card.hover()
+  await set({ style: 'lumiere' })
+  await set({ style: 'tempera' })
+  await text('已切换到凝彩')
+  assert.equal(await card.count(), 1)
+  await w.waitForTimeout(250)
+  assert.ok(await progress() < 1, 'a replacement under the pointer starts paused')
+  const trigger = w.locator('.folia-launch')
+  await trigger.focus()
+  await button.focus()
+  await w.mouse.move(20, 180)
+  await w.waitForTimeout(250)
+  assert.ok(await progress() < 1, 'keyboard focus keeps the timer paused')
+  await w.keyboard.press('Escape')
+  await gone()
+  assert.ok(await trigger.evaluate((el) => document.activeElement === el))
+  await set({ style: 'tempera' })
+  await set({ foliaRandom: true })
+  assert.equal(await card.count(), 0)
+  await send({ type: 'next' })
+  const mode = await w.evaluate(async () => (await window.light.initial()).prefs.style)
+  assert.notEqual(mode, 'tempera')
+  await text('已切换到' + catalog.styles.find(({ id }) => id === mode).zh)
+  await button.click()
+  await gone()
+  console.log('PASS picker, rapid replacement, focus and Escape, shuffle and manual dismissal')
+
+  const longest = catalog.styles.toSorted((a, b) => b.en.length - a.en.length)[0]
+  await set({ style: 'normal' })
+  await set({ language: 'en', theme: 'day', reduce: true })
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main'))
+    win.setContentSize(690, 490)
+    win.webContents.setZoomFactor(2)
+  })
+  await set({ style: longest.id })
+  await text('Switched to ' + longest.en)
+  await checkPosition()
+  assert.equal(await card.evaluate((el) => getComputedStyle(el).animationName), 'none')
+  assert.equal(await line.isVisible(), false)
+  await gone()
+  assert.deepEqual(errors, [])
+  console.log('PASS narrow light window, long English name, reduced motion and expiry')
+} finally {
+  await app.close()
+  profile.remove()
+}

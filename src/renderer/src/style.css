@@ -258,6 +258,7 @@ main,
   --panel: color-mix(in srgb, var(--base) 92%, var(--fg));
 }
 main {
+  --header-height: 56px;
   display: flex;
   flex-direction: column;
 }
@@ -270,7 +271,7 @@ main {
   height: 100%;
 }
 header {
-  height: 56px;
+  height: var(--header-height, 56px);
   padding: 0 14px 0 24px;
   gap: 4px;
   -webkit-app-region: drag;
@@ -702,8 +703,10 @@ footer {
   flex-direction: column;
   gap: 4px;
 }
+main.full {
+  --header-height: 40px;
+}
 .full header {
-  height: 40px;
   gap: 5px;
 }
 .full header .btn {

@@ -40,6 +40,7 @@ import { MiniPlayer } from './features/mini/MiniPlayer'
 import { FoliaTools } from './features/player/FoliaTools'
 import { PlaybackBar } from './features/player/PlaybackBar'
 import { Folia } from './features/lyrics/Folia'
+import { FoliaNotice } from './features/lyrics/FoliaNotice'
 import { rangeStyle } from './ui/Inputs'
 import { Progress } from './ui/Progress'
 import { CoverBrowser } from './features/player/CoverBrowser'
@@ -1439,6 +1440,7 @@ export function App() {
       {closeTray !== undefined && (
         <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
       )}
+      {role === 'main' && !suspended && !s.mini && <FoliaNotice mode={p.style} en={en} />}
       {role === 'main' && !toast && (
         <Layer fullscreen>
           <FavoriteToast
