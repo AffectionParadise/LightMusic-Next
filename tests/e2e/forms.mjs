@@ -470,6 +470,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const cache = w.getByLabel('转码容量上限（MiB）', { exact: true })
   const previous = await cache.inputValue()
   await cache.fill('-1')
+  // A pending scroll after the search jump must not cancel a draft's hint.
+  await cache.evaluate((field) => field.closest('.pref-page').scrollBy(0, 8))
   await checkNumberHint(w, cache, '请输入不小于 0 的数值。')
   await cache.fill('4097')
   await checkNumberHint(w, cache, '请输入不大于 4096 的数值。')

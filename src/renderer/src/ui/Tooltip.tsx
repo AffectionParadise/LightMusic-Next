@@ -434,6 +434,11 @@ function connect(tip: HTMLDivElement) {
     pointer = false
     timer = window.setTimeout(update, 300)
   }
+  // A layout change can send pointerover and scroll during the validation
+  // delay. A focused invalid draft still owns its pending or visible hint.
+  function validating() {
+    return owner && !pointer && owner === document.activeElement && validationHint(owner)
+  }
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
     if (!(source instanceof Element)) return hide()
@@ -450,7 +455,7 @@ function connect(tip: HTMLDivElement) {
     }
     if (event instanceof PointerEvent) {
       if (event.pointerType === 'touch' || event.buttons) return hide('now')
-      if (owner && !pointer && !tip.hidden && tip.dataset.kind === 'validation' && valid(owner)) return
+      if (validating()) return
       x = event.clientX
       y = event.clientY
       if (blockedAt && x === blockedAt[0] && y === blockedAt[1]) return
@@ -503,7 +508,7 @@ function connect(tip: HTMLDivElement) {
     if (
       event.type === 'scroll' &&
       owner &&
-      ((!pointer && !tip.hidden && tip.dataset.kind === 'validation') ||
+      (validating() ||
         (event.target instanceof Element && !event.target.contains(owner)))
     )
       return
