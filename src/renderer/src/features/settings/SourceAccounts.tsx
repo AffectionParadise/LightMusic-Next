@@ -153,14 +153,17 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const returnTo = useRef<HTMLElement | null>(null)
   const active = a.phase === 'active',
     pending = a.phase === 'pending'
+  const offered = a.officialLogin === 'offered'
   useLayoutEffect(() => {
-    if (!pending || !qr) return
+    if (!offered && (!pending || !qr)) return
     const row = heading.current?.parentElement
     if (!row) return
     const body = row.closest('.source-login-dialog .body')
-    const target = body && row.clientHeight > body.clientHeight ? row.querySelector('.account-qr img') : row
+    const target = body && row.clientHeight > body.clientHeight
+      ? offered ? heading.current : row.querySelector('.account-qr img')
+      : row
     target?.scrollIntoView({ block: 'nearest' })
-  }, [pending, qr])
+  }, [pending, qr, offered])
   const { source, revision } = a,
     base = { source, revision }
   const status = {
@@ -176,7 +179,9 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           ? scanned
             ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
             : cn('等待扫码', 'Waiting for scan')
-          : cn('等待平台确认', 'Awaiting confirmation'),
+          : a.officialLogin === 'pending'
+            ? cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
+            : cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 请在官网退出登录', 'Public content only · Sign out on the website'),
     expired: expired ? cn('二维码已失效', 'QR code expired') : cn('登录已过期', 'Expired')
   }
@@ -279,7 +284,16 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
                 )
               )
           )}
-        {(a.phase === 'guest' || a.phase === 'expired') &&
+        {offered ? (
+          <>
+            {button(cn('重新扫码', 'Scan again'), () => void run({ ...base, op: 'login' }))}
+            {button(
+              cn('在官网登录', 'Sign in on website'),
+              () => void run({ ...base, op: 'login', official: true }),
+              true
+            )}
+          </>
+        ) : (a.phase === 'guest' || a.phase === 'expired') &&
           button(
             expired || error === 'qrInterrupted'
               ? cn('刷新二维码', 'Refresh QR code')

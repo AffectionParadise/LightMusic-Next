@@ -82,6 +82,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       }
       applied.set(row.source, id)
       const login = same ? old?.login : undefined
+      if (view.officialLogin === 'offered') return { ...view, login: { error: 'qrVerification' } }
       if (view.phase === 'pending')
         return {
           ...view,
@@ -186,6 +187,10 @@ export function useSignedInAccounts() {
 }
 
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
+  qrVerification: [
+    '网易云要求进一步验证（8821），已停止扫码检查。请在官网完成登录。',
+    'NetEase requires further verification (8821). Scanning stopped. Sign in on the NetEase website.'
+  ],
   vault: ['无法访问本机保存的登录信息，请重试', 'Could not access the saved sign-in. Try again.'],
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
   qrLimited: [

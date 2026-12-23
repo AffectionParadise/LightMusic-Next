@@ -23,11 +23,12 @@ export function useCommentActions(
   const viewer = useAccounts(!!song)?.find((a) => a.source === platform && a.comments)
   const qr = viewer?.login?.qr
   const refresh = useEffectEvent(reload)
-  const loginMessage = viewer?.login?.expired
-    ? en
-      ? 'QR code expired.'
-      : '二维码已失效。'
-    : accountError(viewer?.login?.error, en)
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const loginMessage = viewer?.officialLogin === 'pending'
+    ? cn('请在网易云窗口完成登录。', 'Finish signing in on the NetEase website.')
+    : viewer?.login?.expired
+      ? cn('二维码已失效。', 'QR code expired.')
+      : accountError(viewer?.login?.error, en)
   const [message, show] = useState(''),
     [busy, wait] = useState(false)
   const writing = useRef(false)
@@ -40,7 +41,6 @@ export function useCommentActions(
   // (Kugou Top) must not discard the draft for the writable Latest view.
   const session = viewer ? [platform, viewer.revision, viewer.phase].join(':') : ''
   const drafts = useMemo(() => new Map<string, string>(), [session])
-  const cn = (zh: string, english: string) => (en ? english : zh)
   useEffect(() => {
     reply(undefined)
     feedback(undefined)
@@ -69,15 +69,20 @@ export function useCommentActions(
   }, [song, kind, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
   if (!song || !viewer || viewer.source !== platform) return {}
   const { source, revision } = viewer
+  const official = viewer.officialLogin === 'offered'
   async function connect(refreshCode = false) {
     const id = ++signInRequest.current
     wait(true)
     try {
-      const result = await requestAccount({
-        op: refreshCode ? 'refreshQr' : viewer?.phase === 'pending' ? 'disconnect' : 'login',
-        source,
-        revision
-      })
+      const result = await requestAccount(
+        official
+          ? { op: 'login', source, revision, official: true }
+          : {
+              op: refreshCode ? 'refreshQr' : viewer?.phase === 'pending' ? 'disconnect' : 'login',
+              source,
+              revision
+            }
+      )
       if (id === signInRequest.current) show(accountError(result.error, en))
     } catch {
       if (id === signInRequest.current) show(accountError('network', en))
@@ -92,16 +97,18 @@ export function useCommentActions(
         <button type="button" className="pill" disabled={busy && !viewer.issuingQr} onClick={() => void connect()}>
           {viewer.phase === 'pending'
             ? cn('取消登录', 'Cancel sign-in')
-            : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
-              ? cn('刷新二维码', 'Refresh QR code')
-              : cn(
-                  source === 'KG'
-                    ? '登录酷狗音乐后评论'
-                    : source === 'QQ'
-                      ? '登录 QQ 音乐后评论'
-                      : '登录网易云后评论',
-                  'Sign in to comment'
-                )}
+            : official
+              ? cn('在官网登录', 'Sign in on website')
+              : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
+                ? cn('刷新二维码', 'Refresh QR code')
+                : cn(
+                    source === 'KG'
+                      ? '登录酷狗音乐后评论'
+                      : source === 'QQ'
+                        ? '登录 QQ 音乐后评论'
+                        : '登录网易云后评论',
+                    'Sign in to comment'
+                  )}
         </button>
       ),
       editor:

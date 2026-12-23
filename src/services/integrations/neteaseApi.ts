@@ -179,6 +179,11 @@ export async function ncWeapi(
   )
     throw Error(client && [301, 401].includes(Number(data.code)) ? 'expired' : 'restricted')
   if (Number(data.code) === 429) throw Error('HTTP 429')
+  if (
+    (path === 'login/qrcode/unikey' || path === 'login/qrcode/client/login') &&
+    (data.code === 8821 || data.code === '8821')
+  )
+    throw Error('qrVerification')
   if (path === 'login/qrcode/client/login' && [800, 801, 802, 803].includes(Number(data.code))) return data
   if (data.code != null && Number(data.code) !== 200) throw Error('schema ' + data.code)
   return data

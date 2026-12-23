@@ -25,7 +25,7 @@ import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
 import type { Local, Track } from '../../shared/model'
 import { avatarPicture } from '../../shared/picture'
-import type { PlatformWindow } from './platformWindow'
+import type { LoginMode, PlatformWindow } from './platformWindow'
 import type { SourceSessions } from './sourceSessions'
 
 const base = { source: z.enum(accountSources), revision: z.number().int().nonnegative() }
@@ -33,7 +33,12 @@ const id = z.string().regex(/^[1-9]\d{0,22}$/)
 export const accountSchema = z
   .discriminatedUnion('op', [
     z.strictObject({ op: z.literal('status') }),
-    z.strictObject({ ...base, op: z.literal('login'), registerDevice: z.boolean().optional() }),
+    z.strictObject({
+      ...base,
+      op: z.literal('login'),
+      registerDevice: z.boolean().optional(),
+      official: z.literal(true).optional()
+    }),
     z.strictObject({
       ...base,
       op: z.enum(['check', 'refreshQr', 'disconnect', 'preview', 'website', 'renew', 'logout'])
@@ -89,7 +94,8 @@ export const accountSchema = z
     })
   ])
   .refine((q) => {
-    if (q.op === 'login') return q.registerDevice === undefined || q.source === 'KG'
+    if (q.op === 'login')
+      return (q.registerDevice === undefined || q.source === 'KG') && (!q.official || q.source === 'NC')
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
     if (q.source === 'KG' && q.op === 'comment') {
       if (q.action === 'like' || q.action === 'unlike') return false
@@ -149,7 +155,7 @@ type Options = {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
-  open: (source: AccountSource, onCancel: () => void, restoring?: boolean) => PlatformWindow
+  open: (source: AccountSource, onCancel: () => void, mode?: LoginMode) => PlatformWindow
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean) => Promise<void>
@@ -157,6 +163,9 @@ type Options = {
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
 export class SourceAccounts {
+  // Only a real QR challenge may offer this alternative. Keep the offer through
+  // window cancellation, but never persist it or start a website on restoration.
+  private ncVerification = false
   private qrRetry = new Map<AccountSource, number>()
   private sessions = new Map<AccountSource, Entry>()
   private sites = new Map<AccountSource, PlatformWindow>()
@@ -175,7 +184,7 @@ export class SourceAccounts {
           () => {
             if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
           },
-          true
+          'restore'
         )
       } catch {
         // A failed partition must not prevent other sources or the app from starting.
@@ -239,6 +248,7 @@ export class SourceAccounts {
         name: entry?.user?.name,
         restoring: !!entry?.restoring,
         issuingQr: entry?.issuingQr,
+        officialLogin: source === 'NC' && this.ncVerification ? (entry ? 'pending' : 'offered') : undefined,
         retryAt: entry?.restoring?.retryAt,
         temporary: entry?.temporary,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
@@ -306,6 +316,8 @@ export class SourceAccounts {
     }
     if (q.op === 'login' || q.op === 'refreshQr') {
       if (q.op === 'login' && entry) throw Error('busy')
+      const official = q.op === 'login' && q.official
+      if (official && !this.ncVerification) throw Error('unsupported')
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       if (q.op === 'refreshQr') {
         // Cancel the old poll and its entire cookie partition before issuing a new code.
@@ -313,9 +325,14 @@ export class SourceAccounts {
         if (!entry?.poll || entry.user || entry.restoring || !api.challenge) throw Error('changed')
         this.close(source)
       }
-      const window = this.options.open(source, () => {
-        if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
-      })
+      const window = this.options.open(
+        source,
+        () => {
+          if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
+        },
+        official ? 'official' : undefined
+      )
+      if (source === 'NC' && !official) this.ncVerification = false
       this.revisions.set(source, q.revision + 1)
       this.expired.delete(source)
       const expires = setTimeout(() => {
@@ -323,7 +340,7 @@ export class SourceAccounts {
       }, 300000)
       const pending: Entry = { window, expires, salt: randomUUID(), items: new Map() }
       this.sessions.set(source, pending)
-      if (api.challenge) {
+      if (api.challenge && !official) {
         pending.working = true
         pending.issuingQr = true
         try {
@@ -389,6 +406,7 @@ export class SourceAccounts {
       const first = !entry.user
       if (first) {
         if (q.op !== 'check') throw Error('changed')
+        if (source === 'NC') this.ncVerification = false
         entry.restoring = undefined
         clearTimeout(entry.expires)
         entry.window.finish()
@@ -779,10 +797,15 @@ export class SourceAccounts {
         this.close(source)
         return { error: 'uncertain' }
       }
-      if (['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrInterrupted'].includes(message) && entry.poll) this.close(source)
+      if (
+        entry.poll &&
+        ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrInterrupted', 'qrVerification'].includes(message)
+      )
+        this.close(source)
       if (entry.restoring && message !== 'expired') entry.restoring.retryAt = Date.now() + 60000
       if (message === 'expired') {
-        if (!entry.user && !entry.restoring && !api.challenge) return { error: 'pending' }
+        if (!entry.user && !entry.restoring && (!api.challenge || (source === 'NC' && this.ncVerification)))
+          return { error: 'pending' }
         this.close(source, 'expired')
       }
       if (submitted && message !== 'unsupported')
@@ -806,6 +829,8 @@ export class SourceAccounts {
       return { ...result, accounts: this.views() }
     } catch (e) {
       const error = e instanceof Error ? e.message : 'network'
+      if (error === 'qrVerification' && q.op !== 'status' && q.source === 'NC' && !this.sessions.has('NC'))
+        this.ncVerification = true
       if (
         error === 'qrLimited' &&
         (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') &&
@@ -828,6 +853,7 @@ export class SourceAccounts {
         'qrLimited',
         'qrInterrupted',
         'qrRejected',
+        'qrVerification',
         'qrFailed',
         'qrUnconfirmed',
         'listRestricted'

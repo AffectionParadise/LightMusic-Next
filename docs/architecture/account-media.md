@@ -15,6 +15,9 @@
 侧栏、设置和评论区共用[二维码控件](../../src/renderer/src/features/accounts/AccountQr.tsx)与[会话状态](../../src/renderer/src/features/accounts/session.tsx)。只有取码和换码请求返回图片。主进程为每次扫码建立独立的临时分区。刷新时撤销旧分区、检查任务和连接，按会话版本丢弃迟到结果。已验证的账号和启动恢复中的账号不能换码。酷狗在同一次登录中沿用已确认的设备登记，汽水保留限频等待。
 
 - [网易云](../../src/services/sources/nc/account.ts)通过现有请求客户端取码，用 uqr 在本机编码登录网址。[扫码状态参考](https://github.com/darknessomi/musicbox/blob/master/NEMbox/api.py)
+  - 手机确认后若出现 8821，轻音会停止检查并收起二维码。点「在官网登录」，在新窗口完成网易云的登录与验证，保留窗口直到轻音自动关闭。关闭窗口可取消。侧栏和设置里也可选「重新扫码」。
+  - 只有取码或检查二维码时收到 8821 才提供此入口。旧分区随即销毁。用户点击后才用新临时分区加载固定的网易云官网，忽略响应里的链接和文案。登录前的未认证状态继续等待，只有本人资料核验成功才接入账号和保存登录。重启恢复不会打开网页。
+  - 构建后运行 `node tests/e2e/netease-login.mjs`，用离线样本检查停止轮询、取消重试、窗口隔离、身份核验和中英文布局。
 - [QQ 音乐](../../src/services/sources/qq/qr.ts)使用音乐 App 扫码，收到状态订阅确认后才显示图片。mqtt-packet 负责 MQTT 5 编解码。服务迁移时只向固定的官方域名限次重连。扫码确认后再核验本人。两项新增依赖随主进程构建打包，无需安装本地服务或原生扩展。[移动端扫码参考](https://github.com/L-1124/QQMusicApi/blob/main/qqmusic_api/modules/login.py) · [MQTT 5 状态码](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html)
 
 QQ 音乐的本人主页有时只提供非数字用户标识。仅在本人核验成功后允许将该标识作为 QQ 音乐的会话所有者，沿用原加密记录、保留周期和退出清理流程。旧数字编号仍可读取。重启时必须重新核验为同一身份。

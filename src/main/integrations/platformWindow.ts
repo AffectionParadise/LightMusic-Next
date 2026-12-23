@@ -62,11 +62,12 @@ export type PlatformWindow = {
   dispose: () => void
   focus?: () => void
 }
+export type LoginMode = 'restore' | 'official'
 export function platformWindow(
   source: AccountSource,
   parent: BrowserWindow,
   onCancel: () => void,
-  restoring = false
+  mode?: LoginMode
 ): PlatformWindow {
   const config = sites[source]
   if (!config) throw Error('unsupported')
@@ -115,8 +116,11 @@ export function platformWindow(
     })
     return child
   }
-  // Native sign-ins use only the isolated cookie jar. Never open a page on QR failure.
-  const win = website && !restoring ? createWindow() : undefined
+  // A failed scan never opens a page. An explicit NetEase sign-in gets a fresh,
+  // non-persistent partition and the fixed first-party URL, never a URL from a QR response.
+  const win = (website && mode !== 'restore') || (source === 'NC' && mode === 'official')
+    ? createWindow()
+    : undefined
   let pending = true
   function finish() {
     pending = false

@@ -3837,7 +3837,7 @@ function connect() {
     installed: source => !!sourceManifest(source),
     provider: source => sourceAdapter(source)?.account,
     vault: new SourceSessions(profile),
-    open: (source, cancel, restoring) => platformWindow(source, windows.get('main')!, cancel, restoring),
+    open: (source, cancel, mode) => platformWindow(source, windows.get('main')!, cancel, mode),
     local: source => (s.lists.find(l => l.id === 'liked')?.ids ?? [])
       .map(id => lib.data[id]).filter(t => t?.source === source),
     async accept(songs, play) {

@@ -53,6 +53,12 @@ async function check(source, qrOnly = false) {
           if (q.revision !== row.revision) throw Error('Stale comment login')
           if (q.op === 'check') return { accounts, error: 'pending' }
           if (!['login', 'refreshQr', 'disconnect'].includes(q.op)) throw Error('Unexpected operation')
+          if (globalThis.requireVerification) {
+            row.revision++
+            row.phase = q.official ? 'pending' : 'guest'
+            row.officialLogin = q.official ? 'pending' : 'offered'
+            return { accounts, error: q.op === 'login' && !q.official ? 'qrVerification' : undefined }
+          }
           row.phase = q.op === 'disconnect' ? 'guest' : 'pending'
           row.revision++
           return { accounts, qr: row.phase === 'pending' ? qr + '#' + row.revision : undefined }
@@ -124,8 +130,18 @@ async function check(source, qrOnly = false) {
       await panel.getByRole('button', { name: '取消登录' }).click()
       await signIn.waitFor()
       assert.equal(await photo.count(), 0)
+      await app.evaluate(() => { globalThis.requireVerification = true })
+      await signIn.click()
+      await panel.getByText(/8821/).waitFor()
+      const official = panel.getByRole('button', { name: '在官网登录' })
+      await official.click()
+      await panel.getByText('请在网易云窗口完成登录。').waitFor()
+      assert.equal(await photo.count(), 0)
+      await panel.getByRole('button', { name: '取消登录' }).click()
+      await official.waitFor()
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
       assert.deepEqual(errors, [])
-      console.log('PASS QR refresh and cancellation from compact comment panels')
+      console.log('PASS QR refresh, verification and cancellation from compact comment panels')
       return
     }
     const top = panel.locator('.comment-editor')

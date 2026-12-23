@@ -362,6 +362,57 @@ function client(...results: unknown[]) {
   return { signal: AbortSignal.timeout(3000), fetch, csrf: async () => '' }
 }
 describe('in-app sign-in', () => {
+  it('stops at NetEase verification, then checks the new website session before signing in', async () => {
+    const scan = client({ code: 200, unikey: 'test-netease' }, { code: 802 }, { code: 8821, message: 'private' })
+    const challenge = vi.fn(() => nc.challenge!(scan))
+    const self = vi.fn<ProviderAccount['self']>().mockRejectedValueOnce(Error('expired'))
+      .mockResolvedValueOnce(undefined).mockResolvedValueOnce({ id: '7', name: 'test' })
+    const { act, open, manager } = fixture({ challenge, self })
+    expect((await act({ op: 'login', official: true, revision: 0 })).error).toBe('unsupported')
+    expect(open).not.toHaveBeenCalled()
+    await act({ op: 'login', revision: 0 })
+    expect(await act({ op: 'check', revision: 1 })).toMatchObject({ scanned: true, error: 'pending' })
+    const blocked = await act({ op: 'check', revision: 1 })
+    expect(blocked.error).toBe('qrVerification')
+    expect(blocked.accounts[0]).toMatchObject({ phase: 'guest', officialLogin: 'offered', revision: 2 })
+    expect(JSON.stringify(blocked)).not.toContain('private')
+    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+    expect(open).toHaveBeenCalledTimes(1)
+    expect((await act({ op: 'check', revision: 1 })).error).toBe('changed')
+    expect(scan.fetch).toHaveBeenCalledTimes(3)
+    expect(self).not.toHaveBeenCalled()
+    const website = await act({ op: 'login', official: true })
+    expect(website.accounts[0]).toMatchObject({ phase: 'pending', officialLogin: 'pending' })
+    expect(website.qr).toBeUndefined()
+    expect(open).toHaveBeenLastCalledWith('NC', expect.any(Function), 'official')
+    expect(challenge).toHaveBeenCalledTimes(1)
+    expect((await act({ op: 'refreshQr', revision: 3 })).error).toBe('changed')
+    for (let i = 0; i < 2; i++) {
+      expect((await act({ op: 'check', revision: 3 })).error).toBe('pending')
+      expect(listener('NC')).toBeUndefined()
+    }
+    const verified = await act({ op: 'check', revision: 3 })
+    expect(verified.accounts[0]).toMatchObject({ phase: 'active', revision: 4 })
+    expect((await manager.handle({ op: 'status' })).accounts[0].officialLogin).toBeUndefined()
+    expect(open.mock.results[1].value.finish).toHaveBeenCalledTimes(1)
+  })
+  it('limits official sign-in to NetEase and drops the offer when starting a new QR', async () => {
+    const login = { op: 'login', official: true, revision: 0 }
+    for (const source of ['KG', 'QQ', 'KW', 'QS'])
+      expect(accountSchema.safeParse({ ...login, source }).success).toBe(false)
+    expect(accountSchema.safeParse({ ...login, source: 'NC', url: 'https://example.org' }).success).toBe(false)
+    const scan = client({ code: '8821' }, { code: 200, unikey: 'test-netease' }, { code: 801 })
+    const { act } = fixture({ challenge: () => nc.challenge!(scan) })
+    expect((await act({ op: 'login', revision: 0 })).error).toBe('qrVerification')
+    await act({ op: 'login', revision: 2, official: true })
+    const cancel = await act({ op: 'disconnect', revision: 3 })
+    expect(cancel.accounts[0].officialLogin).toBe('offered')
+    const retry = await act({ op: 'login', revision: 4 })
+    expect(retry.accounts[0].officialLogin).toBeUndefined()
+    expect(retry.qr).toBeTruthy()
+    expect((await act({ op: 'check', revision: 5 })).error).toBe('pending')
+    await expect(nc.self(client({ code: 8821 }))).rejects.toThrow('schema 8821')
+  })
   it('renders the NetEase URL locally and accepts only recognized scan states', async () => {
     const code = 'one_time-key'
     const c = client({ code: 200, data: { unikey: code } }, ...[801, 802, 803, 800, 200].map((code) => ({ code })))

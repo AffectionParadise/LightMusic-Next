@@ -76,7 +76,7 @@ it('checks saved identity before publishing it and leaves other sources independ
   self.mockReturnValueOnce(verification.promise)
   const ready = start()
   manager.restore()
-  expect(open).toHaveBeenCalledExactlyOnceWith('NC', expect.any(Function), true)
+  expect(open).toHaveBeenCalledExactlyOnceWith('NC', expect.any(Function), 'restore')
   expect(ready).toBeInstanceOf(Promise)
   expect(manager.startupCheck('QQ')).toBeUndefined()
   expect(await status()).toMatchObject({ phase: 'pending', restoring: true, name: undefined })

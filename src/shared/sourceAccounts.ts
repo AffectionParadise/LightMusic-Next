@@ -59,6 +59,8 @@ export type SourceAccount = {
   loginRetryAt?: number
   /** The new QR session exists, but the provider has not yet delivered its image. */
   issuingQr?: boolean
+  /** Explicit, isolated website sign-in after NetEase declines the in-app QR challenge. */
+  officialLogin?: 'offered' | 'pending'
   feeds: PersonalFeed[]
   likes: boolean
   sync: boolean
@@ -111,7 +113,7 @@ export type AccountRequest =
   | { op: 'status' }
   | (Bound &
       (
-        | { op: 'login'; registerDevice?: boolean }
+        | { op: 'login'; registerDevice?: boolean; official?: true }
         | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string }
         | { op: 'play'; key: string }
@@ -156,6 +158,7 @@ export type AccountResult = {
     | 'renewDenied'
     | 'renewUnchanged'
     | 'qrRejected'
+    | 'qrVerification'
     | 'qrFailed'
     | 'qrUnconfirmed'
     | 'qrLimited'
