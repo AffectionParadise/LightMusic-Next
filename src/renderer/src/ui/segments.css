@@ -1,0 +1,86 @@
+.segments,
+.segment-track {
+  --segment-motion: 220ms cubic-bezier(0.333, 0, 0.667, 1);
+  position: relative;
+  isolation: isolate;
+  background: var(--hover);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 3px;
+  max-width: 100%;
+}
+.segments {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  width: max-content;
+}
+.segments::before,
+.segment-track > .slide-mark {
+  border-radius: 8px;
+  background: var(--accent);
+  box-shadow: 0 2px 5px #0001;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segment-track > .slide-mark:not([data-static]) {
+    transition: transform var(--segment-motion), width var(--segment-motion), height var(--segment-motion);
+  }
+}
+.segments::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--count));
+  translate: calc(100% * var(--index)) 0;
+  transition: translate var(--segment-motion);
+}
+.segments[data-unselected]::before {
+  display: none;
+}
+.segments button,
+.segment-track > button {
+  position: relative;
+  white-space: nowrap;
+  background: none;
+  padding: 5px 11px;
+  min-height: 29px;
+  min-width: max-content;
+  font-size: 12.5px;
+  line-height: 1.25;
+  border-radius: 8px;
+  transition: color 160ms, background-color 160ms;
+}
+.segment-label {
+  display: grid;
+  min-width: 0;
+}
+/* Reserve the selected weight even before the longest label is selected. */
+.segment-label::after {
+  content: attr(data-label);
+  font-weight: 600;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+}
+:is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover:not([aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--fg);
+}
+:is(.segments, .segment-track) > button:is([aria-pressed='true'], [aria-selected='true']) {
+  background: transparent;
+  color: var(--on-accent);
+  font-weight: 600;
+}
+:is(.segments, .segment-track) > button:enabled:active:not([aria-disabled='true']) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+:is(.segments, .segment-track) > button:focus-visible {
+  outline-color: currentColor;
+  outline-width: 1px;
+}
+:is(.segments, .segment-track):has(> button:focus-visible) {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.dialog .segments {
+  flex: none;
+}

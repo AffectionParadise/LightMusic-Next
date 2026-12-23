@@ -10,6 +10,7 @@ import { active, defaults, type State } from '../../../../shared/model'
 import catalog from '../../../../shared/catalog.json'
 import type { Theme } from '../../../../core/theme'
 import { Folia } from './Folia'
+import { ColorPicker } from '../../ui/ColorPicker'
 import './studio.css'
 
 const sample = parseLyric(
@@ -116,6 +117,8 @@ export function EffectStudio(props: Props) {
   const [revision, reset] = useState(0)
   const [ready, setReady] = useState(false)
   const [error, fail] = useState(false)
+  const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
+  const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
   const backRef = useRef(back)
   backRef.current = back
@@ -133,6 +136,19 @@ export function EffectStudio(props: Props) {
     channel.current = port1
     port1.onmessage = ({ data }) => {
       if (channel.current !== port1) return
+      if (data?.pickColor) {
+        const { id, value, label, swatches } = data.pickColor
+        const hex = (v: unknown): v is string => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v)
+        if (typeof id !== 'string' || id.length > 64) return
+        if (!hex(value) || typeof label !== 'string') {
+          port1.postMessage({ colorField: id })
+          return
+        }
+        chosenColor.current = undefined
+        pick({ id, value, title: label.slice(0, 100),
+          swatches: Array.isArray(swatches) ? [...new Set(swatches.slice(0, 11).filter(hex))] : undefined })
+        return
+      }
       if (mode === 'tune' && typeof data?.keywords === 'string' && data.keywords.length <= 192)
         setKeywords(data.keywords)
       if (data?.ready) setReady(true)
@@ -189,6 +205,14 @@ export function EffectStudio(props: Props) {
   }
   return (
     <div className="fx-workspace">
+      {picker && (
+        <ColorPicker {...picker} en={en}
+          change={(color) => { chosenColor.current = color }}
+          close={() => {
+            channel.current?.postMessage({ colorField: picker.id, color: chosenColor.current })
+            pick(undefined)
+          }} />
+      )}
       <div className="fx-toolbar">
         <button
           className="fx-back"

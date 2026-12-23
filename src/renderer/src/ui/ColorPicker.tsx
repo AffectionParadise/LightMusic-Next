@@ -58,7 +58,9 @@ export function ColorButton({ field, ...props }: ColorProps & { field: string })
   )
 }
 
-function ColorPicker({ title, value, change, en, close }: ColorProps & { close: () => void }) {
+export function ColorPicker({ title, value, change, en, close, swatches }: ColorProps & {
+  close: () => void; swatches?: string[]
+}) {
   const { EyeDropper } = window as Window & { EyeDropper?: Dropper }
   const cn = (zh: string, english: string) => (en ? english : zh)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -218,7 +220,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
               onChange={(e) => update([+e.target.value, s, v])}
             />
             <div className="color-presets" role="group" aria-label={cn('常用色', 'Presets')}>
-              {presets.map((color) => (
+              {(swatches?.length ? swatches : presets).map((color) => (
                 <button
                   type="button"
                   key={color}

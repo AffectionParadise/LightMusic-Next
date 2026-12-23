@@ -10,6 +10,8 @@ import { SettingsKitThemeContext, settingsTokens } from '@/components/modal/sett
 import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
 import { Hints } from '../renderer/src/ui/Tooltip'
+import { useInputModality } from '../renderer/src/lib/Interactions'
+import { ColorChannel } from './InspectorControls'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -27,6 +29,7 @@ export class Inspector extends React.Component {
 }
 
 function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners, stillFeedback }) {
+  useInputModality()
   const entry = getVisualizerRegistryEntry(mode)
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
@@ -52,7 +55,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
       })
     })
     const escape = (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) port.postMessage({ close: true })
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing &&
+          !document.querySelector('select:open, dialog:modal, [role="listbox"]')) port.postMessage({ close: true })
     }
     window.addEventListener('keydown', escape)
     port.postMessage({ ready: true })
@@ -84,7 +88,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   const name = en ? 'Other options' : '其他选项'
   return (
     <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
-      <div
+      <main
         lang={en ? 'en' : 'zh-CN'}
         className={
           'st-window lm-inspector corners-' + corners +
@@ -96,9 +100,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
           '--fg': theme.primaryColor,
           '--text-primary': theme.primaryColor,
           '--text-secondary': theme.secondaryColor,
-          '--st-card': isDaylight
-            ? '#fff'
-            : 'color-mix(in srgb, var(--text-primary) 7%, ' + theme.backgroundColor + ')',
+          '--st-accent': theme.accentColor,
+          '--st-card': 'color-mix(in srgb, var(--fg) 6%, transparent)',
+          '--st-fill': 'color-mix(in srgb, var(--fg) 8%, transparent)',
+          '--st-t1': theme.primaryColor,
           '--st-t2': 'color-mix(in srgb, var(--text-primary) 74%, transparent)',
           '--st-line': 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
           '--st-track': 'color-mix(in srgb, var(--text-primary) 19%, transparent)',
@@ -140,6 +145,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
               : '导入或移除的图片会立即在本机生效。'}
           </p>
         )}
+        <ColorChannel.Provider value={port}>
         <Suspense fallback={null}>
           {entry.renderSettingsPanel?.(props)}
           {section && (
@@ -154,6 +160,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
             />
           )}
         </Suspense>
+        </ColorChannel.Provider>
         {mode === 'tune' && value.tuning?.keywordColors && (
           <label className="lm-tune-words">
             <span>{en ? 'Highlighted words' : '着色词语'}</span>
@@ -177,7 +184,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         {!entry.renderSettingsPanel && !section && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
-      </div>
+      </main>
     </SettingsKitThemeContext.Provider>
   )
 }

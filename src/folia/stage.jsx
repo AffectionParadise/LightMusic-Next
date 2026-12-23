@@ -237,6 +237,9 @@ function connect(event) {
   }
   if (location.hash === '#controls') {
     port.onmessage = async ({ data }) => {
+      // Only the first message initializes the panel. The color picker and
+      // hint-region listeners own their respective replies after mounting.
+      port.onmessage = null
       const { mode, profile, language } = data
       try {
         await i18n.changeLanguage(language)

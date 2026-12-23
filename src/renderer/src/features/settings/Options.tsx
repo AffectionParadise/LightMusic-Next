@@ -102,15 +102,6 @@ export function Options({
   function backToStyles() {
     editStyle('')
   }
-  useLayoutEffect(() => {
-    const origin = styleOrigin.current
-    const body = dialog.current?.querySelector('.body')
-    if (!body || editing || !origin) return
-    styleOrigin.current = undefined
-    body.scrollTop = origin.top
-    const target = body.querySelector<HTMLElement>(origin.selector) ?? body.querySelector<HTMLElement>('.style-tools input')
-    target?.focus({ preventScroll: true })
-  }, [editing])
   const [styleScope, styleTab] = useState(() => Number(choice('tab', 'styles.scope', ['0','1','2'], '0'))),
     [styleFilter, filterStyle] = useText('styles.filter')
   useRecord('tab', 'styles.scope', String(styleScope), kind === 'style')
@@ -197,6 +188,16 @@ export function Options({
   )
   useRecord('settings', 'settings.tab', tab, kind === 'settings')
   useBrowsePosition(dialog, kind === 'style' && !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
+  // Returning from a specific effect takes precedence over the older saved tab position.
+  useLayoutEffect(() => {
+    const origin = styleOrigin.current
+    const body = dialog.current?.querySelector('.body')
+    if (!body || editing || !origin) return
+    styleOrigin.current = undefined
+    body.scrollTop = origin.top
+    const target = body.querySelector<HTMLElement>(origin.selector) ?? body.querySelector<HTMLElement>('.style-tools input')
+    target?.focus({ preventScroll: true })
+  }, [editing])
   const settingsSession = useRef<string | undefined>(undefined)
   const connections = useConnections(kind === 'settings' && tab === 'connections')
   const storage = useStorage(kind === 'settings' && tab === 'storage', p)

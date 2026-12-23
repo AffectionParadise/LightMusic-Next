@@ -114,7 +114,16 @@ async function compile(work, outDir) {
           }
           if (id.endsWith('/lizi-542-thunderhead/stage.mjs'))
             return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
-          // Keep upstream panels and their validation, including conditional fields and coupled sliders.
+          // Reuse LightMusic's controls only in the offline inspector. Keep
+          // upstream schemas, marks, conditional fields and coupled values.
+          const controls = JSON.stringify(join(entry, 'InspectorControls.jsx').replaceAll('\\', '/'))
+          const kitControl = id.match(/\/settings\/kit\/(Toggle|Segmented|ColorField)\.tsx$/)?.[1]
+          if (kitControl) return 'export { ' + kitControl + ', ' + kitControl + ' as default } from ' + controls
+          if (id.endsWith('/settings/kit/Select.tsx') || id.endsWith('/params/FoliumSelectField.tsx')) {
+            const panel = code.replace(/import \{ CustomSelect \} from '[^']+'/, 'import { CustomSelect } from ' + controls)
+            if (panel === code) throw Error('Missing Folia select ' + id)
+            return panel
+          }
           if (id.endsWith('/settings/kit/Slider.tsx') || id.endsWith('/params/FoliumParamFields.tsx')) {
             const kit = id.endsWith('/Slider.tsx')
             const slot = "{Number.isFinite(numericValue) ? formatFoliumParamNumber(numericValue) : '—'}"
@@ -123,6 +132,8 @@ async function compile(work, outDir) {
               : `<Numeric label={label} display=${slot} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} value={numericValue} disabled={disabled} change={n=>onChange(param,n)}/>`
             const panel = kit
               ? code.replace(/(>\s*)\{text\}(\s*<\/output>)/g, '$1' + field + '$2')
+                  .replace(/<input\s+ref=\{inputRef\}\s+type="range"[\s\S]*?\/>/,
+                    '<InspectorRange aria={aria} inputRef={inputRef} className={stacked ? "st-slider w-full" : "st-slider w-[200px]"} value={shown} min={min} max={max} step={step} disabled={disabled} format={format} change={onChange} snapDrag={stops ? (n,width)=>landOnMark(n,stops.map(m=>m.value),(max-min)*MARK_REACH/width) : undefined}/>')
               : code
                   .replace(slot, field)
                   .replace(
@@ -131,18 +142,17 @@ async function compile(work, outDir) {
                   )
                   // Row resolves to a native label or div in the community panel.
                   .replace('title={title}', 'data-tip={title}')
-                  .replace('type="range"', 'type="range" aria-label={label}')
+                  .replace(/<input\s+type="range"[\s\S]*?\/>/,
+                    '<InspectorRange label={label} className="lm-param-track" value={Number.isFinite(numericValue) ? numericValue : (param.min??0)} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} disabled={disabled} change={n=>onChange(param,n)}/>')
                   .replace(
-                    'style={token.rangeStyle}',
-                    "style={{ ...token.rangeStyle, '--st-p': ((numericValue - (param.min ?? 0)) / ((param.max ?? 100) - (param.min ?? 0)) * 100) + '%' } as React.CSSProperties}"
+                    /<button\s+type="button"\s+disabled=\{disabled\}\s+onClick=\{\(\) => onChange\(param, !value\)\}[\s\S]*?<\/button>/,
+                    '<Toggle label={label} checked={!!value} disabled={disabled} onChange={next => onChange(param, next)} />'
                   )
-                  .replace(
-                    'onClick={() => onChange(param, !value)}',
-                    'aria-label={label} aria-pressed={!!value} $&'
-                  )
-            if (!panel.includes(field)) throw Error('Missing Folia number slot ' + id)
+            if (!panel.includes(field) || !panel.includes('<InspectorRange ') ||
+                (!kit && !panel.includes('<Toggle label={label}'))) throw Error('Missing Folia field ' + id)
             const numeric = join(entry, 'Numeric.jsx').replaceAll('\\', '/')
-            return 'import {Numeric} from ' + JSON.stringify(numeric) + '\n' + panel
+            return 'import {Numeric} from ' + JSON.stringify(numeric) + '\n' +
+              'import {InspectorRange, Toggle} from ' + controls + '\n' + panel
           }
           if (id.endsWith('/src/index.css') || /visualizer-(kinetic|prompt)\/.+\.mjs$/.test(id)) {
             // These stages embed their own @font-face declarations in srcdoc.
@@ -174,6 +184,15 @@ export async function buildFolia(output) {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
+    join(root, 'src/renderer/src/ui/Segments.tsx'),
+    join(root, 'src/renderer/src/ui/segments.css'),
+    join(root, 'src/renderer/src/ui/rangeStyle.ts'),
+    join(root, 'src/renderer/src/ui/RangeField.tsx'),
+    join(root, 'src/renderer/src/ui/colorPicker.css'),
+    join(root, 'src/renderer/src/ui/forms.css'),
+    join(root, 'src/renderer/src/ui/pickerHighlight.ts'),
+    join(root, 'src/renderer/src/lib/Interactions.ts'),
+    join(root, 'resources/icon/form/down.svg'),
     join(root, 'src/shared/hintRegions.ts'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
     join(root, 'src/renderer/src/ui/ValidatedForm.tsx'),

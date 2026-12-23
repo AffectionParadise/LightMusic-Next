@@ -3,33 +3,16 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ComponentPropsWithRef,
-  type PointerEvent,
   type InputHTMLAttributes
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
 import { ExactValue } from './ExactValue'
 import { numberDraftForm } from './ValidatedForm'
 import { Icon, type IconName } from './Controls'
-
-// A fractional device-pixel diameter makes Chromium round the two moving
-// edges independently (17/18px at 125%). Keep paint and hit testing in sync.
-function thumbDiameter() {
-  const size = location.hash === '#island-card' ? 9 : location.hash === '#mini' ? 12 : 14
-  return Math.round(size * devicePixelRatio) / devicePixelRatio
-}
-export function rangeStyle(fraction: number, origin = 0): CSSProperties {
-  return { '--knob': thumbDiameter() + 'px', '--value': fraction, '--origin': origin } as CSSProperties
-}
-
-export function rangePosition(e: PointerEvent<HTMLInputElement>, vertical = false) {
-  const r = e.currentTarget.getBoundingClientRect()
-  const length = vertical ? r.height : r.width
-  const position = vertical ? r.bottom - e.clientY : e.clientX - r.left
-  const thumbSize = thumbDiameter()
-  return Math.max(0, Math.min(1, (position - thumbSize / 2) / Math.max(1, length - thumbSize)))
-}
+import { useRangeField } from './RangeField'
+export { rangePosition } from './RangeField'
+export { rangeStyle } from './rangeStyle'
 
 type SliderProps = {
   signed?: boolean
@@ -62,142 +45,15 @@ export function Slider({
   unit = '',
   active
 }: SliderProps) {
-  const [draft, preview] = useState<number>()
-  const drag = useRef<
-    { pointer: number; start: number; last: number; sent: number; timer: number } | undefined
-  >(undefined)
-  const handler = useRef(change)
-  handler.current = change
-  const el = useRef<HTMLInputElement>(null)
-  const read = (e: PointerEvent<HTMLInputElement>) => {
-    const fraction = rangePosition(e, vertical)
-    return snapValue(min + fraction * (max - min), min, max, step)
-  }
-  function flush() {
-    const d = drag.current
-    if (!d) return
-    clearTimeout(d.timer)
-    d.timer = 0
-    if (d.sent !== d.last) {
-      d.sent = d.last
-      handler.current(d.last)
-    }
-  }
-  function move(n: number) {
-    const d = drag.current
-    if (!d || n === d.last) return
-    d.last = n
-    preview(n)
-    if (!d.timer) d.timer = window.setTimeout(flush, 32)
-  }
-  function finish(cancel: boolean) {
-    const d = drag.current
-    if (!d) return
-    if (cancel) d.last = d.start
-    flush()
-    drag.current = undefined
-    preview(undefined)
-    if (el.current?.hasPointerCapture(d.pointer)) el.current.releasePointerCapture(d.pointer)
-  }
-  useEffect(() => {
-    const blur = () => finish(true)
-    window.addEventListener('blur', blur)
-    return () => {
-      window.removeEventListener('blur', blur)
-      if (drag.current) clearTimeout(drag.current.timer)
-    }
-  }, [])
-  const n = draft ?? value
-  const displayed = scale?.[Math.round(n)] ?? n
+  const { field, displayed } = useRangeField({
+    label, value, min, max, step, neutral, disabled, vertical, scale, unit, active, change
+  })
   const setPhysicalValue = (amount: number) => {
     if (!scale) return change(amount)
     change(
       scale.reduce((best, x, i) => (Math.abs(x - amount) < Math.abs(scale[best] - amount) ? i : best), 0)
     )
   }
-  const fraction = (x: number) => Math.max(0, Math.min(1, (x - min) / (max - min)))
-  const style = rangeStyle(fraction(n), fraction(neutral ?? min))
-  const field = (
-    <input
-      ref={el}
-      type="range"
-      disabled={disabled}
-      className="lm-slider"
-      aria-label={label}
-      step={step}
-      aria-valuetext={displayed + unit}
-      aria-orientation={vertical ? 'vertical' : 'horizontal'}
-      min={min}
-      max={max}
-      value={n}
-      style={style}
-      data-neutral={neutral !== undefined || undefined}
-      data-dragging={draft !== undefined || undefined}
-      onPointerEnter={() => active?.(true)}
-      onFocus={() => active?.(true)}
-      onPointerLeave={(e) => {
-        if (!e.currentTarget.matches(':focus')) active?.(false)
-      }}
-      onBlur={() => {
-        finish(true)
-        active?.(false)
-      }}
-      onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0) return
-        e.preventDefault()
-        e.currentTarget.focus({ preventScroll: true })
-        e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { pointer: e.pointerId, start: value, last: value, sent: value, timer: 0 }
-        preview(value)
-        move(read(e))
-      }}
-      onPointerMove={(e) => {
-        if (e.pointerId === drag.current?.pointer) move(read(e))
-      }}
-      onPointerUp={(e) => {
-        if (e.pointerId === drag.current?.pointer) {
-          move(read(e))
-          finish(false)
-        }
-      }}
-      onPointerCancel={() => finish(true)}
-      onLostPointerCapture={() => finish(true)}
-      onDoubleClick={() => {
-        if (neutral !== undefined) change(neutral)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && drag.current) {
-          e.preventDefault()
-          e.stopPropagation()
-          finish(true)
-          return
-        }
-        const steps: Record<string, number> = {
-          ArrowUp: 1,
-          ArrowRight: 1,
-          ArrowLeft: -1,
-          ArrowDown: -1,
-          PageUp: 10,
-          PageDown: -10
-        }
-        if (e.key in steps || e.key === 'Home' || e.key === 'End') {
-          e.preventDefault()
-          e.stopPropagation()
-          if (!drag.current)
-            change(
-              e.key === 'Home'
-                ? min
-                : e.key === 'End'
-                  ? max
-                  : snapValue(value + steps[e.key] * step, min, max, step)
-            )
-        }
-      }}
-      onChange={(e) => {
-        if (!drag.current) change(+e.currentTarget.value)
-      }}
-    />
-  )
   const suffix = vertical ? '' : unit
   const readout = (
     <output onFocus={() => active?.(true)} onBlur={() => active?.(false)}>
