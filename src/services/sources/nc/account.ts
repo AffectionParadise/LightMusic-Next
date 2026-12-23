@@ -1,7 +1,7 @@
+import { accountCard, cardDate, cardText } from '../../integrations/accountCards'
 import {
   accountAvatar,
   cardImage,
-  playlistStats,
   recentTracks,
   identity,
   type AccountClient,
@@ -17,6 +17,7 @@ import { decode, playlistTracks } from './search'
 import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
 import { ncCommentPrefixes } from '../../../shared/comments'
+import { playCount, providerPlays } from '../../../shared/playCount'
 
 const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 function call(
@@ -59,7 +60,9 @@ function recommendedMvs(raw: unknown): FeedResult {
       Number(row.duration) / 1000,
       true
     )
-    return metadata(tracks, row.picUrl ?? row.cover, { credits: credits(row.artists), videoType: 0 }).map(
+    return metadata(tracks, row.picUrl ?? row.cover, {
+      credits: credits(row.artists), videoType: 0, playCount: providerPlays(row, true)
+    }).map(
       (song) => ({ song })
     )
   })
@@ -71,44 +74,56 @@ function cards(
   offset: number,
   playlist = false,
   kind?: Subscription['kind'],
-  detail?: 'albumId' | 'radioId'
+  detail?: 'albumId' | 'radioId' | 'userId' | 'video' | 'program'
 ): FeedResult {
   if (!Array.isArray(raw)) throw Error('invalid')
-  const items = rowsOf(raw).flatMap((row) => {
-    const title = String(row.name || row.title || row.videoName || '').trim()
+  const items = rowsOf(raw).flatMap<FeedResult['items'][number]>((row) => {
+    const person = detail === 'userId'
+    if (detail === 'program') {
+      const song = episode(row)[0]
+      if (song) return [{ song, playedAt: cardDate(row.playedAt, true) }]
+    }
+    const title = cardText(person && row.nickname, row.name, row.title, row.videoName, row.mainTitle, row.topicName)
     if (!title) return []
-    const id = kind === 'videos' ? (row.vid ?? row.mvId ?? row.id) : row.id
-    const target =
-      kind === 'videos' && row.type === 1 && /^[a-f0-9]{32}$/i.test(String(id))
-        ? { kind, id: String(id), clip: true }
-        : kind &&
-            valid(id) &&
-            (kind !== 'videos' || row.type === 0 || (row.mvId != null && String(row.mvId) === String(id)))
-          ? { kind, id: String(id) }
-          : undefined
+    const video = kind === 'videos' || detail === 'video'
+    const id = video ? (row.vid ?? row.mvId ?? row.id) : row.id
+    const scalar = typeof id === 'string' || Number.isSafeInteger(id)
+    const clip = video && row.type === 1 && typeof id === 'string' && /^[a-f0-9]{32}$/i.test(id)
+    const mv = video && scalar && valid(id) && (row.type === 0 ||
+      (row.type == null && row.mvId != null && String(row.mvId) === String(id)))
+    const target = kind && scalar && (video ? clip || mv : valid(id))
+      ? { kind, id: String(id), ...(clip && { clip: true }) } : undefined
+    const card = accountCard(row, {
+      people: person || kind === 'artists', video,
+      tracks: kind === 'albums' || detail === 'albumId' ? row.size : undefined
+    })
+    if (clip || mv) {
+      const song = metadata(
+        remoteTrack('NC', id, title, card.subtitle, 'MV', Number(row.durationms ?? row.duration) / 1000, true),
+        card.image,
+        { videoType: clip ? 1 : 0, playCount: card.plays ?? playCount(row.playTime), credits: credits(row.artists) }
+      )[0]
+      if (song) return [{
+        song, playedAt: card.playedAt,
+        ...(target && { target: { ...target, kind: 'videos' as const }, subscription: true })
+      }]
+    }
     return [
       {
         title,
-        subtitle: String(
-          obj(row.creator).nickname ||
-            obj(row.artist).name ||
-            row.artistName ||
-            rowsOf(row.artists)
-              .map((r) => r.name)
-              .filter(Boolean)
-              .join(' / ') ||
-            ''
-        ),
-        ...cardImage(row.coverImgUrl, row.picUrl, row.coverUrl, row.avatarUrl, row.img1v1Url, row.cover),
-        ...(playlist && playlistStats(row.trackCount, row.playCount ?? row.playcount, row.description || row.copywriter)),
-        ...(detail && valid(row.id) ? { entity: { kind: detail, id: String(row.id) } } : {}),
+        ...card,
+        ...(detail === 'program' && { subtitle: cardText(obj(row.radio).name, card.subtitle) }),
+        ...(person && (typeof row.userId === 'string' || Number.isSafeInteger(row.userId)) && valid(row.userId)
+          ? { profile: String(row.userId) } : {}),
+        ...((detail === 'albumId' || detail === 'radioId') && scalar && valid(row.id)
+          ? { entity: { kind: detail, id: String(row.id) } } : {}),
         target,
         subscription: target
           ? true
-          : playlist && typeof row.subscribed === 'boolean' && row.specialType !== 5
+          : playlist && scalar && valid(row.id) && typeof row.subscribed === 'boolean' && row.specialType !== 5
             ? row.subscribed
             : undefined,
-        playlist: playlist && valid(row.id) ? String(row.id) : undefined
+        playlist: playlist && scalar && valid(row.id) ? String(row.id) : undefined
       }
     ]
   })
@@ -376,35 +391,24 @@ export const account: ProviderAccount = {
         const data = obj((await call(client, path[feed], { limit: 100 })).data)
         if (!Array.isArray(data.list)) throw Error('invalid')
         if (feed === 'recentVoices') {
-          const items = rowsOf(data.list).flatMap<FeedResult['items'][number]>((row) => {
+          const programs = rowsOf(data.list).map((row) => {
             const detail = obj(row.data)
             const voice = obj(detail.pubDJProgramData ?? detail.voice ?? detail.program ?? detail)
-            const program = episode(voice)[0]
-            if (program) return [{ song: program }]
-            const title = voice.name || voice.title || voice.voiceName || obj(voice.mainSong).name
-            if (typeof title !== 'string' || !title.trim()) return []
-            const radio = obj(voice.radio)
-            return cards(
-              [
-                {
-                  name: title,
-                  artistName: radio.name || obj(voice.dj).nickname,
-                  cover: voice.coverUrl || voice.picUrl || radio.picUrl
-                }
-              ],
-              {},
-              0
-            ).items
+            return {
+              ...voice,
+              name: cardText(voice.name, voice.title, voice.voiceName, obj(voice.mainSong).name),
+              playedAt: row.playTime
+            }
           })
-          return { items, missing: data.list.length - items.length, more: false }
+          return cards(programs, {}, 0, false, undefined, 'program')
         }
         return cards(
-          rowsOf(data.list).map((row) => row.data),
+          rowsOf(data.list).map((row) => ({ ...obj(row.data), playedAt: row.playTime })),
           {},
           0,
           feed === 'recentPlaylists',
           undefined,
-          feed === 'recentAlbums' ? 'albumId' : feed === 'recentRadios' ? 'radioId' : undefined
+          feed === 'recentAlbums' ? 'albumId' : feed === 'recentRadios' ? 'radioId' : feed === 'recentVideos' ? 'video' : undefined
         )
       }
       case 'week':
@@ -437,7 +441,7 @@ export const account: ProviderAccount = {
       }
       case 'programs': {
         const data = await call(client, `dj/program/${user.id}`, paging)
-        return cards(data.programs, data, offset)
+        return cards(data.programs, data, offset, false, undefined, 'program')
       }
       case 'following':
       case 'followers': {
@@ -453,9 +457,9 @@ export const account: ProviderAccount = {
         const rows = fans ? data.followeds : data.follow
         if (data.code !== 200 || !Array.isArray(rows)) throw Error('invalid')
         return cards(
-          rowsOf(rows).map((row) => ({ name: row.nickname, avatarUrl: row.avatarUrl })),
-          { more: data.more, count: data.size },
-          offset
+          rows,
+          { more: data.more, count: data.size ?? data.total },
+          offset, false, undefined, 'userId'
         )
       }
       case 'counts': {

@@ -1,3 +1,4 @@
+import { accountCard, cardText } from '../../integrations/accountCards'
 import {
   accountAvatar,
   cardImage,
@@ -18,7 +19,7 @@ import { qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
 
 // QQ's opaque profile identifier is scoped to this verified user object. It is
 // needed by the favorites RPCs, never passed to the renderer or stored on disk.
-type Profile = { key?: string; created?: { title: string; id: string }[]; total?: number }
+type Profile = { key?: string; created?: ReturnType<typeof playlistCard>[]; total?: number }
 const profiles = new WeakMap<Self, Profile>()
 const profileKey = (value: unknown) =>
   typeof value === 'string' && /^[\w+/=-]{4,160}\*{0,2}$/.test(value) && !/^0+$/.test(value)
@@ -100,13 +101,11 @@ async function readLikes(client: AccountClient, user: Self) {
 
 const homePages = new WeakMap<AbortSignal, Map<number, { count: number; seen: string[] }>>()
 function playlistCard(row: Record<string, unknown>, playlist: string, title: string) {
-  const by = obj(row.creator).nick || obj(row.creator_info).nick
   return {
     playlist,
     title,
-    subtitle: typeof by === 'string' ? by.trim() || undefined : undefined,
-    ...cardImage(qqPlaylistCover(row), row.coverUrl, row.logo, row.picUrl),
-    ...playlistStats(row.song_cnt ?? row.songnum, row.play_cnt ?? row.listennum, row.desc)
+    ...accountCard(row),
+    ...cardImage(qqPlaylistCover(row))
   }
 }
 async function homeFeed(client: AccountClient, page: number): Promise<FeedResult> {
@@ -164,7 +163,7 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
   if (!Array.isArray(data.List)) throw Error('invalid')
   const items = rowsOf(data.List).flatMap((record) => {
     const row = obj(obj(record.Playlist).basic)
-    const title = String(row.title ?? '')
+    const title = cardText(row.title)
     return title && qqNumber(row.tid)
       ? [playlistCard(row, String(row.tid), title)]
       : []
@@ -324,10 +323,9 @@ export const account: ProviderAccount = {
     if (!host) throw Error('unavailable')
     const lists = obj(details.mydiss)
     const created = Array.isArray(lists.list)
-      ? rowsOf(lists.list).map((row) => ({
-          title: String(row.title ?? row.dissname ?? ''),
-          id: String(row.dissid ?? row.id ?? '')
-        }))
+      ? rowsOf(lists.list).map((row) => playlistCard(row,
+          String(row.dissid ?? row.id ?? ''), cardText(row.title, row.dissname, row.dirName, row.name) ?? ''
+        ))
       : undefined
     profiles.set(host, { key: encrypted, created, total: Number(lists.num) })
     return host
@@ -349,7 +347,7 @@ export const account: ProviderAccount = {
       if (!Array.isArray(data.Friends)) throw Error('invalid')
       const items = rowsOf(data.Friends).flatMap((row) =>
         typeof row.UserName === 'string' && row.UserName.trim()
-          ? [{ title: row.UserName, ...cardImage(row.AvatarUrl) }]
+          ? [{ title: row.UserName, ...accountCard(row, { people: true }) }]
           : []
       )
       return {
@@ -388,8 +386,7 @@ export const account: ProviderAccount = {
           ? [
               {
                 title: t.Name,
-                subtitle: typeof t.Desc === 'string' ? t.Desc : undefined,
-                ...cardImage(t.Pic, t.HeadPic, t.Avatar),
+                ...accountCard(t, { people: true }),
                 ...(feed === 'artists' && typeof (t.SingerMid ?? t.Mid) === 'string'
                   ? { entity: { kind: 'artistId' as const, id: String(t.SingerMid ?? t.Mid) } }
                   : {})
@@ -419,14 +416,14 @@ export const account: ProviderAccount = {
             })
           ).v_playlist
       if (!Array.isArray(raw)) throw Error('unavailable')
-      const rows = rowsOf(raw).slice(offset, offset + 30)
-      const items = rows.flatMap((row) => {
-        const title = String(row.dirName ?? row.title ?? row.name ?? row.dissname ?? '')
-        const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
-        return title && /^[1-9]\d+$/.test(id)
-          ? [playlistCard(row, id, title)]
-          : []
-      })
+      const part = raw.slice(offset, offset + 30)
+      const rows = profile?.created && raw === profile.created
+        ? profile.created.slice(offset, offset + 30)
+        : rowsOf(part).map((row) => playlistCard(
+          row, String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? ''),
+          cardText(row.dirName, row.title, row.name, row.dissname) ?? ''
+        ))
+      const items = rows.filter((row) => row.title && /^[1-9]\d+$/.test(row.playlist))
       const more = offset + 30 < raw.length
       const omitted =
         !more && Number.isSafeInteger(profile?.total) ? Math.max(0, Number(profile?.total) - raw.length) : 0
@@ -450,9 +447,9 @@ export const account: ProviderAccount = {
       if (!Array.isArray(raw)) throw Error('invalid')
       const items = rowsOf(raw).flatMap<AccountItem>((record) => {
         const row = obj(record.playlist ?? record.album ?? record)
-        const title = String(row.title ?? row.dirName ?? row.name ?? row.albumName ?? row.dissname ?? '')
+        const title = cardText(row.title, row.dirName, row.name, row.albumName, row.dissname)
         const id = String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? '')
-        const image = cardImage(row.coverUrl, row.picUrl, row.logo, row.cover)
+        const image = accountCard(row)
         if (albums) {
           const mid = row.albumMid ?? row.albummid ?? row.mid ?? row.albumId ?? row.id
           return title
@@ -486,11 +483,11 @@ export const account: ProviderAccount = {
       if (!Array.isArray(list)) throw Error('invalid')
       const items = rowsOf(list).flatMap<AccountItem>((row) => {
         const mv = obj(row.mv ?? row)
-        const title = String(mv.name ?? mv.title ?? mv.mvname ?? '')
+        const title = cardText(mv.name, mv.title, mv.mvname)
         const vid = mv.vid ?? mv.v_id
         if (typeof vid === 'string' && /^[a-z0-9]{8,20}$/i.test(vid) && title)
           return qqVideoRow({ ...mv, title, vid, picurl: mv.picurl ?? mv.cover ?? mv.picUrl }).map((song) => ({ song }))
-        return title ? [{ title, ...cardImage(mv.picurl, mv.cover, mv.picUrl) }] : []
+        return title ? [{ title, ...accountCard(mv, { video: true }) }] : []
       })
       return {
         items,

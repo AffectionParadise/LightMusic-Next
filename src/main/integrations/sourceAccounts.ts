@@ -455,14 +455,23 @@ export class SourceAccounts {
                   ? [item.target.kind, item.target.id]
                   : item.entity
                     ? [item.entity.kind, item.entity.id]
-                    : ['info', item.title, item.subtitle]
+                    : item.profile
+                      ? ['profile', item.profile]
+                      : ['info', item.title, item.subtitle]
           return {
             key,
             ...(links.entity && { entity: links.entity.kind }),
             ...(links.album && { albumLink: true }),
             ...(links.artist && { artistLink: links.artist.name }),
             ...('image' in item && item.image && { cover: 'light://art/avatar-account-' + key }),
-            ...('playlist' in item && item.playlist && {
+            ...(!('song' in item) && {
+              followers: item.followers,
+              following: item.following,
+              playlists: item.playlists,
+              albums: item.albums,
+              saves: item.saves,
+              episodes: item.episodes,
+              published: item.published,
               trackCount: item.trackCount,
               plays: item.plays,
               description: item.description?.slice(0, 300)
@@ -470,9 +479,10 @@ export class SourceAccounts {
             ...(track && {
               comments: canComment(track),
               download: canRequestDownload(track),
+              ...(track.video && { plays: track.videoPlays ?? track.plays }),
               video: track.video
             }),
-            ...('song' in item && item.playedAt && { playedAt: item.playedAt }),
+            ...(item.playedAt && { playedAt: item.playedAt }),
             ...(data.group && { group: data.group.slice(0, 80) }),
             ...('song' in item &&
               data.plays?.has(nativeId(item.song)) && { plays: data.plays.get(nativeId(item.song)) }),
@@ -577,9 +587,10 @@ export class SourceAccounts {
       }
       if (q.op === 'subscribe') {
         const item = entry.items.get(q.key)
-        if (!api.subscribe || !item || 'song' in item || item.subscription !== !q.value)
-          throw Error('changed')
-        const target = item.playlist ?? item.target
+        if (!api.subscribe || !item || item.subscription !== !q.value) throw Error('changed')
+        if ('song' in item && (!item.song.video || item.song.source !== source ||
+          item.target?.kind !== 'videos' || item.target.id !== nativeId(item.song))) throw Error('changed')
+        const target = 'song' in item ? item.target : item.playlist ?? item.target
         if (!target) throw Error('changed')
         submitted = true
         await api.subscribe(client, user, target, q.value)

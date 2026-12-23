@@ -1,6 +1,5 @@
+import { accountCard } from '../../integrations/accountCards'
 import {
-  cardImage,
-  playlistStats,
   type AccountItem,
   type AccountClient,
   type ProviderAccount
@@ -10,7 +9,7 @@ import { decode } from './search'
 
 type Row = Record<string, unknown>
 type Read = (client: AccountClient, route: string, body?: Row, params?: URLSearchParams) => Promise<Row>
-const identifier = (id: unknown) => /^[1-9]\d{0,23}$/.test(String(id))
+const identifier = (id: unknown) => (typeof id === 'string' || Number.isSafeInteger(id)) && /^[1-9]\d{0,23}$/.test(String(id))
 function song(row: Row) {
   const entity = obj(row.entity)
   if (row.type === 'video' || entity.video) return []
@@ -78,7 +77,8 @@ function directory(data: Row, mixed: boolean, user: string) {
       const detail = obj(entry[entry.item_type])
       const title = detail.name ?? detail.title
       return typeof title === 'string' && title.trim() && identifier(detail.id)
-        ? [{ title, ...cardImage(detail.cover_url, detail.avatar_url, detail.cover) }]
+        ? [{ title, ...accountCard(detail, { people: entry.item_type === 'artist' }),
+          entity: { kind: entry.item_type === 'artist' ? 'artistId' : 'albumId', id: String(detail.id) } }]
         : []
     }
     if (mixed && entry.item_type != null && entry.item_type !== 'playlist') return []
@@ -90,17 +90,7 @@ function directory(data: Row, mixed: boolean, user: string) {
       {
         title: row.title,
         playlist: String(row.id),
-        ...playlistStats(
-          row.count_tracks ?? row.track_count ?? row.media_count,
-          row.play_count,
-          row.description
-        ),
-        ...cardImage(
-          row.cover_url,
-          row.cover,
-          obj(row.cover).url,
-          Array.isArray(obj(row.cover).urls) ? (obj(row.cover).urls as unknown[])[0] : undefined
-        )
+        ...accountCard({ ...info, ...row }, { tracks: row.count_tracks ?? row.track_count ?? row.media_count })
       }
     ]
   })

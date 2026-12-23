@@ -65,20 +65,29 @@ export type SourceAccount = {
   canRenew?: boolean
   sessionControls: boolean
 }
-export type PersonalKind = 'albumId' | 'artistId' | 'radioId'
+export type PersonalKind = 'albumId' | 'artistId' | 'radioId' | 'userId'
 export type PersonalAction = 'play' | 'insert' | 'append' | 'download'
 export type PersonalLink = 'entity' | 'artist' | 'album' | 'comments'
-export type PersonalItem = {
+export type DirectoryFacts = {
+  plays?: number
+  trackCount?: number
+  description?: string
+  followers?: number
+  following?: number
+  playlists?: number
+  albums?: number
+  saves?: number
+  episodes?: number
+  published?: number
+  playedAt?: number
+}
+export type PersonalItem = DirectoryFacts & {
   entity?: PersonalKind
   artistLink?: string
   albumLink?: boolean
   comments?: boolean
   download?: boolean
   video?: boolean
-  plays?: number
-  trackCount?: number
-  description?: string
-  playedAt?: number
   group?: string
   album?: string
   duration?: number

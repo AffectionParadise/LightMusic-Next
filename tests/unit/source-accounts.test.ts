@@ -305,6 +305,82 @@ function client(...results: unknown[]) {
 }
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
+  it('keeps same-name profiles distinct and exposes only safe facts until an explicit visit', async () => {
+    const avatar = 'https://p1.music.126.net/public/portrait.jpg'
+    const record = {
+      nickname: '林间', avatarUrl: avatar, signature: '树影', followeds: '2.3万',
+      follows: 0, playlistCount: 6, token: 'private-value'
+    }
+    const rows = [
+      { ...record, userId: '2178625841' },
+      { ...record, userId: '2178625842' },
+      { ...record, userId: ['44'], follows: false, followeds: -1, avatarUrl: 'file:///secret' },
+      { nickname: { text: 'bad' } }
+    ]
+    const c = client({ code: 200, follow: rows, size: 6 })
+    const { act, login } = fixture({
+      feeds: ['following'],
+      feed: () => nc.feed(c, user, 'following', 1)
+    })
+    await login()
+    const page = (await act({ op: 'feed', feed: 'following', page: 1 })).page!
+    expect(page).toMatchObject({ more: true, missing: 1 })
+    const [first, second, invalid] = page.items
+    expect(first).toMatchObject({
+      title: '林间', entity: 'userId', followers: 23000, following: 0, playlists: 6, description: '树影'
+    })
+    expect(first.cover).toMatch(/^light:\/\/art\/avatar-account-/)
+    expect(first.identity).not.toBe(second.identity)
+    expect(JSON.stringify(page)).not.toMatch(/private-value|217862584[12]|file:|https:|\[object Object\]/)
+    expect(invalid.entity).toBeUndefined()
+    expect(invalid.followers).toBeUndefined()
+    expect(invalid.following).toBeUndefined()
+    expect(invalid.cover).toBeUndefined()
+    const visit = (key: string) => act({ op: 'link', key, target: 'entity' })
+    expect((await visit(first.key)).destination).toEqual({ kind: 'userId', term: '2178625841', name: '林间' })
+    expect((await visit(invalid.key)).error).toBe('unsupported')
+    await act({ op: 'disconnect' })
+    expect((await visit(second.key)).error).toBe('changed')
+  })
+  it('reads nested artwork, artist credits and valid listening dates for recent albums', async () => {
+    const image = 'https://p1.music.126.net/public/album.jpg'
+    const album = {
+      id: 31, name: 'Album', size: '16', artists: [{ name: 'A' }, { name: 'B' }],
+      cover: { url_list: ['https://example.invalid/p.jpg', image] },
+      playCount: '1.2万', subscribedCount: 87, description: 'a'.repeat(500)
+    }
+    const c = client({ code: 200, data: { list: [
+      { data: album, playTime: '1711000000' }, { data: album, playTime: 1 }
+    ] } })
+    const { items } = await nc.feed(c, user, 'recentAlbums', 1)
+    expect(items[0]).toMatchObject({
+      image, title: 'Album', subtitle: 'A / B', trackCount: 16, plays: 12000, saves: 87,
+      description: 'a'.repeat(300), playedAt: 1711000000000, entity: { kind: 'albumId', id: '31' }
+    })
+    expect(items[1].playedAt).toBeUndefined()
+  })
+  it('binds saved video actions to validated MV and clip IDs and never infers a subscription from history', async () => {
+    const vid = 'a'.repeat(32)
+    const mv = { title: 'MV', type: 0, vid: 31, durationms: 102000, creator: [{ userName: 'A' }] }
+    const clip = { title: 'Clip', type: 1, vid }
+    const c = client({ code: 200, data: [mv, clip] },
+      { code: 200, data: { list: [{ data: clip }] } })
+    const subscribe = vi.fn(async () => {})
+    const { login, act } = fixture({
+      feeds: ['videos', 'recentVideos'], subscribe, feed: (_, u, feed) => nc.feed(c, u, feed, 1)
+    })
+    await login()
+    const [first, second] = (await act({ op: 'feed', page: 1, feed: 'videos' })).page!.items
+    expect(first).toMatchObject({ kind: 'song', video: true, subtitle: 'A', duration: 102, subscription: true })
+    const change = (key: string) => act({ op: 'subscribe', key, value: false })
+    expect((await change(second.key)).error).toBeUndefined()
+    expect(subscribe).toHaveBeenCalledWith(expect.anything(), expect.anything(), { kind: 'videos', id: vid, clip: true }, false)
+    const [recent] = (await act({ op: 'feed', page: 1, feed: 'recentVideos' })).page!.items
+    expect(recent.video).toBe(true)
+    expect(recent.subscription).toBeUndefined()
+    expect((await change(recent.key)).error).toBe('changed')
+    expect(subscribe).toHaveBeenCalledTimes(1)
+  })
   it('reads recent voices from the nested program envelope, preserving episode and station names', async () => {
     const row = { data: { pubDJProgramData: { name: 'Episode', radio: { name: 'Station' } } } }
     const c = client({ code: 200, data: { list: [row, row, row] } })
@@ -543,7 +619,8 @@ describe('personal lists', () => {
             nick: 'me',
             headpic: 'https://pic.y.qq.com/qqmusic/avatar/demo/100'
           },
-          mydiss: { num: 2, list: [{ dissid: '42', title: 'mine' }] }
+          mydiss: { num: 2, list: [{ dissid: '42', title: 'mine', song_cnt: 0, play_cnt: 1234,
+            creator_info: { nick: 'me' }, desc: 'my playlist' }] }
         }
       },
       ok({ dirinfo: { id: 44, dirid: 201, encrypt_uin: 'owner123' }, songlist: [] }),
@@ -558,7 +635,7 @@ describe('personal lists', () => {
     expect(me.name).toBe('me')
     expect(me.avatar).toBe('https://pic.y.qq.com/qqmusic/avatar/demo/100')
     expect(await qq.feed(c, me, 'playlists', 1)).toMatchObject({
-      items: [{ title: 'mine', playlist: '42' }],
+      items: [{ title: 'mine', playlist: '42', subtitle: 'me', trackCount: 0, plays: 1234, description: 'my playlist' }],
       missing: 1
     })
     expect((await qq.feed(c, me, 'likes', 1)).items).toEqual([])

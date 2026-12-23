@@ -146,7 +146,11 @@ describe('Soda account', () => {
     })
     expect(await account.feed(client, user, 'likes', 2)).toMatchObject({ more: false })
     expect(await account.feed(client, user, 'collection', 1)).toMatchObject({
-      items: [{ song: { title: 'Track' } }, { title: 'Music' }, { title: 'Collection' }],
+      items: [
+        { song: { title: 'Track' } },
+        { title: 'Music', entity: { kind: 'artistId', id: '7' } },
+        { title: 'Collection', entity: { kind: 'albumId', id: '8' } }
+      ],
       missing: 0
     })
     await expect(account.feed(client, user, 'likes', 1)).rejects.toThrow('changed')

@@ -1,7 +1,7 @@
 import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import { playCount } from '../../shared/playCount'
-import type { AccountSource, PersonalFeed, AccountRequest } from '../../shared/sourceAccounts'
+import type { AccountSource, PersonalFeed, AccountRequest, DirectoryFacts } from '../../shared/sourceAccounts'
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
   fetch: AccountFetch
@@ -12,20 +12,24 @@ export type AccountClient = {
 export type Self = { id: string; name: string; avatar?: string }
 export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
 export type AccountItem =
-  | { song: Local; feedback?: 'daily' | 'fm'; playedAt?: number }
   | {
+      song: Local
+      feedback?: 'daily' | 'fm'
+      playedAt?: number
+      target?: Subscription & { kind: 'videos' }
+      subscription?: boolean
+    }
+  | (DirectoryFacts & {
       title: string
       subtitle?: string
       image?: string
-      trackCount?: number
-      plays?: number
-      description?: string
+      profile?: string
       entity?: { kind: import('../../shared/sourceAccounts').PersonalKind; id: string }
       playlist?: string
       subscription?: boolean
       target?: Subscription
       editable?: boolean
-    }
+    })
 export type FeedResult = {
   items: AccountItem[]
   more: boolean
@@ -60,7 +64,12 @@ export function recentTracks(result: FeedResult, rows: { id: string; time: unkno
 
 // Restrict optional cover hints to the same image hosts as public catalogue results.
 export function cardImage(...values: unknown[]) {
-  for (const candidate of values) {
+  for (const candidate of values.flatMap((value) => {
+    if (!value || typeof value !== 'object') return [value]
+    const { url, urls, url_list: list } = value as Record<string, unknown>
+    return [url, ...(Array.isArray(urls) ? urls.slice(0, 4) : []), ...(Array.isArray(list) ? list.slice(0, 4) : [])]
+  })) {
+    if (typeof candidate !== 'string') continue
     const url = picture(candidate) ?? avatarPicture(candidate)
     if (url) return { image: url }
   }

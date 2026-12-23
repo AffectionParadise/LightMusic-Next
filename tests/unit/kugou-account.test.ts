@@ -30,10 +30,10 @@ afterEach(() => vi.unstubAllGlobals())
 describe('Kugou account', () => {
   it('only opens saved videos with a valid MV hash', async () => {
     const { client } = fixture(
-      ok({ info: [{ mvhash: hash, videoname: 'Release' }, { video_name: 'Unavailable' }] })
+      ok({ info: [{ mvhash: hash, videoname: 'Release', duration: 123000, play_count: 789 }, { video_name: 'Unavailable' }] })
     )
     expect((await kg.feed(client, user, 'videos', 1)).items).toMatchObject([
-      { song: { title: 'Release', video: true, remote: { hash } } },
+      { song: { title: 'Release', video: true, duration: 123, remote: { hash, playCount: 789 } } },
       { title: 'Unavailable' }
     ])
   })

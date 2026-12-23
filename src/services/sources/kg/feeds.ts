@@ -1,6 +1,6 @@
+import { accountCard } from '../../integrations/accountCards'
 import type { PersonalFeed } from '../../../shared/sourceAccounts'
 import {
-  cardImage,
   recentTracks,
   type AccountClient,
   type AccountItem,
@@ -132,7 +132,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
             {
               title: r.name,
               playlist: numeric(r.listid) || undefined,
-              ...cardImage(r.pic, r.img, r.cover, r.cover_url)
+              ...accountCard(r, { tracks: r.count ?? r.songcount })
             }
           ]
         : []
@@ -302,8 +302,10 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     if ((feed === 'videos' || feed === 'likedVideos') && typeof title === 'string' && title.trim()) {
       const hash = String(r.mvhash ?? r.mv_hash ?? '').toLowerCase()
       if (/^[a-f0-9]{32}$/.test(hash)) {
-        const track = remoteTrack('KG', hash, title, r.singername ?? r.singer_name, 'MV', 0, true)
-        return metadata(track, r.img ?? r.cover ?? r.pic, { hash }).map((song) => ({ song }))
+        const card = accountCard(r, { video: true })
+        const track = remoteTrack('KG', hash, title, card.subtitle, 'MV', Number(r.duration) / 1000, true)
+        return metadata(track, r.img ?? r.cover ?? r.pic ?? card.image, { hash, playCount: card.plays })
+          .map((song) => ({ song }))
       }
     }
     const album = feed === 'purchasedAlbums' && numeric(r.album_id ?? obj(r.album_info).album_id)
@@ -311,7 +313,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       ? [
           {
             title,
-            ...cardImage(r.pic, r.img, r.user_pic, r.head_pic, r.cover_url, r.cover, obj(r.album_info).img),
+            ...accountCard({ ...obj(r.album_info), ...r }, { people: social, video: feed === 'videos' || feed === 'likedVideos' }),
             ...(album ? { entity: { kind: 'albumId' as const, id: album } } : {})
           }
         ]
