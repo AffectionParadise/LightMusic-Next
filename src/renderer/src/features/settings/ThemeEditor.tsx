@@ -60,12 +60,13 @@ export function ThemeEditor({
   const accent = brightness(draft.colors.accent)
   const contrast = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05)
   const accentContrast = (Math.max(accent, bg) + 0.05) / (Math.min(accent, bg) + 0.05)
-  const grade =
-    contrast >= 7 && accentContrast >= 4.5
+  const lowText = contrast < 4.5
+  const lowAccent = accentContrast < 3
+  const grade = lowText || lowAccent
+    ? cn('需调整', 'Needs review')
+    : contrast >= 7 && accentContrast >= 4.5
       ? 'AAA'
-      : contrast >= 4.5 && accentContrast >= 3
-        ? 'AA'
-        : 'Needs review'
+      : 'AA'
   return (
     <div className="theme-editor">
       <div>
@@ -124,16 +125,27 @@ export function ThemeEditor({
             change={(color) => edit({ ...draft, colors: { ...draft.colors, [key]: color } })}
           />
         ))}
-        <div className="theme-contrast">
-          <span>
-            {cn('正文', 'Text')} <b className={contrast < 4.5 ? 'low' : ''}>{contrast.toFixed(2)} : 1</b>
-          </span>
-          <span>
-            {cn('强调色', 'Accent')}{' '}
-            <b className={accentContrast < 4.5 ? 'low' : ''}>{accentContrast.toFixed(2)} : 1</b>
-          </span>
-          <strong className={grade === 'Needs review' ? 'low' : ''}>{grade}</strong>
-        </div>
+        <SettingExplanation
+          pref="themeContrast"
+          title={cn('文字对比度', 'Text contrast')}
+          en={en}
+          action={
+            <span role="status" className={lowText || lowAccent ? 'theme-grade low' : 'theme-grade'}>
+              {grade}
+            </span>
+          }
+          detail={
+            <div className="theme-contrast">
+              <span>
+                {cn('正文', 'Text')} <b className={lowText ? 'low' : ''}>{contrast.toFixed(2)}:1</b>
+              </span>
+              <span>
+                {cn('强调色', 'Accent')}{' '}
+                <b className={lowAccent ? 'low' : ''}>{accentContrast.toFixed(2)}:1</b>
+              </span>
+            </div>
+          }
+        />
       </div>
     </div>
   )

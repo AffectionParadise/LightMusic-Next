@@ -42,6 +42,7 @@ export type SettingKey =
   | 'accent'
   | 'lyricHighlight'
   | 'themeSpectrum'
+  | 'themeContrast'
   | 'legacyFolder'
   | 'legacy'
   | 'backup'
@@ -1892,5 +1893,9 @@ export const explanations: Record<SettingKey, [string, string]> = {
   themeSpectrum: [
     '当频谱配色选择主题时，使用这里指定的颜色。',
     'Use this color when the spectrum palette is set to Theme.'
+  ],
+  themeContrast: [
+    '比值越高，文字越容易与底色区分。AAA 要求正文至少达到 7:1，强调色至少达到 4.5:1。AA 的要求分别为 4.5:1 和 3:1。背景图片和动效可能改变实际对比度。',
+    'Higher ratios make text easier to distinguish from the base color. AAA requires at least 7:1 for text and 4.5:1 for accents. AA requires 4.5:1 and 3:1 respectively. Background images and motion can change the contrast you see.'
   ]
 }

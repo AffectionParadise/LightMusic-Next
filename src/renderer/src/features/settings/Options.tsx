@@ -543,7 +543,6 @@ export function Options({
                   <strong>{en ? original.en : original.zh}</strong>
                   <small className="theme-overview-meta">
                     <span>{categoryLabel(themeCategory(original))}</span>
-                    <span>{original.contrastLevel || 'AA'}</span>
                     {original.dynamicBackground && <span>{cn('适合动态背景', 'Dynamic-ready')}</span>}
                   </small>
                   {!!original.recommendedFor?.length && (
@@ -720,7 +719,6 @@ export function Options({
                     </span>
                     <span className="theme-card-meta">
                       <small>{categoryLabel(themeCategory(th))}</small>
-                      <small>{th.contrastLevel || 'AA'}</small>
                       {th.dynamicBackground && <small>{cn('动态背景', 'Dynamic')}</small>}
                     </span>
                   </button>

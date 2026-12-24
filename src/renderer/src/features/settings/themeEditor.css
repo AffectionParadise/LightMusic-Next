@@ -90,15 +90,15 @@
 .theme-colors .setting-line {
   min-height: 53px;
 }
+.theme-grade {
+  font-weight: 600;
+}
 .theme-contrast {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px 20px;
   color: var(--muted);
   font-size: 13px;
-  padding-top: 16px;
 }
 .theme-contrast span {
   display: inline-flex;
@@ -109,6 +109,7 @@
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
+.theme-grade.low,
 .theme-contrast .low {
   color: var(--danger);
 }
@@ -138,9 +139,6 @@
   }
   .theme-colors .setting-line {
     min-height: 47px;
-  }
-  .theme-contrast {
-    padding-top: 10px;
   }
   .editing-theme > .end {
     margin-top: 6px;
