@@ -66,6 +66,7 @@ import {
 import { ResultBack } from '../catalogue/LookupSummary'
 import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { DownloadAll } from '../tracks/DownloadAll'
+import { ResourceMenu } from '../../ui/ResourceTools'
 import type { Send } from '../../App'
 import { accountError, requestAccount, currentSession } from './session'
 import { feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
@@ -1302,7 +1303,7 @@ export function AccountPage({
                 // is only used to check capabilities and never sent as a catalogue ID.
                 const resource = item.resource ?? (profile ? { kind: 'user' as const, id: item.key } : undefined)
                 const resourceEntity: Entity | undefined = resource
-                  ? { ...resource, source, name: item.title, by: item.subtitle || '' }
+                  ? { ...resource, source, name: item.title, by: item.subtitle || '', image: item.cover }
                   : undefined
                 const withProfile = (action: (key: string) => void) =>
                   void run({ ...base, op: 'link', target: 'entity', key: item.key }, false, action)
@@ -1416,6 +1417,8 @@ export function AccountPage({
                                   {cn('播放全部歌曲', 'Play all songs')}
                                 </Choice>
                               )}
+                              {resourceEntity && <ResourceMenu item={resourceEntity} en={en} />}
+                              {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={sendDirectory} />}
                               <Choice icon="open" click={open}>
                                 {read}
                               </Choice>
@@ -1428,14 +1431,16 @@ export function AccountPage({
                           </Choice>
                         )}
                         {canFavoriteResource && (
-                          <Choice
-                            icon={resourceFavorite ? 'selectionUnlike' : 'favorite'}
-                            click={() => profile ? withProfile(toggleResourceFavorite) : toggleResourceFavorite(item.resourceKey!)}
-                          >
-                            {resourceFavorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
-                          </Choice>
+                          <>
+                            {resourceEntity && <hr />}
+                            <Choice
+                              icon={resourceFavorite ? 'selectionUnlike' : 'favorite'}
+                              click={() => profile ? withProfile(toggleResourceFavorite) : toggleResourceFavorite(item.resourceKey!)}
+                            >
+                              {resourceFavorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
+                            </Choice>
+                          </>
                         )}
-                        {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={sendDirectory} />}
                         {track && !recheck && editable && route.list === editable.key && (
                           <>
                             <hr />

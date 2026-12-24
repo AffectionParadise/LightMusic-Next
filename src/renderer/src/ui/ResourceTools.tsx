@@ -89,7 +89,11 @@ export function imageAction(src: string | undefined, title: string, en: boolean)
 export function ResourceMenu({ item, en }: { item: Entity | Track; en: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
   const tile = 'kind' in item
-  const src = tile ? (item.image ? 'light://art/tile-' + entityKey(item) : '') : item.cover
+  const src = tile
+    ? item.image
+      ? item.image.startsWith('light://art/') ? item.image : 'light://art/tile-' + entityKey(item)
+      : ''
+    : item.cover
   return src ? (
     <button type="button" role="menuitem" onClick={() => showArtwork(src, tile ? item.name : item.title)}>
       <Icon name="coverView" />

@@ -210,6 +210,9 @@ try {
             subtitle: singer,
             entity,
             resource: entity && entity !== 'userId' ? { kind: entity.replace(/Id$/, ''), id: key } : undefined,
+            cover: entity === 'userId'
+              ? 'light://art/avatar-account-' + key
+              : undefined,
             followers: feed === 'following' ? i * 12000 : undefined,
             description: feed === 'following' ? '在这里分享我的音乐日记' : undefined,
             subscription: entity && entity !== 'userId' && source === 'NC' ? true : undefined
@@ -351,6 +354,14 @@ try {
           if (feed === 'following') {
             await row(key).locator('.tile-art .user-avatar').waitFor()
             assert.match(await tile(key).innerText(), /0 粉丝/)
+            if (source === 'NC' && zoom === 1) {
+              await row(key).locator('.resource-more').click()
+              const userMenu = w.locator('.popup-menu')
+              await userMenu.getByRole('menuitem', { name: '查看封面', exact: true }).waitFor()
+              await userMenu.getByRole('menuitem', { name: '查看详情', exact: true }).waitFor()
+              await userMenu.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
+              await w.keyboard.press('Escape')
+            }
             if (source === 'BI' && zoom === 1) await checkDirectoryPlay(row(key))
             if (source === 'NC') {
               assert.equal(await row(key).locator('.tile-play').count(), 0)
