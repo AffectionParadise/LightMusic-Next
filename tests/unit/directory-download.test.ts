@@ -9,6 +9,7 @@ import { commandSchema } from '../../src/main/commands'
 import { canQueueDirectorySong } from '../../src/main/playback/directoryPlay'
 import {
   collectDirectory,
+  directoryCandidates,
   readDirectory,
   folderName,
   folderPath,
@@ -40,6 +41,45 @@ it('plays all positions in a playlist snapshot without changing download dedupli
   expect(download.songs.map(t => t.id)).toEqual(['a', 'b', 'c'])
   const stuck = async () => ({ items: [], ...page(['a'], true, 100) })
   await expect(readDirectory('NC', 'artistId', '7', stuck, 'play')).rejects.toThrow('Repeated')
+})
+
+it('preserves repeated positions in a fixed snapshot while retaining the tail', async () => {
+  const ids = Array.from({ length: 30 }, (_, i) => 'a' + i)
+  const load = async (_kind: string, _id: string, n: number) => ({
+    items: [], ...page(n === 3 ? ['tail'] : ids, n < 3, 61)
+  })
+  const result = await collectDirectory((n) => load('playlistId', '7', n), true, true)
+  expect(result.songs.map(t => t.id)).toEqual([...ids, ...ids, 'tail'])
+  expect(result).toMatchObject({ duplicates: 30, missing: 0 })
+  await expect(collectDirectory((n) => load('playlistId', '7', n), true)).rejects.toThrow('Repeated')
+})
+
+it('distinguishes original downloads, optional alternate recordings, and exclusions', () => {
+  const original = { source: 'NC', id: 'a', remote: { id: 7 }, artist: 'Test', title: 'Title' } as unknown as Local
+  const song = (id: string, patch: Partial<Local> = {}) => ({ ...original, id, ...patch })
+  const songs = [
+    song('price', { remote: { isVip: 1, payDown: 1 } }),
+    song('denied', { noDownload: true }),
+    song('trial', { remote: { trialInfo: {} } }),
+    song('video', { video: true, remote: { canDownload: 0 } }),
+    song('local', { path: 'local.wav' }), song('wrong', { source: 'QQ' }), song('lost', { missing: true }),
+    song('done'), song('active'), song('sidecar'), undefined
+  ]
+  const jobs = [
+    { id: 'copy-1', trackId: 'active', state: '已暂停' }, { id: 'done', state: '已完成' },
+    { id: 'lyrics', trackId: 'sidecar', kind: 'lyrics' as const, state: '下载中' }
+  ].map(job => ({ ...job, title: '', bytes: 0, total: 0 }))
+  const direct = directoryCandidates(songs, jobs, false, 'NC')
+  expect(direct.available.map(t => t.id)).toEqual(['price', 'done', 'sidecar'])
+  expect(direct).toMatchObject({ skipped: 7, pending: 1 })
+  const automatic = directoryCandidates(songs, jobs, true, 'NC')
+  expect(automatic.available.map(t => t.id)).toEqual(['price', 'denied', 'trial', 'done', 'sidecar'])
+  expect([...automatic.alternatives]).toEqual(['denied', 'trial'])
+  const login = song('login', { restricted: true, remote: { needLogin: true, id: 7 } })
+  expect(directoryCandidates([login], [], false).available).toHaveLength(0)
+  expect(directoryCandidates([login], [], false, 'NC', true).available).toEqual([login])
+  expect(login.restricted).toBe(true)
+  expect(directoryCandidates([{...login, noDownload:true}], [], false, 'NC', true).available).toHaveLength(0)
 })
 
 it('only accepts a directory key and excludes non-recording profiles', () => {
@@ -148,7 +188,9 @@ it('does not replace the queue with a preview or with search matches for an albu
     ['BI', 'playlistId', { ...part, bili: { partial: 'seasonPreview' } }]
   ] satisfies [string, 'radioId' | 'rankId' | 'playlistId', Results][]) {
     await expect(readDirectory(source, kind, '7', async () => result, 'play')).rejects.toThrow('Directory preview')
-    expect((await readDirectory(source, kind, '7', async () => result)).songs).toHaveLength(1)
+    const download = await readDirectory(source, kind, '7', async () => result)
+    expect(download.songs).toHaveLength(1)
+    expect(download.partial).toBe(true)
   }
 })
 

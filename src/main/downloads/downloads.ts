@@ -817,8 +817,12 @@ export class Downloads {
       separate: boolean
       skipped: number
       duplicates?: number
+      missing?: number
+      pending?: number
+      partial?: boolean
+      alternatives?: Set<string>
       tracks: Map<string, import('../../shared/model').Local>
-      publish: () => void
+      publish: (ids: string[]) => void
     }
   ) {
     const lookup = (id: string) => directory?.tracks.get(id) ?? this.lib.data[id]
@@ -931,6 +935,7 @@ export class Downloads {
           badge: quality,
           reason: [
             t.source,
+            directory?.alternatives?.has(id) && this.tr('需尝试换源', 'Needs an alternative'),
             hint,
             conflict && this.tr('可能同名', 'Potential conflict'),
             bytes && !c.lyrics ? '≈ ' + describeBytes(bytes) : this.tr('大小待确认', 'Size unknown'),
@@ -946,23 +951,27 @@ export class Downloads {
           : p.duplicate === 'skip'
             ? this.tr('跳过', 'skip')
             : this.tr('逐项询问', 'ask')
+      const alternativeCount = directory?.alternatives?.size
+        ? ids.filter(id => directory.alternatives!.has(id)).length : 0
       const reply = await ask({
         kind: 'audio',
-        title: this.tr('确认下载', 'Review downloads') + ' · ' + ids.length,
+        title: (directory?.partial
+          ? this.tr('仅下载可见部分', 'Review partial directory')
+          : this.tr('确认下载', 'Review downloads')) + ' · ' + ids.length,
         description:
+          (directory?.partial ? this.tr(
+            '来源仅返回部分内容，本次只加入下列项目。\n',
+            'The source returned part of this directory. Only the listed items will be queued.\n'
+          ) : '') +
           (directory ? [...existing.keys()].join(' · ') + '\n' : '') +
           (saved ? this.tr('已保存在目标目录 · ', 'Already in this folder · ') + saved + '\n' : '') +
           (directory?.duplicates
             ? this.tr('已合并重复曲目 · ', 'Duplicate tracks merged · ') + directory.duplicates + '\n'
             : '') +
-          (directory?.skipped
-            ? this.tr(
-                '已跳过不可用、本地或已在队列中的项目 · ',
-                'Skipped unavailable, local or queued items · '
-              ) +
-              directory.skipped +
-              '\n'
-            : '') +
+          (directory?.missing ? this.tr('目录缺失或未提供 · ', 'Missing from directory · ') + directory.missing + '\n' : '') +
+          (directory?.skipped ? this.tr('不可下载或本地项目 · ', 'Unavailable or local · ') + directory.skipped + '\n' : '') +
+          (directory?.pending ? this.tr('已在下载队列 · ', 'Already queued · ') + directory.pending + '\n' : '') +
+          (alternativeCount ? this.tr('需尝试换源，可能无法下载 · ', 'Needs an alternative, availability uncertain · ') + alternativeCount + '\n' : '') +
           this.tr('同名文件将按设置处理，当前为', 'Name conflicts · ') +
           policy +
           this.tr(
@@ -976,9 +985,15 @@ export class Downloads {
       if (reply !== 'confirm' && reply !== 'alternate') return ''
       if (directory && ids.some((id) => expected.get(id) !== folderPath(rootFor(id), subfolder)))
         return this.tr('下载路径已更改，请重新确认', 'Download location changed. Review and try again.')
+      if (directory) {
+        const selected = new Set(ids)
+        if ((alternativeCount && !this.lib.s.prefs.downloadSwitch) || this.lib.s.jobs.some(j =>
+          j.kind !== 'lyrics' && selected.has(j.trackId || j.id) && (inQueue(j) || j.busy)
+        )) return this.tr('下载队列或设置已更改，请重新确认', 'Downloads or settings changed. Review and try again.')
+      }
       paused = reply === 'alternate'
     }
-    directory?.publish()
+    directory?.publish(ids)
     const album = this.lib.data[ids[0]].album
     const batch =
       ids.length > 1 || directory

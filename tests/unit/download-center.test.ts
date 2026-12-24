@@ -547,6 +547,23 @@ it('orders pending jobs independently of the active transfer and skips future an
   moveJobs(jobs, [jobs[0], jobs[1]], 'first')
   expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'c', 'd', 'b'])
 })
+it.each(['queued', 'settings'])('does not silently change a directory batch during preview (%s)', async change => {
+  lib.s.prefs.downloadSwitch = true
+  connectDecisions(({ token }) => {
+    if (change === 'queued') lib.s.jobs = [make('a', '已暂停')]
+    else lib.s.prefs.downloadSwitch = false
+    answerDecision(token, 'alternate')
+  })
+  const publish = vi.fn()
+  const result = await d.enqueue({ type: 'queueDownloads', ids: ['a', 'b'], preview: true }, {
+    separate: false, skipped: 0, alternatives: new Set(['b']),
+    tracks: new Map([['a', lib.data.a], ['b', lib.data.b]]), publish
+  })
+  expect(result).toContain('重新确认')
+  expect(publish).not.toHaveBeenCalled()
+  expect(lib.s.jobs.map(j => j.id)).toEqual(change === 'queued' ? ['a'] : [])
+})
+
 it.each([true, false])('uses the previewed directory for the actual transfer (subfolder %s)', async separate => {
   const target = separate ? join(dir, '晚安_现场') : dir
   const open = vi.spyOn(online, 'stream').mockResolvedValue(

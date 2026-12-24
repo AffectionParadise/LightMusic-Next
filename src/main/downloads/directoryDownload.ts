@@ -1,12 +1,54 @@
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileStem } from '../../core/naming'
-import { downloadName } from '../../shared/download'
+import { canMatchDownload, canRequestDownload, downloadName } from '../../shared/download'
+import { deniesTrackDownload, restrictionHint } from '../../shared/access'
+import { inQueue } from '../../shared/downloadCenter'
+import { checkCatalogue, NotAvailable } from '../../services/media/mediaPolicy'
 import { pageable, type BrowseKind } from '../../shared/catalogue'
-import type { Local } from '../../shared/model'
+import type { Job, Local } from '../../shared/model'
 import type { Results } from '../../services/catalogue/catalogue'
 
 export const directoryLimit = 10000
+
+// Use the same catalogue exclusions as the transfer. Prices and legacy
+// download hints alone cannot predict the provider's current decision.
+function originalCandidate(track: Local, ncSignedIn: boolean) {
+  const candidate = ncSignedIn && track.source === 'NC' && !track.video && !track.remote?.programId &&
+    restrictionHint(track) === 'login' ? { ...track, restricted: false } : track
+  if (deniesTrackDownload(candidate)) return false
+  try {
+    checkCatalogue(candidate, 'download')
+    return true
+  } catch (error) {
+    if (error instanceof NotAvailable) return false
+    throw error
+  }
+}
+
+export function directoryCandidates(
+  songs: (Local | undefined)[], jobs: Job[], downloadSwitch: boolean, source?: string, ncSignedIn = false
+) {
+  const queued = new Set(jobs.filter(j => j.kind !== 'lyrics' && inQueue(j)).map(j => j.trackId || j.id))
+  const alternatives = new Set<string>()
+  const available: Local[] = []
+  let pending = 0
+  for (const t of songs) {
+    if (!t?.remote || !t.source || t.path || t.missing || (source && source !== t.source) || !canRequestDownload(t))
+      continue
+    if (queued.has(t.id)) {
+      pending++
+      continue
+    }
+    if (!originalCandidate(t, ncSignedIn)) {
+      if (!downloadSwitch || !canMatchDownload(t, 'automatic')) continue
+      alternatives.add(t.id)
+    }
+    available.push(t)
+  }
+  return { available, pending, alternatives, skipped: songs.length - available.length - pending }
+}
+
 export function folderName(name: string) {
   const clean = fileStem('{title}', { title: Array.from(name).slice(0, 64).join(''), artist: '', id: '' })
   return downloadName(clean) || '_' + clean
@@ -40,10 +82,13 @@ export async function checkFolder(root: string, child: string | undefined, creat
 }
 
 type Page = Pick<Results, 'songs' | 'more' | 'total' | 'ncGap' | 'kg' | 'failed'>
-export async function collectDirectory(read: (page: number) => Promise<Page>, pageable: boolean, ordered = false) {
+export async function collectDirectory(
+  read: (page: number) => Promise<Page>, pageable: boolean, ordered = false, allowSnapshotRepeat = false
+) {
   const tracks = new Map<string, Local>()
   const positions: Local[] = []
   const seen = new Set<string>()
+  const repeats = new Map<string, number>()
   let count = 0,
     total = 0,
     gaps = 0,
@@ -60,8 +105,16 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     const length = row.total ?? total
     const keepPositions = ordered && length > 0 && count + gaps + ids.length <= length
     if (!keepPositions && ids.length && seen.has(signature)) {
-      if (row.more || total > count) throw Error('Repeated directory page')
-      break
+      const occurrence = (repeats.get(signature) || 0) + 1
+      repeats.set(signature, occurrence)
+      // Some fixed snapshots repeat the first full page before returning a
+      // short tail. Accept one such page when the declared total proves that
+      // the cursor still has room. A second repeat is a stuck cursor.
+      const fixedSnapshotRepeat = allowSnapshotRepeat && occurrence === 1 && row.more && length > count + ids.length
+      if (!fixedSnapshotRepeat) {
+        if (row.more || total > count) throw Error('Repeated directory page')
+        break
+      }
     }
     seen.add(signature)
     for (const t of row.songs) {
@@ -98,18 +151,20 @@ type Load = (kind: BrowseKind, id: string, page: number) => Promise<Results>
 export async function readDirectory(
   source: string, kind: BrowseKind, id: string, fetchPage: Load, purpose: 'download' | 'play' = 'download'
 ) {
+  let partial = false
   const load: Load = async (section, key, page) => {
     const row = await fetchPage(section, key, page)
     // A player window, search match or preview has no reliable last page.
     // Keep these available in details, but never replace a queue with them.
-    if (purpose === 'play') {
-      const selection = row.bili?.partial
-      if (selection === 'missing' || selection === 'unavailable') throw Error('Incomplete directory')
-      if (
-        row.kg?.partial || row.xm?.partial ||
-        (source === 'XM' && row.songs.some(t => t.remote?.catalogueMatch)) ||
-        (selection && ['seasonPreview', 'excerpt', 'ranking', 'recent'].includes(selection))
-      ) throw Error('Directory preview')
+    const selection = row.bili?.partial
+    if (selection === 'missing' || selection === 'unavailable') throw Error('Incomplete directory')
+    if (
+      row.kg?.partial || row.xm?.partial ||
+      (source === 'XM' && row.songs.some(t => t.remote?.catalogueMatch)) ||
+      (selection && ['seasonPreview', 'excerpt', 'ranking', 'recent'].includes(selection))
+    ) {
+      if (purpose === 'play') throw Error('Directory preview')
+      partial = true
     }
     return row
   }
@@ -120,7 +175,10 @@ export async function readDirectory(
     const rolling = source === 'MG' && kind === 'radioId'
     const ordered = purpose === 'play' && source === 'NC' &&
       (kind === 'playlistId' || kind === 'rankId' || kind === 'albumId')
-    return collectDirectory((page) => load(kind, id, page), !rolling && pageable(source, kind), ordered)
+    const result = await collectDirectory(
+      (page) => load(kind, id, page), !rolling && pageable(source, kind), ordered, source === 'NC'
+    )
+    return { ...result, partial }
   }
   const children = new Set<string>()
   const tracks = new Map<string, Local>()
@@ -153,7 +211,7 @@ export async function readDirectory(
         const mv = entry.mv && tracks.get(entry.mv)
         if (mv && mv.video) ordered.set(mv.id, mv)
       }
-      return { songs: [...ordered.values()], missing: entries.length - ordered.size, duplicates: 0 }
+      return { songs: [...ordered.values()], missing: entries.length - ordered.size, duplicates: 0, partial }
     }
     if (
       group.more === false ||
@@ -162,5 +220,5 @@ export async function readDirectory(
       break
     if (before === children.size || page === 500) throw Error('Incomplete directory')
   }
-  return { songs: [...tracks.values()], missing, duplicates }
+  return { songs: [...tracks.values()], missing, duplicates, partial }
 }
