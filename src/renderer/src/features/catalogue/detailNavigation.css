@@ -52,9 +52,6 @@
 }
 .catalogue-scroll .detail-navigation .profile-tabs {
   margin: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
 }
 .detail-navigation :is(.kg-extras, .qq-actions, .kg-chart-controls) {
   padding: 0;

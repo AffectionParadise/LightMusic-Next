@@ -74,7 +74,7 @@ export function ListeningInsights({
             <ChartNoAxesCombined size={17} />
             {segmentTitle(by, en)}
           </h2>
-          <SegmentNav
+          <SegmentNav en={en}
             label={t('对比指标', 'Compare by')}
             options={metrics.filter(([key]) => !day || key !== 'average')}
             value={metric}

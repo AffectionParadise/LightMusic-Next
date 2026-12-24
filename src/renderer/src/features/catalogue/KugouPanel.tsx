@@ -56,7 +56,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const extras = (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
       {scores && (
-        <SegmentNav
+        <SegmentNav en={en}
           level="primary"
           label={cn('曲谱分类', 'Sheet music sections')}
           value={mode === 'pick' ? instrument : 'instruments'}
@@ -114,7 +114,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         <>
           <div className="catalogue-filters">
             <FilterField label={cn('曲谱排序', 'Score order')} size="switch">
-              <SegmentNav
+              <SegmentNav en={en}
                 label={cn('曲谱排序', 'Score order')}
                 value={mode}
                 options={[
@@ -162,7 +162,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </>
       )}
       {kind === 'kgBooksId' && (
-        <SegmentNav
+        <SegmentNav en={en}
           level="primary"
           label={cn('听书栏目', 'Audiobook sections')}
           value={shelf}
@@ -208,7 +208,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           )}
           {kind === 'kgBooksId' && shelf === 'rank' && ranks.length > 0 && (
             <FilterField label={cn('听书榜单', 'Book charts')} size="wide">
-              <SegmentNav
+              <SegmentNav en={en}
                 label={cn('听书榜单', 'Book charts')}
                 value={term}
                 options={ranks.map(({ id, name }) => [id, name])}
@@ -243,7 +243,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </div>
       )}
       {artist && (
-        <SegmentNav
+        <SegmentNav en={en}
           label={cn('歌手作品', 'Artist catalogue')}
           value={kind}
           options={[
@@ -255,7 +255,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         />
       )}
       {albums && (
-        <SegmentNav
+        <SegmentNav en={en}
           label={cn('专辑排序', 'Album order')}
           value={tag || 'all'}
           options={[
@@ -271,7 +271,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         />
       )}
       {videos && (
-        <SegmentNav
+        <SegmentNav en={en}
           label={cn('视频分类', 'Video categories')}
           value={tag || 'all'}
           options={[
@@ -424,7 +424,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       <DetailNavigation>
         <div className="kg-chart-controls">
           {chart && ['67149', 'salesAll'].includes(chartKey) && (
-            <SegmentNav
+            <SegmentNav en={en}
               label={cn('数字专辑销量', 'Digital album sales')}
               value={chartKey}
               options={[
@@ -435,7 +435,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             />
           )}
           {chart && ['33911', 'wave'].includes(chartKey) && (
-            <SegmentNav
+            <SegmentNav en={en}
               label={cn('音乐榜单', 'Music charts')}
               value={chartKey}
               options={[
@@ -446,7 +446,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             />
           )}
           {chart && (term === '44687' || term.startsWith('rings_')) && (
-            <SegmentNav
+            <SegmentNav en={en}
               label={cn('铃声榜单', 'Ringtone charts')}
               value={term}
               options={[
@@ -459,7 +459,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             />
           )}
           {chart && (term === '141931' || term.startsWith('physical_')) && (
-            <SegmentNav
+            <SegmentNav en={en}
               label={cn('实体榜单', 'Physical sales')}
               value={chartKey}
               options={[

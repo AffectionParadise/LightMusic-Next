@@ -280,7 +280,7 @@ try {
     }
     const original = await card.elementHandle()
     const requests = await hits()
-    assert.equal(await tabs.count(), entry.tabs.length)
+    assert.equal(await scroll.locator('.profile-tabs > button:not(.page-tab-more)').count(), entry.tabs.length)
     const g = await geometry()
     assert.ok(g.gap >= 9 && g.below >= 9 && g.overflow <= 1, JSON.stringify(g))
     if (entry.tabs.length > 1) {
@@ -298,8 +298,14 @@ try {
         window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } })
       )
       await bar.getByRole('group', { name: 'Resource views' }).waitFor()
-      await tabs.last().focus()
-      await tabs.last().press('Enter')
+      const more = scroll.locator('.profile-tabs > .page-tab-more:visible')
+      if (await more.count()) {
+        await more.click()
+        await w.getByRole('menuitem', { name: 'Fans' }).click()
+      } else {
+        await tabs.last().focus()
+        await tabs.last().press('Enter')
+      }
       await ready()
       await pinned()
       const visible = await tabs.last().evaluate((el) => {

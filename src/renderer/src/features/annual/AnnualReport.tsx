@@ -614,7 +614,7 @@ function Edition({
             </div>
             <div className="annual-top">
               <div className="annual-heading">
-                <SegmentNav
+                <SegmentNav en={en}
                   label={t('收听排行', 'Listening charts')}
                   value={artists ? 'artists' : 'tracks'}
                   options={[

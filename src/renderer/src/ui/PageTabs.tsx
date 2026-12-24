@@ -66,13 +66,16 @@ export function PageTabs<K extends string>({
   // The inner spans keep their natural width even when their buttons move out of the row.
   useLayoutEffect(() => {
     const row = nav.current!
-    const cells = Array.from(row.querySelectorAll<HTMLElement>('.page-tab-content'))
+    const cells = Array.from(
+      row.querySelectorAll<HTMLElement>(':scope > button:not(.page-tab-more) > .page-tab-content')
+    )
+    const moreCell = row.querySelector<HTMLElement>(':scope > .page-tab-more > .page-tab-content')
     function measure() {
-      if (!row.clientWidth) return
+      if (!row.clientWidth || !moreCell) return
       const css = getComputedStyle(row)
       const gap = parseFloat(css.columnGap)
       const widths = cells.map((el) => el.getBoundingClientRect().width + gap)
-      const more = widths.pop()!
+      const more = moreCell.getBoundingClientRect().width + gap
       let space = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + gap - 1
       let count = widths.length
       if (widths.reduce((sum, width) => sum + width, 0) > space) {
@@ -90,8 +93,8 @@ export function PageTabs<K extends string>({
       const focused = cells.findIndex((cell) => cell.parentElement === document.activeElement)
       const hideTab = focused >= count && focused < widths.length && focused !== selected
       const hideMore =
-        count === widths.length &&
-        (focused === widths.length ||
+        count === cells.length &&
+        (focused === cells.length ||
           (row.querySelector('[aria-expanded=true]') && document.activeElement?.closest('.page-tab-menu')))
       if (hideTab || hideMore) (cells[selected] ?? cells[0])?.parentElement?.focus({ preventScroll: true })
       setLimit(count)
@@ -136,10 +139,13 @@ export function PageTabs<K extends string>({
           {...(!disabled && menu.bind(id))}
           disabled={disabled}
           type="button"
+          className={id === current ? 'selected' : undefined}
+          aria-hidden={i >= limit && id !== current ? true : undefined}
           aria-current={navigation && id === current ? 'page' : undefined}
           aria-pressed={navigation ? undefined : id === current}
           aria-label={name}
           aria-description={description ?? count?.toString()}
+          tabIndex={i >= limit && id !== current ? -1 : undefined}
           data-hidden={(i >= limit && id !== current) || undefined}
           onClick={() => onChange(id)}
         >
@@ -158,19 +164,27 @@ export function PageTabs<K extends string>({
           </span>
         </button>
       ))}
-      <MenuButton
-        key={folded ? 'overflow' : 'measure'}
-        disabled={disabled}
-        cls={'page-tab-more ' + moreClassName}
-        menuClass="library-actions page-tab-menu"
-        title={en ? 'More categories' : '更多分类'}
-        content={choices()}
-      >
-        <span className="page-tab-content">
-          {en ? 'More' : '更多'}
-          <ChevronDown size={15} aria-hidden />
+      {folded ? (
+        <MenuButton
+          disabled={disabled}
+          cls={'page-tab-more ' + moreClassName}
+          menuClass="library-actions page-tab-menu"
+          title={en ? 'More categories' : '更多分类'}
+          content={choices()}
+        >
+          <span className="page-tab-content">
+            {en ? 'More' : '更多'}
+            <ChevronDown size={15} aria-hidden />
+          </span>
+        </MenuButton>
+      ) : (
+        <span className="page-tab-more page-tab-measure" aria-hidden>
+          <span className="page-tab-content">
+            {en ? 'More' : '更多'}
+            <ChevronDown size={15} aria-hidden />
+          </span>
         </span>
-      </MenuButton>
+      )}
     </nav>
   )
 }

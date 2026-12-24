@@ -5,8 +5,7 @@ import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
 import { viewId } from '../../../../core/browseMemory'
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
-import { moveTabFocus } from '../../ui/PageTabs'
-import { SlidingMark } from '../../ui/SlidingMark'
+import { PageTabs } from '../../ui/PageTabs'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { TileButton } from './TileButton'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -23,7 +22,7 @@ import { VideoPoster } from './VideoPoster'
 import { QqPanel } from './QqPanel'
 import { QiPanel } from './QiPanel'
 import { Gallery } from './Gallery'
-import { ProfileIcon } from './ProfileIcon'
+import { profileGlyph } from './ProfileIcon'
 import { DetailNavigation, detailOffset, detailRank } from './DetailNavigation'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
@@ -1784,28 +1783,21 @@ function Station({
         )}
         {result && views.length > 0 && (
           <DetailNavigation>
-            <div
-              className="page-tabs profile-tabs"
-              role="group"
-              aria-label={en ? 'Resource views' : '资源视图'}
-              onKeyDown={moveTabFocus}
-            >
-              <SlidingMark />
-              {views.map((kind) => (
-                <button
-                  key={kind}
-                  aria-pressed={profileKind === kind}
-                  className={profileKind === kind ? 'selected' : ''}
-                  onClick={() => {
-                    if (result.kind !== kind || result.term !== profileTerm)
-                      void load(kind, profileTerm, 1, result.name, 'replace', result.source)
-                  }}
-                >
-                  <ProfileIcon source={result.source} kind={kind} />
-                  {detailTitle(kind, result.source, en, profileTerm)}
-                </button>
-              ))}
-            </div>
+            <PageTabs
+              className="profile-tabs"
+              label={en ? 'Resource views' : '资源视图'}
+              en={en}
+              current={profileKind}
+              items={views.map((kind) => ({
+                id: kind,
+                label: detailTitle(kind, result.source, en, profileTerm),
+                icon: profileGlyph(result.source, kind)
+              }))}
+              onChange={(kind) => {
+                if (result.kind !== kind || result.term !== profileTerm)
+                  void load(kind, profileTerm, 1, result.name, 'replace', result.source)
+              }}
+            />
             {artistView && kugouPanel}
             {artistView && qqPanel}
           </DetailNavigation>

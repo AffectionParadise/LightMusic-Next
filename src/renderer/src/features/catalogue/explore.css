@@ -412,8 +412,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 .page-tabs.profile-tabs {
-  overflow-x: auto;
-  scrollbar-width: thin;
   margin-bottom: 10px;
 }
 .catalogue-scroll {

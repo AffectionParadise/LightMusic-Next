@@ -203,7 +203,7 @@ export function HistoryFilters({
     <>
       <div className="hist-tools">
         <div className="hist-dates">
-          <SegmentNav
+          <SegmentNav en={en}
             label={t('播放日期', 'Playback period')}
             options={dates.map(([name], index) => [String(index), name])}
             value={String(dates.findIndex(([, q]) => JSON.stringify(f.range) === JSON.stringify(q)))}

@@ -62,7 +62,7 @@ const sections = {
   userSubscriptionsId: Bell
 } satisfies Record<SubPage, LucideIcon | IconName>
 
-function glyph(source: string, kind: string): LucideIcon | IconName {
+export function profileGlyph(source: string, kind: string): LucideIcon | IconName {
   if (kind === 'radioId') {
     if (source === 'XM') return ArrowUpNarrowWide
     return source === 'DB' ? 'photoStack' : Headphones
@@ -84,7 +84,7 @@ function glyph(source: string, kind: string): LucideIcon | IconName {
 }
 
 export function ProfileIcon({ source, kind }: { source: string; kind: string }) {
-  const Glyph = glyph(source, kind)
+  const Glyph = profileGlyph(source, kind)
   if (typeof Glyph === 'string') return <Icon name={Glyph} cls="action-symbol" size={15} />
   return <Glyph size={15} aria-hidden="true" className="action-symbol" />
 }

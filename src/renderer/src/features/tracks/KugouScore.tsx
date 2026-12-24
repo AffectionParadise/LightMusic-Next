@@ -264,7 +264,7 @@ export function KugouScore({ xml, zoom, en, instrument, title, by, uke }: Props)
   return (
     <div className="score-layout">
       <div className="score-modes">
-        <SegmentNav label={cn('谱面样式', 'Notation')} options={modes} value={mode} onChange={(next) => change(next)} />
+        <SegmentNav en={en} label={cn('谱面样式', 'Notation')} options={modes} value={mode} onChange={(next) => change(next)} />
         {!staff && (
           <select
             aria-label={cn('谱面移调', 'Transpose score')}

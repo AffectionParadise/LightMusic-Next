@@ -85,6 +85,11 @@
 .page-tabs > .page-tab-more {
   flex: none;
 }
+.page-tabs > .page-tab-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
 .page-tab-more svg {
   width: 15px;
   height: 15px;

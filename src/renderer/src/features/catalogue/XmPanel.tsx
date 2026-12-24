@@ -136,7 +136,7 @@ function Station({ recording, record, data, term, en, songs, current, playing, p
         </small>
       )}
       <div className="xm-line">
-        <SegmentNav
+        <SegmentNav en={en}
           label={cn('日期', 'Day')}
           value={day}
           options={[
@@ -241,7 +241,7 @@ export function XmPanel(props: Props) {
                   ))}
                 </select>
               ) : (
-                <SegmentNav
+                <SegmentNav en={en}
                   label={title}
                   value={g.selected}
                   options={g.options.map((o) => [o.term, label(o)] as const)}

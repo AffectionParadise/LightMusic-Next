@@ -91,7 +91,7 @@ export function QqPanel({ kind, term, en, items, categories, notes, open, matche
     if (!options.size && selected === 'all') return null
     return (
       <div className="qq-actions">
-        <SegmentNav
+        <SegmentNav en={en}
           label={albums ? cn('专辑类型', 'Album types') : cn('视频分类', 'Video categories')}
           value={selected}
           options={[

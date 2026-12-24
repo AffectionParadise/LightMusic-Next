@@ -1,15 +1,53 @@
 .segment-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
+}
+.segment-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-width: none;
   scroll-padding-inline: 3px;
   overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
 }
-.segment-nav > .segments {
+.segment-viewport::-webkit-scrollbar {
+  display: none;
+}
+.segment-viewport > .segments {
   max-width: none;
+}
+.segment-page {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+}
+.segment-nav[data-overflow] .segment-page {
+  display: inline-flex;
+}
+.segment-page:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+.segment-page:enabled:is(:hover, :focus-visible) {
+  color: var(--fg);
+  background: var(--hover);
+}
+.segment-page:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
 }
 .segment-nav .segments > button {
   gap: 5px;
@@ -27,7 +65,7 @@
   width: 100%;
   flex: none;
 }
-.segment-nav[data-level='primary'] > .segments {
+.segment-nav[data-level='primary'] > .segment-viewport > .segments {
   min-width: 100%;
   padding: 4px;
   border-radius: 14px;
@@ -35,7 +73,7 @@
   background: color-mix(in srgb, var(--base) 36%, transparent);
   box-shadow: none;
 }
-.segment-nav[data-level='primary'] > .segments::before {
+.segment-nav[data-level='primary'] > .segment-viewport > .segments::before {
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / var(--count));
   border-radius: 10px;
@@ -63,6 +101,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .segment-viewport {
+    scroll-behavior: auto;
+  }
   .segment-nav .segments::before {
     transition: none;
   }
