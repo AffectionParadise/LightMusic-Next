@@ -64,7 +64,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const playing = s.playing || preview
-  const key = JSON.stringify([p, imagePosition])
+  const key = JSON.stringify(p)
   useEffect(() => {
     asleep.current = suspended
     current.current.playing = playing
@@ -291,7 +291,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, accent, reduce, save, idle, scene, preview])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview])
   return (
     <canvas
       className="ambient"

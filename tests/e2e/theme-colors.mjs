@@ -38,7 +38,25 @@ try {
     )
   }
   const escape = () => w.keyboard.press('Escape')
+  const checkBackground = async (image) => {
+    const canvas = w.locator('main > canvas.ambient[data-scene="home"][data-art]')
+    await w.waitForFunction(
+      (image) => document.querySelector('main > canvas.ambient')?.dataset.art?.includes(image),
+      image
+    )
+    const { texture, rendered, colors } = await canvas.evaluate((el) => {
+      const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
+      return {
+        texture: el.dataset.texture,
+        rendered: JSON.parse(el.dataset.art)[1],
+        colors: new Set(new Uint32Array(pixels.buffer)).size
+      }
+    })
+    assert.equal(rendered, texture)
+    assert(colors > 1, image + ' rendered as a flat background')
+  }
   await set({ followOS: false, appearanceMode: 'theme', reduce: false })
+  await checkBackground('light://theme/default.png')
   await button('主题与配色').click()
   assert.equal(await w.locator('.theme-kind-filter button').count(), 6)
   assert.equal(await w.locator('.themes').getAttribute('data-theme-count'), '19')
@@ -63,6 +81,7 @@ try {
   assert.equal((await read()).prefs.theme, 'day')
   assert.equal(await button('应用主题').count(), 0)
   await w.waitForTimeout(600)
+  await checkBackground('light://theme/day.jpg')
   await shot('themes')
   await escape()
   await w.locator('.theme .dialog').waitFor({ state: 'detached' })
