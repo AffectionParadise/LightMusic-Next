@@ -545,7 +545,6 @@ export function Options({
                     <span>{categoryLabel(themeCategory(original))}</span>
                     <span>{original.contrastLevel || 'AA'}</span>
                     {original.dynamicBackground && <span>{cn('适合动态背景', 'Dynamic-ready')}</span>}
-                    <span>{filtered.length + cn(' 个可用主题', ' available themes')}</span>
                   </small>
                   {!!original.recommendedFor?.length && (
                     <small className="theme-overview-scenes">
@@ -604,20 +603,29 @@ export function Options({
                     </button>
                   ))}
                 </div>
-                <ClearField
-                  className="theme-filter"
-                  placeholder={cn('查找主题', 'Find a theme')}
-                  value={themeFilter}
-                  change={filterTheme}
-                  clearLabel={cn('清除主题搜索', 'Clear theme search')}
-                  searchIcon="search"
-                />
+                <div className="theme-search">
+                  <ClearField
+                    aria-label={cn('搜索主题', 'Search themes')}
+                    placeholder={cn('搜索主题名称', 'Search themes')}
+                    value={themeFilter}
+                    change={filterTheme}
+                    clearLabel={cn('清除主题搜索', 'Clear theme search')}
+                    searchIcon="search"
+                  />
+                  <span role="status" aria-atomic="true">
+                    {filtered.length + cn(' 个主题', filtered.length === 1 ? ' theme' : ' themes')}
+                  </span>
+                </div>
               </div>
               <Reveal>
                 {!filtered.length && (
                   <div className="theme-empty" role="status">
                     <Icon name="themeSettings" size={24} aria-hidden="true" />
-                    <strong>{cn('这个分类还没有主题', 'No themes in this category')}</strong>
+                    <strong>
+                      {query
+                        ? cn('未找到匹配的主题', 'No matching themes')
+                        : cn('这个分类还没有主题', 'No themes in this category')}
+                    </strong>
                     <p>
                       {query || themeKind !== 'all'
                         ? cn(
