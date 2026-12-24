@@ -1,5 +1,6 @@
 import { entityPlays, providerPlays, playCount } from '../../../shared/playCount'
 import { ncWeapi } from '../../integrations/neteaseApi'
+import { listener } from '../../integrations/sourceAccount'
 import { episode } from './program'
 import { ncCounts } from '../../catalogue/neteaseCounts'
 import { premium } from '../../catalogue/taggedMusic'
@@ -94,7 +95,10 @@ export async function browse({ kind, term, page, signal, aggregate }: Context) {
   }
   if (kind === 'userWeekId' || kind === 'userAllId') {
     const all = kind === 'userAllId'
-    const data = await ncWeapi('v1/play/record', { uid: term, type: all ? 0 : 1 }, signal)
+    const viewer = listener('NC')
+    const client = viewer?.user.id === term ? viewer.client : undefined
+    const data = await ncWeapi('v1/play/record', { uid: term, type: all ? 0 : 1 }, signal, client)
+    if (client && viewer !== listener('NC')) throw Error('changed')
     const list = rows.parse(all ? data.allData : data.weekData)
     const offset = (page - 1) * 30
     const part = list
@@ -278,8 +282,20 @@ async function netEase(
       songs: programs.flatMap(t => episode(t, kind === 'radioId' ? term : undefined))
     }
   }
-  if (kind === 'recommended')
+  if (kind === 'recommended') {
+    const viewer = listener('NC')
+    if (viewer) {
+      const data = await ncWeapi(
+        'v1/discovery/recommend/resource',
+        {},
+        AbortSignal.any([signal, viewer.client.signal]),
+        viewer.client
+      )
+      if (viewer !== listener('NC')) throw Error('changed')
+      return resource(data.recommend, 'playlist')
+    }
     return resource((await get('personalized/playlist?limit=30')).result, 'playlist')
+  }
   if (kind === 'rising') return netEase('playlistId', '19723756', page, signal)
   if (kind === 'tags') return notes((await get('playlist/catalogue')).sub, (r) => String(r.name || ''))
   if (kind === 'byTag') {

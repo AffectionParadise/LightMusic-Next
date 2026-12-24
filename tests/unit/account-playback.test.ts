@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
 import { remoteTrack } from '../../src/services/media/remote'
 import { chooseQueue } from '../../src/core/queue'
-import type { Local } from '../../src/shared/model'
+import type { Entity, Local } from '../../src/shared/model'
 import type { ProviderAccount } from '../../src/services/integrations/sourceAccount'
 import type { PersonalFeed } from '../../src/shared/sourceAccounts'
 
@@ -45,6 +45,7 @@ afterEach(() => sessions.splice(0).forEach((manager) => manager.dispose()))
 
 async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[]) => Promise<void>) {
   const write = vi.fn((_tracks: Local[]) => true)
+  const resources: Entity[] = []
   const accept = vi.fn(async (_tracks: Local[], _play: boolean, _index?: number) => write)
   const manager = new SourceAccounts({
     installed: (s) => s === 'NC',
@@ -61,7 +62,8 @@ async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[])
       dispose: vi.fn()
     }),
     accept,
-    local: () => []
+    local: () => [],
+    entity: (item) => resources.push(item)
   })
   sessions.push(manager)
   const act = (q: object) => manager.handle({ source: 'NC', revision: 2, ...q })
@@ -70,18 +72,28 @@ async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[])
   const page = async (feed: PersonalFeed, n = 1, list?: string, continuation?: string) =>
     act({ op: 'feed', feed, page: n, list, continuation })
   const play = (keys: string[], index = 0) => act({ op: 'play', keys, key: keys[index] })
-  return { act, accept, write, page, play }
+  return { act, accept, write, page, play, resources }
 }
 
 it('plays the clicked occurrence in the ordered playlist and streams the remaining pages once', async () => {
-  const { page, play, accept, write } = await fixture(async (_c, _u, feed, n) => ({
+  const { page, play, accept, write, resources } = await fixture(async (_c, _u, feed, n) => ({
     items:
       feed === 'playlists'
         ? [{ playlist: '67', title: 'List' }]
         : (n === 1 ? [1, 2, 1] : n === 2 ? [1, 3] : [4]).map((id) => track(id)),
     more: n < 3
   }))
-  const parent = (await page('playlists')).page!.items[0].key
+  const parentPage = await page('playlists')
+  const parentItem = parentPage.page!.items[0]
+  const parent = parentItem.key
+  expect(parentItem.resourceKey).toBe('playlist-67')
+  expect(resources).toContainEqual({
+    kind: 'playlist',
+    id: '67',
+    name: 'List',
+    by: '',
+    source: 'NC'
+  })
   const rows = (await page('playlist', 1, parent)).page!.items
   const result = await play(
     rows.map((row) => row.key),

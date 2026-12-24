@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import {
   Disc3,
   AudioLines,
@@ -123,11 +123,16 @@ export function PersonalTrack({
   busy: boolean
   play: () => void
   inspect: () => void
-  link: (target: PersonalLink) => void
+  link: (target: PersonalLink, artistIndex?: number) => void
   children: ReactNode
 }) {
   const details = item.video ? (en ? 'Video details' : '视频详情') : en ? 'Track details' : '歌曲详情'
-  const credit = (label: string | undefined, target: 'artist' | 'album', enabled: boolean) =>
+  const credit = (
+    label: string | undefined,
+    target: 'artist' | 'album',
+    enabled: boolean,
+    artistIndex?: number
+  ) =>
     enabled && label ? (
       <button
         className="credit"
@@ -136,7 +141,7 @@ export function PersonalTrack({
         disabled={busy}
         onMouseDown={selectLinkText}
         onClick={(e) => {
-          if (!selectedTextIn(e)) link(target)
+          if (!selectedTextIn(e)) link(target, artistIndex)
         }}
       >
         {label}
@@ -178,7 +183,16 @@ export function PersonalTrack({
         <strong data-tip={item.title}>{item.title}</strong>
       </TrackTitle>
       <span className="track-credits artists">
-        {credit(item.subtitle, 'artist', !!item.artistLink && item.subtitle === item.artistLink)}
+        {item.artists?.length ? (
+          item.artists.map(({ name, linked }, artistIndex) => (
+            <Fragment key={artistIndex}>
+              {artistIndex > 0 && <span aria-hidden> / </span>}
+              {credit(name, 'artist', linked, artistIndex)}
+            </Fragment>
+          ))
+        ) : (
+          credit(item.subtitle, 'artist', !!item.artistLink && item.subtitle === item.artistLink)
+        )}
       </span>
       <span className="track-credits account-album">{credit(item.album, 'album', !!item.albumLink)}</span>
       <div className="track-actions">{children}</div>

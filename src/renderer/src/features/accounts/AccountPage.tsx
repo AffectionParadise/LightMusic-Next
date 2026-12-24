@@ -85,6 +85,8 @@ type Props = {
   pageSize: number
   showPlays: boolean
   discover: (page: Omit<CatalogueRequest, 'id'>) => void
+  isResourceFavorite: (key: string) => boolean
+  toggleResourceFavorite: (key: string) => void
   en: boolean
   initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean }
   changeSection: (section: Section, feed?: PersonalFeed) => void
@@ -99,6 +101,8 @@ export function AccountPage({
   back,
   notice,
   discover,
+  isResourceFavorite,
+  toggleResourceFavorite,
   covers,
   covered,
   showPlays,
@@ -1269,8 +1273,11 @@ export function AccountPage({
                     a.name + ' · ' + item.title
                   )
                 const canSubscribe = item.subscription !== undefined && !recheck
+                const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : false
+                const canFavoriteResource = !!item.resourceKey && !adding
                 const actionable =
-                  !adding && (tile || list || song || canSubscribe || !!item.entity || !!countFeed)
+                  !adding &&
+                  (tile || list || song || canSubscribe || canFavoriteResource || !!item.entity || !!countFeed)
                 const events = menu.bind(item.key)
                 const moreButton = actionable && (
                   <button
@@ -1377,6 +1384,14 @@ export function AccountPage({
                         {canSubscribe && (
                           <Choice icon={item.subscription ? BookmarkMinus : BookmarkPlus} click={subscribe}>
                             {subscription}
+                          </Choice>
+                        )}
+                        {canFavoriteResource && (
+                          <Choice
+                            icon={resourceFavorite ? 'selectionUnlike' : 'favorite'}
+                            click={() => toggleResourceFavorite(item.resourceKey!)}
+                          >
+                            {resourceFavorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
                           </Choice>
                         )}
                         {track && !recheck && editable && route.list === editable.key && (
@@ -1587,7 +1602,7 @@ export function AccountPage({
                         busy={busy}
                         play={open}
                         inspect={() => see(item)}
-                        link={(target) => link(item, target)}
+                        link={(target, artistIndex) => link(item, target, artistIndex)}
                       >
                         {canLike && !adding && (
                           <button

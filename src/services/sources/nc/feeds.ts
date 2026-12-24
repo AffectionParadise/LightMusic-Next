@@ -1,4 +1,6 @@
 import { ncRead } from '../../integrations/neteaseRead'
+import { ncWeapi } from '../../integrations/neteaseApi'
+import { listener } from '../../integrations/sourceAccount'
 import { ncMvInfo } from '../../media/mvDetails'
 import { supplement } from '../../catalogue/songFields'
 import { clean, credits, obj, remoteTrack } from '../../media/remote'
@@ -46,9 +48,25 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
   if (page > 1 && ['ncSongs', 'ncAlbums', 'ncPrograms', 'ncMv', 'ncRadio'].includes(code))
     return { items: [], songs: [], more: false }
   const read = (path: string) => ncRead(path, signal)
+  const viewer = listener('NC')
+  const personal = async (
+    path: Parameters<typeof ncWeapi>[0],
+    params: Parameters<typeof ncWeapi>[1] = {}
+  ) => {
+    if (!viewer) return undefined
+    const data = await ncWeapi(path, params, AbortSignal.any([signal, viewer.client.signal]), viewer.client)
+    if (viewer !== listener('NC')) throw Error('changed')
+    return data
+  }
   if (code === 'ncSongs') {
-    const data = await read('personalized/newsong?type=recommend&limit=30&areaId=0')
-    const songs = unique(asRows(data.result).map((t) => obj(t.song)))
+    const data = viewer
+      ? await personal('v3/discovery/recommend/songs')
+      : await read('personalized/newsong?type=recommend&limit=30&areaId=0')
+    const songs = unique(
+      viewer
+        ? asRows(obj(data!.data).dailySongs)
+        : asRows(data!.result).map((t) => obj(t.song))
+    )
     return { items: [], songs: decode({ result: { songs } }), more: false }
   }
   if (code === 'ncAlbums' || code === 'ncDigital') {
@@ -71,14 +89,14 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
   if (code === 'ncPrograms' || code === 'ncHours' || code === 'ncChart') {
     const hours = code === 'ncHours'
     const list = await feedRows(code, page, signal, async () => {
-      const data = await read(
-        hours
-          ? 'djprogram/toplist/hours?limit=100'
-          : code === 'ncChart'
-            ? 'program/toplist/v1?offset=0&limit=200'
-            : 'personalized/djprogram'
+      const data = !hours && code !== 'ncChart'
+        ? (viewer
+            ? await personal('personalized/djprogram')
+            : await read('personalized/djprogram'))
+        : await read(hours ? 'djprogram/toplist/hours?limit=100' : 'program/toplist/v1?offset=0&limit=200')
+      const rows = asRows(
+        hours ? obj(data!.data).list : code === 'ncChart' ? data!.toplist : data!.result
       )
-      const rows = asRows(hours ? obj(data.data).list : code === 'ncChart' ? data.toplist : data.result)
       return unique(rows.map((t) => obj(t.program)))
     })
     return localPage(
@@ -91,9 +109,11 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
     const exclusive = code === 'ncExclusive'
     const data = exclusive
       ? await get('https://interface.music.163.com/api/mv/exclusive/rcmd?' + slice, signal)
-      : await read('personalized/mv')
-    if (data.code !== 200) throw Error('schema ' + Number(data.code))
-    const list = unique(asRows(exclusive ? data.data : data.result))
+      : viewer
+        ? await personal('personalized/mv')
+        : await read('personalized/mv')
+    if (data!.code !== 200) throw Error('schema ' + Number(data!.code))
+    const list = unique(asRows(exclusive ? data!.data : data!.result))
     const result = tracks(list, (t) =>
       metadata(
         remoteTrack('NC', t.id, t.name, t.artists || t.artistName, 'MV', Number(t.duration) / 1000, true),
@@ -113,13 +133,15 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
             song.duration = song.remote!.duration = seconds
         }
       )
-    return { ...result, more: exclusive && list.length > 0 && data.more === true }
+    return { ...result, more: exclusive && list.length > 0 && data!.more === true }
   }
   if (code === 'ncHot' || code === 'ncRadio') {
     const hot = code === 'ncHot'
-    const data = await read(hot ? 'djradio/hot/v1?' + slice : 'djradio/recommend/v1')
-    const result = radios(unique(asRows(data.djRadios)))
-    return { ...result, more: hot && result.items.length > 0 && data.hasMore === true }
+    const data = viewer && !hot
+      ? await personal('djradio/personalize/rcmd', { limit: 30 })
+      : await read(hot ? 'djradio/hot/v1?' + slice : 'djradio/recommend/v1')
+    const result = radios(unique(asRows(viewer && !hot ? data!.data : data!.djRadios)))
+    return { ...result, more: hot && result.items.length > 0 && data!.hasMore === true }
   }
   if (code === 'ncPaid') {
     const list = await feedRows(code, page, signal, async () =>

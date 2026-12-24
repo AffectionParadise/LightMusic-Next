@@ -3985,6 +3985,7 @@ function connect() {
     return ddc(request)
   })
   const sourceAccounts = new SourceAccounts({
+    entity: item => entities.set(entityKey(item), item),
     describe: publicInfo,
     enrich: (source, songs, signal) => sourceAdapter(source)?.enrich?.(songs, signal, true),
     async dispatch(songs, action) {

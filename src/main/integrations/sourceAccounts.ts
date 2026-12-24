@@ -25,7 +25,7 @@ import { continueQueue, queueRows, type AccountRow, type QueueWriter } from './a
 import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
-import type { Local, Track } from '../../shared/model'
+import { entityKey, type Entity, type Local, type Track } from '../../shared/model'
 import { avatarPicture } from '../../shared/picture'
 import type { LoginMode, PlatformWindow } from './platformWindow'
 import type { SourceSessions } from './sourceSessions'
@@ -174,6 +174,7 @@ type Options = {
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
+  entity?: (item: Entity) => void
 }
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
@@ -515,6 +516,27 @@ export class SourceAccounts {
         const origin = { feed: q.feed, list: q.list, page: q.page, more: data.more }
         const items = data.items.map((item) => {
           const links = accountTargets(source, item)
+          const resource = !('song' in item)
+            ? item.playlist
+              ? ({
+                  kind: 'playlist',
+                  id: item.playlist,
+                  name: item.title,
+                  by: item.subtitle || '',
+                  source
+                } satisfies Entity)
+              : links.entity
+                ? ({
+                    kind: links.entity.kind.replace(/Id$/, '') as Entity['kind'],
+                    id: links.entity.term,
+                    name: item.title,
+                    by: item.subtitle || '',
+                    source
+                  } satisfies Entity)
+                : undefined
+            : undefined
+          const resourceKey = resource && entityKey(resource)
+          if (resource) this.options.entity?.(resource)
           const track = 'song' in item ? this.options.describe?.(item.song) : undefined
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
@@ -566,6 +588,7 @@ export class SourceAccounts {
             identity: createHmac('sha256', entry.salt)
               .update(JSON.stringify(fingerprint))
               .digest('base64url'),
+            ...(resourceKey && { resourceKey }),
             track:
               'song' in item
                 ? !!nativeId(item.song) && !item.song.video && !item.song.remote?.programId

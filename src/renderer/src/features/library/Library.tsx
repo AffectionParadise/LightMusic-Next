@@ -48,7 +48,7 @@ import { programInput, programLink, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
 import { playlistInput } from '../../../../shared/playlist'
-import { active, type Track } from '../../../../shared/model'
+import { active, entityKey, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { AccountNavigation, AccountSidebar, useAccountNavigation } from '../accounts/AccountNavigation'
 import { useNarrowAccount } from '../accounts/accountViewport'
@@ -1326,6 +1326,8 @@ export function Library({
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
             covered={!!creditPage} covers={covers} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
             discover={target => showCredit({...target,id:++creditSequence.current,accountVisit:personal.route?.visitId})}
+            isResourceFavorite={key => s.favorites.some(item => entityKey(item) === key)}
+            toggleResourceFavorite={key => send({ type: 'favorite', key })}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
         </section>
       )}

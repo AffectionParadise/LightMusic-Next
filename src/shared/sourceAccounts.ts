@@ -107,6 +107,8 @@ export type PersonalItem = DirectoryFacts & {
   key: string
   /** Opaque, scoped to a single sign-in. Never accepted as an action key. */
   identity?: string
+  /** Stable local-library key for an entity represented by this account row. */
+  resourceKey?: string
   track?: boolean
   title: string
   subtitle?: string
