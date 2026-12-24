@@ -41,6 +41,7 @@ import { TrackCells, TrackHeading, visiblePlays } from '../tracks/TrackRow'
 import { currentEntity, profileTabs, detailTitle } from '../../../../shared/profiles'
 import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
 import { canRequestDownload } from '../../../../shared/download'
+import { directoryKind } from '../../../../shared/directoryDownload'
 import { supports, sourceName, sourcesFor, pageable } from '../../../../shared/catalogue'
 import { active as activeTrack, entityKey } from '../../../../shared/model'
 import { KugouPanel } from './KugouPanel'
@@ -383,8 +384,7 @@ function Station({
     [fetching, wait] = useState(false)
   const history = useRef<Result[]>([]),
     token = useRef(0),
-    view = useRef<HTMLDivElement>(null),
-    pendingEntityPlay = useRef<{ kind: string; term: string; source: string } | undefined>(undefined)
+    view = useRef<HTMLDivElement>(null)
   const loading = fetching || result?.loadingKey != null
   const rootView = !!memoryScope && !history.current.length && result?.kind === tab.current && !result?.pendingView
   const sectionKey = scope + '.' + tab.current
@@ -1085,31 +1085,6 @@ function Station({
     captureCover(card.querySelector<HTMLImageElement>('img'))
     void load(kind, t.id, 1, t.name, true, station)
   }
-  function playEntity(t: Entity) {
-    if (!['playlist', 'album', 'rank', 'radio'].includes(t.kind)) return
-    const station = t.source || 'NC'
-    const kind = t.kind + 'Id'
-    if (!supports(station, kind)) return send({ type: 'sourcePage', id: entityKey(t) })
-    const current = result && result.kind === kind && result.term === t.id && result.source === station
-    if (current && !loading && result.songs.length) {
-      const ids = result.songs.filter((song) => canAttemptPlayback(s.tracks[song.id] ?? song)).map((song) => song.id)
-      if (ids.length) send({ type: 'play', ids, index: 0 })
-      else status(cn('没有可播放的歌曲', 'No playable songs'))
-      return
-    }
-    pendingEntityPlay.current = { kind, term: t.id, source: station }
-    void load(kind, t.id, 1, t.name, true, station)
-  }
-  useEffect(() => {
-    const pending = pendingEntityPlay.current
-    if (!pending || loading || !result || result.pendingView ||
-        result.kind !== pending.kind || result.term !== pending.term || result.source !== pending.source)
-      return
-    pendingEntityPlay.current = undefined
-    const ids = result.songs.filter((song) => canAttemptPlayback(s.tracks[song.id] ?? song)).map((song) => song.id)
-    if (ids.length) send({ type: 'play', ids, index: 0 })
-    else status(cn('没有可播放的歌曲', 'No playable songs'))
-  }, [result, loading, s.tracks, send, en])
   function rowMenu(index: number, at: NonNullable<typeof context>['anchor']) {
     if (!selected.includes(index)) {
       selectRows([index])
@@ -1911,6 +1886,7 @@ function Station({
             const number = (n: number) => localizedCount(n, en)
             const external = (t.source === 'DB' && /^(?:book|game)_/.test(t.id)) ||
               !supports(t.source || 'NC', t.kind + 'Id')
+            const playAll = !external && directoryKind(t) ? () => send({ type: 'playDirectory', key }) : undefined
             const medium = t.kind === 'radio' && t.source === 'DB'
               ? t.id.startsWith('book_') ? cn('图书', 'Book')
                 : t.id.startsWith('game_') ? cn('游戏', 'Game') : cn('电影', 'Movie')
@@ -1956,8 +1932,7 @@ function Station({
                     imageKey={key}
                     cover={url}
                     open={(origin) => openTile(t, origin)}
-                    play={['playlist', 'album', 'rank', 'radio'].includes(t.kind) ? () => playEntity(t) : undefined}
-                    playLabel={cn('播放全部歌曲', 'Play all songs')}
+                    play={playAll}
                     title={<>{favoriteMark(t)}{t.name}</>}
                     subtitle={subtitle}
                     plays={!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false
@@ -2010,8 +1985,8 @@ function Station({
                           {cn('查看前三首歌曲', 'View top 3 songs')}
                         </Choice>
                       )}
-                      {['playlist', 'album', 'rank', 'radio'].includes(t.kind) && (
-                        <Choice icon="play" click={() => playEntity(t)}>
+                      {playAll && (
+                        <Choice icon="play" click={playAll}>
                           {cn('播放全部歌曲', 'Play all songs')}
                         </Choice>
                       )}

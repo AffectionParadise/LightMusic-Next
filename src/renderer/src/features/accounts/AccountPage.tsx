@@ -22,6 +22,7 @@ import {
   cardLayout
 } from './AccountDetails'
 import { sourceName } from '../../../../shared/catalogue'
+import { directoryKind } from '../../../../shared/directoryDownload'
 import { accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
@@ -204,6 +205,7 @@ export function AccountPage({
       remember({ route, data, top: view.current?.scrollTop ?? 0, focus, parent, detail, selected: picked })
   }
   function restore(saved: Snapshot) {
+    pendingDirectoryPlay.current = undefined
     ++request.current
     running.current = false
     wait(false)
@@ -257,7 +259,7 @@ export function AccountPage({
     )
     return () => clearTimeout(id)
   }, [plan, en])
-  async function run(q: AccountRequest, child = false) {
+  async function run(q: AccountRequest, child = false, profileAction?: (key: string) => void) {
     const append = q.op === 'feed' && q.page > 1
     if (running.current && (append || (running.current === 'foreground' && (writing || q.op !== 'feed'))))
       return
@@ -275,6 +277,7 @@ export function AccountPage({
     block(false)
     if (!append || paused) show('')
     if (q.op === 'feed' && !append) {
+      if (q.feed !== 'playlist' || q.list !== pendingDirectoryPlay.current) pendingDirectoryPlay.current = undefined
       showSession(false)
       inspect(undefined)
       pause(false)
@@ -385,6 +388,14 @@ export function AccountPage({
         return
       }
       if (q.op === 'link') {
+        if (profileAction && result.destination?.kind === 'userId') {
+          const resourceKey = entityKey({ source, kind: 'user', id: result.destination.term })
+          set((old) => old && {
+            ...old, items: old.items.map((row) => row.key === q.key ? { ...row, resourceKey } : row)
+          })
+          profileAction(resourceKey)
+          return
+        }
         if (result.destination) goTo({ ...result.destination, source }, q.key)
         if (result.discussion) discuss(result.discussion)
       }
@@ -752,7 +763,11 @@ export function AccountPage({
   }
   useEffect(() => {
     const key = pendingDirectoryPlay.current
-    if (!key || busy || !detail || detail.key !== key || !data || route?.feed !== 'playlist' || route.list !== key) return
+    if (!key || busy || !detail || detail.key !== key || route?.feed !== 'playlist' || route.list !== key) return
+    if (!data || paused) {
+      pendingDirectoryPlay.current = undefined
+      return
+    }
     if (!songs.length) {
       if (!data.more) {
         pendingDirectoryPlay.current = undefined
@@ -762,7 +777,7 @@ export function AccountPage({
     }
     pendingDirectoryPlay.current = undefined
     playFrom(songs[0])
-  }, [data, detail, busy, songs])
+  }, [data, detail, busy, songs, paused, route])
   const selectedSongs = songs.filter((item) => picked.has(item.key))
   // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.
   const rows =
@@ -1277,16 +1292,27 @@ export function AccountPage({
                     a.name + ' · ' + item.title
                   )
                 const canSubscribe = item.subscription !== undefined && !recheck
-                const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : false
-                const canFavoriteResource = !!item.resourceKey && !adding
-                const resourceEntity: Entity | undefined = item.resource
-                  ? {
-                      ...item.resource,
-                      source,
-                      name: item.title,
-                      by: item.subtitle || ''
-                    }
+                const profile = item.entity === 'userId'
+                const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : item.profileFavorite
+                const canFavoriteResource = (!!item.resourceKey || profile) && !adding
+                // Keep account profile IDs private until an explicit action. The row key
+                // is only used to check capabilities and never sent as a catalogue ID.
+                const resource = item.resource ?? (profile ? { kind: 'user' as const, id: item.key } : undefined)
+                const resourceEntity: Entity | undefined = resource
+                  ? { ...resource, source, name: item.title, by: item.subtitle || '' }
                   : undefined
+                const withProfile = (action: (key: string) => void) =>
+                  void run({ ...base, op: 'link', target: 'entity', key: item.key }, false, action)
+                const sendDirectory: Send = (cmd) => {
+                  if (profile && (cmd.type === 'playDirectory' || cmd.type === 'downloadDirectory'))
+                    withProfile((key) => send({ ...cmd, key }))
+                  else send(cmd)
+                }
+                const playAll = adding ? undefined
+                  : list ? () => playDirectory(item)
+                  : resourceEntity && directoryKind(resourceEntity)
+                    ? () => sendDirectory({ type: 'playDirectory', key: entityKey(resourceEntity) })
+                    : undefined
                 const actionable =
                   !adding &&
                   (tile || list || song || canSubscribe || canFavoriteResource || !!item.entity || !!countFeed)
@@ -1382,8 +1408,8 @@ export function AccountPage({
                         ) : (
                           (tile || list || item.entity || countFeed) && (
                             <>
-                              {list && (
-                                <Choice icon="play" click={() => playDirectory(item)}>
+                              {playAll && (
+                                <Choice icon="play" click={playAll}>
                                   {cn('播放全部歌曲', 'Play all songs')}
                                 </Choice>
                               )}
@@ -1401,12 +1427,12 @@ export function AccountPage({
                         {canFavoriteResource && (
                           <Choice
                             icon={resourceFavorite ? 'selectionUnlike' : 'favorite'}
-                            click={() => toggleResourceFavorite(item.resourceKey!)}
+                            click={() => profile ? withProfile(toggleResourceFavorite) : toggleResourceFavorite(item.resourceKey!)}
                           >
                             {resourceFavorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
                           </Choice>
                         )}
-                        {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={send} />}
+                        {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={sendDirectory} />}
                         {track && !recheck && editable && route.list === editable.key && (
                           <>
                             <hr />
@@ -1469,7 +1495,7 @@ export function AccountPage({
                         busy={busy || (!!adding && (recheck || !list || !item.editable))}
                         showPlays={showPlays}
                         open={open}
-                        play={item.kind === 'playlist' ? () => playDirectory(item) : undefined}
+                        play={playAll}
                       />
                       {moreButton}
                       {canSubscribe && !adding && (

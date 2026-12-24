@@ -40,8 +40,9 @@ export async function checkFolder(root: string, child: string | undefined, creat
 }
 
 type Page = Pick<Results, 'songs' | 'more' | 'total' | 'ncGap' | 'failed'>
-export async function collectDirectory(read: (page: number) => Promise<Page>, pageable: boolean) {
+export async function collectDirectory(read: (page: number) => Promise<Page>, pageable: boolean, ordered = false) {
   const tracks = new Map<string, Local>()
+  const positions: Local[] = []
   const seen = new Set<string>()
   let count = 0,
     total = 0,
@@ -53,13 +54,19 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     if (row.failed?.length) throw Error('Incomplete directory')
     const ids = row.songs.map((t) => t.id)
     const signature = JSON.stringify(ids)
-    if (ids.length && seen.has(signature)) {
+    // Only a fixed snapshot can distinguish repeated positions from a stuck cursor.
+    const length = row.total ?? total
+    const keepPositions = ordered && length > 0 && count + gaps + ids.length <= length
+    if (!keepPositions && ids.length && seen.has(signature)) {
       if (row.more || total > count) throw Error('Repeated directory page')
       break
     }
     seen.add(signature)
-    for (const t of row.songs) if (!tracks.has(t.id)) tracks.set(t.id, t)
-    if (tracks.size > directoryLimit) throw Error('Directory limit')
+    for (const t of row.songs) {
+      if (ordered && (keepPositions || !tracks.has(t.id))) positions.push(t)
+      if (!tracks.has(t.id)) tracks.set(t.id, t)
+    }
+    if (tracks.size > directoryLimit || positions.length > directoryLimit) throw Error('Directory limit')
     count += ids.length
     total = Math.max(total, row.total || 0)
     gaps += row.ncGap?.positions.length || 0
@@ -76,7 +83,7 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     if (page === 500) throw Error('Directory limit')
   }
   return {
-    songs: [...tracks.values()],
+    songs: ordered ? positions : [...tracks.values()],
     missing: unlisted + Math.max(gaps, total - count, 0),
     duplicates: count - tracks.size
   }
@@ -86,13 +93,17 @@ type Load = (kind: BrowseKind, id: string, page: number) => Promise<Results>
 
 // Only expand the documented children of these two directories. A chart may
 // include creative remixes and unrelated videos. Only its explicit MV IDs count.
-export async function readDirectory(source: string, kind: BrowseKind, id: string, load: Load) {
+export async function readDirectory(
+  source: string, kind: BrowseKind, id: string, load: Load, purpose: 'download' | 'play' = 'download'
+) {
   const artist = source === 'ME' && kind === 'artistId'
   const chart = source === 'BI' && kind === 'rankId'
   if (!artist && !chart) {
     // This station is a continually refreshed mix with no last page.
     const rolling = source === 'MG' && kind === 'radioId'
-    return collectDirectory((page) => load(kind, id, page), !rolling && pageable(source, kind))
+    const ordered = purpose === 'play' && source === 'NC' &&
+      (kind === 'playlistId' || kind === 'rankId' || kind === 'albumId')
+    return collectDirectory((page) => load(kind, id, page), !rolling && pageable(source, kind), ordered)
   }
   const children = new Set<string>()
   const tracks = new Map<string, Local>()

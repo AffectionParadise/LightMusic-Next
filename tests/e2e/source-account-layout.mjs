@@ -4,6 +4,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import { matrix, labels, overrides } from './account-fixtures.mjs'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-personal-layout-'))
@@ -208,6 +209,7 @@ try {
                       : title,
             subtitle: singer,
             entity,
+            resource: entity && entity !== 'userId' ? { kind: entity.replace(/Id$/, ''), id: key } : undefined,
             followers: feed === 'following' ? i * 12000 : undefined,
             description: feed === 'following' ? '在这里分享我的音乐日记' : undefined,
             subscription: entity && entity !== 'userId' && source === 'NC' ? true : undefined
@@ -348,7 +350,9 @@ try {
           if (feed === 'following') {
             await row(key).locator('.tile-art .user-avatar').waitFor()
             assert.match(await tile(key).innerText(), /0 粉丝/)
+            if (source === 'BI' && zoom === 1) await checkDirectoryPlay(row(key))
             if (source === 'NC') {
+              assert.equal(await row(key).locator('.tile-play').count(), 0)
               if (zoom === 1) await shot('people')
               const toggle = button(panel, '登录状态')
               assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
@@ -550,6 +554,7 @@ try {
     await select(labels[feed])
     const key = 'NC-' + feed + '-0'
     await wait(key)
+    await checkDirectoryPlay(row(key))
     await tap(tile(key))
     const external = w.locator('.player-credit-page')
     await external.waitFor()

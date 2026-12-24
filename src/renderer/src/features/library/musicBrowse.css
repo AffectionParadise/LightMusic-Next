@@ -34,7 +34,12 @@
   right: 12px;
   display: grid;
 }
+.music-group {
+  position: relative;
+  min-width: 0;
+}
 .music-card {
+  width: 100%;
   display: block;
   text-align: left;
   border-radius: 14px;

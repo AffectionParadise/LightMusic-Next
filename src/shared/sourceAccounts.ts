@@ -109,6 +109,7 @@ export type PersonalItem = DirectoryFacts & {
   identity?: string
   /** Stable local-library key for an entity represented by this account row. */
   resourceKey?: string
+  profileFavorite?: boolean
   resource?: { kind: 'playlist' | 'album' | 'artist' | 'radio' | 'user' | 'rank'; id: string }
   track?: boolean
   title: string

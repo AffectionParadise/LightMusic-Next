@@ -11,7 +11,8 @@ import { PageTabs } from '../../ui/PageTabs'
 import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { DownloadAll } from '../tracks/DownloadAll'
-import { ListPlayback } from './ListPlayback'
+import { ListPlayback, playList } from './ListPlayback'
+import { DirectoryPlay } from '../../ui/DirectoryPlay'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import { Reveal } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
@@ -234,7 +235,15 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
           >
             {m.groups.slice(start * columns, (start + 1) * columns).map((group, index) => {
               const i = start * columns + index
-              const events = menu.bind(group.key)
+              const playable = ({ t }: MusicGroup['rows'][number]) => !t.missing && canAttemptPlayback(t)
+              const playback = {
+                list: 'local',
+                origin: group.name,
+                en,
+                send,
+                available: group.rows.some(playable),
+                getIds: () => groupOrder(group.rows, m.view).filter(playable).map(({ t }) => t.id)
+              }
               function enter(card: HTMLElement) {
                 m.restoreGroup.current = undefined
                 covers.capture(card.querySelector<HTMLElement>('.music-art'))
@@ -246,48 +255,46 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
                 .filter(Boolean)
                 .join(' · ')
               return (
-                <button
-                  key={group.key}
-                  data-group={i}
-                  className="music-card"
-                  data-tip={group.name + ' · ' + detail}
-                  onClick={(event) => enter(event.currentTarget)}
-                  onContextMenu={events.onContextMenu}
-                  onKeyDown={(e) => {
-                    events.onKeyDown(e)
-                    if (e.defaultPrevented) return
-                    const step = (
-                      {
-                        ArrowDown: columns,
-                        ArrowUp: -columns,
-                        ArrowLeft: -1,
-                        ArrowRight: 1,
-                        Home: -i,
-                        End: m.groups.length - i - 1
-                      } as Record<string, number>
-                    )[e.key]
-                    if (step === undefined) return
-                    e.preventDefault()
-                    const next = Math.min(m.groups.length - 1, Math.max(0, i + step))
-                    virtual.scrollToIndex(Math.floor(next / columns))
-                    requestAnimationFrame(() =>
-                      ref.current
-                        ?.querySelector<HTMLButtonElement>('[data-group="' + next + '"]')
-                        ?.focus({ preventScroll: true })
-                    )
-                  }}
-                >
+                <div key={group.key} className="music-group" {...menu.bind(group.key)}>
+                  <button
+                    data-group={i}
+                    className="music-card"
+                    data-tip={group.name + ' · ' + detail}
+                    onClick={(event) => enter(event.currentTarget)}
+                    onKeyDown={(e) => {
+                      if (e.defaultPrevented) return
+                      const step = (
+                        {
+                          ArrowDown: columns,
+                          ArrowUp: -columns,
+                          ArrowLeft: -1,
+                          ArrowRight: 1,
+                          Home: -i,
+                          End: m.groups.length - i - 1
+                        } as Record<string, number>
+                      )[e.key]
+                      if (step === undefined) return
+                      e.preventDefault()
+                      const next = Math.min(m.groups.length - 1, Math.max(0, i + step))
+                      virtual.scrollToIndex(Math.floor(next / columns))
+                      requestAnimationFrame(() =>
+                        ref.current
+                          ?.querySelector<HTMLButtonElement>('[data-group="' + next + '"]')
+                          ?.focus({ preventScroll: true })
+                      )
+                    }}
+                  >
+                    <Artwork group={group} round={m.view === 'artists'} />
+                    <strong>{group.name}</strong>
+                    <small>{detail}</small>
+                  </button>
+                  <DirectoryPlay en={en} disabled={!playback.available} play={() => playList(playback)} />
                   {menu.render(group.key, group.name, (card) => {
-                    const playable = ({ t }: MusicGroup['rows'][number]) => !t.missing && canAttemptPlayback(t)
                     const file = m.view === 'folders' && group.rows.find(({ t }) => !t.missing && !t.source)?.t
                     return (
                       <>
                         <Choice icon="open" click={() => enter(card)}>{en ? 'Open' : '打开'}</Choice>
-                        <ListPlayback
-                          list="local" origin={group.name} en={en} send={send}
-                          available={group.rows.some(playable)}
-                          getIds={() => groupOrder(group.rows, m.view).filter(playable).map(({ t }) => t.id)}
-                        />
+                        <ListPlayback {...playback} />
                         <DownloadAll en={en} send={send} name={group.name}
                           enabled={group.rows.some(({ t }) => !!t.source)}
                           getIds={() => groupOrder(group.rows, m.view).map(({ t }) => t.id)} />
@@ -299,10 +306,7 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
                       </>
                     )
                   })}
-                  <Artwork group={group} round={m.view === 'artists'} />
-                  <strong>{group.name}</strong>
-                  <small>{detail}</small>
-                </button>
+                </div>
               )
             })}
           </div>

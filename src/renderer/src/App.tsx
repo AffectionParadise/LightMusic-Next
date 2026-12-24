@@ -149,6 +149,7 @@ type Toast =
 function commandToast(type: Command['type'], message: string): Toast {
   switch (type) {
     case 'play':
+    case 'playDirectory':
     case 'playDownload':
     case 'select':
     case 'previous':
@@ -375,10 +376,12 @@ export function App() {
     const viewRequest = role==='main' && target && !guide.active && !target.video &&
       p.clickView!=='stay' && !s.mini && !suspended
       ? {id:target.id,session:s.session,view:p.clickView} : undefined
-    if (c.type==='play'||c.type==='select') requestedView.current=viewRequest
+    if (c.type==='play'||c.type==='select'||c.type==='playDirectory') requestedView.current=viewRequest
     const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
-      c.type === 'downloadDirectory'
+      c.type === 'playDirectory'
+        ? { message: en ? 'Loading songs…' : '正在读取目录歌曲…', kind: 'loading' }
+        : c.type === 'downloadDirectory'
         ? { message: en ? 'Preparing downloads…' : '正在整理下载清单…', kind: 'loading' }
         : c.type === 'playMv' || (c.type === 'play' && target?.video)
         ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }

@@ -11,6 +11,7 @@ import {
   renameSync
 } from 'node:fs'
 import { checkListBox } from '../helpers/list-checkbox.mjs'
+import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import assert from 'node:assert/strict'
 const scale = process.argv.includes('--125') ? 1.25 : 1
 const temp = mkdtempDisposableSync(join(tmpdir(), 'lm-music-'))
@@ -359,8 +360,16 @@ try {
   assert.deepEqual(appended.queue.slice(queued).map((entry) => appended.tracks[entry.id].title), visibleOrder)
   console.log('PASS folder menu appends only the selected group in displayed order')
   await click('返回分组')
+  const localPlay = await checkDirectoryPlay(w.locator('.music-group').filter({ hasText: '叶惠美' }))
+  await localPlay.click()
+  await w.waitForFunction(async () => (await window.light.initial()).queue.length === 2)
+  const played = await read()
+  assert.deepEqual(played.queue.map((entry) => played.tracks[entry.id].title), visibleOrder)
+  assert.ok(await albumFolder.isVisible())
+  console.log('PASS folder cover plays all in displayed order without opening the folder')
   await click('专辑')
   assert.equal(await w.locator('.music-card').count(), 6)
+  await checkDirectoryPlay(w.locator('.music-group').first())
   await click('最近添加')
   await click('单曲')
   console.log('PASS local album fallback, folder drill-down and recent')

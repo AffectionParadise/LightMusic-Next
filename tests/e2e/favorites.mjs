@@ -1,5 +1,6 @@
 // Isolated desktop acceptance. All entries and audio samples below are synthetic.
 import { _electron as electron } from 'playwright'
+import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import assert from 'node:assert/strict'
 import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -761,6 +762,10 @@ try {
     assert.equal(await button('全部', tabs).locator('small').innerText(), '2')
     assert.equal(await button('歌曲', tabs).locator('small').innerText(), '1')
     const mixedList = w.locator('.fav-result[data-favorite-key="e:playlist-101"]')
+    await checkDirectoryPlay(mixedList, 2)
+    await mixedList.click({ button: 'right' })
+    await popup.getByRole('menuitem', { name: '播放全部歌曲', exact: true }).waitFor()
+    await w.keyboard.press('Escape')
     await togglePin(mixedList, true, 'context')
     await togglePin(mixedList, false, 'keyboard')
     await snap('search')

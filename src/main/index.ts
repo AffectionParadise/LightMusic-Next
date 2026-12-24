@@ -152,7 +152,7 @@ import { comments } from '../services/catalogue/comments'
 import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
-import { installedSources, sourceManifest } from '../shared/sources'
+import { canAttemptPlayback, installedSources, sourceManifest } from '../shared/sources'
 import { MemoryRecords } from './preferences/memoryRecords'
 import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
@@ -1615,10 +1615,10 @@ function cancelSkip() {
   clearTimeout(failureTimer)
   failureTimer = undefined
 }
-let pendingMv: AbortController | undefined
+let pendingMedia: AbortController | undefined
 function abortProbe() {
-  pendingMv?.abort()
-  pendingMv = undefined
+  pendingMedia?.abort()
+  pendingMedia = undefined
   const req = pendingProbe
   if (!req) return
   req.done(undefined)
@@ -2177,6 +2177,49 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
 
 let directoryLoad: AbortController | undefined
 
+async function directoryTracks(key: string, task: AbortController, purpose: 'play' | 'download') {
+  const item = entities.get(key) ?? s.favorites.find((e) => entityKey(e) === key)
+  const kind = item && directoryKind(item)
+  if (!item || !kind) return
+  const source = item.source || 'NC'
+  const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
+  // One snapshot keeps the same playlist order across all pages.
+  const pages = requireSource(source).downloadPages?.(kind, item.id)
+  const result = await readDirectory(source, kind, item.id, (section, id, page) => {
+    deadline.throwIfAborted()
+    const signal = AbortSignal.any([deadline, AbortSignal.timeout(15000)])
+    return pages ? pages(page, signal) : browse(section, id, page, signal, source)
+  }, purpose)
+  deadline.throwIfAborted()
+  return { ...result, name: item.name }
+}
+
+async function playDirectory(key: string) {
+  abortProbe()
+  const task = new AbortController()
+  pendingMedia = task
+  const session = s.session, queue = s.queue, request = ++downloadRequest
+  const en = s.prefs.language === 'en'
+  const stale = () => task.signal.aborted || exiting || session !== s.session ||
+    request !== downloadRequest || queue !== s.queue
+  try {
+    const result = await directoryTracks(key, task, 'play')
+    if (stale()) return ''
+    if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
+    const songs = result.songs.filter(t => !t.missing && canAttemptPlayback(t))
+    if (!songs.length) return en ? 'No playable songs in this directory' : '这个目录没有可播放的歌曲'
+    putSongs(songs)
+    return command({ type: 'play', ids: songs.map(t => t.id), session, origin: result.name.slice(0, 180) })
+  } catch (error) {
+    if (stale()) return ''
+    if (error instanceof Error && error.message === 'Directory limit')
+      return en ? 'Directory too large. Select tracks to play.' : '目录过大，请进入详情分批选择播放'
+    return en ? 'Could not load the full directory. Try again.' : '未能完整读取目录，请稍后重试'
+  } finally {
+    if (pendingMedia === task) pendingMedia = undefined
+  }
+}
+
 async function downloadDirectory(c: DirectoryRequest) {
   const en = s.prefs.language === 'en'
   if (directoryLoad) return en ? 'Another directory is being prepared' : '已有目录正在准备下载'
@@ -2188,21 +2231,12 @@ async function downloadDirectory(c: DirectoryRequest) {
     let name = c.name
     let songs: Local[]
     if (c.key) {
-      const item = entities.get(c.key) ?? s.favorites.find((e) => entityKey(e) === c.key)
-      const kind = item && directoryKind(item)
-      if (!item || !kind) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
-      const source = item.source || 'NC'
-      const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
-      const pages = requireSource(source).downloadPages?.(kind, item.id)
-      const result = await readDirectory(source, kind, item.id, (section, id, page) => {
-        const signal = AbortSignal.any([deadline, AbortSignal.timeout(15000)])
-        return pages ? pages(page, signal) : browse(section, id, page, signal, source)
-      })
-      deadline.throwIfAborted()
+      const result = await directoryTracks(c.key, task, 'download')
+      if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
       songs = result.songs
       missing = result.missing
       duplicates = result.duplicates
-      name = item.name
+      name = result.name
     } else {
       songs = [...new Set(c.ids)].map(id => lib.data[id])
       duplicates = (c.ids?.length || 0) - songs.length
@@ -2301,7 +2335,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     const controller = new AbortController()
     if (play) {
       abortProbe()
-      pendingMv = controller
+      pendingMedia = controller
       downloadRequest++
     }
     const session = s.session,
@@ -2323,9 +2357,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return en ? 'Invalid music video details from the source' : '原站返回的 MV 详情格式或编号不匹配'
       return en ? 'Unable to load music video details' : '无法获取歌曲 MV 详情'
     } finally {
-      if (pendingMv === controller) pendingMv = undefined
+      if (pendingMedia === controller) pendingMedia = undefined
     }
   }
+  if (c.type === 'playDirectory') return playDirectory(c.key)
   if (c.type === 'downloadDirectory') return downloadDirectory(c)
   if(c.type==='queueDownloads'){
     try{return await downloads.enqueue(c)}finally{refresh()}
@@ -3986,6 +4021,7 @@ function connect() {
   })
   const sourceAccounts = new SourceAccounts({
     entity: item => entities.set(entityKey(item), item),
+    isFavorite: key => s.favorites.some(item => entityKey(item) === key),
     describe: publicInfo,
     enrich: (source, songs, signal) => sourceAdapter(source)?.enrich?.(songs, signal, true),
     async dispatch(songs, action) {

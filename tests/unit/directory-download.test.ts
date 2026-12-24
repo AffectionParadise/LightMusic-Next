@@ -15,6 +15,7 @@ import {
 } from '../../src/main/downloads/directoryDownload'
 import type { Local } from '../../src/shared/model'
 import { downloadName } from '../../src/shared/download'
+import { directoryKind } from '../../src/shared/directoryDownload'
 
 const page = (ids: string[], more?: boolean, total?: number) => ({
   songs: ids.map((id) => ({ id }) as Local),
@@ -29,6 +30,29 @@ it('collects beyond the currently visible page, deduplicating in first-seen orde
   expect(result.duplicates).toBe(1)
   expect((await collectDirectory(async () => page(['a'], false, 3), true)).missing).toBe(2)
 })
+it('plays all positions in a playlist snapshot without changing download deduplication', async () => {
+  const pages = [page(['a', 'b'], true, 4), page(['b', 'c'], false, 4)]
+  const load = async (_kind: string, _id: string, n: number) => ({ items: [], ...pages[n - 1] })
+  const play = await readDirectory('NC', 'playlistId', '7', load, 'play')
+  expect(play.songs.map(t => t.id)).toEqual(['a', 'b', 'b', 'c'])
+  const download = await readDirectory('NC', 'playlistId', '7', load)
+  expect(download.songs.map(t => t.id)).toEqual(['a', 'b', 'c'])
+  const stuck = async () => ({ items: [], ...page(['a'], true, 100) })
+  await expect(readDirectory('NC', 'artistId', '7', stuck, 'play')).rejects.toThrow('Repeated')
+})
+
+it('only accepts a directory key and excludes non-recording profiles', () => {
+  const req = { type: 'playDirectory', key: 'NC-playlist-7' }
+  expect(commandSchema.safeParse(req).success).toBe(true)
+  for (const key of ['', undefined, 'x'.repeat(1025)])
+    expect(commandSchema.safeParse({ ...req, key }).success).toBe(false)
+  expect(commandSchema.safeParse({ ...req, ids: ['a'] }).success).toBe(false)
+  const item = { id: '7', name: 'Test', by: '', source: 'NC' }
+  for (const kind of ['artist', 'rank', 'playlist', 'album', 'radio'] as const)
+    expect(directoryKind({ ...item, kind })).toBe(kind + 'Id')
+  expect(directoryKind({ ...item, kind: 'user' })).toBeUndefined()
+})
+
 it('rejects incomplete and repeated pages without quietly queueing a truncated selection', async () => {
   await expect(collectDirectory(async () => page(['a'], true), true)).rejects.toThrow('Repeated')
   await expect(collectDirectory(async () => page([], true), true)).rejects.toThrow('Empty')

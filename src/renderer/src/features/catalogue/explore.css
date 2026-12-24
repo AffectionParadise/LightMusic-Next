@@ -535,6 +535,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     margin-inline: 8px;
   }
   .chart-feature > button:first-child {
+    anchor-name: --directory-cover;
     isolation: isolate;
     position: relative;
     overflow: hidden;
@@ -564,6 +565,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     z-index: -1;
   }
   .chart-feature .tile-art {
+    anchor-name: none;
     display: contents;
   }
   .chart-feature .cover-stats {
@@ -580,10 +582,10 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     border-radius: 14px;
     transition: transform 280ms ease;
     position: absolute;
-    width: 49%;
+    width: 43%;
     max-width: 172px;
     aspect-ratio: 1;
-    right: -5%;
+    right: -4%;
     bottom: -16%;
     rotate: 12deg;
     box-shadow: 0 9px 24px #03072342;
@@ -605,8 +607,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     max-width: 100%;
   }
   .chart-preview-link {
-    display: inline-flex;
-    align-items: center;
+    display: block;
     width: 100%;
     max-width: 100%;
     margin-top: 4px;
@@ -624,8 +625,9 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     left: auto;
     right: 73px;
   }
-  .chart-feature .tile-play {
-    top: 50%;
+  .chart-feature .btn.resource-more {
+    left: auto;
+    right: 42px;
   }
 }
 @container (min-width: 875px) {
@@ -650,7 +652,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     display: none;
   }
   .featured-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Keep the centre free to open the card, even at high zoom. */
+    grid-template-columns: repeat(auto-fill, minmax(clamp(30%, 130px, 100%), 1fr));
     gap: 18px 13px;
   }
   .explore-heading {

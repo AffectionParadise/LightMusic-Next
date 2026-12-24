@@ -175,6 +175,7 @@ type Options = {
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
   entity?: (item: Entity) => void
+  isFavorite?: (key: string) => boolean
 }
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
@@ -535,7 +536,8 @@ export class SourceAccounts {
                   } satisfies Entity)
                 : undefined
             : undefined
-          const resourceKey = resource && entityKey(resource)
+          // A profile is addressed by its account row until the user explicitly opens it.
+          const directory = resource?.kind === 'user' ? undefined : resource
           if (resource) this.options.entity?.(resource)
           const track = 'song' in item ? this.options.describe?.(item.song) : undefined
           const key = randomUUID()
@@ -588,8 +590,11 @@ export class SourceAccounts {
             identity: createHmac('sha256', entry.salt)
               .update(JSON.stringify(fingerprint))
               .digest('base64url'),
-            ...(resourceKey && { resourceKey }),
-            ...(resource && { resource: { kind: resource.kind, id: resource.id } }),
+            ...(directory && {
+              resourceKey: entityKey(directory),
+              resource: { kind: directory.kind, id: directory.id }
+            }),
+            ...(resource?.kind === 'user' && this.options.isFavorite?.(entityKey(resource)) && { profileFavorite: true }),
             track:
               'song' in item
                 ? !!nativeId(item.song) && !item.song.video && !item.song.remote?.programId

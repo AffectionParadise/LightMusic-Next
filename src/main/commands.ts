@@ -261,6 +261,7 @@ export const commandSchema = z.union([
   }).strict().refine(c=>
     (!!c.jobIds||['pause','resume','verify','duplicates','offline','export','import','report','undo','storage'].includes(c.operation))&&
     (c.operation!=='schedule'||!!c.at)&&(!['move','addTo'].includes(c.operation)||!!c.target)),
+  z.strictObject({ type: z.literal('playDirectory'), key: z.string().min(1).max(1024) }),
   z.object({
     type: z.literal('downloadDirectory'),
     destination: z.enum(['root', 'subfolder']),

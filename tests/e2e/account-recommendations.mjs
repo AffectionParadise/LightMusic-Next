@@ -4,6 +4,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { matrix } from './account-fixtures.mjs'
+import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-personal-feed-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -198,6 +199,7 @@ try {
   )
   assert.ok(await first.locator('img').evaluate((img) => img.naturalWidth === 160))
   assert.equal(await panel.locator('.tiles .tile .play-count').count(), 1)
+  await checkDirectoryPlay(first)
   await shot('account-home')
   await open.press('Enter')
   await panel.locator('.account-collection-head').waitFor()
@@ -209,9 +211,7 @@ try {
   await first.click({ button: 'right' })
   await menu.getByRole('menuitem', { name: '播放全部歌曲', exact: true }).waitFor()
   await w.keyboard.press('Escape')
-  await first.locator('.tile-play').hover()
-  await first.locator('.tile-play').waitFor()
-  await first.locator('.tile-play').click()
+  await (await checkDirectoryPlay(first)).click()
   await panel.locator('.account-collection-head').waitFor()
   assert.ok(await app.evaluate(() => globalThis.requests.some((q) => q.op === 'play')))
   await panel.locator('.account-toolbar .result-back').click()
@@ -236,6 +236,7 @@ try {
   })
   await segment.locator('[aria-pressed=true]').getByText('Suggested playlists').waitFor()
   await shot('account-en')
+  assert.equal(await (await checkDirectoryPlay(first)).getAttribute('aria-label'), 'Play all songs')
   assert.equal(await first.locator('small').textContent(), '52 tracks · 演示作者')
   assert.equal(await first.locator('.play-count').count(), 0)
   assert.ok(await segment.evaluate((node) => node.scrollWidth <= node.clientWidth + 1))

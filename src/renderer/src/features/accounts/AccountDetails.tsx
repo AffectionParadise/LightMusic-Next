@@ -97,7 +97,6 @@ export function AccountTile({
       hint={[item.title, subtitle, summary && item.description, action].filter(Boolean).join(' · ')}
       after={action && <span className="account-destination">{action}</span>}
       play={play}
-      playLabel={en ? 'Play all songs' : '播放全部歌曲'}
       open={open}
     />
   )

@@ -683,6 +683,7 @@ export type Command =
     }
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
+  | { type: 'playDirectory'; key: string }
   | import('./downloadCenter').QueueRequest
   | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
   | import('./playHistory').HistoryAction

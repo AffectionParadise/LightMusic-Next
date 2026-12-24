@@ -32,6 +32,8 @@ import {
 } from '../../../../core/favorites'
 import { shuffledIds } from '../../../../core/localMusic'
 import { sourceName, supports } from '../../../../shared/catalogue'
+import { directoryKind } from '../../../../shared/directoryDownload'
+import { DirectoryPlay } from '../../ui/DirectoryPlay'
 import { AccountLink } from '../accounts/AccountNavigation'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
@@ -792,6 +794,9 @@ export function FavoriteResults({
           const external =
             e && ((r.source === 'DB' && /^(?:book|game)_/.test(e.id)) || !supports(r.source, e.kind + 'Id'))
           const playable = favoritePlayable(t)
+          const playAll = e && !external && directoryKind(e)
+            ? () => send({ type: 'playDirectory', key: entityKey(e) })
+            : undefined
           function visit(cover: HTMLImageElement | null) {
             if (e) {
               if (external) send({ type: 'sourcePage', id: entityKey(e) })
@@ -808,6 +813,11 @@ export function FavoriteResults({
           const actions = (
             <>
               <FavoritePinChoice favoriteKey={r.key} s={s} send={send} en={en} />
+              {playAll && (
+                <Choice icon="play" click={playAll}>
+                  {tr('播放全部歌曲', 'Play all songs')}
+                </Choice>
+              )}
               <Choice icon={external ? 'external' : playable ? 'play' : 'open'} click={() => visit(null)}>
                 {external ? tr('打开来源网页', 'Open source page') : playable ? tr('播放', 'Play')
                   : e ? tr('查看详情', 'View details') : tr('在分类中查看', 'Show in category')}
@@ -856,6 +866,7 @@ export function FavoriteResults({
                 {v.mode === 'recent' && <small className="fav-date">{date}</small>}
                 <span className="fav-type">{label(r.kind, en)}</span>
               </button>
+              {playAll && <DirectoryPlay en={en} play={playAll} compact />}
               {menu.render(r.key, r.title, () => actions)}
               <MenuButton
                 title={tr('更多操作 · ', 'More actions · ') + r.title}
