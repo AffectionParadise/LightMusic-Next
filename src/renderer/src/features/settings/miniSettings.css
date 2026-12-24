@@ -45,6 +45,96 @@
   min-height: 88px;
   pointer-events: none;
 }
+.island-setting-preview {
+  margin: 10px 0 12px;
+  padding: 11px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+}
+.island-setting-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.island-setting-preview-heading span {
+  margin-left: auto;
+  color: var(--accent);
+}
+.island-setting-strip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 40px;
+  gap: 6px;
+  padding-right: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 22%, transparent), var(--base));
+  box-shadow: 0 5px 14px #0002;
+  transition: gap 190ms cubic-bezier(.2, .8, .2, 1), padding 190ms cubic-bezier(.2, .8, .2, 1);
+}
+.island-setting-art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  transition: width 190ms cubic-bezier(.2, .8, .2, 1), opacity 150ms ease, transform 190ms cubic-bezier(.2, .8, .2, 1);
+}
+.island-setting-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.island-setting-lyric {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: text-align 190ms ease;
+}
+.island-setting-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 96px;
+  flex: none;
+  color: var(--muted);
+  transition: max-width 190ms cubic-bezier(.2, .8, .2, 1), opacity 150ms ease, transform 190ms cubic-bezier(.2, .8, .2, 1);
+}
+.island-setting-controls svg,
+.island-setting-controls .control-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.island-setting-strip.only {
+  gap: 0;
+  padding-inline: 14px;
+}
+.island-setting-strip.only .island-setting-art {
+  width: 0;
+  opacity: 0;
+  transform: scale(.8);
+}
+.island-setting-strip.only .island-setting-lyric {
+  text-align: center;
+}
+.island-setting-strip.only .island-setting-controls {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(6px);
+}
 .mini.mini-sample {
   height: 88px;
   flex: none;

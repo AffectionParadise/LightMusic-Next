@@ -144,6 +144,37 @@ function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send' | 'set
   )
 }
 
+function IslandStripPreview({ s, en, time }: Pick<Controls, 's' | 'en' | 'time'>) {
+  const p = s.prefs
+  const track = active(s)
+  const index = track && s.lines.length ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)) : -1
+  const lyric = index >= 0 ? s.lines[index]?.text.trim() : ''
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const displayLyric = lyric || (p.islandLyricOnly ? '' : cn('暂无同步歌词', 'No synced lyrics'))
+  return (
+    <div className="island-setting-preview" aria-hidden="true">
+      <div className="island-setting-preview-heading">
+        <Scan size={14} />
+        {cn('任务栏音乐岛预览', 'Taskbar Music Island preview')}
+        <span>348 × 40 px</span>
+      </div>
+      <div className={'island-setting-strip' + (p.islandLyricOnly ? ' only' : '')}>
+        <div className="island-setting-art">
+          <img src={track?.cover || fallback} alt="" />
+        </div>
+        <span className="island-setting-lyric" dir="auto">
+          {displayLyric}
+        </span>
+        <div className="island-setting-controls">
+          <Icon name="previousSolid" />
+          <PlaybackToggleIcon playing={s.playing} />
+          <Icon name="nextSolid" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' | 'theme'>) {
   const p = s.prefs
   const track = active(s)
@@ -428,6 +459,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
               'Drag the cover or lyrics to move. Click lyrics to expand. Drag the card header to place it separately. Right-click or press Shift+F10 for positions. On Windows, click LightMusic at the top of the card to choose a player and configure lyric matching. The island closes on quit.'
             )}
           </p>
+          <IslandStripPreview s={s} en={en} time={time} />
           <IslandSettings s={s} send={send} set={set} en={en} />
           <button className="pill" aria-pressed={!!s.island} onClick={() => send({ type: 'island' })}>
             <Icon name="musicIsland" />

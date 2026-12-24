@@ -189,6 +189,14 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   const search = w.locator('.pref-search input')
   await search.fill('音乐岛')
   await search.press('Enter')
+  const settingPreview = w.locator('.island-setting-preview')
+  await settingPreview.waitFor()
+  const lyricOnlySetting = w.locator('[data-pref="islandLyricOnly"] input')
+  assert.equal(await settingPreview.locator('.island-setting-strip.only').count(), 0)
+  await lyricOnlySetting.check()
+  await settingPreview.locator('.island-setting-strip.only').waitFor()
+  await lyricOnlySetting.uncheck()
+  await settingPreview.locator('.island-setting-strip:not(.only)').waitFor()
   const strip = await openWindow(app, () => click('打开音乐岛'), 'strip')
   await w.keyboard.press('Escape')
   strip.on('pageerror', (e) => errors.push(e.message))
@@ -316,8 +324,22 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
     assert.equal(await dock.getAttribute('aria-pressed'), 'true')
     await set({ islandLyricOnly: true })
     await strip.locator('main.music-island.island-lyric-only').waitFor()
-    assert.equal(await strip.locator('.island-disc').count(), 0)
-    assert.equal(await strip.locator('[data-action="toggle"]').count(), 0)
+    assert.equal(await strip.locator('.island-disc').getAttribute('aria-hidden'), 'true')
+    assert.equal(await strip.locator('.island-transport').getAttribute('aria-hidden'), 'true')
+    await strip.waitForFunction(() => {
+      const disc = document.querySelector('.island-disc')
+      const transport = document.querySelector('.island-transport')
+      return (
+        disc &&
+        transport &&
+        getComputedStyle(disc).opacity === '0' &&
+        getComputedStyle(transport).opacity === '0' &&
+        disc.getBoundingClientRect().width < 1 &&
+        transport.getBoundingClientRect().width < 1
+      )
+    })
+    assert.equal(await strip.locator('.island-levels, .island-elapsed, .island-volume, .island-move-message').count(), 0)
+    assert.equal(await strip.locator('.island-current').count(), 1)
     await strip.getByText('我们在此刻相遇', { exact: true }).waitFor()
     await set({ islandLyricOnly: false })
     await strip.locator('main.music-island:not(.island-lyric-only)').waitFor()

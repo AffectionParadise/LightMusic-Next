@@ -231,7 +231,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
     ? cn('收起音乐卡片', 'Collapse music card')
     : cn('展开音乐卡片', 'Expand music card')
   const transport = (
-    <div className="island-transport">
+    <div className="island-transport" aria-hidden={lyricOnly} inert={lyricOnly}>
       {button(
         'previous',
         cn('上一首', 'Previous'),
@@ -295,7 +295,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       {quick('follow', cn('重新跟随', 'Follow'))}
     </>
   ) : null
-  const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} />
+  const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} lyricOnly={lyricOnly} />
   return (
     <main
       ref={root}
@@ -343,11 +343,14 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       </span>
       {compact ? (
         <>
-          {!lyricOnly && (
-            <div className="island-disc" {...move.handle} data-tip={move.learned ? undefined : move.hint}>
-              {art}
-            </div>
-          )}
+          <div
+            className="island-disc"
+            aria-hidden={lyricOnly}
+            {...move.handle}
+            data-tip={move.learned ? undefined : move.hint}
+          >
+            {art}
+          </div>
           <button
             {...move.handle}
             className={'island-expand' + (lyricOnly ? ' island-lyric-only-text' : '')}
@@ -375,7 +378,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               {feedback}
             </div>
           )}
-          {!lyricOnly && transport}
+          {transport}
         </>
       ) : (
         <>
@@ -571,7 +574,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   )
 }
 
-function Timeline({ s, layout, still }: View & { still: boolean }) {
+function Timeline({ s, layout, still, lyricOnly }: View & { still: boolean; lyricOnly: boolean }) {
   const { track, lines, session, playing, prefs: p } = s
   const en = p.language === 'en'
   const sample = useSyncExternalStore(subscribe, () =>
@@ -641,6 +644,8 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
       />
     </div>
   )
+  if (compact && lyricOnly)
+    return <div className="island-readout island-lyric-only-readout">{line ? live : null}</div>
   if (compact)
     return (
       <>
