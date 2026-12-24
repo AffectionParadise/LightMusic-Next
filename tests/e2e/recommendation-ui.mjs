@@ -51,6 +51,11 @@ try {
     assert(count > 0)
   }
   await choose('NC', '新歌', '流行')
+  const leaders = w.locator('.song-results .resource-song[data-leader]')
+  assert.deepEqual(
+    await leaders.evaluateAll((rows) => rows.slice(0, 3).map((row) => row.dataset.leader)),
+    ['1', '2', '3']
+  )
   await w.locator('.catalogue-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await w.locator('.resource-song').nth(30).waitFor()
   assert.equal(await tag.locator('[aria-pressed=true]').innerText(), '流行')
