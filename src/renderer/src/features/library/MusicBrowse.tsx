@@ -288,6 +288,14 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
                     <strong>{group.name}</strong>
                     <small>{detail}</small>
                   </button>
+                  <button
+                    className="btn music-group-more"
+                    {...menu.trigger(group.key)}
+                    aria-label={(en ? 'More actions · ' : '更多操作 · ') + group.name}
+                    data-tip={en ? 'More actions · ' + group.name : '更多操作 · ' + group.name}
+                  >
+                    <Icon name="entityActions" size={17} />
+                  </button>
                   <DirectoryPlay en={en} disabled={!playback.available} play={() => playList(playback)} />
                   {menu.render(group.key, group.name, (card) => {
                     const file = m.view === 'folders' && group.rows.find(({ t }) => !t.missing && !t.source)?.t

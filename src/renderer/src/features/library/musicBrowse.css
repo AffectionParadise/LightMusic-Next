@@ -46,6 +46,41 @@
   padding: 7px;
   min-width: 0;
 }
+.music-group-more {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  color: white;
+  background: #1117;
+  backdrop-filter: blur(9px);
+  opacity: 0;
+  scale: 0.9;
+}
+.music-group:is(:hover, :focus-within) > .music-group-more,
+.music-group > .music-group-more[aria-expanded='true'] {
+  opacity: 1;
+  scale: 1;
+}
+:where(html:not([data-list-keys])) .music-group-more:hover {
+  background: #141725be;
+}
+@media (hover: none) {
+  .music-group-more {
+    opacity: 1;
+    pointer-events: auto;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback, .still-collections) .music-group-more {
+    transition: opacity 140ms ease-out, scale 160ms var(--ease-out), background 140ms ease-out;
+  }
+}
 :where(html:not([data-list-keys])) .music-card:hover {
   background: var(--hover);
   color: var(--fg);
