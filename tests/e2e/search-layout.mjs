@@ -262,6 +262,7 @@ try {
   ]) {
     await modes.selectOption(other)
     await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
+    assert.equal(await section.locator('.resource-song[data-leader]').count(), 0)
     await checkBack(other)
     await clickSelected(other)
     assert.ok(await section.locator('[data-kind="' + other + '"] .category-icon').isVisible())
@@ -562,12 +563,19 @@ try {
   })
   await app.evaluate(({ ipcMain, BrowserWindow }) => {
     ipcMain.removeHandler('discover')
-    ipcMain.handle('discover', () => ({
+    ipcMain.handle('discover', (_, kind, term, page, source) => ({
       items: [],
       notes: [],
-      songs: [
-        { source: 'NC', id: 'NC0', title: '晴天', artist: '星河乐队', album: '夏日来信', duration: 209 }
-      ]
+      more: false,
+      songs: Array.from({ length: kind === 'new' ? 5 : 1 }, (_, i) => ({
+        source: source === 'ALL' && i % 2 ? 'QQ' : 'NC',
+        id: source + i,
+        title: ['晴天', '海岸', '夜航', '夜色', '清晨'][i],
+        artist: '星河乐队',
+        album: '夏日来信',
+        duration: 209,
+        chart: source === 'ALL' ? { rank: 1 + Math.floor(i / 2), period: '示例' } : undefined
+      }))
     }))
     ipcMain.removeHandler('recommendation-tags')
     ipcMain.handle('recommendation-tags', () => ({
@@ -633,6 +641,23 @@ try {
   assert.equal(glyphs.size, 15)
   await choose(nav, '新歌')
   await filters.locator('.choice-icon').waitFor()
+  const recommendations = w.locator('.catalogue-scroll .song-results .resource-song')
+  const checkLeaders = async () => {
+    await recommendations.nth(4).waitFor()
+    assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['01', '02', '03', '4', '5'])
+    assert.deepEqual(
+      await recommendations.evaluateAll((rows) => rows.map((row) => row.dataset.leader)),
+      ['1', '2', '3', undefined, undefined]
+    )
+  }
+  await checkLeaders()
+  await w.keyboard.press('Control+f')
+  const pageFilter = w.locator('.page-filter input:visible').first()
+  await pageFilter.fill('夜')
+  await recommendations.nth(2).waitFor({ state: 'detached' })
+  assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['03', '4'])
+  await pageFilter.press('Escape')
+  await checkLeaders()
   const moreTags = filters.locator('.browse-more')
   await moreTags.click()
   const tagMenu = w.getByRole('menu').filter({ hasText: '动态标签 44' })
@@ -664,6 +689,19 @@ try {
   const tagIcon = await choose(filters, '动态标签 44')
   if (shots) await w.screenshot({ path: join(shots, 'recommend-active-tag.png') })
   assert.notEqual(await choose(filters, '默认分类'), tagIcon)
+  await station.selectOption('NC')
+  await choose(nav, '新歌')
+  await w.locator('.resource-song[data-result-id="NC0"]').waitFor()
+  await checkLeaders()
+  assert.doesNotMatch(await recommendations.first().locator('.number').getAttribute('aria-label'), /第 1 名/)
+  await recommendations.nth(1).hover()
+  await w.waitForFunction(() => {
+    const number = document.querySelector('.resource-song[data-leader="2"] .number')
+    return getComputedStyle(number.querySelector('.hoverPlay')).opacity === '1' &&
+      getComputedStyle(number.querySelector('.chart-place')).opacity === '0'
+  })
+  if (shots) await w.screenshot({ path: join(shots, 'recommend-leaders.png') })
+  console.log('PASS merged and single-source recommendations, original positions after filtering and hover action')
   await station.selectOption('DB')
   await nav.getByText('电影与游戏', { exact: true }).waitFor()
   assert.ok(!glyphs.has(await choose(nav, '电影与游戏')))

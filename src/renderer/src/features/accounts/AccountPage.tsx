@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey, type Entity, type Track } from '../../../../shared/model'
+import { leaderRank } from '../../../../shared/chartLeaders'
 import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { Choice, Layer } from '../../ui/Popups'
@@ -1222,6 +1223,7 @@ export function AccountPage({
                 const song = item.kind === 'song',
                   list = item.kind === 'playlist'
                 const video = videoGrid && song && item.video
+                const leader = section === 0 && song && !item.video ? leaderRank(index + 1) : undefined
                 const tile = (directory || videoGrid) && !song
                 const track = song && !item.video && item.track !== false
                 const countFeed =
@@ -1529,6 +1531,7 @@ export function AccountPage({
                         : 'account-item account-entry'
                     }
                     data-plays={(song && metrics) || undefined}
+                    data-leader={leader}
                     data-extra={song || undefined}
                     data-kind={item.kind}
                     data-group={video ? undefined : group}
@@ -1635,6 +1638,7 @@ export function AccountPage({
                       <PersonalTrack
                         item={item}
                         index={index}
+                        leader={leader}
                         source={source}
                         selected={selected}
                         en={en}

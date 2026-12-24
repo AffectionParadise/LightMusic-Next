@@ -280,6 +280,7 @@ function Station({
   initialSection, onSection, memoryScope
 }: DiscoverProps & { source: string; changeSource: (id: string) => void }) {
   const cn = (a: string, b: string) => (en ? b : a)
+  const inDiscover = !request && !saved
   const kinds = sectionNames(source, en)
   const available = Object.entries(kinds).filter(([key]) => supports(source, key)).sort(compareSections)
   const [filterOpen, toggleFilter] = useState(false)
@@ -1242,7 +1243,6 @@ function Station({
     return chartRanks(result.songs.map((song) => song.chart?.rank),
       result.ncGap?.positions ?? result.kg?.unavailablePositions)
   }, [rankId, result])
-  const rankAt = (i: number) => positions?.[resultPositions[i] ?? i] ?? songsVisible?.[i]?.chart?.rank
   const artistView = !!views.length && profileKind.startsWith('artist')
   const detail = !!(history.current.length || request)
   const entityPage = !!(
@@ -1390,7 +1390,7 @@ function Station({
           />
         )}
       </Layer>
-      {!entityPage && !request && !saved && (
+      {!entityPage && inDiscover && (
         <>
           <div className="explore-heading">
             <h1>{cn('推荐', 'Discover')}</h1>
@@ -2105,12 +2105,17 @@ function Station({
         )}
         <div className={hasVideo ? 'video-grid' : 'song-results'}>
           {!hasVideo && !!songsVisible?.length && <TrackHeading en={en} showPlays={showPlays} extra />}
-          {songsVisible?.map((t, i) => (
-            <div
+          {songsVisible?.map((t, i) => {
+            // A combined feed has one order even when several sources report their own top three.
+            const original = resultPositions[i] ?? i
+            const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
+            const ordinal = rank ?? (inDiscover ? original + 1 : undefined)
+            const leader = t.video ? undefined : leaderRank(ordinal)
+            return <div
               key={t.id + i}
               data-result-id={t.id}
               data-result-index={i}
-              data-leader={!t.video ? leaderRank(rankAt(i)) : undefined}
+              data-leader={leader}
               data-tip={t.chart && [
                 t.chart.period,
                 cn('排名 ', 'Rank ') + t.chart.rank,
@@ -2178,8 +2183,8 @@ function Station({
             >
               {!t.video ? (
                 <TrackCells
-                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={(rankAt(i) ?? i + 1) - 1}
-                  leader={leaderRank(rankAt(i))}
+                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={ordinal == null ? i : ordinal - 1}
+                  leader={leader} ranked={rank != null}
                   current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
                   play={() => play(i)} external={!playable(t.id)}
                   page={result}
@@ -2262,7 +2267,7 @@ function Station({
                 </>
               )}
             </div>
-          ))}
+          })}
         </div>
         {result?.kind === 'saved' && saved && (saved.more ? (
           <button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏', 'Load more favorites')}</button>

@@ -324,6 +324,8 @@ try {
             throw error
           })
           await check(key + '@' + zoom)
+          const numbered = await panel.locator('.account-items .resource-song.track-line').count()
+          assert.equal(await panel.locator('.account-items [data-leader]').count(), i === 0 ? Math.min(3, numbered) : 0, key)
           assert.equal(await panel.locator('.account-toolbar').count(), 1, key)
           await checkBack(key + '@' + zoom)
           assert.equal(await panel.locator('.account-hero').count(), 0, key)

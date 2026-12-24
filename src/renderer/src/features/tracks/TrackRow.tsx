@@ -46,6 +46,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   track: Track
   index: number
   leader?: 1 | 2 | 3
+  ranked?: boolean
   deferCover?: boolean
   current: boolean
   selected: boolean
@@ -147,6 +148,7 @@ export function TrackCells({
   track: t,
   index,
   leader,
+  ranked,
   s,
   en,
   send,
@@ -170,6 +172,7 @@ export function TrackCells({
   const favorite = liked ? (en ? 'Unlike' : '取消收藏') : en ? 'Favorite' : '收藏'
   const launch = savedRow&&t.missing?(en?'Check local files':'检查本地文件'):external ? (en ? 'Open source page' : '在来源网站打开') : en ? 'Play' : '播放'
   const guideLabel = t.video ? (en ? 'Play video' : '播放视频') : (en ? 'Play this track' : '播放这首歌')
+  const rankLabel = ranked && leader ? (en ? ' · Rank ' + leader : ' · 第 ' + leader + ' 名') : ''
   const plays = visiblePlays(t, s.prefs)
   return (
     <>
@@ -179,7 +182,7 @@ export function TrackCells({
         selected={selected}
         playing={current ? s.playing : undefined}
         play={play}
-        label={guided ? guideLabel : launch + ' ' + t.title + (leader ? (en ? ' · Rank ' + leader : ' · 第 ' + leader + ' 名') : '')}
+        label={guided ? guideLabel : launch + ' ' + t.title + rankLabel}
         tip={guided ? undefined : launch}
         guided={guided}
         external={external}

@@ -105,6 +105,7 @@ export function AccountTile({
 export function PersonalTrack({
   item,
   index,
+  leader,
   source,
   selected,
   en,
@@ -116,6 +117,7 @@ export function PersonalTrack({
 }: {
   item: PersonalItem
   index: number
+  leader?: 1 | 2 | 3
   source: string
   selected: boolean
   en: boolean
@@ -154,6 +156,7 @@ export function PersonalTrack({
     <>
       <TrackNumber
         index={index}
+        leader={leader}
         selected={selected}
         label={(en ? 'Play ' : '播放 ') + item.title}
         tip={en ? 'Play' : '播放'}

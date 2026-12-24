@@ -61,7 +61,7 @@
   }
 }
 
-/* The same rank and colour stay attached to the original chart position after filtering. */
+/* Keep the same number and colour for each chart or recommendation position after filtering. */
 [data-leader='1'] {
   --metal: #e7a63e;
   --wash: 15%;
@@ -88,16 +88,16 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.song-results .track-line.resource-song[data-leader],
+.track-line.track.resource-song[data-leader],
 :is(.kg-chart-list, .bili-chart) > li[data-leader] {
   background-image: var(--rank-fill);
   border-radius: var(--field-radius, 11px);
   margin-bottom: 5px;
 }
-.song-results .track-line[data-leader] .track-name strong {
+.track-line.resource-song[data-leader] .track-name strong {
   font-weight: 650;
 }
-.track-line[data-leader] .trackTitle > img {
+.track-line[data-leader] .trackTitle > :is(img, .track-art) {
   box-shadow: 0 2px 7px #0002, 0 0 0 1px color-mix(in srgb, var(--metal) 26%, transparent);
 }
 .track-line[data-leader] .number {
