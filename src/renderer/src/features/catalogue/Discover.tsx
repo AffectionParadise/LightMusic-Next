@@ -16,6 +16,7 @@ import { FilterInput } from '../../ui/Inputs'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
+import { useChartPreview } from './ChartLeaders'
 import { chartRanks, currentChartRow, leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { VideoPoster } from './VideoPoster'
@@ -416,6 +417,10 @@ function Station({
   const localMotion = useArtworkMotion(collections)
   const covers = entryMotion ?? localMotion
   const captureCover = covers.capture
+  const leaders = useChartPreview({ s, en, send }, (kind, id, site, title, cover) => {
+    captureCover(cover)
+    void load(kind, id, 1, title, true, site)
+  })
   const returning = useRef<Result | null>(null)
   // Restore scroll and focus before measuring the destination. A deferred
   // callback could otherwise move a different result after a rapid reopen.
@@ -512,6 +517,10 @@ function Station({
     : resultSongs
   const hasVideo = !!songsVisible?.some(t => t.video)
   const showPlays = !!songsVisible?.some(t => !t.video && visiblePlays(s.tracks[t.id] ?? t, s.prefs) != null)
+  // Recommendation landing pages are ordered editorial lists. Keep their
+  // first three songs visually ranked while account pages remain independent.
+  const recommendationSongs = !!result && isRecommendation(result.kind) &&
+    !result.kind.endsWith('Id') && !result.author?.local
   const ids = songsVisible?.map((t) => t.id) || []
   const batch = selected.length
     ? [...selected]
@@ -1220,7 +1229,8 @@ function Station({
     !result.xm?.missingUpdates && !result.kg?.unavailable &&
     (canPage || (result.batches ?? 1) > 1) &&
     (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
-  const featureRank = result?.kind === 'rank'
+  const featureRank = result?.kind === 'rank' ||
+    (result?.source === 'KG' && result.kind === 'kgChartsId' && result.term === 'recommended')
   const feature = !filter && cards.length >= 6 && (
     featureRank || (
       isRecommendation(result?.kind ?? '') &&
@@ -1628,6 +1638,7 @@ function Station({
   return (
     <>
       {heading}
+      {leaders.dialog}
       {!sheetSection && toolbar}
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-switched={result?.detailCard ? '' : undefined}
@@ -1892,6 +1903,12 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
+            // Only Kugou's featured chart rows expose the compact Top 3
+            // preview. The More charts section and every other source stay
+            // free of this secondary entry point.
+            const top = source === 'KG' && featureRank && feature && index < 3 &&
+              t.kind === 'rank' && supports(t.source || source, 'rankId')
+            const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
@@ -1978,10 +1995,19 @@ function Station({
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
                       </span>
                     )}
-                    after={hero && <ArrowUpRight size={18} aria-hidden />}
+                    after={hero && !top && <ArrowUpRight size={18} aria-hidden />}
                   />
+                  {top && (
+                    <button className="pill chart-preview-link" type="button" aria-haspopup="dialog"
+                      aria-label={previewLabel + ' · ' + t.name} data-tip={previewLabel}
+                      onClick={() => leaders.show(t)}>
+                      <Icon name="chartLeaders" size={16} />
+                      {cn('前三名', 'Top 3')}
+                    </button>
+                  )}
                   {tileMenu.render(key, t.name, (row) => (
                     <>
+                      {top && <Choice icon="chartLeaders" click={() => leaders.show(t)}>{previewLabel}</Choice>}
                       {playAll && (
                         <Choice icon="play" click={playAll}>
                           {cn('播放全部歌曲', 'Play all songs')}
@@ -2093,11 +2119,11 @@ function Station({
             // A combined feed has one order even when several sources report their own top three.
             const original = resultPositions[i] ?? i
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
-            // A row order is not a chart position. Recommendation feeds and
-            // entity details must keep their neutral list treatment. Only
-            // chart-aware results populate `positions` and may emphasize the
-            // first three confirmed ranks.
-            const ordinal = positions ? rank ?? original + 1 : undefined
+            // Chart positions take precedence. Recommendation landing pages
+            // use their stable list order, while entity details stay neutral.
+            const ordinal = positions
+              ? rank ?? original + 1
+              : recommendationSongs ? original + 1 : undefined
             const leader = t.video ? undefined : leaderRank(ordinal)
             const playing = chartRow === undefined ? t.id === playingId : chartRow === i
             return <div

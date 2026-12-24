@@ -1,3 +1,66 @@
+/* Keep the preview target separate from opening a chart and playing the full list. */
+.tile:has(> .chart-preview-link) {
+  --preview-width: min(40%, 70px);
+  --preview-space: calc(var(--preview-width) + 7px);
+}
+.tile:has(> .chart-preview-link) > button:first-child > :is(strong, small) {
+  max-width: calc(100% - var(--preview-space));
+}
+.tile:has(> .chart-preview-link) small:empty {
+  min-height: 1lh;
+}
+.tile > .pill.chart-preview-link {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  width: var(--preview-width);
+  container: leader-trigger / inline-size;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--accent) 60%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.tile > .pill.chart-preview-link:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 21%, transparent);
+}
+@container leader-trigger (max-width: 62px) {
+  .chart-preview-link .control-icon {
+    display: none;
+  }
+}
+@container (min-width: 655px) {
+  .tile.chart-feature:has(> .chart-preview-link) {
+    --preview-space: 0px;
+    --preview-width: 77px;
+  }
+  .chart-feature:has(> .chart-preview-link) > button:first-child {
+    min-height: 152px;
+    padding-bottom: 56px;
+  }
+  .chart-feature:has(> .chart-preview-link) .cover-stats {
+    margin-top: 0;
+  }
+  .chart-feature.tile > .pill.chart-preview-link {
+    right: auto;
+    bottom: 15px;
+    left: clamp(15px, 2cqw, 26px);
+    color: white;
+    box-shadow: inset 0 0 0 1px #fff3;
+    background: #070d204d;
+  }
+  .chart-feature.tile > .pill.chart-preview-link:is(:hover, :focus-visible) {
+    background: #070d2080;
+    outline-color: currentColor;
+  }
+}
+
 /* Keep the same number and colour for each chart or recommendation position after filtering. */
 [data-leader='1'] {
   --metal: #e7a63e;
@@ -383,7 +446,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  main:not(.reduce, .still-feedback) :is(.leader-art, .leader-art > *) {
+  main:not(.reduce, .still-feedback) :is(.leader-art, .leader-art > *, .chart-preview-link .control-icon) {
     transition: opacity 150ms ease-out, scale 240ms var(--ease-out), translate 220ms var(--ease-out);
   }
   .leader-play:is(:hover, :focus-visible) .leader-art img {
@@ -391,6 +454,9 @@
   }
   .leader-play:active .leader-art {
     scale: 0.93;
+  }
+  .chart-preview-link:is(:hover, :focus-visible) .control-icon {
+    translate: 0 -1px;
   }
   .leader-play:not(:hover, :focus-visible) .leader-art .control-icon {
     scale: 0.84;
