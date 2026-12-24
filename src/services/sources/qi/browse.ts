@@ -62,13 +62,14 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       tiles('QI', 'rank', await charts(signal), (t) => [
         t.bdid,
         t.title,
-        t.desc ||
-          rowsOf(t.trackList)
+        t.desc,
+        t.pic,
+        {
+          preview: rowsOf(t.trackList)
             .slice(0, 3)
             .map((row) => clean(row.title))
             .filter(Boolean)
-            .join(' · '),
-        t.pic
+        }
       ])
     )
   if (

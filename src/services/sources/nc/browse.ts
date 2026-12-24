@@ -43,6 +43,9 @@ type NetEaseKind = Exclude<
 >
 function tile(raw: Record<string, unknown>, kind: Entity['kind']): Entity {
   const creator = dict.safeParse(raw.creator || raw.artist || raw.dj).data
+  const preview = kind === 'rank' && Array.isArray(raw.preview)
+    ? raw.preview.map(clean).filter(Boolean).slice(0, 3)
+    : undefined
   return {
     source: 'NC',
     kind,
@@ -59,6 +62,7 @@ function tile(raw: Record<string, unknown>, kind: Entity['kind']): Entity {
     ...(kind === 'user'
       ? { userStats: { fans: resultCount(raw.followeds), following: resultCount(raw.follows) } }
       : {}),
+    ...(preview?.length ? { preview } : {}),
     plays: entityPlays('NC', kind, raw),
     image: artFields.map((k) => artwork(raw[k])).find(Boolean)
   }
@@ -333,7 +337,13 @@ async function netEase(
       if (!Array.isArray(charts)) throw Error('schema')
     } catch (error) {
       if (!canRetry(error, signal)) throw error
-      return resource((await get('toplist')).list, 'rank')
+      return resource(
+        rowsOf((await get('toplist')).list).map((chart) => ({
+          ...chart,
+          preview: rowsOf(chart.tracks).slice(0, 3).map((track) => clean(track.first)).filter(Boolean)
+        })),
+        'rank'
+      )
     }
     const groups = await optional(signal, task => ncRead('toplist/detail/v2', task))
     const category = new Map<string, string>()
@@ -341,8 +351,8 @@ async function netEase(
       for (const chart of rowsOf(group.list)) category.set(String(chart.id), clean(group.name))
     return resource(rowsOf(charts).map(chart => ({
       ...chart,
-      updateFrequency: [category.get(String(chart.id)), clean(chart.updateFrequency),
-        ...rowsOf(chart.tracks).slice(0, 3).map(t => clean(t.first))].filter(Boolean).join(' · ')
+      updateFrequency: [category.get(String(chart.id)), clean(chart.updateFrequency)].filter(Boolean).join(' · '),
+      preview: rowsOf(chart.tracks).slice(0, 3).map((track) => clean(track.first)).filter(Boolean)
     })), 'rank')
   }
   if (kind === 'hot') return premium('全部', page, signal)

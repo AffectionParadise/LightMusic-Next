@@ -300,6 +300,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
             id: i + 1,
             name: names[i % 10],
             updateFrequency: '每日更新',
+            tracks: [{ first: '隐藏歌一' }, { first: '隐藏歌二' }, { first: '隐藏歌三' }],
             coverImgUrl: 'https://p1.music.126.net/' + i + '.jpg'
           }))
         },
@@ -480,6 +481,17 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await click('推荐')
   assert.equal(await $('.search-field').count(), 0)
   await $('.chart-feature').first().waitFor()
+  const chartCard = $('.chart-feature').first()
+  assert.doesNotMatch(await chartCard.locator('small').innerText(), /隐藏歌[一二三]/)
+  assert.ok(
+    await chartCard.evaluate((card) => {
+      const cover = card.querySelector('img')?.getBoundingClientRect()
+      if (!cover || !cover.width) return false
+      return [...card.querySelectorAll('strong, small, .chart-preview-link')]
+        .map((el) => el.getBoundingClientRect())
+        .every((text) => text.right <= cover.left + 1)
+    })
+  )
   await wait(700)
   await snap('discover')
   const sourcePicker = w.getByLabel('推荐音源', { exact: true })

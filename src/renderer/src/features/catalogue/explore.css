@@ -539,7 +539,9 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     position: relative;
     overflow: hidden;
     height: clamp(130px, 16cqw, 183px);
-    padding: clamp(15px, 2cqw, 26px);
+    /* Reserve the image column. Text and metadata must end before the cover
+       begins, even when a provider returns a long update description. */
+    padding: clamp(15px, 2cqw, 26px) 47% clamp(15px, 2cqw, 26px) clamp(15px, 2cqw, 26px);
     border-radius: 17px;
     color: white;
     background: #1c2538;
@@ -593,20 +595,27 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   .chart-feature strong {
     font-size: clamp(18px, 2.4cqw, 28px);
     font-weight: 700;
-    max-width: 75%;
+    width: 100%;
+    max-width: 100%;
     text-shadow: 0 2px 8px #0002;
   }
   .chart-feature small {
     color: #fffd;
-    max-width: 64%;
+    width: 100%;
+    max-width: 100%;
   }
   .chart-preview-link {
     display: inline-flex;
     align-items: center;
+    width: 100%;
+    max-width: 100%;
     margin-top: 4px;
     color: #fffd;
     font-size: 12px;
     font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .chart-feature > button:first-child > svg {
     margin-top: auto;
