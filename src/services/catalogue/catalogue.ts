@@ -27,7 +27,7 @@ export type Results = import('../../shared/comments').CommentPage & {
 }
 export type Row = Record<string, unknown>
 export type Context = { aggregate?: boolean; source: string; kind: BrowseKind; term: string; page: number; signal: AbortSignal }
-type TileDetails = Pick<Entity, 'trackCount' | 'albumCount' | 'mvCount' | 'published' | 'description' | 'creatorId' | 'userStats' | 'kgGlobalId'>
+type TileDetails = Pick<Entity, 'trackCount' | 'albumCount' | 'mvCount' | 'published' | 'description' | 'preview' | 'creatorId' | 'userStats' | 'kgGlobalId'>
 export type Mapping = (item: Row) => [unknown, unknown, unknown?, unknown?, TileDetails?]
 export function resultCount(raw: unknown) {
   const n = Number(raw)

@@ -88,7 +88,7 @@ it('merges chart source IDs in PC order and treats previews only as metadata', a
   })
   const { items } = await get('rank', '')
   expect(items.map((t) => t.id)).toEqual(['340', '16', '336'])
-  expect(items[1]).toMatchObject({ name: '原名', by: '样本' })
+  expect(items[1]).toMatchObject({ name: '原名', by: '', preview: ['样本'] })
   expect(items[1].trackCount).toBeUndefined()
 })
 it('matches only reliable IDs across shifted pages and preserves the complete primary recording', async () => {

@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { AccountSource, SourceAccount, PersonalFeed } from '../../../../shared/sourceAccounts'
 import { sourceName } from '../../../../shared/catalogue'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { iconHint } from '../../ui/Tooltip'
 import { Icon } from '../../ui/Controls'
 import { MenuButton } from '../../ui/Popups'
@@ -151,11 +151,13 @@ export function AccountLink({
   const label = (
     en ? ['For you', 'Cloud favorites', 'Cloud history'] : ['个性推荐', '云端收藏', '云端记录']
   )[section]
+  const recommendation = section === 0
+  const mark = recommendation ? <Sparkles className="account-link-mark" size={15} aria-hidden="true" /> : null
   if (choices.length > 1)
     return (
       <MenuButton
         title={label}
-        cls="pill account-link"
+        cls={'pill account-link' + (recommendation ? ' recommendation-link' : '')}
         hint={en ? 'Choose a music account' : '选择已登录音源'}
         content={choices.map((a) => (
           <button
@@ -174,6 +176,7 @@ export function AccountLink({
           </button>
         ))}
       >
+        {mark}
         <span>
           {label}
           {active ? ' · ' + sourceName(active.source) : ''}
@@ -184,10 +187,11 @@ export function AccountLink({
   return (
     <button
       type="button"
-      className="pill account-link"
+      className={'pill account-link' + (recommendation ? ' recommendation-link' : '')}
       data-tip={sourceName(account.source) + ' · ' + label}
       onClick={() => nav.visit(account, section, feed)}
     >
+      {mark}
       {label}
     </button>
   )

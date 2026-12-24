@@ -20,6 +20,8 @@ export type Entity = {
   albumCount?: number
   mvCount?: number
   description?: string
+  /** A short, provider-verified sample for a directory card. */
+  preview?: string[]
   published?: string
   creatorId?: string
   userStats?: { gender?: 'male' | 'female'; fans?: number; following?: number; works?: number }

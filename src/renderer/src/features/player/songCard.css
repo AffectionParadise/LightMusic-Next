@@ -1,7 +1,8 @@
 .song-card-bounds {
   position: absolute;
   inset: 64px 20px calc(var(--bar-space, 100px) + 14px);
-  z-index: 5;
+  /* Keep the now-playing card above the playback stage and bottom controls. */
+  z-index: 24;
   pointer-events: none;
 }
 .song-card {

@@ -600,12 +600,23 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     color: #fffd;
     max-width: 64%;
   }
+  .chart-preview-link {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 4px;
+    color: #fffd;
+    font-size: 12px;
+    font-weight: 600;
+  }
   .chart-feature > button:first-child > svg {
     margin-top: auto;
   }
   .chart-feature .btn.related-link {
     left: auto;
     right: 73px;
+  }
+  .chart-feature .tile-play {
+    top: 50%;
   }
 }
 @container (min-width: 875px) {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PlayCount } from '../tracks/PlayCount'
+import { Icon } from '../../ui/Controls'
 
 type Props = {
   en: boolean
@@ -12,6 +13,8 @@ type Props = {
   hint: string
   plays?: number
   open: (origin: HTMLButtonElement) => void
+  play?: () => void
+  playLabel?: string
   disabled?: boolean
   artwork?: ReactNode
   overlay?: ReactNode
@@ -28,6 +31,8 @@ export function TileButton({
   hint,
   plays,
   open,
+  play,
+  playLabel,
   disabled,
   artwork,
   overlay,
@@ -35,6 +40,7 @@ export function TileButton({
   after
 }: Props) {
   return (
+    <>
     <button
       type="button"
       disabled={disabled}
@@ -68,5 +74,21 @@ export function TileButton({
       <small>{subtitle}</small>
       {after}
     </button>
+    {play && (
+      <button
+        type="button"
+        className="btn tile-play"
+        aria-label={playLabel}
+        data-tip={playLabel}
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation()
+          play()
+        }}
+      >
+        <Icon name="playSolid" size={16} />
+      </button>
+    )}
+    </>
   )
 }

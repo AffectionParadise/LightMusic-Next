@@ -55,7 +55,8 @@ export function AccountTile({
   en,
   busy,
   showPlays,
-  open
+  open,
+  play
 }: {
   item: PersonalItem
   portrait: boolean
@@ -65,6 +66,7 @@ export function AccountTile({
   busy: boolean
   showPlays: boolean
   open: () => void
+  play?: () => void
 }) {
   const summary = cardSummary(item, en)
   const date = item.playedAt && new Date(item.playedAt).toLocaleDateString(en ? 'en' : 'zh-CN')
@@ -94,6 +96,8 @@ export function AccountTile({
       subtitle={subtitle}
       hint={[item.title, subtitle, summary && item.description, action].filter(Boolean).join(' · ')}
       after={action && <span className="account-destination">{action}</span>}
+      play={play}
+      playLabel={en ? 'Play all songs' : '播放全部歌曲'}
       open={open}
     />
   )

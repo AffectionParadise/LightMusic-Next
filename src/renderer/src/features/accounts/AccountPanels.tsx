@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowDownToLine,
   CloudUpload,
@@ -9,86 +9,12 @@ import {
   ShieldCheck,
   TriangleAlert
 } from 'lucide-react'
+import type { SourceAccount, SyncPreview } from '../../../../shared/sourceAccounts'
 import { sourceName } from '../../../../shared/catalogue'
-import type { PersonalFeed, SourceAccount, SyncPreview } from '../../../../shared/sourceAccounts'
 import { Reveal } from '../../ui/Disclosure'
 import { SourceBadge } from '../tracks/TrackBadges'
 
 type Locale = { en: boolean; account: SourceAccount }
-const waves = Array.from(
-  { length: 23 },
-  (_, i) =>
-    'M-16 ' +
-    (108 + i * 2.4) +
-    ' C120 ' +
-    (182 - i * 6) +
-    ' 174 ' +
-    (-54 + i * 6) +
-    ' 296 ' +
-    (48 + i * 3) +
-    ' S460 ' +
-    (80 - i * 5) +
-    ' 540 ' +
-    (-42 + i * 3)
-)
-
-export function PersonalBanner({
-  account,
-  en,
-  feed,
-  title
-}: Locale & { feed: PersonalFeed; title: string }) {
-  const id = useId()
-  const lines: Partial<Record<PersonalFeed, [string, string]>> = {
-    daily: ['为你选取的曲目', 'Today’s picks for you'],
-    dailyHistory: ['回顾往日推荐', 'Rediscover your past mixes'],
-    newSongs:
-      account.source === 'QQ'
-        ? ['近期发行的单曲', 'Recently released singles']
-        : ['关注歌手的最新作品', 'New releases by artists you follow'],
-    newVideos: ['关注歌手的最新影像', 'Latest videos by artists you follow'],
-    suggestedRadios: ['发现感兴趣的声音', 'Discover stations for you'],
-    suggestedPrograms: ['为你挑选的电台节目', 'Radio episodes picked for you'],
-    familiar: ['重听熟悉的歌曲', 'Rediscover songs you know'],
-    suggestedVideos: account.source === 'BI'
-      ? ['来自哔哩哔哩首页的推荐', 'Picks from your Bilibili home feed']
-      : ['为你挑选的音乐视频', 'Music videos picked for you'],
-    recommended:
-      account.source === 'KG'
-        ? ['按你喜欢的风格选曲', 'Songs in your favorite styles']
-        : ['为你挑选的歌单', 'Playlists picked for you'],
-    fm: ['跟随你的听歌偏好，发现下一首', 'New music based on your listening'],
-    home: ['发现更多合你口味的歌单', 'Explore your personal playlists'],
-    radar: ['发现更多合你口味的音乐', 'Discover more of your sound']
-  }
-  return (
-    <section className="account-hero" data-feed={feed}>
-      <svg aria-hidden="true" viewBox="0 0 520 140" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id={id}>
-            <stop stopColor="var(--accent)" stopOpacity="0" />
-            <stop offset=".44" stopColor="var(--wave-crest)" />
-            <stop offset="1" stopColor="var(--wave-end)" />
-          </linearGradient>
-        </defs>
-        <g fill="none" stroke={'url(#' + id + ')'} strokeWidth="1.18">
-          {waves.map((d) => (
-            <path key={d} d={d} />
-          ))}
-        </g>
-      </svg>
-      <div>
-        <span>
-          {sourceName(account.source)}
-          {account.name && ' · ' + account.name}
-        </span>
-        <b>{title}</b>
-        <span>{lines[feed]?.[Number(en)]}</span>
-      </div>
-    </section>
-  )
-}
-
 export function SessionPanel({ account: a, en, children }: Locale & { children: ReactNode }) {
   return (
     <section className="account-session">

@@ -48,13 +48,14 @@ export async function chartMenu(signal: AbortSignal) {
       .map((t) => clean(t.name))
       .filter(Boolean)
       .slice(0, 3)
-      .join(' · ')
+      .join('\n')
   }
   return tiles('KW', 'rank', [...rows.values()], (t) => [
     t.sourceid,
     t.name,
-    [t.preview, t.info || t.intro].filter(Boolean).join(' · '),
-    t.pic
+    t.info || t.intro,
+    t.pic,
+    { preview: clean(t.preview).split(/\r?\n/).filter(Boolean).slice(0, 3) }
   ])
 }
 

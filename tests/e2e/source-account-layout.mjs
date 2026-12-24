@@ -176,6 +176,7 @@ try {
             return {
               key,
               kind: 'playlist',
+              resourceKey: 'playlist-' + key,
               title: titles[i],
               subtitle: singer,
               trackCount: i * 3 + 10,
@@ -264,23 +265,16 @@ try {
     writeFileSync(join(process.env.LM_ACCOUNT_SHOTS, name + '.png'), Buffer.from(snap))
   }
   const bad = []
-  const checkBack = async (label) => {
-    const aligned = await panel.evaluate((el) => {
+  const checkBack = async (label, expected = 0) => {
+    const buttons = await panel.evaluate((el) => {
       const buttons = el.querySelectorAll('.result-back')
-      const bar = el.querySelector('.account-results .account-toolbar')
-      const title = bar?.querySelector('b, strong')
-      if (buttons.length !== 1 || !bar?.contains(buttons[0]) || !title) return false
-      const back = buttons[0].getBoundingClientRect()
-      const text = title.getBoundingClientRect()
-      return (
-        back.width >= 32 &&
-        back.height >= 32 &&
-        back.right <= text.left &&
-        text.left - back.right <= 8 &&
-        Math.abs(back.top + back.height / 2 - text.top - text.height / 2) < 1
-      )
+      return buttons.length
     })
-    assert.ok(aligned, 'Back button beside the list title: ' + label)
+    assert.equal(
+      buttons,
+      expected,
+      expected ? 'Nested account page keeps Back: ' : 'First-level account page has no redundant Back button: ' + label
+    )
   }
   const check = async (label) => {
     const found = await panel.evaluate((el) => {
@@ -329,7 +323,7 @@ try {
           await check(key + '@' + zoom)
           assert.equal(await panel.locator('.account-toolbar').count(), 1, key)
           await checkBack(key + '@' + zoom)
-          assert.equal(await panel.locator('.account-hero').count(), i === 0 ? 1 : 0, key)
+          assert.equal(await panel.locator('.account-hero').count(), 0, key)
           if (feed === 'recent') assert.equal(await panel.locator('.account-item[data-group]').count(), 2)
           if (source === 'QS' && feed === 'collection') {
             assert.equal(await panel.locator('.account-items .tile').count(), 6)
@@ -416,11 +410,16 @@ try {
               source === 'KG' ? '推荐歌曲' : '推荐歌单'
             )
           if (feed === 'playlists') {
+            if (source === 'NC' && zoom === 1) {
+              await button(row(key), '更多操作').click()
+              await w.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
+              await w.keyboard.press('Escape')
+            }
             await tap(tile(key))
             await wait(source + '-playlist-0')
             assert.equal(await panel.locator('.account-collection-head h2').innerText(), '城市夜航')
             await check(source + '-playlist@' + zoom)
-            await checkBack(source + '-playlist@' + zoom)
+            await checkBack(source + '-playlist@' + zoom, 1)
             if (source === 'NC' && zoom === 1) await shot('playlist')
             await tap(button(row(source + '-playlist-0'), '更多操作'))
             await tap(w.getByRole('menuitem', { name: '歌曲详情', exact: true }))
@@ -457,6 +456,12 @@ try {
   await wait('NC-daily-0')
   const first = row('NC-daily-0')
   const middle = row('NC-daily-3')
+  assert.equal(await middle.locator('.track-credits.artists .credit').count(), 1)
+  await middle.locator('.track-credits.artists .credit').click()
+  const artistLink = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'link').at(-1))
+  assert.equal(artistLink.artistIndex, 0)
+  await button(w.locator('.player-credit-page'), '返回').click()
+  await wait('NC-daily-0')
   await middle.locator('.track-name strong').dblclick()
   await wait('NC-daily-3')
   await middle.focus()

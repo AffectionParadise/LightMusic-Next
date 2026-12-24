@@ -42,7 +42,7 @@ import { useItemMenu } from '../../ui/useItemMenu'
 import { listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
-import { PersonalBanner, AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
+import { AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
 import { useShortAccount } from './accountViewport'
 import { SourceBadge } from '../tracks/TrackBadges'
 import {
@@ -151,6 +151,7 @@ export function AccountPage({
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
+  const pendingDirectoryPlay = useRef<string | undefined>(undefined)
   const { source, revision } = a,
     base = { source, revision }
   useLayoutEffect(() => {
@@ -723,6 +724,7 @@ export function AccountPage({
       ? feedName(route.feed)
       : cn('我的账号', 'My account')
   const hero = section === 0 && route && !detail && !plan && !adding
+  const nested = !!(detail || recording || plan || adding || parent)
   const songs = data?.items.filter((item) => item.kind === 'song') ?? []
   function playFrom(item: PersonalItem) {
     const keys = songs.filter((song) => !!song.video === !!item.video).map((song) => song.key)
@@ -732,6 +734,27 @@ export function AccountPage({
     }
     void run({ ...base, op: 'play', key: item.key, keys })
   }
+  function playDirectory(item: PersonalItem) {
+    if (busy || item.kind !== 'playlist') return
+    pendingDirectoryPlay.current = item.key
+    save(item.key)
+    setDetail(item)
+    editList(item.editable ? item : undefined)
+    void load('playlist', 1, item.key)
+  }
+  useEffect(() => {
+    const key = pendingDirectoryPlay.current
+    if (!key || busy || !detail || detail.key !== key || !data || route?.feed !== 'playlist' || route.list !== key) return
+    if (!songs.length) {
+      if (!data.more) {
+        pendingDirectoryPlay.current = undefined
+        show(cn('这个目录没有可播放的歌曲。', 'This directory has no playable songs.'))
+      }
+      return
+    }
+    pendingDirectoryPlay.current = undefined
+    playFrom(songs[0])
+  }, [data, detail, busy, songs])
   const selectedSongs = songs.filter((item) => picked.has(item.key))
   // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.
   const rows =
@@ -777,7 +800,6 @@ export function AccountPage({
   const top = (
     <div className="account-top">
       <div className="account-heading" ref={heading}>
-        {(recording || (!route && !plan && !visible.length)) && <ResultBack back={previous} en={en} />}
         <div className="account-portrait">
           <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
           <SourceBadge source={source} en={en} />
@@ -955,18 +977,9 @@ export function AccountPage({
             )}
             {(route || plan) && (
               <div className="account-tools">
-                {hero && (
-                  <PersonalBanner
-                    key={'hero-' + route.feed}
-                    en={en}
-                    account={a}
-                    feed={route.feed}
-                    title={headingText}
-                  />
-                )}
                 <div className="account-toolbar" key={plan ? 'preview' : route?.feed}>
                   <div className="account-list-title">
-                    <ResultBack back={previous} en={en} />
+                    {nested && <ResultBack back={previous} en={en} />}
                     {hero ? (
                       <strong>
                         {shelves
@@ -1349,9 +1362,16 @@ export function AccountPage({
                           </>
                         ) : (
                           (tile || list || item.entity || countFeed) && (
-                            <Choice icon="open" click={open}>
-                              {read}
-                            </Choice>
+                            <>
+                              {list && (
+                                <Choice icon="play" click={() => playDirectory(item)}>
+                                  {cn('播放全部歌曲', 'Play all songs')}
+                                </Choice>
+                              )}
+                              <Choice icon="open" click={open}>
+                                {read}
+                              </Choice>
+                            </>
                           )
                         )}
                         {canSubscribe && (
@@ -1421,6 +1441,7 @@ export function AccountPage({
                         busy={busy || (!!adding && (recheck || !list || !item.editable))}
                         showPlays={showPlays}
                         open={open}
+                        play={item.kind === 'playlist' ? () => playDirectory(item) : undefined}
                       />
                       {moreButton}
                       {canSubscribe && !adding && (

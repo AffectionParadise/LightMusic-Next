@@ -383,7 +383,8 @@ function Station({
     [fetching, wait] = useState(false)
   const history = useRef<Result[]>([]),
     token = useRef(0),
-    view = useRef<HTMLDivElement>(null)
+    view = useRef<HTMLDivElement>(null),
+    pendingEntityPlay = useRef<{ kind: string; term: string; source: string } | undefined>(undefined)
   const loading = fetching || result?.loadingKey != null
   const rootView = !!memoryScope && !history.current.length && result?.kind === tab.current && !result?.pendingView
   const sectionKey = scope + '.' + tab.current
@@ -1084,6 +1085,31 @@ function Station({
     captureCover(card.querySelector<HTMLImageElement>('img'))
     void load(kind, t.id, 1, t.name, true, station)
   }
+  function playEntity(t: Entity) {
+    if (!['playlist', 'album', 'rank', 'radio'].includes(t.kind)) return
+    const station = t.source || 'NC'
+    const kind = t.kind + 'Id'
+    if (!supports(station, kind)) return send({ type: 'sourcePage', id: entityKey(t) })
+    const current = result && result.kind === kind && result.term === t.id && result.source === station
+    if (current && !loading && result.songs.length) {
+      const ids = result.songs.filter((song) => canAttemptPlayback(s.tracks[song.id] ?? song)).map((song) => song.id)
+      if (ids.length) send({ type: 'play', ids, index: 0 })
+      else status(cn('没有可播放的歌曲', 'No playable songs'))
+      return
+    }
+    pendingEntityPlay.current = { kind, term: t.id, source: station }
+    void load(kind, t.id, 1, t.name, true, station)
+  }
+  useEffect(() => {
+    const pending = pendingEntityPlay.current
+    if (!pending || loading || !result || result.pendingView ||
+        result.kind !== pending.kind || result.term !== pending.term || result.source !== pending.source)
+      return
+    pendingEntityPlay.current = undefined
+    const ids = result.songs.filter((song) => canAttemptPlayback(s.tracks[song.id] ?? song)).map((song) => song.id)
+    if (ids.length) send({ type: 'play', ids, index: 0 })
+    else status(cn('没有可播放的歌曲', 'No playable songs'))
+  }, [result, loading, s.tracks, send, en])
   function rowMenu(index: number, at: NonNullable<typeof context>['anchor']) {
     if (!selected.includes(index)) {
       selectRows([index])
@@ -1216,7 +1242,13 @@ function Station({
     !result.xm?.missingUpdates && !result.kg?.unavailable &&
     (canPage || (result.batches ?? 1) > 1) &&
     (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
-  const feature = result?.kind === 'rank' && !filter && cards.length >= 6
+  const featureRank = result?.kind === 'rank'
+  const feature = !filter && cards.length >= 6 && (
+    featureRank || (
+      isRecommendation(result?.kind ?? '') &&
+      cards.slice(0, 6).every((item) => ['playlist', 'album', 'radio'].includes(item.kind))
+    )
+  )
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
   const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
@@ -1909,7 +1941,7 @@ function Station({
                 {feature && index === 3 && (
                   <h2 className="other-charts">
                     <Icon name="moreCharts" size={17} />
-                    {cn('更多榜单', 'More charts')}
+                    {featureRank ? cn('更多榜单', 'More charts') : cn('更多推荐', 'More recommendations')}
                   </h2>
                 )}
                 <div
@@ -1924,6 +1956,8 @@ function Station({
                     imageKey={key}
                     cover={url}
                     open={(origin) => openTile(t, origin)}
+                    play={['playlist', 'album', 'rank', 'radio'].includes(t.kind) ? () => playEntity(t) : undefined}
+                    playLabel={cn('播放全部歌曲', 'Play all songs')}
                     title={<>{favoriteMark(t)}{t.name}</>}
                     subtitle={subtitle}
                     plays={!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false
@@ -1958,10 +1992,29 @@ function Station({
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
                       </span>
                     )}
-                    after={hero && <ArrowUpRight size={18} aria-hidden />}
+                    after={hero && (
+                      <>
+                        {t.preview?.length ? (
+                          <span className="chart-preview-link">
+                            {cn('前三首歌曲 · 点击查看', 'Top 3 songs · Open to view')}
+                          </span>
+                        ) : null}
+                        <ArrowUpRight size={18} aria-hidden />
+                      </>
+                    )}
                   />
                   {tileMenu.render(key, t.name, (row) => (
                     <>
+                      {t.preview?.length && (
+                        <Choice icon="open" click={() => openTile(t, row)}>
+                          {cn('查看前三首歌曲', 'View top 3 songs')}
+                        </Choice>
+                      )}
+                      {['playlist', 'album', 'rank', 'radio'].includes(t.kind) && (
+                        <Choice icon="play" click={() => playEntity(t)}>
+                          {cn('播放全部歌曲', 'Play all songs')}
+                        </Choice>
+                      )}
                       {resourceActions(t)}
                       <DownloadAll item={t} en={en} send={send} />
                       <Choice icon={external ? 'external' : 'open'} click={() => openTile(t, row)}>

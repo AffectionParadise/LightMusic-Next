@@ -6,6 +6,20 @@
   width: auto;
   gap: 5px;
 }
+.account-link.recommendation-link {
+  color: color-mix(in srgb, var(--fg) 90%, var(--accent));
+  background: color-mix(in srgb, var(--accent) 14%, var(--base));
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  font-weight: 650;
+}
+.account-link.recommendation-link:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 23%, var(--base));
+  border-color: color-mix(in srgb, var(--accent) 54%, transparent);
+}
+.account-link-mark {
+  color: var(--accent);
+  flex: none;
+}
 .hist-head > .account-link {
   width: auto;
   padding-inline: 12px;
@@ -79,7 +93,6 @@
   flex: 1;
 }
 .account-content :is(.account-identity, .account-name) > *,
-.account-hero :is(span, b),
 .sync-options li,
 .sync-identity strong {
   white-space: nowrap;
@@ -165,59 +178,8 @@
   flex: none;
   border-radius: 50%;
 }
-.account-hero {
-  --wave-crest: #96f7eb;
-  --wave-end: #e1b6fd;
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: clamp(114px, 16.5vh, 146px);
-  overflow: hidden;
-  background: linear-gradient(119deg, #114658 0%, #21546b 45%, #534574 100%);
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px #ffffff29;
-  padding: 18px 24px;
-  color: #f5fbff;
-}
-.account-hero[data-feed='fm'],
-.account-hero[data-feed='radar'] {
-  background: linear-gradient(118deg, #453459, #673d63, #3d537f);
-  --wave-crest: #ffcfb5;
-  --wave-end: #c4c9ff;
-}
-.account-hero[data-feed='recommended'],
-.account-hero[data-feed='home'] {
-  background: linear-gradient(118deg, #203661, #305787, #286368);
-  --wave-crest: #b5cdff;
-  --wave-end: #7affe2;
-}
-.account-hero > svg {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 64%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
-.account-hero > div {
-  width: 50%;
-  display: grid;
-  gap: 5px;
-}
-.account-hero b {
-  font-size: clamp(22px, 3cqi, 29px);
-  line-height: 1.28;
-  letter-spacing: -0.022em;
-}
-.account-hero span {
-  font-size: 13px;
-  opacity: 0.91;
-}
 .account-items,
 .account-loading,
-.account-hero,
 .account-preview,
 .account-state,
 .account-session {
@@ -580,15 +542,6 @@
   .account-entry {
     gap: 8px;
   }
-  .account-hero > div {
-    width: 57%;
-  }
-  .account-hero > svg {
-    width: 55%;
-  }
-  .account-hero {
-    padding-inline: 18px;
-  }
 }
 @container (width<570px) {
   .account-heading {
@@ -657,13 +610,6 @@
     width: 36px;
     height: 36px;
   }
-  .account-hero > div {
-    width: 74%;
-  }
-  .account-hero > svg {
-    width: 46%;
-    opacity: 0.65;
-  }
   .sync-overview dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -690,12 +636,6 @@
   }
   .account-toolbar {
     flex-wrap: wrap;
-  }
-  .account-hero > div {
-    width: 100%;
-  }
-  .account-hero > svg {
-    opacity: 0.3;
   }
   .account-content .pill {
     max-width: 100%;
@@ -733,16 +673,6 @@
     gap: 7px;
     margin-bottom: 4px;
   }
-  .account-hero {
-    min-height: 80px;
-    padding-block: 12px;
-  }
-  .account-hero span:first-child {
-    display: none;
-  }
-  .account-hero b {
-    font-size: 20px;
-  }
 }
 @media (max-height: 445px) {
   .library .content.account-content {
@@ -755,7 +685,6 @@
 @media (prefers-reduced-motion: reduce) {
   .account-items,
   .account-loading,
-  .account-hero,
   .account-preview,
   .account-state,
   .account-session {

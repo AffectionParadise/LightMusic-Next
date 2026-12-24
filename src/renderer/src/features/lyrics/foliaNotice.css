@@ -4,7 +4,8 @@
   --inset: clamp(12px, 1.6vw, 22px);
   --notice-travel: min(16px, var(--inset));
   inset: calc(var(--header-height) + 12px) var(--inset) auto auto;
-  z-index: 5;
+  /* The notice is a top-level feedback surface, above the stage and playback bar. */
+  z-index: 24;
   transform: none;
   width: 312px;
   max-width: calc(100% - 2 * var(--inset));
