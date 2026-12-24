@@ -1336,6 +1336,45 @@ main.full {
 .dialog .end {
   margin-top: 12px;
 }
+.theme-overview {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.theme-overview-art {
+  width: 88px;
+  aspect-ratio: 1.8;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--hover);
+}
+.theme-overview-art :is(img, span) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.theme-overview-copy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.theme-overview-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.theme-overview-copy small {
+  color: var(--muted);
+  line-height: 1.45;
+}
 .theme-tools {
   display: flex;
   align-items: center;
@@ -1371,6 +1410,40 @@ main.full {
 .theme .theme-actions {
   justify-content: flex-start;
 }
+.theme-empty {
+  min-height: 168px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 20px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--hover) 48%, transparent);
+}
+.theme-empty > svg {
+  color: var(--accent);
+  opacity: 0.88;
+}
+.theme-empty strong {
+  color: var(--fg);
+  font-size: 15px;
+}
+.theme-empty p {
+  max-width: 430px;
+  margin: 0;
+  line-height: 1.55;
+}
+.theme-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
 .themes,
 .styles {
   display: grid;
@@ -1379,7 +1452,9 @@ main.full {
   margin-top: 8px;
 }
 .themes button {
+  position: relative;
   min-width: 0;
+  min-height: 116px;
   padding: 5px;
   display: flex;
   flex-direction: column;
@@ -1404,6 +1479,18 @@ main.full {
 }
 .themes button > span:first-child {
   border-radius: 8px;
+  overflow: hidden;
+}
+.themes button:focus-visible {
+  outline-offset: 3px;
+}
+.themes button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 66%, transparent);
+  border-radius: 9px;
+  pointer-events: none;
 }
 .themes span > span {
   min-width: 0;

@@ -491,6 +491,31 @@ export function Options({
           {kind === 'theme' && !draft && (
             <>
               <SettingExplanation pref="theme" title={cn('选择主题', 'Choosing a theme')} en={en} />
+              <div className="theme-overview">
+                <div className="theme-overview-art" aria-hidden="true">
+                  {original.image ? (
+                    <img src={'light://theme/' + original.image} alt="" />
+                  ) : (
+                    <span style={{ background: original.background }} />
+                  )}
+                </div>
+                <div className="theme-overview-copy">
+                  <strong>{en ? original.en : original.zh}</strong>
+                  <small>
+                    {scope === 1
+                      ? cn('收藏主题', 'Favorite theme')
+                      : scope === 2
+                        ? cn('最近使用', 'Recently used')
+                        : scope === 3
+                          ? cn('已归档主题', 'Archived theme')
+                          : s.themes.some((item) => item.id === original.id)
+                            ? cn('自定义主题', 'Custom theme')
+                            : cn('内置主题', 'Built-in theme')}
+                    {' · '}
+                    {filtered.length + cn(' 个可用主题', ' available themes')}
+                  </small>
+                </div>
+              </div>
               <div className="theme-tools">
                 <Segments
                   label={cn('主题分类', 'Theme category')}
@@ -528,13 +553,64 @@ export function Options({
                 )}
               </div>
               <Reveal>
-                {!filtered.length && <p>{cn('这个分类还没有主题', 'No themes in this category')}</p>}
+                {!filtered.length && (
+                  <div className="theme-empty" role="status">
+                    <Icon name="themeSettings" size={24} aria-hidden="true" />
+                    <strong>{cn('这个分类还没有主题', 'No themes in this category')}</strong>
+                    <p>
+                      {scope === 1
+                        ? cn(
+                            '收藏喜欢的主题后，它们会集中显示在这里。',
+                            'Favorite a theme to collect it here.'
+                          )
+                        : scope === 2
+                          ? cn(
+                              '应用主题后会自动记录最近使用。',
+                              'Applied themes appear here automatically.'
+                            )
+                          : scope === 3
+                            ? cn(
+                                '归档的主题仍可恢复，也可以导入新的主题文件。',
+                                'Archived themes can be restored or replaced with an imported theme.'
+                              )
+                            : cn(
+                                '主题列表暂时为空，可以导入 LMT 或从当前主题开始编辑。',
+                                'The theme list is empty. Import an LMT file or edit the current theme to get started.'
+                              )}
+                    </p>
+                    <div className="theme-empty-actions">
+                      {scope !== 0 && (
+                        <button
+                          className="pill"
+                          onClick={() => {
+                            sortThemes(0)
+                            preview('')
+                          }}
+                        >
+                          {cn('查看全部主题', 'View all themes')}
+                        </button>
+                      )}
+                      <button
+                        className="pill primary"
+                        onClick={() => {
+                          send({ type: 'importTheme' })
+                          close()
+                        }}
+                      >
+                        <Icon name="importTheme" size={15} />
+                        {cn('导入 LMT', 'Import LMT')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </Reveal>
-              <div className="themes">
+              <div className="themes" data-theme-count={filtered.length}>
                 {filtered.map((th) => (
                   <button
                     key={th.id}
                     className={chosen === th.id ? 'chosen' : ''}
+                    data-theme-id={th.id}
+                    aria-label={cn(th.zh, th.en)}
                     aria-pressed={chosen === th.id}
                     onClick={() => {
                       if (scope === 3) preview(th.id)

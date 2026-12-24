@@ -346,7 +346,6 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
             data-action="expand"
             aria-expanded={expanded}
             aria-label={expandLabel}
-            data-tip={expandLabel}
             aria-description={[title, track?.artist].filter(Boolean).join(' · ')}
             onClick={(e) => {
               if (!e.detail || !move.suppress.current) act('expand')
