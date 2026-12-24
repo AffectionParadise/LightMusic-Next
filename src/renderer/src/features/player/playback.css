@@ -1184,6 +1184,20 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   color: var(--action-ink);
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
+/* The lower-right launcher is part of the compact Folia bar. It follows the
+   same idle state as the bar and remains available when persistent transport
+   controls are enabled. */
+main.visual-page:not(.reduce, .still-overlays) .folia-launch {
+  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
+}
+main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-persist]))
+  .folia-launch {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 12px;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 180ms;
+}
 .backdrop.folia-tools {
   place-items: end;
   padding: 12px 16px 74px;

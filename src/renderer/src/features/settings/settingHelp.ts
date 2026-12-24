@@ -1533,8 +1533,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Pick a different Folia effect on each track change. Standard lyrics suspend shuffle. Each effect keeps its own settings.'
   ],
   foliaAutoHide: [
-    '播放时停止操作片刻，底栏会自动收起。移动指针、按键或暂停即可显示，右下角的播放选项始终可用。',
-    'Hide the bar after a short period of inactivity during playback. Move the pointer, press a key or pause to reveal it. Playback options remain available in the lower right.'
+    '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会一起收起。移动指针、按键或暂停即可同时显示。',
+    'After a short idle period during playback, the bar, upper-left lyric status and lower-right playback options hide together. Move the pointer, press a key or pause to show them.'
   ],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',

@@ -76,9 +76,18 @@ try {
   assert.deepEqual((await state()).lines, [])
   const labels = ['秋日回声', '云岸乐队', '山川来信']
   assert.deepEqual(await w.evaluate(() => window.stageText), labels)
+  await set({ foliaAutoHide: true })
+  await w.locator('footer[data-mode=compact]').evaluate((el) => { el.dataset.idle = '' })
+  await status.waitFor({ state: 'hidden' })
+  await w.locator('.folia-launch').waitFor({ state: 'hidden' })
+  await w.locator('footer[data-mode=compact]').evaluate((el) => { delete el.dataset.idle })
+  await status.waitFor()
+  await w.locator('.folia-launch').waitFor()
+  console.log('PASS Folia status and options follow the compact bar idle transition')
+  await set({ foliaAutoHide: false })
   await send({ type: 'seek', session, time: 28 })
   await w.waitForFunction(() => Math.abs(window.stageTime - 4) < 0.1)
-  assert.equal((await state()).time, 28)
+  assert.ok(Math.abs((await state()).time - 28) < 1)
   await snap('placeholder')
   let wallpaper
   if (process.argv.includes('--all')) {

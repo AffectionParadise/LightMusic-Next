@@ -25,6 +25,21 @@ main:not(.reduce, .still-feedback) header .folia-status[role='status'] {
   animation-delay: 220ms;
   animation-fill-mode: backwards;
 }
+/* The status pill belongs to the compact Folia transport. Keep it on the
+   same visibility timeline as the bar instead of leaving a lone control in
+   the upper-left corner after the bar has faded. */
+main.visual-page:not(.reduce, .still-overlays)
+  .folia-status {
+  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
+}
+main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-persist]))
+  header .folia-status {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 -8px;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 180ms;
+}
 @media (max-width: 770px) {
   header .folia-status span {
     display: none;
