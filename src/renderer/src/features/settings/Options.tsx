@@ -60,6 +60,9 @@ import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { Btn, type Shared } from '../../App'
+
+type ThemeBrowseKind = 'all' | 'base' | 'season' | 'landscape' | 'festival' | 'custom'
+const themeBrowseKinds: readonly ThemeBrowseKind[] = ['all', 'base', 'season', 'landscape', 'festival', 'custom']
 export function Options({
   s,
   en,
@@ -126,6 +129,8 @@ export function Options({
     ['right', cn('靠右', 'Right')]
   ]
   const [scope, sortThemes] = useState(0)
+  const [themeKind, setThemeKind] = useState<ThemeBrowseKind>('all')
+  const [themeFilter, filterTheme] = useText('themes.filter', 'search')
   const [recent, snapshotRecent] = useState(s.themeRecent)
   const draft = kind === 'theme' && typeof themePreview === 'object' ? themePreview : undefined
   const chosen = scope === 3 && typeof themePreview === 'string' ? themePreview : p.theme
@@ -133,9 +138,40 @@ export function Options({
   const original = all.find((x) => x.id === (draft?.id ?? chosen)) || all[0]
   const listIds =
     scope === 1 ? s.themeStars : scope === 2 ? recent : scope === 3 ? s.themeArchive : all.map((t) => t.id)
+  const themeCategory = (theme: Theme): ThemeBrowseKind => {
+    const category = theme.category as ThemeBrowseKind | undefined
+    return category && themeBrowseKinds.includes(category)
+      ? category
+      : s.themes.some((item) => item.id === theme.id)
+        ? 'custom'
+        : 'base'
+  }
+  const categoryLabel = (category: ThemeBrowseKind) =>
+    ({
+      all: cn('全部类型', 'All types'),
+      base: cn('基础', 'Foundation'),
+      season: cn('季节', 'Seasonal'),
+      landscape: cn('风景', 'Scenic'),
+      festival: cn('节日', 'Festival'),
+      custom: cn('自定义', 'Custom')
+    })[category]
+  const sceneLabel = (scene: string) =>
+    ({
+      home: cn('首页', 'Home'),
+      player: cn('播放页', 'Player'),
+      lyrics: cn('歌词', 'Lyrics'),
+      island: cn('音乐岛', 'Island')
+    })[scene] || scene
+  const query = themeFilter.trim().toLowerCase()
   const filtered = listIds.flatMap((id) =>
     all.filter((t) => t.id === id && s.themeArchive.includes(id) === (scope === 3))
-  )
+  ).filter((t) => {
+    const category = themeCategory(t)
+    return (
+      (themeKind === 'all' || category === themeKind) &&
+      (!query || (t.zh + ' ' + t.en + ' ' + t.id).toLowerCase().includes(query))
+    )
+  })
   const title: Record<string, string> = {
     settings: cn('设置', 'Settings'),
     guide: cn('首次使用指南', 'Quick start'),
@@ -494,29 +530,31 @@ export function Options({
               <div className="theme-overview">
                 <div className="theme-overview-art" aria-hidden="true">
                   {original.image ? (
-                    <img src={'light://theme/' + original.image} alt="" />
+                    <img
+                      src={'light://theme/' + original.image}
+                      alt=""
+                      style={{ objectPosition: original.imagePosition || '50% 50%' }}
+                    />
                   ) : (
                     <span style={{ background: original.background }} />
                   )}
                 </div>
                 <div className="theme-overview-copy">
                   <strong>{en ? original.en : original.zh}</strong>
-                  <small>
-                    {scope === 1
-                      ? cn('收藏主题', 'Favorite theme')
-                      : scope === 2
-                        ? cn('最近使用', 'Recently used')
-                        : scope === 3
-                          ? cn('已归档主题', 'Archived theme')
-                          : s.themes.some((item) => item.id === original.id)
-                            ? cn('自定义主题', 'Custom theme')
-                            : cn('内置主题', 'Built-in theme')}
-                    {' · '}
-                    {filtered.length + cn(' 个可用主题', ' available themes')}
+                  <small className="theme-overview-meta">
+                    <span>{categoryLabel(themeCategory(original))}</span>
+                    <span>{original.contrastLevel || 'AA'}</span>
+                    {original.dynamicBackground && <span>{cn('适合动态背景', 'Dynamic-ready')}</span>}
+                    <span>{filtered.length + cn(' 个可用主题', ' available themes')}</span>
                   </small>
+                  {!!original.recommendedFor?.length && (
+                    <small className="theme-overview-scenes">
+                      {cn('推荐场景', 'Recommended for') + ' · ' + original.recommendedFor.map(sceneLabel).join(' · ')}
+                    </small>
+                  )}
                 </div>
               </div>
-              <div className="theme-tools">
+              <div className="theme-tools theme-scope-row">
                 <Segments
                   label={cn('主题分类', 'Theme category')}
                   value={scope}
@@ -552,13 +590,41 @@ export function Options({
                   </>
                 )}
               </div>
+              <div className="theme-filter-row">
+                <div className="theme-kind-filter" role="group" aria-label={cn('主题类型', 'Theme type')}>
+                  {themeBrowseKinds.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={themeKind === value ? 'on' : ''}
+                      aria-pressed={themeKind === value}
+                      onClick={() => setThemeKind(value)}
+                    >
+                      {categoryLabel(value)}
+                    </button>
+                  ))}
+                </div>
+                <ClearField
+                  className="theme-filter"
+                  placeholder={cn('查找主题', 'Find a theme')}
+                  value={themeFilter}
+                  change={filterTheme}
+                  clearLabel={cn('清除主题搜索', 'Clear theme search')}
+                  searchIcon="search"
+                />
+              </div>
               <Reveal>
                 {!filtered.length && (
                   <div className="theme-empty" role="status">
                     <Icon name="themeSettings" size={24} aria-hidden="true" />
                     <strong>{cn('这个分类还没有主题', 'No themes in this category')}</strong>
                     <p>
-                      {scope === 1
+                      {query || themeKind !== 'all'
+                        ? cn(
+                            '没有符合当前筛选的主题，试试清除类型或搜索条件。',
+                            'No themes match these filters. Clear a type or search term to continue.'
+                          )
+                        : scope === 1
                         ? cn(
                             '收藏喜欢的主题后，它们会集中显示在这里。',
                             'Favorite a theme to collect it here.'
@@ -579,7 +645,18 @@ export function Options({
                               )}
                     </p>
                     <div className="theme-empty-actions">
-                      {scope !== 0 && (
+                      {(query || themeKind !== 'all') && (
+                        <button
+                          className="pill"
+                          onClick={() => {
+                            setThemeKind('all')
+                            filterTheme('')
+                          }}
+                        >
+                          {cn('清除筛选', 'Clear filters')}
+                        </button>
+                      )}
+                      {!query && themeKind === 'all' && scope !== 0 && (
                         <button
                           className="pill"
                           onClick={() => {
@@ -621,13 +698,22 @@ export function Options({
                     }}
                   >
                     {th.image ? (
-                      <img src={'light://theme/' + th.image} alt="" />
+                      <img
+                        src={'light://theme/' + th.image}
+                        alt=""
+                        style={{ objectPosition: th.imagePosition || '50% 50%' }}
+                      />
                     ) : (
                       <span style={{ background: th.background, width: '100%', height: 74 }} />
                     )}
-                    <span>
+                    <span className="theme-card-name">
                       <span>{en ? th.en : th.zh}</span>
                       {chosen === th.id && <Check aria-hidden />}
+                    </span>
+                    <span className="theme-card-meta">
+                      <small>{categoryLabel(themeCategory(th))}</small>
+                      <small>{th.contrastLevel || 'AA'}</small>
+                      {th.dynamicBackground && <small>{cn('动态背景', 'Dynamic')}</small>}
                     </span>
                   </button>
                 ))}

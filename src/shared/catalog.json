@@ -10,6 +10,16 @@
         "textPrimary": "#EFF4FC",
         "accent": "#83B9FF"
       },
+      "category": "base",
+      "recommendedFor": [
+        "home",
+        "player",
+        "lyrics",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": true,
+      "imagePosition": "50% 50%",
       "zh": "默认",
       "en": "Default"
     },
@@ -21,8 +31,16 @@
       "image": "day.jpg",
       "colors": {
         "textPrimary": "#222A36",
-        "accent": "#326FD1"
+        "accent": "#316ED0"
       },
+      "category": "base",
+      "recommendedFor": [
+        "home",
+        "player"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": true,
+      "imagePosition": "50% 50%",
       "zh": "白天",
       "en": "Day"
     },
@@ -36,6 +54,15 @@
         "textPrimary": "#F3F1EB",
         "accent": "#E7C987"
       },
+      "category": "base",
+      "recommendedFor": [
+        "player",
+        "lyrics",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": true,
+      "imagePosition": "50% 44%",
       "zh": "夜晚",
       "en": "Night"
     },
@@ -49,6 +76,14 @@
         "textPrimary": "#ECF7EF",
         "accent": "#91DCAF"
       },
+      "category": "season",
+      "recommendedFor": [
+        "home",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 48%",
       "zh": "春",
       "en": "Spring"
     },
@@ -62,6 +97,14 @@
         "textPrimary": "#EDF7FF",
         "accent": "#68C9F5"
       },
+      "category": "season",
+      "recommendedFor": [
+        "home",
+        "player"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "夏",
       "en": "Summer"
     },
@@ -75,6 +118,14 @@
         "textPrimary": "#FAF1E8",
         "accent": "#EAB17B"
       },
+      "category": "season",
+      "recommendedFor": [
+        "player",
+        "home"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 52%",
       "zh": "秋",
       "en": "Autumn"
     },
@@ -88,6 +139,14 @@
         "textPrimary": "#EFF5FC",
         "accent": "#AECDF9"
       },
+      "category": "season",
+      "recommendedFor": [
+        "lyrics",
+        "player"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 46%",
       "zh": "冬",
       "en": "Winter"
     },
@@ -101,6 +160,14 @@
         "textPrimary": "#FFF0F6",
         "accent": "#F69ABB"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "home",
+        "lyrics"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 46%",
       "zh": "粉红天堂",
       "en": "Pink paradise"
     },
@@ -114,6 +181,14 @@
         "textPrimary": "#292824",
         "accent": "#8D5949"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "home",
+        "player"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": true,
+      "imagePosition": "50% 50%",
       "zh": "极简主义",
       "en": "Minimalism"
     },
@@ -127,6 +202,14 @@
         "textPrimary": "#F6EDFF",
         "accent": "#C8A0F5"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "player",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "抽象风景",
       "en": "Abstract landscape"
     },
@@ -140,6 +223,14 @@
         "textPrimary": "#F0F8FA",
         "accent": "#F3B681"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "home",
+        "player"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 52%",
       "zh": "落日海洋",
       "en": "Sunset ocean"
     },
@@ -153,6 +244,14 @@
         "textPrimary": "#F2F1FF",
         "accent": "#BAA5FF"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "lyrics",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 44%",
       "zh": "落日星空",
       "en": "Starry sunset"
     },
@@ -166,6 +265,14 @@
         "textPrimary": "#EBF4EE",
         "accent": "#84C9A3"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "home",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "针叶林",
       "en": "Coniferous forest"
     },
@@ -179,6 +286,14 @@
         "textPrimary": "#F8EDF3",
         "accent": "#E6A1B6"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "lyrics",
+        "home"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 48%",
       "zh": "她",
       "en": "She"
     },
@@ -192,6 +307,14 @@
         "textPrimary": "#F4F1E5",
         "accent": "#D2C38C"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "player",
+        "lyrics"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "鹿鸣",
       "en": "Lu ming"
     },
@@ -205,6 +328,14 @@
         "textPrimary": "#EDF2FF",
         "accent": "#91B1FC"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "lyrics",
+        "home"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 46%",
       "zh": "你的名字",
       "en": "Your name"
     },
@@ -218,6 +349,14 @@
         "textPrimary": "#E4F5FA",
         "accent": "#52CCDA"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "player",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "深海",
       "en": "Deep sea"
     },
@@ -231,6 +370,14 @@
         "textPrimary": "#E8F5F0",
         "accent": "#76D9BF"
       },
+      "category": "landscape",
+      "recommendedFor": [
+        "home",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 54%",
       "zh": "林间小溪",
       "en": "Brook"
     },
@@ -244,6 +391,14 @@
         "textPrimary": "#FFF0E5",
         "accent": "#F4C576"
       },
+      "category": "festival",
+      "recommendedFor": [
+        "home",
+        "island"
+      ],
+      "contrastLevel": "AAA",
+      "dynamicBackground": false,
+      "imagePosition": "50% 50%",
       "zh": "新年快乐",
       "en": "Happy new year"
     }

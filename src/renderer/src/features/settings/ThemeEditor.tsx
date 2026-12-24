@@ -13,7 +13,13 @@ function ThemeSample({ draft, en }: { draft: Theme; en: boolean }) {
       aria-label={en ? 'Theme preview' : '主题预览'}
       role="img"
     >
-      {draft.image && <img src={'light://theme/' + draft.image} alt="" />}
+      {draft.image && (
+        <img
+          src={'light://theme/' + draft.image}
+          alt=""
+          style={{ objectPosition: draft.imagePosition || '50% 50%' }}
+        />
+      )}
       <strong>{draft.zh.trim() || 'LightMusic'}</strong>
       <span style={{ color: lyricHighlight || accent }}>
         {en ? 'Let the music play' : '让旋律在耳边响起'}
@@ -51,7 +57,15 @@ export function ThemeEditor({
   const cn = (zh: string, english: string) => (en ? english : zh)
   const text = brightness(draft.colors.textPrimary)
   const bg = brightness(draft.background)
+  const accent = brightness(draft.colors.accent)
   const contrast = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05)
+  const accentContrast = (Math.max(accent, bg) + 0.05) / (Math.min(accent, bg) + 0.05)
+  const grade =
+    contrast >= 7 && accentContrast >= 4.5
+      ? 'AAA'
+      : contrast >= 4.5 && accentContrast >= 3
+        ? 'AA'
+        : 'Needs review'
   return (
     <div className="theme-editor">
       <div>
@@ -111,8 +125,14 @@ export function ThemeEditor({
           />
         ))}
         <div className="theme-contrast">
-          {cn('正文与底色对比度', 'Text to base contrast')}
-          <b className={contrast < 4.5 ? 'low' : ''}>{contrast.toFixed(2)} : 1</b>
+          <span>
+            {cn('正文', 'Text')} <b className={contrast < 4.5 ? 'low' : ''}>{contrast.toFixed(2)} : 1</b>
+          </span>
+          <span>
+            {cn('强调色', 'Accent')}{' '}
+            <b className={accentContrast < 4.5 ? 'low' : ''}>{accentContrast.toFixed(2)} : 1</b>
+          </span>
+          <strong className={grade === 'Needs review' ? 'low' : ''}>{grade}</strong>
         </div>
       </div>
     </div>

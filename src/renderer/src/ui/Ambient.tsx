@@ -5,7 +5,17 @@ import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
 import { engine } from '../audio/dsp'
-import { loadArtwork, surface, render, dialogMask, filters, flowing, rgb, type Artwork, type Settings } from '../lib/artwork'
+import {
+  loadArtwork,
+  surface,
+  render,
+  dialogMask,
+  filters,
+  flowing,
+  rgb,
+  type Artwork,
+  type Settings
+} from '../lib/artwork'
 
 const amplitude = { home: 0.55, player: 1, visual: 0.22, dialog: 0, mini: 0 }
 const still = { bass: 0, low: 0, mid: 0, high: 0, level: 0 }
@@ -23,7 +33,14 @@ function levels(bins: number[]) {
   return sample
 }
 
-type Props = { s: State; theme: Theme; scene: Scene; bins?: number[]; suspended?: boolean; preview?: boolean }
+type Props = {
+  s: State
+  theme: Theme
+  scene: Scene
+  bins?: number[]
+  suspended?: boolean
+  preview?: boolean
+}
 export function Ambient({ s, theme, scene, bins, suspended = false, preview = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const current = useRef({ playing: false, at: 0, levels: still })
@@ -32,14 +49,22 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const phase = useRef({ time: 0, texture: 0 })
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
   const track = active(s)
-  const { settings: p, base, fg, accent, url, fallback } = sceneSource(s, theme, scene, track?.cover)
+  const {
+    settings: p,
+    base,
+    fg,
+    accent,
+    url,
+    fallback,
+    imagePosition
+  } = sceneSource(s, theme, scene, track?.cover)
   const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
     save = s.prefs.powerSave
   // Give the empty library a slow current without keeping paused tracks moving.
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const playing = s.playing || preview
-  const key = JSON.stringify(p)
+  const key = JSON.stringify([p, imagePosition])
   useEffect(() => {
     asleep.current = suspended
     current.current.playing = playing
@@ -67,11 +92,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       (motion === 'flow' || motion === 'audio' || (texture === 'fluid' && motion === 'tide'))
     const interval = 1000 / Math.min(save || idle ? 12 : 60, settings.fps)
     const source =
-      settings.source === 'solid'
-        ? settings.color
-        : settings.source === 'gradient'
-          ? accent + base
-          : url
+      settings.source === 'solid' ? settings.color : settings.source === 'gradient' ? accent + base : url
     const { time, texture: tex } = phase.current
     let elapsed = time,
       textureTime = tex,
@@ -96,7 +117,8 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
     function queue() {
-      if (!disposed && !asleep.current && visible && !document.hidden && art && !id) id = requestAnimationFrame(draw)
+      if (!disposed && !asleep.current && visible && !document.hidden && art && !id)
+        id = requestAnimationFrame(draw)
     }
     function visibility() {
       cancelAnimationFrame(id)
@@ -132,8 +154,10 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       raw = surface(width, height)
       out = surface(width, height)
-      mask = scene === 'dialog' ? dialogMask()
-        : surface(Math.max(1, Math.floor(w / 72)), Math.max(1, Math.floor(h / 72)))
+      mask =
+        scene === 'dialog'
+          ? dialogMask()
+          : surface(Math.max(1, Math.floor(w / 72)), Math.max(1, Math.floor(h / 72)))
       dirty = true
       queue()
     }
@@ -235,10 +259,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       else last = 0
     }
     async function prepare() {
-      const artKey = JSON.stringify([source, fallback, base, fg, accent])
-      art = cached.current?.key === artKey
-        ? cached.current.art
-        : await loadArtwork({ settings, url, fallback, base, fg, accent })
+      const artKey = JSON.stringify([source, fallback, base, fg, accent, imagePosition])
+      art =
+        cached.current?.key === artKey
+          ? cached.current.art
+          : await loadArtwork({ settings, url, fallback, base, fg, accent, imagePosition })
       if (disposed) return
       cached.current = { key: artKey, art }
       resize()

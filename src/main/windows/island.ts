@@ -21,6 +21,7 @@ import { active, type Clock, type Command, type State } from '../../shared/model
 import { displayPartition } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
+import { islandWindowPolicy } from '../../core/islandPolicy'
 
 type Source = {
   memory: IslandMemory
@@ -63,6 +64,7 @@ export function musicIsland(source: Source) {
   let external: ReturnType<typeof islandMedia> | undefined
   let externalPrefs = ''
   let disposed = false
+  const windowPolicy = islandWindowPolicy()
   const ready = new Set<BrowserWindow>()
   const deferredFocus = new Set<BrowserWindow>()
   let initialized = false
@@ -81,7 +83,9 @@ export function musicIsland(source: Source) {
   function islandSurface(s: State) {
     const theme = windowTheme(s)
     if (s.materialActive)
-      return { menuColors: { base: theme.background, fg: theme.colors.textPrimary, accent: theme.colors.accent } }
+      return {
+        menuColors: { base: theme.background, fg: theme.colors.textPrimary, accent: theme.colors.accent }
+      }
     // An external session must not expose the main player's cover.
     return { dialog: sceneSource(s, theme, 'dialog', external ? undefined : active(s)?.cover) }
   }
@@ -612,8 +616,24 @@ export function musicIsland(source: Source) {
     if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
     if (role === 'island' && windows)
       correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
+    if (process.platform === 'darwin') {
+      try {
+        w.setAlwaysOnTop(true, windowPolicy.level)
+        w.setVisibleOnAllWorkspaces(windowPolicy.visibleOnAllWorkspaces, {
+          visibleOnFullScreen: windowPolicy.visibleOnFullScreen
+        })
+      } catch {
+        // Older macOS window servers may reject the workspace option.
+      }
+    } else if (process.platform === 'linux') {
+      try {
+        w.setAlwaysOnTop(true, windowPolicy.level)
+      } catch {
+        // Some Wayland compositors ignore native always-on-top levels.
+      }
+    }
     if (!backgroundTest && windows) {
-      w.setAlwaysOnTop(true, 'pop-up-menu')
+      w.setAlwaysOnTop(true, windowPolicy.level)
       // Explorer can lower a window without an Electron move/visibility
       // event. Defer work until after the native Z-order change completes.
       w.hookWindowMessage(0x0047, () => {
@@ -737,7 +757,11 @@ export function musicIsland(source: Source) {
         // lyric document, or interrupt a drag in the external session.
         if (external) {
           const surface = islandSurface(s)
-          if (externalPrefs === JSON.stringify([islandSnapshot(s).prefs, surface.dialog ?? surface.menuColors])) return
+          if (
+            externalPrefs ===
+            JSON.stringify([islandSnapshot(s).prefs, surface.dialog ?? surface.menuColors])
+          )
+            return
         }
         update()
       } else if (!external && channel === 'clock' && s.playing) {

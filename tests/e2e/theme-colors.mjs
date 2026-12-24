@@ -40,6 +40,24 @@ try {
   const escape = () => w.keyboard.press('Escape')
   await set({ followOS: false, appearanceMode: 'theme', reduce: false })
   await button('主题与配色').click()
+  assert.equal(await w.locator('.theme-kind-filter button').count(), 6)
+  assert.equal(await w.locator('.themes').getAttribute('data-theme-count'), '19')
+  await button('季节').click()
+  assert.equal(await w.locator('.themes button').count(), 4)
+  await w.getByPlaceholder('查找主题', { exact: true }).fill('冬')
+  assert.equal(await w.locator('.themes button').count(), 1)
+  assert(
+    await w
+      .locator('.theme-overview-meta')
+      .innerText()
+      .then((text) => text.includes('AAA'))
+  )
+  await button('清除主题搜索').click()
+  await button('全部类型').click()
+  await w.locator('.theme-scope-row').getByRole('button', { name: '收藏', exact: true }).click()
+  await w.locator('.theme-empty').waitFor()
+  assert(await w.getByRole('button', { name: '查看全部主题', exact: true }).isVisible())
+  await w.getByRole('button', { name: '查看全部主题', exact: true }).click()
   await w.locator('.themes button').nth(1).click()
   await w.waitForSelector('.themes button:nth-child(2)[aria-pressed=true]')
   assert.equal((await read()).prefs.theme, 'day')
@@ -122,17 +140,24 @@ try {
   assert.equal(await presets.count(), 11)
   for (const preset of await presets.all()) {
     await preset.hover()
-    assert(await preset.evaluate((el) => el.matches(':hover') && getComputedStyle(el).outlineStyle !== 'none'))
+    assert(
+      await preset.evaluate((el) => el.matches(':hover') && getComputedStyle(el).outlineStyle !== 'none')
+    )
     await preset.click()
     await preset.locator('svg').waitFor()
     assert.equal(await preset.getAttribute('aria-pressed'), 'true')
     assert.equal(await picker.locator('.color-presets svg').count(), 1)
-    assert(await preset.evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      const g = el.querySelector('svg').getBoundingClientRect()
-      return el.contains(document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2)) &&
-        Math.min(g.left - r.left, r.right - g.right, g.top - r.top, r.bottom - g.bottom) >= 4.99
-    }), await preset.getAttribute('aria-label'))
+    assert(
+      await preset.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const g = el.querySelector('svg').getBoundingClientRect()
+        return (
+          el.contains(document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2)) &&
+          Math.min(g.left - r.left, r.right - g.right, g.top - r.top, r.bottom - g.bottom) >= 4.99
+        )
+      }),
+      await preset.getAttribute('aria-label')
+    )
   }
   await escape()
   await picker.waitFor({ state: 'detached' })

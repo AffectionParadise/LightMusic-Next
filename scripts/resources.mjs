@@ -60,8 +60,146 @@ const styles = Array.from(
   read(pkg + 'ui/lyrics/LyricListStyle.java').matchAll(/\("([^"]+)",\s*"([^"]+)"\)/g),
   ([, id, k]) => ({ id, zh: cn[k], en: en[k] })
 )
+const themePresentation = {
+  default: {
+    category: 'base',
+    recommendedFor: ['home', 'player', 'lyrics', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: true,
+    imagePosition: '50% 50%'
+  },
+  day: {
+    category: 'base',
+    recommendedFor: ['home', 'player'],
+    contrastLevel: 'AAA',
+    dynamicBackground: true,
+    imagePosition: '50% 50%',
+    colors: { accent: '#316ED0' }
+  },
+  night: {
+    category: 'base',
+    recommendedFor: ['player', 'lyrics', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: true,
+    imagePosition: '50% 44%'
+  },
+  spring: {
+    category: 'season',
+    recommendedFor: ['home', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 48%'
+  },
+  summer: {
+    category: 'season',
+    recommendedFor: ['home', 'player'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  },
+  autumn: {
+    category: 'season',
+    recommendedFor: ['player', 'home'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 52%'
+  },
+  winter: {
+    category: 'season',
+    recommendedFor: ['lyrics', 'player'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 46%'
+  },
+  pinkParadise: {
+    category: 'landscape',
+    recommendedFor: ['home', 'lyrics'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 46%'
+  },
+  minimalism: {
+    category: 'landscape',
+    recommendedFor: ['home', 'player'],
+    contrastLevel: 'AAA',
+    dynamicBackground: true,
+    imagePosition: '50% 50%'
+  },
+  abstractLandscape: {
+    category: 'landscape',
+    recommendedFor: ['player', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  },
+  sunsetOcean: {
+    category: 'landscape',
+    recommendedFor: ['home', 'player'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 52%'
+  },
+  starrySunset: {
+    category: 'landscape',
+    recommendedFor: ['lyrics', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 44%'
+  },
+  coniferousForest: {
+    category: 'landscape',
+    recommendedFor: ['home', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  },
+  she: {
+    category: 'landscape',
+    recommendedFor: ['lyrics', 'home'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 48%'
+  },
+  luming: {
+    category: 'landscape',
+    recommendedFor: ['player', 'lyrics'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  },
+  yourName: {
+    category: 'landscape',
+    recommendedFor: ['lyrics', 'home'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 46%'
+  },
+  deepSea: {
+    category: 'landscape',
+    recommendedFor: ['player', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  },
+  brook: {
+    category: 'landscape',
+    recommendedFor: ['home', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 54%'
+  },
+  happyNewYear: {
+    category: 'festival',
+    recommendedFor: ['home', 'island'],
+    contrastLevel: 'AAA',
+    dynamicBackground: false,
+    imagePosition: '50% 50%'
+  }
+}
 const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
   ...t,
+  ...themePresentation[t.id],
+  colors: { ...t.colors, ...themePresentation[t.id]?.colors },
   zh: cn['theme.builtin.' + t.nameKey],
   en: en['theme.builtin.' + t.nameKey],
   image: files
@@ -70,7 +208,8 @@ const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
     .pop()
 }))
 // Electron tracks the Folia snapshot independently of the Java resource bundle.
-if (!styles.some((style) => style.id === 'tune')) styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
+if (!styles.some((style) => style.id === 'tune'))
+  styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
 if (styles.length !== 58 || themes.length !== 19 || styles.some((x) => !x.zh))
   throw Error(JSON.stringify(styles))
 fs.mkdirSync('src/shared', { recursive: true })

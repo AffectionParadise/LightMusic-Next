@@ -19,6 +19,11 @@ export type Theme = {
   image: string
   colors: { textPrimary: string; accent: string; lyricHighlight?: string; spectrum?: string }
   opacity?: number
+  category?: string
+  recommendedFor?: readonly string[]
+  contrastLevel?: string
+  dynamicBackground?: boolean
+  imagePosition?: string
 }
 const maxImage = 32 * 1024 * 1024
 export function readTheme(data: Uint8Array, id: string) {

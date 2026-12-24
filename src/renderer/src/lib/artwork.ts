@@ -2,7 +2,7 @@ import type { SceneSource } from '../../../shared/sceneSource'
 import { fluid, nebula, palette, linear, type RGB } from '../../../core/artwork'
 import type { scenePicture } from '../../../shared/appearance'
 export type Settings = ReturnType<typeof scenePicture>
-export type Artwork = { image?: HTMLImageElement; colors: RGB[]; pair?: RGB[] }
+export type Artwork = { image?: HTMLImageElement; colors: RGB[]; pair?: RGB[]; position?: [number, number] }
 export const rgb = (str: string): RGB => [1, 3, 5].map((i) => parseInt(str.slice(i, i + 2), 16)) as RGB
 const ink = (c: RGB, alpha = 1) => 'rgba(' + c.join(',') + ',' + alpha + ')'
 const lighten = (c: RGB, amount: number) => c.map((n) => Math.round(n + (255 - n) * amount)) as RGB
@@ -34,13 +34,29 @@ async function decode(src: string): Promise<Artwork> {
   return { image, ...palette(g.getImageData(0, 0, 64, 64).data) }
 }
 
-export async function loadArtwork({ settings, url, fallback, base, accent, fg }: SceneSource): Promise<Artwork> {
+export async function loadArtwork({
+  settings,
+  url,
+  fallback,
+  base,
+  accent,
+  fg,
+  imagePosition
+}: SceneSource): Promise<Artwork> {
   if (settings.source === 'solid') return { colors: [rgb(settings.color)] }
   if (settings.source === 'gradient') return { colors: [rgb(base), rgb(accent), rgb(base)] }
+  const position = (value: string | undefined): [number, number] => {
+    const [x, y] = (value || '50% 50%').split(/\s+/).map((part) => Number.parseFloat(part))
+    return [
+      Number.isFinite(x) ? Math.max(0, Math.min(100, x)) / 100 : 0.5,
+      Number.isFinite(y) ? Math.max(0, Math.min(100, y)) / 100 : 0.5
+    ]
+  }
   for (const src of new Set([url, fallback])) {
     if (!src) continue
     try {
-      return await sample(src)
+      const art = await sample(src)
+      return { ...art, position: src === fallback ? position(imagePosition) : [0.5, 0.5] }
     } catch {
       // A missing cover can still use the theme image, then its palette.
     }
@@ -84,7 +100,8 @@ export function render(g: Pen, art: Artwork, p: Settings, t: number) {
       const k = Math.max(w / image.width, h / image.height)
       const a = (image.width * k) / w,
         b = (image.height * k) / h
-      g.drawImage(image, (1 - a) / 2, (1 - b) / 2, a, b)
+      const [x, y] = art.position || [0.5, 0.5]
+      g.drawImage(image, (1 - a) * x, (1 - b) * y, a, b)
     }
     if (style === 'soft') {
       glow(0.18, 0.26, 0.82, lighten(first, 0.45), 170)

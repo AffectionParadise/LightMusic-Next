@@ -92,11 +92,18 @@
 }
 .theme-contrast {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   color: var(--muted);
   font-size: 13px;
   padding-top: 16px;
+}
+.theme-contrast span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
 }
 .theme-contrast b {
   color: var(--fg);
