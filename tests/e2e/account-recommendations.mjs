@@ -58,6 +58,7 @@ try {
         return { accounts, page: { items, more: false } }
       }
       const radar = q.feed === 'radar'
+      const directory = q.feed === 'playlist' && q.list === 'recommended-0'
       if (radar && q.page === 2) {
         const attempt = globalThis.requests.filter((r) => r.feed === 'radar' && r.page === 2).length
         if (attempt === 1 || attempt === 4)
@@ -67,9 +68,10 @@ try {
         if (attempt === 2) return { accounts, error: 'network' }
       }
       const items = Array.from({ length: 5 }, (_, i) => {
-        const key = q.feed + '-' + (4 * (q.page - 1) + i)
+        const key = q.feed + '-' + ((directory ? 5 : 4) * (q.page - 1) + i)
         return {
           key,
+          unavailable: directory && (q.page === 1 || i === 0),
           identity: key,
           kind: 'song',
           title: ['活成星空', 'Falling', '模棱情书', 'Did You Miss Me?', '纯妹妹'][i],
@@ -82,7 +84,7 @@ try {
           download: true
         }
       })
-      return { accounts, page: { items, more: radar && q.page === 1 } }
+      return { accounts, page: { items, more: (radar || directory) && q.page === 1 } }
     })
   }, matrix.QQ)
   await w.evaluate(() =>
@@ -226,7 +228,9 @@ try {
   await w.keyboard.press('Escape')
   await (await checkDirectoryPlay(first)).click()
   await panel.locator('.account-collection-head').waitFor()
-  assert.ok(await app.evaluate(() => globalThis.requests.some((q) => q.op === 'play')))
+  await panel.locator('[data-item="playlist-9"]').waitFor()
+  await panel.locator('.account-results[aria-busy=false]').waitFor()
+  assert.deepEqual(await playKeys(), ['radar-0', 'radar-0', 'radar-0', 'playlist-6'])
   await panel.locator('.account-toolbar .result-back').click()
   await panel.locator('[data-item="recommended-0"] .tile-art').waitFor()
   await first.click({ button: 'right' })

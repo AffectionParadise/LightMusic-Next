@@ -147,6 +147,7 @@ type Toast =
   | { message: string; kind: keyof typeof toastIcons; sourceId?: string; update?: boolean }
   | { message: string; kind: 'mode'; icon: (typeof modes)[number] }
 function commandToast(type: Command['type'], message: string): Toast {
+  if (type === 'playDirectory' && /^(已跳过|Skipped) /.test(message)) return { message, kind: 'info' }
   switch (type) {
     case 'play':
     case 'playDirectory':

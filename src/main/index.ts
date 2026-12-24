@@ -153,7 +153,8 @@ import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEn
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { chartRanks, leaderRank, type ChartLeader } from '../shared/chartLeaders'
-import { canAttemptPlayback, installedSources, sourceManifest } from '../shared/sources'
+import { installedSources, sourceManifest } from '../shared/sources'
+import { canQueueDirectorySong } from './playback/directoryPlay'
 import { MemoryRecords } from './preferences/memoryRecords'
 import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
@@ -2195,7 +2196,7 @@ async function directoryTracks(key: string, task: AbortController, purpose: 'pla
     return pages ? pages(page, signal) : browse(section, id, page, signal, source)
   }, purpose)
   deadline.throwIfAborted()
-  return { ...result, name: item.name }
+  return { ...result, name: item.name, source }
 }
 
 async function playDirectory(key: string) {
@@ -2210,12 +2211,19 @@ async function playDirectory(key: string) {
     const result = await directoryTracks(key, task, 'play')
     if (stale()) return ''
     if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
-    const songs = result.songs.filter(t => !t.missing && canAttemptPlayback(t))
+    const songs = result.songs.filter(t => canQueueDirectorySong(t, result.source))
     if (!songs.length) return en ? 'No playable songs in this directory' : '这个目录没有可播放的歌曲'
     putSongs(songs)
+    const skipped = result.missing + result.songs.length - songs.length
     return command({ type: 'play', ids: songs.map(t => t.id), session, origin: result.name.slice(0, 180) })
+      .then(message => {
+        if (message || !skipped || s.session === session || active(s)?.id !== songs[0].id) return message
+        return en ? `Skipped ${skipped} unavailable track${skipped === 1 ? '' : 's'}` : `已跳过 ${skipped} 首不可用歌曲`
+      })
   } catch (error) {
     if (stale()) return ''
+    if (error instanceof Error && error.message === 'Directory preview')
+      return en ? 'Only part of this directory is available. Open it to choose tracks.' : '来源仅提供部分内容，请进入详情选择播放'
     if (error instanceof Error && error.message === 'Directory limit')
       return en ? 'Directory too large. Select tracks to play.' : '目录过大，请进入详情分批选择播放'
     return en ? 'Could not load the full directory. Try again.' : '未能完整读取目录，请稍后重试'

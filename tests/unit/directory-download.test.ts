@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandSchema } from '../../src/main/commands'
+import { canQueueDirectorySong } from '../../src/main/playback/directoryPlay'
 import {
   collectDirectory,
   readDirectory,
@@ -112,6 +113,43 @@ it('continues past identified gaps and stops at the declared end', async () => {
   )
   expect(result.songs.map((t) => t.id)).toEqual(['last'])
   expect(result.missing).toBe(60)
+})
+
+it('filters unavailable recordings before queueing without treating download or price hints as play restrictions', () => {
+  const song = { id: 'a', source: 'NC' } as Local
+  const canPlay = (patch: Partial<Local>) => canQueueDirectorySong({ ...song, ...patch }, 'NC')
+  expect(canPlay({ missing: true })).toBe(false)
+  expect(canPlay({ source: 'QQ' })).toBe(false)
+  expect(canPlay({ restricted: true })).toBe(false)
+  for (const remote of [{ trialInfo: {} }, { previewOnly: 1 }, { isDrm: true }, { playAuth: 'required' }])
+    expect(canPlay({ remote })).toBe(false)
+  expect(canPlay({ noDownload: true, remote: { isVip: 1, payDown: 1 } })).toBe(true)
+  expect(canPlay({ video: true, remote: { previewOnly: true } })).toBe(false)
+  expect(canQueueDirectorySong({ ...song, source: 'LZ', album: '专辑' }, 'LZ')).toBe(false)
+})
+
+it('continues past KuGou pages containing only unavailable positions', async () => {
+  const result = await collectDirectory(async n => n === 3 ? page(['last'], false, 5) : {
+    ...page([], true, 5),
+    kg: { unavailablePositions: [n * 2 - 1, n * 2] }
+  }, true)
+  expect(result.songs.map(t => t.id)).toEqual(['last'])
+  expect(result.missing).toBe(4)
+  const repeated = async () => ({ ...page([], true), kg: { unavailablePositions: [1, 2] } })
+  await expect(collectDirectory(repeated, true)).rejects.toThrow('Repeated')
+})
+
+it('does not replace the queue with a preview or with search matches for an album', async () => {
+  const part = { items: [], ...page(['one'], false) }
+  for (const [source, kind, result] of [
+    ['XM', 'radioId', { ...part, xm: { partial: { page: 1, sort: 0 } } }],
+    ['XM', 'radioId', { ...part, songs: [{ ...part.songs[0], remote: { catalogueMatch: true } }] }],
+    ['KG', 'rankId', { ...part, kg: { partial: true } }],
+    ['BI', 'playlistId', { ...part, bili: { partial: 'seasonPreview' } }]
+  ] satisfies [string, 'radioId' | 'rankId' | 'playlistId', Results][]) {
+    await expect(readDirectory(source, kind, '7', async () => result, 'play')).rejects.toThrow('Directory preview')
+    expect((await readDirectory(source, kind, '7', async () => result)).songs).toHaveLength(1)
+  }
 })
 
 it('does not page an endless radio, and expands only the matching drama and chart children', async () => {

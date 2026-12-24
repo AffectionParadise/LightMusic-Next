@@ -22,6 +22,7 @@ import type { LoginChallenge, ProviderAccount, Self } from '../../services/integ
 import { publishListener } from '../../services/integrations/sourceAccount'
 import { accountTargets } from './accountTargets'
 import { continueQueue, queueRows, type AccountRow, type QueueWriter } from './accountQueue'
+import { canQueueDirectorySong } from '../playback/directoryPlay'
 import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
@@ -609,6 +610,7 @@ export class SourceAccounts {
             editable: api.member && 'editable' in item ? item.editable : undefined,
             feedback: 'song' in item ? item.feedback : undefined,
             ...('song' in item && {
+              ...(q.feed === 'playlist' && !canQueueDirectorySong(item.song, source) && { unavailable: true }),
               cover: this.options.artwork?.(item.song),
               album: item.song.album?.slice(0, 160),
               duration: item.song.duration
@@ -619,7 +621,7 @@ export class SourceAccounts {
         })
         const queue = entry.queue
         const proceed = q.continuation && queue?.ticket === q.continuation &&
-          queue.append(origin, data.items, source)
+          queue.append(origin, data.items, source, data.missing)
         if (!proceed) entry.queue = undefined
         return {
           page: { items, more: data.more, missing: data.missing },
@@ -763,9 +765,18 @@ export class SourceAccounts {
       if (q.op === 'play') {
         const { items, index } = queueRows(entry.items, source, q.key, q.keys)
         entry.queue = undefined
-        const write = await this.options.accept(items.map((row) => row.song), true, index)
+        const playlist = items[index].origin.feed === 'playlist'
+        const playable = playlist ? items.filter(row => canQueueDirectorySong(row.song, source)) : items
+        const selected = playable.indexOf(items[index])
+        if (selected < 0) throw Error('unavailable')
+        const write = await this.options.accept(playable.map(row => row.song), true, selected)
         validate()
-        if (write && q.keys) entry.queue = continueQueue(items, write)
+        // Keep the original page boundaries and signatures even when a whole
+        // page is blocked. Only eligible entries reach the queue writer.
+        if (write && q.keys) entry.queue = continueQueue(items, more => {
+          const next = playlist ? more.filter(t => canQueueDirectorySong(t, source)) : more
+          return !next.length || write(next)
+        })
         return { continuation: entry.queue?.ticket }
       }
       if (q.op === 'like' || q.op === 'likeStatus') {

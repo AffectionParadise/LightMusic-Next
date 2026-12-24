@@ -39,7 +39,7 @@ export async function checkFolder(root: string, child: string | undefined, creat
     throw Error('Invalid folder')
 }
 
-type Page = Pick<Results, 'songs' | 'more' | 'total' | 'ncGap' | 'failed'>
+type Page = Pick<Results, 'songs' | 'more' | 'total' | 'ncGap' | 'kg' | 'failed'>
 export async function collectDirectory(read: (page: number) => Promise<Page>, pageable: boolean, ordered = false) {
   const tracks = new Map<string, Local>()
   const positions: Local[] = []
@@ -53,7 +53,9 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     const row = await read(page)
     if (row.failed?.length) throw Error('Incomplete directory')
     const ids = row.songs.map((t) => t.id)
-    const signature = JSON.stringify(ids)
+    const unavailable = row.ncGap?.positions ?? row.kg?.unavailablePositions ?? []
+    const signature = ids.length ? JSON.stringify(ids) : 'gaps:' + JSON.stringify(unavailable)
+    if (!ids.length && unavailable.length && seen.has(signature)) throw Error('Repeated directory page')
     // Only a fixed snapshot can distinguish repeated positions from a stuck cursor.
     const length = row.total ?? total
     const keepPositions = ordered && length > 0 && count + gaps + ids.length <= length
@@ -69,12 +71,12 @@ export async function collectDirectory(read: (page: number) => Promise<Page>, pa
     if (tracks.size > directoryLimit || positions.length > directoryLimit) throw Error('Directory limit')
     count += ids.length
     total = Math.max(total, row.total || 0)
-    gaps += row.ncGap?.positions.length || 0
+    gaps += unavailable.length
     unlisted = Math.max(unlisted, row.ncGap?.unlisted || 0)
     if (!pageable || row.more === false || (row.more == null && total > 0 && count + gaps >= total)) break
     // Some entire pages consist of known unavailable positions. These
     // pages made forward progress and must not hide later public tracks.
-    const noProgress = !ids.length && !row.ncGap?.positions.length
+    const noProgress = !ids.length && !unavailable.length
     if (noProgress) {
       if (!row.more) break
       if (empty) throw Error('Empty directory pages')
@@ -94,8 +96,23 @@ type Load = (kind: BrowseKind, id: string, page: number) => Promise<Results>
 // Only expand the documented children of these two directories. A chart may
 // include creative remixes and unrelated videos. Only its explicit MV IDs count.
 export async function readDirectory(
-  source: string, kind: BrowseKind, id: string, load: Load, purpose: 'download' | 'play' = 'download'
+  source: string, kind: BrowseKind, id: string, fetchPage: Load, purpose: 'download' | 'play' = 'download'
 ) {
+  const load: Load = async (section, key, page) => {
+    const row = await fetchPage(section, key, page)
+    // A player window, search match or preview has no reliable last page.
+    // Keep these available in details, but never replace a queue with them.
+    if (purpose === 'play') {
+      const selection = row.bili?.partial
+      if (selection === 'missing' || selection === 'unavailable') throw Error('Incomplete directory')
+      if (
+        row.kg?.partial || row.xm?.partial ||
+        (source === 'XM' && row.songs.some(t => t.remote?.catalogueMatch)) ||
+        (selection && ['seasonPreview', 'excerpt', 'ranking', 'recent'].includes(selection))
+      ) throw Error('Directory preview')
+    }
+    return row
+  }
   const artist = source === 'ME' && kind === 'artistId'
   const chart = source === 'BI' && kind === 'rankId'
   if (!artist && !chart) {

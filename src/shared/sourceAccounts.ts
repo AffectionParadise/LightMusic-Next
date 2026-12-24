@@ -99,6 +99,7 @@ export type PersonalItem = DirectoryFacts & {
   albumLink?: boolean
   comments?: boolean
   download?: boolean
+  unavailable?: boolean
   video?: boolean
   group?: string
   album?: string

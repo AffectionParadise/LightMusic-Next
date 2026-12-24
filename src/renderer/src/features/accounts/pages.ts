@@ -24,7 +24,8 @@ export function appendPage(
       ? undefined
       : new Set(previous?.items.map((row) => row.identity))
   const incoming = duplicate ? [] : page.items.filter((item) => !item.identity || !seen?.has(item.identity))
-  const stopped = duplicate || (!incoming.length && page.more) || (n >= 1700 && page.more)
+  const knownGap = feed === 'playlist' && (page.missing ?? 0) > 0
+  const stopped = duplicate || (!incoming.length && !knownGap && page.more) || (n >= 1700 && page.more)
   return {
     items: [...(previous?.items ?? []), ...incoming.map((item) => ({ ...item, page: n }))],
     missing: (previous?.missing ?? 0) + (duplicate ? 0 : (page.missing ?? 0)),

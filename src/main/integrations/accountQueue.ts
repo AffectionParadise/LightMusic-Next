@@ -77,8 +77,13 @@ export function continueQueue(rows: SongRow[], write: QueueWriter) {
   return {
     ticket: randomUUID(),
     next,
-    append(origin: Origin, page: AccountRow[], source: string) {
+    append(origin: Origin, page: AccountRow[], source: string, missing = 0) {
       if (!sameList(start, origin) || this.next !== origin.page) return false
+      if (origin.feed === 'playlist' && !page.length && missing > 0) {
+        this.next++
+        this.ticket = randomUUID()
+        return origin.more
+      }
       const media = page.filter(
         (row): row is Song => 'song' in row && row.song.source === source && !!row.song.video === video
       )

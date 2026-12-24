@@ -500,7 +500,9 @@ export function AccountPage({
     void run({ ...base, op: 'feed', feed, page, list, continuation: page > 1 ? continuation.current : undefined })
   useEffect(() => {
     // A finite list continues in the background, even before scrolling to its end.
-    if (continuation.current && route && data?.more && !pending && !paused && !plan && !recheck) {
+    const seeking = pendingDirectoryPlay.current && route?.feed === 'playlist' &&
+      route.list === pendingDirectoryPlay.current && !data?.items.some(item => item.kind === 'song' && !item.unavailable)
+    if ((continuation.current || seeking) && route && data?.more && !pending && !paused && !plan && !recheck) {
       const timer = setTimeout(() => load(route.feed, route.page + 1, route.list), 200)
       return () => clearTimeout(timer)
     }
@@ -769,7 +771,8 @@ export function AccountPage({
       pendingDirectoryPlay.current = undefined
       return
     }
-    if (!songs.length) {
+    const first = songs.find(item => !item.unavailable)
+    if (!first) {
       if (!data.more) {
         pendingDirectoryPlay.current = undefined
         show(cn('这个目录没有可播放的歌曲。', 'This directory has no playable songs.'))
@@ -777,7 +780,7 @@ export function AccountPage({
       return
     }
     pendingDirectoryPlay.current = undefined
-    playFrom(songs[0])
+    playFrom(first)
   }, [data, detail, busy, songs, paused, route])
   const selectedSongs = songs.filter((item) => picked.has(item.key))
   // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.

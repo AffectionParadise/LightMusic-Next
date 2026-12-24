@@ -124,6 +124,32 @@ it('plays the clicked occurrence in the ordered playlist and streams the remaini
   ])
 })
 
+it('skips blocked songs while keeping the chosen occurrence and continuing through unavailable pages', async () => {
+  const blocked = (id: number) => ({ song: { ...track(id).song, restricted: true } })
+  const { page, play, accept, write } = await fixture(async (_c, _u, feed, n) => {
+    if (feed === 'playlists') return { items: [{ playlist: '67', title: 'List' }], more: false }
+    if (n === 1) return { items: [blocked(1), track(2), track(2)], more: true }
+    if (n === 2) return { items: [blocked(3)], more: true }
+    if (n === 3) return { items: [], missing: 30, more: true }
+    return { items: [blocked(4), track(5)], more: false }
+  })
+  const parent = (await page('playlists')).page!.items[0].key
+  const rows = (await page('playlist', 1, parent)).page!.items
+  expect(rows[0].unavailable).toBe(true)
+  const keys = rows.map(row => row.key)
+  expect((await play(keys)).error).toBe('unavailable')
+  expect(accept).not.toHaveBeenCalled()
+  let result = await play(keys, 2)
+  expect(accept.mock.calls[0][0].map(t => t.title)).toEqual(['Track 2', 'Track 2'])
+  expect(accept.mock.calls[0][2]).toBe(1)
+  for (const n of [2, 3, 4]) {
+    expect(result.continuation).toBeTruthy()
+    result = await page('playlist', n, parent, result.continuation)
+  }
+  expect(result.continuation).toBeUndefined()
+  expect(write.mock.calls.map(([songs]) => songs.map(t => t.title))).toEqual([['Track 5']])
+})
+
 it('keeps dynamic feeds finite, rejects cross-list, stale, video and repeated keys before playback', async () => {
   const { act, page, play, accept } = await fixture(async () => ({
     items: [track(3), track(4, true), { title: 'card' }],

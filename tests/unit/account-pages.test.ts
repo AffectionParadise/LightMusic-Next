@@ -14,6 +14,12 @@ function songs(...ids: string[]) {
   }
 }
 describe('private list continuation', () => {
+  it('continues past a playlist page with identified gaps but stops on an unexplained empty page', () => {
+    const gap = appendPage(undefined, { ...songs(), missing: 30 }, 1, 'playlist')
+    expect(gap).toMatchObject({ more: true, stopped: false, missing: 30 })
+    expect(appendPage(gap, songs('a'), 2, 'playlist').items[0].page).toBe(2)
+    expect(appendPage(gap, songs(), 2, 'playlist').stopped).toBe(true)
+  })
   it('preserves duplicate playlist members and consecutive listening history but skips overlapping likes', () => {
     for (const feed of ['playlist', 'recent', 'likes'] as const) {
       const old = appendPage(undefined, songs('a', 'b'), 1, feed)

@@ -235,7 +235,7 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
           >
             {m.groups.slice(start * columns, (start + 1) * columns).map((group, index) => {
               const i = start * columns + index
-              const playable = ({ t }: MusicGroup['rows'][number]) => !t.missing && canAttemptPlayback(t)
+              const playable = ({ t }: MusicGroup['rows'][number]) => !t.missing && !t.restricted && canAttemptPlayback(t)
               const playback = {
                 list: 'local',
                 origin: group.name,
