@@ -88,7 +88,8 @@ try {
     mini: [
       ['miniLyric', 'miniLyricSize'],
       ['miniHide', 'miniHideDelay'],
-      ['miniEdge', 'miniPosition', 1, 0]
+      ['miniEdge', 'miniPosition', 1, 0],
+      ['islandLyricOnly', 'islandLyricAlign']
     ],
     local: [
       ['rememberSort', 'sort'],

@@ -354,6 +354,10 @@ main.music-island[data-mode='strip'].island-lyric-only .island-disc {
   opacity: 0;
   transform: scale(.8);
 }
+main.music-island[data-mode='strip'].island-lyric-only .island-readout .island-current {
+  font-size: var(--island-lyric-size, 13px);
+  transition: font-size 190ms var(--ease-out);
+}
 .island-lyric-only-readout {
   width: 100%;
   text-align: center;

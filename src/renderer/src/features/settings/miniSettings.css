@@ -101,7 +101,7 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: text-align 190ms ease;
+  transition: text-align 190ms ease, font-size 190ms var(--ease-out);
 }
 .island-setting-controls {
   display: flex;

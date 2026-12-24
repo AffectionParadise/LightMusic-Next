@@ -124,7 +124,8 @@ export function islandSnapshot(s: State) {
     wordByWord,
     islandLyricOnly,
     islandLyricAlign,
-    islandLyricBackground
+    islandLyricBackground,
+    islandLyricSize
   } = p
   return {
     session,
@@ -170,6 +171,7 @@ export function islandSnapshot(s: State) {
       islandLyricOnly,
       islandLyricAlign,
       islandLyricBackground: islandLyricBackground !== false,
+      islandLyricSize,
       simulateLyrics: p.simulateLyrics
     }
   }

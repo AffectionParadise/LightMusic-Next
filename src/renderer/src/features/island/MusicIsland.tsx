@@ -121,6 +121,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const lyricOnly = compact && docked && p.islandLyricOnly
   const lyricAlign = lyricOnly ? p.islandLyricAlign : undefined
   const lyricBackground = p.islandLyricBackground !== false
+  const lyricSize = p.islandLyricSize || 13
   const move = useIslandMove(layout, compact, cn)
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
@@ -311,6 +312,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       data-mode={mode}
       data-lyric-align={lyricAlign}
       data-lyric-background={lyricOnly ? (lyricBackground ? 'on' : 'off') : undefined}
+      data-lyric-size={lyricOnly ? lyricSize : undefined}
       data-moving={layout.moving || undefined}
       data-managed={layout.managed || undefined}
       data-locked={layout.locked || undefined}
@@ -327,7 +329,8 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
         {
           ...tint,
           '--ui-type': cssFont(fontFamily(p.uiFont) || 'Segoe UI'),
-          '--lyric-type': cssFont(lyricFamily(p) || 'Segoe UI Variable Display')
+          '--lyric-type': cssFont(lyricFamily(p) || 'Segoe UI Variable Display'),
+          '--island-lyric-size': `${lyricSize}px`
         } as CSSProperties
       }
       onWheel={(e) => {

@@ -1445,6 +1445,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '控制任务栏歌词文字模式的圆角背景和边框。关闭后只保留歌词文字，展开音乐卡片后仍使用卡片背景。',
     'Controls the rounded background and border in lyrics-only taskbar mode. Turn it off to keep only the lyric text. The expanded Music Island card keeps its background.'
   ],
+  islandLyricSize: [
+    '只影响任务栏歌词文字模式。调整当前歌词的字号，范围为 11 至 22 像素，展开音乐卡片后恢复卡片字号。',
+    'Only affects lyrics-only taskbar mode. Adjust the current lyric size from 11 to 22 pixels. The expanded Music Island card keeps its own type scale.'
+  ],
   miniWidth: [
     '加宽迷你窗口可显示更长的曲名和歌词，缩窄可减少遮挡。',
     'Widen the mini player for longer titles and lyrics or narrow it to cover less of the screen.'

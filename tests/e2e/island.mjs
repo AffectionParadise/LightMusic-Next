@@ -197,8 +197,10 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await settingPreview.locator('.island-setting-strip.only').waitFor()
   await w.locator('[data-pref="islandLyricAlign"]').getByRole('button', { name: '右对齐', exact: true }).click()
   await w.locator('[data-pref="islandLyricBackground"] input').uncheck()
-  await settingPreview.locator('.island-setting-strip.only.no-background[data-align="right"]').waitFor()
+  await w.locator('[data-pref="islandLyricSize"] input[type="range"]').press('End')
+  await settingPreview.locator('.island-setting-strip.only.no-background[data-align="right"][data-lyric-size="22"]').waitFor()
   assert.equal(await settingPreview.locator('.island-setting-lyric').evaluate((e) => getComputedStyle(e).textAlign), 'right')
+  assert.equal(await settingPreview.locator('.island-setting-lyric').evaluate((e) => getComputedStyle(e).fontSize), '22px')
   assert.equal(
     await settingPreview.locator('.island-setting-strip').evaluate((e) => getComputedStyle(e).backgroundColor),
     'rgba(0, 0, 0, 0)'
@@ -331,7 +333,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
     await strip.waitForFunction((value) => window.screenY + innerHeight === value, target)
     assert.equal(await dock.getAttribute('aria-pressed'), 'true')
     await set({ islandLyricOnly: true })
-    await strip.locator('main.music-island.island-lyric-only[data-lyric-align="right"][data-lyric-background="off"]').waitFor()
+    await strip.locator('main.music-island.island-lyric-only[data-lyric-align="right"][data-lyric-background="off"][data-lyric-size="22"]').waitFor()
     assert.equal(await strip.locator('.island-disc').getAttribute('aria-hidden'), 'true')
     assert.equal(await strip.locator('.island-transport').getAttribute('aria-hidden'), 'true')
     await strip.waitForFunction(() => {

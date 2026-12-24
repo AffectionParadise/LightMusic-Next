@@ -168,6 +168,7 @@ export const miniDefaults = {
   islandLyricOnly: false,
   islandLyricAlign: 'left',
   islandLyricBackground: true,
+  islandLyricSize: 13,
   miniLyricSize: 12,
   miniVolumeStep: 5,
   miniQueueRows: 5

@@ -50,6 +50,16 @@
 4. **缺少组件时先补齐共享实现。** 在 `src/renderer/src/ui/` 中按轻音现有风格设计样式、状态和交互，再接入页面。可以使用已覆盖主题样式的原生语义元素，保留键盘操作、可访问名称和强制色适配。新增表单控件类型时同步补齐 [ESLint 检查](eslint.config.js)和 `npm run test:forms` 用例。
 5. **交付前并排验收。** 将新旧入口放在相同主题、窗口宽度和缩放比例下，对照[交互验收](docs/architecture/interaction.md#选择菜单与弹层)检查外观与实际操作。优先消除页面特例。修改共享组件后复测原入口。运行 `npm run lint`，按改动选用 `npm run test:forms`、`npm run test:components`。
 
+### 动画设计规范
+
+**所有动态显示、隐藏、展开和收起都必须有可中断的过渡。** 元素需要退出动画时保持容器挂载，优先使用 [`Reveal`](src/renderer/src/ui/Disclosure.tsx)、`Disclosure` 或其他共享动效组件。禁止用条件渲染直接卸载仍需要渐隐、位移或尺寸收缩的内容。
+
+1. **沿用共享时间和曲线。** 尺寸、透明度和位移使用 `--disclosure-time`、`--disclosure-fade` 与 `--ease-out`。优先过渡 `block-size`、`inline-size`、`opacity` 和 `translate`，不要用固定高度模拟内容高度，也不要在切换瞬间先设置 `display: none`。
+2. **保证退出期间不可操作。** 隐藏中的内容保持 `inert` 和 `aria-hidden`，退出完成后再清理节点。展开后把焦点留在触发控件或恢复到原触发位置，快速反向切换必须从当前帧反向播放并收敛到最新状态。
+3. **避免布局跳变。** 过渡容器需要裁剪溢出并保留稳定滚动条空间，边框、滚动条和操作栏出现时不得改变相邻内容的对齐。高频列表、时钟和大规模虚拟行不逐项播放进入动画，使用整体状态过渡。
+4. **尊重减少动效。** `.reduce` 和 `prefers-reduced-motion: reduce` 下把过渡时间归零，同时保持最终布局、焦点、可访问名称和 `aria-expanded` 状态正确。任何新动画都要在 100% 至 200% 缩放、窄窗口、失焦、Esc 和快速反向操作下复测。
+5. **验收实际帧。** 交互测试至少检查进入帧、退出帧、反向中断、最终节点清理和焦点归还。不能只断言最终可见性，必须确认没有突然出现、突然消失、闪烁、跳位或拖影。
+
 **工具提示与表单校验。** 悬停和键盘提示统一使用 [`Hints`](src/renderer/src/ui/Tooltip.tsx)，通过 `data-tip` 或 `iconHint` 提供文案。禁止原生元素的 `title` 提示和 `reportValidity()` 气泡。带必填、网址或数值约束的表单复用 [`ValidatedForm`](src/renderer/src/ui/ValidatedForm.tsx)。已有行内错误提示的表单可使用 `noValidate` 并自行拦截无效提交。检查中英文、首次错误定位、修改后隐藏和原有无障碍说明，提示中不得回显密码或令牌。
 
 #### 跨窗口样式与交互验收

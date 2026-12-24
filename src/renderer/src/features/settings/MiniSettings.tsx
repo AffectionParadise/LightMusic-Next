@@ -102,41 +102,58 @@ function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send' | 'set
       </SettingRow>
       <p className="pref-note">
         {cn(
-          '仅在音乐岛贴靠任务栏时生效。开启后可设置歌词对齐和背景显示，保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
-          'Applies only when Music Island is docked to the taskbar. You can set lyric alignment and background visibility. The lyric strip can still expand and be dragged, and the expanded card is unchanged.'
+          '仅在音乐岛贴靠任务栏时生效。开启后可设置歌词对齐、字号和背景显示，保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
+          'Applies only when Music Island is docked to the taskbar. You can set lyric alignment, size and background visibility. The lyric strip can still expand and be dragged, and the expanded card is unchanged.'
         )}
       </p>
-      {s.prefs.islandLyricOnly && (
-        <>
-          <SettingExplanation
-            pref="islandLyricAlign"
-            title={cn('歌词文字对齐', 'Lyric text alignment')}
-            en={en}
-          >
-            <SegmentSetting
+      <Reveal className="island-lyric-options">
+        {s.prefs.islandLyricOnly && (
+          <>
+            <SettingExplanation
+              pref="islandLyricAlign"
               title={cn('歌词文字对齐', 'Lyric text alignment')}
-              value={s.prefs.islandLyricAlign}
-              options={[
-                ['left', cn('左对齐', 'Left')],
-                ['center', cn('居中', 'Center')],
-                ['right', cn('右对齐', 'Right')]
-              ]}
-              change={(value) => set({ islandLyricAlign: value as Prefs['islandLyricAlign'] })}
-            />
-          </SettingExplanation>
-          <SettingRow
-            title={cn('显示歌词背景', 'Show lyric background')}
-            pref="islandLyricBackground"
-            en={en}
-          >
-            <input
-              type="checkbox"
-              checked={s.prefs.islandLyricBackground !== false}
-              onChange={(e) => set({ islandLyricBackground: e.target.checked })}
-            />
-          </SettingRow>
-        </>
-      )}
+              en={en}
+            >
+              <SegmentSetting
+                title={cn('歌词文字对齐', 'Lyric text alignment')}
+                value={s.prefs.islandLyricAlign}
+                options={[
+                  ['left', cn('左对齐', 'Left')],
+                  ['center', cn('居中', 'Center')],
+                  ['right', cn('右对齐', 'Right')]
+                ]}
+                change={(value) => set({ islandLyricAlign: value as Prefs['islandLyricAlign'] })}
+              />
+            </SettingExplanation>
+            <SettingRow
+              title={cn('显示歌词背景', 'Show lyric background')}
+              pref="islandLyricBackground"
+              en={en}
+            >
+              <input
+                type="checkbox"
+                checked={s.prefs.islandLyricBackground !== false}
+                onChange={(e) => set({ islandLyricBackground: e.target.checked })}
+              />
+            </SettingRow>
+            <SettingExplanation
+              pref="islandLyricSize"
+              title={cn('歌词文字字号', 'Lyric text size')}
+              en={en}
+            >
+              <Slider
+                label={cn('歌词文字字号', 'Lyric text size')}
+                min={miniLimits.islandLyricSize[0]}
+                max={miniLimits.islandLyricSize[1]}
+                value={s.prefs.islandLyricSize}
+                step={1}
+                unit=" px"
+                change={(value) => set({ islandLyricSize: Math.round(value) })}
+              />
+            </SettingExplanation>
+          </>
+        )}
+      </Reveal>
       <div className="row wrap">
         <button className="pill" onClick={() => change('find')}>
           <Icon name="findIsland" />
@@ -196,11 +213,16 @@ function IslandStripPreview({ s, en, time }: Pick<Controls, 's' | 'en' | 'time'>
           (p.islandLyricOnly && p.islandLyricBackground === false ? ' no-background' : '')
         }
         data-align={p.islandLyricOnly ? p.islandLyricAlign : undefined}
+        data-lyric-size={p.islandLyricOnly ? p.islandLyricSize : undefined}
       >
         <div className="island-setting-art">
           <img src={track?.cover || fallback} alt="" />
         </div>
-        <span className="island-setting-lyric" dir="auto">
+        <span
+          className="island-setting-lyric"
+          dir="auto"
+          style={{ fontSize: p.islandLyricOnly ? p.islandLyricSize : undefined }}
+        >
           {displayLyric}
         </span>
         <div className="island-setting-controls">

@@ -28,6 +28,7 @@ export const miniLimits = {
   miniHideDelay: [200, 3000],
   miniPeekSize: [6, 24],
   miniLyricSize: [11, 18],
+  islandLyricSize: [11, 22],
   miniVolumeStep: [0, 10],
   miniQueueRows: [3, 8]
 } satisfies Record<string, [number, number]>

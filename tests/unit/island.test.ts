@@ -82,11 +82,13 @@ it('exposes only current display data, with no stale lyric or favorite when ther
   s.prefs.islandLyricOnly = true
   s.prefs.islandLyricAlign = 'right'
   s.prefs.islandLyricBackground = false
+  s.prefs.islandLyricSize = 19
   const view = islandSnapshot(s)
   expect(view.prefs.reduceOverlays).toBe(true)
   expect(view.prefs.islandLyricOnly).toBe(true)
   expect(view.prefs.islandLyricAlign).toBe('right')
   expect(view.prefs.islandLyricBackground).toBe(false)
+  expect(view.prefs.islandLyricSize).toBe(19)
   expect(view).toMatchObject({ track: { title: 'Test' }, liked: true, lines: s.lines })
   expect(JSON.stringify(view)).not.toMatch(/private|record|selected/i)
   s.tracks.record.video = true
