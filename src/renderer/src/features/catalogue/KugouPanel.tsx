@@ -1,6 +1,7 @@
 import { recall, useRecord } from '../../ui/browseMemory'
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
+import { leaderRank } from '../../../../shared/chartLeaders'
 import { FilterField } from './FilterField'
 import { ClearField } from '../../ui/Inputs'
 import { SegmentNav } from '../../ui/SegmentNav'
@@ -331,9 +332,10 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
                 : cn('实体商品榜摘要', 'Merchandise highlights')}
           </strong>
           <span>{cn(' · 仅展示来源公开的名称', ' · Public listings only')}</span>
-          <ol>
+          <ol className="kg-chart-list">
             {data.excerpt.map((t) => (
-              <li key={t.rank} value={t.rank}>
+              <li key={t.rank} value={t.rank} data-leader={leaderRank(t.rank)}>
+                <strong className="chart-place">{String(t.rank).padStart(2, '0')}</strong>
                 {[t.name, t.by].filter(Boolean).join(' · ')}
               </li>
             ))}

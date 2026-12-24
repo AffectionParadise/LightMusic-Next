@@ -606,18 +606,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     width: 100%;
     max-width: 100%;
   }
-  .chart-preview-link {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    margin-top: 4px;
-    color: #fffd;
-    font-size: 12px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .chart-feature > button:first-child > svg {
     margin-top: auto;
   }

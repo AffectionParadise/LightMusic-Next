@@ -16,6 +16,8 @@ import { FilterInput } from '../../ui/Inputs'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
+import { useChartPreview } from './ChartLeaders'
+import { chartRanks, leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { VideoPoster } from './VideoPoster'
 import { QqPanel } from './QqPanel'
@@ -414,6 +416,10 @@ function Station({
   const localMotion = useArtworkMotion(collections)
   const covers = entryMotion ?? localMotion
   const captureCover = covers.capture
+  const leaders = useChartPreview({ s, en, send }, (kind, id, site, title, cover) => {
+    captureCover(cover)
+    void load(kind, id, 1, title, true, site)
+  })
   const returning = useRef<Result | null>(null)
   // Restore scroll and focus before measuring the destination. A deferred
   // callback could otherwise move a different result after a rapid reopen.
@@ -1228,6 +1234,15 @@ function Station({
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
   const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
   const rankId = result && detailRank(result.source, result.kind, result.term)
+  const positions = useMemo(() => {
+    if (!result || result.source === 'ALL') return
+    const chartTab = result.kind === 'hotSongs' && supports(result.source, 'rankId') ||
+      result.source === 'KW' && result.kind === 'new'
+    if (!rankId && !chartTab && !['rising', 'userWeekId', 'userAllId'].includes(result.kind)) return
+    return chartRanks(result.songs.map((song) => song.chart?.rank),
+      result.ncGap?.positions ?? result.kg?.unavailablePositions)
+  }, [rankId, result])
+  const rankAt = (i: number) => positions?.[resultPositions[i] ?? i] ?? songsVisible?.[i]?.chart?.rank
   const artistView = !!views.length && profileKind.startsWith('artist')
   const detail = !!(history.current.length || request)
   const entityPage = !!(
@@ -1617,6 +1632,7 @@ function Station({
   return (
     <>
       {heading}
+      {leaders.dialog}
       {!sheetSection && toolbar}
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-switched={result?.detailCard ? '' : undefined}
@@ -1881,6 +1897,8 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
+            const top = t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
+            const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
@@ -1967,24 +1985,19 @@ function Station({
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
                       </span>
                     )}
-                    after={hero && (
-                      <>
-                        {t.preview?.length ? (
-                          <span className="chart-preview-link">
-                            {cn('前三首歌曲 · 点击查看', 'Top 3 songs · Open to view')}
-                          </span>
-                        ) : null}
-                        <ArrowUpRight size={18} aria-hidden />
-                      </>
-                    )}
+                    after={hero && !top && <ArrowUpRight size={18} aria-hidden />}
                   />
+                  {top && (
+                    <button className="pill chart-preview-link" type="button" aria-haspopup="dialog"
+                      aria-label={previewLabel + ' · ' + t.name} data-tip={previewLabel}
+                      onClick={() => leaders.show(t)}>
+                      <Icon name="chartLeaders" size={16} />
+                      {cn('前三名', 'Top 3')}
+                    </button>
+                  )}
                   {tileMenu.render(key, t.name, (row) => (
                     <>
-                      {t.preview?.length && (
-                        <Choice icon="open" click={() => openTile(t, row)}>
-                          {cn('查看前三首歌曲', 'View top 3 songs')}
-                        </Choice>
-                      )}
+                      {top && <Choice icon="chartLeaders" click={() => leaders.show(t)}>{previewLabel}</Choice>}
                       {playAll && (
                         <Choice icon="play" click={playAll}>
                           {cn('播放全部歌曲', 'Play all songs')}
@@ -2097,6 +2110,7 @@ function Station({
               key={t.id + i}
               data-result-id={t.id}
               data-result-index={i}
+              data-leader={!t.video ? leaderRank(rankAt(i)) : undefined}
               data-tip={t.chart && [
                 t.chart.period,
                 cn('排名 ', 'Rank ') + t.chart.rank,
@@ -2164,7 +2178,8 @@ function Station({
             >
               {!t.video ? (
                 <TrackCells
-                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={t.chart ? t.chart.rank - 1 : i}
+                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={(rankAt(i) ?? i + 1) - 1}
+                  leader={leaderRank(rankAt(i))}
                   current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
                   play={() => play(i)} external={!playable(t.id)}
                   page={result}

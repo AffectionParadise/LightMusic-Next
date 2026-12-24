@@ -27,6 +27,11 @@ main.light {
 .popup-layer {
   display: contents;
 }
+/* At high zoom, revealing a control can scroll the overflow-hidden window.
+   Keep its modal centred on the viewport. Lists still own their scroll offset. */
+main:has(> .popup-layer > .backdrop) {
+  overflow: clip;
+}
 .popup-layer[inert] > * {
   pointer-events: none;
 }

@@ -73,13 +73,11 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-.bili-chart li:nth-child(-n + 3) strong {
-  color: var(--accent);
-}
 .bili-chart small {
   display: block;
 }
 .bili-chart .bili-actions {
+  grid-column: -2;
   justify-content: flex-end;
 }
 .bili-actions .pill {

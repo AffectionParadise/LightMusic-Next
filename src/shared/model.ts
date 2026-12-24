@@ -913,6 +913,8 @@ export type Bridge = {
   cancelArtistInfo: (source: string, id: string) => void
   rankInfo: Bridge['playlistInfo']
   cancelRankInfo: Bridge['cancelPlaylistInfo']
+  chartLeaders: (key: string, retry: boolean) => Promise<import('./chartLeaders').ChartLeader[]>
+  cancelChartLeaders: (key: string) => void
   playlistInfo: (
     source: string,
     id: string,

@@ -517,6 +517,7 @@ import appearanceSettings from '../../../../resources/icon/action/appearanceSett
 import artists from '../../../../resources/icon/action/artists.svg?inline'
 import cacheFolder from '../../../../resources/icon/action/cacheFolder.svg?inline'
 import charts from '../../../../resources/icon/action/charts.svg?inline'
+import chartLeaders from '../../../../resources/icon/action/chartLeaders.svg?inline'
 import compact from '../../../../resources/icon/action/compact.svg?inline'
 import connectionsSettings from '../../../../resources/icon/action/connectionsSettings.svg?inline'
 import darkMode from '../../../../resources/icon/action/darkMode.svg?inline'
@@ -947,6 +948,7 @@ const art = {
   artists,
   cacheFolder,
   charts,
+  chartLeaders,
   compact,
   connectionsSettings,
   darkMode,

@@ -152,6 +152,7 @@ import { comments } from '../services/catalogue/comments'
 import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
+import { chartRanks, leaderRank, type ChartLeader } from '../shared/chartLeaders'
 import { canAttemptPlayback, installedSources, sourceManifest } from '../shared/sources'
 import { MemoryRecords } from './preferences/memoryRecords'
 import { sourceName as memorySourceName } from '../shared/catalogue'
@@ -223,6 +224,8 @@ async function browse(
     !value.ncGap &&
     (value.items.length ||
       value.songs.length ||
+      value.bili?.chart?.length ||
+      value.kg?.excerpt?.length ||
       value.notes?.length ||
       value.photos?.length ||
       (kind === 'comments' && value.total !== undefined))
@@ -391,6 +394,7 @@ function syncThrottling() {
     main.setBackgroundThrottling(throttle)
 }
 let activeLookup: { id: number; task: AbortController } | undefined
+let chartPreview: { key: string; task: AbortController } | undefined
 let query: AbortController | undefined,
   catalogueQuery: AbortController | undefined,
   creditQuery: AbortController | undefined,
@@ -4398,6 +4402,47 @@ function connect() {
       }
     })
   }
+  // Keep preview cancellation independent from the catalogue scrolling behind it.
+  ipcMain.on('cancel-chart-leaders', (e, key) => {
+    if (trusted(e, true) && chartPreview && chartPreview.key === key) chartPreview.task.abort()
+  })
+  ipcMain.handle('chart-leaders', async (e, rawKey, retry): Promise<ChartLeader[]> => {
+    if (!trusted(e, true) || typeof retry !== 'boolean') throw Error('window')
+    const key = z.string().min(1).max(240).parse(rawKey)
+    const item = entities.get(key) ?? s.favorites.find((t) => entityKey(t) === key)
+    if (!item || item.kind !== 'rank' || item.id.length > 200) throw Error('chart')
+    const source = z.enum(installedSources).parse(item.source || 'NC')
+    if (!sourceManifest(source)?.browse.includes('rankId')) throw Error('source')
+    chartPreview?.task.abort()
+    const task = new AbortController()
+    chartPreview = { key, task }
+    const signal = AbortSignal.any([task.signal, AbortSignal.timeout(15000)])
+    try {
+      const data = await browse('rankId', item.id, 1, signal, source, retry)
+      signal.throwIfAborted()
+      if (!trusted(e, true)) throw Error('window')
+      if (data.bili?.chart?.length)
+        return data.bili.chart.filter((t) => leaderRank(t.rank)).slice(0, 3)
+          .map((video) => ({ rank: video.rank, title: video.title, by: video.singer, video }))
+      if (data.kg?.excerpt?.length)
+        return data.kg.excerpt.filter((t) => leaderRank(t.rank)).slice(0, 3)
+          .map((t) => ({ rank: t.rank, title: t.name, by: t.by }))
+      if (data.failed?.length && !data.songs.length && !data.items.length) throw Error('unavailable')
+      if (!data.songs.length)
+        return data.items.filter((t) => t.kind === 'album').slice(0, 3)
+          .map((t, i) => ({ rank: i + 1, title: t.name, by: t.by }))
+      const ranks = chartRanks(data.songs.map((t) => data.chart?.[t.id]?.rank),
+        data.ncGap?.positions ?? data.kg?.unavailablePositions)
+      const top = data.songs.map((song, i) => ({ song, rank: ranks[i] }))
+        .filter(({ rank, song }) => leaderRank(rank) && !song.video)
+        .sort((a, b) => a.rank - b.rank).slice(0, 3)
+      putSongs(top.map(({ song }) => song))
+      refresh()
+      return top.map(({ rank, song }) => ({ rank, title: song.title, by: song.artist, track: publicInfo(song) }))
+    } finally {
+      if (chartPreview?.task === task) chartPreview = undefined
+    }
+  })
   ipcMain.handle('discover', async (e, kind, term, page, rawSource = 'NC', retry = false, options = {}) => {
     const source = z.enum(['ALL', ...installedSources]).parse(rawSource)
     const countOnly = kind === 'comments' && page === 1 && options?.commentCountOnly === true
@@ -4797,6 +4842,7 @@ else {
     abortProbe()
     query?.abort()
     activeLookup?.task.abort()
+    chartPreview?.task.abort()
     catalogueQuery?.abort()
     creditQuery?.abort()
     videoQuery?.abort()

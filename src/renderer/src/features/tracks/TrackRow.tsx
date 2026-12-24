@@ -45,6 +45,7 @@ type LinkProps = ComponentProps<typeof TrackLinks>
 type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   track: Track
   index: number
+  leader?: 1 | 2 | 3
   deferCover?: boolean
   current: boolean
   selected: boolean
@@ -68,6 +69,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
 // Personal rows carry opaque action keys instead of catalogue track IDs.
 export function TrackNumber({
   index,
+  leader,
   selected,
   playing,
   play,
@@ -79,6 +81,7 @@ export function TrackNumber({
   disabled
 }: {
   index: number
+  leader?: 1 | 2 | 3
   selected: boolean
   playing?: boolean
   play: () => void
@@ -105,7 +108,9 @@ export function TrackNumber({
       {playing !== undefined ? (
         <PlayingMark playing={playing} />
       ) : (
-        <span>{selected ? <Icon name="apply" /> : index + 1}</span>
+        <span className={leader && !selected ? 'chart-place' : undefined}>
+          {selected ? <Icon name="apply" /> : leader ? '0' + leader : index + 1}
+        </span>
       )}
       {external ? (
         <ExternalLink size={16} className="hoverPlay" />
@@ -141,6 +146,7 @@ export function TrackTitle({
 export function TrackCells({
   track: t,
   index,
+  leader,
   s,
   en,
   send,
@@ -169,10 +175,11 @@ export function TrackCells({
     <>
       <TrackNumber
         index={index}
+        leader={leader}
         selected={selected}
         playing={current ? s.playing : undefined}
         play={play}
-        label={guided ? guideLabel : launch + ' ' + t.title}
+        label={guided ? guideLabel : launch + ' ' + t.title + (leader ? (en ? ' · Rank ' + leader : ' · 第 ' + leader + ' 名') : '')}
         tip={guided ? undefined : launch}
         guided={guided}
         external={external}

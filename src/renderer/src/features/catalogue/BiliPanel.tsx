@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { BiliDetails } from '../../../../shared/bili'
+import type { BiliDetails, BiliRankEntry } from '../../../../shared/bili'
+import { leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { Icon } from '../../ui/Controls'
 import { rangeStyle } from '../../ui/Inputs'
@@ -87,6 +88,32 @@ function Preview({ data, en }: { data: NonNullable<BiliDetails['preview']>; en: 
   )
 }
 
+export function ChartVideos({ entry, en, open }: {
+  entry: BiliRankEntry
+  en: boolean
+  open: (id: string, title: string) => void
+}) {
+  const { title, mv, creation } = entry
+  return (
+    <div className="bili-actions">
+      {mv && (
+        <button className="pill" aria-label={'MV · ' + title} onClick={() => open(mv, title)}>
+          <Icon name="videoInfo" size={15} />
+          MV
+        </button>
+      )}
+      {creation && (
+        <button className="pill" aria-label={(en ? 'Related video' : '相关创作') + ' · ' + title}
+          onClick={() => open(creation, title)}>
+          <Icon name="relatedVideos" size={15} />
+          {en ? 'Related video' : '相关创作'}
+        </button>
+      )}
+      {!mv && !creation && <small>{en ? 'No linked video' : '暂无关联视频'}</small>}
+    </div>
+  )
+}
+
 export function BiliPanel({
   details: d,
   en,
@@ -116,8 +143,8 @@ export function BiliPanel({
           </h3>
           <ol className="bili-chart">
             {entries.map((t) => (
-              <li key={t.musicId}>
-                <strong>{String(t.rank).padStart(2, '0')}</strong>
+              <li key={t.musicId} data-leader={leaderRank(t.rank)}>
+                <strong className="chart-place">{String(t.rank).padStart(2, '0')}</strong>
                 <div>
                   <b>{t.title}</b>
                   <small>{[t.singer, t.album].filter(Boolean).join(' · ')}</small>
@@ -128,29 +155,7 @@ export function BiliPanel({
                     {localizedCount(t.heat, en)}
                   </small>
                 )}
-                <div className="bili-actions">
-                  {t.mv && (
-                    <button
-                      className="pill"
-                      aria-label={'MV · ' + t.title}
-                      onClick={() => open(t.mv!, t.title)}
-                    >
-                      <Icon name="videoInfo" size={15} />
-                      MV
-                    </button>
-                  )}
-                  {t.creation && (
-                    <button
-                      className="pill"
-                      aria-label={(en ? 'Related video' : '相关创作') + ' · ' + t.title}
-                      onClick={() => open(t.creation!, t.title)}
-                    >
-                      <Icon name="relatedVideos" size={15} />
-                      {en ? 'Related video' : '相关创作'}
-                    </button>
-                  )}
-                  {!t.mv && !t.creation && <small>{en ? 'No linked video' : '暂无关联视频'}</small>}
-                </div>
+                <ChartVideos entry={t} en={en} open={open} />
               </li>
             ))}
           </ol>
