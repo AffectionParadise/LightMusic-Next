@@ -5,7 +5,7 @@ async function testWindows(app, w) {
   for (const [type, selector] of [
     ['mini', 'button[data-tip="展开主窗口"]'],
     ['desktop', 'button[data-tip="缩小字号"]'],
-    ['island', '.island-expand']
+    ['island', '.island-action[data-action="toggle"]']
   ]) {
     const opened = app.waitForEvent('window', { timeout: 8500 })
     await send(type)
@@ -13,6 +13,15 @@ async function testWindows(app, w) {
     page.setDefaultTimeout(6000)
     await page.locator('.control-hint').waitFor({ state: 'attached' })
     await page.mouse.move(34, 25)
+    if (type === 'island') {
+      // The lyrics are a visible caption. Only the transport icons need a hint.
+      const center = page.locator('.island-expand')
+      await center.hover()
+      assert.equal(await center.getAttribute('aria-label'), '展开音乐卡片')
+      assert.equal(await center.getAttribute('data-tip'), null)
+      await page.waitForTimeout(530)
+      assert.equal(await page.locator('.control-hint:popover-open').count(), 0)
+    }
     const target = page.locator(selector).first()
     await target.hover()
     const hint = page.locator('.control-hint:popover-open')
