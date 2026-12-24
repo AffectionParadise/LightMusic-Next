@@ -487,7 +487,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
     await chartCard.evaluate((card) => {
       const cover = card.querySelector('img')?.getBoundingClientRect()
       if (!cover || !cover.width) return false
-      return [...card.querySelectorAll('strong, small, .chart-preview-link')]
+      return [...card.querySelectorAll('strong, small')]
         .map((el) => el.getBoundingClientRect())
         .every((text) => text.right <= cover.left + 1)
     })

@@ -35,7 +35,6 @@ import { sourceName, supports } from '../../../../shared/catalogue'
 import { directoryKind } from '../../../../shared/directoryDownload'
 import { DirectoryPlay } from '../../ui/DirectoryPlay'
 import { AccountLink } from '../accounts/AccountNavigation'
-import { useChartPreview } from '../catalogue/ChartLeaders'
 import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
 import { DownloadAll } from '../tracks/DownloadAll'
@@ -770,7 +769,6 @@ export function FavoriteResults({
   playingPage: () => void
 }) {
   const menu = useItemMenu()
-  const leaders = useChartPreview({ s, en, send }, detail)
   const scroller = useRef<HTMLDivElement>(null)
   const virtual = useVirtualizer({
     count: v.rows.length,
@@ -781,7 +779,6 @@ export function FavoriteResults({
   const tr = (a: string, b: string) => (en ? b : a)
   return (
     <div className="scroll fav-results" ref={scroller}>
-      {leaders.dialog}
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map((i) => {
           const r = v.rows[i.index],
@@ -815,11 +812,6 @@ export function FavoriteResults({
           const remove = () => send({ type: 'favoriteRemove', keys: [r.key] })
           const actions = (
             <>
-              {e?.kind === 'rank' && !external && (
-                <Choice icon="chartLeaders" click={() => leaders.show(e)}>
-                  {tr('查看榜单前三名', 'View top 3')}
-                </Choice>
-              )}
               <FavoritePinChoice favoriteKey={r.key} s={s} send={send} en={en} />
               {playAll && (
                 <Choice icon="play" click={playAll}>

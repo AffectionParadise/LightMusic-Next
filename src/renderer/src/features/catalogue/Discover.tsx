@@ -16,7 +16,6 @@ import { FilterInput } from '../../ui/Inputs'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
-import { useChartPreview } from './ChartLeaders'
 import { chartRanks, currentChartRow, leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { VideoPoster } from './VideoPoster'
@@ -417,10 +416,6 @@ function Station({
   const localMotion = useArtworkMotion(collections)
   const covers = entryMotion ?? localMotion
   const captureCover = covers.capture
-  const leaders = useChartPreview({ s, en, send }, (kind, id, site, title, cover) => {
-    captureCover(cover)
-    void load(kind, id, 1, title, true, site)
-  })
   const returning = useRef<Result | null>(null)
   // Restore scroll and focus before measuring the destination. A deferred
   // callback could otherwise move a different result after a rapid reopen.
@@ -1633,7 +1628,6 @@ function Station({
   return (
     <>
       {heading}
-      {leaders.dialog}
       {!sheetSection && toolbar}
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-switched={result?.detailCard ? '' : undefined}
@@ -1898,10 +1892,6 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
-            // Filtering must not promote a card from More charts to a featured slot.
-            const top = t.kind === 'rank' && supports(t.source || 'NC', 'rankId') &&
-              (!featureRank || result.items.length < 6 || result.items.slice(0, 3).includes(t))
-            const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
@@ -1988,19 +1978,10 @@ function Station({
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
                       </span>
                     )}
-                    after={hero && !top && <ArrowUpRight size={18} aria-hidden />}
+                    after={hero && <ArrowUpRight size={18} aria-hidden />}
                   />
-                  {top && (
-                    <button className="pill chart-preview-link" type="button" aria-haspopup="dialog"
-                      aria-label={previewLabel + ' · ' + t.name} data-tip={previewLabel}
-                      onClick={() => leaders.show(t)}>
-                      <Icon name="chartLeaders" size={16} />
-                      {cn('前三名', 'Top 3')}
-                    </button>
-                  )}
                   {tileMenu.render(key, t.name, (row) => (
                     <>
-                      {top && <Choice icon="chartLeaders" click={() => leaders.show(t)}>{previewLabel}</Choice>}
                       {playAll && (
                         <Choice icon="play" click={playAll}>
                           {cn('播放全部歌曲', 'Play all songs')}
