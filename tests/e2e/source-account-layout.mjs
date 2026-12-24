@@ -179,6 +179,7 @@ try {
               kind: 'playlist',
               resourceKey: 'playlist-' + key,
               resource: { kind: 'playlist', id: key },
+              cover: 'light://art/avatar-account-' + key,
               title: titles[i],
               subtitle: singer,
               trackCount: i * 3 + 10,
@@ -210,7 +211,7 @@ try {
             subtitle: singer,
             entity,
             resource: entity && entity !== 'userId' ? { kind: entity.replace(/Id$/, ''), id: key } : undefined,
-            cover: entity === 'userId'
+            cover: entity
               ? 'light://art/avatar-account-' + key
               : undefined,
             followers: feed === 'following' ? i * 12000 : undefined,
@@ -298,6 +299,15 @@ try {
   }
   const row = (key) => panel.locator('[data-item="' + key + '"]')
   const tile = (key) => row(key).locator('button:first-child').first()
+  const checkEntityMenu = async (key) => {
+    const card = row(key).locator('.account-item.tile')
+    await card.locator('.resource-more').click()
+    const resourceMenu = w.locator('.popup-menu')
+    await resourceMenu.getByRole('menuitem', { name: '查看封面', exact: true }).waitFor()
+    await resourceMenu.getByRole('menuitem', { name: '查看详情', exact: true }).waitFor()
+    await resourceMenu.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
+    await w.keyboard.press('Escape')
+  }
   const wait = async (key) => {
     await row(key).first().waitFor()
     await panel.locator('.account-results[aria-busy=false]').waitFor()
@@ -354,14 +364,6 @@ try {
           if (feed === 'following') {
             await row(key).locator('.tile-art .user-avatar').waitFor()
             assert.match(await tile(key).innerText(), /0 粉丝/)
-            if (source === 'NC' && zoom === 1) {
-              await row(key).locator('.resource-more').click()
-              const userMenu = w.locator('.popup-menu')
-              await userMenu.getByRole('menuitem', { name: '查看封面', exact: true }).waitFor()
-              await userMenu.getByRole('menuitem', { name: '查看详情', exact: true }).waitFor()
-              await userMenu.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
-              await w.keyboard.press('Escape')
-            }
             if (source === 'BI' && zoom === 1) await checkDirectoryPlay(row(key))
             if (source === 'NC') {
               assert.equal(await row(key).locator('.tile-play').count(), 0)
@@ -385,6 +387,9 @@ try {
               await w.keyboard.press('Escape')
               assert.ok(await tile(key).evaluate((el) => el === document.activeElement))
             }
+          }
+          if (zoom === 1 && await row(key).locator('.account-item.tile').count()) {
+            await checkEntityMenu(key)
           }
           if (
             (source === 'NC' && ['albums', 'artists', 'radios', 'following'].includes(feed)) ||
