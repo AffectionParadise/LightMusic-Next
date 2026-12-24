@@ -184,7 +184,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'startup' && !['restore', 'main', 'mini', 'tray'].includes(value)) continue
     if (k === 'volumeMode' && !['last', 'fixed', 'muted'].includes(value)) continue
     if (k === 'doubleClick' && !['source', 'replace', 'next', 'append'].includes(value)) continue
-    if ((k === 'lyricAlign' || k === 'deskAlign') && !['left', 'center', 'right'].includes(value)) continue
+    if ((k === 'lyricAlign' || k === 'deskAlign' || k === 'islandLyricAlign') && !['left', 'center', 'right'].includes(value)) continue
     if (k === 'deskBackground' && !['clear', 'soft', 'contrast'].includes(value)) continue
     if ((k === 'desktopText' || k === 'desktopAccent') && !/^#[a-f0-9]{6}$/i.test(value)) continue
     if (k === 'spectrumColor' && !['follow', 'theme', 'cover', 'gradient', 'mono'].includes(value)) continue

@@ -102,10 +102,41 @@ function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send' | 'set
       </SettingRow>
       <p className="pref-note">
         {cn(
-          '仅在音乐岛贴靠任务栏时生效。保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
-          'Applies only when Music Island is docked to the taskbar. The lyric strip can still expand and be dragged. The expanded card is unchanged.'
+          '仅在音乐岛贴靠任务栏时生效。开启后可设置歌词对齐和背景显示，保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
+          'Applies only when Music Island is docked to the taskbar. You can set lyric alignment and background visibility. The lyric strip can still expand and be dragged, and the expanded card is unchanged.'
         )}
       </p>
+      {s.prefs.islandLyricOnly && (
+        <>
+          <SettingExplanation
+            pref="islandLyricAlign"
+            title={cn('歌词文字对齐', 'Lyric text alignment')}
+            en={en}
+          >
+            <SegmentSetting
+              title={cn('歌词文字对齐', 'Lyric text alignment')}
+              value={s.prefs.islandLyricAlign}
+              options={[
+                ['left', cn('左对齐', 'Left')],
+                ['center', cn('居中', 'Center')],
+                ['right', cn('右对齐', 'Right')]
+              ]}
+              change={(value) => set({ islandLyricAlign: value as Prefs['islandLyricAlign'] })}
+            />
+          </SettingExplanation>
+          <SettingRow
+            title={cn('显示歌词背景', 'Show lyric background')}
+            pref="islandLyricBackground"
+            en={en}
+          >
+            <input
+              type="checkbox"
+              checked={s.prefs.islandLyricBackground !== false}
+              onChange={(e) => set({ islandLyricBackground: e.target.checked })}
+            />
+          </SettingRow>
+        </>
+      )}
       <div className="row wrap">
         <button className="pill" onClick={() => change('find')}>
           <Icon name="findIsland" />
@@ -158,7 +189,14 @@ function IslandStripPreview({ s, en, time }: Pick<Controls, 's' | 'en' | 'time'>
         {cn('任务栏音乐岛预览', 'Taskbar Music Island preview')}
         <span>348 × 40 px</span>
       </div>
-      <div className={'island-setting-strip' + (p.islandLyricOnly ? ' only' : '')}>
+      <div
+        className={
+          'island-setting-strip' +
+          (p.islandLyricOnly ? ' only' : '') +
+          (p.islandLyricOnly && p.islandLyricBackground === false ? ' no-background' : '')
+        }
+        data-align={p.islandLyricOnly ? p.islandLyricAlign : undefined}
+      >
         <div className="island-setting-art">
           <img src={track?.cover || fallback} alt="" />
         </div>

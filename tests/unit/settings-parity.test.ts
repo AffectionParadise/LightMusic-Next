@@ -111,6 +111,8 @@ const alternate: Partial<Prefs> = {
   lyricAlign: 'center',
   deskAlign: 'left',
   deskBackground: 'contrast',
+  islandLyricAlign: 'right',
+  islandLyricBackground: false,
   corners: 'large',
   transition: 'crossfade',
   mixStyle: 'dj',

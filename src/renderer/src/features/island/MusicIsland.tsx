@@ -119,6 +119,8 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const { portrait, expanded, canDock, docked, multi } = layout
   const focus = !compact && layout.focus
   const lyricOnly = compact && docked && p.islandLyricOnly
+  const lyricAlign = lyricOnly ? p.islandLyricAlign : undefined
+  const lyricBackground = p.islandLyricBackground !== false
   const move = useIslandMove(layout, compact, cn)
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
@@ -295,7 +297,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       {quick('follow', cn('重新跟随', 'Follow'))}
     </>
   ) : null
-  const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} lyricOnly={lyricOnly} />
+  const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} lyricOnly={lyricOnly} lyricAlign={lyricAlign} />
   return (
     <main
       ref={root}
@@ -303,9 +305,12 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
         'music-island' +
         (still ? ' reduce' : '') +
         (motion.overlays ? ' still-overlays' : '') +
-        (lyricOnly ? ' island-lyric-only' : '')
+        (lyricOnly ? ' island-lyric-only' : '') +
+        (lyricOnly && !lyricBackground ? ' island-lyric-only-no-background' : '')
       }
       data-mode={mode}
+      data-lyric-align={lyricAlign}
+      data-lyric-background={lyricOnly ? (lyricBackground ? 'on' : 'off') : undefined}
       data-moving={layout.moving || undefined}
       data-managed={layout.managed || undefined}
       data-locked={layout.locked || undefined}
@@ -574,7 +579,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   )
 }
 
-function Timeline({ s, layout, still, lyricOnly }: View & { still: boolean; lyricOnly: boolean }) {
+function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { still: boolean; lyricOnly: boolean; lyricAlign?: string }) {
   const { track, lines, session, playing, prefs: p } = s
   const en = p.language === 'en'
   const sample = useSyncExternalStore(subscribe, () =>
@@ -640,7 +645,7 @@ function Timeline({ s, layout, still, lyricOnly }: View & { still: boolean; lyri
         end={end}
         reduce={still}
         simulate={p.wordByWord && p.simulateLyrics}
-        align={!compact && center ? 'center' : 'left'}
+        align={lyricAlign || (!compact && center ? 'center' : 'left')}
       />
     </div>
   )

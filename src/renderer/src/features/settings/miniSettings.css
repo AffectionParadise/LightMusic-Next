@@ -122,6 +122,20 @@
   gap: 0;
   padding-inline: 14px;
 }
+.island-setting-strip.only.no-background {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.island-setting-strip.only[data-align='left'] .island-setting-lyric {
+  text-align: left;
+}
+.island-setting-strip.only[data-align='center'] .island-setting-lyric {
+  text-align: center;
+}
+.island-setting-strip.only[data-align='right'] .island-setting-lyric {
+  text-align: right;
+}
 .island-setting-strip.only .island-setting-art {
   width: 0;
   opacity: 0;

@@ -122,7 +122,9 @@ export function islandSnapshot(s: State) {
     uiFont,
     lyricFont,
     wordByWord,
-    islandLyricOnly
+    islandLyricOnly,
+    islandLyricAlign,
+    islandLyricBackground
   } = p
   return {
     session,
@@ -166,6 +168,8 @@ export function islandSnapshot(s: State) {
       lyricFont,
       wordByWord,
       islandLyricOnly,
+      islandLyricAlign,
+      islandLyricBackground: islandLyricBackground !== false,
       simulateLyrics: p.simulateLyrics
     }
   }

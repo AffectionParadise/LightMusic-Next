@@ -331,8 +331,22 @@ main.music-island[data-mode='strip'].island-lyric-only {
   padding-inline: 14px;
   gap: 0;
 }
-main.music-island[data-mode='strip'].island-lyric-only .island-lyric-only-text {
+main.music-island[data-mode='strip'].island-lyric-only-no-background {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='left'] .island-lyric-only-text,
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='left'] .island-lyric-only-readout {
+  text-align: left;
+}
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='center'] .island-lyric-only-text,
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='center'] .island-lyric-only-readout {
   text-align: center;
+}
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='right'] .island-lyric-only-text,
+main.music-island[data-mode='strip'].island-lyric-only[data-lyric-align='right'] .island-lyric-only-readout {
+  text-align: right;
 }
 main.music-island[data-mode='strip'].island-lyric-only .island-disc {
   width: 0;

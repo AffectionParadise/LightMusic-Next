@@ -1437,6 +1437,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '贴靠任务栏时隐藏封面、控制按钮和频谱，只保留当前歌词文字。点击歌词仍可展开音乐卡片，展开卡片的内容不变。',
     'When docked to the taskbar, hide the cover, controls and visualizer and keep only the current lyric text. Click the lyric to expand the Music Island card. The expanded card is unchanged.'
   ],
+  islandLyricAlign: [
+    '只影响任务栏歌词文字模式。选择文字在音乐岛内靠左、居中或靠右显示，展开音乐卡片后恢复卡片布局。',
+    'Only affects lyrics-only taskbar mode. Align the lyric text left, center or right inside the strip. The expanded Music Island card keeps its own layout.'
+  ],
+  islandLyricBackground: [
+    '控制任务栏歌词文字模式的圆角背景和边框。关闭后只保留歌词文字，展开音乐卡片后仍使用卡片背景。',
+    'Controls the rounded background and border in lyrics-only taskbar mode. Turn it off to keep only the lyric text. The expanded Music Island card keeps its background.'
+  ],
   miniWidth: [
     '加宽迷你窗口可显示更长的曲名和歌词，缩窄可减少遮挡。',
     'Widen the mini player for longer titles and lyrics or narrow it to cover less of the screen.'
