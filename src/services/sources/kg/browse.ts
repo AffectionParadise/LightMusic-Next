@@ -339,7 +339,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       const rows = asRows(data.songlist)
       if (rows.some((t) => numeric(t.rank_cid) !== period)) throw Error('schema id')
       const result = playlistPage(
-        tracks(rows, (row) => recording(row)),
+        tracks(rows, (row) => recording(row), { page, position: (t) => t.sort }),
         page,
         data.total,
         rows.length
@@ -384,7 +384,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         kgMixId: mv ? undefined : numeric(t.album_audio_id)
       }
     )
-  })
+  }, kind === 'rankId' || kind === 'rising' ? { page, position: (t) => t.sort } : undefined)
   if (kind === 'albumId' && page === 1) {
     const fields = await albumFields(term, signal).catch(() => undefined)
     signal.throwIfAborted()

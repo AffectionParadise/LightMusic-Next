@@ -42,10 +42,10 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent
 } from 'electron'
-import { acceptsJob, canRequestDownload } from '../shared/download'
+import { acceptsJob } from '../shared/download'
 import { directoryKind } from '../shared/directoryDownload'
-import { readDirectory, directoryLimit } from './downloads/directoryDownload'
-import { inQueue, type DirectoryRequest } from '../shared/downloadCenter'
+import { readDirectory, directoryCandidates, directoryLimit } from './downloads/directoryDownload'
+import type { DirectoryRequest } from '../shared/downloadCenter'
 import { canManage,jobProgress } from '../shared/downloadCenter'
 import { Notification } from 'electron'
 import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
@@ -152,7 +152,7 @@ import { comments } from '../services/catalogue/comments'
 import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
-import { chartRanks, leaderRank, type ChartLeader } from '../shared/chartLeaders'
+import { chartPreviewRows, chartRanks, leaderRank, type ChartPreview } from '../shared/chartLeaders'
 import { installedSources, sourceManifest } from '../shared/sources'
 import { canQueueDirectorySong } from './playback/directoryPlay'
 import { MemoryRecords } from './preferences/memoryRecords'
@@ -199,7 +199,7 @@ async function browse(
   source = 'NC',
   force = false,
   category = '',
-  preview?: (songs: Local[]) => void
+  preview?: (songs: Local[], page: Awaited<ReturnType<typeof discover>>) => void
 ) {
   signal.throwIfAborted()
   const key = JSON.stringify([source, kind, term, page, category])
@@ -2240,13 +2240,16 @@ async function downloadDirectory(c: DirectoryRequest) {
   directoryLoad = task
   const tooMany = en ? 'Select up to 10,000 tracks per batch' : '一次最多下载 1 万首，请分批选择'
   try {
-    let missing = 0, duplicates = 0
+    let missing = 0, duplicates = 0, partial = false
+    let source: string | undefined
     let name = c.name
     let songs: Local[]
     if (c.key) {
       const result = await directoryTracks(c.key, task, 'download')
       if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
       songs = result.songs
+      source = result.source
+      partial = result.partial
       missing = result.missing
       duplicates = result.duplicates
       name = result.name
@@ -2254,21 +2257,26 @@ async function downloadDirectory(c: DirectoryRequest) {
       songs = [...new Set(c.ids)].map(id => lib.data[id])
       duplicates = (c.ids?.length || 0) - songs.length
     }
-    const queued = new Set(s.jobs.filter(j => j.kind !== 'lyrics' && inQueue(j)).map(j => j.trackId || j.id))
-    const available = songs.filter(t => t?.remote && canRequestDownload(t) && !queued.has(t.id))
-    if (!available.length)
-      return en ? 'No new downloadable tracks in this directory' : '此目录中没有可新增的下载任务'
+    const { available, skipped, pending, alternatives } = directoryCandidates(
+      songs, s.jobs, s.prefs.downloadSwitch, source, !!listener('NC')
+    )
+    if (!available.length) {
+      if (pending) return en ? 'All eligible tracks are already queued' : '可下载的曲目已在下载队列中'
+      return en ? 'No downloadable tracks in this directory' : '此目录中没有可下载的曲目'
+    }
     if (available.length > directoryLimit) return tooMany
     return await downloads.enqueue({
       type: 'queueDownloads', ids: available.map(t => t.id), name: name?.trim().slice(0, 160), preview: true
     }, {
       separate: c.destination === 'subfolder',
-      skipped: songs.length - available.length + missing,
-      duplicates,
+      skipped, pending, missing, duplicates, partial, alternatives,
       tracks: new Map(available.map(t => [t.id, t])),
-      publish: () => {
+      publish: ids => {
         task.signal.throwIfAborted()
-        if (c.key) putSongs(available)
+        if (c.key) {
+          const selected = new Set(ids)
+          putSongs(available.filter(t => selected.has(t.id)))
+        }
       }
     })
   } catch (error) {
@@ -4417,7 +4425,7 @@ function connect() {
   ipcMain.on('cancel-chart-leaders', (e, key) => {
     if (trusted(e, true) && chartPreview && chartPreview.key === key) chartPreview.task.abort()
   })
-  ipcMain.handle('chart-leaders', async (e, rawKey, retry): Promise<ChartLeader[]> => {
+  ipcMain.handle('chart-leaders', async (e, rawKey, retry): Promise<ChartPreview> => {
     if (!trusted(e, true) || typeof retry !== 'boolean') throw Error('window')
     const key = z.string().min(1).max(240).parse(rawKey)
     const item = entities.get(key) ?? s.favorites.find((t) => entityKey(t) === key)
@@ -4433,23 +4441,27 @@ function connect() {
       signal.throwIfAborted()
       if (!trusted(e, true)) throw Error('window')
       if (data.bili?.chart?.length)
-        return data.bili.chart.filter((t) => leaderRank(t.rank)).slice(0, 3)
-          .map((video) => ({ rank: video.rank, title: video.title, by: video.singer, video }))
+        return chartPreviewRows(data.bili.chart.filter((t) => leaderRank(t.rank)).slice(0, 3)
+          .map((video) => ({ rank: video.rank, title: video.title, by: video.singer, video })), data.bili.chart.length)
       if (data.kg?.excerpt?.length)
-        return data.kg.excerpt.filter((t) => leaderRank(t.rank)).slice(0, 3)
-          .map((t) => ({ rank: t.rank, title: t.name, by: t.by }))
+        return chartPreviewRows(data.kg.excerpt.filter((t) => leaderRank(t.rank)).slice(0, 3)
+          .map((t) => ({ rank: t.rank, title: t.name, by: t.by })), data.kg.excerpt.length)
       if (data.failed?.length && !data.songs.length && !data.items.length) throw Error('unavailable')
-      if (!data.songs.length)
-        return data.items.filter((t) => t.kind === 'album').slice(0, 3)
-          .map((t, i) => ({ rank: i + 1, title: t.name, by: t.by }))
-      const ranks = chartRanks(data.songs.map((t) => data.chart?.[t.id]?.rank),
-        data.ncGap?.positions ?? data.kg?.unavailablePositions)
+      if (!data.songs.length && data.items.some((t) => t.kind === 'album')) {
+        const albums = data.items.filter((t) => t.kind === 'album').slice(0, 3)
+        return chartPreviewRows(albums.map((t, i) => ({ rank: i + 1, title: t.name, by: t.by })), albums.length)
+      }
+      const gaps = data.ncGap?.positions ?? data.kg?.unavailablePositions
+      const ranks = data.chartOrder ?? chartRanks(data.songs.map((t) => data.chart?.[t.id]?.rank), gaps)
       const top = data.songs.map((song, i) => ({ song, rank: ranks[i] }))
-        .filter(({ rank, song }) => leaderRank(rank) && !song.video)
+        .filter(({ rank, song }) => leaderRank(rank) && !song.video && song.source === source)
         .sort((a, b) => a.rank - b.rank).slice(0, 3)
-      putSongs(top.map(({ song }) => song))
-      refresh()
-      return top.map(({ rank, song }) => ({ rank, title: song.title, by: song.artist, track: publicInfo(song) }))
+      if (top.length) {
+        putSongs(top.map(({ song }) => song))
+        refresh()
+      }
+      const rows = top.map(({ rank, song }) => ({ rank, title: song.title, by: song.artist, track: publicInfo(song) }))
+      return chartPreviewRows(rows, data.chartSlots ?? ranks.length, gaps)
     } finally {
       if (chartPreview?.task === task) chartPreview = undefined
     }
@@ -4541,10 +4553,13 @@ function connect() {
       source,
       retry === true,
       category,
-      previewId ? (songs) => {
+      previewId ? (songs, page) => {
         if (task.signal.aborted || e.sender.isDestroyed() || !trusted(e, true)) return
         putSongs(songs)
-        e.sender.send('chart-ready', { id: previewId, songs: songs.map(publicInfo) })
+        e.sender.send('chart-ready', { id: previewId, songs: songs.map((song, i) => {
+          const rank = page.chartOrder?.[i]
+          return rank ? { ...publicInfo(song), chart: { rank, period: '' } } : publicInfo(song)
+        }) })
       } : undefined
     )
     if (task.signal.aborted) throw Error('查询已取消')
@@ -4582,8 +4597,10 @@ function connect() {
     return {
       items,
       album,
-      songs: data.songs.map((song) => {
+      songs: data.songs.map((song, i) => {
         const position = data.chart?.[song.id]
+        const rank = data.chartOrder?.[i]
+        if (rank) return { ...publicInfo(song), chart: { period: '', ...position, rank } }
         if (position) return { ...publicInfo(song), chart: position }
         const hit = data.lyricHits?.[song.id]
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)

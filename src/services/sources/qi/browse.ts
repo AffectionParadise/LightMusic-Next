@@ -195,7 +195,8 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       tags: data.genre
     })
   }
-  const found = tracks(await repairSongs(list, signal), (row) => qiTrack(row))
+  const found = tracks(await repairSongs(list, signal), (row) => qiTrack(row),
+    kind === 'rankId' ? { page, position: (t) => t.sort } : undefined)
   if (kind === 'qiRadio') {
     const seen = new Set<string>()
     const songs = found.songs.filter((t) => !seen.has(t.id) && seen.add(t.id))

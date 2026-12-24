@@ -1,7 +1,7 @@
 import { entityPlays } from '../../../shared/playCount'
 import { extraPage } from './extras'
 import { qqVideoRow } from '../../catalogue/qqArtist'
-import { qqNumber, verifyDiss, enrich } from '../../catalogue/qqTracks'
+import { qqBatch, qqNumber, verifyDiss, enrich } from '../../catalogue/qqTracks'
 import type { AlbumFields } from '../../catalogue/collectionInfo'
 import { qqSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
@@ -80,9 +80,34 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     const d = await req(rank, 'GetDetail', { topid, offset: begin, num: 30 })
     const info = obj(d.data)
     if (info.topId != null && Number(info.topId) !== topid) throw Error('schema id')
-    const rows = asRows(d.songInfoList)
-    const result = playlistPage(tracks(rows, qqSong), page, info.totalNum, rows.length)
-    const chart = new Map(rowsOf(info.song).map((t) => [String(t.songId), t]))
+    const positions = rowsOf(info.song)
+    const rows = asRows(d.songInfoList ?? (positions.length ? [] : undefined))
+    const details = new Map<number, Row>()
+    for (const row of rows) {
+      const song = obj(row.songInfo || row)
+      const id = qqNumber(song.id || song.songid)
+      if (id && clean(song.title || song.name || song.songname)) details.set(id, row)
+    }
+    // songInfoList is an unordered set of details. Never assign an unrelated
+    // detail to the place of an unavailable song in the provider's ranking.
+    const ranked = positions.some((t) => qqNumber(t.songId) && qqNumber(t.rank))
+    const missing = positions.flatMap((t) => {
+      const id = qqNumber(t.songId)
+      return ranked && id && !details.has(id) ? [String(id)] : []
+    })
+    if (missing.length) {
+      const budget = AbortSignal.any([signal, AbortSignal.timeout(2500)])
+      const extra = await qqBatch(missing, true, budget).catch(() => undefined)
+      signal.throwIfAborted()
+      if (extra && !budget.aborted) for (const [id, song] of extra) details.set(Number(id), song)
+    }
+    const list = ranked ? positions.map((t) => {
+      const id = qqNumber(t.songId)
+      return { ...(id && details.get(id)), chartRank: t.rank }
+    }) : rows
+    const result = playlistPage(tracks(list, qqSong, { page, position: ranked ? (t) => t.chartRank : undefined }),
+      page, info.totalNum, list.length)
+    const chart = new Map(positions.map((t) => [String(t.songId), t]))
     result.chart = {}
     for (const song of result.songs) {
       const entry = chart.get(String(song.remote?.songId))

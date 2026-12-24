@@ -35,10 +35,11 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   if (kind === 'program') return tracks(obj((await info('site/homepage')).sounds).day3, sound)
   if (kind === 'playlistId' || kind === 'rankId') {
     const data = await info('sound/soundalllist?albumid=' + term)
+    if (kind === 'rankId' && obj(data.album).id != null && String(obj(data.album).id) !== term) throw Error('schema id')
     if (Number(obj(data.album).is_private)) throw Error('restricted')
     const all = asRows(data.sounds)
     const rows = all.slice((page - 1) * 30, page * 30)
-    return playlistPage(tracks(rows, sound), page, all.length, rows.length)
+    return playlistPage(tracks(rows, sound, kind === 'rankId' ? { page } : undefined), page, all.length, rows.length)
   }
   if (kind === 'userId' || kind === 'userHotId') {
     const data = await info(

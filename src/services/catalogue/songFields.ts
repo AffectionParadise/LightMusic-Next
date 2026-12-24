@@ -74,13 +74,13 @@ export const pageRepairs = new AsyncLocalStorage<Promise<unknown>[]>()
 export async function previewPage<T extends { songs: Local[] }>(
   signal: AbortSignal,
   read: () => Promise<T>,
-  preview: (songs: Local[]) => void
+  preview: (songs: Local[], page: T) => void
 ) {
   const pending: Promise<unknown>[] = []
   const result = await pageRepairs.run(pending, read)
   signal.throwIfAborted()
   if (pending.length && result.songs.length) {
-    preview(result.songs)
+    preview(result.songs, result)
     await Promise.allSettled(pending)
     signal.throwIfAborted()
   }

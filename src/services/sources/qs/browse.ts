@@ -1,14 +1,18 @@
 import { supplement } from '../../catalogue/songFields'
+import { onFlag } from '../../../shared/access'
 import { playlistInfo } from '../../catalogue/playlistInfo'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { sodaSearchUrl } from '../../search/searchApi'
 import { sodaCover } from '../../catalogue/sodaCover'
 import { sodaArtist } from '../../catalogue/sodaArtist'
-import { asRows, get, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
+import { asRows, get, tiles, tracks, metadata, type Context, type Results, type Row } from '../../catalogue/catalogue'
 import { body, obj, remoteTrack, rowsOf } from '../../providers'
 import { credits, json } from '../../media/remote'
 import type { Entity } from '../../../shared/model'
+
+const trackOf = (row: Row) =>
+  obj(row.track || obj(obj(row.entity).track_wrapper).track || obj(row.media_resource).track || row)
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   // The Java client also ships the public chart directory. Entries contain no songs.
@@ -88,19 +92,35 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       data.tracks ||
       obj(data.album).tracks
     const whole = kind === 'playlistId' || kind === 'albumId'
-    const all = asRows(rows)
+    const chart = kind === 'rankId'
+    if (chart && obj(data.chart).id != null && String(obj(data.chart).id) !== term) throw Error('schema id')
+    let all = asRows(rows)
+    if (chart) {
+      // A rank and its attached track can disagree. Repair only from the
+      // matching ID on this same chart, keeping the empty slot otherwise.
+      const byId = new Map(all.map(trackOf).map((track) => [String(track.id), track]))
+      all = all.map((row) => {
+        const id = obj(row.rank).track_id
+        if (id == null) return row
+        const track = byId.get(String(id))
+        return track ? { ...row, track } : {}
+      })
+    }
     const entries = tracks(whole ? all.slice((page - 1) * 30, page * 30) : all, (r) => {
-      const t = obj(r.track || obj(obj(r.entity).track_wrapper).track || obj(r.media_resource).track || r)
+      const t = trackOf(r)
       return metadata(
         remoteTrack('QS', t.id, t.name, t.artists, obj(t.album).name, Number(t.duration) / 1000),
         sodaCover(t) || sodaCover(t.album),
         {
           credits: credits(t.artists),
+          ...(chart && onFlag(t.is_trial) && { is_trial: true }),
           releaseId: obj(t.album).id,
           qualityType: catalogueQuality('QS', t)
         }
       )
-    })
+    }, chart ? { page: 1 } : undefined)
+    // The chart endpoint returns the full snapshot even with a nonzero cursor.
+    if (chart) return { ...entries, total: all.length, more: false }
     if (whole) {
       const result = { ...entries, total: all.length, more: page * 30 < all.length }
       if (kind !== 'albumId') return result

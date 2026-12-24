@@ -34,7 +34,7 @@ try {
       if (u.pathname === '/api/toplist/detail')
         return ok({
           list: ['飙升榜', '新歌榜', '原创榜', '独立音乐榜', '民谣榜', '摇滚榜', '流行榜', '电音榜'].map((name, i) => ({
-            id: i + 1, name, tracks: i === 0 || i === 4 ? [{ first: '只供参考的摘要' }] : [],
+            id: i + 1, name, tracks: i < 3 ? [{ first: '只供参考的摘要' }] : [],
             coverImgUrl: art(i), trackCount: 5, updateFrequency: '每天更新', playCount: 6214000
           }))
         })
@@ -43,10 +43,10 @@ try {
       if (u.pathname === '/api/v6/playlist/detail') {
         const id = u.searchParams.get('id')
         calls[id] = (calls[id] || 0) + 1
-        if (id === '5' && !globalThis.chartRecovered) throw Error('offline')
-        if (id === '6') await new Promise((resolve) => { globalThis.releaseChart = resolve })
-        const list = id === '2' ? tracks.slice(0, 2) : id === '7' ? [] : tracks
-        const trackIds = id === '3' ? [{ id: 101 }, { id: 999 }, { id: 102 }, { id: 103 }] : undefined
+        if (id === '2' && !globalThis.chartRecovered) throw Error('offline')
+        if (id === '3' && calls[id] === 2) await new Promise((resolve) => { globalThis.releaseChart = resolve })
+        const list = id === '2' ? tracks.slice(0, 2) : id === '3' && calls[id] >= 3 ? [] : tracks
+        const trackIds = id === '3' && list.length ? [{ id: 101 }, { id: 999 }, { id: 102 }, { id: 103 }] : undefined
         return ok({ playlist: { id, tracks: list, trackIds } })
       }
       if (u.pathname.endsWith('/toplist/all_period'))
@@ -85,6 +85,7 @@ try {
   const checkTargets = async () => {
     const overlaps = await cards.evaluateAll((items) => items.filter((card) => {
       const link = card.querySelector('.chart-preview-link')
+      if (!link) return false
       const b = link.getBoundingClientRect()
       return link.scrollWidth > link.clientWidth + 1 ||
         [...card.querySelectorAll('img, strong, small, .tile-play')].some((el) => {
@@ -112,8 +113,23 @@ try {
   }, index)
   await resize(1280)
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
-  await trigger(7).waitFor()
-  assert.equal(await cards.locator('.chart-preview-link').count(), 8)
+  await cards.nth(7).waitFor()
+  assert.equal(await cards.locator('.chart-preview-link').count(), 3)
+  assert.equal(await cards.locator('.chart-preview-link').evaluateAll((links) =>
+    links.every((link) => !!link.closest('.chart-feature'))), true)
+  await cards.nth(3).click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '查看详情' }).waitFor()
+  assert.equal(await w.getByRole('menuitem', { name: '查看榜单前三名' }).count(), 0)
+  await w.keyboard.press('Escape')
+  await w.keyboard.press('Control+f')
+  const chartFilter = w.locator('.page-filter input:visible').first()
+  await chartFilter.fill('独立音乐榜')
+  await w.waitForFunction(() => document.querySelectorAll('.discover-page .tile').length === 1)
+  assert.equal(await cards.locator('.chart-preview-link').count(), 0)
+  await chartFilter.fill('')
+  await chartFilter.press('Escape')
+  await cards.nth(7).waitFor()
+  console.log('PASS More charts has no preview button or menu action, including filtered results')
   assert.deepEqual(await app.evaluate(() => globalThis.chartCalls), {})
   assert.doesNotMatch(await cards.first().innerText(), /只供参考/)
   await checkTargets()
@@ -139,26 +155,26 @@ try {
   assert.ok(await trigger(0).evaluate((el) => el === document.activeElement))
   await cards.nth(1).click({ button: 'right' })
   await w.getByRole('menuitem', { name: '查看榜单前三名' }).click()
+  await dialog.getByText('重试').waitFor()
+  assert.doesNotMatch(await dialog.innerText(), /只供参考/)
+  assert.equal(await dialog.locator('.leader-play').count(), 0)
+  await app.evaluate(() => { globalThis.chartRecovered = true })
+  await dialog.getByText('重试').click()
   await list.nth(1).waitFor()
   assert.equal(await list.count(), 2)
   await close()
   await trigger(2).click()
   await list.nth(1).waitFor()
   assert.deepEqual(await ranks(list), ['1', '3'])
-  await close()
+  await dialog.getByText('第 2 名暂缺详情').waitFor()
+  await dialog.getByText('播放 2 首').waitFor()
+  await snapshot('missing')
   console.log('PASS on-demand preview, no autoplay, keyboard, menu, short chart and missing position')
-  await trigger(4).click()
-  await dialog.getByText('重试').waitFor()
-  await dialog.getByText(/只供参考/).waitFor()
-  assert.equal(await dialog.locator('.leader-play').count(), 0)
-  await app.evaluate(() => { globalThis.chartRecovered = true })
-  await dialog.getByText('重试').click()
-  await list.nth(2).waitFor()
+  await dialog.getByText('重新获取').click()
+  await dialog.getByRole('status', { name: '正在读取榜单…' }).waitFor()
+  assert.equal(await dialog.locator('.leaders-loading > div').count(), 3)
   await close()
-  await trigger(5).click()
-  await dialog.getByText('正在读取榜单…').waitFor()
-  await close()
-  await trigger(6).click()
+  await trigger(2).click()
   await dialog.getByText('暂无前三名信息').waitFor()
   await app.evaluate(() => globalThis.releaseChart())
   assert.equal(await list.count(), 0)
@@ -187,7 +203,7 @@ try {
   console.log('PASS full chart, shared cache, filter preserves original ranks, focus returns')
   await cards.first().getByRole('button', { name: '收藏资源' }).click()
   await cards.first().getByRole('button', { name: '取消收藏' }).waitFor()
-  await prefs({ theme: 'day', reduce: true, language: 'en', compact: true })
+  await prefs({ theme: 'day', reduce: true, language: 'en', compact: true, autoSwitch: false, skipFailed: false })
   await w.locator('main.light.reduce').waitFor()
   await resize(700, 2)
   await checkTargets()
@@ -212,6 +228,21 @@ try {
   await w.waitForFunction(async () => (await window.light.initial()).queue.length === 3)
   assert.deepEqual((await queue()).slice(0, 2), ['长夏的回声', '微光'])
   await expectCurrent(1)
+  // Unhandled provider requests return 404 in this isolated fixture. A retry
+  // must keep the queue entry and advance only the failed playback session.
+  const retry = list.nth(1).getByRole('button', { name: /^Retry playback/ })
+  await retry.waitFor()
+  const playback = () => w.evaluate(async () => {
+    const state = await window.light.initial()
+    return { key: state.current, session: state.session, entries: state.queue.map((e) => e.key) }
+  })
+  const failed = await playback()
+  await retry.click()
+  await w.waitForFunction(async (last) => (await window.light.initial()).session > last, failed.session)
+  const retried = await playback()
+  assert.equal(retried.key, failed.key)
+  assert.deepEqual(retried.entries, failed.entries)
+  console.log('PASS failed song can retry in the same queue position')
   await dialog.getByRole('button', { name: 'Play 3 tracks' }).click()
   await expectCurrent(0)
   assert.equal((await queue()).length, 3)

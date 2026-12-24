@@ -276,6 +276,25 @@ it('joins chart positions by song ID and does not copy them into persisted metad
   expect(d.songs[0].remote).not.toHaveProperty('rank')
   await expect(page('rankId', '27')).rejects.toThrow('schema id')
 })
+it('repairs missing QQ chart tracks by ID and never promotes a stray detail to an unavailable position', async () => {
+  const calls = mock((method, params) => {
+    if (method === 'CgiGetTrackInfo') {
+      expect(params.ids).toEqual([12, 13])
+      return { tracks: [song(13, 'third'), song(98, 'unrelated')] }
+    }
+    return {
+      songInfoList: [song(14, 'fourth'), song(11, 'first'), song(77, 'stray')],
+      data: {
+        topId: 26,
+        song: [11, 12, 13, 14].map((songId, i) => ({ songId, rank: i + 1 }))
+      }
+    }
+  })
+  const result = await page('rankId', '26')
+  expect(calls).toEqual(['GetDetail', 'CgiGetTrackInfo'])
+  expect(result.songs.map((t) => t.remote?.id)).toEqual(['first', 'third', 'fourth'])
+  expect(result.chartOrder).toEqual([1, 3, 4])
+})
 it('scopes sheet previews to the requested song and the approved picture host and path', async () => {
   const t = qqSong(song())[0]
   const url = 'https://y.gtimg.cn/music/photo_new/T063M000valid.jpg'

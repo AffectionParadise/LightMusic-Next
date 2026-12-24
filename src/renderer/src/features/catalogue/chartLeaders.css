@@ -126,9 +126,10 @@
 }
 
 .dialog.chart-leaders {
-  width: min(488px, 94vw);
+  --leaders-padding: clamp(12px, 3.5vw, 22px);
+  width: min(524px, 94vw);
   max-height: min(90vh, 620px);
-  padding: clamp(12px, 3.5vw, 22px);
+  padding: var(--leaders-padding);
   gap: 17px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -144,6 +145,26 @@
 }
 .leaders-head {
   gap: 14px;
+  isolation: isolate;
+  position: relative;
+}
+.leaders-wash {
+  position: absolute;
+  inset: calc(-1 * var(--leaders-padding));
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+.leaders-wash img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(22px) saturate(1.25);
+  opacity: 0.32;
+}
+.light .leaders-wash img {
+  opacity: 0.18;
 }
 .leaders-head > img {
   width: 54px;
@@ -186,24 +207,66 @@
   min-height: min(82px, 28vh);
   overscroll-behavior: contain;
 }
-.leaders-list {
+.leaders-list,
+.leaders-loading {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.leaders-list li {
+.leaders-list li,
+.leaders-loading > div {
   min-width: 0;
   min-height: 71px;
   gap: 4px;
   padding: 7px 9px;
   border-radius: var(--card-radius, 14px);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 16%, transparent);
-  background: var(--rank-fill), color-mix(in srgb, var(--fg) 3%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal, var(--fg)) 15%, transparent);
+  background: var(--rank-fill, none), color-mix(in srgb, var(--fg) 3%, transparent);
+}
+.leaders-list li[data-leader='1'],
+.leaders-loading > div:first-child {
+  min-height: 82px;
+  --wash: 22%;
+}
+.leaders-list li[data-leader='1'] .chart-place {
+  font-size: 27px;
+}
+.leaders-list li[data-leader='1'] .leader-copy strong {
+  font-size: 17px;
+}
+.leaders-list li[data-leader='1'] .leader-art {
+  width: 54px;
+}
+.leaders-loading > div {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 6px 12px;
+  padding-inline: 58px 15%;
+  align-content: center;
+}
+.leaders-loading i {
+  display: block;
+  height: 11px;
+  border-radius: 7px;
+  background: var(--hover);
+}
+.leaders-loading i:first-child {
+  grid-row: span 2;
+  height: 44px;
+}
+.leaders-loading i:nth-child(2) {
+  align-self: end;
+  width: 72%;
+  height: 15px;
+}
+.leaders-loading i:last-child {
+  width: 42%;
 }
 .leaders-list li:is(:hover, :focus-within) {
-  background-color: var(--hover);
+  background-color: color-mix(in srgb, var(--metal) 9%, var(--hover));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 44%, transparent);
 }
 .leaders-list li[aria-current] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 56%, transparent);
@@ -232,6 +295,7 @@
   overflow: hidden;
   isolation: isolate;
   background: #080c18;
+  box-shadow: 0 3px 9px #0002;
 }
 .leader-art > * {
   grid-area: 1/1;
@@ -251,7 +315,8 @@
 .leader-play:is(:hover, :focus-visible) .playing-mark {
   opacity: 0;
 }
-.leader-play:is(:hover, :focus-visible) .control-icon {
+.leader-play:is(:hover, :focus-visible) .control-icon,
+.leaders-list [data-failed] .leader-art .control-icon {
   opacity: 1;
 }
 .leader-play:is(:hover, :focus-visible) img,
@@ -266,6 +331,25 @@
 .leader-time {
   font-size: 12px;
   color: var(--muted);
+}
+.leaders-list .leader-error {
+  color: var(--danger);
+}
+.leaders-gap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 9px 0 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.leaders-gap .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  font-size: 12px;
 }
 .leader-time {
   font-variant-numeric: tabular-nums;
@@ -284,10 +368,6 @@
   gap: 10px;
   overflow-wrap: anywhere;
 }
-.leaders-status p {
-  margin: 0;
-  font-size: 13px;
-}
 .leaders-foot {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -302,7 +382,8 @@
   .leaders-list .leader-time {
     display: none;
   }
-  .leaders-list .chart-place {
+  .leaders-list .chart-place,
+  .leaders-list li[data-leader='1'] .chart-place {
     flex-basis: 28px;
     font-size: 18px;
   }
@@ -310,8 +391,12 @@
     padding-inline: 4px;
     gap: 0;
   }
-  .leader-art {
+  .leader-art,
+  .leaders-list li[data-leader='1'] .leader-art {
     width: 36px;
+  }
+  .leaders-list li[data-leader='1'] .leader-copy strong {
+    font-size: 15px;
   }
   .leader-play {
     gap: 7px;
@@ -332,7 +417,7 @@
 @media (max-height: 465px) {
   .dialog.chart-leaders {
     gap: 10px;
-    padding: 12px;
+    --leaders-padding: 12px;
     max-height: 94vh;
   }
   .leaders-head > img {
@@ -342,14 +427,18 @@
   .leaders-head .leader-copy h2 {
     font-size: 18px;
   }
-  .leaders-list {
+  .leaders-list, .leaders-loading {
     gap: 5px;
   }
-  .leaders-list li {
+  .leaders-list li,
+  .leaders-list li[data-leader='1'],
+  .leaders-loading > div,
+  .leaders-loading > div:first-child {
     min-height: 56px;
     padding-block: 3px;
   }
-  .leader-art {
+  .leader-art,
+  .leaders-list li[data-leader='1'] .leader-art {
     width: 36px;
   }
   .leader-play {
@@ -357,20 +446,42 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  main:not(.reduce, .still-feedback) .leader-art > * {
-    transition: opacity 150ms ease-out;
+  main:not(.reduce, .still-feedback) :is(.leader-art, .leader-art > *, .chart-preview-link .control-icon) {
+    transition: opacity 150ms ease-out, scale 240ms var(--ease-out), translate 220ms var(--ease-out);
+  }
+  .leader-play:is(:hover, :focus-visible) .leader-art img {
+    scale: 1.1;
+  }
+  .leader-play:active .leader-art {
+    scale: 0.93;
+  }
+  .chart-preview-link:is(:hover, :focus-visible) .control-icon {
+    translate: 0 -1px;
+  }
+  .leader-play:not(:hover, :focus-visible) .leader-art .control-icon {
+    scale: 0.84;
   }
   main:not(.reduce, .still-feedback) .leaders-list li {
     transition: background-color 150ms ease-out, box-shadow 180ms ease-out;
   }
   main:not(.reduce, .still-overlays) .leaders-list li {
-    animation: popup-in 190ms var(--ease-out) var(--leader-delay, 0ms) backwards;
+    animation: leaders-enter 265ms var(--ease-out) var(--leader-delay, 0ms) backwards;
   }
-  .leaders-list li:nth-child(2) {
-    --leader-delay: 35ms;
+  main:not(.reduce, .still-overlays) .leaders-loading > div {
+    animation: skeleton-fade 1.35s ease-in-out var(--leader-delay, 0ms) infinite alternate;
   }
-  .leaders-list li:nth-child(3) {
-    --leader-delay: 70ms;
+  :is(.leaders-list, .leaders-loading) > :nth-child(2) {
+    --leader-delay: 32ms;
+  }
+  :is(.leaders-list, .leaders-loading) > :nth-child(3) {
+    --leader-delay: 64ms;
+  }
+  @keyframes leaders-enter {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+      scale: 0.985;
+    }
   }
 }
 @media (forced-colors: active) {

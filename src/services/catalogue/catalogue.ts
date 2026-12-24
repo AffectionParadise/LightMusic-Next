@@ -19,6 +19,9 @@ export type Results = import('../../shared/comments').CommentPage & {
   ncGap?: { positions: number[]; unlisted: number }
   lyricHits?: Record<string, LyricHit>
   chart?: Record<string, import('../../shared/model').ChartPosition>
+  // Aligned by occurrence. The same recording can occupy multiple slots.
+  chartOrder?: number[]
+  chartSlots?: number
   categories?: string[]
   kg?: import('../../shared/kugou').KugouDetails
   xm?: import('../../shared/ximalaya').XmDetails
@@ -75,12 +78,25 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
   }
   return { items, songs: [] }
 }
-export function tracks(data: unknown, map: (t: Row) => Local[]): Results {
+export function tracks(
+  data: unknown,
+  map: (t: Row) => Local[],
+  chart?: { page: number; position?: (row: Row) => unknown }
+): Results {
+  const rows = asRows(data).slice(0, 1000)
+  if (!chart) return { items: [], songs: rows.flatMap((row) => songFields(map(row), row)) }
+  // Assign slots before discarding malformed rows. A missing song never promotes its successor.
+  const offset = (chart.page - 1) * 30
+  const entries = rows.flatMap((row, i) => {
+    const reported = resultCount(chart.position?.(row))
+    const rank = reported && reported > offset ? reported : offset + i + 1
+    return songFields(map(row), row).map((song) => ({ song, rank }))
+  }).sort((a, b) => a.rank - b.rank)
   return {
     items: [],
-    songs: asRows(data)
-      .slice(0, 1000)
-      .flatMap((row) => songFields(map(row), row))
+    songs: entries.map((t) => t.song),
+    chartOrder: entries.map((t) => t.rank),
+    chartSlots: rows.length
   }
 }
 export function lyricTracks(

@@ -17,7 +17,7 @@ import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { BiliPanel } from './BiliPanel'
 import { useChartPreview } from './ChartLeaders'
-import { chartRanks, leaderRank } from '../../../../shared/chartLeaders'
+import { chartRanks, currentChartRow, leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { VideoPoster } from './VideoPoster'
 import { QqPanel } from './QqPanel'
@@ -1062,7 +1062,7 @@ function Station({
   }
   const playable = (id: string) => {
     const t = s.tracks[id]
-    return result?.kind==='saved'?favoritePlayable(t):canAttemptPlayback(t)
+    return result?.kind === 'saved' || result?.kind === 'rankId' ? favoritePlayable(t) : canAttemptPlayback(t)
   }
   const readyIds = ids.filter(playable)
   const playableBatch = batch.filter(playable)
@@ -1099,7 +1099,8 @@ function Station({
     }
     showContext({ index, id: ids[index], anchor: at })
   }
-  const playingId = activeTrack(s)?.id
+  const chartRow = result?.kind === 'rankId' ? currentChartRow(ids, s) : undefined
+  const playingId = chartRow === undefined ? activeTrack(s)?.id : undefined
   const currentRow = context && songsVisible?.[context.index]
   function savedKey(t: Entity | Track) {
     if (!saved || result?.kind !== 'saved') return
@@ -1897,7 +1898,9 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
-            const top = t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
+            // Filtering must not promote a card from More charts to a featured slot.
+            const top = t.kind === 'rank' && supports(t.source || 'NC', 'rankId') &&
+              (!featureRank || result.items.length < 6 || result.items.slice(0, 3).includes(t))
             const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
@@ -2109,8 +2112,13 @@ function Station({
             // A combined feed has one order even when several sources report their own top three.
             const original = resultPositions[i] ?? i
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
-            const ordinal = rank ?? (inDiscover ? original + 1 : undefined)
+            // A row order is not a chart position. Recommendation feeds and
+            // entity details must keep their neutral list treatment. Only
+            // chart-aware results populate `positions` and may emphasize the
+            // first three confirmed ranks.
+            const ordinal = positions ? rank ?? original + 1 : undefined
             const leader = t.video ? undefined : leaderRank(ordinal)
+            const playing = chartRow === undefined ? t.id === playingId : chartRow === i
             return <div
               key={t.id + i}
               data-result-id={t.id}
@@ -2124,7 +2132,7 @@ function Station({
               ].filter(Boolean).join(' · ')}
               data-plays={!t.video && showPlays || undefined}
               data-extra={!t.video || undefined}
-              aria-current={t.id === playingId || undefined}
+              aria-current={playing || undefined}
               tabIndex={0}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -2164,7 +2172,7 @@ function Station({
               className={
                 'resource-song' +
                 (t.video ? ' video-card' : ' track item track-line' + (lyricSearch ? ' lyric-result' : '')) +
-                (t.id === playingId ? ' current' : '') +
+                (playing ? ' current' : '') +
                 (selected.includes(i) ? ' selected' : '')
               }
               onMouseDown={(e) => {
@@ -2185,7 +2193,7 @@ function Station({
                 <TrackCells
                   s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={ordinal == null ? i : ordinal - 1}
                   leader={leader} ranked={rank != null}
-                  current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
+                  current={playing} selected={selected.includes(i)} liked={favorites.has(t.id)}
                   play={() => play(i)} external={!playable(t.id)}
                   page={result}
                   queueStatus={result?.kind === 'kgSheetsId' && supportsSheets(t) && (

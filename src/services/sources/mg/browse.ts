@@ -353,7 +353,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
   if (kind === 'rankId')
     return tracks(
       field(await req('pc/bmw/rank/rank-info/v1.0?rankId=' + term + slice), 'data', 'contents'),
-      miguTrack
+      miguTrack, { page }
     )
   if (kind === 'new') {
     // Follow the "play all" column behind the nine homepage cards. It already

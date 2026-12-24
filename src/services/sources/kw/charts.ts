@@ -130,7 +130,7 @@ export async function chartPage(id: string, page: number, signal: AbortSignal) {
     signal
   )
   const rows = asRows(data.musiclist)
-  const result = tracks(rows, (t) => kwSong(t))
+  const result = tracks(rows, (t) => kwSong(t), { page })
   if (result.songs.length)
     await supplement([id], signal, async (bangId, budget) => {
       const response = obj(await web('bang/bang/musicList', { bangId, pn: page, rn: 30 }, budget))
