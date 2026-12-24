@@ -644,10 +644,10 @@ try {
   const recommendations = w.locator('.catalogue-scroll .song-results .resource-song')
   const checkLeaders = async () => {
     await recommendations.nth(4).waitFor()
-    assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['01', '02', '03', '4', '5'])
+    assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['1', '2', '3', '4', '5'])
     assert.deepEqual(
       await recommendations.evaluateAll((rows) => rows.map((row) => row.dataset.leader)),
-      ['1', '2', '3', undefined, undefined]
+      [undefined, undefined, undefined, undefined, undefined]
     )
   }
   await checkLeaders()
@@ -655,7 +655,7 @@ try {
   const pageFilter = w.locator('.page-filter input:visible').first()
   await pageFilter.fill('夜')
   await recommendations.nth(2).waitFor({ state: 'detached' })
-  assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['03', '4'])
+  assert.deepEqual(await recommendations.locator('.number').allTextContents(), ['1', '2'])
   await pageFilter.press('Escape')
   await checkLeaders()
   const moreTags = filters.locator('.browse-more')
@@ -696,12 +696,12 @@ try {
   assert.doesNotMatch(await recommendations.first().locator('.number').getAttribute('aria-label'), /第 1 名/)
   await recommendations.nth(1).hover()
   await w.waitForFunction(() => {
-    const number = document.querySelector('.resource-song[data-leader="2"] .number')
-    return getComputedStyle(number.querySelector('.hoverPlay')).opacity === '1' &&
-      getComputedStyle(number.querySelector('.chart-place')).opacity === '0'
+    const number = document.querySelector('.resource-song[data-result-id="NC1"] .number')
+    return number && getComputedStyle(number.querySelector('.hoverPlay')).opacity === '1' &&
+      !number.querySelector('.chart-place')
   })
-  if (shots) await w.screenshot({ path: join(shots, 'recommend-leaders.png') })
-  console.log('PASS merged and single-source recommendations, original positions after filtering and hover action')
+  if (shots) await w.screenshot({ path: join(shots, 'recommend-neutral-list.png') })
+  console.log('PASS merged and single-source recommendations, neutral numbering after filtering and hover action')
   await station.selectOption('DB')
   await nav.getByText('电影与游戏', { exact: true }).waitFor()
   assert.ok(!glyphs.has(await choose(nav, '电影与游戏')))

@@ -128,11 +128,9 @@ try {
   await segment.locator('[aria-pressed=true] .choice-icon').waitFor()
   await panel.locator('.song-results .track-line.titles').waitFor()
   const leaders = panel.locator('.resource-song[data-leader]')
-  assert.deepEqual(await leaders.locator('.number .chart-place').allTextContents(), ['01', '02', '03'])
-  const backgrounds = await leaders.evaluateAll((rows) => rows.map((el) => getComputedStyle(el).backgroundImage))
-  assert.equal(new Set(backgrounds).size, 3)
-  assert.ok(backgrounds.every((bg) => bg.includes('linear-gradient')))
-  await shot('radar-leaders')
+  assert.equal(await leaders.count(), 0)
+  assert.equal(await panel.locator('.song-results .track-line .chart-place').count(), 0)
+  await shot('radar-neutral-list')
   await row.locator('.track-name').click()
   assert.equal(await row.locator('.chart-place').count(), 0)
   await row.locator('.resource-more').click()
@@ -151,10 +149,7 @@ try {
   await app.evaluate(() => globalThis.resume())
   await panel.locator('[data-item="radar-8"]').waitFor()
   assert.equal(await panel.locator('.account-item').count(), 9)
-  assert.deepEqual(
-    await leaders.evaluateAll((rows) => rows.map((el) => el.dataset.item)),
-    ['radar-0', 'radar-1', 'radar-2']
-  )
+  assert.equal(await leaders.count(), 0)
   assert.equal(await row.getAttribute('data-picked'), 'true')
   assert.ok(
     await stable.evaluate(
@@ -217,7 +212,7 @@ try {
   await open.press('Enter')
   await panel.locator('.account-collection-head').waitFor()
   await panel.locator('[data-item="playlist-4"]').waitFor()
-  assert.deepEqual(await leaders.locator('.number .chart-place').allTextContents(), ['01', '02', '03'])
+  assert.equal(await leaders.count(), 0)
   await w.keyboard.press('Escape')
   await open.waitFor()
   assert.ok(await open.evaluate((button) => button === document.activeElement))
