@@ -118,6 +118,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   }
   const { portrait, expanded, canDock, docked, multi } = layout
   const focus = !compact && layout.focus
+  const lyricOnly = compact && docked && p.islandLyricOnly
   const move = useIslandMove(layout, compact, cn)
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
@@ -298,7 +299,12 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   return (
     <main
       ref={root}
-      className={'music-island' + (still ? ' reduce' : '') + (motion.overlays ? ' still-overlays' : '')}
+      className={
+        'music-island' +
+        (still ? ' reduce' : '') +
+        (motion.overlays ? ' still-overlays' : '') +
+        (lyricOnly ? ' island-lyric-only' : '')
+      }
       data-mode={mode}
       data-moving={layout.moving || undefined}
       data-managed={layout.managed || undefined}
@@ -337,12 +343,14 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       </span>
       {compact ? (
         <>
-          <div className="island-disc" {...move.handle} data-tip={move.learned ? undefined : move.hint}>
-            {art}
-          </div>
+          {!lyricOnly && (
+            <div className="island-disc" {...move.handle} data-tip={move.learned ? undefined : move.hint}>
+              {art}
+            </div>
+          )}
           <button
             {...move.handle}
-            className="island-expand"
+            className={'island-expand' + (lyricOnly ? ' island-lyric-only-text' : '')}
             data-action="expand"
             aria-expanded={expanded}
             aria-label={expandLabel}
@@ -351,9 +359,9 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               if (!e.detail || !move.suppress.current) act('expand')
             }}
           >
-            {move.message ? (
+            {move.message && !lyricOnly ? (
               <span className="island-move-message">{move.message}</span>
-            ) : adjusting && !media ? (
+            ) : adjusting && !media && !lyricOnly ? (
               <span className="island-volume" role="status">
                 <Icon name={s.mute || !s.volume ? 'mute' : 'volume'} />
                 {s.mute ? cn('静音', 'Muted') : cn('音量 ', 'Volume ') + level}
@@ -362,12 +370,12 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               caption
             )}
           </button>
-          {feedback && !dismissed && !layout.moving && !move.message && (
+          {!lyricOnly && feedback && !dismissed && !layout.moving && !move.message && (
             <div ref={banner} className="island-feedback" role="status">
               {feedback}
             </div>
           )}
-          {transport}
+          {!lyricOnly && transport}
         </>
       ) : (
         <>

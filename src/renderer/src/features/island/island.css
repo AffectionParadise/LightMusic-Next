@@ -327,6 +327,13 @@ main.music-island[data-mode='strip'] {
   background:
     linear-gradient(110deg, color-mix(in srgb, var(--tint) 28%, transparent), transparent 80%), #0b0d18fa;
 }
+main.music-island[data-mode='strip'].island-lyric-only {
+  padding-inline: 14px;
+  gap: 0;
+}
+main.music-island[data-mode='strip'].island-lyric-only .island-lyric-only-text {
+  text-align: center;
+}
 .island-disc {
   width: 40px;
   height: 40px;

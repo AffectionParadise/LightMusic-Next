@@ -32,7 +32,7 @@ type Controls = {
   check: (key: keyof Prefs, label: string, disabled?: boolean) => ReactNode
 }
 
-function IslandSettings({ s, send, en }: Pick<Controls, 's' | 'send' | 'en'>) {
+function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send' | 'set' | 'en'>) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const p = s.islandPosition
   const change = (action: import('../../../../shared/island').IslandSetting) =>
@@ -93,6 +93,19 @@ function IslandSettings({ s, send, en }: Pick<Controls, 's' | 'send' | 'en'>) {
           onChange={(e) => change(e.target.checked ? 'lock' : 'unlock')}
         />
       </SettingRow>
+      <SettingRow title={cn('任务栏仅显示歌词', 'Lyrics only in taskbar')} pref="islandLyricOnly" en={en}>
+        <input
+          type="checkbox"
+          checked={s.prefs.islandLyricOnly}
+          onChange={(e) => set({ islandLyricOnly: e.target.checked })}
+        />
+      </SettingRow>
+      <p className="pref-note">
+        {cn(
+          '仅在音乐岛贴靠任务栏时生效。保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
+          'Applies only when Music Island is docked to the taskbar. The lyric strip can still expand and be dragged. The expanded card is unchanged.'
+        )}
+      </p>
       <div className="row wrap">
         <button className="pill" onClick={() => change('find')}>
           <Icon name="findIsland" />
@@ -415,7 +428,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
               'Drag the cover or lyrics to move. Click lyrics to expand. Drag the card header to place it separately. Right-click or press Shift+F10 for positions. On Windows, click LightMusic at the top of the card to choose a player and configure lyric matching. The island closes on quit.'
             )}
           </p>
-          <IslandSettings s={s} send={send} en={en} />
+          <IslandSettings s={s} send={send} set={set} en={en} />
           <button className="pill" aria-pressed={!!s.island} onClick={() => send({ type: 'island' })}>
             <Icon name="musicIsland" />
             {s.island ? cn('关闭音乐岛', 'Close Music Island') : cn('打开音乐岛', 'Open Music Island')}

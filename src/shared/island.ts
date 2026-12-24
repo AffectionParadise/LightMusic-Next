@@ -121,7 +121,8 @@ export function islandSnapshot(s: State) {
     powerSave,
     uiFont,
     lyricFont,
-    wordByWord
+    wordByWord,
+    islandLyricOnly
   } = p
   return {
     session,
@@ -164,6 +165,7 @@ export function islandSnapshot(s: State) {
       uiFont,
       lyricFont,
       wordByWord,
+      islandLyricOnly,
       simulateLyrics: p.simulateLyrics
     }
   }

@@ -6,6 +6,7 @@ export type SettingKey =
   | keyof typeof playbackHelp
   | 'islandRemember'
   | 'islandLock'
+  | 'islandLyricOnly'
   | 'cacheLocation'
   | 'readingMode'
   | 'effectPreset'
@@ -1425,6 +1426,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   islandLock: [
     '防止误拖播放条和卡片。仍能控制播放、找回或重置音乐岛。',
     'Prevent accidental moves. Playback, recovery and reset remain available.'
+  ],
+  islandLyricOnly: [
+    '贴靠任务栏时隐藏封面、控制按钮和频谱，只保留当前歌词文字。点击歌词仍可展开音乐卡片，展开卡片的内容不变。',
+    'When docked to the taskbar, hide the cover, controls and visualizer and keep only the current lyric text. Click the lyric to expand the Music Island card. The expanded card is unchanged.'
   ],
   miniWidth: [
     '加宽迷你窗口可显示更长的曲名和歌词，缩窄可减少遮挡。',

@@ -163,6 +163,7 @@ export const miniDefaults = {
   miniHideDelay: 500,
   miniPeekSize: 10,
   miniLyric: true,
+  islandLyricOnly: false,
   miniLyricSize: 12,
   miniVolumeStep: 5,
   miniQueueRows: 5

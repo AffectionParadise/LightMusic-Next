@@ -79,8 +79,10 @@ it('exposes only current display data, with no stale lyric or favorite when ther
   expect(islandSnapshot(s)).toMatchObject({ liked: false, lines: [] })
   s.current = 'selected'
   s.prefs.reduceOverlays = true
+  s.prefs.islandLyricOnly = true
   const view = islandSnapshot(s)
   expect(view.prefs.reduceOverlays).toBe(true)
+  expect(view.prefs.islandLyricOnly).toBe(true)
   expect(view).toMatchObject({ track: { title: 'Test' }, liked: true, lines: s.lines })
   expect(JSON.stringify(view)).not.toMatch(/private|record|selected/i)
   s.tracks.record.video = true
