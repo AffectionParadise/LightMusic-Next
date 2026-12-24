@@ -124,6 +124,7 @@ import videoFolder from '../../../../resources/icon/action/videoFolder.svg?inlin
 import locatePlaying from '../../../../resources/icon/action/locatePlaying.svg?inline'
 import undoOrder from '../../../../resources/icon/action/undoOrder.svg?inline'
 import editTheme from '../../../../resources/icon/action/editTheme.svg?inline'
+import deleteTheme from '../../../../resources/icon/action/deleteTheme.svg?inline'
 
 import homeLibrary from '../../../../resources/icon/action/homeLibrary.svg?inline'
 import podcast from '../../../../resources/icon/action/podcast.svg?inline'
@@ -1420,6 +1421,7 @@ const art = {
   locatePlaying,
   undoOrder,
   editTheme,
+  deleteTheme,
   fontSmaller,
   fontLarger,
   lock,

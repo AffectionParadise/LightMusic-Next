@@ -337,6 +337,11 @@ export const commandSchema = z.union([
       })
       .strict()
   }),
+  // Legacy theme IDs are UUID-shaped hashes without UUID version bits.
+  z.object({
+    type: z.literal('deleteTheme'),
+    id: z.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/)
+  }).strict(),
   z.object({
     type: z.literal('copyTheme'),
     id,

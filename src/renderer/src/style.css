@@ -1492,6 +1492,13 @@ main.full {
   padding: 7px 12px;
   border-radius: var(--field-radius);
 }
+.theme-archive-actions {
+  margin-inline-start: auto;
+}
+.theme-tools > button.delete-theme:enabled {
+  --action-ink: var(--danger);
+  color: var(--danger);
+}
 .theme-tools > button.on {
   color: var(--on-accent);
   background: var(--accent);

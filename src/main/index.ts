@@ -253,6 +253,7 @@ import { picture, scenes, type Scene } from '../shared/appearance'
 import { sound, resetTrackEffects } from '../shared/effects'
 import { Downloads } from './downloads/downloads'
 import { loadThemeFolders, loadTheme, saveTheme } from './preferences/themes'
+import { deleteArchivedTheme } from './preferences/deleteTheme'
 import {HomeLibrary} from './library/homeLibrary'
 import {expireEpisodes} from '../services/library/episodeRetention'
 import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
@@ -3771,6 +3772,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             : [c.id, ...s.themeStars]
         break
       }
+      case 'deleteTheme':
+        return deleteArchivedTheme(s, profile, c.id, lib.save, refresh)
       case 'archiveTheme': {
         if (s.themes.some((x) => x.id === c.id)) {
           s.themeArchive = s.themeArchive.includes(c.id)

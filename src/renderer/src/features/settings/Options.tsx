@@ -135,7 +135,7 @@ export function Options({
   const draft = kind === 'theme' && typeof themePreview === 'object' ? themePreview : undefined
   const chosen = scope === 3 && typeof themePreview === 'string' ? themePreview : p.theme
   const all: Theme[] = [...catalog.themes, ...s.themes]
-  const original = all.find((x) => x.id === (draft?.id ?? chosen)) || all[0]
+  const original = all.find((x) => x.id === (draft?.id ?? (chosen || p.theme))) || all[0]
   const listIds =
     scope === 1 ? s.themeStars : scope === 2 ? recent : scope === 3 ? s.themeArchive : all.map((t) => t.id)
   const themeCategory = (theme: Theme): ThemeBrowseKind => {
@@ -172,6 +172,8 @@ export function Options({
       (!query || (t.zh + ' ' + t.en + ' ' + t.id).toLowerCase().includes(query))
     )
   })
+  const archivedSelection =
+    scope === 3 && filtered.some((item) => item.id === chosen) && s.themes.some((item) => item.id === chosen)
   const title: Record<string, string> = {
     settings: cn('设置', 'Settings'),
     guide: cn('首次使用指南', 'Quick start'),
@@ -200,6 +202,15 @@ export function Options({
         ? '.scratch-handle, .library-wrap:not(:has(.scratch-handle)) .nav[aria-current]'
         : kind === 'guide' ? '.library .nav[aria-current]' : undefined
   )
+  useLayoutEffect(() => {
+    if (kind !== 'theme' || scope !== 3 || !chosen || s.themeArchive.includes(chosen)) return
+    preview('')
+    const panel = dialog.current
+    const target =
+      panel?.querySelector<HTMLElement>('.themes button') ??
+      panel?.querySelector<HTMLInputElement>('.theme-filter-row input')
+    target?.focus()
+  }, [kind, scope, chosen, s.themeArchive, preview, dialog])
   const [lyricSource, showLyricSource] = useState('')
   useEffect(() => {
     if (kind !== 'lyricFile') return
@@ -567,7 +578,36 @@ export function Options({
                   }}
                 />
                 <div className="grow" />
-                {scope !== 3 && (
+                {scope === 3 ? (
+                  <div
+                    className="theme-tools theme-archive-actions"
+                    role="group"
+                    aria-label={cn('归档操作', 'Archive actions')}
+                  >
+                    <button
+                      type="button"
+                      disabled={!archivedSelection}
+                      {...helpTip('restoreTheme', en)}
+                      onClick={() => {
+                        send({ type: 'archiveTheme', id: chosen })
+                        close()
+                      }}
+                    >
+                      <ArchiveRestore size={16} />
+                      {cn('恢复主题', 'Restore')}
+                    </button>
+                    <button
+                      type="button"
+                      className="delete-theme"
+                      disabled={!archivedSelection}
+                      {...helpTip('deleteTheme', en)}
+                      onClick={() => send({ type: 'deleteTheme', id: chosen })}
+                    >
+                      <Icon name="deleteTheme" size={16} />
+                      {cn('永久删除', 'Delete permanently')}
+                    </button>
+                  </div>
+                ) : (
                   <>
                     <button aria-pressed={s.themeStars.includes(chosen)} onClick={() => send({ type: 'starTheme', id: chosen })}>
                       <Icon size={16} name={s.themeStars.includes(chosen) ? 'starredTheme' : 'starTheme'} />
@@ -2066,17 +2106,17 @@ export function Options({
                 src={'light://theme/' + theme.image}
               />
             )}
-            {s.themes.some((t) => t.id === chosen) && (scope !== 3 || s.themeArchive.includes(chosen)) && (
+            {scope !== 3 && s.themes.some((t) => t.id === chosen) && (
               <button
                 className="pill"
-                {...helpTip(scope === 3 ? 'restoreTheme' : 'archiveTheme', en)}
+                {...helpTip('archiveTheme', en)}
                 onClick={() => {
                   send({ type: 'archiveTheme', id: chosen })
                   close()
                 }}
               >
-                {scope === 3 ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-                {scope === 3 ? cn('恢复主题', 'Restore') : cn('归档', 'Archive')}
+                <Archive size={16} />
+                {cn('归档', 'Archive')}
               </button>
             )}
           </div>

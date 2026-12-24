@@ -668,6 +668,7 @@ export type Command =
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
   | { type: 'refreshTracks'; items: string[] }
   | { type: 'picture'; key: Scene; value?: Picture; name?: string }
+  | { type: 'deleteTheme'; id: string }
   | { type: 'tags'; ids: string[]; patch: TagPatch }
   | {
       type: 'copyTheme'

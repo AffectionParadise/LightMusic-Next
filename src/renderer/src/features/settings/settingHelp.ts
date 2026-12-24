@@ -73,6 +73,7 @@ export type SettingKey =
   | 'exportTheme'
   | 'archiveTheme'
   | 'restoreTheme'
+  | 'deleteTheme'
   | 'relinkFolder'
   | 'relinkDownload'
   | 'clearJobs'
@@ -220,6 +221,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   archiveTheme: [
     '将自定义主题移到「已归档」，可随时恢复。归档正在使用的主题时，会切换到默认主题。',
     'Move a custom theme to Archive. You can restore it later. Archiving the active theme switches to the default.'
+  ],
+  deleteTheme: [
+    '选择已归档的主题，确认后将永久删除。仍在使用的背景图片会保留。',
+    'Select an archived theme and confirm to permanently delete it. Background images still in use are kept.'
   ],
   restoreTheme: [
     '将主题移回可用列表。回到「全部」单击它即可启用。',
