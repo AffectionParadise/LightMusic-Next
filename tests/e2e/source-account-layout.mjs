@@ -177,6 +177,7 @@ try {
               key,
               kind: 'playlist',
               resourceKey: 'playlist-' + key,
+              resource: { kind: 'playlist', id: key },
               title: titles[i],
               subtitle: singer,
               trackCount: i * 3 + 10,
@@ -413,6 +414,7 @@ try {
             if (source === 'NC' && zoom === 1) {
               await button(row(key), '更多操作').click()
               await w.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
+              await w.getByRole('menuitem', { name: '下载全部', exact: true }).waitFor()
               await w.keyboard.press('Escape')
             }
             await tap(tile(key))

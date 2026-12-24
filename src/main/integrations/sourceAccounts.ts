@@ -589,6 +589,7 @@ export class SourceAccounts {
               .update(JSON.stringify(fingerprint))
               .digest('base64url'),
             ...(resourceKey && { resourceKey }),
+            ...(resource && { resource: { kind: resource.kind, id: resource.id } }),
             track:
               'song' in item
                 ? !!nativeId(item.song) && !item.song.video && !item.song.remote?.programId

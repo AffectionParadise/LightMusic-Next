@@ -87,6 +87,7 @@ it('plays the clicked occurrence in the ordered playlist and streams the remaini
   const parentItem = parentPage.page!.items[0]
   const parent = parentItem.key
   expect(parentItem.resourceKey).toBe('playlist-67')
+  expect(parentItem.resource).toEqual({ kind: 'playlist', id: '67' })
   expect(resources).toContainEqual({
     kind: 'playlist',
     id: '67',

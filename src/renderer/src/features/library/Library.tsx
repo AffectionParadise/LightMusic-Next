@@ -1326,6 +1326,7 @@ export function Library({
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
             covered={!!creditPage} covers={covers} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
             discover={target => showCredit({...target,id:++creditSequence.current,accountVisit:personal.route?.visitId})}
+            send={send}
             isResourceFavorite={key => s.favorites.some(item => entityKey(item) === key)}
             toggleResourceFavorite={key => send({ type: 'favorite', key })}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />

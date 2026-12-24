@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { entityKey, type Track } from '../../../../shared/model'
+import { entityKey, type Entity, type Track } from '../../../../shared/model'
 import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { Choice, Layer } from '../../ui/Popups'
@@ -64,6 +64,8 @@ import {
 } from 'lucide-react'
 import { ResultBack } from '../catalogue/LookupSummary'
 import { RecommendationChoices } from '../catalogue/RecommendationChoices'
+import { DownloadAll } from '../tracks/DownloadAll'
+import type { Send } from '../../App'
 import { accountError, requestAccount, currentSession } from './session'
 import { feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
@@ -85,6 +87,7 @@ type Props = {
   pageSize: number
   showPlays: boolean
   discover: (page: Omit<CatalogueRequest, 'id'>) => void
+  send: Send
   isResourceFavorite: (key: string) => boolean
   toggleResourceFavorite: (key: string) => void
   en: boolean
@@ -101,6 +104,7 @@ export function AccountPage({
   back,
   notice,
   discover,
+  send,
   isResourceFavorite,
   toggleResourceFavorite,
   covers,
@@ -1275,6 +1279,14 @@ export function AccountPage({
                 const canSubscribe = item.subscription !== undefined && !recheck
                 const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : false
                 const canFavoriteResource = !!item.resourceKey && !adding
+                const resourceEntity: Entity | undefined = item.resource
+                  ? {
+                      ...item.resource,
+                      source,
+                      name: item.title,
+                      by: item.subtitle || ''
+                    }
+                  : undefined
                 const actionable =
                   !adding &&
                   (tile || list || song || canSubscribe || canFavoriteResource || !!item.entity || !!countFeed)
@@ -1394,6 +1406,7 @@ export function AccountPage({
                             {resourceFavorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
                           </Choice>
                         )}
+                        {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={send} />}
                         {track && !recheck && editable && route.list === editable.key && (
                           <>
                             <hr />
