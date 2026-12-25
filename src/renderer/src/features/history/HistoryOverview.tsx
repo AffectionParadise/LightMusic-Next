@@ -29,6 +29,7 @@ export function HistoryOverview({
   searching,
   disabled,
   caption,
+  reportHint,
   reportIcon,
   change
 }: {
@@ -47,6 +48,7 @@ export function HistoryOverview({
   searching: boolean
   disabled: boolean
   caption: string
+  reportHint: string
   reportIcon: IconName
   change: FilterChange
 }) {
@@ -174,16 +176,10 @@ export function HistoryOverview({
         </div>
       )}
       <button
-        className="hist-report"
+        className="pill hist-report"
         onClick={openReport}
         disabled={disabled}
-        data-tip={
-          searching
-            ? t('正在筛选…', 'Filtering…')
-            : disabled
-              ? t('这些记录没有计入报告的时长', 'No credited listening time in these plays')
-              : caption
-        }
+        data-tip={reportHint}
       >
         <Icon name={reportIcon} size={17} />
         {caption}

@@ -211,6 +211,40 @@ try {
     assert.ok(gap >= 3 && gap <= 5, 'locate / select all gap ' + gap)
     return [locate.x, all.x, (await w.locator('.hist-play').boundingBox()).x]
   }
+  const checkActions = async () => {
+    const issues = await w.locator('.hist-header').evaluate(header => {
+      const problems = []
+      const rect = name => header.querySelector('.hist-' + name)?.getBoundingClientRect()
+      const tabs = rect('tabs')
+      for (const node of header.querySelectorAll('.hist-tabs button:not([data-hidden])')) {
+        if (node.getBoundingClientRect().right > tabs.right || node.scrollWidth > node.clientWidth + 1)
+          problems.push('clipped tab ' + node.textContent)
+      }
+      const keys = ['pick', 'play', 'sort', 'filter-button', 'report', 'count', 'grouping', 'merge']
+      const controls = keys.filter(key => rect(key)?.width)
+      for (const [i, key] of controls.entries()) {
+        const box = rect(key)
+        const el = header.querySelector('.hist-' + key)
+        if (el.scrollWidth > el.clientWidth + 1 || box.right > header.getBoundingClientRect().right)
+          problems.push('clipped ' + key)
+        if (Math.abs(box.height - rect('play').height) > 1) problems.push('uneven height ' + key)
+        for (const other of controls.slice(i + 1)) {
+          const b = rect(other)
+          if (box.top < b.bottom && box.bottom > b.top && box.left < b.right + 3 && box.right + 3 > b.left)
+            problems.push('crowded ' + key + ' / ' + other)
+        }
+      }
+      const stacked = getComputedStyle(header).display === 'grid'
+      if (stacked) {
+        if (Math.abs(rect('play').y - rect('filter-button').y) > 1) problems.push('split compact toolbar')
+      } else {
+        if (Math.abs(rect('play').x - rect('filter-button').x) > 1) problems.push('misaligned actions')
+        if (rect('sort') && Math.abs(rect('pick').x - rect('sort').x) > 1) problems.push('sort column')
+      }
+      return problems
+    })
+    assert.deepEqual(issues, [])
+  }
   const toolbar = async () => {
     const boxes = await w.locator('.hist-view-tools button').evaluateAll((buttons) => buttons.map((el) => {
       const { left, right, top } = el.getBoundingClientRect()
@@ -229,6 +263,13 @@ try {
     return boxes.map((b) => b.left)
   }
   await resize(1320, 850)
+  await checkActions()
+  const sort = w.locator('.hist-sort select')
+  await sort.selectOption('time')
+  assert.equal(await w.locator('.hist-sort').getAttribute('data-active'), 'true')
+  await checkActions()
+  await sort.selectOption('latest')
+  assert.equal(await w.locator('.hist-sort').getAttribute('data-active'), 'false')
   await sample('recent')
   await periodTest()
   const initial = await selection()
@@ -236,8 +277,19 @@ try {
   await w.locator('.hist-batch').waitFor()
   await w.waitForTimeout(380)
   assert.deepEqual(await selection(), initial)
-  await sample('selection')
+  await checkActions()
+  const count = w.locator('.hist-count')
+  await count.press('ArrowDown')
+  await w.getByRole('menu', { name: '播放历史操作' }).waitFor()
+  assert.equal(await count.getAttribute('aria-expanded'), 'true')
   await w.keyboard.press('Escape')
+  await w.locator('.popup-menu').waitFor({ state: 'detached' })
+  assert.ok(await count.evaluate(el => document.activeElement === el))
+  await sample('selection')
+  await count.focus()
+  await w.keyboard.press('Escape')
+  await count.waitFor({ state: 'detached' })
+  assert.ok(await w.locator('.hist-check').evaluate(el => el === document.activeElement))
   await w.locator('.hist-tabs button').nth(1).click()
   await w.locator('.hist-day').first().waitFor()
   const grouping = w.locator('.hist-grouping')
@@ -248,6 +300,7 @@ try {
   assert.deepEqual(await toolbar(), mode)
   await grouping.click()
   await resize(1000, 710)
+  await checkActions()
   await sample('timeline')
   await send({ language: 'en' })
   await resize(1220, 810)
@@ -256,9 +309,17 @@ try {
   assert.deepEqual(await toolbar(), english)
   assert.ok(await w.locator('.hist-dates .segment-nav').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await resize(850, 610)
+  await checkActions()
   await sample('English')
   await periodTest()
   await resize(760, 550)
+  await checkActions()
+  await w.locator('.hist-check').click()
+  await w.locator('.hist-count').waitFor()
+  await w.waitForTimeout(350)
+  await checkActions()
+  await w.locator('.hist-check').click()
+  await w.locator('.hist-count').waitFor({ state: 'detached' })
   await toolbar()
   await sample('compact')
   await toggle.click()

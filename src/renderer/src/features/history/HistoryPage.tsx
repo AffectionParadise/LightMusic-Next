@@ -63,6 +63,7 @@ export type Menu = {
   row?: Row
   group?: Row[]
   manage?: boolean
+  fromCount?: boolean
   selection?: boolean
 }
 export type HistoryMemory = {
@@ -306,7 +307,12 @@ export function HistoryPage(props: Props) {
         search.current.select()
       } else if (e.key === 'Escape') {
         if (detail) toggleDetail()
-        else if (selected.length) pick(HistorySelection.of())
+        else if (selected.length) {
+          if (document.activeElement?.closest('.hist-count, .hist-batch')) {
+            body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-check')?.focus({ preventScroll: true })
+          }
+          pick(HistorySelection.of())
+        }
         else if (expanded) {
           const toggle = body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-filter-button')
           toggle?.focus({ preventScroll: true })
@@ -378,6 +384,18 @@ export function HistoryPage(props: Props) {
     [chosen, scoped]
   )
   const disabled = busy || (scoped && (overLimit || !hasCredit))
+  const allChecked = rows.length > 0 && selected.length === rows.length
+  const checkLabel = allChecked ? t('取消全选', 'Deselect') : t('全选', 'Select all')
+  const playLabel = selected.length ? t('播放所选', 'Play selected') : t('播放全部', 'Play all')
+  const limitHint = t('请缩小日期范围或选择部分记录', 'Narrow the date range or select fewer plays')
+  const updatingHint = waiting ? t('正在筛选…', 'Filtering…') : t('正在更新播放历史', 'Updating history')
+  const playHint = busy
+    ? updatingHint
+    : overLimit
+      ? limitHint
+      : !playable
+        ? t('当前范围内没有可播放的曲目', 'No playable tracks in this selection')
+        : playLabel
   const reportIcon = mode === 'picked' ? 'selectionReport'
     : mode === 'results' ? 'filteredReport'
       : mode === 'report' && memory.returnTo ? 'back' : 'historyReport'
@@ -389,6 +407,13 @@ export function HistoryPage(props: Props) {
         : mode === 'report' && memory.returnTo
           ? t('返回报告', 'Back to report')
           : t('查看报告', 'Report')
+  const reportHint = busy
+    ? updatingHint
+    : scoped && overLimit
+      ? limitHint
+      : !hasCredit
+        ? t('这些记录没有计入报告的时长', 'No credited listening time in these plays')
+        : caption
   function visit(range: Query, selection?: ReportSelection, focus = 'overview') {
     memory.picked = picked
     memory.gather = gather
@@ -481,7 +506,7 @@ export function HistoryPage(props: Props) {
             onClick={openReport}
             disabled={disabled}
             aria-label={caption}
-            data-tip={caption}
+            data-tip={reportHint}
           >
             <Icon name={reportIcon} size={16} />
           </button>
@@ -604,6 +629,7 @@ export function HistoryPage(props: Props) {
               f={f}
               mode={mode}
               caption={caption}
+              reportHint={reportHint}
               reportIcon={reportIcon}
               disabled={disabled}
               change={change}
@@ -647,36 +673,64 @@ export function HistoryPage(props: Props) {
               })
             }
           />
-          <div className="hist-selection">
-            {!!selected.length && (
+          <div className="hist-selection" role="group" aria-label={t('选择与播放', 'Selection and playback')}>
+            <Reveal mode="inline" className="hist-selection-menu">
+              {!!selected.length && (
+                <button
+                  disabled={busy || overLimit}
+                  className="hist-count"
+                  aria-haspopup="menu"
+                  aria-expanded={!!menu?.fromCount}
+                  aria-label={t('已选操作', 'Selection actions')}
+                  aria-description={t('已选 ', 'Selected ') + selected.length}
+                  data-tip={overLimit ? limitHint : t('已选操作', 'Selection actions') + ' · ' + selected.length}
+                  onClick={(ev) => show(menu?.fromCount ? undefined : { anchor: ev.currentTarget, fromCount: true })}
+                  onKeyDown={(ev) => {
+                    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return
+                    ev.preventDefault()
+                    ev.stopPropagation()
+                    show({ anchor: ev.currentTarget, fromCount: true })
+                  }}
+                >
+                  {selected.length}
+                  <Icon name="selectionMenu" size={15} />
+                </button>
+              )}
+            </Reveal>
+            <div className="hist-pick">
+              <Reveal mode="inline">
+                {playingRow && (
+                  <button
+                    disabled={busy}
+                    className="hist-locate"
+                    aria-label={t('定位当前曲目', 'Locate current track')}
+                    data-tip={t('定位当前曲目', 'Locate current track')}
+                    onClick={() => locate.current?.(playingRow.key)}
+                  >
+                    <Icon name="locatePlaying" size={17} />
+                  </button>
+                )}
+              </Reveal>
               <button
-                disabled={busy || overLimit}
-                className="hist-count"
-                aria-label={t('已选操作', 'Selection actions')}
-                onClick={(ev) => show({ anchor: ev.currentTarget })}
+                className="hist-check"
+                aria-label={checkLabel}
+                data-tip={checkLabel}
+                disabled={busy || !rows.length}
+                onClick={checkAll}
               >
-                {selected.length}
-                <Icon name="selectionMenu" size={14} />
+                <Icon name={allChecked ? 'clearSelection' : 'selectAll'} size={16} />
+                <span>{checkLabel}</span>
               </button>
-            )}
-            {playingRow && (
-              <button
-                disabled={busy}
-                className="hist-locate"
-                aria-label={t('定位当前曲目', 'Locate current track')}
-                data-tip={t('定位当前曲目', 'Locate current track')}
-                onClick={() => locate.current?.(playingRow.key)}
-              >
-                <Icon name="locatePlaying" size={16} />
-              </button>
-            )}
-            <button className="hist-check" disabled={busy || !rows.length} onClick={checkAll}>
-              <Icon name={rows.length && selected.length === rows.length ? 'clearSelection' : 'selectAll'} size={15} />
-              {rows.length && selected.length === rows.length ? t('取消全选', 'Deselect') : t('全选', 'Select all')}
-            </button>
-            <button className="hist-play" disabled={busy || !playable || overLimit} onClick={playChosen}>
-              <Icon name={selected.length ? 'playSelection' : 'playAll'} size={13} />
-              {selected.length ? t('播放所选', 'Play selected') : t('播放全部', 'Play all')}
+            </div>
+            <button
+              className="pill primary hist-play"
+              disabled={busy || !playable || overLimit}
+              aria-label={playLabel}
+              data-tip={playHint}
+              onClick={playChosen}
+            >
+              <Icon name={selected.length ? 'playSelection' : 'playAll'} size={17} />
+              <span>{playLabel}</span>
             </button>
           </div>
         </div>

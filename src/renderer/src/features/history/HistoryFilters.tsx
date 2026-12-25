@@ -199,6 +199,7 @@ export function HistoryFilters({
     ['time', t('总时长', 'Listening time')],
     ['progress', t('进度', 'Progress')]
   ]
+  const sortLabel = sort.find(([key]) => key === f.sort)?.[1]
   return (
     <>
       <div className="hist-tools">
@@ -212,11 +213,13 @@ export function HistoryFilters({
         </div>
         <div className="hist-view-tools">
           {f.view !== 'timeline' ? (
-            <label className="hist-sort">
-              <ArrowDownWideNarrow size={16} />
-              <span>{sort.find((v) => v[0] === f.sort)?.[1]}</span>
+            <label className="hist-sort" data-active={f.sort !== 'latest'}>
+              <ArrowDownWideNarrow size={16} aria-hidden />
+              <span>{sortLabel}</span>
+              <ChevronDown size={14} aria-hidden />
               <select
                 aria-label={t('排序', 'Sort')}
+                data-tip={t('排序', 'Sort') + ' · ' + sortLabel}
                 value={f.sort}
                 onChange={(e) => change({ sort: e.target.value as HistoryFilter['sort'] })}
               >
@@ -249,6 +252,7 @@ export function HistoryFilters({
               </button>
               <button
                 className="hist-merge"
+                aria-label={t('合并连播', 'Group repeats')}
                 aria-pressed={gather}
                 onClick={group}
                 data-tip={gather
@@ -256,7 +260,7 @@ export function HistoryFilters({
                   : t('将同一首歌的连续播放记录合并显示', 'Group consecutive plays of the same track')}
               >
                 <Icon name="historyMerge" size={16} />
-                {t('合并连播', 'Group repeats')}
+                <span className="hist-merge-label">{t('合并连播', 'Group repeats')}</span>
                 <span className="hist-merge-check" aria-hidden><Check /></span>
               </button>
             </div>
@@ -266,11 +270,16 @@ export function HistoryFilters({
             aria-controls={expanded ? 'hist-options' : undefined}
             onClick={toggle}
             className="hist-filter-button"
+            data-active={!!chips.length}
+            aria-label={t('筛选', 'Filters')}
+            aria-description={chips.length ? t('已应用条件 ', 'Active filters ') + chips.length : undefined}
             data-tip={expanded ? t('收起筛选条件', 'Hide filters') : t('展开筛选条件', 'Show filters')}
           >
             <Icon name="filterHistory" size={16} />
-            {t('筛选', 'Filters')}
-            {!!chips.length && <span className="hist-filter-count">{chips.length}</span>}
+            <span className="hist-filter-label">{t('筛选', 'Filters')}</span>
+            <Reveal mode="inline">
+              {!!chips.length && <span className="hist-filter-count">{chips.length}</span>}
+            </Reveal>
             <ChevronDown size={14} aria-hidden />
           </button>
         </div>

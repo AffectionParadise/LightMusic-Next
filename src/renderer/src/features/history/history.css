@@ -7,6 +7,12 @@
   --ink: color-mix(in srgb, var(--accent) 66%, var(--fg));
   --paper: color-mix(in srgb, var(--base) 90%, transparent);
   --side: clamp(14px, 2.8cqw, 40px);
+  --hist-button: 36px;
+  --hist-action: 108px;
+  --hist-choice: 128px;
+  --hist-count-width: 78px;
+  --hist-gap: 8px;
+  --hist-surface: color-mix(in srgb, var(--base) 36%, transparent);
   display: flex;
   flex: 1;
   min-height: 0;
@@ -15,7 +21,12 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.hist-page button,
+.hist-page:lang(en) {
+  --hist-action: 132px;
+  --hist-choice: 154px;
+}
+/* PageTabs measures its own label padding to decide when to fold. */
+.hist-page button:where(:not(.page-tabs > button)),
 .history-private-badge {
   border-radius: 10px;
   gap: 6px;
@@ -403,9 +414,6 @@
 .hist-day button:focus-visible {
   outline-offset: -2px;
 }
-.hist-tools {
-  flex-wrap: wrap;
-}
 .hist-page .hist-track-report {
   justify-content: center;
   width: 100%;
@@ -414,8 +422,7 @@
   margin: 4px 0 8px;
   min-height: 36px;
 }
-:where(html:not([data-list-keys])) .hist-page .hist-track-report:hover,
-:where(html:not([data-list-keys])) .hist-page button.hist-report:hover {
+:where(html:not([data-list-keys])) .hist-page .hist-track-report:hover {
   background: var(--selected);
 }
 .hist-page:not([data-reduce='true']) .hist-reading {
@@ -445,8 +452,6 @@
   padding: 0 5px;
   color: var(--muted);
 }
-button.hist-report,
-button.hist-play,
 .hist-notice button,
 .hist-play-actions button,
 .hist-head > button[aria-pressed='true'],
@@ -455,12 +460,25 @@ button.hist-play,
   color: var(--ink);
   font-weight: 600;
 }
-button.hist-report {
-  border: 1px solid var(--line);
-  padding: 0 12px;
-  height: 34px;
-  background: var(--paper);
-  border-radius: 16px;
+.hist-summary .hist-report,
+.hist-selection .hist-play {
+  height: var(--hist-button);
+  min-width: var(--hist-action);
+  padding-inline: 12px;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: var(--field-radius, 11px);
+}
+.hist-selection .hist-play {
+  grid-column: 3;
+  width: var(--hist-action);
+}
+.hist-page .hist-play.primary:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.hist-page .hist-play.primary:focus-visible {
+  outline-color: currentColor;
 }
 /* Collapse the overview in step with the filters. Neither panel may paint
    beyond its current height and briefly create a second scroll range. */
@@ -499,55 +517,97 @@ button.hist-report {
   flex: 1;
 }
 .hist-selection {
-  /* Reserve the largest state without leaving a hole between the actions. */
+  /* Keep both right-hand columns and the view tabs still while selecting. */
   flex: none;
   display: grid;
-  grid-template-columns: 6.5em 32px 6.75em 8em;
-  gap: 4px;
+  grid-template-columns: var(--hist-count-width) var(--hist-choice) var(--hist-action);
+  gap: var(--hist-gap);
   justify-items: end;
   font-size: 12px;
-}
-.hist-selection:lang(en) {
-  grid-template-columns: 6.5em 32px 7.25em 10em;
 }
 .hist-selection button {
   white-space: nowrap;
 }
-.hist-selection .hist-count {
+.hist-selection-menu {
   grid-column: 1;
 }
-.hist-selection .hist-locate {
+.hist-selection .hist-count {
+  height: var(--hist-button);
+  padding-inline: 7px;
+  color: var(--ink);
+  background: var(--selected);
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hist-pick {
   grid-column: 2;
-  width: 32px;
-  padding: 0;
-}
-.hist-selection .hist-check {
-  grid-column: 3;
-  justify-self: start;
-  padding-inline: 6px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--hist-button);
   gap: 4px;
+  border: 1px solid var(--line);
+  background: var(--hist-surface);
+  border-radius: var(--field-radius, 11px);
+  padding: 2px;
 }
-.hist-selection .hist-play {
-  grid-column: 4;
-  justify-self: stretch;
+.hist-pick .reveal-inline {
+  --reveal-gap: 4px;
+  position: relative;
+  overflow-clip-margin: 2px;
+}
+.hist-pick .reveal-inline::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  height: 15px;
+  width: 1px;
+  background: var(--line);
+}
+.hist-pick button {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: 5px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 550;
+  transition: color var(--disclosure-fade), background-color var(--disclosure-fade);
+}
+.hist-pick .hist-locate {
+  width: calc(var(--hist-button) - 4px);
+  height: calc(var(--hist-button) - 6px);
+  color: var(--ink);
+}
+.hist-pick .hist-check {
+  flex: 1;
+}
+.hist-pick button:enabled:is(:hover, :focus-visible) {
+  background: var(--selected);
+  color: var(--ink);
+}
+.hist-selection .hist-count:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--selected));
 }
 .hist-view-tools {
   flex: none;
   margin-inline-start: auto;
+  gap: var(--hist-gap);
 }
 .hist-page .hist-organize,
 .hist-page .hist-sort,
 .hist-page .hist-filter-button {
   flex: none;
 }
-.hist-page :is(.hist-organize button, .hist-filter-button) {
-  min-height: 34px;
+.hist-page :is(.hist-organize button, .hist-sort, .hist-filter-button) {
+  height: var(--hist-button);
   padding-inline: 10px;
   border: 1px solid var(--line);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--base) 35%, transparent);
+  border-radius: var(--field-radius, 11px);
+  background: var(--hist-surface);
   color: var(--fg);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 550;
   white-space: nowrap;
   transition: background-color var(--disclosure-fade), border-color var(--disclosure-fade), color var(--disclosure-fade);
@@ -555,14 +615,29 @@ button.hist-report {
 .hist-page .hist-grouping:lang(en) {
   min-width: 10.25em;
 }
+.hist-page .hist-sort {
+  position: relative;
+  width: var(--hist-choice);
+  cursor: pointer;
+  gap: 7px;
+}
+.hist-sort > svg:last-of-type {
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.hist-sort:has(select:open) > svg:last-of-type {
+  rotate: 180deg;
+}
+.hist-page .hist-sort:has(select:focus-visible) {
+  box-shadow: none;
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
 /* Keep the neighbouring actions still as the filter count appears or gains a digit. */
 .hist-page .hist-filter-button {
-  min-width: 8.75em;
-}
-.hist-page .hist-filter-button:lang(en) {
-  min-width: 10em;
-}
-.hist-page .hist-filter-button:has(.hist-filter-count) {
+  width: var(--hist-action);
+  --reveal-gap: 4px;
   padding-inline: 6px;
   gap: 4px;
 }
@@ -571,13 +646,14 @@ button.hist-report {
   height: 14px;
   color: var(--muted);
 }
-.hist-page .hist-merge[aria-pressed='true'],
-.hist-page .hist-filter-button:is([aria-expanded='true'], :has(.hist-filter-count)) {
+.hist-page .hist-organize button[aria-pressed='true'],
+.hist-page .hist-sort:is([data-active='true'], :has(select:open)),
+.hist-page .hist-filter-button:is([aria-expanded='true'], [data-active='true']) {
   background: var(--selected);
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   color: var(--ink);
 }
-:where(html:not([data-list-keys])) .hist-page .hist-tools :is(.hist-organize button, .hist-filter-button):hover {
+:where(html:not([data-list-keys])) .hist-page .hist-tools :is(.hist-organize button, .hist-sort, .hist-filter-button):hover {
   border-color: var(--ink);
   background: color-mix(in srgb, var(--accent) 14%, var(--hover));
 }
@@ -629,23 +705,6 @@ button.hist-report {
 }
 .hist-page .hist-sort span {
   white-space: nowrap;
-}
-@container history (max-width: 830px) {
-  .hist-navigation {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .hist-navigation .hist-tabs {
-    flex-basis: 100%;
-  }
-  .hist-selection {
-    margin-left: auto;
-  }
-}
-@container history (max-width: 920px) {
-  .hist-dates {
-    flex: 0 0 100%;
-  }
 }
 .hist-loading {
   display: flex;
@@ -769,11 +828,6 @@ button.hist-report {
 .hist-day:has(input:checked, .list-check input:indeterminate) {
   background: color-mix(in srgb, var(--ink) 9%, var(--paper));
 }
-.hist-selection button[aria-label]:has([data-icon='selectionMenu']) {
-  color: var(--ink);
-  background: var(--selected);
-  font-weight: 600;
-}
 .hist-quick {
   flex-wrap: wrap;
   margin-bottom: 10px;
@@ -836,29 +890,28 @@ button.hist-report {
   }
 }
 
-.hist-selection button,
-.hist-sort {
-  font-size: 12px;
-  color: var(--muted);
-}
-.hist-selection .hist-play {
-  padding: 0 13px;
-  color: var(--ink);
-  border-radius: 19px;
-}
 .hist-tools {
+  flex-wrap: nowrap;
   transition: padding-block var(--disclosure-time) var(--ease-out);
   padding: 10px 0;
 }
 .hist-dates {
-  flex-shrink: 0;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin-right: auto;
 }
-.hist-sort {
-  border-radius: 15px;
-  min-height: 29px;
+.hist-dates .segment-nav {
+  flex: 1;
+}
+.hist-dates .segments {
+  min-width: 100%;
+}
+@container history (width > 760px) {
+  .hist-page:not([data-view='timeline']) .hist-dates {
+    /* Match the width above, leaving room for the selection count. */
+    max-width: calc(100% - var(--hist-action) - var(--hist-choice) - 2 * var(--hist-gap) - var(--hist-count-width) - 10px);
+    flex-basis: 0;
+  }
 }
 .hist-page .hist-quick button {
   transition: background-color var(--disclosure-fade), color var(--disclosure-fade);
@@ -868,14 +921,12 @@ button.hist-report {
   background: var(--selected);
   color: var(--ink);
 }
-.hist-sort,
 .hist-fields label {
   position: relative;
   padding: 0 8px;
   cursor: pointer;
   border: 1px solid var(--line);
 }
-.hist-sort:hover,
 .hist-fields label:hover {
   background: var(--hover);
 }
@@ -1460,9 +1511,90 @@ button.hist-report {
     box-shadow: -14px 0 30px #0001;
   }
 }
+@container history (760px < width <= 915px) {
+  .hist-dates .segments > button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
 @container history (max-width:870px) {
   .hist-discover button:not(:last-child) {
     display: none;
+  }
+}
+/* When the view tabs need the full width, keep all actions on one line
+   under the date range. Expanding filters and chips stays below that line. */
+@container history (max-width: 760px) {
+  .hist-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'heading heading'
+      'summary summary'
+      'views views'
+      'period period'
+      'tools playback';
+    grid-auto-rows: max-content;
+    align-content: start;
+    align-items: center;
+    reading-flow: grid-rows;
+  }
+  .hist-navigation,
+  .hist-tools {
+    display: contents;
+  }
+  .hist-head {
+    grid-area: heading;
+  }
+  .hist-overview {
+    grid-area: summary;
+    min-width: 0;
+  }
+  .hist-navigation .hist-tabs {
+    grid-area: views;
+  }
+  .hist-dates {
+    grid-area: period;
+    margin-block: 7px;
+  }
+  .hist-page:lang(en) {
+    --hist-action: 126px;
+  }
+  .hist-view-tools {
+    grid-area: tools;
+    margin: 0 0 8px;
+    gap: 6px;
+  }
+  .hist-page .hist-filter-button {
+    width: 108px;
+  }
+  .hist-page .hist-filter-button:lang(en) {
+    width: 116px;
+  }
+  .hist-selection {
+    grid-area: playback;
+    margin-bottom: 8px;
+    grid-template-columns: auto 76px var(--hist-action);
+    gap: 6px;
+  }
+  .hist-header > .reveal-block {
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+  .hist-pick .hist-check span,
+  .hist-merge-label {
+    display: none;
+  }
+  .hist-page :is(.hist-merge, .hist-grouping) {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .hist-summary:lang(en) {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .hist-summary:lang(en) .hist-report {
+    min-width: var(--hist-button);
   }
 }
 @container history (max-width:655px) {
@@ -1470,14 +1602,13 @@ button.hist-report {
   .hist-sort span {
     display: none;
   }
+  .hist-page .hist-sort {
+    width: auto;
+  }
   .hist-tools,
   .hist-view-tools,
   .hist-organize {
     gap: 5px;
-  }
-  .hist-page :is(.hist-organize button, .hist-filter-button) {
-    padding-inline: 8px;
-    gap: 4px;
   }
   .hist-page .hist-grouping:lang(en) {
     min-width: 9.75em;
@@ -1507,9 +1638,27 @@ button.hist-report {
   .hist-reading div span {
     font-size: 11px;
   }
+  .hist-page[data-view='timeline'] .hist-selection {
+    grid-template-columns: auto 76px var(--hist-button);
+  }
+  .hist-page[data-view='timeline'] .hist-play {
+    min-width: 0;
+    width: var(--hist-button);
+    padding: 0;
+  }
+  .hist-page[data-view='timeline'] .hist-play span {
+    display: none;
+  }
+}
+@container history (max-width: 550px) {
+  .hist-page[data-view='timeline'] .hist-filter-button {
+    width: 70px;
+  }
+  .hist-page[data-view='timeline'] .hist-filter-label {
+    display: none;
+  }
 }
 @container history (max-width:490px) {
-  .hist-navigation,
   .hist-head,
   .hist-summary {
     flex-wrap: wrap;
@@ -1520,12 +1669,6 @@ button.hist-report {
   }
   .hist-summary {
     gap: 5px;
-  }
-  .hist-sort {
-    min-width: 29px;
-  }
-  .hist-selection {
-    margin-left: auto;
   }
   .hist-search {
     width: 40%;
