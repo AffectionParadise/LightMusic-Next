@@ -68,6 +68,22 @@
   object-fit: cover;
   transition: transform 0.32s var(--ease-out);
 }
+/* Video tiles may carry an author entity marker. Keep the media frame
+   rectangular even when the shared people/avatar rule is also present. */
+.account-items[data-layout='videos'] .tile-art,
+.account-items[data-layout='videos'] .tile-art > img {
+  --video-tile-radius: 13px;
+  border-radius: var(--video-tile-radius);
+  overflow: hidden;
+}
+.corners-small .account-items[data-layout='videos'] .tile-art,
+.corners-small .account-items[data-layout='videos'] .tile-art > img {
+  --video-tile-radius: 7px;
+}
+.corners-large .account-items[data-layout='videos'] .tile-art,
+.corners-large .account-items[data-layout='videos'] .tile-art > img {
+  --video-tile-radius: 19px;
+}
 .video-launch {
   position: absolute;
   z-index: 1;
