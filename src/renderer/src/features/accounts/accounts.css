@@ -6,6 +6,97 @@
   width: auto;
   gap: 5px;
 }
+.account-link.cloud-link {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 10%, var(--hover));
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.account-link.cloud-link .control-icon {
+  color: var(--control-focus);
+  width: 17px;
+  height: 17px;
+}
+.account-link.cloud-link:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.account-link .account-chevron {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.account-link[aria-expanded='true'] .account-chevron {
+  rotate: 180deg;
+}
+:is(.popup-menu, .menu-exit).account-chooser {
+  width: min(300px, calc(100vw - 16px));
+  padding: 7px;
+}
+:is(.popup-menu, .menu-exit).account-chooser.favorite-sources {
+  width: min(280px, calc(100vw - 16px));
+}
+.account-chooser .menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 4px;
+  padding: 6px 5px 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.account-chooser .menu-heading small {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.account-chooser .track-mark {
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.account-chooser .track-mark img {
+  width: 21px;
+  height: 21px;
+}
+.account-chooser .account-identity {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.account-chooser .account-identity strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-chooser .account-identity small[dir] {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.account-chooser.two-line-menu button .account-recent {
+  color: var(--control-focus);
+  background: var(--selected);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 550;
+  border-radius: 7px;
+}
+:is(.reduce, .still-overlays) .account-link .account-chevron {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-link .account-chevron {
+    transition: none;
+  }
+}
 .account-link.recommendation-link {
   color: color-mix(in srgb, var(--fg) 90%, var(--accent));
   background: color-mix(in srgb, var(--accent) 14%, var(--base));

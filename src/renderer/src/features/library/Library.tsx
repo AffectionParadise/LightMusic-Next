@@ -1563,7 +1563,7 @@ export function Library({
             )}
             {fav.on&&<>
               <FavoriteTabs {...favProps} />
-              <FavoriteTools {...favProps} selected={ids} choose={choose} locate={locate}/>
+              {fav.scope !== 'mv' && <FavoriteTools {...favProps} selected={ids} choose={choose} locate={locate}/>}
             </>}
             {fav.on&&!fav.rows.length&&!saved?<FavoriteEmpty {...favProps} visit={visitFavorite}/>:fav.on&&fav.mixed?
               (fav.rows.length?<FavoriteResults {...favProps} open={open} playingPage={playingPage}
@@ -1579,7 +1579,15 @@ export function Library({
                 send={send}
                 en={en}
                 playingPage={playingPage}
-                saved={{ kind: favoriteTab, rows:fav.visible, more:fav.visible.length<fav.rows.length?fav.more:undefined,empty:<FavoriteEmpty {...favProps} visit={visitFavorite}/> }}
+                saved={{
+                  kind: favoriteTab,
+                  rows: fav.visible,
+                  more: fav.visible.length < fav.rows.length ? fav.more : undefined,
+                  empty: <FavoriteEmpty {...favProps} visit={visitFavorite}/>,
+                  videoTools: (selection, menu, clear) => (
+                    <FavoriteTools {...favProps} selected={selection} choose={clear} locate={locate} videoMenu={menu} />
+                  )
+                }}
                 back={() => fav.select('song')}
               />
             ) : download ? (

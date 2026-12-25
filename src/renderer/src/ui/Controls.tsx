@@ -272,6 +272,7 @@ import styleControls from '../../../../resources/icon/action/styleControls.svg?i
 import batchJobs from '../../../../resources/icon/action/batchJobs.svg?inline'
 import deskOptions from '../../../../resources/icon/action/deskOptions.svg?inline'
 import editFavoriteList from '../../../../resources/icon/action/editFavoriteList.svg?inline'
+import cloudFavorites from '../../../../resources/icon/action/cloudFavorites.svg?inline'
 import entityActions from '../../../../resources/icon/action/entityActions.svg?inline'
 import groupActions from '../../../../resources/icon/action/groupActions.svg?inline'
 import historyActions from '../../../../resources/icon/action/historyActions.svg?inline'
@@ -1137,6 +1138,7 @@ const art = {
   batchJobs,
   deskOptions,
   editFavoriteList,
+  cloudFavorites,
   entityActions,
   groupActions,
   historyActions,

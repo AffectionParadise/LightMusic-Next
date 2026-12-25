@@ -83,6 +83,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 
 import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
+const noSelection: string[] = []
 function restoreResultFocus(node: HTMLDivElement, r: Result) {
   const point = r.focused
   const row = point && node.querySelector<HTMLElement>('[data-result-id="' + CSS.escape(point.key) + '"]')
@@ -164,7 +165,13 @@ type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   playingPage: () => void
   request?: CatalogueRequest
   entryMotion?: ArtworkMotion
-  saved?: { kind: Entity['kind'] | 'mv'; rows:FavoriteRow[]; more?:(()=>void); empty: React.ReactNode }
+  saved?: {
+    kind: Entity['kind'] | 'mv'
+    rows: FavoriteRow[]
+    more?: () => void
+    empty: React.ReactNode
+    videoTools?: (ids: string[], menu: React.ReactNode, clear: () => void) => React.ReactNode
+  }
   back: () => void
 }
 export function Discover(props: DiscoverProps) {
@@ -1431,6 +1438,36 @@ function Station({
   // The instrument view has playback actions, the collections view does
   // not. Keep the category controls above that variable-height row.
   const sheetSection = sourceRoot && active === 'kgSheetsId'
+  const selectionActions = !!selected.length && (
+    <MenuButton
+      title={cn('选中项操作', 'Selection actions')}
+      content={
+        <>
+          <Choice icon={batch.length > 1 ? allLiked ? 'selectionUnlike' : 'selectionLike' : allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+            {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
+          </Choice>
+          <button
+            role="menuitem"
+            disabled={!downloadable.length}
+            onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
+          >
+            <Icon name="downloadSelection" />
+            <span>{cn('下载选中项', 'Download selection')}</span>
+          </button>
+        </>
+      }
+    >
+      <Icon name="selectionMenu" />
+    </MenuButton>
+  )
+  const videoTools = saved?.kind === 'mv' && (!result || result.kind === 'saved') ? saved.videoTools : undefined
+  function clearVideoSelection() {
+    const index = selected.includes(anchor.current) ? anchor.current : selected[0]
+    selectRows([])
+    const card = view.current?.querySelector<HTMLElement>('[data-result-index="' + index + '"]')
+    card?.focus({ preventScroll: true })
+    card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
   const toolbar = (
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
@@ -1605,30 +1642,7 @@ function Station({
                 ? queueNext ? 'playNext' : 'append'
                 : queueNext ? 'insertVisible' : 'appendVisible'} />
             </Btn>
-            <Reveal mode="inline">
-              {!!selected.length && (
-                <MenuButton
-                  title={cn('选中项操作', 'Selection actions')}
-                  content={
-                    <>
-                      <Choice icon={batch.length > 1 ? allLiked ? 'selectionUnlike' : 'selectionLike' : allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
-                        {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
-                      </Choice>
-                      <button
-                        role="menuitem"
-                        disabled={!downloadable.length}
-                        onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
-                      >
-                        <Icon name="downloadSelection" />
-                        <span>{cn('下载选中项', 'Download selection')}</span>
-                      </button>
-                    </>
-                  }
-                >
-                  <Icon name="selectionMenu" />
-                </MenuButton>
-              )}
-            </Reveal>
+            <Reveal mode="inline">{selectionActions}</Reveal>
           </>
         )}
         </div>
@@ -1638,7 +1652,9 @@ function Station({
     <>
       {heading}
       {leaders.dialog}
-      {!sheetSection && toolbar}
+      {videoTools
+        ? videoTools(selected.length ? batch : noSelection, selectionActions, clearVideoSelection)
+        : !sheetSection && toolbar}
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-switched={result?.detailCard ? '' : undefined}
         data-source-section={sourceRoot ? active : undefined}

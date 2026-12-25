@@ -1,4 +1,4 @@
-import { ActionSwitch } from '../../ui/Disclosure'
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { iconHint } from '../../ui/Tooltip'
 import { useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -35,7 +35,7 @@ import { sourceName, supports } from '../../../../shared/catalogue'
 import { directoryKind } from '../../../../shared/directoryDownload'
 import { DirectoryPlay } from '../../ui/DirectoryPlay'
 import { AccountLink } from '../accounts/AccountNavigation'
-import { active, entityKey, type State } from '../../../../shared/model'
+import { active, timestamp, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
@@ -387,6 +387,17 @@ function CopyFavorites({
   )
 }
 
+function videoRuntime(ids: string[], tracks: State['tracks']) {
+  let seconds = 0
+  for (const id of ids) {
+    const duration = tracks[id].duration
+    if (!Number.isFinite(duration) || duration <= 0) return ''
+    seconds += duration
+  }
+  if (!seconds) return ''
+  return (seconds >= 3600 ? Math.floor(seconds / 3600) + ':' : '') + timestamp(seconds % 3600)
+}
+
 export function FavoriteTools({
   s,
   en,
@@ -394,44 +405,56 @@ export function FavoriteTools({
   view: v,
   selected,
   choose,
-  locate
-}: Props & { selected: string[]; choose: (indices: number[]) => void; locate: (i: number) => void }) {
+  locate,
+  videoMenu
+}: Props & {
+  selected: string[]
+  choose: (indices: number[]) => void
+  locate: (i: number) => void
+  videoMenu?: React.ReactNode
+}) {
   const tr = (a: string, b: string) => (en ? b : a)
   const [copy, copyTo] = useState<string[]>()
   const song = v.scope === 'song'
-  const { rows, ids, playable, selection } = useMemo(() => {
+  const video = v.scope === 'mv'
+  const { rows, ids, playable, selection, runtime } = useMemo(() => {
     const selection = new Set(selected)
     const rows = selected.length ? v.rows.filter((r) => r.track && selection.has(r.track.id)) : v.rows
-    const ids = song ? rows.flatMap((r) => (r.track ? [r.track.id] : [])) : []
-    return {
-      rows,
-      ids,
-      selection,
-      playable: ids.filter((id) => favoritePlayable(s.tracks[id]))
-    }
-  }, [selected, v.rows, song, s.tracks])
+    // The grid loads posters in batches. Toolbar actions use the entire
+    // ordered result or the selected videos, just like the category menu.
+    const ids = song || video ? rows.flatMap((r) => (r.track ? [r.track.id] : [])) : []
+    const playable = ids.filter((id) => favoritePlayable(s.tracks[id]))
+    const runtime = video && playable.length === ids.length ? videoRuntime(ids, s.tracks) : ''
+    return { rows, ids, selection, playable, runtime }
+  }, [selected, v.rows, song, video, s.tracks])
   const n = rows.length
   const skipped = ids.length - playable.length
-  const total = countText(v.scope, n, en)
+  const total = video ? tr(n + ' 个 MV', n + (n === 1 ? ' video' : ' videos')) : countText(v.scope, n, en)
   const current = active(s)
   const mode = modes[v.mode][Number(en)]
   const cancel = () => choose([])
   const text = selected.length
     ? tr('播放所选', 'Play selection')
     : v.narrowed
-      ? tr('播放匹配歌曲', 'Play matches')
+      ? tr(video ? '播放匹配项' : '播放匹配歌曲', 'Play matches')
       : tr('播放全部', 'Play all')
-  const playLabel = text + (v.narrowed || selected.length ? ' · ' + playable.length : '')
+  const playLabel = text + (!video && (v.narrowed || selected.length) ? ' · ' + playable.length : '')
+  const next = s.prefs.queuePlacement === 'insert'
+  const queueLabel = selected.length
+    ? next ? tr('选中项下一首播放', 'Play selected next') : tr('选中项追加到队尾', 'Append selected')
+    : next ? tr('全部下一首播放', 'Play all next') : tr('全部追加到队尾', 'Append all')
+  const queueIcon = selected.length ? (next ? 'playNext' : 'append') : (next ? 'insertVisible' : 'appendVisible')
   const tally =
     (selected.length ? tr('已选 ', 'Selected ') : v.term ? tr('匹配 ', 'Found ') : '') +
-    total + (skipped ? tr(' · ' + skipped + ' 首不可用', ' · ' + skipped + ' unavailable') : '')
+    total + (skipped ? tr(' · ' + skipped + (video ? ' 个不可用' : ' 首不可用'), ' · ' + skipped + ' unavailable') : '')
   const addLabel = tr('加入歌单', 'Add to playlist')
   const removeLabel = tr('取消收藏 ', 'Remove ') + n + tr(' 首', '')
   const cancelLabel = tr('取消选择', 'Deselect')
+  const canManage = video ? !v.term && !selected.length : !v.term || (song && !!n)
   return (
     <>
-      <div className="fav-tools" role="group" aria-label={tr('收藏操作', 'Favorite actions')}>
-        {song && !!n && (
+      <div className="fav-tools" data-video={video || undefined} role="group" aria-label={tr('收藏操作', 'Favorite actions')}>
+        {(song || video) && !!n && (
           <button
             type="button"
             className="pill primary"
@@ -443,8 +466,21 @@ export function FavoriteTools({
             <span className="fav-label">{playLabel}</span>
           </button>
         )}
-        <span className="fav-tally" role="status" data-tip={tally}>
+        {video && !!n && (
+          <button
+            type="button"
+            className="pill fav-video-queue"
+            {...iconHint(queueLabel)}
+            disabled={!playable.length}
+            onClick={() => send({ type: next ? 'insert' : 'append', ids: playable })}
+          >
+            <Icon name={queueIcon} />
+            <span>{next ? tr('下一首播放', 'Play next') : tr('追加到队尾', 'Append')}</span>
+          </button>
+        )}
+        <span className="fav-tally" role="status" data-tip={runtime ? tally + ' · ' + runtime : tally}>
           {tally}
+          {!!runtime && <span className="fav-runtime"> · {runtime}</span>}
         </span>
         {v.mode !== 'normal' && (
           <button className="pill fav-scope" onClick={() => v.show('normal')}>
@@ -453,22 +489,25 @@ export function FavoriteTools({
           </button>
         )}
         <div className="grow" />
-        {!selected.length && <AccountLink en={en} section={1} feed={cloudCategories[v.scope]} />}
         <ActionSwitch selected={!!selected.length} className="favorite-options">
           {selected.length ? (
             <>
-              <button className="pill" {...iconHint(addLabel)} onClick={() => copyTo(ids)}>
-                <Icon name="addToPlaylist" />
-                <span className="fav-label">{addLabel}</span>
-              </button>
-              <button
-                className="pill"
-                {...iconHint(removeLabel)}
-                onClick={() => send({ type: 'like', ids, value: false })}
-              >
-                <Icon name="favorited" size={15} />
-                <span className="fav-label">{removeLabel}</span>
-              </button>
+              {video ? videoMenu : (
+                <>
+                  <button className="pill" {...iconHint(addLabel)} onClick={() => copyTo(ids)}>
+                    <Icon name="addToPlaylist" />
+                    <span className="fav-label">{addLabel}</span>
+                  </button>
+                  <button
+                    className="pill"
+                    {...iconHint(removeLabel)}
+                    onClick={() => send({ type: 'like', ids, value: false })}
+                  >
+                    <Icon name="favorited" size={15} />
+                    <span className="fav-label">{removeLabel}</span>
+                  </button>
+                </>
+              )}
               <button className="pill" {...iconHint(cancelLabel)} onClick={cancel}>
                 <Icon name="clearSelection" size={15} />
                 <span className="fav-label">{cancelLabel}</span>
@@ -476,9 +515,11 @@ export function FavoriteTools({
             </>
           ) : (
             <>
+              <AccountLink en={en} section={1} feed={cloudCategories[v.scope]} />
               {!v.mixed && !v.term && (
                 <select
                   aria-label={song ? tr('歌曲排序', 'Sort tracks') : tr('收藏排序', 'Sort favorites')}
+                  data-tip={video ? tr('收藏排序', 'Sort favorites') : undefined}
                   value={v.sort}
                   onChange={(e) => v.changeOrder(e.target.value as FavoriteSort, send)}
                 >
@@ -493,7 +534,7 @@ export function FavoriteTools({
             </>
           )}
         </ActionSwitch>
-        {(!v.term || (song && !!n)) && (
+        <Reveal mode="inline">{canManage && (
           <MenuButton
             cls="fav-menu"
             menuClass="library-actions"
@@ -628,7 +669,7 @@ export function FavoriteTools({
           >
             <Icon name="editFavoriteList" />
           </MenuButton>
-        )}
+        )}</Reveal>
       </div>
       {copy && <CopyFavorites s={s} en={en} send={send} items={copy} close={() => copyTo(undefined)} />}
     </>

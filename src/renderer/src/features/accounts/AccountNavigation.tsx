@@ -7,7 +7,7 @@ import { Icon } from '../../ui/Controls'
 import { MenuButton } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { useSignedInAccounts } from './session'
-import { sectionsOf, sectionOf, type Section } from './sections'
+import { feeds, sectionsOf, sectionOf, type Section } from './sections'
 import './accounts.css'
 
 type Destination = {
@@ -152,47 +152,77 @@ export function AccountLink({
     en ? ['For you', 'Cloud favorites', 'Cloud history'] : ['个性推荐', '云端收藏', '云端记录']
   )[section]
   const recommendation = section === 0
-  const mark = recommendation ? <Sparkles className="account-link-mark" size={15} aria-hidden="true" /> : null
+  const mark = recommendation ? (
+    <Sparkles className="account-link-mark" size={15} aria-hidden="true" />
+  ) : (
+    section === 1 && <Icon name="cloudFavorites" />
+  )
+  const cls = 'pill account-link ' + ['recommendation-link', 'cloud-link cloud-favorites', ''][section]
+  const caption = matching.length && feed ? feeds[feed][Number(en)] : label
+  const recent = en ? 'Last used' : '上次访问'
   if (choices.length > 1)
     return (
       <MenuButton
         title={label}
-        cls={'pill account-link' + (recommendation ? ' recommendation-link' : '')}
-        hint={en ? 'Choose a music account' : '选择已登录音源'}
-        content={choices.map((a) => (
-          <button
-            type="button"
-            role="menuitem"
-            key={a.source}
-            onClick={() => {
-              pick({ source: a.source, revision: a.revision })
-              nav.visit(a, section, feed)
-            }}
-          >
-            <SourceBadge source={a.source} en={en} />
-            <span>
-              {sourceName(a.source)} · {a.name}
-            </span>
-          </button>
-        ))}
+        cls={cls}
+        menuClass={'two-line-menu account-chooser' + (section === 1 ? ' favorite-sources' : '')}
+        align={section === 2 ? 'end' : 'start'}
+        hint={
+          active
+            ? [label, recent, sourceName(active.source)].join(' · ')
+            : label + (en ? ' · Choose a music account' : ' · 选择已登录音源')
+        }
+        content={
+          <>
+            <div className="menu-heading" aria-hidden="true">
+              {caption}
+              <small>{choices.length + (en ? ' sources' : ' 个音源')}</small>
+            </div>
+            {choices.map((a) => {
+              const name = sourceName(a.source)
+              const nickname = a.name?.trim()
+              const user = nickname && nickname !== name ? nickname : en ? 'Signed in' : '已登录'
+              const last = a === active ? recent : ''
+              return (
+                <button
+                  type="button"
+                  role="menuitem"
+                  key={a.source}
+                  aria-label={[name, user, last].filter(Boolean).join(' · ')}
+                  onClick={() => {
+                    pick({ source: a.source, revision: a.revision })
+                    nav.visit(a, section, feed)
+                  }}
+                >
+                  <SourceBadge source={a.source} en={en} />
+                  <span className="account-identity">
+                    <strong>{name}</strong>
+                    {last && <small className="account-recent">{last}</small>}
+                    <small dir="auto">
+                      {user}
+                    </small>
+                  </span>
+                </button>
+              )
+            })}
+          </>
+        }
       >
         {mark}
-        <span>
-          {label}
-          {active ? ' · ' + sourceName(active.source) : ''}
-        </span>
-        <ChevronDown aria-hidden="true" size={16} />
+        <span>{label}{section !== 1 && active ? ' · ' + sourceName(active.source) : ''}</span>
+        <ChevronDown className="account-chevron" aria-hidden="true" size={16} />
       </MenuButton>
     )
   return (
     <button
       type="button"
-      className={'pill account-link' + (recommendation ? ' recommendation-link' : '')}
+      aria-label={label}
+      className={cls}
       data-tip={sourceName(account.source) + ' · ' + label}
       onClick={() => nav.visit(account, section, feed)}
     >
       {mark}
-      {label}
+      <span>{label}</span>
     </button>
   )
 }

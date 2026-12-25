@@ -78,10 +78,47 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.fav-tools[data-video] {
+  padding: 2px 4px 10px;
+  min-height: 48px;
+}
+.fav-tools[data-video] .fav-tally {
+  margin-inline: 7px 0;
+  font-size: 12.5px;
+}
+.fav-tools[data-video] .fav-video-queue {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border-color: var(--line);
+}
+.fav-tools[data-video] .fav-video-queue:enabled:hover {
+  background: var(--hover);
+}
+.fav-tools[data-video] .fav-video-queue:enabled:active {
+  background: var(--selected);
+}
+@container (max-width: 710px) {
+  .fav-tools .fav-video-queue > span,
+  .fav-tools .fav-runtime {
+    display: none;
+  }
+  .fav-tools .fav-video-queue {
+    padding-inline: 0;
+    width: 36px;
+  }
+}
+@container (max-width: 560px) {
+  .favorites-page .fav-tools .account-link.cloud-favorites {
+    padding-inline: 0;
+    width: 36px;
+  }
+  .fav-tools .cloud-favorites > :is(span, svg) {
+    display: none;
+  }
+}
 /* Keep the first track under the pointer as the sort control gives way to
    batch actions. The full names remain available to assistive tech and hints. */
 @container (max-width: 770px) {
-  .favorites-page .favorite-options button.pill {
+  .favorites-page .favorite-options button.pill:not(.account-link) {
     width: 34px;
     height: 34px;
     min-height: 0;
@@ -291,6 +328,17 @@
   .favorites-page .fav-tools select {
     max-width: 122px;
   }
+  .favorites-page .fav-tools[data-video] .pill {
+    padding-inline: 0;
+    width: 34px;
+    height: 34px;
+  }
+  .favorites-page .fav-tools[data-video] .primary .fav-label {
+    display: none;
+  }
+  .fav-tools[data-video] .fav-tally {
+    margin-inline-start: 2px;
+  }
   .favorites-page .fav-result {
     gap: 3px;
     padding: 0 4px;
@@ -314,6 +362,40 @@
   .favorites-page .heading .filter {
     min-width: 120px;
     width: 48%;
+  }
+}
+@container (max-width: 350px) {
+  .fav-tools[data-video] .fav-tally {
+    margin: 0;
+  }
+  .favorites-page .fav-tools[data-video] select:not([multiple]) {
+    width: 34px;
+    padding-inline: 0;
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .fav-tools[data-video] select::picker-icon {
+    mask-image: url('../../../../../resources/icon/action/sort.svg');
+    margin: 0;
+    rotate: none;
+  }
+}
+@container (max-width: 225px) {
+  .favorites-page .fav-tools[data-video],
+  .fav-tools[data-video] .favorite-options {
+    gap: 2px;
+    padding-inline: 0;
+  }
+  .favorites-page .fav-tools[data-video] :is(button, select:not([multiple])) {
+    width: min(34px, 17cqw);
+    padding-inline: 0;
+  }
+  .fav-tools[data-video] .fav-tally {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
   }
 }
 @media (max-height: 570px) {
