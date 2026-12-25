@@ -12,13 +12,14 @@ import {
 } from '../../integrations/sourceAccount'
 import { ncWeapi, ncEapi } from '../../integrations/neteaseApi'
 import { metadata } from '../../catalogue/catalogue'
+import { recommendedRadios } from '../../catalogue/neteaseCounts'
 import { episode } from './program'
 import { obj, rowsOf, remoteTrack, credits } from '../../media/remote'
 import { decode, playlistTracks } from './search'
 import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
 import { ncCommentPrefixes } from '../../../shared/comments'
-import { playCount, providerPlays } from '../../../shared/playCount'
+import { entityPlays, playCount, providerPlays } from '../../../shared/playCount'
 
 const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 function call(
@@ -98,6 +99,7 @@ function cards(
       people: person || kind === 'artists', video,
       tracks: kind === 'albums' || detail === 'albumId' ? row.size : undefined
     })
+    if (kind === 'radios' || detail === 'radioId') card.plays = entityPlays('NC', 'radio', row)
     if (clip || mv) {
       const song = metadata(
         remoteTrack('NC', id, title, card.subtitle, 'MV', Number(row.durationms ?? row.duration) / 1000, true),
@@ -302,7 +304,8 @@ export const account: ProviderAccount = {
       }
       case 'suggestedRadios': {
         const result = await call(client, 'djradio/personalize/rcmd', { limit: size })
-        return cards(result.data ?? result.djRadios, {}, 0, false, undefined, 'radioId')
+        const rows = await recommendedRadios(result.data ?? result.djRadios, client.signal)
+        return cards(rows, {}, 0, false, undefined, 'radioId')
       }
       case 'suggestedPrograms': {
         const { result } = await call(client, 'personalized/djprogram')

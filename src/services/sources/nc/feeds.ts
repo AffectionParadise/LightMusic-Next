@@ -15,6 +15,7 @@ import {
   type Row
 } from '../../catalogue/catalogue'
 import { releaseDate } from '../../catalogue/collectionInfo'
+import { recommendedRadios } from '../../catalogue/neteaseCounts'
 import { feedRows, localPage, pageRows } from '../../catalogue/tagResults'
 import { episode } from './program'
 import { decode } from './search'
@@ -140,7 +141,11 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
     const data = viewer && !hot
       ? await personal('djradio/personalize/rcmd', { limit: 30 })
       : await read(hot ? 'djradio/hot/v1?' + slice : 'djradio/recommend/v1')
-    const result = radios(unique(asRows(viewer && !hot ? data!.data : data!.djRadios)))
+    const rows = viewer && !hot
+      ? await recommendedRadios(data!.data ?? data!.djRadios, AbortSignal.any([signal, viewer.client.signal]))
+      : asRows(data!.djRadios)
+    if (viewer && !hot && viewer !== listener('NC')) throw Error('changed')
+    const result = radios(unique(rows))
     return { ...result, more: hot && result.items.length > 0 && data!.hasMore === true }
   }
   if (code === 'ncPaid') {

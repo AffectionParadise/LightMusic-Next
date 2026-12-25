@@ -6,13 +6,13 @@ const snapshots = new Map<string, { at: number; rows: Row[] }>()
 export const clearFeedRows = () => snapshots.clear()
 export async function feedRows(
   code: string,
-  page: number,
+  page: number | 'cached',
   signal: AbortSignal,
   load: () => Promise<Row[]>
 ) {
   signal.throwIfAborted()
   const saved = snapshots.get(code)
-  if (page > 1 && saved && Date.now() - saved.at < 5 * 60_000) return saved.rows
+  if ((page === 'cached' || page > 1) && saved && Date.now() - saved.at < 5 * 60_000) return saved.rows
   const rows = await load()
   signal.throwIfAborted()
   snapshots.set(code, { at: Date.now(), rows })
