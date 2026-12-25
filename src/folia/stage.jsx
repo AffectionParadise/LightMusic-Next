@@ -97,6 +97,59 @@ function ActiveMode({ mode }) {
   return null
 }
 
+// A failed stylesheet or lazy renderer used to leave the iframe connected but
+// empty. Report a concrete state to the host so it can recreate the sandbox
+// instead of keeping a blank stage forever.
+function StageReady({ port, mode }) {
+  useEffect(() => {
+    let cancelled = false
+    let frame = 0
+    let attempts = 0
+    const check = () => {
+      if (cancelled) return
+      const root = document.getElementById('stage')
+      const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
+      let stylesReady = links.length > 0
+      try {
+        stylesReady &&= links.every((link) => !!link.sheet)
+      } catch {
+        stylesReady = false
+      }
+      if (!stylesReady) {
+        if (attempts++ < 180) frame = requestAnimationFrame(check)
+        else port.postMessage({ stageStatus: 'error', reason: 'stylesheet', mode })
+        return
+      }
+      if (!root?.childElementCount) {
+        if (attempts++ < 180) frame = requestAnimationFrame(check)
+        else port.postMessage({ stageStatus: 'error', reason: 'renderer', mode })
+        return
+      }
+      port.postMessage({ stageStatus: 'ready', mode })
+    }
+    frame = requestAnimationFrame(check)
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [port, mode])
+  return null
+}
+
+class StageErrorBoundary extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error) {
+    console.error('Folia stage renderer failed', error)
+    this.props.port.postMessage({ stageStatus: 'error', reason: 'renderer', mode: this.props.mode })
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 function Stage({ port }) {
   const [settings, configure] = useState(null)
   const [index, setIndex] = useState(-1)
@@ -117,6 +170,7 @@ function Stage({ port }) {
       advancing = false,
       still = false,
       lastIndex = -1,
+      currentMode,
       lines = []
     // The settings preview owns its loop. Spectrum packets can arrive at any
     // point between frames and must never seek the preview back to the last sample.
@@ -159,6 +213,10 @@ function Stage({ port }) {
         setGlowBlurQuantized(!!quantize)
         props.quality = { scale: renderScale ?? 1, antialias: antialias ?? 'auto' }
         const mode = props.mode
+        if (mode !== currentMode) {
+          currentMode = mode
+          port.postMessage({ stageStatus: 'loading', mode })
+        }
         if (mode.startsWith('mod:')) hydrate(mode, profile)
         const adapter = getVisualizerTuning(mode)
         if (adapter?.storage)
@@ -211,25 +269,28 @@ function Stage({ port }) {
   const Visualizer = stages.get(settings.mode) || Renderer
   return (
     <LyricRenderQualityGlobalContext.Provider value={quality}>
-      <Suspense fallback={null}>
-        <ActiveMode mode={settings.mode} />
-        <Visualizer
-          {...visualProps}
-          {...assets}
-          currentTime={currentTime}
-          currentLineIndex={index}
-          audioPower={audioPower}
-          audioBands={audioBands}
-          showText
-          isPlayerChromeHidden
-          showHarmonySubtitle
-          harmonySubtitleBackground
-          showSubtitleTranslation
-          subtitleOverlayBackground
-          subtitleUpcomingLyricsBlur
-          staticLineIndex={settings.staticMode ? index : undefined}
-        />
-      </Suspense>
+      <StageErrorBoundary key={settings.mode} port={port} mode={settings.mode}>
+        <Suspense fallback={null}>
+          <ActiveMode mode={settings.mode} />
+          <Visualizer
+            {...visualProps}
+            {...assets}
+            currentTime={currentTime}
+            currentLineIndex={index}
+            audioPower={audioPower}
+            audioBands={audioBands}
+            showText
+            isPlayerChromeHidden
+            showHarmonySubtitle
+            harmonySubtitleBackground
+            showSubtitleTranslation
+            subtitleOverlayBackground
+            subtitleUpcomingLyricsBlur
+            staticLineIndex={settings.staticMode ? index : undefined}
+          />
+          <StageReady port={port} mode={settings.mode} />
+        </Suspense>
+      </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>
   )
 }

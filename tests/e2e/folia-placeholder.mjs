@@ -60,6 +60,7 @@ try {
   await send({ type: 'play', ids: [id] })
   await w.getByRole('button', { name: '打开播放页' }).click()
   await stage.locator('#stage[data-mode=sonnet] canvas').first().waitFor()
+  await w.waitForFunction(() => document.querySelector('iframe.folia')?.dataset.stageState === 'ready')
   await status.waitFor()
   await send({ type: 'toggle' })
   const { session } = await state()
@@ -107,6 +108,7 @@ try {
         }
         check()
       }))
+      await w.waitForFunction(() => document.querySelector('iframe.folia')?.dataset.stageState === 'ready')
       await sameStage()
       assert.deepEqual(errors, [], id)
       console.log('PASS empty', id)

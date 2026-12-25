@@ -182,8 +182,19 @@ export function setupProtocol(
           return new Response(null, { status: 404 })
         const dist = fileURLToPath(new URL('../folia/', import.meta.url))
         const response = await net.fetch(pathToFileURL(join(dist, u.pathname)).href)
-        if (u.pathname !== '/index.html') return response
-        const policy = new Headers(response.headers)
+        if (!response.ok) return new Response(null, { status: response.status || 404 })
+        const headers = new Headers(response.headers)
+        const extension = extname(u.pathname).toLowerCase()
+        if (extension === '.css') headers.set('Content-Type', 'text/css; charset=utf-8')
+        else if (extension === '.js') headers.set('Content-Type', 'text/javascript; charset=utf-8')
+        else if (extension === '.html') headers.set('Content-Type', 'text/html; charset=utf-8')
+        headers.set('Access-Control-Allow-Origin', '*')
+        headers.set(
+          'Cache-Control',
+          u.pathname.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-store'
+        )
+        if (u.pathname !== '/index.html') return new Response(response.body, { headers })
+        const policy = headers
         policy.set(
           'Content-Security-Policy',
           "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: light://cover light://art; font-src 'self' light://font data: blob:; connect-src 'self' data: blob: light://cover light://art; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'self' about:"

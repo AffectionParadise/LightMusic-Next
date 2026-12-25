@@ -47,7 +47,34 @@ type Props = {
 // selected song, lyric timeline and audio samples, never the player API.
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper, content }: Props) {
   const [port, setPort] = useState<MessagePort>()
+  const [frameRevision, setFrameRevision] = useState(0)
+  const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
+  const activePort = useRef<MessagePort | undefined>(undefined)
+  const watchdog = useRef<number | undefined>(undefined)
+  const recoveryAttempts = useRef(0)
+  const stageReady = useRef(false)
+  const requestedMode = useRef<string | undefined>(undefined)
+  const retryStage = (candidate: MessagePort, reason: string) => {
+    if (activePort.current !== candidate || stageReady.current) return
+    if (recoveryAttempts.current >= 2) {
+      setStageState('error')
+      return
+    }
+    recoveryAttempts.current += 1
+    window.clearTimeout(watchdog.current)
+    candidate.close()
+    activePort.current = undefined
+    stageReady.current = false
+    setPort(undefined)
+    setStageState('recovering')
+    setFrameRevision((value) => value + 1)
+    console.warn('Folia stage recreated after initialization failure', reason)
+  }
+  useEffect(() => () => {
+    window.clearTimeout(watchdog.current)
+    activePort.current?.close()
+  }, [])
   useEffect(() => {
     if (port && stageFrame.current) return watchFrameRegions(stageFrame.current, port)
   }, [port])
@@ -198,15 +225,47 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       ref={stageFrame}
       className="folia"
       data-content={studio ? undefined : kind}
+      data-stage-state={stageState}
       style={{ opacity: profile?.opacity ?? 1 }}
-      src="light://folia/index.html"
+      key={frameRevision}
+      src={`light://folia/index.html?frame=${frameRevision}`}
       aria-label="Folia"
       tabIndex={-1}
       sandbox="allow-scripts allow-same-origin"
       onLoad={(e) => {
         const { port1, port2 } = new MessageChannel()
+        window.clearTimeout(watchdog.current)
+        activePort.current?.close()
+        activePort.current = port1
+        stageReady.current = false
+        setStageState('loading')
+        port1.addEventListener('message', ({ data }) => {
+          if (activePort.current !== port1) return
+          if (data?.stageStatus === 'loading') {
+            if (requestedMode.current === data.mode && stageReady.current) return
+            requestedMode.current = data.mode
+            stageReady.current = false
+            setStageState('loading')
+            window.clearTimeout(watchdog.current)
+            watchdog.current = window.setTimeout(() => {
+              if (!stageReady.current) retryStage(port1, 'style-timeout')
+            }, 5000)
+          } else if (data?.stageStatus === 'ready') {
+            stageReady.current = true
+            requestedMode.current = data.mode
+            recoveryAttempts.current = 0
+            window.clearTimeout(watchdog.current)
+            setStageState('ready')
+          } else if (data?.stageStatus === 'error') {
+            retryStage(port1, data.reason || 'unknown')
+          }
+        })
+        port1.start()
         e.currentTarget.contentWindow?.postMessage('lightmusic-stage', 'light://folia', [port2])
         setPort(port1)
+        watchdog.current = window.setTimeout(() => {
+          if (!stageReady.current) retryStage(port1, 'timeout')
+        }, 5000)
       }}
     />
   )
