@@ -138,9 +138,10 @@
   max-width: 100%;
 }
 .local-music .music-selection-group {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 3px;
+  inline-size: fit-content;
   max-width: 100%;
 }
 .local-music .music-selection-group .pill {
