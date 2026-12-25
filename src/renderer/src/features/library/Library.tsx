@@ -1600,41 +1600,48 @@ export function Library({
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
                       {selectionTools ?? (
                         <>
-                          <button
-                            className="pill primary"
-                            disabled={local ? !tracks.some(({t}) => available(t)) : !tracks.length}
-                            onClick={() => play(local ? tracks.findIndex(({t}) => available(t)) : 0, false, true)}
-                          >
-                            <Icon name={scoped ? 'playResults' : 'playAll'} />
-                            {scoped
-                              ? cn('播放筛选结果', 'Play results') + ' · ' + tracks.length
-                              : cn('播放全部', 'Play all')}
-                          </button>
-                          {local?<><MusicActions {...musicProps} playable={()=>tracks.filter(({t})=>!t.missing&&canPlay(t)).map(({t})=>t.id)}/><MusicAdd {...musicProps}/></>:songList && add}
-                          {songList && !local && (
-                            <Btn
-                              title={cn('检查本地文件', 'Check local files')}
-                              click={() => send({ type: 'checkFiles', list: page })}
+                          <div className="music-toolbar-group music-playback-group" role="group" aria-label={cn('播放控制', 'Playback')}>
+                            <button
+                              className="pill primary music-play-all"
+                              disabled={local ? !tracks.some(({t}) => available(t)) : !tracks.length}
+                              onClick={() => play(local ? tracks.findIndex(({t}) => available(t)) : 0, false, true)}
                             >
-                              <Icon name="checkFiles" />
-                            </Btn>
-                          )}
+                              <Icon name={scoped ? 'playResults' : 'playAll'} />
+                              {scoped
+                                ? cn('播放筛选结果', 'Play results') + ' · ' + tracks.length
+                                : cn('播放全部', 'Play all')}
+                            </button>
+                          </div>
+                          <div className="music-toolbar-group music-library-group" role="group" aria-label={cn('曲库工具', 'Library tools')}>
+                            {local ? <><MusicActions {...musicProps} playable={()=>tracks.filter(({t})=>!t.missing&&canPlay(t)).map(({t})=>t.id)}/><MusicAdd {...musicProps}/></> : songList && add}
+                            {songList && !local && (
+                              <Btn
+                                title={cn('检查本地文件', 'Check local files')}
+                                click={() => send({ type: 'checkFiles', list: page })}
+                              >
+                                <Icon name="checkFiles" />
+                              </Btn>
+                            )}
+                          </div>
                           {current && (
-                            <Btn
-                              title={cn('定位当前曲目', 'Locate current track')}
-                              click={() =>
-                                locate(
-                                  tracks.findIndex(({t})=>t.id===current.id)
-                                )
-                              }
-                            >
-                              <Icon name="locatePlaying" />
-                            </Btn>
+                            <div className="music-toolbar-group music-current-group" role="group" aria-label={cn('当前曲目', 'Current track')}>
+                              <Btn
+                                title={cn('定位当前曲目', 'Locate current track')}
+                                click={() =>
+                                  locate(
+                                    tracks.findIndex(({t})=>t.id===current.id)
+                                  )
+                                }
+                              >
+                                <Icon name="locatePlaying" />
+                              </Btn>
+                            </div>
                           )}
                           <div className="grow" />
                           {canEditList && (
-                            <>
+                            <div className="music-toolbar-group music-sort-group" role="group" aria-label={cn('排序与更多', 'Sort and more')}>
                               <select
+                                className="music-sort-select"
                                 aria-label={cn('歌曲排序', 'Sort tracks')}
                                 {...helpTip('sort', en)}
                                 value={p.sort}
@@ -1671,7 +1678,7 @@ export function Library({
                                 <Icon name="playlistActions" size={17} />
                                 <span>{cn('更多', 'More')}</span>
                               </MenuButton>
-                            </>
+                            </div>
                           )}
                         </>
                       )}
