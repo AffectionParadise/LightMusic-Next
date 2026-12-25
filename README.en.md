@@ -258,7 +258,7 @@ The app and tray share [cover.svg](resources/icon/brand/cover.svg). Run `npm run
 | [React views](src/renderer/src/features/) · [Web Audio](src/renderer/src/audio/) | Controls, playback, effects and spectrum |
 | [Services](src/services/) · [Providers](src/services/sources/) | Scanning, catalogues, playback URLs, lyrics and online metadata |
 | [Core](src/core/) · [Shared](src/shared/) | Queue, matching, timing, preferences and message types |
-| [Folia stage](src/folia/) · [Upstream snapshot](third-party/folia/) | Local visualizer build and modules |
+| [Folia stage](src/folia/) · [Upstream snapshot](third-party/folia/) | Local visualizer build and modules · [AI feature review and porting plan (Chinese)](docs/planning/folia-ai.md) |
 | [Assets](resources/) · [Scripts](scripts/) · [Tests](tests/) | Themes, fonts, runtimes, packaging and verification |
 
 [Developer notes](docs/project-layout.md#development-layout) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Signed-in navigation and interaction design (Chinese)](docs/planning/source-account-ui.md) · [Quick start redesign proposal (Chinese)](docs/planning/quick-start.md) · [Play queue review and interactive proposal (Chinese)](docs/planning/queue-review.md) · [Music Island window design proposal (Chinese)](docs/planning/music-island.md) · [Documentation index](docs/README.md#english)

@@ -253,7 +253,7 @@ npm run dev:snapshot
 | [界面](src/renderer/src/features/) · [音频图](src/renderer/src/audio/) | React 页面、控件、播放器、音效和频谱 |
 | [服务](src/services/) · [内置来源](src/services/sources/) | 扫描、搜索、资源详情、取流和歌词读取 |
 | [核心](src/core/) · [共享契约](src/shared/) | 队列、匹配、时间轴、偏好和消息类型 |
-| [Folia 入口](src/folia/) · [上游源码](third-party/folia/) | 本地构建歌词舞台与模组 |
+| [Folia 入口](src/folia/) · [上游源码](third-party/folia/) | 本地构建歌词舞台与模组 · [AI 功能调研与移植方案](docs/planning/folia-ai.md) |
 | [资源](resources/) · [脚本](scripts/) · [测试](tests/) | 图标、主题、运行组件、构建和验证 |
 
 [完整目录与主要依赖](docs/project-layout.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [登录后各模块入口与交互设计](docs/planning/source-account-ui.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [播放队列评估与交互提案](docs/planning/queue-review.md) · [音乐岛窗口交互](docs/planning/music-island.md) · [音乐岛验收](docs/reports/music-island.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
