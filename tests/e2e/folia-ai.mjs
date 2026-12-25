@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
@@ -26,12 +26,20 @@ function sampleWav(file) {
   writeFileSync(file.replace(/\.wav$/i, '.lrc'), '[00:00]夜色刚好\n[00:04]微光相随\n[00:08]晚风入梦')
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'lm-folia-ai-'))
+const tempRoot = existsSync(tmpdir()) ? tmpdir() : resolve('.scratch')
+process.env.TEMP = tempRoot
+process.env.TMP = tempRoot
+const dir = mkdtempSync(join(tempRoot, 'lm-folia-ai-'))
 const wav = join(dir, '夜色刚好.wav')
 sampleWav(wav)
 let calls = 0
 const server = createServer(async (request, response) => {
   calls++
+  if (request.method === 'GET' && request.url === '/v1/models') {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ data: [{ id: 'mock-folia' }] }))
+    return
+  }
   assert.equal(request.method, 'POST')
   assert.equal(request.url, '/v1/chat/completions')
   const chunks = []
@@ -80,6 +88,12 @@ try {
   await ai.getByLabel('模型').fill('mock-folia')
   await ai.getByLabel('API Key').fill('e2e-secret')
   await ai.getByLabel('启用远程请求').check()
+  await ai.locator('input[aria-label="每日请求上限"]').fill('5')
+  await ai.getByLabel('播放时自动分词').check()
+  await ai.getByLabel('播放时自动分词').uncheck()
+  await ai.getByRole('button', { name: '发现模型', exact: true }).click()
+  await w.waitForTimeout(500)
+  await ai.locator('.folia-ai-model-options [role="option"]').filter({ hasText: 'mock-folia' }).waitFor()
   await ai.getByRole('button', { name: '测试连接', exact: true }).click()
   await ai.getByRole('status').filter({ hasText: '连接成功' }).waitFor()
   await ai.getByRole('button', { name: '请求远程分词', exact: true }).click()
@@ -101,7 +115,7 @@ try {
   const state = await w.evaluate(() => window.light.initial())
   assert.ok(Object.keys(state.prefs.songThemes).length > 0)
   assert.equal(Object.prototype.hasOwnProperty.call(state.prefs, 'foliaAiApiKey'), false)
-  assert.ok(calls >= 3, 'connection, segmentation and theme requests reached the mock service')
+  assert.ok(calls >= 4, 'model discovery, connection, segmentation and theme requests reached the mock service')
   console.log('PASS Folia remote AI connection, lyric segmentation and song theme dialogs')
 } finally {
   await app.close()

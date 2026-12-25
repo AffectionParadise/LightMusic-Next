@@ -1329,6 +1329,7 @@ export function App() {
       {full && animated && !parked && (
         <Folia
           s={s}
+          send={send}
           content={content}
           theme={theme}
           coverColor={sampled}

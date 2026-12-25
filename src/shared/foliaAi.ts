@@ -1,14 +1,35 @@
 export type FoliaAiTask = 'segmentation' | 'theme'
 
+export type FoliaAiProvider = 'openai' | 'gemini' | 'anthropic'
+
+export type FoliaAiModel = {
+  id: string
+  name?: string
+  provider: FoliaAiProvider
+}
+
+export type FoliaAiUsage = {
+  day: string
+  requests: number
+  promptTokens: number
+  completionTokens: number
+}
+
 export type FoliaAiConfig = {
   endpoint: string
   model: string
   enabled: boolean
+  provider?: FoliaAiProvider
+  autoSegmentation?: boolean
+  autoTheme?: boolean
+  dailyLimit?: number
 }
 
 export type FoliaAiStatus = FoliaAiConfig & {
+  provider: FoliaAiProvider
   hasKey: boolean
   revision: number
+  usage: FoliaAiUsage
 }
 
 export type FoliaAiTheme = {
@@ -22,10 +43,14 @@ export type FoliaAiTheme = {
 }
 
 export type FoliaAiReply =
-  | { ok: true; task: FoliaAiTask; lines?: string[][]; theme?: FoliaAiTheme; elapsedMs: number }
+  | { ok: true; task: FoliaAiTask; lines?: string[][]; theme?: FoliaAiTheme; elapsedMs: number; usage?: FoliaAiUsage }
   | { ok: false; code: string; message: string }
 
 const hex = /^#[0-9a-f]{6}$/i
+
+export function validFoliaAiProvider(value: unknown): value is FoliaAiProvider {
+  return value === 'openai' || value === 'gemini' || value === 'anthropic'
+}
 
 export function validFoliaAiEndpoint(value: unknown): value is string {
   if (typeof value !== 'string' || !value || value.length > 512 || /[\u0000-\u001f\s]/.test(value)) return false
@@ -50,6 +75,10 @@ export function validFoliaAiModel(value: unknown): value is string {
 
 export function validFoliaAiKey(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f]/.test(value)
+}
+
+export function validFoliaAiDailyLimit(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000
 }
 
 export function validFoliaAiTheme(value: unknown): value is FoliaAiTheme {

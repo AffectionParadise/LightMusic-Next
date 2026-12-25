@@ -62,7 +62,7 @@ import { candidate as guideCandidate, firstCandidate, importOutcome, type Import
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
 import { bindSongTheme } from '../shared/playerChoices'
-import { configureFoliaAi, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
+import { cancelFoliaAi, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
 import { validFoliaAiTheme, type FoliaAiReply } from '../shared/foliaAi'
 import { lyricSegmentEntries, parseSegmentationJson } from '../core/lyricSegmentation'
 import { PlaybackTools } from './playback/playbackTools'
@@ -3822,10 +3822,22 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiConfigure': {
         try {
-          configureFoliaAi({ endpoint: c.endpoint, model: c.model, enabled: c.enabled }, c.apiKey)
+          configureFoliaAi({
+            endpoint: c.endpoint,
+            model: c.model,
+            enabled: c.enabled,
+            provider: (c.provider ?? s.prefs.foliaAiProvider) as import('../shared/foliaAi').FoliaAiProvider,
+            autoSegmentation: c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation,
+            autoTheme: c.autoTheme ?? s.prefs.foliaAiAutoTheme,
+            dailyLimit: c.dailyLimit ?? s.prefs.foliaAiDailyLimit
+          }, c.apiKey)
           s.prefs.foliaAiEndpoint = c.endpoint
           s.prefs.foliaAiModel = c.model
           s.prefs.foliaAiEnabled = c.enabled
+          s.prefs.foliaAiProvider = c.provider ?? s.prefs.foliaAiProvider
+          s.prefs.foliaAiAutoSegmentation = c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation
+          s.prefs.foliaAiAutoTheme = c.autoTheme ?? s.prefs.foliaAiAutoTheme
+          s.prefs.foliaAiDailyLimit = c.dailyLimit ?? s.prefs.foliaAiDailyLimit
           lib.later()
           refresh()
           return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
@@ -3838,7 +3850,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'foliaAiTest': {
         const started = Date.now()
         try {
-          const result = foliaAiJson(await requestFoliaAi('test', {}))
+          const result = foliaAiJson(await requestFoliaAi('test', {}, fetch, c.jobId))
           if (!result || typeof result !== 'object' || (result as { ok?: unknown }).ok !== true)
             throw new FoliaAiError('invalidShape', '连接测试返回格式无效')
           return JSON.stringify({ ok: true, elapsedMs: Date.now() - started })
@@ -3846,6 +3858,15 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           return foliaAiFailure(error)
         }
       }
+      case 'foliaAiModels': {
+        try {
+          return JSON.stringify({ ok: true, models: await discoverFoliaAiModels() })
+        } catch (error) {
+          return foliaAiFailure(error)
+        }
+      }
+      case 'foliaAiCancel':
+        return JSON.stringify({ ok: cancelFoliaAi(c.jobId) })
       case 'foliaAiGenerate': {
         const track = s.tracks[c.track]
         if (!track || active(s)?.id !== c.track || track.video || privateMode(s) || s.privateTrack)
@@ -3863,7 +3884,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
               bytes += new TextEncoder().encode(next).byteLength + 1
             }
             if (!lines.length) throw new FoliaAiError('emptyInput', '当前歌曲没有可发送的同步歌词')
-            const result = foliaAiJson(await requestFoliaAi('segmentation', { lines }))
+            const result = foliaAiJson(await requestFoliaAi('segmentation', { lines }, fetch, c.jobId))
             const returned = result && typeof result === 'object' && Array.isArray((result as { lines?: unknown }).lines)
               ? (result as { lines: unknown[] }).lines
               : undefined
@@ -3873,7 +3894,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             return JSON.stringify(reply)
           }
           const lyric = entries.map((entry) => entry.line.text).join('\n').slice(0, 2000)
-          const result = foliaAiJson(await requestFoliaAi('theme', { title: track.title, lyric }))
+          const result = foliaAiJson(await requestFoliaAi('theme', { title: track.title, lyric }, fetch, c.jobId))
           if (!validFoliaAiTheme(result)) throw new FoliaAiError('invalidShape', '主题结果缺少有效颜色')
           const reply: FoliaAiReply = { ok: true, task: c.task, theme: result, elapsedMs: Date.now() - started }
           return JSON.stringify(reply)
@@ -5048,7 +5069,15 @@ else {
       s = lib.s
       if (s.prefs.foliaAiEndpoint && s.prefs.foliaAiModel) {
         try {
-          configureFoliaAi({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled })
+          configureFoliaAi({
+            endpoint: s.prefs.foliaAiEndpoint,
+            model: s.prefs.foliaAiModel,
+            enabled: s.prefs.foliaAiEnabled,
+            provider: s.prefs.foliaAiProvider as import('../shared/foliaAi').FoliaAiProvider,
+            autoSegmentation: s.prefs.foliaAiAutoSegmentation,
+            autoTheme: s.prefs.foliaAiAutoTheme,
+            dailyLimit: s.prefs.foliaAiDailyLimit
+          })
         } catch {
           s.prefs.foliaAiEnabled = false
         }

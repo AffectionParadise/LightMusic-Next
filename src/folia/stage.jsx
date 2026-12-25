@@ -171,6 +171,8 @@ function Stage({ port }) {
       still = false,
       lastIndex = -1,
       currentMode,
+      beatCursor = 0,
+      analysis,
       lines = []
     // The settings preview owns its loop. Spectrum packets can arrive at any
     // point between frames and must never seek the preview back to the last sample.
@@ -184,6 +186,15 @@ function Stage({ port }) {
           : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
+      if (analysis?.beatTimes?.length && !still) {
+        while (beatCursor + 1 < analysis.beatTimes.length && analysis.beatTimes[beatCursor + 1] <= time) beatCursor++
+        const age = time - analysis.beatTimes[beatCursor]
+        if (age >= 0 && age < 0.22) {
+          const pulse = 1 - age / 0.22
+          audioPower.set(Math.max(audioPower.get(), pulse * 0.9))
+          audioBands.bass.set(Math.max(audioBands.bass.get(), pulse))
+        }
+      }
       const next = findLatestActiveLineIndex(lines, time)
       if (next !== lastIndex) {
         lastIndex = next
@@ -227,6 +238,8 @@ function Stage({ port }) {
           }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
+        analysis = props.analysis
+        beatCursor = 0
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
         // Config and clock messages share an ordered port. Keep this mount's

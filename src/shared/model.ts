@@ -470,6 +470,8 @@ export type State = {
     total: number
   }
   autoMix?: import('../core/autoMix').MixView
+  // Natural queue advance, including when no preloaded decoder can be reused.
+  autoAdvanceFrom?: number
   transitionFrom?: number
   // May span several songs when the same WASAPI graph is still running.
   pcmSession?: number
@@ -704,11 +706,17 @@ export type Command =
       endpoint: string
       model: string
       enabled: boolean
+      provider?: import('./foliaAi').FoliaAiProvider
+      autoSegmentation?: boolean
+      autoTheme?: boolean
+      dailyLimit?: number
       apiKey?: string
     }
   | { type: 'foliaAiStatus' }
-  | { type: 'foliaAiTest' }
-  | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string }
+  | { type: 'foliaAiTest'; jobId?: string }
+  | { type: 'foliaAiModels' }
+  | { type: 'foliaAiCancel'; jobId: string }
+  | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string; jobId?: string }
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
   | { type: 'playDirectory'; key: string }
@@ -866,6 +874,9 @@ export type Bridge = {
   recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>
   developerInfo: () => Promise<DeveloperInfo>
   openDeveloperTools: () => Promise<void>
+  openBiliDetails: (term: string, title?: string) => Promise<boolean>
+  onBiliDetails: (cb: (request: { term: string; title: string }) => void) => () => void
+  closeBiliDetails: () => Promise<boolean>
   onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void
   answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void
   tray: (action: import('./tray').TrayAction, value?: number) => void

@@ -6,9 +6,9 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { timeline } from '../../../../core/lyrics'
-import { applyLyricSegments } from '../../../../core/lyricSegmentation'
+import { applyLyricSegments, lyricSegmentEntries, lyricTextDigest, segmentCuts } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
-import { active, type Clock, type State } from '../../../../shared/model'
+import { active, type Clock, type Command, type State } from '../../../../shared/model'
 import { engine } from '../../audio/dsp'
 import cover from '../../../../../resources/icon/brand/cover.svg?inline'
 
@@ -41,11 +41,12 @@ type Props = {
   studio?: boolean
   wallpaper?: boolean
   content?: ReturnType<typeof foliaContent>
+  send?: (command: Command) => void
 }
 
 // The sandbox owns the WebGL contexts. Only its private port receives the
 // selected song, lyric timeline and audio samples, never the player API.
-export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper, content }: Props) {
+export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const [frameRevision, setFrameRevision] = useState(0)
   const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
@@ -91,6 +92,44 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [port, relayActivity])
   const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
+  const autoAiKey = useRef('')
+  useEffect(() => {
+    if (!send || preview || studio || wallpaper || !s.playing || !song || !p.foliaAiEnabled) return
+    const timedEntries = lyricSegmentEntries(s.lines)
+    const task = p.foliaAiAutoSegmentation && timedEntries.length > 0 && !(p.lyricSegments?.[song.id]?.length)
+      ? 'segmentation'
+      : p.foliaAiAutoTheme && !p.songThemes?.[song.id]
+        ? 'theme'
+        : undefined
+    if (!task) return
+    const key = `${song.id}:${s.session}:${task}`
+    if (autoAiKey.current === key) return
+    autoAiKey.current = key
+    const jobId = crypto.randomUUID()
+    void window.light.send({ type: 'foliaAiGenerate', task, track: song.id, jobId }).then((raw) => {
+      let value: import('../../../../shared/foliaAi').FoliaAiReply | undefined
+      try { value = JSON.parse(raw) as import('../../../../shared/foliaAi').FoliaAiReply } catch { return }
+      if (!value?.ok) return
+      if (task === 'segmentation' && value.lines) {
+        const rows = timedEntries.flatMap((entry, index) => {
+          const cuts = segmentCuts(entry.line.text, value.lines?.[index] ?? [])
+          return cuts ? [{
+            startMs: Math.round(entry.line.time * 1000),
+            textDigest: lyricTextDigest(entry.line.text),
+            occurrence: entry.occurrence,
+            voice: 'lead' as const,
+            cuts,
+            source: 'accepted-ai' as const
+          }] : []
+        })
+        if (rows.length === timedEntries.length) {
+          send({ type: 'settings', patch: { lyricSegments: { ...s.prefs.lyricSegments, [song.id]: rows } } })
+        }
+      } else if (task === 'theme' && value.theme) {
+        send({ type: 'saveSongTheme', track: song.id, apply: false, theme: value.theme })
+      }
+    }).catch(() => undefined)
+  }, [send, preview, studio, wallpaper, s.playing, s.session, s.lines, s.prefs.foliaAiEnabled, s.prefs.foliaAiAutoSegmentation, s.prefs.foliaAiAutoTheme, s.prefs.lyricSegments, s.prefs.songThemes, song])
   const paused = !s.playing || preview
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
@@ -169,6 +208,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         isDaylight: !original && theme.mode === 'LIGHT',
         subtitleContentMode: track,
         subtitleOverlayLayout: placeholder || lines.some((l) => l[track]) ? track + '|only' : track,
+        analysis: !preview && !studio && !wallpaper && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
         background: { transparent: true }
       }
     })
@@ -199,7 +239,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     placeholder,
     paused,
     stageDuration,
-    roman
+    roman,
+    s.autoMix?.analysis
   ])
   // Send an anchor immediately after a style change, even with a paused clock.
   useEffect(() => {

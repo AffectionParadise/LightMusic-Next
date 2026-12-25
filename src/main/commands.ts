@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { isReleaseLink, readReminder } from '../shared/update'
 import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
-import { validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
+import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
 export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
@@ -374,14 +374,21 @@ export const commandSchema = z.union([
     endpoint: z.string().max(512).refine(validFoliaAiEndpoint),
     model: z.string().max(160).refine(validFoliaAiModel),
     enabled: z.boolean(),
+    provider: z.enum(['openai', 'gemini', 'anthropic']).optional(),
+    autoSegmentation: z.boolean().optional(),
+    autoTheme: z.boolean().optional(),
+    dailyLimit: z.number().int().min(0).max(1000).refine(validFoliaAiDailyLimit).optional(),
     apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
   }).strict(),
   z.object({ type: z.literal('foliaAiStatus') }).strict(),
-  z.object({ type: z.literal('foliaAiTest') }).strict(),
+  z.object({ type: z.literal('foliaAiTest'), jobId: z.string().min(1).max(96).optional() }).strict(),
+  z.object({ type: z.literal('foliaAiModels') }).strict(),
+  z.object({ type: z.literal('foliaAiCancel'), jobId: z.string().min(1).max(96) }).strict(),
   z.object({
     type: z.literal('foliaAiGenerate'),
     task: z.enum(['segmentation', 'theme']),
-    track: id
+    track: id,
+    jobId: z.string().min(1).max(96).optional()
   }).strict(),
   z.object({
     type: z.literal('settings'),

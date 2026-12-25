@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
-import { Icon } from '../../ui/Controls'
+import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
+import { Icon, Segments } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
+import { Spinner } from '../../ui/Inputs'
 import './foliaAiConnection.css'
 
 type Props = {
@@ -22,10 +23,22 @@ function decode<T>(raw: string) {
 export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
   const [endpoint, setEndpoint] = useState('')
   const [model, setModel] = useState('')
+  const [provider, setProvider] = useState<'openai' | 'gemini' | 'anthropic'>('openai')
   const [apiKey, setApiKey] = useState('')
   const [enabled, setEnabled] = useState(false)
+  const [autoSegmentation, setAutoSegmentation] = useState(false)
+  const [autoTheme, setAutoTheme] = useState(false)
+  const [dailyLimit, setDailyLimit] = useState(0)
   const [hasKey, setHasKey] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [jobId, setJobId] = useState('')
+  const [models, setModels] = useState<FoliaAiModel[]>([])
+  const [usage, setUsage] = useState<FoliaAiStatus['usage']>({
+    day: '',
+    requests: 0,
+    promptTokens: 0,
+    completionTokens: 0
+  })
   const [message, setMessage] = useState('')
   const [expanded, setExpanded] = useState(false)
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -37,7 +50,12 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
       if (!live || !value) return
       setEndpoint(value.endpoint)
       setModel(value.model)
+      setProvider(value.provider || 'openai')
       setEnabled(value.enabled)
+      setAutoSegmentation(!!value.autoSegmentation)
+      setAutoTheme(!!value.autoTheme)
+      setDailyLimit(value.dailyLimit || 0)
+      setUsage(value.usage)
       setHasKey(value.hasKey)
       if (value.enabled || value.hasKey) setExpanded(true)
     })
@@ -52,6 +70,10 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
       endpoint: endpoint.trim(),
       model: model.trim(),
       enabled,
+      provider,
+      autoSegmentation,
+      autoTheme,
+      dailyLimit,
       apiKey: apiKey || undefined
     })
     const value = decode<FoliaAiStatus & { ok?: false; message?: string }>(raw)
@@ -67,6 +89,7 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
     }
     setApiKey('')
     setHasKey(value.hasKey)
+    if (value.usage) setUsage(value.usage)
     setMessage(
       cn(
         '配置已保存。API Key 仅保留在本次运行内。',
@@ -77,26 +100,33 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
   }
 
   async function test() {
+    const id = crypto.randomUUID()
+    setJobId(id)
     setBusy(true)
     try {
       if (!(await configure())) return
       const value = decode<FoliaAiReply & { elapsedMs?: number }>(
-        await window.light.send({ type: 'foliaAiTest' })
+        await window.light.send({ type: 'foliaAiTest', jobId: id })
       )
       if (!value || value.ok === false)
         setMessage(value?.message || cn('连接测试失败。', 'Connection test failed.'))
       else setMessage(cn(`连接成功 · ${value.elapsedMs ?? 0} ms`, `Connected · ${value.elapsedMs ?? 0} ms`))
     } finally {
+      setJobId('')
       setBusy(false)
     }
   }
 
   async function generate() {
     if (!track) return
+    const id = crypto.randomUUID()
+    setJobId(id)
     setBusy(true)
     try {
       if (!(await configure())) return
-      const value = decode<FoliaAiReply>(await window.light.send({ type: 'foliaAiGenerate', task, track }))
+      const value = decode<FoliaAiReply>(
+        await window.light.send({ type: 'foliaAiGenerate', task, track, jobId: id })
+      )
       if (!value || value.ok === false) {
         setMessage(value?.message || cn('生成失败。', 'Generation failed.'))
         return
@@ -109,8 +139,40 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
       )
       onGenerated(value)
     } finally {
+      setJobId('')
       setBusy(false)
     }
+  }
+
+  async function discoverModels() {
+    setBusy(true)
+    try {
+      if (!(await configure())) return
+      const value = decode<{ ok?: boolean; models?: FoliaAiModel[]; message?: string }>(
+        await window.light.send({ type: 'foliaAiModels' })
+      )
+      if (!value || value.ok === false) {
+        setMessage(value?.message || cn('获取模型列表失败。', 'Could not load models.'))
+        return
+      }
+      setModels(value.models || [])
+      setMessage(
+        value.models?.length
+          ? cn(`已发现 ${value.models.length} 个模型。`, `Found ${value.models.length} models.`)
+          : cn(
+              '服务未返回可选模型，请手动填写。',
+              'The service returned no selectable models. Enter one manually.'
+            )
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function cancel() {
+    if (!jobId) return
+    void window.light.send({ type: 'foliaAiCancel', jobId })
+    setMessage(cn('正在取消远程请求。', 'Cancelling the remote request.'))
   }
 
   async function clearKey() {
@@ -121,6 +183,10 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
         endpoint,
         model,
         enabled,
+        provider,
+        autoSegmentation,
+        autoTheme,
+        dailyLimit,
         apiKey: ''
       })
       const value = decode<FoliaAiStatus & { ok?: false; message?: string }>(raw)
@@ -135,7 +201,7 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
   }
 
   return (
-    <section className="folia-ai-connection" aria-label={cn('远程 AI 服务', 'Remote AI service')}>
+    <section className="pref-card folia-ai-connection" aria-label={cn('远程 AI 服务', 'Remote AI service')}>
       <button
         className="folia-ai-heading"
         type="button"
@@ -164,6 +230,19 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
         {expanded && (
           <div id={'folia-ai-body-' + task} className="folia-ai-body">
             <div className="folia-ai-fields">
+              <label className="folia-ai-provider">
+                <span>{cn('协议', 'Protocol')}</span>
+                <Segments
+                  className="folia-ai-provider-segments"
+                  label={cn('远程 AI 协议', 'Remote AI protocol')}
+                  items={['OpenAI', 'Gemini', 'Anthropic']}
+                  keys={['openai', 'gemini', 'anthropic']}
+                  value={['openai', 'gemini', 'anthropic'].indexOf(provider)}
+                  change={(index) =>
+                    setProvider(['openai', 'gemini', 'anthropic'][index] as typeof provider)
+                  }
+                />
+              </label>
               <label>
                 <span>{cn('兼容服务地址', 'Compatible endpoint')}</span>
                 <input
@@ -174,7 +253,7 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
                   autoComplete="off"
                 />
               </label>
-              <label>
+              <label className="folia-ai-model-field">
                 <span>{cn('模型', 'Model')}</span>
                 <input
                   aria-label={cn('模型', 'Model')}
@@ -183,6 +262,26 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
                   placeholder="model-id"
                   autoComplete="off"
                 />
+                {models.length > 0 && (
+                  <div
+                    className="folia-ai-model-options"
+                    role="listbox"
+                    aria-label={cn('可用模型', 'Available models')}
+                  >
+                    {models.slice(0, 12).map((item) => (
+                      <button
+                        key={item.provider + ':' + item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={model === item.id}
+                        onClick={() => setModel(item.id)}
+                      >
+                        <strong>{item.id}</strong>
+                        {item.name && item.name !== item.id && <small>{item.name}</small>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </label>
               <label>
                 <span>{cn('API Key', 'API key')}</span>
@@ -207,6 +306,35 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
                 />
                 {cn('启用远程请求', 'Enable remote requests')}
               </label>
+              <label className="folia-ai-enable">
+                <input
+                  type="checkbox"
+                  checked={task === 'segmentation' ? autoSegmentation : autoTheme}
+                  onChange={(event) =>
+                    task === 'segmentation'
+                      ? setAutoSegmentation(event.target.checked)
+                      : setAutoTheme(event.target.checked)
+                  }
+                />
+                {task === 'segmentation'
+                  ? cn('播放时自动分词', 'Auto-segment while playing')
+                  : cn('播放时自动主题', 'Auto-theme while playing')}
+              </label>
+              <label className="folia-ai-limit">
+                <span>{cn('每日请求上限', 'Daily limit')}</span>
+                <Spinner
+                  label={cn('每日请求上限', 'Daily limit')}
+                  min={0}
+                  max={1000}
+                  step={1}
+                  value={dailyLimit}
+                  change={setDailyLimit}
+                />
+              </label>
+              <span className="folia-ai-usage" role="status">
+                {cn('今日请求', 'Today')} {usage.requests}
+                {dailyLimit > 0 ? ` / ${dailyLimit}` : ''}
+              </span>
               <div className="grow" />
               <button className="pill" type="button" onClick={() => void configure()} disabled={busy}>
                 {cn('保存配置', 'Save')}
@@ -214,6 +342,9 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
               <button className="pill" type="button" onClick={() => void test()} disabled={busy}>
                 <Icon name="connectionsSettings" size={16} />
                 {cn('测试连接', 'Test')}
+              </button>
+              <button className="pill" type="button" onClick={() => void discoverModels()} disabled={busy}>
+                {cn('发现模型', 'Discover models')}
               </button>
               <button
                 className="pill primary"
@@ -226,6 +357,11 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
                   ? cn('请求远程分词', 'Request segmentation')
                   : cn('请求远程主题', 'Request theme')}
               </button>
+              {busy && jobId && (
+                <button className="pill danger" type="button" onClick={cancel}>
+                  {cn('取消请求', 'Cancel request')}
+                </button>
+              )}
               {hasKey && (
                 <button
                   className="pill danger"
