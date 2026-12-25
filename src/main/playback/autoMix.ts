@@ -275,6 +275,11 @@ export class AutoMix {
     const p = s.prefs,
       key = s.nextKey,
       session = s.session
+    // Single-track repeat intentionally schedules the same recording under a
+    // new queue occurrence. It is safe to mix only this explicit mode. A
+    // duplicate ID in other queue modes can represent an unresolved or stale
+    // entry, so keep the existing rejection there.
+    const sameRepeat = p.mode === 101 && !!key && key === s.current && a?.id === b?.id
     if (
       p.transition !== 'automix' ||
       !a ||
@@ -298,7 +303,7 @@ export class AutoMix {
       b.missing ||
       (!a.path && (a.noDownload || a.restricted)) ||
       (!b.path && (b.noDownload || b.restricted)) ||
-      a.id === b.id ||
+      (a.id === b.id && !sameRepeat) ||
       s.mePlayback ||
       s.lxPlayback?.used ||
       p.speed !== 1 ||
@@ -422,7 +427,7 @@ export class AutoMix {
       this.decide(s, a, b)
       this.publish()
     }
-    const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number) => {
+    const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number): Promise<MixFeatures | undefined> => {
       const prior = this.streamed.get(t)
       if (
         prior &&
@@ -435,13 +440,14 @@ export class AutoMix {
         prior.key === (side === 'a' ? s.current : key)
       ) {
         accept(side, prior.scan)
-        return
+        return prior.scan
       }
       const request = side === 'a' ? String(session) : 'next-' + session
       const result = await this.analyze(t, cacheKey, request, length, p, signal, side, neural, (x) =>
         accept(side, x)
       )
       if (!available[side]) accept(side, result)
+      return result
     }
     // Prefetch only lyrics for the queued song. Never search for a different
     // recording or let a late reply modify a new playback session.
@@ -457,7 +463,21 @@ export class AutoMix {
         })
         .catch(() => {})
     }
-    void Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)]).then(() => {
+    const analyzePair = sameRepeat
+      ? run('a', a, ak, duration).then((value) => {
+          if (this.job !== job || job.signal.aborted || !value || s.autoMix !== view) return
+          // Both decks use the same recording. Reusing the first feature set
+          // avoids two observers for one response and keeps self-repeat
+          // deterministic when the online stream is still being buffered.
+          available.a = value
+          available.b = value
+          if (this.boundaries.a) this.boundaries.b = this.boundaries.a
+          this.pair = { a: value, b: value }
+          this.decide(s, a, b)
+          this.publish()
+        })
+      : Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)])
+    void Promise.resolve(analyzePair).then(() => {
       if (this.job !== job || s.autoMix !== view || this.pair || view.status === 'preloadFailed') return
       view.status = 'unavailable'
       this.publish()

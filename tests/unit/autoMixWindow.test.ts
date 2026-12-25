@@ -48,7 +48,7 @@ function fixture(override: object = {}) {
     cache,
     () => {}
   )
-  const sync = () => mix.sync(state, a, b, state.prefs)
+  const sync = (next = b) => mix.sync(state, a, next, state.prefs)
   return { mix, state, a, b, sync, cache }
 }
 
@@ -78,6 +78,17 @@ function mockAnalysis() {
       key: 0
     })
 }
+it('analyzes a single-track repeat once and produces a self-transition plan', async () => {
+  const { sync, mix, state, a } = fixture()
+  state.prefs.mode = 101
+  state.current = 'B'
+  mockAnalysis()
+  sync(a)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('ready'))
+  expect(state.autoMix?.plan).toBeDefined()
+  expect(vi.mocked(runMixTask)).toHaveBeenCalledTimes(1)
+  mix.stop()
+})
 it('rejects wrong sessions, stale plans, repeated windows and late model reads', async () => {
   const { sync, mix, state } = fixture()
   mockAnalysis()
