@@ -127,12 +127,28 @@
   min-width: 112px;
 }
 .local-music .music-current-group {
-  padding-left: 8px;
-  border-block-color: transparent;
-  border-inline-start-color: var(--line);
-  border-radius: 0;
+  min-height: 40px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
   box-shadow: none;
+}
+.local-music .track-toolbar .action-switch {
+  max-width: 100%;
+}
+.local-music .music-selection-group {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 100%;
+}
+.local-music .music-selection-group .pill {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.local-music .music-selection-group .btn {
+  flex: 0 0 34px;
 }
 .local-music .music-sort-group {
   gap: 4px;
@@ -488,7 +504,8 @@
     padding: 2px;
   }
   .local-music .music-current-group {
-    padding-left: 6px;
+    min-height: 38px;
+    padding-inline: 0;
   }
   .local-music .music-add.btn {
     padding: 0;

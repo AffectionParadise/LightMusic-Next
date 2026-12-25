@@ -1598,7 +1598,11 @@ export function Library({
                 {!online && <Reveal key={page} mode="block" className="track-toolbar">
                   {!fav.on && !music.browsing && !!(tracks.length || scoped) && (
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
-                      {selectionTools ?? (
+                      {selectionTools ? (
+                        <div className="music-toolbar-group music-selection-group" role="group" aria-label={cn('已选歌曲操作', 'Selected track actions')}>
+                          {selectionTools}
+                        </div>
+                      ) : (
                         <>
                           <div className="music-toolbar-group music-playback-group" role="group" aria-label={cn('播放控制', 'Playback')}>
                             <button
