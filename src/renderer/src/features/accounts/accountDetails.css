@@ -343,6 +343,16 @@
 .account-items.video-grid > .tile {
   padding: 5px 5px 8px;
 }
+.account-items .tile .save-resource + .btn.account-subscribe {
+  left: 38px;
+  right: auto;
+}
+@media (hover: hover) {
+  .account-items .tile:not(:hover, :has(:focus-visible)) .btn.account-subscribe {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .account-items.video-grid > .tile > button:first-child > strong {
   font-size: 14px;
 }

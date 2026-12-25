@@ -1509,7 +1509,7 @@ export function AccountPage({
                       {canSubscribe && !adding && (
                         <button
                           type="button"
-                          className="btn"
+                          className="btn account-subscribe"
                           aria-label={subscription}
                           data-tip={subscription}
                           aria-pressed={item.subscription}

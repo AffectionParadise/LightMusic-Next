@@ -177,8 +177,12 @@ try {
             return {
               key,
               kind: 'playlist',
-              resourceKey: 'playlist-' + key,
-              resource: { kind: 'playlist', id: key },
+              // Keep an account-only playlist for the nested track view.
+              // Public resources can open the shared catalogue instead.
+              ...(feed === 'playlists' && i === 1 ? {} : {
+                resourceKey: 'playlist-' + key,
+                resource: { kind: 'playlist', id: key }
+              }),
               cover: 'light://art/avatar-account-' + key,
               title: titles[i],
               subtitle: singer,
@@ -438,9 +442,10 @@ try {
               await w.getByRole('menuitem', { name: '下载全部', exact: true }).waitFor()
               await w.keyboard.press('Escape')
             }
-            await tap(tile(key))
+            const privateList = source + '-playlists-1'
+            await tap(tile(privateList))
             await wait(source + '-playlist-0')
-            assert.equal(await panel.locator('.account-collection-head h2').innerText(), '城市夜航')
+            assert.equal(await panel.locator('.account-collection-head h2').innerText(), '海边的夏天')
             await check(source + '-playlist@' + zoom)
             await checkBack(source + '-playlist@' + zoom, 1)
             if (source === 'NC' && zoom === 1) await shot('playlist')
@@ -452,16 +457,16 @@ try {
             await w.keyboard.press('Escape')
             await wait(source + '-playlist-0')
             await w.keyboard.press('Escape')
-            await wait(key)
-            assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
+            await wait(privateList)
+            assert.ok(await tile(privateList).evaluate((node) => node === document.activeElement))
             if (zoom === 1 || zoom === 2) {
-              await tap(tile(key))
+              await tap(tile(privateList))
               await wait(source + '-playlist-0')
               const back = button(panel.locator('.account-toolbar'), '返回')
               await back.evaluate((el) => el.scrollIntoView({ block: 'start' }))
               await back.click()
-              await wait(key)
-              assert.ok(await tile(key).evaluate((node) => node === document.activeElement))
+              await wait(privateList)
+              assert.ok(await tile(privateList).evaluate((node) => node === document.activeElement))
             }
           }
           n++
@@ -571,7 +576,22 @@ try {
     await select(labels[feed])
     const key = 'NC-' + feed + '-0'
     await wait(key)
+    const cloud = row(key).locator('.account-subscribe')
+    assert.equal(await cloud.getAttribute('aria-pressed'), 'true')
+    const visibility = async visible => w.waitForFunction(([node, visible]) => {
+      const style = getComputedStyle(node)
+      return style.opacity === (visible ? '1' : '0') && (style.pointerEvents !== 'none') === visible
+    }, [await cloud.elementHandle(), visible])
+    await w.mouse.move(2, 2)
+    await visibility(false)
     await checkDirectoryPlay(row(key))
+    await visibility(true)
+    await w.mouse.move(2, 2)
+    await visibility(false)
+    await w.keyboard.press('Tab')
+    await cloud.focus()
+    await visibility(true)
+    assert.equal(await cloud.getAttribute('aria-label'), '取消云端收藏')
     await tap(tile(key))
     const external = w.locator('.player-credit-page')
     await external.waitFor()
