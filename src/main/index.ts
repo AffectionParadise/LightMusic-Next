@@ -62,6 +62,9 @@ import { candidate as guideCandidate, firstCandidate, importOutcome, type Import
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
 import { bindSongTheme } from '../shared/playerChoices'
+import { configureFoliaAi, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
+import { validFoliaAiTheme, type FoliaAiReply } from '../shared/foliaAi'
+import { lyricSegmentEntries, parseSegmentationJson } from '../core/lyricSegmentation'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -2324,6 +2327,16 @@ async function downloadDirectory(c: DirectoryRequest) {
 }
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
+function foliaAiFailure(error: unknown) {
+  const failure: FoliaAiReply = error instanceof FoliaAiError
+    ? { ok: false, code: error.code, message: error.message }
+    : { ok: false, code: 'network', message: '远程 AI 请求失败' }
+  return JSON.stringify(failure)
+}
+function foliaAiJson(raw: string): unknown {
+  const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  return JSON.parse(text)
+}
 async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'videoPip') {
     const ok = c.action === 'prepare'
@@ -3807,6 +3820,67 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         applyTheme(id)
         break
       }
+      case 'foliaAiConfigure': {
+        try {
+          configureFoliaAi({ endpoint: c.endpoint, model: c.model, enabled: c.enabled }, c.apiKey)
+          s.prefs.foliaAiEndpoint = c.endpoint
+          s.prefs.foliaAiModel = c.model
+          s.prefs.foliaAiEnabled = c.enabled
+          lib.later()
+          refresh()
+          return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
+        } catch (error) {
+          return foliaAiFailure(error)
+        }
+      }
+      case 'foliaAiStatus':
+        return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
+      case 'foliaAiTest': {
+        const started = Date.now()
+        try {
+          const result = foliaAiJson(await requestFoliaAi('test', {}))
+          if (!result || typeof result !== 'object' || (result as { ok?: unknown }).ok !== true)
+            throw new FoliaAiError('invalidShape', '连接测试返回格式无效')
+          return JSON.stringify({ ok: true, elapsedMs: Date.now() - started })
+        } catch (error) {
+          return foliaAiFailure(error)
+        }
+      }
+      case 'foliaAiGenerate': {
+        const track = s.tracks[c.track]
+        if (!track || active(s)?.id !== c.track || track.video || privateMode(s) || s.privateTrack)
+          return foliaAiFailure(new FoliaAiError('unavailable', '当前歌曲不支持远程 AI'))
+        const started = Date.now()
+        try {
+          const entries = lyricSegmentEntries(s.lines)
+          if (c.task === 'segmentation') {
+            const lines: string[] = []
+            let bytes = 0
+            for (const entry of entries) {
+              const next = entry.line.text
+              if (lines.length >= 100 || bytes + new TextEncoder().encode(next).byteLength + 1 > 16384) break
+              lines.push(next)
+              bytes += new TextEncoder().encode(next).byteLength + 1
+            }
+            if (!lines.length) throw new FoliaAiError('emptyInput', '当前歌曲没有可发送的同步歌词')
+            const result = foliaAiJson(await requestFoliaAi('segmentation', { lines }))
+            const returned = result && typeof result === 'object' && Array.isArray((result as { lines?: unknown }).lines)
+              ? (result as { lines: unknown[] }).lines
+              : undefined
+            if (!returned) throw new FoliaAiError('invalidShape', '分词结果缺少 lines')
+            const segmented = parseSegmentationJson(JSON.stringify({ lines: returned }), lines)
+            const reply: FoliaAiReply = { ok: true, task: c.task, lines: segmented, elapsedMs: Date.now() - started }
+            return JSON.stringify(reply)
+          }
+          const lyric = entries.map((entry) => entry.line.text).join('\n').slice(0, 2000)
+          const result = foliaAiJson(await requestFoliaAi('theme', { title: track.title, lyric }))
+          if (!validFoliaAiTheme(result)) throw new FoliaAiError('invalidShape', '主题结果缺少有效颜色')
+          const reply: FoliaAiReply = { ok: true, task: c.task, theme: result, elapsedMs: Date.now() - started }
+          return JSON.stringify(reply)
+        } catch (error) {
+          return foliaAiFailure(error)
+        }
+      }
       case 'saveSongTheme': {
         const track = s.tracks[c.track]
         if (!track || track.video || privateMode(s) || s.privateTrack) {
@@ -4972,6 +5046,13 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      if (s.prefs.foliaAiEndpoint && s.prefs.foliaAiModel) {
+        try {
+          configureFoliaAi({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled })
+        } catch {
+          s.prefs.foliaAiEnabled = false
+        }
+      }
       s.videoBackdropFile = await backgroundVideo.restore(profile)
       systemLanguage()
       app.on('browser-window-focus', () => {

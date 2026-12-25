@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { isReleaseLink, readReminder } from '../shared/update'
 import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
+import { validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
 export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
@@ -367,6 +368,20 @@ export const commandSchema = z.union([
       spectrum: color,
       mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
     }).strict()
+  }).strict(),
+  z.object({
+    type: z.literal('foliaAiConfigure'),
+    endpoint: z.string().max(512).refine(validFoliaAiEndpoint),
+    model: z.string().max(160).refine(validFoliaAiModel),
+    enabled: z.boolean(),
+    apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
+  }).strict(),
+  z.object({ type: z.literal('foliaAiStatus') }).strict(),
+  z.object({ type: z.literal('foliaAiTest') }).strict(),
+  z.object({
+    type: z.literal('foliaAiGenerate'),
+    task: z.enum(['segmentation', 'theme']),
+    track: id
   }).strict(),
   z.object({
     type: z.literal('settings'),

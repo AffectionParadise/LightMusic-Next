@@ -4,6 +4,8 @@ import { active, type Command } from '../../../../shared/model'
 import { lyricSegmentEntries, lyricTextDigest, localSegmentParts, parseSegmentationJson, partsFromCuts, segmentCuts } from '../../../../core/lyricSegmentation'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
+import { FoliaAiConnection } from './FoliaAiConnection'
+import type { FoliaAiReply } from '../../../../shared/foliaAi'
 import './foliaSegmentation.css'
 
 type Props = Pick<Shared, 's' | 'en' | 'send'> & { close: () => void }
@@ -74,6 +76,17 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
     send({ type: 'settings', patch: { lyricSegments: next } })
     close()
   }
+  function acceptRemote(reply: FoliaAiReply) {
+    if (!reply.ok || !reply.lines) return
+    setDraft((old) => {
+      const next = { ...old }
+      reply.lines!.forEach((parts, index) => {
+        const entry = entries[index]
+        if (entry && segmentCuts(entry.line.text, parts)) next[entry.key] = parts
+      })
+      return next
+    })
+  }
   return (
     <div className="backdrop folia-segmentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <section className="dialog" ref={dialog} role="dialog" aria-modal="true" tabIndex={-1}
@@ -99,6 +112,7 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
           </div>
         ) : (
           <>
+            <FoliaAiConnection en={en} task="segmentation" track={track.id} onGenerated={acceptRemote} />
             <div className="folia-segmentation-grid">
               <div className="folia-segmentation-list" role="listbox" aria-label={cn('歌词行', 'Lyric lines')}>
                 {entries.map((entry, index) => (
@@ -115,7 +129,9 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
                 </label>
                 <label>
                   <span>{cn('分词结果，用 / 分隔', 'Segments, separated with /')}</span>
-                  <input value={currentParts.join('/')} onChange={(event) => updateCurrent(event.target.value)} />
+                  <input
+                    aria-label={cn('分词结果，用 / 分隔', 'Segmentation result, separated with /')}
+                    value={currentParts.join('/')} onChange={(event) => updateCurrent(event.target.value)} />
                 </label>
                 <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
                   {currentParts.map((part, index) => <span key={index}>{part || '·'}</span>)}

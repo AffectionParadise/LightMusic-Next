@@ -1,0 +1,63 @@
+export type FoliaAiTask = 'segmentation' | 'theme'
+
+export type FoliaAiConfig = {
+  endpoint: string
+  model: string
+  enabled: boolean
+}
+
+export type FoliaAiStatus = FoliaAiConfig & {
+  hasKey: boolean
+  revision: number
+}
+
+export type FoliaAiTheme = {
+  name: string
+  background: string
+  textPrimary: string
+  accent: string
+  lyricHighlight: string
+  spectrum: string
+  mode: 'LIGHT' | 'DARK'
+}
+
+export type FoliaAiReply =
+  | { ok: true; task: FoliaAiTask; lines?: string[][]; theme?: FoliaAiTheme; elapsedMs: number }
+  | { ok: false; code: string; message: string }
+
+const hex = /^#[0-9a-f]{6}$/i
+
+export function validFoliaAiEndpoint(value: unknown): value is string {
+  if (typeof value !== 'string' || !value || value.length > 512 || /[\u0000-\u001f\s]/.test(value)) return false
+  try {
+    const url = new URL(value)
+    if (url.username || url.password || url.search || url.hash) return false
+    return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  } catch {
+    return false
+  }
+}
+
+export function normalizeFoliaAiEndpoint(value: string) {
+  const url = new URL(value)
+  url.pathname = url.pathname.replace(/\/+$/, '')
+  return url.toString().replace(/\/$/, '')
+}
+
+export function validFoliaAiModel(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 160 && !/[\u0000-\u001f]/.test(value)
+}
+
+export function validFoliaAiKey(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f]/.test(value)
+}
+
+export function validFoliaAiTheme(value: unknown): value is FoliaAiTheme {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const theme = value as Record<string, unknown>
+  return (
+    typeof theme.name === 'string' && theme.name.trim().length > 0 && theme.name.length <= 80 &&
+    [theme.background, theme.textPrimary, theme.accent, theme.lyricHighlight, theme.spectrum].every((color) => typeof color === 'string' && hex.test(color)) &&
+    (theme.mode === 'LIGHT' || theme.mode === 'DARK')
+  )
+}

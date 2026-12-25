@@ -699,6 +699,16 @@ export type Command =
         mode: 'LIGHT' | 'DARK' | 'AUTO'
       }
     }
+  | {
+      type: 'foliaAiConfigure'
+      endpoint: string
+      model: string
+      enabled: boolean
+      apiKey?: string
+    }
+  | { type: 'foliaAiStatus' }
+  | { type: 'foliaAiTest' }
+  | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string }
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
   | { type: 'playDirectory'; key: string }

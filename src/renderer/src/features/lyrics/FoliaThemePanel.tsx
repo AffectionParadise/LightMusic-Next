@@ -4,6 +4,8 @@ import type { Theme } from '../../../../core/theme'
 import { active } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
+import { FoliaAiConnection } from './FoliaAiConnection'
+import type { FoliaAiReply } from '../../../../shared/foliaAi'
 import { ThemeEditor } from '../settings/ThemeEditor'
 import './foliaThemePanel.css'
 
@@ -33,6 +35,24 @@ export function FoliaThemePanel({ s, en, send, theme, close }: Props) {
     })
     setSaved(cn('已保存到当前歌曲。', 'Saved to the current track.'))
   }
+  function acceptRemote(reply: FoliaAiReply) {
+    if (!reply.ok || !reply.theme) return
+    const generated = reply.theme
+    edit((old) => ({
+      ...old,
+      zh: generated.name,
+      en: generated.name,
+      mode: generated.mode,
+      background: generated.background,
+      colors: {
+        ...old.colors,
+        textPrimary: generated.textPrimary,
+        accent: generated.accent,
+        lyricHighlight: generated.lyricHighlight,
+        spectrum: generated.spectrum
+      }
+    }))
+  }
   return (
     <div className="backdrop folia-theme-panel" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <section className="dialog" ref={dialog} role="dialog" aria-modal="true" tabIndex={-1}
@@ -47,6 +67,7 @@ export function FoliaThemePanel({ s, en, send, theme, close }: Props) {
           <div className="grow" />
           <button className="pill" type="button" onClick={close}><Icon name="close" size={16} />{cn('关闭', 'Close')}</button>
         </div>
+        <FoliaAiConnection en={en} task="theme" track={track?.id} onGenerated={acceptRemote} />
         <ThemeEditor draft={draft} image="" edit={edit} en={en} />
         {saved && <p className="folia-theme-saved" role="status">{saved}</p>}
         <div className="row folia-theme-actions">

@@ -1,6 +1,6 @@
 # Folia 的 AI 功能与轻音移植方案
 
-2026-12-25 · 技术调研与实施建议 · 适用 LightMusic 桌面端 · **尚未启用新的模型服务**
+2026-12-25 · 技术调研与实施建议 · 适用 LightMusic 桌面端 · **已接入 OpenAI 兼容远程服务（手动模式）**
 
 [能力对照](#能力对照) · [文本服务](#文本服务) · [歌词分词](#歌词分词) · [歌曲主题](#歌曲主题) · [本地推理](#本地推理) · [数据与交互](#数据与交互) · [实施与验收](#实施与验收) · [复核记录](#复核记录)
 
@@ -10,6 +10,15 @@
 2. **让用户能预览并保存一首歌的配色。** 先用固定 JSON 验证亮暗两稿、可读性和仅绑定本曲。接通服务后，同一套草稿接收模型结果。当前的本地封面配色继续独立工作，升级不会把歌词发给第三方。
 
 两项功能共用一套模型设置和主进程请求管理。节拍动效可以独立开发，先读现有分析结果。实时分轨调音台要改音频播放链，笔顺模型还涉及独立授权，均不作为文本功能上线的依赖。
+## 当前实现状态
+
+当前已完成第 2 批次的核心链路。歌词分词和歌曲主题弹层都提供“远程 AI 服务”折叠面板，支持填写 OpenAI 兼容服务地址、模型和 API Key，先测试连接，再把结构化结果作为可编辑草稿回填。保存动作仍由原有分词记录和歌曲主题命令完成。
+
+- 只允许 HTTPS 或本机回环 HTTP 地址，拒绝 URL 凭据、查询参数、片段和重定向。请求固定为 `/v1/chat/completions`，也接受已包含 `/chat/completions` 的兼容地址。
+- API Key 只保存在当前主进程内存，切换服务地址或模型时自动清除旧 Key。偏好只保存地址、模型和启用状态，不保存 Key、歌词原文或模型回复。
+- 分词请求最多发送 100 行和约 16 KiB 原文，主题请求最多发送 2,000 个字符。回复经过 JSON、词序、逐字还原和颜色白名单校验后才进入草稿。
+- 当前是手动请求模式，不会自动发送歌词。Gemini、Anthropic 原生协议、模型发现、用量统计和取消中的独立任务仍属于后续工作。
+- 使用 `npm run test:folia-ai` 可在隔离资料目录中启动本地 mock 服务并验证连接、分词草稿、主题草稿和保存回读。
 
 ## 能力对照
 
@@ -17,7 +26,7 @@
 
 | 上游能力与证据 | 轻音当前行为 | 移植建议 |
 | --- | --- | --- |
-| [AI 服务设置](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/components/modal/settings/pages/ai/AiProviderSettings.tsx#L140-L201)、[列模型](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/electron/ai/modelDiscovery.cjs)、[测试连接](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/electron/aiTextClient.cjs#L827-L924) | 已有主进程密钥保管方式，未找到全局文本模型服务 | 新增独立的连接配置、能力检查和任务调度。与音源登录分离 |
+| [AI 服务设置](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/components/modal/settings/pages/ai/AiProviderSettings.tsx#L140-L201)、[列模型](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/electron/ai/modelDiscovery.cjs)、[测试连接](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/electron/aiTextClient.cjs#L827-L924) | 已接入主进程内存 Key、OpenAI 兼容连接测试和两项手动任务 | 后续再扩展原生协议、模型发现和自动任务 |
 | [命令面板分词](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/components/command-palette/surfaces/LyricSegmentationSurfaceView.tsx)、[自动分词](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/hooks/useAutoLyricSegmentation.ts)、[导入和重置](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/utils/lyrics/lyricSegmentationRecord.ts) | 已有时间轴、字素切分与按词模拟，舞台未接收用户词界 | 第一批做人工校正与模型建议。自动请求另行开启 |
 | [根据歌曲生成主题](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/hooks/useThemeController.ts#L700-L785)、[主题编辑器交换 JSON](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/components/modal/theme-park/aiThemeTransfer.tsx) | 有主题编辑、歌曲绑定、封面取色和 Folia 调色板导入 | 第一批只保存用户选中的一稿，后续支持随系统切换双主题 |
 | [按歌自动生成](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/hooks/useSongThemeAutoGeneration.ts)、[同步登记](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/services/sync/themeSyncRegistry.ts)、[Web OBS 动态配色](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/src/hooks/useObsAiTheme.ts) | 主窗、壁纸、OBS 有不同的呈现路径，已有手动同步预览 | 主进程只生成一次，其他窗口消费已批准的颜色。同步保留手动确认 |
@@ -55,10 +64,10 @@
 
 | 层 | 落点 | 责任 |
 | --- | --- | --- |
-| 契约 | 新建 `src/shared/ai.ts`，接入[共享模型](../../src/shared/model.ts) | 定义连接摘要、固定任务、进度、失败枚举和结果版本。公开状态只含配置 ID、展示名、模型 ID、是否存有密钥 |
+| 契约 | `src/shared/foliaAi.ts`，接入[共享模型](../../src/shared/model.ts) | 定义连接摘要、固定任务、进度、失败枚举和结果版本。公开状态只含配置 ID、展示名、模型 ID、是否存有密钥 |
 | 窗口与 IPC | [预加载](../../src/preload/index.ts)、[命令校验](../../src/main/commands.ts)、[主进程](../../src/main/index.ts) | 仅允许主窗口主框架发起任务。用独立方法写入或清除密钥。主进程从当前播放会话取数据，不接受任意 URL、提示词、文件名或 HTTP 请求体作为任务参数 |
 | 调度与存储 | 新建 `src/main/integrations/ai/` | 按任务去重，持有 AbortController、连接修订号、权限和结果库。会话失效先作废任务再取消网络 |
-| 协议与纯逻辑 | 新建 `src/services/ai/`、`src/core/lyricSegmentation.ts` | 分离协议编码、响应归一、模型列表与业务校验。测试替换传输层，不绕开解析器 |
+| 协议与纯逻辑 | `src/main/integrations/foliaAi.ts`、`src/core/lyricSegmentation.ts` | 分离协议编码、响应归一、模型列表与业务校验。测试替换传输层，不绕开解析器 |
 | 展示 | [设置](../../src/renderer/src/features/settings/)、[歌词](../../src/renderer/src/features/lyrics/)、[主题编辑器](../../src/renderer/src/features/settings/ThemeEditor.tsx) | 预览、差异、确认、重置和错误恢复。壁纸、迷你窗、桌面歌词、OBS、模组均不接收密钥 |
 
 建议把“准备并确认发送”与“执行”分开。主进程为本次选中的歌词版本生成短期预览，返回字段清单、服务域名、行数、截取范围和预计请求次数。点击确认只提交预览票据。下例仅为新增契约草案。
@@ -184,7 +193,7 @@ type SegmentRecordV1 = {
 
 ### 连接与费用
 
-建议新增「设置 → AI 服务」，按[共享设置控件](../../src/renderer/src/ui/)和[交互规范](../architecture/interaction.md)实现。页面顶部显示服务、站点、密钥状态、模型和「测试连接」。下方将“歌曲主题”“歌词分词”分别设为关闭、仅手动或允许自动。首次升级和恢复默认均关闭。手工断词、粘贴 JSON 和封面取色始终可用。
+当前连接入口位于「调整分词」和「生成歌曲主题」弹层，沿用[共享设置控件](../../src/renderer/src/ui/)和[交互规范](../architecture/interaction.md)。面板显示服务地址、模型、密钥状态和「测试连接」，两项任务均为手动触发。手工断词、粘贴 JSON 和封面取色始终可用。后续若加入全局设置页，应复用这套状态和安全边界。
 
 - 选择预设带出站点，模型列表不可用时允许手填。测试发送固定短句，事先提示可能计费。分别显示耗时、是否完成认证、是否返回有效正文，以及当前配置是否已验证。切换站点或模型后使旧测试结果失效。列模型失败不阻止已有模型测试。
 - 首次运行明确展示接收方、用途、原词行数、截取范围和本次请求上限。分词仅发送所选原文。主题按完整行和字素截取，建议至多 2,000 个 UTF-16 代码单元。纯音乐单独确认是否发送曲名。没有合适内容则只用封面。默认排除账号、路径、播放链接、图片、音频、历史、译文、注音、笔记和其他来源凭据。
@@ -214,7 +223,7 @@ type SegmentRecordV1 = {
 | --- | --- | --- |
 | 1A · 离线分词 | 词界契约、校验器、手工编辑、单曲重置、商籁与凝彩预览 | 离线成功，非法切点被拒绝，逐字数据逐字段相同。停用后完全走现有排版 |
 | 1B · 离线主题 | 双稿校验、可读性反馈、仅绑定本曲、取消恢复 | 预览不写盘，绑定失败不改全局，重新启动后保持，旧设置可读 |
-| 2 · 手动模型服务 | 凭据与授权、连接测试、列模型、一个兼容协议适配器、手动分词及主题 | 使用本地模拟服务验证请求边界，再以明确授权的测试文本试一个真实模型。失败可继续使用 1A、1B |
+| 2 · 手动模型服务（已完成核心链路） | 内存 Key、连接测试、OpenAI 兼容协议、手动分词及主题草稿 | 本地 mock 服务已验证请求边界和保存回读。真实模型、列模型和自动任务仍未启用，失败可继续使用 1A、1B |
 | 3 · 扩展连接与自动任务 | 其余协议和服务预设、自动开关、用量、独立取消、已批准主题跨窗复用 | 每家逐项验证，未通过的能力不标为可用。关闭自动任务后不再产生新请求 |
 | 4 · 音乐驱动画面 | 可与 1A 并行。先用已有拍点，再做可取消的后台分析、鼓点与包络 | 可对照“关闭”和“仅用已分析”，无事件时不影响原效果，补算不抢 AutoMix |
 | 单独评估 | 双主题无损同步、模组只读分析、实时调音台、笔顺模型 | 分别通过数据兼容、权限、设备负载和授权审查后再决定，不与首版捆绑 |
@@ -257,4 +266,4 @@ npm test -- --pool=threads --maxWorkers=1 --no-file-parallelism tests/unit/folia
 node scripts/check-docs.mjs
 ```
 
-**后续实现验证。** 参考上游[协议测试](https://github.com/chthollyphile/folia-major/tree/a5e21ea224109b714782c855e3498c132630b546/test/unit/ai)、[分词批处理](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/test/unit/lyrics/lyricSegmentationBatching.test.ts)和[主题并发测试](https://github.com/chthollyphile/folia-major/blob/a5e21ea224109b714782c855e3498c132630b546/test/unit/theme/themeGenerationRace.test.ts)。新增轻音纯函数和 IPC 用例后，按顺序运行类型检查、Lint、相关单测和构建。用隔离资料目录依次跑 [Folia 拖动](../../tests/e2e/folia-seek.mjs)、[样式编辑器](../../tests/e2e/studio.mjs)、[主题颜色](../../tests/e2e/theme-colors.mjs)和[删除主题](../../tests/e2e/delete-theme.mjs)。本次没有调用付费模型、发送用户歌词、下载权重、运行上游应用或测量设备性能。
+**本次实现验证。** 新增 `tests/unit/folia-ai-service.test.ts` 覆盖地址策略、Bearer 认证不进入请求体、限流错误和切换目标后清除旧 Key。`tests/e2e/folia-ai.mjs` 使用隔离资料目录、本地 mock HTTP 服务和临时 WAV/LRC，验证连接测试、远程分词草稿、远程主题草稿以及两次保存后的偏好回读。已通过 `npm run typecheck`、`npm run lint -- --quiet`、9 项 Folia AI 单元测试、`npm run build` 和 `node tests/e2e/folia-ai.mjs`。本次没有调用付费模型、发送用户歌词到真实服务、下载权重或测量设备性能。

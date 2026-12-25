@@ -1,4 +1,5 @@
 import { validLyricSegmentStore } from './lyricSegmentation'
+import { validFoliaAiEndpoint, validFoliaAiModel } from './foliaAi'
 
 export const lyricProviders = ['QQ', 'NC', 'KG', 'KW', 'MG']
 export const companionTypes = ['ttml', 'lrc', 'qrc', 'krc', 'yrc', 'srt', 'vtt', 'ass']
@@ -33,6 +34,9 @@ export const playerChoices = {
   songThemeMode: 'off',
   songThemes: {} as Record<string, string>,
   lyricSegments: {} as import('./lyricSegmentation').LyricSegmentStore,
+  foliaAiEndpoint: '',
+  foliaAiModel: '',
+  foliaAiEnabled: false,
   wallFollow: true,
   wallBleed: false,
   wallSquare: false,
@@ -148,6 +152,12 @@ export function validPlayerChoice(key: string, value: unknown) {
       return validBindings(value)
     case 'lyricSegments':
       return validLyricSegmentStore(value)
+    case 'foliaAiEndpoint':
+      return value === '' || validFoliaAiEndpoint(value)
+    case 'foliaAiModel':
+      return value === '' || validFoliaAiModel(value)
+    case 'foliaAiEnabled':
+      return typeof value === 'boolean'
     case 'cardSeconds':
       return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 60
     case 'cardX':
