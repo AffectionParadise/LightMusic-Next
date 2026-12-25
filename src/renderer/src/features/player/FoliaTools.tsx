@@ -11,13 +11,15 @@ type Props = {
   audio: ReactNode
   playback: ReactNode
   lyrics: ReactNode
+  segmentation?: ReactNode
+  theme?: ReactNode
   autoHide: boolean
   change: (enabled: boolean) => void
 }
 
 // A dialog lets the volume editor and the existing popup menus retain their own
 // keyboard behavior. Opening another panel replaces this one in the same layer.
-export function FoliaTools({ title, en, open, song, audio, playback, lyrics, autoHide, change }: Props) {
+export function FoliaTools({ title, en, open, song, audio, playback, lyrics, segmentation, theme, autoHide, change }: Props) {
   const dialog = useDialogFocus<HTMLElement>('foliaTools', '.folia-launch')
   return (
     <div className="backdrop folia-tools" onMouseDown={(e) => {
@@ -37,6 +39,8 @@ export function FoliaTools({ title, en, open, song, audio, playback, lyrics, aut
             <Icon name="background" /><span>{en ? 'Background' : '背景'}</span>
           </button>
           {lyrics}
+          {segmentation}
+          {theme}
         </div>
         <label data-tip={settingHelp('foliaAutoHide', en)}>
           {en ? 'Auto-hide player bar' : '自动隐藏播放栏'}

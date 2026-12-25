@@ -1,3 +1,5 @@
+import { validLyricSegmentStore } from './lyricSegmentation'
+
 export const lyricProviders = ['QQ', 'NC', 'KG', 'KW', 'MG']
 export const companionTypes = ['ttml', 'lrc', 'qrc', 'krc', 'yrc', 'srt', 'vtt', 'ass']
 export const barActions = ['quality', 'speed', 'volume', 'lyrics', 'covers', 'queue']
@@ -30,6 +32,7 @@ export const playerChoices = {
   cardInObs: false,
   songThemeMode: 'off',
   songThemes: {} as Record<string, string>,
+  lyricSegments: {} as import('./lyricSegmentation').LyricSegmentStore,
   wallFollow: true,
   wallBleed: false,
   wallSquare: false,
@@ -143,6 +146,8 @@ export function validPlayerChoice(key: string, value: unknown) {
       return ['off', 'manual', 'auto'].includes(String(value))
     case 'songThemes':
       return validBindings(value)
+    case 'lyricSegments':
+      return validLyricSegmentStore(value)
     case 'cardSeconds':
       return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 60
     case 'cardX':

@@ -15,6 +15,7 @@ import {
 import { GraphicLyrics } from './GraphicLyrics'
 import { CornerDownLeft } from 'lucide-react'
 import { withInterludes, lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
+import { applyLyricSegments } from '../../../../core/lyricSegmentation'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
 import { active, timestamp, type State } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
@@ -496,7 +497,11 @@ export function Lyrics({
   set,
   preview
 }: Shared & { time: number; total: number; preview: boolean }) {
-  const lines = useMemo(() => withInterludes(state.lines), [state.lines])
+  const sourceTrack = active(state)
+  const lines = useMemo(
+    () => withInterludes(applyLyricSegments(state.lines, sourceTrack?.id ? state.prefs.lyricSegments?.[sourceTrack.id] ?? [] : [], total)),
+    [state.lines, state.prefs.lyricSegments, sourceTrack?.id, total]
+  )
   const s = useMemo(() => ({ ...state, lines }), [state, lines])
   const ref = useRef<HTMLDivElement>(null)
   const springs = useRef(new Set<Animation>())

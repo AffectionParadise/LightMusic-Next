@@ -61,6 +61,7 @@ import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
+import { bindSongTheme } from '../shared/playerChoices'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -3805,6 +3806,46 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         })
         applyTheme(id)
         break
+      }
+      case 'saveSongTheme': {
+        const track = s.tracks[c.track]
+        if (!track || track.video || privateMode(s) || s.privateTrack) {
+          return s.prefs.language === 'en' ? 'Song theme is unavailable for this track' : '当前歌曲不支持单曲主题'
+        }
+        const previous = s.prefs.songThemes[c.track]
+        const reusable = !!previous && previous !== '-' && !previous.startsWith('#') &&
+          s.themes.some((theme) => theme.id === previous) &&
+          Object.values(s.prefs.songThemes).filter((value) => value === previous).length === 1
+        const id = reusable ? previous : crypto.randomUUID()
+        const bindings = bindSongTheme(s.prefs.songThemes, c.track, id)
+        if (!bindings) return s.prefs.language === 'en' ? 'Song theme limit reached' : '单曲主题数量已达上限'
+        const { theme } = c
+        const saved = {
+          id,
+          zh: theme.name,
+          en: theme.name,
+          mode: theme.mode,
+          background: theme.background,
+          image: '',
+          colors: {
+            textPrimary: theme.textPrimary,
+            accent: theme.accent,
+            lyricHighlight: theme.lyricHighlight,
+            spectrum: theme.spectrum
+          },
+          category: 'custom'
+        }
+        const existing = s.themes.find((item) => item.id === id)
+        if (existing) Object.assign(existing, saved)
+        else s.themes.push(saved)
+        s.prefs.songThemes = bindings
+        s.prefs.songThemeMode = 'manual'
+        if (c.apply) {
+          s.prefs.theme = id
+          applyTheme(id)
+        }
+        refresh()
+        return s.prefs.language === 'en' ? 'Song theme saved' : '单曲主题已保存'
       }
       case 'starTheme': {
         if ([...catalog.themes, ...s.themes].some((x) => x.id === c.id))

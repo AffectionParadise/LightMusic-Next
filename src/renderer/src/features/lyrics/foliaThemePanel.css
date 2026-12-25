@@ -1,0 +1,6 @@
+.folia-theme-panel .dialog { width: min(920px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); overflow: auto; }
+.folia-theme-intro { margin: 4px 0 0; color: var(--text-secondary); }
+.folia-theme-saved { color: var(--accent); }
+.folia-theme-note { color: var(--text-secondary); font-size: 13px; }
+.folia-theme-actions { margin-top: 16px; gap: 8px; }
+@media (max-width: 680px) { .folia-theme-actions { align-items: stretch; flex-direction: column; } .folia-theme-actions .grow { display: none; } }

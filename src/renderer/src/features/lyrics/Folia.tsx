@@ -6,6 +6,7 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { timeline } from '../../../../core/lyrics'
+import { applyLyricSegments } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
 import { active, type Clock, type State } from '../../../../shared/model'
 import { engine } from '../../audio/dsp'
@@ -82,9 +83,13 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const stageDuration = placeholder?.duration ?? duration
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const roman = !placeholder && p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
+  const segmented = useMemo(
+    () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? [], duration) : s.lines,
+    [s.lines, p.lyricSegments, song?.id, duration]
+  )
   const lines = useMemo(
-    () => placeholder?.lines ?? timeline(s.lines, duration, p.translation, roman).lines,
-    [placeholder, s.lines, duration, p.translation, roman]
+    () => placeholder?.lines ?? timeline(segmented, duration, p.translation, roman).lines,
+    [placeholder, segmented, duration, p.translation, roman]
   )
   // Folium uses the lyric array as part of its mount key. A structured clone
   // on every adjustment would recreate the preview and interrupt text entry.

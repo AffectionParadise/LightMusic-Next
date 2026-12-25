@@ -685,6 +685,20 @@ export type Command =
       image: boolean
       mode: string
     }
+  | {
+      type: 'saveSongTheme'
+      track: string
+      apply?: boolean
+      theme: {
+        name: string
+        background: string
+        textPrimary: string
+        accent: string
+        lyricHighlight: string
+        spectrum: string
+        mode: 'LIGHT' | 'DARK' | 'AUTO'
+      }
+    }
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
   | { type: 'playDirectory'; key: string }

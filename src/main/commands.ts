@@ -355,12 +355,34 @@ export const commandSchema = z.union([
     mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
   }),
   z.object({
+    type: z.literal('saveSongTheme'),
+    track: id,
+    apply: z.boolean().optional(),
+    theme: z.object({
+      name: z.string().trim().min(1).max(80),
+      background: color,
+      textPrimary: color,
+      accent: color,
+      lyricHighlight: color,
+      spectrum: color,
+      mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
+    }).strict()
+  }).strict(),
+  z.object({
     type: z.literal('settings'),
     patch: z.object({
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
       songThemes: z.record(z.string().min(1).max(520),z.string().max(96)).refine(v=>Object.keys(v).length<=256).optional(),
+      lyricSegments: z.record(z.string().min(1).max(520), z.array(z.object({
+        startMs: z.number().int().min(0).max(604800000),
+        textDigest: z.string().regex(/^[0-9a-f]{8}$/i),
+        occurrence: z.number().int().min(0).max(10000),
+        voice: z.enum(['lead', 'backing']),
+        cuts: z.array(z.number().int().min(1).max(4096)).max(2048),
+        source: z.enum(['manual', 'accepted-ai'])
+      }).strict()).max(512)).refine(v => Object.keys(v).length <= 256).optional(),
       commandKeys: z.record(z.string().max(64), z.strictObject({
         key: z.string().max(48), global: z.boolean().optional()
       })).optional()

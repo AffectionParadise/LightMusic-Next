@@ -1,0 +1,23 @@
+.folia-segmentation .dialog { width: min(920px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); }
+.folia-segmentation-intro { margin: 4px 0 0; color: var(--text-secondary); }
+.folia-segmentation-grid { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.3fr); gap: 16px; min-height: 320px; }
+.folia-segmentation-list { overflow: auto; border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.folia-segmentation-list button { display: flex; gap: 10px; width: 100%; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; padding: 9px 10px; }
+.folia-segmentation-list button.selected { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.folia-segmentation-list small { min-width: 24px; color: var(--text-secondary); }
+.folia-segmentation-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folia-segmentation-editor { display: grid; align-content: start; gap: 14px; }
+.folia-segmentation-editor label, .folia-segmentation-import label { display: grid; gap: 6px; }
+.folia-segmentation-editor label > span, .folia-segmentation-import label > span { color: var(--text-secondary); font-size: 13px; }
+.folia-segmentation-editor strong { font-size: 24px; line-height: 1.4; overflow-wrap: anywhere; }
+.folia-segmentation-editor input, .folia-segmentation-import textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: inherit; padding: 10px 12px; font: inherit; }
+.folia-segmentation-import { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
+.folia-segmentation-import label { flex: 1; }
+.folia-segmentation-import textarea { min-height: 68px; resize: vertical; font-family: ui-monospace, monospace; }
+.folia-segmentation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.folia-segmentation-chips span { border-radius: 8px; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.folia-segmentation-hint, .folia-segmentation-count { color: var(--text-secondary); font-size: 13px; }
+.folia-segmentation-empty { padding: 72px 16px; text-align: center; color: var(--text-secondary); }
+.folia-segmentation-message { color: var(--accent); }
+.folia-segmentation-actions { margin-top: 14px; }
+@media (max-width: 680px) { .folia-segmentation-grid { grid-template-columns: 1fr; } .folia-segmentation-list { max-height: 220px; } .folia-segmentation-import { align-items: stretch; flex-direction: column; } }

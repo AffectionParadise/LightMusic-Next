@@ -65,6 +65,9 @@ import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteK
 import catalog from '../../shared/catalog.json'
 import { foliaContent, supportsFolia } from '../../shared/folia'
 import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
+import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
+import { FoliaThemePanel } from './features/lyrics/FoliaThemePanel'
+import { generateFoliaTheme } from '../../core/foliaTheme'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
@@ -1457,9 +1460,29 @@ export function App() {
             song={dockCard} audio={<>{volume}{quality}</>}
             playback={<>{modesBtn}{speeds}{effects}{queue}</>}
             lyrics={<>{lyricOptions}{browseCovers}</>}
+            segmentation={t && s.lines.some((line) => line.time >= 0 && line.text.trim()) ? (
+              <button className="btn folia-segmentation-launch" onClick={() => open('foliaSegmentation')}>
+                <Icon name="lyricsView" /><span>{cn('调整分词', 'Adjust segmentation')}</span>
+              </button>
+            ) : undefined}
+            theme={t && !privateMode(s) && !s.privateTrack ? (
+              <button className="btn folia-theme-launch" onClick={() => open('foliaTheme')}>
+                <Icon name="palette" /><span>{cn('生成歌曲主题', 'Generate song theme')}</span>
+              </button>
+            ) : undefined}
             autoHide={p.foliaAutoHide} change={(foliaAutoHide) => set({ foliaAutoHide })} />
         ) : panel === 'foliaReading' ? (
           <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
+        ) : panel === 'foliaSegmentation' ? (
+          <FoliaSegmentation s={s} en={en} send={send} close={() => open('')} />
+        ) : panel === 'foliaTheme' && t ? (
+          <FoliaThemePanel
+            s={s}
+            en={en}
+            theme={generateFoliaTheme(theme, t.title, sampled || coverColor)}
+            send={send}
+            close={() => open('')}
+          />
         ) : panel === 'sourceLogin' ? (
           <SourceLoginDialog en={en} close={() => open('')} />
         ) : panel === 'homeLibrary' ? (
