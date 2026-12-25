@@ -321,6 +321,14 @@ try {
       await rootMenu.waitFor({ state: 'detached' })
     }
     async function compare(row) {
+      // A recovered cover enables the artwork action. Compare each entry
+      // point against the same loaded card, including the fallback case.
+      await row.waitFor()
+      if (await row.evaluate(el => el.matches('.tile'))) {
+        const art = row.locator('.tile-art img')
+        await art.scrollIntoViewIfNeeded()
+        await w.waitForFunction(img => img.complete && img.naturalWidth > 0, await art.elementHandle())
+      }
       await row.click({ button: 'right' })
       const expected = await inspect()
       assert.ok(expected.length > 0)
@@ -412,12 +420,15 @@ try {
     assert.deepEqual(await inspect(), listCommands)
     await close()
     await playlist.click({ button: 'right' })
+    // Sidebar downloads are a root action to avoid a third menu level.
+    const download = (await inspect()).filter(([, icon]) => icon === 'download')
+    assert.deepEqual(download, [['下载全部', 'download', true, null]])
     await rootMenu.getByRole('menuitem', { name: '歌单操作', exact: true }).click()
     const nested = w.locator('.popup-menu.child-menu')
     await nested.waitFor()
-    assert.deepEqual(await nested.locator('button').evaluateAll((rows) =>
-      rows.map((b) => [b.textContent, b.querySelector('[data-icon]')?.dataset.icon, b.disabled, b.getAttribute('aria-haspopup')])),
-      listCommands)
+    const nestedCommands = await nested.locator('button').evaluateAll((rows) =>
+      rows.map((b) => [b.textContent, b.querySelector('[data-icon]')?.dataset.icon, b.disabled, b.getAttribute('aria-haspopup')]))
+    assert.deepEqual([...download, ...nestedCommands], listCommands)
     await w.keyboard.press('ArrowLeft')
     await close()
     await compare(song)
@@ -995,6 +1006,15 @@ try {
     await song.waitFor()
     // This fixture now has one remote song. The earlier all-local menu must stay unchanged.
     await inspectActions([...fullMenu.slice(0, 2), 'download', ...fullMenu.slice(2)], 'favorites-actions-narrow', true)
+    // The only remote fixture is login-restricted. Verify the default refusal
+    // first, then explicitly enable alternative matching for the review UI.
+    assert.equal((await read()).prefs.downloadSwitch, false)
+    assert.equal(
+      await send({ type: 'downloadDirectory', destination: 'root', ids: ['b', 'a'], name: 'Favorite songs' }),
+      'No downloadable tracks in this directory'
+    )
+    assert.equal((await read()).jobs.length, 0)
+    await send({ type: 'settings', patch: { downloadSwitch: true } })
     for (const name of ['Separate folder', 'Directly in Downloads']) {
       await button('Manage favorites').click()
       await w.getByRole('menuitem', { name: 'Download all', exact: true }).click()
@@ -1003,11 +1023,13 @@ try {
       await prompt.waitFor()
       assert.match(await prompt.innerText(), /Review downloads · 1/)
       const description = await prompt.locator('#decision-description').innerText()
+      assert.match(description, /Needs an alternative, availability uncertain · 1/)
       assert.equal(description.includes('Favorite songs'), name === 'Separate folder')
       await prompt.locator('[data-answer="cancel"]').click()
       await prompt.waitFor({ state: 'hidden' })
       assert.equal((await read()).jobs.length, 0)
     }
+    await send({ type: 'settings', patch: { downloadSwitch: false } })
     console.log('PASS menu icon mapping, pin states, category glyphs, alignment and narrow English')
     const blocked = library + '.new'
     if (!existsSync(blocked)) mkdirSync(blocked)

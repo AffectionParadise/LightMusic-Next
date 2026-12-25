@@ -784,7 +784,7 @@ export function FavoriteResults({
           const r = v.rows[i.index],
             e = r.entity,
             t = r.track
-          const art = t?.cover || (e?.image ? 'light://art/tile-' + entityKey(e) : fallback)
+          const art = t?.cover || (e ? 'light://art/tile-' + entityKey(e) : fallback)
           const date = r.at
             ? new Date(r.at).toLocaleDateString(en ? 'en-US' : 'zh-CN')
             : tr('更早收藏 · 时间未知', 'Earlier · date unknown')

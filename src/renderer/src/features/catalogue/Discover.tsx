@@ -1901,7 +1901,7 @@ function Station({
             const top = source === 'KG' && featureRank && feature && index < 3 &&
               t.kind === 'rank' && supports(t.source || source, 'rankId')
             const previewLabel = cn('查看榜单前三名', 'View top 3')
-            const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
+            const art = t.image || result?.kind === 'saved' ? 'light://art/tile-' + key : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
             const external = (t.source === 'DB' && /^(?:book|game)_/.test(t.id)) ||

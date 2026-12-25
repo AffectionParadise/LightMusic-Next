@@ -57,7 +57,9 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
     }
   })
   const dispatch = vi.fn(async (_songs: Local[], _action: string) => '')
+  const entity = vi.fn()
   const manager = new SourceAccounts({
+    entity,
     dispatch,
     describe: (t) => ({ ...t, resourceId: String(t.remote?.id) }),
     artwork: () => 'light://art/gallery-example',
@@ -74,7 +76,7 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
     const result = await act({ op: 'check', revision: 1 })
     expect(result.accounts[0]).toMatchObject({ phase: 'active', revision: 2 })
   }
-  return { manager, act, login, local, remote, like, self, accept, open, dispatch }
+  return { manager, act, login, local, remote, like, self, accept, open, dispatch, entity }
 }
 describe('account boundaries', () => {
   it('limits portrait handles to a verified session and revokes stale images', async () => {
@@ -639,7 +641,7 @@ describe('personal lists', () => {
       ]
     })
     const feed = await nc.feed(response, user, 'recommended', 1)
-    const { login, act, manager } = fixture({ feeds: ['recommended'], feed: async () => feed })
+    const { login, act, manager, entity } = fixture({ feeds: ['recommended'], feed: async () => feed })
     await login()
     const item = (await act({ op: 'feed', feed: 'recommended', page: 1 })).page!.items[0]
     expect(item).toMatchObject({
@@ -653,6 +655,9 @@ describe('personal lists', () => {
     })
     expect(item).not.toHaveProperty('playlist')
     expect(item).not.toHaveProperty('image')
+    expect(entity).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'playlist', source: 'NC', id: '75', image: cover, plays: 12540, trackCount: 42
+    }))
     const key = 'avatar-account-' + item.key
     expect(manager.avatar(key)).toBe(cover)
     await act({ op: 'disconnect' })

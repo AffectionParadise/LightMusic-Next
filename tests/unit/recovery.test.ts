@@ -1439,6 +1439,23 @@ it('does not try another source after a local space error with automatic matchin
   expect(readdirSync(dir)).toEqual([])
 })
 
+it('repairs duplicate favorites on import without replacing local names or an existing image', async () => {
+  const image = 'https://p1.music.126.net/album.jpg'
+  lib.s.favorites = [
+    { id: '7', source: 'NC', kind: 'album', name: 'Local', by: '' },
+    { id: '8', source: 'NC', kind: 'album', name: 'Keep', by: '', image }
+  ]
+  const file = join(dir, 'collection.json')
+  writeFileSync(file, JSON.stringify({ albumCollection: [
+    { id: '7', source: 0, name: 'Incoming', coverImgUrl: image },
+    { id: '8', source: 0, name: 'Ignored', coverImgUrl: image + '.old' }
+  ] }))
+  vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: false, filePaths: [file] })
+  await lib.import()
+  const expected = [{ id: '7', name: 'Local', image }, { id: '8', name: 'Keep', image }]
+  expect(lib.s.favorites).toMatchObject(expected)
+  expect(new Library(dir).s.favorites).toMatchObject(expected)
+})
 it('restores missing covers from Java without reviving removed favorites', () => {
   lib.s.favorites = [
     { id: '7', source: 'NC', kind: 'album', name: '海风', by: '' },

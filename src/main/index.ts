@@ -1,7 +1,7 @@
 import { dashTier } from '../shared/bili'
 import { Connections } from './integrations/connections'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
-import { rasterMime, avatarPicture } from '../shared/picture'
+import { rasterMime } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
 import { browsePaused } from '../core/browseMemory'
 import { libraryPage } from '../core/libraryPage'
@@ -124,6 +124,8 @@ import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
+import { EntityArtwork } from './library/entityArtwork'
+import { validAlbumId } from '../shared/album'
 import { songIds, trackKey } from '../core/favorites'
 import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
@@ -419,8 +421,17 @@ const queueEdits = new QueueEdits()
 const order = queueEdits.order
 const environment = playbackEnvironment(powerSaveBlocker, () => s, toggle, refresh)
 const failures = new Failures()
-const entities = new Map<string, Entity>(),
-  art = new Map<string, string>()
+let coverUpdate: NodeJS.Timeout | undefined
+const directoryArt = new EntityArtwork(() => s.favorites, findFavoriteCover, () => {
+  if (exiting || coverUpdate) return
+  coverUpdate = setTimeout(() => {
+    coverUpdate = undefined
+    if (exiting) return
+    lib.later()
+    broadcast('state', s)
+  }, 160)
+})
+const { entities, art } = directoryArt
 // Avatars share the restricted artwork protocol. Bound the transient cache
 // independently so browsing a long thread never evicts a saved album cover.
 const galleryArt = new Map<string, string>()
@@ -483,8 +494,7 @@ function catalogueCard(raw: Entity) {
   const item = raw.kind === 'album'
     ? { ...raw, plays, by: albumByline(raw.by), published: releaseDate(raw.published) }
     : plays === raw.plays ? raw : { ...raw, plays }
-  cover(item)
-  return item
+  return cover(item)
 }
 function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo {
   const item = { ...value.item }
@@ -494,17 +504,40 @@ function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo 
   }
   if (item.kind === 'album') item.by = albumByline(item.by)
   item.plays = detailPlays(item, value.plays ?? item.plays, previous?.plays)
-  cover(item)
-  const summary = { ...value, item, plays: item.plays }
+  const summary = { ...value, item: cover(item), plays: item.plays }
   const owner = value.publicOwner
   if (owner) summary.publicOwner = { ...owner, avatar: profileAvatar(owner.avatar) }
   return summary
 }
 function cover(item: Entity) {
-  const key = entityKey(item)
-  const url = item.kind === 'user' ? avatarPicture(item.image) : artwork(item.image)
-  if (url) art.set('tile-' + key, url)
-  entities.set(key, item)
+  return directoryArt.register(item)
+}
+async function findFavoriteCover(item: Entity, signal: AbortSignal) {
+  const { source = 'NC', id, kind } = item
+  if (exiting || !sourceManifest(source) || typeof id !== 'string') return
+  switch (kind) {
+    case 'playlist':
+      if (validPlaylistId(source, id)) return (await playlistInfo(source, id, signal)).item
+      break
+    case 'artist':
+      if (source !== 'DB' && validArtistId(source, id)) return (await artistInfo(source, id, signal)).item
+      break
+    case 'radio':
+      if (source !== 'DB' && validRadioId(source, id)) return (await radioInfo(source, id, signal)).item
+      break
+    case 'user':
+      if (validUserId(source, id)) return (await userInfo(source, id, signal, item)).item
+      break
+    case 'album':
+      if (validAlbumId(source, id) && sourceManifest(source)?.browse.includes('albumId'))
+        return (await browse('albumId', id, 1, signal, source)).album?.item
+      break
+    case 'rank':
+      if (/^[\w-]{1,120}$/.test(id) && sourceManifest(source)?.browse.includes('rank')) {
+        const data = await browse('rank', '', 1, signal, source)
+        return data.items.find(row => entityKey(row) === entityKey(item))
+      }
+  }
 }
 function registerCover(t: import('../shared/model').Local) {
   const url = artwork(t.remote?.albumThumbUrl, t.video) || (t.video && artwork(t.remote?.coverImgUrl, true))
@@ -4043,7 +4076,7 @@ function connect() {
     return ddc(request)
   })
   const sourceAccounts = new SourceAccounts({
-    entity: item => entities.set(entityKey(item), item),
+    entity: cover,
     isFavorite: key => s.favorites.some(item => entityKey(item) === key),
     describe: publicInfo,
     enrich: (source, songs, signal) => sourceAdapter(source)?.enrich?.(songs, signal, true),
@@ -5024,7 +5057,7 @@ else {
           ? artwork(lib.data[id.slice(6)]?.localMatch?.cover)
           : id.startsWith('avatar-account-')
             ? sourceAccounts.avatar(id)
-            : art.get(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
+            : directoryArt.registered(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
         (id) => {
           if (id && warming?.id === id) return playbackPrefs(warming.level)
           return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
@@ -5117,7 +5150,8 @@ else {
               !s.prefs.autoSwitch || (!s.playing && !nextSource) || s.deferred || s.stopping || s.error) return
           return nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording)
         },
-        source => sourceAccounts.startupCheck(source)
+        source => sourceAccounts.startupCheck(source),
+        (id, signal) => directoryArt.recover(id, signal)
       )
       const sourceAccounts = connect()
       connections.start()

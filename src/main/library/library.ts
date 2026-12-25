@@ -589,7 +589,7 @@ export class Library {
     const conflicts = value.lists.filter((x) => this.s.lists.some((y) => x.id === y.id)).length
     const listed = new Set(value.lists.flatMap((l) => l.ids))
     const added = tracks.filter((t) => listed.has(t.id) && !this.data[t.id]).length
-    const favorites = new Set(this.s.favorites.map(entityKey))
+    const favorites = new Map(this.s.favorites.map(item => [entityKey(item), item]))
     const newFavorites = new Set(value.favorites.map(entityKey).filter((key) => !favorites.has(key))).size
     const details = [
       source === file
@@ -724,10 +724,13 @@ export class Library {
           )
       }
       for (const item of value.favorites) {
-        const key=entityKey(item)
-        if (!favorites.has(key)) {
+        const key = entityKey(item)
+        const existing = favorites.get(key)
+        if (existing) {
+          existing.image ||= item.image
+        } else {
           this.s.favorites.push(item)
-          favorites.add(key)
+          favorites.set(key, item)
         }
       }
       const incomingKeys=favoriteKeys({lists:value.lists,tracks:this.s.tracks,favorites:value.favorites})

@@ -12,7 +12,7 @@ import { javaDesigns } from './javaDesigns'
 import { javaBackground } from './javaBackground'
 import { spectrumId } from './spectrum'
 import { legacyEffects } from '../shared/effects'
-import { picture } from '../shared/picture'
+import { avatarPicture, coverUrl, picture } from '../shared/picture'
 import type { Job, Entity } from '../shared/model'
 import { entries } from './queue'
 import type { Local, List, Prefs } from '../shared/model'
@@ -41,18 +41,21 @@ export function resourceFavorites(raw: RecordData) {
   for (const kind of ['playlist', 'rank', 'album', 'artist', 'radio', 'user'] as const)
     for (const record of array(raw[kind + 'Collection'])) {
       if (!obj(record) || !visibleResource(record)) continue
+      const source = sources[Number(record.source)]
+      const image = (value: unknown) => (kind === 'user' ? avatarPicture : picture)(coverUrl(source, value))
       favorites.push({
-        source: sources[Number(record.source)],
+        source,
         kind,
         id: String(record.id),
         name: String(record.name || record.nickname || record.id),
-        plays: entityPlays(sources[Number(record.source)], kind, record),
+        plays: entityPlays(source, kind, record),
         by: String(record.artist || record.creator || ''),
         image:
-          picture(record.coverImgUrl) ||
-          picture(record.coverImgThumbUrl) ||
-          picture(record.avatarUrl) ||
-          picture(record.avatarThumbUrl)
+          image(record.coverImgUrl) ||
+          image(record.coverImgThumbUrl) ||
+          image(record.avatarUrl) ||
+          image(record.avatarThumbUrl) ||
+          image(record.image)
       })
     }
 
@@ -391,17 +394,17 @@ export function backup(
         .map((f) => {
           const source = sources.indexOf(f.source || 'NC')
           const old = records.find((v) => Number(v.source) === source && String(v.id) === f.id)
-          return (
-            old || {
-              source,
-              id: f.id,
-              name: f.name,
-              artist: f.by,
-              creator: f.by,
-              coverImgUrl: f.image,
-              playCount: f.plays
-            }
-          )
+          const image = (f.kind === 'user' ? avatarPicture : picture)(coverUrl(f.source, f.image))
+          if (old) return image ? { ...old, coverImgUrl: image } : old
+          return {
+            source,
+            id: f.id,
+            name: f.name,
+            artist: f.by,
+            creator: f.by,
+            coverImgUrl: image,
+            playCount: f.plays
+          }
         })
       out[key] = [...visible, ...records.filter((r) => !visibleResource(r))]
     }

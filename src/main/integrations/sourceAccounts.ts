@@ -27,7 +27,7 @@ import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
 import { entityKey, type Entity, type Local, type Track } from '../../shared/model'
-import { avatarPicture } from '../../shared/picture'
+import { avatarPicture, picture } from '../../shared/picture'
 import type { LoginMode, PlatformWindow } from './platformWindow'
 import type { SourceSessions } from './sourceSessions'
 
@@ -244,7 +244,7 @@ export class SourceAccounts {
     for (const entry of this.sessions.values()) {
       if (entry.portrait?.key === key) return entry.portrait.src
       const item = entry.items.get(key.slice('avatar-account-'.length))
-      if (item && 'image' in item) return item.image
+      if (item && 'image' in item) return picture(item.image) ?? avatarPicture(item.image)
     }
   }
   private views(): SourceAccount[] {
@@ -518,6 +518,7 @@ export class SourceAccounts {
         const origin = { feed: q.feed, list: q.list, page: q.page, more: data.more }
         const items = data.items.map((item) => {
           const links = accountTargets(source, item)
+          const image = 'image' in item ? picture(item.image) ?? avatarPicture(item.image) : undefined
           const resource = !('song' in item)
             ? item.playlist
               ? ({
@@ -539,12 +540,18 @@ export class SourceAccounts {
             : undefined
           // A profile is addressed by its account row until the user explicitly opens it.
           const directory = resource?.kind === 'user' ? undefined : resource
-          if (resource) this.options.entity?.(resource)
+          if (resource && !('song' in item)) {
+            // Keep the public image in the main-process directory. The session
+            // handle below expires when the account disconnects.
+            this.options.entity?.({
+              ...resource, image, plays: item.plays, trackCount: item.trackCount ?? item.episodes
+            })
+          }
           const track = 'song' in item ? this.options.describe?.(item.song) : undefined
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
-          entry.items.set(key, { ...item, origin })
+          entry.items.set(key, { ...item, ...(image ? { image } : {}), origin })
           const fingerprint =
             'song' in item
               ? ['song', nativeId(item.song), item.song.remote?.programId, !!item.song.video]
@@ -565,7 +572,7 @@ export class SourceAccounts {
             ...(links.artists && {
               artists: links.artists.map(({ name, destination }) => ({ name, linked: !!destination }))
             }),
-            ...('image' in item && item.image && { cover: 'light://art/avatar-account-' + key }),
+            ...(image && { cover: 'light://art/avatar-account-' + key }),
             ...(!('song' in item) && {
               followers: item.followers,
               following: item.following,

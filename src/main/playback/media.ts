@@ -1,4 +1,5 @@
 import { fitsCover } from '../coverSize'
+import type { ArtworkRepair } from '../library/entityArtwork'
 import { backgroundVideo } from './backgroundVideo'
 import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
@@ -108,7 +109,7 @@ export function setupProtocol(
   root: string,
   cache: string,
   get: (id: string) => Local | undefined,
-  art: (id: string) => string | { src: string; original?: string } | undefined,
+  art: (id: string) => string | { src: string; original?: string } | ArtworkRepair | undefined,
   prefs: (mediaId?: string) => Prefs,
   quality: (
     id: string,
@@ -124,7 +125,8 @@ export function setupProtocol(
   profile?: string,
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
   prepareNext?: (t: Local, session: string | null) => NextSource | undefined,
-  startupCheck?: (source: string) => Promise<void> | undefined
+  startupCheck?: (source: string) => Promise<void> | undefined,
+  recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -190,53 +192,73 @@ export function setupProtocol(
       }
       if (u.host === 'art') {
         const resource = art(id)
-        if (!resource) throw Error()
-        const url = typeof resource === 'string' ? resource : resource.src
-        const original = typeof resource === 'string' ? undefined : resource.original
         const imageHeaders = new Headers({ 'Access-Control-Allow-Origin': '*' })
         if (id.startsWith('avatar-account-')) imageHeaders.set('Cache-Control', 'private, no-store')
         const avatar = id.startsWith('avatar-') || /^tile-(?:[A-Z]{2}-)?user-/.test(id)
         const large = u.searchParams.has('large')
-        const candidates = avatar
-          ? avatarCandidates(url, original, large)
-          : artworkCandidates(url, large || (u.searchParams.has('tile') ? 'tile' : false))
-        for (const candidate of candidates) {
-          req.signal.throwIfAborted()
-          const signal = AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
-          const r = await fetchArtwork(candidate, signal).catch(() => undefined)
-          if (!r) continue
-          let mime = (r.headers.get('content-type') || '')
-            .split(';')[0]
-            .toLowerCase()
-            .replace('image/jpg', 'image/jpeg')
-          const upgraded = candidate !== url && !avatar
-          if (
-            r.ok &&
-            ((upgraded && /^image\/(jpeg|png|webp)$/.test(mime)) ||
-              mime === 'application/force-download' ||
-              mime === 'application/octet-stream' ||
-              mime === 'binary/octet-stream')
-          ) {
-            const bytes = await responseBytes(r).catch(() => undefined)
-            // A few CDNs return a tiny placeholder or an invalid body with status 200.
-            if (!bytes || (upgraded && !fitsCover(bytes, 64))) continue
-            mime = rasterMime(bytes) || ''
-            if (!mime) continue
+        const serve = async (url: string, original?: string, repair?: ArtworkRepair) => {
+          const candidates = avatar
+            ? avatarCandidates(url, original, large)
+            : artworkCandidates(url, large || (u.searchParams.has('tile') ? 'tile' : false))
+          for (const candidate of candidates) {
+            req.signal.throwIfAborted()
+            const signal = AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
+            const r = await fetchArtwork(candidate, signal).catch(() => undefined)
+            if (!r) continue
+            let mime = (r.headers.get('content-type') || '')
+              .split(';')[0]
+              .toLowerCase()
+              .replace('image/jpg', 'image/jpeg')
+            const upgraded = candidate !== url && !avatar
+            if (
+              r.ok &&
+              (((repair || upgraded) && /^image\/(jpeg|png|webp)$/.test(mime)) ||
+                mime === 'application/force-download' ||
+                mime === 'application/octet-stream' ||
+                mime === 'binary/octet-stream')
+            ) {
+              const bytes = await responseBytes(r).catch(() => undefined)
+              // A few CDNs return a tiny placeholder or an invalid body with status 200.
+              if (!bytes || ((upgraded || repair) && !fitsCover(bytes, upgraded ? 64 : 16))) continue
+              mime = rasterMime(bytes) || ''
+              if (!mime) continue
+              req.signal.throwIfAborted()
+              repair?.accept()
+              imageHeaders.set('Content-Type', mime)
+              imageHeaders.set('X-Content-Type-Options', 'nosniff')
+              return new Response(new Uint8Array(bytes), { headers: imageHeaders })
+            }
+            if (
+              !r.ok ||
+              (!/^image\/(jpeg|png|webp|avif)$/.test(mime) &&
+                !(avatar && mime === 'image/gif')) ||
+              Number(r.headers.get('content-length')) > 8388608
+            ) {
+              await r.body?.cancel()
+              continue
+            }
             imageHeaders.set('Content-Type', mime)
-            imageHeaders.set('X-Content-Type-Options', 'nosniff')
-            return new Response(new Uint8Array(bytes), { headers: imageHeaders })
+            return new Response(r.body, { headers: imageHeaders })
           }
-          if (
-            !r.ok ||
-            (!/^image\/(jpeg|png|webp|avif)$/.test(mime) &&
-              !(avatar && mime === 'image/gif')) ||
-            Number(r.headers.get('content-length')) > 8388608
-          ) {
-            await r.body?.cancel()
-            continue
+        }
+        if (resource) {
+          const response = typeof resource === 'string'
+            ? await serve(resource)
+            : 'accept' in resource
+              ? await serve(resource.src, undefined, resource)
+              : await serve(resource.src, resource.original)
+          if (response) return response
+          if (typeof resource !== 'string' && 'accept' in resource && resource.fallback && resource.fallback !== resource.src) {
+            const previous = await serve(resource.fallback)
+            if (previous) return previous
           }
-          imageHeaders.set('Content-Type', mime)
-          return new Response(r.body, { headers: imageHeaders })
+        }
+        if (req.method === 'GET' && id.startsWith('tile-')) {
+          const repair = await recoverArtwork?.(id, req.signal)
+          if (repair) {
+            const response = await serve(repair.src, undefined, repair)
+            if (response) return response
+          }
         }
         throw Error()
       }
