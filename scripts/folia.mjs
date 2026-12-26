@@ -102,6 +102,29 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/nebbia/nebbiaGl.ts')) {
+            const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
+            const release = "this.gl.getExtension('WEBGL_lose_context')?.loseContext();"
+            const destroy = '    destroy() {'
+            if (!code.includes(destroy) || !code.includes(release)) throw Error('Nebbia GL disposal changed')
+            return 'import { retireStage } from ' + retire + ';\n' + code.replace(destroy, `
+    releaseWhenReady() {
+        try {
+            if (!this.build.poll()) return false;
+        } catch {
+            // A failed program cannot be used either.
+        }
+        ${release}
+        return true;
+    }
+
+    destroy() {
+        if (this.gl.isContextLost()) return;
+        if (!this.linked && this.gl.getExtension('KHR_parallel_shader_compile')) {
+            retireStage(this);
+            return;
+        }`)
+          }
           if (id.endsWith('/three/examples/jsm/controls/OrbitControls.js')) {
             // Machi unmounts the canvas before disposing its controls. At
             // that point getRootNode() returns the detached subtree.

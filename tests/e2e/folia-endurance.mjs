@@ -73,6 +73,15 @@ delete env.ELECTRON_RUN_AS_NODE
 const output = resolve('.scratch/runs/folia-endurance')
 mkdirSync(output, { recursive: true })
 const report = { minutes, phases: [], checkpoints: [], issues: [] }
+let sampling = false
+let poll
+const gpuReadings = []
+async function sampleLoad() {
+  const value = await gpuBusy()
+  if (!sampling) return
+  if (value !== null) gpuReadings.push(value)
+  poll = setTimeout(sampleLoad, 2000)
+}
 const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify(report, null, 2))
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * p)]
@@ -112,8 +121,33 @@ try {
   const root = await page.locator('main > iframe.folia').elementHandle()
   const host = await root.contentFrame()
   const session = (await state()).session
-  const dev = await page.context().newCDPSession(host)
   await host.locator('#stage[data-mode=partita]').waitFor()
+  // Some macOS builds place the stage in the player's renderer. Select
+  // the actual stage document even when both frames share a CDP target.
+  let dev
+  try {
+    dev = await page.context().newCDPSession(host)
+    report.target = 'stage'
+  } catch (error) {
+    if (!error.message.includes('does not have a separate CDP session')) throw error
+    dev = await page.context().newCDPSession(page)
+    report.target = 'shared'
+  }
+  const contexts = []
+  dev.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.auxData?.isDefault) contexts.push(context.id)
+  })
+  await dev.send('Runtime.enable')
+  let stageContext
+  for (const contextId of contexts) {
+    const { result } = await dev.send('Runtime.evaluate', {
+      contextId,
+      expression: 'document.getElementById("stage") && location.href'
+    })
+    if (result.value === host.url()) stageContext = contextId
+  }
+  assert.ok(stageContext, 'unable to identify the active Folia document')
+  console.log('::notice title=Stage target::' + report.target)
   const ready = async (style, visualizerFps = 30) => {
     const start = performance.now()
     await send({ type: 'settings', patch: { style, visualizerFps } })
@@ -165,7 +199,7 @@ try {
     const [finish, last] = await frameSample()
     const fps = Math.round(((last - first) * 1000) / (finish - begin))
     const phase = { name, fps, gpuPercent: mean(usage) }
-    console.log('Phase', JSON.stringify(phase))
+    console.log('::notice title=Phase::' + JSON.stringify(phase))
     report.phases.push(phase)
     if (name !== 'pause') assert.ok(fps > 0, 'no WebGL draws: ' + name)
     assert.ok(fps <= { open: Infinity, cap: 26, pause: 17, resume: 32 }[name], 'excess drawing: ' + name)
@@ -180,6 +214,7 @@ try {
     'mod:visualizer-kinetic:kinetic',
     'tune',
     'sonnet',
+    'nebbia',
     'metaphor',
     'mod:huajian:stage',
     'partita'
@@ -187,6 +222,10 @@ try {
   await ready('partita')
   const start = performance.now()
   const end = start + minutes * 60000
+  report.modes = modes
+  report.forceGC = process.argv.includes('--gc')
+  sampling = true
+  void sampleLoad()
   const startTime = (await state()).time
   let previous = startTime
   // Count long frames independently of the app's own statistics. The native
@@ -203,7 +242,10 @@ try {
   })
   let round = 0
   const countKeys = async () => {
-    const { result } = await dev.send('Runtime.evaluate', { expression: 'document' })
+    const { result } = await dev.send('Runtime.evaluate', {
+      contextId: stageContext,
+      expression: 'document'
+    })
     try {
       const { listeners } = await dev.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
       return listeners.filter((e) => e.type === 'keydown' || e.type === 'keyup').length
@@ -212,6 +254,7 @@ try {
     }
   }
   do {
+    const from = gpuReadings.length
     const switches = []
     for (const mode of modes) {
       const ms = await ready(mode)
@@ -239,7 +282,7 @@ try {
       Math.round(memory.reduce((n, [kind, kb]) => n + (kind === type ? kb : 0), 0) / 1024)
     // GC only at equal, quiescent checkpoints. Do not count the forced
     // collection itself as a playback hitch.
-    if (process.argv.includes('--gc')) await dev.send('HeapProfiler.collectGarbage')
+    if (report.forceGC) await dev.send('HeapProfiler.collectGarbage')
     const heap = await dev.send('Runtime.getHeapUsage')
     const { documents, nodes, jsEventListeners } = await dev.send('Memory.getDOMCounters')
     const point = {
@@ -252,6 +295,7 @@ try {
       heapMB: Math.round(heap.usedSize / 1048576),
       rendererMB: rss('Tab'),
       gpuProcessMB: rss('GPU'),
+      gpuPercent: mean(gpuReadings.slice(from)),
       p95: percentile(switches, 0.95),
       max: Math.max(...switches),
       longFrames: gaps.filter((x) => x > 100).length,
@@ -259,6 +303,7 @@ try {
       switches
     }
     report.checkpoints.push(point)
+    if (round === 1) console.log('::notice title=First cycle::' + JSON.stringify(point))
     console.log('Round', JSON.stringify(point))
     save()
     await host.evaluate(() => window.frameGaps.splice(0))
@@ -278,6 +323,9 @@ try {
     keys: [samples[0].keys, last.keys],
     heapMB: [warm.heapMB, last.heapMB],
     gpuProcessMB: [warm.gpuProcessMB, last.gpuProcessMB],
+    gpuMean: mean(gpuReadings),
+    gpuPeak: gpuReadings.length ? Math.max(...gpuReadings) : null,
+    framesOver100ms: samples.reduce((n, row) => n + row.longFrames, 0),
     p95: percentile(
       samples.slice(1).flatMap((s) => s.switches),
       0.95
@@ -295,6 +343,8 @@ try {
   console.log('::error title=Endurance::' + error.name + ' ' + error.message.split('\n')[0].slice(0, 150))
   throw error
 } finally {
+  sampling = false
+  clearTimeout(poll)
   save()
   await app.close()
 }
