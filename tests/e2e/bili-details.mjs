@@ -95,6 +95,7 @@ try {
               {
                 episodes: [
                   { bvid: 'BV1234567891', title: '续集' },
+                  { bvid: 'BV1234567892', title: '分集标题'.repeat(12) + 'LiveSession'.repeat(5) },
                   { bvid: 'BV0000000002', title: '延迟返回' }
                 ]
               }
@@ -200,6 +201,23 @@ try {
   await page.keyboard.press('Escape')
   await modal.locator('.comment-embedded').waitFor({ state: 'detached' })
   await modal.locator('.bili-episodes summary').click()
+  const longTitle = modal.locator('.bili-episode-title').filter({ hasText: '分集标题' })
+  const checkTitle = async () => {
+    const episode = modal.locator('.bili-episode-card').filter({ hasText: '分集标题' })
+    await page.mouse.move(1, 1)
+    await longTitle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await episode.locator('.resource-more').focus()
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await page.keyboard.press('Tab')
+    assert.ok(await longTitle.evaluate((el) => document.activeElement === el))
+    const size = await longTitle.evaluate((el) => ({
+      lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+      fits: el.scrollWidth <= el.clientWidth + 1
+    }))
+    assert.deepEqual(size, { lines: 2, fits: true })
+    await page.getByRole('tooltip').filter({ hasText: await longTitle.textContent() }).waitFor()
+  }
+  await checkTitle()
   await button(modal, '续集').click()
   await heading('续集 BV1234567891')
   assert.equal(await button(modal, '下载').count(), 0)
@@ -305,6 +323,13 @@ try {
   await layout()
   assert.match(await modal.getAttribute('aria-label'), /Audio details/)
   assert.equal(await modal.evaluate((el) => el.parentElement.getAnimations().length), 0)
+  await button(modal, 'Close').press('Enter')
+  await dismissed()
+  assert.equal(await open('BV1234567890'), true)
+  await heading('第一集')
+  await modal.locator('.bili-episodes summary').click()
+  await checkTitle()
+  await layout()
   await button(modal, 'Close').press('Enter')
   await dismissed()
   await win.evaluate((b) => {

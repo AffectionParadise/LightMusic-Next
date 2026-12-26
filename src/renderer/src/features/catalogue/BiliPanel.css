@@ -119,9 +119,11 @@
   min-width: 0;
   padding: 8px 5px 0;
 }
-.bili-episode-title {
+.bili-episode-copy .bili-episode-title {
   display: -webkit-box;
   overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0;
   border: 0;
   background: transparent;

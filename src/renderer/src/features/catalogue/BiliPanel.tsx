@@ -286,7 +286,12 @@ export function BiliPanel({
                   </MenuButton>
                 </div>
                 <div className="song grow bili-episode-copy">
-                  <button type="button" className="bili-episode-title" onClick={() => open(t.id, t.title)}>
+                  <button
+                    type="button"
+                    className="bili-episode-title"
+                    data-tip={t.title}
+                    onClick={() => open(t.id, t.title)}
+                  >
                     {t.title}
                   </button>
                   <small>
