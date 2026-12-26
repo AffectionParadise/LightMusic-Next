@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { AccountRequest, AccountResult, SourceAccount } from '../../../../shared/sourceAccounts'
+import { memberRestrictionMessage } from '../../../../shared/sourceAccounts'
 
 // Keep QR challenges in this window only until confirmation, cancellation or
 // expiry. Private pages and synchronization previews belong to AccountPage.
@@ -219,10 +220,7 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     '官网未提供可核验的个人列表，请到官网查看。',
     'Could not verify this personal list. Check it on the website.'
   ],
-  listRestricted: [
-    '酷狗要求安全验证或限制了歌单请求（20028 / 34139）。请在酷狗查看验证提示，至少 1 分钟后重试。未把读取失败视为空歌单。',
-    'Kugou requires verification or limited playlist requests (20028 / 34139). Check Kugou and retry after at least a minute. The list is still unverified.'
-  ],
+  listRestricted: [memberRestrictionMessage(false), memberRestrictionMessage(true)],
   renewUnchanged: [
     '本人身份仍有效，平台未返回新凭据，无法确认有效期是否延长。',
     'Still signed in. No new credentials were returned, so the extension could not be verified.'
@@ -245,6 +243,7 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     'Result unconfirmed. Refresh before trying again.'
   ]
 }
-export function accountError(error: AccountResult['error'], en: boolean) {
+export function accountError(error: AccountResult['error'], en: boolean, restriction?: AccountResult['memberRestriction']) {
+  if (error === 'listRestricted') return memberRestrictionMessage(en, restriction)
   return error ? errors[error][Number(en)] : ''
 }

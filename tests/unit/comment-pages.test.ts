@@ -215,7 +215,8 @@ it('uses signed Kugou routes, preserves the hash and reads collection hot rows s
   const request = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ list: [{ content: 'song', like: { likenum: 9 } }], count: 1 }))
-    .mockResolvedValueOnce(Response.json({ list: [{ content: 'new' }], weightList: [{ content: 'hot' }] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 211 } }))
+    .mockResolvedValueOnce(Response.json({ status: 1, list: [{ content: 'new' }], weightList: [{ content: 'hot' }] }))
   vi.stubGlobal('fetch', request)
   const hash = '0123456789abcdef'.repeat(2)
   const song = await comments('KG', 'new.song.9~' + hash, 1, signal())
@@ -229,8 +230,8 @@ it('uses signed Kugou routes, preserves the hash and reads collection hot rows s
   })
   expect(init).toMatchObject({ credentials: 'omit', redirect: 'manual' })
   expect(song.threads?.[0].likes).toBe(9)
-  expect(request.mock.calls[1][1].method).toBe('POST')
-  expect(new URL(request.mock.calls[1][0]).searchParams.get('childrenid')).toBe('211')
+  expect(request.mock.calls[2][1].method).toBe('POST')
+  expect(new URL(request.mock.calls[2][0]).searchParams.get('childrenid')).toBe('211')
   expect(list.threads?.map((t) => t.text)).toEqual(['hot'])
 })
 it('keeps 5sing image-only comments, strips playlist owner ID and respects MV author and page size', async () => {

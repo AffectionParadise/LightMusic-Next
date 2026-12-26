@@ -1,6 +1,6 @@
 import { constants, publicEncrypt } from 'node:crypto'
 import { kugouSession } from '../../integrations/kgSession'
-import { kugouMemberCooldownMs } from '../../../shared/sourceAccounts'
+import { KugouMemberError, kugouMemberCooldownMs, type MemberRestriction } from '../../../shared/sourceAccounts'
 import { signKg } from '../../catalogue/kgCatalogue'
 import type { AccountClient } from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
@@ -20,7 +20,7 @@ export function parameters(mid: string, time: number, dfid = '-') {
     uuid: '-'
   })
 }
-const memberRetry = new WeakMap<AbortSignal, number>()
+const memberRetry = new WeakMap<AbortSignal, MemberRestriction>()
 export async function request(
   client: AccountClient,
   path: string,
@@ -29,7 +29,8 @@ export async function request(
   payload?: Record<string, unknown>
 ) {
   const memberRequest = path === '/v4/get_list_all_file_v3'
-  if (memberRequest && Date.now() < (memberRetry.get(client.signal) ?? 0)) throw Error('listRestricted')
+  const blocked = memberRequest && memberRetry.get(client.signal)
+  if (blocked && Date.now() < blocked.retryAt) throw new KugouMemberError(blocked)
   const fans = path === '/v2/fans_list' || path === '/v1/friends_list',
     vip = path === '/v1/get_union_vip'
   const web = path === '/v2/qrcode' || path === '/v2/get_userinfo_qrcode'
@@ -59,16 +60,17 @@ export async function request(
   })
   const result = obj(json((await responseBytes(res)).toString('utf8')))
   client.signal.throwIfAborted()
-  if (
-    memberRequest &&
-    [result.error_code, result.err_code, result.errcode].some((code) =>
-      [20028, 34139].includes(Number(code))
-    )
-  ) {
-    memberRetry.set(client.signal, Date.now() + kugouMemberCooldownMs)
-    throw Error('listRestricted')
+  const errors = [result.error_code, result.err_code, result.errcode]
+  if (memberRequest) {
+    for (const value of errors) {
+      const code = value === '20028' ? 20028 : value === '34139' ? 34139 : value
+      if (code !== 20028 && code !== 34139) continue
+      const restriction = { code, retryAt: Date.now() + kugouMemberCooldownMs } satisfies MemberRestriction
+      memberRetry.set(client.signal, restriction)
+      throw new KugouMemberError(restriction)
+    }
   }
-  if (result.status !== 1 || Number(result.error_code ?? result.err_code ?? result.errcode))
+  if (result.status !== 1 || errors.some(value => value != null && value !== 0 && value !== '0'))
     throw Error('unavailable')
   return obj(result.data ?? result)
 }

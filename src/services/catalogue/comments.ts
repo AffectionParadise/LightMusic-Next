@@ -3,7 +3,7 @@ import { parseForum } from './forum'
 import { kgCommentPage } from '../integrations/kgComments'
 import { kugouSession } from '../integrations/kgSession'
 import { kgCatalogue } from './kgCatalogue'
-import { collectionId, commentPlaylistId, MissingKugouCommentId } from './kgCollections'
+import { commentPlaylistId, MissingKugouCommentId, playlistCommentCode, verifyPlaylistComments } from './kgCollections'
 import { fiveSingComments } from '../integrations/fiveSingApi'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import type { AccountClient } from '../integrations/sourceAccount'
@@ -499,9 +499,7 @@ async function readComments(
           ver: '10'
         })
       } else {
-        const childrenid = kind === 'playlist' && collectionId(id)
-          ? await commentPlaylistId(id, signal)
-          : numberId(id)
+        const childrenid = kind === 'playlist' ? await commentPlaylistId(id, signal) : numberId(id)
         r = await kgCatalogue('/m.comment.service/v1/cmtlist', signal, {
           ...paging,
           childrenid,
@@ -509,9 +507,10 @@ async function readComments(
           show_classify: '1',
           show_hotword_list: '1',
           ...(kind === 'playlist'
-            ? { code: 'ca53b96fe5a1d9c22d71c8f522ef7c4f', content_type: '0', tag: '5' }
+            ? { code: playlistCommentCode, content_type: '0', tag: '5' }
             : { code: '94f1792ced1df89aa68a7939eaf2efca' })
         })
+        if (kind === 'playlist') verifyPlaylistComments(r, childrenid)
       }
       const weighted = hot && kind !== 'song'
       const list = weighted ? rowsOf(r.weightList) : r.list

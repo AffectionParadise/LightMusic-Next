@@ -426,7 +426,8 @@ try {
         return { accounts }
       }
       if (q.op === 'renew') return { accounts, error: 'renewUnchanged' }
-      if (q.op === 'preview') return { accounts, error: 'listRestricted' }
+      if (q.op === 'preview')
+        return { accounts, error: 'listRestricted', memberRestriction: { code: 20028, retryAt: Date.now() + 60000 } }
       if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
       throw Error('unexpected account operation')
     })
@@ -441,6 +442,8 @@ try {
   await use('赞过的视频')
   await use('预览收藏同步')
   await panel.getByText(/酷狗要求安全验证/).waitFor()
+  assert.match(await panel.getByText(/酷狗要求安全验证/).first().innerText(), /20028/)
+  assert.equal(await panel.getByText(/34139/).count(), 0)
   await use('我的')
   await panel.locator('.account-tools b').getByText('会员状态').waitFor()
   await use('登录状态')

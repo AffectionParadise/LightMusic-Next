@@ -28,6 +28,11 @@ const fixture = (...replies: unknown[]) => {
 const heart = { listid: 23, is_def: 2, type: 0, is_del: 0, is_mine: 0, list_create_userid: 7, count: 1 }
 const all = ok({ userid: 7, info: [{ ...heart, is_def: 1, listid: 1 }, heart] })
 const member = ok({ userid: 7, listid: 23, info: [{ fileid: 109, mixsongid: 13 }] })
+function numericPlaylist(reply: unknown) {
+  const owner = fixture(ok({ specialid: 46 }), reply)
+  vi.stubGlobal('fetch', owner.client.fetch)
+  return owner
+}
 afterEach(() => vi.unstubAllGlobals())
 describe('Kugou account', () => {
   it('only opens saved videos with a valid MV hash', async () => {
@@ -198,7 +203,7 @@ describe('Kugou account', () => {
     expect(p.get('r')).toBe('commentsv2/delcomment')
   })
   it.each([0, '0'])('accepts an explicit empty playlist count %j without a list', async count => {
-    const { client } = fixture({ status: 1, count, childrenid: '46' })
+    const { client } = numericPlaylist({ status: 1, count, childrenid: '46' })
     const page = await comments('KG', 'new.playlist.46', 1, client.signal, client)
     expect(page).toMatchObject({ total: 0, threads: [], more: false })
   })
@@ -207,7 +212,7 @@ describe('Kugou account', () => {
     { status: 1, count: 0, list: {} }, { status: 0, count: 0 },
     { status: 1, count: 0, errcode: 20028 }, { status: 1, count: 0, childrenid: '47' }
   ])('does not treat an invalid playlist response as zero comments %j', async reply => {
-    const { client } = fixture(reply)
+    const { client } = numericPlaylist(reply)
     await expect(comments('KG', 'new.playlist.46', 1, client.signal, client)).rejects.toThrow()
   })
   it('binds posts and top-level replies to the provider pool, never lifting the comment ID into the resource ID', async () => {
@@ -298,8 +303,52 @@ describe('Kugou catalogue and member access', () => {
     ]
   })
   const denied = { status: 0, error_code: 20028 }
-  it('shares an unmapped playlist read only within one login and honors refresh and expiry', async () => {
+  it('keeps the account active and returns only the verified member code and deadline to the UI', async () => {
+    const { client, controller } = fixture(all, { ...denied, message: 'untrusted' })
+    const service = new SourceAccounts({
+      installed: s => s === 'KG',
+      provider: () => ({ ...kg, challenge: undefined, self: async () => user }),
+      open: () => ({ client, finish: () => {}, dispose: () => controller.abort() }),
+      local: () => [],
+      accept: async () => {}
+    })
+    try {
+      await service.handle({ source: 'KG', revision: 0, op: 'login' })
+      await service.handle({ source: 'KG', revision: 1, op: 'check' })
+      const res = await service.handle({ source: 'KG', revision: 2, op: 'preview' })
+      expect(res.error).toBe('listRestricted')
+      expect(res.memberRestriction).toEqual({ code: 20028, retryAt: expect.any(Number) })
+      expect(res.accounts.find(a => a.source === 'KG')?.phase).toBe('active')
+      expect(res.preview).toBeUndefined()
+      expect(JSON.stringify(res)).not.toContain('untrusted')
+    } finally {
+      service.dispose()
+    }
+  })
+  it('keeps personal playlist comments available during a member challenge and coalesces parallel reads', async () => {
     const id = 'collection_3_777_2_0'
+    const header = { global_collection_id: id, listid: 23, status: 1, is_publish: 1, is_pri: 0, is_drop: 0 }
+    const replies = [
+      { status: 1, count: 0, childrenid: id },
+      { status: 1, count: 1, childrenid: id, list: [{
+        code: 'ca53b96fe5a1d9c22d71c8f522ef7c4f', special_child_id: id, content: 'Text', id: 9
+      }] }
+    ]
+    const { client } = fixture(denied, ok([header]), replies[0], ok([header]), replies[1])
+    vi.stubGlobal('fetch', client.fetch)
+    await expect(members(client, user, '23', 1)).rejects.toThrow('listRestricted')
+    const open = () => accountComments('KG', 'new.playlist.' + id, 1, client, false)
+    expect((await Promise.all([open(), open(), open()])).map(p => p.total)).toEqual([0, 0, 0])
+    expect((await open()).total).toBe(1)
+    await expect(members(client, user, '23', 1)).rejects.toThrow('listRestricted')
+    const urls = client.fetch.mock.calls.map(([url]) => new URL(url))
+    expect(urls.map(url => url.pathname.split('/').pop())).toEqual([
+      'get_list_all_file_v3', 'get_list_info', 'cmtlist', 'get_list_info', 'cmtlist'
+    ])
+    for (const index of [2, 4]) expect(urls[index].searchParams.get('childrenid')).toBe(id)
+  })
+  it('shares an unmapped playlist read only within one login and honors refresh and expiry', async () => {
+    const id = 'collection_3_27'
     const header = { global_collection_id: id, status: 1, is_publish: 1, is_pri: 0, is_drop: 0 }
     const fetch = vi.fn(async (input: string | URL) => {
       const path = new URL(input).pathname
@@ -335,7 +384,7 @@ describe('Kugou catalogue and member access', () => {
     }
   })
   it('keeps real zeroes fresh and never caches a verification failure as a missing ID', async () => {
-    const id = 'collection_3_777_3_0'
+    const id = 'collection_3_28'
     const header = { global_collection_id: id, status: 1, is_publish: 1, is_pri: 0, is_drop: 0 }
     let lookups = 0
     const fetch = vi.fn(async (input: string | URL) => {
@@ -385,7 +434,7 @@ describe('Kugou catalogue and member access', () => {
     expect((await independent).ids).toEqual(['13'])
   })
   it('does not show zero when a second error field carries a challenge', async () => {
-    const { client } = fixture({ status: 1, count: 0, err_code: 0, error_code: 20028 })
+    const { client } = numericPlaylist({ status: 1, count: 0, err_code: 0, error_code: 20028 })
     await expect(comments('KG', 'new.playlist.46', 1, client.signal, client)).rejects.toThrow('unavailable')
   })
   it('rechecks both owner lists and the heart snapshot without requesting nonexistent members', async () => {
@@ -430,6 +479,23 @@ describe('Kugou catalogue and member access', () => {
         time.mockReturnValue(Date.now() + 60001)
         expect(await kg.likes!(client, user)).toEqual(['13'])
       }
+    } finally {
+      time.mockRestore()
+    }
+  })
+  it.each([20028, 34139] as const)('reports the original %i deadline on later reads without extending it', async code => {
+    const time = vi.spyOn(Date, 'now').mockReturnValue(100000)
+    try {
+      const { client } = fixture({ status: 0, error_code: 0, errcode: String(code) }, member)
+      const read = () => members(client, user, '23', 1)
+      const error = { message: 'listRestricted', restriction: { code, retryAt: 160000 } }
+      await expect(read()).rejects.toMatchObject(error)
+      time.mockReturnValue(159999)
+      await expect(read()).rejects.toMatchObject(error)
+      expect(client.fetch).toHaveBeenCalledOnce()
+      time.mockReturnValue(160000)
+      expect((await read()).ids).toEqual(['13'])
+      expect(client.fetch).toHaveBeenCalledTimes(2)
     } finally {
       time.mockRestore()
     }

@@ -175,37 +175,89 @@ it.each([{ is_pri: 1 }, { is_publish: 0 }, { is_drop: 1 }, { global_collection_i
     expect(fetch).toHaveBeenCalledTimes(1)
   }
 )
+const playlistCode = 'ca53b96fe5a1d9c22d71c8f522ef7c4f'
+const reply = { id: 31, special_child_id: globalId, code: playlistCode, user_name: 'Reader', content: 'Text' }
+const publicPage = { status: 1, childrenid: globalId, count: 215, list: [reply], weightList: [reply] }
+it.each(['new', 'hot'])('reads %s comments from the full global pool even when a numeric ID exists', async order => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 55 }] }))
+    .mockResolvedValueOnce(Response.json(publicPage))
+  vi.stubGlobal('fetch', fetch)
+  const page = await comments('KG', order + '.playlist.' + globalId, 1, sig())
+  expect(page.total).toBe(order === 'new' ? 215 : 1)
+  expect(page.threads?.[0].text).toBe('Text')
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(new URL(fetch.mock.calls[1][0]).searchParams.get('childrenid')).toBe(globalId)
+})
+it('binds a numeric directory entry to the same verified public comment pool', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId } }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 55 }] }))
+    .mockResolvedValueOnce(Response.json(publicPage))
+  vi.stubGlobal('fetch', fetch)
+  expect((await comments('KG', 'new.playlist.55', 1, sig())).total).toBe(215)
+  expect(new URL(fetch.mock.calls[2][0]).searchParams.get('childrenid')).toBe(globalId)
+})
+it('rejects mismatched numeric to global mapping before loading any comments', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId } }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 122 }] }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(comments('KG', 'new.playlist.55', 1, sig())).rejects.toThrow('schema id')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+it.each([
+  { childrenid: null }, { childrenid: 55 }, { list: [reply, { ...reply, special_child_id: 55 }] },
+  { weightList: [{ ...reply, code: 'wrong' }] }, { error_code: 20028, err_code: 0, count: 0 }
+])('never displays a count from an unbound or refused global pool %j', async invalid => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+    .mockResolvedValueOnce(Response.json({ ...publicPage, ...invalid }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow()
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+it.each([{ is_pri: 1 }, { is_drop: null }, { is_publish: 0 }, { global_collection_id: globalId + '2' }])(
+  'checks publication and identity before touching a global comment pool %j', async invalid => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, ...invalid }] }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledOnce()
+  }
+)
+const legacyId = 'collection_3_27'
+const legacyHeader = { ...header, global_collection_id: legacyId }
 it('checks the numeric playlist points back to the same global list before requesting comments', async () => {
   const fetch = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 55 }] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...legacyHeader, specialid: 55 }] }))
     .mockResolvedValueOnce(
-      Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } })
+      Response.json({ status: 1, data: { specialid: 55, global_specialid: legacyId + '2' } })
     )
   vi.stubGlobal('fetch', fetch)
-  await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
+  await expect(comments('KG', 'new.playlist.' + legacyId, 1, sig())).rejects.toThrow('schema id')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 it('uses the public v5 mapping only after verifying both directions of the playlist identity', async () => {
-  const data = { specialid: 55, global_specialid: globalId }
+  const data = { specialid: 55, global_specialid: legacyId }
   const fetch = vi.fn()
-    .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [legacyHeader] }))
     .mockResolvedValueOnce(Response.json({ status: 1, data }))
     .mockResolvedValueOnce(Response.json({ status: 1, data }))
     .mockResolvedValueOnce(Response.json({ status: 1, count: 17, list: [] }))
   vi.stubGlobal('fetch', fetch)
-  expect((await comments('KG', 'new.playlist.' + globalId, 1, sig())).total).toBe(17)
+  expect((await comments('KG', 'new.playlist.' + legacyId, 1, sig())).total).toBe(17)
   const urls = fetch.mock.calls.map(([url]) => new URL(url))
-  expect(urls[1].searchParams.get('global_specialid')).toBe(globalId)
+  expect(urls[1].searchParams.get('global_specialid')).toBe(legacyId)
   expect(urls[2].searchParams.get('specialid')).toBe('55')
   expect(urls[3].searchParams.get('childrenid')).toBe('55')
 })
 it.each(['new', 'hot'])('does not report a zero or use the owner list ID for an unmapped %s playlist', async order => {
   const fetch = vi.fn()
-    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, listid: 23 }] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...legacyHeader, listid: 23 }] }))
     .mockResolvedValueOnce(Response.json({ status: 0, data: {} }))
   vi.stubGlobal('fetch', fetch)
-  const result = await comments('KG', order + '.playlist.' + globalId, 1, sig())
+  const result = await comments('KG', order + '.playlist.' + legacyId, 1, sig())
   expect(result).toMatchObject({ more: false, commentUnavailable: 'missingPlaylistId' })
   expect(result.total).toBeUndefined()
   expect(fetch).toHaveBeenCalledTimes(2)
@@ -213,19 +265,19 @@ it.each(['new', 'hot'])('does not report a zero or use the owner list ID for an 
 it.each([{ status: 0, errcode: 20028 }, { status: null }, { status: 1, errcode: 34139 }])(
   'does not convert a refused or malformed lookup to an absent ID %j', async response => {
     const fetch = vi.fn()
-      .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+      .mockResolvedValueOnce(Response.json({ status: 1, data: [legacyHeader] }))
       .mockResolvedValueOnce(Response.json(response))
     vi.stubGlobal('fetch', fetch)
-    await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema')
+    await expect(comments('KG', 'new.playlist.' + legacyId, 1, sig())).rejects.toThrow('schema')
     expect(fetch).toHaveBeenCalledTimes(2)
   }
 )
 it('rejects a different v5 playlist before fetching comments', async () => {
   const fetch = vi.fn()
-    .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
-    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [legacyHeader] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: legacyId + '2' } }))
   vi.stubGlobal('fetch', fetch)
-  await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
+  await expect(comments('KG', 'new.playlist.' + legacyId, 1, sig())).rejects.toThrow('schema id')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 it('does not downgrade to an older album after a release mismatch', async () => {

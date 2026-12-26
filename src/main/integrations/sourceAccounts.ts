@@ -13,6 +13,7 @@ import {
   websiteOnlySources,
   upgradedWebsiteSources,
   accountItemLimit,
+  KugouMemberError,
   personalFeeds,
   type AccountSource,
   type SourceAccount,
@@ -977,6 +978,7 @@ export class SourceAccounts {
       ]
       return {
         accounts: this.views(),
+        ...(e instanceof KugouMemberError && { memberRestriction: e.restriction }),
         error: known.includes(error)
           ? (error as AccountResult['error'])
           : error === 'HTTP 429'

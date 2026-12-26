@@ -5,6 +5,26 @@ export const websiteOnlySources = ['YY'] as const
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
 export const kugouMemberCooldownMs = 60000
+export type MemberRestriction = { code: 20028 | 34139; retryAt: number }
+export class KugouMemberError extends Error {
+  constructor(readonly restriction: MemberRestriction) {
+    super('listRestricted')
+  }
+}
+export function memberRestrictionMessage(en: boolean, restriction?: MemberRestriction) {
+  const code = restriction?.code
+  if (code === 20028)
+    return en
+      ? 'Kugou requires verification to read playlist tracks (20028). Check Kugou for a prompt and retry later.'
+      : '酷狗要求安全验证，暂时无法读取歌单曲目（20028）。请在酷狗查看验证提示，稍后重试。'
+  if (code === 34139)
+    return en
+      ? 'Kugou temporarily limited requests for playlist tracks (34139). Please retry later.'
+      : '酷狗暂时限制读取歌单曲目（34139）。请稍后重试。'
+  return en
+    ? 'Kugou requires verification or has limited playlist requests. Please retry later.'
+    : '酷狗要求安全验证或限制了歌单请求，请稍后重试。'
+}
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
@@ -171,6 +191,7 @@ export type SyncPreview = {
 }
 export type AccountResult = {
   accounts: SourceAccount[]
+  memberRestriction?: MemberRestriction
   qr?: string
   scanned?: boolean
   error?:

@@ -1,19 +1,21 @@
 import type { AccountClient, ProviderAccount } from './sourceAccount'
 import { kugouSession } from './kgSession'
 import { kgParamKey, signKg } from '../catalogue/kgCatalogue'
-import { collectionId, commentPlaylistId } from '../catalogue/kgCollections'
+import { commentPlaylistId, globalPool, playlistCommentCode, verifyPlaylistComments } from '../catalogue/kgCollections'
 import { json, obj, responseBytes, rowsOf } from '../media/remote'
 
 const codes = {
   song: 'fc4be23b4e972707f36b8a828a93ba8a',
   album: '94f1792ced1df89aa68a7939eaf2efca',
-  playlist: 'ca53b96fe5a1d9c22d71c8f522ef7c4f'
+  playlist: playlistCommentCode
 }
 type Kind = keyof typeof codes
-const viewed = new WeakMap<AbortSignal, Map<string, number>>()
+type Viewed = { page: number; pool: string }
+const viewed = new WeakMap<AbortSignal, Map<string, Viewed>>()
 const origin = 'https://gateway.kugou.com'
 const reference = (kind: Kind, id: string, cid: string) => [kind, id, cid].join(':')
 const valid = (id: string) => /^[1-9]\d{0,19}$/.test(id)
+const validPool = (kind: Kind, id: string) => valid(id) || (kind === 'playlist' && globalPool(id))
 export async function kgCommentPage(
   client: AccountClient,
   kind: Kind,
@@ -22,8 +24,8 @@ export async function kgCommentPage(
   signal: AbortSignal
 ) {
   const session = kugouSession(client)
-  const resolved = kind === 'playlist' && collectionId(id) ? await commentPlaylistId(id, signal) : id
-  if (!valid(resolved)) throw Error('invalid')
+  const resolved = kind === 'playlist' ? await commentPlaylistId(id, signal) : id
+  if (!validPool(kind, resolved)) throw Error('invalid')
   const code = codes[kind]
   const { mid, token, userid, dfid = '-' } = session
   const clienttime = String(Math.floor(Date.now() / 1000))
@@ -57,6 +59,7 @@ export async function kgCommentPage(
   const r = obj(json((await responseBytes(response)).toString('utf8')))
   signal.throwIfAborted()
   client.signal.throwIfAborted()
+  if (kind === 'playlist') verifyPlaylistComments(r, resolved)
   // A successful empty page can omit list altogether. Missing counts and
   // provider failures must still leave the menu badge blank.
   const empty = r.list == null && (r.count === 0 || r.count === '0')
@@ -66,17 +69,17 @@ export async function kgCommentPage(
   const rows = rowsOf(r.list ?? [])
   const childrenid = String(r.childrenid || rows[0]?.special_child_id || (kind === 'song' ? '' : resolved))
   if (kind !== 'song' && childrenid !== resolved) throw Error('changed')
-  const seen = viewed.get(client.signal) ?? new Map<string, number>()
+  const seen = viewed.get(client.signal) ?? new Map<string, Viewed>()
   viewed.set(client.signal, seen)
   for (const row of rows) {
     if (
       !valid(String(row.id)) ||
-      !valid(childrenid) ||
+      !validPool(kind, childrenid) ||
       String(row.special_child_id) !== childrenid ||
       row.code !== code
     )
       continue
-    seen.set(reference(kind, id, String(row.id)), page)
+    seen.set(reference(kind, id, String(row.id)), { page, pool: childrenid })
     if (seen.size > 500) seen.delete(seen.keys().next().value!)
   }
   return { list: rows, count: r.count, childrenid, code }
@@ -91,13 +94,14 @@ export const comment: NonNullable<ProviderAccount['comment']> = async (client, u
   if (kind !== 'song' && kind !== 'album' && kind !== 'playlist') throw Error('unsupported')
   if (action !== 'post' && action !== 'reply' && action !== 'delete') throw Error('unsupported')
   if (action !== 'delete' && !q.content?.trim()) throw Error('invalid')
-  const page = action === 'post' ? 1 : cid && viewed.get(client.signal)?.get(reference(kind, song, cid))
+  const previous = cid ? viewed.get(client.signal)?.get(reference(kind, song, cid)) : undefined
+  const page = action === 'post' ? 1 : previous?.page
   if (!page) throw Error('changed')
   const { list, childrenid, code } = await kgCommentPage(client, kind, song, page, client.signal)
   const row = action === 'post' ? list[0] : list.find((t) => String(t.id) === cid)
   if (
-    !valid(childrenid) ||
-    (action !== 'post' && (!row || row.code !== code || String(row.special_child_id) !== childrenid))
+    !validPool(kind, childrenid) ||
+    (action !== 'post' && (previous?.pool !== childrenid || !row || row.code !== code || String(row.special_child_id) !== childrenid))
   )
     throw Error('changed')
   if (action === 'delete' && String(row?.user_id) !== user.id) throw Error('unsupported')

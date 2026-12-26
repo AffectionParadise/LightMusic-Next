@@ -137,13 +137,14 @@ export function AccountPage({
   const [checking, checkRow] = useState<string>()
   const [writing, lock] = useState(false)
   const [paused, pause] = useState(false)
-  const [restricted, restrict] = useState(false)
+  const [retryAt, restrict] = useState(0)
+  const restricted = retryAt > 0
   useEffect(() => {
-    if (!restricted) return
-    // Re-enable the action without polling the service or retrying a write.
-    const timer = setTimeout(() => restrict(false), kugouMemberCooldownMs)
+    if (!retryAt) return
+    // Another view can hit the same cooldown. Keep the original deadline.
+    const timer = setTimeout(() => restrict(0), Math.max(0, retryAt - Date.now()))
     return () => clearTimeout(timer)
-  }, [restricted])
+  }, [retryAt])
   const [blocked, block] = useState(false)
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
@@ -363,7 +364,7 @@ export function AccountPage({
         }
         if (append) pause(true)
         if (result.error === 'listRestricted') {
-          restrict(true)
+          restrict(result.memberRestriction?.retryAt ?? Date.now() + kugouMemberCooldownMs)
           block(true)
         }
         if (result.error === 'uncertain' || result.error === 'unchanged') requireCheck(true)
@@ -373,7 +374,7 @@ export function AccountPage({
           show(
             [
               result.completed ? cn('已确认 ', 'Verified · ') + result.completed : '',
-              accountError(result.error, en),
+              accountError(result.error, en, result.memberRestriction),
               cn('请重新预览剩余差异', 'Preview remaining changes again.')
             ]
               .filter(Boolean)
@@ -381,7 +382,7 @@ export function AccountPage({
           )
           return
         }
-        show(accountError(result.error, en))
+        show(accountError(result.error, en, result.memberRestriction))
         if (result.error === 'changed' && (q.op === 'tracks' || q.op === 'play')) {
           select(undefined)
           inspect(undefined)
@@ -443,7 +444,7 @@ export function AccountPage({
           show(accountError('network', en))
           return
         }
-        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) restrict(false)
+        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) restrict(0)
         move({ feed: q.feed, list: q.list, page: q.page })
         pause(false)
         const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
@@ -453,7 +454,7 @@ export function AccountPage({
         set(next)
       }
       if (q.op === 'preview') {
-        restrict(false)
+        restrict(0)
         requireCheck(false)
         preview(result.preview)
         view.current?.scrollTo(0, 0)
@@ -603,8 +604,8 @@ export function AccountPage({
       if (target?.closest('.account-viewport')) target.scrollIntoView({ block: 'nearest' })
     }
   }, [recording])
-  const button = (text: string, click: () => void, primary = false) => (
-    <button type="button" className={'pill' + (primary ? ' primary' : '')} disabled={busy} onClick={click}>
+  const button = (text: string, click: () => void, primary = false, disabled = false) => (
+    <button type="button" className={'pill' + (primary ? ' primary' : '')} disabled={busy || disabled} onClick={click}>
       {text}
     </button>
   )
@@ -645,8 +646,9 @@ export function AccountPage({
         )
         if (generation !== request.current || !currentSession(a)) return
         if (result.error || typeof result.liked !== 'boolean') {
-          if (result.error === 'listRestricted') restrict(true)
-          show(accountError(result.error ?? 'unavailable', en))
+          if (result.error === 'listRestricted')
+            restrict(result.memberRestriction?.retryAt ?? Date.now() + kugouMemberCooldownMs)
+          show(accountError(result.error ?? 'unavailable', en, result.memberRestriction))
           return
         }
         liked = result.liked
@@ -1143,7 +1145,9 @@ export function AccountPage({
               {blocked &&
                 sections.includes(0) &&
                 button(cn('查看推荐', 'View recommendations'), () => openSection(0), true)}
-              {button(cn('重新加载', 'Reload'), retry, !blocked)}
+              {button(blocked && restricted
+                ? cn('稍后重试', 'Retry later')
+                : cn('重新加载', 'Reload'), retry, !blocked, blocked && restricted)}
             </div>
           </AccountMessage>
         )}

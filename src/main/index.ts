@@ -177,6 +177,7 @@ import { canQueueDirectorySong } from './playback/directoryPlay'
 import { MemoryRecords } from './preferences/memoryRecords'
 import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
+import { KugouMemberError, memberRestrictionMessage } from '../shared/sourceAccounts'
 import { SourceSessions } from './integrations/sourceSessions'
 import { listener, onListenerChange } from '../services/integrations/sourceAccount'
 import { platformWindow } from './integrations/platformWindow'
@@ -2363,6 +2364,7 @@ async function playDirectory(key: string) {
       })
   } catch (error) {
     if (stale()) return ''
+    if (error instanceof KugouMemberError) return memberRestrictionMessage(en, error.restriction)
     if (error instanceof Error && error.message === 'Directory preview')
       return en ? 'Only part of this directory is available. Open it to choose tracks.' : '来源仅提供部分内容，请进入详情选择播放'
     if (error instanceof Error && error.message === 'Directory limit')
