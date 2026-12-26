@@ -2,6 +2,16 @@
 // Never trust an arbitrary CDN header or a value imported from the library.
 export const renditionChecksums = new WeakMap<Response, string>()
 
+// Only a failed media GET may opt into a short decoder startup retry.
+// Provider RPCs and downloads keep their own retry policies.
+export class PlaybackHttpError extends Error {
+  readonly retryable: boolean
+  constructor(response: Response) {
+    super('HTTP ' + response.status)
+    this.retryable = [408, 500, 502, 503, 504].includes(response.status) && !response.headers.has('retry-after')
+  }
+}
+
 export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
 
 // Only use alternatives from the freshly authorised single-file response.

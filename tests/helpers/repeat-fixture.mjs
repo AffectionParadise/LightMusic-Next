@@ -65,13 +65,20 @@ function encode(dir, path, rate, { lossless, aac, mp3 }) {
 export async function repeatFixture(dir, path, rate, options) {
   const { data, type, suffix } = encode(dir, path, rate, options)
   let reads = 0
+  let failNext = false
   const server = createServer((req, res) => {
     if (req.method !== 'GET' || req.url !== '/720.' + suffix) return res.writeHead(404).end()
     const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
     const start = Number(range?.[1] || 0)
     const end = Math.min(data.length - 1, Number(range?.[2] || data.length - 1))
     if (start > end) return res.writeHead(416).end()
-    if (!start && end === data.length - 1) reads++
+    if (!start && end === data.length - 1) {
+      reads++
+      if (failNext) {
+        failNext = false
+        return res.writeHead(503).end()
+      }
+    }
     res.writeHead(range ? 206 : 200, {
       'Content-Type': type,
       'Accept-Ranges': 'bytes',
@@ -87,6 +94,9 @@ export async function repeatFixture(dir, path, rate, options) {
   return {
     url: 'http://127.0.0.1:' + server.address().port + '/720.' + suffix,
     reads: () => reads,
+    failNextRead() {
+      failNext = true
+    },
     close() {
       server.close()
       server.closeAllConnections()

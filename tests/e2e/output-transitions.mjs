@@ -16,6 +16,7 @@ const smart = process.argv[3]==='mix'
 const repeat = smart && process.argv.includes('--repeat')
 const quietOutro = repeat && process.argv.includes('--quiet-outro')
 const missPlan = repeat && process.argv.includes('--miss-plan')
+const failRepeat = repeat && process.argv.includes('--retry-preload')
 const lossless = repeat && process.argv.includes('--lossless')
 const aac = repeat && Number(process.argv.find(arg => arg.startsWith('--aac='))?.slice(6) || 0)
 const mp3 = repeat && Number(process.argv.find(arg => arg.startsWith('--mp3='))?.slice(6) || 0)
@@ -25,6 +26,8 @@ const switchCurrent = repeat && process.argv.includes('--switch-current')
 const manual = repeat && process.argv.includes('--manual')
 const qq = repeat && (manual || switchCurrent || process.argv.includes('--qq'))
 const longRepeat = repeat && (lossless || process.argv.includes('--long'))
+if (failRepeat) assert.ok(qq && longRepeat && !continuous && !manual && !switchCurrent &&
+  process.argv.includes('--no-replay') && !process.argv.includes('--disk'), 'use --qq --long --no-replay for the preload retry')
 const duration = longRepeat ? 185.4285 : smart ? 24 : routing ? 30 : weak ? 6 : 4,
   rate = 48000
 function tone(id, frequency) {
@@ -610,7 +613,10 @@ try {
             const at = await wait(s => s.session !== current.session || s.time >= mark)
             assert.equal(at.session, current.session)
           }
-        } else await send({ type: 'seek', session: current.session, time: exit - 1.5 })
+        } else {
+          if (failRepeat && round === 1) origin.failNextRead()
+          await send({ type: 'seek', session: current.session, time: exit - 1.5 })
+        }
         const mid = await wait(s => s.session !== current.session)
         assert.equal(mid.current, current.current)
         assert.equal(mid.transitionFrom, current.session, 'repeat restarted without the prepared deck')
@@ -637,6 +643,7 @@ try {
           assert.deepEqual([...new Set(frames.map(f => f[5]))], [start], 'native PCM session changed')
         }
         assert.equal(decks.filter(([paused]) => !paused).length, 1, 'old decoder is still playing')
+        if (failRepeat) assert.equal(origin.reads(), warmReads + round + 1, 'expected just one extra preload request')
         const both = frames.filter(f => f[1] > 0.009 && f[2] > 0.009)
         const tail = frames.slice(-30)
         const rms = i => Math.sqrt(tail.reduce((n, f) => n + f[i] ** 2, 0) / tail.length)

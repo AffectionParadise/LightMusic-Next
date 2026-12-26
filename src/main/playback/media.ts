@@ -366,11 +366,15 @@ export function setupProtocol(
           let lx: LxPlayback | undefined
           const open = ({ track, request }: NextRendition) => {
             const options = request == null ? settings : { ...settings, playQuality: request, preferLossless: false }
+            const owner = listener(track.source)
             lx = undefined
-            return openStream(signal, !track.video && settings.connectionRetries > 0, () =>
-              playbackStream(track, range, signal, options, (result) => {
+            return openStream(
+              signal,
+              !track.video && settings.connectionRetries > 0,
+              () => playbackStream(track, range, signal, options, (result) => {
                 lx = result
-              })
+              }),
+              () => listener(track.source) === owner
             )
           }
           const pending = next ? next.open(range, signal, preferredAudio(settings), open) : open({ track: t })

@@ -19,7 +19,7 @@ import { listener } from './integrations/sourceAccount'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { programOnly, sourceManifest, songChannels } from '../shared/sources'
 import { isXmLive } from '../shared/ximalaya'
-import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
+import { downloadMirror, PlaybackHttpError, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -616,8 +616,9 @@ export async function stream(
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
-      // Expired signed links need a fresh resolution, not a different recording.
-      if (purpose === 'play' && e instanceof NotAvailable) throw e
+      // Expired links need a fresh resolution. Transient failures use the
+      // decoder's single retry budget, including when the link was cached.
+      if (purpose === 'play' && (e instanceof NotAvailable || e instanceof PlaybackHttpError)) throw e
     }
   }
   const { track, direct } =
@@ -813,7 +814,7 @@ async function openMedia(
           /^(ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ERR_TLS_CERT_ALTNAME_INVALID|UND_ERR_(CONNECT_TIMEOUT|SOCKET|HEADERS_TIMEOUT))$/.test(
             String(obj(e.cause).code)
           ))
-      if (!retryable || index === urls.length - 1) throw e
+      if (!retryable || index === urls.length - 1 || (e instanceof PlaybackHttpError && !e.retryable)) throw e
     }
   }
   throw new NotAvailable()
@@ -951,7 +952,10 @@ async function fetchMedia(
         throw Error('incomplete')
     }
     if (range && res.status === 416) throw Error('HTTP 416')
-    if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) throw Error('HTTP ' + res.status)
+    if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) {
+      if (!download && !t.video && ![404, 410].includes(res.status)) throw new PlaybackHttpError(res)
+      throw Error('HTTP ' + res.status)
+    }
     if ([401, 402, 403, 451].includes(res.status)) {
       if (download) throw new NotAvailable()
       throw Error('HTTP ' + res.status)
