@@ -30,7 +30,7 @@ jobs:
       matrix:
         run: ['51958574761', '51960285606']
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v6
         with:
           github-token: ${{ github.token }}
           run-id: ${{ matrix.run }}
@@ -53,6 +53,14 @@ jobs:
           const asNumber = n => typeof n === 'number' && Number.isFinite(n) ? n : null
           const summary = data.summary ?? {}
           const keys = ['seconds','elapsed','switches','crashes','issues','recoveries','gpuMean','gpuPeak','framesOver100ms','p95']
+          const p95 = a => a.sort((x,y) => x-y)[Math.floor((a.length-1)*0.95)]
+          const series = data.modes.map((_,i) => {
+            const times = rows.map(r=>r.switches[i])
+            const frames = rows.map(r=>r.intervals[i].gap)
+            return [i+1,p95(times),Math.max(...times),times.filter(x=>x>1000).length,p95(frames),Math.max(...frames),frames.filter(x=>x>1000).length]
+          })
+          report('Directions',series)
+          report('WorkingSet', [3,60,120,180,240,rows.length].map(n=>[n,...['rendererMB','gpuProcessMB'].map(k=>asNumber(rows[n-1][k]))]))
           report('Playback', keys.map(k => asNumber(summary[k])))
           report('Resources', [gc, ...['liveGL','documents','nodes','jsEventListeners','rendererMB','gpuProcessMB','keys','gapMax'].map(agg)])
           report('Timing', ['mod:huajian:stage','diorama','partita'].map(mode => {
