@@ -1,4 +1,5 @@
-import { existsSync, renameSync } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
+import { createReadStream, createWriteStream, existsSync, renameSync } from 'node:fs'
 import { copyFile, open, unlink, type FileHandle } from 'node:fs/promises'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { costs } from '../diagnostics/performance'
@@ -190,7 +191,12 @@ export class SnapshotWriter {
         const backupPrevious = async () => {
           if (!hasPrevious) return
           const end = costs?.start('save.backup')
-          await copyFile(file, backup)
+          // CopyFileW can deny a synchronous exit save write access to the
+          // source. Node streams open with shared access. A cancelled generation
+          // discards its unfinished backup after both operations have settled.
+          if (process.platform === 'win32')
+            await pipeline(createReadStream(file, { highWaterMark: budget }), createWriteStream(backup))
+          else await copyFile(file, backup)
           end?.()
         }
         // Never publish either file until both operations settle. A cancelled
