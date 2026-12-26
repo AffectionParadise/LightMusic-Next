@@ -51,7 +51,7 @@ export type MixView = {
   plan?: MixDecision
   bpm?: number[]
   models?: string[]
-  analysis?: { beatTimes: number[]; provider?: string }
+  analysis?: import('./foliaAnalysis').FoliaFeatures
 }
 export function validMixMirror(value: unknown): value is string {
   return (

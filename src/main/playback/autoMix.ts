@@ -13,6 +13,7 @@ import {
   type MixKind,
   type MixView
 } from '../../core/autoMix'
+import { mixSnapshot } from '../../core/foliaAnalysis'
 import type { MixFeatures } from '../../core/mixAnalysis'
 import type { Local, Prefs, State } from '../../shared/model'
 import { isXmLive } from '../../shared/ximalaya'
@@ -503,11 +504,7 @@ export class AutoMix {
     view.bpm = [x.outro.bpm, y.intro.bpm]
     view.providers = [x.beatProvider || '', y.beatProvider || '']
     view.models = x.models.filter((m) => y.models.includes(m))
-    const beats = x.beatTimes
-      ?.filter((value) => Number.isFinite(value) && value >= 0 && value <= x.duration)
-      .slice(0, 12000)
-      .sort((a, b) => a - b)
-    view.analysis = beats?.length ? { beatTimes: beats, provider: x.beatProvider || undefined } : undefined
+    view.analysis = mixSnapshot(x)
     view.status = !plan ? 'unavailable' : s.time > plan.exit + 0.12 ? 'late' : 'ready'
     view.plan = view.status === 'ready' ? plan : undefined
   }

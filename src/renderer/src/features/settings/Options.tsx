@@ -1100,6 +1100,21 @@ export function Options({
                         {shuffleStyles}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
+                        {check('foliaAnalysis', cn('本地歌曲整曲分析', 'Analyze entire local tracks'))}
+                        <Reveal>{p.foliaAnalysis && <p className="folia-panel-guide" role="status">
+                          {s.foliaScan?.status === 'missing' ? cn('请先在智能混音中安装拍点、人声或分轨模型。', 'Install beat, vocal or stem models in AutoMix.') :
+                            s.foliaScan?.status === 'waiting' ? cn('模型已暂停或智能混音优先，暂不补算。', 'Models suspended or AutoMix has priority.') :
+                            s.foliaScan?.status === 'analyzing' ? cn('正在本机分析，切歌将取消。', 'Analyzing locally. Changing tracks cancels this task.') :
+                            s.foliaScan?.status === 'failed' ? cn('分析失败，已保留原动效。', 'Analysis failed. Original effects retained.') :
+                            s.foliaScan?.data ? [
+                              s.foliaScan.device === 'fallback' && cn('分轨不可用，已回退', 'Stem model unavailable, using fallback'),
+                              s.foliaScan.data.beatTimes.length > 0 && cn(`拍点 ${s.foliaScan.data.beatTimes.length}`, `${s.foliaScan.data.beatTimes.length} beats`),
+                              s.foliaScan.data.downbeats && cn(`强拍 ${s.foliaScan.data.downbeats.length}`, `${s.foliaScan.data.downbeats.length} downbeats`),
+                              s.foliaScan.data.drums && cn(`鼓点 ${s.foliaScan.data.drums.length}`, `${s.foliaScan.data.drums.length} drum hits`),
+                              s.foliaScan.data.vocals && cn('人声包络', 'Vocal envelope')
+                            ].filter(Boolean).join(' · ') :
+                            cn('适用于 12 秒至 8 分钟的本地歌曲，不上传音频。', 'Local tracks from 12 seconds to 8 minutes. No audio uploads.')}
+                        </p>}</Reveal>
                         <p className="folia-panel-guide">
                           {cn(
                             '每种效果都需要在自己的参数面板中单独设置。打开「样式与参数」，点击效果名称旁的调节图标，即可预览并保存。修改只对该效果生效。',

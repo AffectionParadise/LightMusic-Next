@@ -1568,6 +1568,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会一起收起。移动指针、按键或暂停即可同时显示。',
     'After a short idle period during playback, the bar, upper-left lyric status and lower-right playback options hide together. Move the pointer, press a key or pause to show them.'
   ],
+  foliaAnalysis: [
+    '仅在本机处理 12 秒至 8 分钟的本地歌曲。复用已安装的拍点、人声及分轨模型。智能混音优先，暂停模型处理时同步暂停。切歌后释放结果，不写入音频文件。',
+    'Use installed beat, vocal and stem models on local files lasting 12 seconds to 8 minutes. AutoMix has priority. Suspending models also pauses this analysis. Results expire on track change. Audio files stay unchanged.'
+  ],
   foliaBeatPulse: [
     '在播放页使用智能混音已经分析的拍点，增强响应低频的 Folia 动效。没有拍点或开启减少动效时保留原效果，不额外分析音频。',
     'Use existing AutoMix beats to accent bass-responsive Folia effects in Now Playing. No extra analysis runs. Reduced motion and tracks without beats keep the original effect.'

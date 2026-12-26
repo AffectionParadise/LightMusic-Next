@@ -14,6 +14,8 @@ export type MixFeatures = {
   models: string[]
   beatProvider?: string
   beatTimes?: number[]
+  downbeats?: number[]
+  beatCoverage?: [number, number][]
   // One packed row per 100 ms in the analyzed boundary only.
   vocalMask?: { start: number; rows: string[] }
 }

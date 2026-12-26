@@ -193,7 +193,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         isDaylight: !original && theme.mode === 'LIGHT',
         subtitleContentMode: track,
         subtitleOverlayLayout: placeholder || lines.some((l) => l[track]) ? track + '|only' : track,
-        analysis: p.foliaBeatPulse && !preview && !studio && !wallpaper && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
+        analysis: preview || studio ? undefined :
+          p.foliaAnalysis && s.foliaScan?.session === s.session && s.foliaScan?.data ? s.foliaScan.data :
+          p.foliaBeatPulse && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
         background: { transparent: true }
       }
     })
@@ -228,6 +230,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     preview,
     studio,
     p.foliaBeatPulse,
+    p.foliaAnalysis,
+    s.foliaScan,
     s.session,
     s.autoMix?.session,
     s.autoMix?.analysis

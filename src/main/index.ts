@@ -65,6 +65,7 @@ import { bindSongTheme } from '../shared/playerChoices'
 import { resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFoliaUsage, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
 import { readableSongTheme } from '../core/foliaAiInput'
 import type { FoliaAiReply } from '../shared/foliaAi'
+import { FoliaScanController } from './playback/foliaScan'
 import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
@@ -687,6 +688,9 @@ const mixInstaller = new MixInstaller(profile, (status) => {
   }
   if (!exiting) broadcast('state', s)
 })
+const foliaScan = new FoliaScanController(root, cache, () => mixInstaller.dir, () => {
+  if (!exiting) broadcast('state', s)
+})
 const autoMix = new AutoMix(
   root, cache, () => mixInstaller.dir, audioCache, () => broadcast('state', s),
   async (track, signal) => (await lyrics(track, signal))?.lyric
@@ -697,11 +701,12 @@ async function refreshMixFiles() {
   if (!exiting && dir === mixInstaller.dir) {
     const changed = s.mixFiles?.[4] !== sizes[4]
     s.mixFiles = sizes
-    if (changed) syncAutoMix()
+    if (changed || s.prefs.foliaAnalysis) syncAutoMix()
     broadcast('state', s)
   }
 }
 function syncAutoMix() {
+  if (!exiting) foliaScan.sync(s, replacement ?? lib.data[active(s)?.id ?? ''])
   if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
   if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
     const current = replacement ?? lib.data[active(s)?.id ?? '']
@@ -1594,6 +1599,7 @@ async function switchSource(
       // A staged switch can replace the live decoder without a new session.
       // Its old spare deck and selected rendition no longer describe the loop.
       if (isSingleRepeat(s)) {
+        foliaScan.stop()
         autoMix.stop()
         nextSource?.cancel()
         nextSource = undefined
@@ -4365,6 +4371,12 @@ function connect() {
     }
     refresh()
   })
+  ipcMain.handle('folia-window', (e, job, index, summary) =>
+    trusted(e, true) && typeof job === 'string' && job.length === 36 && Number.isSafeInteger(index) && index >= 0 &&
+      index <= 162 && s.prefs.foliaAnalysis && !s.prefs.mixSuspend && s.prefs.transition !== 'automix' &&
+      s.foliaScan?.session === s.session && !privateMode(s) && !s.privateTrack
+      ? foliaScan.window(job, index, summary) : undefined
+  )
   ipcMain.handle('mix-window', (e, session, key, stamp) =>
     trusted(e, true) ? autoMix.neuralWindow(s, session, key, stamp) : undefined
   )
@@ -5070,6 +5082,7 @@ else {
     if (lib) {
       lyricRequest?.abort()
       sectionTimeline.stop()
+      foliaScan.stop()
       autoMix.stop()
       mixInstaller.cancel()
       audioCache.clear()

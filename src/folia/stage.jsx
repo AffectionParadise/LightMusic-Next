@@ -15,6 +15,9 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
+import { stageAnalysis, setSnapshot } from './analysisSnapshot'
+import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, tickBeatFx } from '@/services/beatFx/beatFxLive'
+import { BEAT_EFFECT_IDS, DRUM_BEAT_EFFECT_IDS } from '@/services/beatFx/beatEffects'
 import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
@@ -32,6 +35,7 @@ async function register(mode, id, load) {
   const noop = () => {}
   await activate({
     env: { context: 'export' },
+    analysis: stageAnalysis,
     log: console,
     events: { on: () => noop },
     storage: {
@@ -188,8 +192,10 @@ function Stage({ port }) {
           : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
+      const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
+      if (analysis) tickBeatFx(advancing && !still && !clock.previewDuration ? { currentTime: heard } : null)
       const level = analysis?.beatTimes?.length && advancing && !still && !clock.previewDuration
-        ? beatLevel(analysis.beatTimes, clock.mediaTime + elapsed * clock.speed, beatCursor)
+        ? beatLevel(analysis.beatTimes, heard, beatCursor)
         : 0
       audioPower.set(Math.max(rawPower, level * 0.9))
       audioBands.bass.set(Math.max(rawBass, level))
@@ -236,7 +242,15 @@ function Stage({ port }) {
           }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
-        analysis = props.analysis
+        analysis = still ? undefined : props.analysis
+        delete props.analysis
+        const { key, events } = setSnapshot(analysis)
+        beginBeatFxTrack(analysis ? key : null)
+        if (analysis) setBeatFxEvents(key, events, 'beat_this')
+        setBeatFxIntensities(1, 1)
+        const effects = Object.values(BEAT_EFFECT_IDS).filter(id =>
+          DRUM_BEAT_EFFECT_IDS.includes(id) ? analysis?.drums?.length : events.length)
+        setBeatFxLiveEffects(Object.fromEntries(effects.map(id => [id, 1])))
         beatCursor.index = -1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
@@ -272,6 +286,8 @@ function Stage({ port }) {
       cancelAnimationFrame(frame)
       clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
+      setSnapshot()
+      beginBeatFxTrack(null)
       port.close()
     }
   }, [port])

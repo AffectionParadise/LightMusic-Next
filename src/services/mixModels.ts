@@ -39,7 +39,7 @@ function grid(beats: number[], bars: number[], from: number, to: number): Tempo 
   return { bpm: 60 / step, confidence, bars: strong, stable: confidence >= 0.8 }
 }
 
-async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures) {
+async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures, whole: boolean) {
   const raw = await verified(dir, 3)
   const bank = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)
   const frames = Math.floor(mono.length / 441) + 1,
@@ -50,8 +50,13 @@ async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures) 
   const bands = Array.from({ length: 513 }, (_, k) =>
     Array.from({ length: 128 }, (_, m) => m).filter((m) => bank[k * 128 + m] > 0)
   )
+  const coverage: [number, number][] = []
   for (let start = -6; start + 6 < frames; start += 1488) {
-    if (start > 3000 && start + 1500 < frames - 3000) continue
+    if (!whole && start > 3000 && start + 1500 < frames - 3000) continue
+    const from = (start + 6) / 50, to = Math.min(f.duration, (start + 1494) / 50)
+    const previous = coverage.at(-1)
+    if (previous && previous[1] >= from) previous[1] = to
+    else coverage.push([from, to])
     const block = new Float32Array(1500 * 128)
     for (let i = 0; i < 1500; i++) {
       const t = start + i
@@ -78,6 +83,8 @@ async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures) 
     b = grid(times, bars, f.tail - 48, f.tail)
   if (!a && !b) throw Error('No beats')
   f.beatTimes = times
+  f.downbeats = bars.filter(t => times.some(beat => Math.abs(beat - t) < 0.09))
+  f.beatCoverage = coverage
   if (a) f.intro = a
   if (b) f.outro = b
 }
@@ -115,7 +122,7 @@ export function vocalSpectrum() {
     return { re, im }
   }
 }
-async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b') {
+async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b' | 'whole') {
   const transform = vocalSpectrum()
   const frames = Math.ceil(pcm.length / 2048)
   // Retain a compact MDX time/frequency mask. Bin width = 44100/7680.
@@ -206,7 +213,7 @@ export async function enhanceMix(
   dir: string,
   enabled: boolean[],
   progress: () => void,
-  side?: 'a' | 'b',
+  side?: 'a' | 'b' | 'whole',
   threads = 1,
   runtime?: string,
   device?: number
@@ -257,7 +264,7 @@ export async function enhanceMix(
           return session!.run({ [name]: new ort.Tensor('float32', values, dims) })
         }
         if (i === 0) {
-          await beats(run, dir, mono, f)
+          await beats(run, dir, mono, f, side === 'whole')
           f.beatProvider = gpu ? 'DirectML #' + device : backend === 'cpu' ? 'CPU' : 'WASM'
         }
         if (i === 1) {

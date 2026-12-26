@@ -89,6 +89,15 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          // Only the host supplies analysis. The upstream stores must not schedule
+          // separation or read other songs from this offline export context.
+          if (/\/services\/analysis\/(drumHits|vocalEnvelope)\.ts$/.test(id)) {
+            const adapter = JSON.stringify(join(entry, 'analysisSnapshot.ts').replaceAll('\\', '/'))
+            const name = id.endsWith('drumHits.ts') ? 'getDrumHits' : 'getVocalEnvelope'
+            const line = new RegExp('export const ' + name + ' = [^\\n]+')
+            if (!line.test(code)) throw Error('Folia analysis adapter changed: ' + name)
+            return code.replace(line, 'import { ' + name + ' } from ' + adapter + '; export { ' + name + ' };')
+          }
           // The inspector lives in a separate document. Delegate the kit's
           // wrapper to its own instance of the shared window hint layer.
           if (id.endsWith('/settings/kit/Tooltip.tsx')) {

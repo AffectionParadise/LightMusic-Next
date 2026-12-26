@@ -8,7 +8,7 @@ type Input = {
   channels: number
   models: boolean[]
   dir: string
-  side?: 'a' | 'b'
+  side?: 'a' | 'b' | 'whole'
   threads: number
   device?: number
   runtime?: string

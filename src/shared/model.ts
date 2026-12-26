@@ -190,6 +190,7 @@ export const defaults = {
   foliaRandom: false,
   foliaAutoHide: false,
   foliaBeatPulse: false,
+  foliaAnalysis: false,
   offset: 0,
   ...spectrumDefaults,
   powerSave: false,
@@ -463,6 +464,7 @@ export type State = {
   nextKey?: string
   mixDevices?: import('../core/autoMix').MixDevice[]
   mixFolder?: string
+  foliaScan?: import('../core/foliaAnalysis').FoliaScan
   mixFiles?: number[]
   mixInstall?: {
     speed?: number
@@ -914,6 +916,7 @@ export type Bridge = {
   ) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
+  foliaWindow: (job: string, index: number, summary?: import('../core/foliaAnalysis').StemSummary | null) => Promise<import('../core/foliaAnalysis').StemInput | undefined>
   mixWindow: (session: number, key: string, stamp: string) => Promise<import('../core/autoMix').NeuralWindow | undefined>
   stageProbe: (token: string, start: boolean) => Promise<boolean | StageProbeResult | undefined>
   chooseVideoBackdrop: (remove: boolean) => Promise<'ok' | 'cancel' | 'error'>

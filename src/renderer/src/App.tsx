@@ -68,6 +68,7 @@ import catalog from '../../shared/catalog.json'
 import { foliaContent, supportsFolia } from '../../shared/folia'
 import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
 import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
+import { useFoliaScan } from './audio/htdemucs/useFoliaScan'
 import { FoliaThemePanel } from './features/lyrics/FoliaThemePanel'
 import { generateFoliaTheme } from '../../core/foliaTheme'
 import { api, attachAudio, media, role } from './audio/audio'
@@ -176,6 +177,7 @@ export function App() {
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
     [narrow, stack] = useState(innerWidth < 844)
+  useFoliaScan(role === 'main' && s.foliaScan?.session === s.session ? s.foliaScan?.job : undefined)
   const toastRef = useToastAnchor(toast)
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
   const [ready, setReady] = useState(false)
