@@ -516,7 +516,20 @@ export function attachAudio(notify: (c: Clock) => void) {
       playing && id && !waitingOutput && !stopping && !media.ended && !media.error
         ? { session, route, media, started, epoch: outputEpoch }
         : null,
-    () => void play()
+    () => void play(),
+    async () => {
+      if (device === 'native' || !('setSinkId' in ctx)) return
+      const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
+      const key = route
+      // Chromium skips a request for the already selected sink. Queue both
+      // operations together so a later route change always takes precedence.
+      try {
+        await Promise.all([output.setSinkId({ type: 'none' }), output.setSinkId(device)])
+      } catch (error) {
+        if (key === route && device) outputs.failed(false)
+        throw error
+      }
+    }
   )
   function apply(s: State) {
     mixer.update(s)

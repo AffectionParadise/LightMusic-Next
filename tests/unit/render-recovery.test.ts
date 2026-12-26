@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { watchRenderClock } from '../../src/renderer/src/audio/renderRecovery'
 
 afterEach(() => vi.useRealTimers())
-function fixture() {
+function fixture(reconnect?: () => Promise<void>) {
   vi.useFakeTimers()
   const clock = Object.assign(new EventTarget(), {
     state: 'running',
@@ -14,7 +14,7 @@ function fixture() {
   const state = { session: 17, route: 2, media, started: true, playing: true }
   const play = vi.fn()
   const stop = watchRenderClock(clock as unknown as AudioContext, () =>
-    state.playing ? { ...state } : null, play)
+    state.playing ? { ...state } : null, play, reconnect)
   return { state, clock, play, stop, media }
 }
 
@@ -44,6 +44,43 @@ it('resumes a frozen output even if Chromium suspends it without settling the pr
   expect(clock.state).toBe('running')
   stop()
 })
+
+it('reconnects the same suspended output only after an unresolved resume during playback', async () => {
+  const reconnect = vi.fn(async () => {})
+  const { clock, stop, play } = fixture(reconnect)
+  clock.state = 'suspended'
+  clock.resume.mockImplementationOnce(() => new Promise<void>(() => {}))
+  clock.dispatchEvent(new Event('statechange'))
+  await vi.advanceTimersByTimeAsync(799)
+  expect(reconnect).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(reconnect).toHaveBeenCalledOnce()
+  expect(clock.state).toBe('running')
+  expect(play).not.toHaveBeenCalled()
+  stop()
+})
+
+it.each(['pause', 'seek', 'session', 'route', 'close', 'startup', 'recovered'])(
+  'does not reconnect a stale or already recovered output after %s',
+  async (reason) => {
+    const reconnect = vi.fn(async () => {})
+    const { clock, state, stop, play, media } = fixture(reconnect)
+    if (reason === 'startup') state.started = false
+    clock.state = 'suspended'
+    clock.resume.mockImplementationOnce(() => new Promise<void>(() => {}))
+    clock.dispatchEvent(new Event('statechange'))
+    if (reason === 'pause') state.playing = false
+    if (reason === 'seek') media.seeking = true
+    if (reason === 'session') state.session++
+    if (reason === 'route') state.route++
+    if (reason === 'close') stop()
+    if (reason === 'recovered') clock.state = 'running'
+    await vi.advanceTimersByTimeAsync(801)
+    expect(reconnect).not.toHaveBeenCalled()
+    expect(play).not.toHaveBeenCalled()
+    stop()
+  }
+)
 
 it('retries an unresolved resume at startup and starts the still-current media', async () => {
   const { state, clock, media, play, stop } = fixture()

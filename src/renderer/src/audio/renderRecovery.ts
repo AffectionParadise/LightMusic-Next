@@ -10,7 +10,12 @@ type Target = {
 }
 type Clock = Pick<AudioContext, 'currentTime' | 'state' | 'resume' | 'suspend' | 'addEventListener' | 'removeEventListener'>
 
-export function watchRenderClock(ctx: Clock, target: () => Target | null, play: () => void) {
+export function watchRenderClock(
+  ctx: Clock,
+  target: () => Target | null,
+  play: () => void,
+  reconnect?: () => Promise<void>
+) {
   let disposed = false
   let pending = false
   let release: (() => void) | undefined
@@ -56,6 +61,13 @@ export function watchRenderClock(ctx: Clock, target: () => Target | null, play: 
       if (ctx.state === 'running') await settle(ctx.suspend())
       if (!same(task, current())) return
       await settle(ctx.resume())
+      // After WASAPI preemption Chromium can leave every resume pending,
+      // even once the other process has released the endpoint.
+      if (reconnect && task.started && ctx.state === 'suspended' && same(task, current())) {
+        await settle(reconnect())
+        if (!same(task, current())) return
+        if (ctx.state === 'suspended') await settle(ctx.resume())
+      }
       // The previous sample predates the reset. Allow a full render interval.
       last = -1
       const live = current()
