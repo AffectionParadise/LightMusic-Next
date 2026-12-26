@@ -144,11 +144,11 @@ export type Band = { top: number; bottom: number }
 
 // Use the normal fade margins when possible. On a short stage give them
 // back before allowing a singing line to leave the viewport.
-export function lyricPosition(height: number, preferred: number, first: Band, last: Band, wide = false) {
+export function lyricPosition(height: number, preferred: number, first: Band, last: Band) {
   const span = last.bottom - first.top
   const top = span <= height ? first.top : last.top
   const space = Math.max(0, (height - (last.bottom - top)) / 2)
-  const inset = Math.min(height * (wide ? 0.19 : 0.23), space)
+  const inset = Math.min(height * 0.23, space)
   const lower = last.bottom - height + inset
   const upper = top - inset
   return {

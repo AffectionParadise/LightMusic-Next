@@ -78,7 +78,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   const initial = await resize([740, 550])
   await seek(1.1)
   await settle()
-  assert.equal(await list.getAttribute('data-wide'), null)
+  assert(await list.evaluate(el => el.closest('.playpage').classList.contains('stack')))
   await list.evaluate(el => {
     const word = [...el.querySelectorAll('.sustained')].find(n => n.textContent === 'cloud')
     const glyphs = [...word.querySelectorAll('.lyric-glyph')]
@@ -113,7 +113,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   console.log('MOTION live word', { count: frames.length, peak, retreat })
   assert(frames.length > 10 && peak.every((p,i) => !i || p > peak[i-1]))
   assert.equal(retreat, 0)
-  assert(Math.abs(peak[0] - 0.6) < 0.04 && Math.abs(peak[4] - 0.95) < 0.04)
+  assert(peak.every((p, i) => Math.abs(p - (0.6 + 0.07 * i)) < 0.04))
   assert(frames.every(f => f.glyphs.filter(g => g.edge > 0 && g.edge < 100).length <= 1))
   assert(frames.at(-1).glyphs.every(g => !g.glow))
   await seek(3.793)
@@ -128,7 +128,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   await resize([1440, 880])
   await seek(3.1)
   await settle()
-  assert.equal(await list.getAttribute('data-wide'), 'true')
+  assert(await list.evaluate(el => !el.closest('.playpage').classList.contains('stack')))
   const glyphs = list.locator('.sustained').filter({ hasText: 'cloud' }).locator('.lyric-glyph')
   const lifts = () => glyphs.evaluateAll(nodes => nodes.map(node => {
     const css = getComputedStyle(node)
@@ -137,9 +137,9 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   const mid = await lifts()
   assert.equal(mid.length, 5)
   await checkLyricSweep(glyphs.last())
-  assert(mid[0] > 0.055 && mid[4] < 0.001)
+  assert.deepEqual(mid.map(y => Math.round(y * 1000)), [139, 128, 102, 68, 34])
   await seek(5.1)
-  assert((await lifts()).every(y => Math.abs(y - 0.058) < 0.001))
+  assert((await lifts()).every(y => Math.abs(y - 0.066) < 0.001))
   await seek(3.1)
   assert.deepEqual(await lifts(), mid)
   await w.emulateMedia({ reducedMotion: 'reduce' })
@@ -153,10 +153,10 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   const landscape = await list.evaluate(el => {
     const row = el.querySelector('.line.now')
     const waves = [row.previousElementSibling, row, row.nextElementSibling].map(node =>
-      node.getAnimations().find(a => a.effect.getKeyframes().length === 49))
+      node.getAnimations().find(a => a.effect.getKeyframes().length === 109))
     const body = row.querySelector('.line-body')
     const tracks = [waves[1], ...body.getAnimations()]
-    const data = [0, 100, 200, 367].map(ms => {
+    const data = [0, 160, 480, 900].map(ms => {
       for (const track of tracks) {
         track.pause()
         track.currentTime = ms
@@ -165,22 +165,22 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
       return [row.getBoundingClientRect().top, parseFloat(css.filter.slice(5)) || 0, +css.opacity]
     })
     for (const track of tracks) track.play()
-    return { data, delays: waves.map(a => a.effect.getTiming().delay) }
+    return { data, timing: waves.map(a => [a.effect.getTiming().delay, a.effect.getTiming().duration]) }
   })
   await send({ type: 'toggle' })
-  assert.deepEqual(landscape.delays, [0, 0, 15])
+  assert.deepEqual(landscape.timing, [[0, 820], [48, 820], [96, 820]])
   const [start, during, focused, end] = landscape.data
   assert(start[0] > during[0] && during[0] > focused[0] && focused[0] > end[0])
   assert(start[1] > during[1] && during[1] > focused[1] && !focused[1])
   assert(start[2] < during[2] && focused[2] === 1)
-  assert(Math.abs((focused[0] - end[0]) / (start[0] - end[0]) - 0.424) < 0.01)
+  assert(Math.abs((during[0] - end[0]) / (start[0] - end[0]) - 0.63) < 0.01)
   await seek(3.1)
   assert.equal(await list.evaluate(el => el.querySelector('.now').getAnimations().length), 0)
   await testLyricRest({ app, list, seek, send, settle })
   await testSingerTag({ w, list, seek, settle, send })
   await testDuetRows({ w, app, list, seek, settle, send, resize })
   await resize(initial)
-  console.log('PASS two-column lyric rise, replay, reduced motion, synchronized rows and early focus')
+  console.log('PASS two-column lyric rise, replay, reduced motion and staggered spring')
 }
 
 async function testLyricRest({ app, list, seek, send, settle }) {
@@ -218,8 +218,8 @@ async function testLyricRest({ app, list, seek, send, settle }) {
   const early = (await read(2.71))[2]
   const middle = (await read(3.26))[2]
   const held = (await read(4.25))[2]
-  assert(early.rise < 0.005 && early.rise < middle.rise && middle.rise < held.rise)
-  assert(Math.abs(held.rise - 0.058) < 0.001 && held.scale <= 1.0141)
+  assert.deepEqual([early, middle, held].map(word => Math.round(word.rise * 1000)), [81, 106, 132])
+  assert(Math.abs(held.scale - 1.052) < 0.001)
   assert.deepEqual(await read(1.9), rest)
   console.log('PASS timed Chinese rest, focus, gradual single-glyph lift and backward seek')
 }
@@ -271,10 +271,12 @@ async function testDuetRows({ w, app, list, seek, settle, send, resize }) {
     dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
   }, resolve('tests/fixtures/lyric-duet.lml'))
   await send({ type: 'openLyrics' })
-  await list.locator('[data-singer=female]').waitFor()
-  assert.equal(await list.locator('.line').count(), 4)
+  await list.getByText('河畔有灯', { exact: true }).waitFor()
+  assert.deepEqual(await list.locator('.line-body').allTextContents(), [
+    '男：', '山上有风', '女：', '河畔有灯', '合：', '一起回家', '男：', '雨停了'
+  ])
   assert.deepEqual(await list.locator('.line-body').evaluateAll(rows =>
-    rows.map(r => getComputedStyle(r).textAlign)), ['left', 'right', 'center', 'left'])
+    rows.map(r => getComputedStyle(r).textAlign)), Array(8).fill('left'))
   await seek(3.18)
   await settle()
   const last = list.locator('.line.now .word').last()
@@ -282,15 +284,15 @@ async function testDuetRows({ w, app, list, seek, settle, send, resize }) {
     const s = getComputedStyle(el)
     return (-parseFloat(s.translate.split(' ')[1]) || 0) / parseFloat(s.fontSize)
   })
-  assert(Math.abs(await lift() - 0.0165) < 0.001)
+  assert(Math.abs(await lift() - 0.11336) < 0.001)
   await list.evaluate(el => {
     const samples = window.answerFrames = []
-    const row = el.children[1]
+    const row = el.children[3]
     function sample() {
       const clock = +document.querySelector('#audio-system').dataset.clock
       if (row.matches('.now')) {
-        const a = row.getAnimations().find(a => a.effect.getTiming().duration === 610)
-        const prev = getComputedStyle(el.children[0].querySelector('.line-body'))
+        const a = row.getAnimations().find(a => a.effect.getTiming().duration === 820)
+        const prev = getComputedStyle(el.children[1].querySelector('.line-body'))
         const progress = parseFloat(row.querySelector('.word').style.getPropertyValue('--progress'))
         samples.push({ ms: a?.currentTime, delay: a?.effect.getTiming().delay,
           y: row.getBoundingClientRect().top, progress, prev: +prev.opacity })
@@ -303,13 +305,14 @@ async function testDuetRows({ w, app, list, seek, settle, send, resize }) {
   await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 5.2)
   await send({ type: 'toggle' })
   const frames = await w.evaluate(() => window.answerFrames)
-  const held = frames.filter(f => f.ms > 0 && f.ms < 280 && f.progress > 0)
-  assert(held.length && held.every(f => f.prev === 1 && f.delay === 300 && Math.abs(f.y - held[0].y) < 1))
-  assert(frames.some(f => f.ms > 400 && f.y < held[0].y && f.y > frames.at(-1).y))
+  const moving = frames.filter(f => f.ms > 0 && f.ms < 400 && f.progress > 0)
+  assert(moving.length && moving.every(f => f.delay === 48))
+  assert(moving.at(-1).y < moving[0].y && moving.at(-1).prev < moving[0].prev)
+  assert(moving.at(-1).y > frames.at(-1).y)
   assert(frames.at(-1).ms == null && frames.at(-1).prev < 0.5)
   await seek(4.15)
   const active = list.locator('.line[aria-current=true]')
-  assert.equal(await active.getAttribute('data-singer'), 'female')
+  assert.equal(await active.locator('.line-body').textContent(), '河畔有灯')
   assert.equal(await active.evaluate(r => r.getAnimations().length), 0)
   assert(Math.abs(await active.locator('.word').first().evaluate(el =>
     parseFloat(el.style.getPropertyValue('--progress'))) - 50) < 0.01)
@@ -317,9 +320,9 @@ async function testDuetRows({ w, app, list, seek, settle, send, resize }) {
   await w.emulateMedia({ reducedMotion: 'reduce' })
   await w.waitForSelector('.lyric-scroll.low-motion')
   await seek(6.4)
-  assert.equal(await active.getAttribute('data-singer'), 'both')
+  assert.equal(await active.locator('.line-body').textContent(), '一起回家')
   await seek(3.18)
   assert.equal(await lift(), 0)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
-  console.log('PASS duet sides, sustained rise, live held answer, seek and reduced motion', frames.length)
+  console.log('PASS original singer labels, sustained rise, spring, seek and reduced motion', frames.length)
 }

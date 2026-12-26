@@ -39,18 +39,14 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   // Do not sacrifice the current phrase to an upcoming duet that cannot
   // fit even without fading. Once it starts the new voice takes precedence.
   if (upcoming && tail.bottom - first.top > height) tail = first
-  const duet = row.hasAttribute('data-singer')
-  const wide = !!list.closest('main:not([data-immersive]) .playpage:not(.stack, .cinema)') &&
-    (duet || (list.style.textAlign === 'left' && !row.querySelector('[data-side]'))) &&
-    row === last && !row.matches('[data-wait]') &&
-    !row.querySelector('.backing-lyric, [data-unplaced], p') && height >= 480
-  const preferred = wide
-    ? (first.top + first.bottom) / 2 - height * (duet ? 0.45 : 0.266)
-    : row.offsetTop + row.offsetHeight / 2 - height * 0.46
-  const { scroll, fade } = lyricPosition(height, preferred, first, tail, wide)
-  list.style.setProperty('--lyric-fade', fade + 'px')
+  const preferred = row.offsetTop + row.offsetHeight / 2 - height * 0.46
+  const { scroll, fade } = lyricPosition(height, preferred, first, tail)
+  // The normal mask is fully opaque between 24% and 74% of the viewport.
+  const tight = tail.bottom - first.top > height * 0.5
+  list.toggleAttribute('data-tight', tight)
+  if (tight) list.style.setProperty('--lyric-fade', fade + 'px')
+  else list.style.removeProperty('--lyric-fade')
   list.scrollTop = scroll
-  return wide
 }
 
 // Arrow navigation is local to the reader. Hidden spacers and duplicate

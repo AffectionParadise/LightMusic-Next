@@ -9,7 +9,7 @@ export async function checkLyricSweep(target) {
     const probe = document.createElement('span')
     probe.hidden = true
     probe.style.color = light ? 'var(--lyric-ink, var(--fg))' : 'var(--lyric-ink, #fff)'
-    probe.style.backgroundColor = 'color-mix(in srgb, var(--fg) ' + (light ? 50 : 48) + '%, transparent)'
+    probe.style.backgroundColor = 'color-mix(in srgb, var(--fg) 38%, transparent)'
     glyph.append(probe)
     const { color: sung, backgroundColor: unsung } = getComputedStyle(probe)
     probe.remove()
@@ -49,7 +49,7 @@ export async function testLyricColumns({ w, app, send, read, snap, file }) {
   await w.mouse.move(12, 12)
   await w.locator('.lyric-scroll .word').first().waitFor()
   await send({ type: 'seek', session: (await read()).session, time: 10.7 })
-  const word = w.locator('.lyric-scroll[data-wide] .line.now .word').nth(3)
+  const word = w.locator('.playpage:not(.stack) .lyric-scroll .line.now .word').nth(3)
   await word.waitFor()
   const populated = await geometry()
   await snap('lyric-columns-filled')
@@ -147,12 +147,17 @@ export async function testLyricLayout({ w, app, list, resize, settings, seek, se
       const lead = el.querySelector('.singing > div')
       const box = lead.getBoundingClientRect()
       const cover = document.querySelector('.album .cover')?.getBoundingClientRect()
-      const next = lead.closest('.line').nextElementSibling.querySelector('.line-body').getBoundingClientRect()
+      const row = lead.closest('.line')
+      const current = row.getBoundingClientRect()
+      const next = row.nextElementSibling.getBoundingClientRect()
       return {
         width: innerWidth, height: innerHeight, x: box.left, y: box.top + box.height / 2,
         cover: cover && [cover.x, cover.y, cover.width], gap: cover && box.x - cover.right,
         rows: Math.round(box.height / parseFloat(getComputedStyle(lead).lineHeight)),
-        pitch: next.top - box.top,
+        anchor: (current.top + current.height / 2 - view.top) / view.height,
+        pitch: next.top - current.top,
+        padding: parseFloat(getComputedStyle(row).paddingBlockStart),
+        mask: getComputedStyle(el).maskImage,
         fits: box.top >= view.top && box.bottom <= view.bottom && el.scrollWidth <= el.clientWidth
       }
     })
@@ -165,12 +170,15 @@ export async function testLyricLayout({ w, app, list, resize, settings, seek, se
   console.log('English layout', playing)
   assert.equal(playing.rows, 2)
   assert(Math.abs(playing.x - paused.x) < 1 && playing.cover[2] > paused.cover[2])
-  assert(playing.x / playing.width >= 0.5 && playing.x / playing.width <= 0.52)
-  assert(playing.y / playing.height >= 0.29 && playing.y / playing.height <= 0.35)
-  assert(Math.abs(playing.cover[0] - 126) < 10 && Math.abs(playing.cover[2] - 320) < 8)
+  assert(Math.abs(playing.x - 511) < 2)
+  assert(Math.abs(playing.anchor - 0.46) < 0.005)
+  assert(Math.abs(playing.anchor - paused.anchor) < 0.002)
+  assert.match(playing.mask, /11%.*24%.*74%.*88%/)
+  assert(Math.abs(playing.cover[0] - 74) < 2 && Math.abs(playing.cover[2] - 320) < 8)
   assert(Math.abs(playing.cover[1] - 140) < 20)
-  assert(Math.abs(playing.gap - 140) < 12)
-  assert(Math.abs(playing.pitch - 156) < 12)
+  assert(Math.abs(playing.gap - 117) < 3)
+  assert(Math.abs(playing.padding - 20.13) < 0.1)
+  assert(Math.abs(playing.pitch - 129) < 2)
   await seek(10)
   const next = list.locator('.line').nth(3).locator('.line-body')
   await next.click()

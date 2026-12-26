@@ -889,10 +889,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 }
 @media (min-width: 960px) and (min-height: 640px) {
   /* Keep the album and controls in place while lyrics load or are unavailable. */
-  main:not([data-immersive]) .playpage:not(.stack, .cinema) {
-    padding-inline-start: max(5%, calc(50% - clamp(300px, 31vw, 440px) - 108px));
-    gap: clamp(36px, 4.25vw, 68px);
-  }
   main:not([data-immersive]) .playpage:not(.stack, .cinema) .album {
     --controls-width: min(28vw, 45vh, 100vh - 305px, 100%);
     align-self: safe flex-end;
@@ -919,10 +915,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   touch-action: none;
   user-select: none;
   -webkit-user-drag: none;
-  --lyric-focus-shift: 0.055em;
   --sung: var(--lyric-ink, #fff);
   --feather: 0.68em;
-  --unsung: color-mix(in srgb, var(--fg) 48%, transparent);
+  --unsung: color-mix(in srgb, var(--fg) 38%, transparent);
   --shine: color-mix(in srgb, var(--sung) 45%, white);
   height: 100%;
   overflow-y: auto;
@@ -930,8 +925,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   padding: 0 0.6em 0 max(var(--stamp-width), clamp(48px, 4.6vw, 72px));
   overflow-anchor: none;
   position: relative;
-  --fade: var(--lyric-fade, 21cqh);
-  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(transparent, #0009 11%, #000 24%, #000 74%, #000a 88%, transparent);
   scrollbar-width: none;
   scroll-padding-block: 9cqh max(15cqh, 50px);
 }
@@ -943,12 +937,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .words > .lyric-scroll:focus-visible {
   outline: none;
 }
-.lyric-scroll.reading,
-.lyric-scroll.untimed {
-  --fade: 8cqh;
-}
-.lyric-scroll.reading {
-  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - max(52px, 15cqh)), transparent calc(100% - 34px));
+/* Give oversized active lines the full reading area on short screens. */
+.lyric-scroll:where([data-tight]:not(.reading, .untimed)) {
+  mask-image: linear-gradient(transparent, #000 var(--lyric-fade), #000 calc(100% - var(--lyric-fade)), transparent);
 }
 @media (forced-colors: active) {
   .words:has(> .lyric-scroll:focus-visible) {
@@ -972,7 +963,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 }
 .light .lyric-scroll {
   --sung: var(--lyric-ink, var(--fg));
-  --unsung: color-mix(in srgb, var(--fg) 50%, transparent);
   --shine: color-mix(in srgb, var(--sung) 72%, var(--lyric));
 }
 .lyric-scroll.untimed {
@@ -991,15 +981,11 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     background-color 180ms ease,
     color 360ms ease;
 }
-.playpage:not(.stack) .line:not([data-wait], [data-paired]):not(:has([data-side])) {
-  padding-block: clamp(0.46em, 4.7cqh, 1em);
-}
 .line-body {
-  position: relative;
   text-wrap: balance;
   white-space: pre-wrap;
   transform-origin: var(--align) center;
-  transform: translateY(var(--lyric-focus-shift)) scale(0.94);
+  transform: translateY(0.055em) scale(0.94);
   opacity: 0.78;
   transition:
     filter 440ms ease,
@@ -1166,12 +1152,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 }
 .line[data-wait]:not(.now) {
   visibility: hidden;
-  overflow: clip;
-  block-size: 1.52em;
-}
-.lyric-scroll.reading .line[data-wait]:not(.now) {
-  margin-block-end: -1.2em;
-  transition: margin-block-end var(--disclosure-time) var(--ease-out);
 }
 .lyric-count {
   display: inline-flex;
@@ -1203,7 +1183,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   color: transparent;
 }
 .lyric-scroll:not(.reading) .line.now .line-body {
-  transform: translateY(calc(-1 * var(--lyric-focus-shift)));
+  transform: translateY(-0.055em);
 }
 .reduce .lyric-scroll .line.now .line-body {
   transform: none;
@@ -1254,7 +1234,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   pointer-events: none;
 }
 .lyric-scroll:not(.untimed)::after {
-  height: 75%;
+  height: 54%;
 }
 /* Only reduce whitespace in the pair that has to share a short viewport. */
 @container (max-height: 520px) {
@@ -1299,39 +1279,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   opacity: 0.48;
   transform: none;
 }
-/* A single lead in the two-column view comes into focus before the
-   scroll settles. Keep the previous line legible while it recedes. */
-.lyric-scroll[data-wide] {
-  --feather: 0.48em;
-}
-:where(.lyric-scroll[data-wide]) .line-body {
-  transition-duration: 220ms, 240ms, 160ms;
-}
-:where(.lyric-scroll[data-wide]) .line-body.singing {
-  transition-duration: 200ms, 110ms, 145ms;
-}
-/* The two sides share one reading band. Keep the pitch stable during a
-   handoff, including a pause, a seek or the start of a manual scroll. */
-main:not([data-immersive]) .playpage:not(.stack, .cinema) .line[data-singer] {
-  padding-block: 0.25em;
-}
-.line[data-singer='both'] .line-body {
-  --align: center;
-  text-align: center;
-}
-.lyric-scroll[data-wide] .line[data-singer] {
-  /* Both voices already move on the same scroll curve. An extra shift on
-     focus would pull the text ahead of its row while the reply is held. */
-  --lyric-focus-shift: 0px;
-  --unsung: color-mix(in srgb, var(--sung) 33%, transparent);
-}
-:where(.lyric-scroll[data-wide] .line[data-singer]) .line-body.singing {
-  transition-duration: 260ms, 280ms, 180ms;
-  transition-timing-function: ease-in-out;
-}
-:where(.lyric-scroll[data-wide].playing:not(.reading, [data-seeking]) .line[data-singer]:has(+ .now[aria-current])) .line-body {
-  transition-delay: var(--duet-hold);
-}
 /* A short overlapping entrance needs to be clear before the first lead
    retires. Keep the normal defocus duration on the outgoing phrase. */
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
@@ -1374,10 +1321,8 @@ main:not([data-immersive]) .playpage:not(.stack, .cinema) .line[data-singer] {
 
 .lyric-return {
   position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
+  bottom: 7%;
+  right: 5%;
   pointer-events: none;
 }
 .lyric-return:not([inert]) .follow {

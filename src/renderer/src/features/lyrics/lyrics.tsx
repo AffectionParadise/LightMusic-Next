@@ -16,7 +16,7 @@ import { GraphicLyrics } from './GraphicLyrics'
 import { Reveal } from '../../ui/Disclosure'
 import { usePaneMotion } from '../../lib/useMotion'
 import {
-  duetDelay, lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack, type ReadingLine
+  lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack
 } from '../../../../core/lyricReading'
 import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
 import { positionLyrics, moveReadingFocus } from './lyricViewport'
@@ -31,14 +31,6 @@ import {
   wordMotion,
   wordFocus,
   rowSpring,
-  duetLift,
-  duetRowCurve,
-  duetRowDuration,
-  wideRowCurve,
-  wideRowDuration,
-  wideRowDelay,
-  wideLift,
-  wideGlyph,
   handoffSpring,
   rowDuration,
   rowDelay,
@@ -55,7 +47,6 @@ import type { Shared } from '../../App'
 
 // One media sample per frame, shared by leads, backing vocals and the cue.
 const LyricClock = createContext(0)
-const WideLyrics = createContext(false)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 function usePlaybackClock(time: number, playing: boolean, session: number) {
@@ -92,7 +83,7 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
     : time
 }
 
-type TextLineProps = { line: ReadingLine; reduce: boolean; typeface?: string } & (
+type TextLineProps = { line: Line; reduce: boolean; typeface?: string } & (
   | { desktopTime: number; end?: never; fontSize?: never }
   | { end: number; desktopTime?: never; fontSize: number }
 )
@@ -101,7 +92,6 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
   const now = useContext(LyricClock)
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
-  const wide = useContext(WideLyrics) && !desktop && line.words.length > 0
   const text = useRef<HTMLSpanElement>(null)
   const [font, setFont] = useState('')
   const [width, setWidth] = useState(Infinity)
@@ -127,12 +117,10 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
     return paintWords(parts, width, measure)
   }, [line, end, timed, font, typeface, width])
-  const cues = useMemo(() => words.map((w, i) => ({
-    // The list's lift and halo have both settled 350 ms after a word.
-    rest: i > 0 && w.startTime - words[i - 1].endTime >= 0.35,
-    single: wide && !w.fragment && !w.segments && w.endTime - w.startTime >= 1 &&
-      /^\p{Script=Han}\p{M}*\s*$/u.test(w.text)
-  })), [wide, words])
+  // The list's lift and halo have both settled 350 ms after a word.
+  const rests = useMemo(() => words.map((w, i) =>
+    i > 0 && w.startTime - words[i - 1].endTime >= 0.35
+  ), [words])
   const glyphs = useMemo(() => {
     if (desktop || !timed || !font) return []
     const ctx = document.createElement('canvas').getContext('2d')
@@ -203,11 +191,6 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       else frontIndex = clock < w.startTime && completed >= 0 ? completed : i
     }
     if (reduce) return { offset: 0, glow: 0, progress }
-    if (cues[i].single) {
-      const glyph = wideGlyph(progress, 0, 1, (clock - w.endTime) * 1000)
-      if (line.singer) glyph.offset = duetLift(progress)
-      return { ...glyph, progress }
-    }
     const duration = w.endTime - w.startTime
     // A single timed phrase may wrap. Keep the halo and lift with the
     // moving edge instead of lighting all visual rows at once.
@@ -248,7 +231,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     }
     const effect = motion[i]
     const { progress } = effect
-    const front = letters && !reduce && !wide ? sustainedSweep(progress) : progress
+    const front = letters && !reduce ? sustainedSweep(progress) : progress
     const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
     const lift =
@@ -264,11 +247,10 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
         ? { offset: motion[i].offset, blur: 0 }
         : wordFocus(
             effect,
-            cues[i].rest ? undefined : motion[i - 1],
-            cues[i + 1]?.rest ? undefined : motion[i + 1]
+            rests[i] ? undefined : motion[i - 1],
+            rests[i + 1] ? undefined : motion[i + 1]
           )
-    const rise = Math.min(offset, lift)
-    const shift = cues[i].single ? effect.offset : wide ? Math.max(-wideLift, rise) : rise
+    const shift = Math.min(offset, lift)
     return (
       <span
         key={i}
@@ -288,9 +270,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
             '--glow': !desktop && glow ? glow : undefined,
             scale:
               !desktop && !letters && glow
-                ? 'scale' in effect
-                  ? 1 + (effect.scale - 1) * envelope
-                  : 1 + glow * glow * Math.min(0.052, 0.115 / w.text.length)
+                ? 1 + glow * glow * Math.min(0.052, 0.115 / w.text.length)
                 : undefined,
             filter: desktop && glow ? 'drop-shadow(0 0 ' + glow * 0.18 + 'em var(--lyric))' : undefined
           } as CSSProperties
@@ -300,9 +280,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
           <>
             {letters.map(({ text, from, share }, k) => {
               const tail = (clock - w.endTime) * 1000
-              const { offset, scale, glow } = wide
-                ? wideGlyph(progress, from, share, tail)
-                : sustainedGlyph(progress, k, letters.length, tail, duration * 1000)
+              const { offset, scale, glow } = sustainedGlyph(progress, k, letters.length, tail)
               return (
                 <span
                   className="lyric-glyph"
@@ -420,16 +398,13 @@ const LyricRows = memo(function LyricRows({
     seek(s, l)
     setReading(false)
   }
-  function voice(l: ReadingLine, i: number, backing?: number) {
+  function voice(l: Line, i: number, backing?: number) {
     const on = frame.active.has(l)
     const end = l.endTime ?? lineEnd(s.lines, i, total, p.offset)
     const bg = backing !== undefined
     const side = l.side ?? s.lines[i].side
     const tracks = lyricTracks(l, p)
-    const label = bg ? (en ? 'Backing vocals' : '和声')
-      : l.singer === 'male' ? (en ? 'Male vocal' : '男声')
-        : l.singer === 'female' ? (en ? 'Female vocal' : '女声')
-          : l.singer === 'both' ? (en ? 'Together' : '合唱') : undefined
+    const label = bg ? (en ? 'Backing vocals' : '和声') : undefined
     function content(track: LyricTrack, primary: boolean) {
       if (on && l.kind === 'instrumental')
         return <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
@@ -506,14 +481,13 @@ const LyricRows = memo(function LyricRows({
         {text}
       </div>
     ))
-  return s.lines.map((l: ReadingLine, i) => {
+  return s.lines.map((l, i) => {
     const active = frame.groups.has(i)
     const paired = l.endTime !== undefined && s.lines[i + 1]?.time < l.endTime
     return (
       <div
         key={i}
         data-index={i}
-        data-singer={l.singer}
         data-wait={l.kind === 'instrumental' || undefined}
         aria-current={i === frame.anchor || undefined}
         className={active ? 'line now' : 'line'}
@@ -567,7 +541,6 @@ export function Lyrics({
   const touch = useRef(false)
   const [menu, showMenu] = useState<Target | null>(null)
   const [reading, setReading] = useState(false)
-  const [wide, setWide] = useState(false)
   const [activity, touched] = useState(0)
   const reduce = useMotion(s.prefs).lyrics
   const { translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal } = s.prefs
@@ -579,7 +552,6 @@ export function Lyrics({
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
-  const answerDelay = duetDelay(s.lines, index)
   // Reserve the overlapping lead's space before its first note.
   const next = s.lines[lastLead + 1]
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
@@ -684,18 +656,14 @@ export function Lyrics({
       return
     }
     const last = (el.children[Math.max(target, tailIndex)] as HTMLElement | undefined) ?? row
-    const center = () => {
-      const landscape = positionLyrics(el, row, last)
-      setWide(landscape)
-      return landscape
-    }
+    const center = () => positionLyrics(el, row, last)
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || preview
     // The media element can finish seeking before React receives the new
     // snapshot. Include that commit in the same no-transition style pass.
     const mark = jump && !el.hasAttribute('data-seeking')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
-    const landscape = center() && !handoff
+    center()
     const delta = el.scrollTop - previous
     if (mark) delete el.dataset.seeking
     if (
@@ -707,18 +675,15 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      const duet = landscape && row.hasAttribute('data-singer')
-      const delay = duet && previousLead === index - 1 ? answerDelay : 0
-      const curve = duet ? duetRowCurve : landscape ? wideRowCurve : handoff ? handoffSpring : rowSpring
-      const keys = curve.map((f) => ({
+      const keys = (handoff ? handoffSpring : rowSpring).map((f) => ({
         translate: '0 ' + delta * f + 'px'
       }))
       for (let i = Math.max(0, target - 10); i <= Math.min(el.children.length - 1, target + 10); i++) {
         const rank = (i - target) * Math.sign(delta) + 1
         // Overlapping phrases inherit the previous spring's remaining displacement.
         const animation = el.children[i].animate(keys, {
-          duration: duet ? duetRowDuration : landscape ? wideRowDuration : rowDuration,
-          delay: duet ? delay : landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
+          duration: rowDuration,
+          delay: handoff ? 0 : rowDelay(rank),
           composite: 'add',
           fill: 'backwards'
         })
@@ -747,7 +712,6 @@ export function Lyrics({
     }
   }, [
     index,
-    answerDelay,
     lastLead,
     tailIndex,
     s.playing,
@@ -782,7 +746,8 @@ export function Lyrics({
       </div>
     )
   return (
-    <section className="words">
+    <section className="words" style={s.prefs.style === 'normal'
+      ? { '--size': s.prefs.fontSize + 'px' } as CSSProperties : undefined}>
       <div
         role="group"
         aria-label={cn('歌词', 'Lyrics')}
@@ -791,7 +756,6 @@ export function Lyrics({
           : cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')}
         tabIndex={0}
         ref={ref}
-        data-wide={(wide && synced && !reading && !reduce) || undefined}
         className={
           'lyric-scroll' +
           (reduce ? ' low-motion' : '') +
@@ -799,11 +763,7 @@ export function Lyrics({
           (synced ? '' : ' untimed') +
           (playing ? ' playing' : '')
         }
-        style={{
-          textAlign: s.prefs.lyricAlign,
-          '--align': s.prefs.lyricAlign,
-          '--duet-hold': answerDelay + 'ms'
-        } as CSSProperties}
+        style={{ textAlign: s.prefs.lyricAlign, '--align': s.prefs.lyricAlign } as CSSProperties}
         onWheel={(e) => {
           if (!e.currentTarget.contains(document.activeElement))
             e.currentTarget.focus({ preventScroll: true })
@@ -896,9 +856,7 @@ export function Lyrics({
         }}
       >
         <LyricClock.Provider value={now}>
-          <WideLyrics.Provider value={wide}>
-            <LyricRows s={s} frame={frame} total={total} en={en} setReading={setReading} reduce={reduce} />
-          </WideLyrics.Provider>
+          <LyricRows s={s} frame={frame} total={total} en={en} setReading={setReading} reduce={reduce} />
         </LyricClock.Provider>
       </div>
       {!synced && (
