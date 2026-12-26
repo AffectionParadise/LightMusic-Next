@@ -1,5 +1,6 @@
 import {
   checkCatalogue,
+  NotAvailable,
   checkVideoAccess,
   allowed,
   checkLength,
@@ -61,13 +62,13 @@ async function context(song: Local, signal: AbortSignal, purpose: Purpose) {
       (info.bvid == null || info.bvid === id) &&
       (info.cid || (info.rights && info.bvid === id))
   )
-  allowed(!Number(info.is_upower_exclusive) && !Number(info.is_ugc_pay_preview))
   checkVideoAccess(info, purpose)
+  allowed(!Number(info.is_upower_exclusive))
   const rights = obj(info.rights)
   allowed(!Number(rights.pay) && !Number(rights.is_stein_gate) && !Number(rights.is_upower_exclusive))
   if (purpose === 'download') {
     checkVideoAccess(rights, purpose)
-    allowed(onFlag(rights.download))
+    if (!onFlag(rights.download)) throw new NotAvailable('video-download')
     if (song.remote?.biliCatalogueCid != null) {
       allowed(
         !part &&
@@ -118,7 +119,7 @@ export async function dash(song: Local, quality: number, purpose: Purpose, signa
   const data = obj(result.data)
   allowed((data.cid == null || String(data.cid) === cid) && (!data.bvid || data.bvid === id))
   checkVideoAccess(data, purpose)
-  allowed(!Number(data.is_ugc_pay_preview) && !Number(data.is_preview) && !Number(data.is_drm))
+  allowed(!Number(data.is_preview) && !Number(data.is_drm))
   const seconds = Number(data.timelength) / 1000 || Number(obj(data.dash).duration)
   if (!data.dash) return
   allowed(Number(result.code) === 0)
@@ -142,11 +143,11 @@ export async function videoLink(request: PlaybackRequest): Promise<Link | undefi
   allowed(
     (data.cid == null || String(data.cid) === cid) &&
       (!data.bvid || data.bvid === id) &&
-      !Number(data.is_ugc_pay_preview) &&
       !Number(data.is_drm)
   )
+  checkVideoAccess(data, purpose)
   const parts = mediaRows(data.durl)
-  allowed(parts.length === 1 && !Number(data.is_preview) && !Number(data.is_pay))
+  allowed(parts.length === 1 && !Number(data.is_preview))
   checkAccess(parts[0], purpose)
   // Validate one CID, not a legacy multi-part aggregate.
   checkLength(expected, Number(data.timelength ?? parts[0].length) / 1000)

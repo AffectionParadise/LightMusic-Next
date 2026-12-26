@@ -573,7 +573,7 @@ it.each([
   const f = vi.fn(async () => Response.json({ status: 2, priv_status: 0, fail_process: ['buy'], ...diff }))
   vi.stubGlobal('fetch', f)
   await expect(resolveMedia(song(), sig(), 128000, 'download')).rejects.toMatchObject({
-    detail: 'unavailable'
+    detail: 'trial_url' in diff || 'is_trial' in diff ? 'preview' : 'unavailable'
   })
   expect(f).toHaveBeenCalledTimes(1)
 })

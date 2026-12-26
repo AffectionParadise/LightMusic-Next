@@ -334,7 +334,7 @@ it('never downloads a video without BI download permission', async () => {
   const song = remoteTrack('BI', 'BVabc', 'test', 'artist', '', 180, true)[0]
   const fn = vi.fn(async () => Response.json({ data: { cid: 4, rights: { download: 0, pay: 0 } } }))
   vi.stubGlobal('fetch', fn)
-  await expect(stream(song, null, signal(), 720, 'download')).rejects.toThrow(NotAvailable)
+  await expect(stream(song, null, signal(), 720, 'download')).rejects.toMatchObject({ detail: 'video-download' })
   expect(fn).toHaveBeenCalledTimes(1)
 })
 it('refreshes expired playback links and keeps download and quality choices independent', async () => {

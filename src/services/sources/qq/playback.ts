@@ -79,8 +79,9 @@ async function tencent(
       throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
     }
     const item = mediaItem(r.midurlinfo, id, 'songmid')
-    allowed(item && !Number(item.errtype) && !Number(item.is_trial) && !Number(item.is_pay))
+    allowed(item && !Number(item.errtype))
     checkAudioAccess(purpose, r, item)
+    allowed(!Number(item.is_trial) && !Number(item.is_pay))
     allowed(
       !hasTrialMarker(item.freeTrialInfo) &&
         !hasTrialMarker(item.trialInfo) &&

@@ -162,8 +162,16 @@ it.each(Object.keys(cases))('recovers a missing %s download only when enabled', 
   }
 })
 
+it.each(['play', 'download'] as const)('ends an NC preview-only %s request without another lookup', async purpose => {
+  const fetch = vi.fn(async () => response({ data: [{ id: 13, code: -110, freeTrialInfo: { end: 30 }, url: null }] }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(
+    stream(track('NC'), null, AbortSignal.timeout(3000), 128000, purpose, false, false)
+  ).rejects.toMatchObject({ detail: 'preview' })
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
 it.each<[string, unknown[]]>([
-  ['NC', [{ data: [{ id: 13, code: -110, freeTrialInfo: { end: 30 }, url: null }] }]],
   ['NC', [{ data: [{ id: 42, code: 200, fee: 1, url: null }] }]],
   ['QQ', [qq([{ songmid: 'other', result: 104003 }])]],
   ['KW', [{ code: 200, data: { rid: '13', needLogin: 1, canDownload: false } }]],

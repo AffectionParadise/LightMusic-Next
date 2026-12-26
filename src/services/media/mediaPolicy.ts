@@ -1,6 +1,7 @@
 import {
   videoCatalogueHint,
   hasPlaybackBlock,
+  hasPreviewFlag,
   playbackRestricted,
   deniesDownload,
   offFlag,
@@ -23,6 +24,7 @@ export class NotAvailable extends Error {
       | 'video-download'
       | 'nc-mv-play-only'
       | 'audio-download'
+      | 'preview'
       | 'playlist'
       | 'protected'
       | 'podcast'
@@ -43,6 +45,7 @@ export function allowed(ok: unknown): asserts ok {
 }
 export function checkCatalogue(t: Local, purpose: Purpose) {
   const meta = t.remote || {}
+  if (!t.path && playbackRestricted(t)) checkPreview(meta)
   if (!t.video) {
     if (playbackRestricted(t) && !t.path) throw new NotAvailable()
     if (
@@ -63,6 +66,7 @@ export function checkCatalogue(t: Local, purpose: Purpose) {
   checkAccess(flags, purpose)
 }
 export function checkAccess(info: Row, purpose: Purpose) {
+  checkPreview(info)
   allowed(!hasPlaybackBlock(info))
   if (purpose === 'download' && deniesDownload(info)) throw new NotAvailable('audio-download')
 }
@@ -71,24 +75,22 @@ export function hasTrialMarker(value: unknown) {
   return value != null && value !== '' && !offFlag(value)
 }
 
+export function checkPreview(row: Row) {
+  if (
+    hasPreviewFlag(row) ||
+    [row.freeTrialInfo, row.trialInfo, row.trial_url, row.is_ugc_pay_preview].some(hasTrialMarker)
+  )
+    throw new NotAvailable('preview')
+}
+
 // Validate both the envelope and the selected song before handling download
 // flags. A nested preview or login requirement takes priority over "no file".
 export function checkAudioAccess(purpose: Purpose, ...rows: Row[]) {
   for (const row of rows) {
+    checkPreview(row)
     allowed(!hasPlaybackBlock(row))
     if (purpose === 'download')
-      allowed(
-        ![
-          row.freeTrialInfo,
-          row.trialInfo,
-          row.trial_url,
-          row.needLogin,
-          row.loginRequired,
-          row.preview,
-          row.is_pay,
-          row.playAuth
-        ].some(hasTrialMarker)
-      )
+      allowed(![row.needLogin, row.loginRequired, row.preview, row.is_pay, row.playAuth].some(hasTrialMarker))
   }
   if (purpose === 'download' && rows.some(deniesDownload)) throw new NotAvailable('audio-download')
 }
@@ -105,12 +107,7 @@ export function checkAudioAddress(purpose: Purpose, value: unknown) {
 export function checkVideoAccess(info: Row, purpose: Purpose) {
   if (purpose === 'download' && deniesDownload(info)) throw new NotAvailable('video-download')
   checkAccess(info, purpose)
-  allowed(
-    !hasTrialMarker(info.freeTrialInfo) &&
-      !hasTrialMarker(info.trialInfo) &&
-      !Number(info.fee) &&
-      !Number(info.isPayPlay)
-  )
+  allowed(!Number(info.fee) && !Number(info.isPayPlay))
   allowed(!Number(info.is_pay) && !Number(info.pay_type) && !Number(info.is_free_part))
 }
 
@@ -136,7 +133,8 @@ export function checkLength(song: Local, duration: unknown) {
     allowed(seconds >= song.duration - Math.max(3, song.duration * 0.02))
 }
 export function checkMediaPath(u: URL) {
-  allowed(!/\/(?:trial|preview|audition|trylisten|clip)(?:[./_-]|$)/i.test(u.pathname))
+  if (/\/(?:trial|preview|audition|trylisten)(?:[./_-]|$)/i.test(u.pathname)) throw new NotAvailable('preview')
+  allowed(!/\/clip(?:[./_-]|$)/i.test(u.pathname))
 }
 export function validatedUrl(raw: unknown) {
   allowed(typeof raw === 'string' && raw.length > 0)

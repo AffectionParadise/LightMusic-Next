@@ -55,19 +55,21 @@ export function explicitDownload(...records: Record<string, unknown>[]) {
   return !records.some(deniesDownload) && flags.length > 0 && flags.every(onFlag)
 }
 
-function hasPartialMedia(info: Record<string, unknown>) {
+export function hasPreviewFlag(info: Record<string, unknown>) {
   return [
     info.isTrial,
     info.isPreview,
     info.is_trial,
     info.is_preview,
-    info.isEncrypted,
-    info.isDrm,
     info.previewOnly,
     info.isFreePart,
     info.is_free_part,
     info.trial
   ].some(setFlag)
+}
+
+function hasPartialMedia(info: Record<string, unknown>) {
+  return hasPreviewFlag(info) || setFlag(info.isEncrypted) || setFlag(info.isDrm)
 }
 
 // These checks apply to the actual provider response, never to song metadata.

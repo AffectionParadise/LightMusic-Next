@@ -3,6 +3,7 @@ import {
   checkLength,
   mirrors,
   checkAccess,
+  checkPreview,
   hasTrialMarker,
   checkVideoAccess,
   videoRendition,
@@ -181,6 +182,7 @@ async function kugou(
   })
   if (tracker) {
     checkKugouLimit('tracker', tracker)
+    checkPreview(tracker)
     allowed(
       ![401, 403, 405, 451, 20006, 20010].includes(
         Number(tracker.errcode || tracker.error_code || tracker.err_code)
@@ -204,6 +206,7 @@ async function kugou(
       signal.throwIfAborted()
       tracker = await kgTracker(hash, 128000, signal, release, purpose)
       checkKugouLimit('tracker', tracker)
+      checkPreview(tracker)
       if (Number(tracker.status) === 2 || tracker.priv_status === 0 || tracker.priv_status === '0')
         throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
       if (Number(tracker.status) !== 1 || !(Number(tracker.priv_status) > 0)) throw Error('schema tracker')
@@ -285,6 +288,7 @@ async function kugou(
       }
     )
     checkKugouLimit('fallback', info)
+    checkPreview(info)
     allowed(!hasTrialMarker(info.trialInfo) && !hasTrialMarker(info.freeTrialInfo))
     if (info.url) {
       allowed(Number(info.status) === 1 && !Number(info.errcode) && !Number(info.error_code))

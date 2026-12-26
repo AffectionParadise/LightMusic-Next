@@ -2,7 +2,9 @@ import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
+import { guideWave } from '../helpers/guide-wave.mjs'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
 import * as online from '../../src/services/online'
@@ -898,6 +900,57 @@ it('recovers Hi-Res from FLAC stream info even when a range omitted the header',
   applyMeasuredRate(job)
   expect(job.actualQuality).toBe('FLAC · Hi-Res · ≈2220 kbps')
   expect(betterQuality('FLAC', job.actualQuality)).toBe(true)
+})
+it('publishes one verified file per queued track over loopback, even with duplicate selections', async () => {
+  const sound = guideWave(4)
+  const received: string[] = []
+  const server = createServer((request, response) => {
+    received.push(request.url!)
+    response.writeHead(200, { 'content-type': 'audio/wav', 'content-length': sound.length })
+    response.end(sound)
+  })
+  const local = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(() => { throw Error('Unexpected external request') }))
+  const open = vi.spyOn(online, 'stream').mockImplementation(async (track, range, signal, _, purpose) => {
+    const address = server.address()
+    if (!address || typeof address === 'string' || purpose !== 'download' || range) throw Error('Unexpected transfer')
+    return local('http://127.0.0.1:' + address.port + '/' + track.source, { signal, redirect: 'error' })
+  })
+  try {
+    await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+    const sources = ['NC', 'QQ', 'KG', 'BI'] as const
+    const ids = sources.map(source => 'sample-' + source)
+    lib.add(sources.map((source, i) => ({
+      ...lib.data.a, id: ids[i], title: ids[i], source, format: source, remote: { id: i + 1 }
+    })))
+    await d.enqueue({ type: 'queueDownloads', ids: [...ids, ...ids] })
+    await vi.waitFor(() => expect(lib.s.jobs.map(j => j.state)).toEqual(ids.map(() => '已完成')), { timeout: 4000 })
+    expect(received.sort()).toEqual(sources.map(s => '/' + s).sort())
+    expect(open).toHaveBeenCalledTimes(4)
+    expect(new Set(ids.map(id => lib.published[id])).size).toBe(4)
+    for (const id of ids) expect(readFileSync(lib.published[id]).equals(sound)).toBe(true)
+  } finally {
+    open.mockRestore()
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+it.each([
+  [{ freeTrialInfo: { start: 0, end: 30 } }, '试听片段'],
+  [{ isTrial: 1 }, '试听片段'],
+  [{ canDownload: false }, '未开放完整歌曲下载']
+] as const)('does not transfer or publish a restricted response %o', async (flags, reason) => {
+  const fetch = vi.fn(async (input: string | URL) => {
+    if (!new URL(input).pathname.endsWith('player/url/v1')) throw Error('Unexpected media request')
+    return Response.json({ data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/test.mp3', ...flags }] })
+  })
+  vi.stubGlobal('fetch', fetch)
+  await d.enqueue({ type: 'queueDownloads', ids: ['a'] })
+  await vi.waitFor(() => expect(lib.s.jobs[0].state).toBe('失败'), { timeout: 3000 })
+  expect(lib.s.jobs[0]).toMatchObject({ bytes: 0, issue: 'source', reason: expect.stringContaining(reason) })
+  expect(lib.published.a).toBeUndefined()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(readdirSync(dir).filter(name => /\.(mp3|part)$/.test(name))).toEqual([])
 })
 it('wakes for a scheduled job and keeps the previous file on a non-improving upgrade', async () => {
   const first = await media()

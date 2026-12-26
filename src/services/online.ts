@@ -71,6 +71,9 @@ export function serviceError(e: unknown, timedOut = false) {
 }
 export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
   if (e instanceof NotAvailable) {
+    if (e.detail === 'preview')
+      return en ? 'The source only provided a preview. Full playback and download are unavailable.'
+        : '音源仅提供试听片段，无法完整播放或下载'
     if (e.vkeysCode != null)
       return en
         ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'
@@ -98,7 +101,7 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
         ? 'NetEase Music allows playback only for this MV in the current session.'
         : '网易云音乐当前仅允许播放此 MV，未开放下载'
     if (e.detail === 'video-download')
-      return en ? 'This MV is unavailable for download from the source' : '来源不提供该 MV 的下载权限'
+      return en ? 'The source does not allow this video to be downloaded.' : '来源未开放该视频的下载权限'
     if (e.detail === 'login')
       return en
         ? 'Sign in on the Li Zhi website to watch this video. Playback unchanged.'

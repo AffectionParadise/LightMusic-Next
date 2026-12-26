@@ -1,12 +1,30 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { sameDownloadFile } from '../../src/services/media/downloadAccess'
 import { remoteTrack } from '../../src/services/media/remote'
-import { checkCatalogue, NotAvailable } from '../../src/services/media/mediaPolicy'
-import { deliveredSource, qualityLabel, stream } from '../../src/services/online'
+import { checkAudioAccess, checkCatalogue, checkVideoAccess, NotAvailable } from '../../src/services/media/mediaPolicy'
+import { deliveredSource, mediaIssue, qualityLabel, stream } from '../../src/services/online'
 import { deniesTrackDownload, playbackRestricted } from '../../src/shared/access'
 import { songChannels } from '../../src/shared/sources'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it.each(['play', 'download'] as const)('rejects trial media for %s before opening the file', purpose => {
+  for (const flag of [
+    { trial_url: 'sample' }, { is_trial: '1' }, { freeTrialInfo: { start: 0, end: 30 } },
+    { trialInfo: { length: 15 } }, { is_free_part: true }, { previewOnly: 1 }, { is_ugc_pay_preview: 1 }
+  ]) {
+    const reason = new NotAvailable('preview')
+    for (const check of [
+      () => checkAudioAccess(purpose, {}, flag),
+      () => checkAudioAccess(purpose, flag, {}),
+      () => checkVideoAccess(flag, purpose)
+    ]) expect(check).toThrow(expect.objectContaining({ detail: reason.detail }))
+    expect(mediaIssue(reason, false)).toContain('试听片段')
+    expect(mediaIssue(reason, true)).toContain('preview')
+  }
+  expect(() => checkAudioAccess(purpose, { isTrial: 0, freeTrialInfo: 'false', trial_url: '' })).not.toThrow()
+  expect(() => checkAudioAccess(purpose, { isDrm: 1 })).toThrow(expect.objectContaining({ detail: 'unavailable' }))
+})
 
 const legacy = {
   payPlay: '1111',
