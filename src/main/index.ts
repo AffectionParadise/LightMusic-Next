@@ -1128,7 +1128,9 @@ function show(role: Role) {
     stageProbe.stop()
     void movieExport.cancel()
   })
-  w.once('ready-to-show', () => {
+  function presentLoadedWindow() {
+    w.removeListener('ready-to-show', presentLoadedWindow)
+    w.webContents.removeListener('did-finish-load', presentLoadedWindow)
     if (desk && process.platform === 'darwin')
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     if (main)
@@ -1148,7 +1150,14 @@ function show(role: Role) {
     ) {
       present(w, desk ? 'inactive' : 'normal')
     }
-  })
+  }
+  w.once('ready-to-show', presentLoadedWindow)
+  // A Wayland compositor may withhold frame callbacks until the surface
+  // is mapped. Keep the same tray/mini startup checks whichever event wins.
+  const ozone = app.commandLine.getSwitchValue('ozone-platform')
+  if (process.platform === 'linux' && (ozone === 'wayland' ||
+    (ozone !== 'x11' && process.env.XDG_SESSION_TYPE === 'wayland')))
+    w.webContents.once('did-finish-load', presentLoadedWindow)
   void w.loadURL(base + '#' + role)
   return w
 }

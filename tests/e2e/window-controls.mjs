@@ -2,8 +2,7 @@
 // Only test-owned profiles and a locally generated, silent test pattern are used.
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, renameSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
@@ -98,6 +97,30 @@ try {
     await w.keyboard.press('Escape')
     await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
   })
+  await test('dynamic-icon', async () => {
+    // A plugin can finish rendering an icon after the pointer stops moving.
+    await w.evaluate(() => {
+      const button = document.createElement('button')
+      button.id = 'audit-icon'
+      button.style.cssText = 'position:fixed;left:80px;top:90px;z-index:9999'
+      button.innerHTML = '<svg width="40" height="40"><rect width="40" height="40"/></svg>'
+      document.body.append(button)
+    })
+    const icon = w.locator('#audit-icon')
+    try {
+      await icon.hover()
+      await icon.locator('svg').evaluate(svg => {
+        const title = document.createElementNS(svg.namespaceURI, 'title')
+        title.textContent = 'Output device'
+        svg.prepend(title)
+      })
+      await w.locator(active).filter({ hasText: 'Output device' }).waitFor()
+      assert.equal(await icon.getAttribute('aria-label'), 'Output device')
+      await checkControls(w, 'async SVG title')
+    } finally {
+      await icon.evaluate(el => el.remove())
+    }
+  })
   await test('picker', async () => {
     await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
     const select = w.locator('.lookup-more select')
@@ -133,6 +156,16 @@ try {
         await hint(page, selector, type)
         await page.keyboard.press('Tab')
         await checkControls(page, type + ' focus')
+        if (type === 'desktop') {
+          await page.locator('.desk-reading').hover()
+          await page.locator('button[data-tip="显示选项"]').click()
+          const options = page.locator('.desk-choices')
+          await options.locator('.segments button').first().hover()
+          await quiet(page)
+          await checkControls(page, 'desktop options')
+          await page.keyboard.press('Escape')
+          await options.waitFor({ state: 'hidden' })
+        }
         if (type === 'island') {
           const card = await open(() => page.locator('.island-expand').click(), '[data-mode=wide]')
           await hint(card, '[data-action=position]', 'island card')
@@ -151,13 +184,35 @@ try {
     })
   }
   await test('video-pip', async () => {
-    const file = join(profile.path, 'Control sample.mp4')
-    if (process.platform === 'win32') {
-      const { sample } = await import('../helpers/hls-sample.mjs')
-      sample(profile.path)
-      renameSync(join(profile.path, 'sample.mp4'), file)
-    } else execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x192:rate=24',
-      '-t', '12', '-an', '-c:v', 'libx264', '-preset', 'ultrafast', file])
+    const file = join(profile.path, 'Control sample.webm')
+    // Record only our canvas. This also works on hosts without external codecs.
+    const bytes = await w.evaluate(async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 320
+      canvas.height = 192
+      const ctx = canvas.getContext('2d')
+      const stream = canvas.captureStream(15)
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' })
+      const data = new Promise((resolve, reject) => {
+        recorder.ondataavailable = event => resolve(event.data)
+        recorder.onerror = () => reject(Error('test video recording failed'))
+      })
+      recorder.start()
+      try {
+        for (let i = 0; i < 55; i++) {
+          ctx.fillStyle = '#234'
+          ctx.fillRect(0, 0, 320, 192)
+          ctx.fillStyle = '#fde'
+          ctx.fillRect(i * 5, 76, 40, 40)
+          await new Promise(resolve => setTimeout(resolve, 67))
+        }
+        recorder.stop()
+        return Array.from(new Uint8Array(await (await data).arrayBuffer()))
+      } finally {
+        stream.getTracks().forEach(track => track.stop())
+      }
+    })
+    writeFileSync(file, Buffer.from(bytes))
     await app.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
     }, file)

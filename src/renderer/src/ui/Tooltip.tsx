@@ -188,9 +188,10 @@ function content(tip: HTMLElement, target: Trigger) {
   return true
 }
 
+const openMenu =
+  'select:open, .popup-menu:not([inert]), [role="menu"]:popover-open, #lookup-suggestions, .desk-choices'
 const blocked =
-  'option, optgroup, select:open, [role="menu"], .popup-menu, .menu-exit, #lookup-suggestions, .folia-ai-model-options, [inert], .volume output:not(:has(.exact-editor))'
-const openMenu = 'select:open, .popup-menu:not([inert]), [role="menu"]:popover-open'
+  openMenu + ', option, optgroup, [role="menu"], .menu-exit, .folia-ai-model-options, [inert], .volume output:not(:has(.exact-editor))'
 
 // Each document owns its timers, tooltip and input modality. Track geometry
 // and descriptive text only for the active control.
@@ -335,15 +336,33 @@ function connect(tip: HTMLDivElement) {
     node.removeAttribute('title')
     adopt(node, text.trim())
   }
-  // Only watch text nodes belonging to imported tooltips on the active
-  // graphic. A chart or a karaoke renderer may repaint other text every frame.
+  function resumeHint(target: Trigger) {
+    if (owner || blockedAt) return
+    if (target.matches(':focus-visible')) schedule(target, false)
+    else if (target.matches(':hover')) {
+      const hit = document.elementFromPoint(x, y)
+      if (hit && target.contains(hit)) schedule(hit, true)
+    }
+  }
+  // An icon may finish loading after the pointer stops. Watch insertions only
+  // on the current action or graphic, and character changes only on its titles.
   const svgTitles = new MutationObserver((records) => {
-    for (const { target } of records) {
+    for (const { target, addedNodes } of records) {
       const title = target instanceof Element ? target : target.parentElement
-      if (title instanceof window.SVGTitleElement && title.isConnected) adoptSvgTitle(title)
+      if (title instanceof window.SVGTitleElement) {
+        if (title.isConnected) adoptSvgTitle(title, true)
+        continue
+      }
+      for (const node of addedNodes) {
+        if (!(node instanceof Element) || !node.isConnected) continue
+        if (node instanceof window.SVGTitleElement) adoptSvgTitle(node, true)
+        else for (const child of node.querySelectorAll('title'))
+          if (child instanceof window.SVGTitleElement) adoptSvgTitle(child, true)
+      }
     }
   })
-  function adoptSvgTitle(title: SVGTitleElement) {
+  function adoptSvgTitle(title: SVGTitleElement, late = false) {
+    svgTitles.observe(title, { childList: true, characterData: true, subtree: true })
     const parent = title.parentElement
     const text = title.textContent?.trim()
     if (!(parent instanceof window.SVGElement) || !text) return
@@ -355,16 +374,15 @@ function connect(tip: HTMLDivElement) {
     adopt(target, text)
     if (target === parent && !parent.hasAttribute('aria-hidden') && !accessibleName(parent))
       parent.setAttribute('aria-label', text)
+    if (late) resumeHint(target)
   }
   function migrateSvg(source: Element) {
     // Icons can ignore pointer events. Keyboard focus also lands on the action.
-    const graphic = source.closest('svg') ?? source.querySelector('svg')
+    const graphic = source.closest(actions) ?? source.closest('svg')
     if (!graphic) return
-    for (const title of graphic.querySelectorAll<SVGTitleElement>('title')) {
-      if (!(title instanceof window.SVGTitleElement)) continue
-      adoptSvgTitle(title)
-      svgTitles.observe(title, { childList: true, characterData: true, subtree: true })
-    }
+    for (const title of graphic.querySelectorAll('title'))
+      if (title instanceof window.SVGTitleElement) adoptSvgTitle(title)
+    svgTitles.observe(graphic, { childList: true, subtree: true })
   }
   function update() {
     if (owner) migrateTitle(owner)
@@ -488,7 +506,7 @@ function connect(tip: HTMLDivElement) {
     // A renderer may have assigned the title before inserting its node.
     if (event.type !== 'pointermove') {
       svgTitles.disconnect()
-      if (source instanceof window.SVGElement || source.matches(actions)) migrateSvg(source)
+      migrateSvg(source)
       for (
         let node = source.closest<Trigger>('[title]');
         node;
@@ -584,12 +602,7 @@ function connect(tip: HTMLDivElement) {
       if (!(target instanceof HTMLElement || target instanceof window.SVGElement)) continue
       if (!target.isConnected || !target.hasAttribute('title')) continue
       migrateTitle(target)
-      if (owner || blockedAt || validating()) continue
-      if (target.matches(':focus-visible')) schedule(target, false)
-      else if (target.matches(':hover')) {
-        const hit = document.elementFromPoint(x, y)
-        if (hit && target.contains(hit)) schedule(hit, true)
-      }
+      resumeHint(target)
     }
   })
   for (const node of document.body.querySelectorAll<Trigger>('[title]')) migrateTitle(node)

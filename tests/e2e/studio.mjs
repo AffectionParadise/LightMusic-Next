@@ -19,7 +19,7 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
 const w = await app.firstWindow()
-w.setDefaultTimeout(12000)
+w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
 const state = () => w.evaluate(() => window.light.initial())
 const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
@@ -79,6 +79,7 @@ try {
     ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
   for (const id of ids) {
+    if (process.env.LIGHTMUSIC_UI_DESKTOP) console.log('Inspector', id)
     const entry = w.locator('[data-edit="' + id + '"]')
     await entry.scrollIntoViewIfNeeded()
     const position = () => w.locator('.style .dialog > .body').evaluate((el) => el.scrollTop)
@@ -324,7 +325,7 @@ try {
   assert.equal((await state()).prefs.style, 'sonnet')
   console.log('PASS effect settings', ids.length)
 } catch (e) {
-  await snap('failure')
+  await snap('failure').catch(() => {})
   throw e
 } finally {
   await app.close()

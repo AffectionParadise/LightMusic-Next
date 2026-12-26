@@ -45,7 +45,7 @@ audit() {
     printf -- '- PASS %s\n' "$name" >> "$GITHUB_STEP_SUMMARY"
   else
     failed=1
-    summary="$(grep -vE 'node:internal|^ +at |^ +\^|^ *$' "$log" | tail -c 1500 | tr '\r\n' ' ')"
+    summary="$(grep -vE 'node:internal|^ +at (node:|async )|^ +\^|^ *$' "$log" | tail -c 1500 | tr '\r\n' ' ')"
     echo "::error title=$name::$summary"
     printf -- '- FAIL %s\n' "$name" >> "$GITHUB_STEP_SUMMARY"
   fi
