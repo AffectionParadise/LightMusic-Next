@@ -119,7 +119,8 @@ try {
   const input = page.locator('.lookup-chrome input[role="combobox"]')
   for (const [kind, keyword, card] of [
     ['playlist', 'KCON', '.tile'],
-    ['mv', 'aespa', '.video-card']
+    ['mv', 'aespa', '.video-card'],
+    ['mv', '房东的猫', '.video-card']
   ]) {
     await page.getByLabel('搜索类型', { exact: true }).selectOption(kind)
     await page.getByLabel('搜索音源', { exact: true }).selectOption('YY')
@@ -130,7 +131,14 @@ try {
       .filter({ hasText: new RegExp(keyword, 'i') })
       .first()
       .waitFor()
-    console.log('PASS keyword search', kind)
+    if (keyword === '房东的猫') {
+      const results = page.locator('.catalogue-scroll .video-card')
+      await results.nth(29).waitFor()
+      await results.nth(29).scrollIntoViewIfNeeded()
+      await results.nth(30).waitFor()
+      console.log('PASS artist search beyond the first 30 rows')
+    }
+    console.log('PASS keyword search', kind, keyword)
   }
   await input.fill('https://share.yinyuetai.com/#/home?id=7054020379878215680')
   await input.press('Enter')

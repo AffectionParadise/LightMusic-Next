@@ -6,17 +6,22 @@ import { directoryVideos, clearDirectory } from './directory'
 import { body, clean, json, obj, rowsOf } from '../../media/remote'
 
 // The website uses the last sort key. Older results only include a video ID.
-const yyCursors = new Map<string, { at: number; id: string }>()
+// Never feed a catalogue page number into the site's cursor reconstruction.
+const yyCursors = new Map<string, { at: number; id: string | null }>()
+const key = (q: string, page: number) => JSON.stringify([q, page])
+function remember(q: string, page: number, id: string | null) {
+  if (yyCursors.size >= 256) yyCursors.delete(yyCursors.keys().next().value!)
+  yyCursors.set(key(q, page), { id, at: Date.now() })
+}
 async function yyVideos(url: string, q: string, page: number, signal: AbortSignal) {
-  const key = (n: number) => JSON.stringify([q, n])
   let start = page
   while (start > 1) {
-    const prev = yyCursors.get(key(start))
-    if (prev && Date.now() - prev.at < 600000) break
+    const prev = yyCursors.get(key(q, start))
+    if (prev && prev.id !== null && Date.now() - prev.at < 600000) break
     if (page - start >= 5) throw Error('cursor')
     start--
   }
-  let cursor = start === 1 ? '0' : yyCursors.get(key(start))!.id
+  let cursor = start === 1 ? '0' : yyCursors.get(key(q, start))!.id
   let videos: Local[] = []
   for (let p = start; p <= page; p++) {
     signal.throwIfAborted()
@@ -44,8 +49,7 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
     const last = clean(tail?.sortId || tail?.id)
     if (cursor === last) return []
     cursor = /^\d{1,24}$/.test(last) ? last : ''
-    if (yyCursors.size >= 256) yyCursors.delete(yyCursors.keys().next().value!)
-    yyCursors.set(key(p + 1), { id: cursor, at: Date.now() })
+    remember(q, p + 1, cursor)
   }
   return videos
 }
@@ -58,6 +62,12 @@ export async function videoPage(q: string, page: number, signal: AbortSignal): P
   const id = yinyuetaiVideoId(q)
   if (id) return { items: [], songs: page === 1 ? [await detail(id, signal)] : [], more: false }
   if (/^https?:\/\//i.test(q.trim())) throw Error('id')
+  const previous = yyCursors.get(key(q, page))
+  if (page > 1 && previous?.id === null && Date.now() - previous.at < 180000) {
+    const match = await directoryVideos(q, page, signal)
+    if (match.more) remember(q, page + 1, null)
+    return match
+  }
   try {
     const songs = await yyVideos(
       'https://search-api.yinyuetai.com/search/get_search_result.json',
@@ -76,7 +86,8 @@ export async function videoPage(q: string, page: number, signal: AbortSignal): P
       throw error
     const match = await directoryVideos(q, page, signal)
     // A miss in a bounded catalogue says nothing about a site-wide query.
-    if (!match.total) throw error
+    if (!match.songs.length && !match.total) throw error
+    if (match.more) remember(q, page + 1, null)
     return match
   }
 }

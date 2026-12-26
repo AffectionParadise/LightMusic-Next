@@ -158,6 +158,29 @@ try {
       )
     })
   }
+  for (const term of ['房东的猫', 'aespa', '林俊杰']) {
+    await counts('artist pages · ' + term, async () => {
+      const ids = []
+      for (let page = 1; page <= 27; page++) {
+        const r = await browse('mv', term, page)
+        ids.push(...check(r.songs))
+        if (!r.songs[0].remote.catalogueMatch) return 'site search available, recheck catalogue'
+        assert.ok(r.songs.length <= 30)
+        for (const s of r.songs) {
+          assert.equal(s.remote.catalogueMatch, true)
+          assert.ok((s.title + ' ' + s.artist).toLowerCase().includes(term.toLowerCase()))
+        }
+        if (!r.more) {
+          assert.equal(r.total, ids.length)
+          assert.ok(ids.length > 30)
+          assert.equal(new Set(ids).size, ids.length)
+          return ids.length + ' distinct videos / ' + page + ' pages'
+        }
+        assert.equal(r.songs.length, 30)
+      }
+      assert.fail('catalogue page limit')
+    })
+  }
   for (const tag of ['', '韩语', '音悦人']) {
     await counts('MV ' + (tag || 'hot'), async () => {
       const first = await browse('mvTop', tag)

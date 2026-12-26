@@ -100,9 +100,16 @@ function firstArtist(song: Local) {
     .map((row) => yyId(row.id))
     .find(Boolean)
 }
+export async function artistPage(id: string, signal: AbortSignal, cursor = '0', size: 20 | 40 = 40) {
+  if (!yyId(id) || (cursor !== '0' && !yyId(cursor))) throw Error('id')
+  const data = await videoData('listByArtist?artistId=' + id + '&sinceId=' + cursor + '&size=' + size, signal)
+  const list = listOf(data)
+  const tail = Array.isArray(data) && data.length === size ? yyId(obj(data.at(-1)).id) : ''
+  const songs = list.filter((song) => rowsOf(song.remote?.credits).some((row) => yyId(row.id) === id))
+  return { songs, next: tail !== cursor && songs.length ? tail : '' }
+}
 async function byArtist(id: string, signal: AbortSignal) {
-  const data = await videoData('listByArtist?artistId=' + id + '&sinceId=0&size=20', signal)
-  return listOf(data).filter((song) => rowsOf(song.remote?.credits).some((row) => yyId(row.id) === id))
+  return (await artistPage(id, signal, '0', 20)).songs
 }
 export async function related(term: string, signal: AbortSignal): Promise<Results> {
   const id = term.match(/^video\.([1-9]\d{0,23})$/)?.[1]

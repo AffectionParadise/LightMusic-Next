@@ -110,7 +110,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 搜索与收藏在线歌单
 
-在侧栏点 **登录音源**。网易云音乐、QQ 音乐、酷狗音乐、汽水音乐、哔哩哔哩和喜马拉雅可用对应手机 App 扫码。咪咕音乐、猫耳、5sing、李志、千千音乐、豆瓣、堆糖、酷我、好看视频和咕咕音乐可选 **在官网登录**。酷我可查看公开歌单和喜欢的歌曲。好看视频与咕咕音乐的个人栏目仍待真人验证。发姐和 HiFiTi 有试验性官网登录入口，HiFiTi 维护时无法核验。音悦台可查[官网频道悦单、关键词目录匹配和本地收藏推荐](docs/reports/yinyuetai.md)，账号仍用独立官网会话。[三站实测与限制](docs/reports/community-accounts.md) · [此前六站接入记录](docs/reports/website-sessions.md) · QQ 音乐和喜马拉雅扫码失败时可取消后改用官网，网易云提示额外验证时也可转到官网。[官网账号、个人栏目与验证范围](docs/reports/website-accounts.md) · [喜马拉雅账号与新增推荐](docs/reports/upstream-recommendations.md) · [个人栏目与实测范围](docs/reports/account-api-audit.md) · [登录、恢复与退出](docs/reports/source-account-verification.md#从哪里进入)
+在侧栏点 **登录音源**。网易云音乐、QQ 音乐、酷狗音乐、汽水音乐、哔哩哔哩和喜马拉雅可用对应手机 App 扫码。咪咕音乐、猫耳、5sing、李志、千千音乐、豆瓣、堆糖、酷我、好看视频和咕咕音乐可选 **在官网登录**。酷我可查看公开歌单和喜欢的歌曲。好看视频与咕咕音乐的个人栏目仍待真人验证。发姐和 HiFiTi 有试验性官网登录入口，HiFiTi 维护时无法核验。音悦台可查[官网频道悦单、艺人作品与关键词目录匹配、本地收藏推荐](docs/reports/yinyuetai.md)，账号仍用独立官网会话。[三站实测与限制](docs/reports/community-accounts.md) · [此前六站接入记录](docs/reports/website-sessions.md) · QQ 音乐和喜马拉雅扫码失败时可取消后改用官网，网易云提示额外验证时也可转到官网。[官网账号、个人栏目与验证范围](docs/reports/website-accounts.md) · [喜马拉雅账号与新增推荐](docs/reports/upstream-recommendations.md) · [个人栏目与实测范围](docs/reports/account-api-audit.md) · [登录、恢复与退出](docs/reports/source-account-verification.md#从哪里进入)
 
 - 在「推荐」选择**酷狗**，可直接切换到「推荐榜单」「免费听书」或「曲谱目录」。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
 

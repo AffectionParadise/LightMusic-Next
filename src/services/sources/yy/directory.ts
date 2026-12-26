@@ -1,6 +1,7 @@
 import type { Results } from '../../catalogue/catalogue'
 import type { Local } from '../../../shared/model'
-import { recommendation } from './videos'
+import { rowsOf } from '../../media/remote'
+import { artistPage, recommendation, yyId } from './videos'
 import { picks, recommended } from './playlists'
 
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
@@ -14,40 +15,114 @@ function matcher(term: string) {
 
 // This cache holds only anonymous catalogue metadata. Queries, responses with
 // incomplete channel coverage and the website partition never enter it.
-let directory: { until: number; songs: Local[] } | undefined
+type Directory = { songs: Local[]; more: string[]; extra?: Local[] }
+let directory: (Directory & { until: number }) | undefined
+const artistPages = new Map<string, Awaited<ReturnType<typeof artistPage>>>()
 let generation = 0
 export function clearDirectory() {
   generation++
+  artistPages.clear()
   directory = undefined
 }
 
-async function load(signal: AbortSignal) {
+async function channels(codes: string[], page: number, signal: AbortSignal) {
   signal.throwIfAborted()
-  if (directory && directory.until > Date.now()) return directory.songs
-  const revision = generation
-  const results = await Promise.allSettled(
-    ['hot', 'yyKorean', 'yyCreators'].map((code) => recommendation(code, 1, signal, 100))
-  )
+  const results = await Promise.allSettled(codes.map((code) => recommendation(code, page, signal, 100)))
   signal.throwIfAborted()
   const unique = new Map<string, Local>()
-  for (const result of results)
-    if (result.status === 'fulfilled') {
-      for (const song of result.value.songs) if (!unique.has(song.id)) unique.set(song.id, song)
+  const more: string[] = []
+  for (const [i, result] of results.entries()) {
+    if (result.status !== 'fulfilled') continue
+    if (result.value.more) more.push(codes[i])
+    for (const song of result.value.songs) if (!unique.has(song.id)) unique.set(song.id, song)
+  }
+  return { songs: [...unique.values()], more, complete: results.every((r) => r.status === 'fulfilled') }
+}
+
+async function load(signal: AbortSignal): Promise<Directory> {
+  signal.throwIfAborted()
+  if (directory && directory.until > Date.now()) return directory
+  const revision = generation
+  const result = await channels(['hot', 'yyKorean', 'yyCreators'], 1, signal)
+  if (result.songs.length && result.complete && generation === revision) {
+    artistPages.clear()
+    directory = { ...result, until: Date.now() + 180000 }
+    return directory
+  }
+  return result
+}
+
+// A full credit can occur on its own or as a whole phrase alongside a title.
+// Identically named artists with distinct IDs are never merged.
+function matchingArtist(pool: Local[], term: string, allowPhrase: boolean) {
+  const words = ' ' + term.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ') + ' '
+  const name = normalize(term)
+  const artists = new Set<string>()
+  for (const song of pool) {
+    for (const row of rowsOf(song.remote?.credits)) {
+      if (typeof row.name !== 'string' || !yyId(row.id)) continue
+      const credit = row.name.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ')
+      if (credit && (normalize(credit) === name || (allowPhrase && words.includes(' ' + credit + ' '))))
+        artists.add(yyId(row.id))
     }
-  const songs = [...unique.values()]
-  if (songs.length && results.every((r) => r.status === 'fulfilled') && generation === revision)
-    directory = { songs, until: Date.now() + 180000 }
-  return songs
+  }
+  return artists.size === 1 ? [...artists][0] : ''
+}
+
+async function readArtist(pool: Directory, artist: string, cursor: string, signal: AbortSignal) {
+  const id = artist + ':' + cursor
+  const cached = directory === pool ? artistPages.get(id) : undefined
+  if (cached) return cached
+  const result = await artistPage(artist, signal, cursor)
+  if (directory === pool) {
+    if (artistPages.size >= 16) artistPages.delete(artistPages.keys().next().value!)
+    artistPages.set(id, result)
+  }
+  return result
 }
 
 export async function directoryVideos(term: string, page: number, signal: AbortSignal): Promise<Results> {
   const matches = matcher(term)
-  const found = (await load(signal)).filter((t) => matches(t.title + ' ' + t.artist))
-  signal.throwIfAborted()
+  const optional = AbortSignal.any([signal, AbortSignal.timeout(10000)])
+  const pool = await load(signal)
+  const filter = (t: Local) => matches(t.title + ' ' + t.artist)
+  const found = pool.songs.filter(filter)
+  let artist = matchingArtist(pool.songs, term, found.length === 0)
+  // Do not hold up an existing hit with another channel download. A second
+  // page can still supply a missing title or artist when the first has neither.
+  if (!found.length && !artist && pool.more.length) {
+    const next = pool.extra ? undefined : await channels(pool.more, 2, signal)
+    if (next?.complete && directory === pool) pool.extra = next.songs
+    const extra = pool.extra ?? next?.songs ?? []
+    found.push(...extra.filter(filter))
+    artist = matchingArtist(extra, term, found.length === 0)
+  }
   const start = (page - 1) * 30
+  let pending = !!artist
+  if (artist) {
+    const seen = new Set(found.map((t) => t.id))
+    let cursor = '0'
+    // Preserve channel order and only request more rows when needed for this page.
+    const batches = 5
+    for (let batch = 0; batch < batches && found.length <= start + 30; batch++) {
+      const task = found.length > start ? optional : signal
+      const result = await readArtist(pool, artist, cursor, task).catch(() => undefined)
+      signal.throwIfAborted()
+      if (!result) break
+      for (const t of result.songs) {
+        if (seen.has(t.id) || !filter(t)) continue
+        seen.add(t.id)
+        found.push(t)
+      }
+      cursor = result.next
+      pending = !!cursor && batch + 1 < batches
+      if (!pending) break
+    }
+  }
+  signal.throwIfAborted()
   return {
     items: [],
-    total: found.length,
+    total: pending ? undefined : found.length,
     more: start + 30 < found.length,
     songs: found
       .slice(start, start + 30)

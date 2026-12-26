@@ -1865,7 +1865,7 @@ function Station({
             </p>
           )}
         {result?.source === 'YY' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
-          <p role="status">{cn('全站搜索暂不可用，当前匹配热门、韩语和音悦人频道的标题与艺人。', 'Site search is unavailable. Matching titles and artists in three public video channels.')}</p>
+          <p role="status">{cn('全站搜索暂不可用，当前匹配公开频道和同名艺人的作品。', 'Site search is unavailable. Showing public channel and matching artist videos.')}</p>
         )}
         {result?.source === 'YY' && result.kind === 'playlist' && (
           <p role="status">{cn('仅匹配精选悦单标题，其他悦单可粘贴分享链接打开。', 'Only selected playlist titles are indexed. Paste a share link to open another playlist.')}</p>

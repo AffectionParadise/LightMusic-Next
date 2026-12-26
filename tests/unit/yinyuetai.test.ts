@@ -125,6 +125,111 @@ it.each(['dns', 'protocol'])(
     expect(requests).toHaveLength(6)
   }
 )
+function catalogue(read: (url: URL) => Response) {
+  const calls: URL[] = []
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const url = new URL(raw)
+    if (url.hostname === 'search-api.yinyuetai.com') return Response.json({ code: 1102 })
+    calls.push(url)
+    return read(url)
+  })
+  return calls
+}
+it('keeps channel order and follows verified artist cursors only as needed', async () => {
+  const batch = Array.from({ length: 40 }, (_, i) => song(String(1000 + i)))
+  const calls = catalogue((u) => {
+    if (u.pathname.endsWith('channelVideos')) return reply([song('1005')])
+    if (u.searchParams.get('sinceId') === '0') return reply(batch)
+    return reply([song('1039'), song('1200', '9'), song('1201')])
+  })
+  const read = (page: number) => discover('mv', 'Ｓample', page, signal, 'YY')
+  const first = await read(1)
+  expect(first.songs).toHaveLength(30)
+  expect(first.songs[0].remote?.id).toBe('1005')
+  expect(first.total).toBeUndefined()
+  expect(first.more).toBe(true)
+  const all = [...first.songs]
+  expect(calls).toHaveLength(4)
+  const last = await read(2)
+  expect(last).toMatchObject({ more: false, total: 41 })
+  const ids = [...all, ...last.songs].map((t) => t.remote?.id)
+  expect(new Set(ids).size).toBe(41)
+  expect(ids.at(-1)).toBe('1201')
+  expect(ids).not.toContain('1200')
+  expect(calls.slice(3).map((u) => u.pathname + u.search)).toEqual([
+    '/video/listByArtist?artistId=8&sinceId=0&size=40',
+    '/video/listByArtist?artistId=8&sinceId=1039&size=40'
+  ])
+})
+it('pages past the site cursor limit without mixing in restored site results', async () => {
+  let site = 0
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const url = new URL(raw)
+    if (url.hostname === 'search-api.yinyuetai.com')
+      return ++site === 1 ? Response.json({ code: 1102 }) : reply([song('900')])
+    if (url.pathname.endsWith('channelVideos')) return reply([song('100')])
+    const start = (Number(url.searchParams.get('sinceId')) || 99) + 1
+    return reply(Array.from({ length: 40 }, (_, i) => song(String(start + i))))
+  })
+  const ids = []
+  for (let page = 1; page <= 7; page++) {
+    const results = await api.search('Sample', page, signal)
+    ids.push(...results.map((s) => s.remote?.id))
+  }
+  expect(site).toBe(1)
+  expect(ids).toEqual(Array.from({ length: 200 }, (_, i) => String(100 + i)))
+  expect(await api.search('Sample', 1, signal)).toMatchObject([{ remote: { id: '900' } }])
+})
+it('uses an exact artist phrase plus title even if only the second channel page credits them', async () => {
+  const batch = Array.from({ length: 100 }, (_, i) => song(String(1 + i)))
+  const guest = { ...song('120'), artists: [{ id: '99', name: 'A Band' }] }
+  const calls = catalogue((u) => {
+    if (u.pathname.endsWith('channelVideos'))
+      return reply(u.searchParams.get('offset') === '0' ? batch : [guest])
+    return reply([{ ...guest, id: '130', title: 'New', fullClip: { videoId: '130' } }, guest])
+  })
+  const result = await api.search('a  band New', 1, signal)
+  expect(result).toMatchObject([{ title: 'New', remote: { catalogueMatch: true } }])
+  expect(calls.at(-1)?.searchParams.get('artistId')).toBe('99')
+  expect(calls.some((u) => u.href.includes('New'))).toBe(false)
+  await expect(api.search('Band New', 1, signal)).rejects.toThrow('1102')
+  expect(calls).toHaveLength(7)
+})
+it('does not combine namesakes or use an ambiguous artist as a new query', async () => {
+  const calls = catalogue(() => reply([song('101'), song('102', '9')]))
+  expect(await api.search('sample', 1, signal)).toHaveLength(2)
+  expect(calls).toHaveLength(3)
+})
+it('returns channel hits when optional work expires and skips unnecessary channel pages', async () => {
+  const rows = Array.from({ length: 100 }, (_, i) => song(String(1 + i), '88'))
+  rows[0] = { ...song('1'), artists: [{ id: '8', name: 'Solo' }] }
+  const calls = catalogue(() => reply(rows))
+  const optional = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+  try {
+    const first = await discover('mv', 'Solo', 1, signal, 'YY')
+    expect(first.songs).toMatchObject([{ remote: { id: '1', catalogueMatch: true } }])
+    expect(first.total).toBeUndefined()
+    expect(calls).toHaveLength(3)
+    expect(calls.every((u) => u.searchParams.get('offset') === '0')).toBe(true)
+  } finally {
+    optional.mockRestore()
+  }
+})
+it('retains partial matches, retries failed artist pages and honors cancellation', async () => {
+  const ctrl = new AbortController()
+  let attempt = 0
+  catalogue((u) => {
+    if (u.pathname.endsWith('channelVideos')) return reply([song('23')])
+    if (++attempt === 1) return Response.json({ code: 1102 })
+    if (attempt === 3) ctrl.abort()
+    return reply([song('24')])
+  })
+  expect(await api.search('sample', 1, signal)).toHaveLength(1)
+  expect(await api.search('sample', 1, signal)).toHaveLength(2)
+  api.clearCatalogue?.()
+  await expect(api.search('sample', 1, ctrl.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(attempt).toBe(3)
+})
 it('honors a working empty search, access denials and cancellation without a catalogue fallback', async () => {
   const visit = vi.fn(async () => reply([]))
   vi.stubGlobal('fetch', visit)
