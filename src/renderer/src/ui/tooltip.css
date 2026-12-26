@@ -194,7 +194,7 @@
 }
 
 /* Native pickers, menu exit animations and live previews take precedence. */
-:where(main, .mini, .desktop):has(select:open, .popup-menu, .seek-rail .tip) .control-hint {
+:where(main, .mini, .desktop):has(select:open, .popup-menu, #lookup-suggestions, .desk-choices, .seek-rail .tip) .control-hint {
   visibility: hidden;
 }
 .corners-small :is(.control-hint, .tip, .volume output) {

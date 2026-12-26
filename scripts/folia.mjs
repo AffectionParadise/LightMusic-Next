@@ -130,6 +130,11 @@ async function compile(work, outDir) {
               .replace(/frame\.title = ('[^']+');/g, "frame.setAttribute('aria-label', $1);")
               .replace(/\b(chip|exportBtn)\.title =/g, '$1.dataset.tip =')
           }
+          if (id.endsWith('/lizi-001-particles/stage.mjs')) {
+            // This non-interactive srcdoc contains its own embedded HTML.
+            // Keep its accessible name without Chromium's native callout.
+            return code.replace(/\btitle=(?=\\?"调参面板（F5）)/, 'aria-label=')
+          }
           if (id.endsWith('/lizi-542-thunderhead/stage.mjs'))
             return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
           // Reuse LightMusic's controls only in the offline inspector. Keep

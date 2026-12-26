@@ -164,6 +164,8 @@
   order: 1;
   margin-left: auto;
   min-width: 0;
+  flex: 1 1 235px;
+  max-width: min(100%, 305px);
 }
 .desk-layouts .desk-choice {
   min-height: 39px;
@@ -171,12 +173,11 @@
   font-weight: 400;
 }
 .desk-layouts .segments {
-  width: min(74%, 305px);
-  height: 33px;
+  min-height: 33px;
 }
-.desk-layouts .segments button {
+.desk-layouts .desk-choice .segments button {
   font-size: 13px;
-  height: 27px;
+  min-height: 27px;
 }
 .desk-toggles {
   display: grid;

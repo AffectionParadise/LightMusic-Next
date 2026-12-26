@@ -15,11 +15,15 @@ writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
 )
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+const args = [resolve('.'), '--mute-audio']
+// Hosted macOS desktops may have no Metal adapter. Request software GL
+// only for the isolated inspector run, never for the distributed player.
+if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
+const app = await electron.launch({ args, env, timeout: 45000 })
 const w = await app.firstWindow()
-w.setDefaultTimeout(12000)
+w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
 const state = () => w.evaluate(() => window.light.initial())
 const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
@@ -75,10 +79,17 @@ try {
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.waitForSelector('[data-edit]')
   assert.equal(await w.locator('[data-edit]').count(), 57)
+  const webGL = await w.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  })
+  if (env.LIGHTMUSIC_UI_DESKTOP) console.log('BACKEND WebGL2', webGL)
   const ids = process.argv.includes('--all')
     ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
   for (const id of ids) {
+    if (process.env.LIGHTMUSIC_UI_DESKTOP) console.log('Inspector', id)
     const entry = w.locator('[data-edit="' + id + '"]')
     await entry.scrollIntoViewIfNeeded()
     const position = () => w.locator('.style .dialog > .body').evaluate((el) => el.scrollTop)
@@ -89,9 +100,34 @@ try {
     }
     await entry.click()
     const frame = w.frameLocator('.fx-parameters iframe')
-    await frame.locator('.lm-inspector').waitFor()
-    // Particle stages load a second, sandboxed document. Exercise every
-    // control against the running stage, even on a cold first paint.
+    const readouts = frame.locator('.exact-readout')
+    const particles = id === 'mod:lizi-001-particles:stage'
+    const inspectorReady = async () => {
+      await w.locator('.fx-parameters iframe[data-ready]').waitFor()
+      await frame.locator('.lm-inspector').waitFor()
+    }
+    await inspectorReady()
+    // Exercise an editor during cold stage startup, independently of the
+    // subsequent pointer and persistence checks on the rendered surface.
+    let earlyEditor
+    if (particles) {
+      await readouts.nth(2).press('Enter')
+      earlyEditor = await frame.locator('.exact-editor input').elementHandle()
+    }
+    const particlePreview = async () => {
+      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
+      assert.ok(host, id + ' preview host')
+      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
+      const child = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
+      await child.waitForLoadState('load')
+      if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
+        await child.waitForFunction(() => {
+          const canvas = document.querySelector('canvas')
+          return canvas && canvas.width > 0 && canvas.height > 0
+        })
+      }
+      return child
+    }
     let preview
     if (id === 'mod:lizi-imessage-504:delivered') {
       // Delivered mounts its artwork directly in the stage's shadow root.
@@ -102,20 +138,18 @@ try {
     } else if (id.startsWith('mod:lizi-')) {
       // Chromium can detach the preceding effect's srcdoc after the next
       // inspector is ready. Only the current preview can satisfy this check.
-      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
-      assert.ok(host, id + ' preview host')
-      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
-      preview = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
-      await preview.waitForLoadState('load')
-      await preview.waitForFunction(() => {
-        const canvas = document.querySelector('canvas')
-        return canvas && canvas.width > 0 && canvas.height > 0
-      })
+      preview = await particlePreview()
+      if (earlyEditor) {
+        assert.ok(await earlyEditor.evaluate(el => el.isConnected && el === document.activeElement),
+          'particle preview must preserve the original keyboard editor')
+        await earlyEditor.press('Escape')
+        await frame.locator('.exact-editor input').waitFor({ state: 'detached' })
+      }
     } else await w.waitForTimeout(430)
-    const readouts = frame.locator('.exact-readout')
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
     await checkControls(w.frameLocator('.fx-screen iframe'), id + ' preview')
+    if (preview) await checkControls(preview, id + ' embedded stage')
     const value = frame.locator('.exact-editor input')
     assert.equal(await value.count(), 0)
     const sliders = frame.locator('input[type=range]')
@@ -150,7 +184,6 @@ try {
       await checkHoverContrast(w.locator('.fx-actions .pill:not(.primary)'))
     }
     if (id === 'sonnet' || id === 'mod:lizi-001-particles:stage') await snap(id.split(':')[0])
-    const particles = id === 'mod:lizi-001-particles:stage'
     const dedicated = id === 'sonnet' || particles || id === 'mod:huajian:stage'
     if (id === 'tune') {
       const words = frame.getByLabel('着色词语', { exact: true })
@@ -186,16 +219,24 @@ try {
     if (particles) {
       const color = frame.locator('.color-trigger').first()
       const initialColor = await color.innerText()
+      const colorClosed = async () => {
+        // Escape first closes the parent dialog. Its client receives the
+        // cancellation over a port, and the modal's inert exit is independent.
+        await w.locator('dialog[open], [data-surface-exit="modal"]').first().waitFor({ state: 'detached' })
+        await color.and(frame.locator('[aria-expanded=false]')).waitFor()
+      }
       await color.click()
       const hex = w.getByLabel('HEX', { exact: true })
       await hex.fill('#529abc')
       await hex.press('Escape')
       await hex.waitFor({ state: 'hidden' })
+      await colorClosed()
       assert.equal(await color.innerText(), initialColor)
       await color.click()
       await hex.fill('#529abc')
       await hex.press('Enter')
       await hex.waitFor({ state: 'hidden' })
+      await colorClosed()
       assert.equal(await color.innerText(), '#529ABC')
       assert.ok(await w.locator('.fx-actions .primary').isEnabled())
       // Rebuilding the nested preview used to blur the next input halfway through typing.
@@ -243,20 +284,53 @@ try {
       assert.equal(await readouts.first().textContent(), '61%')
       await readouts.first().click()
       await value.fill('73')
+      assert.equal(await value.inputValue(), '73')
       // Direct save must include the draft without waiting for a re-render.
       await click('仅保存')
+    } else if (id === 'mod:lizi-563-arcade:stage') {
+      // Trigger a real save without moving focus out of the iframe. This
+      // makes the missing-blur ordering deterministic on every desktop.
+      await value.fill('73')
+      assert.ok(await value.evaluate(el => el === document.activeElement))
+      await w.getByRole('button', { name: '仅保存', exact: true }).evaluate(button => button.click())
     } else {
       await value.fill('73')
       await value.press('Enter')
-      await w.waitForTimeout(160)
+      await readouts.first().filter({ hasText: '73%' }).waitFor()
+      await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
+      if (id === 'sonnet') {
+        // Simulate one failed profile request in this isolated window.
+        await w.evaluate(() => {
+          const post = MessagePort.prototype.postMessage
+          MessagePort.prototype.postMessage = function (message, ...args) {
+            if (!message?.readProfile) return post.call(this, message, ...args)
+            MessagePort.prototype.postMessage = post
+            throw Error('Test: profile unavailable')
+          }
+        })
+        await click('仅保存')
+        await w.locator('.fx-actions[data-save=failed]').waitFor()
+        assert.equal(await readouts.first().textContent(), '73%')
+        assert.ok(await w.getByRole('button', { name: '仅保存', exact: true }).isEnabled())
+      }
       await click('仅保存')
     }
+    await w.locator('.styles, .fx-actions[data-save=failed]').first().waitFor()
+    assert.equal(await w.locator('.fx-actions[data-save=failed]').count(), 0, id + ' save failed')
     await w.locator('.styles').waitFor()
     await checkOrigin()
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
     if (dedicated || id === 'monet') {
       await w.locator('[data-edit="' + id + '"]').click()
-      await frame.locator('.lm-inspector').waitFor()
+      await inspectorReady()
+      if (particles) await particlePreview()
+      // The inspector and enclosing pane have separate opening animations.
+      // Wait for their first completed layout before verifying saved values.
+      await w.locator('.fx-parameters iframe[data-ready]').evaluate(async pane => {
+        const animations = [pane, pane.closest('.body')].flatMap(el => el.getAnimations())
+        await Promise.allSettled(animations.map(a => a.finished))
+      })
+      await frame.locator('.lm-inspector').evaluate(() => document.fonts.ready.then(() => true))
       if (dedicated) {
         await readouts.nth(2).click()
         assert.equal(await value.inputValue(), changed)
@@ -320,17 +394,20 @@ try {
   await w.locator('[data-edit=sonnet]').click()
   await sheet.getByText('Presentation', { exact: true }).waitFor()
   await click('Save and use')
+  // The list is already hidden while its inspector is open. Wait for the
+  // editor itself to close after both IPC writes, before reading the style.
+  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
   await w.locator('.styles').waitFor({ state: 'hidden' })
   assert.equal((await state()).prefs.style, 'sonnet')
   console.log('PASS effect settings', ids.length)
 } catch (e) {
-  await snap('failure')
+  await snap('failure').catch(() => {})
   throw e
 } finally {
   await app.close()
 }
 
-const reopened = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+const reopened = await electron.launch({ args, env, timeout: 45000 })
 try {
   const page = await reopened.firstWindow()
   await page.waitForSelector('main')

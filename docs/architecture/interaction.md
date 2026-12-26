@@ -87,6 +87,8 @@
 
 ## 工具提示
 
+[桌面控件跨平台核查](../reports/desktop-controls.md)列出了各窗口的实测入口、运行后端和覆盖边界。
+
 主窗口、迷你播放器、桌面歌词、音乐岛、托盘菜单、画中画和 Folia 参数页共用[工具提示](../../src/renderer/src/ui/Tooltip.tsx)和[视觉样式](../../src/renderer/src/ui/tooltip.css)。每个独立文档挂载一次 `Hints`，列表复用行时只跟踪当前目标。系统托盘图标和任务栏的原生提示由操作系统绘制。
 
 - 在触发元素上使用 `data-tip`。纯图标按钮可用 `iconHint(label)` 同时提供无障碍名称和提示。图标按钮、可点击封面和开关默认沿用 `aria-label` 或 `aria-labelledby` 的名称，快捷键使用 `aria-keyshortcuts`。不使用原生悬停 `title`，iframe 用 `aria-label` 提供文档名称。

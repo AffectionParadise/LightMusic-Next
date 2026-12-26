@@ -120,10 +120,19 @@ const bridge: Bridge = {
   onMiniLayout: (cb) => {
     const stop = listen('mini-layout', cb)
     // This subscription is mounted with the actual strip, after initial state.
+    // A hidden Linux surface may get no animation frames before it is
+    // mapped. Start the fallback only after the real strip has mounted.
+    const ready = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(fallback)
+      ipcRenderer.send('mini-ready')
+    }
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => ipcRenderer.send('mini-ready'))
+      frame = requestAnimationFrame(ready)
     })
+    const fallback = process.platform === 'linux' ? setTimeout(ready, 300) : undefined
     return () => {
+      clearTimeout(fallback)
       cancelAnimationFrame(frame)
       stop()
     }

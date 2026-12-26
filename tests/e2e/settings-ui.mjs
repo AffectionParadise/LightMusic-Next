@@ -11,7 +11,9 @@ function spacing(root, settings) {
   if (settings && root.scrollWidth > root.clientWidth + 1) errors.push('settings overflow')
   for (const group of root.querySelectorAll(groups)) {
     if (!group.offsetWidth) continue
-    if (group.scrollWidth > group.clientWidth + 1) errors.push([group.className, 'overflow'])
+    if (group.scrollWidth > group.clientWidth + 1)
+      errors.push([group.className, 'overflow', group.closest('[data-pref]')?.dataset.pref,
+        group.scrollWidth, group.clientWidth])
     const title = group.querySelector(':scope > .slider-row > span:first-child')
     const info = group.querySelector(':scope > .setting-info')
     if (title?.offsetWidth && info?.offsetWidth) {
@@ -75,10 +77,18 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   const verifyStep = async (key, delta) => {
     const control = page.locator('[data-pref="' + key + '"] input[type="range"]')
     const initial = (await read()).prefs[key]
-    await control.press(delta > 0 ? 'ArrowRight' : 'ArrowLeft')
-    assert.equal((await read()).prefs[key], initial + delta)
-    await control.press(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
-    assert.equal((await read()).prefs[key], initial)
+    const step = async (arrow, expected) => {
+      await control.press(arrow)
+      // Wait for the controlled input and the player preference to agree
+      // before pressing the opposite arrow on a slower desktop.
+      await w.waitForFunction(({ key, expected }) => {
+        const input = document.querySelector('[data-pref="' + key + '"] input[type="range"]')
+        return input?.valueAsNumber === expected
+      }, { key, expected })
+      assert.equal((await read()).prefs[key], expected, key)
+    }
+    await step(delta > 0 ? 'ArrowRight' : 'ArrowLeft', initial + delta)
+    await step(delta > 0 ? 'ArrowLeft' : 'ArrowRight', initial)
   }
   assert.deepEqual(await page.evaluate(spacing, true), [])
   const sliderRow = page.locator('[data-pref="pageSize"]')

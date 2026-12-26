@@ -304,19 +304,21 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     win.document.documentElement.lang = en ? 'en' : 'zh-CN'
   }, [win, track.title, en])
   useLayoutEffect(() => {
-    let frame: number
+    // The new surface may not receive RAF on Wayland until it is shown.
+    // Check stylesheet and canvas layout from the already running opener.
+    let timer: number
     const show = () => {
       if (win.closed) return
       if (!surfaceReady(win, canvas.current)) {
-        frame = win.requestAnimationFrame(show)
+        timer = window.setTimeout(show, 32)
         return
       }
       void window.light.send({ type: 'videoPip', action: 'show', session: s.session }).then(error => {
         if (error && !win.closed) win.close()
       }, () => win.close())
     }
-    frame = win.requestAnimationFrame(show)
-    return () => win.cancelAnimationFrame(frame)
+    timer = window.setTimeout(show, 0)
+    return () => window.clearTimeout(timer)
   }, [win, s.session])
   useEffect(() => {
     wake()

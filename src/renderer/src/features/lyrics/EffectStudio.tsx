@@ -117,6 +117,8 @@ export function EffectStudio(props: Props) {
   const [revision, reset] = useState(0)
   const [ready, setReady] = useState(false)
   const [error, fail] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
+  const saving = saveState === 'saving'
   const parameters = useRef<HTMLIFrameElement>(null)
   const resetting = useRef(false)
   usePaneMotion(parameters, Number(ready), !ready || motion.overlays || p.powerSave)
@@ -143,10 +145,13 @@ export function EffectStudio(props: Props) {
       if (data?.checkEditorFocus && ports[0]) {
         // Chromium can return focus to the host body when a nested preview
         // starts. Never redirect a click, Tab, an overlay or an inactive window.
-        const resume = document.hasFocus() && document.activeElement === document.body &&
+        // The parent can still report the inspector as active while the
+        // editor inside it has lost focus to its own document body.
+        const active = document.activeElement
+        const resume = document.hasFocus() && (active === document.body || active === frame) &&
           !resetting.current && frame.isConnected && !frame.closest('[inert]') &&
           !document.querySelector('dialog:modal, .popup-menu')
-        if (resume) frame.focus({ preventScroll: true })
+        if (resume && active !== frame) frame.focus({ preventScroll: true })
         ports[0].postMessage(resume && document.activeElement === frame)
         ports[0].close()
         return
@@ -211,12 +216,14 @@ export function EffectStudio(props: Props) {
   }
   async function save(use: boolean) {
     const inspector = channel.current
-    if (!inspector) return
+    if (!inspector || saving || error || !ready) return
+    setSaveState('saving')
     const { port1, port2 } = new MessageChannel()
     let timer: number | undefined
     try {
       const snapshot = await new Promise<unknown>((resolve, reject) => {
-        timer = window.setTimeout(() => reject(Error('Inspector unavailable')), 2500)
+        // A software-rendered preview can delay the inspector's message.
+        timer = window.setTimeout(() => reject(Error('Inspector unavailable')), 8000)
         port1.onmessage = ({ data }) => resolve(data)
         inspector.postMessage({ readProfile: true }, [port2])
       })
@@ -230,11 +237,18 @@ export function EffectStudio(props: Props) {
         payload: JSON.stringify(latest)
       })
       if (result) throw Error(result)
-      if (use && p.style !== mode) await window.light.send({ type: 'settings', patch: { style: mode } })
+      if (channel.current !== inspector) return
+      if (use && p.style !== mode) {
+        const message = await window.light.send({ type: 'settings', patch: { style: mode } })
+        if (message) throw Error(message)
+      }
+      if (channel.current !== inspector) return
+      setSaveState('idle')
       if (use) close()
       else back()
     } catch {
-      if (channel.current === inspector) fail(true)
+      // A failed write does not invalidate the inspector or its draft.
+      if (channel.current === inspector) setSaveState('failed')
     } finally {
       window.clearTimeout(timer)
       port1.close()
@@ -264,8 +278,9 @@ export function EffectStudio(props: Props) {
         <span className="fx-family">{mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
         <button
           className="fx-reset"
-          disabled={!ready && !error}
+          disabled={saving || (!ready && !error)}
           onClick={() => {
+            setSaveState('idle')
             const resetProfile = mode === 'tune'
               ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
               : {}
@@ -309,25 +324,23 @@ export function EffectStudio(props: Props) {
           {!ready && !error && <small><BusyIcon />{cn('正在载入参数…', 'Loading controls…')}</small>}
         </div>
       </div>
-      <div className="fx-actions">
+      <div className="fx-actions" aria-busy={saving} data-save={saveState}>
         <small role="status">
-          <Info size={15} aria-hidden />
+          {saving ? <BusyIcon /> : <Info size={15} aria-hidden />}
           <span>
-            {error
-              ? cn('无法读取或保存参数，请重试。', 'Could not load or save settings.')
-              : cn(
-                  '预览不影响当前播放，保存后仅应用于此效果。',
-                  'Preview leaves playback unchanged. Settings apply only to this effect.'
-                )}
+            {error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
+              : saving ? cn('正在保存参数…', 'Saving settings…')
+              : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
+              : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')}
           </span>
         </small>
         {p.style !== mode && (
-          <button className="pill" disabled={!ready || error} onClick={() => void save(false)}>
+          <button className="pill" disabled={!ready || error || saving} onClick={() => void save(false)}>
             <Save size={15} aria-hidden="true" />
             {cn('仅保存', 'Save only')}
           </button>
         )}
-        <button className="pill primary" disabled={!ready || error} onClick={() => void save(true)}>
+        <button className="pill primary" disabled={!ready || error || saving} onClick={() => void save(true)}>
           <Check size={16} aria-hidden />
           {p.style === mode ? cn('保存', 'Save') : cn('保存并使用', 'Save and use')}
         </button>

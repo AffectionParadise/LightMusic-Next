@@ -25,8 +25,14 @@ export async function testDisplays(app, w) {
     })
   }
   const check = async (target, label) => {
-    await active.filter({ hasText: label }).waitFor()
-    await wait(180)
+    const hint = active.filter({ hasText: label })
+    await hint.waitFor()
+    // Start the six-frame stability check when the entrance has actually
+    // finished. Window transitions can delay the start of the first frame.
+    await hint.evaluate(async el => {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      await Promise.all(el.getAnimations().map(animation => animation.finished))
+    })
     const error = await target.evaluate(async (el) => {
       let prev
       for (let i = 0; i < 6; i++) {
