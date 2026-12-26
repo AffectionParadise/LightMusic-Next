@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DownloadProgress } from '../../src/main/downloads/progress'
 import { ProgressStore } from '../../src/renderer/src/features/library/downloadProgress'
-import { libraryChunks, SnapshotWriter } from '../../src/main/library/snapshotWriter'
+import { libraryChunks, SnapshotWriter, writeBuffers } from '../../src/main/library/snapshotWriter'
 import { Library, publicInfo } from '../../src/main/library/library'
 import { AudioCache } from '../../src/main/playback/mediaBuffer'
 import { PerformanceCounters } from '../../src/main/diagnostics/performance'
@@ -130,6 +130,44 @@ it('freezes the active event and its listening slots together while later ticks 
     expect(reopened.historyBook.toJSON().map(e => [e.key, e.ms, e.slots]))
       .toEqual(book.toJSON().map(e => [e.key, e.ms, e.slots]))
     expect(reopened.listening.toJSON()).toEqual(lib.listening.toJSON())
+  } finally {
+    dir.remove()
+  }
+})
+
+it('advances across short vector writes without dropping UTF-8 bytes or spinning on a stalled file', async () => {
+  const blocks = ['前', '后🎧', 'tail'].map(text => Buffer.from(text))
+  const saved: Buffer[] = []
+  await writeBuffers({
+    async writev(buffers) {
+      const part = Buffer.concat(buffers.map(b => Buffer.from(b.buffer, b.byteOffset, b.byteLength))).subarray(0, 4)
+      saved.push(part)
+      return { buffers, bytesWritten: part.length }
+    }
+  }, blocks)
+  expect(Buffer.concat(saved).toString()).toBe('前后🎧tail')
+  await expect(writeBuffers({
+    async writev(buffers) { return { buffers, bytesWritten: 0 } }
+  }, blocks)).rejects.toThrow('no progress')
+})
+
+it('waits for a cancelled write before reusing staging files and never publishes its backup', async () => {
+  const dir = mkdtempDisposableSync(join(tmpdir(), 'lm-cancel-save-'))
+  try {
+    const file = join(dir.path, 'library.json')
+    writeFileSync(file, 'original')
+    const writer = new SnapshotWriter()
+    let next: Promise<boolean> | undefined
+    const cancelled = writer.save(file, function* () {
+      yield 'x'.repeat(1024 * 1024)
+      next = writer.save(file, () => ['new'])
+      yield 'stale'
+    })
+    expect(await cancelled).toBe(false)
+    expect(await next).toBe(true)
+    expect(readFileSync(file, 'utf8')).toBe('new')
+    expect(readFileSync(file + '.bak', 'utf8')).toBe('original')
+    expect(existsSync(file + '.saving.bak')).toBe(false)
   } finally {
     dir.remove()
   }

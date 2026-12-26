@@ -1,5 +1,5 @@
 import { existsSync, renameSync } from 'node:fs'
-import { copyFile, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, open, unlink, type FileHandle } from 'node:fs/promises'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { costs } from '../diagnostics/performance'
 
@@ -106,6 +106,22 @@ export function* libraryChunks(
   if (block) yield block
 }
 
+// A regular-file write can consume less than one vector. Advance only by
+// the acknowledged byte count, including partial final UTF-8 sequences.
+export async function writeBuffers(handle: Pick<FileHandle, 'writev'>, block: Buffer[]) {
+  const end = costs?.start('save.write')
+  while (block.length) {
+    let { bytesWritten } = await handle.writev(block)
+    if (!bytesWritten) throw new Error('Snapshot write made no progress')
+    let i = 0
+    while (i < block.length && bytesWritten >= block[i].length) bytesWritten -= block[i++].length
+    if (i === block.length) break
+    block = block.slice(i)
+    if (bytesWritten) block[0] = block[0].subarray(bytesWritten)
+  }
+  end?.()
+}
+
 // A later edit, synchronous exit save, or rollback can invalidate an in-flight
 // save. Only publish a fully flushed snapshot of the current generation.
 export class SnapshotWriter {
@@ -121,46 +137,68 @@ export class SnapshotWriter {
       if (!current()) return false
       const temp = file + '.saving',
         backup = temp + '.bak'
-      async function* chunks() {
-        const iterator = build()[Symbol.iterator]()
-        // Keep the CPU slice small without paying a thread-pool round trip
-        // for every slice on a busy disk. Only one write is outstanding.
-        let block: Buffer[] = [], bytes = 0, started = performance.now()
+      const write = async () => {
+        const handle = await open(temp, 'w')
+        let writing: Promise<void> | undefined
+        let failure: { reason: unknown } | undefined
         try {
-          while (current()) {
-            const end = costs?.start('save.encode')
-            const result = iterator.next()
-            if (!result.done && current() && result.value) {
-              const part = Buffer.from(result.value)
-              block.push(part)
-              bytes += part.byteLength
+          const iterator = build()[Symbol.iterator]()
+          let block: Buffer[] = [], bytes = 0, started = performance.now()
+          try {
+            while (current()) {
+              const end = costs?.start('save.encode')
+              const result = iterator.next()
+              if (!result.done && current() && result.value) {
+                const part = Buffer.from(result.value)
+                block.push(part)
+                bytes += part.byteLength
+              }
+              end?.()
+              if (!current() || failure) break
+              // Encode the next group while the previous one is in the OS.
+              // Only one write owns the file offset. Avoid a second full copy.
+              if (bytes && (result.done || bytes >= 1024 * 1024)) {
+                await writing
+                if (failure || !current()) break
+                writing = writeBuffers(handle, block).catch(reason => { failure = { reason } })
+                block = []
+                bytes = 0
+              }
+              if (result.done) break
+              if (performance.now() - started >= 4) {
+                await yieldLoop()
+                started = performance.now()
+              }
             }
+          } finally {
+            iterator.return?.()
+          }
+          await writing
+          if (failure) throw failure.reason
+          if (current()) {
+            const end = costs?.start('save.flush')
+            await handle.sync()
             end?.()
-            if (!current()) break
-            if (bytes && (result.done || bytes >= 1024 * 1024)) {
-              const packet = block.length === 1 ? block[0] : Buffer.concat(block, bytes)
-              block = []
-              bytes = 0
-              yield packet
-              started = performance.now()
-            } else if (!result.done && performance.now() - started >= 4) {
-              await yieldLoop()
-              started = performance.now()
-            }
-            if (result.done) break
           }
         } finally {
-          iterator.return?.()
+          await writing
+          await handle.close()
         }
       }
       try {
-        await writeFile(temp, chunks(), { flush: true })
-        if (!current()) return false
-        if (existsSync(file)) {
+        const hasPrevious = existsSync(file)
+        const backupPrevious = async () => {
+          if (!hasPrevious) return
+          const end = costs?.start('save.backup')
           await copyFile(file, backup)
-          if (!current()) return false
-          renameSync(backup, file + '.bak')
+          end?.()
         }
+        // Never publish either file until both operations settle. A cancelled
+        // generation cannot clean up a subsequent generation's temporary file.
+        const results = await Promise.allSettled([write(), backupPrevious()])
+        for (const result of results) if (result.status === 'rejected') throw result.reason
+        if (!current()) return false
+        if (hasPrevious) renameSync(backup, file + '.bak')
         renameSync(temp, file)
         return true
       } finally {
