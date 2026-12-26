@@ -34,8 +34,11 @@ try {
   const content = Array.from({ length: 90 }, (_, i) => 'Line ' + i).join('\n')
   await field.fill(content)
   await field.evaluate(async el => {
+    // The tab strip uses scroll timelines. Their edge fades may remain
+    // mid-progress indefinitely while the user edits the page below.
     await Promise.allSettled(el.closest('.dialog').getAnimations({ subtree: true })
-      .filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))
+      .filter(a => a.timeline === document.timeline && a.effect.getTiming().iterations !== Infinity)
+      .map(a => a.finished))
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
     el.setSelectionRange(160, 165)
     el.scrollTop = 300
