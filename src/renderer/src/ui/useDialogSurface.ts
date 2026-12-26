@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { SceneSource } from '../../../shared/sceneSource'
+import { prepareStill } from '../lib/stillArtwork'
 import { dialogMask, filters, loadArtwork, render, rgb, surface, type Artwork } from '../lib/artwork'
 
 // The dialog scene has zero motion. Paint one still per window, including for
 // native top-layer controls (::picker, popovers) which cannot host a canvas.
-function paint(source: SceneSource, art: Artwork) {
+async function paint(source: SceneSource, art: Artwork, signal: AbortSignal) {
   const { settings: p, base, fg } = source
   const width = p.texture === 'cloud' || p.texture === 'fbm' ? 128 : p.texture === 'fluid' ? 224 : 512
   const height = width * 0.75
-  const raw = surface(width, height)
+  const image = await prepareStill({
+    width, height, maskWidth: 32, maskHeight: 24, colors: art.colors, pair: art.pair,
+    settings: p, base: rgb(base), fg: rgb(fg), dialog: true
+  }, signal)
+  if (signal.aborted) return
   const out = surface(width, height)
-  render(raw, art, p, 0)
-  filters(raw, out, dialogMask(), p, rgb(base), rgb(fg), true)
+  let raw
+  if (image) out.putImageData(image, 0, 0)
+  else {
+    raw = surface(width, height)
+    render(raw, art, p, 0)
+    filters(raw, out, dialogMask(), p, rgb(base), rgb(fg), true)
+  }
   if (p.zoom === 100) return out.canvas
+  raw ??= surface(width, height)
   const scale = p.zoom / 100
   raw.translate(width / 2, height / 2)
   raw.scale(scale, scale)
@@ -101,13 +112,15 @@ export function useDialogSurface(scene?: SceneSource) {
     let cancelled = false
     let idle = 0
     const reader = new FileReader()
+    const controller = new AbortController()
     // Retain the last frame during a track change. Never replace it with a
     // late cover decode or encode from an earlier selection.
     void loadArtwork(source).then((art) => {
       if (cancelled) return
       idle = requestIdleCallback(
-        () => {
-          const frame = paint(source, art)
+        async () => {
+          const frame = await paint(source, art, controller.signal)
+          if (cancelled || !frame) return
           // Tiny labels, their arrow and native selects use an untextured solid tint.
           const average = surface(1, 1)
           average.imageSmoothingQuality = 'high'
@@ -152,6 +165,7 @@ export function useDialogSurface(scene?: SceneSource) {
     })
     return () => {
       cancelled = true
+      controller.abort()
       cancelIdleCallback(idle)
       reader.abort()
     }

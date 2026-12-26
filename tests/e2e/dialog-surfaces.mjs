@@ -100,5 +100,68 @@ export async function testDialogSurfaces({ w, click, send, read, snap }) {
   await check('.queue-panel')
   await close('.queue-panel')
   await w.waitForFunction(() => document.activeElement.matches('footer .queue-trigger'))
+  await checkStillWorkers(w, send)
   console.log('PASS settings, EQ, nested menus, commands, live dialog override, queue, confirmation, light, forced colors and focus')
+}
+
+async function checkStillWorkers(page, send) {
+  // Keep the independently selected dialog background solid. The same
+  // procedural scene must paint identically if worker startup is unavailable.
+  await page.evaluate(() => {
+    const Original = window.Worker
+    window.stillProbe = { Original, fail: false, completed: 0, failed: 0, live: 0 }
+    window.Worker = class extends Original {
+      constructor(url, options) {
+        const probe = window.stillProbe
+        const measured = String(url).includes('stillArtwork')
+        if (measured && probe.fail) {
+          probe.failed++
+          throw Error('Worker unavailable')
+        }
+        super(url, options)
+        if (measured) {
+          probe.live++
+          this.addEventListener('message', e => { if (e.data instanceof ImageData) probe.completed++ })
+          this.terminate = () => {
+            probe.live--
+            super.terminate()
+          }
+        }
+      }
+    }
+  })
+  const paint = async (texture, color) => {
+    await send({ type: 'picture', key: 'home', value: {
+      source: 'solid', color, motion: 'still', texture, adaptive: true, fade: 0,
+      blur: 14, shade: 18, hue: 15, brightness: 100, saturation: 100
+    } })
+    await page.waitForFunction(([texture, color]) => {
+      const current = document.querySelector('main > canvas.ambient').dataset.art
+      return current && current.includes(color) && JSON.parse(current)[1] === texture
+    }, [texture, color])
+  }
+  const pixels = () => page.locator('main > canvas.ambient').evaluate(el => el.toDataURL())
+  try {
+    for (const texture of ['fluid', 'fbm', 'cloud']) {
+      await page.evaluate(() => { window.stillProbe.fail = false })
+      await paint(texture, '#345678')
+      const expected = await pixels()
+      await paint('solid', '#123456')
+      await page.evaluate(() => { window.stillProbe.fail = true })
+      await paint(texture, '#345678')
+      assert.ok(await pixels() === expected, texture + ' changed on fallback')
+    }
+    const result = await page.evaluate(() => {
+      const { completed, failed, live } = window.stillProbe
+      return { completed, failed, live }
+    })
+    assert.equal(result.live, 0)
+    assert.ok(result.completed >= 3 && result.failed >= 3, JSON.stringify(result))
+    console.log('PASS identical static fluid, fbm and cloud pixels, worker teardown and fallback')
+  } finally {
+    await page.evaluate(() => {
+      window.Worker = window.stillProbe.Original
+      delete window.stillProbe
+    })
+  }
 }

@@ -98,7 +98,7 @@ export async function loadArtwork({
   return { colors: [rgb(base), rgb(accent), rgb(fg)] }
 }
 
-type Pen = CanvasRenderingContext2D
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export const flowing = ['fluid', 'fbm', 'cloud', 'mesh', 'aurora']
 // Artwork.java draws in normalized coordinates except for the circular grooves.
 export function render(g: Pen, art: Artwork, p: Settings, t: number) {

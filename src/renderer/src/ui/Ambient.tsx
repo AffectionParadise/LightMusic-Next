@@ -5,6 +5,7 @@ import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
 import { engine } from '../audio/dsp'
+import { prepareStill } from '../lib/stillArtwork'
 import {
   loadArtwork,
   surface,
@@ -114,10 +115,12 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       out: CanvasRenderingContext2D,
       mask: CanvasRenderingContext2D
     let previous: HTMLCanvasElement | undefined
+    let preparing: AbortController | undefined
+    let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
     function queue() {
-      if (!disposed && !asleep.current && visible && !document.hidden && art && !id)
+      if (!disposed && !preparing && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
     }
     function visibility() {
@@ -159,6 +162,28 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
           ? dialogMask()
           : surface(Math.max(1, Math.floor(w / 72)), Math.max(1, Math.floor(h / 72)))
       dirty = true
+      preparing?.abort()
+      preparing = undefined
+      prepared = false
+      if (!animateTexture && !preview) {
+        const controller = new AbortController()
+        const job = prepareStill({
+          width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
+          colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
+        }, controller.signal)
+        if (job) {
+          preparing = controller
+          void job.then(image => {
+            if (controller.signal.aborted || disposed) return
+            preparing = undefined
+            if (image) {
+              out.putImageData(image, 0, 0)
+              prepared = true
+            }
+            queue()
+          })
+        }
+      }
       queue()
     }
     function point(e?: PointerEvent) {
@@ -172,7 +197,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     }
     function draw(now: number) {
       id = 0
-      if (!art || !raw) return
+      if (!art || !raw || preparing) return
       if (last && now - last < interval - 0.5) {
         queue()
         return
@@ -204,8 +229,10 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       const { width: w, height: h } = raw.canvas
       if (dirty || (animateTexture && step > 0)) {
-        render(raw, art, settings, animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0)
-        filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
+        if (!prepared) {
+          render(raw, art, settings, animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0)
+          filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
+        }
         // Resizing clears the visible canvas. Commit its size and pixels in the
         // same frame, even if several ResizeObserver notifications preceded it.
         if (el.width !== w) el.width = w
@@ -284,6 +311,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     void prepare()
     return () => {
       disposed = true
+      preparing?.abort()
       cancelAnimationFrame(id)
       observer.disconnect()
       view.disconnect()
