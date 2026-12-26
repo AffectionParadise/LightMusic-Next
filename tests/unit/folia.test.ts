@@ -1,3 +1,4 @@
+import { beatLevel } from '../../src/folia/playbackClock'
 import { expect, it } from 'vitest'
 import { foliaContent, foliaPlaceholder, nextFoliaStyle, supportsFolia } from '../../src/shared/folia'
 import catalog from '../../src/shared/catalog.json'
@@ -40,12 +41,24 @@ it('loops only distinct track metadata, with bounded reveals regardless of track
   expect(foliaPlaceholder('长'.repeat(200)).lines[0].fullText).toMatch(/^长{35}…$/)
 })
 
-it('defaults both options off and rejects non-boolean preferences', () => {
+it('defaults Folia playback options off and rejects non-boolean preferences', () => {
   const prefs = structuredClone(defaults)
   restorePreferences(prefs, { style: 'tune' })
   expect([prefs.foliaRandom, prefs.foliaAutoHide]).toEqual([false, false])
-  update(prefs, { foliaRandom: 'true', foliaAutoHide: 1 })
+  expect(prefs.foliaBeatPulse).toBe(false)
+  update(prefs, { foliaRandom: 'true', foliaAutoHide: 1, foliaBeatPulse: 'true' })
+  expect(prefs.foliaBeatPulse).toBe(false)
   expect([prefs.foliaRandom, prefs.foliaAutoHide]).toEqual([false, false])
-  restorePreferences(prefs, { foliaRandom: true, foliaAutoHide: true })
+  restorePreferences(prefs, { foliaRandom: true, foliaAutoHide: true, foliaBeatPulse: true })
+  expect(prefs.foliaBeatPulse).toBe(true)
   expect([prefs.foliaRandom, prefs.foliaAutoHide]).toEqual([true, true])
+})
+
+it('recomputes beat level on backward seeks without latching a peak', () => {
+  const cursor = { index: -1 }
+  const beats = [1, 2, 3, 5, 8]
+  expect(beatLevel(beats, 8, cursor)).toBe(180)
+  expect(beatLevel(beats, 1.11, cursor)).toBeCloseTo(90)
+  expect(beatLevel(beats, 1.23, cursor)).toBe(0)
+  expect(beatLevel(beats, 0.8, cursor)).toBe(0)
 })

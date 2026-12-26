@@ -1092,6 +1092,7 @@ export function Options({
                         />
                         {shuffleStyles}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
+                        {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
                         <p className="folia-panel-guide">
                           {cn(
                             '每种效果都需要在自己的参数面板中单独设置。打开「样式与参数」，点击效果名称旁的调节图标，即可预览并保存。修改只对该效果生效。',

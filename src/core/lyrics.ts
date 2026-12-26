@@ -4,6 +4,7 @@ import { align } from './alignment'
 export type Word = { text: string; startTime: number; endTime: number }
 export type Furigana = { start: number; end: number; reading: string }
 export type Line = {
+  wordSegments?: string[]
   furigana?: Furigana[]
   time: number
   text: string
@@ -283,6 +284,7 @@ export function timeline(lines: Line[], duration: number, translate = true, roma
           startTime,
           endTime,
           fullText: l.text,
+          ...(l.wordSegments && { wordSegments: l.wordSegments }),
           translation:
             [kanaSubtitle(l), !romanization && l.roman, translate && l.sub].filter(Boolean).join('\n') ||
             undefined,

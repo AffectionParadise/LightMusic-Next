@@ -506,6 +506,7 @@ export class AutoMix {
     const beats = x.beatTimes
       ?.filter((value) => Number.isFinite(value) && value >= 0 && value <= x.duration)
       .slice(0, 12000)
+      .sort((a, b) => a - b)
     view.analysis = beats?.length ? { beatTimes: beats, provider: x.beatProvider || undefined } : undefined
     view.status = !plan ? 'unavailable' : s.time > plan.exit + 0.12 ? 'late' : 'ready'
     view.plan = view.status === 'ready' ? plan : undefined

@@ -1,4 +1,4 @@
-import type { Line, Word } from './lyrics'
+import type { Line } from './lyrics'
 import type { LyricSegmentRow } from '../shared/lyricSegmentation'
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -77,7 +77,7 @@ export function lyricSegmentEntries(lines: Line[]) {
   const seen = new Map<string, number>()
   const result: LyricSegmentEntry[] = []
   for (const [index, line] of lines.entries()) {
-    if (line.time < 0 || !line.text.trim() || line.kind === 'instrumental') continue
+    if (!Number.isFinite(line.time) || line.time < 0 || !line.text.trim() || line.kind === 'instrumental') continue
     const base = `${Math.round(line.time * 1000)}:${lyricTextDigest(line.text)}:lead`
     const occurrence = seen.get(base) ?? 0
     seen.set(base, occurrence + 1)
@@ -86,66 +86,30 @@ export function lyricSegmentEntries(lines: Line[]) {
   return result
 }
 
-function sourceRanges(line: Line) {
-  let cursor = 0
-  return line.words.map((word) => {
-    const index = line.text.indexOf(word.text, cursor)
-    const from = index < 0 ? cursor : index
-    cursor = from + word.text.length
-    return { word, from, to: cursor }
-  })
+export function segmentationRows(entries: LyricSegmentEntry[], parts: string[][], source: LyricSegmentRow['source']) {
+  if (!entries.length || entries.length !== parts.length) return
+  const rows: LyricSegmentRow[] = []
+  for (const [i, { line, occurrence }] of entries.entries()) {
+    const cuts = segmentCuts(line.text, parts[i])
+    if (!cuts) return
+    rows.push({ startMs: Math.round(line.time * 1000), textDigest: lyricTextDigest(line.text), occurrence, voice: 'lead', cuts, source })
+  }
+  return rows
 }
 
-function linearWords(parts: string[], line: Line, end: number): Word[] {
-  const total = Math.max(1, graphemeParts(line.text).length)
-  let cursor = 0
-  return parts.map((text) => {
-    const from = cursor
-    cursor += graphemeParts(text).length
-    return {
-      text,
-      startTime: line.time + ((end - line.time) * from) / total,
-      endTime: line.time + ((end - line.time) * cursor) / total
-    }
-  })
+export function segmentRowKey(row: LyricSegmentRow) {
+  return `${row.startMs}:${row.textDigest}:${row.voice}:${row.occurrence}`
 }
 
-export function wordsFromCuts(line: Line, cuts: number[], end: number): Word[] | undefined {
-  const parts = partsFromCuts(line.text, cuts)
-  if (!parts) return
-  if (!line.words.length) return linearWords(parts, line, end)
-  const ranges = sourceRanges(line)
-  const offsets: number[] = [0]
-  for (const part of parts) offsets.push(offsets.at(-1)! + part.length)
-  const result: Word[] = []
-  for (let i = 0; i < parts.length; i++) {
-    const from = offsets[i]
-    const to = offsets[i + 1]
-    const matched = ranges.filter((range) => range.from < to && range.to > from)
-    result.push({
-      text: parts[i],
-      startTime: matched.length ? Math.min(...matched.map(({ word }) => word.startTime)) : line.time,
-      endTime: matched.length ? Math.max(...matched.map(({ word }) => word.endTime)) : end
-    })
+// Folia reads wordSegments for layout. The source syllables and their timings stay intact.
+export function applyLyricSegments(lines: Line[], rows: LyricSegmentRow[]) {
+  if (!rows.length) return lines
+  const byKey = new Map(rows.map((row) => [segmentRowKey(row), row]))
+  const result = lines.slice()
+  for (const { line, key, index } of lyricSegmentEntries(lines)) {
+    const row = byKey.get(key)
+    const wordSegments = row && partsFromCuts(line.text, row.cuts)
+    if (wordSegments) result[index] = { ...line, wordSegments }
   }
   return result
-}
-
-export function applyLyricSegments(lines: Line[], rows: LyricSegmentRow[], duration: number) {
-  if (!rows.length) return lines
-  const entries = lyricSegmentEntries(lines)
-  const byKey = new Map(rows.map((row) => [
-    `${row.startMs}:${row.textDigest}:${row.voice}:${row.occurrence}`,
-    row
-  ]))
-  return lines.map((line, index) => {
-    const entry = entries.find((item) => item.index === index)
-    if (!entry) return line
-    const row = byKey.get(`${Math.round(line.time * 1000)}:${lyricTextDigest(line.text)}:lead:${entry.occurrence}`)
-    if (!row) return line
-    const next = lines.slice(index + 1).find((item) => item.time > line.time)?.time
-    const end = line.endTime ?? next ?? duration
-    const nextWords = wordsFromCuts(line, row.cuts, Math.max(line.time + 0.01, end))
-    return nextWords ? { ...line, words: nextWords } : line
-  })
 }

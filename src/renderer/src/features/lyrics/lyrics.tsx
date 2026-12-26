@@ -499,8 +499,8 @@ export function Lyrics({
 }: Shared & { time: number; total: number; preview: boolean }) {
   const sourceTrack = active(state)
   const lines = useMemo(
-    () => withInterludes(applyLyricSegments(state.lines, sourceTrack?.id ? state.prefs.lyricSegments?.[sourceTrack.id] ?? [] : [], total)),
-    [state.lines, state.prefs.lyricSegments, sourceTrack?.id, total]
+    () => withInterludes(applyLyricSegments(state.lines, sourceTrack?.id ? state.prefs.lyricSegments?.[sourceTrack.id] ?? [] : [])),
+    [state.lines, state.prefs.lyricSegments, sourceTrack?.id]
   )
   const s = useMemo(() => ({ ...state, lines }), [state, lines])
   const ref = useRef<HTMLDivElement>(null)

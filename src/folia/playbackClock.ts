@@ -26,3 +26,20 @@ export function canPredict(previous: Sample | undefined, sample: Sample) {
   // exact anchor until the next media sample confirms motion in the new range.
   return elapsed >= 0 && step > 0 && step <= Math.min(predictionLimit, elapsed + 0.04)
 }
+
+// A seek can move across the whole song. Keep ordinary frames constant time.
+export function beatLevel(beats: number[], time: number, cursor: { index: number }) {
+  let i = cursor.index
+  if (i < 0 || i >= beats.length || beats[i] > time || beats[i + 1] <= time) {
+    let low = 0
+    let high = beats.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (beats[mid] <= time) low = mid + 1
+      else high = mid
+    }
+    cursor.index = i = low - 1
+  }
+  const age = time - beats[i]
+  return age >= 0 && age < 0.22 ? 180 * (1 - age / 0.22) : 0
+}

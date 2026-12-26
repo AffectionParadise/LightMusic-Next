@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { timeline } from '../../src/core/lyrics'
 import {
   applyLyricSegments,
   lyricSegmentEntries,
@@ -44,7 +45,16 @@ it('uses local word suggestions and applies only a matching stored row', () => {
     cuts: [2],
     source: 'manual' as const
   }]
-  const result = applyLyricSegments(lines, rows, 4)
+  const result = applyLyricSegments(lines, rows)
+  const split = applyLyricSegments(lines, [
+    { ...rows[0], cuts: [1, 3] },
+    { ...rows[0], startMs: 3000, textDigest: lyricTextDigest('第二句'), cuts: [2] }
+  ])
+  expect(split[0].words).toBe(lines[0].words)
+  expect(split[1].words).toEqual([])
+  expect(timeline(split, 4).lines[0].wordSegments).toEqual(['夜', '色刚', '好'])
+  expect(timeline(split.slice(1), 4).isWordByWord).toBe(false)
+  expect(timeline(split, 4).lines[1].words).toEqual(timeline(lines, 4).lines[1].words)
   expect(result[0].words).toEqual([
     { text: '夜色', startTime: 1, endTime: 1.4 },
     { text: '刚好', startTime: 1.4, endTime: 2 }
@@ -67,6 +77,7 @@ it('validates persisted segmentation records and rejects malformed cuts', () => 
     song: [{ startMs: 1000, textDigest: 'deadbeef', occurrence: 0, voice: 'lead', cuts: [1], source: 'manual' }]
   }
   expect(validLyricSegmentStore(good)).toBe(true)
+  expect(validLyricSegmentStore({ song: [{ ...good.song[0], cuts: [2, 2] }] })).toBe(false)
   expect(validLyricSegmentStore({ song: [{ ...good.song[0], cuts: [0] }] })).toBe(false)
   expect(commandSchema.safeParse({ type: 'settings', patch: { lyricSegments: good } }).success).toBe(true)
   expect(commandSchema.safeParse({ type: 'settings', patch: { lyricSegments: { song: [{ ...good.song[0], cuts: [0] }] } } }).success).toBe(false)

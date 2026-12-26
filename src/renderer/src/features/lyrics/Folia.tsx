@@ -150,8 +150,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const roman = !placeholder && p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
   const segmented = useMemo(
-    () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? [], duration) : s.lines,
-    [s.lines, p.lyricSegments, song?.id, duration]
+    () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,
+    [s.lines, p.lyricSegments, song?.id]
   )
   const lines = useMemo(
     () => placeholder?.lines ?? timeline(segmented, duration, p.translation, roman).lines,
@@ -208,7 +208,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         isDaylight: !original && theme.mode === 'LIGHT',
         subtitleContentMode: track,
         subtitleOverlayLayout: placeholder || lines.some((l) => l[track]) ? track + '|only' : track,
-        analysis: !preview && !studio && !wallpaper && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
+        analysis: p.foliaBeatPulse && !preview && !studio && !wallpaper && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
         background: { transparent: true }
       }
     })
@@ -240,6 +240,11 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     paused,
     stageDuration,
     roman,
+    preview,
+    studio,
+    p.foliaBeatPulse,
+    s.session,
+    s.autoMix?.session,
     s.autoMix?.analysis
   ])
   // Send an anchor immediately after a style change, even with a paused clock.
@@ -251,6 +256,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         session: s.session,
         buffering: clock.session !== s.session || !!clock.buffering,
         time: stageTime,
+        mediaTime: time,
         speed: p.speed,
         paused,
         sent: Date.now(),
@@ -260,7 +266,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       },
       [bins.buffer]
     )
-  }, [port, clock, s.session, stageTime, p.style, p.speed, paused, still, previewDuration])
+  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, previewDuration])
   return (
     <iframe
       ref={stageFrame}

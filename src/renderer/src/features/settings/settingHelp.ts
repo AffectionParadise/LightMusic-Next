@@ -1560,6 +1560,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会一起收起。移动指针、按键或暂停即可同时显示。',
     'After a short idle period during playback, the bar, upper-left lyric status and lower-right playback options hide together. Move the pointer, press a key or pause to show them.'
   ],
+  foliaBeatPulse: [
+    '在播放页使用智能混音已经分析的拍点，增强响应低频的 Folia 动效。没有拍点或开启减少动效时保留原效果，不额外分析音频。',
+    'Use existing AutoMix beats to accent bass-responsive Folia effects in Now Playing. No extra analysis runs. Reduced motion and tracks without beats keep the original effect.'
+  ],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',
     'Choose the Folia lyric palette. Original uses the style defaults. Cover follows each track.'

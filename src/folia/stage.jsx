@@ -15,7 +15,7 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
-import { canPredict, predictionLimit } from './playbackClock'
+import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
 
@@ -171,9 +171,11 @@ function Stage({ port }) {
       still = false,
       lastIndex = -1,
       currentMode,
-      beatCursor = 0,
+      rawBass = 0,
+      rawPower = 0,
       analysis,
       lines = []
+    const beatCursor = { index: -1 }
     // The settings preview owns its loop. Spectrum packets can arrive at any
     // point between frames and must never seek the preview back to the last sample.
     const previewTime = () =>
@@ -186,15 +188,11 @@ function Stage({ port }) {
           : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
-      if (analysis?.beatTimes?.length && !still) {
-        while (beatCursor + 1 < analysis.beatTimes.length && analysis.beatTimes[beatCursor + 1] <= time) beatCursor++
-        const age = time - analysis.beatTimes[beatCursor]
-        if (age >= 0 && age < 0.22) {
-          const pulse = 1 - age / 0.22
-          audioPower.set(Math.max(audioPower.get(), pulse * 0.9))
-          audioBands.bass.set(Math.max(audioBands.bass.get(), pulse))
-        }
-      }
+      const level = analysis?.beatTimes?.length && advancing && !still && !clock.previewDuration
+        ? beatLevel(analysis.beatTimes, clock.mediaTime + elapsed * clock.speed, beatCursor)
+        : 0
+      audioPower.set(Math.max(rawPower, level * 0.9))
+      audioBands.bass.set(Math.max(rawBass, level))
       const next = findLatestActiveLineIndex(lines, time)
       if (next !== lastIndex) {
         lastIndex = next
@@ -239,7 +237,7 @@ function Stage({ port }) {
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
         analysis = props.analysis
-        beatCursor = 0
+        beatCursor.index = -1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
         // Config and clock messages share an ordered port. Keep this mount's
@@ -253,8 +251,9 @@ function Stage({ port }) {
       } else {
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
-          for (const key in data.bands) audioBands[key].set(data.bands[key])
-          audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
+          for (const key in data.bands) if (key !== 'bass') audioBands[key].set(data.bands[key])
+          rawBass = data.bands.bass
+          rawPower = (rawBass + data.bands.lowMid) / 2
         }
         if (data.previewDuration) {
           if (clock?.previewDuration === data.previewDuration && clock.paused === data.paused) return

@@ -20,7 +20,7 @@ export function validLyricSegmentStore(value: unknown): value is LyricSegmentSto
   const entries = Object.entries(value)
   if (entries.length > maxTracks) return false
   return entries.every(([track, rows]) => {
-    if (!track || track.length > 520 || !rows || !Array.isArray(rows) || rows.length > maxRows) return false
+    if (!track || ['__proto__', 'constructor', 'prototype'].includes(track) || track.length > 520 || !rows || !Array.isArray(rows) || rows.length > maxRows) return false
     return rows.every((row) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) return false
       const value = row as Record<string, unknown>
@@ -31,7 +31,7 @@ export function validLyricSegmentStore(value: unknown): value is LyricSegmentSto
         (value.voice === 'lead' || value.voice === 'backing') &&
         (value.source === 'manual' || value.source === 'accepted-ai') &&
         Array.isArray(value.cuts) && value.cuts.length <= maxCuts &&
-        value.cuts.every((cut) => Number.isSafeInteger(cut) && Number(cut) >= 1 && Number(cut) <= 4096)
+        value.cuts.every((cut, i, cuts) => Number.isSafeInteger(cut) && Number(cut) > (i ? cuts[i - 1] : 0) && Number(cut) <= 4096)
       )
     })
   })

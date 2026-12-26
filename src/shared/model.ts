@@ -189,6 +189,7 @@ export const defaults = {
   style: 'normal',
   foliaRandom: false,
   foliaAutoHide: false,
+  foliaBeatPulse: false,
   offset: 0,
   ...spectrumDefaults,
   powerSave: false,
