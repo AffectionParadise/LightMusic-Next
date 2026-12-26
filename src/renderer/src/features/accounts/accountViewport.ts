@@ -11,5 +11,6 @@ function breakpoint(query: string) {
     return useSyncExternalStore(watch, read)
   }
 }
+export const useCompactLibrary = breakpoint('(max-width: 640px)')
 export const useShortAccount = breakpoint('(max-height: 445px)')
 export const useNarrowAccount = breakpoint('(max-width: 760px)')

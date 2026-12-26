@@ -715,3 +715,83 @@
     display: none;
   }
 }
+
+@media (max-width: 620px) {
+  .studio .studio-head {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .studio .studio-tabs.page-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-padding-inline: 4px;
+  }
+  .studio .studio-tabs.page-tabs button {
+    flex: none;
+  }
+  .studio .studio-side,
+  .studio .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .studio-footer {
+    padding: 6px 8px;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .studio-footer .studio-status {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .studio-footer .studio-reset {
+    margin-right: auto;
+  }
+  .studio .studio-footer button {
+    padding-inline: 8px;
+    min-width: 0;
+    height: auto;
+    min-height: 32px;
+    gap: 4px;
+    white-space: normal;
+  }
+  .studio :is(.tone-header, .eq-caption, .fx-heading) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .studio .setting-line {
+    flex-wrap: wrap;
+  }
+  .studio .equalizer .setting-line > :is(.eq-head, .preset-picker) {
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-end;
+  }
+  .studio .eq-head .segments {
+    flex: 1;
+    min-width: 0;
+  }
+  .studio .preset-picker .current-eq {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 550px) {
+  .studio .studio-logo {
+    display: none;
+  }
+  .studio .tone-rates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-height: 360px) {
+  .effects .studio {
+    height: calc(100dvh - 12px);
+    overflow-y: auto;
+  }
+  .effects .studio .studio-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}

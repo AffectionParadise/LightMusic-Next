@@ -413,3 +413,56 @@
     min-height: 32px;
   }
 }
+
+/* Keep the filter and its action on the same line. A third line used to
+   consume the entire virtual list at high magnification. */
+@container queue-shell (max-width: 395px) {
+  .queue-board .queue-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .queue-board .qb-tabs {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-right: 0;
+    min-width: 0;
+  }
+  .queue-board .queue-bar .filter {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@container queue-shell (max-height: 235px) {
+  .queue-board .queue-bar {
+    gap: 3px;
+    padding-block: 1px;
+  }
+  .queue-board .queue-heading {
+    min-height: 34px;
+    padding-bottom: 0;
+  }
+}
+
+@media (max-height: 360px) {
+  .queue-panel.queue-shell {
+    padding-block: 2px;
+  }
+  .queue-panel .queue-board :is(.queue-heading, .queue-foot) {
+    min-height: 30px;
+    padding-block: 0;
+  }
+  .queue-panel .queue-board .qb-mode {
+    min-height: 30px;
+  }
+  .queue-panel .queue-board .queue-bar {
+    padding-block: 0;
+    row-gap: 2px;
+  }
+  .queue-panel .queue-board .qb-tabs {
+    padding-block: 2px;
+  }
+  .queue-panel .queue-board .qb-tabs > button,
+  .queue-panel .queue-board :is(.queue-heading, .queue-foot, .queue-bar) :is(.btn, .filter) {
+    height: 29px;
+  }
+}

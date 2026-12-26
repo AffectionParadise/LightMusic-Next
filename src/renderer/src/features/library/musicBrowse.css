@@ -182,3 +182,13 @@
     padding-bottom: 5px;
   }
 }
+
+@media (max-width: 500px) {
+  .local-music .music-nav {
+    flex-wrap: wrap;
+    margin-inline: 0;
+  }
+  .music-nav .music-tabs {
+    flex-basis: 100%;
+  }
+}

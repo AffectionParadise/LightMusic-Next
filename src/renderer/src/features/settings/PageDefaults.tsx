@@ -153,6 +153,7 @@ export function PageDefaults(props: Props) {
     <button
       type="button"
       className="pill pref-page-reset"
+      data-idle={status === 'idle' || undefined}
       data-tip={hint}
       aria-label={label}
       aria-description={hint}

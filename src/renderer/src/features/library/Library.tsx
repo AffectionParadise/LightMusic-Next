@@ -51,7 +51,7 @@ import { playlistInput } from '../../../../shared/playlist'
 import { active, entityKey, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { AccountNavigation, AccountSidebar, useAccountNavigation } from '../accounts/AccountNavigation'
-import { useNarrowAccount } from '../accounts/accountViewport'
+import { useCompactLibrary, useNarrowAccount } from '../accounts/accountViewport'
 import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
@@ -184,7 +184,8 @@ export function Library({
     if (creditView?.accountVisit && !creditPage) showCredit(undefined)
   }, [creditPage, creditView])
   const narrowAccount = useNarrowAccount()
-  const sidebarLabels = s.prefs.showTabText && !(account && narrowAccount)
+  const compact = useCompactLibrary()
+  const sidebarLabels = s.prefs.showTabText && !compact && !(account && narrowAccount)
   const covered = !!creditPage || !!account
   const [initialFavorite] = useState(() => start.page === 'liked' || s.navigation
     ? start.page === 'liked' ? start.favorite : choice('tab', 'favorites.tab', favoritePages, s.navigation!.favorite)

@@ -1,0 +1,228 @@
+import { _electron as electron } from 'playwright'
+import { join, resolve } from 'node:path'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+// Synthetic metadata, no account writes or playback. Device scale and web
+// zoom are varied independently. Values beyond fitZoom are stress cases.
+const panels = [
+  'settings:network',
+  'info',
+  'effects',
+  'queue',
+  'playbackTools',
+  'sleepTimer',
+  'create',
+  'saveQueue',
+  'sourceChoice',
+  'theme',
+  'style',
+  'lyricFile',
+  'spectrum',
+  'guide',
+  'homeLibrary',
+  'podcast',
+  'commands'
+]
+async function run(dpi, sizes) {
+  using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-layout-'))
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    id: 'NC-' + (8100 + i),
+    title: '晚风 · A long track title with no break ' + '云上来信'.repeat(9) + i,
+    artist: 'LightMusic Studio',
+    album: '测试专辑',
+    source: 'NC',
+    format: 'NC',
+    duration: 150 + i,
+    remote: { id: String(8100 + i) }
+  }))
+  const prefs = {
+    autoCheckUpdates: false,
+    autoResume: false,
+    onlineLyrics: false,
+    hotSearch: false,
+    suggest: false,
+    reduce: true,
+    rememberLibraryPage: false,
+    followOS: false
+  }
+  for (const name of ['annual', 'recommend', 'rank', 'playlist', 'album', 'artist', 'radio', 'mv', 'user'])
+    prefs[name + 'TabEnabled'] = true
+  writeFileSync(
+    join(profile.path, 'library.json'),
+    JSON.stringify({
+      version: 1,
+      prefs,
+      lists: [
+        { id: 'local', kind: 'local', title: '本地音乐', ids: rows.map((t) => t.id) },
+        { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+      ],
+      queue: rows.map(({ id }, i) => ({ id, key: 'k' + i })),
+      current: 'k0',
+      data: Object.fromEntries(rows.map((t) => [t.id, t]))
+    })
+  )
+  const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  delete env.ELECTRON_RUN_AS_NODE
+  const app = await electron.launch({
+    env,
+    args: [resolve('.'), '--mute-audio', '--disable-audio-output', '--force-device-scale-factor=' + dpi]
+  })
+  try {
+    const w = await app.firstWindow()
+    const win = await app.browserWindow(w)
+    const open = (name) => win.evaluate((b, n) => b.webContents.send('track-tool', n), name)
+    const errors = []
+    w.on('pageerror', (e) => errors.push(e.message))
+    w.setDefaultTimeout(5000)
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.fetch = async () => new Response(null, { status: 503 })
+      ipcMain.removeHandler('discover')
+      ipcMain.handle('discover', () => ({ items: [], songs: [], more: false }))
+    })
+    const nav = w.locator('.library > aside button.nav:not(.playlist-nav)')
+    await nav.first().waitFor()
+    for (const [width, height, zoom, language] of sizes) {
+      await win.evaluate((b, size) => b.setContentSize(...size), [width, height])
+      await w.evaluate(
+        (language) =>
+          window.light.send({
+            type: 'settings',
+            patch: {
+              language,
+              appearanceMode: language === 'en' ? 'light' : 'dark'
+            }
+          }),
+        language
+      )
+      await w.locator(language === 'en' ? 'main.light' : 'main.dark').waitFor()
+      // Let the native resize handler finish applying the user's zoom policy
+      // before deliberately exercising a smaller CSS viewport.
+      await w.waitForTimeout(330)
+      await win.evaluate((b, zoom) => b.webContents.setZoomFactor(zoom), zoom)
+      await w.waitForFunction((n) => Math.abs(devicePixelRatio - n) < 0.02, dpi * zoom)
+      const [x, y, ratio] = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+      const label = [dpi, zoom, x, y, language].join('-')
+      console.log('Viewport', label, ratio)
+      const frame = () =>
+        w.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+      const audit = async (name, selector) => {
+        await frame()
+        const problems = await w.locator(selector).first().evaluate(checkLayout)
+        assert.deepEqual(problems, [], label + ' ' + name + ' ' + problems.join(', '))
+      }
+      assert.equal(await nav.count(), 15)
+      assert.ok(
+        Math.abs(x * zoom - width) < 4 && Math.abs(y * zoom - height) < 4,
+        'unexpected native size ' + label
+      )
+      let i = 0,
+        checkedHistory = false
+      for (const el of await nav.all()) {
+        await el.click()
+        await audit('nav' + i++, 'main')
+        if (await w.locator('.history-content:visible').count()) {
+          checkedHistory = true
+          const action = w.locator('.hist-empty button').first()
+          await action.waitFor()
+          await action.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+          await action.click({ trial: true })
+        }
+      }
+      assert.ok(checkedHistory, 'history entry unavailable')
+      await nav.first().click()
+      for (const name of panels) {
+        const selector =
+          name === 'commands' ? 'dialog.command-palette[open]' : '.backdrop > [role="dialog"]'
+        await open(name)
+        const root = w.locator(selector).first()
+        await root.waitFor()
+        await audit(name, selector)
+        if (name === 'settings:network' || name === 'effects' || name === 'playbackTools') {
+          const tabs = w.locator(
+            name === 'effects'
+              ? '.studio-tabs button'
+              : name === 'playbackTools'
+                ? '.playback-tools nav button'
+                : '.pref-side button[data-page]'
+          )
+          for (let j = 0; j < (await tabs.count()); j++) {
+            const tab = tabs.nth(j)
+            if (!(await tab.isVisible())) continue
+            const target = (await tab.getAttribute('data-page')) || j
+            await tab.click()
+            await audit(name + '-' + target, selector)
+          }
+        }
+        if (name === 'sourceChoice') {
+          const cancel = root.locator('.source-actions .pill:not(.primary)')
+          await cancel.click()
+          await w.locator('.info .dialog').waitFor()
+        }
+        if (name === 'queue') {
+          await root.locator('.queue-list .track').first().waitFor()
+          const firstRowFits = await root.locator('.queue-entry').first().evaluate((row) => {
+            const list = row.closest('.queue-list')
+            return row.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1
+          })
+          assert.ok(firstRowFits, label + ' first track is clipped by the queue footer')
+          const input = root.locator('.queue-bar .filter input')
+          await input.click()
+          assert.ok(await input.evaluate((el) => document.activeElement === el))
+        }
+        if (name === 'commands') {
+          await root.locator('.command-list [role=option]').first().click({ trial: true })
+        }
+        await open('')
+        await root.waitFor({ state: 'hidden' })
+      }
+      console.log('Checked', label, i, 'pages', panels.length, 'panels')
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    await app.close()
+  }
+}
+
+function checkLayout(root) {
+  const problems = []
+  const view = root.getBoundingClientRect()
+  if (view.left < -1 || view.right > innerWidth + 1 || view.top < -1 || view.bottom > innerHeight + 1)
+    problems.push('outside viewport')
+  for (const el of root.querySelectorAll(
+    'header .window-controls .btn, .library > aside .nav, .queue-bar .qb-tabs, .music-nav .music-tabs, .source-actions button, .studio-footer button, .recording-picker .source-version, .equalizer .eq-head'
+  )) {
+    if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('[inert]')) continue
+    const r = el.getBoundingClientRect()
+    if (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1)
+      problems.push(el.className + ' exceeds inline bounds')
+  }
+  for (const el of root.querySelectorAll(
+    '.pref-page, .queue-board .queue-list, .recording-picker, .studio-body, .command-list:not(:empty)'
+  )) {
+    if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('[inert]')) continue
+    if (el.clientHeight < 46)
+      problems.push(el.className + ' has no room for a row (' + el.clientHeight + ')')
+  }
+  for (const el of root.querySelectorAll(
+    '.pref-card :is(.folder-path, .style-tune-current, .lm-spinner, .slider-row, .setting-line, .reveal-block)'
+  )) {
+    if (!el.clientWidth || el.closest('[inert]') || !el.checkVisibility({ visibilityProperty: true }))
+      continue
+    if (el.scrollWidth > el.clientWidth + 1)
+      problems.push(el.className + ' clips its content by ' + (el.scrollWidth - el.clientWidth))
+  }
+  return problems
+}
+
+await run(1, [
+  [1366, 768, 1, 'zh'],
+  [690, 490, 1, 'en'],
+  [690, 490, 1.5, 'zh'],
+  [690, 490, 2, 'en']
+])
+await run(1.25, [[1536, 864, 1, 'en']])
+await run(1.5, [[1280, 720, 1.25, 'zh']])
+await run(1.75, [[690, 490, 1, 'en']])
+await run(2, [[1280, 720, 1, 'zh']])

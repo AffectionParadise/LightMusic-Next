@@ -343,3 +343,67 @@
     min-height: 82px;
   }
 }
+
+/* The match summary, provider and quality are independent of the title.
+   Reflow both populated rows and the pending/empty states. */
+@media (max-width: 630px) {
+  .sourceChoice .dialog {
+    padding-inline: 10px;
+  }
+  .source-now,
+  .source-list-title,
+  .source-actions,
+  .source-return {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .source-now .source-descr {
+    flex: 1 0 60%;
+  }
+  .source-now .source-playing {
+    align-items: flex-start;
+    margin-right: auto;
+  }
+  .source-list-title .probe-tools {
+    flex: 1 0 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: flex-end;
+  }
+  .source-list-title .probe-tools > span {
+    margin-right: auto;
+  }
+  .recording-picker .source-version {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "title title check"
+      "provider time time"
+      "quality level level";
+  }
+  .source-version .source-descr { grid-area: title; }
+  .source-version .source-check { grid-area: check; }
+  .source-version .source-provider { grid-area: provider; }
+  .source-version time { grid-area: time; justify-self: end; }
+  .source-version .source-quality { grid-area: quality; justify-items: start; }
+  .source-version :is(.source-level, .level-placeholder) { grid-area: level; justify-self: end; }
+  .source-actions {
+    justify-content: flex-end;
+  }
+}
+@media (max-height: 440px), (max-width: 630px) {
+  .sourceChoice .dialog > .body {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 3px;
+  }
+  .recording-picker .source-versions {
+    overflow: visible;
+    padding-right: 0;
+  }
+  .recording-picker .source-empty {
+    min-height: 76px;
+    text-align: center;
+  }
+}

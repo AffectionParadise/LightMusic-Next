@@ -1,0 +1,102 @@
+/* Window chrome must stay usable while the viewport is being recomputed,
+   including between two monitors with different scale factors. */
+.library > aside:not(.icons-only) .nav:not(.playlist-nav) {
+  min-height: 43px;
+  height: auto;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  .library > aside:not(.icons-only) .nav:not(.playlist-nav) {
+    padding-inline: 8px;
+    gap: 7px;
+  }
+}
+@media (max-width: 550px) {
+  main > header {
+    padding-inline: 7px;
+    gap: 2px;
+  }
+  main > header .brand b {
+    display: none;
+  }
+  main > header .window-controls {
+    gap: 1px;
+  }
+  main > header .btn:not(.collapse) {
+    width: 32px;
+  }
+}
+@media (max-width: 435px) {
+  main > header .brand,
+  main > header > .divider {
+    display: none;
+  }
+  main > header .btn:not(.collapse) {
+    width: 30px;
+  }
+  main > header .title-drag {
+    min-width: 18px;
+  }
+}
+@media (max-width: 640px) {
+  main .library {
+    padding-inline: 5px;
+  }
+  main .library > aside.icons-only {
+    flex-basis: 48px;
+    padding-right: 3px;
+  }
+  main .library > .content {
+    padding-inline: 8px;
+  }
+  .library .content > .heading {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-inline: 0;
+  }
+}
+@media (max-height: 460px) {
+  main:not(.full) {
+    --header-height: 40px;
+  }
+  /* Allow the headers to scroll away before the last row reaches the dock.
+     Keep the list's own viewport for virtualisation and keyboard navigation. */
+  main .library-wrap:not([hidden]) {
+    overflow: auto;
+    scroll-padding-bottom: var(--bar-space);
+    overscroll-behavior: contain;
+  }
+  main .library {
+    min-height: calc(365px + var(--bar-space));
+    padding-top: 3px;
+  }
+}
+@media (max-width: 550px) {
+  main .playback-bar:not(.sidecontrols) {
+    padding-inline: 7px;
+    column-gap: 4px;
+  }
+  .playback-bar:not(.sidecontrols) .dock-card {
+    gap: 4px;
+  }
+  .playback-bar:not(.sidecontrols) .right .btn {
+    width: 29px;
+  }
+}
+@media (max-width: 455px) {
+  .playback-bar:not(.sidecontrols) .dock-card .song {
+    display: none;
+  }
+  .playback-bar:not(.sidecontrols) .dock-card .openSong {
+    flex: none;
+  }
+  .playback-bar:not(.sidecontrols) .dock-card .now-actions {
+    gap: 0;
+  }
+  .playback-bar:not(.sidecontrols) .right {
+    gap: 0;
+  }
+}

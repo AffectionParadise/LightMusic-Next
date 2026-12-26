@@ -92,3 +92,18 @@
 .dialog .segments {
   flex: none;
 }
+
+/* A short pane must allow both the visible label and its selected-weight
+   measurement to reflow. Keep the equal columns and sliding marker in sync. */
+@media (max-width: 620px) {
+  .dialog .segments > button {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: 5px;
+  }
+  .dialog .segment-label {
+    grid-template-columns: minmax(0, 1fr);
+    text-wrap: balance;
+  }
+}

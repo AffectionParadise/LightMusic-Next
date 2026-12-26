@@ -384,3 +384,31 @@ main .command-list:has(> .picker-highlight) [role='option'][aria-selected] {
     animation-duration: 0s !important;
   }
 }
+
+/* Preserve the result list, including an entire keyboard target, when the
+   keyboard legend and the category rail compete for vertical space. */
+@media (max-height: 360px) {
+  dialog.command-palette {
+    margin-block-start: 6px;
+  }
+  .command-palette .command-body {
+    height: calc(100dvh - 14px);
+  }
+  .command-palette .command-search {
+    margin-block: 4px 2px;
+    padding-block: 2px;
+  }
+  .command-palette .command-heading {
+    height: 34px;
+  }
+  .command-palette .command-keys {
+    margin: 0;
+    padding-block: 4px;
+  }
+}
+@media (max-height: 300px) {
+  .command-keys:not(:has(button)),
+  .command-keys > span {
+    display: none;
+  }
+}

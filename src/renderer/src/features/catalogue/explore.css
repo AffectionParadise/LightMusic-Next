@@ -705,3 +705,14 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     opacity: 1;
   }
 }
+
+@container (max-width: 350px) {
+  .discover-page .explore-heading {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .discover-page .explore-heading .source-picker {
+    max-width: 100%;
+    margin-left: auto;
+  }
+}
