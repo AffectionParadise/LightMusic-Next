@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1184 488" width="1184" height="488" role="img" aria-labelledby="title desc">
+  <title id="title">两张 1144 × 718 画面中的歌词位置</title>
+  <desc id="desc">等比例位置图。Mac 官方全屏示例的当前句从画面宽度约 51% 处开始，中心位于高度约 29% 处。轻音普通播放页分别约为 45% 和 47%。浅色方块为封面，横条为可见字形范围的近似值。</desc>
+  <style>
+    text { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: #17253c }
+    .heading { font-size: 23px; font-weight: 700 }
+    .note { font-size: 17px; fill: #485771 }
+    .axis { stroke: #ffd08c; stroke-width: 2.5; stroke-dasharray: 9 9 }
+    .current { fill: #fff2d6 }
+    .context { fill: #8294ac }
+    .cover { fill: #445975; stroke: #7188a6; stroke-width: 2 }
+    .metric { font-weight: 600; font-size: 19px }
+  </style>
+  <rect width="1184" height="488" rx="18" fill="#f5f7fb"/>
+  <text x="34" y="40" class="heading">Apple Music · Mac 全屏示例</text>
+  <text x="610" y="40" class="heading">轻音 · 普通播放页 · 播放中</text>
+  <g transform="translate(34 60) scale(.47)">
+    <rect width="1144" height="718" rx="20" fill="#17253c"/>
+    <rect class="cover" x="126" y="140" width="320" height="320" rx="12"/>
+    <path class="axis" d="M587 0V718 M0 205H1144"/>
+    <g class="context">
+      <rect x="587" y="65" width="138" height="25" rx="6" opacity=".45"/>
+      <rect x="587" y="324" width="465" height="28" rx="6"/>
+      <rect x="587" y="369" width="225" height="28" rx="6"/>
+      <rect x="587" y="482" width="472" height="28" rx="6" opacity=".8"/>
+      <rect x="587" y="527" width="254" height="28" rx="6" opacity=".8"/>
+      <rect x="587" y="627" width="478" height="28" rx="6" opacity=".54"/>
+      <rect x="587" y="672" width="138" height="25" rx="6" opacity=".29"/>
+    </g>
+    <g class="current">
+      <rect x="587" y="168" width="476" height="28" rx="6"/>
+      <rect x="587" y="213" width="165" height="28" rx="6"/>
+    </g>
+  </g>
+  <g transform="translate(610 60) scale(.47)">
+    <rect width="1144" height="718" rx="20" fill="#17253c"/>
+    <rect class="cover" x="63" y="68" width="343" height="343" rx="12"/>
+    <path class="axis" d="M511 0V718 M0 338H1144"/>
+    <g class="context">
+      <rect x="511" y="140" width="240" height="23" rx="6" opacity=".58"/>
+      <rect x="511" y="223" width="344" height="24" rx="6"/>
+      <rect x="511" y="438" width="382" height="24" rx="6"/>
+      <rect x="511" y="480" width="230" height="24" rx="6"/>
+      <rect x="511" y="567" width="410" height="24" rx="6" opacity=".72"/>
+      <rect x="511" y="608" width="178" height="24" rx="6" opacity=".5"/>
+    </g>
+    <g class="current">
+      <rect x="511" y="303" width="503" height="25" rx="6"/>
+      <rect x="511" y="347" width="196" height="25" rx="6"/>
+    </g>
+  </g>
+  <text class="metric" x="34" y="430">正文左沿约 51%　当前句中心约 29%</text>
+  <text class="metric" x="610" y="430">正文左沿约 45%　当前句中心约 47%</text>
+  <text x="34" y="465" class="note">等比例标记两张静帧的位置。方块代表封面，横条代表文字。两侧文案不同，条长和颜色仅作示意。</text>
+</svg>

@@ -41,7 +41,7 @@
 - **协作与提交** · [AI 协作指南](../AGENTS.md) · [Git 提交说明格式](commit-messages.md) · [发布时核对逐条变更](updating.md#中文发布说明)
 - **性能与内存** · [响应速度与内存优化技术方案](planning/performance.md) · [大曲库、播放历史与进程内存基线](reports/performance-audit.md)
 - **程序结构** · [架构与调用路径](architecture/architecture.md) · [冗余文件与代码审计](reports/redundancy-audit.md) · [来源拆装](architecture/source-modules.md) · [播放管线与 Java 的差异](architecture/java-runtime.md) · [AutoMix 技术实现与 Folia、HyPlayer 对照](architecture/automix.md)
-- **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md) · [Lyricify 高亮与滚动](reports/lyricify-lyrics-motion.md)
+- **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md) · [Apple Music 歌词列表设计差异与实测](reports/apple-music-lyrics-review.md) · [Lyricify 高亮与滚动](reports/lyricify-lyrics-motion.md)
 - **Folia AI** · [上游功能与轻音移植方案](planning/folia-ai.md) · [歌词分词](planning/folia-ai.md#歌词分词) · [歌曲主题](planning/folia-ai.md#歌曲主题) · [音乐分析与笔顺模型](planning/folia-ai.md#本地推理)
 - **音源账号** · [登录后各模块入口和界面设计](planning/source-account-ui.md) · [离线交互原型](planning/source-account-ui.html) · [逐项验收](planning/source-account-ui.md#逐项验收)
 - **首次使用指南** · [操作说明](guides/widgets.md#首次使用指南) · [设计与实施清单](planning/quick-start.md) · [交互原型](planning/quick-start.html) · [逐项验收记录](reports/quick-start.md)
