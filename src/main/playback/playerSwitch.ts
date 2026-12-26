@@ -67,5 +67,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
       paint()
     }, miniFrameInterval(displayFrequency))
   }
-  return { switchTo, finish }
+  return { switchTo, finish, interrupt: (toMini: boolean) => {
+    if (timer) finish(toMini)
+  } }
 }

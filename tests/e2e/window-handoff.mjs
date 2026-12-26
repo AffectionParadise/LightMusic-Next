@@ -118,6 +118,7 @@ try {
     autoCheckUpdates: false,
     videoHideMs: 0,
     videoMode: 'repeat',
+    reduce: false,
     miniWidth: 461,
     miniHide: false,
     language: 'en'
@@ -173,6 +174,50 @@ try {
   await delay(240)
   console.log('tray before', await pos(tw))
   expect(fits(await pos(tw), b), 'tray initial placement', await pos(tw))
+  // Interrupt the open tray and a lyric gesture with mixed power events.
+  const power = (...events) =>
+    app.evaluate(({ powerMonitor }, names) => {
+      for (const event of names) powerMonitor.emit(event)
+    }, events)
+  const visible = (win) => win.evaluate((win) => win.isVisible())
+  const lost = (win) =>
+    win.evaluate((win) => {
+      win.hide()
+      win.setPosition(-14000, -9000)
+    })
+  const near = (rect, expected) =>
+    ['x', 'y', 'width', 'height'].every((key) => Math.abs(rect[key] - expected[key]) <= 2)
+  const checkWake = async (name, win, original) => {
+    const actual = await pos(win)
+    const shown = await visible(win)
+    console.log('wake', name, shown, actual)
+    expect(shown && near(actual, original), name + ' wake', [shown, original, actual])
+  }
+  await gesture({ type: 'move', x: second.x + 100, y: second.y + 80 })
+  await gesture({ type: 'drag', x: 950, y: 245 })
+  await power('lock-screen', 'lock-screen', 'suspend')
+  await lost(dw)
+  await lost(main)
+  await change([a], 'display-removed')
+  await power('resume')
+  await delay(380)
+  expect(!(await visible(tw)), 'tray persisted across lock')
+  expect(!(await visible(main)) && !(await visible(dw)), 'shown before unlock')
+  await change([a, b], 'display-added')
+  await power('unlock-screen')
+  await delay(360)
+  await checkWake('main', main, stable)
+  await checkWake('lyrics', dw, second)
+  for (const win of [main, dw]) await win.evaluate((win) => win.setPosition(-12000, -8000))
+  await delay(1050)
+  await checkWake('late main', main, stable)
+  await checkWake('late lyrics', dw, second)
+  await gesture({ type: 'drag', x: 640, y: 190 })
+  await gesture({ type: 'end' })
+  await delay(300)
+  expect(near(await pos(dw), second), 'stale lyric gesture', await pos(dw))
+  await trayOpen()
+  await tray.locator('.tray-open').waitFor()
   await change([a, small])
   await delay(540)
   const after = [await pos(main), await pos(tw)]
@@ -200,6 +245,22 @@ try {
   await delay(260)
   await change([a, b], 'display-added')
   await delay(660)
+  await checkWake('main reconnected', main, stable)
+  // Keep the same display ID while changing its origin, resolution, work-area
+  // inset and DPI. Exercise a notification burst and a full round trip.
+  const rotated = display(102, 1038, 38, 856, 980, 1.75)
+  rotated.workArea.y += 40
+  for (let i = 0; i < 6; i++) {
+    await change([a, rotated])
+    await delay(45)
+  }
+  const during = await pos(main)
+  expect(fits(during, rotated), 'DPI burst starved main', during)
+  await delay(1100)
+  expect(fits(await pos(dw), rotated), 'lyrics rotated', await pos(dw))
+  await change([a, b])
+  await delay(1200)
+  await checkWake('main resolution roundtrip', main, stable)
   const returned = await pos(dw)
   console.log('desk reconnected', returned)
   expect(fits(returned, b) && Math.abs(second.x - returned.x) <= 2, 'desk reconnect', returned)
@@ -246,7 +307,20 @@ try {
   await change([a, b], 'display-added')
   await delay(380)
   await main.evaluate((win) => win.setBounds({ x: 55, y: 22, width: 800, height: 640 }))
-  const [, mini] = await create(() => send({ type: 'mini' }), '.mini-strip')
+  await delay(240)
+  const prior = await pos(main)
+  await power('suspend')
+  await main.evaluate((win) => win.setPosition(-11000, -8500))
+  await power('resume')
+  await delay(1180)
+  await checkWake('no display notification', main, prior)
+  expect(!(await visible(dw)), 'disabled lyrics reopened')
+  await main.evaluate((win) => win.hide())
+  await power('lock-screen', 'unlock-screen')
+  await delay(1160)
+  expect(!(await visible(main)), 'intentionally hidden main was revealed')
+  await main.evaluate((win) => win.showInactive())
+  const [miniPage, mini] = await create(() => send({ type: 'mini' }), '.mini-strip')
   await delay(680)
   const drag = async (win, x, y) => {
     await win.evaluate(
@@ -282,8 +356,47 @@ try {
   const restored = await pos(mini)
   console.log('mini', docked, restored)
   expect(fits(restored, b) && Math.abs(restored.width - docked.width) <= 2, 'mini restored', restored)
+  await power('suspend', 'lock-screen')
+  await lost(mini)
+  await power('unlock-screen')
+  await delay(300)
+  expect(!(await visible(mini)), 'mini shown while suspended')
+  await power('resume')
+  await delay(1250)
+  await checkWake('mini', mini, restored)
+  expect(!(await visible(main)), 'main exposed behind mini')
+  await w.evaluate(() => {
+    window.offsets = []
+    window.stopOffsets = window.light.onPlayerOffset((dy) => window.offsets.push(dy))
+  })
   await send({ type: 'main' })
-  await delay(450)
+  await w.waitForFunction(
+    () => window.offsets.some((dy) => Math.abs(dy) > 0 && Math.abs(dy) < 26),
+    undefined,
+    { polling: 8, timeout: 2000 }
+  )
+  await power('suspend', 'lock-screen')
+  await delay(75)
+  const offsets = await w.evaluate(() => window.offsets.slice())
+  console.log('interrupted offsets', offsets)
+  expect(offsets.at(-1) === 0, 'residual main displacement', offsets)
+  expect(!(await visible(mini)), 'mini still animating while suspended')
+  await power('resume', 'unlock-screen')
+  await delay(1250)
+  expect((await visible(main)) && !(await visible(mini)), 'interrupted mini to main handoff')
+  const tail = await w.evaluate((start) => {
+    window.stopOffsets()
+    return window.offsets.slice(start)
+  }, offsets.length)
+  expect(
+    tail.every((dy) => dy === 0),
+    'handoff replayed after wake',
+    tail
+  )
+  expect(
+    await miniPage.evaluate(() => getComputedStyle(document.documentElement).opacity === '1'),
+    'residual mini opacity'
+  )
   // The strip also uses SetWindowPos directly. Synthetic monitors cannot
   // change the physical DPI of its HWND. Keep the real process scale here
   // and exercise all five native scales in separate Electron launches.
@@ -310,6 +423,26 @@ try {
   const [card, cw] = await create(() => strip.locator('[data-action=expand]').click(), '[data-mode=wide]')
   await delay(440)
   expect(fits(await pos(cw), b), 'island card', await pos(cw))
+  const cardBounds = await pos(cw)
+  await power('lock-screen', 'suspend')
+  await lost(sw)
+  await lost(cw)
+  await power('resume', 'unlock-screen')
+  await delay(320)
+  for (const win of [sw, cw]) await win.evaluate((win) => win.setPosition(-14500, -9700))
+  await delay(1050)
+  await checkWake('strip', sw, moved)
+  await checkWake('card', cw, cardBounds)
+  await card.locator('[data-action=focus]').click()
+  await delay(300)
+  await power('lock-screen')
+  await lost(cw)
+  await power('unlock-screen')
+  await delay(1160)
+  await checkWake('focused island', cw, b.bounds)
+  await card.locator('[data-action=focus]').click()
+  await delay(300)
+  await checkWake('unfocused island', cw, cardBounds)
   await change(islandDisplays([a, small]))
   await delay(570)
   expect(fits(await pos(sw), small), 'island resize', await pos(sw))
@@ -344,6 +477,32 @@ try {
     movie = await pos(pw)
   }
   expect(fits(movie, b) && Math.abs(movie.y + movie.height - b.workArea.height) <= 2, 'pip snap', movie)
+  const session = await w.evaluate(async () => (await window.light.initial()).session)
+  await power('suspend', 'lock-screen')
+  await lost(pw)
+  await power('unlock-screen')
+  await delay(320)
+  expect(!(await visible(pw)), 'video visible during suspend')
+  await power('resume')
+  await delay(1250)
+  await checkWake('pip', pw, movie)
+  expect(
+    await w.evaluate(async (id) => {
+      const state = await window.light.initial()
+      return state.session === id && !state.playing
+    }, session),
+    'pip session or pause changed'
+  )
+  await power('suspend')
+  await lost(pw)
+  // Transient zero work areas should never become saved geometry.
+  await change([display(101, 0, 0, 0, 40, 1)])
+  await power('resume')
+  await delay(320)
+  expect(!(await visible(pw)), 'invalid work area showed pip')
+  await change([a, b])
+  await delay(1250)
+  await checkWake('pip after empty desktop', pw, movie)
   await change([a, small])
   await delay(1200)
   expect(fits(await pos(pw), small), 'pip shrink', await pos(pw))

@@ -19,8 +19,8 @@ import {
 } from '../../core/mini'
 import { clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
-import { watchMiniDisplays } from './miniRecovery'
-import { present } from './testWindow'
+import { watchWindowDisplays } from './windowRecovery'
+import { backgroundTest, present } from './testWindow'
 import type { Rect } from '../../core/layout'
 
 type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void; active?: () => boolean }
@@ -247,7 +247,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     resize.stop()
     cancelPending()
   }
-  const recovery = surface && watchMiniDisplays(w, hold, (final) => {
+  const recovery = surface && watchWindowDisplays(w, hold, (final) => {
     if (!w.isVisible()) {
       if (!surface.active?.()) return
       present(w, 'inactive')
@@ -257,11 +257,13 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       }
     }
     relocate()
+    if (!backgroundTest && surface.active?.() && w.isAlwaysOnTop() !== prefs().miniTop)
+      w.setAlwaysOnTop(prefs().miniTop)
     if (final && offset === undefined) {
       if (surface.transparent) w.webContents.send('mini-opacity', 1)
       w.webContents.invalidate()
     }
-  })
+  }, miniDisplayReady)
   function relocate() {
     if (!surface || w.isDestroyed() || recovery?.paused() || w.isMinimized()) return
     const displays = screen.getAllDisplays().filter(miniDisplayReady)

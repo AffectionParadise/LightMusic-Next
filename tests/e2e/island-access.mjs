@@ -331,8 +331,9 @@ try {
   await Promise.all([second.waitForEvent('close'), send({ type: 'island' })])
   await sleep(250)
   assert.deepEqual(await counts(), closed)
-  for (let i = 0; i < opened.length; i++)
-    assert.equal(opened[i] - closed[i], i < 3 ? 2 : process.platform === 'win32' ? 1 : 0)
+  // The island and its hint region own display subscriptions. All roles now
+  // share the power observer already registered for the main window.
+  assert.deepEqual(opened.map((count, index) => count - closed[index]), [2, 2, 2, 0, 0])
   assert.deepEqual(errors, [])
   console.log(
     'PASS I15 I16 long synthetic live metadata, forced colors, reduced motion, cleanup',

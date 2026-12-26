@@ -1,0 +1,257 @@
+import { EventEmitter } from 'node:events'
+import { afterEach, expect, it, vi } from 'vitest'
+import { powerMonitor, screen, type BrowserWindow } from 'electron'
+import { watchMainWindow } from '../../src/main/windows/mainRecovery'
+import {
+  desktopPaused,
+  watchDesktopPower,
+  watchWindowDisplays
+} from '../../src/main/windows/windowRecovery'
+
+const left = { id: 2, workArea: { x: -1540, y: -124, width: 1540, height: 960 } }
+const right = { id: 1, workArea: { x: 0, y: 0, width: 1240, height: 750 } }
+let displays = [right, left]
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events')
+  return {
+    powerMonitor: new EventEmitter(),
+    screen: Object.assign(new EventEmitter(), {
+      getAllDisplays: () => displays,
+      getPrimaryDisplay: () => right,
+      getDisplayMatching: ({ x }: { x: number }) => {
+        if (!displays.length) throw Error('no monitor available')
+        return x < 0 && displays.includes(left) ? left : right
+      }
+    })
+  }
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  displays = [right, left]
+})
+
+it('shares one power observer, including windows created after the desktop locked', () => {
+  const one = { pause: vi.fn(), resume: vi.fn() }
+  const two = { pause: vi.fn(), resume: vi.fn() }
+  const stopOne = watchDesktopPower(one)
+  powerMonitor.emit('lock-screen')
+  const stopTwo = watchDesktopPower(two)
+  try {
+    expect(powerMonitor.listenerCount('resume')).toBe(1)
+    powerMonitor.emit('lock-screen')
+    powerMonitor.emit('suspend')
+    powerMonitor.emit('unlock-screen')
+    expect(desktopPaused()).toBe(true)
+    expect(one.pause).toHaveBeenCalledTimes(1)
+    expect(two.resume).not.toHaveBeenCalled()
+    stopOne()
+    powerMonitor.emit('resume')
+    expect(one.resume).not.toHaveBeenCalled()
+    expect(two.resume).toHaveBeenCalledTimes(1)
+    expect(desktopPaused()).toBe(false)
+  } finally {
+    stopOne()
+    stopTwo()
+  }
+  expect(powerMonitor.listenerCount('lock-screen')).toBe(0)
+})
+
+it('defers while no usable screen exists, coalesces bursts and stops on close', () => {
+  vi.useFakeTimers()
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isMinimized: () => false })
+  const restore = vi.fn()
+  watchWindowDisplays(win as unknown as BrowserWindow, vi.fn(), restore)
+  try {
+    displays = []
+    powerMonitor.emit('suspend')
+    powerMonitor.emit('resume')
+    vi.advanceTimersByTime(1400)
+    expect(restore).not.toHaveBeenCalled()
+    displays = [right]
+    for (let i = 0; i < 5; i++) {
+      screen.emit('display-metrics-changed')
+      vi.advanceTimersByTime(40)
+    }
+    expect(restore).toHaveBeenCalledWith(false)
+    powerMonitor.emit('lock-screen')
+    vi.advanceTimersByTime(1500)
+    expect(restore).not.toHaveBeenCalledWith(true)
+    powerMonitor.emit('unlock-screen')
+    vi.advanceTimersByTime(200)
+    expect(restore).toHaveBeenCalledTimes(2)
+  } finally {
+    win.emit('closed')
+  }
+  vi.advanceTimersByTime(2000)
+  expect(restore).not.toHaveBeenCalledWith(true)
+  expect(screen.listenerCount('display-added')).toBe(0)
+})
+
+function player() {
+  const initial = { x: -1244, y: 36, width: 940, height: 650 }
+  let box = initial,
+    visible = true,
+    minimized = false
+  const save = vi.fn()
+  const win = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+    getNormalBounds: () => box,
+    getMinimumSize: () => [690, 490],
+    setBounds: (bounds: typeof initial) => {
+      box = bounds
+    },
+    isMinimized: () => minimized,
+    isVisible: () => visible,
+    isAlwaysOnTop: () => false,
+    setIgnoreMouseEvents: vi.fn(),
+    showInactive: () => {
+      visible = true
+    },
+    webContents: { invalidate: vi.fn() }
+  })
+  const controller = watchMainWindow(win as unknown as BrowserWindow, {
+    normal: () => !minimized,
+    active: () => true,
+    interrupt: vi.fn(),
+    save
+  })
+  return {
+    win,
+    controller,
+    save,
+    initial,
+    hide: () => {
+      visible = false
+    },
+    minimize: (value: boolean) => {
+      minimized = value
+    }
+  }
+}
+it('retains a negative-coordinate preference through fallback unless the user moves it', () => {
+  vi.useFakeTimers()
+  const { win, save, initial } = player()
+  try {
+    displays = [right]
+    screen.emit('display-removed')
+    vi.advanceTimersByTime(1200)
+    expect(win.getNormalBounds().x).toBe(0)
+    displays = [right, left]
+    screen.emit('display-added')
+    vi.advanceTimersByTime(1200)
+    expect(win.getNormalBounds()).toEqual(initial)
+    expect(save).not.toHaveBeenCalled()
+    displays = [right]
+    screen.emit('display-removed')
+    vi.advanceTimersByTime(200)
+    const chosen = { x: 100, y: 90, width: 740, height: 501 }
+    win.emit('will-move')
+    win.setBounds(chosen)
+    win.emit('moved')
+    displays = [right, left]
+    screen.emit('display-added')
+    vi.advanceTimersByTime(1400)
+    expect(win.getNormalBounds()).toEqual(chosen)
+    expect(save).toHaveBeenCalledExactlyOnceWith(chosen)
+  } finally {
+    win.emit('closed')
+  }
+})
+it('leaves a minimized main window alone and corrects only on explicit restore', () => {
+  vi.useFakeTimers()
+  const { win, save, minimize, initial } = player()
+  try {
+    minimize(true)
+    powerMonitor.emit('lock-screen')
+    displays = [right]
+    screen.emit('display-removed')
+    powerMonitor.emit('unlock-screen')
+    vi.advanceTimersByTime(1600)
+    expect(win.getNormalBounds()).toEqual(initial)
+    minimize(false)
+    win.emit('restore')
+    vi.advanceTimersByTime(10)
+    expect(win.getNormalBounds().x).toBe(0)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})
+it('does not resurrect a window explicitly sent to the tray during recovery', () => {
+  vi.useFakeTimers()
+  const { win, controller, hide } = player()
+  try {
+    powerMonitor.emit('lock-screen')
+    hide()
+    powerMonitor.emit('unlock-screen')
+    controller.hide()
+    vi.advanceTimersByTime(1400)
+    expect(win.isVisible()).toBe(false)
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('keeps the original anchor if applying rounded bounds emits another DPI event synchronously', () => {
+  vi.useFakeTimers()
+  const { win, save, initial } = player()
+  const apply = win.setBounds
+  let round = true
+  win.setBounds = (box) => {
+    apply(round ? { ...box, width: box.width + 2 } : box)
+    if (round) {
+      round = false
+      screen.emit('display-metrics-changed')
+    }
+  }
+  try {
+    left.workArea = { ...left.workArea, width: 1080 }
+    screen.emit('display-metrics-changed')
+    vi.advanceTimersByTime(1500)
+    expect(win.getNormalBounds().width).toBe(initial.width + 2)
+    left.workArea = { ...left.workArea, width: 1540 }
+    screen.emit('display-metrics-changed')
+    vi.advanceTimersByTime(1500)
+    expect(win.getNormalBounds()).toEqual(initial)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    left.workArea = { ...left.workArea, width: 1540 }
+    win.emit('closed')
+  }
+})
+
+it('defers matching the main window while every monitor is disconnected', () => {
+  vi.useFakeTimers()
+  const { win, save, initial } = player()
+  try {
+    displays = []
+    win.emit('moved')
+    screen.emit('display-removed')
+    win.setBounds({ ...initial, x: 0 })
+    vi.advanceTimersByTime(1100)
+    expect(win.getNormalBounds().x).toBe(0)
+    displays = [right, left]
+    vi.advanceTimersByTime(1500)
+    expect(win.getNormalBounds()).toEqual(initial)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('ignores a shell move to a parking coordinate just before the suspend notification', () => {
+  vi.useFakeTimers()
+  const { win, save, initial } = player()
+  try {
+    win.setBounds({ ...initial, x: -32000, y: -32000 })
+    win.emit('moved')
+    powerMonitor.emit('suspend')
+    powerMonitor.emit('resume')
+    vi.advanceTimersByTime(1300)
+    expect(win.getNormalBounds()).toEqual(initial)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})

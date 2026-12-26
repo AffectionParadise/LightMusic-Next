@@ -1,4 +1,5 @@
-import { backgroundTest } from './testWindow'
+import { backgroundTest, present } from './testWindow'
+import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { screen, type BrowserWindow } from 'electron'
 import { resizeMotion } from './resize'
 import { z } from 'zod'
@@ -35,7 +36,8 @@ export function desktopWindow(
   owner: () => BrowserWindow | undefined,
   prefs: () => Prefs,
   read: () => DeskPlacement | undefined,
-  save: (rect: DeskPlacement) => void
+  save: (rect: DeskPlacement) => void,
+  active: () => boolean
 ) {
   const home = () =>
     screen.getDisplayMatching(owner()?.getNormalBounds() ?? screen.getPrimaryDisplay().workArea)
@@ -58,6 +60,7 @@ export function desktopWindow(
   const resize = resizeMotion(win, draw)
   let returning = false
   function apply(center = false) {
+    if (desktopPaused()) return
     const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
     // An ink update must not animate from the rounded native frame back
     // to an unchanged logical frame. That shifts the clip during a duet.
@@ -159,6 +162,13 @@ export function desktopWindow(
     // Temporary fallback screens must not replace the user's monitor or width.
     if (center || read()?.display === undefined) remember()
   }
+  function hold() {
+    if (!desktopPaused() || win.isDestroyed()) return
+    clearTimeout(shrink)
+    gesture = travel = undefined
+    returning = false
+    resize.stop()
+  }
   function displaysChanged() {
     const same = screen.getAllDisplays().find(d => d.id === display.id)
     if (gesture && same && same.scaleFactor === display.scaleFactor &&
@@ -189,6 +199,10 @@ export function desktopWindow(
     const parsed = action.safeParse(value)
     if (!parsed.success) return
     const a = parsed.data
+    if (desktopPaused()) {
+      if (a.type === 'ink') ink = a
+      return
+    }
     if (a.type === 'ink') {
       clearTimeout(shrink)
       const clip = () => {
@@ -212,6 +226,7 @@ export function desktopWindow(
     }
     if ('x' in a) {
       if (a.type !== 'drag') {
+        recovery.cancel()
         if (returning && resize.active()) {
           resize.stop()
           returning = false
@@ -257,6 +272,13 @@ export function desktopWindow(
     } else mode = a.type
     apply()
   }
+  const recovery = watchWindowDisplays(win, hold, () => {
+    displaysChanged()
+    if (!active()) return
+    sync()
+    if (!win.isVisible()) present(win, 'inactive')
+    win.webContents.invalidate()
+  })
   win.once('closed', () => clearTimeout(shrink))
   win.on('hide', () => {
     if (win.isDestroyed()) return
@@ -265,7 +287,7 @@ export function desktopWindow(
     else apply()
   })
   win.on('resize', () => {
-    if (applying || gesture || resize.active() || win.isDestroyed()) return
+    if (applying || gesture || resize.active() || win.isDestroyed() || recovery.busy()) return
     // Ignore delayed native echoes. At 175% a request for the minimum
     // width can report 321 DIP, then grow again when the frame is applied.
     if (win.getBounds().width === measured.width) return
@@ -279,5 +301,5 @@ export function desktopWindow(
   })
   restore()
   sync()
-  return { restore, displaysChanged, sync, handle }
+  return { restore, sync, handle }
 }

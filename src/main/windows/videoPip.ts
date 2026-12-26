@@ -3,7 +3,7 @@ import { pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } 
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
 import { playerUI } from './displaySession'
-import { watchMiniDisplays } from './miniRecovery'
+import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { resizeMotion } from './resize'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 
@@ -34,6 +34,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   let applying = false
   let settling: NodeJS.Timeout | undefined
   let dragging = false
+  let presented = false
   // Chromium rounds the two outer edges independently. Correct a small
   // outward rounding error once on the final frame, never on every move.
   function correct(bounds: Rectangle) {
@@ -83,9 +84,15 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     }
     lock(next.display)
     draw(next.bounds)
+    if (presented) {
+      if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true)
+      if (!win.isVisible()) present(win, 'inactive')
+      win.webContents.invalidate()
+    }
     if (final) save()
   }
-  const recovery = watchMiniDisplays(win, hold, recover)
+  const recovery = watchWindowDisplays(win, hold, recover, ({ workArea }) =>
+    workArea.width >= 320 && workArea.height >= 180)
   function settle(flush = false) {
     clearTimeout(settling)
     if (recovery.busy() || motion.active()) return
@@ -170,6 +177,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   return {
     refresh,
     format: (ratio: number) => { if (ratio !== aspect) refresh(ratio) },
+    presented: (visible: boolean) => { presented = visible },
     flush: () => settle(true)
   }
 }
@@ -286,9 +294,11 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
       if (c.action === 'format') geometry?.format(c.aspect)
       else if (c.action === 'show') {
         clearTimeout(pending)
-        if (!child.isVisible()) transition(child, false)
+        geometry?.presented(true)
+        if (!desktopPaused() && !child.isVisible()) transition(child, false)
       } else if (c.action === 'dismiss') {
         dismissing = true
+        geometry?.presented(false)
         transition(child, true)
       }
       return true

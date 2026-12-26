@@ -1,3 +1,4 @@
+import { desktopPaused, watchDesktopPower } from './windowRecovery'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
@@ -36,6 +37,7 @@ export function trayPanel(
       y: area.y + Math.round(anchor.y * area.height)
     })
     panel.setBounds(placement.bounds)
+    if (!backgroundTest && !panel.isAlwaysOnTop()) panel.setAlwaysOnTop(true)
     origin = placement.origin
     last = undefined
     refresh()
@@ -65,6 +67,8 @@ export function trayPanel(
   }
   function show() {
     if (!panel || !ready || !open) return
+    // A reused tray HWND can lose its topmost flag while locked.
+    if (!backgroundTest && !panel.isAlwaysOnTop()) panel.setAlwaysOnTop(true)
     refresh()
     present(panel, 'focus')
   }
@@ -92,7 +96,16 @@ export function trayPanel(
     panel?.destroy()
     if (wasOpen && !backgroundTest) fallback()
   }
+  const stopPower = watchDesktopPower({
+    pause() {
+      // Finish an in-flight close too. Never reopen a menu on unlock.
+      dismiss()
+      if (panel && !panel.isDestroyed()) panel.hide()
+    },
+    resume() {}
+  })
   function popup() {
+    if (desktopPaused()) return
     if (open) return dismiss()
     clearTimeout(timer)
     open = true
@@ -166,6 +179,7 @@ export function trayPanel(
   return {
     refresh,
     dispose() {
+      stopPower()
       clearTimeout(timer)
       screen.off('display-metrics-changed', relocate)
       screen.off('display-added', relocate)

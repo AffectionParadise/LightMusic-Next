@@ -1,6 +1,7 @@
 import { windowTheme } from './windowTheme'
 import { sceneSource } from '../../shared/sceneSource'
-import { BrowserWindow, powerMonitor, screen, type Display, type Rectangle } from 'electron'
+import { BrowserWindow, screen, type Display, type Rectangle } from 'electron'
+import { desktopPaused, usableDisplay, watchDesktopPower } from './windowRecovery'
 import { islandMedia, type LyricsLookup } from './islandMedia'
 import {
   autoHideHeight,
@@ -56,10 +57,10 @@ export function musicIsland(source: Source) {
   let unwatch: (() => void) | undefined
   let metricsTimer: NodeJS.Timeout | undefined
   let restoring = false
-  let locked = false,
-    suspended = false
+  let settleTimer: NodeJS.Timeout | undefined
+  let focusDisplay: number | undefined
   const windows = process.platform === 'win32'
-  const inactive = () => disposed || locked || suspended
+  const inactive = () => disposed || desktopPaused()
   let bar: { display: number; height: number; expires: number } | undefined
   let external: ReturnType<typeof islandMedia> | undefined
   let externalPrefs = ''
@@ -168,6 +169,8 @@ export function musicIsland(source: Source) {
     switching = undefined
     clearTimeout(recoverySoon)
     clearTimeout(metricsTimer)
+    clearTimeout(settleTimer)
+    settleTimer = undefined
     recovery = recoverySoon = metricsTimer = undefined
     cancelMove()
     dismiss(false)
@@ -180,13 +183,34 @@ export function musicIsland(source: Source) {
     metricsTimer = setTimeout(() => {
       metricsTimer = undefined
       if (inactive() || strip.isDestroyed()) return
-      bar = undefined
-      reposition()
-      recover()
+      if (!screen.getAllDisplays().some(usableDisplay)) {
+        metricsChanged()
+        return
+      }
+      reconcile()
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(reconcile, 900)
       // Let Windows choose the foreground window before accepting keyboard focus again.
       for (const w of deferredFocus) blockIslandActivation(w, false)
       deferredFocus.clear()
     }, 140)
+  }
+  function reconcile() {
+    if (inactive() || metricsTimer || manager.move || strip.isDestroyed() ||
+        !screen.getAllDisplays().some(usableDisplay)) return
+    bar = undefined
+    reposition()
+    for (const win of [strip, card]) {
+      if (!win || win.isDestroyed() || !ready.has(win) || win.isMinimized()) continue
+      // The Windows taskbar helper handles fullscreen occlusion except in
+      // focus mode, which deliberately owns the whole target display.
+      if (!windows || backgroundTest || beforeFocus) {
+        if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, windowPolicy.level)
+        if (!win.isVisible()) present(win, 'inactive')
+      }
+      win.webContents.invalidate()
+    }
+    recover()
   }
   function pauseForDesktopSwitch() {
     stopRecovery()
@@ -197,24 +221,13 @@ export function musicIsland(source: Source) {
       }
     }
   }
-  function lock() {
-    locked = true
-    pauseForDesktopSwitch()
-  }
-  function suspend() {
-    suspended = true
-    pauseForDesktopSwitch()
-  }
-  function unlock() {
-    locked = false
-    startRecovery()
-    metricsChanged()
-  }
-  function resume() {
-    suspended = false
-    startRecovery()
-    metricsChanged()
-  }
+  const stopPower = watchDesktopPower({
+    pause: pauseForDesktopSwitch,
+    resume() {
+      startRecovery()
+      metricsChanged()
+    }
+  })
 
   const published = new WeakMap<BrowserWindow, string>()
   function layout() {
@@ -297,7 +310,8 @@ export function musicIsland(source: Source) {
     if (result.docked !== docked) setDocked(result.docked)
     if (beforeFocus && card) {
       const bounds = card.getBounds()
-      const screenBounds = screen.getDisplayMatching(bounds).bounds
+      const screenBounds = (screen.getAllDisplays().find(d => d.id === focusDisplay && usableDisplay(d)) ??
+        screen.getDisplayMatching(bounds)).bounds
       if (!sameBounds(bounds, screenBounds)) card.setBounds(screenBounds)
     } else if (card && result.card) {
       const nextCard = applyBounds(card, result.card, placement)
@@ -470,10 +484,7 @@ export function musicIsland(source: Source) {
     stopRecovery()
     setDocked(false)
     deferredFocus.clear()
-    powerMonitor.off('lock-screen', lock)
-    powerMonitor.off('suspend', suspend)
-    powerMonitor.off('resume', resume)
-    powerMonitor.off('unlock-screen', unlock)
+    stopPower()
     screen.off('display-removed', metricsChanged)
     screen.off('display-added', metricsChanged)
     screen.off('display-metrics-changed', metricsChanged)
@@ -536,7 +547,9 @@ export function musicIsland(source: Source) {
           x: requested.x + current.x - actual.x,
           y: requested.y + current.y - actual.y
         }
-        card.setBounds(screen.getDisplayMatching(beforeFocus).bounds)
+        const display = screen.getDisplayMatching(beforeFocus)
+        focusDisplay = display.id
+        card.setBounds(display.bounds)
         return layout()
       }
       case 'display': {
@@ -544,7 +557,11 @@ export function musicIsland(source: Source) {
         const displays = screen.getAllDisplays()
         const id = screen.getDisplayMatching(card.getBounds()).id
         const index = displays.findIndex((d) => d.id === id)
-        if (displays.length > 1) card.setBounds(displays[(index + 1) % displays.length].bounds)
+        if (displays.length > 1) {
+          const next = displays[(index + 1) % displays.length]
+          focusDisplay = next.id
+          card.setBounds(next.bounds)
+        }
         return
       }
       case 'dock': {
@@ -737,10 +754,6 @@ export function musicIsland(source: Source) {
       const { requested } = stripPlacement
       correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
     })
-    powerMonitor.on('lock-screen', lock)
-    powerMonitor.on('suspend', suspend)
-    powerMonitor.on('resume', resume)
-    powerMonitor.on('unlock-screen', unlock)
   }
   screen.on('display-removed', metricsChanged)
   screen.on('display-added', metricsChanged)
