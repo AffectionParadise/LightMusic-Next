@@ -42,6 +42,25 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('reopens the shared pipeline for each changed output preference in the same session', () => {
+  const { output, device } = setup()
+  for (const [depth, quality, fast] of [
+    ['S16LE', 0, false],
+    ['S24LE', 0, false],
+    ['S24LE', 9, false],
+    ['S24LE', 9, true]
+  ] as const) {
+    output.push(7, 44100, 48000, depth, false, Buffer.alloc(4096), device, quality, fast)
+    const args = vi.mocked(spawn).mock.calls.at(-1)![1]
+    expect(args).toContain('audio/x-raw,channels=2,rate=48000,format=' + depth)
+    expect(args).toContain('quality=' + quality)
+    expect(args).toContain('low-latency=' + fast)
+    expect(args).toEqual(fast ? expect.not.arrayContaining(['buffer-time=35000']) : expect.arrayContaining(['buffer-time=35000']))
+  }
+  expect(spawn).toHaveBeenCalledTimes(4)
+  output.stop()
+})
+
 it('limits discovery to the native PCM pipeline without changing decoder discovery', () => {
   const { output, push, children, reject } = setup()
   const previous = process.env.GST_PLUGIN_LOADING_WHITELIST

@@ -167,9 +167,12 @@ try {
   await orderButton('改为降序').locator('[data-icon="sort"]').waitFor()
   await orderButton('改为降序').click()
   await orderButton('改为升序').locator('[data-icon="sortAscending"]').waitFor()
+  const visibleOrder = () => w.locator('.track.item').evaluateAll((rows) => rows.map((row) => row.dataset.track))
+  assert.deepEqual(await visibleOrder(), ['第10首', '第3首', '第2首'])
   await orderButton('改为升序').click()
   const rows = w.locator('.track.item')
   await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第2首')
+  assert.deepEqual(await visibleOrder(), ['第2首', '第3首', '第10首'])
   await runAction('保存当前排序')
   await w.waitForFunction(() => document.querySelector('[aria-label=歌曲排序]').value === '')
   const sorted = (await read()).lists.at(-1).ids

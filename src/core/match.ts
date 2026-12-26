@@ -68,7 +68,9 @@ const rules = versions.map(([id, marker, alias]) => ({
   alias: alias ? new RegExp('^(?:' + alias + ')$') : undefined
 }))
 const normalize = (s: string) => s.slice(0, 1024).normalize('NFKC').toLowerCase().trim()
-const key = (s: string) => normalize(s).replace(/[\p{Z}\p{P}\p{S}\s]+/gu, '')
+// Imported and older local entries can lack an album. Missing metadata
+// must not abort title/artist matching or count as an album match.
+const key = (s: string) => typeof s === 'string' ? normalize(s).replace(/[\p{Z}\p{P}\p{S}\s]+/gu, '') : ''
 const subset = (a: Set<string>, b: Set<string>) => [...a].every((v) => b.has(v))
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && subset(a, b)
 export function splitArtists(s: string) {

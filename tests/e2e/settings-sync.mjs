@@ -13,12 +13,18 @@ const path = join(profile.path, id + '.wav')
 writeFileSync(path, guideWave(130))
 const other = 'd'.repeat(64),
   otherPath = join(profile.path, other + '.wav')
+const scenario = process.argv.find((s) => s.startsWith('--effects='))?.slice(10)
+const media = ['network', 'videoQuality', 'downloads'].includes(scenario)
+  ? (await import('./settings-effects.mjs')).mediaTracks
+  : {}
 writeFileSync(otherPath, guideWave(140))
 writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({
     version: 1,
+    ...(scenario === 'downloads' && { folder: profile.path }),
     data: {
+      ...media,
       [other]: {
         id: other,
         path: otherPath,
@@ -764,7 +770,18 @@ async function layout() {
 }
 try {
   await open()
-  if (process.argv.includes('--keys')) await keys()
+  if (scenario) {
+    const { checkEffects } = await import('./settings-effects.mjs')
+    await checkEffects(scenario, {
+      get w() { return w },
+      get app() { return app },
+      restart: async () => {
+        await app.close()
+        await open()
+      },
+      id, other, path, profile: profile.path, el, button, read, set, send, waitFor, checkPrefs, page, close, command
+    })
+  } else if (process.argv.includes('--keys')) await keys()
   else if (process.argv.includes('--burst')) await burst()
   else if (process.argv.includes('--video')) await video()
   else if (process.argv.includes('--graph')) await graph()

@@ -2,7 +2,73 @@
 
 2026-12-26 · Windows · Node.js 26.15.1 · LightMusic 0.26.0 源码构建
 
-[第三轮结论](#第三轮生效与重启验收) · [第二轮结论](#第二轮界面与重启验收) · [设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+[第四轮结论](#第四轮逐项生效验收) · [第三轮结论](#第三轮生效与重启验收) · [第二轮结论](#第二轮界面与重启验收) · [设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+
+## 第四轮逐项生效验收
+
+2026-12-26 · Windows 125% · 独立源码构建 · 临时资料、静音 Electron 和合成媒体
+
+从第三轮字段表提取 19 项「联动」和 42 项「保留」，逐项比对运行结果。**61 项均有下游证据**，其中 56 项在 Electron 里观察到界面、音频、文件、消息或原生窗口调用，3 项验证输出管线和设备，2 项用本地应答或虚拟时钟检测解析与更新调度。表中每个字段只列一次，原表末列增加对应编号。重启证据沿用第三轮，本轮另对涉及生命周期的场景做重启验证。没有把拦截的系统操作或模拟的远端应答计为真人桌面操作或真实在线服务。
+
+### 已修复与复查
+
+- 本地歌曲只要缺少专辑字段，即使歌名、歌手、时长都匹配，也可能在候选评分时抛错，界面只显示没有歌词。现在缺少专辑不参与专辑加分，仍保留歌手、曲名和时长判断。用原样本验证从本地无歌词、打开匹配到关闭恢复，未改写曲库标签。
+- 关闭「移回桌面歌词时平滑移动」后，窗口仍可能走工具栏缩放动画。现在显式移回单独判断。相同起点和目标位置上，关闭时直接到达，开启时保留过渡。
+- Folia 紧凑播放选项在约 692 × 492 的视口里需要额外滚动。低矮且宽度足够的窗口改用四列。复测英文面板内容没有超出可用区域，方向键和逐层 Esc 正常。订正旧回归用例对空闲入口常显的错误预期。
+- 将窗口初始置顶选择和迷你鼠标、任务栏联动提取为可重复验证的逻辑，保留应用原有的浮窗层级策略。补充曲谱双入口、触屏帮助、预加载、峰值、自动检查更新、Folia 自动隐藏和拍点来源的中英文说明。
+
+### 逐项结果
+
+| 编号 | 偏好字段 | 观察结果和限制 | 用例 |
+| --- | --- | --- | --- |
+| 01 | `wallFollow` | 150 个队列位置交替引用两首歌。关闭跟随时选到第 146 个位置仍停在顶部，开启后滚动超过 300 像素，选回第一项回顶。 | `wall` |
+| 02 | `autoDetectChorus`、`chorusAudio`、`preAnalyzeChorus` | 核对歌词重复、音频佐证及纯音频三条路径。关停后切歌不继承结果。开启提前分析后，暂停在 0 秒也识别出 6–20 秒和 26–40 秒两个区间。 | `appearance.mjs --detect-chorus / --early-chorus` |
+| 03 | `showSheetButton`、`onlineLyrics`、`lyricMemory`、`preloadSeconds` | 播放页和迷你「更多操作」的曲谱入口随开关消失、恢复。旧本地条目开启匹配后显示测试歌词，关闭后清除，在线曲目仍取词。重复播放命中内存，关闭缓存后再次发出取词请求。淡化 2 秒、剩约 21 秒时，预加载 5 秒未请求，调至 30 秒即读到下一首 FLAC。 | `network` |
+| 04 | `wheelStep`、`remaining`、`tipsTouch` | 滚轮步长 90 和 320 对应不同的实际滚动距离。点击时间标签及命令往返切换剩余时间。自动提示关闭时仍可显示、打开和移除触屏帮助。 | `navigation` |
+| 05 | `foliaAutoHide` | 播放空闲后底栏、歌词状态和紧凑入口一起收起，按键、指针和暂停能唤回。核对工具菜单、设置页双向同步和小窗口英文操作。 | `folia-player.mjs` |
+| 06 | `foliaBeatPulse` | 用同一播放会话的合成拍点替代模型输出，截取送往真实 Folia 文档的配置。关闭无分析，开启发出相同拍点，再关闭移除。未评价动效观感或模型精度。 | `pulse` |
+| 07 | `deskReturnMotion`、`script`、`deskSimulate`、`deskCountdown`、`miniCurrentRow` | 真实窗口采样。移回时开启有中间帧，关闭一步到位。首句前倒计时和无逐字时间的模拟扫色随开关生效。原文、简体、繁体覆盖和撤销结果正确。迷你歌词当前行从译文切回原文。 | `lyrics` |
+| 08 | `deskTop`、`miniClickThrough`、`miniSkipTaskbar`、`miniTop` | 用真实偏好和应用的窗口创建参数在两个隐藏 BrowserWindow 读回置顶状态，切换后将同一选择传给原生置顶方法。穿透时关闭抽屉并调用鼠标忽略，任务栏开关独立调用隐藏。无托盘时两项回退为关闭。未观察桌面遮挡、鼠标实际穿透、任务栏外观或全屏让位。 | `windows` |
+| 09 | `readable`、`blur`、`shade`、`stillHome` | 读取主界面画布像素。模糊 0→85、遮罩 0→80、灰底开启对比保护均改变像素。持续播放时静止、恢复、再静止的帧差分别为零、非零、零。 | `scenes` |
+| 10 | `miniCompatibility` | 切入兼容模式后读回不透明底色。恢复自动选择，模拟合成器空帧后只保留一个可见兼容窗口。模拟唤醒和迟到的移动事件后复核位置。 | `mini-compatibility.mjs` |
+| 11 | `mvQuality` | 合成视频提供 240、480、720 三档。播放中把上限从 480 改为 1080，观察新会话选到 720 且时间继续前进。没有验证真实片源分辨率。 | `videoQuality` |
+| 12 | `smoothPause`、`fade`、`autoRate`、`rate`、`firLatency` | 逐点比对播放时钟和 3.5 秒淡入的实际增益目标，检查开关平滑暂停时的 Web Audio 调度。重启读回固定采样率和恢复自动后的实际 AudioContext 频率。44.1 kHz 下增加 256 个采样点使时钟补偿约 5.805 毫秒。 | `audio` |
+| 13 | `queuePlacement` | 选中一首歌，分别单击批量工具栏的下一首播放和追加到队尾，核对实际队列从 A、A 变为 A、B、A，再变为 A、B、A、B。 | `placement` |
+| 14 | `adaptiveMix`、`mixRing`、`mixCard` | 按节奏调整后实测衔接约 5.98 秒。环形提示和卡片同时存在，分别核对路径、持续时间、运动和消失。另在 6 秒交叉淡化中分别只开圆环和只开卡片，两者独立显示。3 秒交叉淡化即使都开也不显示。这个门槛只在交叉淡化用例中核对。 | `playback-controls.mjs / curves` |
+| 15 | `pipLock` | 锁定时改宽仍保持 320∶192，解除后允许窄高尺寸。跨语言切回比例约束，复查重开和位置恢复。 | `video-pip.mjs` |
+| 16 | `crossfadeCurve` | 分别录下两路实际增益节点的 32 段淡化调度，线性中点均为 0.5，等功率中点均约 0.707。 | `curves` |
+| 17 | `lowLatency`、`resampleQuality`、`depth` | 同一会话逐个改变位深、重采样质量和低延迟，核对四次启动参数与 35 毫秒缓冲。真实 GStreamer 把双声道 44.1 kHz 浮点信号转为 48 kHz、24 位，测得 440 Hz。另在指定 WASAPI 共享设备上完成静音输出。未测端到端硬件延迟。 | `wasapi.test.ts / native.mjs` |
+| 18 | `recursive`、`minimum` | 只替换文件选择器。5 秒门槛先导入顶层长文件，启用递归后多一个子目录文件，调至 0 秒再加入 2 秒文件。每步核对实际曲库和重复项。 | `imports` |
+| 19 | `sort`、`desc` | 文件名降序逐行核对为第 10、3、2 首，升序为第 2、3、10 首。保存后核对歌单 ID 顺序，再倒序、拖放并验证旧快照保护。 | `library-ui.mjs` |
+| 20 | `javaResolvers` | 在本地应答下执行实际播放、下载的解析选择。开启走候选解析链，再次播放复用结果，关闭后只走来源自身接口。未连接第三方解析服务。 | `java-media.test.ts` |
+| 21 | `autoSwitch`、`autoUpgrade` | 本地模拟明确拒绝后，替代音频解码且时钟前进。9 秒后自动切到无损并可手动恢复，拖动取消待切换，质量降级不循环重试。 | `access-switch.mjs / source-chooser.mjs` |
+| 22 | `skipFailed`、`skipLimit` | 两首有效文件间夹两首缺失文件。关闭停在首个缺失项，上限 1 停在第二个，上限 2 播放末尾有效项。 | `queue-plan.mjs --skip-limit` |
+| 23 | `embedLyrics`、`downloadAfter` | 下载三份本地合成 FLAC，用 music-metadata 回读成品。仅开启嵌入的文件含歌词，均无旁挂文件。队列结束依次记录打开音频目录、通知、无操作。拦截系统出口，未真正打开目录或发送通知。 | `downloads` |
+| 24 | `autoCheckUpdates` | 用虚拟时钟运行启动调度。11.999 秒无请求，12 秒触发一次检查回调。等待中关闭、开发模式、独立资料和到期提醒不重复检查。未连接更新站点或安装更新。 | `startup-update.test.ts` |
+| 25 | `streamCacheLimit` | 磁盘缓存开启，单独把在线容量从 2 MiB 调至 0，实测缓存从 1,048,576 字节降为 0。 | `transition-ui.mjs` |
+| 26 | `cachePolicy` | 独立目录、1 MiB 上限。仅手动保留超限文件，按上限即时删除，超限清空在退出时区分大小，每次退出清空小文件。四次重启后普通文件内容不变。 | `cache` |
+| 27 | `spectrumMax`、`spectrumStep`、`spectrumResponse`、`spectrumGradient`、`spectrumPeak` | 固定频谱分析器的频带输入，观察实际绘图。4 与 12 kHz 上限改变高频可见性，步长 4、6、12 改变柱数。三档归一化衰减约 0.55、0.97、1.98。渐变填充和峰值描边随开关出现和消失。 | `spectrum` |
+
+### 复核方法与边界
+
+在仓库根目录使用 Node.js 26。先运行 `npm run build`，然后逐个执行，不要同时改写 `out/`。短名对应 `node tests/e2e/settings-sync.mjs --effects=短名`。其余桌面用例用 `node tests/e2e/文件名` 加表中参数。副歌用例分两次运行。用例创建独立资料目录，不使用个人歌曲、账号或下载目录。在线接口由进程内测试应答替代，输入为合成信号、合成视频和测试文本。
+
+```powershell
+$cases = 'wall network navigation pulse lyrics windows scenes videoQuality audio placement curves imports downloads cache spectrum'.Split(' ')
+foreach ($case in $cases) {
+  node tests/e2e/settings-sync.mjs "--effects=$case"
+  if ($LASTEXITCODE) { throw $case }
+}
+npm test -- tests/unit/wasapi.test.ts tests/unit/java-media.test.ts tests/unit/startup-update.test.ts tests/unit/download-center.test.ts
+node tests/integration/native.mjs
+node tests/integration/native.mjs --shared --device
+```
+
+原生检查使用 Windows 和随项目提供的 GStreamer。第二条原生命令将短时占用共享输出设备，输入为静音，不改系统音量。未测试独占设备、其他操作系统、已登录账号、真实更新服务器、真实系统通知和安装包。
+
+本轮初始快照 `96decd9` 加本次修改，串行单测 3,888 项通过、18 项跳过。引入同期窗口与播放修改后的 `c04cd98` 加本次修改，定向单测 257 项通过。更新至 `cea67f1` 加本次修改后，构建、类型、静态和文档检查通过，复测预加载、歌词与曲谱入口、采样率和增益、窗口效果、混音、队列跳过、下载及曲库排序。表单回归另运行 `node tests/e2e/appearance.mjs --forms`。
+
+连跑时预加载用例曾在跳转后等待时钟超过 109.45 秒超时，末次读数 109.235 秒。原条件不变，单独连续两次及更新快照后复测通过，尚未定位这次延迟的原因。淡入用例最初将五次采样当作五个不同播放时刻，解码启动时可能重复读到同一时刻。改为等待五个不同时间值，并逐点校验目标增益和时钟。
 
 ## 第三轮生效与重启验收
 
@@ -167,7 +233,7 @@ node scripts/check-docs.mjs
 - **改值** 代表控件事件触发后读取到变化。主页模糊与遮罩按场景覆盖值核对。
 - **往返** 代表点击开关后检查界面及主进程，再点回原值。
 - **说明** 代表中英文说明面板实际展开再关闭。独立面板中的悬浮提示不计入此列。
-- **重启·分组** 表示第三轮通过真实进程重启比对。分组对应上方生效证据表。「保留」和「联动」仍需进一步验证最终效果。
+- **重启·分组** 表示第三轮通过真实进程重启比对。分组对应上方生效证据表。「保留」和「联动」记录当时的证据边界。「四轮·编号」对应第四轮实测表，覆盖旧分类下的全部 61 项。
 - **复测** 后标明第二轮脚本分组，表示该项已通过界面修改和进程重启比对。**模拟平台复测** 表示仅模拟 macOS 界面可见条件。不同脚本中的重复字段只计一次。
 
 <details>
@@ -189,7 +255,7 @@ node scripts/check-docs.mjs
 | 浏览时显示 | `cardOnHome` | 开 | 往返、说明、重启·界面 |
 | 播放页显示 | `cardInPlayer` | 开 | 往返、说明、重启·界面 |
 | 在 OBS 中显示卡片 | `cardInObs` | 关 | 说明、复测 `appearance` |
-| 切歌时跟随封面 | `wallFollow` | 开 | 改值、往返、说明、重启·保留 |
+| 切歌时跟随封面 | `wallFollow` | 开 | 改值、往返、说明、重启·保留、四轮·01 |
 | 紧密铺满 | `wallBleed` | 关 | 改值、往返、说明、重启·界面 |
 | 直角封面 | `wallSquare` | 关 | 改值、往返、说明、重启·界面 |
 | 边缘尺寸 % | `wallMinSize` | `100` | 改值、说明、重启·界面 |
@@ -218,10 +284,10 @@ node scripts/check-docs.mjs
 | 显示快进和快退按钮 | `showSeekButtons` | 关 | 改值、说明、重启·界面 |
 | 显示歌曲片段标记 | `showSongSections` | 开 | 改值、说明、重启·界面 |
 | 显示副歌 | `showChorus` | 开 | 改值、说明、重启·界面 |
-| 缺少标记时自动识别副歌 | `autoDetectChorus` | 开 | 改值、说明、重启·联动 |
-| 结合播放音频分析 | `chorusAudio` | 开 | 改值、说明、重启·联动 |
-| 提前分析本地歌曲和完整缓存 | `preAnalyzeChorus` | 开 | 改值、说明、重启·保留 |
-| 在更多操作中显示曲谱 | `showSheetButton` | 关 | 改值、说明、重启·联动 |
+| 缺少标记时自动识别副歌 | `autoDetectChorus` | 开 | 改值、说明、重启·联动、四轮·02 |
+| 结合播放音频分析 | `chorusAudio` | 开 | 改值、说明、重启·联动、四轮·02 |
+| 提前分析本地歌曲和完整缓存 | `preAnalyzeChorus` | 开 | 改值、说明、重启·保留、四轮·02 |
+| 在更多操作中显示曲谱 | `showSheetButton` | 关 | 改值、说明、重启·联动、四轮·03 |
 | 记住主窗口位置和大小 | `rememberWindow` | 开 | 改值、往返、说明、重启·窗口 |
 | 侧栏显示一言 | `showMotto` | 关 | 改值、往返、说明、重启·界面 |
 | 沉浸式封面 | `immersiveCover` | 关 | 改值、往返、说明、重启·界面 |
@@ -229,7 +295,7 @@ node scripts/check-docs.mjs
 | 封面随指针倾斜 | `coverTilt` | 关 | 改值、往返、说明、重启·界面 |
 | 窗口阴影 | `shadow` | 开 | 改值、往返、说明、重启·窗口 |
 | 界面圆角 | `corners` | `normal` | 改值、说明、重启·界面 |
-| 滚轮步长（像素） | `wheelStep` | `200` | 改值、说明、重启·保留 |
+| 滚轮步长（像素） | `wheelStep` | `200` | 改值、说明、重启·保留、四轮·04 |
 
 </details>
 
@@ -251,18 +317,18 @@ node scripts/check-docs.mjs
 | 过滤词 | `lyricKeywords` | 空 | 说明、复测 `rules` |
 | 受限正则 | `lyricPattern` | 空 | 说明、复测 `rules` |
 | 切歌时随机切换 Folia 样式 | `foliaRandom` | 关 | 改值、往返、说明、重启·歌词 |
-| 自动隐藏 Folia 播放栏 | `foliaAutoHide` | 关 | 改值、往返、说明、重启·保留 |
-| 跟随智能混音拍点 | `foliaBeatPulse` | 关 | 改值、说明、重启·保留 |
+| 自动隐藏 Folia 播放栏 | `foliaAutoHide` | 关 | 改值、往返、说明、重启·保留、四轮·05 |
+| 跟随智能混音拍点 | `foliaBeatPulse` | 关 | 改值、说明、重启·保留、四轮·06 |
 | 歌词偏移 | `offset` | `0` | 改值、说明、重启·歌词 |
 | 桌面歌词底衬 | `deskShade` | `0` | 改值、说明、重启·窗口 |
-| 移回桌面歌词时平滑移动 | `deskReturnMotion` | 开 | 改值、往返、说明、重启·保留 |
+| 移回桌面歌词时平滑移动 | `deskReturnMotion` | 开 | 改值、往返、说明、重启·保留、四轮·07 |
 | 歌词字号 | `fontSize` | `28` | 改值、说明、重启·界面 |
 | 恢复跟随（秒，0 为手动） | `follow` | `5` | 改值、说明、重启·歌词 |
 | 锁定并穿透鼠标 | `lock` | 关 | 改值、说明、重启·窗口 |
 | 桌面歌词字号 | `deskSize` | `32` | 改值、说明、重启·窗口 |
 | 布局 | `deskMode` | `single` | 改值、说明、重启·窗口 |
 | 桌面歌词透明度 | `opacity` | `95` | 改值、说明、重启·窗口 |
-| 桌面歌词置顶 | `deskTop` | 开 | 改值、说明、重启·联动 |
+| 桌面歌词置顶 | `deskTop` | 开 | 改值、说明、重启·联动、四轮·08 |
 | 桌面歌词独立配色 | `desktopIndependent` | 关 | 改值、往返、说明、重启·窗口 |
 | 歌词文字 | `desktopText` | `#f2f5fa` | 改值、说明、重启·窗口 |
 | 歌词高亮 | `desktopAccent` | `#83b9ff` | 改值、说明、重启·窗口 |
@@ -272,11 +338,11 @@ node scripts/check-docs.mjs
 | 显示翻译 | `translation` | 开 | 改值、往返、说明、重启·歌词 |
 | 显示罗马音 | `romaji` | 关 | 改值、往返、说明、重启·歌词 |
 | 日语假名注音 | `furigana` | 关 | 改值、往返、说明、重启·歌词 |
-| 主歌词字形 | `script` | `original` | 改值、说明、重启·保留 |
+| 主歌词字形 | `script` | `original` | 改值、说明、重启·保留、四轮·07 |
 | 歌词对齐 | `lyricAlign` | `left` | 改值、说明、重启·歌词 |
 | 对齐 | `deskAlign` | `center` | 改值、说明、重启·窗口 |
-| 模拟逐字 | `deskSimulate` | 开 | 改值、往返、说明、重启·保留 |
-| 首句前倒计时 | `deskCountdown` | 关 | 改值、往返、说明、重启·联动 |
+| 模拟逐字 | `deskSimulate` | 开 | 改值、往返、说明、重启·保留、四轮·07 |
+| 首句前倒计时 | `deskCountdown` | 关 | 改值、往返、说明、重启·联动、四轮·07 |
 | 保留歌曲名 | `deskTitle` | 关 | 改值、往返、说明、重启·歌词 |
 | 看视频时隐藏 | `hideDeskVideo` | 开 | 改值、往返、说明、重启·窗口 |
 | 背景 | `deskBackground` | `clear` | 改值、说明、重启·窗口 |
@@ -296,18 +362,18 @@ node scripts/check-docs.mjs
 | 材质底色浓度 | `glassTint` | `125` | 改值、说明、重启·界面 |
 | 播放底栏背景 | `barStyle` | `frosted` | 说明、复测 `background` |
 | 播放底栏遮罩 | `barGlass` | `1` | 改值、说明、重启·界面 |
-| 背景可读性保护 | `readable` | 开 | 改值、往返、说明、重启·保留 |
+| 背景可读性保护 | `readable` | 开 | 改值、往返、说明、重启·保留、四轮·09 |
 | 频谱配色 | `spectrumColor` | `follow` | 改值、说明、重启·界面 |
 | Folia 歌词配色 | `foliaColor` | `theme` | 改值、说明、重启·歌词 |
 | 明暗模式 | `appearanceMode` | `theme` | 说明、复测 `background` |
 | 混合主题和封面强调色，保留主题底色 | `blendCover` | 关 | 复测 `background` |
 | 让应用的深浅外观随系统变化 | `followOS` | 关 | 复测 `background` |
 | 配色来源 | `coverAccent` | 关 | 说明、复测 `background` |
-| 背景模糊 | `blur` | `45` | 改值、说明、重启·保留 |
+| 背景模糊 | `blur` | `45` | 改值、说明、重启·保留、四轮·09 |
 | 静音视频背景 | `videoBackdrop` | 关 | 说明、复测 `background` |
 | 铺满会裁切边缘，完整显示会保留原始画幅 | `backdropFit` | `cover` | 复测 `background` |
 | 调整静音视频在原有背景上的覆盖程度 | `backdropOpacity` | `35` | 复测 `background` |
-| 背景遮罩 | `shade` | `0` | 改值、说明、重启·保留 |
+| 背景遮罩 | `shade` | `0` | 改值、说明、重启·保留、四轮·09 |
 
 </details>
 
@@ -316,17 +382,17 @@ node scripts/check-docs.mjs
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 锁定并穿透鼠标 | `miniClickThrough` | 关 | 改值、说明、重启·保留 |
-| 隐藏迷你窗口任务栏图标 | `miniSkipTaskbar` | 关 | 改值、说明、重启·保留 |
+| 锁定并穿透鼠标 | `miniClickThrough` | 关 | 改值、说明、重启·保留、四轮·08 |
+| 隐藏迷你窗口任务栏图标 | `miniSkipTaskbar` | 关 | 改值、说明、重启·保留、四轮·08 |
 | 闲置时显示下一句 | `miniNext` | 关 | 改值、往返、说明、重启·窗口 |
-| 当前句 | `miniCurrentRow` | `text` | 改值、说明、重启·保留 |
+| 当前句 | `miniCurrentRow` | `text` | 改值、说明、重启·保留、四轮·07 |
 | 当前句副行 | `miniCurrentExtra` | `off` | 改值、说明、重启·窗口 |
 | 下一句 | `miniNextRow` | `text` | 说明、复测 `mini` |
 | 下一句副行 | `miniNextExtra` | `off` | 说明、复测 `mini` |
 | 闲置文字底衬 | `miniTextShade` | 关 | 改值、往返、说明、重启·窗口 |
 | 闲置时放大封面 | `miniExpandCover` | 关 | 改值、往返、说明、重启·窗口 |
-| 窗口置顶 | `miniTop` | 开 | 改值、说明、重启·联动 |
-| 迷你窗口兼容显示 | `miniCompatibility` | 关 | 改值、说明、重启·保留 |
+| 窗口置顶 | `miniTop` | 开 | 改值、说明、重启·联动、四轮·08 |
+| 迷你窗口兼容显示 | `miniCompatibility` | 关 | 改值、说明、重启·保留、四轮·10 |
 | 停靠位置 | `miniEdge` | `free` | 改值、说明、重启·窗口 |
 | 垂直位置 | `miniPosition` | `500` | 说明、复测 `mini` |
 | 窗口宽度 | `miniWidth` | `460` | 改值、说明、重启·窗口 |
@@ -377,7 +443,7 @@ node scripts/check-docs.mjs
 | 节能模式 | `powerSave` | 关 | 改值、往返、说明、重启·性能 |
 | 跟随系统减少动画 | `followSystemMotion` | 开 | 改值、说明、重启·性能 |
 | 静态歌词模式 | `staticLyrics` | 关 | 改值、往返、说明、重启·性能 |
-| 仅停用主页动态背景 | `stillHome` | 关 | 改值、往返、说明、重启·保留 |
+| 仅停用主页动态背景 | `stillHome` | 关 | 改值、往返、说明、重启·保留、四轮·09 |
 | 停止动态背景 | `reduceBackground` | 关 | 改值、往返、说明、重启·逻辑 |
 | 减少页面与弹窗过渡 | `reduceOverlays` | 关 | 改值、往返、说明、重启·性能 |
 | 减少封面切换动画 | `reduceCollections` | 关 | 改值、往返、说明、重启·性能 |
@@ -403,27 +469,27 @@ node scripts/check-docs.mjs
 | 点歌后进入 | `clickView` | `stay` | 改值、说明、重启·界面 |
 | 播放音质偏好 | `playQuality` | `320000` | 改值、说明、重启·逻辑 |
 | 播放时优先无损 | `preferLossless` | 关 | 改值、往返、说明、重启·逻辑 |
-| MV 播放画质上限 | `mvQuality` | `720` | 改值、说明、重启·保留 |
-| 平滑播放与暂停 | `smoothPause` | 关 | 改值、往返、说明、重启·联动 |
+| MV 播放画质上限 | `mvQuality` | `720` | 改值、说明、重启·保留、四轮·11 |
+| 平滑播放与暂停 | `smoothPause` | 关 | 改值、往返、说明、重启·联动、四轮·12 |
 | 暂停淡出（毫秒） | `pauseFadeMs` | `75` | 说明、复测 `mix` |
 | 恢复淡入（毫秒） | `resumeFadeMs` | `110` | 说明、复测 `mix` |
 | 停止淡出（毫秒） | `stopFadeMs` | `200` | 说明、复测 `mix` |
 | 本地音频解码失败时自动转码 | `transcodeFallback` | 开 | 改值、往返、说明、重启·播放 |
-| 默认入队位置 | `queuePlacement` | `append` | 改值、说明、重启·保留 |
+| 默认入队位置 | `queuePlacement` | `append` | 改值、说明、重启·保留、四轮·13 |
 | 随机播放时一轮不重复 | `shuffleRoundNoRepeat` | 开 | 改值、往返、说明、重启·逻辑 |
 | 播放时保持屏幕常亮 | `preventDisplaySleep` | 关 | 改值、说明、重启·逻辑 |
 | 麦克风被占用时暂停播放 | `voiceInputPause` | 关 | 改值、说明、重启·逻辑 |
-| 按节奏调整衔接时长 | `adaptiveMix` | 关 | 改值、往返、说明、重启·联动 |
-| 过渡动画 · 屏幕圆环 | `mixRing` | 关 | 改值、往返、说明、重启·联动 |
-| 过渡动画 · 歌曲卡片描边 | `mixCard` | 关 | 改值、往返、说明、重启·联动 |
+| 按节奏调整衔接时长 | `adaptiveMix` | 关 | 改值、往返、说明、重启·联动、四轮·14 |
+| 过渡动画 · 屏幕圆环 | `mixRing` | 关 | 改值、往返、说明、重启·联动、四轮·14 |
+| 过渡动画 · 歌曲卡片描边 | `mixCard` | 关 | 改值、往返、说明、重启·联动、四轮·14 |
 | 停止播放时淡出 | `fadeStop` | 关 | 改值、往返、说明、重启·播放 |
 | 切歌时保留音效参数 | `keepEffects` | 开 | 改值、往返、说明、重启·播放 |
-| 显示歌曲剩余时间 | `remaining` | 关 | 改值、往返、说明、重启·联动 |
+| 显示歌曲剩余时间 | `remaining` | 关 | 改值、往返、说明、重启·联动、四轮·04 |
 | 响度平衡 | `replay` | 关 | 改值、说明、重启·逻辑 |
 | 启用 ReplayGain 后优先使用专辑增益，保留同一专辑内的强弱对比 | `albumGain` | 开 | 改值、重启·逻辑 |
 | 配合 ReplayGain 使用 | `smartGain` | 关 | 复测 `mix` |
 | 响度上限（LUFS） | `smartTarget` | `-14` | 说明、复测 `mix` |
-| 普通切歌时在曲首渐入、曲尾渐出 | `fade` | `0` | 改值、重启·保留 |
+| 普通切歌时在曲首渐入、曲尾渐出 | `fade` | `0` | 改值、重启·保留、四轮·12 |
 | 记住播放进度 | `savePosition` | 开 | 改值、往返、说明、重启·播放 |
 | 字幕偏移（秒） | `subtitleOffset` | `0` | 改值、说明、重启·播放 |
 | 字幕字号 | `subtitleSize` | `22` | 改值、说明、重启·播放 |
@@ -435,13 +501,13 @@ node scripts/check-docs.mjs
 | 显示视频剩余时间 | `videoRemaining` | 关 | 改值、往返、说明、重启·播放 |
 | 视频独立音量 | `separateVideoVolume` | 开 | 改值、往返、说明、重启·播放 |
 | 隐藏视频控件（毫秒，0 为常显） | `videoHideMs` | `2400` | 改值、说明、重启·窗口 |
-| 按视频比例缩放 | `pipLock` | 开 | 改值、往返、说明、重启·保留 |
+| 按视频比例缩放 | `pipLock` | 开 | 改值、往返、说明、重启·保留、四轮·15 |
 | 靠近屏幕边缘时吸附 | `pipSnap` | 开 | 改值、往返、说明、重启·窗口 |
 | 记住小窗位置和大小 | `rememberPip` | 开 | 改值、往返、说明、重启·窗口 |
 | 双击歌曲时 | `doubleClick` | `source` | 改值、说明、重启·播放 |
 | 普通模式提前缓冲下一首，等当前歌曲结束再播放 | `preload` | 开 | 改值、重启·播放 |
 | 启动时自动继续播放 | `autoResume` | 关 | 改值、往返、说明、重启·播放 |
-| 提前准备下一曲（秒） | `preloadSeconds` | `30` | 改值、说明、重启·保留 |
+| 提前准备下一曲（秒） | `preloadSeconds` | `30` | 改值、说明、重启·保留、四轮·03 |
 | 歌曲衔接 | `transition` | `normal` | 改值、说明、重启·播放 |
 | 混音风格 | `mixStyle` | `balanced` | 说明、复测 `mix` |
 | 最长重叠（秒） | `mixMax` | `32` | 说明、复测 `mix` |
@@ -467,7 +533,7 @@ node scripts/check-docs.mjs
 | S-KEY · 调性 | `mixKeyModel` | 关 | 说明、复测 `mix` |
 | MDX-Net · 人声 | `mixVocalModel` | 关 | 说明、复测 `mix` |
 | 回退淡化（秒） | `crossfadeSeconds` | `5` | 改值、说明、重启·逻辑 |
-| 淡化曲线 | `crossfadeCurve` | `power` | 改值、说明、重启·保留 |
+| 淡化曲线 | `crossfadeCurve` | `power` | 改值、说明、重启·保留、四轮·16 |
 | 视频专注模式 | `videoFocus` | 关 | 改值、往返、说明、重启·播放 |
 | 视频播放页隐藏专辑信息 | `videoOnly` | 关 | 改值、往返、说明、重启·播放 |
 
@@ -478,14 +544,14 @@ node scripts/check-docs.mjs
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 自动选择采样率（重启生效） | `autoRate` | 开 | 改值、说明、重启·保留 |
-| 处理采样率 | `rate` | `44100` | 改值、说明、重启·保留 |
+| 自动选择采样率（重启生效） | `autoRate` | 开 | 改值、说明、重启·保留、四轮·12 |
+| 处理采样率 | `rate` | `44100` | 改值、说明、重启·保留、四轮·12 |
 | 输出设备 | `device` | 空 | 改值、说明、重启·播放 |
 | 为 WASAPI 输出指定音频设备 | `nativeDevice` | 空 | 复测 `output` |
-| 缩短音频缓冲以加快操作响应 | `lowLatency` | 关 | 改值、重启·保留 |
-| 音源和输出采样率不同时才需要转换 | `resampleQuality` | `4` | 改值、重启·保留 |
+| 缩短音频缓冲以加快操作响应 | `lowLatency` | 关 | 改值、重启·保留、四轮·17 |
+| 音源和输出采样率不同时才需要转换 | `resampleQuality` | `4` | 改值、重启·保留、四轮·17 |
 | 输出模式 | `output` | `browser` | 说明、复测 `output` |
-| 自动协商会选择设备支持的格式 | `depth` | `auto` | 改值、重启·保留 |
+| 自动协商会选择设备支持的格式 | `depth` | `auto` | 改值、重启·保留、四轮·17 |
 | 重连后恢复所选设备 | `restoreOutput` | 开 | 改值、往返、说明、重启·播放 |
 | 所选设备断开时暂停 | `pauseOnDisconnect` | 关 | 改值、往返、说明、重启·播放 |
 
@@ -496,8 +562,8 @@ node scripts/check-docs.mjs
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 扫描子文件夹 | `recursive` | 关 | 改值、往返、说明、重启·保留 |
-| 最短时长（秒） | `minimum` | `0` | 改值、说明、重启·保留 |
+| 扫描子文件夹 | `recursive` | 关 | 改值、往返、说明、重启·保留、四轮·18 |
+| 最短时长（秒） | `minimum` | `0` | 改值、说明、重启·保留、四轮·18 |
 | 最近播放上限 | `historyLimit` | `500` | 改值、说明、重启·操作 |
 | 记录播放历史 | `historyEnabled` | 开 | 改值、说明、重启·逻辑 |
 | 计入听歌报告 | `historyReports` | 开 | 改值、说明、重启·操作 |
@@ -505,9 +571,9 @@ node scripts/check-docs.mjs
 | 明细保留时间 | `historyDays` | `0` | 改值、说明、重启·逻辑 |
 | 快速跳过阈值（秒） | `historySkip` | `10` | 改值、说明、重启·逻辑 |
 | 显示快速跳过的记录 | `historyShowSkips` | 开 | 改值、往返、说明、重启·逻辑 |
-| 排序字段 | `sort` | 空 | 改值、说明、重启·联动 |
-| 反转当前排序字段的排列方向 | `desc` | 关 | 改值、重启·联动 |
-| 允许联网匹配本地歌词 | `onlineLyrics` | 开 | 改值、说明、重启·联动 |
+| 排序字段 | `sort` | 空 | 改值、说明、重启·联动、四轮·19 |
+| 反转当前排序字段的排列方向 | `desc` | 关 | 改值、重启·联动、四轮·19 |
+| 允许联网匹配本地歌词 | `onlineLyrics` | 开 | 改值、说明、重启·联动、四轮·03 |
 | 歌词优先级 | `localLyricsPriority` | `local` | 改值、说明、重启·界面 |
 | 歌名 | `fillTitle` | 关 | 改值、往返、说明、重启·逻辑 |
 | 歌手 | `fillArtist` | 关 | 改值、往返、说明、重启·逻辑 |
@@ -522,14 +588,14 @@ node scripts/check-docs.mjs
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 使用第三方解析服务 | `javaResolvers` | 开 | 改值、说明、重启·保留 |
-| 播放失败时自动换源 | `autoSwitch` | 开 | 改值、往返、说明、重启·联动 |
-| 音质不足时自动换源 | `autoUpgrade` | 开 | 改值、往返、说明、重启·联动 |
+| 使用第三方解析服务 | `javaResolvers` | 开 | 改值、说明、重启·保留、四轮·20 |
+| 播放失败时自动换源 | `autoSwitch` | 开 | 改值、往返、说明、重启·联动、四轮·21 |
+| 音质不足时自动换源 | `autoUpgrade` | 开 | 改值、往返、说明、重启·联动、四轮·21 |
 | 下载失败或音质不足时自动换源 | `downloadSwitch` | 关 | 改值、往返、说明、重启·逻辑 |
 | 下载换源时仅替换音频链接 | `downloadSwitchAudioOnly` | 关 | 改值、往返、说明、重启·逻辑 |
-| 连续播放时跳过失败曲目 | `skipFailed` | 开 | 改值、往返、说明、重启·联动 |
+| 连续播放时跳过失败曲目 | `skipFailed` | 开 | 改值、往返、说明、重启·联动、四轮·22 |
 | 网络重试 | `connectionRetries` | `2` | 改值、说明、重启·逻辑 |
-| 连续跳过上限 | `skipLimit` | `3` | 改值、说明、重启·保留 |
+| 连续跳过上限 | `skipLimit` | `3` | 改值、说明、重启·保留、四轮·22 |
 | 记住各分类上次音源 | `rememberSources` | 开 | 改值、往返、说明、重启·操作 |
 | 默认搜索来源 | `defaultSource` | `ALL` | 改值、说明、重启·操作 |
 
@@ -557,7 +623,7 @@ node scripts/check-docs.mjs
 | 下载音质偏好 | `downloadQuality` | `320000` | 改值、说明、重启·逻辑 |
 | MV 下载画质上限 | `mvDownloadQuality` | `1080` | 改值、说明、重启·逻辑 |
 | 随歌曲下载歌词 | `downloadLyrics` | 开 | 改值、往返、说明、重启·逻辑 |
-| 将歌词嵌入音频文件 | `embedLyrics` | 关 | 改值、往返、说明、重启·保留 |
+| 将歌词嵌入音频文件 | `embedLyrics` | 关 | 改值、往返、说明、重启·保留、四轮·23 |
 | 保存独立译文和罗马音 | `downloadLyricTracks` | 开 | 改值、往返、说明、重启·逻辑 |
 | 保留逐字时间轴 | `verbatimTimeline` | 开 | 改值、往返、说明、重启·逻辑 |
 | 额外保存逐行 LRC | `lyricLrcCopy` | 关 | 改值、往返、说明、重启·逻辑 |
@@ -568,7 +634,7 @@ node scripts/check-docs.mjs
 | 总限速（KiB/s，0 不限） | `downloadLimit` | `0` | 改值、说明、重启·逻辑 |
 | 紧凑下载列表 | `downloadCompact` | 关 | 改值、往返、说明、重启·界面 |
 | 下载前预览 | `downloadPreview` | 关 | 改值、往返、说明、重启·界面 |
-| 队列结束后 | `downloadAfter` | `none` | 改值、说明、重启·保留 |
+| 队列结束后 | `downloadAfter` | `none` | 改值、说明、重启·保留、四轮·23 |
 | 预留空间（MiB） | `downloadReserve` | `100` | 改值、说明、重启·逻辑 |
 
 </details>
@@ -580,10 +646,10 @@ node scripts/check-docs.mjs
 | --- | --- | --- | --- |
 | 启动时展开播放页 | `startupPlayer` | 关 | 改值、往返、说明、重启·界面 |
 | 本页使用提示 | `tipsMode` | `off` | 改值、说明、重启·界面 |
-| 始终显示触屏帮助入口 | `tipsTouch` | 关 | 改值、往返、说明、重启·保留 |
+| 始终显示触屏帮助入口 | `tipsTouch` | 关 | 改值、往返、说明、重启·保留、四轮·04 |
 | 界面语言 / Language | `language` | `zh` | 说明、复测 `preferences` |
 | 按系统语言顺序选择中文或英文 | `languageSystem` | 关 | 复测 `downloads` |
-| 启动后自动检查更新 | `autoCheckUpdates` | 开 | 改值、说明、重启·保留 |
+| 启动后自动检查更新 | `autoCheckUpdates` | 开 | 改值、说明、重启·保留、四轮·24 |
 | 自动下载更新，安装前询问 | `autoDownloadUpdates` | 关 | 改值、说明、重启·逻辑 |
 | 启动界面 | `startup` | `restore` | 改值、说明、重启·操作 |
 | 启动音量 | `volumeMode` | `last` | 改值、说明 |
@@ -645,10 +711,10 @@ node scripts/check-docs.mjs
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
 | 转码容量上限（MiB） | `cacheLimit` | `512` | 说明、复测 `preferences` |
-| 单独限制在线音频容量 | `streamCacheLimit` | `-1` | 改值、说明、重启·保留 |
-| 转码音频清理策略 | `cachePolicy` | `trim` | 改值、说明、重启·保留 |
+| 单独限制在线音频容量 | `streamCacheLimit` | `-1` | 改值、说明、重启·保留、四轮·25 |
+| 转码音频清理策略 | `cachePolicy` | `trim` | 改值、说明、重启·保留、四轮·26 |
 | 同音质重播使用内存缓存 | `memoryReplay` | 开 | 说明、复测 `preferences` |
-| 短时缓存公开歌词 | `lyricMemory` | 关 | 改值、往返、说明、重启·保留 |
+| 短时缓存公开歌词 | `lyricMemory` | 关 | 改值、往返、说明、重启·保留、四轮·03 |
 | 将在线音频缓存到磁盘 | `diskCache` | 关 | 改值、说明、重启·操作 |
 
 </details>
@@ -723,11 +789,11 @@ node scripts/check-docs.mjs
 | --- | --- | --- | --- |
 | 播放音乐时用图形展示各频段的强弱 | `spectrum` | 开 | 改值、重启·音效 |
 | 选择频谱的排列方式 | `spectrumType` | `ground` | 改值、重启·音效 |
-| 只绘制此频率以下的频谱 | `spectrumMax` | `10000` | 改值、重启·保留 |
-| 调小可让频带排得更密，调大可让画面更简洁 | `spectrumStep` | `6` | 改值、重启·保留 |
-| 平缓模式减小频带抖动，敏捷模式更快跟随鼓点 | `spectrumResponse` | `balanced` | 改值、重启·保留 |
-| 让频谱的填充色逐渐变透明 | `spectrumGradient` | 开 | 改值、重启·联动 |
-| 短暂保留每个频带达到的峰值，便于观察鼓点等瞬间变化 | `spectrumPeak` | 关 | 改值、重启·联动 |
+| 只绘制此频率以下的频谱 | `spectrumMax` | `10000` | 改值、重启·保留、四轮·27 |
+| 调小可让频带排得更密，调大可让画面更简洁 | `spectrumStep` | `6` | 改值、重启·保留、四轮·27 |
+| 平缓模式减小频带抖动，敏捷模式更快跟随鼓点 | `spectrumResponse` | `balanced` | 改值、重启·保留、四轮·27 |
+| 让频谱的填充色逐渐变透明 | `spectrumGradient` | 开 | 改值、重启·联动、四轮·27 |
+| 短暂保留每个频带达到的峰值，便于观察鼓点等瞬间变化 | `spectrumPeak` | 关 | 改值、重启·联动、四轮·27 |
 | 调整频谱与背景的混合程度 | `spectrumAlpha` | `60` | 改值、重启·音效 |
 | 跟随屏幕可利用高刷新率 | `spectrumFps` | `0` | 改值、重启·音效 |
 
@@ -762,7 +828,7 @@ node scripts/check-docs.mjs
 | 选定每一段需要调整的中心频率 | `centers` | `[80,250,1000,4000,12000]` | 改值、重启·音效 |
 | 决定中心频率两侧受影响的范围 | `widths` | `[80,200,800,2500,6000]` | 改值、重启·音效 |
 | 用一组系数对相邻采样加权，改变频率响应 | `fir` | 关 | 改值、重启·音效 |
-| 按音频上下文采样率校正播放时钟和歌词，补偿 FIR 滤波器引入的延迟 | `firLatency` | `0` | 改值、重启·保留 |
+| 按音频上下文采样率校正播放时钟和歌词，补偿 FIR 滤波器引入的延迟 | `firLatency` | `0` | 改值、重启·保留、四轮·12 |
 | 按顺序输入系数，用逗号或空格分隔，点击应用生效 | `taps` | `[1]` | 改值、重启·音效 |
 | 从左到右依次为低音、中音和高音 | `eq` | `[0,0,0,0,0,0,0,0,0,0]` | 改值、重启·音效 |
 | 0 为居中，向左或向右拖动使声音偏向对应声道 | `pan` | `0` | 改值、重启·音效 |

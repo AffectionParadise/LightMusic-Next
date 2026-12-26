@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 const review = process.argv.includes('--review')
 const missing = process.argv.includes('--missing')
+const consecutive = process.argv.includes('--skip-limit')
 const benchSize = Number(process.argv.find((a) => a.startsWith('--benchmark='))?.split('=')[1])
 if (benchSize && ![1000, 10000, 100000].includes(benchSize))
   throw Error('Expected 1000, 10000 or 100000 entries')
@@ -30,7 +31,7 @@ const tracks = [...'ABCD'].map((key, i) => {
   wav.writeUInt32LE(wav.length - 44, 40)
   for (let k = 44; k < wav.length; k += 2)
     wav.writeInt16LE(Math.round(900 * Math.sin(((k - 44) * (i + 2)) / 134)), k)
-  if (!missing || key !== 'B') writeFileSync(path, wav)
+  if (!(missing && key === 'B') && !(consecutive && ['B','C'].includes(key))) writeFileSync(path, wav)
   return {
     id,
     path,
@@ -301,6 +302,24 @@ async function run() {
     assert.deepEqual(errors, [])
     console.log('PASS source, versions, missing, plan order, long titles, zoom')
 
+    return
+  }
+  if (consecutive) {
+    await mode(103)
+    for (const [skipFailed, skipLimit, expected] of [[false, 2, 1], [true, 1, 2], [true, 2, 3]]) {
+      await send({ type: 'settings', patch: { skipFailed, skipLimit, preload: false } })
+      const sequence = await start()
+      await send({ type: 'next' })
+      await wait((s) => s.current === sequence[1] && s.error, 'first failure')
+      if (expected > 1) await wait((s) => s.current === sequence[2] && s.error, 'second failure')
+      if (expected === 3) await wait((s) => s.current === sequence[3] && s.playing && s.time > 0.1, 'resume')
+      else await w.waitForTimeout(2300)
+      const end = await state()
+      assert.equal(end.current, sequence[expected])
+      assert.equal(end.playing, expected === 3)
+      assert.equal(end.queue.length, 4)
+      console.log('PASS skip', skipFailed, skipLimit, expected)
+    }
     return
   }
   if (missing) {

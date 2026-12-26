@@ -6,11 +6,28 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import type { State } from '../shared/model'
 import {
   day,
+  readReminder,
   suppressUpdate,
   type ReleaseInfo,
   type UpdateChannel,
   type UpdateTransfer
 } from '../shared/update'
+
+export function scheduleStartupCheck(
+  packaged: boolean,
+  profile: string | undefined,
+  prefs: () => Pick<State['prefs'], 'autoCheckUpdates' | 'updateReminder'>,
+  check: () => void
+) {
+  if (!packaged || profile || !prefs().autoCheckUpdates) return
+  return setTimeout(() => {
+    const current = prefs()
+    if (!current.autoCheckUpdates) return
+    const due = readReminder(current.updateReminder)?.until
+    if (!due || due > Date.now()) check()
+  }, 12000).unref()
+}
+
 type Config = { publicKey: string; url: string; channel?: UpdateChannel }
 type Updater = {
   check(c: Config, v: string): Promise<{ m: ReleaseInfo | null; envelope: string }>

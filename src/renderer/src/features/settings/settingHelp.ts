@@ -267,8 +267,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Skipping or deferring only affects this version on its channel. Restore reminders or check manually in About.'
   ],
   autoCheckUpdates: [
-    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可从主菜单或「关于」手动检查。',
-    'Check the signed GitHub feed for your system and processor at startup. You can still check manually from the main menu or About.'
+    '发行版下次启动约 12 秒后从 GitHub 检查适用于当前系统的签名更新清单。等待期间关闭可取消本次自动检查。仍可从主菜单或「关于」手动检查。',
+    'The packaged app checks the signed GitHub feed about 12 seconds after the next launch. Turn this off during the wait to cancel. You can still check manually from the main menu or About.'
   ],
   autoDownloadUpdates: [
     '启动检查发现新版后，自动下载并核对签名、长度和 SHA-256。只在确认后重启安装。需要安装目录的上级目录可写。',
@@ -537,8 +537,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Read-ahead budget for each direct media stream. Larger queues use more memory. Applies to new connections.'
   ],
   preloadSeconds: [
-    '无缝播放或交叉淡化时，提前为下一首网络歌曲建立连接。弱网可适当调大，过早准备可能增加流量。至少为淡化留出额外 5 秒。',
-    'Start loading the next online track before a gapless transition or fade. Earlier loading costs data but helps slow links. Allows at least five extra seconds beyond the fade.'
+    '为下一首网络歌曲提前建立连接。通常为衔接多留 5 秒。智能混音或单曲循环换源后需要补做分析时，至少提前 80 秒，并为衔接多留 8 秒。当前歌曲缓冲不足时会推迟。',
+    'Load the next online track early. Normally allow 5 seconds beyond the transition. AutoMix and repeat transitions that need new analysis after a source switch allow at least 80 seconds or the transition plus 8 seconds, whichever is longer. Low buffer levels can delay loading.'
   ],
   rememberLongMedia: [
     '时长至少 10 分钟时，重新打开可从上次位置继续。开头 3 秒内、最后 5 秒和隐私播放不续播。关闭后不再更新进度，已有位置仍保留。',
@@ -1128,8 +1128,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Reduce spacing for denser bands or increase it for a simpler display.'
   ],
   spectrumPeak: [
-    '短暂保留每个频带达到的峰值，便于观察鼓点等瞬间变化。',
-    'Hold recent peaks briefly so short transients such as drum hits are easier to see.'
+    '短暂标记每个频带的峰值，便于观察鼓点。减少动效时暂时隐藏标记，原设置保留。',
+    'Briefly mark peaks in each band to highlight drum hits. Reduced motion hides these markers without changing your preference.'
   ],
   spectrumAlpha: [
     '调整频谱与背景的混合程度。调低可减少对歌词阅读的干扰。',
@@ -1213,7 +1213,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   lyricRulesPaused:['暂停显示过滤，可保留并重新使用已保存的规则。','Pause filtering without deleting your saved rules.'],
   wallGesture:['在封面墙空白处向左滑动以快速打开搜索或命令。','Swipe left on the empty wall to open search or commands.'],
   tipsMode:['按设置页面记录已读状态。关闭后仍保留普通提示。','Track viewed tips per settings page. Regular tooltips stay available.'],
-  tipsTouch:['点击页面帮助查看当前分类的操作说明。','Tap to see tips for this page.'],
+  tipsTouch:['即使关闭自动提示，设置和音效页面也会保留帮助按钮。点按可查看当前分类的操作说明。','Keep the help button in Settings and Audio Effects even when automatic tips are off. Tap it for instructions for the current section.'],
   filteredQueue:['关闭后从原列表的同一位置继续播放。播放全部、批量加入和随机播放仍只处理筛选结果。','Turn off to continue from this occurrence in the original list. Bulk actions still use the results.'],
   startupPlayer:['恢复上次歌曲时进入播放页，是否出声由自动续播决定。','Open the restored track without changing autoplay.'],
   clickView:['只影响主动点歌，不会在自动切歌时打开播放页。','Only manual song choices change the view.'],
@@ -1498,8 +1498,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Add rewind and forward buttons. Each press uses the configured seek step.'
   ],
   showSheetButton: [
-    '在播放页的三点菜单内显示曲谱。仅支持提供曲谱的音乐来源。',
-    'Show sheet music under More actions when the current source supports it.'
+    '在播放页和迷你窗口的「更多操作」中显示曲谱入口。仅对支持曲谱的来源和歌曲生效，视频不显示。关闭不会删除已收藏的曲谱。',
+    'Show Sheet music under More actions in Now Playing and the mini player for supported songs. Videos are excluded. Hiding the shortcut keeps saved scores.'
   ],
   miniLyric: [
     '在迷你窗口中显示当前演唱的歌词，随播放进度更新。歌词没有时间轴时显示首行。',
@@ -1565,16 +1565,16 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Pick a different Folia effect on each track change. Standard lyrics suspend shuffle. Each effect keeps its own settings.'
   ],
   foliaAutoHide: [
-    '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会一起收起。移动指针、按键或暂停即可同时显示。',
-    'After a short idle period during playback, the bar, upper-left lyric status and lower-right playback options hide together. Move the pointer, press a key or pause to show them.'
+    '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会收起。可另选保留播放和切歌键。移动指针、按键或暂停即可恢复显示。',
+    'When idle during playback, hide the bar, upper-left lyric status and lower-right playback options. You can keep the transport buttons visible separately. Move the pointer, press a key or pause to restore the controls.'
   ],
   foliaAnalysis: [
     '仅在本机处理 12 秒至 8 分钟的本地歌曲。复用已安装的拍点、人声及分轨模型。智能混音优先，暂停模型处理时同步暂停。切歌后释放结果，不写入音频文件。',
     'Use installed beat, vocal and stem models on local files lasting 12 seconds to 8 minutes. AutoMix has priority. Suspending models also pauses this analysis. Results expire on track change. Audio files stay unchanged.'
   ],
   foliaBeatPulse: [
-    '在播放页使用智能混音已经分析的拍点，增强响应低频的 Folia 动效。没有拍点或开启减少动效时保留原效果，不额外分析音频。',
-    'Use existing AutoMix beats to accent bass-responsive Folia effects in Now Playing. No extra analysis runs. Reduced motion and tracks without beats keep the original effect.'
+    '复用当前歌曲的智能混音拍点增强 Folia 动效，不额外分析音频。有独立的 Folia 分析结果时优先使用该结果。无拍点或减少动效时保留原效果。',
+    'Reuse AutoMix beats for the current track without running extra analysis. Folia’s own analysis takes priority when available. Reduced motion and tracks without beats keep the original effect.'
   ],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',

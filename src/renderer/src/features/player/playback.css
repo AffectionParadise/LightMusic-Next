@@ -1322,6 +1322,20 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
     padding-top: 7px;
   }
 }
+@media (max-height: 580px) and (min-width: 610px) {
+  .folia-tools > .dialog {
+    width: min(650px, 100%);
+  }
+  .folia-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .folia-actions .btn {
+    min-height: 34px;
+    padding: 6px;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+}
 @media (forced-colors: active) {
   main .bar-glass.bar-surface[data-finish],
   main .bar-surface[data-finish] {

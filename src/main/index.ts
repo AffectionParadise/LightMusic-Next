@@ -53,7 +53,7 @@ import { join, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import { z } from 'zod'
-import { acknowledge, checkUpdate, cancelUpdate, clearUpdateCache, type UpdateProgress } from './updater'
+import { acknowledge, checkUpdate, cancelUpdate, clearUpdateCache, scheduleStartupCheck, type UpdateProgress } from './updater'
 import { projectUrl, readReminder } from '../shared/update'
 import { updateHistory, closeUpdateHistory } from './updateHistory'
 import { DeveloperRecorder } from './diagnostics/recordings'
@@ -78,7 +78,8 @@ import type { Local, LxPlayback } from '../shared/model'
 import { fitWindow, mainBounds } from '../core/layout'
 import { miniPlacement, miniWheelVolume } from '../core/mini'
 import { stepVolume } from '../core/volume'
-import { interfaceLanguage, miniInteraction, playbackSurface } from '../shared/windowOptions'
+import { interfaceLanguage, playbackSurface } from '../shared/windowOptions'
+import { miniInteraction, syncMiniWindow, windowPin } from './windows/preferenceEffects'
 import { registerSystemMedia, systemMediaStartup } from './integrations/systemMediaControls'
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
@@ -957,10 +958,8 @@ function systemLanguage() {
 function applyMiniInteraction() {
   const mini = windows.get('mini')
   if (!mini || mini.isDestroyed() || backgroundTest) return
-  const { locked, skip } = miniInteraction(s.prefs, !!tray && !tray.isDestroyed(), process.platform === 'darwin')
-  if (locked) miniDock?.panel(null)
-  mini.setIgnoreMouseEvents(locked)
-  if (process.platform !== 'darwin') mini.setSkipTaskbar(skip)
+  const state = miniInteraction(s.prefs, !!tray && !tray.isDestroyed(), process.platform === 'darwin')
+  syncMiniWindow(mini, state, () => miniDock?.panel(null))
 }
 let playerPageVisible = false
 let alphaMainWindow = false
@@ -1031,7 +1030,7 @@ function show(role: Role) {
     transparent,
     backgroundColor: transparent ? '#00000000' : '#101927',
     skipTaskbar: desk,
-    alwaysOnTop: (desk ? s.prefs.deskTop : false) || (role === 'mini' && s.prefs.miniTop),
+    alwaysOnTop: windowPin(role, s.prefs),
     ...testWindowOptions,
     ...placement,
     ...(desk || (main && needsClientFrame()) ? { thickFrame: false } : {}),
@@ -5575,15 +5574,10 @@ else {
       if (s.desktop) show('desktop')
       if (s.mini) show('mini')
       scheduleUpdateReminder()
-      if (app.isPackaged && !process.env.LIGHTMUSIC_PROFILE && s.prefs.autoCheckUpdates) {
-        startupUpdateTimer = setTimeout(() => {
-          const main = windows.get('main')
-          if (exiting || !main || main.isDestroyed() || !s.prefs.autoCheckUpdates) return
-          const due = readReminder(s.prefs.updateReminder)?.until
-          if (due && due <= Date.now()) return
-          void runUpdate(main, true)
-        }, 12000).unref()
-      }
+      startupUpdateTimer = scheduleStartupCheck(app.isPackaged, process.env.LIGHTMUSIC_PROFILE, () => s.prefs, () => {
+        const main = windows.get('main')
+        if (!exiting && main && !main.isDestroyed()) void runUpdate(main, true)
+      })
     })
     .catch((e) => {
       console.error(e)

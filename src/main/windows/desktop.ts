@@ -76,8 +76,9 @@ export function desktopWindow(
       win.isVisible()
     resize.to(
       frame,
-      // A one-pixel native rounding difference is not a width edit.
-      !gesture && !prefs().reduce && (returning || Math.abs(frame.width - win.getBounds().width) <= 2),
+      // A toolbar resize may animate despite native rounding. An explicit
+      // recenter must still respect the user's travel preference.
+      !gesture && !prefs().reduce && (returning || (!center && Math.abs(frame.width - win.getBounds().width) <= 2)),
       undefined,
       returning
     )

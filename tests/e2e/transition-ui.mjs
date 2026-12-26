@@ -361,6 +361,12 @@ try {
     await requestAudio('')
     assert.equal(await app.evaluate(() => globalThis.audioRequests), 3)
     console.log('protocol replay served by disk and memory, disabling both requests fresh audio')
+    await send({ type: 'settings', patch: { diskCache: true, streamCacheLimit: 2 } })
+    await requestAudio('')
+    assert.equal(JSON.parse(await send({ type: 'cacheUsage' })).streams, 1048576)
+    await send({ type: 'settings', patch: { streamCacheLimit: 0 } })
+    assert.equal(JSON.parse(await send({ type: 'cacheUsage' })).streams, 0)
+    await send({ type: 'settings', patch: { diskCache: false, streamCacheLimit: -1 } })
     await app.evaluate(({ ipcMain, BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
       win.setContentSize(960, 565)
