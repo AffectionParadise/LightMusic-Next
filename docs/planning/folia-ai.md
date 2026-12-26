@@ -141,7 +141,7 @@
 
 - [AutoMix](../../src/main/playback/autoMix.ts)筛选曲长内的有限拍点，最多 12,000 个，按时间升序排列。[播放页](../../src/renderer/src/features/lyrics/Folia.tsx)按会话发给[内嵌舞台](../../src/folia/stage.jsx)。[拍点定位](../../src/folia/playbackClock.ts)在稳定区间复用游标，跨区间或反向拖动时二分定位。拍点使用媒体时间，歌词偏移只影响文字。脉冲与频谱使用相同量级，220 毫秒衰减后还原实时低频。暂停、缓冲或减少动效时不叠加。
 - [整曲分析控制器](../../src/main/playback/foliaScan.ts)只处理非隐私、非视频、无受限标记的本地常规文件。时长 12 至 480 秒，文件不超过 128 MiB。切到智能混音或暂停模型时停止补算。切歌或关闭开关时抛弃旧任务。只在内存保留当前会话结果，写回前核对文件大小、时间和文件标识。
-- Beat This! 整曲模式遍历全部帧，交接模式保留真实覆盖段。HTDemucs 每次发送一段 44.1 kHz 双声道采样，保留两端上下文，取中间 3 秒做鼓轨瞬态分类和 10 Hz 人声包络。持续掉帧时暂停交付下一段，仍未恢复则回退。没有 WebGPU 或分轨失败时尝试 MDX-Net 人声估计，报告局部结果，鼓点留空。主窗口和壁纸共用结果。
+- Beat This! 整曲模式遍历全部帧，交接模式保留真实覆盖段。HTDemucs 每次发送一段 44.1 kHz 双声道采样，保留两端上下文，取中间 3 秒做鼓轨瞬态分类和 10 Hz 人声包络。持续掉帧时暂停交付下一段，仍未恢复则回退。没有 WebGPU 或分轨失败时，带 MNN 的版本会先尝试 CPU 分轨。最后才尝试 MDX-Net 人声估计，此时报告局部结果，鼓点留空。主窗口和壁纸共用结果。
 - Folium 2.5 的 `getBeats`、`getDrums`、`getVocalEnvelope` 面向主上下文，只读取已存特征，公开人声数据降至 10 Hz。轻音的[模组入口](../../src/folia/stage.jsx)使用 `export` 上下文。通过 [analysis 快照](../../src/folia/analysisSnapshot.ts)提供上述三个只读方法，返回副本。切歌失效，不能按任意歌曲 ID 查询、启动分离或读取 PCM。
 
 ### 分轨调音台、笔顺与原生推理
@@ -152,9 +152,11 @@
 
 **MNN 构建与回退**
 
-1. 准备 CMake 3.24 以上和 C++17 工具链。Windows 需 Visual Studio C++ 与 SDK。先运行 `npm run build`，再运行 `node scripts/folia-native.mjs --check`。预检只确认可见的 CMake 和生成器，实际编译以构建结果为准。
-2. 将 `LIGHTMUSIC_TEST_MIX_DIR` 指向同时含有 `htdemucs-wgsl.bin` 和 `beat_this-wgsl.bin` 的测试模型目录，文件版本见[固定清单](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/shared/modelManifest.json)。运行 [`node scripts/folia-native.mjs`](../../scripts/folia-native.mjs)。脚本在临时构建目录编译原生库，检查 ABI 2、模型摘要和两张图的输出后放入 `out/main/mnn`。再次执行普通构建会清空该产物。安装包发布前须在目标系统复核签名、摘要、许可证和两次真实推理。
-3. 整曲分析从智能混音模型目录读取打包权重。Beat This! 还需滤波器。缺失或失败沿用现有拍点后端。HTDemucs 先尝试 WebGPU，失败后尝试 [MNN 子进程](../../src/services/foliaNative.ts)，最后尝试 MDX-Net。MNN 只在整曲分析使用，实时调音台不会以慢速 CPU 结果替换播放。原生计算超时或切歌会终止独立进程并清理临时文件。
+1. 使用 CMake 3.24 以上和 C++17 工具链。Windows x64 安装 [Visual Studio Build Tools](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022) 中的 MSVC x64/x86、Windows SDK 和 C++ CMake 工具。构建脚本通过 vswhere 定位随附 CMake，只对当前进程生效。已构建应用可运行 `node scripts/folia-native.mjs --check` 预检，实际编译和链接仍以完整构建为准。
+2. 将 `LIGHTMUSIC_TEST_MIX_DIR` 指向含有 `htdemucs-wgsl.bin` 和 `beat_this-wgsl.bin` 的目录，版本见[固定清单](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/shared/modelManifest.json)。设置 `LIGHTMUSIC_BUILD_MNN=1` 后执行 `npm run build` 或 `npm run dist:win`。构建结束自动调用 [原生构建脚本](../../scripts/folia-native.mjs)，检查 ABI 2、模型摘要和两张图的输出。独立进程退出后再清理测试用 DLL。也可在已有应用构建后单独执行 `node scripts/folia-native.mjs`。未启用时普通构建会清空旧的原生产物。
+3. 打包只携带验证过的运行库、绑定、身份清单与许可证。权重单独管理。前往「设置 → 播放 → 智能混音」的模型区域，获取或导入 Beat This! · MNN 和 HTDemucs。前者与 ONNX 版共用 `mel-filterbank.bin`，从文件导入时需一并选择。两者都已安装时，移除一个会保留滤波器。原生节拍仅用于 Folia 整曲分析，普通智能混音仍使用已有节拍模型。
+4. HTDemucs 先尝试 WebGPU，失败后尝试 [MNN 子进程](../../src/services/foliaNative.ts)，最后尝试 MDX-Net。MNN 每 3 秒音频回传一次分析摘要，主进程按样本偏移和尾帧长度验收。连续 30 秒未收到有效窗口即结束子进程，保留整曲 300 秒上限。切歌会丢弃未完成数据并清理临时文件。实时调音台仍需 WebGPU。
+5. Windows x64 的安装包载荷、真实权重及本地歌曲结果见[实测记录](../reports/folia-ai-port.md#原生-mnn-与本地歌曲复测)。其他平台和签名后的产物需单独验收。
 
 ## 数据与交互
 
@@ -178,7 +180,7 @@
 | P2 | 鼓点、人声、强拍与模组只读分析 | 验证本地覆盖区间、缓存失效、设备回退和显存峰值。自动混音优先，分析失败不得影响播放 |
 | P2 | OBS 和主题同步 | 多窗口共享已确认配色，跨账号同步前展示范围与冲突，避免重复请求 |
 | 已接入 | 实时分轨调音台、雾笺笔顺 | 本地样本检查四路重建、欠载旁路、首字、字重切换与卸载 |
-| 可选构建 | 原生 MNN | 当前设备缺工具链。须补做真实库编译、推理、各平台签名和发行件验收 |
+| 可选构建 | 原生 MNN | Windows x64 已编译并验证两张图。其他架构、签名与正式发行仍需独立验收 |
 
 具体测试条件、实测结果与未验证范围见[移植验证记录](../reports/folia-ai-port.md)。
 

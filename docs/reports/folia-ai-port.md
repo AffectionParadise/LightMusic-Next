@@ -75,3 +75,52 @@ node scripts/folia-native.mjs --check
 ```
 
 模型来源、原生构建前提和失败后恢复路径见[调音台、笔顺与原生推理](../planning/folia-ai.md#分轨调音台笔顺与原生推理)。
+
+## 原生 MNN 与本地歌曲复测
+
+Windows x64，2026-12-26。测试使用独立资料目录、静音 Electron 窗口及本机轻音已收录的歌曲。没有修改原音频、系统音量或个人设置。应用从 `96decd9` 的隔离快照加本轮补丁构建，排除了并行开发中的其他未提交改动。
+
+### 构建和打包
+
+- 通过签名校验的 [Visual Studio Build Tools 2022](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022) 安装 MSVC 14.44、Windows SDK 10.0.26100 和 CMake 3.31.6。生成器为 Visual Studio 17 2022，MSVC 编译器版本为 19.44.35230。GitHub 连接不稳，使用 [MNN 源码镜像](https://gitee.com/mirrors/MNN) 取得上游锁定提交 `d407447ed56c4121a11ccbd266dc184ca1ead0c2`，核对 Git 对象、应用 UTF-8 路径补丁后编译。未替换为预制 DLL。锁定版 MNN 在 MSVC 下有格式串、宏重定义和 INT8 路径的未初始化变量警告。当前两张图使用浮点推理，未验证 INT8 模型。
+- 从 [Folia 官方发布](https://github.com/chthollyphile/folia-major/releases/tag/models-v1) 分段取得 Beat This!，复用本地 HTDemucs 和滤波器。按[目录清单](../../src/services/mixCatalog.ts)核对长度和 SHA-256。ABI 2 返回 `avx2+fma`。HTDemucs 输入 1×2×172032，输出 1×4×2×172032。Beat This! 输入 1500×128，两个输出各 1500 帧。两图均产生有限、非全零结果。
+- 首轮同进程加载 DLL 后，Windows 拒绝清理临时目录，返回 `EPERM`。将[冒烟测试](../../scripts/folia-native-smoke.mjs)迁至独立进程。退出后可清理，重新构建和复用缓存都通过。
+- 初版按默认压缩生成 NSIS。修复版使用 `--config.compression=store` 生成未签名的验证包，未执行覆盖安装。解开载荷，7-Zip 校验 1,228 个文件。解出的主程序、ASAR 和 DLL 分别与启动测试的文件一致。DLL 共 2,934,784 字节，文件摘要 SHA-256 为 `74511b51a015861cf580474db12b59b4c139914e6dd2734c0701824499393f81`。ASAR 中包含身份清单、运行绑定、MNN 许可证和子进程入口，不含权重。未签名、未发布，未在其他平台或全新 Windows 环境验证。
+- 模型页在 690 × 490 窗口下检查了中英文、导入、重新校验、移除确认和 Esc 取消。自动化使用临时目录，HTDemucs 的回收站调用由测试拦截。单测覆盖两种节拍后端移除顺序、共用滤波器保留、已修改文件拒绝删除及下载地址切换。
+
+### 实测分轨
+
+实时调音台和后台 MNN 分开验证。前者使用硬件 WebGPU，后者禁用 GPU 且移除 ONNX 备选权重，以 `device=mnn`、`provider=MNN`、`status=ready` 为完整通过条件。每首歌静音检查调音台四路滑块、伴奏、人声独听、原曲、暂停恢复、拖动、缺块回退与恢复、倍速禁用、英文和键盘收起。前台测试从约 40 秒位置开始，整曲分析覆盖全部解码音频。
+
+| 样本 | 实时首组四轨 RMS，鼓、贝斯、其他、人声 | 整曲拍点 / 强拍 | 鼓击 / 人声帧 |
+| --- | --- | --- | --- |
+| A · MP3，44.1 kHz，101.51 秒 | 0.000566 / 0.000310 / 0.233078 / 0.156168 | 191 / 48 | 0 / 1016 |
+| B · MP3，44.1 kHz，180.14 秒 | 0.168815 / 0.071857 / 0.157168 / 0.000285 | 342 / 83 | 553 / 1801 |
+| C · M4A，48 kHz，268.39 秒 | 0.451555 / 0.193571 / 0.120043 / 0.068929 | 570 / 143 | 1126 / 2684 |
+
+- 三首实时分轨从请求到就绪分别为 6.397、6.030、8.466 秒，准备阶段继续原曲。各自观察到 12 个排程缓冲，同组开始时刻一致，相邻组交叠 50 毫秒。测试逐采样核对双声道，四轨单位增益求和与输入的最大绝对差约为 2.98 × 10⁻⁸。「其他」包含残差，重建准确度只能证明混音还原。没有独立母带分轨作为参考，未测 SDR、串音率或外放听感。
+- 原生 HTDemucs 额外在五首本地歌曲各取 42 秒和 72 秒两处窗口。A 在两处的鼓轨 RMS 为 0.00080 和 0.00126，均无鼓击，和实时路径的弱鼓结果一致。首轮要求所有歌曲都有鼓击的假设不适用于此样本。针对 A 明确校验鼓击列表为空，其他有鼓样本仍要求实际检出鼓击。B 在两处人声 RMS 从 0.00031 变为 0.09001。C 两处分别有 5 和 12 个鼓击。另外两首 MP3 分别检出 13 / 12 和 13 / 11 个鼓击。仅输出聚合指标。
+- C 首次整曲测试只返回拍点，分轨子进程持续工作却撞到原先的单次 120 秒时限。现在每个音频窗口都上报偏移和摘要，按顺序校验后累计。任何窗口超过 30 秒无进展会停止，全曲仍限 300 秒。复测耗时 174.203 秒，尾帧与 268.346 秒的实际解码长度相符。低速设备或更长音频仍可能回退。工作线程仅在隔离进程内优先使用高性能核心，最多 4 线程。
+- A 的最终原生复测耗时 95.219 秒。B 与完整测试及回退测试并发时，300 秒总时限生效，本次未得到完整结果。停止并行测试后，同一包、同一模型、同一文件及相同时限下用时 127.796 秒，得到 1,801 帧包络。高负载下的完成时间没有保证。
+- 最终包禁用 GPU，测试资料只放 MNN 所需的两份权重和滤波器。18 秒等间隔脉冲得到 36 个拍点、9 个强拍、36 个鼓击和 180 帧包络，首尾拍点为 0 和 17.5 秒。单独运行耗时 19.494 秒。
+- 将两份原生模型替换成等长的全零文件，仅修改测试副本。校验拒绝后，原有 CPU 拍点和 MDX-Net 仍输出 36 个拍点、9 个强拍、180 帧包络，没有误报原生分轨或鼓点。
+- 139 项 Folia 和混音定向测试、类型检查与 lint 通过。打包快照的完整套件通过 3,893 项，跳过 15 项。共享开发目录首次全量测试中，喜马拉雅会话用例收到游客数据。并行开发更新后，该文件单独复跑 30 项均通过。本轮未修改喜马拉雅代码。
+
+### 复测步骤
+
+准备 [Folia 的两份模型](https://github.com/chthollyphile/folia-major/releases/tag/models-v1) 与智能混音的滤波器。回退测试另需 `beat_this.onnx` 和 `UVR-MDX-NET-Voc_FT.onnx`。在 PowerShell 将 `LIGHTMUSIC_TEST_MIX_DIR` 指向模型目录，然后按以下顺序执行。打包前需按[开发说明](../development.md)准备 Windows 媒体组件。
+
+```powershell
+$env:LIGHTMUSIC_BUILD_MNN = '1'
+npm run build
+node scripts/folia-native.mjs --check
+node tests/e2e/folia-analysis.mjs --mnn
+node node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+node tests/integration/folia-native-package.mjs dist/win-unpacked/resources
+$env:LIGHTMUSIC_TEST_EXE = (Resolve-Path dist/win-unpacked/LightMusic.exe).Path
+node tests/e2e/automix-neural.mjs --mnn
+node tests/e2e/folia-analysis.mjs --mnn
+node tests/e2e/folia-analysis.mjs --cpu --corrupt-models
+```
+
+设置 `LIGHTMUSIC_TEST_SONG` 为已获授权的本地歌曲路径，选取 80 秒以上、有鼓击和人声的歌曲，再运行 `node tests/e2e/folia-analysis.mjs --mnn` 和 `node tests/e2e/folia-analysis.mjs --mixer`。对已独立确认整曲没有可判定鼓击的对照样本使用 `--mnn --no-drum-hits`，此用例要求鼓击列表严格为空。测试结束后清除测试使用的环境变量。测试只在临时目录创建测试资料和模型副本。

@@ -657,7 +657,7 @@ export type Command =
   | { type:'clearMemoryRecords';kind:'source';source:string }
   | { type:'clearMemoryRecords';kind:'lyrics'|'playlists'|'mix' }
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
-  | { type:'mixFile'; action:'get'|'trash'; model:0|1|2|4 }
+  | { type:'mixFile'; action:'get'|'trash'; model:0|1|2|4|5 }
   | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' | 'import' | 'download' | 'copy' }
   | { type: 'storageReport' | 'openMixModels' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }

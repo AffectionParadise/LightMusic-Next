@@ -4,6 +4,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
+const corrupt = process.argv.includes('--corrupt-models')
+const noHits = process.argv.includes('--no-drum-hits')
+const native = process.argv.includes('--mnn')
+const song = process.env.LIGHTMUSIC_TEST_SONG
+const executablePath = process.env.LIGHTMUSIC_TEST_EXE
 const seconds = process.argv.includes('--long') ? 165 : process.argv.includes('--mixer') ? 45 : 18
 function sampleWav(file) {
   const rate = 44100
@@ -35,34 +40,57 @@ process.env.TEMP = tempRoot
 process.env.TMP = tempRoot
 const fixture = mkdtempDisposableSync(join(tempRoot, 'lm-folia-ai-'))
 const dir = fixture.path
-const wav = join(dir, '夜色刚好.wav')
-sampleWav(wav)
+const wav = song || join(dir, '夜色刚好.wav')
+if (!song) sampleWav(wav)
 const profile = join(dir, 'profile')
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
 delete env.ELECTRON_RUN_AS_NODE
 const models = process.env.LIGHTMUSIC_TEST_MIX_DIR
+if (corrupt) assert.ok(!native && !song && process.argv.includes('--cpu'))
+if (native || song || corrupt) assert.ok(models, 'Set LIGHTMUSIC_TEST_MIX_DIR')
 if (models) {
   const { mkdirSync, copyFileSync } = await import('node:fs')
   mkdirSync(join(profile, 'AutoMix'), { recursive: true })
-  for (const file of ['beat_this.onnx', 'mel-filterbank.bin', 'htdemucs-wgsl.bin', 'UVR-MDX-NET-Voc_FT.onnx']) {
-    copyFileSync(join(models, file), join(profile, 'AutoMix', file))
+  const files = native ? ['beat_this-wgsl.bin', 'mel-filterbank.bin', 'htdemucs-wgsl.bin']
+    : ['beat_this.onnx', 'mel-filterbank.bin', 'htdemucs-wgsl.bin', 'UVR-MDX-NET-Voc_FT.onnx']
+  if (corrupt) files.push('beat_this-wgsl.bin')
+  for (const file of files) {
+    const dest = join(profile, 'AutoMix', file)
+    if (corrupt && file.endsWith('-wgsl.bin')) {
+      const { statSync, truncateSync } = await import('node:fs')
+      writeFileSync(dest, '')
+      truncateSync(dest, statSync(join(models, file)).size)
+    } else copyFileSync(join(models, file), dest)
   }
 }
-const fallback = process.argv.includes('--cpu')
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--disable-audio-output', ...(fallback ? ['--disable-gpu', '--disable-features=WebGPU'] : [])], env })
+const fallback = native || process.argv.includes('--cpu')
+const app = await electron.launch({ executablePath, args: [...(executablePath ? [] : [resolve('.')]), '--mute-audio', '--disable-audio-output', ...(fallback ? ['--disable-gpu', '--disable-features=WebGPU'] : [])], env })
 try {
+  if (executablePath) assert.ok(await app.evaluate(({ app }) => app.isPackaged))
   const w = await app.firstWindow()
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
   }, wav)
   await w.getByRole('button', { name: '添加歌曲文件', exact: true }).click()
-  await w.locator('[data-track="夜色刚好"]').dblclick()
+  await w.locator(song ? '[data-track]' : '[data-track="夜色刚好"]').first().dblclick()
   const state = () => w.evaluate(() => window.light.initial())
   const patch = changes => w.evaluate(changes => window.light.send({ type: 'settings', patch: changes }), changes)
+  if (song) {
+    const local = Object.values((await state()).tracks).filter(t => !t.source)
+    assert.equal(local.length, 1)
+    console.log('Local sample', local[0].format, local[0].sampleRate, local[0].duration)
+  }
   if (process.argv.includes('--mixer') || process.argv.includes('--ink')) {
     const { verify } = await import('./folia-inference.mjs')
     await verify(app, w, state, patch, fallback)
   } else {
+  if (native) {
+    const inventory = (await state()).mixFiles
+    assert.ok(inventory[5] > 0 && inventory[3] > 0 && inventory[4] > 0)
+    assert.ok(!inventory[0] && !inventory[2], 'Native-only profile must have no ONNX fallbacks')
+    await w.evaluate(() => window.light.send({ type: 'mixFile', action: 'get', model: 5 }))
+    await w.waitForFunction(async () => (await window.light.initial()).mixInstall?.state === 'done')
+  }
   assert.equal((await state()).prefs.foliaAnalysis, false)
   await patch({ foliaAnalysis: true, mixSuspend: true })
   assert.equal((await state()).foliaScan?.status, 'waiting')
@@ -79,7 +107,7 @@ try {
     while (Date.now() - start < 305000) {
       scan = (await state()).foliaScan
       if (!scan || scan.status !== 'analyzing') break
-      const phase = scan.job ? 'stems' : 'beats'
+      const phase = scan.job ? 'WebGPU' : 'background'
       if (phase !== prev) console.log('phase', phase)
       prev = phase
       await new Promise(resolve => setTimeout(resolve, 500))
@@ -90,6 +118,22 @@ try {
       backend: scan?.data?.provider, stems: scan?.device, elapsed: Date.now() - start
     }))
     assert.ok(['partial', 'ready'].includes(scan?.status))
+    if (native) {
+      assert.equal(scan.device, 'mnn')
+      assert.equal(scan.data.provider, 'MNN')
+      assert.equal(scan.status, 'ready')
+    }
+    if (song) {
+      const duration = Object.values((await state()).tracks)[0].duration
+      const { beatTimes, drums, vocals: { levels } } = scan.data
+      assert.ok(beatTimes.length > 10 && beatTimes.every((t, i) => t >= 0 && t < duration && (!i || t > beatTimes[i - 1])))
+      if (noHits) assert.deepEqual(drums, [])
+      else assert.ok(drums.length > 0)
+      assert.ok(drums.every(d => d.time >= 0 && d.time < duration && Number.isFinite(d.strength)))
+      assert.ok(Math.abs(levels.length - duration * 10) <= 2)
+      assert.ok(levels.every(n => n >= 0 && n <= 1) && Math.max(...levels) > 0.01)
+      console.log('Drum classes', [...new Set(drums.map(d => d.kind))], 'vocal range', Math.min(...levels), Math.max(...levels))
+    } else {
     const unexpected = scan.data.beatTimes.filter((time, i, times) =>
       time >= seconds || Math.abs(time - Math.round(time * 2) / 2) > 0.1 || time - times[i - 1] < 0.4)
     console.log('Pulse alignment', { first: scan.data.beatTimes.slice(0, 3), last: scan.data.beatTimes.slice(-3), unexpected: unexpected.slice(0, 4) })
@@ -102,10 +146,18 @@ try {
     assert.ok(scan.data.vocals.levels.length >= seconds * 10 - 1)
     assert.ok(scan.data.beatTimes.some(t => Math.abs(t - seconds / 2) < 1), 'Missing center beats')
     assert.ok(scan.data.beatTimes.at(-1) > seconds - 2, 'Missing final beats')
+    if (native) assert.equal(scan.data.drums.length, seconds * 2)
     if (scan.device === 'webgpu') assert.ok(scan.data.drums.length > 10)
-    if (fallback) {
-      assert.equal(scan.device, 'fallback')
-      assert.equal(scan.data.drums, undefined)
+    if (fallback && !native) {
+      if (!corrupt && (await state()).mixFiles.length > 5) {
+        assert.equal(scan.device, 'mnn')
+        assert.ok(scan.data.drums.length > 10)
+      } else {
+        assert.equal(scan.device, 'fallback')
+        assert.equal(scan.data.drums, undefined)
+        assert.notEqual(scan.data.provider, 'MNN')
+      }
+    }
     }
     assert.equal(await w.evaluate(() => window.light.foliaWindow('x'.repeat(36), 0)), undefined)
   } else assert.equal((await state()).foliaScan?.status, 'missing')

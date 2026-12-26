@@ -89,6 +89,31 @@ export function summarizeStems(drums: Float32Array, voice: Float32Array, samples
   return result
 }
 
+// Collect only contiguous, validated windows. Interrupted scans must never look complete.
+export class NativeStemCollector {
+  private offset = 0
+  private drums: DrumHit[] = []
+  private levels: number[] = []
+
+  constructor(private readonly samples: number) {}
+
+  append(message: unknown) {
+    if (!message || typeof message !== 'object' || !('start' in message) || !('summary' in message) ||
+        this.offset >= this.samples || message.start !== this.offset) return false
+    const count = Math.min(windowSamples, this.samples - this.offset)
+    if (!validSummary(message.summary, count)) return false
+    this.levels.push(...message.summary.voice)
+    for (const hit of message.summary.drums) this.drums.push({ ...hit, time: hit.time + this.offset / 44100 })
+    this.offset += count
+    return true
+  }
+
+  complete(): FoliaFeatures | undefined {
+    if (!this.samples || this.offset !== this.samples) return
+    return { beatTimes: [], drums: this.drums, vocals: { start: 0, levels: this.levels } }
+  }
+}
+
 export function validSummary(value: unknown, samples: number): value is StemSummary {
   const result = value as StemSummary
   const level = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1

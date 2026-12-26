@@ -17,7 +17,7 @@ export function scanEligibility(s: State, t?: Local): FoliaScan['status'] | unde
       !Number.isFinite(t.duration) || t.duration > 480 || privateMode(s) || s.privateTrack) return 'unsupported'
   if (s.prefs.mixSuspend || s.prefs.transition === 'automix') return 'waiting'
   const has = (i: number) => s.mixFiles?.[i] === files[i][1]
-  if (!(has(0) && has(3)) && !has(2) && !has(4) && !(has(3) && hasNative())) return 'missing'
+  if (!(has(0) && has(3)) && !has(2) && !has(4) && !(has(3) && has(5) && hasNative())) return 'missing'
   return 'analyzing'
 }
 
@@ -65,7 +65,7 @@ export class FoliaScanController {
         signal.throwIfAborted()
         return mixSnapshot(result, true)
       }
-      if (has(3)) data = await nativeFeatures('beat', dir, pcm, signal)
+      if (has(3) && has(5)) data = await nativeFeatures('beat', dir, pcm, signal)
       const useBeat = beat && !data?.beatTimes.length
       if (useBeat || (!has(4) && has(2))) {
         const fallback = await cpu(useBeat, !has(4) && has(2))

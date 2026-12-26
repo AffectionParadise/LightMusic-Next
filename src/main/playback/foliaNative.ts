@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FoliaFeatures } from '../../core/foliaAnalysis'
+import { NativeStemCollector, type FoliaFeatures } from '../../core/foliaAnalysis'
 
 export function hasNative() {
   return existsSync(fileURLToPath(new URL('./mnn/identity.json', import.meta.url)))
@@ -23,14 +23,27 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
     return await new Promise<FoliaFeatures | undefined>(resolve => {
       let result: FoliaFeatures | undefined
       const cancel = () => { child.kill() }
-      const limit = AbortSignal.any([signal, AbortSignal.timeout(task === 'beat' ? 30000 : 120000)])
-      limit.addEventListener('abort', cancel, { once: true })
+      // The scan owns the whole-track deadline. Require real progress on each 3 s window.
+      const collector = task === 'stems' ? new NativeStemCollector(pcm.length / 2) : undefined
+      let stopped = false
+      const stop = () => { stopped = true; clearTimeout(idle); cancel() }
+      const idle = setTimeout(stop, 30000)
+      signal.addEventListener('abort', stop, { once: true })
       child.once('exit', () => {
-        limit.removeEventListener('abort', cancel)
-        resolve(limit.aborted ? undefined : result)
+        clearTimeout(idle)
+        signal.removeEventListener('abort', stop)
+        resolve(signal.aborted ? undefined : result)
       })
-      child.once('message', data => { result = data || undefined; cancel() })
-      try { child.postMessage({ dir, pcm, task, temp }) } catch { cancel() }
+      child.on('message', data => {
+        if (stopped) return
+        if (collector) {
+          if (!collector.append(data)) { stop(); return }
+          result = collector.complete()
+          if (!result) { idle.refresh(); return }
+        } else result = data || undefined
+        stop()
+      })
+      try { child.postMessage({ dir, pcm, task, temp }) } catch { stop() }
     })
   } catch { return } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 2 }).catch(() => {})

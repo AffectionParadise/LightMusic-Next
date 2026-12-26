@@ -9,7 +9,8 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDO
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
-  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  const executablePath = process.env.LIGHTMUSIC_TEST_EXE
+  app = await electron.launch({ executablePath, args: [...(executablePath ? [] : [resolve('.')]), '--mute-audio'], env })
   const page = await app.firstWindow()
   page.setDefaultTimeout(9000)
   await page.waitForSelector('main')
@@ -42,6 +43,11 @@ try {
   await automatic.waitFor()
   assert.equal(await automatic.isChecked(), false)
   await body.getByRole('button', { name: '校验或获取 HTDemucs' }).waitFor()
+  const native = process.argv.includes('--mnn')
+  if (native) {
+    await body.getByRole('button', { name: '校验或获取 Beat This! · MNN', exact: true }).waitFor()
+    assert.equal((await state()).mixFiles[5], 0)
+  }
   assert.equal(await neural.isChecked(), true)
   await neural.click()
   await waitForState((s) => !s.prefs.mixNeural)
@@ -71,6 +77,25 @@ try {
   assert.equal((await state()).mixFiles[4], 0)
   const dir = process.env.LIGHTMUSIC_TEST_MIX_DIR
   if (dir) {
+    if (native) {
+      const verify = body.getByRole('button', { name: 'Verify or get Beat This! · MNN', exact: true })
+      await verify.waitFor()
+      await app.evaluate(({ dialog }, paths) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
+      }, ['beat_this-wgsl.bin', 'mel-filterbank.bin'].map(file => join(dir, file)))
+      await body.getByRole('button', { name: 'Import files', exact: true }).click()
+      await waitForState(s => s.mixFiles[5] === 41102271 && s.mixFiles[3] === 262656)
+      assert.equal((await state()).mixFiles[0], 0)
+      await verify.click()
+      await waitForState(s => s.mixInstall?.state === 'done' && s.mixInstall.file === 'mel-filterbank.bin')
+      await body.getByRole('button', { name: 'Remove Beat This! · MNN', exact: true }).click()
+      const dialog = page.locator('dialog.decision[open]')
+      await dialog.getByText('Beat This! · MNN + mel-filterbank.bin', { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal((await state()).mixFiles[5], 41102271)
+      assert.ok(await body.evaluate(e => e.scrollWidth <= e.clientWidth + 1))
+    }
     const name = 'htdemucs-wgsl.bin'
     await select(join(dir, name))
     const remove = body.getByRole('button', { name: 'Remove HTDemucs' })

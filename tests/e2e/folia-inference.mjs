@@ -84,15 +84,38 @@ export async function verify(app, w, state, patch, fallback) {
       await w.waitForFunction(code => [code, 'failed'].includes(document.querySelector('[data-mixer]')?.dataset.mixer), code)
       assert.equal(await read(), code)
     }
+    if (process.env.LIGHTMUSIC_TEST_SONG) {
+      await send({ type: 'seek', session, time: 40 })
+      await w.waitForFunction(async () => (await window.light.initial()).time >= 39)
+    }
     await w.evaluate(() => {
       const starts = window.scheduledStems = []
+      const metrics = window.stemMetrics = []
       const send = Worker.prototype.postMessage
       const probes = window.mixProbe = []
       const base = performance.now()
       Worker.prototype.postMessage = function (data, ...args) {
         if (data?.pcm && Number.isInteger(data.index)) {
           probes.push(['sent', data.index, Math.round(performance.now() - base)])
-          this.addEventListener('message', () => probes.push(['received', data.index, Math.round(performance.now() - base)]), { once: true })
+          const offset = 19866 - (data.index ? 2205 : 0)
+          const pcm = data.pcm.slice(offset * 2)
+          this.addEventListener('message', ({ data: block }) => {
+            probes.push(['received', data.index, Math.round(performance.now() - base)])
+            if (!block?.channels) return
+            const energy = [0, 0, 0, 0]
+            const n = block.channels[0][0].length
+            let error = 0
+            for (let c = 0; c < 2; c++) for (let j = 0; j < n; j++) {
+              let sum = 0
+              for (let k = 0; k < 4; k++) {
+                const v = block.channels[k][c][j]
+                energy[k] += v * v
+                sum += v
+              }
+              error = Math.max(error, Math.abs(sum - pcm[2 * j + c] / 32768))
+            }
+            metrics.push({ rms: energy.map(e => Math.sqrt(e / (2 * n))), error })
+          }, { once: true })
         }
         return send.call(this, data, ...args)
       }
@@ -124,6 +147,20 @@ export async function verify(app, w, state, patch, fallback) {
     assert.ok(sources.slice(0, 4).every(x => x.time === sources[0].time && Number.isFinite(x.max) && x.max > 0))
     const overlap = sources[0].time + sources[0].length - sources[0].offset - sources[4].time
     assert.ok(Math.abs(overlap - 0.05) < 0.001)
+    const metrics = await w.evaluate(() => window.stemMetrics)
+    assert.ok(metrics.length >= 2 && metrics.every(m => m.error < 1e-6))
+    const rms = metrics[0].rms
+    assert.ok(rms.every(x => Number.isFinite(x) && x > 0))
+    console.log('Stereo RMS', rms.map(v => +v.toFixed(6)), 'max reconstruction error', Math.max(...metrics.map(m => m.error)))
+    for (const label of ['鼓组', '贝斯', '其他伴奏', '人声']) {
+      const slider = w.getByRole('slider', { name: label, exact: true })
+      await slider.press('Home')
+      assert.equal(await slider.inputValue(), '0')
+      await slider.press('End')
+      assert.equal(await slider.inputValue(), '100')
+    }
+    await button('伴奏').click()
+    await wait('ready')
     // Hold a future block in the test host to exercise the actual underrun path.
     await w.evaluate(() => {
       const post = Worker.prototype.postMessage

@@ -174,7 +174,7 @@ function AutoMixPanel({
   }
   const install = s.mixInstall
   const [fileError, setFileError] = useState(false)
-  const modelAction = async (action: 'get' | 'trash', model: 0 | 1 | 2 | 4) => {
+  const modelAction = async (action: 'get' | 'trash', model: 0 | 1 | 2 | 4 | 5) => {
     setFileError((await window.light.send({ type: 'mixFile', action, model })) === 'error')
   }
   const [address, setAddress] = useState('')
@@ -449,10 +449,10 @@ function AutoMixPanel({
                 </div>
               )}
             </Reveal>
-            {([0, 1, 2] as const).map((i) => {
-              const name = ['Beat This!', 'S-KEY', 'MDX-Net'][i]
+            {(s.mixFiles.length > 5 ? [0, 5, 1, 2] as const : [0, 1, 2] as const).map((i) => {
+              const name = i === 5 ? 'Beat This! · MNN' : ['Beat This!', 'S-KEY', 'MDX-Net'][i]
               const size = s.mixFiles![i],
-                bank = i === 0 ? s.mixFiles![3] : 1
+                bank = i === 0 || i === 5 ? s.mixFiles![3] : 1
               return (
                 <div key={name} className="playback-route">
                   <small>
@@ -462,7 +462,7 @@ function AutoMixPanel({
                         ? cn('大小异常', 'Size mismatch')
                         : !size || !bank
                           ? cn('缺文件', 'Incomplete')
-                          : ((size + (i === 0 ? bank : 0)) / 1e6).toFixed(2) + ' MB')}
+                          : ((size + (i === 0 || i === 5 ? bank : 0)) / 1e6).toFixed(2) + ' MB')}
                   </small>
                   <button
                     className="pill"
@@ -472,7 +472,7 @@ function AutoMixPanel({
                   >
                     {size > 0 && bank > 0 ? cn('校验', 'Verify') : cn('获取', 'Get')}
                   </button>
-                  {(size > 0 || (i === 0 && bank > 0)) && (
+                  {(size > 0 || (i === 0 && bank > 0 && !s.mixFiles![5])) && (
                     <button
                       className="pill"
                       disabled={install?.state === 'downloading'}

@@ -8,7 +8,26 @@ import { directStemPcm } from '../../src/main/playback/stemPcm'
 import { readStrokes } from '../../src/main/playback/strokeFiles'
 import { penPaths } from '../../src/core/handwriting'
 import { mixBlock, overlap, rate, stemEligibility } from '../../src/core/stemMixer'
-import { stemWindow, windowSamples, stemSamples, contextSamples } from '../../src/core/foliaAnalysis'
+import { NativeStemCollector, stemWindow, windowSamples, stemSamples, contextSamples } from '../../src/core/foliaAnalysis'
+
+it('accepts exactly one valid summary per native window, including a partial final frame', () => {
+  const collector = new NativeStemCollector(windowSamples + 4411)
+  const hit = { time: 0.02, kind: 'hat', strength: 0.45 }
+  const first = { start: 0, summary: { drums: [], voice: Array(30).fill(0.1) } }
+  const last = { start: windowSamples, summary: { drums: [hit], voice: [0.25, 0.4] } }
+  expect(collector.append(last)).toBe(false)
+  expect(collector.append(first)).toBe(true)
+  expect(collector.append(first)).toBe(false)
+  expect(collector.append({ ...last, summary: { drums: [], voice: [0.1] } })).toBe(false)
+  expect(collector.append({ ...last, summary: { drums: [], voice: [NaN, 0] } })).toBe(false)
+  expect(collector.append({ ...last, summary: { drums: [{ ...hit, time: 0.2 }], voice: [0, 1] } })).toBe(false)
+  expect(collector.complete()).toBeUndefined()
+  expect(collector.append(last)).toBe(true)
+  expect(collector.append(last)).toBe(false)
+  expect(collector.complete()).toEqual({
+    beatTimes: [], drums: [{ ...hit, time: 3.02 }], vocals: { start: 0, levels: [...first.summary.voice, 0.25, 0.4] }
+  })
+})
 
 it('reconstructs both original channels at unity, including the overlap and short tail', () => {
   const n = windowSamples + 795

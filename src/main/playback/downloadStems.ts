@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import { files } from '../../services/mixCatalog'
 
 const host = 'https://github.com/chthollyphile/folia-major/releases/download/models-v1/'
-const releaseAsset = 'https://api.github.com/repos/chthollyphile/folia-major/releases/assets/650988943'
+const assets = { 4: '650988943', 5: '650988936' }
 const block = 2 * 1024 * 1024
 
 // Folia's fixed export is a binary weight bundle, not an ONNX graph. The
@@ -13,9 +13,11 @@ export async function downloadStems(
   mirror: string | boolean,
   request: typeof fetch,
   cancel: AbortSignal,
-  progress: (received: number) => void
+  progress: (received: number) => void,
+  index: 4 | 5 = 4
 ) {
-  const [name, size, sha] = files[4]
+  const [name, size, sha] = files[index]
+  const releaseAsset = 'https://api.github.com/repos/chthollyphile/folia-major/releases/assets/' + assets[index]
   const url =
     typeof mirror === 'string' && !['https://hf-mirror.com', 'https://huggingface.co'].includes(mirror)
       ? mirror + '/HUAI4236/folia-models/resolve/main/' + name

@@ -68,6 +68,7 @@ import { readableSongTheme } from '../core/foliaAiInput'
 import type { FoliaAiReply } from '../shared/foliaAi'
 import { readStrokes } from './playback/strokeFiles'
 import { StemSource } from './playback/stemSource'
+import { hasNative } from './playback/foliaNative'
 import { FoliaScanController } from './playback/foliaScan'
 import { transferFoliaProject } from './integrations/foliaProject'
 import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
@@ -756,7 +757,7 @@ const mixInstaller = new MixInstaller(profile, (status) => {
     syncAutoMix()
   }
   if (!exiting) broadcast('state', s)
-})
+}, fetch, hasNative())
 const stemSource = new StemSource(root, cache, () => mixInstaller.dir)
 const foliaScan = new FoliaScanController(root, cache, () => mixInstaller.dir, () => {
   if (!exiting) broadcast('state', s)
@@ -3418,7 +3419,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         const dir = mixInstaller.dir
         const en = s.prefs.language === 'en'
-        const name = ['Beat This! + mel-filterbank.bin', 'S-KEY', 'MDX-Net', '', 'HTDemucs'][c.model]
+        const bank = (c.model === 0 && !s.mixFiles?.[5]) || (c.model === 5 && !s.mixFiles?.[0])
+        const name = ['Beat This!', 'S-KEY', 'MDX-Net', '', 'HTDemucs', 'Beat This! · MNN'][c.model] +
+          (bank ? ' + mel-filterbank.bin' : '')
         const answer = await ask({
           kind: 'trash',
           danger: true,

@@ -34,7 +34,8 @@ export class MixInstaller {
   constructor(
     private profile: string,
     private report: (s: State['mixInstall']) => void,
-    private request: typeof fetch = fetch
+    private request: typeof fetch = fetch,
+    private native = false
   ) {
     try {
       const dir = JSON.parse(readFileSync(join(profile, 'automix-folder.json'), 'utf8'))
@@ -81,7 +82,7 @@ export class MixInstaller {
   async inventory() {
     const dir = this.dir
     return Promise.all(
-      files.map(async ([name, size]) => {
+      files.slice(0, this.native ? 6 : 5).map(async ([name, size]) => {
         const stat = await lstat(join(dir, name)).catch(() => undefined)
         return !stat ? 0 : stat.isFile() && stat.size === size ? size : -1
       })
@@ -91,13 +92,15 @@ export class MixInstaller {
     const sizes = await this.inventory()
     return files.flatMap(([name], index) => (sizes[index] > 0 ? [join(this.dir, name)] : []))
   }
-  async remove(index: 0 | 1 | 2 | 4, dir: string, trash: (path: string) => Promise<void>) {
-    if (this.job || dir !== this.dir) return false
+  async remove(index: 0 | 1 | 2 | 4 | 5, dir: string, trash: (path: string) => Promise<void>) {
+    if (this.job || dir !== this.dir || (index === 5 && !this.native)) return false
     const job = (this.job = new AbortController())
     try {
       if (!(await lstat(dir)).isDirectory()) return false
       const sizes = await this.inventory()
-      const indexes = (index === 0 ? [0, 3] : [index]).filter((i) => sizes[i])
+      // The filter bank belongs to both beat backends. Keep it while either model remains.
+      const bank = (index === 0 && !sizes[5]) || (index === 5 && !sizes[0])
+      const indexes = (bank ? [index, 3] : [index]).filter((i) => sizes[i])
       // Refuse to trash unrelated or edited files, even after confirmation.
       for (const i of indexes) await verified(dir, i)
       for (const i of indexes) {
@@ -129,7 +132,7 @@ export class MixInstaller {
         // Match by size and digest so the user's filename is never a destination.
         const info = await lstat(path)
         const entry = files.find(([, size]) => size === info.size)
-        if (!info.isFile() || !entry) throw Error('Unknown model')
+        if (!info.isFile() || !entry || (!this.native && entry === files[5])) throw Error('Unknown model')
         const [name, size, sha] = entry
         status.file = name
         status.total = size
@@ -161,13 +164,13 @@ export class MixInstaller {
   cancel() {
     this.job?.abort()
   }
-  async install(p: Prefs, mirror: boolean | string, model?: 0 | 1 | 2 | 4) {
-    if (this.job) return
+  async install(p: Prefs, mirror: boolean | string, model?: 0 | 1 | 2 | 4 | 5) {
+    if (this.job || (model === 5 && !this.native)) return
     if (typeof mirror === 'string' && !validMixMirror(mirror)) return
     const indexes =
       model != null
-        ? model === 0
-          ? [0, 3]
+        ? model === 0 || model === 5
+          ? [model, 3]
           : [model]
         : [
             p.mixBeatModel,
@@ -200,8 +203,8 @@ export class MixInstaller {
           continue
         }
         const tmp = join(dir, randomUUID() + '.part')
-        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(i === 4 ? 3600000 : 600000)])
-        if (i === 4) {
+        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(i >= 4 ? 3600000 : 600000)])
+        if (i === 4 || i === 5) {
           const start = Date.now()
           let last = start
           try {
@@ -211,7 +214,7 @@ export class MixInstaller {
                 last = Date.now()
                 this.report({ ...status, speed: (received * 1000) / (last - start) })
               }
-            })
+            }, i)
             signal.throwIfAborted()
             await link(tmp, target)
           } finally {
