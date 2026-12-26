@@ -12,6 +12,7 @@ delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {
   const page = await app.firstWindow()
+  page.setDefaultTimeout(8000)
   const win = await app.browserWindow(page)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
@@ -79,8 +80,15 @@ try {
     assert.ok(Math.abs(low.inner - initial.inner) < 2)
   }
   console.log('PASS rapid drag reversals', process.env.LIGHTMUSIC_UI_DESKTOP || process.platform, initial.size)
-  const move = await grab()
-  await move(275)
+  // The native grip can be the first interaction, before a click in the text.
+  await field.blur()
+  const idle = await sample()
+  assert.equal(idle.active, false)
+  await page.mouse.move(idle.x, idle.y)
+  await page.mouse.down()
+  await page.mouse.move(idle.x, idle.y + 275)
+  await frames()
+  await check(true)
   await resize(920, 605)
   await check(true)
   await page.mouse.up()
@@ -97,6 +105,11 @@ try {
   await check()
   const cdp = await page.context().newCDPSession(page)
   const [width, height] = await page.evaluate(() => [innerWidth, innerHeight])
+  // Simulate a preceding block reflowing at a monitor boundary without a
+  // window resize. This would hide the handle if only resize were observed.
+  const reflow = await page.addStyleTag({
+    content: '@media (min-resolution: 1.6dppx) { .transfer-share { padding-block-start: 230px } }'
+  })
   for (const dpr of [1, 1.75, 2, 1.25]) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false })
     await frames()
@@ -104,6 +117,7 @@ try {
     assert.deepEqual(actual.size.slice(0, 2), [width, height])
     assert.ok(Math.abs(actual.size[2] - dpr) < 0.0001)
   }
+  await reflow.evaluate(el => el.remove())
   await cdp.send('Emulation.clearDeviceMetricsOverride')
   await cdp.detach()
   await frames()

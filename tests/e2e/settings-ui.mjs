@@ -139,7 +139,6 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await dictionary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   assert.ok(await dragTextarea(w, dictionary, 270) > 100)
   await resize(690, 490)
-  await dictionary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   assert.ok(await dictionary.evaluate(el => {
     const rect = el.getBoundingClientRect()
     const pane = el.closest('.pref-page').getBoundingClientRect()

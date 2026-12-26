@@ -24,45 +24,40 @@ export function watchTextareaResize() {
   let lastHeight = 0
   let frame = 0
   let visible = false
-  const visibility = new IntersectionObserver(entries => {
+  const visibility = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.target === document.activeElement) visible = entry.isIntersecting
     }
   })
   function focus(field: EventTarget | null) {
-    if (!visible && !(field instanceof HTMLTextAreaElement)) return
+    if (!(field instanceof HTMLTextAreaElement)) return
     visibility.disconnect()
-    visible = field instanceof HTMLTextAreaElement
-    if (field instanceof HTMLTextAreaElement) visibility.observe(field)
+    visible = true
+    visibility.observe(field)
   }
 
   // Reverse only scroll introduced by this gesture. A tall field may straddle
   // two scroll ports in short windows. Consume the displacement inside out.
   const followed = new Map<HTMLElement, number>()
-  function reveal(rect: DOMRect, panes: Iterable<HTMLElement>, dragging: boolean) {
-    let bottom = rect.bottom
-    for (const pane of panes) {
-      if (pane.scrollHeight <= pane.clientHeight) continue
-      const top = pane.getBoundingClientRect().top + pane.clientTop
-      const margin = Math.max(0, Math.min(8, (pane.clientHeight - rect.height) / 2))
-      const overflow = bottom - (top + pane.clientHeight - margin)
-      const distance = followed.get(pane) ?? 0
-      const delta = dragging
-        ? Math.max(-distance, overflow)
-        : Math.max(overflow, Math.min(0, bottom - rect.height - top - margin))
-      if (Math.abs(delta) < 0.5) continue
-      const before = pane.scrollTop
-      pane.scrollBy({ top: delta, behavior: 'instant' })
-      const moved = pane.scrollTop - before
-      if (dragging) followed.set(pane, Math.max(0, distance + moved))
-      bottom -= moved
-    }
-  }
   function revealGrip() {
     if (!drag?.isConnected) return
     const rect = drag.getBoundingClientRect()
     if (rect.height === lastHeight) return
-    reveal(rect, followed.keys(), true)
+    const margin = parseFloat(getComputedStyle(drag).scrollMarginBottom)
+    let bottom = rect.bottom
+    for (const [pane, distance] of followed) {
+      if (pane.scrollHeight <= pane.clientHeight) continue
+      const top = pane.getBoundingClientRect().top + pane.clientTop
+      const padding = parseFloat(getComputedStyle(pane).scrollPaddingBottom) || 0
+      const inset = Math.max(0, Math.min(margin + padding, (pane.clientHeight - rect.height) / 2))
+      const delta = Math.max(-distance, bottom - (top + pane.clientHeight - inset))
+      if (Math.abs(delta) < 0.5) continue
+      const before = pane.scrollTop
+      pane.scrollBy({ top: delta, behavior: 'instant' })
+      const moved = pane.scrollTop - before
+      followed.set(pane, Math.max(0, distance + moved))
+      bottom -= moved
+    }
     lastHeight = rect.height
   }
   const observer = new ResizeObserver(revealGrip)
@@ -86,6 +81,9 @@ export function watchTextareaResize() {
     const edge = css.direction === 'rtl' ? event.clientX - rect.left : rect.right - event.clientX
     const grip = parseFloat(css.getPropertyValue('--textarea-gutter')) || 14
     if (edge > grip || rect.bottom - event.clientY > grip || css.resize !== 'vertical') return
+    // Chromium's native grip can resize an unfocused editor without selecting
+    // it. Keep the same focus and viewport anchor as a drag after typing.
+    field.focus({ preventScroll: true })
     drag = field
     pointer = event.pointerId
     lastHeight = rect.height
@@ -93,7 +91,7 @@ export function watchTextareaResize() {
     // on every move would move the grip only half the requested distance.
     const viewer = field.closest<HTMLElement>('.lyricFile > .dialog')
     if (viewer && !viewer.hasAttribute('data-file-inset')) {
-      viewer.style.setProperty('--file-inset', viewer.offsetTop / innerHeight * 100 + 'vh')
+      viewer.style.setProperty('--file-inset', (viewer.offsetTop / innerHeight) * 100 + 'vh')
       viewer.dataset.fileInset = ''
     }
     const panes = scrollPanes(field)
@@ -114,9 +112,12 @@ export function watchTextareaResize() {
       }
       // Wrapping above an editor changes its offset even if its size stayed
       // fixed. Respect a user who has scrolled away from the focused field.
-      if (active instanceof HTMLTextAreaElement && active.clientHeight &&
-        (active === drag || active === document.activeElement)) {
-        reveal(active.getBoundingClientRect(), scrollPanes(active), false)
+      if (
+        active instanceof HTMLTextAreaElement &&
+        active.clientHeight &&
+        (active === drag || active === document.activeElement)
+      ) {
+        active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
       }
       if (drag) {
         lastHeight = drag.getBoundingClientRect().height
@@ -137,15 +138,15 @@ export function watchTextareaResize() {
   }
   density()
   focus(document.activeElement)
-  window.addEventListener('focusin', e => focus(e.target), options)
-  window.addEventListener('focusout', e => {
+  window.addEventListener('focusin', (e) => focus(e.target), options)
+  window.addEventListener('focusout', (e) => {
     if (e.target instanceof HTMLTextAreaElement) {
       visibility.unobserve(e.target)
       visible = false
     }
   }, options)
   window.addEventListener('pointerdown', start, options)
-  window.addEventListener('pointermove', e => {
+  window.addEventListener('pointermove', (e) => {
     if (drag && !(e.buttons & 1)) finish(e)
   }, options)
   window.addEventListener('pointerup', finish, options)
