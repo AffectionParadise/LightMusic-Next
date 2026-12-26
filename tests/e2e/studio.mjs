@@ -219,16 +219,24 @@ try {
     if (particles) {
       const color = frame.locator('.color-trigger').first()
       const initialColor = await color.innerText()
+      const colorClosed = async () => {
+        // Escape first closes the parent dialog. Its client receives the
+        // cancellation over a port, and the modal's inert exit is independent.
+        await w.locator('dialog[open], [data-surface-exit="modal"]').first().waitFor({ state: 'detached' })
+        await color.and(frame.locator('[aria-expanded=false]')).waitFor()
+      }
       await color.click()
       const hex = w.getByLabel('HEX', { exact: true })
       await hex.fill('#529abc')
       await hex.press('Escape')
       await hex.waitFor({ state: 'hidden' })
+      await colorClosed()
       assert.equal(await color.innerText(), initialColor)
       await color.click()
       await hex.fill('#529abc')
       await hex.press('Enter')
       await hex.waitFor({ state: 'hidden' })
+      await colorClosed()
       assert.equal(await color.innerText(), '#529ABC')
       assert.ok(await w.locator('.fx-actions .primary').isEnabled())
       // Rebuilding the nested preview used to blur the next input halfway through typing.
