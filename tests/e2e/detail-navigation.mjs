@@ -182,7 +182,11 @@ try {
   }
   const hits = () => app.evaluate(() => globalThis.hits)
   const narrowBody = async (selector) => {
-    const issues = await scroll.evaluate((el, selector) => {
+    const issues = await scroll.evaluate(async (el, selector) => {
+      // The incoming cover moves from the clicked tile. Measure the destination
+      // after that flight, before varying the available content width.
+      const flights = document.getAnimations().filter((animation) => animation.id === 'entity-cover')
+      await Promise.allSettled(flights.map((animation) => animation.finished))
       const style = el.style.cssText
       const errors = []
       const before = getComputedStyle(el)
@@ -196,6 +200,13 @@ try {
           const rows = el.querySelectorAll(selector)
           if (!rows.length || el.scrollWidth > el.clientWidth + 1)
             errors.push([width, selector, el.scrollWidth, el.clientWidth])
+          const summary = el.querySelector('.playlist-summary')
+          if (summary.clientWidth < 260) {
+            const cover = summary.querySelector('.playlist-cover').getBoundingClientRect()
+            const name = summary.querySelector('.playlist-name').getBoundingClientRect()
+            if (name.top < cover.bottom - 1 || name.width < summary.clientWidth * 0.75)
+              errors.push([width, 'title beside cover', name.width])
+          }
           for (const row of rows) {
             const rect = row.getBoundingClientRect()
             const cells = row.querySelectorAll(

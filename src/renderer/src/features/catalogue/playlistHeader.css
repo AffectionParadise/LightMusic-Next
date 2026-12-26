@@ -380,6 +380,19 @@
     white-space: normal;
   }
 }
+@container entity (width < 260px) {
+  .playlist-data {
+    --art-size: 34cqi;
+  }
+  .playlist-cover {
+    grid-row: 1;
+  }
+  .playlist-name {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+    padding-block: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .playlist-cover {
     transition: none;
