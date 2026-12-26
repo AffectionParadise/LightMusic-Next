@@ -107,9 +107,10 @@ export function deviceRoute(api: Bridge) {
         schedule(0)
       } else if (
         s.outputFallback && old?.outputFallback && s.playing && !s.mePlayback &&
-        (!old.playing || s.session !== old.session)
+        (!old.playing || (s.session !== old.session && s.transitionFrom !== old.session))
       ) {
-        // A new playback request is a safe point to try the preferred device.
+        // A deck promotion advances the session while both songs are still
+        // audible. Keep the working route until a restart or a device event.
         clearTimeout(retryTimer)
         retryTimer = 0
         retryPending = false

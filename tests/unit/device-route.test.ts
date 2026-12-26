@@ -59,3 +59,18 @@ it('retries an interrupted live stream once and ignores an obsolete retry after 
   expect(outputEvent).toHaveBeenCalledTimes(1)
   route.dispose()
 })
+
+it('keeps a working fallback through repeat handoffs and retries on a real restart', async () => {
+  const { route, failed, outputEvent } = setup()
+  const play = { ...failed, session: 7, current: 'song', nextKey: 'song' }
+  route.update(play)
+  await vi.advanceTimersByTimeAsync(2000)
+  for (const session of [8, 9, 10]) {
+    route.update({ ...play, session, transitionFrom: session - 1, pcmSession: 7 })
+    await vi.advanceTimersByTimeAsync(2000)
+  }
+  expect(outputEvent).not.toHaveBeenCalled()
+  route.update({ ...play, session: 11 })
+  expect(outputEvent).toHaveBeenCalledExactlyOnceWith('retry', 'exclusive:phones')
+  route.dispose()
+})
