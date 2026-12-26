@@ -13,8 +13,9 @@ function setup() {
   vi.stubGlobal('navigator', { mediaDevices: devices })
   vi.stubGlobal('window', globalThis)
   const outputEvent = vi.fn()
+  const endpoints = vi.fn(async () => [{ id: 'phones' }])
   const route = deviceRoute({
-    outputEvent, endpoints: async () => [{ id: 'phones' }], deviceEffects: async () => true
+    outputEvent, endpoints, deviceEffects: async () => true
   } as unknown as Bridge)
   const s = empty()
   s.prefs.output = 'exclusive'
@@ -22,8 +23,71 @@ function setup() {
   s.playing = true
   route.update(s)
   const failed = { ...s, outputInfo: '', outputFallback: true }
-  return { route, s, failed, outputEvent, devices }
+  const publish = (id: string, group: string, label = 'Speakers') => {
+    const rows = ['default', id].map(deviceId => ({
+      deviceId, groupId: group, kind: 'audiooutput', label
+    }))
+    Object.assign(devices, { enumerateDevices: async () => rows })
+    devices.dispatchEvent(new Event('devicechange'))
+  }
+  return { route, s, failed, outputEvent, devices, publish, endpoints }
 }
+
+function systemDefault() {
+  const context = setup()
+  const { route, s } = context
+  const prefs = { ...s.prefs, nativeDevice: '' }
+  route.update({ ...s, prefs, outputInfo: 'WASAPI · 48000 Hz · S16LE' })
+  return context
+}
+
+it('opens the fallback only once when the preferred device was also the default', async () => {
+  const { route, s, endpoints, publish, outputEvent } = setup()
+  publish('a', 'first')
+  await vi.advanceTimersByTimeAsync(1000)
+  endpoints.mockResolvedValue([{ id: 'other' }])
+  publish('b', 'second')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(outputEvent).toHaveBeenCalledExactlyOnceWith('missing', 'exclusive:phones')
+  route.update({ ...s, deviceMissing: true })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(outputEvent).toHaveBeenCalledTimes(1)
+  publish('c', 'third')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(outputEvent).toHaveBeenLastCalledWith('default', 'exclusive:phones')
+  expect(outputEvent).toHaveBeenCalledTimes(2)
+  route.dispose()
+})
+
+it('follows the physical default through group renumbering and incomplete enumeration', async () => {
+  const { route, publish, outputEvent } = systemDefault()
+  for (const group of ['first', 'regrouped', '', 'restored']) {
+    publish('a', group)
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+  expect(outputEvent).not.toHaveBeenCalled()
+  // Two outputs on the same adapter can have identical labels.
+  publish('b', 'restored')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(outputEvent).toHaveBeenCalledExactlyOnceWith('default', 'exclusive:')
+  route.dispose()
+})
+
+it('does not release the default endpoint for a transient candidate or a stale route', async () => {
+  const { route, s, publish, outputEvent } = systemDefault()
+  publish('a', 'first')
+  await vi.advanceTimersByTimeAsync(1000)
+  publish('b', 'second')
+  await vi.advanceTimersByTimeAsync(450)
+  publish('a', 'first')
+  await vi.advanceTimersByTimeAsync(1000)
+  publish('c', 'third')
+  await vi.advanceTimersByTimeAsync(450)
+  route.update(s)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(outputEvent).not.toHaveBeenCalled()
+  route.dispose()
+})
 
 it('keeps a working fallback undisturbed until a device change or new playback request', async () => {
   const { route, failed, outputEvent, devices } = setup()
