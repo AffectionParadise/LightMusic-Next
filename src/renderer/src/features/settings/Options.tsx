@@ -1109,6 +1109,7 @@ export function Options({
                             s.foliaScan?.status === 'analyzing' ? cn('正在本机分析，切歌将取消。', 'Analyzing locally. Changing tracks cancels this task.') :
                             s.foliaScan?.status === 'failed' ? cn('分析失败，已保留原动效。', 'Analysis failed. Original effects retained.') :
                             s.foliaScan?.data ? [
+                              (s.foliaScan.device === 'mnn' || s.foliaScan.data.provider === 'MNN') && 'MNN · CPU',
                               s.foliaScan.device === 'fallback' && cn('分轨不可用，已回退', 'Stem model unavailable, using fallback'),
                               s.foliaScan.data.beatTimes.length > 0 && cn(`拍点 ${s.foliaScan.data.beatTimes.length}`, `${s.foliaScan.data.beatTimes.length} beats`),
                               s.foliaScan.data.downbeats && cn(`强拍 ${s.foliaScan.data.downbeats.length}`, `${s.foliaScan.data.downbeats.length} downbeats`),

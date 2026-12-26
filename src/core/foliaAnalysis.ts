@@ -14,7 +14,7 @@ export type FoliaScan = {
   status: 'waiting' | 'analyzing' | 'ready' | 'missing' | 'unsupported' | 'failed' | 'partial'
   data?: FoliaFeatures
   job?: string
-  device?: 'webgpu' | 'fallback'
+  device?: 'webgpu' | 'mnn' | 'fallback'
 }
 export type StemInput = { weights?: Uint8Array; pcm: Int16Array; samples: number }
 export type StemSummary = { drums: DrumHit[]; voice: number[] }

@@ -119,6 +119,7 @@
   "build": {
     "appId": "org.lightmusic.desktop.electron",
     "asar": true,
+    "asarUnpack": ["out/main/mnn/*folia_mnn.*"],
     "afterPack": "scripts/windows-brand.cjs",
     "npmRebuild": false,
     "files": [

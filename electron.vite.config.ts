@@ -10,6 +10,7 @@ export default defineConfig({
         input: {
           metadata: 'src/services/metadata.ts',
           json5Worker: 'src/services/json5Worker.ts',
+          foliaNative: 'src/services/foliaNative.ts',
           mixWorker: 'src/services/mixWorker.ts',
           chorusWorker: 'src/services/chorusWorker.ts',
           language: 'src/services/language.ts',

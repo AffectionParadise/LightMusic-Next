@@ -3,6 +3,7 @@ import { lstat } from 'node:fs/promises'
 import type { Local, State } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
 import { files, verified } from '../../services/mixCatalog'
+import { hasNative, nativeFeatures } from './foliaNative'
 import { decodeChorus } from './chorusAnalysis'
 import { runMixTask } from './mixTask'
 import {
@@ -16,7 +17,7 @@ export function scanEligibility(s: State, t?: Local): FoliaScan['status'] | unde
       !Number.isFinite(t.duration) || t.duration > 480 || privateMode(s) || s.privateTrack) return 'unsupported'
   if (s.prefs.mixSuspend || s.prefs.transition === 'automix') return 'waiting'
   const has = (i: number) => s.mixFiles?.[i] === files[i][1]
-  if (!(has(0) && has(3)) && !has(2) && !has(4)) return 'missing'
+  if (!(has(0) && has(3)) && !has(2) && !has(4) && !(has(3) && hasNative())) return 'missing'
   return 'analyzing'
 }
 
@@ -64,15 +65,28 @@ export class FoliaScanController {
         signal.throwIfAborted()
         return mixSnapshot(result, true)
       }
-      if (beat || (!has(4) && has(2))) data = await cpu(beat, !has(4) && has(2))
+      if (has(3)) data = await nativeFeatures('beat', dir, pcm, signal)
+      const useBeat = beat && !data?.beatTimes.length
+      if (useBeat || (!has(4) && has(2))) {
+        const fallback = await cpu(useBeat, !has(4) && has(2))
+        if (!data) data = fallback
+        else if (fallback?.vocals) data.vocals = fallback.vocals
+      }
       if (has(4)) {
         const stems = await this.stems(pcm, dir, scan, signal)
         signal.throwIfAborted()
         scan.device = stems ? 'webgpu' : 'fallback'
         if (stems) data = { beatTimes: [], ...data, ...stems }
-        else if (has(2)) {
-          const backup = await cpu(false, true)
-          if (backup?.vocals) data = { beatTimes: [], ...data, vocals: backup.vocals }
+        else {
+          const native = await nativeFeatures('stems', dir, pcm, signal)
+          signal.throwIfAborted()
+          if (native?.vocals && native.drums) {
+            data = { beatTimes: [], ...data, drums: native.drums, vocals: native.vocals }
+            scan.device = 'mnn'
+          } else if (has(2)) {
+            const backup = await cpu(false, true)
+            if (backup?.vocals) data = { beatTimes: [], ...data, vocals: backup.vocals }
+          }
         }
       }
       const after = await lstat(path)

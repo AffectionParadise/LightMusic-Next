@@ -63,7 +63,8 @@ export function strongBeats(beats: number[], bars: number[], mono: Float32Array)
   })
 }
 
-async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures, whole: boolean) {
+export async function beats(run: (name: string, input: Float32Array, shape: number[]) =>
+  Promise<{ beat: { data: unknown }; downbeat: { data: unknown } }>, dir: string, mono: Float32Array, f: MixFeatures, whole: boolean) {
   const raw = await verified(dir, 3)
   const bank = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)
   const frames = Math.floor(mono.length / 441) + 1,
@@ -289,7 +290,10 @@ export async function enhanceMix(
           return session!.run({ [name]: new ort.Tensor('float32', values, dims) })
         }
         if (i === 0) {
-          await beats(run, dir, mono, f, side === 'whole')
+          await beats(async (name, values, dims) => {
+            const result = await run(name, values, dims)
+            return { beat: result.beat, downbeat: result.downbeat }
+          }, dir, mono, f, side === 'whole')
           f.beatProvider = gpu ? 'DirectML #' + device : backend === 'cpu' ? 'CPU' : 'WASM'
         }
         if (i === 1) {
