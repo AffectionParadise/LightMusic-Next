@@ -67,7 +67,7 @@ writeFileSync(
 const env = {
   ...process.env,
   LIGHTMUSIC_PROFILE: profile.path,
-  LIGHTMUSIC_TEST_WINDOWS: process.env.CI ? 'visible' : 'hidden'
+  LIGHTMUSIC_TEST_WINDOWS: process.env.CI || process.platform === 'darwin' ? 'visible' : 'hidden'
 }
 delete env.ELECTRON_RUN_AS_NODE
 const output = resolve('.scratch/runs/folia-endurance')
@@ -89,7 +89,11 @@ const mean = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0)
 
 try {
   const page = await app.firstWindow()
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(16000)
+  page.on('crash', () => {
+    report.issues.push('player renderer crashed')
+    console.log('::error title=Playback::player renderer crashed')
+  })
   await page.locator('main > header').waitFor()
   const device = (report.device = await graphics(app, page))
   verifyMachine(device)
@@ -159,10 +163,14 @@ try {
   // Count frames with actual WebGL2 draws separately from animation callbacks.
   const road = 'mod:lizi-559-highway:stage'
   await ready(road, 0)
-  await host.locator('iframe').first().waitFor()
-  const child = await (await host.locator('iframe').first().elementHandle()).contentFrame()
-  await child.waitForLoadState()
-  await child.evaluate(() => {
+  // Chromium may swap the temporary about:blank target when the sandboxed
+  // srcdoc gets its own renderer. Install the counter in the live canvas
+  // document, after the visualizer has replaced the provisional frame.
+  const canvas = host.frameLocator('iframe').first().locator('canvas').first()
+  await canvas.waitFor({ state: 'attached' })
+  console.log('::notice title=Playback::embedded canvas mounted')
+  const installCounter = () => canvas.evaluate(() => {
+    if (window.__drawCounter) return
     let dirty = false
     for (const op of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       const original = WebGL2RenderingContext.prototype[op]
@@ -171,9 +179,9 @@ try {
         return original.apply(this, args)
       }
     }
-    window.frames = 0
+    const counter = window.__drawCounter = { frames: 0 }
     function count() {
-      if (dirty) window.frames++
+      if (dirty) counter.frames++
       dirty = false
       requestAnimationFrame(count)
     }
@@ -188,7 +196,11 @@ try {
     if (name === 'pause' || name === 'resume') await send({ type: 'toggle' })
     if (name !== 'pause') await ready(road, limit)
     await page.waitForTimeout(1200)
-    const frameSample = () => child.evaluate(() => [performance.now(), window.frames])
+    await installCounter()
+    const frameSample = () => canvas.evaluate(() => {
+      if (!window.__drawCounter) throw new Error('visualizer document changed during frame sampling')
+      return [performance.now(), window.__drawCounter.frames]
+    })
     const [begin, first] = await frameSample()
     const usage = []
     for (let i = 0; i < 4; i++) {
@@ -340,7 +352,8 @@ try {
   assert.ok(last.keys <= samples[0].keys, 'retained keyboard listeners')
   assert.ok(last.documents <= warm.documents + 2, 'retained stage documents')
 } catch (error) {
-  console.log('::error title=Endurance::' + error.name + ' ' + error.message.split('\n')[0].slice(0, 150))
+  const line = error.stack?.match(/folia-endurance\.mjs:(\d+)/)?.[1]
+  console.log('::error title=Endurance::' + error.name + ' at line ' + line + ' ' + error.message.split('\n')[0].slice(0, 150))
   throw error
 } finally {
   sampling = false

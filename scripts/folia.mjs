@@ -102,6 +102,24 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/nebbia/nebbiaGlyphs.ts')) {
+            // Only the built-in Lucide geometry is independent of the song,
+            // theme font and random warping. Do not cache unresolved icons.
+            const marker = 'const iconPolys = (name: string): Pt[][] | null => {'
+            const result = 'return polys.length ? polys : null;'
+            if (!code.includes(marker) || !code.includes(result)) throw Error('Nebbia icon sampling changed')
+            return code
+              .replace(marker, `
+const iconPaths = new Map<string, Pt[][]>();
+${marker}
+    const cached = iconPaths.get(name);
+    if (cached) return cached;`)
+              .replace(result, `
+    if (!polys.length) return null;
+    if (iconPaths.size >= 128) iconPaths.delete(iconPaths.keys().next().value!);
+    iconPaths.set(name, polys);
+    return polys;`)
+          }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
             const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
             const release = "this.gl.getExtension('WEBGL_lose_context')?.loseContext();"

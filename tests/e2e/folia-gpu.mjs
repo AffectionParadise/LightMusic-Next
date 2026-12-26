@@ -22,7 +22,7 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-gpu-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
   version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false, hotSearch: false, suggest: false, onlineLyrics: false }
 }))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.CI ? 'visible' : 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.CI || process.platform === 'darwin' ? 'visible' : 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio', ...flags], env, timeout: 45000 })
 const results = []
@@ -86,7 +86,24 @@ try {
         await host.waitForFunction(() => document.getElementById('stage').textContent.replace(/\s/g, '').includes('LightMusic'))
       }
       await page.mouse.move(1, 1)
+      const mounted = performance.now()
       await page.waitForTimeout(800)
+      // Nebbia can animate a placeholder for several seconds while the driver
+      // links shaders. Only compare screenshots taken after actual GL draws.
+      if (!fallback && expectedGL.has(id)) {
+        let drew = false
+        do {
+          for (const frame of [host, ...host.childFrames()]) {
+            if (await frame.evaluate(() => !!window.__foliaDraws?.gl2)) {
+              drew = true
+              break
+            }
+          }
+          if (!drew) await page.waitForTimeout(100)
+        } while (!drew && performance.now() - mounted < 12000)
+        item.observedDrawMs = drew ? Math.round(performance.now() - mounted) : null
+        if (!drew) errors.add('WebGL2 start timed out')
+      }
       const clip = await screen.boundingBox()
       // Exclude rounded corners and the sample playback controls.
       clip.x += 12
