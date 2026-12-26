@@ -14,6 +14,7 @@ import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../render
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
+import { StrokeControl } from './StrokeControl'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -132,7 +133,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         ? cappellaPackActions(binding)
         : mode === 'monet'
           ? monetPortraitActions(binding)
-          : {},
+          : mode === 'nebbia'
+            ? { strokeControl: <StrokeControl en={en} port={port} /> }
+            : {},
     onTuningChange: (patch) => {
       if (adapter?.storage) change({ tuning: adapter.storage.merge(draft.current.tuning, patch) })
     }

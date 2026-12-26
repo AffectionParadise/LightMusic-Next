@@ -10,6 +10,7 @@ import { active, defaults, type State } from '../../../../shared/model'
 import catalog from '../../../../shared/catalog.json'
 import type { Theme } from '../../../../core/theme'
 import { Folia } from './Folia'
+import { handwriting } from './handwriting'
 import { ColorPicker } from '../../ui/ColorPicker'
 import './studio.css'
 
@@ -132,8 +133,11 @@ export function EffectStudio(props: Props) {
   const backRef = useRef(back)
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
+  const stopInk = useRef<() => void>(undefined)
   function disconnect() {
     resetting.current = false
+    stopInk.current?.()
+    stopInk.current = undefined
     stopRegions.current?.()
     stopRegions.current = undefined
     channel.current?.close()
@@ -165,6 +169,21 @@ export function EffectStudio(props: Props) {
       if (resetting.current) {
         if (data?.failed || data?.resetDone) resetting.current = false
         if (!data?.failed) return
+      }
+      // Only the mounted Nebbia inspector can request an action. Files and
+      // model bytes stay in the host. Reset/Save never change the session.
+      if (mode === 'nebbia' && data?.inkAction) {
+        if (data.inkAction === 'observe') {
+          const report = () => port1.postMessage({ ink: handwriting.read() })
+          stopInk.current ??= handwriting.subscribe(report)
+          report()
+          return
+        }
+        if (document.activeElement !== frame || frame.closest('[inert]') || !navigator.userActivation.isActive) return
+        const { status } = handwriting.read()
+        if (data.inkAction === 'unload' && status === 'ready') handwriting.unload()
+        if (data.inkAction === 'load' && status !== 'ready' && status !== 'loading') void handwriting.load()
+        return
       }
       if (data?.pickColor) {
         const { id, value, label, swatches } = data.pickColor

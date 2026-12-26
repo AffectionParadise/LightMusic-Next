@@ -11,35 +11,84 @@ export async function verify(app, w, state, patch, fallback) {
   const ink = process.argv.includes('--ink')
   await patch({ style: 'nebbia', foliaAutoHide: false, output: 'browser', speed: 1, transition: 'normal' })
   const session = (await state()).session
+  const inspector = w.frameLocator('.fx-parameters iframe')
+  const inkStatus = inspector.locator('[data-ink]')
+  const openInk = async id => {
+    await w.locator('[data-edit="' + id + '"]').click()
+    await w.locator('.fx-parameters iframe[data-ready]').waitFor()
+    await inspector.locator('.lm-inspector').waitFor()
+  }
+  const checkInkLayout = async name => {
+    const action = inspector.getByRole('button', { name, exact: true })
+    await action.scrollIntoViewIfNeeded()
+    assert.equal(await inkStatus.count(), 1)
+    assert.ok(await action.evaluate(button => {
+      const panel = button.closest('.lm-inspector')
+      const row = button.closest('.st-row')
+      const bounds = button.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(button)
+      return row.contains(panel.querySelector('[data-ink]')) && range.getClientRects().length === 1 &&
+        bounds.left >= 0 && bounds.right <= panel.clientWidth + 1 && panel.scrollWidth <= panel.clientWidth + 1 &&
+        button.scrollHeight <= button.clientHeight + 1 && row.scrollWidth <= row.clientWidth + 1
+    }), 'The stroke model action must fit its settings row')
+    return action
+  }
   if (ink) {
     const dir = process.env.LIGHTMUSIC_TEST_INK_DIR
     assert.ok(dir)
     const pick = paths => app.evaluate(({ dialog }, paths) => {
-      dialog.showOpenDialog = async () => ({ canceled: !paths, filePaths: paths ?? [] })
+      globalThis.inkPicks = 0
+      dialog.showOpenDialog = async () => {
+        globalThis.inkPicks++
+        return { canceled: !paths, filePaths: paths ?? [] }
+      }
     }, paths)
     await send({ type: 'toggle' })
     await button('设置').click()
     await w.locator('.pref-side [data-page="lyrics"]').click()
-    const load = button('载入笔顺模型')
+    await button('样式与参数').waitFor()
+    assert.equal(await w.locator('[data-ink]').count(), 0)
+    await button('样式与参数').click()
+    await openInk('monet')
+    assert.equal(await inkStatus.count(), 0)
+    await button('返回歌词样式').click()
+    const filter = w.getByPlaceholder('查找样式')
+    await filter.fill('笔顺')
+    assert.deepEqual(await w.locator('[data-edit]').evaluateAll(nodes => nodes.map(n => n.dataset.edit)), ['nebbia'])
+    await filter.fill('')
+    await openInk('nebbia')
+    await inspector.locator('[data-ink="off"]').waitFor()
+    const load = await checkInkLayout('载入笔顺模型')
+    assert.ok(await inkStatus.evaluate(el => el.closest('section').querySelector('h3').innerText.includes('雾上写字')))
     await pick(null)
     await load.click()
-    await w.locator('[data-ink="off"]').waitFor()
+    await inspector.locator('[data-ink="off"]').waitFor()
+    assert.equal(await app.evaluate(() => globalThis.inkPicks), 1)
     await pick([join(dir, 'own2-folia.bin'), join(dir, 'own2-folia.bin')])
     await load.click()
-    await w.locator('[data-ink="invalid"]').waitFor()
+    await inspector.locator('[data-ink="invalid"]').waitFor()
     await pick(['own2', 'full6'].map(m => join(dir, m + '-folia.bin')))
     await load.click()
-    await w.locator('[data-ink]:not([data-ink="loading"]):not([data-ink="invalid"])').waitFor({ timeout: 47000 })
-    const code = await w.locator('[data-ink]').getAttribute('data-ink')
+    await inspector.locator('[data-ink]:not([data-ink="loading"]):not([data-ink="invalid"])').waitFor({ timeout: 47000 })
+    const code = await inkStatus.getAttribute('data-ink')
     console.log('Stroke test', code)
     assert.equal(code, fallback ? 'failed' : 'ready')
-    if (fallback) return
-    await w.keyboard.press('Escape')
-    await w.locator('.pref-grid').waitFor({ state: 'detached' })
+    if (fallback) {
+      await checkInkLayout('载入笔顺模型')
+      assert.match(await inkStatus.innerText(), /字体骨架/)
+      console.log('PASS Nebbia fallback without WebGPU')
+      return
+    }
+    // The already-open preview should use the newly loaded models without saving.
+    await inspector.getByText(/已缓存 13 个字形/).waitFor()
+    await w.locator('.fx-close').click()
+    await w.locator('.fx-workspace').waitFor({ state: 'detached' })
   }
   if (ink) {
     await w.evaluate(() => {
       window.inkProbe = { messages: 0, paths: 0, enabled: false }
+      const glyphs = new Set()
       const work = Worker.prototype.postMessage
       Worker.prototype.postMessage = function(data, ...args) {
         if (data?.glyphs) window.inkProbe.batch = data.glyphs.length
@@ -54,7 +103,11 @@ export async function verify(app, w, state, patch, fallback) {
             window.inkProbe.spec = [e.data.strokeChar[0].length, e.data.strokeChar[1].length, e.data.strokeChar[2]]
           } })
         }
-        if (data?.strokes) window.inkProbe.paths += data.strokes.filter(g => g.paths.length).length
+        if (data?.strokes) {
+          // A late preview batch and the playback cache may answer the same glyph.
+          for (const glyph of data.strokes) if (glyph.paths.length) glyphs.add(JSON.parse(glyph.key)[0])
+          window.inkProbe.paths = glyphs.size
+        }
         return post.call(this, data, ...args)
       }
     })
@@ -67,14 +120,25 @@ export async function verify(app, w, state, patch, fallback) {
     console.log('Stage', (await state()).prefs.style, (await state()).lines.length,
       await w.evaluate(() => window.inkProbe), await w.locator('iframe.folia').first().getAttribute('data-content'), errors)
     await w.keyboard.press('Escape')
-    await button('设置').click()
-    await w.locator('.pref-side [data-page="lyrics"]').click()
-    const label = await w.locator('[data-ink]').innerText()
+    await patch({ language: 'en', theme: 'day' })
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
+      .find(win => win.webContents.getURL().endsWith('#main')).setContentSize(734, 564))
+    await button('Lyric options').click()
+    await w.getByRole('menuitem', { name: 'Lyric style' }).click()
+    await openInk('nebbia')
+    await inspector.locator('[data-ink="ready"]').waitFor()
+    const label = await inkStatus.innerText()
     console.log('Nebbia', label)
     assert.ok(await w.evaluate(() => window.inkProbe.paths > 0))
     assert.ok(Number(label.match(/\d+/)?.[0]) > 1)
-    await button('卸载笔顺模型').click()
-    await w.locator('[data-ink="off"]').waitFor()
+    const unload = await checkInkLayout('Unload stroke models')
+    await unload.press('Enter')
+    await inspector.locator('[data-ink="off"]').waitFor()
+    await checkInkLayout('Load stroke models')
+    await w.keyboard.press('Escape')
+    await w.locator('[data-edit="nebbia"]:focus').waitFor()
+    assert.deepEqual(errors, [])
+    console.log('PASS Nebbia writing controls, model lifecycle and keyboard return')
   } else {
     await w.locator('.folia-launch').click()
     await w.locator('.stem-mixer > button').click()

@@ -58,7 +58,6 @@ import { SettingsPanel, FontPicker, settingsPages, type SettingsTab, type Sectio
 import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
-import { StrokeControl } from '../lyrics/StrokeControl'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../App'
@@ -124,7 +123,10 @@ export function Options({
       : (styleScope === 1 ? s.styleStars : s.styleRecent).flatMap((id) =>
           catalog.styles.filter((v) => v.id === id)
         )
-  ).filter((v) => (v.zh + ' ' + v.en + ' ' + v.id).toLowerCase().includes(styleFilter.trim().toLowerCase()))
+  ).filter((v) => {
+    const extra = v.id === 'nebbia' ? ' AI 笔顺 handwriting stroke full6 own2' : ''
+    return (v.zh + ' ' + v.en + ' ' + v.id + extra).toLowerCase().includes(styleFilter.trim().toLowerCase())
+  })
   const alignment = [
     ['left', cn('靠左', 'Left')],
     ['center', cn('居中', 'Center')],
@@ -1101,7 +1103,6 @@ export function Options({
                         />
                         {shuffleStyles}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
-                        <StrokeControl en={en} />
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
                         {check('foliaAnalysis', cn('本地歌曲整曲分析', 'Analyze entire local tracks'))}
                         <Reveal>{p.foliaAnalysis && <p className="folia-panel-guide" role="status">

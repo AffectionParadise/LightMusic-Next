@@ -102,6 +102,13 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/nebbia/NebbiaSettingsPanel.tsx')) {
+            // Keep the session-only model action beside the writing controls, outside the saved tuning.
+            const props = 'VisualizerSettingsPanelProps<NebbiaTuning>> = ({'
+            const group = '<Group def={WRITING_GROUP}>'
+            if (!code.includes(props) || !code.includes(group)) throw Error('Folia Nebbia writing panel changed')
+            return code.replace(props, props + ' settings,').replace(group, group + '{settings.strokeControl}')
+          }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
             const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
             const release = "this.gl.getExtension('WEBGL_lose_context')?.loseContext();"
