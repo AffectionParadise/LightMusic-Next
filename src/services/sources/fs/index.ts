@@ -2,8 +2,10 @@ import { browse } from './browse'
 import { search, decode } from './search'
 import { media, link } from './playback'
 import type { SourceAdapter } from '../contract'
+import { recommendation } from './recommendation'
 
 export default {
+  recommendation,
   search,
   decode,
   media,

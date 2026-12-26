@@ -6,7 +6,7 @@ import { withAlbum } from '../../catalogue/collectionInfo'
 import { sodaSearchUrl } from '../../search/searchApi'
 import { sodaCover } from '../../catalogue/sodaCover'
 import { sodaArtist } from '../../catalogue/sodaArtist'
-import { asRows, get, tiles, tracks, metadata, type Context, type Results, type Row } from '../../catalogue/catalogue'
+import { asRows, get, tiles, tracks, metadata, resultCount, type Context, type Results, type Row } from '../../catalogue/catalogue'
 import { body, obj, remoteTrack, rowsOf } from '../../providers'
 import { credits, json } from '../../media/remote'
 import type { Entity } from '../../../shared/model'
@@ -14,7 +14,13 @@ import type { Entity } from '../../../shared/model'
 const trackOf = (row: Row) =>
   obj(row.track || obj(obj(row.entity).track_wrapper).track || obj(row.media_resource).track || row)
 
+const songCharts = { hotSongs: '7036274230471712007', new: '7060812597884869927' }
+
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
+  if (kind === 'new' || kind === 'hotSongs')
+    return page === 1
+      ? browse({ source: 'QS', kind: 'rankId', term: songCharts[kind], page, signal })
+      : { items: [], songs: [], more: false }
   // The Java client also ships the public chart directory. Entries contain no songs.
   if (kind === 'rank')
     return tiles(
@@ -22,13 +28,13 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       'rank',
       [
         {
-          id: '7036274230471712007',
+          id: songCharts.hotSongs,
           name: '热歌榜',
           description: '每周热度最高的 50 首歌，每周四更新',
           cover: 'tos-cn-i-b829550vbb/d0d8d48461a62748e84689cdf049b19a.png'
         },
         {
-          id: '7060812597884869927',
+          id: songCharts.new,
           name: '新歌榜',
           description: '近期发行的热门新歌，每周四更新',
           cover: 'tos-cn-i-b829550vbb/f12f7eb5b54d0899c7c724df009668a8.png'
@@ -57,12 +63,17 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   if (kind === 'recommended' || kind === 'hot') {
     const path = kind === 'recommended' ? 'feed/playlist-square' : 'pc/discover/mix'
     const result = obj(json(await body('https://api.qishui.com/luna/' + path, signal, null)))
+    if ([result.status_code, obj(result.status_info).status_code].some((code) => code != null && Number(code) !== 0))
+      throw Error('restricted')
     const data =
       kind === 'recommended' ? result.items : asRows(result.inner_block).flatMap((g) => rowsOf(g.resources))
-    return tiles('QS', 'playlist', data, (r) => {
+    const resultPage = tiles('QS', 'playlist', data, (r) => {
       const t = obj(obj(r.entity).playlist)
-      return [t.id, t.title, obj(t.owner).nickname, sodaCover(t)]
+      return [t.id, t.title, obj(t.owner).nickname, sodaCover(t), {
+        trackCount: resultCount(t.count_tracks ?? t.resource_cnt)
+      }]
     })
+    return { ...resultPage, more: result.has_more === true && resultPage.items.length > 0 }
   }
   const paths: Record<string, string> = {
     rankId: 'pc/charts/' + q,

@@ -148,6 +148,17 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
     const result = radios(unique(rows))
     return { ...result, more: hot && result.items.length > 0 && data!.hasMore === true }
   }
+  if (code === 'ncCategories') {
+    const list = await feedRows(code, page, signal, async () => {
+      const data = await read('djradio/home/category/recommend')
+      return unique(asRows(data.data).flatMap((group) =>
+        asRows(group.radios).filter((t) => clean(t.name)).map((t) => ({
+          ...t, creatorName: clean(group.categoryName)
+        }))
+      ))
+    })
+    return localPage(radios(pageRows(list, page)), list.length, page)
+  }
   if (code === 'ncPaid') {
     const list = await feedRows(code, page, signal, async () =>
       unique(asRows(obj((await read('djradio/toplist/pay?limit=100')).data).list))

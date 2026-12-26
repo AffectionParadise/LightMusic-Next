@@ -68,6 +68,7 @@ export interface SourceAdapter {
   live?(track: Local, token: string, session: string, signal: AbortSignal): Promise<Response>
   stationInfo?(id: string, signal: AbortSignal): Promise<import('../catalogue/collectionInfo').CollectionFields>
   browse(ctx: Context): Promise<Results>
+  recommendation?(code: string, page: number, signal: AbortSignal): Promise<Results>
   downloadPages?(kind: Context['kind'], id: string):
     ((page: number, signal: AbortSignal) => Promise<Results>) | undefined
   page(t: Local, id: string): string

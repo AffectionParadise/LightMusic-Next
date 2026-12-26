@@ -14,23 +14,67 @@ for (const kind of ['new', 'hotSongs'] as const) {
 // Keep the chronological MV-only landing page. Expose Java's channel 0 explicitly.
 groups.mvTop = { ...presets.mvTop, KG: { ...presets.mvTop.KG, 全部频道: presets.mvTop.KG[''] } }
 // These are separate catalogues, not extra requests for the default landing page.
+const fiveSingStyles = {
+  综合: 'composite',
+  古风: 'ancientStyle',
+  流行: 'pop',
+  民族与美声: 'nation',
+  摇滚: 'rock',
+  '动漫/游戏': 'animeGame',
+  民谣: 'ballad'
+}
+const fiveSingSelections = Object.fromEntries(
+  Object.entries(fiveSingStyles).flatMap(([style, key]) => [
+    ['原创精选 · ' + style, 'fsYc_' + key],
+    ['翻唱精选 · ' + style, 'fsFc_' + key]
+  ])
+)
 const feeds: Record<string, Record<string, Record<string, string>>> = {
-  new: { NC: { 推荐新歌: 'ncSongs' }, KG: { 首页发现: 'kgDiscovery' } },
+  new: {
+    NC: { 推荐新歌: 'ncSongs' },
+    KG: { 首页发现: 'kgDiscovery' },
+    KW: { 首页新单曲: 'kwSingles' },
+    FS: { 新歌首发: 'fsPremieres', ...fiveSingSelections }
+  },
+  hotSongs: {
+    FS: {
+      原创榜: 'fsOriginal',
+      翻唱榜: 'fsCover',
+      粉丝榜: 'fsFans',
+      首页伴奏热榜: 'fsBacking',
+      首页伴奏下载榜: 'fsDownloads'
+    },
+    MG: { 会员试听榜: 'mgAuditions' }
+  },
   newAlbum: {
     NC: { 最新专辑: 'ncAlbums', 数字新碟: 'ncDigital' },
-    QI: { 首页专辑: 'qiHome', 秀动发行: 'qiShow' }
+    QI: { 首页专辑: 'qiHome', 秀动发行: 'qiShow' },
+    DB: { 豆瓣新碟榜: 'dbReleases' }
   },
   program: { NC: { 推荐节目: 'ncPrograms', '24 小时节目榜': 'ncHours', 节目榜: 'ncChart' } },
   mvTop: {
     NC: { '推荐 MV': 'ncMv', '独家 MV': 'ncExclusive' },
     BI: { 入站必刷: 'biPrecious' },
+    KW: { '首页热门 MV': 'kwVideos' },
+    FS: { '首页精选 MV': 'fsVideos' },
     HK: { 猜你喜欢: 'hkGuess' }
   },
   hotRadio: {
-    NC: { 热门电台: 'ncHot', 推荐电台: 'ncRadio', 付费电台榜: 'ncPaid', 礼赠电台: 'ncGifts' },
+    NC: {
+      热门电台: 'ncHot',
+      推荐电台: 'ncRadio',
+      分类精选电台: 'ncCategories',
+      付费电台榜: 'ncPaid',
+      礼赠电台: 'ncGifts'
+    },
     ME: { 打赏周榜: 'meWeek', 打赏月榜: 'meMonth', 打赏总榜: 'meAll', 夏季专题: 'meSummer' }
   },
-  recommended: { KG: { 音效歌单: 'kgEffects' }, MG: { 歌单广场: 'mgSquare' } }
+  recommended: {
+    KG: { 音效歌单: 'kgEffects' },
+    MG: { 歌单广场: 'mgSquare', 首页精选歌单: 'mgHome' },
+    FS: { 首页热门歌单: 'fsLists' },
+    KW: { 首页推荐歌单: 'kwLists' }
+  }
 }
 for (const [kind, sites] of Object.entries(feeds)) {
   groups[kind] = { ...groups[kind] }

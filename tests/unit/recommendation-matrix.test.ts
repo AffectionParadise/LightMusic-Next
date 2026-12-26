@@ -266,6 +266,10 @@ function matches(req: RequestData, key: string, p: string, params: TagParams) {
       ncRadio: '/djradio/recommend/v1',
       ncPaid: '/djradio/toplist/pay',
       ncGifts: '/djradio/home/paygift/list',
+      ncCategories: '/djradio/home/category/recommend',
+      mgHome: '/index-show/recommend-playlist/v3.0',
+      mgAuditions: '/vip-exclusive/auditions-list/v1.0',
+      dbReleases: '/chart',
       kgEffects: '/pubsongs/v1/get_sound_effect_list',
       kgDiscovery: '/homediscoverrec/v1/client/home_discover_rec',
       mgSquare: '/playlist-square-recommend/v1.0',
@@ -276,6 +280,8 @@ function matches(req: RequestData, key: string, p: string, params: TagParams) {
       qiShow: '/v1/album/xdpublish'
     }
     const period = ['meWeek', 'meMonth', 'meAll'].indexOf(p) + 1
+    if (p.startsWith('fs')) return url.hostname === '5sing.kugou.com' && path === '/index.html'
+    if (p.startsWith('kw')) return url.hostname === 'www.kuwo.cn' && path === '/pc/index/info' && values.apiVer === '1'
     if (period) return path.endsWith('/drama-reward-rank') && values.period === String(period)
     if (p === 'qiShow' && (values.type !== 'showstart' || values.module_name !== '秀动发行')) return false
     return !!paths[p] && path.endsWith(paths[p])

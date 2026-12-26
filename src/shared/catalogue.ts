@@ -186,7 +186,7 @@ export function pageable(source: string, kind: string): boolean {
         HK: ['mvTop'],
         MG: ['latestPlaylists', 'new', 'newAlbum', 'albumId', 'radioId', 'hotSongs', 'rankId', 'playlistId', 'hot'],
         ME: ['hot', 'hotRadio', 'newRadio', 'userId', 'playlistId', 'rankId'],
-        QS: ['playlistId', 'albumId'],
+        QS: ['playlistId', 'albumId', 'recommended', 'hot'],
         BI: ['rank', 'partsId', 'mvTop', 'playlistId', 'hot', 'recommended', 'allPlaylists'],
         DB: ['hotRadio', 'newAlbum'],
         FS: ['hot', 'recommended', 'mvTop', 'new', 'hotSongs', 'playlistId'],

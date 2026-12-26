@@ -6,6 +6,8 @@ export default {
   video: false,
   order: 18,
   browse: [
+    'hotSongs',
+    'new',
     'suggest',
     'trends',
     'hot',

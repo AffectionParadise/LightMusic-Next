@@ -18,6 +18,7 @@ import { qiCards, qiPage } from './qiCards'
 import { qiDirectory } from './qiDirectory'
 import { feedRows, localPage, pageRows } from './tagResults'
 import { kgMedia } from './taggedKugou'
+import { requireSource } from '../sources/registry'
 
 const numeric = (value: unknown) => /^[1-9]\d{0,23}$/.test(String(value))
 const empty = (): Results => ({ items: [], songs: [], more: false })
@@ -246,7 +247,7 @@ async function suggestions(signal: AbortSignal) {
   return { ...result, more: false }
 }
 
-export async function catalogueFeed({ page, signal }: Context, code: string): Promise<Results> {
+export async function catalogueFeed({ source, page, signal }: Context, code: string): Promise<Results> {
   switch (code) {
     case 'qiHome':
     case 'qiShow':
@@ -269,7 +270,10 @@ export async function catalogueFeed({ page, signal }: Context, code: string): Pr
       return precious(page, signal)
     case 'hkGuess':
       return page === 1 ? suggestions(signal) : empty()
-    default:
-      throw Error('schema unknown feed')
+    default: {
+      const feed = requireSource(source).recommendation
+      if (!feed) throw Error('schema unknown feed')
+      return feed(code, page, signal)
+    }
   }
 }

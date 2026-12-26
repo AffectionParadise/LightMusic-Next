@@ -8,8 +8,10 @@ import { search, decode } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
+import { recommendation } from './recommendation'
 
 export default {
+  recommendation,
   clearCatalogue: clearArtistPages,
   async songSections(track, signal) {
     const id = String(track.remote?.id || '')
