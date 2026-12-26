@@ -157,12 +157,13 @@ try {
         if (u.pathname.endsWith('/djradio/toplist'))
           return ok({ toplist: [{ id: 800, name: '电台', playCount: 71056456 }] })
         if (u.pathname.endsWith('/djradio/v2/get')) return ok({ data: { id: 800, name: '电台', playCount: 0 } })
-        if (u.pathname === '/api/toplist') return ok({ list: items })
+        if (u.pathname === '/api/toplist/detail') return ok({ list: items })
         if (u.pathname === '/api/mv/first') return ok({ data: items })
         if (u.pathname.endsWith('/playlist/catalogue')) return ok({ sub: [{ name: '轻音乐' }] })
         if (u.pathname.endsWith('/playlist/list')) return ok({ playlists: items })
+        if (u.pathname === '/api/v3/song/detail') return ok({ songs: items })
         if (u.pathname.endsWith('/playlist/detail'))
-          return ok({ playlist: { ...items[0], tracks: items, tags: ['民谣', '旅行'] } })
+          return ok({ playlist: { ...items[0], tracks: items, trackCount: items.length, tags: ['民谣', '旅行'] } })
         return new Response('', { status: 404 })
       }
     },
@@ -219,6 +220,22 @@ try {
   await $('.tile > button:first-child').first().click()
   await $('.playlist-summary[aria-busy="false"]').waitFor()
   assert.equal(await $('.playlist-summary .play-count').textContent(), '123,456,789 次播放')
+  for (const language of ['en', 'zh']) {
+    await patch({ language })
+    const label = language === 'en' ? '123,456,789 plays' : '123,456,789 次播放'
+    await $('.playlist-summary .play-count').filter({ hasText: label }).waitFor()
+    const overflow = await $('.catalogue-scroll').evaluate((scroll) => {
+      const previous = scroll.style.width
+      scroll.style.width = '246px'
+      const layout = ['.playlist-data', '.playlist-meta', '.play-count.exact'].map((selector) => {
+        const el = scroll.querySelector(selector)
+        return [selector, el.scrollWidth - el.clientWidth]
+      })
+      scroll.style.width = previous
+      return layout.filter(([, excess]) => excess > 1)
+    })
+    assert.deepEqual(overflow, [], 'exact play count in a narrow detail, ' + language)
+  }
   await check('detail', '.song-stats')
   const edges = await $('.song-stats').evaluateAll((nodes) =>
     nodes.map((el) => el.getBoundingClientRect().left)
