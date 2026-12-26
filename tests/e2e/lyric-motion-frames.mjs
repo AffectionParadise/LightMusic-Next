@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { checkLyricSweep } from './lyric-viewport.mjs'
 
 // Historical native PTS, with no lyrics, audio or assumption of a client build.
 const samples = readFileSync('docs/reports/data/lyrics-native-frames.csv', 'utf8')
@@ -135,8 +136,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   }))
   const mid = await lifts()
   assert.equal(mid.length, 5)
-  const sweep = await glyphs.last().evaluate(node => getComputedStyle(node).backgroundImage)
-  assert(sweep.includes('0.86') && sweep.includes('linear-gradient'))
+  await checkLyricSweep(glyphs.last())
   assert(mid[0] > 0.055 && mid[4] < 0.001)
   await seek(5.1)
   assert((await lifts()).every(y => Math.abs(y - 0.058) < 0.001))

@@ -888,17 +888,18 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   container-type: size;
 }
 @media (min-width: 960px) and (min-height: 640px) {
-  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) {
+  /* Keep the album and controls in place while lyrics load or are unavailable. */
+  main:not([data-immersive]) .playpage:not(.stack, .cinema) {
     padding-inline-start: max(5%, calc(50% - clamp(300px, 31vw, 440px) - 108px));
     gap: clamp(36px, 4.25vw, 68px);
   }
-  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album {
+  main:not([data-immersive]) .playpage:not(.stack, .cinema) .album {
     --controls-width: min(28vw, 45vh, 100vh - 305px, 100%);
     align-self: safe flex-end;
     margin-block-end: clamp(0px, calc(38vh - 273px), 25vh);
     gap: 8px;
   }
-  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album .bars {
+  main:not([data-immersive]) .playpage:not(.stack, .cinema) .album .bars {
     height: clamp(36px, 5vh, 76px);
   }
 }
@@ -1301,7 +1302,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 /* A single lead in the two-column view comes into focus before the
    scroll settles. Keep the previous line legible while it recedes. */
 .lyric-scroll[data-wide] {
-  --unsung: color-mix(in srgb, var(--sung) 86%, transparent);
   --feather: 0.48em;
 }
 :where(.lyric-scroll[data-wide]) .line-body {
@@ -1396,7 +1396,7 @@ main:not([data-immersive]) .playpage:not(.stack, .cinema) .line[data-singer] {
   gap: 0;
   padding-bottom: 0;
 }
-.stack .words {
+.stack :is(.words, .no-lyrics) {
   width: 100%;
 }
 .context,

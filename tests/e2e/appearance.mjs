@@ -18,6 +18,7 @@ import { testDialogSurfaces } from './dialog-surfaces.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
 import { testVocalParts } from './lyric-vocals-ui.mjs'
+import { testLyricColumns } from './lyric-viewport.mjs'
 import { testLyrics } from './lyrics-ui.mjs'
 import { playChorusSample, repeatedAudio, repeatedLyrics } from './chorus-detection.mjs'
 import { testSongSections } from './song-sections.mjs'
@@ -857,6 +858,7 @@ try {
         .setContentSize(800, 650)
     )
     await w.waitForSelector('.playpage.stack')
+    const readingWidth = await w.locator('.playpage.stack > .words').evaluate(el => el.offsetWidth)
     await snap('narrow')
     // A still scene should change during the crossfade and settle on the new palette.
     await send({
@@ -864,7 +866,7 @@ try {
       key: 'player',
       value: { ...settings, texture: 'fluid', motion: 'still', fade: 800 }
     })
-    await send({ type: 'settings', patch: { reduce: false } })
+    await send({ type: 'settings', patch: { reduce: false, onlineLyrics: false } })
     await w.waitForTimeout(1000)
     const firstCover = await surface.getAttribute('data-art')
     const oldFrame = await hash()
@@ -883,9 +885,12 @@ try {
     assert.notEqual(await accent(), oldAccent)
     await w.waitForTimeout(250)
     assert.equal(await hash(), newFrame)
+    assert.equal(await w.locator('.playpage.stack > .no-lyrics').evaluate(el => el.offsetWidth), readingWidth)
     console.log(
       'PASS 11 backgrounds, 7 motion modes, cover palette and crossfade, lyrics, spring, suspension, reduced motion and narrow window'
     )
+    await click('暂停')
+    await testLyricColumns({ w, app, send, read, snap, file: track + '.lrc' })
   }
   assert.deepEqual(errors, [])
 } finally {

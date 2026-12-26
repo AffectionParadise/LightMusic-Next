@@ -1,5 +1,67 @@
 import assert from 'node:assert/strict'
 
+// Resolve both theme colors in Chromium's own color space and check the painted
+// gradient on a normal word or an individual glyph of a sustained phrase.
+export async function checkLyricSweep(target) {
+  const { sweep, sung, unsung } = await target.evaluate(node => {
+    const glyph = node.querySelector('.lyric-glyph') ?? node
+    const light = glyph.closest('main').classList.contains('light')
+    const probe = document.createElement('span')
+    probe.hidden = true
+    probe.style.color = light ? 'var(--lyric-ink, var(--fg))' : 'var(--lyric-ink, #fff)'
+    probe.style.backgroundColor = 'color-mix(in srgb, var(--fg) ' + (light ? 50 : 48) + '%, transparent)'
+    glyph.append(probe)
+    const { color: sung, backgroundColor: unsung } = getComputedStyle(probe)
+    probe.remove()
+    return { sweep: getComputedStyle(glyph).backgroundImage, sung, unsung }
+  })
+  assert.match(sweep, /^linear-gradient\(/)
+  assert.ok(sweep.includes(sung) && sweep.indexOf(unsung) > sweep.indexOf(sung), sweep)
+}
+
+// Import lyrics on the same paused track so a cover change or playback animation
+// cannot mask a layout shift between the empty and populated right column.
+export async function testLyricColumns({ w, app, send, read, snap, file }) {
+  await app.evaluate(({ BrowserWindow, dialog }, path) => {
+    const win = BrowserWindow.getAllWindows().find(b => b.webContents.getURL().endsWith('#main'))
+    win.setContentSize(1144, 718)
+    dialog.showOpenDialog = async () => ({ filePaths: [path], canceled: false })
+  }, file)
+  await send({ type: 'settings', patch: {
+    spectrum: true, wordByWord: true, followOS: false, appearanceMode: 'dark'
+  } })
+  await w.mouse.move(12, 12)
+  const geometry = async () => {
+    await w.locator('.album .bars').waitFor()
+    await w.waitForTimeout(1050)
+    return w.evaluate(() => Object.fromEntries(
+      ['.album .cover', '.album-meta', '.album .bars', '.sidecontrols'].map(selector => {
+        const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+        return [selector, [x, y, width, height]]
+      })
+    ))
+  }
+  const open = w.locator('.no-lyrics button')
+  await open.waitFor()
+  const empty = await geometry()
+  await snap('lyric-columns-empty')
+  await open.click()
+  await w.mouse.move(12, 12)
+  await w.locator('.lyric-scroll .word').first().waitFor()
+  await send({ type: 'seek', session: (await read()).session, time: 10.7 })
+  const word = w.locator('.lyric-scroll[data-wide] .line.now .word').nth(3)
+  await word.waitFor()
+  const populated = await geometry()
+  await snap('lyric-columns-filled')
+  assert.deepEqual(populated, empty)
+  await w.locator('main:not(.light)').waitFor()
+  await checkLyricSweep(word)
+  await send({ type: 'settings', patch: { appearanceMode: 'light' } })
+  await w.locator('main.light').waitFor()
+  await checkLyricSweep(word)
+  console.log('PASS stable album, spectrum and controls on lyric import and original unsung colors')
+}
+
 // All measurements are relative to the lyric viewport, not the display or album.
 export async function testLyricViewport({ w, list, settings, seek, settle, send, snap }) {
   const measure = () =>
