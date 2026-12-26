@@ -8,13 +8,20 @@ import { parseFile } from 'music-metadata'
 import assert from 'node:assert/strict'
 
 const source = process.argv[2]
-const video = source === 'BI' || source === 'HK'
+const video = ['BI', 'HK', 'FA', 'YY'].includes(source)
+const audienceId = '7098890188092456960'
+const greetingId = '2884'
+const noiseId = '14008000446'
+const talkId = '520'
+const talkAlbum = '2026sqyjlp-live'
 const qiId = 'T10049729365'
-const playOnly = ['KW', 'HK', 'QI'].includes(source)
+const playOnly = ['KW', 'HK', 'QI', 'FA', 'LZ', 'YY'].includes(source)
 const hkId = '8564028755979685425'
 assert.ok(
-  ['BI', 'HK', 'QI', 'ME', 'KG', 'NC', 'QS', 'XM', 'KW', 'QQ', 'FS'].includes(source),
-  'choose BI, HK, QI, ME, KG, NC, QS, XM, KW, QQ or FS'
+  ['BI', 'HK', 'QI', 'FA', 'LZ', 'MG', 'YY', 'ME', 'KG', 'NC', 'QS', 'XM', 'KW', 'QQ', 'FS'].includes(
+    source
+  ),
+  'choose BI, HK, QI, FA, LZ, MG, YY, ME, KG, NC, QS, XM, KW, QQ or FS'
 )
 const calibrationId = '703874370'
 const toneId = '559193200'
@@ -33,6 +40,104 @@ async function adapterPermission(purpose) {
     optimizeDeps: { noDiscovery: true }
   })
   try {
+    if (source === 'YY') {
+      const { videoData } = await dev.ssrLoadModule('/src/services/sources/yy/videos.ts')
+      const list = await videoData(
+        'playlist/get?playlistId=7098204220213551104&size=100',
+        AbortSignal.timeout(12000)
+      )
+      assert.equal(String(list.id), '7098204220213551104')
+      assert.equal(Number(list.privacy), 1)
+      const t = await videoData('get?id=' + audienceId, AbortSignal.timeout(12000))
+      assert.equal(String(t.id), audienceId)
+      assert.equal(t.title, 'KCON LA - Kep1er 互动Talk')
+      assert.equal(t.content, 'Kep1er 互动Talk')
+      assert.ok(list.videos.some((v) => String(v.id) === audienceId && v.title === t.title))
+      assert.equal(String(t.fullClip.videoId), audienceId)
+      assert.equal(t.requirePayment, false)
+      assert.equal(t.fullClip.fullVersion, true)
+      assert.equal(Number(t.fullClip.duration), 111.805)
+      assert.ok(t.fullClip.urls.some((x) => x.url && Number(x.streamType) > 1))
+      assert.ok([t, t.fullClip, ...t.fullClip.urls].every((x) => x.canDownload == null))
+      console.log('YY', audienceId, purpose, 'standalone audience talk, no download grant')
+      return { title: t.title, duration: Number(t.fullClip.duration) }
+    }
+    if (source === 'FA') {
+      const { load } = await import('cheerio')
+      const page = await fetch('https://www.chatcyf.com/topics/' + greetingId + '/', {
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000)
+      })
+      assert.ok(page.ok)
+      const $ = load(await page.text())
+      const title = $('title').text().trim()
+      assert.equal(title, '陈一发儿的高考祝福')
+      assert.match($('article').first().text(), /Chenyifaer/)
+      const player = $('article video[controls]')
+      assert.equal(player.length, 1)
+      const url = new URL(player.attr('src'))
+      assert.ok(
+        url.origin === 'https://cdn.chatcyf.com' &&
+          !url.username &&
+          !url.password &&
+          url.pathname.endsWith('.mp4')
+      )
+      assert.equal($('article a[download]').length, 0)
+      const meta = await fetch(url, {
+        method: 'HEAD',
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000)
+      })
+      assert.ok(meta.ok)
+      assert.equal(meta.headers.get('content-type'), 'video/mp4')
+      assert.equal(meta.headers.get('content-length'), '298045')
+      console.log('FA', greetingId, purpose, 'public greeting, no download grant')
+      // Independent duration from the original MP4 mvhd box.
+      return { title, duration: 13.002 }
+    }
+    if (source === 'LZ') {
+      const { get } = await dev.ssrLoadModule('/src/services/catalogue/catalogue.ts')
+      const data = await get(
+        'https://www.lizhinb.com/api/v1/music/albums/' + talkAlbum,
+        AbortSignal.timeout(12000)
+      )
+      assert.equal(data.album.slug, talkAlbum)
+      assert.match(data.album.description, /歌与歌之间的几段「逼言逼语」/)
+      const entry = data.tracks.find((t) => String(t.id) === talkId)
+      assert.equal(entry.title, '逼言逼语')
+      assert.equal(entry.album, '2026叁缺壹吉隆坡 LIVE')
+      assert.equal(entry.artist, '李志')
+      assert.equal(Number(entry.seconds), 111.374)
+      assert.ok(entry.qualities.includes('standard'))
+      assert.equal(entry.canDownload, undefined)
+      console.log('LZ', talkId, purpose, 'standard spoken interlude, no download grant')
+      return { title: entry.title, duration: Number(entry.seconds) }
+    }
+    if (source === 'MG') {
+      const { miguInfo } = await dev.ssrLoadModule('/src/services/catalogue/miguInfo.ts')
+      const t = await miguInfo(noiseId, AbortSignal.timeout(12000))
+      assert.equal(String(t.copyrightId), noiseId)
+      assert.equal(t.songName, '婴儿哄睡白噪音 羊水声+长嘘声')
+      assert.equal(t.singer, '罗亦辰')
+      assert.equal(t.length, '00:01:44')
+      assert.equal(String(t.needEncrypt), '0')
+      assert.equal(String(t.auditionsType), '00')
+      assert.equal(String(t.chargeAuditions), '0')
+      assert.equal(String(t.isDownload), '0')
+      assert.equal(String(t.codeRate.PQ.isCodeRateDownload), '0')
+      if (purpose === 'download') {
+        const { media } = await dev.ssrLoadModule('/src/services/sources/mg/playback.ts')
+        const song = { source, title: t.songName, artist: t.singer, duration: 104, remote: { id: noiseId } }
+        await assert.rejects(
+          media({ song, id: noiseId, quality: 128000, purpose, signal: AbortSignal.timeout(12000) }),
+          { detail: 'audio-download' }
+        )
+      }
+      console.log('MG', noiseId, purpose, 'full playback, download disabled')
+      return { title: t.songName, duration: 104 }
+    }
     if (source === 'QI') {
       const { qiDirectory } = await dev.ssrLoadModule('/src/services/catalogue/qiDirectory.ts')
       const albumAssetCode = 'P10002735035'
@@ -213,7 +318,8 @@ async function permission(purpose) {
     console.log('QS', sodaId, purpose, 'standard playback allowed, download requires membership')
     return { title: song.name, duration: 87 }
   }
-  if (['KG', 'XM', 'QQ', 'KW', 'FS', 'HK', 'QI'].includes(source)) return adapterPermission(purpose)
+  if (['KG', 'XM', 'QQ', 'KW', 'FS', 'HK', 'QI', 'FA', 'LZ', 'MG', 'YY'].includes(source))
+    return adapterPermission(purpose)
   if (source === 'NC') {
     const query = encodeURIComponent(JSON.stringify([{ id: Number(toneId) }]))
     const response = await fetch('https://music.163.com/api/v3/song/detail?c=' + query, {
@@ -307,7 +413,7 @@ const prefs = {
   transition: 'normal',
   fade: 0,
   volume: 0.01,
-  speed: source === 'QI' ? 2 : source === 'XM' ? 1.5 : 1,
+  speed: source === 'QI' ? 2 : ['XM', 'LZ', 'MG', 'YY'].includes(source) ? 1.5 : 1,
   output: 'browser',
   playQuality: source === 'NC' ? 320000 : 128000,
   downloadQuality: 128000,
@@ -324,7 +430,7 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_
 delete env.ELECTRON_RUN_AS_NODE
 const start = () => electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 let app = await start()
-try {
+verification: try {
   // The official Missevan player is a separate WebContentsView. Observe
   // the result of the app's existing transport poll, never modify it.
   if (source === 'ME')
@@ -397,6 +503,10 @@ try {
   }
   const id = {
     BI: bvid,
+    FA: greetingId,
+    MG: noiseId,
+    YY: audienceId,
+    LZ: talkId,
     HK: hkId,
     QI: qiId,
     KG: calibrationId,
@@ -409,15 +519,19 @@ try {
     FS: 'bz_2213169'
   }[source]
   const t = await w.evaluate(
-    async ({ source, id, video }) => {
+    async ({ source, id, video, talkAlbum }) => {
       const api = window.light
       async function find() {
+        if (source === 'YY') return api.discover('mv', 'https://www.yinyuetai.com/watch/' + id, 1, source)
+        if (source === 'FA') return api.discover('mvTop', '', 1, source)
+        if (source === 'LZ') return api.discover('albumId', talkAlbum, 1, source)
         if (source === 'HK') return api.discover('mv', 'vid:' + id, 1, source)
         if (source === 'BI') return api.discover('biliInfoId', id, 1, source)
         if (source === 'XM') return api.discover('programSearch', 'id:' + id, 1, source)
         if (source === 'ME') return api.discover('programSearch', '猫叫', 1, source)
         const term = {
           QI: id,
+          MG: '婴儿哄睡白噪音',
           FS: '环境音效',
           KG: '正弦波',
           KW: '正弦波',
@@ -433,10 +547,13 @@ try {
       const page = await find()
       return page.songs.find((t) => !!t.video === video && t.resourceId === id && t.source === source)
     },
-    { id, source, video }
+    { id, source, video, talkAlbum }
   )
   assert.ok(t && !t.restricted && (playOnly || !t.noDownload), 'no eligible native entry')
   assert.equal(t.title, info.title)
+  if (source === 'MG') assert.equal(t.artist, '罗亦辰')
+  if (source === 'FA') assert.equal(t.artist, 'Chenyifaer')
+  if (source === 'LZ') assert.equal(t.album, '2026叁缺壹吉隆坡 LIVE')
   if (source === 'KG' || source === 'KW') assert.equal(t.album, '发烧测试音响CD')
   if (source === 'NC' || source === 'QQ') assert.equal(t.album, 'Audio Tools')
   console.log('verified entry', t.duration)
@@ -456,7 +573,21 @@ try {
       return play.apply(this, args)
     }
   })
-  assert.ok(!(await send({ type: 'play', ids: [t.id] })))
+  const beforePlay = await read()
+  const failure = await send({ type: 'play', ids: [t.id] })
+  if (source === 'YY' && failure) {
+    // A public catalogue row may outlive the CDN file. Do not count a
+    // successful error-handling check as a playback or download result.
+    assert.equal(failure, '音悦台视频地址已失效，原播放状态已保留')
+    const after = await read()
+    assert.equal(after.current, beforePlay.current)
+    assert.equal(after.playing, beforePlay.playing)
+    assert.equal(readdirSync(folder).length, 0)
+    await permission('download')
+    console.log('YY blocked: address offline, playback unchanged, no download requested')
+    break verification
+  }
+  assert.ok(!failure, 'native playback request rejected')
   let peak = 0,
     clock = 0,
     ticks = 0,
@@ -465,7 +596,7 @@ try {
     requested,
     returned
   // Keep the startup budget separate from the duration of the longer noise sample.
-  const polls = source === 'QI' ? Math.ceil((info.duration / prefs.speed + 15) * 4) : 400
+  const polls = Math.max(400, Math.ceil((info.duration / (video ? 1 : prefs.speed) + 15) * 4))
   for (let i = 0; i < polls; i++) {
     await w.waitForTimeout(250)
     const p = await w.evaluate(async () => {
@@ -552,7 +683,7 @@ try {
       if (job && !job.busy && ['已完成', '失败', '已跳过'].includes(job.state)) break
     }
     console.log(source, 'download', job?.state, job?.actualQuality, job?.bytes, job?.total, job?.integrity)
-    if (source === 'QS' || source === 'QQ' || source === 'FS') {
+    if (source === 'QS' || source === 'QQ' || source === 'FS' || source === 'MG') {
       assert.equal(job?.state, '失败')
       assert.ok(/下载/.test(job.reason || job.error))
       assert.equal(job.bytes, 0)
