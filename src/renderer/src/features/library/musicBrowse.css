@@ -67,7 +67,8 @@
   opacity: 0;
   scale: 0.9;
 }
-.music-group:is(:hover, :focus-within) > .music-group-more,
+:where(html:not([data-list-keys])) .music-group:hover > .music-group-more,
+:where(html[data-list-keys]) .music-group:has(:focus-visible) > .music-group-more,
 .music-group > .music-group-more[aria-expanded='true'] {
   opacity: 1;
   scale: 1;

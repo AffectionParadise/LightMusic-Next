@@ -115,7 +115,7 @@
   font-variant-numeric: tabular-nums;
   transition: color var(--field-in), background-color var(--field-in), scale var(--field-in);
 }
-.comment-tool:is(:enabled:hover, :focus-visible) {
+.comment-tool:is(:enabled:hover, :where([data-list-keys]) :focus-visible) {
   color: var(--fg);
   background-color: var(--hover);
 }
@@ -306,7 +306,7 @@ button.comment-avatar {
 button.comment-avatar:disabled {
   cursor: default;
 }
-button.comment-avatar:is(:enabled:hover, :focus-visible) {
+button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible) {
   box-shadow:
     0 0 0 2px var(--panel),
     0 0 0 4px var(--accent);
@@ -335,7 +335,7 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
   white-space: nowrap;
 }
 .comment-author:hover,
-.comment-author:focus-visible {
+:where(html[data-list-keys]) .comment-author:focus-visible {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -455,7 +455,7 @@ details.comment-thread::details-content {
 .reply-toggle :is(svg, .control-icon) {
   flex: none;
 }
-.reply-toggle:is(:hover, :focus-visible) {
+.reply-toggle:is(:hover, :where([data-list-keys]) :focus-visible) {
   background: var(--hover);
   color: var(--fg);
 }

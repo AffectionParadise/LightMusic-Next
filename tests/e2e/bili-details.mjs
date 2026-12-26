@@ -208,6 +208,21 @@ try {
     const episode = modal.locator('.bili-episode-card').filter({ hasText: '分集标题' })
     await page.mouse.move(1, 1)
     await longTitle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const rest = () =>
+      episode.evaluate(async (el) => {
+        await Promise.allSettled(
+          el.getAnimations({ subtree: true })
+            .filter((a) => a instanceof CSSTransition)
+            .map((a) => a.finished)
+        )
+        return [
+          getComputedStyle(el).translate,
+          getComputedStyle(el).backgroundColor,
+          getComputedStyle(el.querySelector('.video-launch')).opacity,
+          getComputedStyle(el.querySelector('.resource-more')).opacity
+        ]
+      })
+    const initial = await rest()
     await episode.locator('.resource-more').focus()
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await page.keyboard.press('Tab')
@@ -218,6 +233,17 @@ try {
     }))
     assert.deepEqual(size, { lines: 2, fits: true })
     await page.getByRole('tooltip').filter({ hasText: await longTitle.textContent() }).waitFor()
+    assert.notDeepEqual(await rest(), initial)
+    await page.mouse.move(12, 12)
+    assert.deepEqual(await rest(), initial)
+    await episode.locator('.video-poster').hover()
+    await episode.locator('.resource-more').click()
+    const actions = page.locator('.popup-menu').last()
+    await actions.waitFor()
+    await page.keyboard.press('Escape')
+    await actions.waitFor({ state: 'detached' })
+    await page.mouse.move(10, 10)
+    assert.deepEqual(await rest(), initial)
   }
   await checkTitle()
   await button(modal, '续集').click()

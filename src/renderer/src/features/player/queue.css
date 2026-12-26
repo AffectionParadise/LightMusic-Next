@@ -198,7 +198,7 @@
   border-radius: 7px;
 }
 :where(html:not([data-list-keys])) .qb-note:hover,
-.qb-note:focus-visible {
+:where(html[data-list-keys]) .qb-note:focus-visible {
   background: var(--hover);
 }
 .queue-board .queue-list {

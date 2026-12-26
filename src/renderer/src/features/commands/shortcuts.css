@@ -82,11 +82,11 @@
   border-radius: 9px;
   cursor: pointer;
 }
-.shortcut-entry .shortcut-field:is(:hover, :focus-within) {
+.shortcut-entry .shortcut-field:is(:hover, :where([data-list-keys]) :focus-within) {
   background: var(--hover);
-}
-.shortcut-entry .shortcut-field:is(:hover, :focus-within) .control-icon {
-  color: var(--accent);
+  .control-icon {
+    color: var(--accent);
+  }
 }
 .shortcut-field span {
   flex: 1;

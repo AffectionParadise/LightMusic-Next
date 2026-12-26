@@ -300,7 +300,7 @@
   gap: 4px;
   font-size: 12px;
 }
-.playlist-description button:is(:hover, :focus-visible) {
+.playlist-description button:is(:hover, :where([data-list-keys]) :focus-visible) {
   background: var(--hover);
 }
 .playlist-description button svg {

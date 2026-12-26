@@ -59,7 +59,7 @@
   padding-block: 4px;
   color: color-mix(in srgb, var(--fg) 77%, var(--accent));
 }
-:is(.track-credits, .resource-song) .credit:is(:hover, :focus-visible) {
+:is(.track-credits, .resource-song) .credit:is(:hover, :where([data-list-keys]) :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

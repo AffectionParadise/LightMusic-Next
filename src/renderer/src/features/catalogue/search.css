@@ -61,7 +61,7 @@
   background: var(--selected);
   border-radius: 9px;
 }
-.lookup-field .search-submit:enabled:focus-visible,
+:where(html[data-list-keys]) .lookup-field .search-submit:enabled:focus-visible,
 :where(html:not([data-list-keys])) .lookup-field .search-submit:enabled:hover {
   background: var(--accent);
   color: var(--on-accent);
@@ -176,7 +176,7 @@
   height: 19px;
   flex: none;
 }
-.lookup-tabs button:is(:focus-visible, :hover),
+.lookup-tabs button:is(:where([data-list-keys]) :focus-visible, :hover),
 .lookup-more:is(:hover, :has(> select:open, > select:focus-visible)) > span {
   background: var(--hover);
   color: var(--fg);
@@ -467,7 +467,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   flex: none;
   transition: color 100ms ease-out;
 }
-.search-row-more:focus-visible,
+:where(html[data-list-keys]) .search-row-more:focus-visible,
 :where(html:not([data-list-keys])) .search-row-more:enabled:hover {
   background: var(--hover);
   color: var(--fg);
@@ -478,7 +478,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   background: #101321bc;
   color: white;
 }
-.lookup-field .search-submit:enabled:not(:hover, :focus-visible),
+.lookup-field .search-submit:enabled:not(:hover, :where([data-list-keys]) :focus-visible),
 :where(html[data-list-keys]) .lookup-field .search-submit:enabled:not(:focus-visible) {
   color: color-mix(in srgb, var(--accent) 55%, var(--fg));
 }
@@ -880,10 +880,10 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   background: color-mix(in srgb, var(--base) 65%, var(--selected));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent);
 }
-.lookup-chip .lookup-keyword:is(:hover, :focus-visible) {
+.lookup-chip .lookup-keyword:is(:hover, :where([data-list-keys]) :focus-visible) {
   color: color-mix(in srgb, var(--accent) 52%, var(--fg));
 }
-.lookup-keyword:is(:hover, :focus-visible) svg {
+.lookup-keyword:is(:hover, :where([data-list-keys]) :focus-visible) svg {
   color: currentColor;
   transform: translate(-1px, -1px);
 }
@@ -916,10 +916,10 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   border-radius: 50%;
   pointer-events: none;
 }
-.lookup-chip .lookup-remove:is(:hover, :focus-visible) {
+.lookup-chip .lookup-remove:is(:hover, :where([data-list-keys]) :focus-visible) {
   color: var(--danger);
 }
-.lookup-remove:is(:hover, :focus-visible)::after {
+.lookup-remove:is(:hover, :where([data-list-keys]) :focus-visible)::after {
   background: color-mix(in srgb, var(--danger) 13%, transparent);
 }
 .lookup-remove:active::after {

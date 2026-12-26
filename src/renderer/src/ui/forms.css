@@ -30,7 +30,8 @@ input:where(:not([type='checkbox'])) {
     box-shadow: var(--field-hot-stroke);
   }
 
-  &:focus-within {
+  &:has(:where(input, textarea, select):focus),
+  :where(html[data-list-keys]) &:focus-within {
     background: var(--field-focus-fill, var(--selected));
     outline: none;
     box-shadow: var(--field-ring);
@@ -98,7 +99,7 @@ main button.field-clear {
   &:enabled:active {
     scale: 0.9;
   }
-  &:focus-visible,
+  :where(html[data-list-keys]) &:focus-visible,
   :where(html:not([data-list-keys])) &:enabled:hover {
     background-color: var(--line);
     color: var(--fg);
@@ -107,7 +108,7 @@ main button.field-clear {
 main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-search, .search-field) > :is(svg, .control-icon) {
   transition: color var(--field-out) ease-out;
 }
-main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-search, .search-field):focus-within > :is(svg, .control-icon) {
+main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-search, .search-field):has(input:focus) > :is(svg, .control-icon) {
   color: var(--accent);
   transition-duration: var(--field-in);
 }
@@ -711,7 +712,7 @@ main:is(.reduce, .still-feedback) .switch-indicator::after {
 }
 :is(.scroll, .jobs, .body, .pref-page, .sliding, .popup-menu):is(
     :hover,
-    :focus-within
+    :where([data-list-keys]) :focus-within
   )::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--fg) 32%, transparent);
 }

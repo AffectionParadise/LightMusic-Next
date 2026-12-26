@@ -460,7 +460,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.desk-bar .desk-reset-size:is(:hover, :focus-visible) span {
+.desk-bar .desk-reset-size:is(:hover, :where([data-list-keys]) :focus-visible) span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

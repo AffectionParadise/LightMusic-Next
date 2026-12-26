@@ -548,7 +548,7 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
   height: 4px;
   transition: width 130ms var(--ease-out);
 }
-.island-grid button:enabled:is(:hover, :focus-visible) .island-slot {
+.island-grid button:enabled:is(:hover, :where([data-list-keys]) :focus-visible) .island-slot {
   width: 23px;
   color: var(--accent);
 }

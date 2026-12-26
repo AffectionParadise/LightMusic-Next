@@ -361,7 +361,7 @@ header .brand {
 .collapse[data-moving] {
   color: inherit;
 }
-.collapse:enabled:is(:hover:not([data-moving]), :focus-visible, :active) {
+.collapse:enabled:is(:hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active) {
   --collapse-paint: 150ms var(--ease-out);
   --collapse-disc: color-mix(in srgb, var(--collapse-surface) var(--collapse-fill, 78%), transparent);
   --collapse-rim: color-mix(in srgb, currentColor var(--collapse-edge, 32%), transparent);
@@ -386,7 +386,7 @@ main:not(.reduce, .still-feedback) .collapse:enabled:active .control-icon {
 }
 @media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
   main[data-immersive] .collapse::before,
-  .collapse:enabled:is(:hover:not([data-moving]), :focus-visible, :active)::before {
+  .collapse:enabled:is(:hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active)::before {
     background-color: var(--collapse-surface);
   }
 }
@@ -1004,7 +1004,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   filter: none;
   cursor: text;
 }
-.line:has([data-unplaced]:is(:hover, :focus)) .stamp {
+.line:has([data-unplaced]:is(:hover, :focus-visible)) .stamp {
   visibility: hidden;
 }
 .lyric-unsynced {
@@ -1108,10 +1108,10 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll.untimed .line-body {
   opacity: 0.78;
 }
-.line:is(:hover, :has(:focus-visible)):has(.stamp) {
+.line:is(:hover, :where([data-list-keys]) :has(:focus-visible)):has(.stamp) {
   background-color: var(--hover);
 }
-.lyric-scroll .line:is(.now, :hover, :has(:focus-visible)) .line-body {
+.lyric-scroll .line:is(.now, :hover, :where([data-list-keys]) :has(:focus-visible)) .line-body {
   filter: none;
   opacity: 1;
   transform: none;
@@ -1141,7 +1141,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   pointer-events: none;
 }
 .line:hover .stamp,
-.line:has(:focus-visible) .stamp,
+:where(html[data-list-keys]) .line:has(:focus-visible) .stamp,
 .stamp:focus-visible {
   opacity: 1;
 }

@@ -81,7 +81,7 @@ main:has(> .popup-layer > .folia-notice:hover) > .folia {
   height: 30px;
   color: var(--muted);
 }
-.folia-notice .btn:is(:hover, :focus-visible) {
+.folia-notice .btn:is(:hover, :where([data-list-keys]) :focus-visible) {
   color: var(--fg);
 }
 :is(.still-overlays, .still-feedback, .reduce) .folia-notice-ring {

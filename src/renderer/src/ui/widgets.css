@@ -592,7 +592,7 @@ main:has(> .popup-layer > .backdrop) {
     max-width: none;
     height: 27px;
   }
-  .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :focus-within) input[type='range'] {
+  .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, input:focus-visible)) input[type='range'] {
     display: block;
     opacity: 1;
     pointer-events: auto;

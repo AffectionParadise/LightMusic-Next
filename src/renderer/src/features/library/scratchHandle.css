@@ -80,7 +80,7 @@
   box-shadow: 0 3px 14px color-mix(in srgb, var(--base) 28%, transparent);
   transition: translate 180ms var(--ease-out), background-color 150ms var(--ease-out);
 }
-.btn.scratch-handle:is(.on, :hover, :focus-visible) {
+.btn.scratch-handle:is(.on, :hover, :where([data-list-keys]) :focus-visible) {
   background: color-mix(in srgb, var(--panel) 87%, var(--accent));
 }
 .btn.scratch-handle:focus-visible {
@@ -92,11 +92,11 @@
 .scratch-position[data-dragging] .btn.scratch-handle {
   cursor: grabbing;
 }
-.btn.scratch-handle.slim:not(.on, :hover, :focus-visible) {
+.btn.scratch-handle.slim:not(.on, :hover, :where([data-list-keys]) :focus-visible) {
   translate: 20px;
   background: color-mix(in srgb, var(--accent) 52%, var(--panel));
 }
-.btn.scratch-handle:is(.dot, .shapes):not(.on, :hover, :focus-visible) {
+.btn.scratch-handle:is(.dot, .shapes):not(.on, :hover, :where([data-list-keys]) :focus-visible) {
   translate: 14px;
   background: transparent;
   border-color: transparent;
@@ -127,11 +127,11 @@
 .scratch-handle:not(.badge) > :is(b, .control-icon), .scratch-shapes, .scratch-handle.dot::after {
   transition: opacity 140ms var(--ease-out);
 }
-.scratch-handle:not(.badge, .on, :hover, :focus-visible) > :is(b, .control-icon) {
+.scratch-handle:not(.badge, .on, :hover, :where([data-list-keys]) :focus-visible) > :is(b, .control-icon) {
   opacity: 0;
 }
-.scratch-handle.shapes:not(.on, :hover, :focus-visible) .scratch-shapes,
-.scratch-handle.dot:not(.on, :hover, :focus-visible)::after {
+.scratch-handle.shapes:not(.on, :hover, :where([data-list-keys]) :focus-visible) .scratch-shapes,
+.scratch-handle.dot:not(.on, :hover, :where([data-list-keys]) :focus-visible)::after {
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {

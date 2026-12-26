@@ -92,6 +92,13 @@ try {
         return b.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
       })), 'Toolbar hit targets covered at ' + name)
     }
+    await page.mouse.move(10, 10)
+    const chip = () => cloud.evaluate(async (el) => {
+      await Promise.allSettled(el.getAnimations().map((animation) => animation.finished))
+      const s = getComputedStyle(el)
+      return [s.backgroundColor, s.borderColor, s.color]
+    })
+    const initial = await chip()
     await cloud.press('ArrowDown')
     await menu.waitFor()
     await menu.evaluate(async el => { await Promise.allSettled(el.getAnimations().map(a => a.finished)) })
@@ -115,6 +122,8 @@ try {
     await page.keyboard.press('Escape')
     await menu.waitFor({ state: 'detached' })
     assert.ok(await cloud.evaluate(b => document.activeElement === b))
+    await page.mouse.move(18, 18)
+    assert.deepEqual(await chip(), initial)
   }
   await cards.first().waitFor()
   assert.equal(await cards.count(), 60)

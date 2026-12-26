@@ -369,7 +369,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
       }
     }
     @container dock (max-width: 1120px) {
-      .volume:not(:hover, :focus-within)::after {
+      .volume:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, input:focus-visible))::after {
         display: none;
       }
     }
@@ -625,7 +625,7 @@ main:not(.still-feedback) .bar-surface {
   color: inherit;
   text-align: inherit;
 }
-:is(.song, .browse-meta, .video-title) .credit:is(:hover, :focus-visible) {
+:is(.song, .browse-meta, .video-title) .credit:is(:hover, :where([data-list-keys]) :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -724,7 +724,7 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 .playback-bar[data-custom] .right .bar-tools::before {display:none}
 .bar-divider {display:none}
 @media (hover:hover){
-  .playback-bar[data-custom]:not(:hover,:focus-within,:has([aria-expanded=true])) .bar-divider ~ * {
+  .playback-bar[data-custom]:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .bar-divider ~ * {
     opacity:0;pointer-events:none;translate:0 4px;
   }
   main:not(.reduce) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
@@ -1182,7 +1182,7 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   box-shadow: 0 4px 14px #05091024;
   -webkit-app-region: no-drag;
 }
-.btn.folia-launch:is(:hover, :focus-visible, [aria-expanded='true']) {
+.btn.folia-launch:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   color: var(--action-ink);
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
@@ -1296,7 +1296,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
 .folia-actions .btn .control-icon {
   color: var(--action-ink);
 }
-.folia-actions .btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+.folia-actions .btn:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   background: color-mix(in srgb, var(--accent) 17%, var(--hover));
 }
 .folia-tools .dialog > label {

@@ -222,7 +222,8 @@ try {
         cover: style('.tile-art img').transform,
         play: style('.tile-play').pointerEvents,
         actions: [...card.querySelectorAll(':scope > .btn')].map((el) => getComputedStyle(el).opacity),
-        fill: style('.chart-preview-link').backgroundColor
+        fill: style('.chart-preview-link').backgroundColor,
+        icon: style('.chart-preview-link .control-icon').translate
       }
     })
   const idle = await cardState()

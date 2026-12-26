@@ -41,7 +41,7 @@
   opacity: 0.28;
   cursor: default;
 }
-.segment-page:enabled:is(:hover, :focus-visible) {
+.segment-page:enabled:is(:hover, :where([data-list-keys]) :focus-visible) {
   color: var(--fg);
   background: var(--hover);
 }
@@ -58,7 +58,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.segment-nav .segments:has(> button:focus-visible) {
+:where(html[data-list-keys]) .segment-nav .segments:has(> button:focus-visible) {
   box-shadow: inset 0 0 0 1px var(--control-focus);
 }
 .segment-nav[data-level='primary'] {
@@ -87,7 +87,7 @@
   font-weight: 500;
   color: color-mix(in srgb, var(--fg) 78%, transparent);
 }
-.segment-nav[data-level='primary'] .segments > button:is(:hover, :focus-visible, [aria-pressed='true']) {
+.segment-nav[data-level='primary'] .segments > button:is(:hover, :where([data-list-keys]) :focus-visible, [aria-pressed='true']) {
   color: var(--fg);
 }
 .segment-nav[data-level='primary'] .segments > button[aria-pressed='true'] {

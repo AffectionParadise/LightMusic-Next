@@ -147,13 +147,13 @@
 }
 
 .bili-window-cover-wrap:enabled:hover .bili-window-cover,
-.bili-window-cover-wrap:focus-visible .bili-window-cover {
+:where(html[data-list-keys]) .bili-window-cover-wrap:focus-visible .bili-window-cover {
   scale: 1.045;
   filter: saturate(1.08);
 }
 
 .bili-window-cover-wrap:enabled:hover::after,
-.bili-window-cover-wrap:focus-visible::after { opacity: .9; }
+:where(html[data-list-keys]) .bili-window-cover-wrap:focus-visible::after { opacity: .9; }
 
 .bili-window-cover-wrap:focus-visible {
   outline: 2px solid var(--accent);
@@ -193,7 +193,7 @@
 }
 
 .bili-window-cover-wrap:enabled:hover .bili-window-cover-play,
-.bili-window-cover-wrap:focus-visible .bili-window-cover-play {
+:where(html[data-list-keys]) .bili-window-cover-wrap:focus-visible .bili-window-cover-play {
   opacity: 1;
   translate: -50% -50%;
   scale: 1;
@@ -401,7 +401,7 @@
   .bili-window-cover-play { width: 30px; height: 30px; }
   .bili-window-cover-play .control-icon { width: 14px; height: 14px; }
   .bili-window-cover-badge { right: 4px; bottom: 4px; padding: 2px 4px; font-size: 10px; }
-  .bili-window-cover-wrap:is(:hover, :focus-visible):enabled .bili-window-cover-play {
+  .bili-window-cover-wrap:is(:hover, :where([data-list-keys]) :focus-visible):enabled .bili-window-cover-play {
     translate: -70% -60%;
   }
   .bili-window-hero h1 {

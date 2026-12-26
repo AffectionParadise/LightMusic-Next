@@ -36,7 +36,8 @@
     opacity 140ms ease,
     background-color 160ms ease;
 }
-.exact-value:has(.exact-readout:enabled:is(:hover, :focus-visible))::before {
+:where(html:not([data-list-keys])) .exact-value:has(.exact-readout:enabled:hover)::before,
+:where(html[data-list-keys]) .exact-value:has(.exact-readout:enabled:focus-visible)::before {
   transform: scale(0.96, 0.9);
   opacity: 1;
 }
@@ -172,7 +173,7 @@
 .volume output:has(.exact-value) {
   padding: 4px 6px;
 }
-.volume:focus-within output:has(.exact-value),
+.volume:is(:where([data-list-keys]) :focus-within, :has(.exact-editor, :active, input:focus-visible)) output:has(.exact-value),
 .volume:hover output:has(.exact-value) {
   pointer-events: auto;
   display: flex;

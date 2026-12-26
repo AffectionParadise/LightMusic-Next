@@ -108,8 +108,8 @@
     background var(--disclosure-fade) var(--ease-out),
     translate var(--disclosure-time) var(--ease-out);
 }
-.bili-episode-card:hover,
-.bili-episode-card:focus-within {
+:where(html:not([data-list-keys])) .bili-episode-card:hover,
+:where(html[data-list-keys]) .bili-episode-card:has(:focus-visible) {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
   background: var(--hover);
   translate: 0 -1px;

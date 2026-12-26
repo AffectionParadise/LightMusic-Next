@@ -38,7 +38,7 @@
   width: 17px;
   height: 17px;
 }
-.setting-info:is(:hover, :focus-visible, [aria-expanded='true']) {
+.setting-info:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   color: var(--accent);
   background: var(--hover);
 }
@@ -237,7 +237,8 @@
   font-size: 13px;
   color: var(--muted);
 }
-.slider-row:focus-within output,
+:where(html[data-list-keys]) .slider-row:has(:focus-visible) output,
+.slider-row:has([data-dragging], .exact-editor) output,
 .slider-row:hover output {
   color: var(--accent);
 }
@@ -410,7 +411,8 @@
 .lm-spinner input:focus {
   outline: none;
 }
-.lm-spinner:focus-within {
+.lm-spinner:has(input:focus),
+:where(html[data-list-keys]) .lm-spinner:focus-within {
   background-color: var(--selected);
   box-shadow: var(--field-ring);
   transition-duration: var(--field-in);

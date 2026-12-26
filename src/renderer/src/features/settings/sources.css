@@ -160,7 +160,7 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
-.lx-record:focus-within {
+:where(html[data-list-keys]) .lx-record:has(:focus-visible) {
   border-color: var(--accent);
 }
 .lx-entry > .pill {

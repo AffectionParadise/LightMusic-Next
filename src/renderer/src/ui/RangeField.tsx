@@ -108,7 +108,7 @@ export function useRangeField({
       onPointerEnter={() => active?.(true)}
       onFocus={() => active?.(true)}
       onPointerLeave={(e) => {
-        if (!e.currentTarget.matches(':focus')) active?.(false)
+        if (!drag.current && !e.currentTarget.matches(':focus-visible')) active?.(false)
       }}
       onBlur={() => {
         finish(true)
@@ -153,6 +153,7 @@ export function useRangeField({
           PageDown: -10
         }
         if (e.key in steps || e.key === 'Home' || e.key === 'End') {
+          active?.(true)
           e.preventDefault()
           e.stopPropagation()
           if (!drag.current)

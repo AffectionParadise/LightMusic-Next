@@ -155,7 +155,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   assert.equal(await seek.evaluate((el) => el === document.querySelector('.progress input')), true)
   await settings({ style: 'sonnet' })
   await w.frameLocator('iframe.folia').locator('canvas').first().waitFor({ timeout: 15000 })
-  assert.equal(await $('iframe.folia').getAttribute('src'), 'light://folia/index.html')
+  assert.equal(await $('iframe.folia').getAttribute('src'), 'light://folia/index.html?frame=0')
   assert.equal(
     await w
       .frameLocator('iframe.folia')
@@ -293,7 +293,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
           { headers: { 'content-type': 'image/jpeg' } }
         )
       const fixtures = {
-        '/api/v1/music/albums': { items: [{ slug: 'test-album', title: '录音室合辑' }] },
+        '/api/v1/music/albums': { items: [{ slug: 'test-album', title: '录音室合辑', artist: '试音乐队' }] },
         '/api/v1/music/albums/test-album': { tracks: [{ id: 719, title: '录音室序曲' }] },
         '/api/toplist': {
           list: Array.from({ length: 18 }, (_, i) => ({

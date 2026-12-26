@@ -41,7 +41,7 @@
   white-space: nowrap;
 }
 .hub-header h2 svg,
-.hub-input:focus-within > svg,
+.hub-input:has(input:focus) > svg,
 .hub-setting > svg,
 .hub-transfer svg {
   color: var(--accent);

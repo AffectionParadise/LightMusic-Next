@@ -45,7 +45,7 @@
   color: var(--muted);
 }
 :where(html:not([data-list-keys])) .annual-head > .btn:hover,
-.annual-head > .btn:is(:focus-visible, [aria-expanded='true']) {
+.annual-head > .btn:is(:where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   color: var(--control-focus);
   background: var(--hover);
 }
@@ -738,7 +738,7 @@
   font-size: 12px;
 }
 .annual-history:hover,
-.annual-history:focus-visible {
+:where(html[data-list-keys]) .annual-history:focus-visible {
   background: var(--hover);
   color: var(--fg);
 }
@@ -812,7 +812,7 @@
 .year-calendar g[role='button'] {
   cursor: pointer;
 }
-.year-calendar g[role='button']:is(:hover, :focus-visible) rect {
+.year-calendar g[role='button']:is(:hover, :where([data-list-keys]) :focus-visible) rect {
   stroke: var(--fg);
   stroke-width: 1.5;
   opacity: 1;

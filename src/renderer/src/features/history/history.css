@@ -266,13 +266,13 @@
     scale 0.2s;
   transform-origin: bottom;
 }
-.hist-week-plot button:is(:hover, :focus-visible) i {
+.hist-week-plot button:is(:hover, :where([data-list-keys]) :focus-visible) i {
   scale: 1.28 1.06;
 }
-.hist-week-plot button:is(:hover, :focus-visible, :last-child) i {
+.hist-week-plot button:is(:hover, :where([data-list-keys]) :focus-visible, :last-child) i {
   background: var(--ink);
 }
-.hist-week-plot button:is(:hover, :focus-visible, :last-child) small {
+.hist-week-plot button:is(:hover, :where([data-list-keys]) :focus-visible, :last-child) small {
   color: var(--ink);
 }
 .hist-week-plot button i[data-empty='true'] {
@@ -583,11 +583,11 @@
 .hist-pick .hist-check {
   flex: 1;
 }
-.hist-pick button:enabled:is(:hover, :focus-visible) {
+.hist-pick button:enabled:is(:hover, :where([data-list-keys]) :focus-visible) {
   background: var(--selected);
   color: var(--ink);
 }
-.hist-selection .hist-count:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
+.hist-selection .hist-count:enabled:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   background: color-mix(in srgb, var(--accent) 12%, var(--selected));
 }
 .hist-view-tools {
@@ -1110,7 +1110,7 @@
   transition: opacity 0.2s;
 }
 .hist-row[data-current='true'] .hist-hover,
-.hist-cover:is(:focus-visible, :hover) .hist-hover {
+.hist-cover:is(:where([data-list-keys]) :focus-visible, :hover) .hist-hover {
   opacity: 1;
 }
 .hist-row[data-current='true'] b {

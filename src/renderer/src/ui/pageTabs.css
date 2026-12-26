@@ -43,7 +43,7 @@
   width: 17px;
   height: 17px;
 }
-.page-tabs > button:where(:enabled):is(:hover, :focus-visible, [aria-expanded='true']) {
+.page-tabs > button:where(:enabled):is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   background: var(--hover);
   color: var(--fg);
 }

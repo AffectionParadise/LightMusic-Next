@@ -32,10 +32,8 @@
   height: 24px;
   padding: 0;
 }
-:where(html:not([data-list-keys])) .tile:hover > .btn.tile-play,
-:where(html[data-list-keys]) .tile:has(:focus-visible) > .btn.tile-play,
-.tile > .btn.tile-play:focus-visible,
-:is(.music-group, .fav-result):is(:hover, :focus-within) > .btn.tile-play {
+:where(html:not([data-list-keys])) :is(.tile, .music-group, .fav-result):hover > .btn.tile-play,
+:where(html[data-list-keys]) :is(.tile, .music-group, .fav-result):has(:focus-visible) > .btn.tile-play {
   opacity: 1;
   pointer-events: auto;
   scale: 1;

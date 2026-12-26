@@ -342,7 +342,7 @@
   right: auto;
 }
 @media (hover: hover) {
-  .account-items .tile:not(:hover, :has(:focus-visible)) .btn.account-subscribe {
+  .account-items .tile:not(:hover, :where([data-list-keys]) :focus-within) .btn.account-subscribe {
     opacity: 0;
     pointer-events: none;
   }

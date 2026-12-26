@@ -77,10 +77,10 @@
 .mini-strip.expand-art .mini-art {
   transition: transform 240ms cubic-bezier(.2,.8,.2,1);
 }
-.mini-strip.expand-art:not(:hover, :focus-within) .mini-art {
+.mini-strip.expand-art:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .mini-art {
   transform: translateX(3px) scale(1.2);
 }
-.mini-strip.text-shade:not(:hover, :focus-within) .mini-lyric {
+.mini-strip.text-shade:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .mini-lyric {
   color: white;
   background: rgb(0 0 0 / 58%);
   padding-inline: 6px;
@@ -91,7 +91,7 @@
 }
 /* Reserve the native 88px strip, including its seek controls. The next pair
    borrows the transport's area only while pointer and keyboard are away. */
-.mini-strip.mini-pairs:not(:hover, :focus-within):has(.mini-lyric b:nth-child(2)) {
+.mini-strip.mini-pairs:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])):has(.mini-lyric b:nth-child(2)) {
   & > :is(button:not(.mini-art), .mini-transport, .heart-button, .timer-badge) {
     opacity: 0;
     transform: translateX(4px);

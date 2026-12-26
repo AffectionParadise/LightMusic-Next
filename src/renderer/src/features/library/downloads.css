@@ -659,11 +659,11 @@
   transition: opacity 0.18s;
 }
 :where(html:not([data-list-keys])) .dl-track button.dl-art:hover .dl-play,
-.dl-track button.dl-art:focus-visible .dl-play {
+:where(html[data-list-keys]) .dl-track button.dl-art:focus-visible .dl-play {
   opacity: 1;
 }
 :where(html:not([data-list-keys])) .dl-track button.dl-art:hover > svg,
-.dl-track button.dl-art:focus-visible > svg {
+:where(html[data-list-keys]) .dl-track button.dl-art:focus-visible > svg {
   visibility: hidden;
 }
 .dl-grip {
@@ -942,7 +942,7 @@
 .dl-section[data-state='done'] {
   color: var(--dl-ok);
 }
-.download-center[data-multi='false'] .job:not(:hover, :focus-within) .dl-check {
+.download-center[data-multi='false'] .job:not(:hover, :where([data-list-keys]) :focus-within) .dl-check:not(:has(:focus-visible)) {
   opacity: 0;
 }
 .dl-check {

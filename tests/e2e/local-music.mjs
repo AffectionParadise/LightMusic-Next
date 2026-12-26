@@ -311,6 +311,16 @@ try {
   await w.getByRole('menuitem', { name: '打开', exact: true }).waitFor()
   await w.keyboard.press('Escape')
   assert.ok((await more.getAttribute('aria-label'))?.startsWith('更多操作 · '))
+  await w.mouse.move(5, 5)
+  const playAlbum = folder.locator('..').locator('.tile-play')
+  for (const action of [playAlbum, more]) {
+    const visible = await action.evaluate(async (el) => {
+      await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+      return getComputedStyle(el).opacity
+    })
+    assert.equal(visible, '0')
+  }
+  assert.equal(await playAlbum.evaluate((el) => getComputedStyle(el).pointerEvents), 'none')
   await folder.click({ button: 'right' })
   await w.getByRole('menuitem', { name: '打开所在位置' }).waitFor()
   await w.keyboard.press('Escape')

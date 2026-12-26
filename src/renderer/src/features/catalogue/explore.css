@@ -270,7 +270,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   opacity: 0;
   transition: opacity 0.18s;
 }
-.trending-terms button:is(:hover, :focus-visible) svg {
+.trending-terms button:is(:hover, :where([data-list-keys]) :focus-visible) svg {
   opacity: 1;
 }
 :where(html:not([data-list-keys])) .trending-terms button:hover,
@@ -547,7 +547,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   width: 16px;
   height: 16px;
 }
-.tile .btn:focus-visible,
 .tile .btn[aria-pressed='true'] {
   opacity: 1;
 }

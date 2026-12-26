@@ -360,7 +360,8 @@
   color: var(--muted);
 }
 .studio .eq > div.hot,
-.studio .param-grid:focus-within {
+:where(html[data-list-keys]) .studio .param-grid:has(:focus-visible),
+.studio .param-grid:has(input:focus) {
   background: color-mix(in srgb, var(--signal) 8%, transparent);
   color: var(--signal);
 }

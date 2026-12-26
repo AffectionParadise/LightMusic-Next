@@ -396,7 +396,8 @@
 .studio .viper-bands input.lm-slider {
   height: clamp(90px, 16vh, 145px);
 }
-.studio .viper-bands > div:focus-within {
+:where(html[data-list-keys]) .studio .viper-bands > div:has(:focus-visible),
+.studio .viper-bands > div:has([data-dragging], .exact-editor) {
   color: var(--signal);
   background: var(--selected);
 }

@@ -32,6 +32,9 @@
 :where(dialog, [role='dialog'], [role='alertdialog'], [role='status'], iframe, .jobs)[tabindex='-1']:focus {
   outline: none;
 }
+/* Chromium can retain :focus-visible on a restored trigger after Escape.
+   Pair transient fills and motion with :where([data-list-keys]) :focus-visible.
+   Keep the actual ring and persistent selection independent of pointer travel. */
 /* A click on the current keyboard target does not fire a new focus event. */
 @media (forced-colors: none) {
   /* Component rules can supply their own ring. Override it only on the
