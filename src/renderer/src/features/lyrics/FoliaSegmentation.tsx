@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Shared } from '../../App'
 import { aiFeedback, decode } from './foliaAiFeedback'
-import { FoliaExchange } from './FoliaExchange'
+import { FoliaExchange, FoliaExchangeRow } from './FoliaExchange'
 import { recoverSegmentRows } from '../../../../core/foliaProject'
 import { foliaPrompt } from '../../../../core/foliaAiInput'
 import { Reveal } from '../../ui/Disclosure'
@@ -243,12 +243,22 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                   {cn(`仅导入匹配的 ${partial} 行，其余保留`, `Import ${partial} matching lines only`)}
                 </button>
               )}</Reveal>
-              <FoliaExchange en={en} prompt={foliaPrompt('segmentation', { lines: texts })} draft={draftJson} notify={setMessage} />
-              <div className="folia-exchange-actions">
-                <button type="button" className="pill" disabled={saving} onClick={() => void project(false)}>{cn('载入 .fia', 'Load .fia')}</button>
-                <button type="button" className="pill" disabled={saving} onClick={() => void project(true)}>{cn('导出 .fia', 'Export .fia')}</button>
-                <small>{cn('含原文、译文、音译、时间轴与草稿词界。载入仅替换词界。', 'Includes text, translations, readings, timing and breaks. Only breaks are imported.')}</small>
-              </div>
+              <FoliaExchange en={en} prompt={foliaPrompt('segmentation', { lines: texts })} draft={draftJson} notify={setMessage}>
+                <FoliaExchangeRow
+                  label={cn('分词工程', 'Segmentation project')}
+                  description={cn(
+                    '含原文、译文、音译、时间轴与草稿词界。载入仅替换词界。',
+                    'Includes text, translations, readings, timing and breaks. Only breaks are imported.'
+                  )}
+                >
+                  <button type="button" className="pill" disabled={saving} onClick={() => void project(false)}>
+                    {cn('载入 .fia', 'Load .fia')}
+                  </button>
+                  <button type="button" className="pill" disabled={saving} onClick={() => void project(true)}>
+                    {cn('导出 .fia', 'Export .fia')}
+                  </button>
+                </FoliaExchangeRow>
+              </FoliaExchange>
             {message && <p className="folia-segmentation-message" role="status">{message}</p>}
             <div className="row folia-segmentation-actions">
               <span className="folia-segmentation-count">{entries.length}{cn(' 行同步歌词', ' timed lines')}</span>

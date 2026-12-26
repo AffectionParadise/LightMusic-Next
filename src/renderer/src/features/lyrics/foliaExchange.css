@@ -1,14 +1,72 @@
 .folia-exchange,
 .folia-exchange-preview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 8px;
+}
+.folia-exchange-panel {
+  container: folia-exchange / inline-size;
+  flex: none;
+  min-width: 0;
+  margin-block: 14px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+}
+.folia-exchange-row {
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  padding-block: 12px;
+}
+.folia-exchange-row + .reveal-block .folia-exchange-preview {
+  padding-block: 3px 12px;
+}
+.folia-exchange-row ~ .folia-exchange-row {
+  border-top: 1px solid var(--line);
+}
+.folia-exchange-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.folia-exchange-copy small {
+  color: var(--muted);
+  line-height: 1.5;
 }
 .folia-exchange-actions {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: 8px;
   align-items: center;
+}
+.folia-exchange-actions .pill,
+.folia-segmentation-import + .reveal-block .pill {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.folia-segmentation-import + .reveal-block .pill {
+  margin-top: 10px;
+}
+@container folia-exchange (width < 540px) {
+  .folia-exchange-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .folia-exchange-row .folia-exchange-actions .pill {
+    flex: 1 1 max-content;
+  }
 }
 .folia-exchange-preview textarea,
 .folia-exchange textarea {
@@ -19,11 +77,14 @@
 }
 .folia-exchange-actions small {
   flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 .folia-boundaries {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 5px;
 }
 .folia-boundaries .pill {
@@ -46,7 +107,7 @@
 .folia-ai-action-buttons .folia-help-trigger {
   margin-inline-end: auto;
 }
-.folia-exchange textarea {
+:is(.folia-exchange, .folia-exchange-preview) textarea {
   box-sizing: border-box;
   border: 0;
   border-radius: var(--field-radius, 11px);
@@ -66,4 +127,51 @@
   overflow: auto;
   padding: 4px;
   scrollbar-gutter: stable;
+}
+
+/* Editors without a separate scrolling body must keep the last action reachable. */
+.backdrop .dialog:has(.folia-exchange-panel) {
+  overflow-y: auto;
+}
+.dialog > .folia-segmentation-grid {
+  flex: none;
+}
+.dialog > .folia-segmentation-grid > .folia-segmentation-list {
+  max-height: min(390px, 46vh);
+}
+.dialog:has(.folia-exchange-panel) > .row {
+  flex-wrap: wrap;
+}
+/* Let the whole editor scroll if the header and actions would crowd out the content. */
+@media (max-height: 520px) {
+  .backdrop .dialog:has(.folia-exchange-panel) {
+    scrollbar-gutter: stable;
+    padding: 12px 14px;
+  }
+  .dialog:has(.folia-exchange-panel) > .body {
+    flex: none;
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 520px) {
+  .folia-dialog .folia-dialog-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .folia-dialog-header > .grow {
+    display: none;
+  }
+  .folia-dialog-header .folia-dialog-meta {
+    grid-area: 2 / 1;
+    align-self: center;
+  }
+  .folia-dialog-header .folia-dialog-close {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .folia-dialog-header > .pill {
+    grid-area: 2 / 2;
+  }
 }
