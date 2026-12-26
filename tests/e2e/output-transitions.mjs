@@ -551,11 +551,15 @@ try {
   }
   if (repeat) {
     const native = output !== 'browser'
+    const s16 = process.argv.includes('--s16')
+    if (s16) assert.ok(native, '--s16 requires WASAPI output')
     if (missPlan) assert.ok(quietOutro && longRepeat && !continuous, 'use --long --quiet-outro without --continuous')
     const openings = async () => JSON.parse(await send({ type: 'streamMetrics' })).outputOpenings
     for (const transition of ['crossfade', 'automix']) {
       const fade = longRepeat ? 5 : 3
+      const beforePlay = native && await openings()
       await send({ type: 'settings', patch: {
+        ...(s16 ? { depth: 'S16LE' } : {}),
         transition, mode: 101, crossfadeSeconds: fade, mixMax: missPlan ? 32 : 8, mixStyle: 'balanced',
         mixAlbum: true, mixStems: false, autoUpgrade: switchCurrent, diskCache: process.argv.includes('--disk'),
         preloadSeconds: 30, bufferSeconds: 0, preferLossless: false,
@@ -572,7 +576,7 @@ try {
         assert.equal(await send({ type: 'switchSource', id: choice.id, token, session }), '')
         current = await wait(s => s.handoff && s.actualSource === 'KW')
         assert.equal(current.session, session)
-        if (longRepeat) await send({ type: 'seek', session, time: current.duration - 55 })
+        if (longRepeat && !continuous) await send({ type: 'seek', session, time: current.duration - 55 })
       }
       const start = current.session
       const opened = native && await openings()
@@ -580,6 +584,8 @@ try {
       if (native) {
         assert.ok(opened > 0)
         assert.match(endpoint, /^WASAPI/)
+        if (switchCurrent) assert.equal(opened, beforePlay + 1, 'failed source reopened the endpoint before playback')
+        if (s16) assert.match(endpoint, /\bS16LE$/, '16-bit output fell back to a different format')
         console.log('repeat output', output, endpoint, opened)
       }
       const warmReads = origin?.reads()

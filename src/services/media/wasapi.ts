@@ -86,6 +86,11 @@ export class Output {
   private ready = false
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
+  // Only the source resolver can transfer an unstarted recording's output.
+  // PCM IPC still requires the new token, and push rechecks every format field.
+  continueOpening(previous: number, next: number) {
+    if (this.proc && this.lastSession === previous) this.lastSession = next
+  }
   stop(reason: OutputReopen['reason'] = 'playback') {
     clearTimeout(this.watchdog)
     const proc = this.proc
@@ -116,8 +121,8 @@ export class Output {
     lowLatency: boolean
   ) {
     if (bytes.byteLength !== 4096 || !sampleRates.includes(input)) return
-    const identity = [session, input, rate, depth, exclusive, device, quality, lowLatency].join('/')
-    if (this.identity !== identity) {
+    const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
+    if (this.lastSession !== session || this.identity !== identity) {
       this.stop('format')
       // A new song normally has its own PCM session. Count only reopens
       // within one session, not format negotiation or repeated stop calls.

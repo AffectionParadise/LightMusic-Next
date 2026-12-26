@@ -1757,6 +1757,10 @@ async function switchSource(
       // A prepared switch keeps the playback clock, lyric scroll and WASAPI
       // device alive. The unique handoff ID selects the already playing deck.
       if (!stage) {
+        // A source can fail while the worklet is already feeding silence.
+        // Invalidate the old decoder's token without restarting the sink.
+        if (request === 'failure' && s.startedSession !== session && s.pcmSession === undefined)
+          sink.continueOpening(session, session + 1)
         s.pcmSession = undefined
         s.session++
       }

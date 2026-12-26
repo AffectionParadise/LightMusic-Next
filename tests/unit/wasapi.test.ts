@@ -42,6 +42,25 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('reuses only the pending session output on pre-playback source fallback', () => {
+  const { output, device, children } = setup()
+  const push = (session: number, input = 48000) =>
+    output.push(session, input, 0, 'S16LE', true, Buffer.alloc(4096), device, 4, false)
+  push(1)
+  output.continueOpening(1, 2)
+  push(2)
+  expect(children).toHaveLength(1)
+  expect(output.reopens).toEqual([])
+  output.continueOpening(1, 3)
+  push(3)
+  expect(children).toHaveLength(2)
+  output.continueOpening(3, 4)
+  push(4, 44100)
+  expect(children).toHaveLength(3)
+  expect(output.reopens.at(-1)?.reason).toBe('format')
+  output.stop()
+})
+
 it('keeps only bounded same-session reopen reasons without exposing device IDs', () => {
   const { output, push, device, children, reject } = setup()
   push()
