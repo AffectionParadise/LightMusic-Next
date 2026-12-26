@@ -197,6 +197,23 @@ it('keeps available songs when QQ explicitly excludes unavailable entries on a c
   data.hasmore = 1
   await expect(discover('playlistId', '7', 2, signal(), 'QQ')).rejects.toThrow()
 })
+it('advances past only the exact filtered slots in an intermediate QQ playlist page', async () => {
+  const songlist = Array.from({ length: 29 }, (_, i) => song(i + 1, 'mid' + i))
+  let extra: Row = {}
+  mock(() => ({
+    dirinfo: { id: 7, songnum: 464 }, total_song_num: 464, hasmore: 1,
+    songlist, filtered_song: [100], filter_song_num: 0, ...extra
+  }))
+  const read = () => discover('playlistId', '7', 11, signal(), 'QQ')
+  const result = await read()
+  expect(result).toMatchObject({ total: 465, more: true })
+  expect(result.songs.map(track => track.remote?.id)).toEqual(songlist.map(row => row.mid))
+  for (extra of [
+    { songlist: songlist.slice(1) }, { filtered_song: [] }, { filtered_song: [100, 101] },
+    { invalid_song: [100] }, { hasmore: 0 }, { hasmore: null }, { total_song_num: 465 },
+    { total_song_num: 329, dirinfo: { id: 7, songnum: 329 } }
+  ]) await expect(read()).rejects.toThrow()
+})
 it('retains encrypted playlist creators but rejects invalid, filtered and incomplete pages', async () => {
   const dirinfo = { id: 7, title: '歌单', songnum: 1, creator: { encrypt_uin: 'abc_X**' } }
   let extra: Row = {}

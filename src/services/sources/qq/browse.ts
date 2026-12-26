@@ -142,25 +142,29 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     const count = resultCount(r.total_song_num) ?? resultCount(info.songnum)
     const advertised = resultCount(info.songnum)
     const hasMore = r.hasmore == null ? undefined : !!Number(r.hasmore)
-    // QQ may revise the total on the last page after removing unavailable
-    // tracks. Accept only a complete, explicitly final list of available songs.
+    // QQ subtracts this page's filtered entries from both totals, but the
+    // next offset still advances by 30. Never fill those slots with tracks.
     const filtered = rowsOf(r.filtered_song).length
     const completeTail = hasMore === false && count === advertised && count === begin + entries.length
+    const filteredPage = filtered > 0 && hasMore === true && count != null && advertised === count &&
+      entries.length > 0 && entries.length + filtered === 30 && count > begin + entries.length
+    const slots = filteredPage ? entries.length + filtered : entries.length
+    const total = filteredPage ? count + filtered : count
     if (
       Number(r.filter_song_num) > 0 ||
-      (filtered && !completeTail) ||
+      (filtered && !completeTail && !filteredPage) ||
       rowsOf(r.invalid_song).length ||
       (advertised != null && count != null && advertised !== count) ||
-      (count != null && begin < count && entries.length !== Math.min(30, count - begin)) ||
-      (count != null && entries.length && begin + entries.length > count) ||
-      (hasMore != null && count != null && hasMore !== begin + entries.length < count) ||
-      (hasMore && entries.length !== 30)
+      (total != null && begin < total && slots !== Math.min(30, total - begin)) ||
+      (total != null && slots && begin + slots > total) ||
+      (hasMore != null && total != null && hasMore !== (begin + slots < total)) ||
+      (hasMore && slots !== 30)
     )
       throw Error('schema incomplete playlist')
     const result = tracks(entries, qqSong)
     if (result.songs.length !== entries.length) throw Error('schema incomplete playlist')
     await enrich(result.songs, signal)
-    const out = playlistPage(result, page, count, entries.length)
+    const out = playlistPage(result, page, total, slots)
     if (filtered && completeTail) return { ...out, total: begin + entries.length + filtered, more: false }
     return hasMore == null ? out : { ...out, more: hasMore }
   }
