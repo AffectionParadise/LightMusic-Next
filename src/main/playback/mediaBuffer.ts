@@ -15,6 +15,11 @@ export function bufferBudget(settings: Settings, total: number, duration: number
     : Math.min(ceiling, Math.max(1, Math.ceil(bytesPerSecond * settings.bufferSeconds)))
 }
 const memoryLimit = 64 * MiB
+// Two different songs share this compressed-data budget. A single repeat
+// observes and decodes just one complete response for both boundaries.
+export function mixInputLimit(singleRepeat = false) {
+  return singleRepeat ? memoryLimit : memoryLimit / 2
+}
 type Entry = {
   path: string
   memory?: Buffer
@@ -36,8 +41,16 @@ export function readAhead(
   body: ReadableStream<Uint8Array>,
   limit: number,
   writer?: Writer,
-  measured?: (queued: number) => void
+  measured?: (queued: number) => void,
+  observer?: Writer
 ) {
+  // A slow or paused decoder must not stall a complete AutoMix input on
+  // disk. Let the bounded observer pull through the disk writer, without
+  // a second network read or an independent queue of unwritten chunks.
+  if (observer) {
+    if (writer) body = queued(body, 0, writer)
+    writer = observer
+  }
   // The decoder can stop pulling after a few seconds. Fill the bounded RAM
   // reservation independently. Both queues hold views of the same bytes.
   if (writer?.memory) {
@@ -186,8 +199,8 @@ export class AudioCache {
     }
     return freed
   }
-  // Analysis requires a filesystem path. Only the playback protocol can
-  // request volatile entries, which never reach the analysis file readers.
+  // File-only callers never get a volatile key. Playback and AutoMix can
+  // opt into the same RAM entry without writing it to a temporary file.
   key(t: Local, p: Prefs, replay = false) {
     if (
       (!p.diskCache && !(replay && p.memoryReplay)) ||
@@ -222,10 +235,10 @@ export class AudioCache {
     }
     return signal.aborted ? undefined : this.entries.get(key)
   }
-  async mixInput(key: string, signal: AbortSignal) {
+  async mixInput(key: string, signal: AbortSignal, singleRepeat = false) {
     if (!key.startsWith('ram:')) return this.completeFile(key, signal)
     const bytes = (await this.committed(key, signal))?.memory
-    if (bytes && bytes.length <= 32 * MiB) return { bytes }
+    if (bytes && bytes.length <= mixInputLimit(singleRepeat)) return { bytes }
   }
   async completeFile(key: string, signal: AbortSignal) {
     const entry = await this.committed(key, signal)

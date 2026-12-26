@@ -111,6 +111,71 @@ it('can finish a replay entry while the decoder pauses, but never publishes a ca
   expect(await cache.hit(key, null)).toBeUndefined()
 })
 
+it('uses a single large replay buffer for both ends of one song without widening the two-song limit', async () => {
+  const cache = new AudioCache('')
+  const key = cache.key(song, { ...prefs, playQuality: 999000 }, true)
+  const signal = AbortSignal.timeout(3000)
+  const bytes = 43536928
+  const writer = await cache.begin(key, body(bytes), 'FLAC')
+  const pending = cache.mixInput(key, signal, true)
+  await writer!.write(writer!.memory!)
+  await writer!.finish(true)
+  const input = await pending
+  expect(input && 'bytes' in input && input.bytes === writer!.memory).toBe(true)
+  expect(await cache.mixInput(key, signal)).toBeUndefined()
+  expect(cache.memoryBytes()).toBe(bytes)
+  expect(cache.clearMemory()).toBe(bytes)
+})
+
+it('feeds a stalled decoder and the disk cache from one bounded mix input, cancelling both on a partial read', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-repeat-'))
+  try {
+    const cache = new AudioCache(dir)
+    const chunks = [Buffer.alloc(4096, 1), Buffer.alloc(4096, 2), Buffer.alloc(4096, 3)]
+    const data = Buffer.concat(chunks)
+    for (const complete of [true, false]) {
+      const key = cache.key({ ...song, id: String(complete) }, { ...prefs, diskCache: true })
+      const writer = await cache.begin(key, body(data.length), 'FLAC')
+      const input = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(chunks[0])
+          if (!complete) return
+          controller.enqueue(chunks[1])
+          controller.enqueue(chunks[2])
+          controller.close()
+        }
+      })
+      const memory = Buffer.alloc(data.length)
+      let offset = 0
+      const finish = vi.fn(async (_ok: boolean) => {})
+      const stream = readAhead(input, 16, writer, undefined, {
+        memory, finish,
+        async write(chunk) {
+          memory.set(chunk, offset)
+          offset += chunk.length
+        }
+      })
+      if (complete) {
+        // No decoder reads until the disk cache and analysis have completed.
+        await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(true))
+        expect(memory).toEqual(data)
+        expect((await cache.completeFile(key, AbortSignal.timeout(3000)))?.size).toBe(data.length)
+        expect(Buffer.from(await new Response(stream).arrayBuffer())).toEqual(data)
+      } else {
+        const reader = stream.getReader()
+        await reader.read()
+        await reader.cancel()
+        expect(finish).toHaveBeenCalledWith(false)
+        expect(await cache.hit(key, null)).toBeUndefined()
+      }
+      expect(finish).toHaveBeenCalledTimes(1)
+    }
+    expect(await readdir(dir)).toHaveLength(1)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 it('keeps the delivered quality on a short-lived fallback and retries on an explicit quality choice', async () => {
   const cache = new AudioCache('')
   const key = cache.key(song, { ...prefs, playQuality: 999000 }, true)

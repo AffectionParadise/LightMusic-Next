@@ -348,7 +348,11 @@ export function setupProtocol(
           const next = prepareNext?.(t, session)
           const settings = prefs(id)
           const key = next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
-          const cached = key && (await audioCache?.hit(key, headers.get('range'), id === t.id))
+          // A repeat keeps the queue ID even when t is the replacement. Its
+          // cache key already identifies the actual source and requested tier.
+          // Staged quality/upgrade probes have a separate ID and no session.
+          const reuseFallback = id === t.id || /^next-\d+$/.test(session ?? '')
+          const cached = key && (await audioCache?.hit(key, headers.get('range'), reuseFallback))
           if (cached) {
             quality(id, t, cached.label, cached.via, undefined, session)
             return cached.response
@@ -402,9 +406,10 @@ export function setupProtocol(
                 )
               : undefined
           // An alternate recording may feed this mix, never the original's cache.
-          const observer = writer || lx?.used || t.video || settings.transition !== 'automix'
-            ? undefined : observeMix?.(t, r, session, delivered)
-          return new Response(readAhead(r.body, budget, writer??observer, audioCache?.measure(budget)), {
+          const observe = !writer || (!writer.memory && settings.mode === 101)
+          const observer = observe && !lx?.used && !t.video && settings.transition === 'automix'
+            ? observeMix?.(t, r, session, delivered) : undefined
+          return new Response(readAhead(r.body, budget, writer, audioCache?.measure(budget), observer), {
             headers: h,
             status: r.status
           })

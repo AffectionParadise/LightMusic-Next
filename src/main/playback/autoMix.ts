@@ -21,7 +21,7 @@ import { mixDevices } from './mixDevices'
 import { listener } from '../../services/integrations/sourceAccount'
 import { files, verified } from '../../services/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
-import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
+import { fullLength, mixInputLimit, type AudioCache, type Writer } from './mediaBuffer'
 
 type Input = { path: string; size?: number } | { bytes: Buffer }
 type Pair = { a: MixFeatures; b: MixFeatures }
@@ -149,7 +149,7 @@ export class AutoMix {
       delivered.restricted ||
       delivered.noDownload ||
       !size ||
-      size > 32 * 1024 * 1024 ||
+      size > mixInputLimit(observer.repeat) ||
       (session !== String(s.session) && session !== 'next-' + s.session) ||
       !r.ok ||
       (r.status !== 200 && r.status !== 206) ||
@@ -190,7 +190,7 @@ export class AutoMix {
       signal.addEventListener('abort', cancel, { once: true })
     })
     try {
-      return await (key ? Promise.race([this.audioCache.mixInput(key, signal), observer]) : observer)
+      return await (key ? Promise.race([this.audioCache.mixInput(key, signal, repeat), observer]) : observer)
     } finally {
       signal.removeEventListener('abort', cancel)
       if (this.listeners.get(t) === entry!) this.listeners.delete(t)
@@ -234,7 +234,7 @@ export class AutoMix {
     }
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(models.some(Boolean) ? 180000 : 40000)])
     const measured =
-      duration === 0 ? await decodeChorus(this.root, this.cache, input, 0, bounded, 22050) : undefined
+      duration === 0 ? await decodeChorus(this.root, this.cache, input, 0, bounded, 22050, 1, repeat) : undefined
     if (duration === 0) {
       if (!measured) return
       duration = measured.length / 22050
@@ -246,7 +246,7 @@ export class AutoMix {
       channels = stereo ? 2 : 1
     const pcm =
       (!stereo && measured) ||
-      (await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels))
+      (await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels, repeat))
     if (!pcm || signal.aborted) return
     if (neural && stereo) {
       // No complete recording in the renderer or persistent cache.

@@ -1,3 +1,4 @@
+import { repeatFixture } from '../helpers/repeat-fixture.mjs'
 import { verifyRouting } from './audio-route.mjs'
 import { _electron as electron } from 'playwright'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
@@ -13,10 +14,15 @@ const fixtures = {}
 const routing = process.argv.includes('--devices')
 const smart = process.argv[3]==='mix'
 const repeat = smart && process.argv.includes('--repeat')
+const lossless = repeat && process.argv.includes('--lossless')
+const aac = repeat && Number(process.argv.find(arg => arg.startsWith('--aac='))?.slice(6) || 0)
+const mp3 = repeat && Number(process.argv.find(arg => arg.startsWith('--mp3='))?.slice(6) || 0)
+const downgrade = (aac || mp3) && process.argv.includes('--downgrade')
+const continuous = repeat && process.argv.includes('--continuous')
 const switchCurrent = repeat && process.argv.includes('--switch-current')
 const manual = repeat && process.argv.includes('--manual')
 const qq = repeat && (manual || switchCurrent || process.argv.includes('--qq'))
-const longRepeat = repeat && process.argv.includes('--long')
+const longRepeat = repeat && (lossless || process.argv.includes('--long'))
 const duration = longRepeat ? 185.4285 : smart ? 24 : routing ? 30 : weak ? 6 : 4,
   rate = 48000
 function tone(id, frequency) {
@@ -199,12 +205,13 @@ const tracks = ids.map((id, i) =>
 const onlinePair = smart && process.argv.includes('--online-pair')
 const switchPreload = onlinePair && process.argv.includes('--switch-preload')
 const interrupted = onlinePair && process.argv.includes('--pause-preload')
-const remoteMix = qq || onlinePair || (smart && process.argv.includes('--network-fixture'))
+const remoteMix = qq || onlinePair || lossless || !!aac || !!mp3 || (smart && process.argv.includes('--network-fixture'))
+const sample = repeat && remoteMix ? tracks[0].path : undefined
 if (remoteMix) {
   fixtures.wav = {}
   for (const i of repeat ? [0] : onlinePair ? [0, 1, 2] : [1]) {
     const rid = String(720 + i)
-    fixtures.wav[rid] = readFileSync(tracks[i].path).toString('base64')
+    if (!repeat) fixtures.wav[rid] = readFileSync(tracks[i].path).toString('base64')
     if (i === 0 && process.argv.includes('--unknown-current')) tracks[i].duration = 0
     if (i === 1 && process.argv.includes('--unknown-duration')) tracks[i].duration = 0
     ids[i] = 'KW-' + rid
@@ -255,25 +262,29 @@ writeFileSync(
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_OUTPUT: '1', ...(smart?{LIGHTMUSIC_TEST_WINDOWS:'hidden'}:{}) }
 delete env.ELECTRON_RUN_AS_NODE
 const releaseOutput = await reserveAudioOutput()
+let origin
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {
   app.process().stderr.on('data', (c) => {
     if (/WASAPI/.test(String(c))) console.log(String(c).slice(0, 240))
   })
   const failNext = onlinePair && process.argv.includes('--fail-preload')
+  if (sample) origin = await repeatFixture(dir, sample, rate, { lossless, aac, mp3 })
   if (remoteMix)
-    await app.evaluate((_, { encoded, interrupted, failNext, switchPreload, switchCurrent, qq, duration }) => {
+    await app.evaluate((_, { encoded, interrupted, failNext, switchPreload, switchCurrent, qq, duration, origin }) => {
       const audio = Object.fromEntries(
         Object.entries(encoded).map(([id, wav]) => [id, Buffer.from(wav, 'base64')])
       )
       globalThis.mixReads = []
       globalThis.mixProbes = []
+      const request = globalThis.fetch.bind(globalThis)
+      const suffix = origin ? origin.slice(origin.lastIndexOf('.')) : '.wav'
       globalThis.fetch = async (input, options) => {
         const u = new URL(input.url || input)
         if ((switchPreload || qq) && u.host === 'u.y.qq.com') {
           const songmid = qq ? '003gWSqH1OFHfw' : 'abc763'
           if (qq && !switchCurrent) return Response.json({ code: 0, req: { code: 0, data: {
-            sip: ['https://isure.stream.qqmusic.qq.com/'], midurlinfo: [{ songmid, result: 0, purl: '720.wav' }]
+            sip: ['https://isure.stream.qqmusic.qq.com/'], midurlinfo: [{ songmid, result: 0, purl: '720' + suffix }]
           } } })
           return Response.json({ code: 0, req: { code: 0, data: { midurlinfo: [{ songmid, errtype: 1 }] } } })
         }
@@ -293,10 +304,14 @@ try {
           if (failNext && rid === '721') return Response.json({ code: 407, msg: 'Region unavailable' })
           return Response.json({
             code: 200,
-            data: { rid, duration, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
+            data: { rid, duration, url: 'https://cdn.kuwo.cn/' + rid + suffix }
           })
         }
-        const rid = u.pathname.slice(1, -4)
+        const rid = u.pathname.slice(1, -suffix.length)
+        if (origin && rid === '720' && ['cdn.kuwo.cn', 'isure.stream.qqmusic.qq.com'].includes(u.host)) {
+          const range = new Headers(options?.headers).get('range')
+          return request(origin, { signal: options?.signal, headers: range ? { range } : {} })
+        }
         const wav = audio[rid]
         if (!['cdn.kuwo.cn', 'isure.stream.qqmusic.qq.com'].includes(u.host) || !wav) return new Response(null, { status: 404 })
         const match = new Headers(options?.headers).get('range')?.match(/^bytes=(\d+)-(\d*)$/)
@@ -324,7 +339,7 @@ try {
           }
         }), init)
       }
-    }, { encoded: fixtures.wav, interrupted, failNext, switchPreload, switchCurrent, qq, duration })
+    }, { encoded: fixtures.wav, interrupted, failNext, switchPreload, switchCurrent, qq, duration, origin: origin?.url })
   if (weak)
     await app.evaluate((_, parts) => {
       globalThis.failures = 0
@@ -534,7 +549,8 @@ try {
       await send({ type: 'settings', patch: {
         transition, mode: 101, crossfadeSeconds: fade, mixMax: 8, mixStyle: 'balanced',
         mixAlbum: true, mixStems: false, autoUpgrade: switchCurrent, diskCache: process.argv.includes('--disk'),
-        preloadSeconds: 30, bufferSeconds: 0, playQuality: 320000, preferLossless: false
+        preloadSeconds: 30, bufferSeconds: 0, preferLossless: false,
+        playQuality: lossless ? 999000 : downgrade ? 320000 : (aac || mp3 || 320) * 1000
       } })
       await send({ type: 'play', ids, index: 0 })
       let current = await wait(s => s.playing && s.time > 0.35 && s.duration > 0 && (!switchCurrent || s.actualSource === 'KW'))
@@ -550,16 +566,27 @@ try {
         if (longRepeat) await send({ type: 'seek', session, time: current.duration - 55 })
       }
       const start = current.session
-      for (let round = 1; round <= 2; round++) {
+      const warmReads = origin?.reads()
+      for (let round = 1; round <= (continuous ? 4 : 2); round++) {
         assert.equal(current.current, current.queue[0].key)
         assert.equal(current.nextKey, current.current)
+        if (lossless) assert.match(current.actualQuality, /^FLAC/)
+        if (aac) assert.match(current.actualQuality, /^M4A/)
+        if (mp3) assert.match(current.actualQuality, /^MP3/)
+        if (origin) console.log('served', origin.reads(), current.actualQuality)
         const plan = transition === 'automix'
           ? (await wait(s => s.autoMix?.status === 'ready')).autoMix.plan : undefined
         if (transition === 'automix') assert.ok(plan?.seconds > 0)
         const exit = plan?.exit ?? current.duration - fade
         console.log('repeat', transition, current.actualSource, current.duration, plan?.kind, exit)
         await w.evaluate(() => { window.framesAudio = [] })
-        await send({ type: 'seek', session: current.session, time: exit - 1.5 })
+        if (continuous) {
+          // Observe natural boundaries without triggering seek's overlap reset.
+          for (let mark = 10; mark < exit; mark += 10) {
+            const at = await wait(s => s.session !== current.session || s.time >= mark)
+            assert.equal(at.session, current.session)
+          }
+        } else await send({ type: 'seek', session: current.session, time: exit - 1.5 })
         const mid = await wait(s => s.session !== current.session)
         assert.equal(mid.current, current.current)
         assert.equal(mid.transitionFrom, current.session, 'repeat restarted without the prepared deck')
@@ -585,6 +612,8 @@ try {
         console.log('round', round, 'overlapping PCM frames', both.length, 'planned seconds', length, 'decks', decks, 'tail RMS', rms(1), rms(2))
         assert.ok(both.length > length * 35, 'missing sustained overlap of tail and head')
         assert.ok(rms(2) > 0.01 && rms(1) < rms(2) * 0.1 && tail.every(f => f[2] > 0.002), 'old deck did not retire')
+        if ((downgrade || (lossless && plan)) && (current.prefs.diskCache || current.prefs.memoryReplay))
+          assert.equal(origin.reads(), warmReads, 'repeat discarded a fresh, playable rendition')
       }
       await send({ type: 'next' })
       const skipped = await wait(s => s.current === s.queue[1].key && s.time > 0.15)
@@ -912,6 +941,7 @@ try {
       await w.waitForTimeout(250)
     }
 } finally {
+  origin?.close()
   await app.close()
   releaseOutput()
   profile.remove()

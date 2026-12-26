@@ -4,6 +4,7 @@ import { lstat, open } from 'node:fs/promises'
 import type { ChorusScan } from '../../core/chorus'
 import { task } from '../worker'
 import { mediaRuntime } from './mediaRuntime'
+import { mixInputLimit } from './mediaBuffer'
 
 // Decode an already-open regular file or a bounded complete response. No media URLs,
 // user-controlled pipeline fragments, output files or playback requests.
@@ -14,7 +15,8 @@ export async function decodeChorus(
   duration: number,
   signal: AbortSignal,
   rate = 8000,
-  channels = 1
+  channels = 1,
+  singleRepeat = false
 ) {
   signal.throwIfAborted()
   // Some catalogues have no duration. Only AutoMix may measure a complete
@@ -23,7 +25,7 @@ export async function decodeChorus(
   if (!measure && (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900))
     return
   const bytes = 'bytes' in input ? input.bytes : undefined
-  if (bytes && (bytes.length < 128 || bytes.length > 32 * 1024 * 1024)) return
+  if (bytes && (bytes.length < 128 || bytes.length > mixInputLimit(singleRepeat))) return
   const stat = 'path' in input ? await lstat(input.path) : undefined
   if (stat && (!stat.isFile() || stat.size < 128 || stat.size > 128 * 1024 * 1024)) return
   const file =

@@ -3,7 +3,7 @@ import { AutoMix } from '../../src/main/playback/autoMix'
 import { defaults, type Local, type State } from '../../src/shared/model'
 import { windowStamp } from '../../src/core/autoMix'
 import { files, verified } from '../../src/services/mixCatalog'
-import { readAhead, type AudioCache } from '../../src/main/playback/mediaBuffer'
+import { MiB, readAhead, type AudioCache } from '../../src/main/playback/mediaBuffer'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
 import { runMixTask } from '../../src/main/playback/mixTask'
 import { decodeChorus } from '../../src/main/playback/chorusAnalysis'
@@ -219,6 +219,32 @@ it.each(['QQ', 'NC', 'KG', 'KW', 'MG'] as const)('can analyze a complete %s spar
   expect(state.autoMix?.plan).toBeUndefined()
   mix.stop()
 })
+it('shares the full analysis budget only for one verified repeat response', async () => {
+  const { a, b, state, mix, sync } = onlinePair()
+  const size = 43536928
+  const full = (bytes: number) => new Response(null, { headers: { 'content-length': String(bytes) } })
+  const response = full(size)
+  sync()
+  expect(mix.observe(a, response, '42', state)).toBeUndefined()
+  expect(mix.observe(b, response, 'next-42', state)).toBeUndefined()
+  state.prefs.mode = 101
+  state.nextKey = state.current
+  state.next = a.id
+  sync(a)
+  expect(mix.observe(a, full(64 * MiB + 1), '42', state)).toBeUndefined()
+  expect(mix.observe(a, response, 'next-42', state, b)).toBeUndefined()
+  const writer = mix.observe(a, response, '42', state)!
+  expect(writer.memory?.length).toBe(size)
+  expect(mix.observe(a, response, 'next-42', state)).toBeUndefined()
+  await writer.write(writer.memory!)
+  await writer.finish(true)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('ready'))
+  expect(vi.mocked(decodeChorus).mock.lastCall?.[2]).toHaveProperty('bytes')
+  expect(vi.mocked(decodeChorus).mock.lastCall?.[7]).toBe(true)
+  expect(runMixTask).toHaveBeenCalledTimes(1)
+  mix.stop()
+})
+
 it('rejects a repeat whose decoded length differs from the live recording', async () => {
   const { a, sync, mix, state } = onlinePair()
   state.prefs.mode = 101
