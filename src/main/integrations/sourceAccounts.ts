@@ -107,7 +107,7 @@ export const accountSchema = z
   .refine((q) => {
     if (q.op === 'login')
       return (q.registerDevice === undefined || q.source === 'KG') &&
-        (!q.official || q.source === 'NC' || q.source === 'QQ')
+        (!q.official || q.source === 'NC' || q.source === 'QQ' || q.source === 'XM')
     if (q.op === 'link' && q.artistIndex !== undefined) return q.target === 'artist'
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
     if (q.source === 'KG' && q.op === 'comment') {

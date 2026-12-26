@@ -182,7 +182,9 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           : a.officialLogin === 'pending'
             ? source === 'QQ'
               ? cn('请在 QQ 音乐窗口完成登录', 'Finish signing in on the QQ Music website')
-              : cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
+              : source === 'XM'
+                ? cn('请在喜马拉雅窗口完成登录', 'Finish signing in on the Ximalaya website')
+                : cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
             : source === 'MG'
               ? cn('请在咪咕音乐窗口完成登录', 'Finish signing in on the Migu website')
               : cn('等待平台确认', 'Awaiting confirmation'),
@@ -288,7 +290,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
                 )
               )
           )}
-        {source === 'QQ' && (a.phase === 'guest' || a.phase === 'expired') &&
+        {(source === 'QQ' || source === 'XM') && (a.phase === 'guest' || a.phase === 'expired') &&
           button(cn('在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'login', official: true }))}
         {offered ? (
           <>

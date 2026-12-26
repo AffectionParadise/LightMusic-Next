@@ -118,6 +118,8 @@ export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   if (a.source === 'KG' && feed === 'recommended') return cn('风格推荐', 'Style mix')
   if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
   if (a.source === 'QQ' && feed === 'newSongs') return cn('新歌推荐', 'New releases')
+  if (a.source === 'XM' && feed === 'suggestedRadios') return cn('推荐专辑', 'Recommended albums')
+  if (a.source === 'XM' && feed === 'radios') return cn('订阅专辑', 'Subscribed albums')
   if (a.source === 'MG' && feed === 'playlists') return cn('自建歌单', 'Created playlists')
   if (['NC', 'QQ', 'MG'].includes(a.source) && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
   if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')

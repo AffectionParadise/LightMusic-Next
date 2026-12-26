@@ -1014,7 +1014,7 @@ export function AccountPage({
                           : layout === 'videos'
                             ? cn('视频', 'Videos')
                             : route.feed === 'suggestedRadios'
-                              ? cn('电台', 'Stations')
+                              ? source === 'XM' ? feedName(route.feed) : cn('电台', 'Stations')
                               : route.feed === 'suggestedPrograms'
                                 ? cn('节目', 'Episodes')
                                 : cn('推荐歌曲', 'Tracks for you')}

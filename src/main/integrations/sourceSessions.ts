@@ -40,7 +40,7 @@ const kugou = z.object({
 })
 const record = z.strictObject({
   version: z.literal(1),
-  source: z.enum(['NC', 'QQ', 'QS', 'KG', 'BI', 'MG']),
+  source: z.enum(['NC', 'QQ', 'QS', 'KG', 'BI', 'MG', 'XM']),
   owner: z.string().max(165),
   cookies: z.array(cookie).max(256),
   kugou: kugou.optional()

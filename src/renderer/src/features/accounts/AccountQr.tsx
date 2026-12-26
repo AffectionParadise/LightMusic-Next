@@ -19,6 +19,7 @@ export function AccountQr({
   const cn = (zh: string, english: string) => (en ? english : zh)
   const { qr, scanned } = account.login ?? {}
   const names = {
+    XM: ['喜马拉雅', 'Ximalaya'],
     BI: ['哔哩哔哩', 'Bilibili'],
     NC: ['网易云音乐', 'NetEase Cloud Music'],
     QQ: ['QQ 音乐', 'QQ Music'],

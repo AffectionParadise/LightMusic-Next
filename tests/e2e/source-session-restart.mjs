@@ -106,6 +106,7 @@ function platforms(app, root, mqtt) {
         return json({ data: { qrcode: png, token: 'test' } })
       if (initial && pathname.includes('/check_qrconnect/')) return json({ data: { status: 'confirmed' } })
       const source = hostname === 'api.bilibili.com' ? 'BI'
+        : hostname === 'www.ximalaya.com' ? 'XM'
         : hostname === 'app.c.nf.migu.cn' ? 'MG'
         : hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
       const url = origin + '/'
@@ -135,6 +136,17 @@ function platforms(app, root, mqtt) {
       if (!initial && (await ses.cookies.get({})).length !== (source === 'QQ' ? 3 : 1))
         throw Error('Foreign cookie')
       if (source === 'BI') return json({ code: 0, data: { mid: 7, uname: 'test', isLogin: true } })
+      if (source === 'XM') {
+        if (pathname === '/revision/main/getCurrentUser')
+          return json({ ret: 200, data: { uid: 7, nickname: 'test' } })
+        if (pathname === '/revision/my/getRecommendAlbum')
+          return json({ ret: 200, data: { albumsInfo: [{ id: 12, title: 'Suggested show' }] } })
+        if (pathname === '/revision/my/getHasBroughtAlbums')
+          return json({ ret: 200, data: { albumList: [{ albumId: 13, albumTitle: 'Bought show' }] } })
+        if (pathname === '/revision/my/getSubscriptionBySubAt')
+          return json({ ret: 200, data: { albumsInfo: [{ id: 11, title: 'Show' }], totalCount: 1 } })
+        throw Error('Unexpected Ximalaya path')
+      }
       if (source === 'MG') {
         const ok = (data) => json({ code: '000000', data })
         if (pathname.includes('/user/home-page/'))
@@ -168,7 +180,7 @@ function platforms(app, root, mqtt) {
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
 const launcher = join(profile.path, 'launch.mjs')
-const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', 'MG']
+const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', 'MG', 'XM']
 const websites = ['KW']
 const record = (source) => join(profile.path, 'source-session-' + source + '.bin')
 let app
@@ -198,14 +210,14 @@ try {
     const status = async () => (await send({ op: 'status' })).accounts
     const act = async (op, source) => {
       const { revision } = (await status()).find((a) => a.source === source)
-      const official = op === 'login' && source === 'MG' ? app.waitForEvent('window') : undefined
-      const result = await send({ op, source, revision })
+      const official = op === 'login' && ['XM', 'MG'].includes(source) ? app.waitForEvent('window') : undefined
+      const result = await send({ op, source, revision, ...(op === 'login' && source === 'XM' && { official: true }) })
       assert.equal(result.error, undefined, [stage, source, op, result.error].join(' '))
       assert.ok(!JSON.stringify(result).includes('fixture-secret'))
       if (official) {
         assert.equal(result.qr, undefined)
-        await (await official).waitForURL('https://music.migu.cn/**')
-        assert.equal(app.windows().length, 2, 'Migu opens an official login window')
+        await (await official).waitForURL(source === 'XM' ? 'https://www.ximalaya.com/**' : 'https://music.migu.cn/**')
+        assert.equal(app.windows().length, 2, source + ' opens an official login window')
       } else if (op === 'login') {
         assert.ok(result.qr?.startsWith('data:image/'))
         assert.equal(app.windows().length, 1, 'A QR sign-in must not create a browser window')
@@ -236,6 +248,24 @@ try {
         })
         await w.evaluate(() => window.dispatchEvent(new Event('online')))
         await w.waitForFunction((n) => document.querySelectorAll('aside .account-nav').length === n, sources.length)
+        const xm = (await status()).find((a) => a.source === 'XM')
+        const subscribed = await send({ op: 'feed', source: 'XM', revision: xm.revision, feed: 'radios', page: 1 })
+        assert.equal(subscribed.page?.items[0].entity, 'radioId')
+        assert.equal(subscribed.page?.items[0].title, 'Show')
+        const link = await send({
+          op: 'link', source: 'XM', revision: xm.revision, target: 'entity', key: subscribed.page.items[0].key
+        })
+        assert.deepEqual(link.destination, { kind: 'radioId', term: '11', name: 'Show' })
+        await w.keyboard.press('Escape')
+        await w.locator('aside .account-nav[data-source="XM"]').click()
+        const xmPage = w.locator('.account-content')
+        await xmPage.locator('.account-tools strong').getByText('推荐专辑').waitFor()
+        await xmPage.locator('.tile').filter({ hasText: 'Suggested show' }).waitFor()
+        await xmPage.getByRole('button', { name: '收藏', exact: true }).click()
+        await xmPage.locator('.tile').filter({ hasText: 'Show' }).waitFor()
+        await xmPage.getByRole('button', { name: '已购专辑', exact: true }).click()
+        await xmPage.locator('.tile').filter({ hasText: 'Bought show' }).waitFor()
+        console.log('PASS Ximalaya restored account, recommendation, subscription, purchase and radio destination')
         // Exercise the real IPC, playlist adapter and queue. Block playback networking in this fixture.
         await app.evaluate(({ session }) => {
           session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://*/*', 'http://*/*'] },

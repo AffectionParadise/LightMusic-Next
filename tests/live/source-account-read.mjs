@@ -35,15 +35,15 @@ function reportFields(feed, page, items) {
 }
 if (!source) {
   console.log(
-    'Use NC, QQ, KG, QS, BI or MG with --login. QR providers also support --cancel. Use QQ --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
+    'Use NC, QQ, KG, QS, BI, XM or MG with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
   )
   process.exit(0)
 }
 assert.ok(
   (!extra.length || coverage) && (source === 'MG'
     ? flag === '--login'
-    : (source === 'QQ' && flag === '--website') ||
-      (['NC', 'QQ', 'KG', 'QS', 'BI'].includes(source) && ['--login', '--cancel'].includes(flag)))
+    : (['QQ', 'XM'].includes(source) && flag === '--website') ||
+      (['NC', 'QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
 )
 const root = realpathSync(tmpdir())
 const profile = mkdtempSync(join(root, 'lm-account-read-'))

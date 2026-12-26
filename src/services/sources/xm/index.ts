@@ -1,3 +1,4 @@
+import { account } from './account'
 import { liveResponse } from './live'
 import { station } from './fm'
 import { web } from './web'
@@ -11,6 +12,7 @@ import { link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   directBrowse: ['userDescId', 'userRecommendedId', 'radioDescId'],
   live: liveResponse,
   capture,

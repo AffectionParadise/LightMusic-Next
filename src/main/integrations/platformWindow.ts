@@ -39,6 +39,11 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
     ]
   },
   KW: { start: 'https://www.kuwo.cn/', navigation: ['www.kuwo.cn', 'login.kuwo.cn'], api: [] },
+  XM: {
+    start: 'https://www.ximalaya.com/',
+    navigation: ['www.ximalaya.com', 'passport.ximalaya.com'],
+    api: ['www.ximalaya.com', 'passport.ximalaya.com']
+  },
   MG: {
     start: 'https://music.migu.cn/v5/',
     navigation: ['music.migu.cn', 'passport.migu.cn', 'passport.miguvideo.com'],
@@ -125,7 +130,7 @@ export function platformWindow(
   // Website authentication is user initiated. Never follow a URL from a QR reply.
   const interactive =
     ((website || source === 'MG') && mode !== 'restore') ||
-    ((source === 'NC' || source === 'QQ') && mode === 'official')
+    ((source === 'NC' || source === 'QQ' || source === 'XM') && mode === 'official')
   const win = interactive ? createWindow() : undefined
   let pending = true
   function finish() {

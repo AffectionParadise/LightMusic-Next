@@ -1,4 +1,4 @@
-export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'KW', 'MG'] as const
+export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'KW', 'MG', 'XM'] as const
 export const accountItemLimit = 1500
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [

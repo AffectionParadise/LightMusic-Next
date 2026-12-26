@@ -22,6 +22,8 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     if (!name || typeof term !== 'string' || !term) return
     if (kind === 'userId') {
       if (!['NC', 'BI'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
+    } else if (source === 'XM') {
+      if (slot !== 'entity' || kind !== 'radioId' || !/^[1-9]\d{0,19}$/.test(term)) return
     } else if (source === 'QS' || source === 'MG') {
       if (
         kind === 'albumId'
