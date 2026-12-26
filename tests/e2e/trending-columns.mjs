@@ -24,6 +24,7 @@ try {
     })
     ipcMain.removeHandler('discover')
     ipcMain.handle('discover', async (_, kind, term, page, source) => {
+      if (kind === 'suggest') return { items: [], songs: [], notes: [source + ' 建议 ' + term] }
       if (kind !== 'trends') return { items: [], songs: [] }
       globalThis.trendRequests++
       if (source === 'NC') return { items: [], songs: [], notes: [] }
@@ -46,6 +47,21 @@ try {
   })
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
   const picker = w.locator('.search-page .source-picker select')
+  await settings({ defaultSource: 'KW', rememberSources: false })
+  await w.waitForFunction(() => document.querySelector('.search-page .source-picker select').value === 'KW')
+  await w.locator('.trending-terms button').first().waitFor()
+  await settings({ hotSearch: false, defaultSource: 'NC', suggest: true })
+  await w.waitForFunction(() => document.querySelector('.search-page .source-picker select').value === 'NC')
+  await w.locator('.trending-section').waitFor({ state: 'hidden' })
+  const term = w.locator('.search-page input[aria-label="搜索在线歌曲"]')
+  await term.fill('验收')
+  const hint = w.getByText('NC 建议 验收', { exact: true })
+  await hint.waitFor()
+  await settings({ suggest: false })
+  await hint.waitFor({ state: 'hidden' })
+  await term.fill('')
+  await settings({ hotSearch: true, rememberSources: true, defaultSource: 'ALL' })
+  console.log('PASS source selection, disabling suggestions while open and restoring hot search')
   await picker.selectOption('QS')
   const grid = w.locator('.trending-terms')
   const group = w.locator('.search-caption .segments')

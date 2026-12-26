@@ -243,6 +243,38 @@ for (const restart of [false, true]) {
     const canvasWidth = () =>
       frame.evaluate(() => Math.max(...Array.from(document.querySelectorAll('canvas'), (e) => e.width)))
     const width = await canvasWidth()
+    // Observe the actual stage configuration, including changes while mounted.
+    await w.evaluate(() => {
+      const post = MessagePort.prototype.postMessage
+      window.restoreStageProbe = () => {
+        MessagePort.prototype.postMessage = post
+        delete window.stageProbe
+        delete window.restoreStageProbe
+      }
+      MessagePort.prototype.postMessage = function (message, ...rest) {
+        if (message?.config?.mode === 'sonnet') window.stageProbe = message.config
+        return post.call(this, message, ...rest)
+      }
+    })
+    try {
+      const { lyricFont, foliaColor } = (await state()).prefs
+      await patch({
+        lyricFont: 'mi', foliaColor: 'original', lyricAntialias: 'on', glowQuantize: 'off', staticLyrics: true
+      })
+      await w.waitForFunction(() => {
+        const c = window.stageProbe
+        return c?.fontKey === 'mi' && c.theme.fontFamily.includes('LM MiSans') &&
+          c.theme.accentColor === '#88bbff' && c.antialias === 'on' && !c.quantize && c.staticMode
+      })
+      await patch({ lyricFont, foliaColor, lyricAntialias: 'off', glowQuantize: 'on', staticLyrics: false })
+      await w.waitForFunction(() => {
+        const c = window.stageProbe
+        return c?.antialias === 'off' && c.quantize && !c.staticMode
+      })
+      console.log('PASS live Folia font, original colors, antialiasing, quantization and static mode')
+    } finally {
+      await w.evaluate(() => window.restoreStageProbe())
+    }
     await patch({ lyricRenderScale: 1.5, lyricAntialias: 'on' })
     await frame.waitForFunction(
       (prev) => [...document.querySelectorAll('canvas')].some((c) => c.width > prev * 1.3),

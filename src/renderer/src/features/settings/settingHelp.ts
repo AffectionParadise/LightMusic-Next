@@ -1148,8 +1148,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Adjusting the level unmutes playback. With separate video volume enabled, this controls music only. Startup volume in General determines the level on restart.'
   ],
   playQuality: [
-    '在线播放时优先请求此档位。实际音质取决于歌曲、音源和可用权限。',
-    'Request this quality first for online playback. Availability varies with the track, provider and access rights.'
+    '主动选择低于无损的播放音质时，会同时关闭「播放时优先无损」。实际音质取决于曲目、音源和可用权限，不影响下载音质。',
+    'Choosing a lower playback tier turns off Prefer lossless. Availability depends on the track, provider and access rights. Download quality is unchanged.'
   ],
   preferLossless: [
     '当播放偏好低于无损时，优先请求无损。已经选择更高档位时保留原偏好。',
@@ -1585,8 +1585,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Use the theme default, adjust to the brightness of the theme image or album artwork, follow your system, or choose a fixed light or dark appearance.'
   ],
   blendCover: [
-    '混合主题和封面强调色，保留主题底色。',
-    'Mix theme and cover accents while preserving the theme background.'
+    '混合主题和封面强调色，保留主题底色。从命令面板开启时会同时启用封面取色，关闭融合后恢复封面模式。',
+    'Mix the theme and cover accents over the theme background. Enabling this command also enables cover colors. Turning it off restores Cover mode.'
   ],
   followOS: [
     '让应用的深浅外观随系统变化。希望固定当前外观时请关闭。',
@@ -1678,8 +1678,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Stop at the end, repeat the current video, or continue when another video is available.'
   ],
   resumeVideo: [
-    '退出视频播放页后恢复观看前的音乐，方便临时查看 MV。',
-    'Return to your previous music when you close a video.'
+    '关闭临时打开的视频时回到原曲和原位置。开启后，原来正在播放的音乐会继续播放。关闭此项则保持暂停。此项不控制视频进度记忆。',
+    'Closing a temporary video returns to the previous track and position. Enable to resume music that was playing, or disable to leave it paused. This does not control video progress.'
   ],
   videoSpeed: [
     '单独设置视频播放倍速。1× 为原速，音乐播放速度不受影响。',
@@ -1774,8 +1774,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Tilt player artwork with the pointer and return it to rest when the pointer leaves.'
   ],
   shadow: [
-    '为主窗口边缘增加阴影，使窗口与桌面背景更容易区分。',
-    'Add a shadow around the main window to separate it from the desktop.'
+    '为主窗口和迷你窗口边缘添加阴影。透明的桌面歌词窗口始终不使用系统阴影。',
+    'Add a shadow around the main and mini windows. The transparent desktop lyrics window always stays shadow-free.'
   ],
   corners: [
     '选择界面元素的圆角幅度，影响按钮、卡片等控件的外观。',

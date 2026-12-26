@@ -7,7 +7,7 @@ import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Music2, Power } from 'lucide-react'
-import { miniEdges, miniPanels, miniRadius, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
+import { miniEdges, miniPanels, miniRadius, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
@@ -402,8 +402,8 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
       <div
         className={'mini-strip' + (!panel && !volume ? miniLayout(s) : '')}
         onWheel={(e) => {
-          const value = miniWheelVolume(p[volumeKey], e.deltaY, p.miniVolumeStep)
-          if (value !== undefined) set({ [volumeKey]: value, mute: false })
+          if (e.deltaY && p.miniVolumeStep)
+            send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1, miniWheel: true })
         }}
       >
         <Ambient s={s} theme={theme} scene="mini" />

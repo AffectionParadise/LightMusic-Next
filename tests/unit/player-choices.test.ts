@@ -129,6 +129,15 @@ it('restricts cross-catalogue matching to opted-in songs and the same version', 
   expect((await run('best'))?.lyric).toBe(lyric)
   expect(report.KG).toBe('retained')
   expect(providers.search).not.toHaveBeenCalled()
+  await resolveLyrics(t, false, new AbortController().signal, providers, 'local', {
+    ...playerChoices,
+    crossLyrics: 'best',
+    keepWordLyrics: false,
+    preferredLyrics: 'KG',
+    excludedLyrics: 'QQ'
+  }, report)
+  expect(providers.search.mock.calls[0][1]).toBe('KG')
+  expect(providers.search.mock.calls.map(([, source]) => source)).not.toContain('QQ')
 })
 
 it('aborts matching on disable or song change and never dispatches later providers', async () => {

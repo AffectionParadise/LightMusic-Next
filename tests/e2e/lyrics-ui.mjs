@@ -195,6 +195,11 @@ export async function testLyrics({ w, send, read, snap, click }) {
   assert.equal(await row.locator('.word').count(), 0)
   await settings({ simulateLyrics: true })
   await row.locator('.word').first().waitFor()
+  const originalAlign = (await read()).prefs.lyricAlign
+  for (const lyricAlign of ['left', 'right', originalAlign]) {
+    await settings({ lyricAlign })
+    await w.waitForFunction((side) => getComputedStyle(document.querySelector('.lyric-scroll')).textAlign === side, lyricAlign)
+  }
   await click('歌词选项')
   assert.equal(await $('.lyric-availability .lyric-status').innerText(), '逐行时间 · 模拟逐字中')
   await $('.popup-menu').getByText('繁体歌词').click()

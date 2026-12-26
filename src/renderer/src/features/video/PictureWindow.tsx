@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSP
 import { createPortal } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { active, trackByline } from '../../../../shared/model'
-import { stepVolume } from '../../../../core/volume'
 import { settingHelp } from '../settings/settingHelp'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../App'
@@ -334,7 +333,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     else if (e.key === ' ' && !target.closest?.('button')) { if (!e.repeat) toggle() }
     else if (e.key.toLowerCase() === 'm') { if (!e.repeat) mute() }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') seek(e.key === 'ArrowRight' ? 1 : -1)
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') adjust(stepVolume(p[volume], e.key === 'ArrowUp' ? 5 : -5))
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') send({ type: 'volumeStep', direction: e.key === 'ArrowUp' ? 1 : -1 })
     else return
     e.preventDefault()
   })
@@ -397,7 +396,9 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
             <Icon name="skipAhead" />
           </Btn>
           <div className="grow" />
-          <div className="pip-volume" onWheel={e => adjust(stepVolume(p[volume], -Math.sign(e.deltaY) * 5))}>
+          <div className="pip-volume" onWheel={e => {
+            if (e.deltaY) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
+          }}>
             <Btn title={p.mute ? tr('取消静音', 'Unmute') : tr('静音', 'Mute')} click={mute}>
               <Icon name={muted ? 'mute' : 'volume'} />
             </Btn>

@@ -75,7 +75,8 @@ import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
 import { fitWindow, mainBounds } from '../core/layout'
-import { miniPlacement } from '../core/mini'
+import { miniPlacement, miniWheelVolume } from '../core/mini'
+import { stepVolume } from '../core/volume'
 import { interfaceLanguage, miniInteraction, playbackSurface } from '../shared/windowOptions'
 import { registerSystemMedia, systemMediaStartup } from './integrations/systemMediaControls'
 import { Failures } from '../core/failures'
@@ -1061,6 +1062,14 @@ function show(role: Role) {
       backgroundThrottling: role === 'mini' ? false : !main || s.prefs.backgroundThrottling
     }
   })
+  // At fractional DPI the initial native frame can exceed the stored bounds
+  // by more than edge rounding. Correct it once before showing or recording it.
+  if (main && process.platform === 'win32' && s.prefs.rememberWindow && lib.bounds.main) {
+    const saved = fit('main')
+    const actual = w.getNormalBounds()
+    if (saved && (Math.abs(actual.width - saved.width) > 2 || Math.abs(actual.height - saved.height) > 2))
+      w.setBounds(saved)
+  }
   windows.set(role, w)
   let retryOpaque = false
   attachHintRegions(w)
@@ -2497,6 +2506,15 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   }
   // Resolve relative shortcuts against the latest step even when React is still painting.
   if (c.type === 'uiZoom') c = { type: 'settings', patch: zoomPatch(s.prefs, c.direction) }
+  if (c.type === 'volumeStep') {
+    const p = s.prefs
+    const key = active(s)?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
+    const level = c.miniWheel
+      ? miniWheelVolume(p[key], -c.direction, p.miniVolumeStep)
+      : stepVolume(p[key], c.direction * 5)
+    if (level === undefined) return ''
+    c = { type: 'settings', patch: { [key]: level, mute: false } }
+  }
   let restoring: typeof openedSettings
   const resetScenes = c.type === 'resetSettingsPage' && c.page === 'themes'
   if (c.type === 'resetSettingsPage') {
@@ -3048,7 +3066,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           s.styleRecent = [s.prefs.style, ...s.styleRecent.filter((x) => x !== s.prefs.style)].slice(0, 4)
         if ('searchLimit' in c.patch || 'historyLimit' in c.patch) lib.limitHistory()
         if (Object.keys(c.patch).some(k=>k.startsWith('history'))) lib.historyBook.policy()
-        if ('shadow' in c.patch) for (const w of windows.values()) w.setHasShadow(s.prefs.shadow)
+        if ('shadow' in c.patch)
+          for (const [role, w] of windows) w.setHasShadow(role !== 'desktop' && s.prefs.shadow)
         if (outputPreference(s.prefs) !== oldPreference) s.deviceMissing = false
         if (!s.prefs.restoreOutput && s.deviceMissing) {
           s.prefs[s.prefs.output === 'browser' ? 'device' : 'nativeDevice'] = ''
@@ -4645,7 +4664,7 @@ function connect() {
         'seek',
         'settings',
         'unlock',
-        ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction'] : []),
+        ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction', 'volumeStep'] : []),
         ...(windows.get('mini')?.webContents === e.sender &&
           (c.action==='next'||c.action==='release') && Array.isArray(c.keys) &&
           c.keys.length===1 && Number.isInteger(c.version) ? ['queueEdit'] : [])

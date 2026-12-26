@@ -1,7 +1,7 @@
 import { spectrumIcons } from '../../ui/Controls'
 import { spectrumEnglish, spectrumNames, spectrumTypes } from '../../../../core/spectrum'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
-import { audioLevels, audioNames, preferredAudio } from '../../../../shared/quality'
+import { audioLevels, audioNames, choosePlaybackQuality, preferredAudio } from '../../../../shared/quality'
 import { eqPresets } from '../../../../shared/eqPresets'
 import { sceneIcons } from '../effects/sceneIcons'
 import { scenes } from '../../../../shared/listening'
@@ -229,15 +229,15 @@ export function mediaCommands(
   const tiers = ['standard', 'high', 'super', 'lossless', 'hires', 'atmosphere', 'master']
   audioLevels.forEach((tier, i) => {
     const [zh, english] = audioNames[i]
-    const override = i < 3 && p.preferLossless
+    const choice = choosePlaybackQuality(tier, p.preferLossless)
     add(
       'quality-' + tiers[i],
       'qualityPreference',
       '播放音质偏好 · ' + zh,
       'Quality · ' + english,
-      () => set(override ? { playQuality: tier, preferLossless: false } : { playQuality: tier }),
+      () => set(choice),
       undefined,
-      override
+      choice.preferLossless === false
         ? tr('同时关闭优先无损', 'Turns off Prefer lossless')
         : preferredAudio(p) === tier
           ? current

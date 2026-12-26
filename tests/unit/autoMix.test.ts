@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { addLyrics, selectedMixDevice, planAutoMix, mixFrame, sameAlbum } from '../../src/core/autoMix'
+import { addLyrics, selectedMixDevice, planAutoMix, mixFrame, mixTrace, sameAlbum } from '../../src/core/autoMix'
 import { analyzeMix, tempo, wheel, type MixFeatures } from '../../src/core/mixAnalysis'
 import { defaults, type Track } from '../../src/shared/model'
 import { mixPlan } from '../../src/core/playbackControl'
@@ -60,6 +60,10 @@ it('respects tempo limits, keeps half-time equivalents, glides to unity and caps
   expect(plan.rate).toBeCloseTo(120 / 116)
   expect(plan.glide).toBe(true)
   expect(20 * Math.log10(plan.gain)).toBeCloseTo(6)
+  const fixed = planAutoMix(features(), features(58, -30), { ...p, mixGlide: false })!
+  expect(fixed.glide).toBe(false)
+  expect(fixed.rate).toBeCloseTo(plan.rate)
+  expect(planAutoMix(features(), features(58, -30), { ...p, mixLevel: false })!.gain).toBe(1)
   expect(mixFrame(plan, 0).into).toBe(0)
   expect(mixFrame(plan, 1).out).toBeCloseTo(0)
   expect(mixFrame(plan, 1).b).toBeCloseTo(1)
@@ -189,6 +193,23 @@ it('uses DXGI indices as reported and remembers a missing adapter without guessi
     false
   )
 })
+it('controls intro trimming and rejects cutoffs within a protected final chorus', () => {
+  const a = features()
+  const b = features(94)
+  b.head = 4
+  b.levels.fill(-90, 0, 40)
+  expect(planAutoMix(a, b, { ...p, mixSkipIntro: false })!.entry).toBe(0)
+  expect(planAutoMix(a, b, { ...p, mixSkipIntro: true })!.entry).toBe(4)
+  const rejected = (mixProtect: boolean) => {
+    const trace = mixTrace()
+    const plan = planAutoMix(a, features(), { ...p, mixProtect }, false,
+      [{ kind: 'chorus', start: 49, end: 60 }], undefined, trace)
+    if (mixProtect) expect(plan!.exit + plan!.seconds).toBeGreaterThanOrEqual(59.95)
+    return trace.rejected.protection ?? 0
+  }
+  expect(rejected(true)).toBeGreaterThan(rejected(false))
+})
+
 it('keeps the outgoing track at full level through a silent pickup', () => {
   const a = features(),
     b = features(94)

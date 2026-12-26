@@ -12,7 +12,7 @@ import { localSections, useLocalSettings } from './LocalLibrarySettings'
 import { askUser } from '../../ui/DecisionDialog'
 import { sorts } from '../../../../core/lists'
 import { sourceIcon } from '../tracks/TrackBadges'
-import { audioLevels, audioNames, qualityMarks } from '../../../../shared/quality'
+import { audioLevels, audioNames, choosePlaybackQuality, qualityMarks } from '../../../../shared/quality'
 import { videoLimits } from '../../../../shared/sources'
 import { supportsSheets } from '../../../../shared/sheets'
 import type { Theme } from '../../../../core/theme'
@@ -344,7 +344,8 @@ export function Options({
           value={p[k]}
           onChange={(e) => {
             const tier = audioLevels.find((level) => String(level) === e.target.value)
-            if (tier !== undefined) set({ [k]: tier })
+            if (tier !== undefined)
+              set(k === 'playQuality' ? choosePlaybackQuality(tier, p.preferLossless) : { downloadQuality: tier })
           }}
         >
           {audioLevels.map((v, i) => (

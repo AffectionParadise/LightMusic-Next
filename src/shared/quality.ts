@@ -54,6 +54,14 @@ export function sourceLevels(source?: string): readonly AudioLevel[] {
 export function preferredAudio(prefs: { playQuality: AudioLevel; preferLossless: boolean }): AudioLevel {
   return prefs.preferLossless && audioLevels.indexOf(prefs.playQuality) < 3 ? 999000 : prefs.playQuality
 }
+
+// An explicit quality choice takes precedence over the optional lossless floor.
+// Loading old preferences or editing the download quality must not change it.
+export function choosePlaybackQuality(playQuality: AudioLevel, preferLossless: boolean) {
+  return preferredAudio({ playQuality, preferLossless }) === playQuality
+    ? { playQuality }
+    : { playQuality, preferLossless: false }
+}
 // Preference order follows audioLevels. Java catalogue IDs are a separate,
 // fixed five-tier scale (0 is Hi-Res), including in saved playlists.
 const catalogueMarks = ['hr', 'sq', 'hq', 'mq', 'lq'] as const

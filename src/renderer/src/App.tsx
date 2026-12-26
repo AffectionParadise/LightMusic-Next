@@ -2,7 +2,6 @@ import { Btn } from './ui/Btn'
 import type { LibraryControls } from './ui/listControls'
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
-import { stepVolume } from '../../core/volume'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import { Countdown, TimerBadge } from './features/player/SleepTimer'
 import { VolumeValue } from './ui/ExactValue'
@@ -636,10 +635,7 @@ export function App() {
             time: (role === 'mini' ? miniPosition(s) : time) + (action === 'keyForward' ? 1 : -1) * (t?.video ? p.videoSeek : p.seekStep)
           })
         else if (action === 'keyUp' || action === 'keyDown')
-          set({
-            [volumeKey]: stepVolume(p[volumeKey], action === 'keyUp' ? 5 : -5),
-            mute: false
-          })
+          send({ type: 'volumeStep', direction: action === 'keyUp' ? 1 : -1 })
         else if (action === 'keyMute') set({ mute: !p.mute })
         else if (action === 'keyDesktop') send({ type: 'desktop' })
         else if (action === 'keyMini') send({ type: 'mini' })
@@ -756,10 +752,7 @@ export function App() {
       style={rangeStyle(p[volumeKey])}
       onWheel={(e) => {
         e.stopPropagation()
-        set({
-          [volumeKey]: stepVolume(p[volumeKey], -Math.sign(e.deltaY) * 5),
-          mute: false
-        })
+        if (e.deltaY) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
       }}
     >
       <Btn pressed={p.mute} title={p.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')} click={() => set({ mute: !p.mute })}>
@@ -779,10 +772,7 @@ export function App() {
           if (e.key !== 'Escape') e.stopPropagation()
           if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault()
-            set({
-              [volumeKey]: stepVolume(p[volumeKey], e.key === 'PageUp' ? 5 : -5),
-              mute: false
-            })
+            send({ type: 'volumeStep', direction: e.key === 'PageUp' ? 1 : -1 })
           }
         }}
         onChange={(e) => set({ [volumeKey]: +e.target.value, mute: false })}

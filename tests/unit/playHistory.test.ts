@@ -133,6 +133,26 @@ it('does not turn repeated practice into full coverage or mark older plays compl
   expect(statusOf(second, 10)).toBe('complete')
   expect(statusOf(first, 10)).toBe('skipped')
 })
+it('applies the skip threshold and visibility to the same timeline without deleting skipped events', () => {
+  const { s, book, play } = setup()
+  play('a')
+  play('b', at + 5000)
+  const index = historyIndex(book.page(0, {}).events, s.history, {}, s.tracks, localDay(new Date(at)))
+  const rows = (historySkip: number, historyShowSkips: boolean, skipped = false) =>
+    historyResults(
+      index,
+      { ...defaultHistory(), view: 'timeline', ...(skipped && { status: 'skipped' as const }) },
+      new Set(),
+      () => true,
+      historySkip,
+      historyShowSkips
+    ).map((e) => e.id)
+  expect(rows(10, true)).toContain('a')
+  expect(rows(10, false)).not.toContain('a')
+  expect(rows(10, false, true)).toContain('a')
+  expect(rows(0, false)).toContain('a')
+})
+
 it('groups repeats, filters by actual report days, and preserves positions through paging', () => {
   const { s, book, play } = setup()
   const a = play('a', at - 1000)!

@@ -2,7 +2,69 @@
 
 2026-12-26 · Windows · Node.js 26.15.1 · LightMusic 0.26.0 源码构建
 
-[第二轮结论](#第二轮界面与重启验收) · [设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+[第三轮结论](#第三轮生效与重启验收) · [第二轮结论](#第二轮界面与重启验收) · [设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+
+## 第三轮生效与重启验收
+
+2026-12-26 · Windows 125% 显示缩放 · Node.js 26.15.1 · 独立 `LIGHTMUSIC_PROFILE` · 静音 Electron 源码构建
+
+按第二轮的 489 项清单减去已有重启记录的 178 项，剩下 **311 项**。本轮 311 项全部通过关闭进程、重新启动、逐项比对。原清单的 489 项至此均有重启证据，连接服务的 29 项仍沿用第二轮单独记录。此统计限定于原清单，不涵盖同期新增的字段。
+
+| 这 311 项的最深验证层级 | 项数 | 如何理解 |
+| --- | ---: | --- |
+| 在 Electron 观察实际结果 | 193 | 观察窗口、界面、队列、播放时钟、处理器消息或图形变化。包括模拟输入、合成媒体和部分回环服务 |
+| 逻辑 | 57 | 直接调用应用的处理逻辑，覆盖选择、计算、过滤、文件或服务行为。没有逐项在重启后的窗口验证最终输出 |
+| 联动 | 19 | 另一入口的状态、命令开关方向或依赖控件跟随变化，未确认最终功能效果 |
+| 保留 | 42 | 有界面改值和进程重启比对，尚缺逐项的运行结果对照 |
+
+每项只计一次。下方字段表的最后一列可搜索「重启·保留」或「重启·联动」定位缺口。**这里没有把 311 项全部标成实际生效。** 前两轮的历史数字、平台模拟和服务限制维持原口径。
+
+### 用户可见的修复
+
+| 操作路径 | 原来的问题 | 修复后实测 |
+| --- | --- | --- |
+| 设置 → 播放控制 → 播放音质，或命令面板选择音质 | 开启优先无损后在设置里选 128 kbps，仍按无损优先请求 | 主动选择低于无损的档位会同时关闭优先无损。两处分别选 128 和 320 kbps 后开关一致，重开保留 320。单测逐档核对请求优先级和下载音质。没改旧配置的加载规则 |
+| 命令面板 → 封面背景混色，设置 → 主题与配色 | 从主题模式直接开混色只改变混色标记，选中项仍为主题 | 直接进入融合，关闭融合回到封面，关闭封面取色回到主题。回到封面后重启仍为封面。旧资料只开混色时，命令按实际启用状态显示 |
+| 播放栏、快捷键、命令面板、迷你窗口和画中画调音量 | 45% 快速发出 4 次 PageUp 只升至 50% | 主进程对最新音量逐次计算。4 次到 65%，再滚动 3 次降到 50%，重启仍为 50%。分别覆盖音乐、独立视频、迷你滚轮禁用和自定义步长 |
+| 设置 → 外观 → 窗口阴影与窗口记忆 | 切换阴影会给透明歌词窗加阴影。125% 缩放时恢复 967 × 591 的主窗口变成 973 × 597 | 主窗口的阴影切换生效，歌词窗保持无阴影。启动时只纠正超出取整范围的记忆尺寸。两次恢复均为 968 × 593，关闭记忆回到 1040 档。用 Electron 改尺寸并模拟系统拖动结束，容许每条边的像素取整 |
+| 命令面板 → 关闭视频后恢复原曲 | 曾误写为「记住视频进度」 | 临时视频关闭后，两种设置均返回原曲和原位置。原曲此前正在播放时，开启会续播，关闭保持暂停。它不控制视频观看进度 |
+
+上述行为已补充中英文说明。音质可重新打开优先无损，配色可从主题与配色切回主题，窗口可关闭记忆并重选尺寸。无需重置资料。
+
+### 生效证据和复跑入口
+
+[逐项界面脚本](../../tests/e2e/settings-parity-ui.mjs)配合[重启校验](../../tests/helpers/settings-runtime.mjs)，记录 301 个常规控件和 14 个条件控件的实际改值。为避免相互隐藏，控件操作后先复原，再通过正常的设置和背景命令组合应用记录到的值。主界面模糊和遮罩按 `scenes.home` 核验。先启用排序记忆比对 314 项，随后单独关闭排序记忆，重启检查排序键清空、降序关闭、记忆保持关闭。315 项包含回查的启动音量模式、固定音量、座位模式和本地整曲分析。这里使用同一批配置多次重启，没有为每一行独立开关一次进程。
+
+[跨入口脚本](../../tests/e2e/settings-sync.mjs)另逐一执行 49 个命令开关，每个都切换再切回，检查命令方向和主进程状态。对有更深入验证的项目，字段表只标记对应的深入分组。
+
+| 字段表标记 | 观察点与复查脚本，路径相对 `tests/e2e/` |
+| --- | --- |
+| 界面 | `settings-sync.mjs --layout` 逐一隐藏 9 个侧栏入口，重启核对，恢复显示。另测紧凑密度、侧栏文字、格言和快进快退。`--visual` 检查首页和播放页卡片、材质、圆角、封面缩放和倾斜。结合 `player-choices.mjs`、`trending-columns.mjs`、`appearance.mjs --sections`、`local-library.mjs` 验证封面墙左滑搜索、贴边间距、最小缩放与透明度、筛选队列、热搜列数、段落和本地歌词优先级。`download-center.mjs` 在自动预览时取消，确认未创建批次，分别核对紧凑开关和列表状态 |
+| 窗口 | `settings-sync.mjs --frame` 和 `--visual` 检查窗口边界、阴影、歌词窗独立色、字号、底色和对齐。`appearance.mjs --desktop`、`--mini-settings`、`window-options.mjs`、`video-pip.mjs` 覆盖歌词锁定、桌面行、迷你宽度和滚轮、画中画贴边和位置记忆 |
+| 歌词 | `appearance.mjs --lyrics`、`player-choices.mjs`、逐项脚本核对翻译、罗马音和原文次序、日语注音、逐字及普通歌词、偏移、对齐、跟随与隐藏制作信息。`settings-sync.mjs --track` 验证切歌时随机变换样式、重置或保留声道平衡 |
+| 性能 | `graphics.mjs` 检查系统减少动态效果、独立过渡、后台节流、Folia 画布尺寸和帧率、启动 GPU 偏好。另在已挂载的歌词舞台检查字体、原始配色、静态模式、抗锯齿和辉光量化消息。未判断物理 GPU 是否切换 |
+| 播放 | `settings-sync.mjs --keys` 重开后逐个触发 12 个自定义快捷键，检查 13 秒定位、切歌、音量、主窗、迷你、桌面歌词和全屏。`--flow` 用双击命令检查加入下一首和来源队列，从约 47 秒续播及停用后归零。`--video` 核对 1.25 倍速、时间显示、字幕 31 px 和 2 秒偏移、专注状态与恢复原曲。`command-palette.mjs` 检查面板保留。`output-transitions.mjs browser --devices` 使用模拟输出端点检查选择、丢失和重连。`transition-ui.mjs` 测得无缝样本间隔 0 ms、交叉淡化重叠 848 ms 和淡出时的 16 个中间信号块。`output-transitions.mjs browser` 及 `browser pcm` 验证 HLS、WAV 及触发转换回退后的预读和交接 |
+| 操作 | `history.mjs`、`history-filters.mjs`、`browse-memory.mjs`、`behavior-ui.mjs`、`storage-ui.mjs` 覆盖历史与统计范围、隐私、滚动、详情返回、来源记忆、启动页面和缓存清理。`trending-columns.mjs` 检查默认音源切换、热搜关闭再启用和输入建议撤回。`transition-ui.mjs` 检查搜索 15、30、37 条和评论 10、20、30、38 条的分批加载。来源使用测试数据 |
+| 音效 | `settings-sync.mjs --graph` 观察实际 Web Audio 参数斜坡、延迟支路、反馈增益与工作线程消息，关闭再开启总开关核对旁路和恢复。`sound-controls-ui.mjs` 检查测试音频谱峰值、磁带变速、均衡器和 FIR。`appearance.mjs --spectrum` 检查 8 种样式、暂停、帧率和实际绘制透明度 25%、90%、60%。未做主观听感评价 |
+| 逻辑 | `tests/unit/` 下 `settings-consumers`、`player-choices`、`playHistory`、`autoMix` 等测试覆盖记忆开关和清除、逐字歌词保留、跨源顺序、跳过阈值与过滤、滑速、保护尾段和片头跳过。下载和缓冲另参考 `download-center`、`recovery`、`player-runtime`。均使用本地样本、模拟服务或临时文件 |
+
+按仓库根目录依次运行，避免并行覆盖同一个构建输出。
+
+```powershell
+npm run build
+node tests/e2e/settings-parity-ui.mjs --restart
+node tests/e2e/settings-sync.mjs
+foreach ($group in 'toggles','layout','keys','burst','video','visual','frame','graph','flow','track') {
+  node tests/e2e/settings-sync.mjs "--$group"
+  if ($LASTEXITCODE) { throw $group }
+}
+npm run typecheck
+npm run lint
+npm test -- --maxWorkers=1
+node scripts/check-docs.mjs
+```
+
+**回归与限制**　包含同期源码的隔离副本构建、类型检查和静态检查通过。并行跑全量单测时，两组视频测试的 GStreamer 插件探测触发了原有 10 秒超时。保留原断言与时限，单独串行复跑 9 项通过，随后全量串行 3,856 项通过、18 项跳过。增补背景、设置页动效和磁盘预留测试后，`settings-consumers` 定向 20 项通过，未重复计入全量结果。在 `33552a2` 上单独叠加本轮应用修改，类型与静态检查也通过。界面回归使用隐藏窗口，置顶、穿透、任务栏等受测试模式约束。未在实际独占设备、多显示器、系统更新安装、外部账号、商业服务、真实下载限速及其他操作系统上验收。音源返回的可用音质仍取决于权限。测试没有写入用户曲库或更改系统音量。
 
 ## 第二轮界面与重启验收
 
@@ -105,6 +167,7 @@
 - **改值** 代表控件事件触发后读取到变化。主页模糊与遮罩按场景覆盖值核对。
 - **往返** 代表点击开关后检查界面及主进程，再点回原值。
 - **说明** 代表中英文说明面板实际展开再关闭。独立面板中的悬浮提示不计入此列。
+- **重启·分组** 表示第三轮通过真实进程重启比对。分组对应上方生效证据表。「保留」和「联动」仍需进一步验证最终效果。
 - **复测** 后标明第二轮脚本分组，表示该项已通过界面修改和进程重启比对。**模拟平台复测** 表示仅模拟 macOS 界面可见条件。不同脚本中的重复字段只计一次。
 
 <details>
@@ -112,61 +175,61 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 空闲时指针 | `cursorMode` | `visible` | 改值、说明 |
-| 隐藏播放页进度条 | `hideAudioProgress` | 关 | 改值、往返、说明 |
-| 隐藏播放页右侧工具 | `hideAudioTools` | 关 | 改值、往返、说明 |
-| 收起时保留播放和切歌键 | `persistentTransport` | 关 | 改值、往返、说明 |
-| 收起时保留返回键 | `persistentBack` | 开 | 改值、往返、说明 |
+| 空闲时指针 | `cursorMode` | `visible` | 改值、说明、重启·界面 |
+| 隐藏播放页进度条 | `hideAudioProgress` | 关 | 改值、往返、说明、重启·界面 |
+| 隐藏播放页右侧工具 | `hideAudioTools` | 关 | 改值、往返、说明、重启·界面 |
+| 收起时保留播放和切歌键 | `persistentTransport` | 关 | 改值、往返、说明、重启·界面 |
+| 收起时保留返回键 | `persistentBack` | 开 | 改值、往返、说明、重启·界面 |
 | 底栏工具编排 | `barLayout` | 空 | 说明、复测 `appearance` |
-| 底栏上移（像素） | `barLift` | `0` | 改值、说明 |
-| 切歌时显示 | `cardMode` | `off` | 改值、说明 |
+| 底栏上移（像素） | `barLift` | `0` | 改值、说明、重启·界面 |
+| 切歌时显示 | `cardMode` | `off` | 改值、说明、重启·界面 |
 | 显示秒数 | `cardSeconds` | `5` | 说明、复测 `appearance` |
 | 水平位置 % | `cardX` | `90` | 说明、复测 `appearance` |
 | 垂直位置 % | `cardY` | `12` | 说明、复测 `appearance` |
-| 浏览时显示 | `cardOnHome` | 开 | 往返、说明 |
-| 播放页显示 | `cardInPlayer` | 开 | 往返、说明 |
+| 浏览时显示 | `cardOnHome` | 开 | 往返、说明、重启·界面 |
+| 播放页显示 | `cardInPlayer` | 开 | 往返、说明、重启·界面 |
 | 在 OBS 中显示卡片 | `cardInObs` | 关 | 说明、复测 `appearance` |
-| 切歌时跟随封面 | `wallFollow` | 开 | 改值、往返、说明 |
-| 紧密铺满 | `wallBleed` | 关 | 改值、往返、说明 |
-| 直角封面 | `wallSquare` | 关 | 改值、往返、说明 |
-| 边缘尺寸 % | `wallMinSize` | `100` | 改值、说明 |
-| 边缘不透明度 % | `wallMinOpacity` | `100` | 改值、说明 |
-| 封面选歌快捷键 | `wallShortcut` | 关 | 改值、往返、说明 |
+| 切歌时跟随封面 | `wallFollow` | 开 | 改值、往返、说明、重启·保留 |
+| 紧密铺满 | `wallBleed` | 关 | 改值、往返、说明、重启·界面 |
+| 直角封面 | `wallSquare` | 关 | 改值、往返、说明、重启·界面 |
+| 边缘尺寸 % | `wallMinSize` | `100` | 改值、说明、重启·界面 |
+| 边缘不透明度 % | `wallMinOpacity` | `100` | 改值、说明、重启·界面 |
+| 封面选歌快捷键 | `wallShortcut` | 关 | 改值、往返、说明、重启·界面 |
 | 快捷字母 | `wallShortcutKey` | `S` | 说明、复测 `appearance` |
 | 按键操作 | `wallAction` | `commands` | 说明、复测 `appearance` |
-| 向左滑动 | `wallGesture` | `off` | 改值、说明 |
-| 紧凑列表 | `compact` | 关 | 改值、往返、说明 |
-| 显示侧栏文字 | `showTabText` | 开 | 改值、往返、说明 |
-| 稍后再听浮签 | `scratchHandle` | `off` | 改值、说明 |
+| 向左滑动 | `wallGesture` | `off` | 改值、说明、重启·界面 |
+| 紧凑列表 | `compact` | 关 | 改值、往返、说明、重启·界面 |
+| 显示侧栏文字 | `showTabText` | 开 | 改值、往返、说明、重启·界面 |
+| 稍后再听浮签 | `scratchHandle` | `off` | 改值、说明、重启·界面 |
 | 浮签位置 % | `scratchPosition` | `50` | 说明、复测 `appearance` |
-| 显示歌曲播放量 | `showSongPlays` | 开 | 改值、往返、说明 |
-| 听歌报告 | `annualTabEnabled` | 开 | 改值、往返、说明 |
-| 推荐 | `recommendTabEnabled` | 开 | 改值、往返、说明 |
-| 榜单 | `rankTabEnabled` | 关 | 改值、往返、说明 |
-| 歌单 | `playlistTabEnabled` | 关 | 改值、往返、说明 |
-| 专辑 | `albumTabEnabled` | 关 | 改值、往返、说明 |
-| 歌手 | `artistTabEnabled` | 关 | 改值、往返、说明 |
-| 电台 | `radioTabEnabled` | 关 | 改值、往返、说明 |
-| MV | `mvTabEnabled` | 关 | 改值、往返、说明 |
-| 用户 | `userTabEnabled` | 关 | 改值、往返、说明 |
-| 主窗口尺寸 | `windowSize` | `default` | 改值、说明 |
+| 显示歌曲播放量 | `showSongPlays` | 开 | 改值、往返、说明、重启·逻辑 |
+| 听歌报告 | `annualTabEnabled` | 开 | 改值、往返、说明、重启·界面 |
+| 推荐 | `recommendTabEnabled` | 开 | 改值、往返、说明、重启·界面 |
+| 榜单 | `rankTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 歌单 | `playlistTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 专辑 | `albumTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 歌手 | `artistTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 电台 | `radioTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| MV | `mvTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 用户 | `userTabEnabled` | 关 | 改值、往返、说明、重启·界面 |
+| 主窗口尺寸 | `windowSize` | `default` | 改值、说明、重启·窗口 |
 | 界面字体 | `uiFont` | `system` | 说明、复测 `appearance` |
-| 歌词字体 | `lyricFont` | `inherit` | 改值、说明 |
-| 显示快进和快退按钮 | `showSeekButtons` | 关 | 改值、说明 |
-| 显示歌曲片段标记 | `showSongSections` | 开 | 改值、说明 |
-| 显示副歌 | `showChorus` | 开 | 改值、说明 |
-| 缺少标记时自动识别副歌 | `autoDetectChorus` | 开 | 改值、说明 |
-| 结合播放音频分析 | `chorusAudio` | 开 | 改值、说明 |
-| 提前分析本地歌曲和完整缓存 | `preAnalyzeChorus` | 开 | 改值、说明 |
-| 在更多操作中显示曲谱 | `showSheetButton` | 关 | 改值、说明 |
-| 记住主窗口位置和大小 | `rememberWindow` | 开 | 改值、往返、说明 |
-| 侧栏显示一言 | `showMotto` | 关 | 改值、往返、说明 |
-| 沉浸式封面 | `immersiveCover` | 关 | 改值、往返、说明 |
-| 暂停时缩放封面 | `coverBounce` | 开 | 改值、往返、说明 |
-| 封面随指针倾斜 | `coverTilt` | 关 | 改值、往返、说明 |
-| 窗口阴影 | `shadow` | 开 | 改值、往返、说明 |
-| 界面圆角 | `corners` | `normal` | 改值、说明 |
-| 滚轮步长（像素） | `wheelStep` | `200` | 改值、说明 |
+| 歌词字体 | `lyricFont` | `inherit` | 改值、说明、重启·歌词 |
+| 显示快进和快退按钮 | `showSeekButtons` | 关 | 改值、说明、重启·界面 |
+| 显示歌曲片段标记 | `showSongSections` | 开 | 改值、说明、重启·界面 |
+| 显示副歌 | `showChorus` | 开 | 改值、说明、重启·界面 |
+| 缺少标记时自动识别副歌 | `autoDetectChorus` | 开 | 改值、说明、重启·联动 |
+| 结合播放音频分析 | `chorusAudio` | 开 | 改值、说明、重启·联动 |
+| 提前分析本地歌曲和完整缓存 | `preAnalyzeChorus` | 开 | 改值、说明、重启·保留 |
+| 在更多操作中显示曲谱 | `showSheetButton` | 关 | 改值、说明、重启·联动 |
+| 记住主窗口位置和大小 | `rememberWindow` | 开 | 改值、往返、说明、重启·窗口 |
+| 侧栏显示一言 | `showMotto` | 关 | 改值、往返、说明、重启·界面 |
+| 沉浸式封面 | `immersiveCover` | 关 | 改值、往返、说明、重启·界面 |
+| 暂停时缩放封面 | `coverBounce` | 开 | 改值、往返、说明、重启·界面 |
+| 封面随指针倾斜 | `coverTilt` | 关 | 改值、往返、说明、重启·界面 |
+| 窗口阴影 | `shadow` | 开 | 改值、往返、说明、重启·窗口 |
+| 界面圆角 | `corners` | `normal` | 改值、说明、重启·界面 |
+| 滚轮步长（像素） | `wheelStep` | `200` | 改值、说明、重启·保留 |
 
 </details>
 
@@ -177,46 +240,46 @@
 | --- | --- | --- | --- |
 | 本地歌曲整曲分析 | `foliaAnalysis` | 关 | 复测 `rules` |
 | 同名歌词格式优先级 | `lyricPreference` | 空 | 说明、复测 `rules` |
-| 在线歌曲跨源查词 | `crossLyrics` | `off` | 改值、说明 |
+| 在线歌曲跨源查词 | `crossLyrics` | `off` | 改值、说明、重启·逻辑 |
 | 允许补查的平台 | `excludedLyrics` | 空 | 说明、复测 `rules` |
-| 首选歌词源 | `preferredLyrics` | 空 | 改值、说明 |
-| 保留原音源逐字歌词 | `keepWordLyrics` | 开 | 往返、说明 |
-| 罗马音优先显示 | `lyricReadingFirst` | 关 | 往返、说明 |
-| 有译文或罗马音时隐藏原文 | `lyricHideOriginal` | 关 | 改值、往返、说明 |
-| 隐藏片头署名 | `hideLyricCredits` | 关 | 改值、往返、说明 |
+| 首选歌词源 | `preferredLyrics` | 空 | 改值、说明、重启·逻辑 |
+| 保留原音源逐字歌词 | `keepWordLyrics` | 开 | 往返、说明、重启·逻辑 |
+| 罗马音优先显示 | `lyricReadingFirst` | 关 | 往返、说明、重启·歌词 |
+| 有译文或罗马音时隐藏原文 | `lyricHideOriginal` | 关 | 改值、往返、说明、重启·歌词 |
+| 隐藏片头署名 | `hideLyricCredits` | 关 | 改值、往返、说明、重启·歌词 |
 | 暂停显示过滤，可保留并重新使用已保存的规则 | `lyricRulesPaused` | 关 | 复测 `rules` |
 | 过滤词 | `lyricKeywords` | 空 | 说明、复测 `rules` |
 | 受限正则 | `lyricPattern` | 空 | 说明、复测 `rules` |
-| 切歌时随机切换 Folia 样式 | `foliaRandom` | 关 | 改值、往返、说明 |
-| 自动隐藏 Folia 播放栏 | `foliaAutoHide` | 关 | 改值、往返、说明 |
-| 跟随智能混音拍点 | `foliaBeatPulse` | 关 | 改值、说明 |
-| 歌词偏移 | `offset` | `0` | 改值、说明 |
-| 桌面歌词底衬 | `deskShade` | `0` | 改值、说明 |
-| 移回桌面歌词时平滑移动 | `deskReturnMotion` | 开 | 改值、往返、说明 |
-| 歌词字号 | `fontSize` | `28` | 改值、说明 |
-| 恢复跟随（秒，0 为手动） | `follow` | `5` | 改值、说明 |
-| 锁定并穿透鼠标 | `lock` | 关 | 改值、说明 |
-| 桌面歌词字号 | `deskSize` | `32` | 改值、说明 |
-| 布局 | `deskMode` | `single` | 改值、说明 |
-| 桌面歌词透明度 | `opacity` | `95` | 改值、说明 |
-| 桌面歌词置顶 | `deskTop` | 开 | 改值、说明 |
-| 桌面歌词独立配色 | `desktopIndependent` | 关 | 改值、往返、说明 |
-| 歌词文字 | `desktopText` | `#f2f5fa` | 改值、说明 |
-| 歌词高亮 | `desktopAccent` | `#83b9ff` | 改值、说明 |
-| 逐字高亮 | `wordByWord` | 开 | 改值、往返、说明 |
-| 普通歌词模拟逐字 | `simulateLyrics` | 开 | 改值、往返、说明 |
-| 繁体歌词 | `traditionalLyric` | 关 | 改值、往返、说明 |
-| 显示翻译 | `translation` | 开 | 改值、往返、说明 |
-| 显示罗马音 | `romaji` | 关 | 改值、往返、说明 |
-| 日语假名注音 | `furigana` | 关 | 改值、往返、说明 |
-| 主歌词字形 | `script` | `original` | 改值、说明 |
-| 歌词对齐 | `lyricAlign` | `left` | 改值、说明 |
-| 对齐 | `deskAlign` | `center` | 改值、说明 |
-| 模拟逐字 | `deskSimulate` | 开 | 改值、往返、说明 |
-| 首句前倒计时 | `deskCountdown` | 关 | 改值、往返、说明 |
-| 保留歌曲名 | `deskTitle` | 关 | 改值、往返、说明 |
-| 看视频时隐藏 | `hideDeskVideo` | 开 | 改值、往返、说明 |
-| 背景 | `deskBackground` | `clear` | 改值、说明 |
+| 切歌时随机切换 Folia 样式 | `foliaRandom` | 关 | 改值、往返、说明、重启·歌词 |
+| 自动隐藏 Folia 播放栏 | `foliaAutoHide` | 关 | 改值、往返、说明、重启·保留 |
+| 跟随智能混音拍点 | `foliaBeatPulse` | 关 | 改值、说明、重启·保留 |
+| 歌词偏移 | `offset` | `0` | 改值、说明、重启·歌词 |
+| 桌面歌词底衬 | `deskShade` | `0` | 改值、说明、重启·窗口 |
+| 移回桌面歌词时平滑移动 | `deskReturnMotion` | 开 | 改值、往返、说明、重启·保留 |
+| 歌词字号 | `fontSize` | `28` | 改值、说明、重启·界面 |
+| 恢复跟随（秒，0 为手动） | `follow` | `5` | 改值、说明、重启·歌词 |
+| 锁定并穿透鼠标 | `lock` | 关 | 改值、说明、重启·窗口 |
+| 桌面歌词字号 | `deskSize` | `32` | 改值、说明、重启·窗口 |
+| 布局 | `deskMode` | `single` | 改值、说明、重启·窗口 |
+| 桌面歌词透明度 | `opacity` | `95` | 改值、说明、重启·窗口 |
+| 桌面歌词置顶 | `deskTop` | 开 | 改值、说明、重启·联动 |
+| 桌面歌词独立配色 | `desktopIndependent` | 关 | 改值、往返、说明、重启·窗口 |
+| 歌词文字 | `desktopText` | `#f2f5fa` | 改值、说明、重启·窗口 |
+| 歌词高亮 | `desktopAccent` | `#83b9ff` | 改值、说明、重启·窗口 |
+| 逐字高亮 | `wordByWord` | 开 | 改值、往返、说明、重启·歌词 |
+| 普通歌词模拟逐字 | `simulateLyrics` | 开 | 改值、往返、说明、重启·歌词 |
+| 繁体歌词 | `traditionalLyric` | 关 | 改值、往返、说明、重启·歌词 |
+| 显示翻译 | `translation` | 开 | 改值、往返、说明、重启·歌词 |
+| 显示罗马音 | `romaji` | 关 | 改值、往返、说明、重启·歌词 |
+| 日语假名注音 | `furigana` | 关 | 改值、往返、说明、重启·歌词 |
+| 主歌词字形 | `script` | `original` | 改值、说明、重启·保留 |
+| 歌词对齐 | `lyricAlign` | `left` | 改值、说明、重启·歌词 |
+| 对齐 | `deskAlign` | `center` | 改值、说明、重启·窗口 |
+| 模拟逐字 | `deskSimulate` | 开 | 改值、往返、说明、重启·保留 |
+| 首句前倒计时 | `deskCountdown` | 关 | 改值、往返、说明、重启·联动 |
+| 保留歌曲名 | `deskTitle` | 关 | 改值、往返、说明、重启·歌词 |
+| 看视频时隐藏 | `hideDeskVideo` | 开 | 改值、往返、说明、重启·窗口 |
+| 背景 | `deskBackground` | `clear` | 改值、说明、重启·窗口 |
 
 </details>
 
@@ -225,26 +288,26 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 切歌自动配色 | `songThemeMode` | `off` | 改值、说明 |
+| 切歌自动配色 | `songThemeMode` | `off` | 改值、说明、重启·界面 |
 | 仅记住本曲的主题编号或封面主色 | `songThemes` | `{}` | 复测 `lyrics` |
 | 单击主题立即切换并保存，双击还会关闭窗口 | `theme` | `default` | 复测 `style` |
 | 系统背景材质 | `material` | `none` | 说明、复测 `background` |
-| 音频播放页背景 | `playerMaterial` | `follow` | 改值、说明 |
-| 材质底色浓度 | `glassTint` | `125` | 改值、说明 |
+| 音频播放页背景 | `playerMaterial` | `follow` | 改值、说明、重启·界面 |
+| 材质底色浓度 | `glassTint` | `125` | 改值、说明、重启·界面 |
 | 播放底栏背景 | `barStyle` | `frosted` | 说明、复测 `background` |
-| 播放底栏遮罩 | `barGlass` | `1` | 改值、说明 |
-| 背景可读性保护 | `readable` | 开 | 改值、往返、说明 |
-| 频谱配色 | `spectrumColor` | `follow` | 改值、说明 |
-| Folia 歌词配色 | `foliaColor` | `theme` | 改值、说明 |
+| 播放底栏遮罩 | `barGlass` | `1` | 改值、说明、重启·界面 |
+| 背景可读性保护 | `readable` | 开 | 改值、往返、说明、重启·保留 |
+| 频谱配色 | `spectrumColor` | `follow` | 改值、说明、重启·界面 |
+| Folia 歌词配色 | `foliaColor` | `theme` | 改值、说明、重启·歌词 |
 | 明暗模式 | `appearanceMode` | `theme` | 说明、复测 `background` |
 | 混合主题和封面强调色，保留主题底色 | `blendCover` | 关 | 复测 `background` |
 | 让应用的深浅外观随系统变化 | `followOS` | 关 | 复测 `background` |
 | 配色来源 | `coverAccent` | 关 | 说明、复测 `background` |
-| 背景模糊 | `blur` | `45` | 改值、说明 |
+| 背景模糊 | `blur` | `45` | 改值、说明、重启·保留 |
 | 静音视频背景 | `videoBackdrop` | 关 | 说明、复测 `background` |
 | 铺满会裁切边缘，完整显示会保留原始画幅 | `backdropFit` | `cover` | 复测 `background` |
 | 调整静音视频在原有背景上的覆盖程度 | `backdropOpacity` | `35` | 复测 `background` |
-| 背景遮罩 | `shade` | `0` | 改值、说明 |
+| 背景遮罩 | `shade` | `0` | 改值、说明、重启·保留 |
 
 </details>
 
@@ -253,31 +316,31 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 锁定并穿透鼠标 | `miniClickThrough` | 关 | 改值、说明 |
-| 隐藏迷你窗口任务栏图标 | `miniSkipTaskbar` | 关 | 改值、说明 |
-| 闲置时显示下一句 | `miniNext` | 关 | 改值、往返、说明 |
-| 当前句 | `miniCurrentRow` | `text` | 改值、说明 |
-| 当前句副行 | `miniCurrentExtra` | `off` | 改值、说明 |
+| 锁定并穿透鼠标 | `miniClickThrough` | 关 | 改值、说明、重启·保留 |
+| 隐藏迷你窗口任务栏图标 | `miniSkipTaskbar` | 关 | 改值、说明、重启·保留 |
+| 闲置时显示下一句 | `miniNext` | 关 | 改值、往返、说明、重启·窗口 |
+| 当前句 | `miniCurrentRow` | `text` | 改值、说明、重启·保留 |
+| 当前句副行 | `miniCurrentExtra` | `off` | 改值、说明、重启·窗口 |
 | 下一句 | `miniNextRow` | `text` | 说明、复测 `mini` |
 | 下一句副行 | `miniNextExtra` | `off` | 说明、复测 `mini` |
-| 闲置文字底衬 | `miniTextShade` | 关 | 改值、往返、说明 |
-| 闲置时放大封面 | `miniExpandCover` | 关 | 改值、往返、说明 |
-| 窗口置顶 | `miniTop` | 开 | 改值、说明 |
-| 迷你窗口兼容显示 | `miniCompatibility` | 关 | 改值、说明 |
-| 停靠位置 | `miniEdge` | `free` | 改值、说明 |
+| 闲置文字底衬 | `miniTextShade` | 关 | 改值、往返、说明、重启·窗口 |
+| 闲置时放大封面 | `miniExpandCover` | 关 | 改值、往返、说明、重启·窗口 |
+| 窗口置顶 | `miniTop` | 开 | 改值、说明、重启·联动 |
+| 迷你窗口兼容显示 | `miniCompatibility` | 关 | 改值、说明、重启·保留 |
+| 停靠位置 | `miniEdge` | `free` | 改值、说明、重启·窗口 |
 | 垂直位置 | `miniPosition` | `500` | 说明、复测 `mini` |
-| 窗口宽度 | `miniWidth` | `460` | 改值、说明 |
-| 贴边后自动收起 | `miniHide` | 开 | 改值、说明 |
-| 收起延迟 | `miniHideDelay` | `500` | 改值、说明 |
-| 边缘保留宽度 | `miniPeekSize` | `10` | 改值、说明 |
-| 显示当前歌词 | `miniLyric` | 开 | 改值、往返、说明 |
-| 任务栏仅显示歌词 | `islandLyricOnly` | 关 | 改值、往返、说明 |
+| 窗口宽度 | `miniWidth` | `460` | 改值、说明、重启·窗口 |
+| 贴边后自动收起 | `miniHide` | 开 | 改值、说明、重启·窗口 |
+| 收起延迟 | `miniHideDelay` | `500` | 改值、说明、重启·窗口 |
+| 边缘保留宽度 | `miniPeekSize` | `10` | 改值、说明、重启·窗口 |
+| 显示当前歌词 | `miniLyric` | 开 | 改值、往返、说明、重启·窗口 |
+| 任务栏仅显示歌词 | `islandLyricOnly` | 关 | 改值、往返、说明、重启·逻辑 |
 | 歌词文字对齐 | `islandLyricAlign` | `left` | 说明、复测 `mini` |
-| 显示歌词背景 | `islandLyricBackground` | 开 | 往返、说明 |
+| 显示歌词背景 | `islandLyricBackground` | 开 | 往返、说明、重启·逻辑 |
 | 歌词文字字号 | `islandLyricSize` | `13` | 说明、复测 `mini` |
-| 迷你歌词字号 | `miniLyricSize` | `12` | 改值、说明 |
-| 滚轮音量步长 | `miniVolumeStep` | `5` | 改值、说明 |
-| 队列最多显示行数 | `miniQueueRows` | `5` | 改值、说明 |
+| 迷你歌词字号 | `miniLyricSize` | `12` | 改值、说明、重启·窗口 |
+| 滚轮音量步长 | `miniVolumeStep` | `5` | 改值、说明、重启·窗口 |
+| 队列最多显示行数 | `miniQueueRows` | `5` | 改值、说明、重启·窗口 |
 
 </details>
 
@@ -311,23 +374,23 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 节能模式 | `powerSave` | 关 | 改值、往返、说明 |
-| 跟随系统减少动画 | `followSystemMotion` | 开 | 改值、说明 |
-| 静态歌词模式 | `staticLyrics` | 关 | 改值、往返、说明 |
-| 仅停用主页动态背景 | `stillHome` | 关 | 改值、往返、说明 |
-| 停止动态背景 | `reduceBackground` | 关 | 改值、往返、说明 |
-| 减少页面与弹窗过渡 | `reduceOverlays` | 关 | 改值、往返、说明 |
-| 减少封面切换动画 | `reduceCollections` | 关 | 改值、往返、说明 |
-| 减少控件反馈动画 | `reduceFeedback` | 关 | 改值、往返、说明 |
-| 设置页即时定位 | `reduceSettingsScroll` | 关 | 改值、往返、说明 |
-| Folia 帧率上限 | `visualizerFps` | `0` | 改值、说明 |
-| 歌词画布分辨率 | `lyricRenderScale` | `1` | 改值、说明 |
-| 歌词抗锯齿 | `lyricAntialias` | `auto` | 改值、说明 |
-| 歌词发光兼容模式 | `glowQuantize` | `auto` | 改值、说明 |
-| 允许后台节流 | `backgroundThrottling` | 关 | 改值、说明 |
-| 渲染显卡 | `gpuPreference` | `auto` | 改值、说明 |
-| 减少动画 | `reduce` | 关 | 改值、说明 |
-| 减少列表动画 | `reduceListMotion` | 关 | 改值、往返、说明 |
+| 节能模式 | `powerSave` | 关 | 改值、往返、说明、重启·性能 |
+| 跟随系统减少动画 | `followSystemMotion` | 开 | 改值、说明、重启·性能 |
+| 静态歌词模式 | `staticLyrics` | 关 | 改值、往返、说明、重启·性能 |
+| 仅停用主页动态背景 | `stillHome` | 关 | 改值、往返、说明、重启·保留 |
+| 停止动态背景 | `reduceBackground` | 关 | 改值、往返、说明、重启·逻辑 |
+| 减少页面与弹窗过渡 | `reduceOverlays` | 关 | 改值、往返、说明、重启·性能 |
+| 减少封面切换动画 | `reduceCollections` | 关 | 改值、往返、说明、重启·性能 |
+| 减少控件反馈动画 | `reduceFeedback` | 关 | 改值、往返、说明、重启·性能 |
+| 设置页即时定位 | `reduceSettingsScroll` | 关 | 改值、往返、说明、重启·逻辑 |
+| Folia 帧率上限 | `visualizerFps` | `0` | 改值、说明、重启·性能 |
+| 歌词画布分辨率 | `lyricRenderScale` | `1` | 改值、说明、重启·性能 |
+| 歌词抗锯齿 | `lyricAntialias` | `auto` | 改值、说明、重启·性能 |
+| 歌词发光兼容模式 | `glowQuantize` | `auto` | 改值、说明、重启·性能 |
+| 允许后台节流 | `backgroundThrottling` | 关 | 改值、说明、重启·性能 |
+| 渲染显卡 | `gpuPreference` | `auto` | 改值、说明、重启·性能 |
+| 减少动画 | `reduce` | 关 | 改值、说明、重启·性能 |
+| 减少列表动画 | `reduceListMotion` | 关 | 改值、往返、说明、重启·性能 |
 
 </details>
 
@@ -336,65 +399,65 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 筛选后点歌只播放结果 | `filteredQueue` | 开 | 改值、往返、说明 |
-| 点歌后进入 | `clickView` | `stay` | 改值、说明 |
-| 播放音质偏好 | `playQuality` | `320000` | 改值、说明 |
-| 播放时优先无损 | `preferLossless` | 关 | 改值、往返、说明 |
-| MV 播放画质上限 | `mvQuality` | `720` | 改值、说明 |
-| 平滑播放与暂停 | `smoothPause` | 关 | 改值、往返、说明 |
+| 筛选后点歌只播放结果 | `filteredQueue` | 开 | 改值、往返、说明、重启·界面 |
+| 点歌后进入 | `clickView` | `stay` | 改值、说明、重启·界面 |
+| 播放音质偏好 | `playQuality` | `320000` | 改值、说明、重启·逻辑 |
+| 播放时优先无损 | `preferLossless` | 关 | 改值、往返、说明、重启·逻辑 |
+| MV 播放画质上限 | `mvQuality` | `720` | 改值、说明、重启·保留 |
+| 平滑播放与暂停 | `smoothPause` | 关 | 改值、往返、说明、重启·联动 |
 | 暂停淡出（毫秒） | `pauseFadeMs` | `75` | 说明、复测 `mix` |
 | 恢复淡入（毫秒） | `resumeFadeMs` | `110` | 说明、复测 `mix` |
 | 停止淡出（毫秒） | `stopFadeMs` | `200` | 说明、复测 `mix` |
-| 本地音频解码失败时自动转码 | `transcodeFallback` | 开 | 改值、往返、说明 |
-| 默认入队位置 | `queuePlacement` | `append` | 改值、说明 |
-| 随机播放时一轮不重复 | `shuffleRoundNoRepeat` | 开 | 改值、往返、说明 |
-| 播放时保持屏幕常亮 | `preventDisplaySleep` | 关 | 改值、说明 |
-| 麦克风被占用时暂停播放 | `voiceInputPause` | 关 | 改值、说明 |
-| 按节奏调整衔接时长 | `adaptiveMix` | 关 | 改值、往返、说明 |
-| 过渡动画 · 屏幕圆环 | `mixRing` | 关 | 改值、往返、说明 |
-| 过渡动画 · 歌曲卡片描边 | `mixCard` | 关 | 改值、往返、说明 |
-| 停止播放时淡出 | `fadeStop` | 关 | 改值、往返、说明 |
-| 切歌时保留音效参数 | `keepEffects` | 开 | 改值、往返、说明 |
-| 显示歌曲剩余时间 | `remaining` | 关 | 改值、往返、说明 |
-| 响度平衡 | `replay` | 关 | 改值、说明 |
-| 启用 ReplayGain 后优先使用专辑增益，保留同一专辑内的强弱对比 | `albumGain` | 开 | 改值 |
+| 本地音频解码失败时自动转码 | `transcodeFallback` | 开 | 改值、往返、说明、重启·播放 |
+| 默认入队位置 | `queuePlacement` | `append` | 改值、说明、重启·保留 |
+| 随机播放时一轮不重复 | `shuffleRoundNoRepeat` | 开 | 改值、往返、说明、重启·逻辑 |
+| 播放时保持屏幕常亮 | `preventDisplaySleep` | 关 | 改值、说明、重启·逻辑 |
+| 麦克风被占用时暂停播放 | `voiceInputPause` | 关 | 改值、说明、重启·逻辑 |
+| 按节奏调整衔接时长 | `adaptiveMix` | 关 | 改值、往返、说明、重启·联动 |
+| 过渡动画 · 屏幕圆环 | `mixRing` | 关 | 改值、往返、说明、重启·联动 |
+| 过渡动画 · 歌曲卡片描边 | `mixCard` | 关 | 改值、往返、说明、重启·联动 |
+| 停止播放时淡出 | `fadeStop` | 关 | 改值、往返、说明、重启·播放 |
+| 切歌时保留音效参数 | `keepEffects` | 开 | 改值、往返、说明、重启·播放 |
+| 显示歌曲剩余时间 | `remaining` | 关 | 改值、往返、说明、重启·联动 |
+| 响度平衡 | `replay` | 关 | 改值、说明、重启·逻辑 |
+| 启用 ReplayGain 后优先使用专辑增益，保留同一专辑内的强弱对比 | `albumGain` | 开 | 改值、重启·逻辑 |
 | 配合 ReplayGain 使用 | `smartGain` | 关 | 复测 `mix` |
 | 响度上限（LUFS） | `smartTarget` | `-14` | 说明、复测 `mix` |
-| 普通切歌时在曲首渐入、曲尾渐出 | `fade` | `0` | 改值 |
-| 记住播放进度 | `savePosition` | 开 | 改值、往返、说明 |
-| 字幕偏移（秒） | `subtitleOffset` | `0` | 改值、说明 |
-| 字幕字号 | `subtitleSize` | `22` | 改值、说明 |
-| 视频结束时 | `videoMode` | `stop` | 改值、说明 |
-| 关闭视频后恢复原曲 | `resumeVideo` | 开 | 改值、往返、说明 |
-| 视频播放速度 | `videoSpeed` | `1` | 改值、说明 |
-| 快进步长（秒） | `seekStep` | `5` | 改值、说明 |
-| 视频快进步长（秒） | `videoSeek` | `5` | 改值、说明 |
-| 显示视频剩余时间 | `videoRemaining` | 关 | 改值、往返、说明 |
-| 视频独立音量 | `separateVideoVolume` | 开 | 改值、往返、说明 |
-| 隐藏视频控件（毫秒，0 为常显） | `videoHideMs` | `2400` | 改值、说明 |
-| 按视频比例缩放 | `pipLock` | 开 | 改值、往返、说明 |
-| 靠近屏幕边缘时吸附 | `pipSnap` | 开 | 改值、往返、说明 |
-| 记住小窗位置和大小 | `rememberPip` | 开 | 改值、往返、说明 |
-| 双击歌曲时 | `doubleClick` | `source` | 改值、说明 |
-| 普通模式提前缓冲下一首，等当前歌曲结束再播放 | `preload` | 开 | 改值 |
-| 启动时自动继续播放 | `autoResume` | 关 | 改值、往返、说明 |
-| 提前准备下一曲（秒） | `preloadSeconds` | `30` | 改值、说明 |
-| 歌曲衔接 | `transition` | `normal` | 改值、说明 |
+| 普通切歌时在曲首渐入、曲尾渐出 | `fade` | `0` | 改值、重启·保留 |
+| 记住播放进度 | `savePosition` | 开 | 改值、往返、说明、重启·播放 |
+| 字幕偏移（秒） | `subtitleOffset` | `0` | 改值、说明、重启·播放 |
+| 字幕字号 | `subtitleSize` | `22` | 改值、说明、重启·播放 |
+| 视频结束时 | `videoMode` | `stop` | 改值、说明、重启·窗口 |
+| 关闭视频后恢复原曲 | `resumeVideo` | 开 | 改值、往返、说明、重启·播放 |
+| 视频播放速度 | `videoSpeed` | `1` | 改值、说明、重启·播放 |
+| 快进步长（秒） | `seekStep` | `5` | 改值、说明、重启·播放 |
+| 视频快进步长（秒） | `videoSeek` | `5` | 改值、说明、重启·播放 |
+| 显示视频剩余时间 | `videoRemaining` | 关 | 改值、往返、说明、重启·播放 |
+| 视频独立音量 | `separateVideoVolume` | 开 | 改值、往返、说明、重启·播放 |
+| 隐藏视频控件（毫秒，0 为常显） | `videoHideMs` | `2400` | 改值、说明、重启·窗口 |
+| 按视频比例缩放 | `pipLock` | 开 | 改值、往返、说明、重启·保留 |
+| 靠近屏幕边缘时吸附 | `pipSnap` | 开 | 改值、往返、说明、重启·窗口 |
+| 记住小窗位置和大小 | `rememberPip` | 开 | 改值、往返、说明、重启·窗口 |
+| 双击歌曲时 | `doubleClick` | `source` | 改值、说明、重启·播放 |
+| 普通模式提前缓冲下一首，等当前歌曲结束再播放 | `preload` | 开 | 改值、重启·播放 |
+| 启动时自动继续播放 | `autoResume` | 关 | 改值、往返、说明、重启·播放 |
+| 提前准备下一曲（秒） | `preloadSeconds` | `30` | 改值、说明、重启·保留 |
+| 歌曲衔接 | `transition` | `normal` | 改值、说明、重启·播放 |
 | 混音风格 | `mixStyle` | `balanced` | 说明、复测 `mix` |
 | 最长重叠（秒） | `mixMax` | `32` | 说明、复测 `mix` |
-| 保持音调对拍 | `mixStretch` | 开 | 往返、说明 |
-| 平滑过渡到下一曲速度 | `mixGlide` | 开 | 往返、说明 |
+| 保持音调对拍 | `mixStretch` | 开 | 往返、说明、重启·逻辑 |
+| 平滑过渡到下一曲速度 | `mixGlide` | 开 | 往返、说明、重启·逻辑 |
 | 最大变速幅度（%） | `mixDeviation` | `6` | 说明、复测 `mix` |
-| 避开人声重叠 | `mixVocals` | 开 | 往返、说明 |
+| 避开人声重叠 | `mixVocals` | 开 | 往返、说明、重启·逻辑 |
 | 分轨混音 · 人声、鼓点、低频与伴奏 | `mixStems` | 关 | 说明、复测 `mix` |
 | 下载或导入经过校验的 HTDemucs 权重后，在 WebGPU 上分离鼓、贝斯、伴奏与人声 | `mixNeural` | 开 | 复测 `mix` |
 | 开启智能过渡与神经分轨后，每次启动最多自动尝试一次 | `mixNeuralAuto` | 关 | 复测 `mix` |
-| 保护末段副歌 | `mixProtect` | 开 | 往返、说明 |
-| 交接低频与滤波扫频 | `mixBass` | 开 | 往返、说明 |
-| 衔接响度匹配 | `mixLevel` | 开 | 往返、说明 |
-| 延迟与混响尾音 | `mixTail` | 开 | 往返、说明 |
-| 允许跳过部分前奏 | `mixSkipIntro` | 关 | 往返、说明 |
-| 同专辑连续播放 | `mixAlbum` | 开 | 往返、说明 |
+| 保护末段副歌 | `mixProtect` | 开 | 往返、说明、重启·逻辑 |
+| 交接低频与滤波扫频 | `mixBass` | 开 | 往返、说明、重启·逻辑 |
+| 衔接响度匹配 | `mixLevel` | 开 | 往返、说明、重启·逻辑 |
+| 延迟与混响尾音 | `mixTail` | 开 | 往返、说明、重启·逻辑 |
+| 允许跳过部分前奏 | `mixSkipIntro` | 关 | 往返、说明、重启·逻辑 |
+| 同专辑连续播放 | `mixAlbum` | 开 | 往返、说明、重启·逻辑 |
 | GPU 加速 · Beat This! | `mixGpu` | 开 | 说明、复测 `mix` |
 | GPU 适配器 | `mixAdapter` | 空 | 说明、复测 `mix` |
 | 暂停模型推理 | `mixSuspend` | 关 | 说明、复测 `mix` |
@@ -403,10 +466,10 @@
 | Beat This! · 节拍 | `mixBeatModel` | 关 | 说明、复测 `mix` |
 | S-KEY · 调性 | `mixKeyModel` | 关 | 说明、复测 `mix` |
 | MDX-Net · 人声 | `mixVocalModel` | 关 | 说明、复测 `mix` |
-| 回退淡化（秒） | `crossfadeSeconds` | `5` | 改值、说明 |
-| 淡化曲线 | `crossfadeCurve` | `power` | 改值、说明 |
-| 视频专注模式 | `videoFocus` | 关 | 改值、往返、说明 |
-| 视频播放页隐藏专辑信息 | `videoOnly` | 关 | 改值、往返、说明 |
+| 回退淡化（秒） | `crossfadeSeconds` | `5` | 改值、说明、重启·逻辑 |
+| 淡化曲线 | `crossfadeCurve` | `power` | 改值、说明、重启·保留 |
+| 视频专注模式 | `videoFocus` | 关 | 改值、往返、说明、重启·播放 |
+| 视频播放页隐藏专辑信息 | `videoOnly` | 关 | 改值、往返、说明、重启·播放 |
 
 </details>
 
@@ -415,16 +478,16 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 自动选择采样率（重启生效） | `autoRate` | 开 | 改值、说明 |
-| 处理采样率 | `rate` | `44100` | 改值、说明 |
-| 输出设备 | `device` | 空 | 改值、说明 |
+| 自动选择采样率（重启生效） | `autoRate` | 开 | 改值、说明、重启·保留 |
+| 处理采样率 | `rate` | `44100` | 改值、说明、重启·保留 |
+| 输出设备 | `device` | 空 | 改值、说明、重启·播放 |
 | 为 WASAPI 输出指定音频设备 | `nativeDevice` | 空 | 复测 `output` |
-| 缩短音频缓冲以加快操作响应 | `lowLatency` | 关 | 改值 |
-| 音源和输出采样率不同时才需要转换 | `resampleQuality` | `4` | 改值 |
+| 缩短音频缓冲以加快操作响应 | `lowLatency` | 关 | 改值、重启·保留 |
+| 音源和输出采样率不同时才需要转换 | `resampleQuality` | `4` | 改值、重启·保留 |
 | 输出模式 | `output` | `browser` | 说明、复测 `output` |
-| 自动协商会选择设备支持的格式 | `depth` | `auto` | 改值 |
-| 重连后恢复所选设备 | `restoreOutput` | 开 | 改值、往返、说明 |
-| 所选设备断开时暂停 | `pauseOnDisconnect` | 关 | 改值、往返、说明 |
+| 自动协商会选择设备支持的格式 | `depth` | `auto` | 改值、重启·保留 |
+| 重连后恢复所选设备 | `restoreOutput` | 开 | 改值、往返、说明、重启·播放 |
+| 所选设备断开时暂停 | `pauseOnDisconnect` | 关 | 改值、往返、说明、重启·播放 |
 
 </details>
 
@@ -433,24 +496,24 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 扫描子文件夹 | `recursive` | 关 | 改值、往返、说明 |
-| 最短时长（秒） | `minimum` | `0` | 改值、说明 |
-| 最近播放上限 | `historyLimit` | `500` | 改值、说明 |
-| 记录播放历史 | `historyEnabled` | 开 | 改值、说明 |
-| 计入听歌报告 | `historyReports` | 开 | 改值、说明 |
-| 始终隐私播放 | `historyPrivate` | 关 | 改值、说明 |
-| 明细保留时间 | `historyDays` | `0` | 改值、说明 |
-| 快速跳过阈值（秒） | `historySkip` | `10` | 改值、说明 |
-| 显示快速跳过的记录 | `historyShowSkips` | 开 | 改值、往返、说明 |
-| 排序字段 | `sort` | 空 | 改值、说明 |
-| 反转当前排序字段的排列方向 | `desc` | 关 | 改值 |
-| 允许联网匹配本地歌词 | `onlineLyrics` | 开 | 改值、说明 |
-| 歌词优先级 | `localLyricsPriority` | `local` | 改值、说明 |
-| 歌名 | `fillTitle` | 关 | 改值、往返、说明 |
-| 歌手 | `fillArtist` | 关 | 改值、往返、说明 |
-| 专辑 | `fillAlbum` | 关 | 改值、往返、说明 |
-| 封面 | `fillCover` | 关 | 改值、往返、说明 |
-| 记住列表排序 | `rememberSort` | 开 | 改值、往返、说明 |
+| 扫描子文件夹 | `recursive` | 关 | 改值、往返、说明、重启·保留 |
+| 最短时长（秒） | `minimum` | `0` | 改值、说明、重启·保留 |
+| 最近播放上限 | `historyLimit` | `500` | 改值、说明、重启·操作 |
+| 记录播放历史 | `historyEnabled` | 开 | 改值、说明、重启·逻辑 |
+| 计入听歌报告 | `historyReports` | 开 | 改值、说明、重启·操作 |
+| 始终隐私播放 | `historyPrivate` | 关 | 改值、说明、重启·操作 |
+| 明细保留时间 | `historyDays` | `0` | 改值、说明、重启·逻辑 |
+| 快速跳过阈值（秒） | `historySkip` | `10` | 改值、说明、重启·逻辑 |
+| 显示快速跳过的记录 | `historyShowSkips` | 开 | 改值、往返、说明、重启·逻辑 |
+| 排序字段 | `sort` | 空 | 改值、说明、重启·联动 |
+| 反转当前排序字段的排列方向 | `desc` | 关 | 改值、重启·联动 |
+| 允许联网匹配本地歌词 | `onlineLyrics` | 开 | 改值、说明、重启·联动 |
+| 歌词优先级 | `localLyricsPriority` | `local` | 改值、说明、重启·界面 |
+| 歌名 | `fillTitle` | 关 | 改值、往返、说明、重启·逻辑 |
+| 歌手 | `fillArtist` | 关 | 改值、往返、说明、重启·逻辑 |
+| 专辑 | `fillAlbum` | 关 | 改值、往返、说明、重启·逻辑 |
+| 封面 | `fillCover` | 关 | 改值、往返、说明、重启·逻辑 |
+| 记住列表排序 | `rememberSort` | 开 | 改值、往返、说明、重启·界面 |
 
 </details>
 
@@ -459,16 +522,16 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 使用第三方解析服务 | `javaResolvers` | 开 | 改值、说明 |
-| 播放失败时自动换源 | `autoSwitch` | 开 | 改值、往返、说明 |
-| 音质不足时自动换源 | `autoUpgrade` | 开 | 改值、往返、说明 |
-| 下载失败或音质不足时自动换源 | `downloadSwitch` | 关 | 改值、往返、说明 |
-| 下载换源时仅替换音频链接 | `downloadSwitchAudioOnly` | 关 | 改值、往返、说明 |
-| 连续播放时跳过失败曲目 | `skipFailed` | 开 | 改值、往返、说明 |
-| 网络重试 | `connectionRetries` | `2` | 改值、说明 |
-| 连续跳过上限 | `skipLimit` | `3` | 改值、说明 |
-| 记住各分类上次音源 | `rememberSources` | 开 | 改值、往返、说明 |
-| 默认搜索来源 | `defaultSource` | `ALL` | 改值、说明 |
+| 使用第三方解析服务 | `javaResolvers` | 开 | 改值、说明、重启·保留 |
+| 播放失败时自动换源 | `autoSwitch` | 开 | 改值、往返、说明、重启·联动 |
+| 音质不足时自动换源 | `autoUpgrade` | 开 | 改值、往返、说明、重启·联动 |
+| 下载失败或音质不足时自动换源 | `downloadSwitch` | 关 | 改值、往返、说明、重启·逻辑 |
+| 下载换源时仅替换音频链接 | `downloadSwitchAudioOnly` | 关 | 改值、往返、说明、重启·逻辑 |
+| 连续播放时跳过失败曲目 | `skipFailed` | 开 | 改值、往返、说明、重启·联动 |
+| 网络重试 | `connectionRetries` | `2` | 改值、说明、重启·逻辑 |
+| 连续跳过上限 | `skipLimit` | `3` | 改值、说明、重启·保留 |
+| 记住各分类上次音源 | `rememberSources` | 开 | 改值、往返、说明、重启·操作 |
+| 默认搜索来源 | `defaultSource` | `ALL` | 改值、说明、重启·操作 |
 
 </details>
 
@@ -477,12 +540,12 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 搜索历史上限 | `searchLimit` | `30` | 改值、说明 |
-| 显示搜索建议 | `suggest` | 开 | 改值、说明 |
-| 显示热搜 | `hotSearch` | 开 | 改值、说明 |
-| 热搜列数 | `hotSearchColumns` | `2` | 改值、说明 |
-| 搜索与推荐每批条数 | `pageSize` | `50` | 改值、说明 |
-| 评论每批条数 | `commentPageSize` | `30` | 改值、说明 |
+| 搜索历史上限 | `searchLimit` | `30` | 改值、说明、重启·逻辑 |
+| 显示搜索建议 | `suggest` | 开 | 改值、说明、重启·操作 |
+| 显示热搜 | `hotSearch` | 开 | 改值、说明、重启·操作 |
+| 热搜列数 | `hotSearchColumns` | `2` | 改值、说明、重启·界面 |
+| 搜索与推荐每批条数 | `pageSize` | `50` | 改值、说明、重启·操作 |
+| 评论每批条数 | `commentPageSize` | `30` | 改值、说明、重启·操作 |
 
 </details>
 
@@ -491,22 +554,22 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 下载音质偏好 | `downloadQuality` | `320000` | 改值、说明 |
-| MV 下载画质上限 | `mvDownloadQuality` | `1080` | 改值、说明 |
-| 随歌曲下载歌词 | `downloadLyrics` | 开 | 改值、往返、说明 |
-| 将歌词嵌入音频文件 | `embedLyrics` | 关 | 改值、往返、说明 |
-| 保存独立译文和罗马音 | `downloadLyricTracks` | 开 | 改值、往返、说明 |
-| 保留逐字时间轴 | `verbatimTimeline` | 开 | 改值、往返、说明 |
-| 额外保存逐行 LRC | `lyricLrcCopy` | 关 | 改值、往返、说明 |
+| 下载音质偏好 | `downloadQuality` | `320000` | 改值、说明、重启·逻辑 |
+| MV 下载画质上限 | `mvDownloadQuality` | `1080` | 改值、说明、重启·逻辑 |
+| 随歌曲下载歌词 | `downloadLyrics` | 开 | 改值、往返、说明、重启·逻辑 |
+| 将歌词嵌入音频文件 | `embedLyrics` | 关 | 改值、往返、说明、重启·保留 |
+| 保存独立译文和罗马音 | `downloadLyricTracks` | 开 | 改值、往返、说明、重启·逻辑 |
+| 保留逐字时间轴 | `verbatimTimeline` | 开 | 改值、往返、说明、重启·逻辑 |
+| 额外保存逐行 LRC | `lyricLrcCopy` | 关 | 改值、往返、说明、重启·逻辑 |
 | 文件名模板 | `downloadPattern` | `{artist} - {title}` | 说明、复测 `downloads` |
 | 命名方式 | `customTemplate` | `{title} [{id}]` | 说明、复测 `downloads` |
-| 同名文件 | `duplicate` | `rename` | 改值、说明 |
-| 最大并发数 | `concurrency` | `2` | 改值、说明 |
-| 总限速（KiB/s，0 不限） | `downloadLimit` | `0` | 改值、说明 |
-| 紧凑下载列表 | `downloadCompact` | 关 | 改值、往返、说明 |
-| 下载前预览 | `downloadPreview` | 关 | 改值、往返、说明 |
-| 队列结束后 | `downloadAfter` | `none` | 改值、说明 |
-| 预留空间（MiB） | `downloadReserve` | `100` | 改值、说明 |
+| 同名文件 | `duplicate` | `rename` | 改值、说明、重启·逻辑 |
+| 最大并发数 | `concurrency` | `2` | 改值、说明、重启·逻辑 |
+| 总限速（KiB/s，0 不限） | `downloadLimit` | `0` | 改值、说明、重启·逻辑 |
+| 紧凑下载列表 | `downloadCompact` | 关 | 改值、往返、说明、重启·界面 |
+| 下载前预览 | `downloadPreview` | 关 | 改值、往返、说明、重启·界面 |
+| 队列结束后 | `downloadAfter` | `none` | 改值、说明、重启·保留 |
+| 预留空间（MiB） | `downloadReserve` | `100` | 改值、说明、重启·逻辑 |
 
 </details>
 
@@ -515,29 +578,29 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 启动时展开播放页 | `startupPlayer` | 关 | 改值、往返、说明 |
-| 本页使用提示 | `tipsMode` | `off` | 改值、说明 |
-| 始终显示触屏帮助入口 | `tipsTouch` | 关 | 改值、往返、说明 |
+| 启动时展开播放页 | `startupPlayer` | 关 | 改值、往返、说明、重启·界面 |
+| 本页使用提示 | `tipsMode` | `off` | 改值、说明、重启·界面 |
+| 始终显示触屏帮助入口 | `tipsTouch` | 关 | 改值、往返、说明、重启·保留 |
 | 界面语言 / Language | `language` | `zh` | 说明、复测 `preferences` |
 | 按系统语言顺序选择中文或英文 | `languageSystem` | 关 | 复测 `downloads` |
-| 启动后自动检查更新 | `autoCheckUpdates` | 开 | 改值、说明 |
-| 自动下载更新，安装前询问 | `autoDownloadUpdates` | 关 | 改值、说明 |
-| 启动界面 | `startup` | `restore` | 改值、说明 |
+| 启动后自动检查更新 | `autoCheckUpdates` | 开 | 改值、说明、重启·保留 |
+| 自动下载更新，安装前询问 | `autoDownloadUpdates` | 关 | 改值、说明、重启·逻辑 |
+| 启动界面 | `startup` | `restore` | 改值、说明、重启·操作 |
 | 启动音量 | `volumeMode` | `last` | 改值、说明 |
 | 固定音量 | `fixedVolume` | `0.9` | 改值、说明 |
-| 启动页面 | `rememberLibraryPage` | 开 | 改值、说明 |
+| 启动页面 | `rememberLibraryPage` | 开 | 改值、说明、重启·操作 |
 | 选择每次启动时打开的页面 | `fixedPage` | 空 | 复测 `preferences` |
 | 固定推荐页的起始音源，其他音源保留各自的浏览状态 | `fixedSource` | 空 | 复测 `preferences` |
 | 优先打开指定栏目 | `fixedSection` | 空 | 复测 `preferences` |
-| 记住各页面的选项卡 | `rememberTabs` | 开 | 改值、往返、说明 |
-| 记住分类和筛选条件 | `rememberFilters` | 开 | 改值、往返、说明 |
-| 记住浏览位置 | `rememberScroll` | 开 | 改值、往返、说明 |
-| 恢复上次打开的详情 | `rememberDetails` | 关 | 改值、往返、说明 |
-| 记住设置分类和位置 | `rememberSettings` | 开 | 改值、往返、说明 |
-| 记住命令面板分类 | `rememberCommandGroup` | 关 | 改值、往返、说明 |
-| 恢复搜索关键词 | `rememberSearchText` | 关 | 改值、往返、说明 |
-| 恢复页内筛选文字 | `rememberFilterText` | 关 | 改值、往返、说明 |
-| 私密播放时暂停浏览记忆 | `privateBrowsing` | 开 | 改值、往返、说明 |
+| 记住各页面的选项卡 | `rememberTabs` | 开 | 改值、往返、说明、重启·逻辑 |
+| 记住分类和筛选条件 | `rememberFilters` | 开 | 改值、往返、说明、重启·逻辑 |
+| 记住浏览位置 | `rememberScroll` | 开 | 改值、往返、说明、重启·操作 |
+| 恢复上次打开的详情 | `rememberDetails` | 关 | 改值、往返、说明、重启·操作 |
+| 记住设置分类和位置 | `rememberSettings` | 开 | 改值、往返、说明、重启·逻辑 |
+| 记住命令面板分类 | `rememberCommandGroup` | 关 | 改值、往返、说明、重启·逻辑 |
+| 恢复搜索关键词 | `rememberSearchText` | 关 | 改值、往返、说明、重启·操作 |
+| 恢复页内筛选文字 | `rememberFilterText` | 关 | 改值、往返、说明、重启·逻辑 |
+| 私密播放时暂停浏览记忆 | `privateBrowsing` | 开 | 改值、往返、说明、重启·逻辑 |
 
 </details>
 
@@ -546,21 +609,21 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 暂停当前曲目，再按一次从原位置继续 | `keyToggle` | `Ctrl+F5` | 改值 |
-| 按当前播放顺序回到上一首 | `keyPrev` | `Ctrl+ArrowLeft` | 改值 |
-| 跳到当前播放顺序中的下一首 | `keyNext` | `Ctrl+ArrowRight` | 改值 |
-| 按设置的步长向前回听一段，音乐和视频可分别调整步长 | `keyRewind` | `Ctrl+Alt+ArrowLeft` | 改值 |
-| 按设置的步长跳过一段，音乐和视频可分别调整步长 | `keyForward` | `Ctrl+Alt+ArrowRight` | 改值 |
-| 切换主窗口全屏 | `keyFull` | `F11` | 改值 |
-| 逐步调高播放器音量 | `keyUp` | `Ctrl+ArrowUp` | 改值 |
-| 逐步调低播放器音量 | `keyDown` | `Ctrl+ArrowDown` | 改值 |
-| 在静音和恢复声音之间切换，保留原有音量 | `keyMute` | `Ctrl+M` | 改值 |
-| 显示或隐藏桌面歌词浮窗，保留歌词样式 | `keyDesktop` | `Ctrl+L` | 改值 |
-| 快速切换到迷你播放器，保留当前播放进度 | `keyMini` | `Ctrl+Shift+M` | 改值 |
-| 调出主窗口，方便返回歌曲列表和其他功能 | `keyHome` | `Ctrl+Shift+H` | 改值 |
-| 为命令面板和各项操作设置快捷键 | `commandKeys` | `{}` | 改值 |
-| 启用快捷键 | `shortcutsOn` | 开 | 改值、说明 |
-| 选歌后保留命令面板 | `queueKeepOpen` | 关 | 改值、往返、说明 |
+| 暂停当前曲目，再按一次从原位置继续 | `keyToggle` | `Ctrl+F5` | 改值、重启·播放 |
+| 按当前播放顺序回到上一首 | `keyPrev` | `Ctrl+ArrowLeft` | 改值、重启·播放 |
+| 跳到当前播放顺序中的下一首 | `keyNext` | `Ctrl+ArrowRight` | 改值、重启·播放 |
+| 按设置的步长向前回听一段，音乐和视频可分别调整步长 | `keyRewind` | `Ctrl+Alt+ArrowLeft` | 改值、重启·播放 |
+| 按设置的步长跳过一段，音乐和视频可分别调整步长 | `keyForward` | `Ctrl+Alt+ArrowRight` | 改值、重启·播放 |
+| 切换主窗口全屏 | `keyFull` | `F11` | 改值、重启·播放 |
+| 逐步调高播放器音量 | `keyUp` | `Ctrl+ArrowUp` | 改值、重启·播放 |
+| 逐步调低播放器音量 | `keyDown` | `Ctrl+ArrowDown` | 改值、重启·播放 |
+| 在静音和恢复声音之间切换，保留原有音量 | `keyMute` | `Ctrl+M` | 改值、重启·播放 |
+| 显示或隐藏桌面歌词浮窗，保留歌词样式 | `keyDesktop` | `Ctrl+L` | 改值、重启·播放 |
+| 快速切换到迷你播放器，保留当前播放进度 | `keyMini` | `Ctrl+Shift+M` | 改值、重启·播放 |
+| 调出主窗口，方便返回歌曲列表和其他功能 | `keyHome` | `Ctrl+Shift+H` | 改值、重启·播放 |
+| 为命令面板和各项操作设置快捷键 | `commandKeys` | `{}` | 改值、重启·播放 |
+| 启用快捷键 | `shortcutsOn` | 开 | 改值、说明、重启·播放 |
+| 选歌后保留命令面板 | `queueKeepOpen` | 关 | 改值、往返、说明、重启·播放 |
 
 </details>
 
@@ -570,9 +633,9 @@
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
 | 在线代理 | `proxy` | 空 | 说明、复测 `preferences` |
-| 媒体连接超时（秒） | `mediaTimeout` | `15` | 改值、说明 |
-| 网络缓冲容量（MiB） | `bufferMiB` | `4` | 改值、说明 |
-| 预读时长（秒） | `bufferSeconds` | `0` | 改值、说明 |
+| 媒体连接超时（秒） | `mediaTimeout` | `15` | 改值、说明、重启·逻辑 |
+| 网络缓冲容量（MiB） | `bufferMiB` | `4` | 改值、说明、重启·逻辑 |
+| 预读时长（秒） | `bufferSeconds` | `0` | 改值、说明、重启·逻辑 |
 
 </details>
 
@@ -582,11 +645,11 @@
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
 | 转码容量上限（MiB） | `cacheLimit` | `512` | 说明、复测 `preferences` |
-| 单独限制在线音频容量 | `streamCacheLimit` | `-1` | 改值、说明 |
-| 转码音频清理策略 | `cachePolicy` | `trim` | 改值、说明 |
+| 单独限制在线音频容量 | `streamCacheLimit` | `-1` | 改值、说明、重启·保留 |
+| 转码音频清理策略 | `cachePolicy` | `trim` | 改值、说明、重启·保留 |
 | 同音质重播使用内存缓存 | `memoryReplay` | 开 | 说明、复测 `preferences` |
-| 短时缓存公开歌词 | `lyricMemory` | 关 | 改值、往返、说明 |
-| 将在线音频缓存到磁盘 | `diskCache` | 关 | 改值、说明 |
+| 短时缓存公开歌词 | `lyricMemory` | 关 | 改值、往返、说明、重启·保留 |
+| 将在线音频缓存到磁盘 | `diskCache` | 关 | 改值、说明、重启·操作 |
 
 </details>
 
@@ -623,7 +686,7 @@
 | 调整音乐的播放音量 | `volume` | `0.55` | 复测 `player` |
 | 暂时关闭声音，解除静音后继续使用原有音量 | `mute` | 关 | 复测 `player` |
 | 控制当前歌曲结束后如何从播放队列选择下一首 | `mode` | `103` | 复测 `player` |
-| 1× 为正常速度 | `speed` | `1` | 改值 |
+| 1× 为正常速度 | `speed` | `1` | 改值、重启·播放 |
 | 启用视频独立音量后，单独记住观看视频时的音量 | `videoVolume` | `0.6` | 复测 `video` |
 | 至少十分钟的节目可续播，跳过开头 3 秒和最后 5 秒 | `rememberLongMedia` | 开 | 复测 `player` |
 | 隐藏系统媒体卡片中的曲名、专辑、歌手与封面 | `privateControls` | 关 | 复测 `player` |
@@ -658,15 +721,15 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 播放音乐时用图形展示各频段的强弱 | `spectrum` | 开 | 改值 |
-| 选择频谱的排列方式 | `spectrumType` | `ground` | 改值 |
-| 只绘制此频率以下的频谱 | `spectrumMax` | `10000` | 改值 |
-| 调小可让频带排得更密，调大可让画面更简洁 | `spectrumStep` | `6` | 改值 |
-| 平缓模式减小频带抖动，敏捷模式更快跟随鼓点 | `spectrumResponse` | `balanced` | 改值 |
-| 让频谱的填充色逐渐变透明 | `spectrumGradient` | 开 | 改值 |
-| 短暂保留每个频带达到的峰值，便于观察鼓点等瞬间变化 | `spectrumPeak` | 关 | 改值 |
-| 调整频谱与背景的混合程度 | `spectrumAlpha` | `60` | 改值 |
-| 跟随屏幕可利用高刷新率 | `spectrumFps` | `0` | 改值 |
+| 播放音乐时用图形展示各频段的强弱 | `spectrum` | 开 | 改值、重启·音效 |
+| 选择频谱的排列方式 | `spectrumType` | `ground` | 改值、重启·音效 |
+| 只绘制此频率以下的频谱 | `spectrumMax` | `10000` | 改值、重启·保留 |
+| 调小可让频带排得更密，调大可让画面更简洁 | `spectrumStep` | `6` | 改值、重启·保留 |
+| 平缓模式减小频带抖动，敏捷模式更快跟随鼓点 | `spectrumResponse` | `balanced` | 改值、重启·保留 |
+| 让频谱的填充色逐渐变透明 | `spectrumGradient` | 开 | 改值、重启·联动 |
+| 短暂保留每个频带达到的峰值，便于观察鼓点等瞬间变化 | `spectrumPeak` | 关 | 改值、重启·联动 |
+| 调整频谱与背景的混合程度 | `spectrumAlpha` | `60` | 改值、重启·音效 |
+| 跟随屏幕可利用高刷新率 | `spectrumFps` | `0` | 改值、重启·音效 |
 
 </details>
 
@@ -682,33 +745,33 @@
 | 突出短促起音并收敛持续的强音 | `punch` | `0` | 复测 `studio` |
 | 耳机模拟偏离中心的听感，音箱补偿两侧声程差 | `seatMode` | `off` | 改值 |
 | 以间距 2 米的双音箱为参考 | `seatPosition` | `7` | 复测 `studio` |
-| 关闭时保留参数，暂停均衡器、混响等处理 | `effectsOn` | 开 | 改值 |
-| 在当前速度下移调 | `pitch` | `0` | 改值 |
-| 增强左右声道的差异，让声场更宽 | `stereo` | `0` | 改值 |
-| 衰减左右声道共有的声音，常能减弱居中的人声，也可能削弱鼓和贝斯 | `karaoke` | `0` | 改值 |
-| 设置原声和每次回声之间的毫秒数 | `echoDelay` | `300` | 改值 |
-| 把部分回声送回延迟器 | `echoFeedback` | `25` | 改值 |
-| 混入模拟空间反射声 | `reverb` | `0` | 改值 |
-| 改变混响中反射声到达的间隔 | `room` | `45` | 改值 |
-| 控制混响尾音衰减的速度 | `reverbFeedback` | `36` | 改值 |
-| 在阈值上下各 3 dB 的范围内平滑进入压缩 | `threshold` | `-18` | 改值 |
-| 控制超过阈值部分的压缩力度 | `ratio` | `2.5` | 改值 |
-| 预读 128 帧，同步调节左右声道并保留约 0.5 dB 峰值余量 | `limiter` | 关 | 改值 |
-| 十段模式调节固定频段 | `parametric` | 关 | 改值 |
-| 设置每段中心频率的增益 | `peaks` | `[0,0,0,0,0]` | 改值 |
-| 选定每一段需要调整的中心频率 | `centers` | `[80,250,1000,4000,12000]` | 改值 |
-| 决定中心频率两侧受影响的范围 | `widths` | `[80,200,800,2500,6000]` | 改值 |
-| 用一组系数对相邻采样加权，改变频率响应 | `fir` | 关 | 改值 |
-| 按音频上下文采样率校正播放时钟和歌词，补偿 FIR 滤波器引入的延迟 | `firLatency` | `0` | 改值 |
-| 按顺序输入系数，用逗号或空格分隔，点击应用生效 | `taps` | `[1]` | 改值 |
-| 从左到右依次为低音、中音和高音 | `eq` | `[0,0,0,0,0,0,0,0,0,0]` | 改值 |
-| 0 为居中，向左或向右拖动使声音偏向对应声道 | `pan` | `0` | 改值 |
-| 衰减截止频率以下的低频 | `high` | `20` | 改值 |
-| 衰减截止频率以上的高频 | `low` | `20000` | 改值 |
-| 调整重复声音的音量 | `echo` | `0` | 改值 |
-| 左右声道一起衰减强音，保留声像 | `compress` | 关 | 改值 |
-| 将左右声道合并，单耳听歌时也能听到两侧的内容 | `mono` | 关 | 改值 |
-| 开启后，音调随播放速度升降，暂停独立变调 | `tape` | 关 | 改值 |
+| 关闭时保留参数，暂停均衡器、混响等处理 | `effectsOn` | 开 | 改值、重启·音效 |
+| 在当前速度下移调 | `pitch` | `0` | 改值、重启·音效 |
+| 增强左右声道的差异，让声场更宽 | `stereo` | `0` | 改值、重启·音效 |
+| 衰减左右声道共有的声音，常能减弱居中的人声，也可能削弱鼓和贝斯 | `karaoke` | `0` | 改值、重启·音效 |
+| 设置原声和每次回声之间的毫秒数 | `echoDelay` | `300` | 改值、重启·音效 |
+| 把部分回声送回延迟器 | `echoFeedback` | `25` | 改值、重启·音效 |
+| 混入模拟空间反射声 | `reverb` | `0` | 改值、重启·音效 |
+| 改变混响中反射声到达的间隔 | `room` | `45` | 改值、重启·音效 |
+| 控制混响尾音衰减的速度 | `reverbFeedback` | `36` | 改值、重启·音效 |
+| 在阈值上下各 3 dB 的范围内平滑进入压缩 | `threshold` | `-18` | 改值、重启·音效 |
+| 控制超过阈值部分的压缩力度 | `ratio` | `2.5` | 改值、重启·音效 |
+| 预读 128 帧，同步调节左右声道并保留约 0.5 dB 峰值余量 | `limiter` | 关 | 改值、重启·音效 |
+| 十段模式调节固定频段 | `parametric` | 关 | 改值、重启·音效 |
+| 设置每段中心频率的增益 | `peaks` | `[0,0,0,0,0]` | 改值、重启·音效 |
+| 选定每一段需要调整的中心频率 | `centers` | `[80,250,1000,4000,12000]` | 改值、重启·音效 |
+| 决定中心频率两侧受影响的范围 | `widths` | `[80,200,800,2500,6000]` | 改值、重启·音效 |
+| 用一组系数对相邻采样加权，改变频率响应 | `fir` | 关 | 改值、重启·音效 |
+| 按音频上下文采样率校正播放时钟和歌词，补偿 FIR 滤波器引入的延迟 | `firLatency` | `0` | 改值、重启·保留 |
+| 按顺序输入系数，用逗号或空格分隔，点击应用生效 | `taps` | `[1]` | 改值、重启·音效 |
+| 从左到右依次为低音、中音和高音 | `eq` | `[0,0,0,0,0,0,0,0,0,0]` | 改值、重启·音效 |
+| 0 为居中，向左或向右拖动使声音偏向对应声道 | `pan` | `0` | 改值、重启·音效 |
+| 衰减截止频率以下的低频 | `high` | `20` | 改值、重启·音效 |
+| 衰减截止频率以上的高频 | `low` | `20000` | 改值、重启·音效 |
+| 调整重复声音的音量 | `echo` | `0` | 改值、重启·音效 |
+| 左右声道一起衰减强音，保留声像 | `compress` | 关 | 改值、重启·音效 |
+| 将左右声道合并，单耳听歌时也能听到两侧的内容 | `mono` | 关 | 改值、重启·音效 |
+| 开启后，音调随播放速度升降，暂停独立变调 | `tape` | 关 | 改值、重启·音效 |
 | 按设备类型选择通用调音曲线 | `deviceVoice` | `flat` | 复测 `studio` |
 | 独立启用左右耳的个人偏好曲线 | `earEnabled` | 关 | 复测 `studio` |
 | 左右耳各六段，每段可调 ±4 dB | `earCurve` | `[0,0,0,0,0,0,0,0,0,0,0,0]` | 复测 `studio` |

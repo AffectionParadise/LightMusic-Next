@@ -89,6 +89,26 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
   await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
   await bars.waitFor()
   await capture('player')
+  // Observe the actual canvas fill after the preference is consumed.
+  await bars.evaluate(el => {
+    const ctx = el.getContext('2d')
+    const fill = ctx.fill
+    ctx.fill = function (...args) {
+      el.dataset.testAlpha = String(this.globalAlpha)
+      return fill.apply(this, args)
+    }
+  })
+  try {
+    for (const spectrumAlpha of [25, 90, 60]) {
+      await set({ spectrumAlpha })
+      await w.waitForFunction(n => Math.abs(Number(document.querySelector('.bars').dataset.testAlpha) - n / 100) < 0.002, spectrumAlpha)
+    }
+  } finally {
+    await bars.evaluate(el => {
+      delete el.getContext('2d').fill
+      delete el.dataset.testAlpha
+    })
+  }
   const full = await measure(bars)
   console.log('Display sync', full)
   assert.ok(full.frames > 5 && full.renders >= full.frames - 2)

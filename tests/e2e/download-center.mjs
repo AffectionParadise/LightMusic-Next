@@ -167,6 +167,12 @@ try {
   await click('下载管理')
   await checkFolders()
   const pair = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1)).map((t) => t.id))
+  await send({ type: 'settings', patch: { downloadPreview: true } })
+  const implicit = send({ type: 'queueDownloads', ids: pair, name: '自动预览' })
+  await w.locator('dialog.decision [data-answer="cancel"]').click()
+  await implicit
+  assert.equal(await w.getByText('自动预览', { exact: true }).count(), 0)
+  await send({ type: 'settings', patch: { downloadPreview: false } })
   const preview = send({ type: 'queueDownloads', ids: pair, name: '批次一', preview: true })
   await w.locator('dialog.decision [data-answer="alternate"]').click()
   await preview
@@ -224,6 +230,7 @@ try {
   assert.equal(await w.locator('.job input:checked').count(), 0)
   await click('紧凑列表')
   await w.locator('.download-center[data-compact=true]').waitFor()
+  assert.equal(await w.evaluate(async () => (await window.light.initial()).prefs.downloadCompact), true)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   const title = w.locator('.dl-open').first()
   const card = w.locator('.dl-detail')
@@ -255,6 +262,7 @@ try {
   assert.ok(await title.evaluate((el) => el === document.activeElement))
   await click('舒适列表')
   await w.locator('.download-center[data-compact=false]').waitFor()
+  assert.equal(await w.evaluate(async () => (await window.light.initial()).prefs.downloadCompact), false)
   await title.press('Enter')
   await spacing(12)
   await shot('downloads-details-comfortable')

@@ -503,6 +503,11 @@ export const commandSchema = z.union([
   }),
   z.object({ type: z.literal('lyricText'), session: z.number().int() }),
   z.object({ type: z.literal('uiZoom'), direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }),
+  z.strictObject({
+    type: z.literal('volumeStep'),
+    direction: z.union([z.literal(-1), z.literal(1)]),
+    miniWheel: z.literal(true).optional()
+  }),
   z.object({ type: z.literal('videoPip'), action: z.literal('prepare'), id: z.string().uuid(),
     session: z.number().int().nonnegative(), aspect: z.number().positive().finite() }).strict(),
   z.object({ type: z.literal('videoPip'), action: z.enum(['show', 'dismiss']), session: z.number().int().nonnegative() }).strict(),

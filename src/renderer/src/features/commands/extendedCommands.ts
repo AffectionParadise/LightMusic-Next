@@ -1,5 +1,4 @@
 import { sorts } from '../../../../core/lists'
-import { stepVolume } from '../../../../core/volume'
 import { collectionCommands } from './collectionCommands'
 import { mediaCommands } from './mediaCommands'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
@@ -193,11 +192,9 @@ export function extendedCommands(
     () => send({ type: 'toggle' }),
     s.playing ? undefined : tr('已暂停', 'Paused')
   )
-  const volume = t?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
-  const adjust = (points: number) =>
-    set({ [volume]: stepVolume(p[volume], points), mute: false })
-  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(5), undefined, '+5%')
-  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-5), undefined, '−5%')
+  const adjust = (direction: -1 | 1) => send({ type: 'volumeStep', direction })
+  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(1), undefined, '+5%')
+  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-1), undefined, '−5%')
   add('loop', 'modeCycle', '切换循环模式', 'Cycle loop mode', () =>
     set({ mode: p.mode === 101 ? 103 : p.mode === 103 ? 102 : 101 })
   )
@@ -639,7 +636,7 @@ export function extendedCommands(
     ['mixCard', 'mixCard', '混音过渡卡片', 'Mix transition card'],
     ['restoreOutput', 'restoreOutput', '恢复音频输出设备', 'Restore audio output'],
     ['pauseOnDisconnect', 'pauseOnDisconnect', '设备断开时暂停', 'Pause on disconnect'],
-    ['resumeVideo', 'videoResume', '记住视频进度', 'Resume videos'],
+    ['resumeVideo', 'videoResume', '关闭视频后恢复原曲', 'Resume music after video'],
     ['highContrastCaptions', 'highContrastCaptions', '高对比度字幕', 'High contrast captions'],
     ['deskCountdown', 'deskCountdown', '桌面歌词倒计时', 'Desktop lyric countdown'],
     ['deskTitle', 'deskTitle', '桌面歌词显示曲名', 'Desktop lyric title'],
@@ -684,15 +681,23 @@ export function extendedCommands(
   ]
   for (const [pref, icon, zh, english] of toggles) {
     const key = pref === 'remaining' && t?.video ? 'videoRemaining' : pref
+    // The settings page exposes one choice (theme / cover / blend). Old
+    // profiles can retain a blend flag while the cover source is disabled.
+    const enabled = key === 'blendCover' ? p.coverAccent && p.blendCover : p[key]
+    const toggle = () => {
+      if (key === 'blendCover') return set({ coverAccent: true, blendCover: !enabled })
+      if (key === 'coverAccent') return set({ coverAccent: !enabled, blendCover: false })
+      set({ [key]: !enabled })
+    }
     const id = pref === 'spectrum' ? 'spectrumOn' : pref === 'lock' ? 'desktopLock' : pref
     add(
       id,
       icon,
       zh,
       english,
-      () => set({ [key]: !p[key] }),
+      toggle,
       undefined,
-      p[key] ? tr('开 → 关', 'On → Off') : tr('关 → 开', 'Off → On'),
+      enabled ? tr('开 → 关', 'On → Off') : tr('关 → 开', 'Off → On'),
       '开关 toggle'
     )
   }

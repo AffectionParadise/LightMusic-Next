@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
+import { collectConditional, verifyRestart } from '../helpers/settings-runtime.mjs'
+const replay = process.argv.includes('--restart') ? {} : undefined
 const dir = mkdtempSync(join(tmpdir(), 'lightmusic-settings-'))
 const id = 'a'.repeat(64)
 const path = join(dir, id + '.wav')
@@ -77,6 +79,7 @@ async function exerciseSettings(w) {
   const keys = new Set()
   const failures = []
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
+  if (replay) await collectConditional(w, replay)
   const tabs = w.locator('.pref-grid nav button')
   for (const n of [
     'appearance', 'lyrics', 'themes', 'mini', 'graphics', 'playback', 'output', 'sources', 'local',
@@ -121,6 +124,7 @@ async function exerciseSettings(w) {
       await w.waitForFunction(() => document.querySelectorAll('.spectrum-modes input')[1]?.checked)
       assert.equal((await read()).prefs.spectrumType, 'above')
       keys.add('spectrumType')
+      if (replay) replay.spectrumType = 'above'
     }
     if (n === 'effects') {
       await page.locator('.eq input').first().press('ArrowRight')
@@ -143,6 +147,10 @@ async function exerciseSettings(w) {
       await page.getByRole('button', { name: /应用系数/ }).click()
       assert.deepEqual((await read()).prefs.taps, [1, 0.25])
       keys.add('taps')
+      if (replay) {
+        const { eq, parametric, centers, widths, peaks, taps } = (await read()).prefs
+        Object.assign(replay, { eq, parametric, centers, widths, peaks, taps })
+      }
     }
     for (const panel of n === 'effects' ? ['equalizer', 'space', 'dynamics'] : [null]) {
       if (panel) await page.locator('.studio-tabs [data-page="' + panel + '"]').click()
@@ -175,14 +183,17 @@ async function exerciseSettings(w) {
         const saved = await read()
         const valueOf = (state) => scene ? state.scenes.home?.[key] ?? state.prefs[key] : state.prefs[key]
         const before = valueOf(saved)
-        const changed = await input.evaluate((el) => {
+        const changed = await input.evaluate((el, chord) => {
           if (el.type === 'number') {
             el.focus()
             el.stepUp()
             el.blur()
           } else if (el.matches('input.hotkey')) {
             el.dispatchEvent(
-              new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, shiftKey: true, key: 'F12' })
+              new KeyboardEvent('keydown', {
+                bubbles: true, ctrlKey: true, shiftKey: true, altKey: chord === 'palette',
+                key: chord === 'palette' ? 'F12' : chord
+              })
             )
         } else if (el.matches('button[data-color]')) {
           el.click()
@@ -201,7 +212,8 @@ async function exerciseSettings(w) {
             )
           } else el.click()
           return true
-        })
+        }, !replay ? 'F12' : key === 'commandKeys' ? 'palette' :
+          'F' + (1 + Object.keys(replay).filter(k => /^key[A-Z]/.test(k)).length))
         if (!changed) continue
         if (key === 'offset') {
           // The ruler and slider edit a millisecond preview until confirmed.
@@ -222,10 +234,14 @@ async function exerciseSettings(w) {
           value = valueOf(await read())
         }
         if (isDeepStrictEqual(value, before)) failures.push(key)
-        else keys.add(key)
+        else {
+          keys.add(key)
+          if (replay) replay[key] = value
+        }
         const restore = { [key]: before }
         if (key === 'rememberSort') Object.assign(restore, { sort: baseline.sort, desc: baseline.desc })
         if (scene) {
+          if (replay) replay.home = (await read()).scenes.home
           assert.equal((await read()).prefs[key], saved.prefs[key])
           await w.evaluate((value) => window.light.send({ type: 'picture', key: 'home', value }), saved.scenes.home)
         } else await set(restore)
@@ -484,3 +500,4 @@ try {
 } finally {
   await again.close()
 }
+if (replay) await verifyRestart(launch, replay)
