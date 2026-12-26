@@ -7,6 +7,8 @@ import { createServer } from 'vite'
 const scratch = resolve('.scratch')
 mkdirSync(scratch, { recursive: true })
 for (const missing of [
+  ['GG'],
+  ['HF'],
   ['NC', 'KG', 'XM', 'FA', 'BI', 'DB', 'QS'],
   ['QQ', 'MG', 'KW', 'QI', 'ME', 'HK', 'DT', 'HF', 'GG', 'FS', 'YY', 'LZ'],
   'NC KG QQ KW MG XM QI ME HK DB DT BI HF GG FS YY FA LZ QS'.split(' ')

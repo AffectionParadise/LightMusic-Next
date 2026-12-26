@@ -1,6 +1,15 @@
 import { installedSources, sourceManifest } from '../../shared/sources'
-import type { SourceAdapter } from './contract'
-const modules = import.meta.glob<SourceAdapter>('./*/index.ts', { eager: true, import: 'default' })
+import type { SourceAdapter, SourceFactory } from './contract'
+const definitions = import.meta.glob<SourceAdapter | SourceFactory>('./*/index.ts', {
+  eager: true,
+  import: 'default'
+})
+const modules: Record<string, SourceAdapter> = Object.fromEntries(
+  Object.entries(definitions).map(([path, adapter]) => [
+    path,
+    typeof adapter === 'function' ? adapter(sourceAdapter) : adapter
+  ])
+)
 export function sourceAdapter(id?: string): SourceAdapter | undefined {
   return id && sourceManifest(id) ? modules['./' + id.toLowerCase() + '/index.ts'] : undefined
 }

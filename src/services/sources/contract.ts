@@ -32,6 +32,11 @@ export type PlaybackRequest = {
   // Only the transfer-aware stream path can check the finished file as well.
   confirmRecording?: (seconds: number, ...decisions: Record<string, unknown>[]) => void
 }
+// Only providers with an embedded player need to consult another installed source.
+export type SourceFactory = (
+  lookup: (id?: string) => Pick<SourceAdapter, 'lyrics' | 'songSections'> | undefined
+) => SourceAdapter
+
 export interface SourceAdapter {
   account?: import('../integrations/sourceAccount').ProviderAccount
   clearCatalogue?(): void
