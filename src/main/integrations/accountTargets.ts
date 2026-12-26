@@ -21,7 +21,7 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
   ) {
     if (!name || typeof term !== 'string' || !term) return
     if (kind === 'userId') {
-      if (!['NC', 'BI', 'ME', 'FS', 'DT'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
+      if (!['NC', 'BI', 'ME', 'FS', 'DT', 'HK'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
     } else if (source === 'XM' || source === 'ME') {
       if (slot !== 'entity' || kind !== 'radioId' || !/^[1-9]\d{0,19}$/.test(term)) return
     } else if (source === 'DT') {

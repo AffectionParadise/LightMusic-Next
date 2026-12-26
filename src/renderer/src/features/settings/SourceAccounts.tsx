@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { sourceName } from '../../../../shared/catalogue'
-import { officialAccountSources, type AccountRequest } from '../../../../shared/sourceAccounts'
+import { officialAccountSources, upgradedWebsiteSources, type AccountRequest } from '../../../../shared/sourceAccounts'
 import {
   type AccountView,
   accountError,
@@ -50,8 +50,8 @@ export function SourceLoginDialog({ en, close }: { en: boolean; close: () => voi
         <div className="body">
           <p className="source-login-note" id="source-login-note">
             {en
-              ? 'Choose a source and scan with its mobile app. Verified sign-ins are encrypted on this device and restored on startup.'
-              : '选择音源，用对应的手机 App 扫码。已验证的登录信息会在本机加密保存，重启轻音时自动恢复。'}
+              ? 'Choose a source and sign in on its website or scan with its mobile app. Saved sign-ins are encrypted on this device and checked on startup.'
+              : '选择音源，在官网登录或用对应的手机 App 扫码。保存的登录信息会在本机加密，重启轻音时重新验证。'}
           </p>
           <AccountList accounts={accounts} en={en} dialog />
         </div>
@@ -87,7 +87,7 @@ function AccountList({
   if (!accounts) return <BusyIcon />
   if (!accounts.length)
     return <p role="status">{cn('暂无可用的音源账号。', 'No music sources available.')}</p>
-  const row = (account: AccountView) => <LoginRow key={account.source} account={account} en={en} />
+  const row = (account: AccountView) => <LoginRow key={account.source} account={account} en={en} settings={!dialog} />
   const native = accounts.filter((a) => a.phase !== 'public')
   const websites = accounts.filter((a) => a.phase === 'public')
   if (dialog) {
@@ -129,7 +129,7 @@ function AccountList({
     </div>
   )
 }
-function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
+function LoginRow({ account: a, en, settings }: { account: AccountView; en: boolean; settings: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
   const [operation, wait] = useState<AccountRequest['op']>(),
     [message, show] = useState('')
@@ -263,6 +263,8 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
         {busy && operation !== 'refreshQr' && !a.issuingQr && <BusyIcon />}
         {a.phase === 'public' &&
           button(cn('管理官网会话', 'Manage website session'), () => void run({ ...base, op: 'website' }))}
+        {settings && !pending && upgradedWebsiteSources.some((s) => s === source) &&
+          button(cn('旧官网会话', 'Legacy website session'), () => void run({ ...base, op: 'website' }))}
         {pending &&
           (!a.restoring || !!a.retryAt) &&
           button(cn('检查登录', 'Check sign-in'), () => void run({ ...base, op: 'check' }))}

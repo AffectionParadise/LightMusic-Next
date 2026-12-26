@@ -9,8 +9,10 @@ import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
 import { recommendation } from './recommendation'
+import { account } from './account'
 
 export default {
+  account,
   recommendation,
   clearCatalogue: clearArtistPages,
   async songSections(track, signal) {

@@ -11,8 +11,8 @@ const server = await createServer({
 })
 try {
   const { requireSource } = await server.ssrLoadModule('/src/services/sources/registry.ts')
-  const { websiteOnlySources } = await server.ssrLoadModule('/src/shared/sourceAccounts.ts')
-  for (const site of ['ME', 'FS', 'LZ', 'DT', 'DB', 'QI']) {
+  const { websiteOnlySources, upgradedWebsiteSources } = await server.ssrLoadModule('/src/shared/sourceAccounts.ts')
+  for (const site of ['ME', 'FS', 'LZ', 'DT', 'DB', 'QI', ...upgradedWebsiteSources]) {
     const api = requireSource(site).account
     assert.ok(api)
     const client = {
@@ -38,7 +38,7 @@ try {
     FA: 'www.chatcyf.com/login/',
     YY: 'www.yinyuetai.com/'
   }
-  for (const site of websiteOnlySources) {
+  for (const site of [...websiteOnlySources, ...upgradedWebsiteSources]) {
     try {
       const page = await fetch('https://' + sites[site], {
         redirect: 'error',

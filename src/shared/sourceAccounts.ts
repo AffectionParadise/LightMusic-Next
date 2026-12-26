@@ -1,5 +1,7 @@
-export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI'] as const
-export const websiteOnlySources = ['KW', 'HK', 'HF', 'GG', 'FA', 'YY'] as const
+// Upgrades keep a separate way to sign out of pre-existing website partitions.
+export const upgradedWebsiteSources = ['KW', 'HK', 'GG'] as const
+export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI', ...upgradedWebsiteSources] as const
+export const websiteOnlySources = ['HF', 'FA', 'YY'] as const
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
 export type AccountSource = (typeof accountSources)[number]

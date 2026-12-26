@@ -38,10 +38,22 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
       'userservice.kugou.com'
     ]
   },
-  KW: { start: 'https://www.kuwo.cn/', navigation: ['www.kuwo.cn', 'login.kuwo.cn'], api: [] },
-  HK: { start: 'https://haokan.baidu.com/', navigation: ['haokan.baidu.com', 'passport.baidu.com'], api: [] },
+  KW: {
+    start: 'https://www.kuwo.cn/?login=open',
+    navigation: ['www.kuwo.cn', 'login.kuwo.cn'],
+    api: ['www.kuwo.cn', 'vip1.kuwo.cn', 'nplserver.kuwo.cn']
+  },
+  HK: {
+    start: 'https://haokan.baidu.com/',
+    navigation: ['haokan.baidu.com', 'passport.baidu.com'],
+    api: ['haokan.baidu.com']
+  },
   HF: { start: 'https://www.hifiti.net/user/login', navigation: ['www.hifiti.net'], api: [] },
-  GG: { start: 'https://www.gggmusic.com/user-login.htm', navigation: ['www.gggmusic.com'], api: [] },
+  GG: {
+    start: 'https://www.gggmusic.com/user-login.htm',
+    navigation: ['www.gggmusic.com'],
+    api: ['www.gggmusic.com']
+  },
   FA: { start: 'https://www.chatcyf.com/login/', navigation: ['www.chatcyf.com'], api: [] },
   YY: { start: 'https://www.yinyuetai.com/', navigation: ['www.yinyuetai.com'], api: [] },
   DT: {
@@ -108,7 +120,7 @@ export type PlatformWindow = {
   dispose: () => void
   focus?: () => void
 }
-export type LoginMode = 'restore' | 'official'
+export type LoginMode = 'restore' | 'official' | 'website'
 export function platformWindow(
   source: AccountSource,
   parent: BrowserWindow,
@@ -120,7 +132,7 @@ export function platformWindow(
   const lifetime = new AbortController()
   // Website-only providers keep their own Chromium storage. A verified
   // account always starts with a clean jar, including silent restoration.
-  const website = config.api.length === 0
+  const website = mode === 'website' || config.api.length === 0
   const partition = website ? 'persist:source-website-' + source : 'source-account-' + randomUUID()
   const ses = session.fromPartition(partition, { cache: false })
   const jar = { cookies: ses.cookies, hosts: config.api, dirty: false }
@@ -199,7 +211,8 @@ export function platformWindow(
   }
   win?.once('ready-to-show', present)
   win?.webContents.once('dom-ready', present)
-  void win?.loadURL(config.start).catch(() => {
+  const start = website && source === 'KW' ? 'https://www.kuwo.cn/' : config.start
+  void win?.loadURL(start).catch(() => {
     if (pending) onCancel()
   })
   // No DOM injection, preload bridge or arbitrary URLs. The user controls the
@@ -243,6 +256,11 @@ export function platformWindow(
     focus: () => win?.focus(),
     client: {
       signal: lifetime.signal,
+      kuwoUserId: source === 'KW' && !website ? async () => {
+        lifetime.signal.throwIfAborted()
+        const [owner] = await ses.cookies.get({ url: 'https://www.kuwo.cn/', name: 'userid' })
+        return owner?.value
+      } : undefined,
       acceptQQLogin:
         source === 'QQ'
           ? async (uin, key) => {
@@ -286,7 +304,7 @@ export function platformWindow(
         return field?.value || ''
       },
       fetch: async (url, init) => {
-        if (!allowed(url, config.api)) throw Error('unsupported')
+        if (website || !allowed(url, config.api)) throw Error('unsupported')
         const signal = AbortSignal.any([
           lifetime.signal,
           AbortSignal.timeout(14000),
@@ -295,6 +313,21 @@ export function platformWindow(
         signal.throwIfAborted()
         const requestHeaders = new Headers(init.headers)
         for (const key of ['cookie', 'authorization', 'host']) requestHeaders.delete(key)
+        if (source === 'KW') {
+          const target = new URL(url)
+          if (target.origin === 'https://vip1.kuwo.cn' && target.pathname === '/vip/v2/sysinfo') {
+            // The official web profile requires websid. Bind it only to the fixed
+            // profile request and the same UID, never to public playlist calls.
+            const cookies = await ses.cookies.get({ url: 'https://www.kuwo.cn/' })
+            const uid = cookies.find((c) => c.name === 'userid')?.value
+            const sid = cookies.find((c) => c.name === 'websid')?.value
+            if (!sid || !uid || uid !== target.searchParams.get('uid')) throw Error('expired')
+            url = target.origin + target.pathname + '?' + new URLSearchParams({ op: 'gui', uid, sid, vers: '' })
+          } else if (target.origin !== 'https://nplserver.kuwo.cn' || target.pathname !== '/pl.svc') {
+            throw Error('unsupported')
+          }
+          signal.throwIfAborted()
+        }
         if (source === 'MG') {
           // The first-party H5 client takes the current login partition's own credentials as headers.
           const site = 'https://app.c.nf.migu.cn/'
@@ -310,7 +343,7 @@ export function platformWindow(
           headers: requestHeaders,
           signal,
           cache: 'no-store',
-          credentials: 'include',
+          credentials: source === 'KW' && url.startsWith('https://nplserver.kuwo.cn/') ? 'omit' : 'include',
           redirect: 'error'
         })
         signal.throwIfAborted()

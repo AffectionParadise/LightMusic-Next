@@ -32,7 +32,7 @@ try {
   await app.evaluate(
     ({ ipcMain }, { image, sample }) => {
       ipcMain.removeHandler('source-account')
-      const accounts = ['NC', 'KG', 'QQ', 'QS', 'BI', 'MG', 'KW'].map((source, i) => ({
+      const accounts = ['NC', 'KG', 'QQ', 'QS', 'BI', 'MG', 'HF'].map((source, i) => ({
         source,
         revision: 1,
         phase: i < 6 ? 'guest' : 'public',
@@ -120,7 +120,7 @@ try {
     assert.equal(await dialog.locator('.source-account').count(), 6)
     assert.ok(await row('BI').isVisible())
     assert.ok(await row('MG').getByRole('button', { name: /在官网登录|Sign in on website/ }).isVisible())
-    assert.equal(await dialog.locator('[data-account="KW"]').count(), 0)
+    assert.equal(await dialog.locator('[data-account="HF"]').count(), 0)
     assert.ok(await dialog.locator('.account-public-note').isVisible())
     assert.equal(await dialog.getAttribute('aria-modal'), 'true')
     assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
@@ -270,7 +270,17 @@ try {
     await tabs.evaluate((el) => {
       const title = el.previousElementSibling.getBoundingClientRect()
       const bar = el.getBoundingClientRect()
-      return bar.top > title.bottom && Math.abs(bar.width - title.width) < 1
+      // Shared page tabs shrink to fit all labels, including the selected icon.
+      const css = getComputedStyle(el)
+      const labels = [...el.querySelectorAll(':scope > button:not(.page-tab-more) > .page-tab-content')]
+      const natural =
+        labels.reduce((sum, label) => sum + label.getBoundingClientRect().width, 0) +
+        (labels.length - 1) * parseFloat(css.columnGap) +
+        parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) +
+        parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth)
+      return bar.top > title.bottom && Math.abs(bar.left - title.left) < 1 &&
+        bar.right <= title.right + 1 && labels.length === 4 &&
+        Math.abs(bar.width - Math.min(title.width, Math.ceil(natural + 1))) < 1
     })
   )
   await tabs.getByRole('button', { name: '推荐' }).focus()

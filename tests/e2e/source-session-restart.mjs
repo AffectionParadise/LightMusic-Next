@@ -63,13 +63,33 @@ function platforms(app, root, mqtt) {
   }
   app.on('session-created', (ses) => {
     if (ses.storagePath && !ses.storagePath.includes('source-website-')) return
+    const website = !!ses.storagePath
     ses.protocol.handle(
       'https',
-      () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+      async (request) => {
+        if (!website && initial && new URL(request.url).hostname === 'www.kuwo.cn') {
+          for (const [name, value] of [['userid', '7'], ['websid', 'fixture-secret-KW']])
+            await ses.cookies.set({ url: 'https://www.kuwo.cn/', name, value, secure: true })
+        }
+        return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+      }
     )
     ses.fetch = async (raw, init) => {
       const { hostname, pathname, origin } = new URL(raw)
       const json = (data) => Response.json(data)
+      if (hostname === 'vip1.kuwo.cn') {
+        const params = new URL(raw).searchParams
+        assert.equal(pathname, '/vip/v2/sysinfo')
+        assert.equal(params.get('uid'), '7')
+        assert.equal(params.get('sid'), 'fixture-secret-KW')
+        assert.equal(init.redirect, 'error')
+        return json({ meta: { code: 200 }, data: { UID: 7, NICKNAME: 'test' } })
+      }
+      if (hostname === 'nplserver.kuwo.cn') {
+        assert.equal(init.credentials, 'omit')
+        assert.equal(new URL(raw).searchParams.has('sid'), false)
+        return json({ result: 'ok', plist: [], total: 0 })
+      }
       const challenge = (data) => json({ status: 1, error_code: 0, data })
       if (initial && hostname === 'passport.bilibili.com') {
         if (pathname.endsWith('/generate'))
@@ -113,6 +133,8 @@ function platforms(app, root, mqtt) {
         : hostname === 'music.douban.com' ? 'DB'
         : hostname === 'www.lizhinb.com' ? 'LZ'
         : hostname === 'music.91q.com' ? 'QI'
+        : hostname === 'haokan.baidu.com' ? 'HK'
+        : hostname === 'www.gggmusic.com' ? 'GG'
         : hostname === 'app.c.nf.migu.cn' ? 'MG'
         : hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
       const url = origin + '/'
@@ -151,6 +173,15 @@ function platforms(app, root, mqtt) {
         throw Error('Unexpected Maoer path')
       }
       if (source === 'FS') return json({ isLogin: true, id: 7, nickname: 'test' })
+      if (source === 'HK') {
+        const data = { login_status: 1, user_info: { uid: 7, name: 'test' }, top_video_list: [{ id: '555', title: 'Video' }] }
+        const payload = { props: { pageProps: { pageSSRData: data } } }
+        return new Response('<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify(payload) + '</script>')
+      }
+      if (source === 'GG') return new Response(
+        '<script>var forumarr = {};var uid = 7; var gid = 1;</script><a href="my.htm">test</a>' +
+        '<ul class="threadlist"><li class="thread"><div class="subject"><a href="thread-12.htm">A《B》</a></div></li></ul>'
+      )
       if (source === 'DT') return new Response('<script>var USER = {};USER.ID = 7;USER.username = "test";</script>')
       if (source === 'DB') return new Response('<div id="db-global-nav"><div class="top-nav-info"><a class="bn-more"><span>test的账号</span></a><a href="https://www.douban.com/people/test-account/">test</a></div></div>')
       if (source === 'LZ') return json({ user: { id: 7, name: 'test' } })
@@ -201,7 +232,8 @@ const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
 const launcher = join(profile.path, 'launch.mjs')
 const loginSites = {
   MG: 'music.migu.cn', XM: 'www.ximalaya.com', FS: '5sing.kugou.com', ME: 'www.missevan.com',
-  DT: 'www.duitang.com', DB: 'accounts.douban.com', LZ: 'www.lizhinb.com', QI: 'music.91q.com'
+  DT: 'www.duitang.com', DB: 'accounts.douban.com', LZ: 'www.lizhinb.com', QI: 'music.91q.com',
+  KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', GG: 'www.gggmusic.com'
 }
 const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', ...Object.keys(loginSites)]
 const websites = {
@@ -215,6 +247,7 @@ try {
     launcher,
     [
       "import { app } from 'electron'",
+      "import assert from 'node:assert/strict'",
       'import * as mqtt from ' + JSON.stringify(import.meta.resolve('mqtt-packet')),
       '(' + platforms.toString() + ')(app, ' + JSON.stringify(resolve('.')) + ', mqtt)',
       'await import(' + JSON.stringify(pathToFileURL(resolve('out/main/index.js')).href) + ')'
@@ -336,7 +369,16 @@ try {
       }
     }
     for (const source of Object.keys(websites)) {
-      assert.equal((await status()).find((a) => a.source === source).phase, 'public')
+      const state = (await status()).find((a) => a.source === source)
+      const upgraded = source in loginSites
+      assert.equal(state.phase, upgraded ? (stage === 'login' ? 'active' : 'guest') : 'public')
+      if (upgraded && stage === 'login') {
+        const feed = { KW: 'playlists', GG: 'collection', HK: 'suggestedVideos' }[source]
+        const result = await send({ op: 'feed', source, feed, page: 1, revision: state.revision })
+        assert.equal(result.error, undefined, source + ' read')
+        assert.equal(result.page.items.length, source === 'KW' ? 0 : 1)
+        assert.ok(!JSON.stringify(result).includes('fixture-secret'))
+      }
       const opened = app.waitForEvent('window')
       await act('website', source)
       const site = await opened
@@ -361,6 +403,7 @@ try {
       )
       assert.deepEqual(names, [source])
       await site.close()
+      assert.equal((await status()).find((a) => a.source === source).phase, state.phase)
     }
     await app.close()
     app = undefined

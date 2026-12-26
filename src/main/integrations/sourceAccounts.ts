@@ -11,6 +11,7 @@ import {
 import {
   accountSources,
   websiteOnlySources,
+  upgradedWebsiteSources,
   accountItemLimit,
   personalFeeds,
   type AccountSource,
@@ -320,8 +321,8 @@ export class SourceAccounts {
     const api = this.options.provider(source)
     if (!this.options.installed(source)) throw Error('unsupported')
     if (this.revision(source) !== q.revision) throw Error('changed')
-    if (q.op === 'website' && !api && websiteOnlySources.some((s) => s === source)) {
-      // These providers have no verified identity API. Their website session never enters the native adapters.
+    if (q.op === 'website' && [...websiteOnlySources, ...upgradedWebsiteSources].some((s) => s === source)) {
+      // A legacy website partition never participates in native account verification.
       const previous = this.sites.get(source)
       if (previous) {
         previous.focus?.()
@@ -330,7 +331,7 @@ export class SourceAccounts {
       const win = this.options.open(source, () => {
         this.sites.delete(source)
         win.dispose()
-      })
+      }, 'website')
       this.sites.set(source, win)
       return {}
     }

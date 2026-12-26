@@ -1,4 +1,5 @@
 import { showAccountQr } from './account-qr.mjs'
+import { officialAccountSources } from '../../src/shared/sourceAccounts.ts'
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
@@ -35,12 +36,13 @@ function reportFields(feed, page, items) {
 }
 if (!source) {
   console.log(
-    'Use NC, QQ, KG, QS, BI, XM, MG, ME, FS, LZ, DT, DB or QI with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
+    'Use NC, QQ, KG, QS, BI, XM, ' + officialAccountSources.join(', ') +
+    ' with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
   )
   process.exit(0)
 }
 assert.ok(
-  (!extra.length || coverage) && (['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI'].includes(source)
+  (!extra.length || coverage) && (officialAccountSources.includes(source)
     ? flag === '--login'
     : (['QQ', 'XM'].includes(source) && flag === '--website') ||
       (['NC', 'QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
@@ -72,7 +74,7 @@ try {
   app.on('window', () => {
     extraWindow = true
   })
-  if (['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI'].includes(source) || flag === '--website') {
+  if (officialAccountSources.includes(source) || flag === '--website') {
     await w.getByRole('button', { name: '设置', exact: true }).first().click()
     await w.locator('.pref-side nav button[data-page="sources"]').click()
     const row = w.locator('.source-accounts [data-account="' + source + '"]')

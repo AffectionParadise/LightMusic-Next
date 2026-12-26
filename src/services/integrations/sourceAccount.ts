@@ -6,6 +6,7 @@ export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
   fetch: AccountFetch
   csrf: () => Promise<string>
+  kuwoUserId?: () => Promise<string | undefined>
   acceptQQLogin?: (uin: string, key: string) => Promise<void>
   confirmFavorite?: (mid: string) => Promise<void>
   signal: AbortSignal

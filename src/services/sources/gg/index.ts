@@ -2,8 +2,10 @@ import { playbackTarget } from '../forumPlayback'
 import { browse } from './browse'
 import { search } from './search'
 import { forumAdapter } from '../forumLyrics'
+import { account } from './account'
 
 export default forumAdapter({
+  account,
   search,
   playbackTarget,
   browse,
