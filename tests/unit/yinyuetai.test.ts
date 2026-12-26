@@ -7,7 +7,12 @@ import { lookup } from '../../src/services/search/lookup'
 import { catalogueIssue } from '../../src/services/online'
 import { requireSource } from '../../src/services/sources/registry'
 import { videos } from '../../src/services/sources/yy/videos'
-import { yinyuetaiVideoId as videoInput } from '../../src/shared/yinyuetai'
+import {
+  channelUrl,
+  publicPlaylistId,
+  websiteReadAllowed,
+  yinyuetaiVideoId as videoInput
+} from '../../src/shared/yinyuetai'
 import { media } from '../../src/services/sources/yy/playback'
 import type { PlaybackRequest } from '../../src/services/sources/contract'
 const id = '7098204220213551104'
@@ -30,12 +35,112 @@ function stub(read: (url: URL) => Response) {
   })
   return requests
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  api.clearCatalogue?.()
+})
+it('confines website reads to explicitly selected channel pages and public playlist links', () => {
+  const name = '韩语 · 官网会话'
+  expect(recommendationTags('YY', 'recommended')).toContain(name)
+  expect(recommendationTags('ALL', 'recommended')).not.toContain(name)
+  expect(channelUrl('__proto__')).toBeUndefined()
+  const page = channelUrl(name)!
+  const allowed = (url: string, resourceType = 'xhr', method = 'GET') =>
+    websiteReadAllowed(page, { url, method, resourceType })
+  const api = 'https://video-api.yinyuetai.com/video/'
+  const url = api + 'explore/channelPlaylists?channelId=6998475633361805312'
+  expect(allowed(page, 'mainFrame')).toBe(true)
+  expect(allowed(page.replace('www.', 'index.'), 'mainFrame')).toBe(false)
+  expect(allowed(url, 'xhr', 'OPTIONS')).toBe(true)
+  expect(allowed(url)).toBe(true)
+  expect(allowed(url, 'xhr', 'POST')).toBe(false)
+  expect(allowed(url, 'media')).toBe(false)
+  for (const other of [
+    url + '&channelId=2',
+    url + '0',
+    url.replace('video-api.', 'evil.'),
+    api + 'playlist/listByUser',
+    'https://person-api.yinyuetai.com/person/get',
+    'https://interaction-api.yinyuetai.com/interaction/favorite/get_favorites.json'
+  ])
+    expect(allowed(other)).toBe(false)
+  const link = playlistLink('YY', id)!
+  expect(publicPlaylistId(link)).toBe(id)
+  for (const other of [link + '?x=1', link.replace('www.', 'www.evil.'), link.replace('playlist', 'user')])
+    expect(publicPlaylistId(other)).toBeUndefined()
+  expect(catalogueIssue('YY', Error('YY website'))).toBe('yyWebsite')
+})
+it('verifies every website ID and ignores a non-public card without changing the order', async () => {
+  stub((u) => {
+    const id = u.searchParams.get('playlistId')
+    return reply({ id, privacy: id === '2' ? 2 : 1, title: 'Public ' + id, videos: [] })
+  })
+  const r = await api.websitePlaylists!(1, signal, ['4', '2', '5', '3', '8'])
+  expect(r.items.map((t) => t.id)).toEqual(['4', '5', '3'])
+  expect(r.more).toBe(true)
+  expect(r.failed).toEqual(['YY'])
+  expect(
+    (await api.websitePlaylists!(2, signal, ['4', '2', '5', '3', '8'])).items.map((t) => t.id)
+  ).toEqual(['8'])
+})
+it('uses only verified, still matching public playlist names for keyword search', async () => {
+  const calls = stub((u) => {
+    const key = u.searchParams.get('playlistId')
+    return reply({ id: key, privacy: 1, title: key === id ? 'KCON LA 2023' : 'Renamed', videos: [] })
+  })
+  const r = await discover('playlist', 'ｋｃｏｎ', 1, signal, 'YY')
+  expect(calls).toHaveLength(4)
+  expect(r.items).toMatchObject([{ id, catalogueMatch: true }])
+  expect((await discover('playlist', 'Missing', 1, signal, 'YY')).items).toEqual([])
+  expect(calls).toHaveLength(4)
+})
+it.each(['dns', 'protocol'])(
+  'matches keywords against bounded public channels on %s errors',
+  async (reason) => {
+    const rows = Array.from({ length: 33 }, (_, i) => song(String(i + 1)))
+    const requests: URL[] = []
+    vi.stubGlobal('fetch', async (raw: string) => {
+      const url = new URL(raw)
+      if (url.hostname === 'search-api.yinyuetai.com') {
+        if (reason === 'protocol') return Response.json({ code: 1102 })
+        throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })
+      }
+      requests.push(url)
+      return reply(rows)
+    })
+    const first = await discover('mv', 'Ｓample video', 1, signal, 'YY')
+    expect(first).toMatchObject({ total: 33, more: true })
+    expect(first.songs).toHaveLength(30)
+    expect(first.songs.every((t) => t.remote?.catalogueMatch)).toBe(true)
+    const next = await discover('mv', 'Ｓample video', 2, signal, 'YY')
+    expect(next.songs).toHaveLength(3)
+    expect(next.more).toBe(false)
+    expect(requests).toHaveLength(3)
+    expect(
+      requests.every((u) => u.pathname === '/video/explore/channelVideos' && !u.href.includes('ample'))
+    ).toBe(true)
+    await expect(api.search('unrelated', 1, signal)).rejects.toThrow()
+    api.clearCatalogue?.()
+    await api.search('Sample', 1, signal)
+    expect(requests).toHaveLength(6)
+  }
+)
+it('honors a working empty search, access denials and cancellation without a catalogue fallback', async () => {
+  const visit = vi.fn(async () => reply([]))
+  vi.stubGlobal('fetch', visit)
+  expect(await api.search('Sample', 1, signal)).toEqual([])
+  visit.mockResolvedValueOnce(Response.json({ code: 403 }))
+  await expect(api.search('Sample', 1, signal)).rejects.toThrow('restricted')
+  await expect(api.search('Sample', 1, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+  expect(visit).toHaveBeenCalledTimes(2)
+})
 it('keeps only canonical public MV and playlist identifiers, including the mobile share spelling', () => {
   expect(playlistInput(playlistLink('YY', id)!, 'NC')).toEqual({ source: 'YY', id })
   const share = 'https://share.yinyuetai.com/#/plshatre?id=' + id
   expect(playlistInput(share, 'QQ')).toEqual({ source: 'YY', id })
   expect(videoInput(share)).toBe('')
+  expect(playlistInput('https://yinyuetai.com/playlist/' + id, 'NC')).toEqual({ source: 'YY', id })
+  expect(videoInput('https://yinyuetai.com/watch/' + id)).toBe(id)
   expect(videoInput(share.replace('plshatre', 'home'))).toBe(id)
   expect(videoInput('https://www.yinyuetai.com/watch/' + id + '?listType=playlist')).toBe(id)
   for (const value of [
@@ -66,6 +171,25 @@ it('reads direct links without forwarding share parameters and keeps long number
   expect(calls.map((u) => u.pathname + u.search)).toEqual(['/video/get?id=' + id])
   await expect(api.search('https://evil.test/watch/9', 1, signal)).rejects.toThrow('id')
   await expect(api.search('https://www.yinyuetai.com/watch/9', 1, signal)).rejects.toThrow('schema id')
+})
+it('loads one public bookmark at a time, excluding liked videos, duplicates and bad IDs', async () => {
+  const calls = stub((u) =>
+    reply({
+      id: u.searchParams.get('playlistId'),
+      privacy: 1,
+      title: 'Public',
+      videos: [song('1'), song('2'), song('2')]
+    })
+  )
+  const saved = videos([song('1')])
+  expect(await api.favoriteVideos!(saved, 1, signal, [])).toMatchObject({ songs: [], more: false })
+  const ids = ['../', id, id, '8']
+  expect(await api.favoriteVideos!(saved, 1, signal, ids)).toMatchObject({
+    songs: [{ remote: { id: '2' } }],
+    more: true
+  })
+  expect(await api.favoriteVideos!(saved, 2, signal, ids)).toMatchObject({ more: false })
+  expect(calls.map((u) => u.searchParams.get('playlistId'))).toEqual([id, '8'])
 })
 it('derives related and local selections only from matching credits and omits saved videos', async () => {
   const [a, b, c] = videos([song('1'), song('2'), song('3', '9')])

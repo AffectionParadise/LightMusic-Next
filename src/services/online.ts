@@ -71,6 +71,7 @@ export function serviceError(e: unknown, timedOut = false) {
 }
 export function catalogueIssue(source: string, error: unknown, timedOut = false) {
   if (source === 'YY' && !timedOut && error instanceof Error) {
+    if (error.message === 'YY website') return 'yyWebsite'
     if (error.message === 'restricted YY 1102') return 'yyProtocol'
     if ((error.cause as NodeJS.ErrnoException)?.code === 'ENOTFOUND') return 'yyDns'
   }

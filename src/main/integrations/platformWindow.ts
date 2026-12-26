@@ -1,4 +1,5 @@
 import { BrowserWindow, session } from 'electron'
+import { yinyuetaiSession } from './yinyuetaiWindow'
 import { randomUUID } from 'node:crypto'
 import { officialAccountSources, type AccountSource } from '../../shared/sourceAccounts'
 import type { AccountClient } from '../../services/integrations/sourceAccount'
@@ -134,7 +135,7 @@ export function platformWindow(
   // account always starts with a clean jar, including silent restoration.
   const website = mode === 'website' || config.api.length === 0
   const partition = website ? 'persist:source-website-' + source : 'source-account-' + randomUUID()
-  const ses = session.fromPartition(partition, { cache: false })
+  const ses = source === 'YY' ? yinyuetaiSession() : session.fromPartition(partition, { cache: false })
   const jar = { cookies: ses.cookies, hosts: config.api, dirty: false }
   const changed = () => {
     jar.dirty = true
@@ -143,9 +144,9 @@ export function platformWindow(
   ses.setPermissionRequestHandler((_w, _p, callback) => callback(false))
   ses.setPermissionCheckHandler(() => false)
   const blockDownload = (event: Electron.Event) => event.preventDefault()
-  ses.on('will-download', blockDownload)
+  if (source !== 'YY') ses.on('will-download', blockDownload)
   // Block renderer-initiated top level navigation, including redirects, before any request leaves the partition.
-  ses.webRequest.onBeforeRequest((details, done) => {
+  if (source !== 'YY') ses.webRequest.onBeforeRequest((details, done) => {
     done({ cancel: details.resourceType === 'mainFrame' && !allowed(details.url, config.navigation) })
   })
   const createWindow = () => {
@@ -193,7 +194,7 @@ export function platformWindow(
       ses.flushStorageData()
       void ses.cookies.flushStore().catch(() => {})
     } else void ses.clearStorageData().catch(() => {})
-    void ses.closeAllConnections().catch(() => {})
+    if (source !== 'YY') void ses.closeAllConnections().catch(() => {})
   }
   win?.once('closed', () => {
     if (pending) onCancel()

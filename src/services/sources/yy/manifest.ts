@@ -5,5 +5,5 @@ export default {
   lyrics: false,
   video: true,
   order: 16,
-  browse: ['mv', 'mvTop', 'recommended', 'playlistId']
+  browse: ['mv', 'mvTop', 'recommended', 'playlistId', 'playlist']
 } satisfies SourceManifest

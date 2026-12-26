@@ -1,6 +1,8 @@
 import { yinyuetaiVideoId } from '../../../shared/yinyuetai'
 import { checkCode, detail, videos as mapVideos } from './videos'
 import { type Local } from '../../../shared/model'
+import type { Results } from '../../catalogue/catalogue'
+import { directoryVideos, clearDirectory } from './directory'
 import { body, clean, json, obj, rowsOf } from '../../media/remote'
 
 // The website uses the last sort key. Older results only include a video ID.
@@ -47,9 +49,38 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
   }
   return videos
 }
-export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+export function clearCatalogue() {
+  yyCursors.clear()
+  clearDirectory()
+}
+
+export async function videoPage(q: string, page: number, signal: AbortSignal): Promise<Results> {
   const id = yinyuetaiVideoId(q)
-  if (id) return page === 1 ? [await detail(id, signal)] : []
+  if (id) return { items: [], songs: page === 1 ? [await detail(id, signal)] : [], more: false }
   if (/^https?:\/\//i.test(q.trim())) throw Error('id')
-  return yyVideos('https://search-api.yinyuetai.com/search/get_search_result.json', q, page, signal)
+  try {
+    const songs = await yyVideos(
+      'https://search-api.yinyuetai.com/search/get_search_result.json',
+      q,
+      page,
+      signal
+    )
+    return { items: [], songs, more: songs.length >= 30 }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (
+      !(error instanceof Error) ||
+      ((error.cause as NodeJS.ErrnoException)?.code !== 'ENOTFOUND' &&
+        error.message !== 'restricted YY 1102')
+    )
+      throw error
+    const match = await directoryVideos(q, page, signal)
+    // A miss in a bounded catalogue says nothing about a site-wide query.
+    if (!match.total) throw error
+    return match
+  }
+}
+
+export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+  return (await videoPage(q, page, signal)).songs
 }

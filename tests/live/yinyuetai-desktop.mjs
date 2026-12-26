@@ -53,25 +53,85 @@ try {
       id
     )
   assert.ok(await saved())
+  const bookmarks = '本地收藏悦单里的 MV'
+  const suggestions = await discover('mvTop', bookmarks)
+  assert.ok(suggestions.songs.length)
+  assert.ok(suggestions.songs.every((t) => t.id !== seed.id && list.songs.some((row) => row.id === t.id)))
+  console.log('PASS local playlist picks', suggestions.songs.length)
   console.log('PASS playlist details & local bookmark', list.songs.length)
   await page.locator('aside .nav').filter({ hasText: '推荐' }).click()
   await page.getByLabel('推荐音源', { exact: true }).selectOption('YY')
   await recommendationTab(page, '精选悦单')
   await page.locator('.catalogue-scroll .tile').first().waitFor()
-  await recommendationTab(page, '热门 MV')
   const filter = page.getByLabel('筛选推荐分类', { exact: true })
-  await filter.waitFor()
-  const choice = filter.getByRole('button', { name: tag, exact: true })
-  if (await choice.isVisible()) await choice.click()
-  else {
-    await filter.getByRole('button', { name: '更多筛选' }).click()
-    await page.getByRole('menuitemradio', { name: tag, exact: true }).click()
+  async function choose(name) {
+    await filter.waitFor()
+    const choice = filter.getByRole('button', { name, exact: true })
+    if (await choice.isVisible()) await choice.click()
+    else {
+      await filter.getByRole('button', { name: '更多筛选' }).click()
+      await page.getByRole('menuitemradio', { name, exact: true }).click()
+    }
   }
+  await app.evaluate(({ app, session }) => {
+    const website = session.fromPartition('persist:source-website-YY', { cache: false })
+    app.yyReaders = []
+    app.on('browser-window-created', (_event, win) => {
+      if (win.webContents.session !== website) return
+      const prefs = win.webContents.getLastWebPreferences()
+      app.yyReaders.push(!win.isVisible() && prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration)
+    })
+  })
+  for (const name of ['韩语 · 官网会话', '音悦人 · 官网会话']) {
+    await choose(name)
+    await page.locator('.catalogue-scroll[aria-busy="false"] .tile').first().waitFor()
+    const unique = new Set()
+    for (let n = 1; n <= 6; n++) {
+      const result = await discover('recommended', name, n)
+      assert.ok(result.items.length && !result.failed?.length)
+      for (const item of result.items) {
+        assert.equal(item.kind, 'playlist')
+        assert.equal(item.source, 'YY')
+        assert.ok(!unique.has(item.id))
+        unique.add(item.id)
+      }
+      if (!result.more) break
+    }
+    assert.ok(unique.size)
+    console.log('PASS live website channel', name, unique.size)
+  }
+  assert.deepEqual(await app.evaluate(({ app }) => app.yyReaders), [true, true])
+  assert.equal(
+    await app.evaluate(
+      ({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().filter((w) =>
+          w.webContents.getURL().startsWith('https://www.yinyuetai.com/')
+        ).length
+    ),
+    0
+  )
+  await recommendationTab(page, '热门 MV')
+  await choose(tag)
   await page.locator('.catalogue-scroll[aria-busy="false"] .resource-song').first().waitFor()
   assert.equal(await filter.locator('[aria-pressed=true]').innerText(), tag)
   console.log('PASS desktop recommendation tabs and local artist filter')
   await page.locator('aside .nav').filter({ hasText: '搜索' }).click()
   const input = page.locator('.lookup-chrome input[role="combobox"]')
+  for (const [kind, keyword, card] of [
+    ['playlist', 'KCON', '.tile'],
+    ['mv', 'aespa', '.video-card']
+  ]) {
+    await page.getByLabel('搜索类型', { exact: true }).selectOption(kind)
+    await page.getByLabel('搜索音源', { exact: true }).selectOption('YY')
+    await input.fill(keyword)
+    await input.press('Enter')
+    await page
+      .locator('.catalogue-scroll ' + card)
+      .filter({ hasText: new RegExp(keyword, 'i') })
+      .first()
+      .waitFor()
+    console.log('PASS keyword search', kind)
+  }
   await input.fill('https://share.yinyuetai.com/#/home?id=7054020379878215680')
   await input.press('Enter')
   await page.locator('.resource-song').filter({ hasText: seed.title }).first().waitFor()
@@ -100,6 +160,7 @@ try {
   await like(seed.id, false)
   await bookmark(id, false)
   assert.equal(await saved(), false)
+  assert.equal((await discover('mvTop', bookmarks)).songs.length, 0)
   assert.equal((await discover('mvTop', tag)).songs.length, 0)
   console.log('PASS restart, saved MV & playlist removal, no stale recommendations')
 } finally {

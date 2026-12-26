@@ -1,5 +1,6 @@
 // A Java tag can feed several different requests at the same source.
 // Parameter spaces are significant, e.g. 5sing's "style language" pair.
+import { websiteChannels } from './yinyuetai'
 import presets from './recommendationPresets.json'
 import extras from './recommendationCodes.json'
 
@@ -92,11 +93,14 @@ export function presetTags(source: string, kind: string): Readonly<Record<string
   return isRecommendation(kind) && Object.hasOwn(groups[kind], source) ? groups[kind][source] : {}
 }
 export const favoriteVideoTag = '本地收藏艺人的 MV'
+export const favoritePlaylistTag = '本地收藏悦单里的 MV'
+export const localVideoFeed = (term: string) => term === favoriteVideoTag || term === favoritePlaylistTag
 export function recommendationTags(source: string, kind: string) {
   if (!isRecommendation(kind)) return []
   const sites = source === 'ALL' ? Object.values(groups[kind]) : [presetTags(source, kind)]
   const tags = [...new Set(sites.flatMap((t) => Object.keys(t)))].filter(Boolean)
-  if (source === 'YY' && kind === 'mvTop') tags.push(favoriteVideoTag)
+  if (source === 'YY' && kind === 'mvTop') tags.push(favoriteVideoTag, favoritePlaylistTag)
+  if (source === 'YY' && kind === 'recommended') tags.push(...Object.keys(websiteChannels))
   return tags
 }
 export function recommendationParam(source: string, kind: string, term: string) {

@@ -119,8 +119,8 @@ function AccountList({
         <>
           <small>
             {cn(
-              '独立官网会话 · 仅供管理网站登录，不接入轻音账号',
-              'Website sessions · Separate from LightMusic sign-in'
+              '独立官网会话 · 音悦台的官网频道可读取公开悦单。登录状态与云端收藏尚无法核验。',
+              'Website session · YinYueTai channels can show public playlists. Sign-in and cloud favorites remain unverified.'
             )}
           </small>
           {websites.map(row)}

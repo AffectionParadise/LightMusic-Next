@@ -27,7 +27,7 @@ import { DetailNavigation, detailOffset, detailRank } from './DetailNavigation'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
 import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../shared/sourceSections'
-import { favoriteVideoTag, isRecommendation, recommendationTags } from '../../../../shared/recommendations'
+import { favoritePlaylistTag, favoriteVideoTag, localVideoFeed, isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
 import { batchWindow } from '../../../../core/batches'
@@ -514,7 +514,10 @@ function Station({
       ['', en ? 'Default' : '默认分类'] as const,
       ...categories.map((tag) => {
         if (!en || station !== 'YY') return [tag, tag] as const
-        const label = tag === favoriteVideoTag ? 'Artists from local favorites'
+        const label = tag === '韩语 · 官网会话' ? 'Korean · Website session'
+          : tag === '音悦人 · 官网会话' ? 'Creators · Website session'
+          : tag === favoritePlaylistTag ? 'Videos in saved playlists'
+          : tag === favoriteVideoTag ? 'Artists from local favorites'
           : tag === '韩语' ? 'Korean' : tag === '音悦人' ? 'YinYueTai creators' : tag
         return [tag, label] as const
       })
@@ -640,7 +643,7 @@ function Station({
       more:
         (data && ended ? anotherPage(data,ended) : r.more !== false) &&
         (added ||
-          (source === 'YY' && term === favoriteVideoTag && r.more === true) ||
+          (source === 'YY' && localVideoFeed(term) && r.more === true) ||
           !!(
             r.more &&
             !current.emptyPages &&
@@ -872,13 +875,15 @@ function Station({
         !album && !ncGap &&
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop') ||
-          (target === 'YY' && term === favoriteVideoTag))) &&
+          (target === 'YY' && localVideoFeed(term)))) &&
         !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
         !detailCard && !profileTabs(target, kind, term).length
       ) {
         if (!data) error(
           failed?.length
             ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
+            : term === favoritePlaylistTag && target === 'YY'
+              ? cn('暂无更多作品。可先在精选悦单中收藏音悦台悦单。', 'No more videos. Save a YinYueTai playlist first.')
             : term === favoriteVideoTag && target === 'YY'
               ? cn('暂无更多作品。可先收藏带艺人信息的音悦台 MV。', 'No more videos. Save a YinYueTai MV with artist credits first.')
               : cn('没有可用内容', 'No results')
@@ -977,6 +982,7 @@ function Station({
         error(
           (
             {
+              yyWebsite: cn('官网频道加载失败，可切回默认分类查看精选悦单。', 'Website channel unavailable. Choose Default for selected playlists.'),
               yyProtocol: cn('音悦台要求官网请求信息（1102），请在官网查看。', 'YinYueTai requires website request information (1102). Open the website.'),
               yyDns: cn('无法解析音悦台服务域名，可尝试公开 MV 或悦单链接。', 'YinYueTai service name could not be resolved. Try a public MV or playlist link.'),
               certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
@@ -1858,6 +1864,12 @@ function Station({
               {cn('可输入 id: 加作者编号，或粘贴好看视频作者主页链接。', 'Enter id: followed by the author ID, or paste a Haokan profile link.')}
             </p>
           )}
+        {result?.source === 'YY' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
+          <p role="status">{cn('全站搜索暂不可用，当前匹配热门、韩语和音悦人频道的标题与艺人。', 'Site search is unavailable. Matching titles and artists in three public video channels.')}</p>
+        )}
+        {result?.source === 'YY' && result.kind === 'playlist' && (
+          <p role="status">{cn('仅匹配精选悦单标题，其他悦单可粘贴分享链接打开。', 'Only selected playlist titles are indexed. Paste a share link to open another playlist.')}</p>
+        )}
         {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
           <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
         )}
@@ -2325,7 +2337,7 @@ function Station({
               !filter &&
               // An artist's entire page may already be saved. Keep the
               // next artist accessible without polling the whole library.
-              !(result.source === 'YY' && result.term === favoriteVideoTag && result.emptyPages) &&
+              !(result.source === 'YY' && localVideoFeed(result.term) && result.emptyPages) &&
               (result.more === true ||
                 !result.failed?.length ||
                 result.items.length + result.songs.length >= 8)

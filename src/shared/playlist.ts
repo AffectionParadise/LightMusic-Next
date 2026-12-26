@@ -74,7 +74,7 @@ export function playlistInput(text: string, source: string) {
   const path = url.pathname.replace(/\/$/, '')
   let site = '',
     id: string | undefined
-  if (url.hostname === 'www.yinyuetai.com' || url.hostname === 'index.yinyuetai.com') {
+  if (['yinyuetai.com', 'www.yinyuetai.com', 'index.yinyuetai.com'].includes(url.hostname)) {
     site = 'YY'
     id = path.match(/^\/playlist\/(\d+)$/)?.[1]
   } else if (url.hostname === 'share.yinyuetai.com' && !path && url.hash.startsWith('#/plshatre?')) {

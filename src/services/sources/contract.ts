@@ -74,7 +74,8 @@ export interface SourceAdapter {
   stationInfo?(id: string, signal: AbortSignal): Promise<import('../catalogue/collectionInfo').CollectionFields>
   browse(ctx: Context): Promise<Results>
   recommendation?(code: string, page: number, signal: AbortSignal): Promise<Results>
-  favoriteVideos?(saved: Iterable<Local>, page: number, signal: AbortSignal): Promise<Results>
+  websitePlaylists?(page: number, signal: AbortSignal, ids: readonly string[]): Promise<Results>
+  favoriteVideos?(saved: Iterable<Local>, page: number, signal: AbortSignal, playlists?: string[]): Promise<Results>
   downloadPages?(kind: Context['kind'], id: string):
     ((page: number, signal: AbortSignal) => Promise<Results>) | undefined
   page(t: Local, id: string): string

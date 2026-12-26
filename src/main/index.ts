@@ -185,6 +185,8 @@ import { KugouMemberError, memberRestrictionMessage } from '../shared/sourceAcco
 import { SourceSessions } from './integrations/sourceSessions'
 import { listener, onListenerChange } from '../services/integrations/sourceAccount'
 import { platformWindow } from './integrations/platformWindow'
+import { clearWebsiteChannels, websiteChannel } from './integrations/yinyuetaiWindow'
+import { channelUrl } from '../shared/yinyuetai'
 import { sourceAdapter } from '../services/sources/registry'
 import { entityPage } from '../services/catalogue/otherCatalogue'
 import { detailPlays } from '../shared/playCount'
@@ -194,7 +196,7 @@ import { userInfo } from '../services/catalogue/userInfo'
 import { programInput, programLink, validRadioId } from '../shared/radio'
 import { radioInfo } from '../services/catalogue/radioInfo'
 import { artistInfo } from '../services/catalogue/artistInfo'
-import { favoriteVideoTag, isMusicHall } from '../shared/recommendations'
+import { favoritePlaylistTag, isMusicHall, localVideoFeed } from '../shared/recommendations'
 import { linkedVideo } from '../services/media/mvDetails'
 import { lookup as searchLookup, lookupSchema } from '../services/search/lookup'
 import { isLookup } from '../shared/lookup'
@@ -243,7 +245,7 @@ async function browse(
   signal.throwIfAborted()
   // Use the current local favorites only for an explicit source-specific
   // request. This result must not outlive edits in the public page cache.
-  if (kind === 'mvTop' && term === favoriteVideoTag) {
+  if (kind === 'mvTop' && localVideoFeed(term)) {
     const feed = sourceAdapter(source)?.favoriteVideos
     if (!feed) throw Error('catalog-restricted')
     function* saved() {
@@ -252,7 +254,10 @@ async function browse(
         if (track?.source === source && track.video) yield track
       }
     }
-    return feed(saved(), page, signal).catch((e) => {
+    const playlists = term === favoritePlaylistTag
+      ? s.favorites.filter(t => t.source === source && t.kind === 'playlist').map(t => t.id)
+      : undefined
+    return feed(saved(), page, signal, playlists).catch((e) => {
       throw Error('catalog-' + catalogueIssue(source, e, signal.aborted))
     })
   }
@@ -265,7 +270,15 @@ async function browse(
   const hit = browseCache.get(key)
   const ttl = source === 'XM' && (kind === 'xmFm' || term.startsWith('fm_')) ? 30000 : 120000
   if (hit && Date.now() - hit.time < ttl) return hit.value
-  const read = (request = signal) => discover(kind, term, page, request, source, force, category)
+  const read = async (request = signal) => {
+    if (source === 'YY' && kind === 'recommended' && channelUrl(term)) {
+      const feed = sourceAdapter(source)?.websitePlaylists
+      if (!feed) throw Error('source')
+      const ids = await websiteChannel(term, request, force && page === 1)
+      return feed(page, request, ids)
+    }
+    return discover(kind, term, page, request, source, force, category)
+  }
   const value = await (preview ? previewPage(signal, () => read(), (songs, page) => {
     if (epoch === catalogueEpoch) preview(songs, page)
   }) :
@@ -375,6 +388,7 @@ function clearQueries() {
   invalidateRequests()
   summaryCache.clear()
   browseCache.clear()
+  clearWebsiteChannels()
   for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
   return counts.browse + counts.details + counts.tags
 }
@@ -3093,6 +3107,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           invalidateRequests()
           summaryCache.clear()
           browseCache.clear()
+          clearWebsiteChannels()
           for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
         }
         if (
@@ -3602,7 +3617,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'searchWebsite': {
         const target = c.source === 'HK'
           ? 'https://haokan.baidu.com/web/search/page?query='
-          : 'https://www.yinyuetai.com/search?keyword='
+          : 'https://www.yinyuetai.com/search/?keyword='
         await shell.openExternal(target + encodeURIComponent(c.term))
         return ''
       }

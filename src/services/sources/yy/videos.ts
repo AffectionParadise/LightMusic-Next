@@ -64,7 +64,12 @@ function listOf(data: unknown) {
   if (data.length && !list.length) throw Error('schema')
   return list
 }
-export async function recommendation(code: string, page: number, signal: AbortSignal): Promise<Results> {
+export async function recommendation(
+  code: string,
+  page: number,
+  signal: AbortSignal,
+  size: 20 | 100 = 20
+): Promise<Results> {
   if (!Object.hasOwn(channels, code)) throw Error('id')
   const [channel, detail] = channels[code as keyof typeof channels]
   const data = await videoData(
@@ -73,12 +78,13 @@ export async function recommendation(code: string, page: number, signal: AbortSi
       '&detailType=' +
       detail +
       '&offset=' +
-      (page - 1) * 20 +
-      '&size=20',
+      (page - 1) * size +
+      '&size=' +
+      size,
     signal
   )
   const songs = listOf(data)
-  return { items: [], songs, more: Array.isArray(data) && data.length === 20 }
+  return { items: [], songs, more: Array.isArray(data) && data.length === size }
 }
 
 export async function detail(id: string, signal: AbortSignal) {

@@ -88,6 +88,9 @@ try {
     'interaction-api',
     'search-api',
     'member-api',
+    'index',
+    'so',
+    'member',
     'mapi',
     'm',
     'h5'
@@ -105,7 +108,7 @@ try {
     item: (r) => r
   })
   console.log(
-    result.responded ? 'RECHECK' : 'BLOCKED',
+    result.songs[0]?.remote?.catalogueMatch ? 'CATALOGUE' : result.responded ? 'RECHECK' : 'BLOCKED',
     'keyword search',
     result.issues.YY || result.songs.length
   )
@@ -127,6 +130,34 @@ try {
       console.log('BLOCKED', label, e.cause?.code || e.name)
     }
   }
+  for (const [kind, term] of [
+    ['mv', 'aespa'],
+    ['mv', '房东的猫'],
+    ['playlist', 'KCON']
+  ]) {
+    await counts(kind + ' · ' + term, async () => {
+      const r = await search({ source: 'YY', kind, term, page: 1 }, task(), {
+        songs: (rows) => rows,
+        item: (item) => item
+      })
+      assert.equal(r.responded, 1)
+      const hits = kind === 'mv' ? r.songs : r.items
+      assert.ok(hits.length > 0)
+      assert.equal(new Set(hits.map((hit) => hit.id)).size, hits.length)
+      for (const item of hits) {
+        assert.equal(item.source, 'YY')
+        assert.ok(
+          (kind === 'mv' ? item.title + ' ' + item.artist : item.name)
+            .toLowerCase()
+            .includes(term.toLowerCase())
+        )
+      }
+      return (
+        hits.length +
+        (hits[0].catalogueMatch || hits[0].remote?.catalogueMatch ? ' catalogue matches' : ' site results')
+      )
+    })
+  }
   for (const tag of ['', '韩语', '音悦人']) {
     await counts('MV ' + (tag || 'hot'), async () => {
       const first = await browse('mvTop', tag)
@@ -145,7 +176,9 @@ try {
     const id = '7054020379878215680'
     const seed = await browse('mv', 'https://share.yinyuetai.com/#/home?id=' + id)
     assert.deepEqual(check(seed.songs), [id])
-    assert.deepEqual(check(await adapter.search('https://www.yinyuetai.com/watch/' + id, 1, task())), [id])
+    for (const host of ['www.yinyuetai.com', 'yinyuetai.com', 'index.yinyuetai.com']) {
+      assert.deepEqual(check(await adapter.search('https://' + host + '/watch/' + id, 1, task())), [id])
+    }
     const related = check((await browse('related', 'video.' + id)).songs)
     assert.ok(!related.includes(id))
     const mine = check((await adapter.favoriteVideos(seed.songs, 1, task())).songs)
