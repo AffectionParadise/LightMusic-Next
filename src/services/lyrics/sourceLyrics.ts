@@ -2,7 +2,7 @@ import type { LyricFormat } from '../../shared/lyricFiles'
 import type { LyricsData } from './lyricFormats'
 import { musicNotation } from './amllLyrics'
 import { decodeSongText } from './lyricEncoding'
-import { decodeLyrics } from './localLyrics'
+import { decodeLyrics } from './decodeLyrics'
 
 export type LyricAsset = { format: LyricFormat; bytes: Buffer }
 export type SourceLyrics = LyricsData & {

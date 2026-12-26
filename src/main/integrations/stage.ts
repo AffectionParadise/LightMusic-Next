@@ -1,7 +1,7 @@
 import { responseBytes } from '../../services/media/remote'
 import { arrangeVoices, parseLyric, type Line } from '../../core/lyrics'
 import { textFormat } from '../../services/lyrics/sourceLyrics'
-import { decodeLyrics } from '../../services/lyrics/localLyrics'
+import { decodeLyrics } from '../../services/lyrics/decodeLyrics'
 import type { ConnectionOptions, ServiceState } from '../../shared/connections'
 
 export type StageSong = { title: string; artist: string; album: string; duration: number; lines: Line[] }

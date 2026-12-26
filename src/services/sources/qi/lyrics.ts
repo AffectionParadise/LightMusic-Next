@@ -1,5 +1,5 @@
 import type { Local } from '../../../shared/model'
-import { lyricQuality } from '../../lyrics/localLyrics'
+import { lyricQuality } from '../../lyrics/decodeLyrics'
 import { qiDirectory, qiId } from '../../catalogue/qiDirectory'
 import { responseBytes, rowsOf } from '../../media/remote'
 import { sourceLyrics } from '../../lyrics/sourceLyrics'

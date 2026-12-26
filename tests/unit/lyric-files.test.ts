@@ -8,13 +8,29 @@ import { envelope } from '../../src/core/spectrum'
 import { resetTrackEffects, sound } from '../../src/shared/effects'
 import { empty } from '../../src/shared/model'
 import { lyricFormats, type LyricFormat } from '../../src/shared/lyricFiles'
-import { decodeLyrics, sidecar } from '../../src/services/lyrics/localLyrics'
+import { decodeLyrics, readLyrics, sidecar } from '../../src/services/lyrics/localLyrics'
 import { sourceLyrics } from '../../src/services/lyrics/sourceLyrics'
 
 const ttml = '<tt><body><div><p begin="1s" end="2s">风</p></div></body></tt>'
 const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.000\n风'
 const sami = '<SAMI><BODY><SYNC Start=1000><P>风<SYNC Start=2000><P>&nbsp;</BODY></SAMI>'
 const ass = 'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\k70}风'
+it('keeps the same timed text when opening or discovering a subtitle', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'next-caption-'))
+  try {
+    const file = join(dir, 'track.vtt')
+    await writeFile(file, vtt)
+    const opened = await readLyrics(file)
+    const matched = await sidecar(join(dir, 'track.mp3'))
+    expect(opened.lyric).toContain('风')
+    expect(matched).toEqual(opened)
+    const signal = AbortSignal.abort()
+    await expect(readLyrics(file, signal)).rejects.toMatchObject({ name: 'AbortError' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 const samples: Record<LyricFormat, string> = {
   ttml,
   amll: JSON.stringify({ lines: [{ words: [{ startTime: 1000, endTime: 1700, word: '风' }] }] }),
