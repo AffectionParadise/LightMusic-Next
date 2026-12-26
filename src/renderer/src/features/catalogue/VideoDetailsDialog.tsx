@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { X } from 'lucide-react'
 import { duration } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
@@ -38,6 +38,7 @@ type Props = {
   busy: boolean
   close: () => void
   video?: VideoSummary
+  scrollRef?: Ref<HTMLDivElement>
   message?: string
   children?: ReactNode
 }
@@ -52,11 +53,23 @@ export function VideoDetailsDialog({
   busy,
   close,
   video,
+  scrollRef,
   message,
   children
 }: Props) {
   const dialog = useDialogFocus<HTMLElement>('video-details')
   const lastAction = useRef<HTMLButtonElement | null>(null)
+  const commentTrigger = useRef<HTMLButtonElement>(null)
+  const commentsOpen = video?.commentsOpen
+  const wasOpen = useRef(false)
+  useLayoutEffect(() => {
+    const button = commentTrigger.current
+    if (wasOpen.current && commentsOpen === false && button && !button.closest('[inert]')) {
+      button.focus({ preventScroll: true })
+      button.scrollIntoView({ block: 'nearest' })
+    }
+    wasOpen.current = !!commentsOpen
+  }, [commentsOpen])
   useLayoutEffect(() => {
     const panel = dialog.current
     if (!panel || panel.closest('[inert]')) return
@@ -74,6 +87,7 @@ export function VideoDetailsDialog({
         event.key !== 'Escape' ||
         event.isComposing ||
         event.defaultPrevented ||
+        commentsOpen ||
         !panel ||
         panel.closest('[inert]') ||
         document.querySelector('dialog:modal,.popup-menu')
@@ -86,7 +100,7 @@ export function VideoDetailsDialog({
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
-  }, [close, dialog])
+  }, [close, commentsOpen, dialog])
   const cn = (zh: string, english: string) => (en ? english : zh)
   const locale = en ? 'en-US' : 'zh-CN'
   const label = audio ? cn('音频详情', 'Audio details') : cn('视频详情', 'Video details')
@@ -149,7 +163,7 @@ export function VideoDetailsDialog({
             <X size={18} />
           </button>
         </div>
-        <div className="bili-window-scroll">
+        <div className="bili-window-scroll" ref={scrollRef}>
           {video && (
             <>
               <section className="bili-window-hero">
@@ -232,6 +246,7 @@ export function VideoDetailsDialog({
                     className="pill"
                     disabled={busy}
                     onClick={video.comments}
+                    ref={commentTrigger}
                     aria-pressed={video.commentsOpen}
                     aria-haspopup={video.commentsOpen === undefined ? 'dialog' : undefined}
                   >

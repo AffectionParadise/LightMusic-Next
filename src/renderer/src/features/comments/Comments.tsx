@@ -10,7 +10,7 @@ import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
-import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import { ChevronDown, MapPin, MessageSquareText } from 'lucide-react'
 import {
   commentAuthor,
@@ -335,13 +335,14 @@ type Props = {
   track: CommentTarget
   en: boolean
   close: () => void
-  embedded?: boolean
+  embeddedIn?: RefObject<HTMLElement | null>
 }
 export function Comments(props: Props) {
   return <ThreadList key={commentSource(props.track) + ':' + commentTerm(props.track, false)} {...props} />
 }
 
-function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: Props) {
+function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props) {
+  const embedded = !!embeddedIn
   const [avatar, view] = useState<Avatar>()
   const [hot, sort] = useState(false),
     [retry, refresh] = useState(0)
@@ -493,9 +494,9 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
   }, [avatar, close, cancelReply])
   const panel = (
       <section
-        ref={dialog}
-        tabIndex={-1}
-        role="dialog"
+        ref={embedded ? undefined : dialog}
+        tabIndex={embedded ? undefined : -1}
+        role={embedded ? 'region' : 'dialog'}
         aria-modal={embedded ? undefined : true}
         aria-label={cn('评论', 'Comments')}
         className={'dialog comment-panel' + (embedded ? ' comment-panel-embedded' : '')}
@@ -518,9 +519,11 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
             </p>
           </div>
           {cloud}
-          <Btn title={cn('关闭', 'Close')} click={close}>
-            <Icon name="close" />
-          </Btn>
+          {!embedded && (
+            <Btn title={cn('关闭', 'Close')} click={close}>
+              <Icon name="close" />
+            </Btn>
+          )}
         </div>
         <div className="comment-toolbar">
           <strong>{cn('评论', 'Comments')}</strong>
@@ -588,7 +591,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
             </div>
           )}
           {batch.pending || (data?.more && page < 500) ? (
-            <LazyTail scrollRoot={dialog} key={retry + ':' + page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
+            <LazyTail scrollRoot={embeddedIn ?? dialog} key={retry + ':' + page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
           ) : !failed && !data?.more && (data?.threads?.length || data?.notes?.length) ? (
             <ListEnd en={en} kind="comments" />
           ) : null}
@@ -596,10 +599,10 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
       </section>
   )
   return embedded ? (
-    <section className="comment-embedded" aria-label={cn('评论', 'Comments')}>
+    <div className="comment-embedded">
       {panel}
       <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />
-    </section>
+    </div>
   ) : (
     <div
       className="backdrop comment-backdrop"

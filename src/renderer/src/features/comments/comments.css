@@ -204,20 +204,13 @@
   width: 100%;
   height: auto;
   max-height: none;
+  overflow: visible;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   animation: none;
-}
-.comment-panel-embedded .comment-title {
-  padding-inline: 0;
-}
-.comment-panel-embedded .comment-toolbar,
-.comment-panel-embedded .comment-editor,
-.comment-panel-embedded .body {
-  padding-inline: 0;
 }
 .comment-title,
 .comment-toolbar,
@@ -584,7 +577,7 @@ details.comment-thread::details-content {
 
 /* A wrapped QR and its refresh action must both be reachable with the wheel. */
 @media (max-width: 580px), (max-height: 610px) {
-  .dialog.comment-panel:has(> .account-qr) {
+  .dialog.comment-panel:not(.comment-panel-embedded):has(> .account-qr) {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -596,7 +589,7 @@ details.comment-thread::details-content {
 /* At high scaling, let the heading scroll away with the list so a reply
    and its send button fit in one viewport without nested scrollbars. */
 @media (max-height: 440px) {
-  .dialog.comment-panel {
+  .dialog.comment-panel:not(.comment-panel-embedded) {
     overflow-y: auto;
     overscroll-behavior: contain;
     height: 94vh;
@@ -617,6 +610,18 @@ details.comment-thread::details-content {
   .comment-title h2 {
     font-size: 16px;
   }
+}
+/* Embedded comments share the video dialog's viewport and paging observer. */
+.dialog.comment-panel-embedded > :is(.comment-title, .comment-toolbar, .comment-editor, .body) {
+  padding-inline: 0;
+}
+.comment-panel-embedded .comment-title :is(h2, p) {
+  margin-inline-end: var(--text-clip-margin);
+}
+.comment-panel-embedded > .body {
+  flex: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
 }
 @container (width < 245px) {
   .comment-limit {

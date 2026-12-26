@@ -20,6 +20,7 @@ writeFileSync(
       hotSearch: false,
       reduce: false,
       reduceOverlays: false,
+      pageSize: 30,
       onlineLyrics: false,
       language: 'zh'
     }
@@ -83,7 +84,7 @@ try {
           bvid,
           aid: 42,
           cid: 123,
-          title: bvid === 'BV1234567890' ? '第一集' : '续集 ' + bvid,
+          title: bvid === 'BV1234567890' ? '第一集 ' + 'LiveSession'.repeat(8) : '续集 ' + bvid,
           owner: { name: '作者', mid: 111 },
           duration: 64,
           desc: bvid === 'BV1234567891' ? '\u115f'.repeat(512) : '示例资料' + '\u115f'.repeat(400) + '简介结尾',
@@ -116,19 +117,19 @@ try {
         const image = 'https://example.invalid/' + 'a'.repeat(32) + '.png'
         return success({ wbi_img: { img_url: image, sub_url: image } })
       }
-      if (path.endsWith('/reply/wbi/main'))
+      if (path.endsWith('/reply/wbi/main')) {
+        const next = JSON.parse(url.searchParams.get('pagination_str')).offset === 'page-two'
         return success({
-          cursor: { all_count: 1, is_end: true },
-          replies: [
-            {
-              oid: 42,
-              type: 1,
-              rpid: 7,
-              member: { mid: '17', uname: '观众' },
-              content: { message: '测试评论' }
-            }
-          ]
+          cursor: { all_count: 31, is_end: next, pagination_reply: { next_offset: 'page-two' } },
+          replies: Array.from({ length: next ? 1 : 30 }, (_, i) => ({
+            oid: 42,
+            type: 1,
+            rpid: next ? 99 : 7 + i,
+            member: { mid: '17', uname: '观众' },
+            content: { message: next ? '第二页评论' : i ? '评论 ' + i : '测试评论' }
+          }))
         })
+      }
       if (path.endsWith('/song/info')) {
         const id = url.searchParams.get('sid')
         return success({
@@ -202,6 +203,7 @@ try {
   await modal.getByText('测试评论', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await modal.locator('.comment-embedded').waitFor({ state: 'detached' })
+  assert.ok(await button(modal, '评论').evaluate((el) => el === document.activeElement))
   await modal.locator('.bili-episodes summary').click()
   const longTitle = modal.locator('.bili-episode-title').filter({ hasText: '分集标题' })
   const checkTitle = async () => {
@@ -359,6 +361,25 @@ try {
   await modal.locator('.bili-episodes summary').click()
   await checkTitle()
   await layout()
+  const comments = button(modal, 'Comments')
+  await comments.click()
+  const embedded = modal.locator('.comment-panel-embedded')
+  await embedded.getByText('测试评论', { exact: true }).waitFor()
+  await embedded.locator('.lazy-tail').waitFor({ state: 'attached' })
+  assert.ok(await embedded.evaluate((el) => {
+    const body = el.querySelector('.body')
+    const viewport = el.closest('.bili-window-scroll')
+    return viewport.scrollHeight > viewport.clientHeight &&
+      [el, body].every((node) =>
+        node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1
+      ) &&
+      el.querySelectorAll('.comment-row').length === 30
+  }), 'Only the details viewport should scroll, with the second page still pending')
+  await embedded.locator('.lazy-tail').scrollIntoViewIfNeeded()
+  await embedded.getByText('第二页评论').waitFor()
+  await button(modal, 'Hide').click()
+  await embedded.waitFor({ state: 'detached' })
+  assert.ok(await comments.evaluate((el) => el === document.activeElement))
   await button(modal, 'Close').press('Enter')
   await dismissed()
   await win.evaluate((b) => {

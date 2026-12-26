@@ -47,6 +47,7 @@ export function BiliDetailsDialog({
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [comments, setComments] = useState(false)
+  const scroll = useRef<HTMLDivElement>(null)
   // AU responses can contain just a linked video when the recording is unavailable.
   const track = data?.songs.find((song) => !audio || (!song.video && song.resourceId === term))
   const linked = audio && data?.songs.find((song) => song.video && song.resourceId)
@@ -136,6 +137,7 @@ export function BiliDetailsDialog({
   return (
     <VideoDetailsDialog
       source="BI"
+      scrollRef={scroll}
       audio={audio}
       title={title}
       en={en}
@@ -225,7 +227,7 @@ export function BiliDetailsDialog({
                     close()
                     onAuthor(author, origin)
                   }}
-                  embedded
+                  embeddedIn={scroll}
                 />
               </section>
             )}
