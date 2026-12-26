@@ -69,6 +69,11 @@ listen<QueueUpdate>('state',update=>{
   if(!value){ipcRenderer.send('queue-resync');return}
   for(const observer of observers)observer(value)
 })
+// Only a transparent main HWND needs a soft edge. Its native region
+// supplies hit testing, while Chromium paints fractional pixel coverage.
+listen<number>('main-corner-radius', (radius) => {
+  document.documentElement.style.clipPath = radius > 0 ? `inset(0 round ${radius}px)` : ''
+})
 let mainVisible = true
 let releaseImages: ReturnType<typeof setTimeout> | undefined
 listen<boolean>('main-visible', (visible) => {

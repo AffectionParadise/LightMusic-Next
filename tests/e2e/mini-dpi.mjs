@@ -36,9 +36,21 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
     env
   })
   try {
-    const w = await app.firstWindow()
-    const main = app.windows().find((x) => x.url().endsWith('#main')) || w
-    await main.waitForSelector('main', { state: 'attached' })
+    // With mini startup the first page can still be blank or already be #mini.
+    await app.firstWindow()
+    async function waitForPage(hash, selector) {
+      const deadline = Date.now() + 30000
+      const find = () => app.windows().find((page) => page.url().endsWith(hash))
+      let page = find()
+      while (!page && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        page = find()
+      }
+      assert(page, 'missing ' + hash + ' at ' + scale + 'x')
+      await page.waitForSelector(selector, { state: 'attached', timeout: Math.max(1, deadline - Date.now()) })
+      return page
+    }
+    const main = await waitForPage('#main', 'main')
     const send = (c) => main.evaluate((c) => window.light.send(c), c)
     for (const compat of [true, false]) {
       {
@@ -49,9 +61,8 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
       }
 
       const wait = (ms) => main.waitForTimeout(ms)
+      const mini = await waitForPage('#mini', '.mini-strip')
       await wait(300)
-      const mini = app.windows().find((p) => p.url().endsWith('#mini'))
-      await mini.waitForSelector('.mini-strip', { state: 'attached' })
       const set = (patch) => send({ type: 'settings', patch })
       const open = (panel) =>
         mini.evaluate((panel) => window.light.send({ type: 'miniMenu', panel }), panel)

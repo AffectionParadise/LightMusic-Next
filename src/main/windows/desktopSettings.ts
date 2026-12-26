@@ -12,6 +12,7 @@ import {
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { placeOnDesktop } from './wallpaperLayer'
 import { mainCorners } from './mainCorners'
+import { captureFrame } from './windowRegion'
 
 const mac = process.platform === 'darwin'
 const win = process.platform === 'win32'
@@ -99,7 +100,13 @@ export class DesktopSettings {
   private hiddenTaskbar = false
   private nativeButtons?: boolean
   private syncCorners?: () => void
-  private alpha?: { win: BrowserWindow; fullscreen: boolean; normal: Rectangle }
+  private alpha?: {
+    win: BrowserWindow
+    fullscreen: boolean
+    normal: Rectangle
+    beforeMax?: () => boolean
+    beforeFull?: () => boolean
+  }
   constructor(private source: Source) {}
 
   start() {
@@ -177,23 +184,37 @@ export class DesktopSettings {
     return w.isMaximized() || (this.alpha?.win === w && !!this.source.state().maximized)
   }
   unmaximize(w: BrowserWindow) {
-    if (w.isMaximized() || this.alpha?.win !== w) return w.unmaximize()
-    // In that case unmaximize() is a no-op and getNormalBounds() already
-    // reports the maximized rectangle. Restore the last normal frame directly.
+    if (this.alpha?.win !== w) return w.unmaximize()
+    const restore = this.alpha.beforeMax
+    this.alpha.beforeMax = undefined
+    if (w.isMaximized()) w.unmaximize()
+    // After maximize → F11 → F11 the event can fire without actually
+    // restoring the HWND. Use the last normal bounds if the display changed.
+    if (!restore?.() && (w.isMaximized() || this.source.state().maximized)) w.setBounds(this.alpha.normal)
     this.source.state().maximized = false
-    w.setBounds(this.alpha.normal)
     this.source.notify()
   }
   toggleMaximize(w: BrowserWindow) {
     if (this.isMaximized(w)) return this.unmaximize(w)
-    if (this.alpha?.win === w && !this.isFullscreen(w)) this.alpha.normal = w.getBounds()
+    if (this.alpha?.win === w && !this.isFullscreen(w)) {
+      this.alpha.normal = w.getBounds()
+      this.alpha.beforeMax = captureFrame(w)
+    }
     w.maximize()
   }
   fullscreen(w: BrowserWindow) {
     if (mac && w.isSimpleFullScreen()) w.setSimpleFullScreen(false)
-    else if (this.isFullscreen(w)) w.setFullScreen(false)
-    else if (mac && !this.source.state().prefs.nativeMacFullscreen) w.setSimpleFullScreen(true)
-    else w.setFullScreen(true)
+    else if (this.isFullscreen(w)) {
+      w.setFullScreen(false)
+      if (this.alpha?.win === w) {
+        this.alpha.beforeFull?.()
+        this.alpha.beforeFull = undefined
+      }
+    } else if (mac && !this.source.state().prefs.nativeMacFullscreen) w.setSimpleFullScreen(true)
+    else {
+      if (this.alpha?.win === w && !this.isMaximized(w)) this.alpha.beforeFull = captureFrame(w)
+      w.setFullScreen(true)
+    }
     this.schedule()
   }
   sync() {
@@ -204,7 +225,6 @@ export class DesktopSettings {
       tray = this.source.tray()
     if (this.alpha?.win === w && !w.isMinimized() && !this.isFullscreen(w) && !this.isMaximized(w))
       this.alpha.normal = w.getBounds()
-    this.syncCorners?.()
     const [width, height] = w.getContentSize()
     // Windows reports a 0 × 0 client area while minimized. Ignore transient sizes
     // without suspending tray, screen and wallpaper updates.
@@ -213,6 +233,7 @@ export class DesktopSettings {
       w.webContents.setZoomFactor(zoom / 100)
       this.appliedZoom = zoom
     }
+    this.syncCorners?.()
     const skip = tray && p.hideTaskbarIcon
     if (!mac && !backgroundTest && skip !== this.hiddenTaskbar) {
       w.setSkipTaskbar(skip)

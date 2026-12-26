@@ -905,7 +905,8 @@ function material() {
     const kind = selected === 'mica' ? 'mica' : selected === 'acrylic' ? 'acrylic' : 'none'
     if (!alphaMainWindow) w.setBackgroundMaterial(kind)
     s.materialActive = selected === 'transparent' || (!alphaMainWindow && kind !== 'none' && winBuild >= 22621)
-    w.setBackgroundColor(s.materialActive ? '#00000000' : '#101927')
+    // Keep the alpha fringe transparent even outside the player page.
+    w.setBackgroundColor(alphaMainWindow || s.materialActive ? '#00000000' : '#101927')
   } catch {
     s.materialActive = false
     if (surface.override) s.playerSurface = 'unavailable'
