@@ -42,6 +42,21 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('limits discovery to the native PCM pipeline without changing decoder discovery', () => {
+  const { output, push, children, reject } = setup()
+  const previous = process.env.GST_PLUGIN_LOADING_WHITELIST
+  push()
+  reject(children[0])
+  for (const [, , options] of vi.mocked(spawn).mock.calls) {
+    expect(options?.env?.GST_PLUGIN_LOADING_WHITELIST?.split(',')).toEqual([
+      'coreelements', 'audioconvert', 'audioresample', 'wasapi2'
+    ])
+    expect(options?.env?.GST_REGISTRY).toMatch(/output-registry\.bin$/)
+  }
+  expect(process.env.GST_PLUGIN_LOADING_WHITELIST).toBe(previous)
+  output.stop()
+})
+
 it('negotiates 24-bit packing on the same endpoint, waits for complete caps and keeps the stream open', () => {
   const { output, children, push, reject, report, fallback, device } = setup()
   push()

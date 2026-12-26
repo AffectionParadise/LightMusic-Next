@@ -57,6 +57,9 @@ export function sinkProcess(
         PATH: bin + ';' + process.env.PATH,
         GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
         GST_PLUGIN_PATH: '',
+        // The sink only receives PCM. Scanning video and decoder plugins on
+        // a cold start can consume the entire format negotiation deadline.
+        GST_PLUGIN_LOADING_WHITELIST: 'coreelements,audioconvert,audioresample,wasapi2',
         GST_REGISTRY: join(cache, 'output-registry.bin'),
         GST_REGISTRY_FORK: 'no',
         GST_DEBUG: '0'
