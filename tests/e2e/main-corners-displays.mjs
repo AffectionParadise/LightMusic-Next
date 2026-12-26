@@ -16,6 +16,10 @@ const place = user.func('int __stdcall SetWindowPos(uintptr_t,uintptr_t,int,int,
 const rect = user.func('int __stdcall GetWindowRect(uintptr_t,void*)')
 const clear = user.func('int __stdcall SetWindowRgn(uintptr_t,uintptr_t,int)')
 const context = user.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')
+const style = user.func('uint32 __stdcall GetWindowLongW(uintptr_t,int)')
+const attribute = koffi
+  .load('dwmapi.dll')
+  .func('int32 __stdcall DwmGetWindowAttribute(uintptr_t,uint32,void*,uint32)')
 const box = Buffer.alloc(16)
 const previous = context(-4n)
 
@@ -104,6 +108,12 @@ async function run(mode) {
     let samples = 0
     const check = () => {
       assert.equal(region(hwnd, box), native ? 0 : 3, mode + ' region')
+      if (alpha) {
+        // A custom HTCAPTION alone can move this window but cannot snap it.
+        assert(style(hwnd, -16) & 0x40000, 'Windows resize frame missing')
+        assert.equal(attribute(hwnd, 1, box, 4), 0, 'DWM non-client state unavailable')
+        assert.equal(box.readUInt32LE(), 0, 'DWM is drawing an extra non-client frame')
+      }
       try {
         checkRegion(hwnd, dpi(hwnd) / 96, { main: true, native })
       } catch (error) {
