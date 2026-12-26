@@ -2,6 +2,7 @@ import { screen, systemPreferences, type BrowserWindow, type Rectangle } from 'e
 import { pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
+import { playerUI } from './displaySession'
 import { watchMiniDisplays } from './miniRecovery'
 import { resizeMotion } from './resize'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
@@ -227,6 +228,7 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
         minWidth, minHeight, backgroundColor: '#080a0e',
         ...testWindowOptions,
         webPreferences: {
+          ...playerUI,
           contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
           backgroundThrottling: false
         }

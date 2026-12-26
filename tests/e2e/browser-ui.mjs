@@ -26,6 +26,7 @@ try {
     globalThis.fetch = async () => new Response(null, { status: 503 })
   })
   const win = await app.browserWindow(w)
+  assert.equal(await win.evaluate((b) => b.webContents.getLastWebPreferences().disableDialogs), true)
   const nav = w.locator('.library > aside button.nav:not(.playlist-nav)')
   await nav.first().waitFor()
   const pages = await nav.count()
@@ -71,6 +72,22 @@ try {
     await w.keyboard.press('Tab')
     assert.equal((await ring())[1], 'solid')
     assert.equal(await target.getAttribute('data-pointer-focus'), null)
+    const selection = await target.evaluate((el) => [
+      getComputedStyle(el, '::selection').backgroundColor,
+      getComputedStyle(el, '::selection').color
+    ])
+    assert.notEqual(selection[0], 'rgba(0, 0, 0, 0)')
+    assert.notEqual(selection[0], selection[1])
+    // Inspect the real IPC confirmation without a downloaded model or a deletion.
+    await w.evaluate(() => {
+      void window.light.send({ type: 'mixFile', action: 'trash', model: 1 })
+    })
+    const prompt = w.locator('dialog.decision[open]')
+    await prompt.getByText('S-KEY', { exact: true }).waitFor()
+    await prompt.locator('[data-answer="cancel"]:focus').waitFor()
+    await checkControls(w, 'AutoMix confirmation')
+    await w.keyboard.press('Escape')
+    await prompt.waitFor({ state: 'hidden' })
     console.log('PASS', pages, 'pages and keyboard/pointer focus at', scale, language, theme)
   }
   await w.emulateMedia({ forcedColors: 'active' })

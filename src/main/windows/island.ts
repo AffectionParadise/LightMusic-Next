@@ -18,7 +18,7 @@ import type { IslandMove, IslandSetting } from '../../shared/island'
 import { miniWheelVolume } from '../../core/mini'
 import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
-import { displayPartition } from './displaySession'
+import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
 import { islandWindowPolicy } from '../../core/islandPolicy'
@@ -604,6 +604,7 @@ export function musicIsland(source: Source) {
       fullscreenable: false,
       ...testWindowOptions,
       webPreferences: {
+        ...playerUI,
         partition: displayPartition,
         preload: source.preload,
         sandbox: true,

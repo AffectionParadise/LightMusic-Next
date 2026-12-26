@@ -701,9 +701,13 @@ main:is(.reduce, .still-feedback) .switch-indicator::after {
   width: 7px;
   height: 7px;
 }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: var(--line);
+  background: var(--line, color-mix(in srgb, currentColor 22%, transparent));
 }
 :is(.scroll, .jobs, .body, .pref-page, .sliding, .popup-menu):is(
     :hover,

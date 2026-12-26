@@ -13,6 +13,7 @@ import { CaptionOverlay } from '../player/PlaybackTools'
 import './pictureWindow.css'
 
 function copyStyles(target: Document) {
+  target.documentElement.spellcheck = false
   target.documentElement.style.cssText = document.documentElement.style.cssText
   for (const node of document.head.querySelectorAll('style,link[rel="stylesheet"]')) {
     const copy = node.cloneNode(true) as HTMLElement

@@ -209,7 +209,6 @@
 .ir-list {
   max-height: 142px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .ir-item,
 .ir-item button {

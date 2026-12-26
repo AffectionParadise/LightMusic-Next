@@ -122,6 +122,41 @@ try {
   await w.keyboard.press('Tab')
   assert.equal(await imported.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle), 'solid')
   await checkControls(w, 'toolbar and keyboard focus')
+
+  await w.locator('#tip-test').evaluate((host) => {
+    host.insertAdjacentHTML('beforeend',
+      '<button id="late-hint">Late</button>' +
+      '<button id="icon-hint"><svg width="36" height="36"><title>Audio output</title><rect width="36" height="36"/></svg></button>' +
+      '<div role="menu"><button data-tip="Suppressed" role="menuitem">Item</button></div>' +
+      '<form lang="en"><input type="email" required /><input required /><textarea></textarea></form>')
+  })
+  const late = w.locator('#late-hint')
+  await late.hover()
+  await late.evaluate((el) => { el.title = 'Delayed help' })
+  await visible('Delayed help')
+  assert.equal(await late.getAttribute('title'), null)
+  const icon = w.locator('#icon-hint')
+  await icon.hover()
+  await visible('Audio output')
+  assert.equal(await icon.getAttribute('aria-label'), 'Audio output')
+  assert.equal(await icon.locator('svg title').textContent(), '')
+  await icon.locator('svg title').evaluate((title) => { title.textContent = 'Headphones' })
+  await visible('Headphones')
+  assert.equal(await icon.getAttribute('aria-label'), 'Headphones')
+  await w.locator('#tip-test [role="menuitem"]').hover()
+  await w.waitForTimeout(500)
+  await closed()
+  const email = w.locator('#tip-test input[type=email]')
+  await email.evaluate((field) => {
+    field.value = 'private'
+    field.form.requestSubmit()
+  })
+  await visible('Enter a valid email address.')
+  assert.ok(await email.evaluate((field) => field === document.activeElement))
+  await email.fill('valid@example.org')
+  await closed()
+  await checkControls(w, 'dynamic and embedded controls')
+  console.log('PASS late title, SVG label, embedded menu and first invalid field')
   await w.locator('#tip-test').evaluate((el) => el.remove())
   console.log('PASS keyboard, existing ARIA descriptions, SVG, long text, recycling and Escape')
 

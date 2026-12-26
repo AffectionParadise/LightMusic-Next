@@ -87,11 +87,14 @@
 
 ## 工具提示
 
-主窗口、迷你播放器、桌面歌词、音乐岛、托盘菜单和 Folia 参数页共用[工具提示](../../src/renderer/src/ui/Tooltip.tsx)和[视觉样式](../../src/renderer/src/ui/tooltip.css)。每个独立文档挂载一次 `Hints`，列表复用行时只跟踪当前目标。系统托盘图标和任务栏的原生提示由操作系统绘制。
+主窗口、迷你播放器、桌面歌词、音乐岛、托盘菜单、画中画和 Folia 参数页共用[工具提示](../../src/renderer/src/ui/Tooltip.tsx)和[视觉样式](../../src/renderer/src/ui/tooltip.css)。每个独立文档挂载一次 `Hints`，列表复用行时只跟踪当前目标。系统托盘图标和任务栏的原生提示由操作系统绘制。
 
 - 在触发元素上使用 `data-tip`。纯图标按钮可用 `iconHint(label)` 同时提供无障碍名称和提示。图标按钮、可点击封面和开关默认沿用 `aria-label` 或 `aria-labelledby` 的名称，快捷键使用 `aria-keyshortcuts`。不使用原生悬停 `title`，iframe 用 `aria-label` 提供文档名称。
+- 外部控件在悬停后写入的 `title` 及图标中的 SVG 标题由提示层接管，已有的无障碍名称和显式提示优先。下拉选择、菜单和搜索候选项不叠加提示。表单使用 [ValidatedForm](../../src/renderer/src/ui/ValidatedForm.tsx) 或行内校验，错误提示不回显输入内容。
 - 鼠标停留后显示，连续移向相邻控件时缩短等待。键盘聚焦时直接跟随焦点，Esc 收起提示并继续交给当前面板处理。进度与音量在拖动时实时反馈，沿用同一套样式。
 - 位置按当前窗口的可视区域和控件边界计算。窗口跨屏或 DPI 变化后重新判断悬停，键盘提示随焦点原地重排。正文最多显示 12 行，空间不足时显示省略号，保留完整文本与独立快捷键。
+- [键盘焦点](../../src/renderer/src/ui/focus.css)跟随当前控件。分段按钮只标记当前项，鼠标点击后隐藏焦点线，下一次按键恢复。高对比度模式保留系统高亮色。应用内确认复用 [DecisionDialog](../../src/renderer/src/ui/DecisionDialog.tsx)，例如将 AutoMix 模型移至回收站时默认聚焦取消。系统文件选择器、设备权限和第三方登录页保留原有交互。
+- 运行 `npm run lint` 检查原生属性、表单控件和消息框，再运行 `npm run test:browser-ui` 检查实际渲染的控件、缩放、键盘导航和 Folia 内嵌页面。
 - 构建后运行 `node tests/e2e/tooltips.mjs`。测试遍历已连接显示器的工作区四角，检查最大化、还原、F11 全屏、焦点、列表复用、中英文切换与独立参数页。另用 Chromium 模拟 100% 到 200% 的显示缩放。Windows 下还会将透明测试窗口部分移出屏幕，验证 Electron 主进程、预加载脚本和 Folia 参数页的边界传递。
 - 单独运行 `node tests/e2e/tooltip-screens.mjs` 验证虚拟双屏。脚本使用支持多屏命令的无头 Chromium。Windows 上没有 Playwright Chromium 时使用 Edge，也可通过 `LIGHTMUSIC_TEST_BROWSER` 指定 Playwright 浏览器通道。测试在隔离的浏览器进程内添加、切换和移除显示器，不改变系统显示配置。
 - 主进程按窗口内容区域和各显示器的交集计算相对边界，提示选择覆盖触发控件面积最大的一侧。虚拟测试复用同一套计算和实际提示组件，覆盖左上负坐标、上下错位、跨屏接缝、主屏切换与拔插。物理显示器驱动、真实拖动手势及系统级热插拔仍需在对应硬件上复核。

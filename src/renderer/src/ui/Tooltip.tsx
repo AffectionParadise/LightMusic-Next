@@ -112,7 +112,8 @@ function position(tip: HTMLElement, rect: DOMRect, view: Viewport, regions: Regi
   return true
 }
 
-const actions = 'button,[role="button"],[role="switch"],[role="tab"]'
+const actions = 'button,[role="button"],[role="switch"],[role="tab"],[role="link"],a[href],summary'
+const pressTargets = actions + ',[tabindex]:not(input,textarea,select,[contenteditable])'
 const triggers = '[data-tip],:is(' + actions + '):is([aria-label],[aria-labelledby])'
 
 function accessibleName(target: Trigger) {
@@ -188,11 +189,11 @@ function content(tip: HTMLElement, target: Trigger) {
 }
 
 const blocked =
-  'option, optgroup, select:open, .popup-menu, .menu-exit, [inert], .volume output:not(:has(.exact-editor))'
-const openMenu = 'select:open, .popup-menu:not([inert])'
+  'option, optgroup, select:open, [role="menu"], .popup-menu, .menu-exit, #lookup-suggestions, .folia-ai-model-options, [inert], .volume output:not(:has(.exact-editor))'
+const openMenu = 'select:open, .popup-menu:not([inert]), [role="menu"]:popover-open'
 
-// One delegated listener set per window. Observe only the active control,
-// never the whole tree of virtualized rows or the playback clock.
+// Each document owns its timers, tooltip and input modality. Track geometry
+// and descriptive text only for the active control.
 function connect(tip: HTMLDivElement) {
   // A portal in a video window has its own viewport, focus and DOM constructors.
   const document = tip.ownerDocument
@@ -309,11 +310,8 @@ function connect(tip: HTMLDivElement) {
     tip.hidden = true
   }
   const importedLabels = new WeakMap<Trigger, string>()
-  function migrateTitle(node: Trigger) {
-    const text = node.getAttribute('title')?.trim()
-    if (text == null) return
+  function adopt(node: Trigger, text: string) {
     const previous = importedLabels.get(node)
-    node.removeAttribute('title')
     // Never overwrite an explicit label or hint provided by the application.
     if (node.dataset.tip === previous) {
       if (text) node.dataset.tip = text
@@ -330,6 +328,43 @@ function connect(tip: HTMLDivElement) {
     }
     if (text) importedLabels.set(node, text)
     else importedLabels.delete(node)
+  }
+  function migrateTitle(node: Trigger) {
+    const text = node.getAttribute('title')
+    if (text === null) return
+    node.removeAttribute('title')
+    adopt(node, text.trim())
+  }
+  // Only watch text nodes belonging to imported tooltips on the active
+  // graphic. A chart or a karaoke renderer may repaint other text every frame.
+  const svgTitles = new MutationObserver((records) => {
+    for (const { target } of records) {
+      const title = target instanceof Element ? target : target.parentElement
+      if (title instanceof window.SVGTitleElement && title.isConnected) adoptSvgTitle(title)
+    }
+  })
+  function adoptSvgTitle(title: SVGTitleElement) {
+    const parent = title.parentElement
+    const text = title.textContent?.trim()
+    if (!(parent instanceof window.SVGElement) || !text) return
+    // Retain the node for renderers that own its lifecycle and for IDREFs.
+    title.textContent = ''
+    if (title.id) title.setAttribute('aria-label', text)
+    const button = parent.closest<Trigger>(actions)
+    const target = parent.localName === 'svg' && button ? button : parent
+    adopt(target, text)
+    if (target === parent && !parent.hasAttribute('aria-hidden') && !accessibleName(parent))
+      parent.setAttribute('aria-label', text)
+  }
+  function migrateSvg(source: Element) {
+    // Icons can ignore pointer events. Keyboard focus also lands on the action.
+    const graphic = source.closest('svg') ?? source.querySelector('svg')
+    if (!graphic) return
+    for (const title of graphic.querySelectorAll<SVGTitleElement>('title')) {
+      if (!(title instanceof window.SVGTitleElement)) continue
+      adoptSvgTitle(title)
+      svgTitles.observe(title, { childList: true, characterData: true, subtree: true })
+    }
   }
   function update() {
     if (owner) migrateTitle(owner)
@@ -379,7 +414,6 @@ function connect(tip: HTMLDivElement) {
     changes.observe(owner, {
       attributes: true,
       attributeFilter: [
-        'title',
         'data-tip',
         'data-tip-key',
         'min',
@@ -403,9 +437,18 @@ function connect(tip: HTMLDivElement) {
   }
   function invalid(event: Event) {
     const field = event.target
-    if (!(field instanceof HTMLElement) || !validationHint(field)) return
+    if (!(field instanceof HTMLElement)) return
+    // Suppress Chromium's callout even for embedded controls. Their own
+    // invalid event handlers and validity state remain intact.
     event.preventDefault()
-    if (field !== document.activeElement) return
+    if (!validationHint(field)) return
+    if (field !== document.activeElement) {
+      // A browser submit would normally focus the first invalid field.
+      // Keep it there if the same form dispatches more invalid events.
+      if (validating() || !field.closest('form:not([novalidate])')) return
+      field.focus()
+      if (field !== document.activeElement) return
+    }
     hide('fast')
     owner = field
     pointer = false
@@ -416,7 +459,7 @@ function connect(tip: HTMLDivElement) {
     if (
       field === owner &&
       (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
-      (field.form?.id === numberDraftForm || field.form?.dataset.validation)
+      !pointer
     )
       reset()
     // Wait for a pause so a minus sign or an intermediate digit doesn't
@@ -442,9 +485,10 @@ function connect(tip: HTMLDivElement) {
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
     if (!(source instanceof Element)) return hide()
-    // Some embedded renderers create accessible buttons dynamically. Migrate
-    // only the event path, before Chromium starts its own tooltip timer.
+    // A renderer may have assigned the title before inserting its node.
     if (event.type !== 'pointermove') {
+      svgTitles.disconnect()
+      if (source instanceof window.SVGElement || source.matches(actions)) migrateSvg(source)
       for (
         let node = source.closest<Trigger>('[title]');
         node;
@@ -461,15 +505,17 @@ function connect(tip: HTMLDivElement) {
       if (blockedAt && x === blockedAt[0] && y === blockedAt[1]) return
       blockedAt = null
     } else if (!source.matches(':focus-visible')) return hide()
+    schedule(source, event instanceof PointerEvent)
+  }
+  function schedule(source: Element, byPointer: boolean) {
     let target =
-      event instanceof PointerEvent && source instanceof HTMLElement && validationHint(source)
+      byPointer && source instanceof HTMLElement && validationHint(source)
         ? source
         : source.closest<Trigger>(triggers)
     // Preserve an explicit range on the wrapper of an editable numeric value.
     if (target?.matches('.exact-readout')) target = target.closest<Trigger>('[data-tip]')
     if (!shown || !target || source.closest(blocked) || target.matches('[aria-expanded=true]'))
       return hide()
-    const byPointer = event instanceof PointerEvent
     if (owner === target && pointer === byPointer) return
     hide('fast')
     owner = target
@@ -497,12 +543,11 @@ function connect(tip: HTMLDivElement) {
     if (event.type === 'pointerdown') {
       clearPress()
       const active = document.activeElement
-      if (active?.matches(actions) && event.target instanceof Element && active.contains(event.target)) {
+      if (active?.matches(pressTargets) && event.target instanceof Element && active.contains(event.target)) {
         pressedByPointer = active
         active.setAttribute('data-pointer-focus', '')
       }
-    } else if (event.type === 'keydown' || event.type === 'focusout' || event.type === 'pointercancel' || event.type === 'blur')
-      clearPress()
+    } else if (['keydown', 'focusout', 'pointercancel', 'blur'].includes(event.type)) clearPress()
     // Chromium can dispatch pointerover on the newly exposed row before
     // scroll. Also cancel the previous row's exit when owner is already null.
     if (
@@ -532,6 +577,23 @@ function connect(tip: HTMLDivElement) {
     viewportChanged()
   })
   layout.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hint-regions'] })
+  // A title can arrive from a spread or plugin after hover. Observe that
+  // attribute alone, not insertions, lyric text, styles or playback ticks.
+  const titles = new MutationObserver((records) => {
+    for (const { target } of records) {
+      if (!(target instanceof HTMLElement || target instanceof window.SVGElement)) continue
+      if (!target.isConnected || !target.hasAttribute('title')) continue
+      migrateTitle(target)
+      if (owner || blockedAt || validating()) continue
+      if (target.matches(':focus-visible')) schedule(target, false)
+      else if (target.matches(':hover')) {
+        const hit = document.elementFromPoint(x, y)
+        if (hit && target.contains(hit)) schedule(hit, true)
+      }
+    }
+  })
+  for (const node of document.body.querySelectorAll<Trigger>('[title]')) migrateTitle(node)
+  titles.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['title'] })
   const controller = new AbortController()
   const { signal } = controller
   const unsubscribe = window.light?.onMainVisible?.((visible) => {
@@ -579,6 +641,8 @@ function connect(tip: HTMLDivElement) {
   return () => {
     unsubscribe?.()
     layout.disconnect()
+    titles.disconnect()
+    svgTitles.disconnect()
     clearPress()
     controller.abort()
     reset()

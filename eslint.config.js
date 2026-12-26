@@ -7,22 +7,61 @@ const themedControls = {
   meta: { type: 'problem', schema: [] },
   create(context) {
     const file = context.filename.replaceAll('\\', '/')
+    function binding(id) {
+      for (let scope = context.sourceCode.getScope(id); scope; scope = scope.upper) {
+        const variable = scope.set.get(id.name)
+        if (variable) return variable.defs[0]
+      }
+    }
+    const property = (expr) => (expr.computed ? expr.property?.value : expr.property?.name)
+    function objectProps(expr) {
+      if (expr?.type === 'Identifier') {
+        const decl = binding(expr)
+        if (decl?.parent?.kind === 'const') expr = decl.node.init
+      }
+      return expr?.type === 'ObjectExpression' ? expr.properties : []
+    }
+    const dynamicHint = '动态提示使用 data-tip 并提供可访问名称。'
     return {
-      'CallExpression[callee.property.name="reportValidity"]'(node) {
-        context.report({ node, message: '请使用 ValidatedForm 或行内校验，避免浏览器原生校验气泡。' })
-      },
-      'CallExpression[callee.property.name="setAttribute"]'(node) {
-        if (node.arguments[0]?.value?.toLowerCase?.() === 'title')
-          context.report({ node, message: '动态提示使用 data-tip 并提供可访问名称。' })
-      },
-      'CallExpression[callee.object.name="window"]'(node) {
-        if (['alert', 'confirm', 'prompt'].includes(node.callee.property.name))
+      CallExpression(node) {
+        const fn = node.callee
+        const name = fn.type === 'Identifier' ? fn.name : property(fn)
+        if (name === 'reportValidity')
+          context.report({ node, message: '请使用 ValidatedForm 或行内校验，避免浏览器原生校验气泡。' })
+        if (name === 'setAttribute' || name === 'setAttributeNS') {
+          const key = node.arguments[name === 'setAttribute' ? 0 : 1]?.value?.toLowerCase?.()
+          if (key === 'title') context.report({ node, message: dynamicHint })
+        }
+        if (!['alert', 'confirm', 'prompt'].includes(name)) return
+        const base = fn.type === 'Identifier' ? fn : fn.object
+        if ((fn === base || ['window', 'self', 'globalThis'].includes(base?.name)) && !binding(base))
           context.report({ node, message: '请使用应用内提示、确认框或输入弹层。' })
+      },
+      AssignmentExpression(node) {
+        if (property(node.left) !== 'title') return
+        // A song or document title is legitimate. Limit this to DOM refs and queries.
+        const target = node.left.object
+        const decl = target.type === 'Identifier' ? binding(target) : undefined
+        const ref = decl?.type === 'Parameter' && decl.node.parent?.parent?.name?.name === 'ref'
+        const source = decl?.node.init ?? target
+        if (ref || ['current', 'currentTarget'].includes(property(target)) ||
+          ['querySelector', 'getElementById', 'createElement'].includes(property(source.callee ?? source)))
+          context.report({ node, message: dynamicHint })
       },
       JSXOpeningElement(node) {
         const tag = node.name.name
-        const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name)
+        const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name) ??
+          el.attributes.flatMap((a) => a.type === 'JSXSpreadAttribute' ? objectProps(a.argument) : [])
+            .find((a) => (a.key?.name ?? a.key?.value) === name)
         const reject = (message) => context.report({ node, message })
+        if (typeof tag !== 'string') return
+        if (/^[a-z]/.test(tag)) {
+          const style = attr('style')?.value
+          if (objectProps(style?.expression ?? style).some((p) =>
+            ['outline', 'outlineStyle', 'appearance', 'WebkitAppearance'].includes(p.key?.name ?? p.key?.value) &&
+            /\bauto\b/.test(p.value?.value)))
+            reject('请复用主题控件和键盘焦点样式。')
+        }
         if (tag === 'title' || (/^[a-z]/.test(tag) && attr('title')))
           reject('请使用 data-tip 或 iconHint。iframe 用 aria-label 提供文档名称。')
         if (
@@ -47,7 +86,8 @@ const themedControls = {
           )
             reject('纯图标按钮需要无障碍名称。使用 iconHint 或 aria-label，工具提示会复用该名称。')
         }
-        if (tag === 'datalist' || (tag === 'select' && (attr('multiple') || attr('size'))))
+        if (tag === 'datalist' || (tag === 'input' && attr('list')) ||
+          (tag === 'select' && (attr('multiple') || attr('size'))))
           reject('请使用主题下拉框、列表多选或自绘候选面板。')
         if ((tag === 'video' || tag === 'audio') && attr('controls')) reject('请复用播放器控制栏。')
         if (tag === 'dialog' && !attr('className')) reject('弹窗需提供主题样式和遮罩。')
@@ -80,13 +120,8 @@ const themedControls = {
             if (style?.type !== 'Identifier') return style?.callee?.name === 'rangeStyle'
             // A shared range may reuse one computed fill on the field and
             // readout. Accept only a const initialized by the same helper.
-            for (let scope = context.sourceCode.getScope(el); scope; scope = scope.upper) {
-              const binding = scope.set.get(style.name)
-              if (!binding) continue
-              const [decl] = binding.defs
-              return decl?.parent?.kind === 'const' && decl.node.init?.callee?.name === 'rangeStyle'
-            }
-            return false
+            const decl = binding(style)
+            return decl?.parent?.kind === 'const' && decl.node.init?.callee?.name === 'rangeStyle'
           }
           if (
             !/\/ui\/(Inputs|ColorPicker|Progress)\.tsx$/.test(file) &&
@@ -107,10 +142,19 @@ const themedControls = {
 export default [
   ...ts.configs.recommended,
   {
-    files: ['src/renderer/**/*.{ts,jsx,tsx}', 'src/folia/**/*.jsx'],
+    files: ['src/{renderer,folia}/**/*.{ts,js,mjs,jsx,tsx}'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { lightmusic: { rules: { 'themed-controls': themedControls } } },
     rules: { 'lightmusic/themed-controls': 'error' }
+  },
+  {
+    files: ['src/main/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[callee.object.name="dialog"][callee.property.name=/^show(MessageBox(Sync)?|ErrorBox)$/]',
+        message: '提示与二次确认使用应用内 DecisionDialog。'
+      }]
+    }
   },
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } }
 ]
