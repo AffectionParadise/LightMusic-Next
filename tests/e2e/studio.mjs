@@ -100,9 +100,34 @@ try {
     }
     await entry.click()
     const frame = w.frameLocator('.fx-parameters iframe')
-    await frame.locator('.lm-inspector').waitFor()
-    // Particle stages load a second, sandboxed document. Exercise every
-    // control against the running stage, even on a cold first paint.
+    const readouts = frame.locator('.exact-readout')
+    const particles = id === 'mod:lizi-001-particles:stage'
+    const inspectorReady = async () => {
+      await w.locator('.fx-parameters iframe[data-ready]').waitFor()
+      await frame.locator('.lm-inspector').waitFor()
+    }
+    await inspectorReady()
+    // Exercise an editor during cold stage startup, independently of the
+    // subsequent pointer and persistence checks on the rendered surface.
+    let earlyEditor
+    if (particles) {
+      await readouts.nth(2).press('Enter')
+      earlyEditor = await frame.locator('.exact-editor input').elementHandle()
+    }
+    const particlePreview = async () => {
+      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
+      assert.ok(host, id + ' preview host')
+      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
+      const child = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
+      await child.waitForLoadState('load')
+      if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
+        await child.waitForFunction(() => {
+          const canvas = document.querySelector('canvas')
+          return canvas && canvas.width > 0 && canvas.height > 0
+        })
+      }
+      return child
+    }
     let preview
     if (id === 'mod:lizi-imessage-504:delivered') {
       // Delivered mounts its artwork directly in the stage's shadow root.
@@ -113,23 +138,14 @@ try {
     } else if (id.startsWith('mod:lizi-')) {
       // Chromium can detach the preceding effect's srcdoc after the next
       // inspector is ready. Only the current preview can satisfy this check.
-      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
-      assert.ok(host, id + ' preview host')
-      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
-      preview = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
-      await preview.waitForLoadState('load')
-      if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
-        await preview.waitForFunction(() => {
-          const canvas = document.querySelector('canvas')
-          return canvas && canvas.width > 0 && canvas.height > 0
-        })
-      } else {
-        // Audit the whole loaded document even when this runner cannot draw
-        // the GPU effect. Keep the renderer limitation visible in Actions.
-        console.log('::warning::WebGL2 unavailable for ' + id + ', testing controls only')
+      preview = await particlePreview()
+      if (earlyEditor) {
+        assert.ok(await earlyEditor.evaluate(el => el.isConnected && el === document.activeElement),
+          'particle preview must preserve the original keyboard editor')
+        await earlyEditor.press('Escape')
+        await frame.locator('.exact-editor input').waitFor({ state: 'detached' })
       }
     } else await w.waitForTimeout(430)
-    const readouts = frame.locator('.exact-readout')
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
     await checkControls(w.frameLocator('.fx-screen iframe'), id + ' preview')
@@ -168,7 +184,6 @@ try {
       await checkHoverContrast(w.locator('.fx-actions .pill:not(.primary)'))
     }
     if (id === 'sonnet' || id === 'mod:lizi-001-particles:stage') await snap(id.split(':')[0])
-    const particles = id === 'mod:lizi-001-particles:stage'
     const dedicated = id === 'sonnet' || particles || id === 'mod:huajian:stage'
     if (id === 'tune') {
       const words = frame.getByLabel('着色词语', { exact: true })
@@ -274,8 +289,8 @@ try {
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
     if (dedicated || id === 'monet') {
       await w.locator('[data-edit="' + id + '"]').click()
-      await w.locator('.fx-parameters iframe[data-ready]').waitFor()
-      await frame.locator('.lm-inspector').waitFor()
+      await inspectorReady()
+      if (particles) await particlePreview()
       if (dedicated) {
         await readouts.nth(2).click()
         assert.equal(await value.inputValue(), changed)
