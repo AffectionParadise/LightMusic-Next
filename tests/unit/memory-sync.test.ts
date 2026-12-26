@@ -112,6 +112,10 @@ describe('session cache ownership', () => {
 it('checks permissions before each local sync request, download, overwrite and disconnect', async () => {
   const requests: { path: string; method: string; body: unknown }[] = []
   const row = foliaRecord(foliaFingerprint(song)!, catalog.themes[0])
+  row.theme = {
+    light: { ...row.theme.light, name: 'Day', backgroundColor: '#ffffff', primaryColor: '#111111', secondaryColor: '#224477' },
+    dark: { ...row.theme.dark, name: 'Night', backgroundColor: '#111111', primaryColor: '#ffffff', secondaryColor: '#ccddee' }
+  }
   const server = createServer(async (req, res) => {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
@@ -154,6 +158,11 @@ it('checks permissions before each local sync request, download, overwrite and d
       body: { fingerprints: ['netease:id:777'] }
     })
     expect(state.prefs.songThemes[song.id]).toBe(state.themes[0].id)
+    const pair = state.themes[0].folia!
+    expect(pair.light.background).toBe('#ffffff')
+    expect(pair.dark.background).toBe('#111111')
+    pair.dark.wordColors = [{ word: 'private-fragment', color: '#ffffff' }]
+    pair.dark.lyricsIcons = ['Moon']
     vi.mocked(ask).mockResolvedValueOnce('confirm').mockResolvedValueOnce('cancel')
     await sync('upload')
     expect(requests).toHaveLength(3)
@@ -162,8 +171,12 @@ it('checks permissions before each local sync request, download, overwrite and d
     expect(requests[4]).toMatchObject({
       method: 'POST',
       path: '/themes/put',
-      body: { themes: [{ fingerprint: row.fingerprint }] }
+      body: { themes: [{ fingerprint: row.fingerprint, theme: {
+        light: { name: 'Day', backgroundColor: '#ffffff' },
+        dark: { name: 'Night', backgroundColor: '#111111' }
+      } }] }
     })
+    expect(JSON.stringify(requests[4].body)).not.toMatch(/private-fragment|lyricsIcons|wordColors/)
     await accounts.run({ type: 'disconnect', target: 'sync' })
     await expect(session.post('themes/get', {})).rejects.toThrow()
     expect(requests).toHaveLength(5)

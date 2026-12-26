@@ -120,3 +120,21 @@ it('does not follow a linked theme directory or delete paths from a modified pro
   await run()
   expect(existsSync(join(profile, image))).toBe(true)
 })
+
+it('removes both song palettes and their shared binding after confirmation', async () => {
+  const { s, run, save } = fixture()
+  const colors = { name: 'Test', accent: '#4477aa', spectrum: '#4477aa' }
+  s.themes[0].image = ''
+  s.themes[0].folia = {
+    light: { ...colors, mode: 'LIGHT', background: '#ffffff', textPrimary: '#000000', lyricHighlight: '#111111' },
+    dark: { ...colors, mode: 'DARK', background: '#000000', textPrimary: '#ffffff', lyricHighlight: '#dddddd',
+      wordColors: [{ word: 'private-fragment', color: '#ffffff' }] }
+  }
+  await run()
+  expect(save).toHaveBeenCalledOnce()
+  expect(s.themes).toEqual([])
+  expect(s.prefs.songThemes).toEqual({ b: 'day', c: '#aabbcc', d: '-' })
+  expect(s.themeArchive).not.toContain(id)
+  expect(s.themeStars).not.toContain(id)
+  expect(s.themeRecent).not.toContain(id)
+})

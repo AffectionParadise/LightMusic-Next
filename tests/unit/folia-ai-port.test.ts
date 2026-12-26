@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { strongBeats } from '../../src/services/mixModels'
 import { empty } from '../../src/shared/model'
 import type { ConnectionOptions } from '../../src/shared/connections'
 import { foliaSites, compatibleParameters, geminiParameters } from '../../src/shared/foliaProviders'
@@ -123,4 +124,13 @@ it('bounds stem frames, distinguishes silence, expires mod data and rejects non-
   setSnapshot()
   expect(getDrumHits(key)).toBeNull()
   expect(stageAnalysis.getVocalEnvelope()).toBeNull()
+})
+
+it('checks dense downbeat candidates against neighboring accents without assuming four beats per bar', () => {
+  const times = Array.from({ length: 12 }, (_, i) => i * 0.5)
+  const mono = new Float32Array(22050 * 6)
+  times.forEach((t, i) => { mono[t * 22050] = i % 3 ? 0.25 : 0.75 })
+  expect(strongBeats(times, times, mono)).toEqual([0, 1.5, 3, 4.5])
+  expect(strongBeats(times, [0.51, 3.52], mono)).toEqual([0.5, 3.5])
+  expect(strongBeats(times, times, mono.fill(0))).toEqual([])
 })

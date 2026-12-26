@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
+const seconds = process.argv.includes('--long') ? 165 : 18
 function sampleWav(file) {
   const rate = 44100
-  const pcm = Buffer.alloc(rate * 2 * 18)
+  const pcm = Buffer.alloc(rate * 2 * seconds)
   for (let i = 0; i < pcm.length / 2; i++) {
     const t = (i / rate) % 0.5
     const level = Math.floor(i / rate * 2) % 4 === 0 ? 1 : 0.6
@@ -86,7 +87,12 @@ try {
     }))
     assert.ok(['partial', 'ready'].includes(scan?.status))
     assert.ok(scan.data.beatTimes.length > 10)
-    assert.ok(scan.data.vocals.levels.length >= 170)
+    assert.ok(scan.data.downbeats.length > 0 && scan.data.downbeats.length < scan.data.beatTimes.length / 2)
+    const aligned = scan.data.downbeats.filter(t => Math.abs(t - Math.round(t / 2) * 2) < 0.1)
+    assert.ok(aligned.length >= scan.data.downbeats.length * 0.8, 'Expected downbeats on the louder pulses')
+    assert.ok(scan.data.vocals.levels.length >= seconds * 10 - 1)
+    assert.ok(scan.data.beatTimes.some(t => Math.abs(t - seconds / 2) < 1), 'Missing center beats')
+    assert.ok(scan.data.beatTimes.at(-1) > seconds - 2, 'Missing final beats')
     if (scan.device === 'webgpu') assert.ok(scan.data.drums.length > 10)
     if (fallback) {
       assert.equal(scan.device, 'fallback')

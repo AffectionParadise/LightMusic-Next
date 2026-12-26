@@ -39,6 +39,30 @@ function grid(beats: number[], bars: number[], from: number, to: number): Tempo 
   return { bpm: 60 / step, confidence, bars: strong, stable: confidence >= 0.8 }
 }
 
+// Some very regular percussive inputs produce a bar logit on almost every
+// beat. In those stretches retain only independently audible model candidates.
+export function strongBeats(beats: number[], bars: number[], mono: Float32Array) {
+  let cursor = 0
+  const candidates = beats.map(time => {
+    while (bars[cursor] < time - 0.09) cursor++
+    return Math.abs(bars[cursor] - time) < 0.09
+  })
+  const power = beats.map(time => {
+    const frame = Math.round(time * 22050)
+    let sum = 0
+    for (let i = Math.max(0, frame - 1764); i < Math.min(mono.length, frame + 2646); i++) sum += mono[i] ** 2
+    return sum
+  })
+  return beats.filter((t, i) => {
+    if (!candidates[i]) return false
+    const nearby = candidates.slice(Math.max(0, i - 8), i + 9)
+    if (nearby.length < 5 || nearby.filter(Boolean).length <= nearby.length / 2) return true
+    const left = t - beats[i - 1] <= 1.5 ? power[i - 1] : 0
+    const right = beats[i + 1] - t <= 1.5 ? power[i + 1] : 0
+    return power[i] > 1.25 * Math.max(left, right, 1e-6)
+  })
+}
+
 async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures, whole: boolean) {
   const raw = await verified(dir, 3)
   const bank = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)
@@ -83,7 +107,7 @@ async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures, 
     b = grid(times, bars, f.tail - 48, f.tail)
   if (!a && !b) throw Error('No beats')
   f.beatTimes = times
-  f.downbeats = bars.filter(t => times.some(beat => Math.abs(beat - t) < 0.09))
+  f.downbeats = strongBeats(times, bars, mono)
   f.beatCoverage = coverage
   if (a) f.intro = a
   if (b) f.outro = b
