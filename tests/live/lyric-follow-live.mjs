@@ -15,7 +15,7 @@ try {
   const { decodeLyrics } = await dev.ssrLoadModule('/src/services/lyrics/localLyrics.ts')
   const { parseLyric, withInterludes } = await dev.ssrLoadModule('/src/core/lyrics.ts')
   const { vocalTimeline } = await dev.ssrLoadModule('/src/core/vocals.ts')
-  const { duetLines, duetAnswer, lyricScrollTarget } = await dev.ssrLoadModule('/src/core/lyricReading.ts')
+  const { duetLines, duetDelay, lyricScrollTarget } = await dev.ssrLoadModule('/src/core/lyricReading.ts')
 
   const signal = AbortSignal.timeout(25000)
   let reason
@@ -67,11 +67,22 @@ try {
   const sides = ['male', 'female', 'both'].map(role => view.filter(l => l.singer === role).length)
   assert(sides.every(n => n > 0))
   assert(view.some(l => l.side === 'start') && view.some(l => l.side === 'end'))
-  const answers = view.filter((_, i) => duetAnswer(view, i)).length
+  const delays = view.map((_, i) => duetDelay(view, i))
+  const answers = delays.filter(Boolean).length
   assert(answers > 0)
+  const { duetRowDuration } = await dev.ssrLoadModule('/src/core/motion.ts')
+  for (const [i, delay] of delays.entries()) {
+    if (!delay) continue
+    assert(delay <= 420 && view[i - 1].side !== view[i].side)
+    assert(delay + duetRowDuration <= Math.round(((view[i + 1]?.time ?? Infinity) - view[i].time) * 1000))
+  }
   console.log('PASS KG KRC, playback untested', {
     timedChineseRows: han.length, tagMilliseconds: counts, phrases: view.length, sides, answers
   })
+  if (process.argv.includes('--frames')) {
+    const { checkDuetFrames } = await import('./lyric-duet-frames.mjs')
+    await checkDuetFrames(parsed, view, delays)
+  }
 } finally {
   await dev.close()
 }

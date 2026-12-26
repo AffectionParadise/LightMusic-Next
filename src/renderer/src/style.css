@@ -918,6 +918,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   touch-action: none;
   user-select: none;
   -webkit-user-drag: none;
+  --lyric-focus-shift: 0.055em;
   --sung: var(--lyric-ink, #fff);
   --feather: 0.68em;
   --unsung: color-mix(in srgb, var(--fg) 48%, transparent);
@@ -997,7 +998,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   text-wrap: balance;
   white-space: pre-wrap;
   transform-origin: var(--align) center;
-  transform: translateY(0.055em) scale(0.94);
+  transform: translateY(var(--lyric-focus-shift)) scale(0.94);
   opacity: 0.78;
   transition:
     filter 440ms ease,
@@ -1201,7 +1202,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   color: transparent;
 }
 .lyric-scroll:not(.reading) .line.now .line-body {
-  transform: translateY(-0.055em);
+  transform: translateY(calc(-1 * var(--lyric-focus-shift)));
 }
 .reduce .lyric-scroll .line.now .line-body {
   transform: none;
@@ -1319,13 +1320,16 @@ main:not([data-immersive]) .playpage:not(.stack, .cinema) .line[data-singer] {
   text-align: center;
 }
 .lyric-scroll[data-wide] .line[data-singer] {
+  /* Both voices already move on the same scroll curve. An extra shift on
+     focus would pull the text ahead of its row while the reply is held. */
+  --lyric-focus-shift: 0px;
   --unsung: color-mix(in srgb, var(--sung) 33%, transparent);
 }
 :where(.lyric-scroll[data-wide] .line[data-singer]) .line-body.singing {
   transition-duration: 260ms, 280ms, 180ms;
   transition-timing-function: ease-in-out;
 }
-:where(.lyric-scroll[data-wide].playing:not(.reading, [data-seeking]) .line:has(+ .now[data-answer])) .line-body {
+:where(.lyric-scroll[data-wide].playing:not(.reading, [data-seeking]) .line[data-singer]:has(+ .now[aria-current])) .line-body {
   transition-delay: var(--duet-hold);
 }
 /* A short overlapping entrance needs to be clear before the first lead

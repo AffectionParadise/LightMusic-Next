@@ -16,7 +16,7 @@ import { GraphicLyrics } from './GraphicLyrics'
 import { Reveal } from '../../ui/Disclosure'
 import { usePaneMotion } from '../../lib/useMotion'
 import {
-  duetAnswer, lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack, type ReadingLine
+  duetDelay, lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack, type ReadingLine
 } from '../../../../core/lyricReading'
 import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
 import { positionLyrics, moveReadingFocus } from './lyricViewport'
@@ -31,7 +31,6 @@ import {
   wordMotion,
   wordFocus,
   rowSpring,
-  duetHold,
   duetLift,
   duetRowCurve,
   duetRowDuration,
@@ -515,7 +514,6 @@ const LyricRows = memo(function LyricRows({
         key={i}
         data-index={i}
         data-singer={l.singer}
-        data-answer={duetAnswer(s.lines, i) || undefined}
         data-wait={l.kind === 'instrumental' || undefined}
         aria-current={i === frame.anchor || undefined}
         className={active ? 'line now' : 'line'}
@@ -581,6 +579,7 @@ export function Lyrics({
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
+  const answerDelay = duetDelay(s.lines, index)
   // Reserve the overlapping lead's space before its first note.
   const next = s.lines[lastLead + 1]
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
@@ -709,7 +708,7 @@ export function Lyrics({
       stop()
     } else if (Math.abs(delta) >= 1) {
       const duet = landscape && row.hasAttribute('data-singer')
-      const hold = duet && row.hasAttribute('data-answer') && previousLead === index - 1
+      const delay = duet && previousLead === index - 1 ? answerDelay : 0
       const curve = duet ? duetRowCurve : landscape ? wideRowCurve : handoff ? handoffSpring : rowSpring
       const keys = curve.map((f) => ({
         translate: '0 ' + delta * f + 'px'
@@ -719,7 +718,7 @@ export function Lyrics({
         // Overlapping phrases inherit the previous spring's remaining displacement.
         const animation = el.children[i].animate(keys, {
           duration: duet ? duetRowDuration : landscape ? wideRowDuration : rowDuration,
-          delay: duet ? (hold ? duetHold : 0) : landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
+          delay: duet ? delay : landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
           composite: 'add',
           fill: 'backwards'
         })
@@ -748,6 +747,7 @@ export function Lyrics({
     }
   }, [
     index,
+    answerDelay,
     lastLead,
     tailIndex,
     s.playing,
@@ -802,7 +802,7 @@ export function Lyrics({
         style={{
           textAlign: s.prefs.lyricAlign,
           '--align': s.prefs.lyricAlign,
-          '--duet-hold': duetHold + 'ms'
+          '--duet-hold': answerDelay + 'ms'
         } as CSSProperties}
         onWheel={(e) => {
           if (!e.currentTarget.contains(document.activeElement))

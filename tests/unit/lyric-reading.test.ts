@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
-  duetAnswer, duetLines, lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
+  duetDelay, duetLines, lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
 } from '../../src/core/lyricReading'
 import { parseLyric, type Line } from '../../src/core/lyrics'
 import { commandSchema } from '../../src/main/commands'
@@ -26,7 +26,7 @@ it('uses timed role labels for display only and preserves each original syllable
     expect(row.words).toBe(rows[i * 2 + 1].words)
     expect(row.time).toBe(rows[i * 2 + 1].time)
   }
-  expect(view.map((_, i) => duetAnswer(view, i))).toEqual([false, true, false, false])
+  expect(view.map((_, i) => duetDelay(view, i))).toEqual([0, 300, 0, 0])
   expect(rows).toEqual(original)
   const reversed = duetLines(parseLyric(duet.replaceAll(/男|女/g, s => s === '男' ? '女' : '男')))
   expect(reversed[0]).toMatchObject({ side: 'start', singer: 'female' })
@@ -46,7 +46,26 @@ it('leaves ambiguous, annotated and multi-voice lyrics intact and does not delay
   expect(duetLines(one)).toBe(one)
   const view = duetLines(parseLyric(duet))
   view[2].time = 4.2
-  expect(duetAnswer(view, 1)).toBe(false)
+  expect(duetDelay(view, 1)).toBe(0)
+})
+
+it('uses the same timing rules on either side, only for tightly adjacent non-overlapping voices', () => {
+  for (const input of [duet, duet.replaceAll(/男|女/g, s => s === '男' ? '女' : '男')]) {
+    const rows = duetLines(parseLyric(input))
+    expect(duetDelay(rows, -1)).toBe(0)
+    rows[1].words = rows[1].words.slice(0, 2)
+    expect(duetDelay(rows, 1)).toBe(420)
+    rows[2].time = rows[1].time + 1
+    expect(duetDelay(rows, 1)).toBe(390)
+    rows[0].endTime = rows[1].time + 0.01
+    expect(duetDelay(rows, 1)).toBe(0)
+    delete rows[0].endTime
+    const tail = rows[0].words.at(-1)!
+    tail.endTime = rows[1].time - 0.07
+    expect(duetDelay(rows, 1)).toBe(390)
+    tail.endTime -= 0.001
+    expect(duetDelay(rows, 1)).toBe(0)
+  }
 })
 
 it('uses only explicit source outcomes when explaining an empty reader', () => {

@@ -16,24 +16,40 @@ const landscape = readFileSync('docs/reports/data/lyrics-landscape-frames.csv', 
 const duet = readFileSync('docs/reports/data/lyrics-coral-frames.csv', 'utf8')
   .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
 
-it('keeps both duet handoffs closer to the recorded positions than the solo curve', () => {
+it('matches each recorded halfway frame and reduces the error over the whole handoff', () => {
   expect(duetRowCurve[0]).toBe(1)
   expect(duetRowCurve.at(-1)).toBe(0)
   expect(duetRowCurve.every((v, i) => !i || v < duetRowCurve[i - 1])).toBe(true)
-  for (const segment of ['scroll11', 'scroll13', 'scroll21']) {
+  for (const [segment, delay] of [
+    ['scroll11', 0], ['scroll13', duetHold(9, 3, 2500)], ['scroll21', duetHold(4, 7, 3070)]
+  ] as const) {
     const rows = duet.filter(r => r[0] === segment)
     expect(rows).toHaveLength(31)
-    const delay = segment === 'scroll11' ? 0 : duetHold
-    const errors = rows.map(r => {
-      const t = Math.max(0, Math.min(1, (+r[3] - delay) / duetRowDuration)) * (duetRowCurve.length - 1)
+    const position = (ms: number) => {
+      const t = Math.max(0, Math.min(1, ms / duetRowDuration)) * (duetRowCurve.length - 1)
       const i = Math.floor(t)
       const a = duetRowCurve[i]
-      const v = a + (t - i) * ((duetRowCurve[i + 1] ?? a) - a)
-      expect(v).toBeCloseTo(+r[6], 4)
-      return Math.abs(v - Number(r[4]))
-    })
+      return a + (t - i) * ((duetRowCurve[i + 1] ?? a) - a)
+    }
+    // Keep the previous fixed-delay recording as an independent baseline.
+    for (const r of rows) expect(position(+r[3] - (delay ? 300 : 0))).toBeCloseTo(+r[6], 4)
+    const now = rows.map(r => position(+r[3] - delay))
+    const errors = rows.map((r, i) => Math.abs(now[i] - Number(r[4])))
+    expect(now.findIndex(p => p <= 0.5)).toBe(rows.findIndex(r => +r[4] <= 0.5))
+    expect(mean(errors)).toBeLessThan(0.02)
+    expect(Math.max(...errors)).toBeLessThan(0.1)
+    if (delay) expect(mean(errors)).toBeLessThan(mean(rows.map(r => Math.abs(+r[6] - +r[4]))))
     expect(mean(errors)).toBeLessThan(mean(rows.map(r => Math.abs(+r[5] - +r[4]))))
   }
+})
+
+it('allows the exit to finish and preserves the equal-length handoff', () => {
+  expect(duetHold(4, 4, 2500)).toBe(300)
+  expect(duetHold(4, 5, 1500)).toBe(240)
+  expect(duetHold(5, 4, 1500)).toBe(375)
+  expect(duetHold(12, 1, 999)).toBe(0)
+  expect(duetHold(12, 1, 1010) + duetRowDuration).toBe(1010)
+  expect(duetHold(1, 12, Infinity)).toBe(180)
 })
 
 it('checks the desktop duet lift against three independently measured character cells', () => {

@@ -1,5 +1,6 @@
 import type { Prefs, State } from '../shared/model'
 import type { Line } from './lyrics'
+import { duetHold } from './motion'
 
 export type LyricTrack = 'text' | 'roman' | 'sub'
 export type ReadingLine = Line & { singer?: 'male' | 'female' | 'both' }
@@ -50,13 +51,17 @@ export function duetLines(lines: Line[]): ReadingLine[] {
 }
 
 // Delay only the visual handoff. Both singers still use their source word times.
-export function duetAnswer(lines: ReadingLine[], index: number) {
+export function duetDelay(lines: ReadingLine[], index: number) {
   const line = lines[index]
   const previous = lines[index - 1]
-  if (!line.singer || !line.side || !previous?.singer || !previous.side || line.side === previous.side)
-    return false
-  const gap = Math.round((line.time - (previous.words.at(-1)?.endTime ?? previous.time)) * 1000)
-  return gap >= 0 && gap <= 70 && (lines[index + 1]?.time ?? Infinity) - line.time >= 1
+  if (!line?.singer || !line.side || !previous?.singer || !previous.side || line.side === previous.side)
+    return 0
+  const end = previous.words.at(-1)?.endTime
+  if (end === undefined || Math.round(((previous.endTime ?? end) - line.time) * 1000) > 0) return 0
+  const gap = Math.round((line.time - end) * 1000)
+  if (gap < 0 || gap > 70) return 0
+  const available = Math.round(((lines[index + 1]?.time ?? Infinity) - line.time) * 1000)
+  return duetHold(previous.words.length, line.words.length, available)
 }
 
 export function lyricLoadState(s: Pick<State, 'loadingLyrics' | 'lyricLookup'>, now = Date.now()) {

@@ -39,7 +39,14 @@ export const wideRowDelay = (rank: number) => Math.max(0, Math.min(3, rank - 1))
 
 // Desktop duet rows accelerate together and settle without a second wave.
 export const duetRowDuration = 610
-export const duetHold = 300
+// Leave a longer phrase in focus when the reply is short. Give a long
+// reply the reading position sooner. Count source cues, never wrapped
+// fragments, and leave time for the move before the next line arrives.
+export function duetHold(outgoing: number, incoming: number, availableMs: number) {
+  if (!outgoing || !incoming || availableMs < 1000) return 0
+  const ratio = Math.max(0.6, Math.min(1.4, outgoing / incoming))
+  return Math.min(Math.round(300 * ratio), availableMs - duetRowDuration)
+}
 // The same 20 px character cell moves about two thirds of a pixel in
 // the desktop duet. Its rise spans the syllable rather than ending early.
 export function duetLift(progress: number) {
