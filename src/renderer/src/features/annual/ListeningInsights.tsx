@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ReportBookmark } from './AnnualReport'
 import { Reveal, DisclosureLabel } from '../../ui/Disclosure'
 import { FootprintDetails, type InsightActions } from './InsightTracks'
+import { TrackContinuity } from './ReportPatterns'
 import { ChartNoAxesCombined } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { amount, timeLabel } from './annualArt'
@@ -186,6 +187,7 @@ export function ListeningInsights({
           ))}
         </dl>
       </div>
+      {r.insights?.patterns && <TrackContinuity en={en} patterns={r.insights.patterns} />}
       <Reveal className="footprint-reveal">
         {details && expanded && (
           <FootprintDetails report={r} data={details} en={en} playable={playable} playOne={playOne} visitHistory={visitHistory} />

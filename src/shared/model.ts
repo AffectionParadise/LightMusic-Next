@@ -922,7 +922,8 @@ export type Bridge = {
   historyPageText: (offset: number) => Promise<string>
   listeningReport: (
     query: number | import('../core/listeningRange').Query,
-    scope?: import('./playHistory').HistoryScope
+    scope?: import('./playHistory').HistoryScope,
+    details?: boolean
   ) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void

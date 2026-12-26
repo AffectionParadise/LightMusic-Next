@@ -31,9 +31,14 @@ import { localDay, type Query } from '../../../../core/listeningRange'
 import { axisLabel, periodTitle, recordStamp, spanLabel, trendTitle, tickVisible } from './reportLabels'
 import './annual.css'
 import { ListeningInsights } from './ListeningInsights'
-import { daysHeard } from './InsightTracks'
+import { daysHeard, InsightTrack } from './InsightTracks'
 import { WeekdayDistribution } from './WeekdayDistribution'
+import { EqualProgress, share, TopFive } from './ReportPatterns'
+import { PlaybackBreakdown, type PlaybackControls } from './PlaybackBreakdown'
+import { readReport } from './readReport'
+import type { PlayDimension } from '../../../../core/listeningDetails'
 import './listeningPatterns.css'
+import './reportPatterns.css'
 
 export type ReportBookmark = {
   query?: Query
@@ -42,7 +47,10 @@ export type ReportBookmark = {
   metric?: 'time' | 'average' | 'count'
   segment?: number
   artists?: boolean
-  byDays?: boolean
+  ranking?: 'time' | 'days' | 'months'
+  artistName?: string
+  plays?: boolean
+  playView?: PlayDimension
   footprints?: boolean
   matrix?: boolean
   weekCell?: number
@@ -75,15 +83,22 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const page = useRef<HTMLDivElement>(null)
   useDisclosureViewport(page, 'annual')
   const [selection, limit] = useState(bookmark.fullReport ? undefined : bookmark.selection)
+  const [inspect, inspectPlays] = useState(!!bookmark.plays)
+  const [playError, setPlayError] = useState(false)
   const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
   function choose(q: Query) {
+    inspectPlays(false)
+    setPlayError(false)
     Object.assign(bookmark, {
       query: q,
       segment: undefined,
       metric: undefined,
       bucket: undefined,
       artists: false,
-      byDays: false,
+      ranking: 'time',
+      artistName: undefined,
+      plays: false,
+      playView: undefined,
       footprints: false,
       matrix: false,
       weekCell: undefined,
@@ -105,13 +120,16 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     let latest = 0
     const read = async () => {
       const request = ++latest
+      const current = () => live && request === latest
       try {
-        const data = await api.listeningReport(query, selection?.scope)
-        if (!live || request !== latest) return
+        const load = (details: boolean) => api.listeningReport(query, selection?.scope, details)
+        const data = await readReport(load, inspect, current)
+        if (!current() || !data) return
+        setPlayError(inspect && !data.plays)
         update(selection ? { ...data, scoped: true } : data)
         failed(false)
       } catch {
-        if (live && request === latest) failed(true)
+        if (current()) failed(true)
       }
     }
     void read()
@@ -122,7 +140,20 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       window.clearInterval(timer)
       window.clearTimeout(initial)
     }
-  }, [query, selection, retry, enabled, s.session, s.playing, s.history.length, s.historyRevision])
+  }, [query, selection, inspect, retry, enabled, s.session, s.playing, s.history.length, s.historyRevision])
+  const controls: PlaybackControls = {
+    open: inspect,
+    failed: playError,
+    toggle: (open) => {
+      bookmark.plays = open
+      setPlayError(false)
+      inspectPlays(open)
+    },
+    retry: () => {
+      setPlayError(false)
+      reload((n) => n + 1)
+    }
+  }
   function begin(studio: boolean) {
     if (report?.ms) present({ data: report, studio })
   }
@@ -134,11 +165,13 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     if (!ready || !el || restored.current) return
     restored.current = true
     if (!bookmark.anchor) return
-    const fallback = bookmark.anchor.startsWith('week:')
-      ? '.report-weekdays button[aria-pressed=true]'
-      : bookmark.anchor.startsWith('footprint:')
-        ? '.footprint-toggle'
-        : '.annual-top button[aria-pressed=true]'
+    const fallback = bookmark.anchor.startsWith('plays:')
+      ? '[data-visit=plays]'
+      : bookmark.anchor.startsWith('week:')
+        ? '.report-weekdays button[aria-pressed=true]'
+        : bookmark.anchor.startsWith('footprint:')
+          ? '.footprint-toggle'
+          : '.annual-top button[aria-pressed=true]'
     const target = [...el.querySelectorAll<HTMLElement>('[data-visit]')].find(
       (n) => n.dataset.visit === bookmark.anchor
     ) ?? el.querySelector<HTMLElement>(fallback)
@@ -271,6 +304,10 @@ export function AnnualReport(props: Props & { back?: () => void }) {
               ' 听歌天数按曲目有记录的日期去重，跨午夜的一次播放也可能算两天。间隔按本期首次记录与上次记录的日期差计算。所选报告只在选择内判断首次。星期与时段按计入时长合计。',
               ' Days heard counts distinct dates, so a play crossing midnight can count on two days. Gaps compare the first day in this period with the last one before it. First records in a selection use only selected plays. Weekday cells sum credited time.'
             )}
+            {t(
+              ' 等进度对比只取两期起点后相同数量的完整日。跨月常听按有记录的年月去重，首尾月只算范围内的日期。首次记录后七天内再听仅统计观察期已结束的本机记录。播放明细统计只使用保留明细中计入报告的时长。',
+              ' Same-day comparisons use equal numbers of completed dates from each period’s start. Months heard counts distinct calendar months within the range. Seven-day follow-up uses only completed windows in full reports. Playback insights use credited time in retained plays.'
+            )}
             {!selection && report?.hasData ? (
               <button
                 onClick={async () => {
@@ -300,7 +337,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           {t('无法读取报告，重试', 'Could not load. Retry')}
         </button>
       ) : ready && report ? (
-        <Edition key={key} {...props} visitHistory={visit} report={report} begin={() => begin(false)} />
+        <Edition key={key} {...props} controls={controls} visitHistory={visit} report={report} begin={() => begin(false)} />
       ) : (
         <p role="status"><BusyIcon />{t('正在整理记录…', 'Loading…')}</p>
       )}
@@ -316,9 +353,10 @@ function Edition({
   library,
   visitHistory,
   bookmark,
+  controls,
   report: r,
   begin
-}: Props & { report: ListeningReport; begin: () => void }) {
+}: Props & { report: ListeningReport; controls: PlaybackControls; begin: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const menu = useItemMenu()
   const [artists, setArtist] = useState(!!bookmark.artists)
@@ -347,11 +385,19 @@ function Edition({
   const periods = [t('凌晨', 'Night'), t('上午', 'Morning'), t('下午', 'Afternoon'), t('夜晚', 'Evening')]
   const Icon = [Moon, Sunrise, Sun, Sunset][period]
   const playable = (id: string) => canAttemptPlayback(s.tracks[id]) && !s.tracks[id].missing
-  const [sortDays, sort] = useState(!!bookmark.byDays)
+  const [ranking, sort] = useState(bookmark.ranking ?? 'time')
+  const [artistName, expandArtist] = useState(bookmark.artistName)
   const data = r.insights
-  const canSort = data && data.dayRange.min !== data.dayRange.max
-  const byDays = canSort && sortDays
-  const tracks = byDays ? data.dayLeaders : r.tracks
+  const patterns = data?.patterns
+  const months = patterns?.months
+  const options: ['time' | 'days' | 'months', string][] = [['time', t('总时长', 'Time')]]
+  if (data && data.dayRange.min !== data.dayRange.max) options.push(['days', t('听歌天数', 'Days heard')])
+  if (months) options.push(['months', t('跨月常听', 'Months heard')])
+  const order = options.some(([key]) => key === ranking) ? ranking : 'time'
+  const byDays = order === 'days'
+  const byMonth = order === 'months'
+  const tied = (byMonth ? months?.tied : byDays ? data?.dayRange.tied : 0) ?? 0
+  const tracks = byMonth && months ? months.leaders : byDays && data ? data.dayLeaders : r.tracks
   const ids = tracks.map((row) => row.id).filter(playable)
   const playOne = (id: string) =>
     send({ type: 'play', ids: [id], origin: t('听歌报告', 'Listening report') })
@@ -380,6 +426,11 @@ function Edition({
                 {!isDay && (
                   <>
                     　·　{t('听歌日均', 'Active day avg.')} {h?.avg}
+                    {patterns?.medianMs !== undefined && (
+                      <span className="annual-median" data-tip={t('只统计有记录的日期，取时长的中位数','Median time on days with listening activity')}>
+                        {t('中位数 ', 'Median ')}{timeLabel(patterns.medianMs, en)}
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -534,6 +585,7 @@ function Edition({
                   )}
                 </div>
               )}
+              {patterns && <EqualProgress en={en} patterns={patterns} visit={visitHistory} />}
               {!isDay && (
                 <div className="annual-period">
                   <div className="annual-heading">
@@ -670,23 +722,26 @@ function Edition({
                 )}
               </div>
               <Reveal>
-                {!artists && canSort && (
+                {!artists && options.length > 1 && (
                   <div className="annual-order">
-                    <SegmentNav en={en}
+                    <SegmentNav
+                      en={en}
                       label={t('单曲榜排序', 'Rank tracks by')}
-                      value={byDays ? 'days' : 'time'}
-                      options={[['time', t('总时长', 'Time')], ['days', t('听歌天数', 'Days heard')]]}
-                      onChange={key => {
-                        bookmark.byDays = key === 'days'
-                        sort(bookmark.byDays)
+                      value={order}
+                      options={options}
+                      onChange={(key) => {
+                        bookmark.ranking = key
+                        sort(key)
                       }}
                     />
                     <span>
-                      {byDays
-                        ? data.dayRange.tied > 1
-                          ? t(data.dayRange.tied + ' 首并列第一', data.dayRange.tied + ' tied for first')
-                          : t('按日期去重', 'Distinct dates')
-                        : t('按时长累计', 'Total time')}
+                      {tied > 1
+                        ? t(tied + ' 首并列第一', tied + ' tied for first')
+                        : byMonth
+                          ? t('按年月去重', 'Distinct months')
+                          : byDays
+                            ? t('按日期去重', 'Distinct dates')
+                            : t('按时长累计', 'Total time')}
                     </span>
                   </div>
                 )}
@@ -694,9 +749,20 @@ function Edition({
               <ol>
                 {(artists ? r.artists : tracks).map((row, i) => {
                   const track = 'id' in row
-                  const days = track && data
-                    ? (byDays ? data.dayLeaders : data.timeLeaders)[i].days
-                    : 0
+                  const monthTrack = track && byMonth ? months?.leaders[i] : undefined
+                  const monthLabel =
+                    monthTrack &&
+                    monthTrack.months + t(' 个月', monthTrack.months === 1 ? ' month' : ' months')
+                  const days =
+                    track && data
+                      ? (monthTrack?.days ?? (byDays ? data.dayLeaders : data.timeLeaders)[i]?.days)
+                      : 0
+                  const credit = !track && patterns?.artists.find((a) => a.name === row.name)
+                  const expanded = !!credit && artistName === credit.name
+                  const toggle = () => {
+                    bookmark.artistName = !expanded && credit ? credit.name : undefined
+                    expandArtist(bookmark.artistName)
+                  }
                   const index = track ? ids.indexOf(row.id) : -1
                   const title = track ? row.title : row.name
                   const itemKey = track ? 'track:' + row.id : 'artist:' + row.name
@@ -735,14 +801,29 @@ function Edition({
                         <small>{desc}</small>
                       </span>
                       <span className="annual-length">
-                        {byDays && !!days ? daysHeard(days, en) : timeLabel(row.ms, en)}
+                        {monthLabel ?? (byDays && !!days ? daysHeard(days, en) : timeLabel(row.ms, en))}
                         {!!days && <small>{byDays ? timeLabel(row.ms, en) : daysHeard(days, en)}</small>}
                       </span>
                     </>
                   )
                   return (
-                    <li key={itemKey} className="annual-history-rank"
-                      {...((track || visitHistory) && menu.bind(itemKey))}>
+                    <li
+                      key={itemKey}
+                      className="annual-history-rank"
+                      onKeyDownCapture={(e) => {
+                        if (
+                          expanded &&
+                          e.key === 'Escape' &&
+                          !e.defaultPrevented &&
+                          e.currentTarget.contains(e.target as Node)
+                        ) {
+                          e.stopPropagation()
+                          toggle()
+                          e.currentTarget.querySelector<HTMLButtonElement>('.artist-toggle')?.focus()
+                        }
+                      }}
+                      {...((track || visitHistory) && menu.bind(itemKey))}
+                    >
                       {menu.render(itemKey, title, () => (
                         <>
                           {track && (
@@ -762,13 +843,40 @@ function Edition({
                           className="annual-row"
                           disabled={index < 0}
                           onClick={() => play(index)}
+                          aria-label={
+                            monthTrack
+                              ? [
+                                  title,
+                                  desc,
+                                  monthLabel,
+                                  daysHeard(monthTrack.days, en),
+                                  timeLabel(row.ms, en)
+                                ].join(' · ')
+                              : undefined
+                          }
                           data-tip={
                             index < 0
                               ? t('曲库中已无可播放版本', 'No playable version in your library')
-                              : title + ' · ' + desc
+                              : title + ' · ' + desc + (monthTrack ? ' · ' + timeLabel(row.ms, en) : '')
                           }
                         >
                           {body}
+                        </button>
+                      ) : credit ? (
+                        <button
+                          className="annual-row artist-toggle"
+                          aria-expanded={expanded}
+                          onClick={toggle}
+                          data-tip={
+                            title +
+                            ' · ' +
+                            (expanded
+                              ? t('收起代表曲', 'Hide top track')
+                              : t('展开代表曲', 'Show top track'))
+                          }
+                        >
+                          {body}
+                          <Glyph name="down" size={14} />
                         </button>
                       ) : (
                         <div className="annual-row" data-tip={title}>
@@ -786,16 +894,53 @@ function Edition({
                           <Glyph name="rangeHistory" size={16} />
                         </button>
                       )}
+                      {credit && (
+                        <Reveal className="artist-reveal">
+                          {expanded && (
+                            <InsightTrack
+                              {...actions}
+                              track={credit.lead}
+                              anchor="credit"
+                              caption={
+                                (credit.tied > 1
+                                  ? t('并列代表曲', 'Joint top track')
+                                  : t('代表曲', 'Top track')) +
+                                ' · ' +
+                                timeLabel(credit.lead.ms, en) +
+                                ' · ' +
+                                t('占该署名 ', 'Share ') +
+                                share(credit.lead.ms, credit.ms)
+                              }
+                              drill={{ range: r.query }}
+                            />
+                          )}
+                        </Reveal>
+                      )}
                     </li>
                   )
                 })}
               </ol>
               <Reveal>
-                {artists && !r.artists.length && <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>}
+                {!artists && patterns?.topFiveMs !== undefined && (
+                  <TopFive en={en} total={r.ms} ms={patterns.topFiveMs} />
+                )}
+              </Reveal>
+              <Reveal>
+                {artists && !r.artists.length && (
+                  <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>
+                )}
               </Reveal>
               {r.daily.length >= 7 && <WeekdayDistribution report={r} bookmark={bookmark} {...actions} />}
             </div>
           </div>
+          <PlaybackBreakdown
+            report={r}
+            lists={s.lists}
+            bookmark={bookmark}
+            controls={controls}
+            en={en}
+            visit={visitHistory}
+          />
         </>
       ) : null}
     </div>

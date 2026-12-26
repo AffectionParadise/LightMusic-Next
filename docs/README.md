@@ -12,7 +12,7 @@
 
 **播放历史**　[查找和续听、按收听片段回顾、生成所选报告、保存歌单和管理隐私](guides/history.md) · [Playback history](guides/history.md#playback-history)
 
-**听歌报告**　用[日期选择器](screenshots/listening-dates.png)切换时间范围，按[听歌天数、上次记录与星期时段](guides/annual.md#找回常听的歌)找回常听的歌。查看[沉浸回顾](screenshots/annual-story.png)、[海报预览](screenshots/annual-studio.png)和[统计与隐私说明](guides/annual.md)。
+**听歌报告**　用[日期选择器](screenshots/listening-dates.png)切换时间范围，按[天数与星期时段](guides/annual.md#找回常听的歌)找歌，[比较收听变化](guides/annual.md#比较收听变化)，[查看收听片段与来源](guides/annual.md#查看播放明细统计)。另见[沉浸回顾](screenshots/annual-story.png)、[海报预览](screenshots/annual-studio.png)和[统计与隐私说明](guides/annual.md)。
 
 [使用手册](#使用手册)　·　[开发与维护](#开发与维护)　·　[兼容性与证据](#兼容性与证据)　·　[English](#english)
 

@@ -10,8 +10,10 @@ const empty = createHistoryIndex(localDay()).finish()
 // A trip to a report may reuse the previous pages after verifying the head.
 // A weak reference lets the browser reclaim the index as soon as the page closes.
 let cache: WeakRef<HistorySnapshot> | undefined
-export const sourceName = (id: string, en: boolean) =>
-  id && id !== 'local' ? (en ? id : channels[id as keyof typeof channels] || id) : en ? 'Local' : '本地'
+export function sourceName(id: string, en: boolean) {
+  if (!id || id === 'local') return en ? 'Local' : '本地'
+  return !en && Object.hasOwn(channels, id) ? channels[id as keyof typeof channels] : id
+}
 
 export function useHistory(s: State, restoring: boolean) {
   const [page, setPage] = useState<HistorySnapshot>()

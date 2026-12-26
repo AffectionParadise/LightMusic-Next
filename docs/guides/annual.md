@@ -63,6 +63,30 @@
 
 *这两张截图来自[桌面测试](../../tests/e2e/listening-insights.mjs)的五首虚构曲目。两周合计 100 分钟，其中夜晚 46 分钟，有明细可查的夜晚播放共 34 分钟。*
 
+## 比较收听变化
+
+**听歌日均与中位数**　有至少 5 个听歌日时，封面会在日均旁显示中位数。把有记录的日子按时长从短到长排列，取正中间的值。日数为偶数时取中间两天的平均值。某天听了很长的节目时，两个数字能帮助你判断这一天对日均的影响。
+
+**上期与等进度对比**　查看还在进行的周、月、季度或年时，趋势图下方保留完整上期，同时列出两期从第一天起相同数量的完整日期，不含今天。例如 3 月 31 日对比平年 2 月，双方都只取前 28 天。没有完整日时隐藏这项对比，上期没有计入时长时不计算涨跌。点日期旁的明细按钮可查对应区间。
+
+**曲目足迹**　两期各有至少 5 首曲目时，显示两期都听过的曲目占两期去重总曲数的比例。在完整报告中，如果至少 5 首首次记录的歌在本期内又经过了 7 个完整日，还会显示其中有多少首在这 7 天内再次出现。一次跨午夜的播放也可能满足条件。
+
+**单曲榜与歌手榜**　范围跨至少 3 个自然月时，切到 **跨月常听**，按出现过的月份数、听歌天数、时长依次排列。不同年份的同一个月分别计数，首尾月只计算所选日期。超过 5 首时，榜尾显示时长前五和其他曲目的占比，切换排行不改变这项统计。歌手榜中听过至少两首的署名可展开，查看代表曲、重播或查明细。合唱按完整署名计算，按 Esc 收起。
+
+![模拟季度报告中，11 首里有 2 首两期均有记录，6 首中有 2 首在首次记录后七天内再次出现](../screenshots/listening-continuity.png)
+
+## 查看播放明细统计
+
+滚到报告底部，点 **播放明细统计 → 查看统计**。先看覆盖时长。图中 100 分钟有 88 分钟能对应到单次播放，其余 12 分钟仅有汇总。已标记的节目占可查时长的 34%（30 ÷ 88），其他音频也可能包含未标记的节目。
+
+![模拟数据的播放明细统计，覆盖 88 分钟，左侧列出播放与片段，右侧按本地、酷狗和网易云比较](../screenshots/listening-coverage.png)
+
+- **按片段查看**　打开播放历史，按收听片段查看有贡献的播放。间隔超过 30 分钟或记录时间顺序异常会另起一段。先按保留的时间轴分段，再筛选日期和选区。每段只累计符合条件的时长。跨午夜的一条播放在整份报告中只计一次。
+- **曲目来源 / 播放入口 / 歌单**　同一段时长可以分别按这三个角度查看。来源指曲目所属平台，入口取开播时记录的名称，歌单按编号归组并显示当前名称。各列最多显示前五组，其余合并。来源、已标注的入口和已标记的节目可用明细按钮查看对应播放。
+- **仅有汇总或读取失败**　明细可能已到期，早期版本也可能只保留汇总。此时看不到条数或片段。出现不一致提示时，可点 **重试**。切回完整报告后会重新核对覆盖时长。分享截图前留意入口和歌单名称，制作海报不会带上这些明细。
+
+*以上两张截图使用[客户端验收样本](../../tests/e2e/listening-patterns.mjs)的 8 首虚构曲目，与前文的两周样例分开计算。*
+
 ## 沉浸回顾
 
 点封面上的 **沉浸回顾**。唱片从正上方开始，按日期顺时针排列刻线。听得越久，刻线越长。单日显示四个时段，超过 366 天时按趋势图的统计周期展示。接下来是日历或单日节奏、常听时段、曲目足迹、常听曲目和海报。
@@ -90,7 +114,7 @@
 | 一周听歌高峰 | 将所选区间内同一星期几的时长相加。达到七天时显示星期分布和周六、周日合计占比 |
 | 收听趋势 | 柱高代表播放时间，默认选中时长最高的一栏。点击其他柱可查看对应日期和代表曲目 |
 | 常听时段 | 按本地时间从零点起每六小时分组。鼠标停在时段名上可查看范围 |
-| 常听单曲与歌手 | 默认按累计时长各取前十。单曲可改按听歌天数排序，歌手、回顾和海报仍按时长。合唱按完整署名归组，缺少歌手的曲目仍计入总时长 |
+| 常听单曲与歌手 | 默认按累计时长各取前十。单曲还可按听歌天数或月份数排序，歌手、回顾和海报仍按时长。合唱按完整署名归组，缺少歌手的曲目仍计入总时长 |
 
 点趋势图下的曲名可以单独重播对应时段最常听的歌。**播放榜单** 会用仍可播放的上榜曲目建立队列。也可以点一行从该曲开始。已移出曲库或找不到文件的歌曲仍有统计，但可能无法重播。在线曲目的可用性取决于原站。
 
@@ -130,6 +154,14 @@ Under **Tracks**, choose **Days heard** to rank all tracks by distinct dates, th
 Under **Track history**, choose **Group by last record** to compare each track’s first date in this period with its last date before the period. The groups cover first records, gaps of 1–29 days and gaps of 30 days or more. The full **All** report has no earlier period. A selection shows only whether an earlier record exists within that selection.
 
 For ranges of at least 14 days with activity on two or more dates, choose **By weekday → By time of day**. Each cell sums a six-hour slot across matching dates. Move with the arrow keys and press Enter or Space to select. Esc moves focus back to the selected cell. **View plays** opens the available details for that cell. The button beside its top track narrows the results to that track. Going back restores your view and focus.
+
+With five or more active days, **Median** shows the middle daily duration across active days. For a week, month, quarter or year in progress, **Same days elapsed** compares equal numbers of completed dates from the start of each period. Today is excluded. The full previous period remains available.
+
+**Track history** shows the share of distinct tracks heard in both periods when each contains at least five tracks. Full reports also show how many tracks reappeared within seven days of their first record. At least five first records must each have seven complete follow-up days inside the range. A play crossing midnight can count.
+
+For a range spanning three or more calendar months, choose **Tracks → Months heard**. Ties use active days, then time. With more than five tracks, the chart footer shows the time share of the top five by duration. Expand an artist credit with at least two tracks to replay its top track or view plays.
+
+Choose **Playback insights → Show insights** at the bottom of the report. Check how much time has play details before reading the counts. **View sessions** groups plays before filtering and starts a new session after a gap over 30 minutes or a clock reversal. **Platform**, **Entry**, **Playlist** and tagged episode shares all use time with details. Playlist names reflect the current library. Older totals may have no details. If records disagree, use **Retry**. Entry and playlist names stay off the poster.
 
 Choose **Play my story**. The first five chapters advance every nine seconds and stop at the poster. Pause the story, click a chapter, use the left and right arrow keys or press Esc to return to the report. These controls leave audio playback unchanged. Reduced motion in the app or operating system turns off automatic progression.
 

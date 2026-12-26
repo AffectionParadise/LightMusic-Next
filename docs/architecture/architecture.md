@@ -60,6 +60,8 @@ flowchart TB
 
 [扩展统计](../../src/core/listeningInsights.ts)复用报告查询的逐曲扫描，按日期去重，分别保留时长和天数前十、三组足迹的例曲和 28 个星期时段格。所选报告先在[播放历史](../../src/core/playHistory.ts)中限定明细和时段，足迹仅比较选择内是否有更早记录。[星期分布](../../src/renderer/src/features/annual/WeekdayDistribution.tsx)查看明细时同时限定原范围、选区、星期和时段，查代表曲时再限定曲目编号。页面只接受最近一次请求的结果，返回时按曲目编号或格子恢复焦点。这些派生值不写入曲库。详见[统计口径与边界](../planning/listening-insights.md#首版统计口径)和[验收记录](../reports/annual.md)。
 
+[报告对比与排行](../../src/renderer/src/features/annual/ReportPatterns.tsx)使用主进程返回的两期完整日、听歌日中位时长、曲目交并集、七日再现、跨月榜和代表曲。展开[播放明细统计](../../src/renderer/src/features/annual/PlaybackBreakdown.tsx)时，`listening-report` 才带上 `details = true`。[明细聚合](../../src/core/listeningDetails.ts)和历史时间轴共用分段规则，先按全部保留记录分段，再累计符合日期与选区的时长。完整报告逐曲逐时段核对覆盖，选区在生成临时汇总时同时聚合。页面遇到不一致会[重读一次](../../src/renderer/src/features/annual/readReport.ts)，仍有差异则保留汇总并提供重试。详见[P1 数据约定](../planning/listening-insights.md#p1-返回值与失败处理)。
+
 [海报绘制](../../src/renderer/src/features/annual/annualArt.ts)使用本地画布。隐藏署名时只绘制替代指标。保存时直接编码预览画布，主进程检查发送者、PNG 文件头、尺寸与大小，再打开保存对话框。海报选项保留到关闭本次回顾。详见[统计口径与清理方式](../guides/annual.md)。
 
 ## 从来源到可播放媒体

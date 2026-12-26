@@ -1,8 +1,10 @@
 # 听歌报告统计维度扩展设计
 
-LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工作区 · **P0 三项已接入客户端，P1、P2 仍为设计方案**
+LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工作区 · **P0、P1 已接入客户端，P2 仍为设计方案**
 
 [客户端操作与截图](../guides/annual.md#找回常听的歌) · [P0 验收记录](../reports/annual.md#三项扩展统计) · [聚合实现](../../src/core/listeningInsights.ts)
+
+[播放明细统计](../guides/annual.md#查看播放明细统计) · [P1 验收记录](../reports/annual.md#p1-统计验收) · [明细聚合](../../src/core/listeningDetails.ts)
 
 [现有操作](../guides/annual.md) · [离线交互样例](listening-insights.html) · [指标优先级](#指标优先级) · [首版统计口径](#首版统计口径) · [界面设计](#页面与交互设计) · [后续维度](#后续维度与计算限制) · [数据与接口](#数据与接口) · [验收清单](#验收清单)
 
@@ -92,7 +94,7 @@ LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工�
 2. **日期按本地日历编码。** 复用 [listeningRange](../../src/core/listeningRange.ts) 的 `bounds / adjacent / localDay / dayDate`。日期范围含首尾，时段左闭右开，分界为 0、6、12、18 和次日 0 点。对已有键 `k`，日序 `d = floor(k / 4)`，时段 `p = k % 4`。换时区后不重新解释历史键。日差使用日序相减，夏令时切换时不按经过的小时除以 24。
 3. **以报告实际计入的正毫秒为准。** 设本期为 R，曲目 i 在第 d 日第 p 段的时长为 `m(i,d,p)`，曲目总时长为 `Tᵢ`，报告总时长为 `T = Σ Tᵢ`。在 R 内有正贡献的曲目组成集合 S。先用原始值求和、排序、比较，再格式化。分母为零时给出原因，观察到的零值才显示 0。
 4. **身份保持一致。** 曲目使用稳定 ID，合并文件关联后按新身份重算。同名、同封面、不同来源不自动合并。歌手沿用完整署名去首尾空格、忽略大小写的规则。未知署名不参加歌手榜，曲目时长保留。点开明细时使用报告署名 `reportArtist ?? artist`。
-5. **描述记录本身。** 一条跨日记录能贡献两天，隐私期间没有数据也不代表没有听歌。总标题使用「这段时间」「本机记录」「所选播放」。P0 使用 30 天作为分组边界、14 天作为星期时段视图的最小范围。后续维度的样本门槛仍待评审。这些规则不改变底层计时。
+5. **描述记录本身。** 一条跨日记录能贡献两天，隐私期间没有数据也不代表没有听歌。总标题使用「这段时间」「本机记录」「所选播放」。P0 使用 30 天作为分组边界、14 天作为星期时段视图的最小范围。P1 按各项的[样本门槛](#p1-用汇总解释变化)决定是否展示。这些规则不改变底层计时。
 
 ### 单曲听歌天数榜
 
@@ -139,7 +141,7 @@ LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工�
 | 分段对比与曲目足迹 | 保留当前分段和三项摘要 | 同区展开按上次记录分组，展示例曲及原因 |
 | 趋势与单曲榜 | 上期、趋势、时长榜 | 只在单曲榜内换指标，避免与分段切换联动 |
 | 时段、日历和星期分布 | 保留现有分布，展示原四时段 | 以星期时段图替换当前星期图的绘图区，避免同数据重复铺满页面 |
-| 逐次记录 | 首版沿用「查看明细」 | 后续增加「基于保留明细」区，写清时长覆盖和参与条数 |
+| 逐次记录 | 沿用「查看明细」 | 展开「播放明细统计」后先说明时长覆盖和参与条数，再看各组分布 |
 
 [交互样例](listening-insights.html)把三个局部并排供评审，样例中的场景切换只用于演示数据条件。正式应用沿用[当前报告页](../../src/renderer/src/features/annual/AnnualReport.tsx)的日期与历史入口，不新增场景开关。
 
@@ -216,11 +218,11 @@ LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工�
 | 层次 | 现有入口 | 首版改动建议 |
 | --- | --- | --- |
 | 日期和选择 | [ReportRange](../../src/renderer/src/features/annual/ReportRange.tsx) → [AnnualReport](../../src/renderer/src/features/annual/AnnualReport.tsx) | 仍以 `query + selection.scope` 查询。主页面只持有选择状态和展示结果 |
-| 预加载、主进程 | [共享接口](../../src/shared/model.ts) → [预加载](../../src/preload/index.ts) → [listening-report](../../src/main/index.ts) | 继续使用 `listeningReport(query, scope?)`。不新增客户端传入的汇总、日期格式或任意筛选表达式 |
-| 范围裁剪 | [PlayHistory.report](../../src/core/playHistory.ts) | 所选报告仍先按键与时段生成临时 `ListeningLog`，再走共用计算。保留 `scopedPlays`。当前 `scoped` 标记由页面补上，汇总函数本身不知道是否为选区 |
+| 预加载、主进程 | [共享接口](../../src/shared/model.ts) → [预加载](../../src/preload/index.ts) → [listening-report](../../src/main/index.ts) | 沿用原通道，调用 `listeningReport(query, scope?, details?)`。仅接受主窗口主框架，校验日期、选区和可选的布尔值。客户端不能指定汇总值 |
+| 范围裁剪 | [PlayHistory.report](../../src/core/playHistory.ts) | 所选报告按键与时段生成临时 `ListeningLog`，保留 `scopedPlays`。调用 `report(query, today, true)` 排除选区无法可靠判断的七日再现率。页面标注选区 |
 | 纯计算 | [ListeningLog.report](../../src/core/listening.ts) | 在当前逐曲扫描中累计日数、期前最后日、交叉格和候选排行。可提取独立纯函数，输出有界结果 |
 | 展示 | [ListeningInsights](../../src/renderer/src/features/annual/ListeningInsights.tsx)、[AnnualReport](../../src/renderer/src/features/annual/AnnualReport.tsx) | 选择展示哪些组、榜单排序和格子。保留原 `tracks` 给回顾与海报使用 |
-| 跳转与返回 | [HistoryDrill、historyDrillFilter、reportMatcher](../../src/core/historyView.ts) → [HistoryOverview](../../src/renderer/src/features/history/HistoryOverview.tsx) | 在 `HistoryDrill` 补 `weekday?: string`。现有 `HistoryFilter` 和 `reportMatcher` 已可按计入日与时段筛选。传入 `total` 用于比较明细差额 |
+| 跳转与返回 | [HistoryDrill、historyDrillFilter、reportMatcher](../../src/core/historyView.ts) → [HistoryOverview](../../src/renderer/src/features/history/HistoryOverview.tsx) | 保留日期、选区、星期和时段约束。用 `source`、`origin`、`kind: 'podcast'` 进一步筛选，用 `sessions` 切到分段视图。传入 `total` 用于比较明细差额 |
 
 例如样例的周六夜晚传入 `{ range: r.query, scope: selection?.scope, weekday: '6', period: '3', total: 240000 }`。保留 `reportOnly` 以匹配计入时段。周日、凌晨使用字符串 `'0'`。如果直接按事件开始时间筛选，就会漏掉从周六跨进周日凌晨的 E。
 
@@ -254,13 +256,20 @@ type ListeningInsightsData = {
 
 `cells` 固定 28 项。每格的 `lead` 按**格内**时长降序、ID 升序选择，天数也仅限该格。它的明细同时限制曲目、星期与时段。分组例曲则按本期范围查看单曲。本期之前的日期只展示到日。所选报告期前日期只能取自所选范围。渲染层合并后两组的曲数与时长，不展示分组间隔或其例曲。若旧结果没有扩展字段，保持原布局，不输出虚假的零值。
 
+### P1 返回值与失败处理
+
+- [`insights.patterns`](../../src/core/listeningInsights.ts) 返回听歌日中位时长 `medianMs`、两段日期与时长 `progress`、交并集曲数 `overlap`、观察满和再现曲数 `followUp`、前五时长 `topFiveMs`、跨月榜 `months` 和歌手摘要 `artists`。未达到门槛的可选字段省略，零次再现仍可显示。时长按毫秒传输，比例在展示时取整。原时长榜继续供回顾与海报使用。
+- 默认省略 [`plays`](../../src/core/listeningDetails.ts)。展开时请求 `details = true`，返回 `state`。仅汇总为 `totals`，不一致为 `inconsistent`。可查为 `covered`，带覆盖毫秒数、条数、片段数及其中位与最长时长、已标记节目时长和三组分布。各组最多前五加其他，未标注和其他分开。歌单用编号归组，页面查本机名称，入口按开播时的原名归组。
+- [页面读取](../../src/renderer/src/features/annual/readReport.ts)发现不一致时按同一条件重读一次。仍异常时只展示该次汇总和重试入口。请求失败时另取不带明细的报告。切换日期或收起后丢弃过期响应。歌手行和明细区使用共享展开动效，Esc 收起并归还焦点。新增统计不写入曲库或海报。
+
 ### 聚合、刷新和性能
 
 1. 复用已解析的 `range`。用长度等于范围天数的数组预计算星期，或在已有日历计算时取得星期。按曲扫描全部有效时段。遇到期前条目更新最大日序，遇到本期条目更新最小日序、全局格和该曲格累计。期后记录不可用于本期判断。不要依赖对象键的遍历顺序来推断首尾。
 2. 按日期保留最近处理过的曲目序号。同曲首次触及某日才增加该曲天数。另用每个日期的 4 位掩码记录时段是否出现过，首次置位才增加格内日期数。单曲同一时段键在汇总后唯一，按曲格内日期数可直接计键。每曲结束只遍历触及的格子，更新代表曲和榜单，清零并复用临时数组。
 3. 令 K 为汇总时段条目总数，D 为区间日数。追加计算为 `O(K + D)`，两个前十榜和例曲组均用有界插入，额外工作内存 `O(D + 28)`。时长相同的曲目在原时长榜中保留原始顺序。估计不含歌手排序和所选报告构造临时汇总的成本。扩展结果的行数不随事件总数增长。
 4. 播放时钟只处理当前事件。页面已有首次查询、播放中约 2 秒补读和 15 秒定期刷新。请求加递增序号，只有最新日期、选择和序号都匹配才提交。页面离开时停掉定时器、丢弃旧响应，回顾与海报固定使用打开时的快照。首版不做跨查询持久缓存，`historyRevision` 不随每个有效进度变化，不能单独作为缓存键。
-5. 第二阶段的明细计算按需触发。若需新增 IPC，限定主窗口主框架并校验 `validQuery / validHistoryScope`、允许的维度枚举与数量，限制返回组数。主进程按同一状态取得 T、H 和分组结果，避免拿旧汇总除以新明细。明细过期策略要与历史页同步执行。禁止为画一张图在渲染进程加载全部历史或逐格发出 28 次请求。
+5. P1 在同一次逐曲扫描中按年月去重，记录最早两个不同日序，按完整署名累计曲数和代表曲。另对 A 个有记录的日期求中位数，排序成本为 `O(A log A)`。跨月榜最多十项，月份数相同再依次按天数、时长、编号排序。
+6. 完整报告收起明细时不扫描事件。展开时主进程在同一快照内取得 T、H 和分组结果，逐曲逐时段检查明细上限。所选报告在构建临时汇总时同步聚合，未选中事件贡献为零，仍参与判定片段边界。两条路径与历史页共用[分段规则](../../src/shared/playHistory.ts)与明细到期策略。E 条保留记录、K 个明细时段、S 个有贡献的片段，额外扫描和中位数排序成本为 `O(E + K + S log S)`。只向页面返回聚合结果。
 6. 性能验收使用同一台机器、同一 Node 和构建、同一合成资料，分别比较基线与新实现。覆盖单曲多年、多曲同格、稀疏跨年、十万条明细及接近 [historyBatchLimit](../../src/shared/playHistory.ts) 的选区。预热 5 次后量 30 次，记录主进程计算、IPC 载荷、首帧、P50/P95、峰值内存和播放时钟间隙。建议将完整报告 P95 增量控制在 `max(10 ms, 基线 P95 × 20%)` 以内。[实测范围与局限](../reports/annual.md#三项扩展统计)单独记录。超出时先定位扫描、分配或排序成本，再决定是否分批或移入工作线程。
 
 ### 隐私、保留与恢复
@@ -307,3 +316,5 @@ type ListeningInsightsData = {
 Windows、Node.js 26。现有三组定向测试共 40 项通过。将交互样例中的分时输入在内存中交给现有 `ListeningLog.report` 与 `PlayHistory.report`，核对完整范围、所选夜晚、仍有明细的贡献和无明细时的汇总。离线样例在无头 Edge 下检查了 320、390、535、785、960、1240 px 宽度、深浅配色、场景切换、排序和键盘选格。
 
 以上为初评时对计算边界和样例的验证。P0 实施后补充了[统计单测](../../tests/unit/listeningInsights.test.ts)和[客户端回归](../../tests/e2e/listening-insights.mjs)，可用 `npm test -- tests/unit/listeningInsights.test.ts` 和 `npm run test:annual` 重跑。文档与链接可用 `node scripts/check-docs.mjs` 检查。
+
+P1 的[边界单测](../../tests/unit/listeningPatterns.test.ts)可用 `npm test -- tests/unit/listeningPatterns.test.ts` 重跑。[客户端验收](../../tests/e2e/listening-patterns.mjs)已并入 `npm run test:annual`，样本、截图和计时见[实测记录](../reports/annual.md#p1-统计验收)。

@@ -1,11 +1,15 @@
 import type { Track } from '../shared/model'
-import { canResume, completion, statusOf, type HistoryEvent as Row } from '../shared/playHistory'
+import { canResume, completion, separateSessions, statusOf, type HistoryEvent as Row } from '../shared/playHistory'
 import { bounds, dayDate, localDay, type Query, type Span } from './listeningRange'
 import { labelForDay, type Breakdown } from './listening'
 import type { HistoryScope } from '../shared/playHistory'
 
 export type HistoryDrill = {
   range: Query
+  sessions?: boolean
+  source?: string
+  origin?: string
+  kind?: 'podcast'
   weekday?: string
   track?: string
   artist?: string
@@ -182,7 +186,7 @@ export function createHistoryIndex(today: number) {
   function append(page: Row[]) {
     for (const row of page) {
       const prev = events.at(-1)
-      if (prev && (prev.started - row.updated > 1800000 || prev.started < row.started)) finishSession()
+      if (prev && separateSessions(prev, row)) finishSession()
       ordinal.set(row.key, events.length)
       events.push(row)
       const d = new Date(row.started),

@@ -2,6 +2,7 @@ import { type Local, type State, type Track } from '../shared/model'
 import { recordHistory, type HistoryEnd, type HistoryEvent, type HistoryPage } from '../shared/playHistory'
 import { bounds, dayMs, localDay, yearQuery } from './listeningRange'
 import { ListeningLog } from './listening'
+import { listeningDetails, playStatistics } from './listeningDetails'
 import type { HistoryScope } from '../shared/playHistory'
 import type { Query } from './listeningRange'
 
@@ -196,34 +197,48 @@ export class PlayHistory {
       undoUntil: this.undoAction?.until || 0
     }
   }
-  report(query: Query | number, scope: HistoryScope) {
+  report(query: Query | number, scope?: HistoryScope, details = false, today = new Date()) {
+    if ((scope || details) && this.lastPrune !== localDay(today)) this.prune(today.getTime())
+    if (!scope) {
+      const report = this.log.report(query, today)
+      if (details) report.plays = listeningDetails(report, this.log, this.events)
+      return report
+    }
     const keys = new Set(scope.keys)
     const slots = scope.slots && new Set(scope.slots)
     const range = typeof query === 'number' ? yearQuery(query) : query
     const span = range.kind === 'all' ? undefined : bounds(range)
+    const stats = details ? playStatistics() : undefined
     let scopedPlays = 0
     const totals = new Map<string, Pick<Row, 'id' | 'title' | 'artist' | 'slots'>>()
     for (const e of this.events) {
-      if (!keys.has(e.key)) continue
+      if (!keys.has(e.key)) {
+        stats?.add(e, 0)
+        continue
+      }
       let item = totals.get(e.id)
       if (!item) {
         item = { id: e.id, title: e.title, artist: this.log.credit(e.id) ?? e.artist, slots: {} }
         totals.set(e.id, item)
       }
       item.title = e.title
-      let counted = false
+      let credited = 0
       for (const key in e.slots) {
         const slot = +key,
           ms = e.slots[slot]
         if (!ms || (slots && !slots.has(slot))) continue
         item.slots[slot] = (item.slots[slot] || 0) + ms
-        if (!span || (slot >= span.start * 4 && slot < (span.end + 1) * 4)) counted = true
+        if (!span || (slot >= span.start * 4 && slot < (span.end + 1) * 4)) credited += ms
       }
-      if (counted) scopedPlays++
+      if (credited) scopedPlays++
+      stats?.add(e, credited)
     }
     const subset = new ListeningLog()
     subset.load([...totals.values()])
-    return { ...subset.report(query), scopedPlays }
+    const report = subset.report(query, today, true)
+    report.scopedPlays = scopedPlays
+    if (stats) report.plays = stats.result(report.ms, true)
+    return report
   }
   setOrigin(name?: string, list?: string) {
     this.origin = name || list ? { name: name || '', list } : undefined

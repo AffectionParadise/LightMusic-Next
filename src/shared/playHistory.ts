@@ -28,6 +28,10 @@ export type HistoryEvent = {
   slots: Record<number, number>
 }
 
+// Decide boundaries on the complete retained timeline, before filtering by date or selection.
+export const separateSessions = (newer: HistoryEvent, older: HistoryEvent) =>
+  newer.started - older.updated > 1800000 || newer.started < older.started
+
 // The renderer identifies events and optional slot boundaries. It never supplies report totals.
 export const historyBatchLimit = 200000
 export type HistoryScope = { keys: string[]; slots?: number[] }

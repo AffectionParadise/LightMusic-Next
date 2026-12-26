@@ -1,6 +1,14 @@
 import type { Track } from '../shared/model'
 import type { HistoryEvent } from '../shared/playHistory'
-import { listeningInsights, type ListeningInsightsData } from './listeningInsights'
+import {
+  equalProgress,
+  listeningInsights,
+  median,
+  monthNumber,
+  type ArtistSummary,
+  type ListeningInsightsData
+} from './listeningInsights'
+import type { ListeningDetails } from './listeningDetails'
 
 import {
   adjacent,
@@ -97,6 +105,7 @@ function breakdown(q: Query, range: Span) {
 }
 export type ListeningReport = {
   insights?: ListeningInsightsData
+  plays?: ListeningDetails
   scoped?: boolean
   scopedPlays?: number
   breakdown: Breakdown
@@ -179,6 +188,9 @@ export class ListeningLog {
   private pending = 0
   credit(id: string) {
     return this.songs.get(id)?.artist
+  }
+  creditAt(id: string, slot: number) {
+    return this.songs.get(id)?.slots[slot] ?? 0
   }
 
   get hasData() {
@@ -355,7 +367,7 @@ export class ListeningLog {
     return flush
   }
 
-  report(input: number | Query, today = new Date()): ListeningReport {
+  report(input: number | Query, today = new Date(), scoped = false): ListeningReport {
     if (!validQuery(input)) throw Error('Invalid report range')
     const query = typeof input === 'number' ? yearQuery(input) : input
     const years = new Set([today.getFullYear()])
@@ -377,6 +389,9 @@ export class ListeningLog {
     const year = dayDate(query.kind === 'all' ? end : query.day).getUTCFullYear()
     const prev = adjacent(query, -1)
     const previous = prev ? { ...bounds(prev), ms: 0 } : undefined
+    const asOf = localDay(today)
+    const progress = equalProgress(query, range, previous, asOf)
+    let previousCount = 0
     const daily: number[] = Array(end - start + 1).fill(0)
     const weekdays: number[] = Array(7).fill(0)
     const { step, groups } = groupDays(range)
@@ -385,12 +400,13 @@ export class ListeningLog {
     const bucketAt = new Uint32Array(daily.length)
     groups.forEach((g, i) => bucketAt.fill(i, g.start - start, g.end - start + 1))
     const weekdayAt = new Uint8Array(daily.length)
+    const monthAt = new Uint16Array(daily.length)
     const periods = [0, 0, 0, 0]
     const parts = breakdown(query, range)
     let count = 0
-    const insights = listeningInsights(start, daily.length)
+    const insights = listeningInsights(start, daily.length, asOf, scoped)
     let hasEarlier = false
-    const artists = new Map<string, { name: string; ms: number; count: number }>()
+    const artists = new Map<string, ArtistSummary>()
     const perBucket = new Float64Array(buckets.length)
     const touched: number[] = []
     const visited = new Set<ListeningSegment>()
@@ -408,11 +424,15 @@ export class ListeningLog {
         if (!daily[day - start]) {
           const date = dayDate(day)
           years.add(date.getUTCFullYear())
-          if (day >= start && day <= end) weekdayAt[day - start] = date.getUTCDay()
+          if (day >= start && day <= end) {
+            weekdayAt[day - start] = date.getUTCDay()
+            monthAt[day - start] = monthNumber(date)
+          }
         }
         earliest = Math.min(earliest, k)
         if (previous && day >= previous.start && day <= previous.end) {
           previous.ms += duration
+          if (progress && day <= progress.previous.end) progress.previous.ms += duration
           previously = true
         }
         if (day < start) {
@@ -427,7 +447,8 @@ export class ListeningLog {
         segment.ms += duration
         visited.add(segment)
         const weekday = weekdayAt[day - start]
-        insights.add(day, weekday, k % 4, duration)
+        insights.add(day, weekday, k % 4, duration, monthAt[day - start])
+        if (progress && day <= progress.current.end) progress.current.ms += duration
         daily[day - start] += duration
         weekdays[weekday] += duration
         periods[k % 4] += duration
@@ -436,6 +457,7 @@ export class ListeningLog {
         if (!perBucket[group]) touched.push(group)
         perBucket[group] += duration
       }
+      if (previously) previousCount++
       if (!total) continue
       for (const segment of visited) segment.count++
       if (Math.floor(earliest / 4) >= start) {
@@ -460,7 +482,14 @@ export class ListeningLog {
       const name = artist.trim()
       if (name && !/^(未知艺术家|未知歌手|unknown artist)$/i.test(name)) {
         const key = name.toLowerCase()
-        const group = artists.get(key) ?? { name, ms: 0, count: 0 }
+        const group = artists.get(key) ?? { name, ms: 0, count: 0, lead: track, tied: 0 }
+        if (track.ms > group.lead.ms) {
+          group.lead = track
+          group.tied = 1
+        } else if (track.ms === group.lead.ms) {
+          group.tied++
+          if (track.id < group.lead.id) group.lead = track
+        }
         group.count++
         group.ms += total
         artists.set(key, group)
@@ -480,6 +509,8 @@ export class ListeningLog {
     }
     const longest = (a: { ms: number }, b: { ms: number }) => b.ms - a.ms
     const leaders = insights.timeLeaders
+    const credits = [...artists.values()].sort(longest).slice(0, 10)
+    const common = parts.data.returningTracks
     return {
       year,
       years: [...years].sort((a, b) => b - a),
@@ -501,6 +532,16 @@ export class ListeningLog {
       breakdown: parts.data,
       tracks: leaders.map(({ id, title, artist, ms }) => ({ id, title, artist, ms })),
       insights: {
+        patterns: {
+          medianMs: days >= 5 ? median(daily.filter(Boolean)) : undefined,
+          progress,
+          overlap:
+            count >= 5 && previousCount >= 5 ? { common, union: count + previousCount - common } : undefined,
+          followUp: insights.followUp.eligible >= 5 ? insights.followUp : undefined,
+          topFiveMs: count > 5 ? leaders.slice(0, 5).reduce((sum, row) => sum + row.ms, 0) : undefined,
+          months: insights.months,
+          artists: credits.filter((row) => row.count >= 2)
+        },
         hasEarlier,
         timeLeaders: leaders.map(({ id, days }) => ({ id, days })),
         dayLeaders: insights.dayLeaders,
@@ -508,7 +549,7 @@ export class ListeningLog {
         groups: insights.groups,
         cells: insights.cells
       },
-      artists: [...artists.values()].sort(longest).slice(0, 10)
+      artists: credits.map(({ name, ms, count }) => ({ name, ms, count }))
     }
   }
 }
