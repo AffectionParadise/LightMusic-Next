@@ -62,10 +62,12 @@ import { candidate as guideCandidate, firstCandidate, importOutcome, type Import
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
 import { bindSongTheme } from '../shared/playerChoices'
-import { resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFoliaUsage, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
+import { recordAutoFailure, resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFoliaUsage, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
+import { readablePair, songPair } from '../core/foliaPair'
 import { readableSongTheme } from '../core/foliaAiInput'
 import type { FoliaAiReply } from '../shared/foliaAi'
 import { FoliaScanController } from './playback/foliaScan'
+import { transferFoliaProject } from './integrations/foliaProject'
 import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
@@ -3908,6 +3910,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiCancel':
         return JSON.stringify({ ok: cancelFoliaAi(c.jobId) })
+      case 'foliaProject':
+        try {
+          return await transferFoliaProject(main, s, c)
+        } catch {
+          return foliaAiFailure(new FoliaAiError('invalidShape', '工程与当前歌词不匹配或文件不可用'))
+        }
       case 'saveLyricSegments': {
         try {
           saveSegments(s, c.track, c.session, c.rows)
@@ -3923,11 +3931,18 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           if (c.auto && reply.theme) {
             if (s.prefs.songThemes[c.track] || !s.playing || !s.prefs.foliaAiAutoTheme)
               throw new FoliaAiError('stale', '自动主题已取消')
-            return command({ type: 'saveSongTheme', track: c.track, session: c.session, theme: reply.theme })
+            const raw = await command({ type: 'saveSongTheme', track: c.track, session: c.session, pair: reply.pair,
+              theme: { name: reply.theme.name, mode: reply.theme.mode, background: reply.theme.background,
+                accent: reply.theme.accent, textPrimary: reply.theme.textPrimary,
+                lyricHighlight: reply.theme.lyricHighlight, spectrum: reply.theme.spectrum } })
+            const saved = JSON.parse(raw)
+            if (!saved.ok) recordAutoFailure(c.task, new FoliaAiError(saved.code, ''))
+            return raw
           }
           if (c.auto) refresh()
           return JSON.stringify(reply)
         } catch (error) {
+          if (c.auto) recordAutoFailure(c.task, error)
           return foliaAiFailure(error)
         }
       }
@@ -3936,6 +3951,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!track || active(s)?.id !== c.track || (c.session !== undefined && s.session !== c.session) ||
             track.video || privateMode(s) || s.privateTrack)
           return foliaAiFailure(new FoliaAiError('unavailable', '当前歌曲不支持单曲主题'))
+        const pair = songPair(c.pair, s.lines.map(line => line.text))
+        if (c.pair && (!pair || !readablePair(pair))) return foliaAiFailure(new FoliaAiError('contrast', '请检查两种外观的对比度'))
         if (!readableSongTheme(c.theme)) return foliaAiFailure(new FoliaAiError('contrast', '请提高正文和歌词高亮与背景的对比度'))
         const previous = s.prefs.songThemes[c.track]
         const reusable = !!previous && previous !== '-' && !previous.startsWith('#') &&
@@ -3945,9 +3962,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const id = reusable ? previous : crypto.randomUUID()
         const bindings = bindSongTheme(s.prefs.songThemes, c.track, id)
         if (!bindings) return foliaAiFailure(new FoliaAiError('capacity', '单曲主题数量已达上限'))
-        const { theme } = c
+        const theme = pair ? (c.theme.mode === 'LIGHT' ? pair.light : pair.dark) : c.theme
         const saved = {
           id,
+          folia: pair,
           zh: theme.name,
           en: theme.name,
           mode: theme.mode,

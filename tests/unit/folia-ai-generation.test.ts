@@ -133,3 +133,16 @@ it('whitelists theme fields and rejects unreadable automatic colors', async () =
     ).toBe(true)
   }
 })
+
+it('offers validated same-index lines for manual review and stops later requests', async () => {
+  const s = fixture(105)
+  const request = vi.fn(async (_task: string, input: { lines?: string[] }) =>
+    JSON.stringify({ lines: input.lines!.map((text, i) => i === 0 ? ['wrong'] : [text]) }))
+  const reply = await generateFoliaDraft(s, command, request)
+  expect(reply.partial?.length).toBe(105)
+  expect(reply.partial?.[0]).toBeNull()
+  expect(reply.partial?.[1]).toEqual([s.lines[1].text])
+  expect(reply.partial?.[101]).toBeNull()
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(s.prefs.lyricSegments).toEqual({})
+})

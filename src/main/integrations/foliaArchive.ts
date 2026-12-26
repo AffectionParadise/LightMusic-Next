@@ -1,6 +1,8 @@
 import { Unzip, UnzipInflate, zipSync } from 'fflate'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { songPair, readablePair } from '../../core/foliaPair'
+import type { FoliaAiTheme } from '../../shared/foliaAi'
 import type { Theme } from '../../core/theme'
 import type { Local, Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
@@ -23,7 +25,8 @@ const palette = z.object({
   backgroundColor: color,
   primaryColor: color,
   accentColor: color,
-  secondaryColor: color
+  secondaryColor: color,
+  spectrum: color.optional()
 })
 const version = z.literal(1)
 const row = z.object({
@@ -72,9 +75,14 @@ export function foliaRecord(fingerprint: string, theme: Theme) {
     fontStyle: 'sans',
     animationIntensity: 'normal'
   }
+  // Cloud transport deliberately omits lyric fragments and decorations.
+  const site = (item: FoliaAiTheme) => ({
+    ...palette, name: item.name, backgroundColor: item.background, primaryColor: item.textPrimary,
+    accentColor: item.accent, secondaryColor: item.lyricHighlight, spectrum: item.spectrum
+  })
   const result = {
     fingerprint,
-    theme: { light: palette, dark: palette },
+    theme: theme.folia ? { light: site(theme.folia.light), dark: site(theme.folia.dark) } : { light: palette, dark: palette },
     updatedAt: new Date().toISOString(),
     source: 'manual'
   }
@@ -83,8 +91,10 @@ export function foliaRecord(fingerprint: string, theme: Theme) {
 }
 export function paletteTheme(record: ThemeRecord, dark: boolean): Theme {
   const p = record.theme[dark ? 'dark' : 'light']
+  const pair = songPair(record.theme)
   return {
     id: randomUUID(),
+    ...(pair && readablePair(pair) && JSON.stringify(record.theme.light) !== JSON.stringify(record.theme.dark) && { folia: pair }),
     zh: p.name,
     en: p.name,
     image: '',
@@ -94,7 +104,7 @@ export function paletteTheme(record: ThemeRecord, dark: boolean): Theme {
       accent: p.accentColor,
       textPrimary: p.primaryColor,
       lyricHighlight: p.secondaryColor,
-      spectrum: p.accentColor
+      spectrum: p.spectrum ?? p.accentColor
     }
   }
 }

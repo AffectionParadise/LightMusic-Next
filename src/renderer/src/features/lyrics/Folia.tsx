@@ -149,6 +149,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   useEffect(() => {
     if (!port) return
     const original = p.foliaColor === 'original'
+    const detail = !original && theme.folia ? theme.folia[theme.mode === 'LIGHT' ? 'light' : 'dark'] : undefined
+    const manual = p.style === 'tune' && p.tuneKeywordColors ? tuneColors(p.tuneKeywords) : []
     const track = roman ? 'romanization' : 'translation'
     port.postMessage({
       config: {
@@ -177,7 +179,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         language: p.language === 'en' ? 'en' : 'zh-CN',
         theme: {
           name: 'LightMusic',
-          wordColors: p.style === 'tune' && p.tuneKeywordColors ? tuneColors(p.tuneKeywords) : undefined,
+          wordColors: p.style === 'tune' && !p.tuneKeywordColors ? undefined : manual.length ? manual : detail?.wordColors,
+          lyricsIcons: detail?.lyricsIcons,
           backgroundColor: original ? '#14141c' : theme.background,
           primaryColor: original ? '#ffffff' : theme.colors.textPrimary,
           secondaryColor: original ? '#ffffff' : theme.colors.textPrimary,
@@ -186,9 +189,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             : p.foliaColor === 'cover' && coverColor
               ? coverColor
               : theme.colors.accent,
-          fontStyle: 'sans',
+          fontStyle: detail?.fontStyle ?? 'sans',
           fontFamily: lyricFamily(p) || 'Microsoft YaHei',
-          animationIntensity: 'normal'
+          animationIntensity: detail?.animationIntensity ?? 'normal'
         },
         isDaylight: !original && theme.mode === 'LIGHT',
         subtitleContentMode: track,

@@ -1,8 +1,14 @@
 import { Unzip, UnzipInflate, zipSync, strToU8, strFromU8 } from 'fflate'
+import { readablePair, songPair } from './foliaPair'
+import type { FoliaPair } from '../shared/foliaAi'
 import { z } from 'zod'
 const color = z.string().regex(/^#[a-f0-9]{6}([a-f0-9]{2})?$/i)
 const manifest = z.object({
   version: z.literal(2),
+  folia: z.unknown().transform(value => {
+    const pair = songPair(value)
+    return pair && readablePair(pair) ? pair : undefined
+  }).optional(),
   nameKey: z.string().trim().min(1).max(100),
   background: color,
   image: z.enum(['', 'background.png']),
@@ -11,6 +17,7 @@ const manifest = z.object({
   opacity: z.number().min(0).max(1).optional()
 })
 export type Theme = {
+  folia?: FoliaPair
   id: string
   zh: string
   en: string
@@ -61,6 +68,7 @@ export function readTheme(data: Uint8Array, id: string) {
     throw Error('image')
   const theme: Theme = {
     id,
+    ...(v.folia && { folia: v.folia }),
     zh: v.nameKey,
     en: v.nameKey,
     mode: v.mode,
@@ -79,6 +87,7 @@ export function writeTheme(theme: Theme, png?: Uint8Array) {
   const v = manifest.parse({
     version: 2,
     nameKey: theme.zh,
+    folia: theme.folia,
     background: theme.background,
     mode: theme.mode,
     colors: theme.colors,

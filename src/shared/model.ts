@@ -693,6 +693,7 @@ export type Command =
     }
   | {
       type: 'saveSongTheme'
+      pair?: import('./foliaAi').FoliaPair
       session?: number
       track: string
       apply?: boolean
@@ -720,6 +721,7 @@ export type Command =
   | { type: 'foliaAiStatus' }
   | { type: 'foliaAiTest' | 'foliaAiModels'; jobId?: string; probe?: import('./foliaAi').FoliaAiProbe }
   | { type: 'foliaAiClearKey' }
+  | { type: 'foliaProject'; track: string; session: number; draft?: string }
   | { type: 'saveLyricSegments'; track: string; session: number; rows: import('./lyricSegmentation').LyricSegmentRow[] }
   | { type: 'foliaAiCancel'; jobId: string }
   | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string; jobId?: string; session: number; auto?: boolean }

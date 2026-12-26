@@ -46,7 +46,7 @@ export async function syncThemeLibrary(
       return (
         theme ??
         (/^#[0-9a-f]{6}$/i.test(id)
-          ? { ...base, colors: { ...base.colors, accent: id } }
+          ? { ...base, folia: undefined, colors: { ...base.colors, accent: id } }
           : t === currentTrack
             ? base
             : undefined)
@@ -125,16 +125,19 @@ export async function syncThemeLibrary(
               ? tr('替换服务器上的配色？', 'Replace the server palette?')
               : tr('上传单曲配色？', 'Upload this song palette?'),
             description: tr(
-              '仅上传歌曲标识、主题名称和配色。不会上传歌词或音频。',
-              'Only the song identifier, theme name and colors will be sent. No lyrics or audio.'
+              '仅上传歌曲标识、主题名称和明暗配色。不含歌词关键词、图标或音频。',
+              'Only the song identifier, theme names and light/dark colors are sent. No lyric keywords, icons or audio.'
             ),
             items: [
-              { title: currentTrack.title, detail: session.host + ' · ' + upload[0].theme.dark.name }
+              { title: currentTrack.title, detail: [session.host, upload[0].theme.light.name, upload[0].theme.dark.name].join(' · ') }
             ],
             confirm: tr('上传', 'Upload')
           })) !== 'confirm'
         )
           return ''
+        if (active(s)?.id !== currentTrack.id || !isDeepStrictEqual(s.prefs.songThemes, old) ||
+            !isDeepStrictEqual(record(currentTrack)[0]?.theme, upload[0].theme))
+          return tr('歌曲或主题已变化，请重新预览。', 'Track or theme changed. Preview again.')
         await session.post('themes/put', { themes: upload })
         return tr('已上传单曲配色。', 'Song palette uploaded.')
       }
@@ -203,7 +206,7 @@ export async function syncThemeLibrary(
           v.zh === theme.zh &&
           v.mode === theme.mode &&
           v.background === theme.background &&
-          isDeepStrictEqual(v.colors, theme.colors)
+          isDeepStrictEqual(v.colors, theme.colors) && isDeepStrictEqual(v.folia, theme.folia)
       )
       if (!same) added.push(theme)
       old[track.id] = (same ?? theme).id

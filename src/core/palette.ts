@@ -1,3 +1,4 @@
+import { withSongColors } from './foliaPair'
 import type { Theme } from './theme'
 import type { Prefs } from '../shared/model'
 
@@ -43,6 +44,7 @@ export function resolvePalette(
   const light =
     mode === 'AUTO' ? (automatic ?? brightness(album ? cover : theme.background) > 0.39) : mode === 'LIGHT'
   const chosen = light ? 'LIGHT' : 'DARK'
+  if (theme.folia) theme = withSongColors(theme, light ? theme.folia.light : theme.folia.dark)
   if (theme.mode === chosen && !(p.coverAccent && cover)) return theme
   const base = light ? '#f5f7fb' : '#151a23'
   const ink = light ? '#151a23' : '#eff4fc'

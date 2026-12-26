@@ -57,3 +57,22 @@ export function readableSongTheme(
   const contrast = (color: number) => (Math.max(bg, color) + 0.05) / (Math.min(bg, color) + 0.05)
   return contrast(brightness(theme.textPrimary)) >= 4.5 && contrast(brightness(theme.lyricHighlight)) >= 3
 }
+
+export function foliaPrompt(task: 'segmentation' | 'theme', input: { lines?: string[]; title?: string; lyric?: string }) {
+  if (task === 'segmentation') {
+    return [
+      '你是歌词分词器。只返回 JSON，不要 Markdown，不要解释。',
+      '输出格式必须是 {"lines":[["词组1","词组2"], ...]}。',
+      '每一行必须按输入顺序返回，拼接后逐字等于原文。不得改字、删标点、合并或跨行借字。',
+      JSON.stringify({ lines: input.lines ?? [] })
+    ].join('\n')
+  }
+  return [
+    '你是歌曲主题设计器。只返回 JSON，不要 Markdown，不要解释。',
+    '返回 {"light":{...},"dark":{...}}。两套均包含 name、background、textPrimary、accent、lyricHighlight、spectrum、mode。',
+    '颜色须为 #RRGGBB，mode 分别为 LIGHT 和 DARK。正文与背景对比度至少 4.5，歌词高亮至少 3。',
+    '可选 fontStyle 为 sans、serif、mono，animationIntensity 为 calm、normal、chaotic。',
+    '每套可附 wordColors 数组，每项为 {"word":"歌词原文中的短词","color":"#RRGGBB"}。lyricsIcons 数组可选 Star、Heart、Moon、Sun、Music。',
+    JSON.stringify({ title: input.title ?? '', lyric: input.lyric ?? '' })
+  ].join('\n')
+}

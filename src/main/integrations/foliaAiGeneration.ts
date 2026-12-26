@@ -1,5 +1,7 @@
 import { active, type Command, type State } from '../../shared/model'
-import { normalizeFoliaAiEndpoint, validFoliaAiTheme, type FoliaAiReply } from '../../shared/foliaAi'
+import { recoverSegmentRows } from '../../core/foliaProject'
+import { songColors, songPair, readablePair } from '../../core/foliaPair'
+import { normalizeFoliaAiEndpoint, type FoliaAiReply } from '../../shared/foliaAi'
 import { privateMode } from '../../shared/playHistory'
 import { validLyricSegmentStore, type LyricSegmentRow } from '../../shared/lyricSegmentation'
 import { displayLines } from '../../core/lyricDisplay'
@@ -7,7 +9,6 @@ import { autoSegmentable, readableSongTheme, segmentBatches, themeExcerpt } from
 import {
   lyricSegmentEntries,
   partsFromCuts,
-  parseSegmentationJson,
   segmentationRows,
   segmentRowKey
 } from '../../core/lyricSegmentation'
@@ -26,7 +27,7 @@ export function foliaAiJson(raw: string): unknown {
   }
 }
 
-function entries(s: State) {
+export function entries(s: State) {
   return lyricSegmentEntries(displayLines(s.lines, s.prefs).lines)
 }
 
@@ -139,7 +140,14 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
       const raw = await request(c.task, { lines: batch }, fetch, c.jobId)
       check()
       try {
-        lines.push(...parseSegmentationJson(JSON.stringify(foliaAiJson(raw)), batch))
+        const recovered = recoverSegmentRows(JSON.stringify(foliaAiJson(raw)), batch)
+        if (recovered.some(row => !row)) {
+          if (c.auto || (!lines.length && !recovered.some(Boolean))) throw Error('Invalid output')
+          const partial = [...lines, ...recovered.map(row => row ?? null)]
+          while (partial.length < original.length) partial.push(null)
+          return { ok: true, task: c.task, partial, elapsedMs: Date.now() - started } satisfies FoliaAiReply
+        }
+        lines.push(...recovered as string[][])
       } catch {
         throw new FoliaAiError('invalidShape', '分词结果的行数、文字或切点不匹配，未采用任何一批')
       }
@@ -156,9 +164,10 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
     await request('theme', { title: title.slice(0, 256), lyric: themeExcerpt(original) }, fetch, c.jobId)
   )
   check()
-  if (!validFoliaAiTheme(result)) throw new FoliaAiError('invalidShape', '主题结果缺少有效颜色')
-  const { name, background, textPrimary, accent, lyricHighlight, spectrum, mode } = result
-  const theme = { name, background, textPrimary, accent, lyricHighlight, spectrum, mode }
-  if (c.auto && !readableSongTheme(theme)) throw new FoliaAiError('contrast', '主题文字对比度不足')
-  return { ok: true, task: c.task, theme, elapsedMs: Date.now() - started } satisfies FoliaAiReply
+  const lyrics = original.map(({ line }) => line.text)
+  const pair = songPair(result, lyrics)
+  const theme = pair ? (s.dark ? pair.dark : pair.light) : songColors(result, lyrics)
+  if (!theme) throw new FoliaAiError('invalidShape', '主题结果缺少有效颜色')
+  if (c.auto && !(pair ? readablePair(pair) : readableSongTheme(theme))) throw new FoliaAiError('contrast', '主题文字对比度不足')
+  return { ok: true, task: c.task, theme, pair, elapsedMs: Date.now() - started } satisfies FoliaAiReply
 }

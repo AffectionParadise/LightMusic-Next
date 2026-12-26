@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { extname, join } from 'node:path'
 import { active, type State } from '../../shared/model'
 import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/connections'
+import { resolvePalette } from '../../core/palette'
+import { applyLyricSegments } from '../../core/lyricSegmentation'
+import type { Theme } from '../../core/theme'
+import type { LyricSegmentRow } from '../../shared/lyricSegmentation'
 import { currentLine, lineEnd, timeline, type Line } from '../../core/lyrics'
 import { StageInput, type StageSong } from './stage'
 import page from './overlay.html?raw'
@@ -52,14 +56,15 @@ export function lyricSnapshot(song: StageSong, offset: number, config: Connectio
   }
 }
 
-function stageConfig(song: StageSong, c: ConnectionOptions, s: State) {
+export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, binding?: Theme, rows?: LyricSegmentRow[]) {
+  const palette = binding?.folia && s.prefs.foliaColor !== 'original' ? resolvePalette(binding, s.prefs, s.dark) : undefined
   const p = s.prefs
   const mode = p.style
   const folia = c.layout === 'folia' && mode !== 'normal' && song.lines.some((l) => l.time >= 0)
   const sub = (l: Line) =>
     c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? l.roman : undefined
   const track = c.secondary === 'roman' ? 'romanization' : 'translation'
-  const timed = folia ? timeline(song.lines, song.duration, false, true).lines : undefined
+  const timed = folia ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration, false, true).lines : undefined
   if (timed)
     for (const [i, l] of song.lines.filter((l) => l.time >= 0).entries()) {
       timed[i].translation = c.secondary === 'translation' ? sub(l) : undefined
@@ -97,16 +102,16 @@ function stageConfig(song: StageSong, c: ConnectionOptions, s: State) {
           subtitleOverlayLayout: track + '|only',
           theme: {
             name: 'LightMusic',
-            backgroundColor: '#101724',
-            primaryColor: c.color,
-            secondaryColor: c.color,
-            accentColor: '#82bdff',
+            backgroundColor: palette?.background ?? '#101724',
+            primaryColor: palette?.colors.textPrimary ?? c.color,
+            secondaryColor: palette?.colors.lyricHighlight ?? c.color,
+            accentColor: palette?.colors.accent ?? '#82bdff',
             fontStyle: 'sans',
             fontFamily: 'Microsoft YaHei',
             animationIntensity: 'normal'
           },
           background: { transparent: true },
-          isDaylight: false
+          isDaylight: palette?.mode === 'LIGHT'
         }
       : undefined
   }
@@ -118,7 +123,7 @@ export class Broadcast {
   status: Record<Endpoint, ServiceState> = { obs: 'off', stage: 'off', lyrics: 'off' }
   private clients = new Set<ServerResponse>()
   private tick?: ReturnType<typeof setInterval>
-  private previous?: { lines: Line[]; key: string; profile: unknown }
+  private previous?: { lines: Line[]; key: string; profile: unknown; pair?: Theme['folia']; rows?: LyricSegmentRow[] }
   private bins: number[] = []
   private lastSample = 0
   constructor(
@@ -169,7 +174,12 @@ export class Broadcast {
       { song, position, paused, offset, speed } = this.current
     const { title, artist, album, duration, lines } = song
     const { style, foliaProfiles, language, tuneCharacter, tuneScene, tuneKeywordColors } = s.prefs
+    const id = !this.stage.song && o.layout === 'folia' ? active(s)?.id : undefined
+    const bound = id && s.prefs.songThemeMode !== 'off' ? s.prefs.songThemes[id] : undefined
+    const binding = bound && !s.themeArchive.includes(bound) ? s.themes.find(theme => theme.id === bound) : undefined
+    const rows = id ? s.prefs.lyricSegments?.[id] : undefined
     const key = JSON.stringify([
+      bound, s.dark, s.prefs.followOS, s.prefs.appearanceMode, s.prefs.foliaColor,
       title,
       artist,
       album,
@@ -196,9 +206,10 @@ export class Broadcast {
       return total / (255 * Math.max(1, end - a))
     }
     const changed =
-      this.previous?.lines !== lines || this.previous.key !== key || this.previous.profile !== profile
-    this.previous = { lines, key, profile }
-    const config = changed ? stageConfig(song, o, s) : undefined
+      this.previous?.lines !== lines || this.previous.key !== key || this.previous.profile !== profile ||
+      this.previous.pair !== binding?.folia || this.previous.rows !== rows
+    this.previous = { lines, key, profile, pair: binding?.folia, rows }
+    const config = changed ? stageConfig(song, o, s, binding, rows) : undefined
     if (config?.effect) config.effect.paused = paused
     const data =
       'data: ' +

@@ -48,6 +48,14 @@ const segmentRows = z.array(z.strictObject({
   source: z.enum(['manual', 'accepted-ai'])
 })).max(512)
 const color = z.string().regex(/^#[a-f0-9]{6}$/i)
+const songPalette = z.strictObject({
+  name: z.string().trim().min(1).max(80), background: color, textPrimary: color, accent: color,
+  lyricHighlight: color, spectrum: color, mode: z.enum(['LIGHT', 'DARK']),
+  fontStyle: z.enum(['sans', 'serif', 'mono']).optional(),
+  animationIntensity: z.enum(['calm', 'normal', 'chaotic']).optional(),
+  wordColors: z.array(z.strictObject({ word: z.string().min(1).max(24), color })).max(12).optional(),
+  lyricsIcons: z.array(z.string().max(24)).max(6).optional()
+})
 const unit = z.enum([
   'toggle',
   'next',
@@ -371,6 +379,7 @@ export const commandSchema = z.union([
   }),
   z.object({
     type: z.literal('saveSongTheme'),
+    pair: z.strictObject({ light: songPalette, dark: songPalette }).optional(),
     session: z.number().int().nonnegative().optional(),
     track: id,
     apply: z.boolean().optional(),
@@ -398,6 +407,7 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('foliaAiStatus') }).strict(),
   z.strictObject({ type: z.enum(['foliaAiTest', 'foliaAiModels']), jobId: z.string().min(1).max(96).optional(), probe: aiProbe.optional() }),
   z.strictObject({ type: z.literal('foliaAiClearKey') }),
+  z.strictObject({ type: z.literal('foliaProject'), track: id, session: z.number().int().nonnegative(), draft: z.string().max(524288).optional() }),
   z.strictObject({ type: z.literal('saveLyricSegments'), track: id, session: z.number().int().nonnegative(), rows: segmentRows }),
   z.object({ type: z.literal('foliaAiCancel'), jobId: z.string().min(1).max(96) }).strict(),
   z.object({

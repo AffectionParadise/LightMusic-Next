@@ -27,14 +27,23 @@ export type FoliaAiConfig = {
 
 export type FoliaAiProbe = Pick<FoliaAiConfig, 'provider' | 'endpoint' | 'model'> & { apiKey?: string }
 
+export type FoliaAutoFailure = { at: number; task: FoliaAiTask; code: string }
+
 export type FoliaAiStatus = FoliaAiConfig & {
+  failures?: FoliaAutoFailure[]
   provider: FoliaAiProvider
   hasKey: boolean
   revision: number
   usage: FoliaAiUsage
 }
 
+export type FoliaPair = { light: FoliaAiTheme; dark: FoliaAiTheme }
+
 export type FoliaAiTheme = {
+  fontStyle?: 'sans' | 'serif' | 'mono'
+  animationIntensity?: 'calm' | 'normal' | 'chaotic'
+  wordColors?: { word: string; color: string }[]
+  lyricsIcons?: string[]
   name: string
   background: string
   textPrimary: string
@@ -45,7 +54,7 @@ export type FoliaAiTheme = {
 }
 
 export type FoliaAiReply =
-  | { ok: true; task: FoliaAiTask; lines?: string[][]; theme?: FoliaAiTheme; elapsedMs: number; usage?: FoliaAiUsage }
+  | { ok: true; task: FoliaAiTask; lines?: string[][]; partial?: (string[] | null)[]; theme?: FoliaAiTheme; pair?: FoliaPair; elapsedMs: number; usage?: FoliaAiUsage }
   | { ok: false; code: string; message: string }
 
 const hex = /^#[0-9a-f]{6}$/i
