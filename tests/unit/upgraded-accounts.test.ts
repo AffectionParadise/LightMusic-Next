@@ -65,6 +65,10 @@ it('pages a complete Kuwo reply once per session and hides inaccessible playlist
   const other = fixture(playlists()).client
   expect((await kw.feed(other, user, 'playlists', 2)).items).toHaveLength(0)
 })
+it('does not present a Kugou verification prompt for unavailable Kuwo favorites', async () => {
+  const { client } = fixture(playlists({ ...list, type: 'MYFAVORITE', hidden: 1 }))
+  await expect(kw.feed(client, user, 'likes', 1)).rejects.toThrow('privateListUnavailable')
+})
 it('uses only the favorite type, not the title, and rejects incorrect owners and partial data', async () => {
   const { client } = fixture(
     playlists({ ...list, title: '我喜欢' }, { ...list, id: 4, type: 'MYFAVORITE' }),

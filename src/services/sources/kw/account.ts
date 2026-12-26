@@ -97,7 +97,7 @@ export const account: ProviderAccount = {
         missing: page === 1 ? missing : 0
       }
     if (feed === 'likes' && !favorite) {
-      if (missing) throw Error('listRestricted')
+      if (missing) throw Error('privateListUnavailable')
       return { items: [], more: false }
     }
     const id = feed === 'likes' ? favorite : list
