@@ -61,7 +61,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | --- | --- |
 | 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音。在线歌曲缺少时长时可在完整文件解码后测量，忽略时长明显不匹配的样本 |
 | 在线普通文件 | 复用本次播放或预读的完整响应。内存分析要求长度已知，两首歌衔接时每首最多 32 MiB，单曲循环时同一份录音最多 64 MiB。不会为了分析额外请求整首歌。暂停后继续播放同一组曲目时可沿用已开始的分析 |
-| 单曲循环 | 将队列设为「单曲循环」，选择「交叉淡化」或「智能混音」，等待自动衔接。常速交叉淡化在完整录音末尾持续低声时提前开始，保留设定的淡化时长和下一轮前奏。无法测量时按文件时长衔接。智能混音从同一份录音提取曲尾和曲首。换源或调整音质后，下一轮预读当前播放的版本，队列保留原曲目。手动切歌会结束这次循环 |
+| 单曲循环 | 将队列设为「单曲循环」，选择「交叉淡化」或「智能混音」，等待自动衔接。常速交叉淡化在完整录音末尾持续低声时提前开始，保留设定的淡化时长和下一轮前奏。智能混音从同一份录音提取曲尾和曲首。拖动进度错过对拍点或缓冲不足时，回退淡化也会利用已测得的低声尾段。若无法测量，仍按文件时长衔接。换源或调整音质后，下一轮预读当前播放的版本，队列保留原曲目。手动切歌会结束这次循环 |
 | 下一曲预读失败 | 在设置的「换源与重试」中开启「播放失败时自动换源」，可在下一首在线歌曲取流失败时提前匹配同一录音。队列保留原条目，播放来源以实际接管的录音为准。仍预读失败时，智能混音卡片会提示本次无法混音，当前曲目继续播放 |
 | 未取得完整音频、分段流、非常速播放或分析晚到 | 按两路解码及缓冲情况尝试常规交叉淡化。缓冲不足时可缩短或在自然结束后切歌 |
 | 视频、直播、练习循环、定点停止或缺少下一曲 | 遵循原播放规则，跳过智能重叠 |
@@ -89,6 +89,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --lossless` | 在本机 HTTP 服务上验证约 185 秒、超过 32 MiB 的双声道 FLAC。可将 `--lossless` 换成 `--mp3=320 --long` 或 `--aac=192 --continuous`。后者不拖动进度条，两种衔接各自然循环四轮。平台接口均为模拟响应 |
 | `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --aac=128 --downgrade --disk` | 首选 320 kbps，换源后实际收到低码率 AAC。核对两路声音重叠、旧播放器退出，以及缓存有效期内未重复读取整曲 |
 | `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --disk` | 测试音末尾静音 3 秒。检查交叉淡化是否提前开始、两路有效信号是否重叠，以及智能混音是否仍独立选点。将 `--qq --disk` 换成 `--mp3=320 --unknown-current --no-replay` 检查无缓存、时长晚到时的首轮衔接 |
+| `node tests/e2e/output-transitions.mjs exclusive mix --repeat --qq --long --quiet-outro --miss-plan --disk` | Windows 独占输出，使用本机 HTTP 测试音，主动拖过智能混音起点。检查回退淡化的双频重叠、旧解码器退出、PCM 会话连续且未重开设备。换成 `shared` 可检查共享输出。进入设备前静音，独占期间其他应用可能暂时无法使用该设备 |
 | `node tests/e2e/output-transitions.mjs browser mix --online-pair --switch-preload` | 模拟下一首取流失败、切换自动换源开关、排除同名不同歌手、核对实际音源、缓存和连续三首交接 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |

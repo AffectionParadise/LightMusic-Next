@@ -2,7 +2,7 @@ import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
 import { isSingleRepeat } from '../../core/queue'
-import { quietOutro } from '../../core/repeatFade'
+import { mixFallbackOffset, quietOutro } from '../../core/repeatFade'
 import {
   selectedMixDevice,
   windowStamp,
@@ -477,7 +477,10 @@ export class AutoMix {
       available[side] = value
       // Publish the first validated DSP pass for both decks immediately.
       // Optional model results may arrive after the transition has begun.
-      if (sameRepeat) available.b = value
+      if (sameRepeat) {
+        available.b = value
+        view.fallbackFade = { duration: value.duration, offset: mixFallbackOffset(value) }
+      }
       if (!available.a || !available.b) return
       this.pair = { a: available.a, b: available.b }
       this.decide(s, a, b)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { quietOutro, repeatFadeOffset } from '../../src/core/repeatFade'
+import { mixFallbackOffset, quietOutro, repeatFadeOffset } from '../../src/core/repeatFade'
 import { defaults } from '../../src/shared/model'
 
 const rate = 12000
@@ -21,6 +21,18 @@ it('keeps a safety margin and ignores short codec padding, quiet recordings and 
     for (let i = pcm.length - rate + channel; i < pcm.length; i += 2) pcm[i] = 6000
     expect(quietOutro(pcm, rate)).toBe(0)
   }
+})
+
+it('bounds the backup ramp by the last audible AutoMix bin and ignores incomplete or uniformly quiet scans', () => {
+  const levels = Array(300).fill(-14).fill(-72, 270)
+  const scan = { levels, duration: 30, tail: 27 }
+  expect(mixFallbackOffset(scan)).toBeCloseTo(2.8)
+  expect(mixFallbackOffset({ ...scan, tail: 29.1 })).toBeCloseTo(0.9)
+  expect(mixFallbackOffset({ ...scan, duration: 40 })).toBe(0)
+  levels[296] = -22
+  expect(mixFallbackOffset(scan)).toBe(0)
+  levels.fill(-55)
+  expect(mixFallbackOffset(scan)).toBe(0)
 })
 
 it('only brings forward the current repeat and never overlaps beyond the halfway point', () => {

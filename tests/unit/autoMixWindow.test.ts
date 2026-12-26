@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { AutoMix } from '../../src/main/playback/autoMix'
 import { defaults, type Local, type State } from '../../src/shared/model'
 import { windowStamp } from '../../src/core/autoMix'
+import { repeatFadeOffset } from '../../src/core/repeatFade'
 import { files, verified } from '../../src/services/mixCatalog'
 import { MiB, readAhead, type AudioCache } from '../../src/main/playback/mediaBuffer'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
@@ -255,6 +256,32 @@ it.each([0, 30])('measures a fixed repeat fade once across promotions with initi
   expect(state.repeatFade).toBeUndefined()
   expect(mix.preparingFade).toBe(false)
   expect(decodeChorus).toHaveBeenCalledTimes(1)
+  mix.stop()
+})
+
+it('retains the measured ending for a late AutoMix repeat without decoding a second time', async () => {
+  const { a, state, mix, sync } = onlinePair()
+  const analysis = mockAnalysis()
+  analysis.tail = 27
+  analysis.levels.fill(-80, 270)
+  state.prefs.mode = 101
+  state.prefs.crossfadeSeconds = 5
+  state.nextKey = state.current
+  state.next = a.id
+  state.time = 26.5
+  vi.mocked(decodeChorus).mockClear()
+  sync(a)
+  const { response, full } = stream()
+  const writer = mix.observe(a, response, '42', state)!
+  await writer.write(full)
+  await writer.finish(true)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('late'))
+  expect(state.autoMix?.plan).toBeUndefined()
+  expect(repeatFadeOffset(state)).toBeCloseTo(2.8)
+  expect(decodeChorus).toHaveBeenCalledTimes(1)
+  expect(repeatFadeOffset({ ...state, duration: 28 })).toBe(0)
+  expect(repeatFadeOffset({ ...state, nextKey: 'B' })).toBe(0)
+  expect(repeatFadeOffset({ ...state, session: 43 })).toBe(0)
   mix.stop()
 })
 

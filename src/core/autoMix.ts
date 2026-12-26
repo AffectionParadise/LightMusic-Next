@@ -49,6 +49,7 @@ export type MixView = {
   key: string
   status: 'analyzing' | 'preloadFailed' | 'unavailable' | 'ready' | 'unsupported' | 'late'
   plan?: MixDecision
+  fallbackFade?: { duration: number; offset: number }
   bpm?: number[]
   models?: string[]
   analysis?: import('./foliaAnalysis').FoliaFeatures

@@ -15,6 +15,7 @@ const routing = process.argv.includes('--devices')
 const smart = process.argv[3]==='mix'
 const repeat = smart && process.argv.includes('--repeat')
 const quietOutro = repeat && process.argv.includes('--quiet-outro')
+const missPlan = repeat && process.argv.includes('--miss-plan')
 const lossless = repeat && process.argv.includes('--lossless')
 const aac = repeat && Number(process.argv.find(arg => arg.startsWith('--aac='))?.slice(6) || 0)
 const mp3 = repeat && Number(process.argv.find(arg => arg.startsWith('--mp3='))?.slice(6) || 0)
@@ -413,8 +414,8 @@ try {
     )
   }
   await w.waitForSelector('main')
-  if (output === 'browser') {
-    await w.addInitScript(() => {
+  if (output === 'browser' || repeat) {
+    await w.addInitScript((browser) => {
       window.framesAudio = []
       window.testDecks = []
       const original = AudioNode.prototype.connect
@@ -422,7 +423,7 @@ try {
         if (this instanceof MediaElementAudioSourceNode && dest instanceof GainNode &&
             !window.testDecks.some(deck => deck.el === this.mediaElement))
           window.testDecks.push({ el: this.mediaElement, volume: dest.gain })
-        if (dest instanceof AudioDestinationNode && this instanceof GainNode) {
+        if (browser && dest instanceof AudioDestinationNode && this instanceof GainNode) {
           const context = this.context
           const probe = context.createScriptProcessor(512, 1, 1)
           window.testProbe = probe
@@ -445,10 +446,11 @@ try {
         }
         return original.call(this, dest, ...args)
       }
-    })
+    }, output === 'browser')
     await w.reload()
     await w.waitForSelector('main')
-  } else {
+  }
+  if (output !== 'browser') {
     // Inspect actual mixed samples then silence the payload before the real
     // WASAPI subprocess. No mock output or changes to the system volume.
     await app.evaluate(({ ipcMain }) => {
@@ -545,11 +547,13 @@ try {
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
   if (repeat) {
-    assert.equal(output, 'browser')
+    const native = output !== 'browser'
+    if (missPlan) assert.ok(quietOutro && longRepeat && !continuous, 'use --long --quiet-outro without --continuous')
+    const openings = async () => JSON.parse(await send({ type: 'streamMetrics' })).outputOpenings
     for (const transition of ['crossfade', 'automix']) {
       const fade = longRepeat ? 5 : 3
       await send({ type: 'settings', patch: {
-        transition, mode: 101, crossfadeSeconds: fade, mixMax: 8, mixStyle: 'balanced',
+        transition, mode: 101, crossfadeSeconds: fade, mixMax: missPlan ? 32 : 8, mixStyle: 'balanced',
         mixAlbum: true, mixStems: false, autoUpgrade: switchCurrent, diskCache: process.argv.includes('--disk'),
         preloadSeconds: 30, bufferSeconds: 0, preferLossless: false,
         playQuality: lossless ? 999000 : downgrade ? 320000 : (aac || mp3 || 320) * 1000
@@ -568,6 +572,13 @@ try {
         if (longRepeat) await send({ type: 'seek', session, time: current.duration - 55 })
       }
       const start = current.session
+      const opened = native && await openings()
+      const endpoint = current.outputInfo
+      if (native) {
+        assert.ok(opened > 0)
+        assert.match(endpoint, /^WASAPI/)
+        console.log('repeat output', output, endpoint, opened)
+      }
       const warmReads = origin?.reads()
       for (let round = 1; round <= (continuous ? 4 : 2); round++) {
         assert.equal(current.current, current.queue[0].key)
@@ -576,18 +587,23 @@ try {
         if (aac) assert.match(current.actualQuality, /^M4A/)
         if (mp3) assert.match(current.actualQuality, /^MP3/)
         if (origin) console.log('served', origin.reads(), current.actualQuality)
-        const plan = transition === 'automix'
+        const scheduled = transition === 'automix'
           ? (await wait(s => s.autoMix?.status === 'ready')).autoMix.plan : undefined
-        if (transition === 'automix') assert.ok(plan?.seconds > 0)
+        if (transition === 'automix') assert.ok(scheduled?.seconds > 0)
+        const plan = missPlan ? undefined : scheduled
         let offset = 0
-        if (quietOutro && transition === 'crossfade') {
-          const measured = await wait(s => s.repeatFade?.session === current.session)
-          offset = measured.repeatFade.offset
+        if (quietOutro && !plan) {
+          const measured = scheduled
+            ? (await state()).autoMix.fallbackFade
+            : (await wait(s => s.repeatFade?.session === current.session)).repeatFade
+          offset = measured.offset
           assert.ok(offset >= 2.5 && offset <= 3, 'missed the quiet ending')
         }
         const exit = plan?.exit ?? current.duration - fade - offset
+        if (scheduled && missPlan) assert.ok(exit - 1.5 > scheduled.exit + 0.2, 'seek must miss the beat window')
         console.log('repeat', transition, current.actualSource, current.duration, plan?.kind, exit)
-        await w.evaluate(() => { window.framesAudio = [] })
+        if (native) await app.evaluate(() => { globalThis.blocks = [] })
+        else await w.evaluate(() => { window.framesAudio = [] })
         if (continuous) {
           // Observe natural boundaries without triggering seek's overlap reset.
           for (let mark = 10; mark < exit; mark += 10) {
@@ -607,12 +623,19 @@ try {
           assert.ok(mid.actualQuality)
         }
         if (plan) assert.ok(mid.time >= plan.entry + plan.seconds * 0.4, 'AutoMix fell back to a hard restart or fixed fade')
+        if (scheduled && missPlan) assert.ok(mid.time < 0.5, 'late seek must use the fixed ramp from the intro')
         const length = plan?.seconds ?? fade
         current = await wait(s => s.time > (plan?.entry ?? 0) + length + 0.6)
-        const { frames, decks } = await w.evaluate(() => ({
-          frames: window.framesAudio,
-          decks: window.testDecks.map(({ el, volume }) => [el.paused, el.currentTime, volume.value])
-        }))
+        const decks = await w.evaluate(() =>
+          window.testDecks.map(({ el, volume }) => [el.paused, el.currentTime, volume.value])
+        )
+        const frames = native ? await app.evaluate(() => globalThis.blocks) : await w.evaluate(() => window.framesAudio)
+        if (native) {
+          assert.equal(mid.outputInfo, endpoint)
+          assert.equal(current.outputInfo, endpoint)
+          assert.equal(await openings(), opened, 'native endpoint reopened during repeat')
+          assert.deepEqual([...new Set(frames.map(f => f[5]))], [start], 'native PCM session changed')
+        }
         assert.equal(decks.filter(([paused]) => !paused).length, 1, 'old decoder is still playing')
         const both = frames.filter(f => f[1] > 0.009 && f[2] > 0.009)
         const tail = frames.slice(-30)
