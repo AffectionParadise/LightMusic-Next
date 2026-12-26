@@ -1,9 +1,24 @@
 import { haokanVideoId } from '../../../shared/haokan'
 import { offFlag, setFlag } from '../../../shared/access'
+import { recommendationParam, recommendationTags } from '../../../shared/recommendations'
+import { catalogueFilter } from '../../search/catalogueFilter'
 import { directoryHits } from '../../search/sourceSearch'
-import { get, metadata, seconds, tracks } from '../../catalogue/catalogue'
+import { get, metadata, seconds, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, field, json, obj, remoteTrack } from '../../media/remote'
+
+function videoRows(id: unknown, meta: Row) {
+  const rows = remoteTrack('HK', id, meta.title, meta.source_name || meta.author, 'MV', meta.duration, true)
+  for (const row of rows) {
+    if (setFlag(meta.is_pay_column) || setFlag(meta.is_preview) || setFlag(meta.video_status))
+      row.restricted = true
+    if (row.restricted || offFlag(meta.canDownload)) row.noDownload = true
+  }
+  return metadata(rows, meta.poster_big || meta.poster_pc || meta.poster || meta.poster_small, {
+    isPay: meta.is_pay_column,
+    canDownload: meta.canDownload
+  })
+}
 
 async function directVideo(id: string, signal: AbortSignal) {
   // Rebuild the fixed metadata URL. Never persist or follow pasted parameters.
@@ -18,20 +33,7 @@ async function directVideo(id: string, signal: AbortSignal) {
     !meta.title.trim()
   )
     throw Error('schema')
-  const rows = remoteTrack('HK', id, meta.title, meta.source_name || meta.author, 'MV', meta.duration, true)
-  for (const row of rows) {
-    if (setFlag(meta.is_pay_column) || setFlag(meta.is_preview) || setFlag(meta.video_status))
-      row.restricted = true
-    if (row.restricted || offFlag(meta.canDownload)) row.noDownload = true
-  }
-  return {
-    items: [],
-    songs: metadata(rows, meta.poster_big || meta.poster || meta.poster_pc, {
-      isPay: meta.is_pay_column,
-      canDownload: meta.canDownload
-    }),
-    more: false
-  }
+  return { items: [], songs: videoRows(id, meta), more: false }
 }
 
 // The public video index includes a canonical destination before each card.
@@ -76,13 +78,7 @@ export async function publicTop(page: number, signal: AbortSignal) {
       '&pageSize=30&_format=json',
     signal
   )
-  return tracks(field(r, 'apiData', 'response', 'video'), (t) =>
-    metadata(
-      remoteTrack('HK', t.vid, t.title, t.author, 'MV', t.duration, true),
-      t.poster_big || t.poster || t.poster_pc || t.poster_small,
-      { isPay: t.is_pay_column }
-    )
-  )
+  return tracks(field(r, 'apiData', 'response', 'video'), (t) => videoRows(t.vid, t))
 }
 
 export async function publicFeed(param: string, signal: AbortSignal) {
@@ -92,13 +88,7 @@ export async function publicFeed(param: string, signal: AbortSignal) {
   )
   const list = field(r, 'data', 'response', 'videos')
   return {
-    ...tracks(list, (t) =>
-      metadata(
-        remoteTrack('HK', t.id || t.vid, t.title, t.source_name || t.author, 'MV', t.duration, true),
-        t.poster_big || t.poster_pc || t.poster || t.poster_small,
-        { isPay: t.is_pay_column }
-      )
-    ),
+    ...tracks(list, (t) => videoRows(t.id || t.vid, t)),
     more: false
   }
 }
@@ -110,11 +100,16 @@ async function publicMatches(q: string, signal: AbortSignal) {
     signal.throwIfAborted()
     if (!(error instanceof Error) || !['restricted', 'HTTP 403'].includes(error.message)) throw error
     // A miss in these bounded catalogues is still a restricted search.
-    const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim()
-    const terms = normalize(q).split(/\s+/u).filter(Boolean)
-    if (!terms.length) throw Error('restricted')
-    // Do not forward the query to the feed or substitute unrelated suggestions.
-    for (const read of [() => publicTop(1, signal), () => publicFeed('recommend', signal)]) {
+    if (!q.trim()) throw Error('restricted')
+    const matches = catalogueFilter(q)
+    // At most one relevant public channel. Only a preset code leaves the app.
+    const topic =
+      recommendationTags('HK', 'mvTop').find((name) => name !== '猜你喜欢' && q.includes(name)) ||
+      (/猫|狗|犬|鹦鹉/u.test(q) ? '宠物' : '')
+    const code = topic && recommendationParam('HK', 'mvTop', topic)
+    const reads = [() => publicTop(1, signal), () => publicFeed('recommend', signal)]
+    if (code) reads.unshift(() => publicFeed(code, signal))
+    for (const read of reads) {
       signal.throwIfAborted()
       const catalogue = await read().catch(() => undefined)
       signal.throwIfAborted()
@@ -122,11 +117,10 @@ async function publicMatches(q: string, signal: AbortSignal) {
       const songs = (catalogue?.songs ?? [])
         .slice(0, 30)
         .filter((song) => {
-          const text = normalize(song.title + ' ' + song.artist)
           if (
             !/^[1-9]\d{0,22}$/.test(String(song.remote?.id)) ||
             seen.has(song.id) ||
-            !terms.every((term) => text.includes(term))
+            !matches(song.title + ' ' + song.artist)
           )
             return false
           seen.add(song.id)
@@ -139,7 +133,7 @@ async function publicMatches(q: string, signal: AbortSignal) {
   }
 }
 
-export async function videoPage(q: string, page: number, signal: AbortSignal) {
+export async function videoPage(q: string, page: number, signal: AbortSignal): Promise<Results> {
   const source = 'HK'
   signal.throwIfAborted()
   const input = q.trim()

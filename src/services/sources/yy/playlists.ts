@@ -60,9 +60,9 @@ function info(id: string, row: Row, list: Row[], size: number) {
 }
 // Never trust a historical playlist label alone. Recheck its live identity,
 // privacy and title before using the first public videos as search candidates.
-export async function selectedVideos(id: string, matches: (title: string) => boolean, signal: AbortSignal) {
-  const { row, list } = await read(id, 30, signal)
-  return matches(String(row.title)) ? videos(list) : []
+export async function selectedVideos(id: string, signal: AbortSignal) {
+  const { row, list } = await read(id, 100, signal)
+  return { id, title: String(row.title), songs: videos(list) }
 }
 export async function playlistInfo(id: string, signal: AbortSignal) {
   const { row, list } = await read(id, 100, signal)

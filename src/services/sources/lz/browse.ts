@@ -1,6 +1,7 @@
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { asRows, get, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { remoteTrack, obj, clean } from '../../media/remote'
+import { remoteTrack, obj } from '../../media/remote'
+import { albumPage } from './search'
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   const api = 'https://www.lizhinb.com/api/v1/'
@@ -9,13 +10,11 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       metadata(remoteTrack('LZ', t.slug || t.id, t.title, '李志', 'MV', 0, true), t.image)
     )
   if (kind === 'newAlbum' || kind === 'album') {
-    const data = asRows((await get(api + 'music/albums?per_page=30&page=' + page, signal)).items)
-    return tiles(
-      'LZ',
-      'album',
-      data.filter((t) => kind === 'newAlbum' || clean(t.title).toLowerCase().includes(term.toLowerCase())),
-      (t) => [t.slug || t.id, t.title, t.artist || '李志', t.image]
-    )
+    const { rows, more } = await albumPage(kind === 'newAlbum' ? '' : term, page, signal)
+    return {
+      ...tiles('LZ', 'album', rows, (t) => [t.slug || t.id, t.title, t.artist || '李志', t.image]),
+      more
+    }
   }
   const data = await get(api + 'music/albums/' + term, signal)
   const album = obj(data.album),

@@ -1,9 +1,10 @@
+import { catalogueFilter, directoryPage, directoryQuery } from '../../search/catalogueFilter'
 import { picture } from '../../../shared/picture'
 import { createHash } from 'node:crypto'
 import { type Local } from '../../../shared/model'
 import { body, field, json, remoteTrack, rowsOf } from '../../media/remote'
 
-export async function search(_q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+export async function searchPage(q: string, page: number, signal: AbortSignal) {
   const source = 'FA'
   const text = await body('https://www.chatcyf.com/radio/', signal)
   const { load } = await import('cheerio')
@@ -16,7 +17,7 @@ export async function search(_q: string, page: number, signal: AbortSignal): Pro
     const query = new URLSearchParams({ action: 'hermit', musicset, _nonce: nonce })
     const info = json(await body('https://www.chatcyf.com/wp-admin/admin-ajax.php?' + query, signal))
     const catalog = rowsOf(field(info, 'msg', 'songs'))
-    for (const t of catalog.slice((page - 1) * 30, page * 30)) {
+    for (const t of catalog) {
       const item = remoteTrack('FA', t.id, t.title, t.author)[0]
       if (item) {
         item.remote!.albumThumbUrl = picture(t.pic) || picture(t.cover) || picture(t.image)
@@ -42,5 +43,18 @@ export async function search(_q: string, page: number, signal: AbortSignal): Pro
     }
   })
   if (!items.length) throw Error('no public audio')
-  return items
+  const matches = catalogueFilter(directoryQuery(source, q))
+  const seen = new Set<string>()
+  const filtered = items.filter((item) => {
+    const key = typeof item.remote?.url === 'string' ? item.remote.url : item.id
+    if (seen.has(key) || !matches(item.title + ' ' + item.artist)) return false
+    seen.add(key)
+    return true
+  })
+  const { rows, more } = directoryPage(filtered, page)
+  return { items: [], songs: rows, more }
+}
+
+export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+  return (await searchPage(q, page, signal)).songs
 }

@@ -1,8 +1,8 @@
 import { tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { search } from './search'
+import { searchPage } from './search'
 import { body, remoteTrack } from '../../media/remote'
 
-export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
+export async function browse({ kind, page, signal }: Context): Promise<Results> {
   if (kind === 'mvTop') {
     const { load } = await import('cheerio')
     const $ = load(
@@ -23,5 +23,5 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       metadata(remoteTrack('FA', t.id, t.title, t.by || '发姐', 'MV', 0, true), t.image)
     )
   }
-  return { items: [], songs: await search(term, page, signal) }
+  return searchPage('', page, signal)
 }

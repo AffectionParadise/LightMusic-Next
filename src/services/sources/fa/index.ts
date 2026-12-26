@@ -1,13 +1,14 @@
 import { account } from './account'
 import { browse } from './browse'
 import { lyrics } from './lyrics'
-import { search } from './search'
+import { search, searchPage } from './search'
 import { media, link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
   account,
   search,
+  searchPage,
   lyrics,
   media,
   link,

@@ -1,5 +1,5 @@
 import { browse } from './browse'
-import { search } from './search'
+import { search, searchPage } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
@@ -8,6 +8,7 @@ import { account } from './account'
 export default {
   account,
   search,
+  searchPage,
   lyrics,
   media,
   browse,

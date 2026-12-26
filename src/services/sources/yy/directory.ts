@@ -15,7 +15,12 @@ function matcher(term: string) {
 
 // This cache holds only anonymous catalogue metadata. Queries, responses with
 // incomplete channel coverage and the website partition never enter it.
-type Directory = { songs: Local[]; more: string[]; extra?: Local[] }
+type Directory = {
+  songs: Local[]
+  more: string[]
+  extra?: Local[]
+  playlists?: Map<string, Awaited<ReturnType<typeof selectedVideos>>>
+}
 let directory: (Directory & { until: number }) | undefined
 const artistPages = new Map<string, Awaited<ReturnType<typeof artistPage>>>()
 type Batch = {
@@ -141,7 +146,12 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
       : Object.entries(picks)
           .filter(([, title]) => matches(title))
           .slice(0, 2)
-  const extraVideos = Promise.allSettled(selected.map(([id]) => selectedVideos(id, matches, optional)))
+  // Continue a paginated search against the same public metadata. A new
+  // first page rechecks visibility, ID and title with the playlist service.
+  const cached = page > 1 && directory && directory.until > Date.now() ? directory.playlists : undefined
+  const extraVideos = Promise.allSettled(
+    selected.map(([id]) => cached?.get(id) ?? selectedVideos(id, optional))
+  )
   const pool = await load(signal)
   const filter = (t: Local) => matches(t.title + ' ' + t.artist)
   const found = pool.songs.filter(filter)
@@ -149,7 +159,13 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
   const seen = new Set(found.map((t) => t.id))
   for (const result of await extraVideos) {
     if (result.status !== 'fulfilled') continue
-    for (const song of result.value) {
+    const playlist = result.value
+    if (directory === pool && !signal.aborted) {
+      pool.playlists ??= new Map()
+      pool.playlists.set(playlist.id, playlist)
+    }
+    if (!matches(playlist.title)) continue
+    for (const song of playlist.songs) {
       if (!filter(song) || seen.has(song.id)) continue
       found.push(song)
       seen.add(song.id)

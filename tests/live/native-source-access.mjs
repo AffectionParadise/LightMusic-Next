@@ -74,6 +74,25 @@ try {
       r.data.canDownload === true
     )
   })
+  for (const [source, term, expected, laterPage] of [
+    ['FA', '梦伴', '梦伴', 4],
+    ['LZ', '工体东路', '工体东路没有人', 2]
+  ]) {
+    await check(source + ' directory', async () => {
+      const api = requireSource(source)
+      const later = await api.searchPage(source, laterPage, timeout())
+      const target = later.songs.find((t) => t.title === expected)
+      assert.ok(target && target.source === source)
+      const result = await api.searchPage(term, 1, timeout())
+      assert.ok(result.songs.some((t) => t.id === target.id))
+      assert.ok(result.songs.every((t) => (t.title + ' ' + t.artist).includes(term)))
+      if (source === 'LZ') {
+        const albums = await discover('album', term, 1, timeout(), source)
+        assert.ok(albums.items.some((x) => x.id === target.remote.id))
+      }
+      console.log(source, 'matched on first page', result.songs.length, 'from page', laterPage)
+    })
+  }
   for (const [source, term] of [
     ['GG', '白噪音'],
     ['FA', '环境音'],
@@ -98,6 +117,8 @@ try {
         return
       }
       assert.ok(rows.every((t) => t.source === source))
+      if (source === 'FA' || source === 'LZ')
+        assert.ok(rows.every((t) => (t.title + ' ' + t.artist).includes(term)))
       console.log(
         source,
         'listed',

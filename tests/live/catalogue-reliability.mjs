@@ -137,7 +137,7 @@ try {
   for (const q of ['KCON', '茄子蛋'])
     await test('YY ' + q, async () => {
       const ids = new Set()
-      for (const page of [1, 2]) {
+      for (let page = 1; page <= 6; page++) {
         const r = await discover('mv', q, page, budget(), 'YY')
         assert.ok(r.songs.length)
         for (const t of r.songs) {
@@ -155,6 +155,16 @@ try {
           r.songs.filter((t) => t.remote?.catalogueMatch).length
         )
         if (!r.more) break
+      }
+      if (q === 'KCON') {
+        const later = await discover('playlistId', '7098204220213551104', 2, budget(), 'YY')
+        const expected = later.songs.filter((t) => /kcon/i.test(t.title))
+        assert.ok(expected.length > 0)
+        assert.ok(
+          expected.every((t) => ids.has(t.id)),
+          'missing matches after playlist position 30'
+        )
+        console.log('YY confirmed from playlist page 2', expected.length)
       }
     })
 } finally {
