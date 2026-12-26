@@ -158,6 +158,7 @@ const files = [
   '.github/release-request.txt',
   '.github/workflows/resume.yml',
   'docs/project-layout.md',
+  'docs/reports/redundancy-audit.md',
   'docs/parity/comments-parity.md',
   'docs/reports/data/comments-parity.json',
   'docs/reports/search-check.md',
