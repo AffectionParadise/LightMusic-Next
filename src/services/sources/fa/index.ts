@@ -1,3 +1,4 @@
+import { account } from './account'
 import { browse } from './browse'
 import { lyrics } from './lyrics'
 import { search } from './search'
@@ -5,6 +6,7 @@ import { media, link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  account,
   search,
   lyrics,
   media,

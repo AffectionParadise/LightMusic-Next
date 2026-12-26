@@ -48,14 +48,14 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
     navigation: ['haokan.baidu.com', 'passport.baidu.com'],
     api: ['haokan.baidu.com']
   },
-  HF: { start: 'https://www.hifiti.net/user/login', navigation: ['www.hifiti.net'], api: [] },
+  HF: { start: 'https://www.hifiti.net/user/login', navigation: ['www.hifiti.net'], api: ['www.hifiti.net'] },
   GG: {
     start: 'https://www.gggmusic.com/user-login.htm',
     navigation: ['www.gggmusic.com'],
     api: ['www.gggmusic.com']
   },
-  FA: { start: 'https://www.chatcyf.com/login/', navigation: ['www.chatcyf.com'], api: [] },
-  YY: { start: 'https://www.yinyuetai.com/', navigation: ['www.yinyuetai.com'], api: [] },
+  FA: { start: 'https://www.chatcyf.com/login/', navigation: ['www.chatcyf.com'], api: ['www.chatcyf.com'] },
+  YY: { start: 'https://www.yinyuetai.com/profile', navigation: ['www.yinyuetai.com'], api: [] },
   DT: {
     start: 'https://www.duitang.com/',
     navigation: ['www.duitang.com'],

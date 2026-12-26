@@ -134,6 +134,8 @@ function platforms(app, root, mqtt) {
         : hostname === 'www.lizhinb.com' ? 'LZ'
         : hostname === 'music.91q.com' ? 'QI'
         : hostname === 'haokan.baidu.com' ? 'HK'
+        : hostname === 'www.hifiti.net' ? 'HF'
+        : hostname === 'www.chatcyf.com' ? 'FA'
         : hostname === 'www.gggmusic.com' ? 'GG'
         : hostname === 'app.c.nf.migu.cn' ? 'MG'
         : hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
@@ -177,6 +179,42 @@ function platforms(app, root, mqtt) {
         const data = { login_status: 1, user_info: { uid: 7, name: 'test' }, top_video_list: [{ id: '555', title: 'Video' }] }
         const payload = { props: { pageProps: { pageSSRData: data } } }
         return new Response('<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify(payload) + '</script>')
+      }
+      if (source === 'HF') return new Response(
+        '<script>var forumarr = {}; var forum_alias = {"1":"music"}; var uid = 7;</script>' +
+        '<header id="header"><a href="my">test</a><a href="my/favorite">收藏</a><a href="my/thread">发布</a></header>' +
+        (pathname === '/music/23' ? '<div class="relate_post"><a href="music/24">Related - A</a></div>'
+          : pathname === '/my/thread' ? '<ul class="threadlist"><li class="thread"><a href="music/25">Mine - A</a></li></ul>'
+          : '<ul class="threadlist"><li class="thread"><a href="music/23">B - A</a></li></ul>')
+      )
+      if (source === 'FA') {
+        assert.equal(init.redirect, 'error')
+        assert.equal(init.credentials, 'include')
+        const nonce = new Headers(init.headers).get('X-WP-Nonce')
+        if (pathname.endsWith('/users/me')) {
+          assert.equal(nonce, 'sample1234')
+          return json({ id: 7, name: 'test' })
+        }
+        assert.equal(nonce, null)
+        if (pathname === '/wp-admin/admin-ajax.php') return new Response('sample1234')
+        if (pathname === '/user/') return new Response(
+          '<body class="logged-in"><a href="?action=collect">我的收藏</a>' +
+          '<main class="user-main"><div class="user-gridlist"><a href="/topics/42/">Clip</a></div></main></body>'
+        )
+        if (pathname.endsWith('/categories'))
+          return json(new URL(raw).searchParams.has('parent') ? [] : [{ id: 5, slug: 'video', link: origin + '/video/' }])
+        if (pathname === '/topics/42/') return new Response(
+          '<div class="single-related"><div class="relateds"><a href="/topics/43/">Related clip</a></div></div>'
+        )
+        if (pathname.endsWith('/posts')) {
+          const id = Number(new URL(raw).searchParams.get('include'))
+          assert.ok(id === 42 || id === 43)
+          return json([{
+            id, type: 'post', status: 'publish', categories: [5],
+            title: { rendered: id === 42 ? 'Clip' : 'Related clip' }, link: origin + '/topics/' + id + '/'
+          }])
+        }
+        throw Error('Unexpected FA request')
       }
       if (source === 'GG') return new Response(
         '<script>var forumarr = {};var uid = 7; var gid = 1;</script><a href="my.htm">test</a>' +
@@ -233,7 +271,8 @@ const launcher = join(profile.path, 'launch.mjs')
 const loginSites = {
   MG: 'music.migu.cn', XM: 'www.ximalaya.com', FS: '5sing.kugou.com', ME: 'www.missevan.com',
   DT: 'www.duitang.com', DB: 'accounts.douban.com', LZ: 'www.lizhinb.com', QI: 'music.91q.com',
-  KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', GG: 'www.gggmusic.com'
+  KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', GG: 'www.gggmusic.com',
+  HF: 'www.hifiti.net', FA: 'www.chatcyf.com'
 }
 const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', ...Object.keys(loginSites)]
 const websites = {
@@ -373,16 +412,29 @@ try {
       const upgraded = source in loginSites
       assert.equal(state.phase, upgraded ? (stage === 'login' ? 'active' : 'guest') : 'public')
       if (upgraded && stage === 'login') {
-        const feed = { KW: 'playlists', GG: 'collection', HK: 'suggestedVideos' }[source]
-        const result = await send({ op: 'feed', source, feed, page: 1, revision: state.revision })
-        assert.equal(result.error, undefined, source + ' read')
-        assert.equal(result.page.items.length, source === 'KW' ? 0 : 1)
-        assert.ok(!JSON.stringify(result).includes('fixture-secret'))
+        const sections = {
+          KW: { playlists: '' }, GG: { collection: '' }, HK: { suggestedVideos: '' },
+          HF: { collection: 'B', topics: 'Mine', fm: 'Related' },
+          FA: { videos: 'Clip', suggestedVideos: 'Related clip' }
+        }[source]
+        for (const [feed, title] of Object.entries(sections)) {
+          const result = await send({ op: 'feed', source, feed, page: 1, revision: state.revision })
+          assert.equal(result.error, undefined, source + ' ' + feed)
+          assert.equal(result.page.items.length, source === 'KW' ? 0 : 1)
+          assert.ok(!JSON.stringify(result).includes('fixture-secret'))
+          if (title) assert.equal(result.page.items[0].title, title)
+          if (source === 'FA') {
+            assert.equal(result.page.items[0].video, true)
+            assert.equal(result.page.items[0].download, false)
+            assert.ok(!JSON.stringify(result).includes('sample1234'))
+          }
+        }
       }
       const opened = app.waitForEvent('window')
       await act('website', source)
       const site = await opened
       await site.waitForURL('https://' + websites[source] + '/**')
+      if (source === 'YY') assert.equal(new URL(site.url()).pathname, '/profile')
       const names = await (
         await app.browserWindow(site)
       ).evaluate(

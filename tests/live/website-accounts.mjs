@@ -21,8 +21,17 @@ try {
       fetch: (url, init) => fetch(url, { ...init, redirect: 'error', credentials: 'omit' })
     }
     try {
-      await assert.rejects(api.self(client), /^Error: expired$/)
-      console.log('PASS', site, 'guest rejected', api.feeds.length, 'sections')
+      try {
+        await api.self(client)
+        assert.fail('Anonymous identity accepted')
+      } catch (error) {
+        if (site === 'HF' && error.message === 'maintenance') {
+          console.log('BLOCKED HF maintenance detected, no identity')
+          continue
+        }
+        assert.equal(error.message, 'expired')
+        console.log('PASS', site, 'guest rejected', api.feeds.length, 'sections')
+      }
     } catch (error) {
       console.error('FAIL', site, error.name)
       process.exitCode = 1
@@ -36,7 +45,7 @@ try {
     HF: 'www.hifiti.net/user/login',
     GG: 'www.gggmusic.com/user-login.htm',
     FA: 'www.chatcyf.com/login/',
-    YY: 'www.yinyuetai.com/'
+    YY: 'www.yinyuetai.com/profile'
   }
   for (const site of [...websiteOnlySources, ...upgradedWebsiteSources]) {
     try {

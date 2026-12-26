@@ -958,6 +958,8 @@ export class SourceAccounts {
         'expired',
         'busy',
         'unsupported',
+        'maintenance',
+        'privateListUnavailable',
         'unavailable',
         'uncertain',
         'limit',

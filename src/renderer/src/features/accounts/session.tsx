@@ -214,6 +214,11 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     '汽水音乐未接受本次扫码（2156），请稍后重新登录。',
     'Soda Music declined the QR sign-in (2156). Try again later.'
   ],
+  maintenance: ['官网正在维护，暂时无法核验账号。请在维护结束后重试。', 'Site under maintenance. Try signing in again later.'],
+  privateListUnavailable: [
+    '官网未提供可核验的个人列表，请到官网查看。',
+    'Could not verify this personal list. Check it on the website.'
+  ],
   listRestricted: [
     '酷狗要求安全验证或限制了歌单请求（20028 / 34139）。请在酷狗查看验证提示，至少 1 分钟后重试。未把读取失败视为空歌单。',
     'Kugou requires verification or limited playlist requests (20028 / 34139). Check Kugou and retry after at least a minute. The list is still unverified.'

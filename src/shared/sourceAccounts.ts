@@ -1,7 +1,7 @@
 // Upgrades keep a separate way to sign out of pre-existing website partitions.
-export const upgradedWebsiteSources = ['KW', 'HK', 'GG'] as const
+export const upgradedWebsiteSources = ['KW', 'HK', 'GG', 'HF', 'FA'] as const
 export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI', ...upgradedWebsiteSources] as const
-export const websiteOnlySources = ['HF', 'FA', 'YY'] as const
+export const websiteOnlySources = ['YY'] as const
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
 export const kugouMemberCooldownMs = 60000
@@ -186,6 +186,8 @@ export type AccountResult = {
     | 'qrUnconfirmed'
     | 'qrLimited'
     | 'qrInterrupted'
+    | 'maintenance'
+    | 'privateListUnavailable'
     | 'listRestricted'
     | 'unavailable'
     | 'network'

@@ -272,6 +272,7 @@ const entries = [
   'docs/reports/upstream-recommendations.md',
   'docs/reports/website-accounts.md',
   'docs/reports/website-sessions.md',
+  'docs/reports/community-accounts.md',
   'docs/reports/verification.md',
   ...[
     'bad-apple',
