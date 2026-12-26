@@ -177,6 +177,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   await seek(3.1)
   assert.equal(await list.evaluate(el => el.querySelector('.now').getAnimations().length), 0)
   await testLyricRest({ app, list, seek, send, settle })
+  await testSingerTag({ w, list, seek, settle, send })
   await resize(initial)
   console.log('PASS two-column lyric rise, replay, reduced motion, synchronized rows and early focus')
 }
@@ -220,4 +221,46 @@ async function testLyricRest({ app, list, seek, send, settle }) {
   assert(Math.abs(held.rise - 0.058) < 0.001 && held.scale <= 1.0141)
   assert.deepEqual(await read(1.9), rest)
   console.log('PASS timed Chinese rest, focus, gradual single-glyph lift and backward seek')
+}
+
+async function testSingerTag({ w, list, seek, settle, send }) {
+  const read = async time => {
+    await seek(time)
+    return list.evaluate(el => {
+      const row = el.querySelector('.line[aria-current=true]')
+      return {
+        index: Number(row.dataset.index),
+        scroll: el.scrollTop,
+        progress: parseFloat(row.querySelector('.word').style.getPropertyValue('--progress'))
+      }
+    })
+  }
+  const tag = await read(7.96)
+  const phrase = await read(8.15)
+  assert.equal(tag.index, 2)
+  assert.equal(phrase.index, 3)
+  assert.equal(tag.scroll, phrase.scroll)
+  assert(Math.abs(phrase.progress - 50) < 0.01)
+  assert.deepEqual(await read(7.96), tag)
+  await seek(7.55)
+  await settle()
+  await list.evaluate(el => {
+    const samples = window.singerFrames = []
+    const row = el.children[3]
+    function sample() {
+      const waves = row.getAnimations().filter(a => a.effect.getKeyframes().some(k => k.translate))
+      samples.push([el.scrollTop, waves.length])
+      if (Number(document.querySelector('#audio-system').dataset.clock) < 9.1) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await send({ type: 'toggle' })
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) >= 9.15)
+  await send({ type: 'toggle' })
+  const frames = await w.evaluate(() => window.singerFrames)
+  const positions = [...new Set(frames.map(([scroll]) => scroll))]
+  assert.deepEqual(positions, [frames[0][0], phrase.scroll])
+  assert.equal(Math.max(...frames.map(([, count]) => count)), 1)
+  assert.equal(frames.at(-1)[1], 0)
+  console.log('PASS singer tag shares one scroll with the phrase', positions, frames.length)
 }

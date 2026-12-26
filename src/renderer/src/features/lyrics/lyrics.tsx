@@ -15,7 +15,7 @@ import {
 import { GraphicLyrics } from './GraphicLyrics'
 import { Reveal } from '../../ui/Disclosure'
 import { usePaneMotion } from '../../lib/useMotion'
-import { lyricDepths, lyricTracks, trackWords, type LyricTrack } from '../../../../core/lyricReading'
+import { lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack } from '../../../../core/lyricReading'
 import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
 import { positionLyrics, moveReadingFocus } from './lyricViewport'
 import { CornerDownLeft } from 'lucide-react'
@@ -662,13 +662,13 @@ export function Lyrics({
       if (el && changed) el.scrollTop = 0
       return
     }
-    const target = Math.max(0, index)
+    const target = Math.max(0, lyricScrollTarget(s.lines, index, tailIndex))
     const row = el.children[target] as HTMLElement
     if (!row) {
       stop()
       return
     }
-    const last = (el.children[tailIndex] as HTMLElement | undefined) ?? row
+    const last = (el.children[Math.max(target, tailIndex)] as HTMLElement | undefined) ?? row
     const center = () => {
       const landscape = positionLyrics(el, row, last)
       setWide(landscape)

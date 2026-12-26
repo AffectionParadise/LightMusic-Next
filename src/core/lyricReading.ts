@@ -41,6 +41,29 @@ export function timingMode(
   return 'line'
 }
 
+// A short singer tag can be a separate timed row just before the vocal.
+// Move once to the phrase while keeping each row's own clock and seek target.
+const singerTag = /^\p{Script=Han}[:：]$/u
+export function lyricScrollTarget(lines: Line[], anchor: number, tail: number) {
+  const tag = lines[anchor]
+  const phrase = lines[anchor + 1]
+  if (
+    anchor !== tail ||
+    !tag?.words.length ||
+    !phrase?.words.length ||
+    tag.words.length > 2 ||
+    !singerTag.test(tag.text) ||
+    singerTag.test(phrase.text) ||
+    tag.agent || phrase.agent || tag.backing?.length || phrase.backing?.length ||
+    lines[anchor - 1]?.time === tag.time ||
+    lines[anchor + 2]?.time === phrase.time
+  ) return anchor
+  // Compare the source's integer milliseconds, including abutting word ends.
+  const gapMs = Math.round((phrase.time - tag.time) * 1000)
+  const end = Math.max(tag.endTime ?? tag.time, ...tag.words.map(w => w.endTime))
+  return gapMs > 0 && gapMs <= 70 && Math.round((end - phrase.time) * 1000) <= 0 ? anchor + 1 : anchor
+}
+
 // Invisible instrumental placeholders must not dim the next readable line.
 export function lyricDepths(lines: Line[], focus: Set<number>) {
   const depths = new Uint8Array(lines.length).fill(4)

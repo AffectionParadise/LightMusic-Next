@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-import { lyricDepths, lyricLoadState, lyricPosition, lyricTracks, timingMode } from '../../src/core/lyricReading'
-import { type Line } from '../../src/core/lyrics'
+import {
+  lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
+} from '../../src/core/lyricReading'
+import { parseLyric, type Line } from '../../src/core/lyrics'
 import { commandSchema } from '../../src/main/commands'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { empty } from '../../src/shared/model'
@@ -67,6 +69,34 @@ it('reports timing of the displayed primary track, without borrowing timing from
 it('counts readable neighbours from both singers without counting hidden rests', () => {
   const rows = [line, wait, line, line, wait, line, line, line, line]
   expect([...lyricDepths(rows, new Set([2, 3]))]).toEqual([1, 1, 0, 0, 1, 1, 2, 3, 4])
+})
+
+it('uses one scroll destination for a brief timed singer tag and the following phrase', () => {
+  for (const ms of [20, 50, 70]) {
+    const next = (1.93 + ms / 1000).toFixed(3)
+    const lines = parseLyric(
+      `[00:01.930]<0,10>合<10,${ms - 10}>：\n[00:0${next}]<0,300>轻<300,600>风`
+    )
+    const original = structuredClone(lines)
+    expect(lyricScrollTarget(lines, 0, 0)).toBe(1)
+    expect(lyricScrollTarget(lines, 1, 1)).toBe(1)
+    expect(lines).toEqual(original)
+    expect(Math.round(lines[1].words[0].startTime * 1000)).toBe(1930 + ms)
+  }
+})
+
+it('keeps real syllables, overlapping parts, gaps and untimed cues on their own rows', () => {
+  const [tag, phrase] = parseLyric('[00:01]<0,20>男：\n[00:01.020]<0,350>风')
+  expect(lyricScrollTarget([tag, phrase], -1, -1)).toBe(-1)
+  expect(lyricScrollTarget([tag, phrase], 0, 1)).toBe(0)
+  expect(lyricScrollTarget([tag, phrase, phrase], 0, 0)).toBe(0)
+  for (const change of [
+    { text: '啊！' }, { text: '前言：' }, { endTime: 1.2 }, { agent: 'A' }, { words: [] },
+    { words: [{ text: '男：', startTime: 1, endTime: 1.5 }] }
+  ]) expect(lyricScrollTarget([{ ...tag, ...change }, phrase], 0, 0)).toBe(0)
+  for (const change of [
+    { time: 1 }, { time: 1.071 }, { words: [] }, { backing: [line] }, { text: '女：' }
+  ]) expect(lyricScrollTarget([tag, { ...phrase, ...change }], 0, 0)).toBe(0)
 })
 
 it('keeps both lead bands inside the mask or gives the entering voice priority when impossible', () => {
