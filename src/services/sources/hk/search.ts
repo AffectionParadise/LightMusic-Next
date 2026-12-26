@@ -8,7 +8,15 @@ import { type Local } from '../../../shared/model'
 import { body, field, json, obj, remoteTrack } from '../../media/remote'
 
 function videoRows(id: unknown, meta: Row) {
-  const rows = remoteTrack('HK', id, meta.title, meta.source_name || meta.author, 'MV', meta.duration, true)
+  const rows = remoteTrack(
+    'HK',
+    id,
+    meta.title,
+    meta.source_name || meta.author,
+    'MV',
+    seconds(meta.duration),
+    true
+  )
   for (const row of rows) {
     if (setFlag(meta.is_pay_column) || setFlag(meta.is_preview) || setFlag(meta.video_status))
       row.restricted = true
@@ -81,9 +89,12 @@ export async function publicTop(page: number, signal: AbortSignal) {
   return tracks(field(r, 'apiData', 'response', 'video'), (t) => videoRows(t.vid, t))
 }
 
-export async function publicFeed(param: string, signal: AbortSignal) {
+export async function publicFeed(param: string, signal: AbortSignal, size: 30 | 40 = 30) {
   const r = await get(
-    'https://haokan.baidu.com/web/video/feed?tab=' + encodeURIComponent(param) + '&act=pcFeed&pd=pc&num=30',
+    'https://haokan.baidu.com/web/video/feed?tab=' +
+      encodeURIComponent(param) +
+      '&act=pcFeed&pd=pc&num=' +
+      size,
     signal
   )
   const list = field(r, 'data', 'response', 'videos')
@@ -108,14 +119,15 @@ async function publicMatches(q: string, signal: AbortSignal) {
       (/猫|狗|犬|鹦鹉/u.test(q) ? '宠物' : '')
     const code = topic && recommendationParam('HK', 'mvTop', topic)
     const reads = [() => publicTop(1, signal), () => publicFeed('recommend', signal)]
-    if (code) reads.unshift(() => publicFeed(code, signal))
+    // Some topic feeds include matches beyond the first thirty entries.
+    if (code) reads.unshift(() => publicFeed(code, signal, 40))
     for (const read of reads) {
       signal.throwIfAborted()
       const catalogue = await read().catch(() => undefined)
       signal.throwIfAborted()
       const seen = new Set<string>()
       const songs = (catalogue?.songs ?? [])
-        .slice(0, 30)
+        .slice(0, 40)
         .filter((song) => {
           if (
             !/^[1-9]\d{0,22}$/.test(String(song.remote?.id)) ||

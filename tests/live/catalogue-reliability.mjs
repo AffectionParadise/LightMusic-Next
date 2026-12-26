@@ -134,6 +134,25 @@ try {
       )
     })
   }
+  await test('HK topic durations', async () => {
+    const { publicFeed } = await load('sources/hk/search')
+    const r = await publicFeed('chongwu_new', budget(), 40)
+    const timed = r.songs.filter((t) => t.duration > 0 && t.remote.duration === t.duration)
+    assert.ok(timed.length)
+    const hit = timed[0]
+    const d = await discover('mv', 'vid:' + hit.remote.id, 1, budget(), 'HK')
+    assert.equal(d.songs[0].id, hit.id)
+    assert.ok(Math.abs(d.songs[0].duration - hit.duration) <= 1)
+    console.log('HK timed', timed.length, 'of', r.songs.length, 'same ID and duration')
+  })
+  await test('YY compound terms', async () => {
+    const r = await discover('mv', 'KCON 问候', 1, budget(), 'YY')
+    assert.ok(r.songs.length > 0)
+    assert.ok(r.songs.every((t) => /KCON/i.test(t.title) && t.title.includes('问候')))
+    assert.ok(r.songs.some((t) => t.remote?.id === '7099249458671640576'))
+    assert.equal(new Set(r.songs.map((t) => t.id)).size, r.songs.length)
+    console.log('YY confirmed compound matches', r.songs.length)
+  })
   for (const q of ['KCON', '茄子蛋'])
     await test('YY ' + q, async () => {
       const ids = new Set()

@@ -135,8 +135,24 @@ async function readArtist(pool: Directory, artist: string, cursor: string, signa
   return result
 }
 
+// A playlist name can identify the series while a second word describes a
+// particular episode. Only the series is needed to choose public candidates.
+// Every word must still match the video's own title or artist.
+function playlistMatcher(term: string) {
+  const matches = matcher(term)
+  const parts = term.normalize('NFKC').toLowerCase().trim().split(/\s+/u)
+  const hints = parts.filter((part) => part.length >= 2 && !/^\d+$/u.test(part))
+  return (title: string) => {
+    const text = normalize(title)
+    if (matches(title)) return parts.length + 1
+    if (parts.length < 2) return 0
+    return hints.filter((part) => text.includes(part)).length
+  }
+}
+
 export async function directoryVideos(term: string, page: number, signal: AbortSignal): Promise<Results> {
   const matches = matcher(term)
+  const score = playlistMatcher(term)
   const optional = AbortSignal.any([signal, AbortSignal.timeout(10000)])
   // Bound the optional reads to two known public playlists. No query terms
   // are sent to the channel or public playlist services.
@@ -144,7 +160,8 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
     normalize(term).length < 2
       ? []
       : Object.entries(picks)
-          .filter(([, title]) => matches(title))
+          .filter(([, title]) => score(title) > 0)
+          .sort((a, b) => score(b[1]) - score(a[1]))
           .slice(0, 2)
   // Continue a paginated search against the same public metadata. A new
   // first page rechecks visibility, ID and title with the playlist service.
@@ -164,7 +181,7 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
       pool.playlists ??= new Map()
       pool.playlists.set(playlist.id, playlist)
     }
-    if (!matches(playlist.title)) continue
+    if (!score(playlist.title)) continue
     for (const song of playlist.songs) {
       if (!filter(song) || seen.has(song.id)) continue
       found.push(song)

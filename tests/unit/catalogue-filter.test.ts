@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { searchPage as radio } from '../../src/services/sources/fa/search'
 import { searchPage as albums } from '../../src/services/sources/lz/search'
 import { browse } from '../../src/services/sources/lz/browse'
+import { searchPage as migu } from '../../src/services/sources/mg/search'
 import { videoPage } from '../../src/services/sources/hk/search'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -70,14 +71,53 @@ it('uses only a preset Haokan topic after an unavailable index, retaining exact 
     if (u.hostname === 'www.baidu.com') return new Response('captcha')
     if (u.pathname.includes('toplist')) return Response.json({ apiData: { response: { video: [] } } })
     feeds.push(u.search)
-    const row = { id: '234', title: '猫咪 天台', source_name: '作者' }
-    return Response.json({ data: { response: { videos: [row, row, { id: '235', title: '猫咪' }] } } })
+    const row = { id: '234', title: '猫咪 天台', source_name: '作者', duration: '01:26' }
+    const earlier = Array.from({ length: 30 }, (_, i) => ({ id: String(100 + i), title: '猫咪' }))
+    return Response.json({ data: { response: { videos: [...earlier, row, row] } } })
   })
   const r = await videoPage('猫咪 天台', 1, signal())
   expect(r.songs.map((x) => x.remote?.id)).toEqual(['234'])
   expect(r.songs[0].remote?.catalogueMatch).toBe(true)
-  expect(feeds).toEqual(['?tab=chongwu_new&act=pcFeed&pd=pc&num=30'])
+  expect(r.songs[0].duration).toBe(86)
+  expect(r.songs[0].remote?.duration).toBe(86)
+  expect(feeds).toEqual(['?tab=chongwu_new&act=pcFeed&pd=pc&num=40'])
   await expect(videoPage('美食 无命中', 1, signal())).rejects.toThrow('restricted')
   expect(feeds[1]).toContain('tab=meishi_new')
   expect(feeds).toHaveLength(3)
+})
+
+it('rejects a generic Migu chart only when the entire cached page misses the query', async () => {
+  const query = '雨声'
+  const fallback = {
+    songName: '其他内容',
+    copyrightId: 'ex1',
+    highlightStr: [query],
+    img1: 'https://cdnmusic.migu.cn/test.jpg'
+  }
+  const read = async (row: object, extra: object = {}) => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        songResultData: {
+          isFromCache: '1',
+          correct: [],
+          totalCount: 2,
+          resultList: [[fallback], [{ ...fallback, copyrightId: 'ex2', ...row }]],
+          ...extra
+        }
+      })
+    )
+    return migu(query, 1, signal())
+  }
+  expect(await read({})).toMatchObject({ songs: [], more: false })
+  for (const match of [
+    { songName: '雨声实录' },
+    { translateName: '雨声' },
+    { singer: '雨声' },
+    { songPinyin: '雨声' },
+    { highlightStr: undefined }
+  ]) {
+    expect((await read(match)).songs).toHaveLength(2)
+  }
+  expect((await read({}, { isFromCache: '0' })).songs).toHaveLength(2)
+  expect((await read({}, { correct: ['同音词'] })).songs).toHaveLength(2)
 })

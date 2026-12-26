@@ -58,6 +58,15 @@ try {
     await denied('MG', '15788200129', '浅滩的白噪音', 90, 'audio-download')
   })
 
+  await check('MG fallback', async () => {
+    const r = await requireSource('MG').searchPage('xqv73915856', 1, timeout())
+    assert.deepEqual(r.songs, [])
+    assert.equal(r.more, false)
+    const matches = await search('婴儿哄睡白噪音', 'MG', 1, timeout())
+    assert.ok(matches.some((t) => t.remote?.id === '14008000446'))
+    await denied('MG', '14008000446', '婴儿哄睡白噪音 羊水声+长嘘声', 104, 'audio-download')
+    console.log('MG no-match', r.songs.length, 'real matches', matches.length)
+  })
   await check('QI', async () => {
     const { qiDirectory } = await load('catalogue/qiDirectory')
     const id = 'T10065417327'
