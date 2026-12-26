@@ -47,6 +47,10 @@ export default defineConfig({
         }
       }
     ],
-    server: { watch: { ignored: ['**/LightMusic-Java/**'] } }
+    server: {
+      // The main window dynamically imports App after the renderer entry runs.
+      warmup: { clientFiles: ['./src/index.tsx', './src/App.tsx', './src/ui/Controls.tsx'] },
+      watch: { ignored: ['**/LightMusic-Java/**'] }
+    }
   }
 })
