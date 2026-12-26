@@ -15,6 +15,7 @@
     "test:snapshot": "node tests/e2e/snapshot.mjs",
     "icons": "electron scripts/icons.cjs",
     "build": "electron-vite build && node scripts/folia.mjs",
+    "postbuild": "node scripts/folia-native.mjs --if-enabled",
     "test:caption-corpus": "npm run build:captions && node scripts/check-caption-formats.mjs",
     "build:captions": "node scripts/build-captions.mjs && vitest run --config vitest.config.ts tests/unit/media-tools.test.ts",
     "build:folia": "node scripts/folia.mjs",

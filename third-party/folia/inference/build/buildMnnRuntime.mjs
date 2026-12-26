@@ -63,10 +63,13 @@ const output = (command, args, options = {}) => {
 /** The pinned MNN tree under build/.mnn-src, fetched and patched once. */
 const mnnSource = async () => {
     const dir = path.join(ROOT, 'build', '.mnn-src', MNN_COMMIT);
-    if (!existsSync(path.join(dir, '.git'))) {
+    if (!existsSync(path.join(dir, '.git'))) { // Fresh checkout.
         await rm(dir, { recursive: true, force: true });
         await mkdir(dir, { recursive: true });
         run('git', ['init', '--quiet'], { cwd: dir });
+    }
+    // A network failure leaves an initialized repository with an unborn HEAD. Retry safely.
+    if (spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: dir, stdio: 'ignore' }).status !== 0) {
         run('git', ['fetch', '--quiet', '--depth', '1', MNN_REMOTE, MNN_COMMIT], { cwd: dir });
         run('git', ['checkout', '--quiet', 'FETCH_HEAD'], { cwd: dir });
     }
@@ -124,7 +127,7 @@ export async function prepareBundledMnn({ platform = process.platform, arch = pr
     // A job count, never a bare --parallel: with the Makefile generator that is `make -j` with no limit,
     // which starts every one of MNN's several hundred compiles at once - on a 16GB GitHub Linux runner
     // that ran it out of memory and the runner was shut down mid-build.
-    run('cmake', ['--build', buildDir, '--config', 'Release', '--target', 'folia_mnn', '--parallel', String(availableParallelism())]);
+    run('cmake', ['--build', buildDir, '--config', 'Release', '--target', 'folia_mnn', '--parallel', String(Math.min(8, availableParallelism()))]);
 
     // Multi-config generators (Visual Studio) put it under Release/.
     const built = [path.join(buildDir, library), path.join(buildDir, 'Release', library)].find(file => existsSync(file));

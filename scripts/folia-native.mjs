@@ -2,11 +2,11 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { resolve, join } from 'node:path'
+import { resolve, join, delimiter } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync } from 'node:fs'
+
+if (process.argv.includes('--if-enabled') && process.env.LIGHTMUSIC_BUILD_MNN !== '1') process.exit(0)
 
 const platform = process.platform, arch = process.arch
 const lib = { win32: 'folia_mnn.dll', darwin: 'libfolia_mnn.dylib', linux: 'libfolia_mnn.so' }[platform]
@@ -14,6 +14,18 @@ if (!lib || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported MNN platf
 const dir = resolve('out/main/mnn')
 const vendor = resolve('third-party/folia/inference')
 if (!existsSync('out/main/foliaNative.js')) throw Error('Run npm run build first')
+// VS Build Tools ships a private CMake. Use it without changing the user's PATH.
+if (platform === 'win32') {
+  const finder = join(process.env['ProgramFiles(x86)'] || process.env.ProgramFiles, 'Microsoft Visual Studio/Installer/vswhere.exe')
+  if (existsSync(finder)) {
+    const vs = execFileSync(finder, ['-latest', '-products', '*', '-requires',
+      'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath', '-utf8'],
+    { encoding: 'utf8', windowsHide: true }).trim()
+    if (!vs) throw Error('Install Visual Studio C++ Build Tools and Windows SDK')
+    const bin = join(vs, 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin')
+    if (existsSync(join(bin, 'cmake.exe'))) process.env.PATH = bin + delimiter + process.env.PATH
+  }
+}
 let version
 try {
   version = execFileSync('cmake', ['--version'], { encoding: 'utf8', windowsHide: true }).match(/version (\d+)\.(\d+)/)
@@ -44,30 +56,10 @@ if (!process.argv.includes('--check')) {
     for (const file of ['mnn.cjs', 'packedWeights.cjs']) copyFileSync(join(vendor, 'electron/analysis', file), join(target, file))
     writeFileSync(join(target, lib), bytes)
     writeFileSync(join(target, 'identity.json'), JSON.stringify({ sha256, platform, arch, MNN_COMMIT }))
-    const api = createRequire(import.meta.url)(join(target, 'mnn.cjs'))
-    console.log('MNN ABI 2', api.isa())
-    const weights = process.env.LIGHTMUSIC_TEST_MIX_DIR
-    if (!weights) throw Error('Set LIGHTMUSIC_TEST_MIX_DIR to the verified model folder')
-    for (const [file, hash, method, dims, lengths] of [
-      ['htdemucs-wgsl.bin', '27d5331a74a4e23b18172b3d59d0378e698fd79bc0d0fed3316da77e3a37d8d1', 'loadHtdemucs', [1, 2, 172032], [1376256]],
-      ['beat_this-wgsl.bin', '6365ae5ba2e42922772da01fbfd0bde8dd20b7362a679018e78a5f251fe8a967', 'loadBeatThis', [1500, 128], [1500, 1500]]
-    ]) {
-      const raw = readFileSync(join(weights, file))
-      if (createHash('sha256').update(raw).digest('hex') !== hash) throw Error('Wrong model: ' + file)
-      const local = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-'))
-      try {
-        writeFileSync(join(local.path, file), raw)
-        const model = api[method](join(local.path, file), { threads: 2, scratchDir: local.path })
-        try {
-          const data = new Float32Array(dims.reduce((a, b) => a * b))
-          data[2048] = 0.25
-          const results = await model.run([{ data, dims }])
-          if (results.length !== lengths.length || !results.every((r, i) => r.data.length === lengths[i] &&
-              r.data.every(Number.isFinite) && r.data.some(v => v !== 0))) throw Error('Graph check failed: ' + method)
-          console.log('PASS', method)
-        } finally { model.release() }
-      } finally { local.remove() }
-    }
+    // Windows holds a loaded DLL open until process exit. Keep the parent free to clean up,
+    // including on graph errors or a native crash.
+    execFileSync(process.execPath, [resolve('scripts/folia-native-smoke.mjs'), target],
+      { stdio: 'inherit', windowsHide: true })
     mkdirSync(dir, { recursive: true })
     for (const file of [lib, 'mnn.cjs', 'packedWeights.cjs', 'identity.json']) copyFileSync(join(target, file), join(dir, file))
     copyFileSync(join(staging, 'build/.mnn-src', MNN_COMMIT, 'LICENSE.txt'), join(dir, 'MNN-LICENSE.txt'))
