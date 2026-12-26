@@ -27,7 +27,7 @@ import type { Rect } from '../../core/layout'
 type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void; active?: () => boolean }
 
 export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void, surface?: MiniSurface) {
-  if (surface) watchFloatingLayer(w, () => prefs().miniTop && !!surface.active?.())
+  if (surface) watchFloatingLayer(w, () => prefs().miniTop && !!surface.active?.(), 'player')
   let base = w.getBounds(),
     monitor = screen.getDisplayMatching(base),
     last = Date.now(),

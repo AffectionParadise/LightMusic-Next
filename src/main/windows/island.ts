@@ -108,7 +108,6 @@ export function musicIsland(source: Source) {
       inactive() ||
       metricsTimer ||
       manager.move ||
-      beforeFocus ||
       !ready.has(strip) ||
       strip.isDestroyed()
     )
@@ -123,7 +122,7 @@ export function musicIsland(source: Source) {
         restoring = false
       }
     }
-    if (!docked || inactive() || strip.isDestroyed()) return
+    if (beforeFocus || !docked || inactive() || strip.isDestroyed()) return
     const b = strip.getBounds()
     const d = screen.getDisplayMatching(b)
     const target = islandBounds(d, true, b.x, reserved(d))
@@ -137,12 +136,15 @@ export function musicIsland(source: Source) {
       recover()
     }, 0)
   }
-  function foregroundChanged() {
-    if (inactive() || !docked || beforeFocus) return
+  function foregroundChanged(activation: boolean) {
+    if (inactive()) return
+    // Already outside the native callback. Floating strips and detached
+    // cards need the same immediate fullscreen handoff as docked ones.
+    recover()
+    if (!activation || !docked || beforeFocus) return
     // Explorer can raise its own taskbar several frames after Win+D without
     // moving the strip or removing WS_EX_TOPMOST. Check just this transition.
     clearInterval(switching)
-    recoverSoon()
     let remaining = 8
     switching = setInterval(() => {
       recover()
@@ -153,20 +155,20 @@ export function musicIsland(source: Source) {
     }, 16)
   }
   function startRecovery() {
-    if (windows && !inactive() && !recovery) recovery = setInterval(recover, 250)
+    if (!windows || inactive() || recovery) return
+    recovery = setInterval(recover, 250)
+    if (!backgroundTest) unwatch ??= watchIslandForeground(foregroundChanged)
   }
   function setDocked(next: boolean) {
     docked = next
-    if (docked && !backgroundTest) {
-      unwatch ??= watchIslandForeground(foregroundChanged)
-    } else {
-      unwatch?.()
-      unwatch = undefined
+    if (!docked) {
       clearInterval(switching)
       switching = undefined
     }
   }
   function stopRecovery() {
+    unwatch?.()
+    unwatch = undefined
     clearInterval(recovery)
     clearInterval(switching)
     switching = undefined
@@ -205,9 +207,8 @@ export function musicIsland(source: Source) {
     reposition()
     for (const win of [strip, card]) {
       if (!win || win.isDestroyed() || !ready.has(win) || win.isMinimized()) continue
-      // The Windows taskbar helper handles fullscreen occlusion except in
-      // focus mode, which deliberately owns the whole target display.
-      if (!windows || backgroundTest || beforeFocus) {
+      // Focus keeps its fullscreen geometry but must still yield to games.
+      if (!windows || backgroundTest) {
         if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, windowPolicy.level)
         if (!win.isVisible()) present(win, 'inactive')
       }

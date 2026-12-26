@@ -87,6 +87,82 @@ export async function testWindowStack({
   await delay(430)
   const covered = layers(witness)
   check(!covered.length, 'yield to fullscreen', covered)
+  // Exercise a mixed-DPI pair in physical coordinates, without modifying
+  // real outputs. The witness has a real z-order and synthetic monitor edges.
+  const left = ['pip', 'strip', 'card']
+  const edges = [-1920, -120, 0, 960]
+  const topology = async (target, full) => {
+    await app.evaluate(
+      (_, data) => {
+        globalThis.leftPanel = data
+      },
+      {
+        active: witness,
+        edges,
+        ids: [...left.map((k) => handles[k]), ...(target === 'left' ? [witness] : [])],
+        full
+      }
+    )
+    await delay(365)
+  }
+  const primary = await app.evaluate(({ screen }) => {
+    const d = screen.getPrimaryDisplay()
+    return [0, 0, Math.round(d.bounds.width * d.scaleFactor), Math.round(d.bounds.height * d.scaleFactor)]
+  })
+  await topology('right', primary)
+  check(
+    roles.every((k) => (left.includes(k) ? pin(k) : above(witness, handles[k]))),
+    'other output remains pinned'
+  )
+  await topology('left', edges)
+  check(
+    roles.every((k) => (left.includes(k) ? above(witness, handles[k]) : pin(k))),
+    'fullscreen changes output'
+  )
+  await topology('left', [-1920, -120, -12, 930])
+  check(roles.every(pin), 'windowed game on left output')
+  await topology('right', [-1920, -120, primary[2], Math.max(960, primary[3])])
+  check(
+    roles.every((k) => above(witness, handles[k])),
+    'borderless game covering both outputs'
+  )
+  await app.evaluate(() => {
+    delete globalThis.leftPanel
+  })
+  await delay(310)
+  // The focus card itself fills the display. It must yield its layer
+  // without changing the user's focus-mode choice or restoring its old bounds.
+  await foreground(handles.card)
+  await delay(330)
+  const focusButton = card.locator('[data-action=focus]')
+  await focusButton.click()
+  await delay(360)
+  const focused = await windows.card.evaluate((w) => w.getBounds())
+  await foreground(witness)
+  await delay(360)
+  check(
+    above(witness, handles.card) && above(witness, handles.strip),
+    'focus-mode island yields to fullscreen'
+  )
+  await foreground(0)
+  await delay(325)
+  check(
+    above(witness, handles.card) && above(witness, handles.strip),
+    'empty foreground does not promote island during switch'
+  )
+  await foreground(handles.card)
+  await delay(365)
+  const recovered = await windows.card.evaluate((w) => w.getBounds())
+  check(
+    pin('card') &&
+      Math.abs(focused.width - recovered.width) <= 1 &&
+      focused.width > 700 &&
+      Math.abs(focused.height - recovered.height) <= 1,
+    'focus mode preserved'
+  )
+  await focusButton.click()
+  await foreground(witness)
+  await delay(350)
   // An eventual correction alone can conceal a full frame above the
   // other application. Also detect promotion attempts along the way.
   await app.evaluate(({ BrowserWindow }) => {

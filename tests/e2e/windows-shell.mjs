@@ -13,6 +13,9 @@ if (
   !process.argv.includes('--interactive-windows')
 )
   throw Error('Requires opt-in interactive Windows x64 session')
+const output = Number(process.argv.find((a) => a.startsWith('--display='))?.slice(10) ?? '0')
+assert.ok(Number.isSafeInteger(output) && output >= 0)
+const { sourceOf, probeFrames, displayOf, surf } = await import('../helpers/frame-probe.mjs')
 const user = koffi.load('user32.dll')
 const fn = (s) => user.func(s)
 fn('int __stdcall SetProcessDpiAwarenessContext(intptr_t)')(-4)
@@ -74,8 +77,8 @@ async function until(label, read, ms = 3400) {
   throw Error('Missing confirmation for ' + label)
 }
 const helpers = new Set()
-async function openHelper() {
-  const child = spawn(resolve('display-fixture.exe'), ['--lightmusic-display-test'], {
+async function openHelper(index = 0) {
+  const child = spawn(resolve('display-fixture.exe'), ['--lightmusic-display-test', String(index)], {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'inherit']
   })
@@ -201,12 +204,14 @@ async function begin() {
   await delay(260)
   const before = await original.request()
   assert.ok(before.current && known(before.desktop), 'Cannot identify the current virtual desktop')
+  assert.ok(output < before.outputs, 'Requested display not connected')
   await present(original.hwnd)
   chord('add')
   await until('temporary desktop', async () => !(await original.request()).current)
   temporary = true
   await delay(560)
-  station = await openHelper()
+  station = await openHelper(output)
+  console.log('active output', output, 'of', before.outputs)
   await delay(260)
   const active = await station.request()
   assert.ok(active.current && known(active.desktop) && active.desktop !== before.desktop)
@@ -279,14 +284,19 @@ async function exercise() {
     Object.keys(ids).find((r) => same(ids[r], h)) || (isShell(h) ? 'shell' : h ? 'other' : 'none')
   const box = (h) => (rect(h, buffer) ? [0, 4, 8, 12].map((i) => buffer.readInt32LE(i)) : [])
   const visible = (h) => !!h && !!shown(h) && !isMin(h) && cloak(h) === 0
-  const obstruction = (h) => {
-    const target = hit(...center(h))
+  const obstruction = (h, target = hit(...center(h))) => {
     if (knownRole(target) !== 'other') return knownRole(target)
     const len = nameOf(target, buffer, 128)
     const kind = buffer.toString('utf16le', 0, len * 2)
+    const source = sourceOf(target)
+    const bounds = box(target)
+    const panel = displayOf(h)
     return {
+      source,
+      shellClass: source === 'explorer.exe' && /^[\w.-]{1,64}$/.test(kind) ? kind : undefined,
+      fullPanel: bounds.length === 4 && bounds.every((v, i) => Math.abs(v - panel[i]) <= 1),
       category:
-        /^(Windows.UI.Core.CoreWindow|XamlExplorerHostIslandWindow|ControlCenterWindow|TopLevelWindowForOverflowXamlIsland)$/i.test(
+        /^(VirtualDesktopHotkeySwitcher|Windows\.UI\.Core\.CoreWindow|XamlExplorerHostIslandWindow|ControlCenterWindow|TopLevelWindowForOverflowXamlIsland)$/i.test(
           kind
         )
           ? 'shell-overlay'
@@ -322,6 +332,22 @@ async function exercise() {
     for (const k of playerRoles())
       if (state(k).endsWith('/other')) console.log('obstruction', k, obstruction(ids[k]))
   }
+  // Check transient covers between checkpoints too. Only emit the category
+  // on a new hit. Do not retain identities of other applications.
+  let lastCover, since
+  const audit = setInterval(() => {
+    const h = ids.pip
+    const top = h && isWindow(h) && visible(h) ? hit(...center(h)) : 0
+    if (lastCover && !same(lastCover, top)) {
+      console.log('PiP cover ended', Math.round(performance.now() - since), top ? knownRole(top) : 'hidden')
+      lastCover = undefined
+    }
+    if (!lastCover && top && knownRole(top) === 'other') {
+      lastCover = top
+      since = performance.now()
+      console.log('transient PiP cover', JSON.stringify(obstruction(h, top)))
+    }
+  }, 32)
   const register = async (key, page) => {
     refs[key] = await app.browserWindow(page)
     pages[key] = page
@@ -385,6 +411,7 @@ async function exercise() {
     check(!shifted.length, tag + ' placement', shifted)
     check(!pinLoss.length, tag + ' layers', pinLoss)
     check(!visible(ids.tray) && knownRole(fg()) !== 'tray', tag + ' no stale menu focus')
+    check(same(hit(...center(ids.pip)), ids.pip), tag + ' PiP center restored', obstruction(ids.pip))
   }
   const trace = async (ms) => {
     let t = performance.now()
@@ -486,6 +513,7 @@ async function exercise() {
     await focus(role)
     const initial = saved()
     await present(station.hwnd)
+    playerRoles().forEach((k, i) => assert.ok(post(station.hwnd, 0x8000 + 13, i, ids[k])))
     const start = await station.request('enter')
     const samples = await trace(1370)
     const status = await station.request()
@@ -494,13 +522,29 @@ async function exercise() {
       result: start.hr,
       fullscreen: status.exclusive,
       frames: status.frames,
-      present: status.hr
+      present: status.hr,
+      overlap: status.overlap,
+      foreign: status.foreign,
+      lost: status.lost
     }
     label('DXGI')
     const full = start.exclusive && status.exclusive && status.frames > 0 && status.hr === '00000000'
     check(full, 'DXGI exclusive and presenting', stats)
     if (full) {
-      const blocked = playerRoles().filter((k) => !same(hit(...center(ids[k])), station.hwnd))
+      const [x, y, r, b] = displayOf(station.hwnd)
+      const local = playerRoles().filter((k) => {
+        const [a, c] = center(ids[k])
+        return a >= x && a < r && c >= y && c < b
+      })
+      const blocked = local.filter((k) => !same(hit(...center(ids[k])), station.hwnd))
+      check(
+        local.length > 0 && status.overlap === 0 && status.lost === 0,
+        'all successful Presents retained fullscreen',
+        stats
+      )
+      check(status.foreign === 0, 'external obstruction during Present', status.foreign)
+      for (const k of playerRoles().filter((k) => k !== 'main' && !local.includes(k)))
+        check(same(hit(...center(ids[k])), ids[k]), k + ' unaffected on other monitor', obstruction(ids[k]))
       check(!blocked.length, 'fullscreen unobscured', blocked)
       const flicker = {}
       for (const key of playerRoles()) {
@@ -567,6 +611,21 @@ async function exercise() {
     )
     await main.getByRole('button', { name: '暂停', exact: true }).first().click()
     await create('pip', () => main.locator('.video-pip-trigger').click(), '.pip-player')
+    // Keep the other surfaces on their initial monitor when testing an
+    // exclusive swap chain on a secondary output.
+    const [x, y, r, b] = displayOf(station.hwnd)
+    if (String(displayOf(ids.pip)) !== String([x, y, r, b])) {
+      const dest = await app.evaluate(
+        ({ screen }, point) => {
+          const d = screen.getDisplayNearestPoint(screen.screenToDipPoint(point))
+          return { x: d.workArea.x + 32, y: d.workArea.y + 32 }
+        },
+        { x: Math.floor((x + r) / 2), y: Math.floor((y + b) / 2) }
+      )
+      await refs.pip.evaluate((w, p) => w.setPosition(p.x, p.y), dest)
+      await delay(460)
+      assert.deepEqual(displayOf(ids.pip), [x, y, r, b], 'PiP must be on selected DXGI output')
+    }
     await create('desk', () => send({ type: 'desktop' }), '.desk-reading')
     await create('strip', () => send({ type: 'island' }), '[data-mode=strip]')
     await create('card', () => pages.strip.locator('[data-action=expand]').click(), '[data-mode=wide]')
@@ -575,18 +634,48 @@ async function exercise() {
       role = mode
       if (role === 'mini') await create('mini', () => send({ type: 'mini' }), '.mini-strip')
       label('initial')
-      await desktop(false)
-      await alt()
-      await virtual()
-      await desktop(true)
-      await exclusive(role === 'mini')
-      await trayAlt()
-      const hide = role === 'mini' ? 'miniSkipTaskbar' : 'hideTaskbarIcon'
-      await set({ [hide]: true })
-      await delay(300)
-      await virtual(true)
-      await set({ [hide]: false })
-      if (role === 'main') await virtual(false, true)
+      if (process.argv.includes('--frames') || process.argv.includes('--surf')) {
+        const api = {
+          ids,
+          station,
+          role,
+          playerRoles,
+          focus,
+          saved,
+          validate,
+          box,
+          center,
+          hit,
+          same,
+          fg,
+          knownRole,
+          check,
+          present,
+          place,
+          guarded,
+          until,
+          obstruction,
+          openTray,
+          visible
+        }
+        await virtual(true)
+        await probeFrames(api)
+        await exclusive(role === 'mini')
+        if (process.argv.includes('--surf')) await surf(api)
+      } else {
+        await desktop(false)
+        await alt()
+        await virtual()
+        await desktop(true)
+        await exclusive(role === 'mini')
+        await trayAlt()
+        const hide = role === 'mini' ? 'miniSkipTaskbar' : 'hideTaskbarIcon'
+        await set({ [hide]: true })
+        await delay(300)
+        await virtual(true)
+        await set({ [hide]: false })
+        if (role === 'main') await virtual(false, true)
+      }
       check(
         await main.evaluate(async (id) => {
           const state = await window.light.initial()
@@ -599,6 +688,7 @@ async function exercise() {
     await delay(450)
     check(visible(ids.main) && !visible(ids.mini), 'main restored alone')
   } finally {
+    clearInterval(audit)
     await app.close()
   }
   assert.deepEqual(reports, [])

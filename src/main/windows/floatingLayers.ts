@@ -10,11 +10,17 @@ let unwatch: (() => void) | undefined
 let interval: NodeJS.Timeout | undefined
 let pending: NodeJS.Immediate | undefined
 
+const players = new WeakSet<BrowserWindow>()
+
+function restore(win: BrowserWindow) {
+  return players.has(win) ? restoreTaskbarLayer(win, false, true) : restoreTaskbarLayer(win, false)
+}
+
 function sync() {
   if (desktopPaused()) return
   for (const [win, pinned] of windows) {
     if (!win.isDestroyed() && win.isVisible() && !win.isMinimized() && pinned())
-      restoreTaskbarLayer(win, false)
+      restore(win)
   }
 }
 
@@ -30,13 +36,14 @@ function schedule() {
 export function setFloatingPin(win: BrowserWindow | undefined, enabled: boolean) {
   if (!win || backgroundTest || win.isDestroyed() || desktopPaused()) return
   if (enabled && process.platform === 'win32' && win.isVisible() && !win.isMinimized()) {
-    if (restoreTaskbarLayer(win, false) !== undefined) return
+    if (restore(win) !== undefined) return
   }
   if (enabled !== win.isAlwaysOnTop()) win.setAlwaysOnTop(enabled)
 }
 
-export function watchFloatingLayer(win: BrowserWindow, pinned: () => boolean) {
+export function watchFloatingLayer(win: BrowserWindow, pinned: () => boolean, role?: 'player') {
   if (process.platform !== 'win32' || backgroundTest) return
+  if (role === 'player') players.add(win)
   function show() {
     if (!windows.size) {
       unwatch = watchIslandForeground(schedule)

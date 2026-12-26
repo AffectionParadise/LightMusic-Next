@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { coversOutput } from './fullscreenBounds'
 import { onOtherDesktop, watchMenuDesktop } from './virtualDesktop'
 import { screen, type BrowserWindow } from 'electron'
 
@@ -22,17 +23,66 @@ function shell() {
     'intptr_t __stdcall SetWinEventHook(uint32, uint32, intptr_t, IslandWinEvent *, uint32, uint32, uint32)'
   )
   const unsubscribe = user.func('int __stdcall UnhookWinEvent(intptr_t)')
-  function watchForeground(changed: () => void) {
-    // Only a change notification. No window identity or input is retained.
-    // Dispatch out of context on this thread, including switches to our own windows.
-    const callback = ffi.register(changed, ffi.pointer(eventProc))
+  // A game can change modes without switching foreground windows. Listen
+  // for geometry events on that one thread only, not across the desktop.
+  const threadOf = user.func('uint32 __stdcall GetWindowThreadProcessId(intptr_t, void *)')
+  const observers = new Set<(activation: boolean) => void>()
+  let retarget: ((hwnd: number | bigint) => void) | undefined
+  let stop: (() => void) | undefined
+  function observe() {
+    let target = 0n
+    let geometry: number | bigint = 0
+    let activation = false
+    let pending: NodeJS.Immediate | undefined
+    let disposed = false
+    const dispatch = () => {
+      pending = undefined
+      if (disposed) return
+      const switched = activation
+      activation = false
+      retarget?.(foreground())
+      for (const listener of observers) listener(switched)
+    }
+    const callback = ffi.register(
+      (_hook: number | bigint, event: number, hwnd: number | bigint, object: number, child: number) => {
+        if (disposed) return
+        if (event === 3) activation = true
+        else if (object || child || !hwnd || BigInt(hwnd) !== target) return
+        pending ??= setImmediate(dispatch)
+      },
+      ffi.pointer(eventProc)
+    )
     const hook = subscribe(3, 3, 0, callback, 0, 0, 0) // EVENT_SYSTEM_FOREGROUND
     if (!hook) {
       ffi.unregister(callback)
       return
     }
+    retarget = (hwnd) => {
+      if (BigInt(hwnd) === target) return
+      if (geometry && !unsubscribe(geometry)) return
+      geometry = 0
+      target = BigInt(hwnd)
+      const thread = hwnd && threadOf(hwnd, null)
+      // EVENT_OBJECT_LOCATIONCHANGE, WINEVENT_OUTOFCONTEXT
+      if (thread) geometry = subscribe(0x800b, 0x800b, 0, callback, 0, thread, 0)
+    }
+    retarget(foreground())
     return () => {
-      if (unsubscribe(hook)) ffi.unregister(callback)
+      disposed = true
+      retarget = undefined
+      clearImmediate(pending)
+      const freed = !geometry || unsubscribe(geometry)
+      if (unsubscribe(hook) && freed) ffi.unregister(callback)
+    }
+  }
+  function watchForeground(changed: (activation: boolean) => void) {
+    stop ??= observe()
+    if (!stop) return
+    observers.add(changed)
+    return () => {
+      if (!observers.delete(changed) || observers.size) return
+      stop?.()
+      stop = undefined
     }
   }
   const monitor = user.func('intptr_t __stdcall MonitorFromWindow(intptr_t, uint32)')
@@ -67,18 +117,22 @@ function shell() {
     const size = getName(hwnd, name, 64)
     return shellWindow.test(name.toString('utf16le', 0, size * 2))
   }
-  function fullscreen(hwnd: number | bigint) {
-    const active = foreground()
+  const zoomed = user.func('int __stdcall IsZoomed(intptr_t)')
+  const outputAt = user.func('intptr_t __stdcall MonitorFromPoint(int64_t, uint32)')
+  function spansDisplays() {
+    // A RECT excludes its bottom and right coordinates.
+    point.writeInt32LE(rect.readInt32LE(8) - 1)
+    point.writeInt32LE(rect.readInt32LE(12) - 1, 4)
+    return outputAt(rect.readBigInt64LE(), 2) !== outputAt(point.readBigInt64LE(), 2)
+  }
+  function fullscreen(hwnd: number | bigint, active: number | bigint) {
     if (!active || BigInt(active) === BigInt(hwnd)) return
     const display = monitor(hwnd, 2)
-    if (!display || monitor(active, 2) !== display || !monitorInfo(display, info) || !bounds(active, rect))
-      return
-    // A maximized window usually extends beyond the display by its resize
-    // borders. Require all four edges, not just a large intersection.
-    for (let i = 0; i < 16; i += 4) {
-      if (Math.abs(rect.readInt32LE(i) - info.readInt32LE(i + 4)) > 1) return
-    }
-    if (!explorer(active)) return active
+    if (!display || !monitorInfo(display, info) || !bounds(active, rect)) return
+    // Compare the game to this widget's physical output. MonitorFromWindow
+    // chooses just one monitor for a game that covers several of them.
+    const caption = !!(style(active, -16) & 0x00c00000)
+    if (coversOutput(rect, info, !!zoomed(active), caption, spansDisplays) && !explorer(active)) return active
   }
   const previous = user.func('intptr_t __stdcall GetWindow(intptr_t, uint32)')
   // Only compare handles belonging to our popup and the window it may
@@ -97,9 +151,14 @@ function shell() {
     if (!(style(target, -20) & topmost) || above(handle(win), target))
       position(target, -1, 0, 0, 0, 0, layerOnly)
   }
-  function sync(strip: BrowserWindow, taskbar = true) {
+  function sync(strip: BrowserWindow, taskbar: boolean, player: boolean) {
     const hwnd = handle(strip)
-    const full = fullscreen(hwnd)
+    const active = foreground()
+    retarget?.(active)
+    // Windows may briefly have no foreground during Alt+Tab. Never lift a
+    // yielded surface through a game while the next target is undecided.
+    if (!active && yielded.has(strip)) return false
+    const full = fullscreen(hwnd, active)
     if (full) {
       // Lower once instead of repeatedly hiding and showing on Alt+Tab.
       // A DPI change or a preference refresh can promote an already
@@ -107,7 +166,11 @@ function shell() {
       if (strip.isVisible() && !strip.isMinimized() &&
           (yielded.get(strip) !== full || ((style(hwnd, -20) & topmost) &&
             (!(style(full, -20) & topmost) || above(hwnd, full))))) {
-        if (position(hwnd, full, 0, 0, 0, 0, noActivate)) yielded.set(strip, full)
+        // Windows activates the next eligible HWND when the game exits.
+        // Leave the mini player in the switch order, but send auxiliary
+        // surfaces to HWND_BOTTOM so a lyric or PiP window cannot become
+        // the game's immediate successor. Restore only with NOACTIVATE.
+        if (position(hwnd, player ? full : 1, 0, 0, 0, 0, layerOnly)) yielded.set(strip, full)
       }
       return false
     }
@@ -176,7 +239,7 @@ export function blockIslandActivation(win: BrowserWindow, block: boolean) {
     win.setSkipTaskbar(true)
   }
 }
-export function watchIslandForeground(changed: () => void) {
+export function watchIslandForeground(changed: (activation: boolean) => void) {
   try {
     check ??= shell()
     return check.watchForeground(changed)
@@ -232,11 +295,11 @@ export function trackPopup(win: BrowserWindow, dismiss: () => void) {
   })
 }
 
-export function restoreTaskbarLayer(strip: BrowserWindow, taskbar = true) {
+export function restoreTaskbarLayer(strip: BrowserWindow, taskbar = true, player = false) {
   if (strip.isDestroyed() || onOtherDesktop(strip)) return false
   try {
     check ??= shell()
-    const visible = check.sync(strip, taskbar)
+    const visible = check.sync(strip, taskbar, player)
     if (visible) {
       for (const menu of menus) {
         if (!menu.isDestroyed() && menu.isVisible()) check.guardMenu(strip, menu)

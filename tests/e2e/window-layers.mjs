@@ -29,7 +29,30 @@ function isolate(app, ffi) {
       const func = lib.func
       lib.func = (...args) => {
         const call = func.apply(lib, args)
-        if (!String(args[0]).includes('GetForegroundWindow')) return call
+        // Only the display topology is synthetic. Keep real HWNDs, layer
+        // operations, visibility and events, including for windows on the left.
+        const signature = String(args[0])
+        const second = -23897
+        if (signature.includes('MonitorFromWindow'))
+          return (h, flags) => (globalThis.leftPanel?.ids.includes(Number(h)) ? second : call(h, flags))
+        if (signature.includes('MonitorFromPoint'))
+          return (point, flags) => {
+            if (globalThis.leftPanel && BigInt.asIntN(32, point) < 0n) return second
+            return call(point, flags)
+          }
+        if (signature.includes('GetMonitorInfoW'))
+          return (h, b) => {
+            if (Number(h) !== second || !globalThis.leftPanel) return call(h, b)
+            globalThis.leftPanel.edges.forEach((v, i) => b.writeInt32LE(v, 4 + i * 4))
+            return 1
+          }
+        if (signature.includes('GetWindowRect'))
+          return (h, b) => {
+            if (Number(h) !== globalThis.leftPanel?.active) return call(h, b)
+            globalThis.leftPanel.full.forEach((v, i) => b.writeInt32LE(v, i * 4))
+            return 1
+          }
+        if (!signature.includes('GetForegroundWindow')) return call
         return () => globalThis.foregroundProbe ?? call()
       }
     }

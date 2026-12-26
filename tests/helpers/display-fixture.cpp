@@ -17,7 +17,37 @@ ComPtr<ID3D11Device> device;
 ComPtr<ID3D11DeviceContext> context;
 ComPtr<ID3D11RenderTargetView> target;
 HRESULT result = S_FALSE;
-UINT frames = 0;
+UINT frames = 0, overlap = 0, foreign = 0, lost = 0;
+HWND probes[5]{};
+HMONITOR selected{};
+RECT screenRect{};
+UINT wanted{}, ordinal{};
+
+BOOL CALLBACK enumerate(HMONITOR display, HDC, LPRECT rect, LPARAM) {
+  if (ordinal++ == wanted) { selected = display; screenRect = *rect; }
+  return TRUE;
+}
+
+// Check every successful Present, including frame #1. No desktop pixels,
+// captions, paths or unrelated window handles leave the test process.
+void measure(HWND w) {
+  if (GetForegroundWindow() != w) ++lost;
+  bool above = false, other = false;
+  for (auto probe : probes) {
+    RECT r{};
+    if (!probe || !GetWindowRect(probe, &r)) continue;
+    POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    if (!PtInRect(&screenRect, p)) continue;
+    auto hit = GetAncestor(WindowFromPoint(p), GA_ROOT);
+    if (hit == w) continue;
+    bool ours = false;
+    for (auto check : probes) if (check && check == hit) ours = true;
+    if (ours) above = true;
+    else other = true;
+  }
+  if (above) ++overlap;
+  if (other) ++foreign;
+}
 ULONGLONG deadline = 0;
 RECT home{};
 bool active = false;
@@ -32,7 +62,8 @@ void report(HWND w) {
   if (chain) chain->GetFullscreenState(&full, nullptr);
   std::printf("{\"hwnd\":%llu,\"desktop\":\"", (unsigned long long)(UINT_PTR)w);
   for (auto b : reinterpret_cast<const BYTE(&)[16]>(id)) std::printf("%02x", b);
-  std::printf("\",\"current\":%d,\"exclusive\":%d,\"frames\":%u,\"hr\":\"%08lx\"}\n",
+  std::printf("\",\"overlap\":%u,\"foreign\":%u,\"lost\":%u,\"outputs\":%u,", overlap, foreign, lost, ordinal);
+  std::printf("\"current\":%d,\"exclusive\":%d,\"frames\":%u,\"hr\":\"%08lx\"}\n",
               current, full, frames, static_cast<unsigned long>(result));
   std::fflush(stdout);
 }
@@ -53,8 +84,8 @@ HRESULT start(HWND w) {
   GetWindowRect(w, &home);
   DXGI_SWAP_CHAIN_DESC desc{};
   desc.OutputWindow = w;
-  desc.BufferDesc.Width = GetSystemMetrics(SM_CXSCREEN);
-  desc.BufferDesc.Height = GetSystemMetrics(SM_CYSCREEN);
+  desc.BufferDesc.Width = screenRect.right - screenRect.left;
+  desc.BufferDesc.Height = screenRect.bottom - screenRect.top;
   desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
   desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
   desc.BufferCount = 2;
@@ -64,20 +95,28 @@ HRESULT start(HWND w) {
   auto hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
       nullptr, 0, D3D11_SDK_VERSION, &desc, &chain, &device, nullptr, &context);
   if (FAILED(hr)) return hr;
-  hr = chain->SetFullscreenState(TRUE, nullptr);
+  ComPtr<IDXGIOutput> output;
+  hr = chain->GetContainingOutput(&output);
+  DXGI_OUTPUT_DESC details{};
+  if (FAILED(hr) || FAILED(output->GetDesc(&details)) || details.Monitor != selected)
+    return DXGI_ERROR_NOT_FOUND;
+  hr = chain->SetFullscreenState(TRUE, output.Get());
   if (hr != S_OK) return hr;
   ComPtr<ID3D11Texture2D> texture;
   hr = chain->GetBuffer(0, IID_PPV_ARGS(&texture));
   if (FAILED(hr)) return hr;
   hr = device->CreateRenderTargetView(texture.Get(), nullptr, &target);
   if (FAILED(hr)) return hr;
-  frames = 0;
+  frames = overlap = foreign = lost = 0;
   active = true;
   deadline = GetTickCount64() + 8000;
   return S_OK;
 }
 LRESULT CALLBACK handle(HWND w, UINT msg, WPARAM a, LPARAM b) {
   switch (msg) {
+    case WM_APP + 13:
+      if (a < 5) probes[a] = reinterpret_cast<HWND>(b);
+      return 0;
     case enter: result = start(w); report(w); return 0;
     case leave: release(w); report(w); return 0;
     case inspect: report(w); return 0;
@@ -105,8 +144,11 @@ LRESULT CALLBACK handle(HWND w, UINT msg, WPARAM a, LPARAM b) {
 }
 
 int wmain(int argc, wchar_t **argv) {
-  if (argc != 2 || wcscmp(argv[1], L"--lightmusic-display-test")) return 2;
+  if ((argc != 2 && argc != 3) || wcscmp(argv[1], L"--lightmusic-display-test")) return 2;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  if (argc == 3) wanted = wcstoul(argv[2], nullptr, 10);
+  EnumDisplayMonitors(nullptr, nullptr, enumerate, 0);
+  if (!selected) return 7;
   if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 3;
   if (FAILED(CoCreateInstance(__uuidof(VirtualDesktopManager), nullptr, CLSCTX_ALL,
                               IID_PPV_ARGS(&desktops)))) return 4;
@@ -117,7 +159,7 @@ int wmain(int argc, wchar_t **argv) {
   c.hCursor = LoadCursorW(nullptr, IDC_ARROW);
   if (!RegisterClassW(&c)) return 5;
   auto w = CreateWindowW(c.lpszClassName, L"LightMusic · Display test", WS_OVERLAPPEDWINDOW,
-      96, 96, 460, 210, nullptr, nullptr, c.hInstance, nullptr);
+      screenRect.left + 96, screenRect.top + 96, 460, 210, nullptr, nullptr, c.hInstance, nullptr);
   if (!w) return 6;
   ShowWindow(w, SW_SHOWNOACTIVATE);
   report(w);
@@ -135,9 +177,9 @@ int wmain(int argc, wchar_t **argv) {
       constexpr float color[] = { 0.038f, 0.09f, 0.155f, 1.f };
       context->ClearRenderTargetView(target.Get(), color);
       result = chain->Present(1, 0);
-      if (result == S_OK) ++frames;
+      if (result == S_OK) { ++frames; measure(w); }
     }
-    MsgWaitForMultipleObjects(0, nullptr, FALSE, active ? 10 : 100, QS_ALLINPUT);
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, active ? 0 : 100, QS_ALLINPUT);
   }
   desktops.Reset();
   CoUninitialize();
