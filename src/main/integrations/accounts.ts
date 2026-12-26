@@ -1,3 +1,4 @@
+import { requireVault } from '../vault'
 import { responseBytes } from '../../services/media/remote'
 import { safeStorage } from 'electron'
 import { subsonicPath } from '../../services/library/homeCatalog'
@@ -178,16 +179,8 @@ export class Accounts {
   private empty(k: Account) {
     return { saved: existsSync(this.file(k)), busy: false }
   }
-  private async vault() {
-    if (
-      !(await safeStorage.isAsyncEncryptionAvailable()) ||
-      (process.platform === 'linux' &&
-        ['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend()))
-    )
-      throw Error('vault')
-  }
   private async save(target: Account, a: Auth) {
-    await this.vault()
+    await requireVault()
     const file = this.file(target),
       tmp = file + '.' + randomUUID()
     const blob = await safeStorage.encryptStringAsync(JSON.stringify(a))
@@ -199,7 +192,7 @@ export class Accounts {
     }
   }
   private async read(target: Account) {
-    await this.vault()
+    await requireVault()
     const file = this.file(target),
       info = await lstat(file)
     if (!info.isFile() || info.size > 32768) throw Error('vault')

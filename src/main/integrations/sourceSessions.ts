@@ -1,3 +1,4 @@
+import { requireVault } from '../vault'
 import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, unlinkSync } from 'node:fs'
@@ -52,15 +53,6 @@ function hostFor(row: z.infer<typeof cookie>, hosts: string[]) {
   const domain = row.domain.replace(/^\./, '')
   return hosts.find((host) => host === domain || (!row.hostOnly && host.endsWith('.' + domain)))
 }
-async function requireVault() {
-  if (
-    !(await safeStorage.isAsyncEncryptionAvailable()) ||
-    (process.platform === 'linux' &&
-      ['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend()))
-  )
-    throw Error('vault')
-}
-
 // The profile holds one OS-encrypted record per verified source. No profile
 // photos, playback rights, QR challenges, page storage or personal lists.
 export class SourceSessions {

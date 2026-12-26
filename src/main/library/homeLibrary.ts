@@ -1,3 +1,4 @@
+import { requireVault } from '../vault'
 import { dialog, safeStorage, type BrowserWindow } from 'electron'
 import { readFile, writeFile, unlink, lstat, rename } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -38,16 +39,8 @@ export class HomeLibrary {
     this.server = undefined
     Object.assign(this.view, { host: undefined, protocol: undefined, folders: undefined, folder: undefined, items: [], sessions: [], page: 0, query: '', more: false })
   }
-  private async vault() {
-    if (
-      !(await safeStorage.isAsyncEncryptionAvailable()) ||
-      (process.platform === 'linux' &&
-        ['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend()))
-    )
-      throw Error('vault')
-  }
   private async store(address: string, token: string, protocol: HomeProtocol, username: string) {
-    await this.vault()
+    await requireVault()
     const blob = await safeStorage.encryptStringAsync(JSON.stringify({ address, token, protocol, username }))
     const tmp = this.file + '.' + randomUUID()
     await writeFile(tmp, blob, { mode: 0o600, flag: 'wx' })
@@ -91,7 +84,7 @@ export class HomeLibrary {
           protocol = c.protocol ?? 'jellyfin',
           username = c.username ?? ''
         if (action === 'reconnect') {
-          await this.vault()
+          await requireVault()
           const stored = JSON.parse(
             (await safeStorage.decryptStringAsync(await readBounded(this.file, 16384))).result
           )
