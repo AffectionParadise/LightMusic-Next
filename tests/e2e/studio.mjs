@@ -15,7 +15,7 @@ writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
 )
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
 const w = await app.firstWindow()

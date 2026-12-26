@@ -5,7 +5,8 @@ if [[ "$1" != mac && "${2:-}" != session ]]; then
   exec xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$0" "$1" session
 fi
 export LIGHTMUSIC_UI_DESKTOP="$1"
-export LIGHTMUSIC_TEST_WINDOWS=hidden
+# Linux needs mapped surfaces for compositor frames and stable pointer targets.
+export LIGHTMUSIC_TEST_WINDOWS=visible
 case "$1" in
   mac) [[ "$(uname)" == Darwin ]] ;;
   x11)

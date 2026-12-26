@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, desktop: mac }
+          - { os: macos-26-intel, desktop: mac }
           - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-22.04, desktop: wayland }
     defaults:

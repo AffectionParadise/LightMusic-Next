@@ -16,7 +16,7 @@ const prefs = {
 for (const page of ['annual', 'recommend', 'rank', 'playlist', 'album', 'artist', 'radio', 'mv', 'user'])
   prefs[page + 'TabEnabled'] = true
 writeFileSync(join(temp.path, 'library.json'), JSON.stringify({ version: 1, lists: [], data: {}, prefs }))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: temp.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: temp.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {

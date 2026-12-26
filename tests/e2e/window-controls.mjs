@@ -2,7 +2,7 @@
 // Only test-owned profiles and a locally generated, silent test pattern are used.
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, renameSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
@@ -12,10 +12,14 @@ const backend = process.env.LIGHTMUSIC_UI_DESKTOP
 const args = [resolve('.'), '--mute-audio']
 if (backend === 'wayland' || backend === 'x11') args.push('--ozone-platform=' + backend)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-desktop-controls-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
-  version: 1, lists: [], data: {},
+  version: 1, data: {},
+  lists: [
+    { id: 'local', kind: 'local', title: '本地音乐', ids: [] },
+    { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
+  ],
   prefs: { reduce: true, language: 'zh', autoCheckUpdates: false, hotSearch: false, suggest: false,
     onlineLyrics: false, videoHideMs: 0, videoMode: 'repeat' }
 }))
@@ -26,6 +30,7 @@ async function test(name, run) {
     await run()
     console.log('PASS ' + name)
   } catch (error) {
+    console.error(error.stack.slice(-850))
     const reason = error.message.split('\n').slice(0, 5).join(' ').slice(0, 265)
     console.log('FAIL ' + name + ' ' + reason)
     failures.push(name + ' ' + reason)
@@ -119,8 +124,12 @@ try {
     ['island', '.island-action[data-action="toggle"]']
   ]) {
     await test(type, async () => {
-      const page = await open(() => send({ type }), selector)
+      const page = await open(() => send({ type }), type === 'desktop' ? '.desk-reading' : selector)
       try {
+        if (type === 'desktop') {
+          await page.locator('.desk-reading').hover()
+          await page.locator('.desktop.editing').waitFor()
+        }
         await hint(page, selector, type)
         await page.keyboard.press('Tab')
         await checkControls(page, type + ' focus')
@@ -132,7 +141,9 @@ try {
           await quiet(menu)
           await menu.keyboard.press('ArrowRight')
           await checkControls(menu, 'island positions')
-          await menu.keyboard.press('Escape')
+          const closed = menu.waitForEvent('close')
+          await menu.keyboard.down('Escape')
+          await closed
         }
       } finally {
         await send({ type })
@@ -141,13 +152,17 @@ try {
   }
   await test('video-pip', async () => {
     const file = join(profile.path, 'Control sample.mp4')
-    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x192:rate=24',
+    if (process.platform === 'win32') {
+      const { sample } = await import('../helpers/hls-sample.mjs')
+      sample(profile.path)
+      renameSync(join(profile.path, 'sample.mp4'), file)
+    } else execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x192:rate=24',
       '-t', '12', '-an', '-c:v', 'libx264', '-preset', 'ultrafast', file])
     await app.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
     }, file)
-    await send({ type: 'files' })
-    await w.locator('aside .nav').first().click()
+    await w.locator('aside .nav').filter({ hasText: '本地音乐' }).first().click()
+    assert.match(await send({ type: 'files' }), /已添加/)
     await w.locator('[data-track="Control sample"]').dblclick()
     await w.waitForFunction(() => document.querySelector('.video video')?.currentTime > 0.1)
     await checkControls(w, 'video')
