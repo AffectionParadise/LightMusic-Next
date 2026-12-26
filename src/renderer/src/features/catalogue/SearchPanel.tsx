@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../../../shared/sources'
 import { userInput } from '../../../../shared/user'
+import { haokanVideoId } from '../../../../shared/haokan'
 import { yinyuetaiVideoId } from '../../../../shared/yinyuetai'
 import { programInput, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
@@ -44,6 +45,8 @@ const openers: Record<string, typeof albumInput> = {
   programSearch: programInput
 }
 function identifyLink(raw: string) {
+  const hk = haokanVideoId(raw)
+  if (hk && supports('HK', 'mv')) return { kind: 'mv', source: 'HK', id: 'vid:' + hk }
   const yy = yinyuetaiVideoId(raw)
   if (yy && supports('YY', 'mv')) return { kind: 'mv', source: 'YY', id: 'https://www.yinyuetai.com/watch/' + yy }
   const bili = biliInput(raw)
@@ -539,6 +542,8 @@ export function SearchPanel({
   )
   const textHint = source==='BI' && kind==='mv'
     ? cn('搜索视频，或输入 BV、av、au 编号和链接','Search videos or enter a BV, av or au ID or link')
+    : source==='HK' && kind==='mv'
+    ? cn('搜索视频，或粘贴链接、输入 vid: 加编号','Search videos, paste a link or use vid: followed by an ID')
     : source==='BI' && kind==='playlistId'
     ? cn('输入 am 歌单、ml 收藏夹编号或链接','Enter an am playlist or ml folder ID or link')
     : byId

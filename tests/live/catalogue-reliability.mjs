@@ -17,7 +17,7 @@ const hosts = [
   'api.qishui.com',
   'api-vehicle.volcengine.com',
   'haokan.baidu.com',
-  'v.baidu.com',
+  'www.baidu.com',
   'www.hifiti.net'
 ]
 const stats = []
@@ -82,6 +82,15 @@ try {
       stats.filter(([h]) => h === 'api-vehicle.volcengine.com').filter(([, status]) => status === 200)
         .length <= 1
     )
+  })
+  await test('HK direct', async () => {
+    const id = '10115130200738771389'
+    const direct = await discover('mv', 'https://haokan.baidu.com/v?vid=' + id, 1, budget(), 'HK')
+    assert.equal(direct.songs.length, 1)
+    assert.equal(String(direct.songs[0].remote?.id), id)
+    assert.ok(direct.songs[0].title && direct.songs[0].duration > 0)
+    assert.equal(stats.length, 1)
+    console.log('HK canonical link matched', direct.songs[0].duration)
   })
   for (const source of ['HK', 'YY'])
     await test(source, async () => {

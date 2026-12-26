@@ -1,9 +1,10 @@
-// The public service responses are fixtures. Exercise both single-source result views.
+// Default: catalogue fixtures. --live: real Haokan share-link routing, metadata only.
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+const live = process.argv.includes('--live')
 for (const language of ['zh', 'en']) {
   using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-catalogue-'))
   writeFileSync(
@@ -31,8 +32,9 @@ for (const language of ['zh', 'en']) {
   try {
     const page = await app.firstWindow()
     await page.locator('main').waitFor()
-    await app.evaluate(({ BrowserWindow }) => {
+    await app.evaluate(({ BrowserWindow }, live) => {
       BrowserWindow.getAllWindows()[0].setContentSize(940, 680)
+      if (live) return
       globalThis.fetch = async (input) => {
         const { hostname, pathname, searchParams } = new URL(input)
         if (hostname === 'search-api.yinyuetai.com')
@@ -56,10 +58,10 @@ for (const language of ['zh', 'en']) {
               ? { data: { anti: true } }
               : { apiData: { response: { video: [{ vid: '1003', title: 'KCON Example', duration: 70 }] } } }
           )
-        if (hostname === 'v.baidu.com') return new Response('restricted')
+        if (hostname === 'www.baidu.com') return new Response('restricted')
         return new Response(null, { status: 404 })
       }
-    })
+    }, live)
     await page
       .locator('aside .nav')
       .filter({ hasText: language === 'zh' ? '搜索' : 'Search' })
@@ -69,6 +71,18 @@ for (const language of ['zh', 'en']) {
     const entry = page.getByRole('menuitem', { name: /^MV$|^Videos?$|Music Videos/i })
     if (!(await entry.count())) console.log('menu', await page.getByRole('menuitem').allTextContents())
     await entry.first().click({ timeout: 3000 })
+    if (live) {
+      await page.locator('.search-page .source-picker select').first().selectOption('HK')
+      const input = page.locator('.search-field input').first()
+      const id = '10115130200738771389'
+      await input.fill(language === 'zh' ? 'https://haokan.baidu.com/v?vid=' + id : 'vid:' + id)
+      await input.press('Enter')
+      const row = page.getByText(/虹猫蓝兔欢乐儿歌/)
+      await row.waitFor()
+      assert.equal(await row.count(), 1)
+      console.log('PASS HK native input', language)
+      continue
+    }
     for (const source of ['YY', 'HK']) {
       await page.locator('.search-page .source-picker select').first().selectOption(source)
       const input = page.locator('.search-field input').first()

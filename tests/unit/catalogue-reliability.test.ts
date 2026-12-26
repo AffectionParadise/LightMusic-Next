@@ -142,12 +142,80 @@ it('never turns a renamed playlist into a matching video result', async () => {
   })
   await expect(videos('KCON', 1, signal)).rejects.toMatchObject({ cause: { code: 'ENOTFOUND' } })
 })
+it('reads a single matching Haokan ID without forwarding pasted parameters or granting rights', async () => {
+  const id = '18000000000000000001'
+  const calls: string[] = []
+  let meta: Record<string, unknown> = {
+    id,
+    title: 'Direct',
+    duration: 12,
+    is_pay_column: 1,
+    canDownload: 1
+  }
+  vi.stubGlobal('fetch', async (raw: string) => {
+    calls.push(raw)
+    return new Response(
+      JSON.stringify({ errno: 0, data: { apiData: { curVideoMeta: meta } } }).replace('"' + id + '"', id)
+    )
+  })
+  const input = 'https://haokan.baidu.com/v?pd=wisenatural&vid=' + id + '&from=share'
+  expect((await haokan(input, 1, signal)).songs).toMatchObject([
+    { restricted: true, noDownload: true, remote: { id } }
+  ])
+  expect((await haokan(input, 2, signal)).songs).toHaveLength(0)
+  for (const bad of [
+    input + '&vid=2',
+    input.replace('.com/', '.com.example/'),
+    input.replace('https://', 'http://'),
+    'vid:01'
+  ]) {
+    await expect(haokan(bad, 1, signal)).rejects.toThrow('id')
+  }
+  expect(calls).toEqual(['https://haokan.baidu.com/v?vid=' + id + '&_format=json'])
+  meta = { ...meta, vid: '3' }
+  await expect(haokan('vid:' + id, 1, signal)).rejects.toThrow('schema')
+  meta = { id, title: 'Preview', is_preview: 1 }
+  expect((await haokan('vid: ' + id, 1, signal)).songs[0].restricted).toBe(true)
+})
+it('uses the UTF-8 video index directly and accepts only unambiguous Haokan destinations', async () => {
+  const requests: URL[] = []
+  const card = (href: string) =>
+    '<!-- ' +
+    href +
+    ' --><div class="video_list"><a class="video-title">春天 <em>风景</em></a><span class="video_play_timer">01:20</span></div>'
+  const base = 'https://haokan.baidu.com/v?pd=wisenatural&vid='
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const url = new URL(raw)
+    requests.push(url)
+    if (url.hostname === 'haokan.baidu.com') return Response.json({ data: { anti: true } })
+    return new Response(
+      card(base + '18000000000000000001') +
+        card(base + '7&vid=8') +
+        card('https://outside.example/v?vid=42') +
+        card('https://user@haokan.baidu.com/v?vid=43')
+    )
+  })
+  const r = await haokan('春天 风景', 1, signal)
+  expect(requests.map((u) => u.hostname + u.pathname)).toEqual([
+    'haokan.baidu.com/haokan/ui-search/pc/search/video',
+    'www.baidu.com/sf/vsearch'
+  ])
+  expect(Object.fromEntries(requests[1].searchParams)).toEqual({
+    pd: 'video',
+    tn: 'vsearch',
+    ie: 'utf-8',
+    wd: '春天 风景'
+  })
+  expect(r.songs).toMatchObject([
+    { source: 'HK', duration: 80, remote: { id: '18000000000000000001', catalogueMatch: true } }
+  ])
+})
 it('uses only matching valid top video IDs when the public index is unavailable', async () => {
   const row = { vid: '159', title: 'Local test', author: 'Artist', duration: 20 }
   vi.stubGlobal('fetch', async (raw: string) => {
     const u = new URL(raw)
     if (raw.includes('ui-search')) return Response.json({ data: { anti: true } })
-    if (u.hostname === 'v.baidu.com')
+    if (u.hostname === 'www.baidu.com')
       return new Response('', { status: 301, headers: { location: 'https://example.org/' } })
     if (u.pathname === '/web/video/feed') return Response.json({ data: { response: { videos: [] } } })
     expect(u.pathname).toBe('/videoui/page/pc/toplist')
@@ -194,7 +262,7 @@ it('checks the public homepage only for a chart miss and requires every keyword'
   vi.stubGlobal('fetch', async (raw: string) => {
     const u = new URL(raw)
     if (raw.includes('ui-search')) return Response.json({ data: { anti: true } })
-    if (u.hostname === 'v.baidu.com') return new Response('', { status: 403 })
+    if (u.hostname === 'www.baidu.com') return new Response('', { status: 403 })
     if (u.pathname.endsWith('toplist'))
       return Response.json({ apiData: { response: { video: [{ vid: '8', title: 'chart' }] } } })
     feed.push(u)

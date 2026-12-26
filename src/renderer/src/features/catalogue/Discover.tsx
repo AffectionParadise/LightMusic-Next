@@ -988,7 +988,9 @@ function Station({
               yyProtocol: cn('音悦台要求官网请求信息（1102），请在官网查看。', 'YinYueTai requires website request information (1102). Open the website.'),
               yyDns: cn('无法解析音悦台服务域名，可尝试公开 MV 或悦单链接。', 'YinYueTai service name could not be resolved. Try a public MV or playlist link.'),
               certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
-              restricted: target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
+              restricted: target === 'HK' && kind === 'mv'
+                ? cn('好看视频搜索受限，可粘贴公开视频链接或输入 vid: 加视频编号。', 'Haokan search is restricted. Paste a public video link or enter vid: followed by the video ID.')
+                : target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
                 ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
                 : cn('来源限制访问', 'Access restricted'),
               limited: cn('请求过于频繁', 'Rate limited'),
