@@ -15,6 +15,7 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
+import { stageMode } from './graphics'
 import { receiveInk } from './handwriting'
 import { stageAnalysis, setSnapshot } from './analysisSnapshot'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, tickBeatFx } from '@/services/beatFx/beatFxLive'
@@ -105,7 +106,7 @@ function ActiveMode({ mode }) {
 // A failed stylesheet or lazy renderer used to leave the iframe connected but
 // empty. Report a concrete state to the host so it can recreate the sandbox
 // instead of keeping a blank stage forever.
-function StageReady({ port, mode }) {
+function StageReady({ port, mode, rendered }) {
   useEffect(() => {
     let cancelled = false
     let frame = 0
@@ -130,14 +131,14 @@ function StageReady({ port, mode }) {
         else port.postMessage({ stageStatus: 'error', reason: 'renderer', mode })
         return
       }
-      port.postMessage({ stageStatus: 'ready', mode })
+      port.postMessage({ stageStatus: 'ready', mode, rendered })
     }
     frame = requestAnimationFrame(check)
     return () => {
       cancelled = true
       cancelAnimationFrame(frame)
     }
-  }, [port, mode])
+  }, [port, mode, rendered])
   return null
 }
 
@@ -176,6 +177,7 @@ function Stage({ port }) {
       still = false,
       lastIndex = -1,
       currentMode,
+      renderedMode,
       rawBass = 0,
       rawPower = 0,
       analysis,
@@ -229,11 +231,16 @@ function Stage({ port }) {
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setGlowBlurQuantized(!!quantize)
         props.quality = { scale: renderScale ?? 1, antialias: antialias ?? 'auto' }
-        const mode = props.mode
-        if (mode !== currentMode) {
-          currentMode = mode
-          port.postMessage({ stageStatus: 'loading', mode })
+        const requested = props.mode
+        if (requested !== currentMode) {
+          currentMode = requested
+          port.postMessage({ stageStatus: 'loading', mode: requested })
+          renderedMode = stageMode(requested)
         }
+        // Keep the preference and its profile intact, including during
+        // parameter edits. Recheck when returning to the selected style.
+        props.requested = requested
+        const mode = props.mode = renderedMode
         if (mode.startsWith('mod:')) hydrate(mode, profile)
         const adapter = getVisualizerTuning(mode)
         if (adapter?.storage)
@@ -295,11 +302,11 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, ...visualProps } = settings
+  const { quality, requested, ...visualProps } = settings
   const Visualizer = stages.get(settings.mode) || Renderer
   return (
     <LyricRenderQualityGlobalContext.Provider value={quality}>
-      <StageErrorBoundary key={settings.mode} port={port} mode={settings.mode}>
+      <StageErrorBoundary key={requested} port={port} mode={requested}>
         <Suspense fallback={null}>
           <ActiveMode mode={settings.mode} />
           <Visualizer
@@ -318,7 +325,7 @@ function Stage({ port }) {
             subtitleUpcomingLyricsBlur
             staticLineIndex={settings.staticMode ? index : undefined}
           />
-          <StageReady port={port} mode={settings.mode} />
+          <StageReady port={port} mode={requested} rendered={settings.mode} />
         </Suspense>
       </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>

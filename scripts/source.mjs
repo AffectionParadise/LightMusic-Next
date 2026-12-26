@@ -113,6 +113,7 @@ const entries = [
   'docs/reports/performance-audit.md',
   'docs/reports/performance-acceptance.md',
   'docs/reports/settings-acceptance.md',
+  'docs/reports/folia-macos-gpu.md',
   'docs/reports/folia-settings-gap.md',
   'docs/reports/folia-settings-checks.md',
   'docs/reports/folia-player-review.md',

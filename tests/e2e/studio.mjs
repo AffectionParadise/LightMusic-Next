@@ -4,6 +4,7 @@ import { resolve, join } from 'node:path'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { needsWebGL2 } from '../../src/folia/graphics.ts'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { scenePicture } from '../../src/shared/appearance.ts'
@@ -129,7 +130,10 @@ try {
       return child
     }
     let preview
-    if (id === 'mod:lizi-imessage-504:delivered') {
+    if (!webGL && needsWebGL2.has(id)) {
+      await w.frameLocator('.fx-screen iframe').locator('#stage[data-mode=partita]').waitFor()
+      await w.locator('.fx-sample').getByText('WebGL2 不可用，暂用「云阶」').waitFor()
+    } else if (id === 'mod:lizi-imessage-504:delivered') {
       // Delivered mounts its artwork directly in the stage's shadow root.
       await w
         .frameLocator('.fx-screen iframe')

@@ -3,13 +3,71 @@ on:
   push:
     branches: ['test/player-ui-*']
   workflow_dispatch:
+    inputs:
+      folia:
+        description: Test Folia rendering on macOS
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: control-audit-${{ github.ref }}
+  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
   cancel-in-progress: true
 jobs:
+  folia:
+    if: contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia
+    name: folia-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 21
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Check native architecture and Metal
+        run: |
+          devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
+          echo "METAL_DEVICES=$devices" >> "$GITHUB_ENV"
+          echo "::notice title=Metal::macOS $(sw_vers -productVersion) $(uname -m) devices=${devices:-none}"
+          if [[ "${{ matrix.os }}" == *intel ]]; then
+            echo FOLIA_ARCH=x64 >> "$GITHUB_ENV"
+            test "$(uname -m)" = x86_64
+          else
+            echo FOLIA_ARCH=arm64 >> "$GITHUB_ENV"
+            test "$(uname -m)" = arm64
+            test "$(sysctl -in sysctl.proc_translated)" != 1
+          fi
+      - name: Install player dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Electron
+        run: node scripts/runtime.mjs
+      - name: Build full player
+        run: npm run build
+      - name: Verify Folia rendering
+        run: |
+          # Require native hardware on ARM. Intel guests with no GL must
+          # demonstrate readable lyrics, tracked separately from GPU passes.
+          if [[ "$FOLIA_ARCH" == arm64 ]]; then
+            node tests/e2e/folia-gpu.mjs --hardware
+          else
+            node tests/e2e/folia-gpu.mjs --allow-fallback
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: folia-${{ matrix.os }}
+          path: .scratch/runs/folia-gpu/
+          if-no-files-found: ignore
+          retention-days: 7
   player:
+    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !inputs.folia"
     name: controls-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 23

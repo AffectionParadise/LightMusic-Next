@@ -37,6 +37,7 @@ function Preview({
   keywords
 }: Props & { profile: EffectProfile; keywords: string }) {
   const [running, play] = useState(true)
+  const [fallback, setFallback] = useState('')
   const song = active(s)
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
   const real = !!(song && timed && s.duration > 0)
@@ -64,7 +65,9 @@ function Preview({
     [s.session, start, duration, spectrum]
   )
   const action = running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'
-  const title = real ? song.title : en ? 'Sample lyrics' : '示例歌词'
+  const title = fallback === mode
+    ? en ? 'WebGL2 unavailable · Using Partita' : 'WebGL2 不可用，暂用「云阶」'
+    : real ? song.title : en ? 'Sample lyrics' : '示例歌词'
   return (
     <div className="fx-audition">
       {/* The preview can mount nested frames while the user edits a value. */}
@@ -81,6 +84,7 @@ function Preview({
           duration={duration}
           preview={false}
           studio
+          onPreviewFallback={setFallback}
           clock={clock}
         />
       </div>

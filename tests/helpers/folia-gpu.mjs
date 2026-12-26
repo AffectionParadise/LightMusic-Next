@@ -1,0 +1,85 @@
+export async function graphics(app, page) {
+  const info = await app.evaluate(async ({ app }) => {
+    const gpu = await app.getGPUInfo('complete').catch(() => ({}))
+    const status = app.getGPUFeatureStatus()
+    return {
+      arch: process.arch, electron: process.versions.electron, os: process.getSystemVersion(),
+      gl: gpu.auxAttributes?.glRenderer, software: gpu.auxAttributes?.softwareRendering,
+      webgl: status.webgl2 ?? status.webgl, compositing: status.gpu_compositing
+    }
+  })
+  const result = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 4
+    let reason
+    canvas.addEventListener('webglcontextcreationerror', e => { reason = e.statusMessage.slice(0, 330) })
+    const gl = canvas.getContext('webgl2')
+    if (!gl) return { pixels: false, reason }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const renderer = ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+    const data = new Uint8Array(4)
+    gl.clearColor(1, 0, 1, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    const pixels = data.join() === '255,0,255,255' && gl.getError() === gl.NO_ERROR
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return { renderer, pixels }
+  })
+  const hardware = result.pixels && !!result.renderer && !info.software &&
+    !/software|swiftshader|llvmpipe|softpipe|microsoft basic/i.test(result.renderer) &&
+    info.webgl === 'enabled' && info.compositing === 'enabled' && (process.platform !== 'darwin' || process.env.METAL_DEVICES !== '')
+  return { ...info, ...result, hardware }
+}
+
+// Instrument only newly mounted preview documents. A working context on the
+// main page alone doesn't prove that a nested effect submitted any draws.
+export function monitor() {
+  const log = { gl1: 0, gl2: 0, lost: 0, failed: 0, renderers: [] }
+  window.__foliaDraws = log
+  const seen = new WeakSet()
+  for (const [api, key] of [[WebGLRenderingContext, 'gl1'], [WebGL2RenderingContext, 'gl2']]) {
+    const query = api.prototype.getProgramParameter
+    api.prototype.getProgramParameter = function (program, key) {
+      const result = query.call(this, program, key)
+      if (key === this.LINK_STATUS && result === false) log.failed++
+      return result
+    }
+    for (const op of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+      const draw = api.prototype[op]
+      if (!draw) continue
+      api.prototype[op] = function (...args) {
+        if (!seen.has(this)) {
+          seen.add(this)
+          const ext = this.getExtension('WEBGL_debug_renderer_info')
+          log.renderers.push(ext && this.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+          this.canvas.addEventListener('webglcontextlost', () => log.lost++)
+        }
+        log[key]++
+        return draw.apply(this, args)
+      }
+    }
+  }
+}
+
+export async function readFrame(win, clip, save) {
+  return win.evaluate(async (main, { clip, save }) => {
+    const scale = main.webContents.getZoomFactor()
+    const rect = Object.fromEntries(Object.entries(clip).map(([k, v]) => [k, Math.round(v * scale)]))
+    const image = await main.webContents.capturePage(rect, { stayHidden: true })
+    if (image.isEmpty()) throw new Error('empty capture')
+    const resized = image.resize({ width: 160, height: 96, quality: 'good' })
+    return {
+      bytes: resized.toBitmap({ scaleFactor: 1 }).toString('base64'),
+      png: save ? image.resize({ width: 480 }).toPNG().toString('base64') : ''
+    }
+  }, { clip, save })
+}
+
+export function changed(a, b) {
+  if (!a.length || b.length !== a.length) throw new Error('inconsistent frame size')
+  let pixels = 0
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) >= 24) pixels++
+  }
+  return pixels
+}

@@ -45,6 +45,8 @@
 
 [选色器复测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/51941177666/job/160591878466)发现，关闭父窗口中的选色器后，参数页通过独立消息接收取消结果。第二次点击前需检查按钮已收起、退出图层已清理，同时核对取消不改变原色、确认提交新色。
 
+后续的 [Folia 动效与 WebGL2 验证](folia-macos-gpu.md)分别记录了 Apple Silicon 的实际绘制和 Intel 虚拟机无法创建上下文时的歌词显示结果。
+
 ## 范围边界
 
 macOS 和 Linux 托盘菜单由系统提供。系统文件选择器、权限对话框和第三方登录页不注入播放器样式。OBS 输出与桌面背景只显示内容，隐藏的字体检查、脚本宿主与解码视图没有交互控件。虚拟桌面不能代表所有物理显卡、不同的 Wayland 合成器、多显示器或实际辅助功能设备。Windows 的窗口移动、最大化和缩放测试可另运行 `node tests/e2e/tooltips.mjs`。

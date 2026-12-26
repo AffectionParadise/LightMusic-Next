@@ -40,6 +40,7 @@ type Props = {
   duration: number
   preview: boolean
   studio?: boolean
+  onPreviewFallback?: (mode: string) => void
   wallpaper?: boolean
   content?: ReturnType<typeof foliaContent>
   send?: (command: Command) => void
@@ -47,7 +48,7 @@ type Props = {
 
 // The sandbox owns the WebGL contexts. Only its private port receives the
 // selected song, lyric timeline and audio samples, never the player API.
-export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper, content, send }: Props) {
+export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const [frameRevision, setFrameRevision] = useState(0)
   const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
@@ -294,6 +295,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
               if (!stageReady.current) retryStage(port1, 'style-timeout')
             }, 5000)
           } else if (data?.stageStatus === 'ready') {
+            if (requestedMode.current !== data.mode) return
+            onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)
             stageReady.current = true
             requestedMode.current = data.mode
             recoveryAttempts.current = 0
