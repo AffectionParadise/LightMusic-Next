@@ -153,7 +153,16 @@ export const account: ProviderAccount = {
       const info = obj(data.info)
       if (accountId(info.id) !== folder || accountId(obj(info.upper).mid ?? info.mid) !== user.id)
         throw Error('changed')
-      return media(list(data.medias, info.media_count), data.has_more === true, true)
+      const rows = list(data.medias, info.media_count)
+      const result = media(rows, data.has_more === true, true)
+      // The service can omit slots entirely (e.g. 19 + 4 for a 24-item folder).
+      // Count only this page's gap when its own total and cursor agree.
+      const remaining = Number(info.media_count) - (page - 1) * 20
+      if (Number.isSafeInteger(remaining) && remaining > 0 && data.has_more === (remaining > 20)) {
+        result.missing += Math.max(0, Math.min(20, remaining) - rows.length)
+        result.more = data.has_more
+      }
+      return result
     }
     if (feed === 'watchLater') {
       const data = await read(client, api + 'v2/history/toview')

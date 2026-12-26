@@ -150,6 +150,21 @@ it('does not show a placeholder zero or stop paging when QQ returns comments wit
   expect(end.more).toBe(false)
   expect((await comments('QQ', 'new.song.89', 1, signal())).total).toBe(0)
 })
+it('accepts a null QQ playlist comment list only for an explicitly confirmed empty result', async () => {
+  const comment = { commentlist: null, commenttotal: 0 }
+  const empty = { code: 0, subcode: 0, morecomment: 0, comment }
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  const read = (extra: Record<string, unknown>) => {
+    request.mockResolvedValueOnce(Response.json({ ...empty, ...extra }))
+    return comments('QQ', 'new.playlist.91', 1, signal())
+  }
+  expect(await read({})).toMatchObject({ total: 0, threads: [], more: false })
+  for (const extra of [
+    { code: 1 }, { subcode: 1 }, { code: undefined }, { morecomment: 1 },
+    { comment: { commenttotal: 0 } }, { comment: { ...comment, commenttotal: 5 } }
+  ]) await expect(read(extra)).rejects.toThrow()
+})
 it('preserves QQ reply, original author, time, likes and quoted content', async () => {
   vi.stubGlobal('fetch', async () =>
     Response.json({

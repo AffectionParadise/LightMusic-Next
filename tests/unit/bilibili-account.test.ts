@@ -78,6 +78,21 @@ it('checks folder ownership, drops removed items and keeps media restrictions', 
   await expect(account.feed(client, owner, 'playlist', 1, '49')).rejects.toThrow('changed')
   await expect(account.feed(client, owner, 'playlists', 1)).rejects.toThrow('changed')
 })
+it('counts absent Bilibili slots separately from invalid items and keeps the next page reachable', async () => {
+  const info = { id: 48, upper: { mid: 71 }, media_count: 24 }
+  const medias = Array.from({ length: 19 }, (_, i) => ({ id: i + 1, type: 12, title: 'Audio' }))
+  const client = mock(
+    { info, medias: [...medias.slice(0, 18), { ...medias[18], attr: 1 }], has_more: true },
+    { info, medias: medias.slice(0, 4), has_more: false },
+    { info, medias: [], has_more: true },
+    { info, medias, has_more: false }
+  )
+  const read = (page: number) => account.feed(client, owner, 'playlist', page, '48')
+  expect(await read(1)).toMatchObject({ more: true, missing: 2 })
+  expect(await read(2)).toMatchObject({ more: false, missing: 0 })
+  expect(await read(1)).toMatchObject({ more: true, missing: 20, items: [] })
+  expect(await read(1)).toMatchObject({ more: false, missing: 0 })
+})
 it('opens the profile of a followed creator by validated mid', async () => {
   const client = mock({
     list: [

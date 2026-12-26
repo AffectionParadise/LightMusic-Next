@@ -130,7 +130,7 @@ try {
     const read = async (feed, list, page = 1) => {
       if (limited || view.phase !== 'active') return
       const r = await act({ op: 'feed', feed, page, list })
-      limited = r.error === 'limit'
+      limited = r.error === 'limit' || r.error === 'listRestricted'
       console.log(
         feed,
         page,
@@ -172,10 +172,16 @@ try {
     }
     for (const feed of view.feeds) {
       if (limited || view.phase !== 'active') break
-      if (listsOnly && !['playlists', 'recommended', 'collection', 'home'].includes(feed)) continue
+      if (listsOnly && !['playlists', 'recommended', 'collection', 'home', 'collectedPlaylists', 'audioCollections'].includes(feed)) continue
       const page = await read(feed)
-      const list = page?.items.find((i) => i.kind === 'playlist')
-      if (list) await read('playlist', list.key)
+      const lists = page?.items.filter(i => i.kind === 'playlist') ?? []
+      // A default empty playlist must not hide errors on populated ones. Never
+      // send a private folder ID to public catalogue endpoints.
+      const samples = listsOnly ? [lists.filter(i => i.resource), lists.filter(i => !i.resource)] : [lists]
+      for (const group of samples) {
+        const list = group.find(i => i.trackCount > 0) ?? group[0]
+        if (list) await read('playlist', list.key)
+      }
       await w.waitForTimeout(700)
     }
     if (!coverage && !limited && view.sync && view.phase === 'active') {

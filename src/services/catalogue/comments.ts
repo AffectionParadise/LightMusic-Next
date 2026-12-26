@@ -610,8 +610,13 @@ export async function comments(
       // QQ can return multiple full pages with commenttotal=0. In that case
       // its paging flag is independent of the unavailable total.
       const hasMore = totalCount(r.morecomment)
+      // Empty QQ playlists can explicitly return null instead of an array.
+      // An absent list or an ambiguous response must still fail without a badge.
+      const empty = kind === 'playlist' && page === 1 && data.commentlist === null &&
+        totalCount(r.code) === 0 && totalCount(r.subcode) === 0 && hasMore === 0 &&
+        totalCount(data.commenttotal) === 0
       return result(
-        data.commentlist,
+        empty ? [] : data.commentlist,
         (t) => [
           t.nick,
           (rowsOf(t.middlecommentcontent).length
