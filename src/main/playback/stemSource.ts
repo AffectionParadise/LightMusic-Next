@@ -2,6 +2,7 @@ import type { Local, State } from '../../shared/model'
 import { stemEligibility } from '../../core/stemMixer'
 import { stemWindow, windowSamples } from '../../core/foliaAnalysis'
 import { files, verified } from '../../services/mixCatalog'
+import { directStemPcm } from './stemPcm'
 import { decodeChorus } from './chorusAnalysis'
 
 // The main window can only request bounded windows of the current eligible local track.
@@ -28,14 +29,17 @@ export class StemSource {
         const ctl = new AbortController(), dir = this.dir()
         owner = ctl
         this.run = { session, path: t.path, dir, ctl }
-        const pcm = await decodeChorus(this.root, this.cache, { path: t.path }, t.duration,
-          AbortSignal.any([ctl.signal, AbortSignal.timeout(30000)]), 44100, 2)
-        ctl.signal.throwIfAborted()
+        const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(30000)])
+        const path = t.path
+        const [pcm, weights] = await Promise.all([
+          directStemPcm(path, signal).then(raw => raw ?? decodeChorus(this.root, this.cache, { path }, t.duration, signal, 44100, 2)),
+          verified(dir, 4)
+        ])
+        signal.throwIfAborted()
         if (!pcm?.length || Math.abs(pcm.length / 88200 - t.duration) > 1) throw Error('Incomplete audio')
-        const weights = await verified(dir, 4)
         if (!this.run || ctl.signal.aborted || !this.active(s, t)) return
         this.run.pcm = pcm
-        return { weights, count: pcm.length / 2 }
+        return { weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length), count: pcm.length / 2 }
       }
       const pcm = this.active(s, t) && this.run?.pcm
       if (pcm && index * windowSamples < pcm.length / 2) return stemWindow(pcm, index * windowSamples)

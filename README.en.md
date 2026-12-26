@@ -182,7 +182,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | General | Startup, initial volume, language and updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
 | Network | Timeouts, read-ahead and proxy |
-| [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, [Jellyfin, Emby, Plex, Subsonic, OpenSubsonic and WebDAV](docs/architecture/account-media.md), [Folia AI lyric segmentation, light and dark themes, and local analysis](docs/planning/folia-ai.md), Folia visual sync and Discord presence |
+| [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, [Jellyfin, Emby, Plex, Subsonic, OpenSubsonic and WebDAV](docs/architecture/account-media.md), [Folia AI lyric segmentation, paired themes, local analysis, the stem mixer and Nebbia handwriting](docs/planning/folia-ai.md), Folia visual sync and Discord presence |
 | [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, preview appearance codes, transfer selected settings, back up playlists and roll back imports |
 | About | Project links, [optional donations](docs/guides/donation.md#english), update channels, manual checks and release history |
 | Engine | Buffer history, negotiated output, codecs and events |

@@ -13,6 +13,8 @@
 - 「播放页 → 播放选项 → 生成歌曲主题」默认用本地配色。可请求远程草稿并修改名称和颜色。「保存并绑定」保留全局主题。「绑定并设为全局」才更换基础主题。
 - 「设置 → 歌词 → Folia 动效 → 跟随智能混音拍点」默认关闭。开启后只读当前会话已有拍点。没有拍点时使用原有频谱，切换此项不会下载模型或启动分析。
 
+- 「播放页 → 播放选项 → 分轨调音台」展开后选择伴奏、人声独听或调节四路音量。「原曲」退出分轨。首次准备期间仍播放原曲。
+- 「设置 → 歌词 → Folia 动效 → 雾笺 · AI 笔顺」同时选择两份原版模型，通过试写后切到雾笺。可随时卸载，退出应用也会清空。
 - 「设置 → 歌词 → Folia 动效 → 本地歌曲整曲分析」默认关闭。开启后只用已安装的模型处理当前本地歌曲。开关下方显示模型缺失、混音优先、设备回退和分析结果。关闭可取消任务。
 
 ## 能力对照
@@ -27,8 +29,8 @@
 | [按歌自动生成](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useSongThemeAutoGeneration.ts)、[同步登记](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/sync/themeSyncRegistry.ts)、[Web OBS 动态配色](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useObsAiTheme.ts) | 主播放页按曲生成，OBS 使用已保存配色，同步库读写双份配色 | OBS 不发起额外模型请求。云端不传关键词和图标 |
 | [复制求助提示词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/AiHelpPromptModal.tsx) | 在设置内展开「预览求助提示词」后复制 | 仅包含问题引导及公开文档链接，不附日志和密钥 |
 | [智能动感](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/beatFx/beatEffects.ts)、[AutoMix](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/automix/MODELS.md) | 可复用交接分析或选择本地整曲分析 | 无分轨时不合成鼓点。保留原频谱回退 |
-| [分轨调音台](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerTask.ts)、[设备和播放路线判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts) | 现有声部分离服务于曲间过渡 | 持续分轨、伴奏和独听需另外验证延时、设备以及快速旁路 |
-| [笔顺推理](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts)、[字形缓存](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/index.ts) | 雾笺沿用字体骨架回退 | 两份模型权重的引入需先核对许可和设备负载 |
+| [分轨调音台](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerTask.ts)、[设备和播放路线判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts) | 按需四路调音、伴奏和人声独听 | 限 WebGPU、普通切歌、标准输出、本地歌曲和原速 |
+| [笔顺推理](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts)、[字形缓存](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/index.ts) | 雾笺支持本机载入作者原版 full6 与 own2，未启用时保留字体骨架 | 需用户拥有适用许可，模型不随包分发 |
 | [Folium 分析接口](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/folium/analysis/service.ts)、[宿主读取](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/runtime/analysis/hostAnalysis.ts) | 舞台与模组只读取当前会话快照 | 未向模组暴露模型、任意歌曲分析或凭据接口 |
 
 **范围判断。** 没有在上述文本任务与调用链中发现通用聊天、AI 翻译、续写歌词、自动打轴、AI 歌单或生图任务。Folia 的[本地歌词与封面匹配](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/README.md)、本机封面取色、ICU 分词和轻音的[调谐角色名](../../src/shared/tune.ts)也不计为远程模型调用。轻音已有的[语音模型管理](../../src/services/lyrics/speechModels.ts)另属字幕转写流程。此结论限于所查主仓与本地集成，不覆盖全部第三方模组和音源服务端。
@@ -37,7 +39,7 @@
 
 - 轻音的[舞台构建脚本](../../scripts/folia.mjs)从 [v0.8.4 快照](../../third-party/folia/README.md)提取可视化相关代码。归档里虽然有 AI 服务源码，构建并未启动上游 Electron 主进程、Web 服务或设置页。轻音的 [HTDemucs 实现](../../src/renderer/src/audio/htdemucs/)另取自 [20381e2](https://github.com/chthollyphile/folia-major/tree/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/analysis/htdemucsWgsl)。
 - 抽查快照与主分支的 11 个文本服务、分词和主题文件，Git 文件对象一致。`shared/modelManifest.json` 已变化，主分支多出两份笔顺权重。不能依据主分支菜单推断内置舞台已经支持全部效果。
-- 优先复用任务协议、纯解析函数与测试思路。若引入上游源码，固定提交、保留来源与许可，在[第三方说明](../../third-party/folia/README.md)登记改动，单独核对依赖及权重。轻音的 [package.json](../../package.json) 和上游的 [LICENSE](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/LICENSE)分别可查。本轮使用现有 TypeScript、Zod、Electron、Fetch 和 AbortController，无须引入上游状态库、模型 SDK、云函数或原生 MNN 包。
+- 优先复用任务协议、纯解析函数与测试思路。若引入上游源码，固定提交、保留来源与许可，在[第三方说明](../../third-party/folia/README.md)登记改动，单独核对依赖及权重。轻音的 [package.json](../../package.json) 和上游的 [LICENSE](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/LICENSE)分别可查。笔顺和可选原生推理源码见[第三方清单](../../third-party/folia/README.md#笔顺与原生推理源码)。沿用现有 Koffi 与 Worker，不增加运行时 npm 依赖。
 
 ## 文本服务
 
@@ -125,7 +127,7 @@
 | `strokes-full6-wgsl.bin` | 19,608,698 | 从字形图像估计依次书写的轨迹 |
 | `strokes-own2-wgsl.bin` | 4,009,690 | 将着墨像素归给各笔画，与 full6 共同产生轨迹和进度图 |
 
-上游 Beat This! 和 HTDemucs 的打包权重由 WebGPU 与[原生 CPU 实现](https://github.com/chthollyphile/folia-major/tree/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/native/folia-mnn)按功能复用。上游[调度器](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/scheduler.ts)在运算片段边界处理播放截止时间、屏上动效和后台任务。轻音已有[独立的模型执行与回退路径](../../src/services/mixModels.ts)和[下载、导入、校验机制](../guides/automix.md)。首轮保留轻音现有后端，避免增加原生库构建、签名和多架构分发工作。
+上游 Beat This! 和 HTDemucs 的打包权重由 WebGPU 与[原生 CPU 实现](https://github.com/chthollyphile/folia-major/tree/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/native/folia-mnn)按功能复用。上游[调度器](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/scheduler.ts)在运算片段边界处理播放截止时间、屏上动效和后台任务。轻音已有[独立的模型执行与回退路径](../../src/services/mixModels.ts)和[下载、导入、校验机制](../guides/automix.md)。原生 MNN 为可选构建，缺少运行库或加载失败时保留既有后端。
 
 ### 按效果选择分析数据
 
@@ -142,11 +144,17 @@
 - Beat This! 整曲模式遍历全部帧，交接模式保留真实覆盖段。HTDemucs 每次发送一段 44.1 kHz 双声道采样，保留两端上下文，取中间 3 秒做鼓轨瞬态分类和 10 Hz 人声包络。持续掉帧时暂停交付下一段，仍未恢复则回退。没有 WebGPU 或分轨失败时尝试 MDX-Net 人声估计，报告局部结果，鼓点留空。主窗口和壁纸共用结果。
 - Folium 2.5 的 `getBeats`、`getDrums`、`getVocalEnvelope` 面向主上下文，只读取已存特征，公开人声数据降至 10 Hz。轻音的[模组入口](../../src/folia/stage.jsx)使用 `export` 上下文。通过 [analysis 快照](../../src/folia/analysisSnapshot.ts)提供上述三个只读方法，返回副本。切歌失效，不能按任意歌曲 ID 查询、启动分离或读取 PCM。
 
-### 分轨调音台与笔顺分别评估
+### 分轨调音台、笔顺与原生推理
 
-**分轨调音台。** 上游对正在播放的歌曲分段预读，向 [AudioWorklet](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixer.worklet.ts) 提供原曲与鼓、贝斯、人声，剩余声部由差值计算。支持伴奏和人声独听。上游[可用性判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts)要求 WebGPU 可用且足够快，并排除 AutoMix、HiFi 和外部播放。轻音已有的 [HTDemucs Worker](../../src/renderer/src/audio/htdemucs/worker.ts) 与 [stemProcessor](../../src/renderer/src/audio/stemProcessor.js) 服务于过渡滤波。要做持续调音，还需分块解码、重叠相加、时间对齐、缓冲水位和旁路。建议先在本地普通输出做试听原型。拖动后清空旧缓冲，欠载时短淡回原曲。暂停、切换设备、切歌都释放资源。导出分轨或保存伴奏不在此方案内。
+**分轨调音台。** 上游对正在播放的歌曲分段预读，向 [AudioWorklet](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixer.worklet.ts) 提供原曲与鼓、贝斯、人声，剩余声部由差值计算。支持伴奏和人声独听。上游[可用性判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts)要求 WebGPU 可用且足够快，并排除 AutoMix、HiFi 和外部播放。轻音使用[本地音源门控](../../src/main/playback/stemSource.ts)与[音频图](../../src/renderer/src/audio/liveMixer.ts)。主进程校验当前会话与曲目，完整解码 12 至 480 秒、最多 128 MiB 的非受限本地音频，按需发放短窗口。兼容的 44.1 kHz、16 位单声道或双声道 PCM WAV 可[直接读取](../../src/main/playback/stemPcm.ts)，其他格式走通用解码器。44.1 kHz 双声道每块推进 3 秒。每块含上下文，保留前一块尾部的 50 毫秒作线性重叠。调度使用 AudioContext 时钟，预读约 4 秒。下一块排入后才取消原曲回升包络，缺块时自动回到原曲。暂停释放工作线程，拖动撤销已排程块，切歌、换设备或非标准路线重置为原曲。播放器保留原有音量、均衡与限幅链路。没有分轨导出或伴奏文件写入。
 
-**字体笔顺。** 上游 [StrokesJob](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts) 每批最多 8 字、每字 256 × 256 网格，按[模型、格式、字体和字重](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/fontStrokesKey.ts)缓存。[轻音构建](../../third-party/folia/build-renderer.mjs)目前使用字体骨架回退。上游[随包说明](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/build/strokesModels.LICENSE.md)将两份笔顺权重的额外分发许可限定在 Folia。[模型作者页面](https://huggingface.co/lantudou/bihua)标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。**本方案暂不把权重加入轻音安装包或下载目录。** 若另获适用授权或选用许可明确的替代模型，再核验输出、字体变更失效、缓存上限和失去 WebGPU 后的回退。
+**字体笔顺。** 上游 [StrokesJob](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts) 每批最多 8 字、每字 256 × 256 网格，按[模型、格式、字体和字重](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/fontStrokesKey.ts)缓存。[轻音宿主](../../src/renderer/src/features/lyrics/handwriting.ts)保留字体骨架回退。上游[随包说明](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/build/strokesModels.LICENSE.md)将两份笔顺权重的额外分发许可限定在 Folia。[模型作者页面](https://huggingface.co/lantudou/bihua)标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。请在授权范围内使用[作者固定版本](https://huggingface.co/lantudou/bihua/tree/59909dddf12ba3aadffb73dd1ecf71c48e1168b5)的 `full6/full6-folia.bin` 和 `own2/own2-folia.bin`。主进程核对[大小与 SHA-256](../../src/main/playback/strokeFiles.ts)。文件选择取消不写入，重启不保留路径、模型或字形。首字单独推理，后续每批最多 4 字。own2 的归属图用于剔除无墨迹轨迹，舞台使用笔画中线。字体、字重、字符共同定位，单次最多缓存 512 个字形。超限、无结果或失去设备时沿用骨架。仅主窗口雾笺接入本次运行载入的权重。
+
+**MNN 构建与回退**
+
+1. 准备 CMake 3.24 以上和 C++17 工具链。Windows 需 Visual Studio C++ 与 SDK。先运行 `npm run build`，再运行 `node scripts/folia-native.mjs --check`。预检只确认可见的 CMake 和生成器，实际编译以构建结果为准。
+2. 将 `LIGHTMUSIC_TEST_MIX_DIR` 指向同时含有 `htdemucs-wgsl.bin` 和 `beat_this-wgsl.bin` 的测试模型目录，文件版本见[固定清单](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/shared/modelManifest.json)。运行 [`node scripts/folia-native.mjs`](../../scripts/folia-native.mjs)。脚本在临时构建目录编译原生库，检查 ABI 2、模型摘要和两张图的输出后放入 `out/main/mnn`。再次执行普通构建会清空该产物。安装包发布前须在目标系统复核签名、摘要、许可证和两次真实推理。
+3. 整曲分析从智能混音模型目录读取打包权重。Beat This! 还需滤波器。缺失或失败沿用现有拍点后端。HTDemucs 先尝试 WebGPU，失败后尝试 [MNN 子进程](../../src/services/foliaNative.ts)，最后尝试 MDX-Net。MNN 只在整曲分析使用，实时调音台不会以慢速 CPU 结果替换播放。原生计算超时或切歌会终止独立进程并清理临时文件。
 
 ## 数据与交互
 
@@ -169,7 +177,8 @@
 | P1 | 双主题、关键词与歌词图标 | 旧主题兼容，明暗切换、导入导出与删除都能保持配对。关键词只能按原文字面命中，图标只取内置白名单 |
 | P2 | 鼓点、人声、强拍与模组只读分析 | 验证本地覆盖区间、缓存失效、设备回退和显存峰值。自动混音优先，分析失败不得影响播放 |
 | P2 | OBS 和主题同步 | 多窗口共享已确认配色，跨账号同步前展示范围与冲突，避免重复请求 |
-| 单独评估 | 分轨调音台、笔顺权重和原生 MNN | 分别验证音频欠载旁路、权重许可、平台构建与签名。任何一项未满足时维持既有回退 |
+| 已接入 | 实时分轨调音台、雾笺笔顺 | 本地样本检查四路重建、欠载旁路、首字、字重切换与卸载 |
+| 可选构建 | 原生 MNN | 当前设备缺工具链。须补做真实库编译、推理、各平台签名和发行件验收 |
 
 具体测试条件、实测结果与未验证范围见[移植验证记录](../reports/folia-ai-port.md)。
 

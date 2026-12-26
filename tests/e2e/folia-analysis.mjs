@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-const seconds = process.argv.includes('--long') ? 165 : 18
+const seconds = process.argv.includes('--long') ? 165 : process.argv.includes('--mixer') ? 45 : 18
 function sampleWav(file) {
   const rate = 44100
   const pcm = Buffer.alloc(rate * 2 * seconds)
@@ -59,6 +59,10 @@ try {
   await w.locator('[data-track="夜色刚好"]').dblclick()
   const state = () => w.evaluate(() => window.light.initial())
   const patch = changes => w.evaluate(changes => window.light.send({ type: 'settings', patch: changes }), changes)
+  if (process.argv.includes('--mixer') || process.argv.includes('--ink')) {
+    const { verify } = await import('./folia-inference.mjs')
+    await verify(app, w, state, patch, fallback)
+  } else {
   assert.equal((await state()).prefs.foliaAnalysis, false)
   await patch({ foliaAnalysis: true, mixSuspend: true })
   assert.equal((await state()).foliaScan?.status, 'waiting')
@@ -108,6 +112,7 @@ try {
   await patch({ foliaAnalysis: false })
   assert.equal((await state()).foliaScan, undefined)
   console.log('PASS Folia analysis lifecycle', models ? 'with installed models' : 'without weights')
+  }
 } finally {
   await app.close()
   fixture.remove()
