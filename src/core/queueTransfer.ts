@@ -58,6 +58,34 @@ type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
 }
 export type QueueUpdate = State | CatalogBase | Delta
 
+// Compact only pages with the same scalar fields. Mixed layouts, nested
+// metadata and noncanonical keys retain the original wire representation.
+type Scalar = string | boolean | number | null
+type Column = { first: Scalar; tail?: Scalar[] }
+type Columns = { keys: string[]; values: Column[]; count: number }
+function compact(batch: (string | Track | null)[]): Columns | undefined {
+  if (batch.length < 64) return
+  const keys = Object.keys(batch[1] as Track)
+  if (!keys.includes('id') || keys.includes('__proto__')) return
+  const values: Columns['values'] = []
+  for (let i = 0; i < batch.length; i += 2) {
+    if (batch[i] !== null) return
+    const track = batch[i + 1] as Track
+    const fields = Object.keys(track)
+    if (fields.length !== keys.length) return
+    for (let j = 0; j < keys.length; ++j) {
+      if (fields[j] !== keys[j]) return
+      const item = track[keys[j] as keyof Track]
+      if (item !== null && typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') return
+      const prior = values[j]
+      if (!i) values.push({ first: item })
+      else if (prior.tail) prior.tail.push(item)
+      else if (item !== prior.first) prior.tail = [item]
+    }
+  }
+  return { keys, values, count: batch.length / 2 }
+}
+
 function initialState(s: State): State | CatalogBase {
   if (s.queue.length < 8192 && s.lists.reduce((n, l) => n + l.ids.length, 0) < 8192 &&
       Object.keys(s.tracks).length < 8192) return s
@@ -67,7 +95,7 @@ function initialState(s: State): State | CatalogBase {
   const order: string[] = []
   const batch: (string | Track | null)[] = []
   function flush() {
-    catalogPages.push(encoder.encode(JSON.stringify(batch)))
+    catalogPages.push(encoder.encode(JSON.stringify(compact(batch) ?? batch)))
     batch.length = 0
   }
   for (const id in tracks) {
@@ -111,17 +139,31 @@ function unpack({ catalogPages, queuePages, listPages, suffixStart, queueView, .
   }
   for (const bytes of catalogPages) {
     const batch = JSON.parse(decoder.decode(bytes))
-    for (let i = 0; i < batch.length; i += 2) {
-      const t: Track = batch[i + 1]
-      const id = batch[i] ?? t.id
-      order.push(id)
-      if (t.folderId) t.folderId = intern(t.folderId)
-      if (t.folder) t.folder = intern(t.folder)
-      if (t.album) t.album = intern(t.album)
-      if (t.artist) t.artist = intern(t.artist)
-      if (builder) builder.put(id, t)
-      else plain[id] = t
+    if (!Array.isArray(batch)) {
+      const { keys, values, count } = batch as Columns
+      for (let i = 0; i < count; ++i) {
+        const track: Record<string, unknown> = {}
+        for (let j = 0; j < keys.length; ++j) {
+          const column = values[j]
+          const offset = column.tail ? count - column.tail.length : count
+          track[keys[j]] = column.tail && i >= offset ? column.tail[i - offset] : column.first
+        }
+        insert(track as Track)
+      }
+      continue
     }
+    for (let i = 0; i < batch.length; i += 2) {
+      insert(batch[i + 1], batch[i] ?? undefined)
+    }
+  }
+  function insert(t: Track, id = t.id) {
+    order.push(id)
+    if (t.folderId) t.folderId = intern(t.folderId)
+    if (t.folder) t.folder = intern(t.folder)
+    if (t.album) t.album = intern(t.album)
+    if (t.artist) t.artist = intern(t.artist)
+    if (builder) builder.put(id, t)
+    else plain[id] = t
   }
   const tracks = builder?.finish() ?? plain
   const canonical = (id: string) => {

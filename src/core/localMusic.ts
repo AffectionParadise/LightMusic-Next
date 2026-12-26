@@ -44,7 +44,11 @@ export function musicIndex(rows: MusicRow[], prior?: MusicIndex): MusicIndex {
       same = false
       // Normalize once. Join compact runs here so the first keystroke doesn't
       // need to flatten a chain of strings for every song in the library.
-      text.push(fields.normalize('NFKC').toLowerCase().split(/[^\S\n]+|\p{P}+/gu).join(''))
+      // Plain Latin and unified Han metadata is already in compatibility
+      // normal form. Keep newline boundaries in both paths.
+      text.push(/[^a-zA-Z0-9\u4e00-\u9fff ._\n-]/.test(fields)
+        ? fields.normalize('NFKC').toLowerCase().split(/[^\S\n]+|\p{P}+/gu).join('')
+        : fields.toLowerCase().split(/[ ._-]+/).join(''))
     }
   }
   return same && prior ? prior : { raw, text }
