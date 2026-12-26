@@ -331,9 +331,9 @@ try {
   await Promise.all([second.waitForEvent('close'), send({ type: 'island' })])
   await sleep(250)
   assert.deepEqual(await counts(), closed)
-  // The island and its hint region own display subscriptions. All roles now
-  // share the power observer already registered for the main window.
-  assert.deepEqual(opened.map((count, index) => count - closed[index]), [2, 2, 2, 0, 0])
+  // Only the island layout owns a display subscription. Hint regions and
+  // power monitoring are shared with the main window.
+  assert.deepEqual(opened.map((count, index) => count - closed[index]), [1, 1, 1, 0, 0])
   assert.deepEqual(errors, [])
   console.log(
     'PASS I15 I16 long synthetic live metadata, forced colors, reduced motion, cleanup',

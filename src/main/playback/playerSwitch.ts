@@ -37,13 +37,13 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     fade(main, 1 - phase)
     fade(mini, phase)
   }
-  function switchTo(toMini: boolean, reduce: boolean) {
+  function switchTo(toMini: boolean, reduce: boolean, activate = true) {
     const next = toMini ? mini : main,
       prev = toMini ? main : mini
     const animate = !reduce && prev.isVisible() && !prev.isMinimized()
-    if (next.isMinimized()) next.restore()
+    if (activate && next.isMinimized()) next.restore()
     if (!animate) {
-      present(next, 'focus')
+      present(next, activate ? 'focus' : 'inactive')
       finish(toMini)
       return
     }
@@ -55,7 +55,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     }
     stop()
     paint()
-    present(next, 'focus')
+    present(next, activate ? 'focus' : 'inactive')
     const start = performance.now(),
       from = phase,
       target = Number(toMini)

@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import koffi from 'koffi'
+import { testWindowStack } from './window-stack.mjs'
 import { sample } from '../helpers/hls-sample.mjs'
 
 if (process.platform !== 'win32') process.exit(0)
@@ -16,15 +17,46 @@ const style = user.func('int32 __stdcall GetWindowLongW(uintptr_t, int32)')
 const entry = join(profile.path, 'layers.cjs')
 // The normal hidden-window fixture disables actual topmost behavior. Keep
 // the application's layer policy here and isolate only focus, opacity and input.
-function isolate(app) {
+// Limit the foreground input to our own transparent witness. Every window
+// still has a real HWND and participates in the native z-order.
+function isolate(app, ffi) {
   globalThis.focuses = []
+  globalThis.activations = []
+  const load = ffi.load
+  ffi.load = (name, ...options) => {
+    const lib = load(name, ...options)
+    if (/user32/i.test(name)) {
+      const func = lib.func
+      lib.func = (...args) => {
+        const call = func.apply(lib, args)
+        if (!String(args[0]).includes('GetForegroundWindow')) return call
+        return () => globalThis.foregroundProbe ?? call()
+      }
+    }
+    return lib
+  }
+  const handle = (w) => {
+    const buf = w.getNativeWindowHandle()
+    return Number(buf.length === 8 ? buf.readBigUInt64LE() : buf.readUInt32LE())
+  }
   app.on('browser-window-created', (_event, win) => {
+    win.testHandle = handle(win)
+    if (!globalThis.started) {
+      globalThis.started = true
+      globalThis.foregroundProbe = win.testHandle
+      win.webContents.once('did-start-loading', () => {
+        globalThis.foregroundProbe = 0
+      })
+    }
     win.setOpacity(0)
     win.setFocusable(false)
     win.setIgnoreMouseEvents(true)
     win.setSkipTaskbar(true)
-    win.show = win.showInactive.bind(win)
-    win.focus = () => {}
+    win.show = () => {
+      globalThis.activations.push([win.id, 'show'])
+      win.showInactive()
+    }
+    win.focus = () => globalThis.activations.push([win.id, 'focus'])
     win.setOpacity = win.setFocusable = win.setIgnoreMouseEvents = win.setSkipTaskbar = () => {}
     win.on('focus', () => globalThis.focuses.push(win.id))
   })
@@ -35,7 +67,7 @@ writeFileSync(
     JSON.stringify(resolve('.')) +
     ');(' +
     isolate.toString() +
-    ')(app);import(' +
+    ')(app, require("node:module").createRequire(require("node:path").join(app.getAppPath(),"package.json"))("koffi"));import(' +
     JSON.stringify(pathToFileURL(resolve('out/main/index.js')).href) +
     ')'
 )
@@ -52,6 +84,12 @@ try {
       for (const event of events) powerMonitor.emit(event)
     }, events)
   const pending = []
+  const launchRequests = await app.evaluate(() => {
+    globalThis.foregroundProbe = undefined
+    return globalThis.activations.splice(0)
+  })
+  if (launchRequests.length)
+    pending.push({ name: 'startup activated after switching away', launchRequests })
   const inspect = async (page, name, top, visible = true) => {
     const win = await app.browserWindow(page)
     const info = await win.evaluate((w) => {
@@ -100,7 +138,24 @@ try {
   const desk = await windowFor(() => send({ type: 'desktop' }), '.desk-reading')
   const strip = await windowFor(() => send({ type: 'island' }), '[data-mode=strip]')
   const card = await windowFor(() => strip.locator('[data-action=expand]').click(), '[data-mode=wide]')
+  // Switch away after the request, before the first mini frame is ready.
+  await app.evaluate(({ app, BrowserWindow }) => {
+    const handle = (role) =>
+      BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#' + role)).testHandle
+    globalThis.activations.length = 0
+    globalThis.foregroundProbe = handle('main')
+    app.once('browser-window-created', () =>
+      setImmediate(() => {
+        globalThis.foregroundProbe = handle('desktop')
+      })
+    )
+  })
   const mini = await windowFor(() => send({ type: 'mini' }), '.mini-strip')
+  const stale = await app.evaluate(() => {
+    globalThis.foregroundProbe = undefined
+    return globalThis.activations.splice(0)
+  })
+  if (stale.length) pending.push({ name: 'delayed mini activation', stale })
   for (const [page, name] of [
     [desk, 'desk'],
     [mini, 'mini'],
@@ -170,6 +225,7 @@ try {
   await delay(1230)
   await inspect(pip, 'pip restored', true)
   await inspect(main, 'main', false)
+  await testWindowStack({ app, main, mini, desk, pip, send, set, openTray, windowFor, pending })
   assert.deepEqual(await app.evaluate(() => globalThis.focuses), [])
   assert.deepEqual(pending, [])
 } finally {

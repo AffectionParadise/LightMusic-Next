@@ -79,17 +79,39 @@ function shell() {
     }
     if (!explorer(active)) return active
   }
-  function sync(strip: BrowserWindow) {
+  const previous = user.func('intptr_t __stdcall GetWindow(intptr_t, uint32)')
+  // Only compare handles belonging to our popup and the window it may
+  // obscure. No foreground titles, process metadata or input are collected.
+  function above(top: number | bigint, other: number | bigint) {
+    for (let w = previous(other, 3), i = 0; w && i < 256; w = previous(w, 3), i++) {
+      if (BigInt(w) === BigInt(top)) return true
+    }
+    return false
+  }
+  function guardMenu(win: BrowserWindow, menu: BrowserWindow) {
+    const target = handle(menu)
+    if (BigInt(foreground()) !== BigInt(target)) return
+    // A reused menu can lose its topmost bit as a group of widgets is
+    // restored. Check the bit before comparing peers within the top band.
+    if (!(style(target, -20) & topmost) || above(handle(win), target))
+      position(target, -1, 0, 0, 0, 0, layerOnly)
+  }
+  function sync(strip: BrowserWindow, taskbar = true) {
     const hwnd = handle(strip)
     const full = fullscreen(hwnd)
     if (full) {
       // Lower once instead of repeatedly hiding and showing on Alt+Tab.
-      if (yielded.get(strip) !== full && strip.isVisible() && !strip.isMinimized()) {
+      // A DPI change or a preference refresh can promote an already
+      // yielded window back above the same fullscreen surface.
+      if (strip.isVisible() && !strip.isMinimized() &&
+          (yielded.get(strip) !== full || ((style(hwnd, -20) & topmost) &&
+            (!(style(full, -20) & topmost) || above(hwnd, full))))) {
         if (position(hwnd, full, 0, 0, 0, 0, noActivate)) yielded.set(strip, full)
       }
       return false
     }
     const returning = yielded.delete(strip)
+    if (!taskbar && (!strip.isVisible() || strip.isMinimized())) return false
     if (strip.isMinimized())
       show(hwnd, 4) // SW_SHOWNOACTIVATE
     else if (!strip.isVisible()) strip.showInactive()
@@ -102,6 +124,7 @@ function shell() {
       if (!(style(hwnd, -20) & topmost)) position(hwnd, -1, 0, 0, 0, 0, layerOnly)
       return true
     }
+    if (!taskbar) return true
     // GetWindowRect and WindowFromPoint use the same calling thread's DPI context.
     if (!bounds(hwnd, rect)) return true
     point.writeInt32LE(Math.floor((rect.readInt32LE() + rect.readInt32LE(8)) / 2))
@@ -134,7 +157,7 @@ function shell() {
     // (47 px on a 125% primary). Size only our frameless strip, without activation.
     return position(handle(win), 0, 0, 0, width, height, 0x0616)
   }
-  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross }
+  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu }
 }
 let check: ReturnType<typeof shell> | undefined
 export function blockIslandActivation(win: BrowserWindow, block: boolean) {
@@ -159,12 +182,38 @@ export function watchIslandForeground(changed: () => void) {
     return undefined
   }
 }
-export function restoreTaskbarLayer(strip: BrowserWindow) {
+// A newly-created renderer can finish loading after the user has
+// switched away. Compare only for that one pending show.
+export function currentForeground(): number | bigint | undefined {
+  if (process.platform !== 'win32') return
+  try {
+    check ??= shell()
+    return check.foreground()
+  } catch {
+    return
+  }
+}
+
+const menus = new Set<BrowserWindow>()
+export function trackPopup(win: BrowserWindow) {
+  if (process.platform !== 'win32') return
+  menus.add(win)
+  win.once('closed', () => menus.delete(win))
+}
+
+export function restoreTaskbarLayer(strip: BrowserWindow, taskbar = true) {
   if (strip.isDestroyed()) return false
   try {
     check ??= shell()
-    return check.sync(strip)
+    const visible = check.sync(strip, taskbar)
+    if (visible) {
+      for (const menu of menus) {
+        if (!menu.isDestroyed() && menu.isVisible()) check.guardMenu(strip, menu)
+      }
+    }
+    return visible
   } catch {
+    if (!taskbar) return undefined
     if (!strip.isVisible() && !strip.isMinimized()) strip.showInactive()
     if (!strip.isAlwaysOnTop()) strip.setAlwaysOnTop(true, 'pop-up-menu')
     return true

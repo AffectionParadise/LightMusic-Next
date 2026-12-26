@@ -119,6 +119,8 @@ import { videoPip } from './windows/videoPip'
 import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { watchMainWindow } from './windows/mainRecovery'
+import { currentForeground } from './windows/islandTaskbar'
+import { setFloatingPin } from './windows/floatingLayers'
 import { desktopPaused } from './windows/windowRecovery'
 import { trayPanel } from './windows/trayPanel'
 import { systemTrayMenu } from './windows/systemTrayMenu'
@@ -955,6 +957,9 @@ function systemLanguage() {
   if (s.prefs.languageSystem)
     s.prefs.language = interfaceLanguage(app.getPreferredSystemLanguages())
 }
+function miniLocked() {
+  return miniInteraction(s.prefs, !!tray && !tray.isDestroyed(), process.platform === 'darwin').locked
+}
 function applyMiniInteraction() {
   const mini = windows.get('mini')
   if (!mini || mini.isDestroyed() || backgroundTest) return
@@ -991,7 +996,7 @@ function material() {
     if (surface.override) s.playerSurface = 'unavailable'
   }
 }
-function show(role: Role) {
+function show(role: Role, passiveRetry = false) {
   const old = windows.get(role)
   if (old) {
     if (role === 'desktop') {
@@ -1183,11 +1188,11 @@ function show(role: Role) {
         s.mini = false
         const player = windows.get('main')
         if (player && !player.isDestroyed()) {
-          if (player.isMinimized()) player.restore()
-          present(player, 'focus')
+          // Renderer recovery is not a request to activate the player.
+          present(player, 'inactive')
           if (retryOpaque) {
             s.mini = true
-            show('mini')
+            show('mini', true)
             return
           }
           player.webContents.send('mini-failure', s.prefs.language === 'en'
@@ -1205,6 +1210,7 @@ function show(role: Role) {
     const failed = () => {
       if (!exiting && !w.isDestroyed()) w.destroy()
     }
+    let opener = backgroundTest ? undefined : currentForeground()
     const deadline = setTimeout(failed, 10000)
     w.once('closed', () => clearTimeout(deadline))
     w.webContents.once('render-process-gone', failed)
@@ -1213,7 +1219,12 @@ function show(role: Role) {
       clearTimeout(deadline)
       const player = windows.get('main')!
       switching = playerSwitch(player, w, miniDock.shift, transparent)
-      if (s.mini) switching.switchTo(true, s.prefs.reduce)
+      if (s.mini) {
+        const activate = !passiveRetry && !miniLocked() &&
+          (opener === undefined || opener === currentForeground())
+        switching.switchTo(true, s.prefs.reduce, activate)
+      }
+      opener = undefined
       w.webContents.setBackgroundThrottling(true)
     })
     void w.loadURL(base + '#mini').catch(failed)
@@ -1224,6 +1235,7 @@ function show(role: Role) {
     stageProbe.stop()
     void movieExport.cancel()
   })
+  const startupForeground = main && !backgroundTest ? currentForeground() : undefined
   function presentLoadedWindow() {
     w.removeListener('ready-to-show', presentLoadedWindow)
     w.webContents.removeListener('did-finish-load', presentLoadedWindow)
@@ -1244,7 +1256,8 @@ function show(role: Role) {
         ? !s.mini && !(tray && s.prefs.startup === 'tray')
         : s.desktop && !desktopPaused() && !(s.prefs.hideDeskVideo && active(s)?.video)
     ) {
-      present(w, desk ? 'inactive' : 'normal')
+      const switchedAway = startupForeground !== undefined && startupForeground !== currentForeground()
+      present(w, desk || switchedAway ? 'inactive' : 'normal')
     }
   }
   w.once('ready-to-show', presentLoadedWindow)
@@ -1265,7 +1278,7 @@ function toggleWindow(role: 'mini' | 'desktop') {
   s[role] = !s[role]
   if (role === 'mini') {
     // Leave the main window painted until the first mini frame is ready.
-    if (switching) switching.switchTo(s.mini, s.prefs.reduce)
+    if (switching) switching.switchTo(s.mini, s.prefs.reduce, !s.mini || !miniLocked())
     else if (!s.mini) show('main')
     else if (!windows.has('mini')) show('mini')
   } else if (s.desktop) show('desktop')
@@ -3141,7 +3154,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           )
         )
           desktopDock?.sync()
-        windows.get('mini')?.setAlwaysOnTop(!backgroundTest && s.prefs.miniTop)
+        setFloatingPin(windows.get('mini'), s.prefs.miniTop)
         break
       }
       case 'undo':
@@ -3367,7 +3380,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           trayActions()
           for (const [role, w] of windows)
             if (role === 'mini') {
-              w.setAlwaysOnTop(!backgroundTest && s.prefs.miniTop)
+              setFloatingPin(w, s.prefs.miniTop)
               miniDock?.reset(fit('mini'))
             }
           queueEdits.reset(s)

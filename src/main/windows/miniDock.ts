@@ -19,13 +19,15 @@ import {
 } from '../../core/mini'
 import { clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
+import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { watchWindowDisplays } from './windowRecovery'
-import { backgroundTest, present } from './testWindow'
+import { present } from './testWindow'
 import type { Rect } from '../../core/layout'
 
 type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void; active?: () => boolean }
 
 export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void, surface?: MiniSurface) {
+  if (surface) watchFloatingLayer(w, () => prefs().miniTop && !!surface.active?.())
   let base = w.getBounds(),
     monitor = screen.getDisplayMatching(base),
     last = Date.now(),
@@ -257,8 +259,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       }
     }
     relocate()
-    if (!backgroundTest && surface.active?.() && w.isAlwaysOnTop() !== prefs().miniTop)
-      w.setAlwaysOnTop(prefs().miniTop)
+    if (surface.active?.()) setFloatingPin(w, prefs().miniTop)
     if (final && offset === undefined) {
       if (surface.transparent) w.webContents.send('mini-opacity', 1)
       w.webContents.invalidate()

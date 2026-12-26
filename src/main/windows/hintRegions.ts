@@ -1,6 +1,13 @@
 import { screen, type BrowserWindow } from 'electron'
 import { visibleRegions } from '../../shared/hintRegions'
 
+// Multiple open windows share the same display topology. Subscribe once
+// and detach the screen handlers when the last surface closes.
+const observers = new Set<() => void>()
+const refreshAll = () => {
+  for (const update of observers) update()
+}
+
 // Renderer-only clipping cannot distinguish a display seam from a gap
 // between offset monitors. Keep topology in main, relative edges in preload.
 export function attachHintRegions(win: BrowserWindow) {
@@ -33,13 +40,18 @@ export function attachHintRegions(win: BrowserWindow) {
   win.on('resize', move)
   win.on('show', sync)
   win.on('restore', sync)
-  screen.on('display-added', refresh)
-  screen.on('display-removed', refresh)
-  screen.on('display-metrics-changed', refresh)
+  if (!observers.size) {
+    screen.on('display-added', refreshAll)
+    screen.on('display-removed', refreshAll)
+    screen.on('display-metrics-changed', refreshAll)
+  }
+  observers.add(refresh)
   win.once('closed', () => {
     if (timer) clearTimeout(timer)
-    screen.off('display-added', refresh)
-    screen.off('display-removed', refresh)
-    screen.off('display-metrics-changed', refresh)
+    observers.delete(refresh)
+    if (observers.size) return
+    screen.off('display-added', refreshAll)
+    screen.off('display-removed', refreshAll)
+    screen.off('display-metrics-changed', refreshAll)
   })
 }

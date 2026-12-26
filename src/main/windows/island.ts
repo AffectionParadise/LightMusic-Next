@@ -8,6 +8,8 @@ import {
   correctStripSize,
   crossIslandSeam,
   blockIslandActivation,
+  currentForeground,
+  trackPopup,
   restoreTaskbarLayer,
   watchIslandForeground
 } from './islandTaskbar'
@@ -605,6 +607,7 @@ export function musicIsland(source: Source) {
   function create(role: 'island' | 'island-card' | 'island-menu', bounds: Rectangle) {
     const url = source.url + '#' + role
     const fromStrip = role === 'island-card' && strip.isFocused()
+    let opener = role === 'island' || backgroundTest ? undefined : currentForeground()
     const w = new BrowserWindow({
       ...bounds,
       show: false,
@@ -659,6 +662,7 @@ export function musicIsland(source: Source) {
         if (ready.has(w)) recoverSoon()
       })
     }
+    if (role === 'island-menu' && !backgroundTest) trackPopup(w)
     attachHintRegions(w)
     const web = w.webContents
     w.on('blur', () => {
@@ -718,7 +722,10 @@ export function musicIsland(source: Source) {
           if (!first || inactive()) return
           // The user might already have switched applications while the
           // renderer loaded. Respect fullscreen before the very first show.
-          if (windows && !backgroundTest && (role === 'island' || (fromStrip && !strip.isFocused())))
+          const stale = opener !== undefined && opener !== currentForeground()
+          opener = undefined
+          if (role === 'island-menu' && stale) return dismiss(false)
+          if (windows && !backgroundTest && (role === 'island' || stale || (fromStrip && !strip.isFocused())))
             recover()
           else present(w, role === 'island' ? 'inactive' : 'focus')
         } else if (ready.has(w) && session === (external?.session ?? source.state().session)) {

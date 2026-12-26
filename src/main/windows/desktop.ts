@@ -1,4 +1,5 @@
 import { backgroundTest, present } from './testWindow'
+import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { screen, type BrowserWindow } from 'electron'
 import { resizeMotion } from './resize'
@@ -39,6 +40,7 @@ export function desktopWindow(
   save: (rect: DeskPlacement) => void,
   active: () => boolean
 ) {
+  watchFloatingLayer(win, () => active() && prefs().deskTop)
   const home = () =>
     screen.getDisplayMatching(owner()?.getNormalBounds() ?? screen.getPrimaryDisplay().workArea)
   let display = home()
@@ -184,7 +186,7 @@ export function desktopWindow(
       if (gesture) restore()
     }
     win.setIgnoreMouseEvents(backgroundTest || p.lock)
-    if (!backgroundTest && win.isAlwaysOnTop() !== p.deskTop) win.setAlwaysOnTop(p.deskTop)
+    setFloatingPin(win, p.deskTop)
     const height = deskHeight(p)
     if (height !== reading.height) {
       reading = constrainDesk(display.workArea, {

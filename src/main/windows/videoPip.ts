@@ -3,6 +3,7 @@ import { pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } 
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
 import { playerUI } from './displaySession'
+import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { resizeMotion } from './resize'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
@@ -35,6 +36,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   let settling: NodeJS.Timeout | undefined
   let dragging = false
   let presented = false
+  watchFloatingLayer(win, () => presented)
   // Chromium rounds the two outer edges independently. Correct a small
   // outward rounding error once on the final frame, never on every move.
   function correct(bounds: Rectangle) {
@@ -85,7 +87,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     lock(next.display)
     draw(next.bounds)
     if (presented) {
-      if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true)
+      setFloatingPin(win, true)
       if (!win.isVisible()) present(win, 'inactive')
       win.webContents.invalidate()
     }

@@ -1,3 +1,4 @@
+import { currentForeground, trackPopup } from './islandTaskbar'
 import { desktopPaused, watchDesktopPower } from './windowRecovery'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
@@ -16,6 +17,7 @@ export function trayPanel(
   fallback: () => void
 ) {
   let panel: BrowserWindow | undefined
+  let opener: ReturnType<typeof currentForeground>
   let ready = false
   let open = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -52,6 +54,7 @@ export function trayPanel(
   function dismiss() {
     if (!panel || !open) return
     open = false
+    opener = undefined
     const reduce = last?.reduce
     last = undefined
     panel.webContents.send('tray-view', null)
@@ -67,6 +70,9 @@ export function trayPanel(
   }
   function show() {
     if (!panel || !ready || !open) return
+    const previous = opener
+    opener = undefined
+    if (previous !== undefined && previous !== currentForeground()) return dismiss()
     // A reused tray HWND can lose its topmost flag while locked.
     if (!backgroundTest && !panel.isAlwaysOnTop()) panel.setAlwaysOnTop(true)
     refresh()
@@ -109,6 +115,7 @@ export function trayPanel(
     if (open) return dismiss()
     clearTimeout(timer)
     open = true
+    opener = backgroundTest ? undefined : currentForeground()
     try {
       const cursor = screen.getCursorScreenPoint()
       const { id, workArea: area } = screen.getDisplayNearestPoint(cursor)
@@ -146,6 +153,7 @@ export function trayPanel(
         }
       })
       panel = win
+      if (!backgroundTest) trackPopup(win)
       // The initial native sizing frame can add several DIP at fractional
       // scales. Apply the actual popup bounds before the first visible frame.
       win.setBounds(bounds)
