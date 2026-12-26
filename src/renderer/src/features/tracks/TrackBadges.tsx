@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { audioLevels, audioNames, qualityInfo, qualityMarks, type AudioLevel } from '../../../../shared/quality'
+import { audioNames, qualityInfo, qualityMarks } from '../../../../shared/quality'
 import { channels } from '../../../../shared/sources'
 import type { Track } from '../../../../shared/model'
 
@@ -58,17 +58,6 @@ export function SourceBadge({ source = 'local', en }: { source?: string; en: boo
         ? channels[source as keyof typeof channels]
         : source
   return <Mark group="source" name={source} label={label} />
-}
-
-export function PreferredQuality({ level, en }: { level: AudioLevel; en: boolean }) {
-  const index = audioLevels.indexOf(level)
-  const name = audioNames[index][en ? 1 : 0]
-  return (
-    <>
-      <Mark group="quality" name={qualityMarks[index]} label={level === 'hires' ? 'Hi-Res' : name} />
-      {name}
-    </>
-  )
 }
 
 export function QualityBadge({

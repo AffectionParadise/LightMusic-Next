@@ -32,7 +32,6 @@ export const miniLimits = {
   miniVolumeStep: [0, 10],
   miniQueueRows: [3, 8]
 } satisfies Record<string, [number, number]>
-export type MiniEdge = (typeof miniEdges)[number]
 export type MiniAnchor = { miniEdge: string; miniPosition: number; miniWidth: number }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 export function miniWheelVolume(volume: number, deltaY: number, step: number) {

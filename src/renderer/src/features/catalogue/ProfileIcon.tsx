@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '../../ui/Controls'
+import type { IconName } from '../../ui/Controls'
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -81,10 +81,4 @@ export function profileGlyph(source: string, kind: string): LucideIcon | IconNam
   if (source === 'XM' && kind === 'userRadiosId') return Disc3
   if (source === 'DB' && kind === 'userRadiosId') return Film
   return Object.hasOwn(sections, kind) ? sections[kind as SubPage] : ListMusic
-}
-
-export function ProfileIcon({ source, kind }: { source: string; kind: string }) {
-  const Glyph = profileGlyph(source, kind)
-  if (typeof Glyph === 'string') return <Icon name={Glyph} cls="action-symbol" size={15} />
-  return <Glyph size={15} aria-hidden="true" className="action-symbol" />
 }

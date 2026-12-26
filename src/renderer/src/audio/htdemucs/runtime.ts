@@ -89,7 +89,6 @@ export class HtdemucsWgsl {
         private readonly device: GPUDevice,
         private readonly steps: Step[],
         private readonly mixBuffer: GPUBuffer,
-        private readonly outBuffer: GPUBuffer,
         private readonly owned: GPUBuffer[],
         graphKey: string,
     ) {
@@ -460,7 +459,7 @@ export class HtdemucsWgsl {
             owned.forEach(buffer => buffer.destroy());
             throw new Error(`htdemucs graph rejected: ${invalid.message}`);
         }
-        const model = new HtdemucsWgsl(device, steps, mixBuffer, outBuffer, owned, `${sources.join(',')}|${mode}`);
+        const model = new HtdemucsWgsl(device, steps, mixBuffer, owned, `${sources.join(',')}|${mode}`);
         await device.queue.onSubmittedWorkDone();
         return model;
     }

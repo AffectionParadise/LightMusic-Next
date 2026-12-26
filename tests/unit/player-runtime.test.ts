@@ -181,7 +181,7 @@ it('streams a loopback HTTP response, replays accurate ranges, drops partial cac
   const cache = new AudioCache(dir)
   const payload = Buffer.alloc(2 * MiB)
   for (let i = 0; i < payload.length; i++) payload[i] = i % 251
-  const server = createServer((req, res) => {
+  const server = createServer((_req, res) => {
     res.writeHead(206, {
       'Content-Length': payload.length,
       'Content-Type': 'audio/mpeg',

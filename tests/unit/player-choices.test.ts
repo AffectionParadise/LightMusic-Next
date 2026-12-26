@@ -99,7 +99,7 @@ it('restricts cross-catalogue matching to opted-in songs and the same version', 
   }
   let lyric = '[00:01]original'
   const providers = {
-    search: vi.fn(async (q: string, source: string) => [
+    search: vi.fn(async (_q: string, source: string) => [
       { ...t, id: 'x', source, title: source === 'KG' ? 'Garden (Live)' : 'Garden' }
     ]),
     lyrics: vi.fn(async (track: Local) => ({ lyric: track.id === 'S' ? lyric : '[00:01]<1000,500>other' }))
