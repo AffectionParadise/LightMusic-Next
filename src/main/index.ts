@@ -1115,7 +1115,7 @@ function show(role: Role, passiveRetry = false) {
       broadcast('state', s)
     })
     desktopSettings.attach(w, transparent)
-    if (softwareFrame) resizeBacking(w, () => !s.materialActive)
+    if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
     // Audio keeps running with background throttling disabled, so document.hidden
     // alone does not tell the spectrum when to stop rendering.
     const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())

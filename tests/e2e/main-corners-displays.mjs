@@ -239,6 +239,32 @@ async function run(mode) {
     }
     // Alternate sides while growing and shrinking, including odd pixel widths.
     const [x, y, width, height] = frame()
+    if (process.argv.includes('--stress')) {
+      // No desktop input or focus. Exercise the real HWND and compositor
+      // without treating this as an attended DWM or live mouse test.
+      const { startLoad } = await import('../helpers/main-corner-stress.mjs')
+      await using load = await startLoad()
+      await w.evaluate((b) => b.webContents.setBackgroundThrottling(false))
+      const before = (await sample.jsonValue()).frames
+      const gpu = await app.evaluate(({ app }) => app.getGPUFeatureStatus().gpu_compositing)
+      for (const speed of [5, 9, 14]) {
+        for (const direction of [1, -1, 1, -1]) {
+          for (let step = 1; step <= 6; step++) {
+            const delta = (direction === 1 ? step : 6 - step) * 14
+            const target = [x - delta, y - delta, width + delta, height + delta]
+            assert(place(hwnd, 0, ...target, 0x14))
+            await delay(speed)
+            assert.deepEqual(frame(), target, 'fixed edges drifted during a reversal')
+          }
+          await w.evaluate(() => new Promise((resolve) => setImmediate(resolve)))
+          check()
+          await capture()
+        }
+      }
+      const frames = (await sample.jsonValue()).frames - before
+      assert(frames >= 3, 'Insufficient compositor samples while resizing')
+      console.log('reversals', mode, gpu, { frames, ...load.stats() })
+    }
     for (let i = 0; i < 24; i++) {
       const dw = (i * 17) % 87,
         dh = (i * 19) % 79

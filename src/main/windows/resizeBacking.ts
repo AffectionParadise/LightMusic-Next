@@ -2,8 +2,8 @@ import { createRequire } from 'node:module'
 import type { BrowserWindow } from 'electron'
 import { windowHandle } from './windowRegion'
 
-// Windows 10 can move a software-composited window before its larger
-// bitmap is ready. Reproject the last covered area underneath the client
+// DWM can move a window before Chromium submits its larger surface, even
+// with GPU compositing. Reproject the last covered area beneath the client
 // for the duration of growth. DWM uses only this HWND. No screen readback.
 export function resizeBacking(win: BrowserWindow, enabled: () => boolean) {
   try {
@@ -24,6 +24,9 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   const destroy = user.func('int __stdcall DestroyWindow(uintptr_t)')
   const place = user.func('int __stdcall SetWindowPos(uintptr_t,uintptr_t,int,int,int,int,uint32)')
   const rect = user.func('int __stdcall GetWindowRect(uintptr_t,void*)')
+  const client = user.func('int __stdcall GetClientRect(uintptr_t,void*)')
+  const origin = user.func('int __stdcall ClientToScreen(uintptr_t,void*)')
+  const region = user.func('int __stdcall GetWindowRgnBox(uintptr_t,void*)')
   const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
   const affinity = user.func('int __stdcall GetWindowDisplayAffinity(uintptr_t,void*)')
   const opacity = user.func('int __stdcall SetLayeredWindowAttributes(uintptr_t,uint32,uint8,uint32)')
@@ -39,6 +42,7 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   let layer = 0
   let preview = 0n
   let anchor: number[] | undefined
+  let anchorDpi = 0
   let shrinking = false
   let timeout: NodeJS.Timeout | undefined
 
@@ -49,6 +53,15 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     anchor = undefined
     preview = 0n
     layer = 0
+  }
+
+  // DWM can leave the old visual at the new origin until the next
+  // present. Never project across invisible resize margins or shadows.
+  function content() {
+    if (!client(hwnd, box) || !origin(hwnd, box)) return false
+    box.writeInt32LE(box.readInt32LE() + box.readInt32LE(8), 8)
+    box.writeInt32LE(box.readInt32LE(4) + box.readInt32LE(12), 12)
+    return true
   }
 
   function start(x: number, y: number, w: number, h: number, scale: number) {
@@ -79,6 +92,7 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     props.writeInt32LE(1, 44)
     if (update(preview, props) || !place(layer, hwnd, x, y, w, h, 0x53)) return clear()
     anchor = [x, y, x + w, y + h]
+    anchorDpi = scale * 96
   }
 
   win.on('will-resize', (_, next) => {
@@ -91,21 +105,25 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     const dw = next.width * scale - w,
       dh = next.height * scale - h
     // Keep the original area covered while reversing a fast drag. A
-    // software frame for the larger size can still be pending at this point.
+    // new frame for the larger size can still be pending at this point.
     shrinking = dw < -2 || dh < -2
     if (!layer) {
       if (shrinking || !scale || Math.max(dw, dh) <= 2) return
-      if (!affinity(hwnd, box) || box.readUInt32LE()) return
-      start(x, y, w, h, scale)
+      // Leave unshaped native frames, snapped and maximized windows to DWM.
+      if (region(hwnd, box) !== 3 || !affinity(hwnd, box) || box.readUInt32LE()) return
+      if (!content()) return
+      const left = box.readInt32LE(),
+        top = box.readInt32LE(4)
+      start(left, top, box.readInt32LE(8) - left, box.readInt32LE(12) - top, scale)
     }
-    // Software frames may arrive after WM_EXITSIZEMOVE. Expire even when
+    // Frames may arrive after WM_EXITSIZEMOVE. Expire even when
     // the system cancels the drag without sending a final resize event.
     clearTimeout(timeout)
     if (layer) timeout = setTimeout(clear, 500)
   })
   const check = () => {
     if (!anchor) return
-    if (!rect(hwnd, box)) return clear()
+    if (!enabled() || dpi(hwnd) !== anchorDpi || !content()) return clear()
     // Compare physical HWND coordinates. Never extend beyond the client.
     const margins = anchor.map((edge, i) => (i < 2 ? 1 : -1) * (edge - box.readInt32LE(i * 4)))
     if (Math.min(...margins) < 0) return clear()
