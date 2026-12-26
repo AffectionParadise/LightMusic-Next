@@ -66,6 +66,7 @@ import { recordAutoFailure, resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFo
 import { readablePair, songPair } from '../core/foliaPair'
 import { readableSongTheme } from '../core/foliaAiInput'
 import type { FoliaAiReply } from '../shared/foliaAi'
+import { StemSource } from './playback/stemSource'
 import { FoliaScanController } from './playback/foliaScan'
 import { transferFoliaProject } from './integrations/foliaProject'
 import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
@@ -750,6 +751,7 @@ const mixInstaller = new MixInstaller(profile, (status) => {
   }
   if (!exiting) broadcast('state', s)
 })
+const stemSource = new StemSource(root, cache, () => mixInstaller.dir)
 const foliaScan = new FoliaScanController(root, cache, () => mixInstaller.dir, () => {
   if (!exiting) broadcast('state', s)
 })
@@ -768,7 +770,8 @@ async function refreshMixFiles() {
   }
 }
 function syncAutoMix() {
-  if (!exiting) foliaScan.sync(s, replacement ?? lib.data[active(s)?.id ?? ''])
+  const local = replacement ?? lib.data[active(s)?.id ?? '']
+  if (!exiting && !stemSource.active(s, local)) foliaScan.sync(s, local)
   if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
   const fade = s.prefs.transition === 'crossfade' && isSingleRepeat(s)
   if (!exiting && (fade || autoMix.preparingFade || s.repeatFade || s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
@@ -4454,6 +4457,19 @@ function connect() {
     }
     refresh()
   })
+  ipcMain.handle('stem-window', async (e, session, index) => {
+    if (!trusted(e, true) || !Number.isSafeInteger(session) || session !== s.session ||
+        !Number.isSafeInteger(index) || index < -2 || index > 160) return
+    const local = replacement ?? lib.data[active(s)?.id ?? '']
+    const result = stemSource.window(s, local, session, index)
+    if (index === -1 && stemSource.active(s, local) && s.foliaScan?.status === 'analyzing') {
+      foliaScan.stop()
+      delete s.foliaScan
+      broadcast('state', s)
+    }
+    if (index === -2) syncAutoMix()
+    return result
+  })
   ipcMain.handle('folia-window', (e, job, index, summary) =>
     trusted(e, true) && typeof job === 'string' && job.length === 36 && Number.isSafeInteger(index) && index >= 0 &&
       index <= 162 && s.prefs.foliaAnalysis && !s.prefs.mixSuspend && s.prefs.transition !== 'automix' &&
@@ -5199,6 +5215,7 @@ else {
       sectionTimeline.stop()
       foliaScan.stop()
       autoMix.stop()
+      stemSource.stop()
       mixInstaller.cancel()
       audioCache.clear()
       const { cachePolicy, cacheLimit } = s.prefs

@@ -1,0 +1,8 @@
+.stem-mixer { margin-block-start: 10px; }
+.stem-mixer > .btn { width: 100%; justify-content: space-between; }
+.stem-mixer > .btn span, .stem-deck small { opacity: .83; font-size: .92em; }
+.stem-deck { display: grid; gap: 10px; padding: 10px 2px 4px; }
+.stem-presets { display: flex; gap: 5px; flex-wrap: wrap; }
+.stem-presets .btn { flex: 1 0 auto; }
+.stem-presets [aria-pressed=true] { box-shadow: inset 0 0 0 1px currentColor; font-weight: 650; }
+.stem-strip { display: grid; grid-template-columns: 4.3em minmax(0, 1fr); gap: 5px; align-items: center; }

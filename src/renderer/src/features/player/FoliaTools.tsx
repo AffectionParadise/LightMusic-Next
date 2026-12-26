@@ -1,3 +1,4 @@
+import { StemMixer } from './StemMixer'
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
@@ -30,6 +31,7 @@ export function FoliaTools({ title, en, open, song, audio, playback, lyrics, seg
         <div className="folia-audio">{audio}</div>
         <h4>{en ? 'Playback' : '播放'}</h4>
         <div className="folia-actions">{playback}</div>
+        <StemMixer en={en} />
         <h4>{en ? 'Lyrics and visuals' : '歌词与画面'}</h4>
         <div className="folia-actions">
           <button className="btn" onClick={() => open('style')}>

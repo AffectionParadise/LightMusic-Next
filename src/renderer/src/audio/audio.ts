@@ -1,3 +1,4 @@
+import { liveMixer } from './liveMixer'
 import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
 import { blocksTransition, secondsToEnd, sleepFade } from '../../../core/sleepClock'
@@ -113,7 +114,8 @@ export function attachAudio(notify: (c: Clock) => void) {
   analysis.smoothingTimeConstant = 0.65
   const dsp = setupSound(ctx, pan, comp, analysis)
   const fade = ctx.createGain()
-  let prev: AudioNode = handoff.output
+  const mixer = liveMixer(ctx, handoff.output, api, () => media)
+  let prev: AudioNode = mixer.output
   for (const node of [...eq, ...dsp.filters, low, high]) {
     prev.connect(node)
     prev = node
@@ -516,6 +518,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     () => void play()
   )
   function apply(s: State) {
+    mixer.update(s)
     system.update(s)
     // Keep the browser decoder dormant while the main process owns the clock.
     if (s.mePlayback) s = { ...s, playing: false, deferred: true }
@@ -830,6 +833,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (pauseTimer) finishPause()
       dsp.flush()
       clockFloor = 0
+      mixer.reset()
       desired = c.time
       if (media.readyState >= 1) media.currentTime = c.time
     }
@@ -843,6 +847,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(stall)
     clearTimeout(reconnect)
     probeOff()
+    mixer.close()
     handoff.close()
     cancelProbe()
     system.dispose()
