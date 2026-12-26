@@ -49,11 +49,15 @@ audit() {
     echo "::error title=$name::$summary"
     printf -- '- FAIL %s\n' "$name" >> "$GITHUB_STEP_SUMMARY"
   fi
+  if grep -q '^BACKEND WebGL2 false' "$log"; then
+    echo "::warning::No WebGL2 on this desktop. Embedded controls checked, GPU drawing unavailable."
+  fi
   grep -E '^(PASS|FAIL|BACKEND) ' "$log" | head -c 2200 >> "$GITHUB_STEP_SUMMARY" || true
   tail -n 32 "$log"
   echo "::endgroup::"
 }
 audit windows tests/e2e/window-controls.mjs
+audit hints tests/e2e/tooltips.mjs --controls-only
 audit pickers tests/e2e/focus-rings.mjs
 audit pages tests/e2e/browser-ui.mjs
 audit settings tests/e2e/appearance.mjs --settings-ui

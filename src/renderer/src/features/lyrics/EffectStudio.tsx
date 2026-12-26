@@ -143,10 +143,13 @@ export function EffectStudio(props: Props) {
       if (data?.checkEditorFocus && ports[0]) {
         // Chromium can return focus to the host body when a nested preview
         // starts. Never redirect a click, Tab, an overlay or an inactive window.
-        const resume = document.hasFocus() && document.activeElement === document.body &&
+        // The parent can still report the inspector as active while the
+        // editor inside it has lost focus to its own document body.
+        const active = document.activeElement
+        const resume = document.hasFocus() && (active === document.body || active === frame) &&
           !resetting.current && frame.isConnected && !frame.closest('[inert]') &&
           !document.querySelector('dialog:modal, .popup-menu')
-        if (resume) frame.focus({ preventScroll: true })
+        if (resume && active !== frame) frame.focus({ preventScroll: true })
         ports[0].postMessage(resume && document.activeElement === frame)
         ports[0].close()
         return

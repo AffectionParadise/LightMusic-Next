@@ -9,7 +9,7 @@ import { testDisplays } from './tooltip-displays.mjs'
 
 // No network requests or changes to the live profile.
 const profile = mkdtempSync(join(tmpdir(), 'LightMusic-hints-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
@@ -57,8 +57,11 @@ try {
   assert.equal(await w.locator('main [title], main svg title').count(), 0)
   console.log('PASS toolbar, queue, menu suppression and native title migration')
 
-  await testTooltipMotion(app, w)
-  await testDisplays(app, w)
+  // Display positioning and fullscreen transitions have their own desktop suite.
+  if (!process.argv.includes('--controls-only')) {
+    await testTooltipMotion(app, w)
+    await testDisplays(app, w)
+  }
 
   // Exercise geometry and live updates using actual pointer and keyboard
   // events in the application, independent of changing catalogue metadata.
@@ -164,8 +167,9 @@ try {
     window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day', reduce: true } })
   )
   await w.locator('main.light.reduce').waitFor()
-  await w.locator('header button[data-tip="Close"]').hover()
-  await visible('Close')
+  const label = process.platform === 'darwin' ? 'Main menu' : 'Close'
+  await w.locator('header button[data-tip="' + label + '"]').hover()
+  await visible(label)
   assert(await active.evaluate((e) => e.getAnimations().length === 0))
   assert.deepEqual(errors, [])
   console.log('PASS light theme, English and reduced motion')

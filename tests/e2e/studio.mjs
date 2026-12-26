@@ -17,7 +17,11 @@ writeFileSync(
 )
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+const args = [resolve('.'), '--mute-audio']
+// Hosted macOS desktops may have no Metal adapter. Request software GL
+// only for the isolated inspector run, never for the distributed player.
+if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
+const app = await electron.launch({ args, env, timeout: 45000 })
 const w = await app.firstWindow()
 w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
@@ -75,6 +79,12 @@ try {
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.waitForSelector('[data-edit]')
   assert.equal(await w.locator('[data-edit]').count(), 57)
+  const webGL = await w.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  })
+  if (env.LIGHTMUSIC_UI_DESKTOP) console.log('BACKEND WebGL2', webGL)
   const ids = process.argv.includes('--all')
     ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
@@ -108,15 +118,22 @@ try {
       const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
       preview = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
       await preview.waitForLoadState('load')
-      await preview.waitForFunction(() => {
-        const canvas = document.querySelector('canvas')
-        return canvas && canvas.width > 0 && canvas.height > 0
-      })
+      if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
+        await preview.waitForFunction(() => {
+          const canvas = document.querySelector('canvas')
+          return canvas && canvas.width > 0 && canvas.height > 0
+        })
+      } else {
+        // Audit the whole loaded document even when this runner cannot draw
+        // the GPU effect. Keep the renderer limitation visible in Actions.
+        console.log('::warning::WebGL2 unavailable for ' + id + ', testing controls only')
+      }
     } else await w.waitForTimeout(430)
     const readouts = frame.locator('.exact-readout')
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
     await checkControls(w.frameLocator('.fx-screen iframe'), id + ' preview')
+    if (preview) await checkControls(preview, id + ' embedded stage')
     const value = frame.locator('.exact-editor input')
     assert.equal(await value.count(), 0)
     const sliders = frame.locator('input[type=range]')
@@ -257,6 +274,7 @@ try {
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
     if (dedicated || id === 'monet') {
       await w.locator('[data-edit="' + id + '"]').click()
+      await w.locator('.fx-parameters iframe[data-ready]').waitFor()
       await frame.locator('.lm-inspector').waitFor()
       if (dedicated) {
         await readouts.nth(2).click()
@@ -321,6 +339,9 @@ try {
   await w.locator('[data-edit=sonnet]').click()
   await sheet.getByText('Presentation', { exact: true }).waitFor()
   await click('Save and use')
+  // The list is already hidden while its inspector is open. Wait for the
+  // editor itself to close after both IPC writes, before reading the style.
+  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
   await w.locator('.styles').waitFor({ state: 'hidden' })
   assert.equal((await state()).prefs.style, 'sonnet')
   console.log('PASS effect settings', ids.length)
@@ -331,7 +352,7 @@ try {
   await app.close()
 }
 
-const reopened = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+const reopened = await electron.launch({ args, env, timeout: 45000 })
 try {
   const page = await reopened.firstWindow()
   await page.waitForSelector('main')

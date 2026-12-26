@@ -11,7 +11,9 @@ function spacing(root, settings) {
   if (settings && root.scrollWidth > root.clientWidth + 1) errors.push('settings overflow')
   for (const group of root.querySelectorAll(groups)) {
     if (!group.offsetWidth) continue
-    if (group.scrollWidth > group.clientWidth + 1) errors.push([group.className, 'overflow'])
+    if (group.scrollWidth > group.clientWidth + 1)
+      errors.push([group.className, 'overflow', group.closest('[data-pref]')?.dataset.pref,
+        group.scrollWidth, group.clientWidth])
     const title = group.querySelector(':scope > .slider-row > span:first-child')
     const info = group.querySelector(':scope > .setting-info')
     if (title?.offsetWidth && info?.offsetWidth) {
@@ -79,9 +81,9 @@ export async function testSettings({ app, w, send, read, snap, click }) {
       await control.press(arrow)
       // Wait for the controlled input and the player preference to agree
       // before pressing the opposite arrow on a slower desktop.
-      await w.waitForFunction(async ({ key, expected }) => {
+      await w.waitForFunction(({ key, expected }) => {
         const input = document.querySelector('[data-pref="' + key + '"] input[type="range"]')
-        return input?.valueAsNumber === expected && (await window.light.initial()).prefs[key] === expected
+        return input?.valueAsNumber === expected
       }, { key, expected })
       assert.equal((await read()).prefs[key], expected, key)
     }
@@ -228,7 +230,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await page.locator('.cache-summary p').first().waitFor()
   assert.match(await page.locator('.storage-head').innerText(), /个文件.*可释放/)
   assert.deepEqual(await page.locator('.storage-item > div:first-of-type strong').allTextContents(),
-    ['转码音频', '在线音频', '本地封面', '其他文件', '网络资源', '浏览与查询', '音频分析'])
+    ['转码音频', '在线音频', '本地封面', '其他文件', '在线歌词', '在线歌单', '混音特征', '网络资源', '浏览与查询', '音频分析'])
   const cleanup = page.locator('[data-pref="cachePolicy"]')
   await cleanup.getByRole('button', { name: '仅手动', exact: true }).click()
   assert.equal((await read()).prefs.cachePolicy, 'manual')

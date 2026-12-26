@@ -52,6 +52,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   // saved profile until the corresponding settings were actually changed.
   const persisted = useRef(profile)
   const pendingBlur = useRef(null)
+  // An intentional move to empty space or Tab may have no relatedTarget.
+  const leavingEditor = useRef(false)
   function change(patch) {
     const next = { ...draft.current, ...patch }
     draft.current = next
@@ -135,6 +137,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   // An isolated frame cannot read which control the host focused. Ask
   // over its existing private port, without transmitting the draft.
   function restoreEditor() {
+    if (leavingEditor.current) return Promise.resolve(false)
     pendingBlur.current = new Promise((resolve) => {
       const { port1, port2 } = new MessageChannel()
       const finish = (resume) => {
@@ -155,6 +158,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
       <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
       <main
         ref={viewport}
+        onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
+        onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
+        onFocusCapture={() => { leavingEditor.current = false }}
         lang={en ? 'en' : 'zh-CN'}
         className={
           'st-window lm-inspector corners-' + corners +
