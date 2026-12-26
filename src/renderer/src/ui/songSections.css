@@ -63,14 +63,28 @@ main[data-immersive] .sidecontrols .seek-rail {
     var(--section-end) calc(100% - var(--fade)),
     transparent
   );
-  transition: filter 0.18s ease-out;
 }
 .song-sections i[data-estimate] {
   --fade: min(32%, 19px);
   opacity: 0.88;
 }
-.song-sections i[data-active] {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 52%, transparent));
+/* The played mask advances over these gradients every frame. Tint the
+   band in place instead of blurring its moving mask into a new surface. */
+.song-sections i:not([data-point])::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(var(--fade) / 2);
+  border-radius: var(--section-height);
+}
+.song-sections i:not([data-point])::after,
+.song-sections i[data-point]::before {
+  transition: background-color var(--disclosure-fade) var(--ease-out);
+}
+.song-sections i[data-active]:not([data-point])::after {
+  background-color: color-mix(in srgb, currentColor 36%, transparent);
+}
+.song-sections i[data-active][data-point]::before {
+  background-color: var(--section-end);
 }
 .song-sections i[data-kind='vocal'] {
   color: var(--fg);
@@ -123,7 +137,9 @@ main:not(.still-feedback) .song-sections i {
 }
 @media (forced-colors: active) {
   .song-sections i,
-  .song-sections i[data-point]::before {
+  .song-sections i:not([data-point])::after,
+  .song-sections i[data-point]::before,
+  .song-sections i[data-active][data-point]::before {
     background: Highlight;
     forced-color-adjust: none;
   }

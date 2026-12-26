@@ -77,9 +77,25 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
         return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth
       })
     )
+    const highlighted = async (marker, layer) => {
+      await marker.evaluate(el => Promise.allSettled(
+        el.getAnimations({ subtree: true }).map(animation => animation.finished)
+      ))
+      const paint = await marker.evaluate((el, layer) => ({
+        active: el.hasAttribute('data-active'),
+        filter: getComputedStyle(el).filter,
+        color: getComputedStyle(el, layer).backgroundColor
+      }), layer)
+      assert.ok(paint.active)
+      assert.equal(paint.filter, 'none')
+      assert.notEqual(paint.color, 'rgba(0, 0, 0, 0)')
+    }
+    await highlighted(band, '::after')
     await snap(name, page)
     await page.mouse.move(...at(4))
     await rail.locator('.tip[data-section="vocal"]').waitFor()
+    await highlighted(rail.locator('[data-kind="vocal"]'), '::before')
+    assert.equal(await band.getAttribute('data-active'), null)
     await page.mouse.move(...at(46))
     await rail.locator('.tip[data-section="climax"]').waitFor()
     return at
