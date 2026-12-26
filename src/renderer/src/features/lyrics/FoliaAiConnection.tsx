@@ -1,3 +1,6 @@
+import './foliaExchange.css'
+import { foliaSites } from '../../../../shared/foliaProviders'
+import { aiFeedback } from './foliaAiFeedback'
 import { useEffect, useState } from 'react'
 import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
 import { Icon, Segments } from '../../ui/Controls'
@@ -42,6 +45,8 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
     completionTokens: 0
   })
   const [message, setMessage] = useState('')
+  const [saved, setSaved] = useState<FoliaAiStatus>()
+  const [help, setHelp] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const cn = (zh: string, english: string) => (en ? english : zh)
 
@@ -50,6 +55,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
     void window.light.send({ type: 'foliaAiStatus' }).then((raw) => {
       const value = decode<FoliaAiStatus>(raw)
       if (!live || !value) return
+      setSaved(value)
       setEndpoint(value.endpoint)
       setModel(value.model)
       setProvider(value.provider || 'openai')
@@ -195,6 +201,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
       if (value?.ok === false) setMessage(value.message || cn('清除失败。', 'Could not clear the key.'))
       else {
         setHasKey(false)
+        setSaved(old => old && ({ ...old, hasKey: false, failures: [] }))
         setMessage(cn('API Key 已从本次运行中清除。', 'The API key was cleared from this run.'))
       }
     } finally {
@@ -232,6 +239,23 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
         {expanded && (
           <div id={'folia-ai-body-' + task} className="folia-ai-body">
             <div className="folia-ai-fields">
+              <label className="folia-ai-field folia-ai-preset">
+                <span>{cn('服务商预设', 'Provider preset')}</span>
+                <select aria-label={cn('服务商预设', 'Provider preset')}
+                  value={foliaSites.find(site => site.endpoint === endpoint && site.provider === provider)?.endpoint ?? ''}
+                  onChange={event => {
+                    const site = foliaSites.find(item => item.endpoint === event.target.value)
+                    setProvider(site?.provider ?? 'openai')
+                    setEndpoint(site?.endpoint ?? '')
+                    setApiKey('')
+                    setModels([])
+                    setModel('')
+                    setMessage('')
+                  }}>
+                  <option value="">{cn('自定义地址', 'Custom endpoint')}</option>
+                  {foliaSites.map(site => <option key={site.endpoint} value={site.endpoint}>{site.label}</option>)}
+                </select>
+              </label>
               <label className="folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
                 <span>{cn('协议', 'Protocol')}</span>
                 <Segments
@@ -240,9 +264,14 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   items={['OpenAI', 'Gemini', 'Anthropic']}
                   keys={['openai', 'gemini', 'anthropic']}
                   value={['openai', 'gemini', 'anthropic'].indexOf(provider)}
-                  change={(index) =>
+                  change={(index) => {
+                    setEndpoint('')
                     setProvider(['openai', 'gemini', 'anthropic'][index] as typeof provider)
-                  }
+                    setApiKey('')
+                    setModel('')
+                    setModels([])
+                    setMessage('')
+                  }}
                 />
               </label>
               <label>
@@ -304,7 +333,16 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 />
               </label>
             </div>
+            <Reveal>{!!saved?.failures?.length && <div className="folia-ai-group-heading">
+              <strong>{cn('本次运行的自动任务失败记录 · 清除密钥时清空', 'Automatic failures · cleared with the key')}</strong>
+              {saved.failures.map(({ at, task, code }, i) => <small key={i}>
+                {new Date(at).toLocaleTimeString(en ? 'en' : 'zh-CN')} · {task === 'theme' ? cn('主题', 'Theme') : cn('分词', 'Segmentation')} · {aiFeedback(en, code)}
+              </small>)}
+            </div>}</Reveal>
             <div className="folia-ai-actions">
+                <button className="pill folia-help-trigger" type="button" aria-expanded={help} onClick={() => setHelp(!help)}>
+                  {cn('预览求助提示词', 'Preview help prompt')}
+                </button>
               <label className="folia-ai-enable">
                 <input
                   type="checkbox"
@@ -382,6 +420,9 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 </button>
               )}
             </div>
+            <div className="folia-exchange">
+              <Reveal>{help && <HelpPrompt en={en} notify={setMessage} />}</Reveal>
+            </div>
             <Reveal className="folia-message-reveal">
               {message && (
                 <p className="folia-ai-message" role="status">
@@ -394,4 +435,23 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
       </Reveal>
     </section>
   )
+}
+
+function HelpPrompt({ en, notify }: { en: boolean; notify: (message: string) => void }) {
+  const body = [
+    en ? 'Help me troubleshoot LightMusic’s Folia lyric segmentation or song themes. Ask for the observed behavior first. Never ask for credentials or lyrics.'
+      : '请帮助我排查轻音 Folia 分词或歌曲主题问题。先询问现象和复现步骤，不要索取密钥或歌词。',
+    'https://github.com/AffectionParadise/LightMusic-Next',
+    'https://github.com/AffectionParadise/LightMusic-Next/blob/main/docs/planning/folia-ai.md'
+  ].join('\n')
+  return <div className="folia-exchange-preview">
+    <textarea readOnly rows={4} aria-label={en ? 'Help prompt' : '求助提示词'} value={body} />
+    <div className="folia-exchange-actions">
+      <small>{en ? 'Excludes logs, lyrics and service settings.' : '不含日志、歌词和服务配置。'}</small>
+      <button className="pill" type="button" onClick={() => {
+        void navigator.clipboard.writeText(body).then(() => notify(en ? 'Copied.' : '已复制。'),
+          () => notify(en ? 'Select and copy the preview manually.' : '请手动复制预览内容。'))
+      }}>{en ? 'Copy help prompt' : '复制求助提示词'}</button>
+    </div>
+  </div>
 }

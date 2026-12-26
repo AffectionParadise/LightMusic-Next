@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
@@ -84,6 +84,12 @@ try {
   const segmentation = w.getByRole('dialog', { name: 'Folia 歌词分词' })
   const ai = segmentation.locator('.folia-ai-connection')
   await ai.locator('.folia-ai-heading').click()
+  const preset = ai.getByLabel('服务商预设')
+  await preset.selectOption({ label: 'Gemini' })
+  await ai.getByLabel('API Key').fill('unused')
+  await preset.selectOption({ label: 'DeepSeek' })
+  assert.equal(await ai.getByLabel('API Key').inputValue(), '')
+  assert.equal(await ai.getByLabel('兼容服务地址').inputValue(), 'https://api.deepseek.com/v1')
   await ai.getByLabel('兼容服务地址').fill(endpoint)
   await ai.getByLabel('模型').fill('mock-folia')
   await ai.getByLabel('API Key').fill('e2e-secret')
@@ -101,6 +107,30 @@ try {
   const segments = segmentation.getByLabel('分词结果，用 / 分隔')
   await w.waitForFunction(() => document.querySelector('[aria-label="分词结果，用 / 分隔"]')?.value === '夜色/刚好')
   assert.equal(await segments.inputValue(), '夜色/刚好')
+  await segmentation.getByText('预览提示词', { exact: true }).click()
+  const preview = segmentation.getByLabel('复制内容预览')
+  assert.match(await preview.inputValue(), /微光相随/)
+  await segmentation.getByText('预览提示词', { exact: true }).click()
+  const first = segmentation.locator('.folia-boundaries button').first()
+  await first.focus()
+  await w.keyboard.press('ArrowRight')
+  await w.keyboard.press('Space')
+  assert.equal(await segments.inputValue(), '夜色刚好')
+  await w.keyboard.press('Space')
+  assert.equal(await segments.inputValue(), '夜色/刚好')
+  const project = join(dir, 'draft.fia')
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, project)
+  await segmentation.getByText('导出 .fia', { exact: true }).click()
+  await segmentation.getByText('已导出工程。', { exact: true }).waitFor()
+  const exported = JSON.parse(readFileSync(project, 'utf8'))
+  assert.equal(exported.lyrics.lines[1].startTime, 4)
+  await segments.fill('夜/色刚好')
+  await segmentation.getByText('载入 .fia', { exact: true }).click()
+  await segmentation.getByText(/已载入词界/).waitFor()
+  assert.equal(await segments.inputValue(), '夜色/刚好')
   await segmentation.getByRole('button', { name: '保存分词', exact: true }).click()
   await w.waitForFunction(async () => Object.values((await window.light.initial()).prefs.lyricSegments || {}).some((rows) => rows.length >= 3), undefined, { polling: 100 })
   await w.locator('.folia-launch').click()
@@ -110,11 +140,26 @@ try {
   await themeAi.getByRole('button', { name: '请求远程主题', exact: true }).click()
   await themeAi.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
   assert.equal(await theme.getByRole('textbox', { name: '主题名称' }).inputValue(), '夜色远程主题')
+  const draftColors = {
+    light: { name: '亮色', backgroundColor: '#ffffff', primaryColor: '#222222', accentColor: '#224477', secondaryColor: '#182233' },
+    dark: { name: '夜色远程主题', backgroundColor: '#121b2a', primaryColor: '#f3f7ff', accentColor: '#6db6ff',
+      secondaryColor: '#9bd0ff', wordColors: [{ word: '夜色', color: '#ffffff' }], lyricsIcons: ['moon', 'invalid'] }
+  }
+  await theme.getByLabel('导入主题 JSON').fill(JSON.stringify(draftColors))
+  await theme.getByText('载入配色', { exact: true }).click()
+  await theme.getByText('浅色', { exact: true }).click()
+  assert.equal(await theme.getByRole('textbox', { name: '主题名称' }).inputValue(), '亮色')
+  await theme.getByText('深色', { exact: true }).click()
+  assert.equal(await theme.getByRole('textbox', { name: '主题名称' }).inputValue(), '夜色远程主题')
   await theme.getByRole('button', { name: '保存并绑定', exact: true }).click()
   await w.waitForFunction(async () => Object.values((await window.light.initial()).prefs.songThemes || {}).length > 0, undefined, { polling: 100 })
   const state = await w.evaluate(() => window.light.initial())
   assert.ok(Object.keys(state.prefs.songThemes).length > 0)
   assert.equal(Object.prototype.hasOwnProperty.call(state.prefs, 'foliaAiApiKey'), false)
+  const pair = state.themes.find(item => item.id === Object.values(state.prefs.songThemes)[0]).folia
+  assert.equal(pair.light.name, '亮色')
+  assert.deepEqual(pair.dark.lyricsIcons, ['Moon'])
+  assert.equal(pair.dark.wordColors[0].word, '夜色')
   assert.ok(calls >= 4, 'model discovery, connection, segmentation and theme requests reached the mock service')
   console.log('PASS Folia remote AI connection, lyric segmentation and song theme dialogs')
 } finally {

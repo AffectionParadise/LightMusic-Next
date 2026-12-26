@@ -1,0 +1,69 @@
+.folia-exchange,
+.folia-exchange-preview {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.folia-exchange-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.folia-exchange-preview textarea,
+.folia-exchange textarea {
+  width: 100%;
+  min-width: 0;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+.folia-exchange-actions small {
+  flex: 1 1 12em;
+  color: var(--muted);
+}
+.folia-boundaries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.folia-boundaries .pill {
+  padding-inline: 8px;
+  white-space: pre;
+}
+.folia-boundaries button[aria-pressed=true] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.folia-ai-fields .folia-ai-endpoint,
+.folia-ai-fields .folia-ai-model-picker {
+  grid-column: 1 / -1;
+  grid-row: auto;
+}
+.folia-ai-fields .folia-ai-model-picker {
+  order: 1;
+}
+.folia-ai-action-buttons .folia-help-trigger {
+  margin-inline-end: auto;
+}
+.folia-exchange textarea {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--field-radius, 11px);
+  padding: 9px 11px;
+  background: var(--field-bed);
+  color: var(--fg);
+  box-shadow: var(--field-stroke);
+  font: inherit;
+}
+.folia-theme-editor-shell > small {
+  display: block;
+  margin-block-end: 12px;
+  color: var(--muted);
+}
+.folia-boundaries {
+  max-block-size: 10em;
+  overflow: auto;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}

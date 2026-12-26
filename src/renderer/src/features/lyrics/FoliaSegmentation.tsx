@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Shared } from '../../App'
 import { aiFeedback, decode } from './foliaAiFeedback'
+import { FoliaExchange } from './FoliaExchange'
+import { recoverSegmentRows } from '../../../../core/foliaProject'
+import { foliaPrompt } from '../../../../core/foliaAiInput'
+import { Reveal } from '../../ui/Disclosure'
 import { active } from '../../../../shared/model'
 import {
   lyricSegmentEntries,
@@ -9,6 +13,7 @@ import {
   localSegmentParts,
   parseSegmentationJson,
   partsFromCuts,
+  graphemeParts,
   segmentCuts
 } from '../../../../core/lyricSegmentation'
 import { Icon } from '../../ui/Controls'
@@ -41,7 +46,7 @@ export function FoliaSegmentation({ s, en, close }: Props) {
     setJson('')
     setMessage('')
     setRemote(false)
-  }, [signature])
+  }, [signature, track?.id, s.session])
   const current = entries[selected]
   const partsFor = (entry: (typeof entries)[number]) => {
     const row = existingRows.get(entry.key)
@@ -59,6 +64,50 @@ export function FoliaSegmentation({ s, en, close }: Props) {
       '分词须保留所有文字、空格和标点。原文包含斜杠时请使用 JSON 导入。',
       'Keep all text, spaces and punctuation. Import JSON for lines containing slashes.'
     ))
+  }
+  const letters = current ? graphemeParts(current.line.text) : []
+  const cuts = current && segmentCuts(current.line.text, currentParts)
+  function toggle(cut: number) {
+    if (!current) return
+    const next = new Set(cuts)
+    if (!next.delete(cut)) next.add(cut)
+    const parts = partsFromCuts(current.line.text, [...next].sort((a, b) => a - b))
+    if (!parts) return
+    setDraft(old => ({ ...old, [current.key]: parts }))
+    setRemote(false)
+    setMessage('')
+  }
+  const texts = entries.map(entry => entry.line.text)
+  const draftJson = JSON.stringify({ lines: entries.map(partsFor) })
+  const recovered = useMemo(() => {
+    try { return recoverSegmentRows(json, entries.map(entry => entry.line.text)) } catch { return [] }
+  }, [json, entries])
+  const partial = recovered.filter(Boolean).length
+  function importPartial() {
+    setDraft(old => ({ ...old, ...Object.fromEntries(entries.flatMap((entry, i) =>
+      recovered[i] ? [[entry.key, recovered[i]]] : [])) }))
+    setRemote(false)
+    setJson('')
+    setMessage(cn(`已替换 ${partial} 行，其他行保留原草稿。`, `Updated ${partial} lines. Other lines kept.`))
+  }
+  async function project(output: boolean) {
+    if (!track || saving) return
+    setSaving(true)
+    try {
+      const raw = await window.light.send({ type: 'foliaProject', session: s.session, track: track.id,
+        draft: output ? draftJson : undefined })
+      if (!raw) return
+      const result = decode<{ok: boolean; lines?: string[][]}>(raw)
+      if (!result?.ok) throw Error()
+      if (result.lines) {
+        const rows = parseSegmentationJson(JSON.stringify(result.lines), texts)
+        setDraft(Object.fromEntries(entries.map((entry, index) => [entry.key, rows[index]])))
+        setRemote(false)
+      }
+      setMessage(output ? cn('已导出工程。', 'Project exported.') : cn('已载入词界，保留当前时间轴。', 'Boundaries loaded. Timing unchanged.'))
+    } catch {
+      setMessage(cn('工程读写失败，请检查格式、歌词和行时间。', 'Project failed. Check the format, text and line times.'))
+    } finally { setSaving(false) }
   }
   function importJson() {
     try {
@@ -98,7 +147,13 @@ export function FoliaSegmentation({ s, en, close }: Props) {
     }
   }
   function acceptRemote(reply: FoliaAiReply) {
-    if (!reply.ok || reply.lines?.length !== entries.length) return
+    if (!reply.ok) return
+    if (reply.partial) {
+      setJson(JSON.stringify({ lines: reply.partial }))
+      setMessage(cn('部分分词未通过校验。请在批量导入区确认匹配行。', 'Some lines failed validation. Review matching lines below.'))
+      return
+    }
+    if (reply.lines?.length !== entries.length) return
     setDraft(Object.fromEntries(entries.map((entry, index) => [entry.key, reply.lines![index]])))
     setRemote(true)
     setMessage('')
@@ -152,6 +207,23 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                 <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
                   {currentParts.map((part, index) => <span key={index}>{part || '·'}</span>)}
                 </div>
+                  <div className="folia-boundaries" role="group" aria-label={cn('逐字校对，按方向键定位，空格切换词界', 'Use arrows to move, Space to toggle a break')}>
+                    {letters.slice(0, -1).map((letter, i) => (
+                      <button key={i} type="button" className="pill" aria-pressed={!!cuts?.includes(i + 1)}
+                        aria-label={cn(`第 ${i + 1} 字「${letter}」后分词`, `Break after ${i + 1} “${letter}”`)}
+                        tabIndex={i === 0 ? 0 : -1}
+                        onKeyDown={event => {
+                          const el = event.currentTarget
+                          const target = event.key === 'ArrowLeft' ? el.previousElementSibling :
+                            event.key === 'ArrowRight' ? el.nextElementSibling : null
+                          if (target instanceof HTMLButtonElement) { event.preventDefault(); target.focus() }
+                        }}
+                        onClick={() => toggle(i + 1)}>
+                        {letter}{cuts?.includes(i + 1) ? ' |' : ' ·'}
+                      </button>
+                    ))}
+                    <span>{letters.at(-1)}</span>
+                  </div>
                 <p className="folia-segmentation-hint">
                   {cn('保存后仅影响当前歌曲的歌词舞台和逐字视图。', 'Saving affects the current song’s lyric stage and word view only.')}
                 </p>
@@ -166,6 +238,17 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                 <Icon name="importTheme" size={16} />{cn('导入草稿', 'Import draft')}
               </button>
             </div>
+              <Reveal>{!!partial && partial < entries.length && (
+                <button type="button" className="pill" onClick={importPartial}>
+                  {cn(`仅导入匹配的 ${partial} 行，其余保留`, `Import ${partial} matching lines only`)}
+                </button>
+              )}</Reveal>
+              <FoliaExchange en={en} prompt={foliaPrompt('segmentation', { lines: texts })} draft={draftJson} notify={setMessage} />
+              <div className="folia-exchange-actions">
+                <button type="button" className="pill" disabled={saving} onClick={() => void project(false)}>{cn('载入 .fia', 'Load .fia')}</button>
+                <button type="button" className="pill" disabled={saving} onClick={() => void project(true)}>{cn('导出 .fia', 'Export .fia')}</button>
+                <small>{cn('含原文、译文、音译、时间轴与草稿词界。载入仅替换词界。', 'Includes text, translations, readings, timing and breaks. Only breaks are imported.')}</small>
+              </div>
             {message && <p className="folia-segmentation-message" role="status">{message}</p>}
             <div className="row folia-segmentation-actions">
               <span className="folia-segmentation-count">{entries.length}{cn(' 行同步歌词', ' timed lines')}</span>
