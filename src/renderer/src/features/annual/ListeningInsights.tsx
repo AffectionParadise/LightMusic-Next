@@ -2,7 +2,8 @@ import { SegmentNav } from '../../ui/SegmentNav'
 import { Icon } from '../../ui/Controls'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ReportBookmark } from './AnnualReport'
-import type { HistoryDrill } from '../../../../core/historyView'
+import { Reveal, DisclosureLabel } from '../../ui/Disclosure'
+import { FootprintDetails, type InsightActions } from './InsightTracks'
 import { ChartNoAxesCombined } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { amount, timeLabel } from './annualArt'
@@ -16,8 +17,10 @@ export function ListeningInsights({
   report: r,
   en,
   visitHistory,
-  bookmark
-}: Props & { visitHistory?: (input: HistoryDrill) => void; bookmark: ReportBookmark }) {
+  bookmark,
+  playable,
+  playOne
+}: Props & InsightActions & { bookmark: ReportBookmark }) {
   const [chosen, pick] = useState<number | undefined>(bookmark.segment)
   const select = (i?: number) => {
     bookmark.segment = i
@@ -56,8 +59,15 @@ export function ListeningInsights({
     return metric === 'average' ? t('日均 ', 'Per active day ') + timeLabel(n, en) : timeLabel(n, en)
   }
   const all = r.query.kind === 'all'
+  const [expanded, expand] = useState(!!bookmark.footprints)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const details = r.insights && (!all || r.scoped) ? r.insights : undefined
+  function setExpanded(open: boolean) {
+    bookmark.footprints = open
+    expand(open)
+  }
   const facts = [
-    [all ? t('歌手署名', 'Artists') : t('首次记录', 'First recorded'), all ? r.artistCount : firstTracks],
+    [all ? t('歌手署名', 'Artists') : r.scoped ? t('所选内首次记录', 'First in selection') : t('首次记录', 'First recorded'), all ? r.artistCount : firstTracks],
     [day ? t('跨时段听过', 'Multiple periods') : t('跨日听过', 'Multiple days'), repeatedTracks],
     [
       r.previous?.ms
@@ -67,7 +77,14 @@ export function ListeningInsights({
     ]
   ]
   return (
-    <section className="report-insights" aria-label={segmentTitle(by, en)}>
+    <section className="report-insights" aria-label={segmentTitle(by, en)}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && expanded && !e.defaultPrevented) {
+          e.stopPropagation()
+          setExpanded(false)
+          toggle.current?.focus()
+        }
+      }}>
       <div className="insight-plot">
         <div className="insight-heading">
           <h2>
@@ -118,7 +135,7 @@ export function ListeningInsights({
             </span>
           )}
           <span>
-            {t('首次记录 ', 'First recorded ')}
+            {r.scoped ? t('所选内首次记录 ', 'First in selection ') : t('首次记录 ', 'First recorded ')}
             {part.fresh}
           </span>
           {visitHistory && (
@@ -144,7 +161,21 @@ export function ListeningInsights({
       <div className="insight-summary">
         <div className="insight-heading">
           <h2>{t('曲目足迹', 'Track history')}</h2>
-          <span>{t('按曲目去重', 'Distinct tracks')}</span>
+          {details ? (
+            <button
+              className="annual-history footprint-toggle"
+              data-visit="footprints"
+              ref={toggle}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <DisclosureLabel
+                expanded={expanded}
+                more={t('按上次记录分组', 'Group by last record')}
+                less={t('收起分组', 'Hide groups')}
+              />
+            </button>
+          ) : <span>{t('按曲目去重', 'Distinct tracks')}</span>}
         </div>
         <dl>
           {facts.map(([title, value]) => (
@@ -155,6 +186,11 @@ export function ListeningInsights({
           ))}
         </dl>
       </div>
+      <Reveal className="footprint-reveal">
+        {details && expanded && (
+          <FootprintDetails report={r} data={details} en={en} playable={playable} playOne={playOne} visitHistory={visitHistory} />
+        )}
+      </Reveal>
     </section>
   )
 }
@@ -188,6 +224,11 @@ export function DiscoveryChapter({ report: r, en }: Props) {
             ? t(
                 '共听过 ' + r.count + ' 首曲目。',
                 r.count + (r.count === 1 ? ' distinct track.' : ' distinct tracks.')
+              )
+            : r.scoped
+            ? t(
+                '所选播放中有 ' + firstTracks + ' 首歌在这段时间首次出现。',
+                firstTracks + ' tracks first appeared in this period within your selection.'
               )
             : t(
                 '有 ' + firstTracks + ' 首歌首次出现在本机记录里。',

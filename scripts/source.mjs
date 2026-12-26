@@ -71,6 +71,8 @@ const entries = [
   'docs/screenshots/annual-studio.png',
   'docs/screenshots/annual-poster.png',
   'docs/screenshots/listening-insights.png',
+  'docs/screenshots/listening-footprints.png',
+  'docs/screenshots/listening-weekdays.png',
   'docs/screenshots/listening-patterns.png',
   'docs/README.md',
   'docs/development.md',

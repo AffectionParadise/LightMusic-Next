@@ -408,18 +408,18 @@
   color: var(--ink);
   font-weight: 650;
 }
-.report-weekdays i,
-.report-weekdays b {
+.report-weekdays li > i,
+.report-weekdays li > i > b {
   display: block;
   height: 6px;
   border-radius: 6px;
   background: var(--line);
 }
-.report-weekdays b {
+.report-weekdays li > i > b {
   background: currentColor;
   opacity: 0.6;
 }
-.report-weekdays [data-peak='true'] b {
+.report-weekdays li[data-peak='true'] > i > b {
   opacity: 1;
 }
 .annual-chart button {

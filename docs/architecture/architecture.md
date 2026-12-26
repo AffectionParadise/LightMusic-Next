@@ -58,6 +58,8 @@ flowchart TB
 
 [报告页](../../src/renderer/src/features/annual/AnnualReport.tsx)在播放期间定期刷新。[曲目足迹](../../src/renderer/src/features/annual/ListeningInsights.tsx)复用同一份报告。主进程按区间预先计算每个日期所属的分段，遍历曲目时按段去重。首次记录读取该曲目所有保留时段的最小值。在榜单或趋势图选择明细时，历史页按实际计入报告的日期与署名筛选。[沉浸回顾](../../src/renderer/src/features/annual/AnnualStory.tsx)保留打开时的一份统计。章节进度由 CSS 动画驱动，切到后台时暂停，减少动效时手动切换。离场章节暂时保留以完成过渡，期间不接受键盘或指针输入。关闭对话框时移除可见性和动效偏好监听，焦点回到入口。
 
+[扩展统计](../../src/core/listeningInsights.ts)复用报告查询的逐曲扫描，按日期去重，分别保留时长和天数前十、三组足迹的例曲和 28 个星期时段格。所选报告先在[播放历史](../../src/core/playHistory.ts)中限定明细和时段，足迹仅比较选择内是否有更早记录。[星期分布](../../src/renderer/src/features/annual/WeekdayDistribution.tsx)查看明细时同时限定原范围、选区、星期和时段，查代表曲时再限定曲目编号。页面只接受最近一次请求的结果，返回时按曲目编号或格子恢复焦点。这些派生值不写入曲库。详见[统计口径与边界](../planning/listening-insights.md#首版统计口径)和[验收记录](../reports/annual.md)。
+
 [海报绘制](../../src/renderer/src/features/annual/annualArt.ts)使用本地画布。隐藏署名时只绘制替代指标。保存时直接编码预览画布，主进程检查发送者、PNG 文件头、尺寸与大小，再打开保存对话框。海报选项保留到关闭本次回顾。详见[统计口径与清理方式](../guides/annual.md)。
 
 ## 从来源到可播放媒体

@@ -1,5 +1,6 @@
 import type { Track } from '../shared/model'
 import type { HistoryEvent } from '../shared/playHistory'
+import { listeningInsights, type ListeningInsightsData } from './listeningInsights'
 
 import {
   adjacent,
@@ -95,6 +96,7 @@ function breakdown(q: Query, range: Span) {
   return { data, at: (d: number, period: number) => axis[by === 'hour' ? period : d - start] }
 }
 export type ListeningReport = {
+  insights?: ListeningInsightsData
   scoped?: boolean
   scopedPlays?: number
   breakdown: Breakdown
@@ -371,45 +373,62 @@ export class ListeningLog {
     const previous = prev ? { ...bounds(prev), ms: 0 } : undefined
     const daily: number[] = Array(end - start + 1).fill(0)
     const weekdays: number[] = Array(7).fill(0)
-    const { step, groups, index } = groupDays(range)
+    const { step, groups } = groupDays(range)
     const buckets: Bucket[] = groups.map((g) => ({ ...g, ms: 0 }))
+    // Resolve the calendar once for each date shared by many songs.
+    const bucketAt = new Uint32Array(daily.length)
+    groups.forEach((g, i) => bucketAt.fill(i, g.start - start, g.end - start + 1))
+    const weekdayAt = new Uint8Array(daily.length)
     const periods = [0, 0, 0, 0]
     const parts = breakdown(query, range)
-    const tracks: Ranked[] = []
+    let count = 0
+    const insights = listeningInsights(start, daily.length)
+    let hasEarlier = false
     const artists = new Map<string, { name: string; ms: number; count: number }>()
+    const perBucket = new Float64Array(buckets.length)
+    const touched: number[] = []
+    const visited = new Set<ListeningSegment>()
     let ms = 0
     for (const { id, title, artist, slots } of this.songs.values()) {
       let total = 0
       let earliest = Infinity,
         previously = false
-      let firstDay: number | undefined
-      let multipleDays = false
-      const visited = new Set<ListeningSegment>()
-      const perBucket = new Map<number, number>()
-      for (const [key, duration] of Object.entries(slots)) {
+      let priorDay: number | undefined
+      for (const key in slots) {
+        if (!Object.hasOwn(slots, key)) continue
         const k = Number(key),
+          duration = slots[k],
           day = Math.floor(k / 4)
-        const date = dayDate(day)
-        years.add(date.getUTCFullYear())
+        if (!daily[day - start]) {
+          const date = dayDate(day)
+          years.add(date.getUTCFullYear())
+          if (day >= start && day <= end) weekdayAt[day - start] = date.getUTCDay()
+        }
         earliest = Math.min(earliest, k)
         if (previous && day >= previous.start && day <= previous.end) {
           previous.ms += duration
           previously = true
         }
-        if (day < start || day > end) continue
-        const group = index(day, k % 4)
+        if (day < start) {
+          hasEarlier = true
+          priorDay = Math.max(priorDay ?? day, day)
+          continue
+        }
+        if (day > end) continue
+        const group = step === 'period' ? k % 4 : bucketAt[day - start]
         const segment = parts.at(day, k % 4)
         if (parts.data.by === 'hour' ? !periods[k % 4] : !daily[day - start]) segment.days++
         segment.ms += duration
         visited.add(segment)
-        firstDay ??= day
-        if (day !== firstDay) multipleDays = true
+        const weekday = weekdayAt[day - start]
+        insights.add(day, weekday, k % 4, duration)
         daily[day - start] += duration
-        weekdays[date.getUTCDay()] += duration
+        weekdays[weekday] += duration
         periods[k % 4] += duration
         total += duration
         buckets[group].ms += duration
-        perBucket.set(group, (perBucket.get(group) || 0) + duration)
+        if (!perBucket[group]) touched.push(group)
+        perBucket[group] += duration
       }
       if (!total) continue
       for (const segment of visited) segment.count++
@@ -418,15 +437,20 @@ export class ListeningLog {
         parts.at(Math.floor(earliest / 4), earliest % 4).fresh++
       }
       if (previously) parts.data.returningTracks++
-      if (multipleDays || (parts.data.by === 'hour' && visited.size >= 2)) {
+      const track = insights.finishTrack(id, title, artist, total, priorDay)
+      if (track.days > 1 || (parts.data.by === 'hour' && visited.size >= 2)) {
         parts.data.repeatedTracks++
         parts.data.repeatedMs += total
       }
-      for (const [group, time] of perBucket) {
+      visited.clear()
+      for (const group of touched) {
+        const time = perBucket[group]
         if (time > (buckets[group].lead?.ms || 0)) buckets[group].lead = { id, title, artist, ms: time }
+        perBucket[group] = 0
       }
+      touched.length = 0
       ms += total
-      tracks.push({ id, title, artist, ms: total })
+      count++
       const name = artist.trim()
       if (name && !/^(未知艺术家|未知歌手|unknown artist)$/i.test(name)) {
         const key = name.toLowerCase()
@@ -449,6 +473,7 @@ export class ListeningLog {
       }
     }
     const longest = (a: { ms: number }, b: { ms: number }) => b.ms - a.ms
+    const leaders = insights.timeLeaders
     return {
       year,
       years: [...years].sort((a, b) => b - a),
@@ -459,7 +484,7 @@ export class ListeningLog {
       daily,
       weekdays,
       artistCount: artists.size,
-      count: tracks.length,
+      count,
       query,
       range,
       step,
@@ -468,7 +493,15 @@ export class ListeningLog {
       hasData: this.hasData,
       periods,
       breakdown: parts.data,
-      tracks: tracks.sort(longest).slice(0, 10),
+      tracks: leaders.map(({ id, title, artist, ms }) => ({ id, title, artist, ms })),
+      insights: {
+        hasEarlier,
+        timeLeaders: leaders.map(({ id, days }) => ({ id, days })),
+        dayLeaders: insights.dayLeaders,
+        dayRange: insights.dayRange,
+        groups: insights.groups,
+        cells: insights.cells
+      },
       artists: [...artists.values()].sort(longest).slice(0, 10)
     }
   }

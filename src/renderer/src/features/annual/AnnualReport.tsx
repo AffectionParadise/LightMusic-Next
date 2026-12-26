@@ -31,6 +31,9 @@ import { localDay, type Query } from '../../../../core/listeningRange'
 import { axisLabel, periodTitle, recordStamp, spanLabel, trendTitle, tickVisible } from './reportLabels'
 import './annual.css'
 import { ListeningInsights } from './ListeningInsights'
+import { daysHeard } from './InsightTracks'
+import { WeekdayDistribution } from './WeekdayDistribution'
+import './listeningPatterns.css'
 
 export type ReportBookmark = {
   query?: Query
@@ -39,6 +42,10 @@ export type ReportBookmark = {
   metric?: 'time' | 'average' | 'count'
   segment?: number
   artists?: boolean
+  byDays?: boolean
+  footprints?: boolean
+  matrix?: boolean
+  weekCell?: number
   bucket?: number
   scroll?: number
   anchor?: string
@@ -76,6 +83,10 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       metric: undefined,
       bucket: undefined,
       artists: false,
+      byDays: false,
+      footprints: false,
+      matrix: false,
+      weekCell: undefined,
       anchor: undefined,
       scroll: 0
     })
@@ -91,14 +102,16 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
   useEffect(() => {
     let live = true
+    let latest = 0
     const read = async () => {
+      const request = ++latest
       try {
         const data = await api.listeningReport(query, selection?.scope)
-        if (!live) return
+        if (!live || request !== latest) return
         update(selection ? { ...data, scoped: true } : data)
         failed(false)
       } catch {
-        if (live) failed(true)
+        if (live && request === latest) failed(true)
       }
     }
     void read()
@@ -121,9 +134,14 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     if (!ready || !el || restored.current) return
     restored.current = true
     if (!bookmark.anchor) return
+    const fallback = bookmark.anchor.startsWith('week:')
+      ? '.report-weekdays button[aria-pressed=true]'
+      : bookmark.anchor.startsWith('footprint:')
+        ? '.footprint-toggle'
+        : '.annual-top button[aria-pressed=true]'
     const target = [...el.querySelectorAll<HTMLElement>('[data-visit]')].find(
       (n) => n.dataset.visit === bookmark.anchor
-    )
+    ) ?? el.querySelector<HTMLElement>(fallback)
     el.scrollTop = bookmark.scroll ?? 0
     ;(target ?? el.querySelector<HTMLElement>('.annual-head button'))?.focus({ preventScroll: true })
     if (target) {
@@ -229,6 +247,8 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           <button
             onClick={() => {
               bookmark.fullReport = !!selection
+              bookmark.weekCell = undefined
+              bookmark.anchor = undefined
               limit(selection ? undefined : bookmark.selection)
             }}
           >
@@ -246,6 +266,10 @@ export function AnnualReport(props: Props & { back?: () => void }) {
             {t(
               '按本地日期统计实际收听时长，包含音频节目，排除视频、暂停和跳过的片段。周一为每周起点。听歌日均仅计算有记录的日期。上期取上一完整自然周期，自定义范围则取此前相同天数。曲目按编号去重，歌手按署名归组。首次记录以本机保留的最早日期和时段为准。跨日或跨时段统计同一曲目在至少两天或两个时段出现的情况，时长占比计入这些曲目的全部收听时长。统计保存在本机，暂停记录会保留历史与报告。旧版统计可能没有逐次播放明细。',
               'Audio and spoken programmes count by local date. Video, pauses and skipped sections are excluded. Weeks start on Monday. Averages use active days. Comparisons use the previous full period or the same number of preceding days for custom dates. Tracks use library IDs and artists use credited names. First recorded means the earliest entry still on this device. Repeat share includes all time spent on tracks heard on multiple days or, for a single day, in multiple time slots. Pausing preserves records and reports. Older totals may have no individual plays.'
+            )}
+            {t(
+              ' 听歌天数按曲目有记录的日期去重，跨午夜的一次播放也可能算两天。间隔按本期首次记录与上次记录的日期差计算。所选报告只在选择内判断首次。星期与时段按计入时长合计。',
+              ' Days heard counts distinct dates, so a play crossing midnight can count on two days. Gaps compare the first day in this period with the last one before it. First records in a selection use only selected plays. Weekday cells sum credited time.'
             )}
             {!selection && report?.hasData ? (
               <button
@@ -323,7 +347,15 @@ function Edition({
   const periods = [t('凌晨', 'Night'), t('上午', 'Morning'), t('下午', 'Afternoon'), t('夜晚', 'Evening')]
   const Icon = [Moon, Sunrise, Sun, Sunset][period]
   const playable = (id: string) => canAttemptPlayback(s.tracks[id]) && !s.tracks[id].missing
-  const ids = r.tracks.map((row) => row.id).filter(playable)
+  const [sortDays, sort] = useState(!!bookmark.byDays)
+  const data = r.insights
+  const canSort = data && data.dayRange.min !== data.dayRange.max
+  const byDays = canSort && sortDays
+  const tracks = byDays ? data.dayLeaders : r.tracks
+  const ids = tracks.map((row) => row.id).filter(playable)
+  const playOne = (id: string) =>
+    send({ type: 'play', ids: [id], origin: t('听歌报告', 'Listening report') })
+  const actions = { playable, playOne, en, visitHistory }
   const lead = focus.lead
   const play = (index: number) =>
     send({ type: 'play', ids, index, origin: t('听歌报告', 'Listening report') })
@@ -408,7 +440,7 @@ function Edition({
       </div>
       {r.ms ? (
         <>
-          <ListeningInsights report={r} en={en} bookmark={bookmark} visitHistory={visitHistory} />
+          <ListeningInsights report={r} bookmark={bookmark} {...actions} />
           <div className="annual-panels">
             <div className="annual-trends">
               <div className="annual-heading">
@@ -463,9 +495,7 @@ function Edition({
                         ? t('播放', 'Play') + ' · ' + lead.title
                         : t('曲库中已无可播放版本', 'No playable version in your library')
                     }
-                    onClick={() =>
-                      send({ type: 'play', ids: [lead.id], origin: t('听歌报告', 'Listening report') })
-                    }
+                    onClick={() => playOne(lead.id)}
                   >
                     <Glyph name="playSolid" size={16} />
                     <span>{en ? 'Top track · ' + lead.title : '最常听《' + lead.title + '》'}</span>
@@ -639,13 +669,38 @@ function Edition({
                   </span>
                 )}
               </div>
+              <Reveal>
+                {!artists && canSort && (
+                  <div className="annual-order">
+                    <SegmentNav en={en}
+                      label={t('单曲榜排序', 'Rank tracks by')}
+                      value={byDays ? 'days' : 'time'}
+                      options={[['time', t('总时长', 'Time')], ['days', t('听歌天数', 'Days heard')]]}
+                      onChange={key => {
+                        bookmark.byDays = key === 'days'
+                        sort(bookmark.byDays)
+                      }}
+                    />
+                    <span>
+                      {byDays
+                        ? data.dayRange.tied > 1
+                          ? t(data.dayRange.tied + ' 首并列第一', data.dayRange.tied + ' tied for first')
+                          : t('按日期去重', 'Distinct dates')
+                        : t('按时长累计', 'Total time')}
+                    </span>
+                  </div>
+                )}
+              </Reveal>
               <ol>
-                {(artists ? r.artists : r.tracks).map((row, i) => {
+                {(artists ? r.artists : tracks).map((row, i) => {
                   const track = 'id' in row
+                  const days = track && data
+                    ? (byDays ? data.dayLeaders : data.timeLeaders)[i].days
+                    : 0
                   const index = track ? ids.indexOf(row.id) : -1
                   const title = track ? row.title : row.name
                   const itemKey = track ? 'track:' + row.id : 'artist:' + row.name
-                  const visitKey = (track ? 'track-' : 'artist-') + title + '-' + i
+                  const visitKey = itemKey
                   const details = () => {
                     bookmark.anchor = visitKey
                     visitHistory?.({
@@ -679,7 +734,10 @@ function Edition({
                         <b>{title}</b>
                         <small>{desc}</small>
                       </span>
-                      <span className="annual-length">{timeLabel(row.ms, en)}</span>
+                      <span className="annual-length">
+                        {byDays && !!days ? daysHeard(days, en) : timeLabel(row.ms, en)}
+                        {!!days && <small>{byDays ? timeLabel(row.ms, en) : daysHeard(days, en)}</small>}
+                      </span>
                     </>
                   )
                   return (
@@ -735,35 +793,7 @@ function Edition({
               <Reveal>
                 {artists && !r.artists.length && <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>}
               </Reveal>
-              {r.daily.length >= 7 && h && (
-                <section className="report-weekdays">
-                  <div className="annual-heading">
-                    <h2>{t('星期分布', 'By weekday')}</h2>
-                    <span>
-                      {t('周末占比', 'Weekend share')} ·{' '}
-                      {Math.round((100 * (r.weekdays[0] + r.weekdays[6])) / r.ms)}%
-                    </span>
-                  </div>
-                  <ul>
-                    {[1, 2, 3, 4, 5, 6, 0].map((i) => {
-                      const n = r.weekdays[i]
-                      return (
-                        <li key={i} data-peak={n === h.weekdayMs}>
-                          <span>
-                            {en
-                              ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]
-                              : '周' + '日一二三四五六'[i]}
-                          </span>
-                          <i>
-                            <b style={{ width: (n / h.weekdayMs) * 100 + '%' }} />
-                          </i>
-                          <span>{timeLabel(n, en)}</span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </section>
-              )}
+              {r.daily.length >= 7 && <WeekdayDistribution report={r} bookmark={bookmark} {...actions} />}
             </div>
           </div>
         </>

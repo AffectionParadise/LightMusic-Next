@@ -45,6 +45,24 @@
 
 ![八月的演示记录，左侧为上期对比、时段与日历，右侧为星期分布和周末占比](../screenshots/listening-insights.png)
 
+## 找回常听的歌
+
+**单曲榜 → 听歌天数**　默认按总时长排列。切换后，从本期所有曲目中选出听过天数最多的十首。相同天数先列时长较长的歌。同一天听三遍仍算一天，跨午夜的播放可计入两天。只有一天或每首歌的天数相同时，直接在时长旁显示天数。切换排序不会改变正在播放的队列。点 **播放榜单** 才按当前顺序播放可用的歌曲。
+
+**曲目足迹 → 按上次记录分组**　看一首歌本期第一次出现的日期，和本期开始前最后一次出现的日期。例如 5 月 2 日到 6 月 1 日相隔 30 天，归入「相隔至少 30 天」。每组的曲数与时长包含整组，最多列出三首例曲。点曲名可单独重播，点右侧明细按钮可查这首歌本期的播放。按 Esc 收起并回到分组按钮。
+
+没有更早记录的曲目列为「首次记录」。完整报告选「全部」时没有更早的区间，因此不显示分组。所选报告只区分选择内有没有更早的记录，避免把漏选的日期当成收听间隔。
+
+![模拟记录中的三组曲目与天数榜，北岸来信相隔三十天后在本期听了四天](../screenshots/listening-footprints.png)
+
+**星期分布 → 按时段**　日期范围至少 14 天且有两天或以上听过歌时可用。每格是该星期几与六小时时段交集内的累计时长。下划线标出最高值，边框标出当前选择。选中格子查看合计、实际有记录的天数和代表曲。点 **查看明细** 查看该格所有保留的播放，或点代表曲旁的明细按钮只看这首。旧汇总仍能计时，明细可能已经到期。
+
+按 Tab 进入图表，方向键跳过空格，Enter 或空格确认，Esc 从其他格回到已选格。窄窗口中星期改为纵排。进入明细后点返回，报告会恢复原来的排序、分组、所选格和焦点。
+
+![星期时段图选中周三夜晚，两天合计十八分钟，代表曲为纸月亮](../screenshots/listening-weekdays.png)
+
+*这两张截图来自[桌面测试](../../tests/e2e/listening-insights.mjs)的五首虚构曲目。两周合计 100 分钟，其中夜晚 46 分钟，有明细可查的夜晚播放共 34 分钟。*
+
 ## 沉浸回顾
 
 点封面上的 **沉浸回顾**。唱片从正上方开始，按日期顺时针排列刻线。听得越久，刻线越长。单日显示四个时段，超过 366 天时按趋势图的统计周期展示。接下来是日历或单日节奏、常听时段、曲目足迹、常听曲目和海报。
@@ -72,7 +90,7 @@
 | 一周听歌高峰 | 将所选区间内同一星期几的时长相加。达到七天时显示星期分布和周六、周日合计占比 |
 | 收听趋势 | 柱高代表播放时间，默认选中时长最高的一栏。点击其他柱可查看对应日期和代表曲目 |
 | 常听时段 | 按本地时间从零点起每六小时分组。鼠标停在时段名上可查看范围 |
-| 常听单曲与歌手 | 按累计时长各取前十。合唱按完整署名归组，缺少歌手的曲目仍计入总时长 |
+| 常听单曲与歌手 | 默认按累计时长各取前十。单曲可改按听歌天数排序，歌手、回顾和海报仍按时长。合唱按完整署名归组，缺少歌手的曲目仍计入总时长 |
 
 点趋势图下的曲名可以单独重播对应时段最常听的歌。**播放榜单** 会用仍可播放的上榜曲目建立队列。也可以点一行从该曲开始。已移出曲库或找不到文件的歌曲仍有统计，但可能无法重播。在线曲目的可用性取决于原站。
 
@@ -106,6 +124,12 @@ Compare time slots within a day, weekdays and weekends, three parts of a month, 
 Custom ranges split into halves, with the middle day in the first half. **All** groups records by year across years, by month for more than 31 days within a year, or by halves for shorter spans. A single day always uses four time slots.
 
 **Track history** counts distinct tracks. First recorded refers to the earliest entry still on this device. A track can span multiple days or time slots during one continuous listen. Repeat share includes all the time spent on those tracks in the selected range.
+
+Under **Tracks**, choose **Days heard** to rank all tracks by distinct dates, then by listening time. A play crossing midnight can count on two dates. When all counts match, the time ranking shows the counts directly. Sorting leaves the queue untouched. **Play top tracks** uses the current order.
+
+Under **Track history**, choose **Group by last record** to compare each track’s first date in this period with its last date before the period. The groups cover first records, gaps of 1–29 days and gaps of 30 days or more. The full **All** report has no earlier period. A selection shows only whether an earlier record exists within that selection.
+
+For ranges of at least 14 days with activity on two or more dates, choose **By weekday → By time of day**. Each cell sums a six-hour slot across matching dates. Move with the arrow keys and press Enter or Space to select. Esc moves focus back to the selected cell. **View plays** opens the available details for that cell. The button beside its top track narrows the results to that track. Going back restores your view and focus.
 
 Choose **Play my story**. The first five chapters advance every nine seconds and stop at the poster. Pause the story, click a chapter, use the left and right arrow keys or press Esc to return to the report. These controls leave audio playback unchanged. Reduced motion in the app or operating system turns off automatic progression.
 

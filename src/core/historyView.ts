@@ -6,6 +6,7 @@ import type { HistoryScope } from '../shared/playHistory'
 
 export type HistoryDrill = {
   range: Query
+  weekday?: string
   track?: string
   artist?: string
   period?: string
