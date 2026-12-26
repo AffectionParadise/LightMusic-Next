@@ -1249,6 +1249,14 @@ main.full {
   opacity: 0.48;
   transform: none;
 }
+/* A short overlapping entrance needs to be clear before the first lead
+   retires. Keep the normal defocus duration on the outgoing phrase. */
+:where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
+  transition-duration: 140ms, 150ms, 260ms;
+}
+.lyric-scroll[data-seeking] .line,
+.lyric-scroll[data-seeking] .line-body,
+.lyric-scroll[data-seeking] .line-body p,
 .lyric-scroll.low-motion .line,
 .lyric-scroll.low-motion .line-body,
 .lyric-scroll.low-motion .line-body p {

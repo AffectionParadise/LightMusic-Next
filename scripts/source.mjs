@@ -239,6 +239,8 @@ const entries = [
   'docs/reports/data/lyrics-native-frames.csv',
   'docs/reports/apple-music-lyrics-review.md',
   'docs/reports/apple-music-lyrics-layout.svg',
+  'docs/reports/apple-music-lyrics-motion.svg',
+  'docs/reports/data/lyrics-motion-comparison.csv',
   'docs/reports/data/lyrics-duet-viewport.csv',
   'docs/reports/lyricify-lyrics-motion.md',
   'docs/reports/lyricify-lyrics-motion.svg',

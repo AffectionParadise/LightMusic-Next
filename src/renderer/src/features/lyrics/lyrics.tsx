@@ -25,6 +25,7 @@ import { active, timestamp, type State } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
 import { api, media } from '../../audio/audio'
 import {
+  lyricFrame,
   wordMotion,
   wordFocus,
   rowSpring,
@@ -48,11 +49,21 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 function usePlaybackClock(time: number, playing: boolean, session: number) {
   const [frame, setFrame] = useState(0)
+  const snapshot = useRef(time)
   useLayoutEffect(() => {
+    snapshot.current = time
+  }, [time])
+  useLayoutEffect(() => {
+    setFrame(0)
     if (!playing) return
     let id = 0
     function sample() {
-      if (!media.paused && !media.seeking && !document.hidden) setFrame(media.currentTime)
+      if (!media.paused && !media.seeking && !document.hidden) {
+        const now = snapshot.current
+        const current = media.currentTime
+        const rate = media.playbackRate
+        setFrame(previous => lyricFrame(now, current, previous, rate))
+      }
       id = requestAnimationFrame(sample)
     }
     const reset = () => setFrame(0)
@@ -65,12 +76,8 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
       document.removeEventListener('visibilitychange', reset)
     }
   }, [playing, session])
-  return playing &&
-    !media.paused &&
-    !media.seeking &&
-    frame > time &&
-    frame - time <= 0.055 * media.playbackRate
-    ? frame
+  return playing && !media.paused && !media.seeking
+    ? lyricFrame(time, frame, time, media.playbackRate)
     : time
 }
 
@@ -259,7 +266,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
                 progress,
                 k,
                 letters.length,
-                (clock - w.endTime) * 1000
+                (clock - w.endTime) * 1000,
+                duration * 1000
               )
               return (
                 <span
@@ -636,15 +644,18 @@ export function Lyrics({
     }
     const last = (el.children[tailIndex] as HTMLElement | undefined) ?? row
     const center = () => positionLyrics(el, row, last)
+    const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || preview
+    // The media element can finish seeking before React receives the new
+    // snapshot. Include that commit in the same no-transition style pass.
+    const mark = jump && !el.hasAttribute('data-seeking')
+    if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     center()
     const delta = el.scrollTop - previous
+    if (mark) delete el.dataset.seeking
     if (
-      changed ||
-      index < previousLead ||
-      (!s.playing && index !== previousLead) ||
+      jump ||
       reduce ||
-      preview ||
       media.seeking ||
       el.dataset.seeking ||
       Math.abs(delta) > el.clientHeight

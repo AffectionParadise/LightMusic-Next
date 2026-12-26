@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { testLyricViewport, testLyricLayout } from './lyric-viewport.mjs'
+import { measureWave, testMotionFrames } from './lyric-motion-frames.mjs'
 
 export async function testVocalParts({ w, app, send, read, snap }) {
   const session = (await read()).session
@@ -304,6 +305,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
         .map((a) => [a.effect.getTiming().delay, a.effect.getKeyframes().length])
     )
   )
+  await measureWave(list, 'advance')
   await send({ type: 'toggle' })
   assert(wave.length > 4, JSON.stringify(wave))
   assert(wave.every((x) => x[1] === 109))
@@ -318,6 +320,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     0
   )
   console.log('PASS live spring 820 ms, 109 samples, all cascade delays and seek cleanup')
+  await testMotionFrames({ w, app, list, seek, settle, send, snap })
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
   }, resolve('tests/fixtures/lyric-layout.lrc'))

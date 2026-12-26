@@ -1,4 +1,4 @@
-// Cover timing follows LightMusic 3.1 AlbumCoverLabel. Lyric calibration: docs/lyrics-native.md.
+// Cover timing follows LightMusic 3.1 AlbumCoverLabel. Lyric calibration: docs/guides/lyrics-native.md.
 function spring(t: number, frequency: number) {
   const phase = t * frequency
   return t >= 1 ? 1 : 1 - Math.exp(-4.7 * t) * (Math.cos(phase) + (4.7 / frequency) * Math.sin(phase))
@@ -13,18 +13,31 @@ export function coverSpring(from: number, to: number) {
 // a duet handoff all lines move together instead of starting a second wave.
 export const rowDuration = 820
 export const rowDelay = (rank: number) => Math.min(192, Math.max(0, rank) * 48)
-function lyricSpring(frequency: number, damping: number) {
+function lyricSpring(frequency: number, damping: number, attackLag = 0) {
   const damped = Math.sqrt(1 - damping * damping)
   return Array.from({ length: 109 }, (_, i) => {
-    const phase = (((frequency * i) / 108) * rowDuration) / 1000
+    const ms = (i / 108) * rowDuration
+    // Ease into the initial acceleration. Recover the small phase lag
+    // before settling, without adding a frame of delay to every row.
+    const lag = attackLag * ease(ms / 100) * (1 - ease((ms - 110) / 240))
+    const phase = (frequency * (ms - lag)) / 1000
     return i === 108
       ? 0
       : Math.exp(-damping * phase) *
           (Math.cos(phase * damped) + (damping / damped) * Math.sin(phase * damped))
   })
 }
-export const rowSpring = lyricSpring(11.5, 0.88)
+export const rowSpring = lyricSpring(11.5, 0.88, 6)
 export const handoffSpring = lyricSpring(10.3, 0.92)
+
+// When the decoder gets ahead of the output clock, hold the last accepted
+// sample until the next snapshot. A seek resets the previous sample.
+export function lyricFrame(snapshot: number, sample: number, previous: number, rate: number) {
+  const limit = snapshot + 0.055 * rate
+  const held = previous > snapshot && previous <= limit ? previous : snapshot
+  return sample > held && sample <= limit ? sample : held
+}
+
 function ease(t: number) {
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 + t * (6 * t - 15))
 }
@@ -78,12 +91,16 @@ export function sustainedSweep(p: number) {
 
 // A long word swells progressively across its glyphs. The luminance
 // frontier is separate, so the last letters never restart the sweep.
-export function sustainedGlyph(phase: number, index: number, count: number, tailMs = 0) {
-  const peak = 0.6 + (0.28 * index) / Math.max(1, count - 1)
-  const distance = (phase - peak) / (phase < peak ? 0.44 : 0.53)
+export function sustainedGlyph(phase: number, index: number, count: number, tailMs = 0, durationMs = 0) {
+  // On long holds, let the wave travel further in time instead of raising
+  // the trailing letters together. Preserve short holds and peak height.
+  const hold = ease((durationMs - 1750) / 1250)
+  const peak = 0.6 + ((0.28 + 0.07 * hold) * index) / Math.max(1, count - 1)
+  const distance = (phase - peak) / (phase < peak ? 0.44 - 0.02 * hold : 0.53)
   const weight = Math.max(0, 1 - Math.abs(distance))
   const swell = weight * weight * (3 - 2 * weight) * (1 - ease(tailMs / 310))
-  const base = 0.066 * ease((phase - (peak - 0.48)) / 0.48)
+  const rise = 0.48 - 0.02 * hold
+  const base = 0.066 * ease((phase - (peak - rise)) / rise)
   const halo = 0.8 * swell + 0.12 * ease(phase / 0.48) * (1 - ease(tailMs / 300))
   return { offset: -base - 0.074 * swell, scale: 1 + 0.094 * swell, glow: halo }
 }
