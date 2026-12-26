@@ -1472,6 +1472,7 @@ function Station({
   const toolbar = (
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
+        data-feedback={inDiscover && !detail && (msg || retryStatus) ? '' : undefined}
       >
         {detail && <ResultBack back={pop} en={en} />}
         <Reveal mode="inline" className="catalogue-busy">{!result?.detailCard && loading && (!result?.ended || entityPage) && <LoaderCircle aria-hidden="true" size={16} />}</Reveal>

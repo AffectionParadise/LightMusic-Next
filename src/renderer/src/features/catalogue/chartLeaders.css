@@ -41,7 +41,7 @@
     --preview-width: 77px;
   }
   .chart-feature:has(> .chart-preview-link) > button:first-child {
-    min-height: 152px;
+    min-height: clamp(152px, 16cqw, 183px);
     padding-bottom: 56px;
   }
   .chart-feature:has(> .chart-preview-link) .cover-stats {

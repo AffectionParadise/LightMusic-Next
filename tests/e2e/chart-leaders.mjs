@@ -61,11 +61,14 @@ try {
       const scroll = el.querySelector('.catalogue-scroll')
       const tiles = [...el.querySelectorAll('.featured-grid .tile')]
       const rowSize = (cards) => cards.filter((card) => card.offsetTop === cards[0].offsetTop).length
+      const title = tiles[2].querySelector('strong')
       return {
         first: rowSize(tiles.slice(0, 3)),
         more: rowSize(tiles.slice(3)),
         overflow: scroll.scrollWidth > scroll.clientWidth + 1,
         banner: getComputedStyle(el.querySelector('.chart-wash')).display !== 'none',
+        bannerTitleFits: width < 655 ||
+          (title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1),
         coversFit: tiles.every((card) => {
           const image = card.querySelector('.tile-art img')
           if (width < 655 || !card.classList.contains('chart-feature')) {
@@ -73,6 +76,9 @@ try {
               Math.abs(image.offsetWidth - image.offsetHeight) <= 1
           }
           const cover = image.getBoundingClientRect()
+          const meta = card.querySelector('small').getBoundingClientRect()
+          const preview = card.querySelector('.chart-preview-link').getBoundingClientRect()
+          if (meta.bottom > preview.top || preview.bottom > card.getBoundingClientRect().bottom) return false
           return [...card.querySelectorAll('strong, small, .chart-preview-link')].every(
             (text) => text.getBoundingClientRect().right <= cover.left + 1
           )
@@ -84,6 +90,7 @@ try {
       more: columns,
       overflow: false,
       banner: width >= 655,
+      bannerTitleFits: true,
       coversFit: true
     }, 'chart grid at ' + width + 'px')
   }

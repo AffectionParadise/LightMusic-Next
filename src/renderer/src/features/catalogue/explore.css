@@ -402,6 +402,26 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   font-size: 16px;
   min-width: 0;
 }
+/* An empty or failed feed still has filters. Keep the message and retry
+   together without reserving the space normally used by playback actions. */
+.discoveryTitle[data-feedback] {
+  flex-wrap: wrap;
+  gap: 10px;
+  height: auto;
+  min-height: 38px;
+}
+.discoveryTitle[data-feedback] > strong {
+  flex: 0 0 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.discoveryTitle[data-feedback] > .recommendation-filter-slot {
+  order: -1;
+  flex-basis: 100%;
+}
+.discoveryTitle[data-feedback] > .catalogue-actions:empty {
+  display: none;
+}
 .discoveryTitle > svg,
 .catalogue-busy > svg {
   animation: spin-loader 1s linear infinite;
@@ -554,6 +574,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
   .featured-grid .chart-feature {
     grid-column: span var(--cards-per-row);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     isolation: isolate;
   }
   .chart-feature > button:first-child {
@@ -561,7 +583,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     isolation: isolate;
     position: relative;
     overflow: hidden;
-    height: clamp(130px, 16cqw, 183px);
+    min-height: clamp(130px, 16cqw, 183px);
     /* Reserve the image column. Text and metadata must end before the cover
        begins, even when a provider returns a long update description. */
     padding: clamp(15px, 2cqw, 26px) 47% clamp(15px, 2cqw, 26px) clamp(15px, 2cqw, 26px);
@@ -616,7 +638,13 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   .chart-feature:is(:hover, :focus-within) img {
     transform: translateY(-8px) scale(1.045);
   }
-  .chart-feature strong {
+  .chart-feature > button:first-child > strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
     font-size: clamp(18px, 2.4cqw, 28px);
     font-weight: 700;
     width: 100%;

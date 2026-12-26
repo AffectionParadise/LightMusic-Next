@@ -154,6 +154,16 @@ try {
     .flat()
     .map(([name]) => name)
   for (const source of sources) {
+    if (source === 'manage-account') {
+      const current = await station.inputValue()
+      await station.selectOption(source)
+      const settings = w.locator('.settings .dialog')
+      await settings.waitFor()
+      await w.keyboard.press('Escape')
+      await settings.waitFor({ state: 'hidden' })
+      assert.equal(await station.inputValue(), current)
+      continue
+    }
     await station.selectOption(source)
     await ready()
     assert.equal(await page.locator('.source-features').count(), 0)
@@ -214,6 +224,31 @@ try {
   }
   assert.equal(icons.size, labels.length)
   console.log('PASS fourteen primary destinations, distinct icons, initial terms and cached scroll')
+  await app.evaluate(() => { globalThis.empty = 'hotSongs' })
+  await station.selectOption('HF')
+  const message = page.getByText('没有可用内容', { exact: true })
+  await message.waitFor()
+  const filters = page.locator('.recommendation-filter-slot')
+  await filters.waitFor()
+  for (const width of [460, 246]) {
+    await page.evaluate((el, width) => {
+      Object.assign(el.style, { flex: 'none', boxSizing: 'content-box', width: width + 'px' })
+    }, width)
+    assert.ok(await message.evaluate(fits), 'empty feed message at ' + width)
+    assert.ok(await filters.evaluate(fits), 'empty feed filters at ' + width)
+    assert.ok(await message.evaluate(el => {
+      const filters = el.parentElement.querySelector('.recommendation-filter-slot')
+      return filters.getBoundingClientRect().bottom <= el.getBoundingClientRect().top
+    }), 'filters and empty feed message overlap')
+  }
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await message.waitFor({ state: 'hidden' })
+  await ready()
+  assert.deepEqual((await requests()).at(-1), ['HF', 'hotSongs', '', 1])
+  await page.evaluate(el => {
+    for (const prop of ['flex', 'box-sizing', 'width']) el.style.removeProperty(prop)
+  })
+  console.log('PASS empty song feed keeps filters and status readable')
   await app.evaluate(() => {
     globalThis.hold = 'rank'
   })
