@@ -1,4 +1,5 @@
 import type { Prefs } from './model'
+import { regularFields, regularSwitches, validRegularAppearance, regularDefaults } from './regularAppearance'
 
 // The regular reader keeps its original preference keys. Only the inspector
 // draft uses the same envelope as a visualizer, never the Folia profile store.
@@ -10,11 +11,16 @@ export const regularLabels = {
   follow: ['恢复跟随', 'Follow delay']
 } as const
 
-export type RegularLyrics = Pick<Prefs, keyof typeof regularLabels>
+export const regularSearch = {
+  ...regularLabels, ...regularSwitches,
+  ...Object.fromEntries(Object.entries(regularFields).map(([key, [zh, en]]) => [key, [zh, en]]))
+}
+
+export type RegularLyrics = Pick<Prefs, keyof typeof regularLabels | 'regularLook'>
 
 export function regularSettings(p: RegularLyrics) {
   const { lyricAlign, fontSize, lyricReadingFirst, lyricHideOriginal, follow } = p
-  return { lyricAlign, fontSize, lyricReadingFirst, lyricHideOriginal, follow }
+  return { lyricAlign, fontSize, lyricReadingFirst, lyricHideOriginal, follow, regularLook: p.regularLook }
 }
 
 // Rebuild from a fixed allowlist before passing any frame data to settings.
@@ -27,5 +33,7 @@ export function readRegularDraft(raw: unknown) {
     !Number.isFinite(p.fontSize) || p.fontSize < 16 || p.fontSize > 52 ||
     !Number.isFinite(p.follow) || p.follow < 0 || p.follow > 30 ||
     typeof p.lyricReadingFirst !== 'boolean' || typeof p.lyricHideOriginal !== 'boolean') return
-  return { tuning: regularSettings(p) }
+  // A pre-upgrade profile has no appearance block.
+  if ('regularLook' in value && !validRegularAppearance(p.regularLook)) return
+  return { tuning: regularSettings({ ...p, regularLook: p.regularLook ?? regularDefaults }) }
 }

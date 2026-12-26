@@ -38,7 +38,7 @@ export const pageGroups = {
     group('歌词匹配与过滤','Lyric matching and filtering','lyricPreference','crossLyrics','excludedLyrics','preferredLyrics','keepWordLyrics','lyricKeywords','lyricPattern','hideLyricCredits','lyricRulesPaused'),
     group('Folia 动效', 'Folia effects', 'foliaRandom', 'foliaAutoHide', 'foliaBeatPulse', 'foliaAnalysis'),
     group('翻译与文字转换', 'Translation and script', 'translation', 'furigana', 'romaji', 'traditionalLyric', 'script'),
-    group('普通歌词', 'Normal lyrics', 'lyricAlign', 'fontSize', 'lyricReadingFirst', 'lyricHideOriginal', 'follow'),
+    group('普通歌词', 'Normal lyrics', 'lyricAlign', 'fontSize', 'lyricReadingFirst', 'lyricHideOriginal', 'follow', 'regularLook'),
     group('逐字与同步', 'Highlighting and timing', 'wordByWord', 'simulateLyrics', 'offset'),
     group('桌面歌词样式', 'Desktop lyric style', 'deskMode', 'deskAlign', 'deskBackground', 'deskSize', 'opacity',
       'deskShade', 'desktopIndependent', 'desktopText', 'desktopAccent'),

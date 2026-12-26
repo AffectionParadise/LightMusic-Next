@@ -1,3 +1,4 @@
+import { regularDefaults } from '../../../../shared/regularAppearance'
 import { lyricPosition, type Band } from '../../../../core/lyricReading'
 
 // Absolute layout coordinates ignore the current spring, glyph lift and
@@ -21,7 +22,7 @@ function currentBand(primary: HTMLElement, list: HTMLElement, body: Band) {
   return word ? band(word, list) : { top: body.top, bottom: body.top + lineHeight }
 }
 
-export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLElement) {
+export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLElement, look = regularDefaults) {
   const height = list.clientHeight
   if (!height) return false
   const upcoming = last !== row && !last.classList.contains('now')
@@ -39,10 +40,14 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   // Do not sacrifice the current phrase to an upcoming duet that cannot
   // fit even without fading. Once it starts the new voice takes precedence.
   if (upcoming && tail.bottom - first.top > height) tail = first
-  const preferred = row.offsetTop + row.offsetHeight / 2 - height * 0.46
-  const { scroll, fade } = lyricPosition(height, preferred, first, tail)
-  // The normal mask is fully opaque between 24% and 74% of the viewport.
-  const tight = tail.bottom - first.top > height * 0.5
+  const duet = row.hasAttribute('data-singer')
+  const anchor = (duet ? look.duetAnchor : look.anchor) / 100
+  const preferred = row.offsetTop + row.offsetHeight / 2 - height * anchor
+  // Leave sufficient room for the active cue, even at extreme positions.
+  const margin = Math.min(0.23, anchor, 1 - anchor, look.spacious ? 0.19 : 1)
+  const { scroll, fade } = lyricPosition(height, preferred, first, tail, margin)
+  const tight = tail.bottom - first.top > height * 0.5 ||
+    first.top - scroll < height * look.fadeTop / 100 || tail.bottom - scroll > height * (1 - look.fadeBottom / 100)
   list.toggleAttribute('data-tight', tight)
   if (tight) list.style.setProperty('--lyric-fade', fade + 'px')
   else list.style.removeProperty('--lyric-fade')

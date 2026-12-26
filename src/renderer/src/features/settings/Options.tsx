@@ -6,7 +6,8 @@ import { iconHint } from '../../ui/Tooltip'
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Check as ActionCheck } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
-import { regularLabels } from '../../../../shared/regularLyrics'
+import { regularLabels, regularSearch } from '../../../../shared/regularLyrics'
+import { sameAppearance } from '../../../../shared/regularAppearance'
 import { MovieSettings } from '../lyrics/MovieSettings'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { localSections, useLocalSettings } from './LocalLibrarySettings'
@@ -105,8 +106,8 @@ export function Options({
   const [selectedStyle, editStyle] = useState('')
   const fromSearch = kind === 'style' && id === 'normal'
   const editMode = fromSearch ? 'normal' : selectedStyle
-  const regularCustom = kind === 'style' && (Object.keys(regularLabels) as (keyof typeof regularLabels)[])
-    .some(key => p[key] !== defaults[key])
+  const regularCustom = kind === 'style' && (!sameAppearance(p.regularLook, defaults.regularLook) ||
+    (Object.keys(regularLabels) as (keyof typeof regularLabels)[]).some(key => p[key] !== defaults[key]))
   const editing = kind === 'style' && editMode
   const styleOrigin = useRef<{ top: number; selector: string } | undefined>(undefined)
   function tuneStyle(mode: string, current = false) {
@@ -131,7 +132,7 @@ export function Options({
         )
   ).filter((v) => {
     const extra = v.id === 'nebbia' ? ' AI 笔顺 handwriting stroke full6 own2'
-      : v.id === 'normal' ? ' ' + Object.values(regularLabels).flat().join(' ') : ''
+      : v.id === 'normal' ? ' ' + Object.values(regularSearch).flat().join(' ') : ''
     return (v.zh + ' ' + v.en + ' ' + v.id + extra).toLowerCase().includes(styleFilter.trim().toLowerCase())
   })
   const [scope, sortThemes] = useState(0)
@@ -1076,7 +1077,7 @@ export function Options({
                   },
                   {
                     title: cn('歌词样式', 'Lyric style'),
-                    entries: Object.entries(regularLabels).map(([key, names]) => ({
+                    entries: Object.entries(regularSearch).map(([key, names]) => ({
                       pref: key,
                       label: names[Number(en)],
                       aliases: '普通歌词 Normal lyrics ' + names.join(' '),
@@ -1100,8 +1101,8 @@ export function Options({
                         />
                         <p className="folia-panel-guide">
                           {cn(
-                            '在「样式与参数」中点击样式旁的调节按钮，可单独设置该效果。字号、对齐、副歌词排版和恢复跟随在「普通」中调整。',
-                            'Open Styles and controls and use the sliders beside a style. Choose Normal for font size, alignment, secondary lyrics and follow delay.'
+                            '在「样式与参数」中点击样式旁的调节按钮，可单独设置该效果。「普通」可调整文字、布局、换行、逐字高亮和对唱。',
+                            'Open Styles and controls and use the sliders beside a style. Choose Normal for typography, layout, scrolling, highlights and duets.'
                           )}
                         </p>
                       </>

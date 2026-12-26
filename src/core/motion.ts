@@ -42,10 +42,10 @@ export const duetRowDuration = 610
 // Leave a longer phrase in focus when the reply is short. Give a long
 // reply the reading position sooner. Count source cues, never wrapped
 // fragments, and leave time for the move before the next line arrives.
-export function duetHold(outgoing: number, incoming: number, availableMs: number) {
+export function duetHold(outgoing: number, incoming: number, availableMs: number, hold = 300, duration = duetRowDuration) {
   if (!outgoing || !incoming || availableMs < 1000) return 0
   const ratio = Math.max(0.6, Math.min(1.4, outgoing / incoming))
-  return Math.min(Math.round(300 * ratio), availableMs - duetRowDuration)
+  return Math.max(0, Math.min(Math.round(hold * ratio), availableMs - duration))
 }
 // The same 20 px character cell moves about two thirds of a pixel in
 // the desktop duet. Its rise spans the syllable rather than ending early.

@@ -51,7 +51,7 @@ export function duetLines(lines: Line[]): ReadingLine[] {
 }
 
 // Delay only the visual handoff. Both singers still use their source word times.
-export function duetDelay(lines: ReadingLine[], index: number) {
+export function duetDelay(lines: ReadingLine[], index: number, hold?: number, duration?: number) {
   const line = lines[index]
   const previous = lines[index - 1]
   if (!line?.singer || !line.side || !previous?.singer || !previous.side || line.side === previous.side)
@@ -61,7 +61,7 @@ export function duetDelay(lines: ReadingLine[], index: number) {
   const gap = Math.round((line.time - end) * 1000)
   if (gap < 0 || gap > 70) return 0
   const available = Math.round(((lines[index + 1]?.time ?? Infinity) - line.time) * 1000)
-  return duetHold(previous.words.length, line.words.length, available)
+  return duetHold(previous.words.length, line.words.length, available, hold, duration)
 }
 
 export function lyricLoadState(s: Pick<State, 'loadingLyrics' | 'lyricLookup'>, now = Date.now()) {
@@ -144,11 +144,11 @@ export type Band = { top: number; bottom: number }
 
 // Use the normal fade margins when possible. On a short stage give them
 // back before allowing a singing line to leave the viewport.
-export function lyricPosition(height: number, preferred: number, first: Band, last: Band) {
+export function lyricPosition(height: number, preferred: number, first: Band, last: Band, margin = 0.23) {
   const span = last.bottom - first.top
   const top = span <= height ? first.top : last.top
   const space = Math.max(0, (height - (last.bottom - top)) / 2)
-  const inset = Math.min(height * 0.23, space)
+  const inset = Math.min(height * margin, space)
   const lower = last.bottom - height + inset
   const upper = top - inset
   return {

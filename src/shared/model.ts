@@ -178,9 +178,11 @@ export const miniDefaults = {
   miniVolumeStep: 5,
   miniQueueRows: 5
 }
+import { regularDefaults } from './regularAppearance'
 import { playerChoices, type LookupReport } from './playerChoices'
 export const defaults = {
   ...playerChoices,
+  regularLook: regularDefaults,
   volume: 0.55,
   playQuality: 320000 as AudioLevel,
   preferLossless: false,

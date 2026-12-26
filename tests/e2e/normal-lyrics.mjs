@@ -1,4 +1,5 @@
 import '../helpers/test-output.mjs'
+import { regularDefaults, spaciousDefaults } from '../../src/shared/regularAppearance.ts'
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
@@ -168,6 +169,22 @@ async function player() {
   await w.keyboard.press('Home')
   await button.waitFor({ state: 'hidden' })
   console.log('PASS playback with timed lines, original fallback, delayed and manual follow')
+  await set({ regularLook: spaciousDefaults })
+  const reader = w.locator('.playpage .words[data-spacious]')
+  await reader.waitFor()
+  assert.equal(await reader.evaluate(el => getComputedStyle(el).getPropertyValue('--lr-anchor')), '27%')
+  await lyrics.press('PageDown')
+  await button.waitFor()
+  assert.ok(await button.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    const box = el.closest('.words').getBoundingClientRect()
+    return Math.abs(rect.x + rect.width / 2 - box.x - box.width / 2) < 3
+  }))
+  await w.keyboard.press('Home')
+  await button.waitFor({ state: 'hidden' })
+  await set({ regularLook: regularDefaults })
+  await reader.waitFor({ state: 'detached' })
+  console.log('PASS spacious and classic layouts in the player')
 }
 
 try {

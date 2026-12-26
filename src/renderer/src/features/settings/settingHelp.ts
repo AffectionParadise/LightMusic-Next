@@ -320,6 +320,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '减少界面过渡和动态背景的运动。需要更安静的画面时可以开启。',
     'Limit transitions and background motion for a steadier interface.'
   ],
+  regularLook: [
+    '在普通歌词参数面板选用经典或舒展，分别调整排版、淡出、换行、逐字和对唱。恢复默认后保存即可还原经典效果。',
+    'Choose Classic or Spacious in Normal lyrics and adjust layout, fades, scrolling, words and duets. Reset and save to restore Classic.'
+  ],
   lyricReadingFirst: [
     '在普通歌词列表中用大字显示罗马音，原文排在下方。请先打开「显示罗马音」。缺少读音的句子仍以原文为主。',
     'Turn on Show romanization to use large readings above the original in the regular lyrics view. Lines without readings keep their original text.'

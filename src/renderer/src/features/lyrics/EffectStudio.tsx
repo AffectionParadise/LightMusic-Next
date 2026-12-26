@@ -27,21 +27,50 @@ const regularSample = [
   ['夜の星', 'Yoru no hoshi', '夜晚的星星', 'Stars at night']
 ]
 
-function RegularPreview({ s, en, start, duration, running }: {
-  s: State; en: boolean; start: number; duration: number; running: boolean
+const samplePeriod = regularSample.length * 4
+
+function RegularPreview({ s, en, start, duration, running, example }: {
+  s: State; en: boolean; start: number; duration: number; running: boolean; example: boolean
 }) {
   // Use the player's real layout with a local clock. The inert preview must
   // neither seek the player nor start another playback session.
   const [time, tick] = useState(start)
   const still = useMotion(s.prefs).lyrics
+  const cursor = useRef(start)
   useEffect(() => {
-    if (!running || still) return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) tick(t => (t + 0.25) % duration)
-    }, 250)
-    return () => clearInterval(timer)
-  }, [duration, running, still])
-  return <Lyrics s={s} en={en} time={time} total={duration} preview open={() => {}} send={() => {}} set={() => {}} />
+    if (!running) return
+    let frame = 0
+    let previous = 0
+    let sampled = 0
+    const advance = (at: number) => {
+      if (previous) {
+        cursor.current += (at - previous) / 1000
+        // Three copies keep identical neighbours on both sides. Rebase in
+        // the middle of a phrase, after the last row animation has settled.
+        if (example && cursor.current >= 2 * samplePeriod + 2.5)
+          cursor.current = samplePeriod + cursor.current % samplePeriod
+        else if (!example) cursor.current %= duration
+      }
+      previous = at
+      if (!still || at - sampled >= 100) {
+        sampled = at
+        tick(cursor.current)
+      }
+      frame = requestAnimationFrame(advance)
+    }
+    function visible() {
+      cancelAnimationFrame(frame)
+      previous = 0
+      if (!document.hidden) frame = requestAnimationFrame(advance)
+    }
+    visible()
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [duration, running, still, example])
+  return <Lyrics s={s} en={en} time={time} total={duration} preview studio open={() => {}} send={() => {}} set={() => {}} />
 }
 
 type Props = {
@@ -70,12 +99,34 @@ function Preview({
   const song = active(s)
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
   const real = !!(song && timed && s.duration > 0)
-  const duration = real ? s.duration : 20
   const regular = mode === 'normal'
-  const [start] = useState(real ? time : regular ? 8 : 0)
-  const demo = useMemo(() => regular ? regularSample.map(([text, roman, zh, english], index) => ({
-    time: index * 4, text, roman, sub: en ? english : zh, words: []
-  })) : sample, [en, regular])
+  const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
+  const [start] = useState(real ? time : regular ? samplePeriod + 8 : 0)
+  const demoDuet = regular && !!(profile.tuning?.regularLook as State['prefs']['regularLook'])?.duet
+  const demo = useMemo(() => {
+    if (!regular) return sample
+    const lines = Array.from({ length: regularSample.length * 3 }, (_, index) => {
+      const [text, roman, zh, english] = regularSample[index % regularSample.length]
+      const time = index * 4
+      // Give the preview real timed syllables, including a sustained final
+      // character. This also works when simulated highlighting is switched off.
+      const timed = (phrase: string) => {
+        const split = phrase.includes(' ') ? phrase.lastIndexOf(' ') + 1 : phrase.length - 1
+        return [phrase.slice(0, split), phrase.slice(split)].map((text, i) => ({
+          text, startTime: time + i * 2, endTime: time + (i + 1) * 2
+        }))
+      }
+      const sub = en ? english : zh
+      return { time, text, roman, sub, words: timed(text), romanWords: timed(roman), subWords: timed(sub) }
+    })
+    if (!demoDuet) return lines
+    return lines.flatMap((line, i) => {
+      if (i % regularSample.length === 0) return [line]
+      const text = ['男：', '女：', '男：', '合：'][i % regularSample.length - 1]
+      const time = line.time - 0.01
+      return [{ time, text, words: [{ text, startTime: time, endTime: line.time }] }, line]
+    })
+  }, [en, regular, demoDuet])
   const state = useMemo(
     () => ({
       ...s,
@@ -112,7 +163,7 @@ function Preview({
         inert
       >
         {regular ? (
-          <RegularPreview s={state} {...{ en, start, duration, running }} />
+          <RegularPreview key={real ? 'track' : 'example'} s={state} example={!real} {...{ en, start, duration, running }} />
         ) : <Folia
           s={state}
           theme={theme}
@@ -399,7 +450,7 @@ export function EffectStudio(props: Props) {
             {error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
               : saving ? cn('正在保存参数…', 'Saving settings…')
               : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
-              : mode === 'normal' ? cn('排版设置也用于「阅读歌词」。字号仅影响普通播放页。', 'Layout also applies to Read lyrics. Font size affects the regular player only.')
+              : mode === 'normal' ? cn('进阶调整仅用于普通歌词。预览不会改变当前播放。', 'Advanced controls apply to Normal lyrics only. Preview leaves playback unchanged.')
               : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')}
           </span>
         </small>

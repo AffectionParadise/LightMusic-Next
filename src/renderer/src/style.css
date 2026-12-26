@@ -916,8 +916,8 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   user-select: none;
   -webkit-user-drag: none;
   --sung: var(--lyric-ink, #fff);
-  --feather: 0.68em;
-  --unsung: color-mix(in srgb, var(--fg) 38%, transparent);
+  --feather: var(--lr-feather, 0.68em);
+  --unsung: color-mix(in srgb, var(--fg) var(--lr-contrast, 38%), transparent);
   --shine: color-mix(in srgb, var(--sung) 45%, white);
   height: 100%;
   overflow-y: auto;
@@ -925,7 +925,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   padding: 0 0.6em 0 max(var(--stamp-width), clamp(48px, 4.6vw, 72px));
   overflow-anchor: none;
   position: relative;
-  mask-image: linear-gradient(transparent, #0009 11%, #000 24%, #000 74%, #000a 88%, transparent);
+  mask-image: linear-gradient(transparent, #0009 calc(var(--lr-fade-top, 24%) * 11 / 24),
+    #000 var(--lr-fade-top, 24%), #000 calc(100% - var(--lr-fade-bottom, 26%)),
+    #000a calc(100% - var(--lr-fade-bottom, 26%) * 12 / 26), transparent);
   scrollbar-width: none;
   scroll-padding-block: 9cqh max(15cqh, 50px);
 }
@@ -939,7 +941,8 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 }
 /* Give oversized active lines the full reading area on short screens. */
 .lyric-scroll:where([data-tight]:not(.reading, .untimed)) {
-  mask-image: linear-gradient(transparent, #000 var(--lyric-fade), #000 calc(100% - var(--lyric-fade)), transparent);
+  mask-image: linear-gradient(transparent, #000 min(var(--lr-fade-top, 100%), var(--lyric-fade)),
+    #000 calc(100% - min(var(--lr-fade-bottom, 100%), var(--lyric-fade))), transparent);
 }
 @media (forced-colors: active) {
   .words:has(> .lyric-scroll:focus-visible) {
@@ -971,11 +974,11 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .line {
   position: relative;
   font-size: calc(var(--size) * 1.2);
-  font-weight: 700;
-  padding: clamp(0.38em, 3.1cqh, 0.76em) 0.42em;
+  font-weight: var(--lr-weight, 700);
+  padding: calc(clamp(0.38em, 3.1cqh, 0.76em) * var(--lr-spacing, 1)) 0.42em;
   border-radius: 0.48em;
   overflow-wrap: anywhere;
-  line-height: 1.32;
+  line-height: var(--lr-leading, 1.32);
   user-select: none;
   transition:
     background-color 180ms ease,
@@ -985,12 +988,12 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   text-wrap: balance;
   white-space: pre-wrap;
   transform-origin: var(--align) center;
-  transform: translateY(0.055em) scale(0.94);
+  transform: translateY(var(--lr-shift, 0.055em)) scale(var(--lr-scale, 0.94));
   opacity: 0.78;
   transition:
     filter 440ms ease,
     opacity 380ms ease,
-    transform 540ms cubic-bezier(0.22, 1.15, 0.32, 1);
+    transform var(--lr-focus, 540ms) cubic-bezier(0.22, 1.15, 0.32, 1);
 }
 .lyric-scroll .line .line-body[data-unplaced] {
   margin-block: 0.52em;
@@ -1049,20 +1052,20 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   max-width: 100%;
 }
 .line[data-distance='1'] .line-body {
-  opacity: 0.36;
-  filter: blur(0.06em);
+  opacity: calc(0.36 * var(--lr-opacity, 1));
+  filter: blur(calc(0.06em * var(--lr-blur, 1)));
 }
 .line[data-distance='2'] .line-body {
-  opacity: 0.33;
-  filter: blur(0.078em);
+  opacity: calc(0.33 * var(--lr-opacity, 1));
+  filter: blur(calc(0.078em * var(--lr-blur, 1)));
 }
 .line[data-distance='3'] .line-body {
-  opacity: 0.3;
-  filter: blur(0.092em);
+  opacity: calc(0.3 * var(--lr-opacity, 1));
+  filter: blur(calc(0.092em * var(--lr-blur, 1)));
 }
 .line[data-distance='4'] .line-body {
-  opacity: 0.28;
-  filter: blur(0.105em);
+  opacity: calc(0.28 * var(--lr-opacity, 1));
+  filter: blur(calc(0.105em * var(--lr-blur, 1)));
 }
 .line.now {
   color: var(--sung);
@@ -1083,7 +1086,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   line-height: 1.68;
 }
 .line-body > div {
-  letter-spacing: -0.012em;
+  letter-spacing: var(--lr-tracking, -0.012em);
   text-wrap: pretty;
 }
 .line.now p {
@@ -1094,8 +1097,8 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   transition: opacity 300ms ease;
 }
 .line p {
-  font-size: 0.59em;
-  margin-top: 0.32em;
+  font-size: var(--lr-secondary, 0.59em);
+  margin-top: var(--lr-secondary-gap, 0.32em);
   font-weight: 500;
   color: var(--fg);
   opacity: 0.78;
@@ -1183,7 +1186,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   color: transparent;
 }
 .lyric-scroll:not(.reading) .line.now .line-body {
-  transform: translateY(-0.055em);
+  transform: translateY(calc(-1 * var(--lr-shift, 0.055em)));
 }
 .reduce .lyric-scroll .line.now .line-body {
   transform: none;
@@ -1230,11 +1233,11 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll:not(.untimed)::after {
   content: '';
   display: block;
-  height: 46%;
+  height: var(--lr-anchor, 46%);
   pointer-events: none;
 }
 .lyric-scroll:not(.untimed)::after {
-  height: 54%;
+  height: calc(100% - var(--lr-anchor, 46%));
 }
 /* Only reduce whitespace in the pair that has to share a short viewport. */
 @container (max-height: 520px) {
@@ -1278,6 +1281,58 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   filter: none;
   opacity: 0.48;
   transform: none;
+}
+/* The optional wide arrangement only moves columns when the player has room. */
+@media (min-width: 960px) and (min-height: 640px) {
+  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words[data-spacious]) {
+    padding-inline-start: max(5%, calc(50% - clamp(300px, 31vw, 440px) - 108px));
+    gap: clamp(36px, 4.25vw, 68px);
+  }
+}
+.words[data-regular-reader] .lyric-scroll {
+  inline-size: max(min(100%, 15rem), var(--lr-column));
+  margin-inline: auto;
+}
+.words[data-spacious] .lyric-scroll:not(.reading, .untimed, [data-tight]) {
+  mask-image: linear-gradient(transparent, #000 var(--lr-fade-top),
+    #000 calc(100% - var(--lr-fade-bottom)), transparent);
+}
+.words[data-spacious] .lyric-scroll.untimed {
+  mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent);
+}
+.words[data-spacious] .lyric-scroll.reading {
+  mask-image: linear-gradient(transparent, #000 8%, #000 calc(100% - max(52px, 15cqh)), transparent calc(100% - 34px));
+}
+:where(.words[data-spacious]) .line-body {
+  transition-duration: 220ms, 240ms, var(--lr-focus);
+}
+:where(.words[data-spacious]) .line-body.singing {
+  transition-duration: 200ms, 110ms, calc(var(--lr-focus) * 0.90625);
+}
+.words[data-compact] .line[data-wait]:not(.now) {
+  overflow: clip;
+  block-size: 1.52em;
+}
+.words[data-compact] .lyric-scroll.reading .line[data-wait]:not(.now) {
+  margin-block-end: -1.2em;
+  transition: margin-block-end var(--disclosure-time) var(--ease-out);
+}
+.words[data-centered] .lyric-return {
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+}
+.line[data-singer] {
+  padding-block: var(--lr-duet-spacing);
+  --lr-shift: 0px;
+}
+.line[data-singer='both'] .line-body {
+  --align: center;
+  text-align: center;
+}
+:where(.lyric-scroll.playing:not(.reading, [data-seeking]) .line[data-singer]:has(+ .now[aria-current])) .line-body {
+  transition-delay: var(--duet-hold);
 }
 /* A short overlapping entrance needs to be clear before the first lead
    retires. Keep the normal defocus duration on the outgoing phrase. */

@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest'
+import { regularDefaults, spaciousDefaults, validRegularAppearance } from '../../src/shared/regularAppearance'
 import { defaults } from '../../src/shared/model'
 import { readRegularDraft, regularSettings } from '../../src/shared/regularLyrics'
 
 describe('ordinary lyrics inspector', () => {
-  const base = { lyricAlign: 'left', fontSize: 28, follow: 5, lyricReadingFirst: false, lyricHideOriginal: false }
+  const base = { regularLook: regularDefaults, lyricAlign: 'left', fontSize: 28, follow: 5, lyricReadingFirst: false, lyricHideOriginal: false }
   it('isolates the five existing preferences from global controls and visualizer data', () => {
     expect(regularSettings(defaults)).toEqual(base)
     const changed = { ...base, lyricAlign: 'right', fontSize: 52, follow: 0, lyricReadingFirst: true, lyricHideOriginal: true }
     expect(readRegularDraft({ tuning: { ...changed, style: 'tune', translation: false }, section: {} }))
       .toEqual({ tuning: changed })
     expect(readRegularDraft({ tuning: { ...base, fontSize: 16, follow: 30, lyricAlign: 'center' } })).toBeDefined()
+  })
+
+  it('validates both presets and upgrades older drafts', () => {
+    const { regularLook, ...legacy } = base
+    expect(readRegularDraft({ tuning: legacy })?.tuning.regularLook).toEqual(regularLook)
+    expect(validRegularAppearance(spaciousDefaults)).toBe(true)
+    for (const raw of [{}, null, [], { ...regularLook, hold: 601 }, { ...regularLook, smooth: 1 },
+      { ...regularLook, spacing: NaN }, { ...regularLook, anchor: 32.5 }, { ...regularLook, extra: true }]) {
+      expect(readRegularDraft({ tuning: { ...base, regularLook: raw } })).toBeUndefined()
+    }
   })
 
   it('rejects incomplete, mistyped and out-of-range drafts', () => {

@@ -41,6 +41,7 @@ const groups = {
     'style',
     'fontSize',
     'lyricAlign',
+    'regularLook',
     'wordByWord',
     'simulateLyrics',
     'translation',

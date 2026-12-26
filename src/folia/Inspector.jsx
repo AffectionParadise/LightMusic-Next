@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, Suspense } from 'react'
+import { openFoldedGroup } from '@/components/modal/settings/kit/FoldedGroup'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
 import { useFoliumParamStore } from '@/mods/params/paramStore'
@@ -83,13 +84,16 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
       if (mode === 'normal' && typeof data?.focusSetting === 'string') {
         const label = viewport.current?.querySelector('[data-regular="' + CSS.escape(data.focusSetting) + '"]')
         const row = label?.closest('.st-row')
-        row?.scrollIntoView({ block: 'center' })
-        const target = row?.querySelector('input:enabled, [aria-checked=true]:enabled, [aria-pressed=true]:enabled')
-          ?? row?.querySelector('button:enabled')
-        // A disabled switch can still be a search destination. Focus its
-        // explanation without adding an extra stop to the usual tab order.
-        if (!target && row) row.tabIndex = -1
-        ;(target ?? row)?.focus({ preventScroll: true })
+        const focus = () => {
+          row?.scrollIntoView({ block: 'center' })
+          const target = row?.querySelector('input:enabled, [aria-checked=true]:enabled, [aria-pressed=true]:enabled')
+            ?? row?.querySelector('button:enabled')
+          if (!target && row) row.tabIndex = -1
+          ;(target ?? row)?.focus({ preventScroll: true })
+        }
+        const fold = row?.closest('[data-settings-fold]')
+        if (fold) openFoldedGroup(fold, focus)
+        else focus()
         return
       }
       if (data?.readProfile && ports[0]) {

@@ -166,7 +166,9 @@ try {
       ['lyricAlign', '歌词对齐', 'Lyric alignment', true],
       ['lyricReadingFirst', '罗马音优先显示', 'Larger romanization', true],
       ['lyricHideOriginal', '有译文或罗马音时隐藏原文', 'Hide original when a translation or reading is shown', true],
-      ['follow', '恢复跟随', 'Follow delay', true]
+      ['follow', '恢复跟随', 'Follow delay', true],
+      ['stagger', '相邻行延迟', 'Row stagger', true],
+      ['soft', '轻柔长音', 'Gentle sustained notes', true]
     ]) {
       const title = language === 'zh' ? zh : en
       await w.keyboard.press('Control+f')

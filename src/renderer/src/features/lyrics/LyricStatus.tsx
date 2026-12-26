@@ -2,13 +2,17 @@ import { useMemo } from 'react'
 import { active, type State } from '../../../../shared/model'
 import { withInterludes, type Line } from '../../../../core/lyrics'
 import { applyLyricSegments } from '../../../../core/lyricSegmentation'
-import { lyricLoadState, timingMode } from '../../../../core/lyricReading'
+import { duetLines, lyricLoadState, timingMode } from '../../../../core/lyricReading'
 import { useVocalFrame } from './useVocalFrame'
 
 export function useReadingLines(s: State) {
   const id = active(s)?.id
   const segments = id ? s.prefs.lyricSegments?.[id] : undefined
-  return useMemo(() => withInterludes(applyLyricSegments(s.lines, segments ?? [])), [s.lines, segments])
+  const duet = s.prefs.style === 'normal' && s.prefs.regularLook.duet
+  return useMemo(() => {
+    const lines = applyLyricSegments(s.lines, segments ?? [])
+    return withInterludes(duet ? duetLines(lines) : lines)
+  }, [s.lines, segments, duet])
 }
 
 export function emptyLyricsMessage(s: State, en: boolean) {

@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { spaciousDefaults } from '../../src/shared/regularAppearance'
 import { defaults, type Prefs } from '../../src/shared/model'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { connectionDefaults, optionsWith, type ConnectionOptions } from '../../src/shared/connections'
@@ -79,6 +80,7 @@ const alternate: Partial<Prefs> = {
   material: 'mica',
   spectrumColor: 'mono',
   foliaColor: 'cover',
+  regularLook: spaciousDefaults,
   foliaProfiles: { sonnet: { opacity: 0.7 } },
   tuneCharacter: 'folia',
   tuneScene: 'snow',
