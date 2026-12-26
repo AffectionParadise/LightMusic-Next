@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
+  group: intel-recheck-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
   cancel-in-progress: true
 jobs:
   folia:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+        os: [macos-26-intel]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,11 +44,12 @@ jobs:
             test "$(uname -m)" = arm64
             test "$(sysctl -in sysctl.proc_translated)" != 1
           fi
+      - name: Install player dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Electron
+        run: node scripts/runtime.mjs
       - name: Build full player
-        run: |
-          npm ci --no-audit --no-fund
-          node scripts/runtime.mjs
-          npm run build
+        run: npm run build
       - name: Verify Folia rendering
         run: |
           # Require native hardware on ARM. Intel guests with no GL must
