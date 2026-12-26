@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { sourceFiles } from './source.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => readFileSync(file, 'utf8')
@@ -14,6 +15,15 @@ const docs = [
     .filter((name) => name.endsWith('.md'))
     .map((name) => join('docs', name))
 ]
+const packaged = new Set(sourceFiles())
+const covered = (file) => {
+  const path = file.split(sep).join('/')
+  if (packaged.has(path)) return true
+  for (const entry of packaged) {
+    if (path.startsWith(entry + '/') || entry.startsWith(path + '/')) return true
+  }
+  return false
+}
 const anchorCache = new Map()
 const issues = []
 let links = 0
@@ -40,6 +50,7 @@ function anchors(path) {
 
 for (const file of docs) {
   const path = resolve(root, file)
+  const included = packaged.has(file.split(sep).join('/'))
   let fence = false
   for (const [index, line] of read(path).split(/\r?\n/).entries()) {
     const issue = (problem) => issues.push(file + ':' + (index + 1) + '  ' + problem)
@@ -66,6 +77,7 @@ for (const file of docs) {
       const [target, anchor] = ref.split('#')
       const dest = target ? resolve(dirname(path), decodeURIComponent(target)) : path
       if (relative(root, dest).startsWith('..' + sep) || !existsSync(dest)) issue('Missing ' + ref)
+      else if (included && !covered(relative(root, dest))) issue('Not in source archive ' + ref)
       else if (anchor && dest.endsWith('.md') && !anchors(dest).has(decodeURIComponent(anchor)))
         issue('Missing heading ' + ref)
     }

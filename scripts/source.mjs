@@ -2,9 +2,10 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { existsSync, mkdirSync, createReadStream, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-mkdirSync('dist', { recursive: true })
-const file = resolve('dist/LightMusic-Next-source.zip')
-const files = [
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const entries = [
   '.vscode/launch.json',
   '.vscode/settings.json',
   'src',
@@ -25,6 +26,29 @@ const files = [
   'README.md',
   'README.en.md',
   'AGENTS.md',
+  '.github/workflows/download-center.yml',
+  'docs/reports/control-states.md',
+  'docs/reports/directory-download-live.md',
+  'docs/reports/directory-play-live.md',
+  'docs/reports/download-center-live.md',
+  'docs/reports/download-failover.md',
+  'docs/reports/download-retention.md',
+  'docs/reports/island-windows.md',
+  'docs/reports/list-shortcuts.md',
+  'docs/reports/overlay-surfaces.md',
+  'docs/reports/podcast-downloads.md',
+  'docs/reports/queue-online.md',
+  'docs/reports/recommendation-filters.md',
+  'docs/reports/recommendation-tabs.md',
+  'docs/reports/ui-motion-visual-review.md',
+  'docs/reports/ui-viewport-review.md',
+  'docs/reports/data/download-center-live.json',
+  'docs/reports/data/download-cloud-comparison.json',
+  'docs/reports/data/download-resume-matrix.json',
+  'docs/reports/data/download-same-recordings.json',
+  'docs/screenshots/downloads-details.png',
+  'docs/screenshots/tray-menu.png',
+  'docs/screenshots/tray-menu-light.png',
   'docs/assets/lightmusic.svg',
   'docs/guides/annual.md',
   'docs/reports/annual.md',
@@ -74,7 +98,6 @@ const files = [
   'docs/reports/viper-reference.md',
   'docs/screenshots/immersive-wide.png',
   'docs/screenshots/immersive-autumn.png',
-  'docs/screenshots/folia-studio.png',
   'docs/screenshots/sleep-timer.png',
   'docs/guides/settings.md',
   'docs/planning/folia-ai.md',
@@ -248,7 +271,6 @@ const files = [
     'home',
     'about',
     'interlude',
-    'timed-lyrics',
     'lyrics-native-harmony',
     'lyrics-audit-playing',
     'lyrics-audit-wide',
@@ -256,8 +278,6 @@ const files = [
     'lyrics-audit-28',
     'lyrics-audit-52',
     'quick-quality',
-    'folia-controls',
-    'folia-tune',
     'engine-dashboard',
     'lyrics-vocal-harmony',
     'lyrics-vocal-duet',
@@ -270,8 +290,6 @@ const files = [
     'widgets-styles',
     'widgets-track-menu',
     'components-desktop-preview',
-    'components-desktop-compact',
-    'components-equalizer',
     'components-parametric',
     'forms-settings',
     'forms-picker',
@@ -326,16 +344,13 @@ const files = [
     'desktop-toolbar',
     'mini',
     'folia',
-    'spectrum',
     'spectrum-player',
     'spectrum-settings',
     'themes',
     'settings',
     'background',
-    'discover',
     'sources',
     'multi-source',
-    'playlist',
     'search',
     'downloads',
     'comments',
@@ -349,7 +364,7 @@ const files = [
     'online-video'
   ]
     .map((name) => 'docs/screenshots/' + name + '.png')
-    .filter((file) => existsSync(file)),
+    .filter((file) => existsSync(resolve(root, file))),
   'docs/reports/data/folia-check.json',
   'docs/reports/data/performance.json',
   'docs/reports/data/timing.json',
@@ -512,10 +527,29 @@ const files = [
   'docs/reports/update-transfer.md',
   'docs/updating.md'
 ]
-if (process.platform === 'win32')
-  execFileSync('tar.exe', ['-a', '-cf', file, ...files], { stdio: 'inherit', windowsHide: true })
-else execFileSync('zip', ['-qr', file, ...files], { stdio: 'inherit' })
-const digest = createHash('sha256')
-for await (const chunk of createReadStream(file)) digest.update(chunk)
-writeFileSync(file + '.sha256', digest.digest('hex') + '  LightMusic-Next-source.zip\n')
-console.log(file)
+
+// Both the archive writer and offline documentation check use this exact allowlist.
+export function sourceFiles() {
+  const files = new Set()
+  for (const entry of entries) {
+    if (!existsSync(resolve(root, entry))) throw Error('Missing source entry ' + entry)
+    if (files.has(entry)) throw Error('Duplicate source entry ' + entry)
+    files.add(entry)
+  }
+  return [...files]
+}
+
+export async function writeSource(directory) {
+  const files = sourceFiles()
+  mkdirSync(directory, { recursive: true })
+  const file = resolve(directory, 'LightMusic-Next-source.zip')
+  const options = { cwd: root, stdio: 'inherit', windowsHide: true }
+  if (process.platform === 'win32') execFileSync('tar.exe', ['-a', '-cf', file, ...files], options)
+  else execFileSync('zip', ['-qr', file, ...files], options)
+  const digest = createHash('sha256')
+  for await (const chunk of createReadStream(file)) digest.update(chunk)
+  writeFileSync(file + '.sha256', digest.digest('hex') + '  LightMusic-Next-source.zip\n')
+  return file
+}
+
+if (import.meta.main) console.log(await writeSource(resolve(root, 'dist')))
