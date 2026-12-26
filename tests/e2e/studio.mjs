@@ -281,9 +281,27 @@ try {
     } else {
       await value.fill('73')
       await value.press('Enter')
-      await w.waitForTimeout(160)
+      await readouts.first().filter({ hasText: '73%' }).waitFor()
+      await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
+      if (id === 'sonnet') {
+        // Simulate one failed profile request in this isolated window.
+        await w.evaluate(() => {
+          const post = MessagePort.prototype.postMessage
+          MessagePort.prototype.postMessage = function (message, ...args) {
+            if (!message?.readProfile) return post.call(this, message, ...args)
+            MessagePort.prototype.postMessage = post
+            throw Error('Test: profile unavailable')
+          }
+        })
+        await click('仅保存')
+        await w.locator('.fx-actions[data-save=failed]').waitFor()
+        assert.equal(await readouts.first().textContent(), '73%')
+        assert.ok(await w.getByRole('button', { name: '仅保存', exact: true }).isEnabled())
+      }
       await click('仅保存')
     }
+    await w.locator('.styles, .fx-actions[data-save=failed]').first().waitFor()
+    assert.equal(await w.locator('.fx-actions[data-save=failed]').count(), 0, id + ' save failed')
     await w.locator('.styles').waitFor()
     await checkOrigin()
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
