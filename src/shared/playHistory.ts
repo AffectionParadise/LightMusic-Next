@@ -18,7 +18,8 @@ export type HistoryEvent = {
   started: number
   updated: number
   duration: number
-  start: number
+  // Older snapshots may not establish whether playback began at zero.
+  start?: number
   position: number
   ms: number
   // Media seconds actually traversed, separate from wall time and the playhead.

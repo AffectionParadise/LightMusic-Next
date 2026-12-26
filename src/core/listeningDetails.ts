@@ -4,6 +4,13 @@ import { median } from './listeningInsights'
 
 export type PlayGroup = { name: string; ms: number; other?: boolean }
 export type PlayDimension = 'source' | 'origin' | 'list'
+export type PlaySample = { eligible: number; matched: number }
+export type PlayBehavior = {
+  whole: number
+  coverage: PlaySample
+  brief?: PlaySample & { seconds: number }
+  restarted: PlaySample
+}
 export type ListeningDetails =
   | { state: 'inconsistent' | 'totals' }
   | {
@@ -13,9 +20,11 @@ export type ListeningDetails =
       sessions: { count: number; longestMs: number; medianMs: number }
       podcastMs: number
       groups: Record<PlayDimension, PlayGroup[]>
+      albumNames: PlayGroup[]
+      behavior: PlayBehavior
     }
 
-function topGroups(map: Map<string, number>, total: number) {
+export function topGroups(map: Map<string, number>, total: number) {
   const rows: PlayGroup[] = []
   for (const [name, ms] of map) {
     const i = rows.findIndex((row) => ms > row.ms || (ms === row.ms && name < row.name))
@@ -30,11 +39,19 @@ function topGroups(map: Map<string, number>, total: number) {
 
 // PlayHistory owns the unique, chronological event keys. Traverse the unfiltered
 // rows first so an omitted play can still connect two members of one session.
-export function playStatistics() {
+export function playStatistics(skip: number) {
   let previous: HistoryEvent | undefined
   const source = new Map<string, number>()
   const origin = new Map<string, number>()
   const list = new Map<string, number>()
+  const albums = new Map<string, number>()
+  const tracks = new Map<string, boolean>()
+  const behavior: PlayBehavior = {
+    whole: 0,
+    coverage: { eligible: 0, matched: 0 },
+    brief: skip > 0 ? { seconds: skip, eligible: 0, matched: 0 } : undefined,
+    restarted: { eligible: 0, matched: 0 }
+  }
   const durations: number[] = []
   let session = 0,
     count = 0,
@@ -60,6 +77,36 @@ export function playStatistics() {
     source.set(platform, (source.get(platform) ?? 0) + amount)
     origin.set(entry, (origin.get(entry) ?? 0) + amount)
     list.set(playlist, (list.get(playlist) ?? 0) + amount)
+    const album = row.album.trim()
+    albums.set(album, (albums.get(album) ?? 0) + amount)
+
+    // Each retained key visits this branch once, even when it crosses midnight.
+    const seen = tracks.get(row.id)
+    if (seen === undefined) {
+      tracks.set(row.id, false)
+      behavior.restarted.eligible++
+    } else if (!seen) {
+      tracks.set(row.id, true)
+      behavior.restarted.matched++
+    }
+    if (
+      row.video ||
+      amount !== row.ms ||
+      (row.end !== 'ended' && row.end !== 'changed' && row.end !== 'stopped')
+    )
+      return
+    behavior.whole++
+    if (!(row.duration > 0)) return
+    // Legacy rows restored without measured coverage have a zero sentinel.
+    // A manual "finished" flag, position or playback rate is never evidence.
+    if (row.covered > 0) {
+      behavior.coverage.eligible++
+      if (row.covered / row.duration >= 0.9) behavior.coverage.matched++
+    }
+    if (behavior.brief && row.duration > skip && row.start === 0) {
+      behavior.brief.eligible++
+      if (row.end === 'changed' && row.ms < skip * 1000) behavior.brief.matched++
+    }
   }
   function result(total: number, scoped: boolean): ListeningDetails {
     if (ms > total || (scoped && ms !== total)) return { state: 'inconsistent' }
@@ -70,6 +117,8 @@ export function playStatistics() {
       ms,
       count,
       podcastMs,
+      behavior,
+      albumNames: topGroups(albums, ms),
       sessions: { count: durations.length, longestMs, medianMs: median(durations) },
       groups: { source: topGroups(source, ms), origin: topGroups(origin, ms), list: topGroups(list, ms) }
     }
@@ -82,12 +131,13 @@ export function playStatistics() {
 export function listeningDetails(
   report: ListeningReport,
   log: ListeningLog,
-  events: readonly HistoryEvent[]
+  events: readonly HistoryEvent[],
+  skip: number
 ): ListeningDetails {
   const { start, end } = report.range
   const all = report.query.kind === 'all'
   const used = new Map<string, Map<number, number>>()
-  const stats = playStatistics()
+  const stats = playStatistics(skip)
   for (const row of events) {
     let amount = 0
     for (const key in row.slots) {

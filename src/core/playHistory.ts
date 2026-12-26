@@ -3,6 +3,7 @@ import { recordHistory, type HistoryEnd, type HistoryEvent, type HistoryPage } f
 import { bounds, dayMs, localDay, yearQuery } from './listeningRange'
 import { ListeningLog } from './listening'
 import { listeningDetails, playStatistics } from './listeningDetails'
+import { libraryStatistics } from './listeningLibrary'
 import type { HistoryScope } from '../shared/playHistory'
 import type { Query } from './listeningRange'
 
@@ -54,7 +55,7 @@ function restore(raw: unknown): Row | undefined {
     started: r.started,
     updated: Math.max(r.started, number(r.updated, 8640000000000000)),
     duration: number(r.duration),
-    start: number(r.start),
+    start: r.start === 0 || number(r.start) ? r.start : undefined,
     position: number(r.position),
     ms: number(r.ms),
     covered: number(r.covered),
@@ -197,18 +198,20 @@ export class PlayHistory {
       undoUntil: this.undoAction?.until || 0
     }
   }
-  report(query: Query | number, scope?: HistoryScope, details = false, today = new Date()) {
+  report(query: Query | number, scope?: HistoryScope, details = false, today = new Date(), library = false) {
     if ((scope || details) && this.lastPrune !== localDay(today)) this.prune(today.getTime())
+    const catalog = library ? libraryStatistics(this.state, today.getFullYear()) : undefined
+    const skip = this.state.prefs.historySkip
     if (!scope) {
-      const report = this.log.report(query, today)
-      if (details) report.plays = listeningDetails(report, this.log, this.events)
+      const report = this.log.report(query, today, false, catalog)
+      if (details) report.plays = listeningDetails(report, this.log, this.events, skip)
       return report
     }
     const keys = new Set(scope.keys)
     const slots = scope.slots && new Set(scope.slots)
     const range = typeof query === 'number' ? yearQuery(query) : query
     const span = range.kind === 'all' ? undefined : bounds(range)
-    const stats = details ? playStatistics() : undefined
+    const stats = details ? playStatistics(skip) : undefined
     let scopedPlays = 0
     const totals = new Map<string, Pick<Row, 'id' | 'title' | 'artist' | 'slots'>>()
     for (const e of this.events) {
@@ -235,7 +238,7 @@ export class PlayHistory {
     }
     const subset = new ListeningLog()
     subset.load([...totals.values()])
-    const report = subset.report(query, today, true)
+    const report = subset.report(query, today, true, catalog)
     report.scopedPlays = scopedPlays
     if (stats) report.plays = stats.result(report.ms, true)
     return report

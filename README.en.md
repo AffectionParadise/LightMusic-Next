@@ -96,7 +96,7 @@ Explore [listening patterns](docs/screenshots/listening-patterns.png) to see how
 > [!NOTE]
 > Group the [playback timeline](docs/guides/history.md#playback-history) by date or session. Create a report for a track or a selection, then open individual plays from the calendar and rankings. Pausing recording or setting the recent limit to zero preserves totals. [How it works](docs/guides/annual.md#listening-report) · [Sample poster](docs/screenshots/annual-poster.png)
 
-Rank tracks by [days or months heard](docs/guides/annual.md#listening-report), compare the same number of days in two periods or explore sessions, platforms and playback entries in **Playback insights**. [Metric definitions and design (Chinese)](docs/planning/listening-insights.md) · [Interactive example (Chinese)](docs/planning/listening-insights.html)
+Rank tracks by [days or months heard](docs/guides/annual.md#listening-report) and compare equal periods. **Library breakdown** groups time by genre, album, decade, tempo and current favorites. **Playback insights** shows sessions, measured coverage, early changes and repeat plays. [Metric definitions and design (Chinese)](docs/planning/listening-insights.md) · [Interactive example (Chinese)](docs/planning/listening-insights.html)
 
 ### Import local music
 

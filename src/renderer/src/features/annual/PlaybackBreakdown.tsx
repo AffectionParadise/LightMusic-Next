@@ -1,22 +1,17 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { HistoryDrill } from '../../../../core/historyView'
 import type { ListeningReport } from '../../../../core/listening'
 import type { ListeningDetails, PlayDimension } from '../../../../core/listeningDetails'
 import type { State } from '../../../../shared/model'
 import { sourceName } from '../history/useHistory'
 import { Icon } from '../../ui/Controls'
-import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { ReportPanel, TimeBar, type PanelControls } from './ReportPanel'
+import { PlayMeasures } from './PlayMeasures'
 import { SegmentNav } from '../../ui/SegmentNav'
 import type { ReportBookmark } from './AnnualReport'
 import { timeLabel } from './annualArt'
 import { share } from './ReportPatterns'
 
-export type PlaybackControls = {
-  open: boolean
-  toggle: (open: boolean) => void
-  failed: boolean
-  retry: () => void
-}
 type Props = {
   report: ListeningReport
   bookmark: ReportBookmark
@@ -26,90 +21,54 @@ type Props = {
 }
 type Covered = Extract<ListeningDetails, { state: 'covered' }>
 
-export function PlaybackBreakdown({ controls, ...props }: Props & { controls: PlaybackControls }) {
+export function PlaybackBreakdown({ controls, ...props }: Props & { controls: PanelControls }) {
   const { en, report } = props
-  const { open, toggle, failed, retry } = controls
   const { plays } = report
-  const ref = useRef<HTMLButtonElement>(null)
   const t = (zh: string, eng: string) => (en ? eng : zh)
+  const error = controls.failed
+    ? t('未能读取播放明细，仍可查看汇总。', 'Could not load plays. Totals are still available.')
+    : plays?.state === 'inconsistent'
+      ? t(
+          '播放明细与汇总记录不一致，暂时无法统计明细。',
+          'Plays and totals do not match. Playback insights are unavailable.'
+        )
+      : undefined
   return (
-    <section
-      className="play-breakdown"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open && !e.defaultPrevented) {
-          e.stopPropagation()
-          toggle(false)
-          ref.current?.focus()
-        }
-      }}
+    <ReportPanel
+      kind="play"
+      en={en}
+      heading={t('播放明细统计', 'Playback insights')}
+      note={t('仅使用保留的播放明细', 'Based on retained plays only')}
+      controls={controls}
+      error={error}
     >
-      <div className="insight-heading">
-        <h2>{t('播放明细统计', 'Playback insights')}</h2>
-        <span>{t('仅使用保留的播放明细', 'Based on retained plays only')}</span>
-        <button
-          ref={ref}
-          className="annual-history play-toggle"
-          data-visit="plays"
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-        >
-          <DisclosureLabel
-            expanded={open}
-            more={t('查看统计', 'Show insights')}
-            less={t('收起统计', 'Hide insights')}
-          />
-        </button>
-      </div>
-      <Reveal className="play-reveal">
-        {open && (
-          <div className="play-contents">
-            {failed || plays?.state === 'inconsistent' ? (
-              <div role="status" className="play-message">
-                {failed
-                  ? t(
-                      '未能读取播放明细，仍可查看汇总。',
-                      'Could not load plays. Totals are still available.'
-                    )
-                  : t(
-                      '播放明细与汇总记录不一致，暂时无法统计明细。',
-                      'Plays and totals do not match. Playback insights are unavailable.'
-                    )}
-                <button
-                  className="annual-history play-retry"
-                  onClick={() => {
-                    ref.current?.focus()
-                    retry()
-                  }}
-                >
-                  {t('重试', 'Retry')}
-                </button>
-              </div>
-            ) : plays?.state === 'covered' ? (
-              <Breakdown {...props} plays={plays} />
-            ) : (
-              <p role="status">
-                {plays?.state === 'totals'
-                  ? t(
-                      '仅有汇总，无法查看单次播放。明细可能已到期，或来自只保存汇总的早期版本。',
-                      'Totals only. Individual plays may have expired or come from an older version that saved only totals.'
-                    )
-                  : t('正在核对明细…', 'Checking plays…')}
-              </p>
-            )}
-          </div>
-        )}
-      </Reveal>
-    </section>
+      {plays?.state === 'covered' ? (
+        <Breakdown {...props} plays={plays} />
+      ) : (
+        <p role="status">
+          {plays?.state === 'totals'
+            ? t(
+                '仅有汇总，无法查看单次播放。明细可能已到期，或来自只保存汇总的早期版本。',
+                'Totals only. Individual plays may have expired or come from an older version that saved only totals.'
+              )
+            : t('正在核对明细…', 'Checking plays…')}
+        </p>
+      )}
+    </ReportPanel>
   )
 }
 
 function Breakdown({ report, bookmark, en, lists, visit, plays }: Props & { plays: Covered }) {
-  const [view, select] = useState<PlayDimension>(bookmark.playView ?? 'source')
+  const [view, select] = useState<PlayDimension | 'albumName'>(bookmark.playView ?? 'source')
   const { ms, count, sessions, podcastMs, groups } = plays
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const time = (value: number) => (value ? timeLabel(value, en) : t('0 分钟', '0 min'))
   const gap = report.ms - ms
   const notes = {
+    albumName: t(
+      '按开播时的专辑名统计，同名可能来自不同发行。',
+      'Names at playback. Different releases may share a name.'
+    ),
     source: t(
       '按曲目所属平台统计，实际播放音源可能不同。',
       'Track platforms may differ from the actual streaming source.'
@@ -161,6 +120,7 @@ function Breakdown({ report, bookmark, en, lists, visit, plays }: Props & { play
           </button>
         )}
       </div>
+      <PlayMeasures behavior={plays.behavior} count={count} en={en} />
       <div className="play-columns">
         <div>
           <dl>
@@ -203,7 +163,8 @@ function Breakdown({ report, bookmark, en, lists, visit, plays }: Props & { play
             options={[
               ['source', t('曲目来源', 'Platform')],
               ['origin', t('播放入口', 'Entry')],
-              ['list', t('歌单', 'Playlist')]
+              ['list', t('歌单', 'Playlist')],
+              ['albumName', t('专辑名', 'Album name')]
             ]}
             onChange={(key) => {
               bookmark.playView = key
@@ -214,36 +175,33 @@ function Breakdown({ report, bookmark, en, lists, visit, plays }: Props & { play
             {t('按可查时长占比。', 'Share of time with details. ')}
             {notes[view]}
           </p>
-          <ul>
-            {groups[view].map(({ name, ms: amount, other }) => {
+          <ul className="report-bars">
+            {(view === 'albumName' ? plays.albumNames : groups[view]).map(({ name, ms: amount, other }) => {
               const label = other
                 ? t('其他', 'Other')
                 : !name
                   ? t('未标注', 'Unlabelled')
                   : view === 'source'
                     ? sourceName(name, en)
-                    : view === 'origin'
+                    : view === 'origin' || view === 'albumName'
                       ? name
                       : lists.find((item) => item.id === name)?.title ||
                         t('歌单已不可用', 'Unavailable playlist')
-              const canDrill = name && !other && view !== 'list'
+              const canDrill = name && !other && (view === 'source' || view === 'origin')
               return (
-                <li key={JSON.stringify([view, name, other])}>
-                  <div>
-                    <span data-tip={label}>{label}</span>
-                    <b>
-                      {time(amount)} · {share(amount, ms)}
-                    </b>
-                    {canDrill &&
-                      drill(t('查看播放明细', 'View plays') + ' · ' + label, view + ':' + name, {
-                        [view]: name,
-                        total: amount
-                      })}
-                  </div>
-                  <i aria-hidden="true">
-                    <i style={{ width: (amount / ms) * 100 + '%' }} />
-                  </i>
-                </li>
+                <TimeBar
+                  key={JSON.stringify([view, name, other])}
+                  label={label}
+                  ms={amount}
+                  total={ms}
+                  en={en}
+                >
+                  {canDrill &&
+                    drill(t('查看播放明细', 'View plays') + ' · ' + label, view + ':' + name, {
+                      [view]: name,
+                      total: amount
+                    })}
+                </TimeBar>
               )
             })}
           </ul>

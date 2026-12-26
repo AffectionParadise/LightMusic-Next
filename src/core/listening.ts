@@ -9,6 +9,7 @@ import {
   type ListeningInsightsData
 } from './listeningInsights'
 import type { ListeningDetails } from './listeningDetails'
+import type { libraryStatistics, ListeningLibrary } from './listeningLibrary'
 
 import {
   adjacent,
@@ -106,6 +107,7 @@ function breakdown(q: Query, range: Span) {
 export type ListeningReport = {
   insights?: ListeningInsightsData
   plays?: ListeningDetails
+  library?: ListeningLibrary
   scoped?: boolean
   scopedPlays?: number
   breakdown: Breakdown
@@ -367,7 +369,7 @@ export class ListeningLog {
     return flush
   }
 
-  report(input: number | Query, today = new Date(), scoped = false): ListeningReport {
+  report(input: number | Query, today = new Date(), scoped = false, catalog?: ReturnType<typeof libraryStatistics>): ListeningReport {
     if (!validQuery(input)) throw Error('Invalid report range')
     const query = typeof input === 'number' ? yearQuery(input) : input
     const years = new Set([today.getFullYear()])
@@ -459,6 +461,7 @@ export class ListeningLog {
       }
       if (previously) previousCount++
       if (!total) continue
+      catalog?.add(id, total)
       for (const segment of visited) segment.count++
       if (Math.floor(earliest / 4) >= start) {
         parts.data.firstTracks++
@@ -512,6 +515,7 @@ export class ListeningLog {
     const credits = [...artists.values()].sort(longest).slice(0, 10)
     const common = parts.data.returningTracks
     return {
+      ...(catalog && { library: catalog.result() }),
       year,
       years: [...years].sort((a, b) => b - a),
       ms,

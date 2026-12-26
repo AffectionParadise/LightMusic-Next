@@ -34,7 +34,10 @@ import { ListeningInsights } from './ListeningInsights'
 import { daysHeard, InsightTrack } from './InsightTracks'
 import { WeekdayDistribution } from './WeekdayDistribution'
 import { EqualProgress, share, TopFive } from './ReportPatterns'
-import { PlaybackBreakdown, type PlaybackControls } from './PlaybackBreakdown'
+import { PlaybackBreakdown } from './PlaybackBreakdown'
+import { LibraryBreakdown } from './LibraryBreakdown'
+import type { PanelControls } from './ReportPanel'
+import type { LibraryDimension } from '../../../../core/listeningLibrary'
 import { readReport } from './readReport'
 import type { PlayDimension } from '../../../../core/listeningDetails'
 import './listeningPatterns.css'
@@ -50,7 +53,9 @@ export type ReportBookmark = {
   ranking?: 'time' | 'days' | 'months'
   artistName?: string
   plays?: boolean
-  playView?: PlayDimension
+  playView?: PlayDimension | 'albumName'
+  catalog?: boolean
+  libraryView?: LibraryDimension
   footprints?: boolean
   matrix?: boolean
   weekCell?: number
@@ -85,10 +90,14 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const [selection, limit] = useState(bookmark.fullReport ? undefined : bookmark.selection)
   const [inspect, inspectPlays] = useState(!!bookmark.plays)
   const [playError, setPlayError] = useState(false)
+  const [catalog, inspectLibrary] = useState(!!bookmark.catalog)
+  const [libraryError, setLibraryError] = useState(false)
   const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
   function choose(q: Query) {
     inspectPlays(false)
     setPlayError(false)
+    inspectLibrary(false)
+    setLibraryError(false)
     Object.assign(bookmark, {
       query: q,
       segment: undefined,
@@ -99,6 +108,8 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       artistName: undefined,
       plays: false,
       playView: undefined,
+      catalog: false,
+      libraryView: undefined,
       footprints: false,
       matrix: false,
       weekCell: undefined,
@@ -114,6 +125,8 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const [info, show] = useState(!!bookmark.info)
   const [story, present] = useState<{ data: ListeningReport; studio: boolean }>()
   const enabled = recordHistory(s) && s.prefs.historyReports
+  const tracks = catalog && s.tracks
+  const lists = catalog && s.lists
   const t = (zh: string, eng: string) => (en ? eng : zh)
   useEffect(() => {
     let live = true
@@ -122,10 +135,12 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       const request = ++latest
       const current = () => live && request === latest
       try {
-        const load = (details: boolean) => api.listeningReport(query, selection?.scope, details)
-        const data = await readReport(load, inspect, current)
+        const load = (details: boolean, includeLibrary: boolean) =>
+          api.listeningReport(query, selection?.scope, details, includeLibrary)
+        const data = await readReport(load, inspect, current, catalog)
         if (!current() || !data) return
         setPlayError(inspect && !data.plays)
+        setLibraryError(catalog && !data.library)
         update(selection ? { ...data, scoped: true } : data)
         failed(false)
       } catch {
@@ -140,8 +155,9 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       window.clearInterval(timer)
       window.clearTimeout(initial)
     }
-  }, [query, selection, inspect, retry, enabled, s.session, s.playing, s.history.length, s.historyRevision])
-  const controls: PlaybackControls = {
+  }, [query, selection, inspect, catalog, tracks, lists, retry, enabled, s.session, s.playing,
+    s.history.length, s.historyRevision, s.prefs.historySkip])
+  const controls: PanelControls = {
     open: inspect,
     failed: playError,
     toggle: (open) => {
@@ -151,6 +167,19 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     },
     retry: () => {
       setPlayError(false)
+      reload((n) => n + 1)
+    }
+  }
+  const libraryControls: PanelControls = {
+    open: catalog,
+    failed: libraryError,
+    toggle: (open) => {
+      bookmark.catalog = open
+      setLibraryError(false)
+      inspectLibrary(open)
+    },
+    retry: () => {
+      setLibraryError(false)
       reload((n) => n + 1)
     }
   }
@@ -337,7 +366,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           {t('无法读取报告，重试', 'Could not load. Retry')}
         </button>
       ) : ready && report ? (
-        <Edition key={key} {...props} controls={controls} visitHistory={visit} report={report} begin={() => begin(false)} />
+        <Edition key={key} {...props} controls={controls} libraryControls={libraryControls} visitHistory={visit} report={report} begin={() => begin(false)} />
       ) : (
         <p role="status"><BusyIcon />{t('正在整理记录…', 'Loading…')}</p>
       )}
@@ -354,9 +383,10 @@ function Edition({
   visitHistory,
   bookmark,
   controls,
+  libraryControls,
   report: r,
   begin
-}: Props & { report: ListeningReport; controls: PlaybackControls; begin: () => void }) {
+}: Props & { report: ListeningReport; controls: PanelControls; libraryControls: PanelControls; begin: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const menu = useItemMenu()
   const [artists, setArtist] = useState(!!bookmark.artists)
@@ -933,6 +963,13 @@ function Edition({
               {r.daily.length >= 7 && <WeekdayDistribution report={r} bookmark={bookmark} {...actions} />}
             </div>
           </div>
+          <LibraryBreakdown
+            library={r.library}
+            total={r.ms}
+            bookmark={bookmark}
+            controls={libraryControls}
+            en={en}
+          />
           <PlaybackBreakdown
             report={r}
             lists={s.lists}

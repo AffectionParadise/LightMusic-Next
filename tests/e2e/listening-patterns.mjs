@@ -52,11 +52,13 @@ function add(id, offset, minutes, period = 2, detail = true) {
     started,
     updated: started + ms,
     ms,
+    start: 0,
     duration: ms / 1000,
     covered: ms / 1000,
     slots: { [offset === 91 ? slot + 1 : slot]: ms },
     key: 'e' + (historyLog.length + 1),
     end: 'ended',
+    album: 'BC'.includes(id) ? '沿途' : '',
     source: 'CG'.includes(id) ? 'KG' : 'EF'.includes(id) ? 'NC' : '',
     podcast: id === 'A',
     origin: id === 'A' ? '节目单' : id === 'B' ? origin : id === 'H' ? '' : '搜索',
@@ -81,6 +83,25 @@ for (const [id, date, minutes] of [
 add('D', 70, 12, 2, false)
 add('A', 91, 4)
 add('A', 121, 3, 1, false)
+for (const [i, id] of [...'ABCEFGH'].entries()) {
+  Object.assign(data[id], {
+    genre: ['访谈', '流行 / 民谣', '流行', '独立摇滚', '民谣', '爵士', '器乐'][i],
+    year: 1988 + 5 * i,
+    bpm: 70 + 15 * i
+  })
+}
+// A separate month tests ten distinct tracks with twelve full starts.
+for (const [i, id] of [...'IJKLMNOPQRIJ'].entries()) {
+  const early = i < 3
+  add(id, 152 + i, early ? 8 / 60 : 1)
+  Object.assign(historyLog.at(-1), { duration: 60, end: early ? 'changed' : 'ended', album: '同名专辑' })
+  if (id === 'I' || id === 'J')
+    Object.assign(data[id], {
+      source: id === 'I' ? 'NC' : 'KG',
+      remote: { id: id === 'I' ? '101' : '102', releaseId: '590' },
+      album: '同名专辑'
+    })
+}
 const now = new Date()
 const year = now.getFullYear()
 const janFirst = (y) => Date.UTC(y, 0, 1) / 86400000 - day
@@ -236,6 +257,11 @@ try {
   const query = { kind: 'custom', day, end: day + 90 }
   const report = await w.evaluate((q) => window.light.listeningReport(q), query)
   assert.equal(report.plays, undefined)
+  assert.equal(report.library, undefined)
+  await assert.rejects(
+    w.evaluate((q) => window.light.listeningReport(q, undefined, false, {}), query),
+    /Invalid report library/
+  )
   await assert.rejects(
     w.evaluate((q) => window.light.listeningReport(q, undefined, 'all'), query),
     /Invalid report details/
@@ -284,13 +310,33 @@ try {
   assert.match(await el('.play-podcast').innerText(), /30 分钟.*34%/)
   assert.match(await el('.play-sources').innerText(), /本地[\s\S]*52 分钟/)
   assert.match(await el('.play-sources').innerText(), /酷狗[\s\S]*18 分钟/)
+  const samples = el('.play-measures')
+  const library = el('.library-toggle')
+  const group = (key) => el('.library-breakdown [data-value=' + key + ']')
+  const distribution = el('.library-distribution')
+  assert.match(await samples.innerText(), /11 \/ 11 条[\s\S]*0 \/ 11 条[\s\S]*3 \/ 7 首/)
+  assert.deepEqual(await samples.locator('b').allTextContents(), ['100%', '0%'])
   await shot(el('.play-breakdown'), 'coverage')
+  await reverse(library, '.library-reveal')
+  await distribution.waitFor()
+  assert.match(await distribution.innerText(), /88%[\s\S]*流行[\s\S]*30%[\s\S]*未知[\s\S]*12%/)
+  await shot(el('.library-breakdown'), 'library')
+  await group('genre').press('ArrowRight')
+  assert.equal(await group('album').getAttribute('aria-pressed'), 'true')
+  assert.match(await distribution.innerText(), /未知[\s\S]*100%/)
+  await group('decade').click()
+  assert.match(await distribution.innerText(), /1980 年代/)
+  await group('tempo').click()
+  assert.match(await distribution.innerText(), /< 80 BPM/)
+  await group('liked').click()
+  assert.match(await distribution.innerText(), /已收藏[\s\S]*18%/)
   const session = el('[data-visit="plays:sessions"]')
   await session.click()
   await el('.hist-row').first().waitFor()
   assert.equal(await el('.hist-grouping').getAttribute('aria-pressed'), 'true')
   assert.match(await el('.hist-summary').innerText(), /12 分钟/)
   await back(session)
+  assert.equal(await group('liked').getAttribute('aria-pressed'), 'true')
   const podcast = el('[data-visit="plays:podcast"]')
   await podcast.click()
   await el('.hist-row').first().waitFor()
@@ -305,11 +351,16 @@ try {
   await back(search)
   await nav('list').click()
   assert.match(await el('.play-sources ul').innerText(), /歌单已不可用/)
+  await nav('albumName').click()
+  assert.match(await el('.play-sources ul').innerText(), /沿途[\s\S]*30 分钟.*34%/)
   await nav('origin').click()
   await checkControls(w, 'P1 report')
 
   await send({ type: 'settings', patch: { language: 'en', appearanceMode: 'light', reduce: true } })
   await w.getByRole('group', { name: 'Group plays by' }).waitFor()
+  await w.getByRole('group', { name: 'Group library by' }).waitFor()
+  assert.match(await samples.innerText(), /90% covered[\s\S]*Changed early[\s\S]*Tracks played again/)
+  assert.match(await distribution.innerText(), /In favorites/)
   for (const [x, y, z] of [
     [1920, 1080, 1],
     [1366, 768, 1.25],
@@ -322,7 +373,7 @@ try {
     const overflow = await w.evaluate(() =>
       Array.from(
         document.querySelectorAll(
-          '.annual,.annual-order,.annual-row,.annual-length,.top-five,.play-breakdown,.play-contents,.play-columns,.play-sources,.play-coverage,.play-sources li,.play-columns dl,.track-continuity,.annual-sub,.annual-heading'
+          '.annual,.annual-order,.annual-row,.annual-length,.top-five,.play-breakdown,.play-contents,.play-columns,.play-sources,.play-coverage,.play-sources li,.play-columns dl,.track-continuity,.annual-sub,.annual-heading,.library-breakdown,.library-distribution,.report-bars,.play-measures,.play-measure-grid,.play-sample'
         )
       )
         .filter((n) => n.scrollWidth > n.clientWidth + 1)
@@ -343,6 +394,12 @@ try {
     )
   }
   await w.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await group('liked').press('Escape')
+  await focus(library)
+  await distribution.waitFor({ state: 'detached' })
+  await library.press('Enter')
+  await distribution.waitFor()
+  assert.equal(await el('.library-reveal').evaluate((n) => n.getAnimations().length), 0)
   await nav('origin').press('Escape')
   await focus(toggle)
   await coverage.waitFor({ state: 'detached' })
@@ -364,8 +421,13 @@ try {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
   await coverage.waitFor()
   assert.match(await coverage.innerText(), /18 分钟 \/ 18 分钟[\s\S]*100%/)
+  if ((await library.getAttribute('aria-expanded')) !== 'true') await library.click()
+  await group('genre').click()
+  await distribution.getByText('100%', { exact: true }).first().waitFor()
+  assert.doesNotMatch(await distribution.innerText(), /未知/)
   await el('.report-scope button').click()
   await coverage.getByText(/88 分钟 \/ 100 分钟/).waitFor()
+  await distribution.getByText('88%', { exact: true }).first().waitFor()
   await range('04-01', '04-30')
   await toggle.click()
   await el('.play-message')
@@ -381,6 +443,28 @@ try {
     .getByText(/仅有汇总/)
     .waitFor()
   assert.equal(await el('.play-columns').count(), 0)
+  await library.click()
+  await distribution.getByText('访谈', { exact: true }).waitFor()
+  await range('06-01', '06-30')
+  await toggle.click()
+  await samples.waitFor()
+  assert.deepEqual(await samples.locator('b').allTextContents(), ['75%', '25%', '20%'])
+  await send({ type: 'settings', patch: { historySkip: 0 } })
+  await samples.getByText('短听后切换').waitFor({ state: 'detached' })
+  assert.deepEqual(await samples.locator('b').allTextContents(), ['75%', '20%'])
+  await send({ type: 'settings', patch: { historySkip: 10 } })
+  await samples.getByText('短听后切换').waitFor()
+  await library.click()
+  await group('album').click()
+  await distribution.getByText(/网易云 #590/).waitFor()
+  await distribution.getByText(/酷狗 #590/).waitFor()
+  await group('album').press('Escape')
+  await focus(library)
+  await distribution.waitFor({ state: 'detached' })
+  await shot(el('.play-breakdown'), 'measures')
+  console.log(
+    'PASS library metadata, missing labels, scoped totals, album identities, whole plays, restarts and live threshold'
+  )
   await range()
   await view('months').click()
   assert.deepEqual((await read()).queue, initial.queue)

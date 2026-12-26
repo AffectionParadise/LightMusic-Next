@@ -62,6 +62,8 @@ flowchart TB
 
 [报告对比与排行](../../src/renderer/src/features/annual/ReportPatterns.tsx)使用主进程返回的两期完整日、听歌日中位时长、曲目交并集、七日再现、跨月榜和代表曲。展开[播放明细统计](../../src/renderer/src/features/annual/PlaybackBreakdown.tsx)时，`listening-report` 才带上 `details = true`。[明细聚合](../../src/core/listeningDetails.ts)和历史时间轴共用分段规则，先按全部保留记录分段，再累计符合日期与选区的时长。完整报告逐曲逐时段核对覆盖，选区在生成临时汇总时同时聚合。页面遇到不一致会[重读一次](../../src/renderer/src/features/annual/readReport.ts)，仍有差异则保留汇总并提供重试。详见[P1 数据约定](../planning/listening-insights.md#p1-返回值与失败处理)。
 
+[曲库分布](../../src/renderer/src/features/annual/LibraryBreakdown.tsx)和播放明细统计复用[展开控件与时长条](../../src/renderer/src/features/annual/ReportPanel.tsx)。前者单独传入 `library = true`，仅在查询时由[曲库聚合](../../src/core/listeningLibrary.ts)按曲目编号读取当前标签和收藏。后者在计算可查时长时按不同事件键统计再次开播，只用完整计入的已结束音频计算覆盖和短听。手动听完状态不改变实测覆盖。明细过期后，曲库分布仍能使用汇总。详见[P2 口径与兼容](../planning/listening-insights.md#p2-返回值与旧资料)。
+
 [海报绘制](../../src/renderer/src/features/annual/annualArt.ts)使用本地画布。隐藏署名时只绘制替代指标。保存时直接编码预览画布，主进程检查发送者、PNG 文件头、尺寸与大小，再打开保存对话框。海报选项保留到关闭本次回顾。详见[统计口径与清理方式](../guides/annual.md)。
 
 ## 从来源到可播放媒体

@@ -75,6 +75,8 @@ const entries = [
   'docs/screenshots/listening-weekdays.png',
   'docs/screenshots/listening-continuity.png',
   'docs/screenshots/listening-coverage.png',
+  'docs/screenshots/listening-library.png',
+  'docs/screenshots/listening-measures.png',
   'docs/screenshots/listening-patterns.png',
   'docs/README.md',
   'docs/development.md',

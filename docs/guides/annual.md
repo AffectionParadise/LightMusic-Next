@@ -75,6 +75,18 @@
 
 ![模拟季度报告中，11 首里有 2 首两期均有记录，6 首中有 2 首在首次记录后七天内再次出现](../screenshots/listening-continuity.png)
 
+## 查看曲库分布
+
+在 **我的音乐 → 听歌报告** 下方点 **曲库分布 → 查看分布**。先看左侧的「已知时长」，再看每组占本期总时长的比例。图中 100 分钟里能查到曲风的有 88 分钟，流行占全部时长的 30%。「其他」合并前五以外的已知组，「未知」单列。只有汇总的记录也会参与计算。
+
+![虚构季度报告中的曲库分布，已知曲风覆盖 88 分钟，未知 12 分钟，流行和访谈各占 30%](../screenshots/listening-library.png)
+
+- **曲风、年代与速度**　每首只取第一个曲风标签，年代按发行年份分组。速度使用现有 BPM，播放倍速不会改变它。这些信息取自当前曲库，修改标签后再次查看，结果可能变化。
+- **专辑**　用来源和发行编号区分不同发行。同名专辑可以分列。缺少编号时，可展开 **播放明细统计 → 专辑名** 按当时记录的名称查看，这一项只计算可查时长。
+- **收藏**　按今天的「我的收藏」分组。它能回答当时听过的歌中有多少现在仍在收藏里，无法判断收藏发生的时间。
+
+切换分组可用方向键。按 Esc 收起并把焦点还给展开按钮。选择部分播放后，分母随选区变化。曲库分布不联网补标签，也不触发音频分析。
+
 ## 查看播放明细统计
 
 滚到报告底部，点 **播放明细统计 → 查看统计**。先看覆盖时长。图中 100 分钟有 88 分钟能对应到单次播放，其余 12 分钟仅有汇总。已标记的节目占可查时长的 34%（30 ÷ 88），其他音频也可能包含未标记的节目。
@@ -82,10 +94,22 @@
 ![模拟数据的播放明细统计，覆盖 88 分钟，左侧列出播放与片段，右侧按本地、酷狗和网易云比较](../screenshots/listening-coverage.png)
 
 - **按片段查看**　打开播放历史，按收听片段查看有贡献的播放。间隔超过 30 分钟或记录时间顺序异常会另起一段。先按保留的时间轴分段，再筛选日期和选区。每段只累计符合条件的时长。跨午夜的一条播放在整份报告中只计一次。
-- **曲目来源 / 播放入口 / 歌单**　同一段时长可以分别按这三个角度查看。来源指曲目所属平台，入口取开播时记录的名称，歌单按编号归组并显示当前名称。各列最多显示前五组，其余合并。来源、已标注的入口和已标记的节目可用明细按钮查看对应播放。
+- **曲目来源 / 播放入口 / 歌单 / 专辑名**　来源指曲目所属平台，入口和专辑名取播放时记录的名称，歌单按编号归组并显示当前名称。各列最多显示前五组，其余合并。来源、已标注的入口和已标记的节目可用明细按钮查看对应播放。
 - **仅有汇总或读取失败**　明细可能已到期，早期版本也可能只保留汇总。此时看不到条数或片段。出现不一致提示时，可点 **重试**。切回完整报告后会重新核对覆盖时长。分享截图前留意入口和歌单名称，制作海报不会带上这些明细。
 
-*以上两张截图使用[客户端验收样本](../../tests/e2e/listening-patterns.mjs)的 8 首虚构曲目，与前文的两周样例分开计算。*
+### 读懂播放行为
+
+覆盖和短听只统计已结束并且时长全部计入本期的音频。播放中、失败、中断、视频和只选中一部分时长的记录不参加这两项计算。每项分母达到 10 才显示百分比，样本不足时保留数量。
+
+| 六月示例 | 读法 |
+| --- | --- |
+| 覆盖至少九成 · 9 / 12 条 | 实际听过的不同部分达到曲长的九成。反复听同一段、拖到结尾或手动标记听完不会补齐覆盖。缺少曲长或实测覆盖的记录不参与 |
+| 短听后切换 · 3 / 12 条 | 按当前跳过阈值重算。只看从头播放且曲长超过阈值的记录，未满阈值就切换才算。停止和自然结束不会计作切换。将阈值设为 0 会隐藏此项 |
+| 同曲再次开播 · 2 / 10 首 | 可查的 10 首中有 2 首各有至少两条不同播放记录。一次播放跨午夜仍只算一次，手动和自动重播都可能计入 |
+
+![六月模拟报告显示实测覆盖九成的播放占 75%，短听后切换占 25%，再次开播曲目占 20%](../screenshots/listening-measures.png)
+
+*上述截图使用[客户端验收样本](../../tests/e2e/listening-patterns.mjs)。第一季度的 8 首虚构曲目和六月的 10 首分别统计，均与前文的两周样例分开计算。*
 
 ## 沉浸回顾
 
@@ -161,7 +185,11 @@ With five or more active days, **Median** shows the middle daily duration across
 
 For a range spanning three or more calendar months, choose **Tracks → Months heard**. Ties use active days, then time. With more than five tracks, the chart footer shows the time share of the top five by duration. Expand an artist credit with at least two tracks to replay its top track or view plays.
 
-Choose **Playback insights → Show insights** at the bottom of the report. Check how much time has play details before reading the counts. **View sessions** groups plays before filtering and starts a new session after a gap over 30 minutes or a clock reversal. **Platform**, **Entry**, **Playlist** and tagged episode shares all use time with details. Playlist names reflect the current library. Older totals may have no details. If records disagree, use **Retry**. Entry and playlist names stay off the poster.
+Choose **Library breakdown → Show breakdown** to group all credited time by primary genre, album release, decade, tempo or current favorite status. Check **Known time** before reading the shares. Unknowns stay separate from other known groups. This view uses current tags, even for older totals, and keeps different releases separate by platform and release ID.
+
+Choose **Playback insights → Show insights** at the bottom of the report. Check how much time has play details before reading the counts. **View sessions** groups plays before filtering and starts a new session after a gap over 30 minutes or a clock reversal. **Platform**, **Entry**, **Playlist**, **Album name** and tagged episode shares all use time with details. Album names are from the original plays and may combine different releases. Playlist names reflect the current library. If records disagree, use **Retry**. Entry and playlist names stay off the poster.
+
+Coverage and early changes require finished audio plays credited in full. Coverage uses measured media seconds, regardless of manual completion. **Changed early** counts switches before the current skip threshold among longer tracks started from the beginning. A zero threshold hides it. **Tracks played again** counts tracks with two or more distinct retained plays, including automatic repeats. Each rate needs at least ten eligible samples. Press Esc to collapse a panel and return focus to its button.
 
 Choose **Play my story**. The first five chapters advance every nine seconds and stop at the poster. Pause the story, click a chapter, use the left and right arrow keys or press Esc to return to the report. These controls leave audio playback unchanged. Reduced motion in the app or operating system turns off automatic progression.
 

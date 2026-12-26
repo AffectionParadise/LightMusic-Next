@@ -96,7 +96,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 > [!NOTE]
 > 在[播放历史](docs/guides/history.md)按日期或连续收听片段回看时间轴。为一首歌或一组播放生成报告，也可以从日历和榜单返回明细。暂停记录或把最近播放上限设为 0 会保留已有统计。[统计说明与海报示例](docs/guides/annual.md)
 
-用[听歌天数和星期时段](docs/guides/annual.md#找回常听的歌)找回常听的歌，按[相同进度比较两期](docs/guides/annual.md#比较收听变化)，或展开[播放明细统计](docs/guides/annual.md#查看播放明细统计)查看收听片段、平台和播放入口。[统计口径与设计](docs/planning/listening-insights.md) · [离线交互样例](docs/planning/listening-insights.html)
+用[听歌天数和星期时段](docs/guides/annual.md#找回常听的歌)找回常听的歌，按[相同进度比较两期](docs/guides/annual.md#比较收听变化)，在[曲库分布](docs/guides/annual.md#查看曲库分布)查看曲风、年代和收藏占比。展开[播放明细统计](docs/guides/annual.md#查看播放明细统计)了解收听片段、短听和同曲再次开播。[统计口径与设计](docs/planning/listening-insights.md) · [离线交互样例](docs/planning/listening-insights.html)
 
 ### 导入本地音乐
 

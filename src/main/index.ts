@@ -4536,11 +4536,12 @@ function connect() {
     // through both IPC and contextBridge when advancing a long timeline.
     return JSON.stringify(lib.historyBook.page(offset, lib.data))
   })
-  ipcMain.handle('listening-report', (e, query, scope, details) => {
+  ipcMain.handle('listening-report', (e, query, scope, details, library) => {
     if (!trusted(e, true) || !validQuery(query)) throw Error('Invalid report request')
     if (scope !== undefined && !validHistoryScope(scope)) throw Error('Invalid history selection')
     if (details !== undefined && typeof details !== 'boolean') throw Error('Invalid report details')
-    return lib.historyBook.report(query, scope, details)
+    if (library !== undefined && typeof library !== 'boolean') throw Error('Invalid report library')
+    return lib.historyBook.report(query, scope, details, new Date(), library)
   })
   ipcMain.handle('listening-poster', async (e, range, data) => {
     if (!trusted(e, true) || !validQuery(range) || typeof range==='number' || range.kind!=='custom' || !(data instanceof Uint8Array) ||
