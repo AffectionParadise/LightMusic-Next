@@ -65,7 +65,7 @@ const themedControls = {
         if (tag === 'title' || (/^[a-z]/.test(tag) && attr('title')))
           reject('请使用 data-tip 或 iconHint。iframe 用 aria-label 提供文档名称。')
         if (
-          ['input', 'textarea', 'select', 'SpinnerField'].includes(tag) &&
+          ['input', 'textarea', 'ClearTextArea', 'select', 'SpinnerField'].includes(tag) &&
           (attr('required') || attr('pattern') || attr('minLength') || tag === 'SpinnerField' ||
             ['email', 'url'].includes(attr('type')?.value?.value))
         ) {

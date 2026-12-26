@@ -312,7 +312,14 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     const bar = anchors.current
     const active = bar?.children[current]
     if (!bar || !active) return
-    const reveal = () => active.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    // Keep the tab in its horizontal strip. Revealing outer scroll ports
+    // here would pull a focused editor under the footer on short screens.
+    const reveal = () => {
+      const item = active.getBoundingClientRect()
+      const strip = bar.getBoundingClientRect()
+      if (item.left < strip.left) bar.scrollLeft += item.left - strip.left
+      else if (item.right > strip.right) bar.scrollLeft += item.right - strip.right
+    }
     reveal()
     const resize = new ResizeObserver(reveal)
     resize.observe(bar)

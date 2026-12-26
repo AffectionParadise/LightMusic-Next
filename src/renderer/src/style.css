@@ -1015,6 +1015,11 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   color: var(--muted);
   pointer-events: none;
 }
+.lyricFile > .dialog[data-file-inset] {
+  align-self: start;
+  margin-block-start: var(--file-inset);
+  max-height: min(84vh, 100% - var(--file-inset) - 12px);
+}
 .lyricFile textarea {
   height: min(56vh, 560px);
   font-size: 14px;

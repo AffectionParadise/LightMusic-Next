@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/portable'
 import { ListCheckbox } from '../../ui/ListCheckbox'
 import { Reveal } from '../../ui/Disclosure'
-import { ClearField } from '../../ui/Inputs'
+import { ClearTextArea } from '../../ui/Inputs'
 import { SettingExplanation } from './SettingExplanation'
 import './preferenceTransfer.css'
 
@@ -293,7 +293,10 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
   const openPreview = (action: 'open' | 'paste') => {
     if (action === 'paste' && !code.trim()) return
     origin.current = action
-    void run(action === 'paste' ? { action, code } : { action })
+    // Wrapped share codes used to lose newlines in the single-line field.
+    // Preserve formatting when a user pastes a JSON document instead.
+    const input = code.trimStart().startsWith('{') ? code : code.replace(/[\r\n]/g, '')
+    void run(action === 'paste' ? { action, code: input } : { action })
   }
   const codeUpdated = (v: string) => {
     enter(v)
@@ -347,6 +350,30 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
                     'Copy LightMusic appearance, lyrics and spectrum styles, including highlighted words. Folia codes can also be previewed.'
                   )}
                 </p>
+                <ClearTextArea
+                  rows={3}
+                  aria-label={tr('轻音分享码', 'LightMusic display code')}
+                  value={code}
+                  maxLength={shareLimit}
+                  change={codeUpdated}
+                  readOnly={busy}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || busy) return
+                    if (e.key === 'Escape' && code) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      codeUpdated('')
+                    } else if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      openPreview('paste')
+                    }
+                  }}
+                  clearLabel={tr('清空分享码', 'Clear code')}
+                  placeholder={tr('粘贴 LM1 或 Folia 分享码', 'Paste an LM1 or Folia code')}
+                />
                 <div className="transfer-code">
                   <button
                     type="button"
@@ -356,24 +383,6 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
                   >
                     {tr('复制分享码', 'Copy code')}
                   </button>
-                  <ClearField
-                    className="pattern"
-                    aria-label={tr('轻音分享码', 'LightMusic display code')}
-                    value={code}
-                    maxLength={shareLimit}
-                    change={codeUpdated}
-                    readOnly={busy}
-                    autoComplete="off"
-                    spellCheck={false}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
-                      e.stopPropagation()
-                      e.preventDefault()
-                      openPreview('paste')
-                    }}
-                    clearLabel={tr('清空分享码', 'Clear code')}
-                    placeholder={tr('粘贴 LM1 或 Folia 分享码', 'Paste an LM1 or Folia code')}
-                  />
                   <button
                     ref={pasteButton}
                     type="button"

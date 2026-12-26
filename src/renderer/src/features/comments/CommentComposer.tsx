@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../ui/Controls'
-import { FieldClear } from '../../ui/Inputs'
+import { ClearTextArea } from '../../ui/Inputs'
 import { UserAvatar } from '../../ui/UserAvatar'
 import type { AccountView } from '../accounts/session'
 
@@ -64,27 +64,18 @@ export function CommentComposer({ en, busy, viewer, drafts, reply, submit }: Pro
         }
       }}
     >
-      <div className="comment-writing">
-        <textarea
-          ref={input}
-          rows={1}
-          maxLength={limit}
-          readOnly={sending}
-          value={draft}
-          placeholder={reply ? cn('写下你的回复…', 'Write a reply…') : cn('写下你的评论…', 'Write a comment…')}
-          aria-label={label}
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          onChange={(e) => change(e.currentTarget.value)}
-        />
-        <FieldClear
-          visible={!!draft && !sending}
-          label={reply ? cn('清空回复', 'Clear reply') : cn('清空评论', 'Clear comment')}
-          onClear={() => {
-            change('')
-            input.current?.focus({ preventScroll: true })
-          }}
-        />
-      </div>
+      <ClearTextArea
+        ref={input}
+        rows={1}
+        maxLength={limit}
+        readOnly={sending}
+        value={draft}
+        placeholder={reply ? cn('写下你的回复…', 'Write a reply…') : cn('写下你的评论…', 'Write a comment…')}
+        aria-label={label}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        change={change}
+        clearLabel={reply ? cn('清空回复', 'Clear reply') : cn('清空评论', 'Clear comment')}
+      />
       <div className="comment-compose-bar">
         {reply ? <Icon name="commentReply" size={15} /> :
           <UserAvatar className="comment-viewer" name={name} src={viewer.avatar} en={en} />}

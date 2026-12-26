@@ -6,6 +6,7 @@ main,
 .lm-inspector {
   --field-radius: 11px;
   --textarea-gutter: 14px;
+  --grip-in: 0s;
   --field-in: 0s;
   --field-out: 0s;
 }
@@ -13,6 +14,7 @@ main,
   :is(main, .lm-inspector):not(.reduce, .still-feedback) {
     --field-in: 140ms;
     --field-out: 190ms;
+    --grip-in: 90ms;
   }
 }
 /* Resolve the tint again on nested surfaces that provide their own accent. */
@@ -104,13 +106,48 @@ textarea {
   box-sizing: border-box;
   width: 100%;
   min-height: calc(2lh + 18px);
+  max-height: min(var(--textarea-room, 100vh), var(--textarea-limit, min(60vh, 36rem)));
   flex-shrink: 0;
   overflow: auto;
   overflow-wrap: anywhere;
+  scroll-margin-block: 8px;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  scrollbar-gutter: stable;
   padding: 9px 13px;
   line-height: 1.6;
   user-select: text;
   resize: vertical;
+  transition-timing-function: var(--ease-out, ease-out);
+}
+/* Let the grip track the pointer exactly. Only the surface and inner rim animate. */
+textarea:enabled[data-resizing] {
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--selected));
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 -5px 9px -5px color-mix(in srgb, var(--accent) 42%, transparent);
+  transition-duration: var(--field-in, 0s), var(--grip-in, 0s);
+}
+textarea[aria-invalid='true'][data-resizing] {
+  box-shadow: inset 0 0 0 2px var(--field-error, var(--danger));
+}
+@media (forced-colors: active) {
+  textarea:enabled[data-resizing] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.clear-textarea {
+  position: relative;
+  min-width: 0;
+}
+.clear-textarea .field-clear {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: var(--textarea-gutter);
+}
+.clear-textarea textarea {
+  padding-inline-end: calc(var(--textarea-gutter) + 32px);
 }
 /* Chromium sizes the grip from the scrollbar when text overflows. Keep both inside the focus ring. */
 textarea::-webkit-scrollbar {
@@ -134,7 +171,7 @@ textarea::-webkit-resizer {
 .corners-large textarea::-webkit-resizer {
   background-position: 1px 1px;
 }
-textarea:where(:enabled:hover, :focus)::-webkit-resizer {
+textarea:where(:enabled:hover, :focus, [data-resizing])::-webkit-resizer {
   color: var(--accent, currentColor);
 }
 @media (forced-colors: none) {

@@ -94,6 +94,8 @@ async function testFieldSurfaces({ app, w, set, shot }) {
       return Array.from(host.children).flatMap((field) => {
         const css = getComputedStyle(field)
         const text = field.matches('textarea, input:not([type=radio])')
+        if (field.matches('textarea') && (css.resize !== 'vertical' || css.scrollbarGutter !== 'stable'))
+          return [field.outerHTML]
         if (text) {
           field.focus()
           for (const a of field.getAnimations()) a.finish()

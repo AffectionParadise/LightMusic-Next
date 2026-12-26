@@ -201,6 +201,11 @@ function watchSize(el: HTMLElement, place?: () => void) {
     const x = el.offsetLeft + width / 2,
       y = el.offsetTop + height / 2
     last = { width, height, x, y, vw: innerWidth, vh: innerHeight }
+    // Replaying the dialog scale on each drag frame moves the grip away from the pointer.
+    if (el.querySelector('textarea[data-resizing]')) {
+      motion?.cancel()
+      return
+    }
     // A new viewport can produce several ResizeObserver deliveries before
     // paint. In particular the queue recomputes its anchor and max-height
     // after its parent resizes. This is one reflow, not a content transition.

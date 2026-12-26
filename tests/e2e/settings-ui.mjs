@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { checkControls, checkTextarea } from '../helpers/browser-ui.mjs'
+import { checkControls, checkTextarea, dragTextarea } from '../helpers/browser-ui.mjs'
 
 // Measure hit targets, including wrapped rows, at the player's minimum supported size.
 function spacing(root, settings) {
@@ -133,6 +133,34 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   const dictionary = editor.getByLabel('本地读音词典')
   const saveReading = editor.getByRole('button', { name: '保存读音' })
   await checkTextarea(w, dictionary)
+  const desktopSize = await w.evaluate(() => [innerWidth, innerHeight])
+  const entries = Array.from({ length: 90 }, (_, i) => '東京' + i + ' = toukyou').join('\n')
+  await dictionary.fill(entries)
+  await dictionary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  assert.ok(await dragTextarea(w, dictionary, 270) > 100)
+  await resize(690, 490)
+  await dictionary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  assert.ok(await dictionary.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    const pane = el.closest('.pref-page').getBoundingClientRect()
+    return rect.top >= pane.top && rect.bottom <= pane.bottom &&
+      document.elementFromPoint(rect.right - 6, rect.bottom - 6) === el
+  }), 'a narrow pane must keep the entire editor and grip reachable')
+  await dictionary.focus()
+  await dictionary.evaluate(el => { el.scrollTop = el.scrollHeight })
+  const outerScroll = () => page.evaluate(el => el.scrollTop)
+  const offset = await outerScroll()
+  await dictionary.hover()
+  await w.mouse.wheel(0, 160)
+  await w.waitForTimeout(250)
+  assert.equal(await outerScroll(), offset, 'scrolling past the last line should not move the settings page')
+  assert.equal(await dictionary.inputValue(), entries)
+  assert.ok(await dragTextarea(w, dictionary, -75) < -40)
+  await dictionary.fill('東京 = toukyou')
+  await dictionary.hover()
+  await w.mouse.wheel(0, -160)
+  await w.waitForFunction(y => document.querySelector('.pref-page').scrollTop < y, offset)
+  await resize(...desktopSize)
   await dictionary.fill('東京')
   assert.ok(await saveReading.isDisabled())
   assert.equal(await dictionary.getAttribute('aria-invalid'), 'true')

@@ -63,11 +63,12 @@
   font-size: 12px;
   padding-inline: 13px;
 }
-.transfer-code .clear-field {
-  flex: 1 1 170px;
+.transfer-share textarea {
+  font: 13px/1.6 ui-monospace, Consolas, monospace;
 }
-.pref-transfer .clear-field .pattern {
-  width: 100%;
+.transfer-code {
+  justify-content: flex-end;
+  margin-block-start: 10px;
 }
 .transfer-footer {
   margin-top: 14px;
@@ -180,10 +181,6 @@
   .transfer-share,
   .transfer-library {
     padding: 12px;
-  }
-  .transfer-code .clear-field {
-    flex-basis: 100%;
-    order: -1;
   }
   .transfer-code .pill,
   .transfer-footer .pill {

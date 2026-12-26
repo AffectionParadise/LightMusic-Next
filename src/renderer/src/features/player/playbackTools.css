@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
 }
 .caption-edit textarea {
-  max-height: max(150px, 40vh);
+  --textarea-limit: max(150px, 40vh);
 }
 .caption-edit .media-actions > span:not(.lm-spinner) {
   font-size: 13px;
