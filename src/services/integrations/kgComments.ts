@@ -57,9 +57,12 @@ export async function kgCommentPage(
   const r = obj(json((await responseBytes(response)).toString('utf8')))
   signal.throwIfAborted()
   client.signal.throwIfAborted()
-  if (r.status !== 1 || Number(r.err_code ?? r.error_code) || !Array.isArray(r.list))
+  // A successful empty page can omit list altogether. Missing counts and
+  // provider failures must still leave the menu badge blank.
+  const empty = r.list == null && (r.count === 0 || r.count === '0')
+  if (r.status !== 1 || Number(r.err_code ?? r.error_code ?? r.errcode) || (!empty && !Array.isArray(r.list)))
     throw Error('unavailable')
-  const rows = rowsOf(r.list)
+  const rows = rowsOf(r.list ?? [])
   const childrenid = String(r.childrenid || rows[0]?.special_child_id || (kind === 'song' ? '' : resolved))
   if (kind !== 'song' && childrenid !== resolved) throw Error('changed')
   const seen = viewed.get(client.signal) ?? new Map<string, number>()

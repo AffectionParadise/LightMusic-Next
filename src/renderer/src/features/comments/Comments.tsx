@@ -354,7 +354,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
   const source = commentSource(track),
     term = commentTerm(track, hot)
   const { login, editor, actions, cloud, cancelReply, busy } = useCommentActions(
-    data?.commentSource && data.commentSource !== source
+    data?.commentUnavailable || (data?.commentSource && data.commentSource !== source)
       ? undefined
       : source === 'NC'
         ? ncCommentTarget(term)
@@ -551,9 +551,12 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: 
               <p>{data.topics.join(' · ')}</p>
             </details>
           )}
-          {failed ? (
+          {failed || data?.commentUnavailable ? (
             <div className="comment-state">
-              {cn('评论暂时无法加载', 'Comments unavailable')}
+              {data?.commentUnavailable === 'missingPlaylistId'
+                ? cn('酷狗未提供可核验的歌单评论编号，暂时无法读取评论和数量。',
+                    'Kugou did not provide a verified playlist comment ID. Comments and their count are unavailable.')
+                : cn('评论暂时无法加载', 'Comments unavailable')}
               <button className="pill" onClick={() => refresh((i) => i + 1)}>
                 <Icon name="refresh" size={15} />
                 {cn('重试', 'Retry')}

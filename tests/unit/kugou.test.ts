@@ -186,6 +186,48 @@ it('checks the numeric playlist points back to the same global list before reque
   await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+it('uses the public v5 mapping only after verifying both directions of the playlist identity', async () => {
+  const data = { specialid: 55, global_specialid: globalId }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data }))
+    .mockResolvedValueOnce(Response.json({ status: 1, count: 17, list: [] }))
+  vi.stubGlobal('fetch', fetch)
+  expect((await comments('KG', 'new.playlist.' + globalId, 1, sig())).total).toBe(17)
+  const urls = fetch.mock.calls.map(([url]) => new URL(url))
+  expect(urls[1].searchParams.get('global_specialid')).toBe(globalId)
+  expect(urls[2].searchParams.get('specialid')).toBe('55')
+  expect(urls[3].searchParams.get('childrenid')).toBe('55')
+})
+it.each(['new', 'hot'])('does not report a zero or use the owner list ID for an unmapped %s playlist', async order => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, listid: 23 }] }))
+    .mockResolvedValueOnce(Response.json({ status: 0, data: {} }))
+  vi.stubGlobal('fetch', fetch)
+  const result = await comments('KG', order + '.playlist.' + globalId, 1, sig())
+  expect(result).toMatchObject({ more: false, commentUnavailable: 'missingPlaylistId' })
+  expect(result.total).toBeUndefined()
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+it.each([{ status: 0, errcode: 20028 }, { status: null }, { status: 1, errcode: 34139 }])(
+  'does not convert a refused or malformed lookup to an absent ID %j', async response => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+      .mockResolvedValueOnce(Response.json(response))
+    vi.stubGlobal('fetch', fetch)
+    await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  }
+)
+it('rejects a different v5 playlist before fetching comments', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [header] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
 it('does not downgrade to an older album after a release mismatch', async () => {
   const fetch = vi.fn(async () => Response.json({ status: 1, data: { album_info: { album_id: 8 } } }))
   vi.stubGlobal('fetch', fetch)

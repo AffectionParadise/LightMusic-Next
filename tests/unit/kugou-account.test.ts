@@ -195,6 +195,19 @@ describe('Kugou account', () => {
     expect(p.get('childrenid')).toBe('10')
     expect(p.get('r')).toBe('commentsv2/delcomment')
   })
+  it.each([0, '0'])('accepts an explicit empty playlist count %j without a list', async count => {
+    const { client } = fixture({ status: 1, count, childrenid: '46' })
+    const page = await comments('KG', 'new.playlist.46', 1, client.signal, client)
+    expect(page).toMatchObject({ total: 0, threads: [], more: false })
+  })
+  it.each([
+    { status: 1 }, { status: 1, count: null }, { status: 1, count: 1 },
+    { status: 1, count: 0, list: {} }, { status: 0, count: 0 },
+    { status: 1, count: 0, errcode: 20028 }, { status: 1, count: 0, childrenid: '47' }
+  ])('does not treat an invalid playlist response as zero comments %j', async reply => {
+    const { client } = fixture(reply)
+    await expect(comments('KG', 'new.playlist.46', 1, client.signal, client)).rejects.toThrow()
+  })
   it('binds posts and top-level replies to the provider pool, never lifting the comment ID into the resource ID', async () => {
     const page = {
       status: 1,

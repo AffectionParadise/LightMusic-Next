@@ -23,7 +23,7 @@ import {
 } from './AccountDetails'
 import { sourceName } from '../../../../shared/catalogue'
 import { directoryKind } from '../../../../shared/directoryDownload'
-import { accountItemLimit } from '../../../../shared/sourceAccounts'
+import { accountItemLimit, kugouMemberCooldownMs } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
   PersonalLink,
@@ -138,6 +138,12 @@ export function AccountPage({
   const [writing, lock] = useState(false)
   const [paused, pause] = useState(false)
   const [restricted, restrict] = useState(false)
+  useEffect(() => {
+    if (!restricted) return
+    // Re-enable the action without polling the service or retrying a write.
+    const timer = setTimeout(() => restrict(false), kugouMemberCooldownMs)
+    return () => clearTimeout(timer)
+  }, [restricted])
   const [blocked, block] = useState(false)
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
@@ -437,7 +443,7 @@ export function AccountPage({
           show(accountError('network', en))
           return
         }
-        if (q.feed === 'likes') restrict(false)
+        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) restrict(false)
         move({ feed: q.feed, list: q.list, page: q.page })
         pause(false)
         const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)

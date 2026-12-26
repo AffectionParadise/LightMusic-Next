@@ -1,5 +1,6 @@
 import { constants, publicEncrypt } from 'node:crypto'
 import { kugouSession } from '../../integrations/kgSession'
+import { kugouMemberCooldownMs } from '../../../shared/sourceAccounts'
 import { signKg } from '../../catalogue/kgCatalogue'
 import type { AccountClient } from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
@@ -64,7 +65,7 @@ export async function request(
       [20028, 34139].includes(Number(code))
     )
   ) {
-    memberRetry.set(client.signal, Date.now() + 60000)
+    memberRetry.set(client.signal, Date.now() + kugouMemberCooldownMs)
     throw Error('listRestricted')
   }
   if (result.status !== 1 || Number(result.error_code ?? result.err_code ?? result.errcode))

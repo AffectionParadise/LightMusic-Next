@@ -3,7 +3,7 @@ import { parseForum } from './forum'
 import { kgCommentPage } from '../integrations/kgComments'
 import { kugouSession } from '../integrations/kgSession'
 import { kgCatalogue } from './kgCatalogue'
-import { collectionId, commentPlaylistId } from './kgCollections'
+import { collectionId, commentPlaylistId, MissingKugouCommentId } from './kgCollections'
 import { fiveSingComments } from '../integrations/fiveSingApi'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import type { AccountClient } from '../integrations/sourceAccount'
@@ -245,6 +245,22 @@ export async function qqCommentPage(
   }
 }
 export async function comments(
+  source: string,
+  term: string,
+  page: number,
+  signal: AbortSignal,
+  client?: AccountClient
+): Promise<Results> {
+  try {
+    return await readComments(source, term, page, signal, client)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (error instanceof MissingKugouCommentId)
+      return { items: [], songs: [], more: false, commentUnavailable: 'missingPlaylistId' }
+    throw error
+  }
+}
+async function readComments(
   source: string,
   term: string,
   page: number,

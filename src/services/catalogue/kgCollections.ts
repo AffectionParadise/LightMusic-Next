@@ -33,16 +33,39 @@ export async function globalInfo(id: string, signal: AbortSignal) {
   published(item, id)
   return item
 }
+export class MissingKugouCommentId extends Error {}
+
 // The comments service requires the numeric ID. Check both directions before
 // leaving a global collection, without ever using that ID for its song pages.
 export async function commentPlaylistId(id: string, signal: AbortSignal) {
   const row = await globalInfo(id, signal)
-  const special = String(row.specialid)
+  let value = row.specialid
+  if (value == null || value === 0 || value === '0' || value === '') {
+    // Some published lists only expose the mapping in the public v5 metadata.
+    // An owner's private list number is never a comment ID.
+    const info = await get(
+      'https://mobiles.kugou.com/api/v5/special/info_v2?specialid=0&global_specialid=' +
+        encodeURIComponent(id) + '&srcappid=2919',
+      signal
+    )
+    const mapped = obj(info.data)
+    const code = info.errcode ?? info.err_code ?? info.error_code ?? 0
+    const success = code === 0 || code === '0'
+    if ((info.status === 0 || info.status === '0') && (success || code === 1001 || code === '1001'))
+      throw new MissingKugouCommentId()
+    if ((info.status !== 1 && info.status !== '1') || !success) throw Error('schema')
+    if (mapped.global_specialid !== id) throw Error('schema id')
+    value = mapped.specialid
+    if (value == null || value === 0 || value === '0' || value === '') throw new MissingKugouCommentId()
+  }
+  if (typeof value !== 'string' && typeof value !== 'number') throw Error('schema id')
+  const special = String(value)
   if (!/^[1-9]\d{0,15}$/.test(special) || !Number.isSafeInteger(Number(special))) throw Error('schema id')
   const r = await get('https://mobiles.kugou.com/api/v3/special/info?specialid=' + special, signal)
   if (Number(r.status) !== 1) throw Error('restricted')
   const data = obj(r.data)
-  if (String(data.specialid) !== special || data.global_specialid !== id) throw Error('schema id')
+  if ((data.specialid !== special && data.specialid !== Number(special)) || data.global_specialid !== id)
+    throw Error('schema id')
   return special
 }
 export function playlistInfo(id: string, signal: AbortSignal) {

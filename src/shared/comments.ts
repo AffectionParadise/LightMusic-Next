@@ -58,6 +58,7 @@ export function commentAuthor(source: string, entry: CommentEntry): CommentAutho
 }
 
 export type CommentPage = {
+  commentUnavailable?: 'missingPlaylistId'
   topics?: string[]
   classifications?: string[]
   commentSource?: string

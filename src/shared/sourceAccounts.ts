@@ -4,6 +4,7 @@ export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI',
 export const websiteOnlySources = ['HF', 'FA', 'YY'] as const
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
+export const kugouMemberCooldownMs = 60000
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
