@@ -18,12 +18,14 @@ import { selectDash } from '../../media/biliDash'
 import type { Link } from '../contract'
 import { obj, rowsOf, mediaRows } from '../../media/remote'
 import { biliSigned } from '../../search/searchApi'
-import { get } from '../../catalogue/catalogue'
+import { listener } from '../../integrations/sourceAccount'
+import { biliRequests } from '../../integrations/biliRead'
 
 export async function media(request: PlaybackRequest) {
   const { song, id, signal, purpose, backups, confirmRecording } = request
   if (!song.video) {
     allowed(/^\d+$/.test(id))
+    const { get } = biliRequests(listener('BI')?.client)
     const response = await get('https://www.bilibili.com/audio/music-service-c/web/url?sid=' + id, signal)
     allowed(response.code == null || Number(response.code) === 0)
     const r = obj(response.data)
@@ -51,6 +53,7 @@ async function context(song: Local, signal: AbortSignal, purpose: Purpose) {
   if (part) id = part.bvid
   allowed(/^BV[a-zA-Z0-9]+$/.test(id))
   const api = 'https://api.bilibili.com/x/'
+  const { get, signed } = biliRequests(listener('BI')?.client)
   const view = await get(api + 'web-interface/view?bvid=' + id, signal)
   const info = obj(view.data)
   allowed(
@@ -92,12 +95,12 @@ async function context(song: Local, signal: AbortSignal, purpose: Purpose) {
   const duration = Number(selected?.duration)
   const multi = pages.length > 1 || Number(info.videos) > 1
   const expected = multi && Number.isFinite(duration) && duration > 0 ? { ...song, duration } : song
-  return { id, cid, expected, sourceSize }
+  return { id, cid, expected, sourceSize, signed }
 }
 const valid = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= 32768
 
 export async function dash(song: Local, quality: number, purpose: Purpose, signal: AbortSignal) {
-  const { id, cid, expected, sourceSize } = await context(song, signal, purpose)
+  const { id, cid, expected, sourceSize, signed } = await context(song, signal, purpose)
   const qn = biliQn(quality)
   const result = await biliSigned(
     'player/wbi/playurl',
@@ -108,7 +111,8 @@ export async function dash(song: Local, quality: number, purpose: Purpose, signa
       fnval: quality >= 2160 ? '144' : '16',
       ...(quality >= 2160 ? { fourk: '1' } : {})
     },
-    signal
+    signal,
+    signed
   )
   allowed(result.code == null || Number(result.code) === 0)
   const data = obj(result.data)
@@ -125,12 +129,13 @@ export async function dash(song: Local, quality: number, purpose: Purpose, signa
 export async function videoLink(request: PlaybackRequest): Promise<Link | undefined> {
   const { song, signal, purpose, backups, quality } = request
   if (!song.video) return
-  const { id, cid, expected, sourceSize } = await context(song, signal, purpose)
+  const { id, cid, expected, sourceSize, signed } = await context(song, signal, purpose)
   const qn = quality >= 1080 ? 80 : quality >= 720 ? 64 : quality >= 480 ? 32 : 16
   const result = await biliSigned(
     'player/wbi/playurl',
     { bvid: id, cid, qn: String(qn), fnval: '1' },
-    signal
+    signal,
+    signed
   )
   if (result.code != null && Number(result.code) !== 0) throw Error('schema ' + result.code)
   const data = obj(result.data)

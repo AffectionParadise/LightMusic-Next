@@ -1,29 +1,37 @@
-import { asRows, get, resultCount, tracks, type Results, type Row } from '../../catalogue/catalogue'
+import { asRows, resultCount, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { biliVideoId } from '../../../shared/bili'
 import { clean, obj, rowsOf } from '../../media/remote'
 import { audioSong } from '../../media/biliAudio'
-import { audio, bv, checked, numberId, optional, read, video } from './common'
+import { api, audio, bv, checked, numberId, optional, video } from './common'
+import { listener } from '../../integrations/sourceAccount'
+import { biliRequests } from '../../integrations/biliRead'
 import { seasonCards } from './collections'
 import { picture } from '../../../shared/picture'
 
-export async function audioInfo(id: string, signal: AbortSignal) {
+function detailReader() {
+  const { get } = biliRequests(listener('BI')?.client)
+  const read = async (path: string, signal: AbortSignal) => checked(await get(api + path, signal))
+  return { get, read }
+}
+
+export async function audioInfo(id: string, signal: AbortSignal, { get } = detailReader()) {
   if (!numberId(id)) throw Error('id')
   const song = obj(checked(await get(audio + 'song/info?sid=' + id, signal)))
   if (String(song.id) !== id) throw Error('schema song')
   return song
 }
-export async function view(id: string, signal: AbortSignal) {
+export async function view(id: string, signal: AbortSignal, { read } = detailReader()) {
   if (!bv(id)) throw Error('id')
   const data = obj(await read('web-interface/view?bvid=' + id, signal))
   if (data.bvid !== id) throw Error('schema bvid')
   return data
 }
-async function linkedVideo(t: Row, signal: AbortSignal) {
+async function linkedVideo(t: Row, signal: AbortSignal, reader: ReturnType<typeof detailReader>) {
   const id = bv(t.bvid),
     aid = numberId(t.aid),
     cid = numberId(t.cid)
   if (!id && !aid) return []
-  const v = id ? await view(id, signal) : obj(await read('web-interface/view?aid=' + aid, signal))
+  const v = id ? await view(id, signal, reader) : obj(await reader.read('web-interface/view?aid=' + aid, signal))
   if (!bv(v.bvid) || (aid && String(v.aid) !== aid)) return []
   if (!cid) return video(v)
   const pages = rowsOf(v.pages),
@@ -32,14 +40,15 @@ async function linkedVideo(t: Row, signal: AbortSignal) {
   return video(v, pages.length === 1 ? undefined : part)
 }
 export async function audioDetails(id: string, signal: AbortSignal): Promise<Results> {
-  const song = await audioInfo(id, signal)
+  const reader = detailReader()
+  const song = await audioInfo(id, signal, reader)
   const extra = (path: string) =>
-    optional(signal, async (s) => checked(await get(audio + path + '?sid=' + id, s)))
+    optional(signal, async (s) => checked(await reader.get(audio + path + '?sid=' + id, s)))
   const [members, tags, stats, linked] = await Promise.all([
     extra('member/song'),
     extra('tag/song'),
     song.statistic ? song.statistic : extra('stat/song'),
-    optional(signal, (s) => linkedVideo(song, s))
+    optional(signal, (s) => linkedVideo(song, s, reader))
   ])
   const stat = obj(stats)
   const trusted = String(stat.sid) === id || (stats === song.statistic && stat.sid == null)
@@ -77,6 +86,7 @@ export async function audioDetails(id: string, signal: AbortSignal): Promise<Res
 export async function parts(id: string, page: number, signal: AbortSignal): Promise<Results> {
   if (!bv(id)) throw Error('id')
   // Older public pagelist responses lack author and cover. Require matching identity on enrichment.
+  const { read } = detailReader()
   const dataView = obj(await read('web-interface/view?bvid=' + id, signal))
   if (dataView.bvid != null && dataView.bvid !== id) throw Error('schema bvid')
   const info = dataView.bvid === id ? dataView : undefined
@@ -90,7 +100,7 @@ export async function parts(id: string, page: number, signal: AbortSignal): Prom
   return { ...data, total: rows.length, more: start + 30 < rows.length }
 }
 
-async function preview(id: string, cid: string, signal: AbortSignal) {
+async function preview(id: string, cid: string, signal: AbortSignal, read: ReturnType<typeof detailReader>['read']) {
   const data = obj(await read('player/videoshot?bvid=' + id + '&cid=' + cid + '&index=1', signal))
   const columns = Number(data.img_x_len),
     rows = Number(data.img_y_len)
@@ -131,6 +141,7 @@ export async function videoDetails(key: string, signal: AbortSignal): Promise<Re
   if (!input) throw Error('id')
   const requested = input.bvid
   const aid = requested.startsWith('av') ? requested.slice(2) : ''
+  const { read } = detailReader()
   const detail = obj(
     await read('web-interface/view/detail?' + (aid ? 'aid=' + aid : 'bvid=' + requested), signal)
   )
@@ -155,7 +166,7 @@ export async function videoDetails(key: string, signal: AbortSignal): Promise<Re
       ? detail.Tags
       : optional(signal, (s) => read('web-interface/view/detail/tag?bvid=' + id, s)),
     cid && !Number(v.is_upower_exclusive) && !Number(obj(v.rights).pay)
-      ? optional(signal, (s) => preview(id, cid, s))
+      ? optional(signal, (s) => preview(id, cid, s, read))
       : undefined
   ])
   const p = obj(player)

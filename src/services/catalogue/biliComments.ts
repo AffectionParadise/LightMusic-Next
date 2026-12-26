@@ -1,15 +1,28 @@
 import { randomInt } from 'node:crypto'
 import { obj, rowsOf } from '../media/remote'
-import { get, resultCount, type Row } from './catalogue'
+import { biliRequests } from '../integrations/biliRead'
+import { resultCount, type Row } from './catalogue'
 import { biliSigned } from '../search/searchApi'
 import { videoPart } from '../../shared/related'
+import type { AccountClient } from '../integrations/sourceAccount'
 
 const base = 'https://api.bilibili.com/x/'
 const numeric = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 type Position = { key: string; page: number; oid: string; offset: string; total?: number; until: number }
 // Keep the opaque server cursor in the main process and bind it to one thread and order.
-const positions = new Map<string, Position>()
-function remember(position: Position) {
+// Cursors can vary by account even for the same parent video and sort order.
+const guestPositions = new Map<string, Position>()
+const memberPositions = new WeakMap<AccountClient, Map<string, Position>>()
+function positionsFor(client?: AccountClient) {
+  if (!client) return guestPositions
+  let positions = memberPositions.get(client)
+  if (!positions) {
+    positions = new Map()
+    memberPositions.set(client, positions)
+  }
+  return positions
+}
+function remember(positions: Map<string, Position>, position: Position) {
   for (const [k, v] of positions) if (v.until < Date.now()) positions.delete(k)
   if (positions.size >= 128) positions.delete(positions.keys().next().value!)
   let handle: string
@@ -24,8 +37,11 @@ export async function biliComments(
   hot: boolean,
   page: number,
   handle: string | undefined,
-  signal: AbortSignal
+  signal: AbortSignal,
+  client?: AccountClient
 ) {
+  const { get, signed } = biliRequests(client)
+  const positions = positionsFor(client)
   const video = kind === 'video',
     type = video ? '1' : '14'
   const parent = video ? videoPart(id)?.bvid || id : id
@@ -55,7 +71,8 @@ export async function biliComments(
       mode: hot ? '3' : '2',
       pagination_str: JSON.stringify({ offset })
     },
-    signal
+    signal,
+    signed
   )
   if (response.code !== 0) throw Error('restricted')
   const data = obj(response.data),
@@ -107,7 +124,7 @@ export async function biliComments(
     list,
     total,
     cursor: more
-      ? remember({ key, oid, offset: next, page: page + 1, total, until: Date.now() + 900000 })
+      ? remember(positions, { key, oid, offset: next, page: page + 1, total, until: Date.now() + 900000 })
       : undefined
   }
 }

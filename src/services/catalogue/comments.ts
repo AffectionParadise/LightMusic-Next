@@ -638,7 +638,7 @@ export async function comments(
       )
     }
     case 'BI': {
-      const data = await biliComments(kind, id, hot, page, cursor, signal)
+      const data = await biliComments(kind, id, hot, page, cursor, signal, client)
       return result(
         data.list,
         (t) => [obj(t.member).uname, obj(t.content).message, t.like, t.replies],

@@ -7,7 +7,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   BI: {
     start: 'https://www.bilibili.com/',
     navigation: [],
-    api: ['passport.bilibili.com', 'api.bilibili.com']
+    api: ['passport.bilibili.com', 'api.bilibili.com', 'www.bilibili.com']
   },
   NC: {
     start: 'https://music.163.com/#/login',

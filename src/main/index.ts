@@ -4813,7 +4813,8 @@ function connect() {
         kind === 'comments' &&
         (source === 'NC' ||
           (source === 'KG' && !!kgCommentTarget(query)) ||
-          (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)))
+          (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)) ||
+          source === 'BI')
       const account = personalized ? listener(source) : undefined
       const data = account
           ? await comments(source, query, index, AbortSignal.timeout(6500), account.client)

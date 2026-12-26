@@ -22,16 +22,23 @@ export async function biliSigned(
     | 'space/wbi/arc/search'
     | 'polymer/web-space/home/seasons_series',
   params: Record<string, string>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  options: {
+    fetch?: (url: string, init: RequestInit) => Promise<Response>
+    referer?: string
+  } = {}
 ) {
   const base = 'https://api.bilibili.com/x/'
-  const referer = (path === 'space/wbi/arc/search' || path === 'polymer/web-space/home/seasons_series') && /^[1-9]\d{0,22}$/.test(params.mid)
-    ? 'https://space.bilibili.com/' + params.mid : 'https://search.bilibili.com/'
+  const referer = options.referer ||
+    ((path === 'space/wbi/arc/search' || path === 'polymer/web-space/home/seasons_series') && /^[1-9]\d{0,22}$/.test(params.mid)
+      ? 'https://space.bilibili.com/' + params.mid
+      : 'https://search.bilibili.com/')
+  const transport = options.fetch ?? fetch
   async function read(path: string) {
-    const r = await fetch(base + path, {
+    const r = await transport(base + path, {
       signal,
       redirect: 'error',
-      credentials: 'omit',
+      ...(options.fetch ? {} : { credentials: 'omit' }),
       headers: {
         Referer: referer,
         'User-Agent':
