@@ -1,7 +1,8 @@
 // A glyph can lose its last stroke even when scrollWidth === clientWidth.
 // Compare the same labels with and without clipping at their intrinsic widths.
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
+import { mkdtempDisposableSync, readdirSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
@@ -128,6 +129,12 @@ async function checkLabels(app, scale) {
   const page = await app.firstWindow()
   await page.waitForSelector('main > .ambient[data-art]')
   assert.equal(await page.evaluate(() => devicePixelRatio), scale)
+  // The grid includes controls from windows whose styles may be separate Vite chunks.
+  const assets = resolve('out/renderer/assets')
+  for (const file of readdirSync(assets)) {
+    if (/^(?:MusicIsland|mini)-.+\.css$/.test(file))
+      await page.addStyleTag({ url: pathToFileURL(join(assets, file)).href })
+  }
   await page.evaluate(mount, { samples, dimensions })
   const grid = page.locator('#edge-test')
   const labels = grid.locator('[data-edge]')
