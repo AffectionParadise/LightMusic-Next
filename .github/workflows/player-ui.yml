@@ -92,6 +92,7 @@ jobs:
           echo "METAL_DEVICES=$devices" >> "$GITHUB_ENV"
           echo FOLIA_ARCH=arm64 >> "$GITHUB_ENV"
       - name: Build full player
+        id: buildplayer
         run: |
           npm ci --no-audit --no-fund
           node scripts/runtime.mjs
@@ -106,6 +107,7 @@ jobs:
         env:
           PROFILE: ${{ contains(github.event.head_commit.message, '[release-profile]') }}
       - name: Recheck 57 effects
+        if: ${{ !cancelled() && steps.buildplayer.outcome == 'success' }}
         run: node tests/e2e/folia-gpu.mjs --hardware
       - uses: actions/upload-artifact@v7
         if: always()

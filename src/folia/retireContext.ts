@@ -1,23 +1,35 @@
-// Teardown runs inside React's commit. Asking the driver to lose a context
-// there can wait for unfinished draws or shader work on the previous scene.
-// Only call this for a renderer that has been disposed and will never resume.
-export function retireContext(gl: WebGL2RenderingContext) {
-  if (gl.isContextLost()) return
+// Only retire renderers which have stopped drawing and will never resume.
+// Machi can be unmounted during parallel compilation. Keep the programs
+// inspectable until linking finishes, before Three deletes them on dispose.
+type RetiringScene = {
+  programs: readonly { isReady(): boolean }[]
+  dispose: () => void
+}
+
+export function retireContext(gl: WebGL2RenderingContext, scene?: RetiringScene) {
+  if (gl.isContextLost()) {
+    scene?.dispose()
+    return
+  }
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   gl.flush()
   const deadline = performance.now() + 5000
   const finish = () => {
-    if (gl.isContextLost()) return
-    if (fence) {
-      const result = gl.clientWaitSync(fence, 0, 0)
-      if (result === gl.TIMEOUT_EXPIRED && performance.now() < deadline) {
-        setTimeout(finish, 64)
-        return
-      }
-      gl.deleteSync(fence)
-      // Leave an unresponsive driver to collect the detached canvas.
-      if (result === gl.TIMEOUT_EXPIRED || result === gl.WAIT_FAILED) return
+    if (gl.isContextLost()) {
+      scene?.dispose()
+      return
     }
+    const status = fence ? gl.clientWaitSync(fence, 0, 0) : gl.ALREADY_SIGNALED
+    const pending = status === gl.TIMEOUT_EXPIRED || scene?.programs.some((program) => !program.isReady())
+    if (pending && performance.now() < deadline) {
+      setTimeout(finish, 64)
+      return
+    }
+    if (fence) gl.deleteSync(fence)
+    scene?.dispose()
+    // Release application references even on timeout but don't force a
+    // synchronous context loss if the driver didn't confirm completion.
+    if (pending || status === gl.WAIT_FAILED || gl.isContextLost()) return
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
   setTimeout(finish, 64)

@@ -171,10 +171,19 @@ ${marker}
               const abort = 'this.lifetime.abort();'
               const pause = 'setPaused(paused: boolean) {'
               const seek = 'renderOnce() {'
-              if (![render, abort, pause, seek, 'private readonly frame ='].every(token => patched.split(token).length === 2))
+              const start = "this.renderer.domElement.style.visibility = '';"
+              const cleanup = 'this.stage?.dispose();'
+              const retire = 'retireContext(this.renderer.getContext());'
+              const anchors = [render, abort, pause, seek, start, cleanup, retire, 'private readonly frame =']
+              if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
               return 'import { retireContext, ScenePacer } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
+                .replace(start, 'this.pacer.submitted(this.renderer.getContext(), performance.now()); ' + start)
+                .replace(cleanup, `retireContext(this.renderer.getContext(), {
+            programs: this.renderer.info.programs ?? [],
+            dispose: () => { ${cleanup}`)
+                .replace(retire, '} });')
                 .replace(pause, pause + ' if (this.paused !== paused) this.pacer.clear(this.renderer.getContext());')
                 .replace(seek, seek + ' this.pacer.clear(this.renderer.getContext());')
                 .replace(render, `

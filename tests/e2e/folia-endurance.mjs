@@ -484,10 +484,6 @@ try {
     assert.ok(elapsed >= (minutes - 0.1) * 60, 'media clock short of requested duration')
     assert.equal(last.liveGL, 0, 'WebGL contexts still alive at the last Partita checkpoint')
     assert.ok(last.heapMB <= warm.heapMB + 32, 'check post-GC heap growth')
-    for (const name of [flower, 'diorama']) {
-      const timing = report.timing[name]
-      assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
-    }
   }
   assert.equal(report.recoveries.length, 0, 'visualizer restarted during switching')
   assert.equal(crashes, 0)
@@ -539,6 +535,13 @@ try {
     assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
     assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
     assert.deepEqual(report.issues, [])
+  }
+  // Preserve diagnostic samples even when a transition missed its draw window.
+  if (trio) {
+    for (const name of [flower, 'diorama']) {
+      const timing = report.timing[name]
+      assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
+    }
   }
 } catch (error) {
   const line = error.stack?.match(/folia-endurance\.mjs:(\d+)/)?.[1]
