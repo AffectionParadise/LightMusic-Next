@@ -58,6 +58,7 @@ import { SettingsPanel, FontPicker, settingsPages, type SettingsTab, type Sectio
 import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
+import { StrokeControl } from '../lyrics/StrokeControl'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../App'
@@ -1082,7 +1083,7 @@ export function Options({
                   {
                     title: cn('Folia 动效', 'Folia effects'),
                     keywords:
-                      '歌词样式 lyric style Folia 动效 参数 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
+                      '雾笺 AI 笔顺 handwriting stroke full6 own2 歌词样式 lyric style Folia 动效 参数 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
                       catalog.styles.map((l) => l.zh + ' ' + l.en).join(' '),
                     body: (
                       <>
@@ -1099,6 +1100,7 @@ export function Options({
                         />
                         {shuffleStyles}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
+                        <StrokeControl en={en} />
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
                         {check('foliaAnalysis', cn('本地歌曲整曲分析', 'Analyze entire local tracks'))}
                         <Reveal>{p.foliaAnalysis && <p className="folia-panel-guide" role="status">

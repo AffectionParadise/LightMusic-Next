@@ -66,6 +66,7 @@ import { recordAutoFailure, resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFo
 import { readablePair, songPair } from '../core/foliaPair'
 import { readableSongTheme } from '../core/foliaAiInput'
 import type { FoliaAiReply } from '../shared/foliaAi'
+import { readStrokes } from './playback/strokeFiles'
 import { StemSource } from './playback/stemSource'
 import { FoliaScanController } from './playback/foliaScan'
 import { transferFoliaProject } from './integrations/foliaProject'
@@ -4456,6 +4457,20 @@ function connect() {
       s.outputFallback = false
     }
     refresh()
+  })
+  let choosingInk = false
+  ipcMain.handle('stroke-models', async (e) => {
+    const main = windows.get('main')
+    if (!main || !trusted(e, true) || choosingInk) return
+    choosingInk = true
+    try {
+      const choice = await dialog.showOpenDialog(main, {
+        title: s.prefs.language === 'en' ? 'Choose both full6 and own2' : '同时选择 full6 和 own2 原版权重',
+        properties: ['openFile', 'multiSelections'], filters: [{ name: 'bihua', extensions: ['bin'] }]
+      })
+      if (choice.canceled || !trusted(e, true)) return
+      return (await readStrokes(choice.filePaths)) ?? []
+    } catch { return [] } finally { choosingInk = false }
   })
   ipcMain.handle('stem-window', async (e, session, index) => {
     if (!trusted(e, true) || !Number.isSafeInteger(session) || session !== s.session ||

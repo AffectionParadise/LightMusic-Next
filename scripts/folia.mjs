@@ -89,6 +89,15 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/nebbia/nebbiaGlyphs.ts') || id.endsWith('/nebbia/createNebbiaRuntime.ts')) {
+            const module = JSON.stringify(join(entry, 'handwriting.ts').replaceAll('\\', '/'))
+            if (id.endsWith('/nebbiaGlyphs.ts'))
+              return 'import { ink } from ' + module + ';\n' + code.replace(
+                'polys = skeletonPolys(ch,', 'polys = ink(ch, this.fontFamily, this.fontWeight) ?? skeletonPolys(ch,')
+            return 'import { watchInk } from ' + module + ';\n' + code
+              .replace('void loadNebbiaStrokes()', 'this.offInk = watchInk(() => { if (!this.dead) { this.glyphs.clear(); this.rebuild(); } }); void loadNebbiaStrokes()')
+              .replace('destroy() {', 'private offInk?: () => void; destroy() { this.offInk?.();')
+          }
           // Only the host supplies analysis. The upstream stores must not schedule
           // separation or read other songs from this offline export context.
           if (/\/services\/analysis\/(drumHits|vocalEnvelope)\.ts$/.test(id)) {

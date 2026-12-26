@@ -164,6 +164,7 @@ const bridge: Bridge = {
   listeningReport: (query, scope, details, library) => ipcRenderer.invoke('listening-report', query, scope, details, library),
   saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
+  strokeModels: () => ipcRenderer.invoke('stroke-models'),
   stemWindow: (session, index) => ipcRenderer.invoke('stem-window', session, index),
   foliaWindow: (job, index, summary) => ipcRenderer.invoke('folia-window', job, index, summary),
   mixWindow: (session, key, stamp) => ipcRenderer.invoke('mix-window', session, key, stamp),

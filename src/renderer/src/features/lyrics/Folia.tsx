@@ -1,3 +1,4 @@
+import { strokePort } from './handwriting'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
@@ -80,6 +81,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     if (port && stageFrame.current) return watchFrameRegions(stageFrame.current, port)
   }, [port])
   const p = s.prefs
+  useEffect(() => {
+    if (port && p.style === 'nebbia') return strokePort(port)
+  }, [port, p.style])
   const relayActivity = !wallpaper && !studio && (p.foliaAutoHide || p.cursorMode === 'idle')
   useEffect(() => {
     if (!port || !relayActivity) return

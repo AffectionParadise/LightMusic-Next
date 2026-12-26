@@ -15,6 +15,7 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
+import { receiveInk } from './handwriting'
 import { stageAnalysis, setSnapshot } from './analysisSnapshot'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { BEAT_EFFECT_IDS, DRUM_BEAT_EFFECT_IDS } from '@/services/beatFx/beatEffects'
@@ -208,6 +209,7 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
+      if (data.strokes || typeof data.strokeMode === 'boolean') return receiveInk(port, data)
       if (data.config) {
         const {
           language,
