@@ -24,6 +24,13 @@ export function blockPosition(i: number) {
   return Math.max(0, i * windowSamples - overlap) / rate
 }
 
+// A selection near a 3 s boundary can leave almost no audio after the first
+// inference. Budget both calls plus the overlap before the first block ends.
+export function firstMixWindow(position: number, count: number, inference?: number) {
+  const lead = inference == null ? 0.16 : Math.min(6, 2 * inference + 0.35)
+  return Math.min(Math.ceil(count / windowSamples) - 1, Math.floor((position + lead) * rate / windowSamples))
+}
+
 // The residual preserves the input waveform at unity, including separation errors.
 export function mixBlock(index: number, pcm: Int16Array, samples: number, count: number,
   stems: { left: Float32Array; right: Float32Array }[]): MixBlock {

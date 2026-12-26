@@ -59,31 +59,36 @@ export class FoliaScanController {
       signal.throwIfAborted()
       let data: FoliaFeatures | undefined
       const cpu = async (beats: boolean, vocals: boolean) => {
+        if (signal.aborted) return
         const result = await runMixTask({
           pcm: pcm.slice(), rate: 44100, channels: 2, models: [beats, false, vocals], dir, side: 'whole', threads: 1
-        }, signal, () => {})
-        signal.throwIfAborted()
+        }, signal, () => {}).catch(error => {
+          if (!signal.aborted) throw error
+        })
+        ctl.signal.throwIfAborted()
+        if (!result) return
         return mixSnapshot(result, true)
       }
       if (has(3) && has(5)) data = await nativeFeatures('beat', dir, pcm, signal)
       const useBeat = beat && !data?.beatTimes.length
       if (useBeat || (!has(4) && has(2))) {
         const fallback = await cpu(useBeat, !has(4) && has(2))
-        if (!data) data = fallback
+        if (!data?.beatTimes.length) data = fallback
         else if (fallback?.vocals) data.vocals = fallback.vocals
       }
       if (has(4)) {
-        const stems = await this.stems(pcm, dir, scan, signal)
-        signal.throwIfAborted()
+        const stems = signal.aborted ? undefined : await this.stems(pcm, dir, scan, signal)
+        // Session cancellation invalidates everything. A deadline can still leave valid beats.
+        ctl.signal.throwIfAborted()
         scan.device = stems ? 'webgpu' : 'fallback'
         if (stems) data = { beatTimes: [], ...data, ...stems }
         else {
           const native = await nativeFeatures('stems', dir, pcm, signal)
-          signal.throwIfAborted()
+          ctl.signal.throwIfAborted()
           if (native?.vocals && native.drums) {
             data = { beatTimes: [], ...data, drums: native.drums, vocals: native.vocals }
             scan.device = 'mnn'
-          } else if (has(2)) {
+          } else if (has(2) && !signal.aborted) {
             const backup = await cpu(false, true)
             if (backup?.vocals) data = { beatTimes: [], ...data, vocals: backup.vocals }
           }

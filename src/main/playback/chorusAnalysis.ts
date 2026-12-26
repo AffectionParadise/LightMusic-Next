@@ -60,6 +60,8 @@ export async function decodeChorus(
           '-q',
           'fdsrc',
           'fd=0',
+          // Read local stereo analysis tracks in larger chunks, without changing pipe-backed streams.
+          ...(file && channels === 2 && rate === 44100 ? ['blocksize=65536'] : []),
           '!',
           'decodebin',
           '!',
@@ -70,7 +72,8 @@ export async function decodeChorus(
           'audio/x-raw,format=S16LE,layout=interleaved,channels=' + channels + ',rate=' + rate,
           '!',
           'fdsink',
-          'fd=1'
+          'fd=1',
+          'sync=false'
         ]
       : [
           '-nostdin',

@@ -3,11 +3,13 @@ import { stemEligibility } from '../../core/stemMixer'
 import { stemWindow, windowSamples } from '../../core/foliaAnalysis'
 import { files, verified } from '../../services/mixCatalog'
 import { directStemPcm } from './stemPcm'
+import { hasNative } from './foliaNative'
+import { openNativeMixer, type NativeMix } from './nativeMixer'
 import { decodeChorus } from './chorusAnalysis'
 
 // The main window can only request bounded windows of the current eligible local track.
 export class StemSource {
-  private run?: { session: number; path: string; dir: string; ctl: AbortController; pcm?: Int16Array }
+  private run?: { session: number; path: string; dir: string; ctl: AbortController; pcm?: Int16Array; mix?: NativeMix }
   constructor(private root: string, private cache: string, private dir: () => string) {}
   stop() {
     this.run?.ctl.abort()
@@ -18,31 +20,44 @@ export class StemSource {
         this.run.path !== t?.path || stemEligibility(s, t))) this.stop()
     return !!this.run
   }
-  async window(s: State, t: Local | undefined, session: number, index: number) {
+  async window(s: State, t: Local | undefined, session: number, index: number, native = false) {
     if (session !== s.session || !Number.isSafeInteger(index) || index < -2 || index > 160) return
     if (index === -2) { this.stop(); return }
     if (!t?.path || !s.playing || stemEligibility(s, t) || s.mixFiles?.[4] !== files[4][1]) return
     let owner: AbortController | undefined
     try {
       if (index === -1) {
-        if (this.active(s, t)) return
+        const active = this.active(s, t)
+        const reuse = active && native && !this.run?.mix ? this.run?.pcm : undefined
+        if ((active && !reuse) || (native && !hasNative())) return
+        if (reuse) this.stop()
         const ctl = new AbortController(), dir = this.dir()
         owner = ctl
         this.run = { session, path: t.path, dir, ctl }
         const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(30000)])
         const path = t.path
-        const [pcm, weights] = await Promise.all([
-          directStemPcm(path, signal).then(raw => raw ?? decodeChorus(this.root, this.cache, { path }, t.duration, signal, 44100, 2)),
-          verified(dir, 4)
+        const [pcm, resource] = await Promise.all([
+          reuse ?? directStemPcm(path, signal).then(raw => raw ?? decodeChorus(this.root, this.cache, { path }, t.duration, signal, 44100, 2)),
+          native ? openNativeMixer(dir, ctl.signal) : verified(dir, 4)
         ])
         signal.throwIfAborted()
         if (!pcm?.length || Math.abs(pcm.length / 88200 - t.duration) > 1) throw Error('Incomplete audio')
         if (!this.run || ctl.signal.aborted || !this.active(s, t)) return
+        if (!resource) { this.stop(); return }
         this.run.pcm = pcm
-        return { weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length), count: pcm.length / 2 }
+        if (typeof resource === 'function') {
+          this.run.mix = resource
+          return { count: pcm.length / 2 }
+        }
+        return { weights: new Uint8Array(resource.buffer, resource.byteOffset, resource.length), count: pcm.length / 2 }
       }
       const pcm = this.active(s, t) && this.run?.pcm
-      if (pcm && index * windowSamples < pcm.length / 2) return stemWindow(pcm, index * windowSamples)
+      if (!pcm || index * windowSamples >= pcm.length / 2 || native !== !!this.run?.mix) return
+      const input = stemWindow(pcm, index * windowSamples)
+      if (!this.run?.mix) return input
+      owner = this.run.ctl
+      const block = await this.run.mix(input, index, pcm.length / 2)
+      if (owner === this.run?.ctl && !owner.signal.aborted) return block
     } catch {
       if (owner && this.run?.ctl === owner) this.stop()
     }

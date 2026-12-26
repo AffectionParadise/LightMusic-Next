@@ -6,6 +6,7 @@ import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSoftwareMix } from '../../lib/useSoftwareMix'
 import { timeline } from '../../../../core/lyrics'
 import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
@@ -96,6 +97,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     return () => port.removeEventListener('message', wake)
   }, [port, relayActivity])
   const { lyrics: still, fps } = useMotion(p)
+  // Chromium's software compositor and MNN share the same CPU. Bound the stage
+  // only for the active mixer, never the audio clock or the saved visual profile.
+  const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
   const song = active(s)
   const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
     !p.historyPrivate && s.playing && p.foliaAiEnabled &&
@@ -164,9 +168,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         wallpaper,
         relayActivity,
         staticMode: still,
-        frameLimit: fps,
-        renderScale: p.lyricRenderScale,
-        antialias: p.lyricAntialias,
+        frameLimit: limitStage ? Math.min(fps || 24, 24) : fps,
+        renderScale: limitStage ? Math.min(p.lyricRenderScale, 0.5) : p.lyricRenderScale,
+        antialias: limitStage ? 'off' : p.lyricAntialias,
         quantize:
           p.glowQuantize === 'on' || (p.glowQuantize === 'auto' && /linux/i.test(navigator.userAgent)),
         profile: stageProfile,
@@ -215,6 +219,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     relayActivity,
     still,
     fps,
+    limitStage,
     p.lyricRenderScale,
     p.lyricAntialias,
     p.glowQuantize,

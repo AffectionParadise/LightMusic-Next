@@ -37,7 +37,11 @@ export function useFoliaScan(job?: string) {
     }
     worker.onmessage = event => { void next(event.data) }
     worker.onerror = () => { void next(null) }
-    const timer = setTimeout(() => { void next(navigator.gpu ? undefined : null) }, 0)
+    const timer = setTimeout(async () => {
+      // Verify an actual GPU before moving the 92 MB weights across IPC.
+      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null)
+      void next(adapter && !adapter.info.isFallbackAdapter ? undefined : null)
+    }, 0)
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(timer)

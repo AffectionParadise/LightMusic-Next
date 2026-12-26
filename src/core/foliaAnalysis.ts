@@ -89,6 +89,15 @@ export function summarizeStems(drums: Float32Array, voice: Float32Array, samples
   return result
 }
 
+// Long scans can trade memory for independent windows. Each HTDemucs instance
+// measured ~370 MiB on x64. Keep plenty of room for playback, IPC and the OS.
+export function nativeStemPlan(frames: number, cpus: number, availableBytes: number) {
+  const threads = Math.max(1, Math.min(4, Math.floor(cpus / 2)))
+  if (frames >= 30 * windowSamples && threads >= 3 && availableBytes >= 6 * 1024 ** 3)
+    return { instances: threads, threads: 1 }
+  return { instances: 1, threads }
+}
+
 // Collect only contiguous, validated windows. Interrupted scans must never look complete.
 export class NativeStemCollector {
   private offset = 0

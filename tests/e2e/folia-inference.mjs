@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
 export async function verify(app, w, state, patch, fallback) {
-  w.setDefaultTimeout(12000)
+  const timeout = 12000
+  w.setDefaultTimeout(timeout)
   const errors = []
   w.on('pageerror', e => errors.push(e.message.slice(0, 140)))
   const send = action => w.evaluate(action => window.light.send(action), action)
@@ -89,6 +90,14 @@ export async function verify(app, w, state, patch, fallback) {
       await w.waitForFunction(async () => (await window.light.initial()).time >= 39)
     }
     await w.evaluate(() => {
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...args) {
+        if (message?.config?.mode === 'nebbia') {
+          const { frameLimit, renderScale, antialias } = message.config
+          window.stageBudget = { frameLimit, renderScale, antialias }
+        }
+        return post.call(this, message, ...args)
+      }
       const starts = window.scheduledStems = []
       const metrics = window.stemMetrics = []
       const send = Worker.prototype.postMessage
@@ -130,15 +139,82 @@ export async function verify(app, w, state, patch, fallback) {
         return start.call(this, time, ...rest)
       }
     })
+    const forced = process.argv.includes('--gpu-fault')
+    const native = (forced || fallback) && (await state()).mixFiles.length > 5 && !process.argv.includes('--corrupt-models')
+    if (native) {
+      await app.evaluate(({ utilityProcess }) => {
+        const fork = utilityProcess.fork
+        const probe = globalThis.nativeProbe = { open: 0, runs: 0, metrics: [], events: [] }
+        utilityProcess.fork = function (...args) {
+          const child = fork.apply(this, args)
+          if (args[2]?.serviceName !== 'LightMusic MNN mixer') return child
+          probe.open++
+          probe.runs++
+          child.on('message', block => probe.events.push([block?.offset ?? String(block), Date.now()]))
+          child.on('exit', code => probe.events.push(['exit', code]))
+          child.once('exit', () => { probe.open-- })
+          const send = child.postMessage.bind(child)
+          child.postMessage = message => {
+            probe.events.push([message?.index ?? 'load', Date.now()])
+            if (!message?.part) return send(message)
+            const offset = 19866 - (message.index ? 2205 : 0)
+            const pcm = message.part.pcm
+            const start = Date.now()
+            child.once('message', block => {
+              if (!block?.channels) return
+              let error = 0
+              const energy = [0, 0, 0, 0], n = block.channels[0][0].length
+              for (let c = 0; c < 2; c++) for (let j = 0; j < n; j++) {
+                let sum = 0
+                for (let k = 0; k < 4; k++) {
+                  const value = block.channels[k][c][j]
+                  sum += value
+                  energy[k] += value * value
+                }
+                error = Math.max(error, Math.abs(sum - pcm[2 * (offset + j) + c] / 32768))
+              }
+              probe.metrics.push({ rms: energy.map(e => Math.sqrt(e / (2 * n))), error, ms: Date.now() - start })
+            })
+            if (!probe.hold) return send(message)
+            probe.hold = false
+            probe.resume = () => { delete probe.resume; send(message) }
+          }
+          return child
+        }
+      })
+      if (forced) await w.evaluate(() => {
+        const send = Worker.prototype.postMessage
+        Worker.prototype.postMessage = function (message, ...args) {
+          if (!message?.pcm || !Number.isInteger(message.index)) return send.call(this, message, ...args)
+          Worker.prototype.postMessage = send
+          window.gpuFailed = true
+          this.dispatchEvent(new MessageEvent('message', { data: null }))
+        }
+      })
+    }
     const liveStart = Date.now()
     await button('伴奏').click()
-    await wait(fallback ? 'failed' : 'ready').catch(async e => {
+    await wait(fallback && !native ? 'failed' : 'ready').catch(async e => {
+      if (native) console.log('Probe', await app.evaluate(() => globalThis.nativeProbe.events), await w.locator('[data-mixer]').getAttribute('data-backend'))
       console.log('Unexpected mixer state', await read(), (await state()).playing, errors, await w.evaluate(() => window.mixProbe))
       throw e
     })
     console.log('After request', await read(), 'elapsed', Date.now() - liveStart)
-    if (fallback) return
+    if (fallback && !native) {
+      assert.equal(await button('原曲').getAttribute('aria-pressed'), 'true')
+      assert.equal(await w.evaluate(() => window.scheduledStems.length), 0)
+      assert.equal((await state()).playing, true)
+      assert.deepEqual(errors, [])
+      console.log('PASS unavailable backend keeps original playback')
+      return
+    }
+    if (forced) assert.equal(await w.evaluate(() => window.gpuFailed), true)
+    assert.equal(await w.locator('[data-mixer]').getAttribute('data-backend'), native ? 'mnn' : 'webgpu')
     assert.equal(await button('伴奏').getAttribute('aria-pressed'), 'true')
+    if (native && fallback) {
+      assert.equal((await state()).softwareGraphics, true)
+      assert.deepEqual(await w.evaluate(() => window.stageBudget), { frameLimit: 24, renderScale: 0.5, antialias: 'off' })
+    }
     await w.waitForTimeout(3400)
     assert.equal(await read(), 'ready')
     const sources = await w.evaluate(() => window.scheduledStems)
@@ -147,7 +223,11 @@ export async function verify(app, w, state, patch, fallback) {
     assert.ok(sources.slice(0, 4).every(x => x.time === sources[0].time && Number.isFinite(x.max) && x.max > 0))
     const overlap = sources[0].time + sources[0].length - sources[0].offset - sources[4].time
     assert.ok(Math.abs(overlap - 0.05) < 0.001)
-    const metrics = await w.evaluate(() => window.stemMetrics)
+    const metrics = native ? await app.evaluate(() => globalThis.nativeProbe.metrics) : await w.evaluate(() => window.stemMetrics)
+    if (native) {
+      console.log('MNN windows (ms)', metrics.map(m => m.ms))
+      assert.equal(await app.evaluate(() => globalThis.nativeProbe.runs), 1)
+    }
     assert.ok(metrics.length >= 2 && metrics.every(m => m.error < 1e-6))
     const rms = metrics[0].rms
     assert.ok(rms.every(x => Number.isFinite(x) && x > 0))
@@ -161,8 +241,10 @@ export async function verify(app, w, state, patch, fallback) {
     }
     await button('伴奏').click()
     await wait('ready')
+    assert.equal(await w.locator('[data-mixer]').getAttribute('data-backend'), native ? 'mnn' : 'webgpu')
     // Hold a future block in the test host to exercise the actual underrun path.
-    await w.evaluate(() => {
+    if (native) await app.evaluate(() => { globalThis.nativeProbe.hold = true })
+    else await w.evaluate(() => {
       const post = Worker.prototype.postMessage
       Worker.prototype.postMessage = function (data, ...args) {
         if (data?.pcm && Number.isInteger(data.index)) {
@@ -173,8 +255,20 @@ export async function verify(app, w, state, patch, fallback) {
         return post.call(this, data, ...args)
       }
     })
-    await wait('dry')
-    await w.evaluate(() => window.resumeBlock())
+    // A naturally late block can also produce 'dry'. Release only the request
+    // actually held by this test, within the same 12 s deadline.
+    const until = Date.now() + timeout
+    for (;;) {
+      const held = native ? await app.evaluate(() => typeof globalThis.nativeProbe.resume === 'function')
+        : await w.evaluate(() => typeof window.resumeBlock === 'function')
+      const status = await read()
+      if (held && status === 'dry') break
+      assert.notEqual(status, 'failed')
+      assert.ok(Date.now() < until, 'Expected a held block and dry bypass')
+      await w.waitForTimeout(50)
+    }
+    if (native) await app.evaluate(() => globalThis.nativeProbe.resume())
+    else await w.evaluate(() => window.resumeBlock())
     await wait('ready')
     await button('人声独听').click()
     await send({ type: 'seek', session, time: 9.25 })
@@ -184,8 +278,16 @@ export async function verify(app, w, state, patch, fallback) {
     await wait('waiting')
     await send({ type: 'toggle' })
     await wait('ready')
+    assert.equal(await w.locator('[data-mixer]').getAttribute('data-backend'), native ? 'mnn' : 'webgpu')
     await button('原曲').click()
     await wait('off')
+    if (native && fallback) {
+      const { prefs } = await state()
+      await w.waitForFunction(scale => window.stageBudget?.renderScale === scale, prefs.lyricRenderScale)
+      assert.deepEqual(await w.evaluate(() => window.stageBudget), {
+        frameLimit: prefs.visualizerFps, renderScale: prefs.lyricRenderScale, antialias: prefs.lyricAntialias
+      })
+    }
     await patch({ speed: 1.25 })
     await wait('route')
     assert.ok(await button('伴奏').isDisabled())
@@ -193,6 +295,10 @@ export async function verify(app, w, state, patch, fallback) {
     await wait('off')
     await patch({ languageSystem: false, language: 'en' })
     await button('Vocals only').waitFor()
+    if (native) {
+      for (let i = 0; i < 20 && await app.evaluate(() => globalThis.nativeProbe.open); i++) await w.waitForTimeout(50)
+      assert.equal(await app.evaluate(() => globalThis.nativeProbe.open), 0)
+    }
     await w.locator('.stem-mixer > button').focus()
     await w.keyboard.press('Space')
     await w.locator('.stem-deck').waitFor({ state: 'hidden' })

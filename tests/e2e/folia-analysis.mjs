@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
+import { Worker } from 'node:worker_threads'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
@@ -64,6 +65,26 @@ if (models) {
   }
 }
 const fallback = native || process.argv.includes('--cpu')
+const load = []
+async function startLoad() {
+  if (!process.argv.includes('--load')) return
+  const count = Math.min(12, Math.floor(availableParallelism() / 2))
+  assert.ok(count > 0)
+  await Promise.all(Array.from({ length: count }, () => new Promise((resolve, reject) => {
+    const worker = new Worker(`
+      const { parentPort } = require('node:worker_threads')
+      const end = Date.now() + 315000
+      let value = 0
+      parentPort.postMessage('ready')
+      while (Date.now() < end) for (let i = 0; i < 10000; i++) value += Math.sqrt(i + value % 11)
+      parentPort.postMessage(value)
+    `, { eval: true })
+    load.push(worker)
+    worker.once('message', resolve)
+    worker.once('error', reject)
+  })))
+  console.log('Concurrent CPU workers', count)
+}
 const app = await electron.launch({ executablePath, args: [...(executablePath ? [] : [resolve('.')]), '--mute-audio', '--disable-audio-output', ...(fallback ? ['--disable-gpu', '--disable-features=WebGPU'] : [])], env })
 try {
   if (executablePath) assert.ok(await app.evaluate(({ app }) => app.isPackaged))
@@ -80,11 +101,26 @@ try {
     assert.equal(local.length, 1)
     console.log('Local sample', local[0].format, local[0].sampleRate, local[0].duration)
   }
+  await startLoad()
   if (process.argv.includes('--mixer') || process.argv.includes('--ink')) {
     const { verify } = await import('./folia-inference.mjs')
     await verify(app, w, state, patch, fallback)
   } else {
   if (native) {
+    await app.evaluate(({ utilityProcess }) => {
+      const fork = utilityProcess.fork
+      const progress = globalThis.nativeProgress = []
+      utilityProcess.fork = function (...args) {
+        const child = fork.apply(this, args)
+        if (args[2]?.serviceName === 'LightMusic MNN') {
+          const start = Date.now()
+          child.on('message', message => {
+            if (message?.summary) progress.push({ start: message.start, ms: Date.now() - start })
+          })
+        }
+        return child
+      }
+    })
     const inventory = (await state()).mixFiles
     assert.ok(inventory[5] > 0 && inventory[3] > 0 && inventory[4] > 0)
     assert.ok(!inventory[0] && !inventory[2], 'Native-only profile must have no ONNX fallbacks')
@@ -117,6 +153,12 @@ try {
       coverage: scan?.data?.coverage, vocalFrames: scan?.data?.vocals?.levels.length, drumHits: scan?.data?.drums?.length,
       backend: scan?.data?.provider, stems: scan?.device, elapsed: Date.now() - start
     }))
+    if (native) {
+      const progress = await app.evaluate(() => globalThis.nativeProgress)
+      console.log('MNN windows', progress.length, 'first/last ms', progress[0]?.ms, progress.at(-1)?.ms)
+      assert.ok(progress.every((m, i) => m.start === i * 132300))
+      if (scan?.data?.vocals) assert.equal(progress.length, Math.ceil(scan.data.vocals.levels.length / 30))
+    }
     assert.ok(['partial', 'ready'].includes(scan?.status))
     if (native) {
       assert.equal(scan.device, 'mnn')
@@ -166,6 +208,7 @@ try {
   console.log('PASS Folia analysis lifecycle', models ? 'with installed models' : 'without weights')
   }
 } finally {
+  await Promise.all(load.map(worker => worker.terminate()))
   await app.close()
   fixture.remove()
 }

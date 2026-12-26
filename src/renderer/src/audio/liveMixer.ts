@@ -1,9 +1,10 @@
 import { active, type Bridge, type State } from '../../../shared/model'
-import { mixes, rate, blockPosition, stemEligibility, type MixBlock } from '../../../core/stemMixer'
+import { mixes, rate, blockPosition, firstMixWindow, stemEligibility, type MixBlock } from '../../../core/stemMixer'
 import { windowSamples } from '../../../core/foliaAnalysis'
 
 export type StemStatus = 'local' | 'route' | 'model' | 'off' | 'loading' | 'ready' | 'waiting' | 'dry' | 'failed'
-let snapshot = { status: 'local' as StemStatus, gains: mixes.original }
+type Backend = 'webgpu' | 'mnn'
+let snapshot = { status: 'local' as StemStatus, gains: mixes.original, backend: undefined as Backend | undefined }
 const listeners = new Set<() => void>()
 let request: ((values: number[]) => void) | undefined
 export const stemControls = {
@@ -21,16 +22,20 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
   input.connect(dry).connect(output)
   const gains = mixes.original.map(() => { const node = ctx.createGain(); node.connect(output); return node })
   let session = -1, route = '', playing = false, issue: ReturnType<typeof stemEligibility>
-  let timer: number | undefined, worker: Worker | undefined
+  let timer: number | undefined
+  type Run = { backend?: Backend; worker?: Worker; generation: number; inference?: number; sent: number; index: number }
+  let run: Run | undefined, generation = 0, preferNative = false
   let count = 0, next = 0, pending = false, anchor = NaN, until = 0, started = 0
   let deadline = 0, stalled = 0
   const sources = new Set<AudioBufferSourceNode>()
   const publish = (status: StemStatus, values = snapshot.gains) => {
-    if (status === snapshot.status && values === snapshot.gains) return
-    snapshot = { status, gains: values }
+    const backend = run?.backend
+    if (status === snapshot.status && values === snapshot.gains && snapshot.backend === backend) return
+    snapshot = { status, gains: values, backend }
     listeners.forEach(fn => fn())
   }
   function reset() {
+    generation++
     const now = ctx.currentTime
     dry.gain.cancelAndHoldAtTime(now)
     dry.gain.linearRampToValueAtTime(1, now + 0.025)
@@ -46,15 +51,15 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     stalled = 0
   }
   const envelopes = new WeakMap<AudioBufferSourceNode, GainNode>()
-  function stop() {
+  function stop(keepSource = false) {
     reset()
     clearInterval(timer)
     timer = undefined
-    if (worker) {
-      worker.terminate()
-      void api.stemWindow(session, -2).catch(() => {})
+    if (run) {
+      run.worker?.terminate()
+      if (!keepSource) void api.stemWindow(session, -2).catch(() => {})
     }
-    worker = undefined
+    run = undefined
     weights = undefined
     count = 0
     pending = false
@@ -96,70 +101,99 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     until = end
     if (!adjacent) started = from
     else stalled = 0
+    return true
+  }
+  function fallback(w: Run) {
+    if (run !== w) return
+    if (w.backend !== 'webgpu') { fail(); return }
+    // The main process can reuse verified PCM for a backend change on the same track.
+    stop(count > 0)
+    start(true)
+  }
+  function accept(w: Run, block?: MixBlock | null) {
+    if (run !== w) return
+    pending = false
+    if (!block) { fallback(w); return }
+    // Returning to unity or pausing should not retry a failed GPU on the same route.
+    if (w.backend === 'mnn') preferNative = true
+    try {
+      const elapsed = (performance.now() - w.sent) / 1000
+      // Leave enough material for the following inference after a seek or an underrun.
+      if (w.backend === 'mnn') w.inference = elapsed
+      if (w.generation === generation && block.offset === blockPosition(w.index)) {
+        if (!schedule(block) && !until && !media().seeking && !media().paused && ++stalled >= 3) {
+          fallback(w)
+          return
+        }
+      }
+      pump()
+    } catch { fallback(w) }
   }
   function pump() {
-    const w = worker
+    const w = run
     if (!w) return
     const el = media(), now = ctx.currentTime
-    if (pending && performance.now() > deadline) { fail(); return }
+    if (pending && performance.now() > deadline) { fallback(w); return }
     if (el.paused || el.seeking || el.readyState < 2 || el.playbackRate !== 1 ||
         ctx.state !== 'running' || Math.abs(now - anchor - el.currentTime) > 0.075) {
       if (until) reset()
       publish('waiting')
       return
     }
-    if (!until && !pending) next = Math.floor((el.currentTime + 0.16) / 3)
-    else if (until && until <= now && next * windowSamples < count) {
-      if (++stalled >= 3) { fail(); return }
+    if (!until && !pending) next = firstMixWindow(el.currentTime, count, w.inference)
+    else if (until && until <= now && (pending || next * windowSamples < count)) {
+      if (++stalled >= 3) { fallback(w); return }
       publish('dry')
       until = 0
-      next = Math.floor(el.currentTime / 3)
+      return
     } else if (until > now && now >= started) publish('ready')
-    if (pending || !count || next * windowSamples >= count || blockPosition(next) > el.currentTime + 4) return
+    if (pending || !count || next * windowSamples >= count || (until && blockPosition(next) > el.currentTime + 4)) return
     const index = next++
     pending = true
     deadline = performance.now() + 20000
-    void api.stemWindow(session, index).then(part => {
-      if (w !== worker) return
-      if (!part || !('pcm' in part)) return fail()
-      w.postMessage({ ...part, count, index, weights }, weights ? [part.pcm.buffer, weights.buffer] : [part.pcm.buffer])
+    w.index = index
+    w.generation = generation
+    w.sent = performance.now()
+    void api.stemWindow(session, index, w.backend === 'mnn').then(part => {
+      if (w !== run) return
+      if (!part) return fallback(w)
+      if ('channels' in part) { accept(w, part); return }
+      if (!('pcm' in part) || !w.worker) return fallback(w)
+      w.worker.postMessage({ ...part, count, index, weights }, weights ? [part.pcm.buffer, weights.buffer] : [part.pcm.buffer])
       weights = undefined
-    }).catch(() => { if (w === worker) fail() })
+    }).catch(() => fallback(w))
   }
   let weights: Uint8Array | undefined
-  function start() {
-    if (worker) return
+  function start(cpu = preferNative) {
+    if (run) return
+    const w: Run = { generation, index: -1, sent: 0 }
+    run = w
     publish('loading')
-    const w = worker = new Worker(new URL('./htdemucs/foliaWorker.ts', import.meta.url), { type: 'module' })
-    w.onerror = () => { if (w === worker) fail() }
-    w.onmessage = ({ data }: MessageEvent<MixBlock | null>) => {
-      if (w !== worker) return
-      pending = false
-      if (!data) return fail()
-      try {
-        const position = media().currentTime
-        if (data.offset === blockPosition(next - 1) && (until || (data.offset <= position + 0.16 && data.offset + 3.05 > position))) {
-          schedule(data)
-        }
-        pump()
-      } catch { fail() }
-    }
     pending = true
     deadline = performance.now() + 35000
-    // Fail before decoding the track or transferring weights on unsupported devices.
     const prepare = async () => {
-      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
-      if (w !== worker || !adapter || adapter.info.isFallbackAdapter) return
-      return api.stemWindow(session, -1)
-    }
-    void prepare().then(info => {
-      if (w !== worker) return
-      if (!info || !('count' in info)) return fail()
+      const adapter = !cpu && await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null)
+      if (w !== run) return
+      if (adapter && !adapter.info.isFallbackAdapter) {
+        w.backend = 'webgpu'
+        const worker = w.worker = new Worker(new URL('./htdemucs/foliaWorker.ts', import.meta.url), { type: 'module' })
+        worker.onerror = () => fallback(w)
+        worker.onmessage = ({ data }: MessageEvent<MixBlock | null>) => accept(w, data)
+      } else {
+        w.backend = 'mnn'
+        // Pick a future window when too little of the current block would remain after inference.
+        w.inference = 2.6
+      }
+      publish('loading')
+      const info = await api.stemWindow(session, -1, w.backend === 'mnn')
+      if (w !== run) return
+      if (!info || !('count' in info) || (w.worker && !info.weights)) return fallback(w)
       count = info.count
       weights = info.weights
       pending = false
       pump()
-    }).catch(() => { if (w === worker) fail() })
+    }
+    void prepare().catch(() => fallback(w))
     timer = window.setInterval(pump, 50)
   }
   function set(values: number[]) {
@@ -181,6 +215,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       playing = s.playing && !s.error && !s.stopping
       if (route !== key) {
         stop()
+        preferNative = false
         route = key
         session = s.session
         publish(issue ?? 'off', mixes.original)

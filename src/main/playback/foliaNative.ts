@@ -25,6 +25,8 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
       const cancel = () => { child.kill() }
       // The scan owns the whole-track deadline. Require real progress on each 3 s window.
       const collector = task === 'stems' ? new NativeStemCollector(pcm.length / 2) : undefined
+      let completed = 0
+      const beatBlocks = Math.ceil((Math.floor(pcm.length / (4 * 441)) + 1) / 1488)
       let stopped = false
       const stop = () => { stopped = true; clearTimeout(idle); cancel() }
       const idle = setTimeout(stop, 30000)
@@ -40,7 +42,11 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
           if (!collector.append(data)) { stop(); return }
           result = collector.complete()
           if (!result) { idle.refresh(); return }
-        } else result = data || undefined
+        } else if (typeof data === 'number') {
+          if (data !== ++completed || data > beatBlocks) { stop(); return }
+          idle.refresh()
+          return
+        } else result = completed === beatBlocks ? data || undefined : undefined
         stop()
       })
       try { child.postMessage({ dir, pcm, task, temp }) } catch { stop() }

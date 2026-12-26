@@ -1,4 +1,5 @@
 import { useMotion } from '../lib/useMotion'
+import { useSoftwareMix } from '../lib/useSoftwareMix'
 import { useEffect, useRef } from 'react'
 import type { Scene } from '../../../shared/appearance'
 import { sceneSource } from '../../../shared/sceneSource'
@@ -59,8 +60,9 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     fallback,
     imagePosition
   } = sceneSource(s, theme, scene, track?.cover)
+  const softwareMix = useSoftwareMix(s)
   const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
-    save = s.prefs.powerSave
+    save = s.prefs.powerSave || (softwareMix && !preview)
   // Give the empty library a slow current without keeping paused tracks moving.
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'

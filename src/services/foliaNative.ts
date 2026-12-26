@@ -1,56 +1,105 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, freemem } from 'node:os'
 import { writeFileSync } from 'node:fs'
+import { mixBlock } from '../core/stemMixer'
 import { analyzeMix } from '../core/mixAnalysis'
 import { beats } from './mixModels'
 import { verified } from './mixCatalog'
-import { mixSnapshot, stemSamples, stemWindow, summarizeStems, windowSamples,
-  type FoliaFeatures } from '../core/foliaAnalysis'
+import { mixSnapshot, nativeStemPlan, stemSamples, stemWindow, summarizeStems, windowSamples,
+  type FoliaFeatures, type StemInput } from '../core/foliaAnalysis'
 
 type Tensor = { data: Float32Array; dims: number[] }
 type Model = { run(inputs: Tensor[]): Promise<Tensor[]>; release(): void }
 type Load = (path: string, options: { threads: number; scratchDir: string }) => Model
-type Input = { dir: string; temp: string; pcm: Int16Array; task: 'beat' | 'stems' }
+type Input = { dir: string; temp: string; pcm: Int16Array; task: 'beat' | 'stems' | 'live' }
+type LiveInput = { part: StemInput; index: number; count: number }
+
+// A live session and a full scan must feed exactly the same stereo samples to the graph.
+function separator(model: Model) {
+  const n = stemSamples, x = new Float32Array(2 * n)
+  return async ({ pcm }: StemInput) => {
+    if (pcm.length !== 2 * n) throw Error('Invalid window')
+    for (let i = 0; i < n; i++) {
+      x[i] = pcm[2 * i] / 32768
+      x[n + i] = pcm[2 * i + 1] / 32768
+    }
+    const [{ data, dims }] = await model.run([{ data: x, dims: [1, 2, n] }])
+    if (dims.join() !== [1, 4, 2, n].join() || data.length !== 8 * n) throw Error('Invalid shape')
+    for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i])) throw Error('Invalid output')
+    return data
+  }
+}
+
+async function live(model: Model): Promise<never> {
+  const separate = separator(model)
+  const port = process.parentPort
+  port.postMessage('ready')
+  for (;;) {
+    const { part, index, count } = await new Promise<LiveInput>(resolve =>
+      port.once('message', event => resolve(event.data)))
+    const data = await separate(part)
+    const stems = [0, 1, 3].map(source => {
+      const start = source * 2 * stemSamples
+      return { left: data.subarray(start, start + stemSamples), right: data.subarray(start + stemSamples, start + 2 * stemSamples) }
+    })
+    port.postMessage(mixBlock(index, part.pcm, part.samples, count, stems))
+  }
+}
 
 async function infer({ dir, pcm, task, temp }: Input): Promise<FoliaFeatures | undefined> {
-  const api = createRequire(import.meta.url)('./mnn/mnn.cjs') as { loadBeatThis: Load; loadHtdemucs: Load; preferFastCores(): number }
+  const api = createRequire(import.meta.url)('./mnn/mnn.cjs') as { loadBeatThis: Load; loadHtdemucs: Load }
   const file = join(temp, 'weights.bin')
   writeFileSync(file, await verified(dir, task === 'beat' ? 5 : 4))
   const load = task === 'beat' ? api.loadBeatThis : api.loadHtdemucs
-  // Only the isolated utility process opts into fast cores on hybrid Windows machines.
-  // Reserve capacity for playback. Large thread pools cost more than they save per window.
-  const cores = api.preferFastCores() || availableParallelism()
-  const threads = Math.max(1, Math.min(4, Math.floor(cores / 2)))
+  // Under contention a fixed set of P-cores can starve MNN's synchronous thread pool.
+  // Let the OS place these threads, reserving spare capacity on smaller machines.
+  const { instances, threads } = nativeStemPlan(task === 'stems' ? pcm.length / 2 : 0, availableParallelism(), freemem())
   const model = load(file, { threads, scratchDir: temp })
+  const models = [model]
   try {
+    if (task === 'live') return await live(model)
     if (task === 'beat') {
       const mono = new Float32Array(Math.floor(pcm.length / 4))
       for (let i = 0; i < mono.length; i++) mono[i] = (pcm[4*i] + pcm[4*i+1] + pcm[4*i+2] + pcm[4*i+3]) / 131072
       const features = analyzeMix(mono, 22050)
+      let completed = 0
       await beats(async (_, data) => {
         const [beat, downbeat] = await model.run([{ data, dims: [1500, 128] }])
         if (![beat, downbeat].every(t => t?.data.length === 1500 && t.data.every(Number.isFinite))) throw Error('Bad beat logits')
+        process.parentPort.postMessage(++completed)
         return { beat, downbeat }
       }, dir, mono, features, true)
       features.beatProvider = 'MNN'
       return mixSnapshot(features, true)
     }
-    const n = stemSamples
-    for (let start = 0; start < pcm.length / 2; start += windowSamples) {
-      const input = stemWindow(pcm, start)
-      const x = new Float32Array(2 * n)
-      for (let i = 0; i < n; i++) {
-        x[i] = input.pcm[2 * i] / 32768
-        x[n + i] = input.pcm[2 * i + 1] / 32768
-      }
-      const [{ data, dims }] = await model.run([{ data: x, dims: [1, 2, n] }])
-      if (dims.join() !== [1, 4, 2, n].join() || data.length !== 8 * n || !data.every(Number.isFinite)) throw Error('Invalid output')
-      const mono = (j: number) => data.subarray(j, j + n).map((v, i) => (v + data[j + n + i]) / 2)
-      const summary = summarizeStems(mono(0), mono(6 * n), input.samples)
-      process.parentPort.postMessage({ start, summary })
+    // Independent single-thread graphs avoid a barrier at every operator under load.
+    // Keep the first graph usable even if memory pressure prevents additional loads.
+    while (models.length < instances && freemem() >= 4 * 1024 ** 3) {
+      try { models.push(load(file, { threads, scratchDir: temp })) } catch { break }
     }
-  } finally { model.release() }
+    const separate = models.map(separator), n = stemSamples
+    const drum = new Float32Array(n), voice = new Float32Array(n)
+    for (let base = 0; base < pcm.length / 2; base += models.length * windowSamples) {
+      // Native handles cannot be released while another Koffi call is in flight.
+      // Make a bounded batch and publish only in sample order, including the short tail.
+      const batch = await Promise.allSettled(separate.map(async (run, lane) => {
+        const start = base + lane * windowSamples
+        if (start >= pcm.length / 2) return
+        const input = stemWindow(pcm, start)
+        const data = await run(input)
+        for (let i = 0; i < n; i++) {
+          drum[i] = (data[i] + data[n + i]) / 2
+          voice[i] = (data[6 * n + i] + data[7 * n + i]) / 2
+        }
+        return { start, summary: summarizeStems(drum, voice, input.samples) }
+      }))
+      for (const output of batch) {
+        if (output.status === 'rejected') throw output.reason
+        if (output.value) process.parentPort.postMessage(output.value)
+      }
+    }
+  } finally { for (const handle of models) handle.release() }
 }
 
 process.parentPort?.once('message', ({ data }) => {

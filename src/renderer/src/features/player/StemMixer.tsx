@@ -6,7 +6,7 @@ import { Slider } from '../../ui/Inputs'
 import './stemMixer.css'
 
 export function StemMixer({ en }: { en: boolean }) {
-  const { gains, status } = useSyncExternalStore(stemControls.subscribe, stemControls.read)
+  const { gains, status, backend } = useSyncExternalStore(stemControls.subscribe, stemControls.read)
   const [open, toggle] = useState(false)
   const active = gains !== mixes.original
   const disabled = ['local', 'model', 'route'].includes(status)
@@ -27,7 +27,9 @@ export function StemMixer({ en }: { en: boolean }) {
       {en ? 'Stem mixer' : '分轨调音台'}<span>{open ? en ? 'Collapse' : '收起' : active ? en ? 'On' : '已启用' : en ? 'Expand' : '展开'}</span>
     </button>
     <Reveal>{open && <div className="stem-deck">
-      <small role="status" data-mixer={status}>{text}</small>
+      <small role="status" data-mixer={status} data-backend={backend}>
+        {text}{backend === 'mnn' ? ' · MNN CPU' : backend === 'webgpu' ? ' · WebGPU' : ''}
+      </small>
       <div className="stem-presets">
         {([['original', en ? 'Original' : '原曲'], ['backing', en ? 'Karaoke' : '伴奏'], ['voice', en ? 'Vocals only' : '人声独听']] as const)
           .map(([id, name]) => <button className="btn" key={id} disabled={disabled}

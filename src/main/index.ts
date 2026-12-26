@@ -4546,11 +4546,11 @@ function connect() {
       return (await readStrokes(choice.filePaths)) ?? []
     } catch { return [] } finally { choosingInk = false }
   })
-  ipcMain.handle('stem-window', async (e, session, index) => {
-    if (!trusted(e, true) || !Number.isSafeInteger(session) || session !== s.session ||
+  ipcMain.handle('stem-window', async (e, session, index, native = false) => {
+    if (!trusted(e, true) || typeof native !== 'boolean' || !Number.isSafeInteger(session) || session !== s.session ||
         !Number.isSafeInteger(index) || index < -2 || index > 160) return
     const local = replacement ?? lib.data[active(s)?.id ?? '']
-    const result = stemSource.window(s, local, session, index)
+    const result = stemSource.window(s, local, session, index, native)
     if (index === -1 && stemSource.active(s, local) && s.foliaScan?.status === 'analyzing') {
       foliaScan.stop()
       delete s.foliaScan
@@ -5382,6 +5382,8 @@ else {
       powerMonitor.on('suspend', () => tools.sleep.clock.suspend())
       powerMonitor.on('resume', () => tools.sleep.clock.resume())
       s.nativeOutput = process.platform === 'win32'
+      s.softwareGraphics = app.commandLine.hasSwitch('disable-gpu') || !app.isHardwareAccelerationEnabled() ||
+        /disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
       if (!s.nativeOutput) s.prefs.output = 'browser'
       if (process.platform === 'darwin') {
         app.dock?.setIcon(icon)
