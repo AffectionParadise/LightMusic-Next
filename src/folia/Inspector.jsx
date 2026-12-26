@@ -11,6 +11,7 @@ import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../renderer/src/ui/Disclosure'
+import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
 import './inspector.css'
@@ -47,13 +48,22 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   const read = (source) => ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
   const [value, show] = useState(() => read(profile))
   const draft = useRef(value)
+  // The renderer may supply defaults for the preview. Keep those out of a
+  // saved profile until the corresponding settings were actually changed.
+  const persisted = useRef(profile)
+  const pendingBlur = useRef(null)
   function change(patch) {
     const next = { ...draft.current, ...patch }
     draft.current = next
     show(next)
     // Opacity only changes the browser's compositing of the preview iframe.
-    if ('opacity' in patch) port.postMessage({ opacity: next.opacity })
-    else port.postMessage({ profile: next })
+    if ('opacity' in patch) {
+      persisted.current = { ...persisted.current, opacity: next.opacity }
+      port.postMessage({ opacity: next.opacity })
+    } else {
+      persisted.current = next
+      port.postMessage({ profile: next })
+    }
   }
   useEffect(() => {
     let resetting = false
@@ -64,12 +74,22 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         section: state.byScope['section:' + mode] || {}
       })
     })
-    const reset = ({ data }) => {
+    const reset = async ({ data, ports }) => {
+      if (data?.readProfile && ports[0]) {
+        // A click on Save can arrive before the blur response. Wait for the
+        // same draft, even if the parent hasn't rendered the new value yet.
+        await pendingBlur.current
+        ports[0].postMessage(persisted.current)
+        ports[0].close()
+        return
+      }
       if (!data?.resetProfile) return
+      await pendingBlur.current
       holdDisclosurePosition(viewport.current)
       resetting = true
       try {
         hydrate(mode, data.resetProfile)
+        persisted.current = data.resetProfile
         draft.current = read(data.resetProfile)
         show(draft.current)
         editWords(data.keywords ?? '')
@@ -112,10 +132,27 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
       if (adapter?.storage) change({ tuning: adapter.storage.merge(draft.current.tuning, patch) })
     }
   }
+  // An isolated frame cannot read which control the host focused. Ask
+  // over its existing private port, without transmitting the draft.
+  function restoreEditor() {
+    pendingBlur.current = new Promise((resolve) => {
+      const { port1, port2 } = new MessageChannel()
+      const finish = (resume) => {
+        clearTimeout(timer)
+        port1.close()
+        resolve(resume)
+      }
+      const timer = setTimeout(() => finish(false), 350)
+      port1.onmessage = (event) => finish(event.data === true)
+      port.postMessage({ checkEditorFocus: true }, [port2])
+    })
+    return pendingBlur.current
+  }
   const percent = (v) => v + '%'
   const name = en ? 'Other options' : '其他选项'
   return (
-    <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
+    <EditorFocus.Provider value={restoreEditor}>
+      <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
       <main
         ref={viewport}
         lang={en ? 'en' : 'zh-CN'}
@@ -215,6 +252,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
       </main>
-    </SettingsKitThemeContext.Provider>
+      </SettingsKitThemeContext.Provider>
+    </EditorFocus.Provider>
   )
 }

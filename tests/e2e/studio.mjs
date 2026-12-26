@@ -229,10 +229,28 @@ try {
       await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
     }
     await readouts.first().click()
-    await value.fill('73')
-    await value.press('Enter')
-    await w.waitForTimeout(160)
-    await click('仅保存')
+    if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {
+      // The input must survive the preview's first frames even when the user
+      // pauses before typing. A transient blur used to close it on first click.
+      const editor = await value.elementHandle()
+      await w.waitForTimeout(350)
+      assert.ok(await editor.evaluate((el) => el.isConnected && el === document.activeElement), id + ' editor focus')
+    }
+    if (id === 'mod:lizi-559-highway:stage') {
+      await value.fill('61')
+      await value.press('Tab')
+      await value.waitFor({ state: 'hidden' })
+      assert.equal(await readouts.first().textContent(), '61%')
+      await readouts.first().click()
+      await value.fill('73')
+      // Direct save must include the draft without waiting for a re-render.
+      await click('仅保存')
+    } else {
+      await value.fill('73')
+      await value.press('Enter')
+      await w.waitForTimeout(160)
+      await click('仅保存')
+    }
     await w.locator('.styles').waitFor()
     await checkOrigin()
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)

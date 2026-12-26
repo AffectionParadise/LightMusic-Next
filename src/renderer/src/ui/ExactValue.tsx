@@ -1,7 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type AriaAttributes } from 'react'
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type AriaAttributes } from 'react'
 import { snapValue } from '../../../core/componentMotion'
 import { numberDraftForm } from './ValidatedForm'
 import './precision.css'
+
+// Only embedded editors need to distinguish a frame reset from a real
+// move to another control. Other documents keep synchronous blur commits.
+export const EditorFocus = createContext<(() => Promise<boolean>) | null>(null)
 
 type Props = {
   value: number
@@ -34,6 +38,7 @@ export function ExactValue({
   const input = useRef<HTMLInputElement>(null)
   const exit = useRef<'apply' | 'cancel' | undefined>(undefined)
   const pointer = useRef(0)
+  const recover = useContext(EditorFocus)
   const id = useId()
   const editing = initial !== undefined && !disabled
   const text = display ?? value + unit
@@ -105,8 +110,18 @@ export function ExactValue({
             aria-label={label}
             {...aria}
             defaultValue={initial}
-            onBlur={(e) => {
-              const n = e.currentTarget.valueAsNumber
+            onBlur={async (e) => {
+              const field = e.currentTarget
+              const doc = field.ownerDocument
+              if (recover && !exit.current && !e.relatedTarget && doc.activeElement === doc.body) {
+                const resume = await recover()
+                if (input.current !== field || doc.activeElement === field) return
+                if (resume && doc.activeElement === doc.body) {
+                  field.focus({ preventScroll: true })
+                  if (doc.activeElement === field) return
+                }
+              }
+              const n = field.valueAsNumber
               edit(undefined)
               if (exit.current === 'cancel' || !Number.isFinite(n) || n === initial) return
               const next = snapValue(n, min, max, step)
