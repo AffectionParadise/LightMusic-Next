@@ -24,6 +24,16 @@ function sync() {
   }
 }
 
+function onForeground(activation = true) {
+  // The native observer already coalesced moves outside the WinEvent hook.
+  // A second event-loop turn here can leave lyrics or PiP over the first
+  // frame when a game changes its display mode without losing focus.
+  if (activation) return schedule()
+  clearImmediate(pending)
+  pending = undefined
+  sync()
+}
+
 function schedule() {
   pending ??= setImmediate(() => {
     pending = undefined
@@ -46,7 +56,7 @@ export function watchFloatingLayer(win: BrowserWindow, pinned: () => boolean, ro
   if (role === 'player') players.add(win)
   function show() {
     if (!windows.size) {
-      unwatch = watchIslandForeground(schedule)
+      unwatch = watchIslandForeground(onForeground)
       interval = setInterval(sync, 250)
     }
     windows.set(win, pinned)

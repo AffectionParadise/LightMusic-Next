@@ -67,18 +67,20 @@ function chord(which) {
   if (n && n < events.length) sendInput(order.length, data.subarray(order.length * 40), 40)
   assert.equal(n, events.length, 'Windows declined shell shortcut')
 }
-async function until(label, read, ms = 3400) {
+async function until(label, read, ms = 3400, interval = 55) {
   const end = performance.now() + ms
   do {
     const found = await read()
     if (found) return found
-    await delay(55)
+    await delay(interval)
   } while (performance.now() < end)
   throw Error('Missing confirmation for ' + label)
 }
 const helpers = new Set()
-async function openHelper(index = 0) {
-  const child = spawn(resolve('display-fixture.exe'), ['--lightmusic-display-test', String(index)], {
+async function openHelper(index = 0, overlay = false) {
+  const args = ['--lightmusic-display-test', String(index)]
+  if (overlay) args.push('--passive-overlay')
+  const child = spawn(resolve('display-fixture.exe'), args, {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'inherit']
   })
@@ -96,14 +98,18 @@ async function openHelper(index = 0) {
     !!windowPID(response.hwnd, buffer) &&
     buffer.readUInt32LE() === child.pid
   const api = {
+    owns,
     get hwnd() {
       return response?.hwnd
     },
     async request(command = 'inspect') {
       const old = sequence
       assert.ok(owns(), 'Test window missing')
-      assert.ok(post(response.hwnd, 0x8000 + { enter: 10, leave: 11, inspect: 12 }[command], 0, 0))
-      return until(command, () => sequence !== old && response, 5500)
+      const message = { enter: 10, leave: 11, inspect: 12, windowed: 14, borderless: 15, exclusive: 16 }[
+        command
+      ]
+      assert.ok(message && post(response.hwnd, 0x8000 + message, 0, 0))
+      return until(command, () => sequence !== old && response, 5500, 3)
     },
     async close() {
       if (owns()) post(response.hwnd, 16, 0, 0)
@@ -118,6 +124,8 @@ async function openHelper(index = 0) {
 const at = fn('intptr_t __stdcall WindowFromPoint(int64_t)')
 const root = fn('intptr_t __stdcall GetAncestor(intptr_t,uint32)')
 const place = fn('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
+const showWindow = fn('int __stdcall ShowWindow(intptr_t,int)')
+const outputAt = fn('intptr_t __stdcall MonitorFromPoint(int64_t,uint32)')
 const movePointer = fn('int __stdcall SetCursorPos(int,int)')
 const pointer = fn('int __stdcall GetCursorPos(void*)')
 const rect = fn('int __stdcall GetWindowRect(intptr_t,void*)')
@@ -137,13 +145,16 @@ function hit(x, y) {
 // Click only the blank client area of the test program. Never click a
 // foreign window or an unknown control, even if the desktop changed.
 async function selectHelper(h) {
-  assert.ok([...helpers].some((helper) => helper.hwnd === h))
+  assert.ok([...helpers].some((helper) => helper.hwnd === h && helper.owns()) && !isMin(h))
   const old = pos()
   const [x, y] = center(h)
+  buffer.writeInt32LE(x)
+  buffer.writeInt32LE(y, 4)
+  assert.ok(outputAt(buffer.readBigInt64LE(), 0), 'Test window is off screen')
   if (!same(hit(x, y), h)) place(h, -1, 0, 0, 0, 0, 0x13)
   try {
     await delay(60)
-    assert.ok(same(hit(x, y), h), 'Witness is obstructed')
+    assert.ok(!isMin(h) && same(hit(x, y), h), 'Witness is obstructed')
     assert.ok(movePointer(x, y))
     await delay(40)
     assert.deepEqual(pos(), [x, y])
@@ -159,6 +170,13 @@ async function selectHelper(h) {
   }
 }
 const present = async (h) => {
+  // A shell overlay or a DXGI interruption can minimize the fixture.
+  // Never move the pointer to Windows' minimized-window sentinel.
+  assert.ok([...helpers].some((helper) => helper.hwnd === h && helper.owns()))
+  if (isMin(h)) {
+    showWindow(h, 9) // SW_RESTORE
+    await until('test window restored', () => !isMin(h))
+  }
   if (!same(fg(), h)) {
     activate(h)
     await delay(140)
@@ -228,7 +246,16 @@ async function cleanup() {
         active.current && active.desktop === stationId && !(await original.request()).current,
         'Refuse to close an unverified desktop'
       )
+      if (process.argv.includes('--check-minimized-cleanup') && station.owns()) {
+        showWindow(station.hwnd, 6) // SW_MINIMIZE
+        await until('minimized witness', () => isMin(station.hwnd))
+      }
       await present(station.hwnd)
+      const final = await station.request()
+      assert.ok(
+        final.current && final.desktop === stationId && !isMin(station.hwnd) && same(fg(), station.hwnd),
+        'Unexpected desktop or foreground before cleanup'
+      )
       chord('remove')
       await until('original desktop', async () => !!(await original.request()).current)
       await delay(550)
@@ -334,18 +361,38 @@ async function exercise() {
   }
   // Check transient covers between checkpoints too. Only emit the category
   // on a new hit. Do not retain identities of other applications.
-  let lastCover, since
+  let lastCover, since, observation
+  const sampleCover = (h, top, sustained) => {
+    const [l, t, r, b] = box(h)
+    let points = 0
+    for (const x of [0.2, 0.5, 0.8])
+      for (const y of [0.2, 0.5, 0.8]) {
+        if (same(hit(Math.floor(l + x * (r - l)), Math.floor(t + y * (b - t))), top)) points++
+      }
+    return {
+      ...obstruction(h, top),
+      points,
+      sustained,
+      pipPinned: !!(style(h, -20) & 8),
+      foreground: same(top, fg()),
+      transparent: !!(style(top, -20) & 32)
+    }
+  }
   const audit = setInterval(() => {
     const h = ids.pip
     const top = h && isWindow(h) && visible(h) ? hit(...center(h)) : 0
     if (lastCover && !same(lastCover, top)) {
       console.log('PiP cover ended', Math.round(performance.now() - since), top ? knownRole(top) : 'hidden')
-      lastCover = undefined
+      lastCover = observation = undefined
     }
     if (!lastCover && top && knownRole(top) === 'other') {
       lastCover = top
       since = performance.now()
-      console.log('transient PiP cover', JSON.stringify(obstruction(h, top)))
+      observation = sampleCover(h, top, false)
+      console.log('transient PiP cover', JSON.stringify(observation))
+    } else if (lastCover && !observation.sustained && performance.now() - since >= 1000) {
+      observation = sampleCover(h, top, true)
+      console.log('sustained PiP cover', JSON.stringify(observation))
     }
   }, 32)
   const register = async (key, page) => {
@@ -630,11 +677,13 @@ async function exercise() {
     await create('strip', () => send({ type: 'island' }), '[data-mode=strip]')
     await create('card', () => pages.strip.locator('[data-action=expand]').click(), '[data-mode=wide]')
     const session = await main.evaluate(async () => (await window.light.initial()).session)
-    for (const mode of ['main', 'mini']) {
+    const nativeGame = process.argv.includes('--native-game')
+    const modes = nativeGame && process.argv.includes('--mini-only') ? ['mini'] : ['main', 'mini']
+    for (const mode of modes) {
       role = mode
       if (role === 'mini') await create('mini', () => send({ type: 'mini' }), '.mini-strip')
       label('initial')
-      if (process.argv.includes('--frames') || process.argv.includes('--surf')) {
+      if (nativeGame || process.argv.includes('--frames') || process.argv.includes('--surf')) {
         const api = {
           ids,
           station,
@@ -658,10 +707,23 @@ async function exercise() {
           openTray,
           visible
         }
-        await virtual(true)
-        await probeFrames(api)
-        await exclusive(role === 'mini')
-        if (process.argv.includes('--surf')) await surf(api)
+        if (nativeGame) {
+          const { gameModes } = await import('../helpers/game-modes.mjs')
+          await gameModes({
+            ...api,
+            post,
+            style,
+            activate,
+            sampleCover,
+            coverProbe: () => observation,
+            openOverlay: () => openHelper(output, true)
+          })
+        } else {
+          await virtual(true)
+          await probeFrames(api)
+          await exclusive(role === 'mini')
+          if (process.argv.includes('--surf')) await surf(api)
+        }
       } else {
         await desktop(false)
         await alt()

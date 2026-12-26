@@ -83,6 +83,17 @@ export async function testWindowStack({
   for (const role of roles) check((await visible(role)) && pin(role), role + ' coexistence')
   await quiet()
   const layers = (id) => roles.filter((role) => above(handles[role], id))
+  for (const kind of ['XamlExplorerHostIslandWindow', 'VirtualDesktopHotkeySwitcher']) {
+    await app.evaluate((_, name) => {
+      globalThis.shellKind = name
+      globalThis.foregroundProbe = globalThis.witness.testHandle
+    }, kind)
+    await delay(340)
+    check(roles.every(pin), kind + ' keeps existing pins')
+  }
+  await app.evaluate(() => {
+    delete globalThis.shellKind
+  })
   await foreground(witness)
   await delay(430)
   const covered = layers(witness)
@@ -140,15 +151,29 @@ export async function testWindowStack({
   const focused = await windows.card.evaluate((w) => w.getBounds())
   await foreground(witness)
   await delay(360)
+  const islandOrder = () => ({
+    cardAbove: above(handles.card, witness),
+    stripAbove: above(handles.strip, witness),
+    cardPin: pin('card'),
+    stripPin: pin('strip')
+  })
   check(
     above(witness, handles.card) && above(witness, handles.strip),
-    'focus-mode island yields to fullscreen'
+    'focus-mode island yields to fullscreen',
+    islandOrder()
   )
+  // Window placement can raise a previously yielded surface inside the
+  // ordinary Z band without restoring its WS_EX_TOPMOST flag.
+  const position = user.func('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
+  assert.ok(position(handles.card, 0, 0, 0, 0, 0, 0x613))
+  await delay(360)
+  check(above(witness, handles.card), 'focus card recovers from normal-band promotion', islandOrder())
   await foreground(0)
   await delay(325)
   check(
     above(witness, handles.card) && above(witness, handles.strip),
-    'empty foreground does not promote island during switch'
+    'empty foreground does not promote island during switch',
+    islandOrder()
   )
   await foreground(handles.card)
   await delay(365)
@@ -309,8 +334,24 @@ export async function testWindowStack({
   const obscured = layers(tray).filter((role) => role !== 'mini')
   check(!obscured.length, 'active tray stays above restored widgets', obscured)
   check(!(await quiet()).length, 'tray repair does not reactivate')
+  await foreground(handles.main)
+  const fading = await app.evaluate(({ BrowserWindow }, id) => {
+    const win = BrowserWindow.fromId(id)
+    win.emit('blur')
+    const visible = win.isVisible()
+    globalThis.trayProbe.emit('right-click', {})
+    globalThis.foregroundProbe = win.testHandle
+    return visible
+  }, startTray)
+  check(fading, 'ordinary tray dismissal keeps its fade')
+  await delay(205)
+  check(await showing(), 'rapid reopen cancels pending tray hide')
+  await quiet()
+  await foreground(witness)
   await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).emit('blur'), startTray)
-  await delay(230)
+  await delay(26)
+  check(!(await showing()) || above(witness, tray), 'closing menu yields before fullscreen playback')
+  await delay(204)
   check(!(await showing()), 'tray dismiss')
   await foreground(handles.main)
   for (const type of ['mini', 'main']) {
@@ -354,6 +395,21 @@ export async function testWindowStack({
       'return order ' + i
     )
   }
+  // DXGI can release a game and leave Windows without a new foreground
+  // window. Keep yielding while it covers the display, then restore even
+  // if no other application is activated.
+  await foreground(witness)
+  await delay(330)
+  await foreground(0)
+  await delay(325)
+  check(pinned.every((k) => above(witness, handles[k])), 'still fullscreen during empty foreground')
+  await app.evaluate(({ screen }) => {
+    const bounds = screen.getPrimaryDisplay().bounds
+    globalThis.witness.setBounds({ ...bounds, height: bounds.height - 150 })
+  })
+  await delay(360)
+  check(pinned.every((k) => pin(k)), 'pins recover after interrupted fullscreen with no foreground')
+  await app.evaluate(({ screen }) => globalThis.witness.setBounds(screen.getPrimaryDisplay().bounds))
   // The active window itself can leave fullscreen, with no foreground change.
   await foreground(witness)
   await delay(320)

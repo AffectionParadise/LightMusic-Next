@@ -1,4 +1,4 @@
-import { currentForeground, releasePopupOnClose, trackPopup } from './islandTaskbar'
+import { currentForeground, releasePopupOnClose, trackPopup, watchMenuExit } from './islandTaskbar'
 import { desktopPaused, watchDesktopPower } from './windowRecovery'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
@@ -51,6 +51,12 @@ export function trayPanel(
     last = next
     panel.webContents.send('tray-view', { ...next, origin })
   }
+  let stopExit: (() => void) | undefined
+  function cancelExit() {
+    clearTimeout(timer)
+    stopExit?.()
+    stopExit = undefined
+  }
   function dismiss() {
     if (!panel || !open) return
     open = false
@@ -58,9 +64,11 @@ export function trayPanel(
     const reduce = last?.reduce
     last = undefined
     panel.webContents.send('tray-view', null)
-    clearTimeout(timer)
+    cancelExit()
+    if (!backgroundTest && !reduce) stopExit = watchMenuExit(panel)
     timer = setTimeout(
       () => {
+        cancelExit()
         // Explorer remembers the previously active HWND across Win+D,
         // and may keep a hidden menu active across virtual desktops.
         if (panel && !backgroundTest && releasePopupOnClose(panel)) {
@@ -119,7 +127,7 @@ export function trayPanel(
   function popup() {
     if (desktopPaused()) return
     if (open) return dismiss()
-    clearTimeout(timer)
+    cancelExit()
     open = true
     opener = backgroundTest ? undefined : currentForeground()
     try {
@@ -176,7 +184,7 @@ export function trayPanel(
         panel = undefined
         last = undefined
         ready = open = false
-        clearTimeout(timer)
+        cancelExit()
       })
       void win.loadURL(url).catch(() => {
         if (panel === win) failed()
@@ -194,7 +202,7 @@ export function trayPanel(
     refresh,
     dispose() {
       stopPower()
-      clearTimeout(timer)
+      cancelExit()
       screen.off('display-metrics-changed', relocate)
       screen.off('display-added', relocate)
       screen.off('display-removed', relocate)

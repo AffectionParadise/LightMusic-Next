@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { desktopPaused } from './windowRecovery'
 import { coversOutput } from './fullscreenBounds'
 import { onOtherDesktop, watchMenuDesktop } from './virtualDesktop'
 import { screen, type BrowserWindow } from 'electron'
@@ -48,6 +49,10 @@ function shell() {
         if (disposed) return
         if (event === 3) activation = true
         else if (object || child || !hwnd || BigInt(hwnd) !== target) return
+        // For borderless games the first Present can precede even the
+        // next libuv turn. Only lower eligible native windows here. Keep
+        // Electron callbacks, activation and restoration outside the hook.
+        if (hwnd) yieldEarly(hwnd)
         pending ??= setImmediate(dispatch)
       },
       ffi.pointer(eventProc)
@@ -113,9 +118,18 @@ function shell() {
   const info = Buffer.alloc(40)
   info.writeUInt32LE(info.length)
   const yielded = new WeakMap<BrowserWindow, number | bigint>()
-  function explorer(hwnd: number | bigint) {
+  function windowClass(hwnd: number | bigint) {
     const size = getName(hwnd, name, 64)
-    return shellWindow.test(name.toString('utf16le', 0, size * 2))
+    return name.toString('utf16le', 0, size * 2)
+  }
+  function explorer(hwnd: number | bigint) {
+    return shellWindow.test(windowClass(hwnd))
+  }
+  // Explorer hosts small flyouts on a display-sized surface. Preserve
+  // current stacking through the animation, without moving above it or
+  // treating the host as an exclusive game or the desktop background.
+  function shellOverlay(hwnd: number | bigint) {
+    return /^(?:XamlExplorerHostIslandWindow|VirtualDesktopHotkeySwitcher)$/i.test(windowClass(hwnd))
   }
   const zoomed = user.func('int __stdcall IsZoomed(intptr_t)')
   const outputAt = user.func('intptr_t __stdcall MonitorFromPoint(int64_t, uint32)')
@@ -143,6 +157,13 @@ function shell() {
     }
     return false
   }
+  function blocks(hwnd: number | bigint, full: number | bigint) {
+    // A resize can move a non-topmost window to the front of its own
+    // band. Comparing only WS_EX_TOPMOST misses that kind of promotion.
+    const ownBand = style(hwnd, -20) & topmost
+    const gameBand = style(full, -20) & topmost
+    return ownBand === gameBand ? above(hwnd, full) : !!ownBand
+  }
   function guardMenu(win: BrowserWindow, menu: BrowserWindow) {
     const target = handle(menu)
     if (BigInt(foreground()) !== BigInt(target)) return
@@ -151,26 +172,52 @@ function shell() {
     if (!(style(target, -20) & topmost) || above(handle(win), target))
       position(target, -1, 0, 0, 0, 0, layerOnly)
   }
+  const surfaces = new Map<BrowserWindow, { hwnd: number | bigint; player: boolean }>()
+  const visible = user.func('int __stdcall IsWindowVisible(intptr_t)')
+  const minimized = user.func('int __stdcall IsIconic(intptr_t)')
+  let lowering = false
+  function lower(win: BrowserWindow, hwnd: number | bigint, player: boolean, full: number | bigint) {
+    // Windows activates the next eligible HWND when the game exits. Keep
+    // the player in the switch order, auxiliary surfaces at HWND_BOTTOM.
+    if (position(hwnd, player ? full : 1, 0, 0, 0, 0, layerOnly)) yielded.set(win, full)
+  }
+  function yieldEarly(target: number | bigint) {
+    if (lowering || desktopPaused() || !surfaces.size || BigInt(foreground()) !== BigInt(target)) return
+    if (shellOverlay(target)) return
+    lowering = true
+    try {
+      for (const [win, { hwnd, player }] of surfaces) {
+        if (onOtherDesktop(win) || !(style(hwnd, -20) & topmost) || !visible(hwnd) || minimized(hwnd)) continue
+        const full = fullscreen(hwnd, target)
+        if (!full || (yielded.get(win) === full && (style(full, -20) & topmost) && !above(hwnd, full))) continue
+        lower(win, hwnd, player, full)
+      }
+    } finally {
+      lowering = false
+    }
+  }
   function sync(strip: BrowserWindow, taskbar: boolean, player: boolean) {
     const hwnd = handle(strip)
+    if (!surfaces.has(strip)) {
+      surfaces.set(strip, { hwnd, player })
+      strip.once('closed', () => surfaces.delete(strip))
+    }
     const active = foreground()
     retarget?.(active)
     // Windows may briefly have no foreground during Alt+Tab. Never lift a
     // yielded surface through a game while the next target is undecided.
-    if (!active && yielded.has(strip)) return false
+    // A forced DXGI release can also shrink or minimize the game without
+    // activating a replacement. In that case we must restore our pins.
+    if (active && shellOverlay(active)) return false
+    const prior = yielded.get(strip)
+    if (!active && prior && visible(prior) && !minimized(prior) && fullscreen(hwnd, prior)) return false
     const full = fullscreen(hwnd, active)
     if (full) {
       // Lower once instead of repeatedly hiding and showing on Alt+Tab.
       // A DPI change or a preference refresh can promote an already
       // yielded window back above the same fullscreen surface.
-      if (strip.isVisible() && !strip.isMinimized() &&
-          (yielded.get(strip) !== full || ((style(hwnd, -20) & topmost) &&
-            (!(style(full, -20) & topmost) || above(hwnd, full))))) {
-        // Windows activates the next eligible HWND when the game exits.
-        // Leave the mini player in the switch order, but send auxiliary
-        // surfaces to HWND_BOTTOM so a lyric or PiP window cannot become
-        // the game's immediate successor. Restore only with NOACTIVATE.
-        if (position(hwnd, player ? full : 1, 0, 0, 0, 0, layerOnly)) yielded.set(strip, full)
+      if (strip.isVisible() && !strip.isMinimized() && (yielded.get(strip) !== full || blocks(hwnd, full))) {
+        lower(strip, hwnd, player, full)
       }
       return false
     }
@@ -223,7 +270,7 @@ function shell() {
     // (47 px on a 125% primary). Size only our frameless strip, without activation.
     return position(handle(win), 0, 0, 0, width, height, 0x0616)
   }
-  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu, explorer }
+  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu, explorer, fullscreen }
 }
 let check: ReturnType<typeof shell> | undefined
 export function blockIslandActivation(win: BrowserWindow, block: boolean) {
@@ -258,6 +305,19 @@ export function currentForeground(): number | bigint | undefined {
   } catch {
     return
   }
+}
+
+// Keep the normal fade when switching to an ordinary window. If a game
+// fills this output during the fade, retire the popup before its next frame.
+export function watchMenuExit(win: BrowserWindow) {
+  if (process.platform !== 'win32') return
+  function retire() {
+    if (win.isDestroyed() || !win.isVisible()) return
+    const active = currentForeground()
+    if (active && check?.fullscreen(handle(win), active)) win.hide()
+  }
+  retire()
+  if (!win.isDestroyed() && win.isVisible()) return watchIslandForeground(retire)
 }
 
 export function releasePopupOnClose(win: BrowserWindow) {

@@ -57,6 +57,12 @@ it.runIf(process.platform === 'win32')(
       changed()
       vi.advanceTimersByTime(1)
       expect(state.sync).toHaveBeenLastCalledWith(second, false)
+      state.sync.mockClear()
+      second.emit('always-on-top-changed')
+      changed(false) // already coalesced location change
+      expect(state.sync).toHaveBeenCalledExactlyOnceWith(second, false)
+      vi.advanceTimersByTime(1)
+      expect(state.sync).toHaveBeenCalledTimes(1)
       second.emit('hide')
       expect(state.unwatch).toHaveBeenCalledTimes(1)
       expect(vi.getTimerCount()).toBe(0)

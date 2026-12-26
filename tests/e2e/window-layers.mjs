@@ -29,9 +29,14 @@ function isolate(app, ffi) {
       const func = lib.func
       lib.func = (...args) => {
         const call = func.apply(lib, args)
-        // Only the display topology is synthetic. Keep real HWNDs, layer
+        // Simulate the display topology and shell classes. Keep real HWNDs, layer
         // operations, visibility and events, including for windows on the left.
         const signature = String(args[0])
+        if (signature.includes('GetClassNameW'))
+          return (h, buf, n) => {
+            if (!globalThis.shellKind || Number(h) !== globalThis.witness?.testHandle) return call(h, buf, n)
+            return buf.write(globalThis.shellKind, 'utf16le') / 2
+          }
         const second = -23897
         if (signature.includes('MonitorFromWindow'))
           return (h, flags) => (globalThis.leftPanel?.ids.includes(Number(h)) ? second : call(h, flags))
