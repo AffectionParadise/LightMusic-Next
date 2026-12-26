@@ -353,7 +353,7 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
                 disabled={disabled || d.current}
                 click={() => send({ kind: 'display', index: d.id })}
               >
-                {cn('移到屏幕 ', 'Move to display ') +
+                {(d.current ? cn('屏幕 ', 'Display ') : cn('移到屏幕 ', 'Move to display ')) +
                   (index + 1) +
                   (d.primary ? cn(' · 主屏', ' · Primary') : '')}
                 {d.current && <small>{cn('当前', 'Current')}</small>}

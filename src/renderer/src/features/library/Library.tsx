@@ -246,7 +246,7 @@ export function Library({
       <>
         {!nested && list && (
           <DownloadAll en={en} send={send} name={title || list.title}
-            getIds={() => list.ids} enabled={list.ids.some(id => !!s.tracks[id]?.source)} />
+            getIds={() => list.ids} enabled={() => list.ids.some(id => !!s.tracks[id]?.source)} />
         )}
         <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
           {cn('保存当前排序', 'Save current order')}
@@ -313,7 +313,7 @@ export function Library({
           )}
           {group && (
             <DownloadAll en={en} send={send} name={name} getIds={() => group.ids}
-              enabled={group.ids.some(key => !!s.tracks[key]?.source)} />
+              enabled={() => group.ids.some(key => !!s.tracks[key]?.source)} />
           )}
           {id === 'liked' && (
             <>

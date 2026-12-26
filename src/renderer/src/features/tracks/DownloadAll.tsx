@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Controls'
 import { Choice, MenuButton, Submenu } from '../../ui/Popups'
 
 type Props = { en: boolean; send: Send; toolbar?: boolean } & (
-  { item: Entity; loadedMix?: string[] } | { name: string; getIds: () => string[]; enabled?: boolean }
+  { item: Entity; loadedMix?: string[] } | { name: string; getIds: () => string[]; enabled?: boolean | (() => boolean) }
 )
 
 export function DownloadAll(props: Props) {
@@ -29,7 +29,8 @@ export function DownloadAll(props: Props) {
             ? 'Download all'
             : '下载全部'
   if ('item' in props && !directoryKind(props.item)) return null
-  if ('enabled' in props && props.enabled === false)
+  // Only inspect list membership when the menu actually mounts.
+  if ('enabled' in props && (typeof props.enabled === 'function' ? !props.enabled() : props.enabled === false))
     return (
       <Choice
         icon="download"
