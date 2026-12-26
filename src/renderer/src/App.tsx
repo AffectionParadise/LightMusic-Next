@@ -2,6 +2,7 @@ import { Btn } from './ui/Btn'
 import type { LibraryControls } from './ui/listControls'
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
+import { stepVolume } from '../../core/volume'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import { Countdown, TimerBadge } from './features/player/SleepTimer'
 import { VolumeValue } from './ui/ExactValue'
@@ -621,7 +622,7 @@ export function App() {
           })
         else if (action === 'keyUp' || action === 'keyDown')
           set({
-            [volumeKey]: Math.max(0, Math.min(1, p[volumeKey] + (action === 'keyUp' ? 0.05 : -0.05))),
+            [volumeKey]: stepVolume(p[volumeKey], action === 'keyUp' ? 5 : -5),
             mute: false
           })
         else if (action === 'keyMute') set({ mute: !p.mute })
@@ -734,10 +735,7 @@ export function App() {
       onWheel={(e) => {
         e.stopPropagation()
         set({
-          [volumeKey]: Math.min(
-            1,
-            Math.max(0, Math.round(p[volumeKey] * 100 - Math.sign(e.deltaY) * 5) / 100)
-          ),
+          [volumeKey]: stepVolume(p[volumeKey], -Math.sign(e.deltaY) * 5),
           mute: false
         })
       }}
@@ -752,13 +750,15 @@ export function App() {
         step={0.01}
         value={p[volumeKey]}
         aria-label={cn('音量', 'Volume')}
+        aria-description={settingHelp(volumeKey, en)}
+        data-tip={settingHelp(volumeKey, en)}
         aria-valuetext={Math.round(100 * p[volumeKey]) + '%'}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') e.stopPropagation()
           if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault()
             set({
-              [volumeKey]: Math.min(1, Math.max(0, p[volumeKey] + (e.key === 'PageUp' ? 0.05 : -0.05))),
+              [volumeKey]: stepVolume(p[volumeKey], e.key === 'PageUp' ? 5 : -5),
               mute: false
             })
           }

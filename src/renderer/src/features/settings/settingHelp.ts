@@ -541,8 +541,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Start loading the next online track before a gapless transition or fade. Earlier loading costs data but helps slow links. Allows at least five extra seconds beyond the fade.'
   ],
   rememberLongMedia: [
-    '为至少十分钟的媒体记忆上次播放位置，播放至末尾会清除。',
-    'Resume media of ten minutes or longer unless finished.'
+    '时长至少 10 分钟时，重新打开可从上次位置继续。开头 3 秒内、最后 5 秒和隐私播放不续播。关闭后不再更新进度，已有位置仍保留。',
+    'Resume tracks of 10 minutes or more, except in private playback, before 3 seconds or in the final 5 seconds. Turning this off stops position updates and keeps existing bookmarks.'
   ],
   privateControls: [
     '隐藏系统媒体卡片中的曲名、专辑、歌手与封面。仍可播放、暂停和切歌。',
@@ -557,8 +557,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set the longest edge for system artwork without upscaling. Original size still respects safety limits. Hidden system metadata also hides artwork.'
   ],
   highContrastCaptions: [
-    '给视频字幕加上不透明黑色底衬。',
-    'Use a solid black background for video captions.'
+    '给播放器绘制的字幕加上不透明黑底，暂时停用原有配色和定位。关闭后恢复原样，不影响画面内嵌的文字。',
+    'Draw captions on solid black and temporarily override their colors and placement. Turn off to restore the original styling. Text embedded in the video is unaffected.'
   ],
   pauseOnDisconnect: [
     '检测到指定输出设备断开或 WASAPI 协商失败时暂停，重新连接后保留暂停状态，需手动继续。仅跟随系统默认设备时，系统自行切换可能不会触发暂停。',
@@ -1144,8 +1144,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Limit the spectrum to 12 FPS and Folia effects to at most 30 FPS. Turn off to restore their individual limits.'
   ],
   volume: [
-    '调整音乐的播放音量。使用独立音量时，视频有自己的音量设置。',
-    'Adjust music loudness. Videos can use a separate volume level.'
+    '调整轻音的播放音量，调节时会解除静音。开启视频独立音量后，这里只控制音乐。重启时按「常规」中的启动音量设置恢复。',
+    'Adjusting the level unmutes playback. With separate video volume enabled, this controls music only. Startup volume in General determines the level on restart.'
   ],
   playQuality: [
     '在线播放时优先请求此档位。实际音质取决于歌曲、音源和可用权限。',
@@ -1168,8 +1168,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set a separate download limit. Allow extra disk space for merging permitted Bilibili DASH tracks locally.'
   ],
   mute: [
-    '暂时关闭声音，解除静音后继续使用原有音量。',
-    'Silence playback temporarily while retaining the volume level.'
+    '音乐和视频共用静音开关。解除静音后恢复各自的音量，调节音量也会解除静音。',
+    'Mute applies to music and video together. Unmute to restore the previous levels, or adjust either level to unmute.'
   ],
   mode: ['控制当前歌曲结束后如何从播放队列选择下一首。', 'Choose how the queue advances when a song ends.'],
   theme: [
@@ -1196,7 +1196,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   lyricSegments:['保存当前歌曲的歌词分词边界，只影响本曲的歌词舞台与逐字视图。','Store lyric segmentation boundaries for the current track. Only its lyric stage and word view are affected.'],
   foliaAiEndpoint:['使用 HTTPS 地址，本机回环地址也可使用 HTTP。不要在地址中填写账号、密钥或查询参数。','Use HTTPS, or HTTP on a loopback address. Keep credentials and query parameters out of the URL.'],
   foliaAiModel:['Folia 远程服务使用的模型名称。','Model name used by the Folia remote service.'],
-  foliaAiEnabled:['允许 Folia 发送当前歌曲的歌词原文或曲名。API Key 不写入偏好。','Allow Folia to send current lyrics or the title. The API key is not stored in preferences.'],
+  foliaAiEnabled:['允许向所选服务发送当前歌曲的歌词或曲名。开关和服务配置会保留，密钥只在本次运行有效，重启后需重新输入。','Allow lyrics or the song title to be sent to the selected service. The switch and configuration are saved. Enter the API key again after restarting the app.'],
   foliaAiProvider:['选择远程 AI 协议。Gemini 与 Anthropic 使用各自的官方请求格式。','Choose the remote AI protocol. Gemini and Anthropic use their official request formats.'],
   foliaAiAutoSegmentation:['只在按词排版的样式中，自动发送包含足够中文或日文的同步歌词。已有分词会保留。','Automatically send timed Chinese or Japanese lyrics in word-based styles. Existing splits are kept.'],
   foliaAiAutoTheme:['仅在有同步歌词且未绑定主题时发送曲名与歌词节选，通过对比度检查后自动保存并绑定。','For unbound tracks with timed lyrics, send the title and an excerpt. Save and bind only after contrast checks.'],
@@ -1395,7 +1395,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '跟随系统时按系统语言顺序选择中文或英文，无匹配时使用英文。歌曲信息和歌词保持原文。',
     'System uses the first supported system language, with English as a fallback. Song metadata and lyrics keep their own language.'
   ],
-  languageSystem: ['按系统语言顺序选择中文或英文。', 'Use the first supported system language.'],
+  languageSystem: ['按系统语言顺序选择中文或英文。手动选择语言会停止跟随系统。', 'Use the first supported system language. Choosing a language manually turns off system tracking.'],
   scratchHandle: [
     '在列表右侧显示速记簿。跨页暂存当前或选中曲目，打开「稍后再听」批量整理。关闭浮签或移出歌曲都保留笔记。',
     'Collect the current track or selection across pages. Open Listen later to organize tracks together. Hiding the handle or removing tracks keeps notes.'
@@ -1552,8 +1552,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Automatic picks a scene for each track. Choose a specific scene to keep it across tracks.'
   ],
   tuneKeywordColors: [
-    '让调谐的像素歌词为指定词语着色。关闭后所有文字沿用场景的基础墨色。',
-    'Highlight selected words in Tune’s pixel lyrics. Turn off to use the base ink colour throughout.'
+    '让调谐的像素歌词为指定词语着色。关闭后隐藏词表并保留已填的词语，再次开启即可继续编辑。',
+    'Highlight selected words in Tune’s pixel lyrics. Turning this off hides the list and keeps your words for the next time you enable it.'
   ],
   tuneKeywords: [
     '用逗号或顿号分隔，最多采用前 16 个不同的词，每个词不超过 24 个字符。按输入顺序循环使用五种颜色。',
@@ -1662,8 +1662,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Limit simultaneous downloads. Reduce this if your connection is busy or downloads often fail.'
   ],
   videoVolume: [
-    '启用视频独立音量后，单独记住观看视频时的音量。',
-    'Remember a separate playback level when independent video volume is enabled.'
+    '单独记住视频音量，画中画也使用这个值。关闭独立音量后改用音乐音量，再次开启会恢复上次的视频音量。',
+    'Remember a separate level for video and picture-in-picture. Turn this off to share the music level. Turn it back on to restore the saved video level.'
   ],
   subtitleOffset: [
     '字幕慢了就调大，快了就调小。正值让视频字幕提前，负值让字幕延后。',
@@ -1726,8 +1726,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Start with the main window, mini player or tray, or restore the last view.'
   ],
   volumeMode: [
-    '选择启动时沿用上次音量、使用指定音量或静音。',
-    'Start with the previous volume, a fixed level or muted audio.'
+    '沿用上次会保留音量和静音状态。固定音量会在启动时解除静音并应用指定音量。选择静音会保留原音量，启动时不出声。视频独立音量不受固定值影响。',
+    'Last volume restores the level and mute state. Fixed starts unmuted at the chosen level. Muted keeps the previous level but starts silently. A separate video level is unaffected by the fixed value.'
   ],
   fixedVolume: [
     '指定启动时的初始音量，播放中仍可随时调节。',

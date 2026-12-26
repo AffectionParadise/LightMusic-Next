@@ -1,4 +1,5 @@
 import { sorts } from '../../../../core/lists'
+import { stepVolume } from '../../../../core/volume'
 import { collectionCommands } from './collectionCommands'
 import { mediaCommands } from './mediaCommands'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
@@ -193,10 +194,10 @@ export function extendedCommands(
     s.playing ? undefined : tr('已暂停', 'Paused')
   )
   const volume = t?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
-  const adjust = (delta: number) =>
-    set({ [volume]: Math.max(0, Math.min(1, p[volume] + delta)), mute: false })
-  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(0.05), undefined, '+5%')
-  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-0.05), undefined, '−5%')
+  const adjust = (points: number) =>
+    set({ [volume]: stepVolume(p[volume], points), mute: false })
+  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(5), undefined, '+5%')
+  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-5), undefined, '−5%')
   add('loop', 'modeCycle', '切换循环模式', 'Cycle loop mode', () =>
     set({ mode: p.mode === 101 ? 103 : p.mode === 103 ? 102 : 101 })
   )

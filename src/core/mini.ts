@@ -1,4 +1,5 @@
 import type { Rect } from './layout'
+import { stepVolume } from './volume'
 // 88 DIP strip with an 11 DIP cover and 9–12 DIP side insets. Keep the
 // outer curve fixed as the drawer expands or the strip is resized.
 export const miniRadius = 20
@@ -36,7 +37,7 @@ export type MiniAnchor = { miniEdge: string; miniPosition: number; miniWidth: nu
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 export function miniWheelVolume(volume: number, deltaY: number, step: number) {
   if (!step || !deltaY) return undefined
-  return clamp(Math.round(100 * volume - Math.sign(deltaY) * step) / 100, 0, 1)
+  return stepVolume(volume, -Math.sign(deltaY) * step)
 }
 export function miniAnchor(area: Rect, window: Rect): MiniAnchor {
   const dx = window.x - area.x,

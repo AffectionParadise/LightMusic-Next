@@ -429,6 +429,8 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
               </strong>
               <input
                 aria-label={cn('迷你播放器音量', 'Mini volume')}
+                aria-description={settingHelp(volumeKey, en)}
+                data-tip={settingHelp(volumeKey, en)}
                 type="range"
                 min="0"
                 max="1"

@@ -166,7 +166,7 @@
   display: block;
   object-fit: cover;
 }
-.mini-sample .btn {
+:where(.mini-sample) .btn {
   display: grid;
   place-items: center;
 }

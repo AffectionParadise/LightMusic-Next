@@ -166,6 +166,23 @@ try {
   await pip.getByRole('button', { name: '取消静音' }).waitFor()
   assert((await state()).prefs.mute)
   await button(pip, '取消静音').click()
+  const level = pip.getByRole('slider', { name: '音量', exact: true })
+  const musicLevel = (await state()).prefs.volume
+  assert.equal(await level.inputValue(), '0.6')
+  // The focused slider uses its native 1% precision. The window shortcut
+  // steps by five points when a non-range control has focus.
+  await level.press('ArrowDown')
+  await pip.waitForFunction(() => document.querySelector('.pip-volume input').value === '0.59')
+  assert.equal((await state()).prefs.videoVolume, 0.59)
+  await level.press('ArrowUp')
+  await pip.waitForFunction(() => document.querySelector('.pip-volume input').value === '0.6')
+  await button(pip, '静音').press('ArrowDown')
+  await pip.waitForFunction(() => document.querySelector('.pip-volume input').value === '0.55')
+  assert.equal((await state()).prefs.videoVolume, 0.55)
+  await level.dispatchEvent('wheel', { deltaY: -100, bubbles: true })
+  await pip.waitForFunction(() => document.querySelector('.pip-volume input').value === '0.6')
+  assert.equal((await state()).prefs.videoVolume, 0.6)
+  assert.equal((await state()).prefs.volume, musicLevel)
   await button(pip, '裁剪填满').click()
   assert.equal(await button(pip, '完整显示').getAttribute('aria-pressed'), 'true')
   assert.equal(await button(w, '完整显示').count(), 1)

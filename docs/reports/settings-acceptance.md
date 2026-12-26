@@ -2,9 +2,53 @@
 
 2026-12-26 · Windows · Node.js 26.15.1 · LightMusic 0.26.0 源码构建
 
-[设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+[第二轮结论](#第二轮界面与重启验收) · [设置速查](../guides/settings.md) · [偏好字段清单](#偏好字段清单) · [连接选项清单](#连接选项清单) · [其他入口与动作](#其他入口与动作) · [复现方法](#复现方法)
+
+## 第二轮界面与重启验收
+
+2026-12-26，在 Windows 上使用独立资料目录和静音的 Electron 源码构建。第一轮 488 个偏好中有 314 项已有控件改值或往返记录。本轮按清单差集补测 **174 项**，另测后来加入的「本地歌曲整曲分析」。两轮合计 **489 个偏好**有界面改值证据。单独保存的 **29 个连接选项**另计。首次验收的字段数和结果保留在下文。
+
+| 本轮范围 | 界面与重启 | 判定依据 |
+| --- | --- | --- |
+| 播放栏、视频、歌词舞台和音效等独立分组 | 87 / 87 | 播放和视频 7 项，歌词及远程服务 14 项，听感与校正 12 项，ViPER 54 项。按原清单分组，远程服务的入口在「设置 → 连接」 |
+| 设置页各组 | 87 / 87 | Windows 控件 84 项，另有 3 项只模拟了渲染层的平台标识。歌曲主题虽从播放页绑定，仍归入主题与配色组 |
+| 新增偏好 | 1 / 1 | 「设置 → 歌词 → 本地歌曲整曲分析」切换后重启复核。未在本轮下载模型或评价分析结果 |
+| 连接选项 | 29 / 29 | 逐项操作后从连接服务读回，确认改过的键恰好覆盖全量配置，再退出重开比对整个对象 |
+
+[界面与重启脚本](../../tests/e2e/settings-live.mjs)每组先创建私有资料，通过点击、键盘、文件输入或选择器修改设置，从主进程读取变化。退出前复核各项最终值，关闭 Electron 进程并以相同资料重新启动，再次比较。测试使用本地合成的音频、视频、字幕、歌词和校正文件。全量运行还复查了第一轮的座位模式和两个启动音量选项。**改值和重启证据只说明保存链路通过**，下表单列实际观察到的效果。第一轮已操作的其余偏好没有逐项重开进程。
+
+### 运行时观察
+
+| 入口与脚本分组 | 观察到的效果 |
+| --- | --- |
+| 播放栏和播放工具 `player` | 从 55% 连按 11 次 PageDown 到精确的 0，再加至 5% 并静音。重开后滑块、取消静音按钮和单曲循环一致。隐藏系统媒体信息后浏览器媒体会话的曲名等元数据清空。关闭队列进度保存，开启长节目进度，610 秒音频跳至 180 秒，重开后位置仍在该段 |
+| 常规 `startup`、视频 `video` | 固定值启动会解除静音，静音启动保留原音量，两者不覆盖独立视频音量。视频播放时从 60% 减至 55%，音乐音量不变。加载本地 SRT 后选择高对比，字幕节点应用高对比样式 |
+| 音效 `effects` | 51 项操作后观察到发往音频处理器的 ViPER 配置变化。另 3 项核对卷积缓冲区已解码、湿声和对侧增益达到设定值。重开后再次播放，卷积状态就绪。没有将参数下发当作听感测量 |
+| 音效 `studio` | 选择影院、拖动四项增强、调整设备、保存左右耳曲线、移动座位，核对听感处理器收到变化。导入双采样率的测试 VDC，改变余量、关闭再启用，校正参数随之变化，重开播放仍显示校正生效 |
+| 播放页与歌词参数 `lyrics`、`style` | 保存分词并绑定当前歌曲主题。重启后重新进入分词编辑器，原词与两处分界一致。调谐改角色、场景和词表，关闭关键字着色，重启后仍关闭，重新启用可读到原词表。核对动效面板的 73 对应配置 0.73 |
+| 远程服务 `remote` | 启用并保存协议、地址、模型、每日上限 999 和两个自动选项，重启后仍一致。测试未提供密钥，两次均无密钥。没有向商业服务提交歌词 |
+| 外观、桌面和常规 | 字体切换后检查实际字体族，125% 缩放核对窗口缩放值，切换英文后检查设置导航。模拟旧配置引用已失效的输出设备，切到 WASAPI 共享并在下拉框选系统默认，重启后保留默认选择 |
+| 连接 `connections` | 变更 OBS、歌词、舞台端口并检查运行状态。重启后 OBS 和歌词重新监听，歌词 HTTP 请求返回 200。使用回环样本发现并选择 PlayerCap 播放器，重启仍选中。Discord 无客户端，验证无效 ID 禁用提交及合成 ID 的配置保存 |
+
+### 问题修复与使用说明
+
+独立视频音量在 60% 按一次 PageDown 曾保存为 `0.5499999999999999`。从 55% 连减 11 次也可能留下非零余量。播放栏、快捷键、命令面板、迷你播放器和画中画现在使用[同一整数百分比步进](../../src/core/volume.ts)，并限制在 0 至 100%。旧值下次步进时自动对齐，无需清空资料。
+
+「设置 → 迷你模式」选择 340 像素时，预览仍显示展开按钮。预览按钮的布局样式和窄窗规则优先级相同，样式加载次序改变了可见性。降低预览布局的优先级后，340、400 像素隐藏展开和收藏，460 像素显示展开，540、640 像素两者均显示。五档均检查了横向溢出，另测恢复默认、停靠和实际迷你窗口的滚轮调节。
+
+画中画的音量滑块聚焦时，方向键按 1% 微调。焦点在普通按钮时，上下键按 5% 调节，滚轮也按 5% 调节。验证了 60% → 59% → 60% 和 60% → 55% → 60% 两条路径，音乐音量保持不变。命令面板也验证了 40% → 35% → 40%。
+
+在主窗口和迷你播放器的音量滑块可查看提示，画中画滑块增加了无障碍说明。补充了中英文的启动音量、共用静音、独立视频音量、长节目续播边界、高对比字幕、跟随系统语言、调谐词表保留和远程密钥有效期。当前版本可通过类型检查，下文历史提交单独复核中的接口缺口已由后续提交补齐。
+
+**本轮回归**　完整脚本通过 178 个偏好的进程重启核对，其中 174 项来自第一轮差集，1 项新增，3 项复查。另有 29 项连接配置通过。逐行核对表中分组与脚本日志，未发现漏项或重复字段。卷积文件在界面就绪后比对内容标识，避免读到导入前的旧值。命令面板、迷你模式、画中画和双语说明专项通过。
+
+包含同期开发内容的隔离工作区通过类型检查、静态检查、构建和全量单测，3,802 项通过、18 项跳过。另在 `5dd3c8d` 源码上单独叠加本次修改，类型检查、静态检查、文档检查及 532 项设置和音量单测通过。单测数量按各自快照记录，未相加。
+
+**验证边界**　3 个 macOS 选项只模拟渲染层的平台标识，主进程读写和重启仍在 Windows。没有验证 macOS 原生全屏、红绿灯或 Dock 行为。未在第二台物理音频设备、独占输出、真实系统媒体卡片、真实 Discord 或外部播放器、在线 AI、模型下载任务和安装包上验证。其余项目按清单注明的界面和重启层级验收。没有用用户资料执行重置、删除或导入。
 
 ## 验收结论
+
+以下为第一轮记录。
 
 在隔离的工作区副本和临时资料目录中验证。测试期间工作区有并行改动，最后一次盘点已包含罗马音优先和隐藏原文两个新选项。结果适用于这次源码快照。下表分开统计不同测试层，同一字段可能在多行出现。
 
@@ -38,6 +82,8 @@
 
 ## 设置页外的实际操作
 
+下表保留第一轮的专项结果。第二轮的逐项改值和重启检查见[运行时观察](#运行时观察)。
+
 | 入口 | 已观察到的结果 | 主要测试脚本（位于 `tests/e2e/`） |
 | --- | --- | --- |
 | 播放栏、播放页与命令面板 | 播放范围、持久控件、封面、启动行为、快捷键字段、冲突、清除和复位，窄窗口英文操作通过 | `player-choices.mjs`、`command-palette.mjs`、`playback-settings-stability.mjs` |
@@ -59,7 +105,7 @@
 - **改值** 代表控件事件触发后读取到变化。主页模糊与遮罩按场景覆盖值核对。
 - **往返** 代表点击开关后检查界面及主进程，再点回原值。
 - **说明** 代表中英文说明面板实际展开再关闭。独立面板中的悬浮提示不计入此列。
-- **字段** 代表本行仅列字段级证据。其他专项脚本按上一节记录，未将整组通过推算为每一项都已点击。
+- **复测** 后标明第二轮脚本分组，表示该项已通过界面修改和进程重启比对。**模拟平台复测** 表示仅模拟 macOS 界面可见条件。不同脚本中的重复字段只计一次。
 
 <details>
 <summary>外观（55 项）</summary>
@@ -71,28 +117,28 @@
 | 隐藏播放页右侧工具 | `hideAudioTools` | 关 | 改值、往返、说明 |
 | 收起时保留播放和切歌键 | `persistentTransport` | 关 | 改值、往返、说明 |
 | 收起时保留返回键 | `persistentBack` | 开 | 改值、往返、说明 |
-| 底栏工具编排 | `barLayout` | 空 | 说明 |
+| 底栏工具编排 | `barLayout` | 空 | 说明、复测 `appearance` |
 | 底栏上移（像素） | `barLift` | `0` | 改值、说明 |
 | 切歌时显示 | `cardMode` | `off` | 改值、说明 |
-| 显示秒数 | `cardSeconds` | `5` | 说明 |
-| 水平位置 % | `cardX` | `90` | 说明 |
-| 垂直位置 % | `cardY` | `12` | 说明 |
+| 显示秒数 | `cardSeconds` | `5` | 说明、复测 `appearance` |
+| 水平位置 % | `cardX` | `90` | 说明、复测 `appearance` |
+| 垂直位置 % | `cardY` | `12` | 说明、复测 `appearance` |
 | 浏览时显示 | `cardOnHome` | 开 | 往返、说明 |
 | 播放页显示 | `cardInPlayer` | 开 | 往返、说明 |
-| 在 OBS 中显示卡片 | `cardInObs` | 关 | 说明 |
+| 在 OBS 中显示卡片 | `cardInObs` | 关 | 说明、复测 `appearance` |
 | 切歌时跟随封面 | `wallFollow` | 开 | 改值、往返、说明 |
 | 紧密铺满 | `wallBleed` | 关 | 改值、往返、说明 |
 | 直角封面 | `wallSquare` | 关 | 改值、往返、说明 |
 | 边缘尺寸 % | `wallMinSize` | `100` | 改值、说明 |
 | 边缘不透明度 % | `wallMinOpacity` | `100` | 改值、说明 |
 | 封面选歌快捷键 | `wallShortcut` | 关 | 改值、往返、说明 |
-| 快捷字母 | `wallShortcutKey` | `S` | 说明 |
-| 按键操作 | `wallAction` | `commands` | 说明 |
+| 快捷字母 | `wallShortcutKey` | `S` | 说明、复测 `appearance` |
+| 按键操作 | `wallAction` | `commands` | 说明、复测 `appearance` |
 | 向左滑动 | `wallGesture` | `off` | 改值、说明 |
 | 紧凑列表 | `compact` | 关 | 改值、往返、说明 |
 | 显示侧栏文字 | `showTabText` | 开 | 改值、往返、说明 |
 | 稍后再听浮签 | `scratchHandle` | `off` | 改值、说明 |
-| 浮签位置 % | `scratchPosition` | `50` | 说明 |
+| 浮签位置 % | `scratchPosition` | `50` | 说明、复测 `appearance` |
 | 显示歌曲播放量 | `showSongPlays` | 开 | 改值、往返、说明 |
 | 听歌报告 | `annualTabEnabled` | 开 | 改值、往返、说明 |
 | 推荐 | `recommendTabEnabled` | 开 | 改值、往返、说明 |
@@ -104,7 +150,7 @@
 | MV | `mvTabEnabled` | 关 | 改值、往返、说明 |
 | 用户 | `userTabEnabled` | 关 | 改值、往返、说明 |
 | 主窗口尺寸 | `windowSize` | `default` | 改值、说明 |
-| 界面字体 | `uiFont` | `system` | 说明 |
+| 界面字体 | `uiFont` | `system` | 说明、复测 `appearance` |
 | 歌词字体 | `lyricFont` | `inherit` | 改值、说明 |
 | 显示快进和快退按钮 | `showSeekButtons` | 关 | 改值、说明 |
 | 显示歌曲片段标记 | `showSongSections` | 开 | 改值、说明 |
@@ -125,21 +171,22 @@
 </details>
 
 <details>
-<summary>歌词（41 项）</summary>
+<summary>歌词（42 项）</summary>
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 同名歌词格式优先级 | `lyricPreference` | 空 | 说明 |
+| 本地歌曲整曲分析 | `foliaAnalysis` | 关 | 复测 `rules` |
+| 同名歌词格式优先级 | `lyricPreference` | 空 | 说明、复测 `rules` |
 | 在线歌曲跨源查词 | `crossLyrics` | `off` | 改值、说明 |
-| 允许补查的平台 | `excludedLyrics` | 空 | 说明 |
+| 允许补查的平台 | `excludedLyrics` | 空 | 说明、复测 `rules` |
 | 首选歌词源 | `preferredLyrics` | 空 | 改值、说明 |
 | 保留原音源逐字歌词 | `keepWordLyrics` | 开 | 往返、说明 |
 | 罗马音优先显示 | `lyricReadingFirst` | 关 | 往返、说明 |
 | 有译文或罗马音时隐藏原文 | `lyricHideOriginal` | 关 | 改值、往返、说明 |
 | 隐藏片头署名 | `hideLyricCredits` | 关 | 改值、往返、说明 |
-| 暂停显示过滤，可保留并重新使用已保存的规则 | `lyricRulesPaused` | 关 | 字段 |
-| 过滤词 | `lyricKeywords` | 空 | 说明 |
-| 受限正则 | `lyricPattern` | 空 | 说明 |
+| 暂停显示过滤，可保留并重新使用已保存的规则 | `lyricRulesPaused` | 关 | 复测 `rules` |
+| 过滤词 | `lyricKeywords` | 空 | 说明、复测 `rules` |
+| 受限正则 | `lyricPattern` | 空 | 说明、复测 `rules` |
 | 切歌时随机切换 Folia 样式 | `foliaRandom` | 关 | 改值、往返、说明 |
 | 自动隐藏 Folia 播放栏 | `foliaAutoHide` | 关 | 改值、往返、说明 |
 | 跟随智能混音拍点 | `foliaBeatPulse` | 关 | 改值、说明 |
@@ -179,24 +226,24 @@
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
 | 切歌自动配色 | `songThemeMode` | `off` | 改值、说明 |
-| 仅记住本曲的主题编号或封面主色 | `songThemes` | `{}` | 字段 |
-| 单击主题立即切换并保存，双击还会关闭窗口 | `theme` | `default` | 字段 |
-| 系统背景材质 | `material` | `none` | 说明 |
+| 仅记住本曲的主题编号或封面主色 | `songThemes` | `{}` | 复测 `lyrics` |
+| 单击主题立即切换并保存，双击还会关闭窗口 | `theme` | `default` | 复测 `style` |
+| 系统背景材质 | `material` | `none` | 说明、复测 `background` |
 | 音频播放页背景 | `playerMaterial` | `follow` | 改值、说明 |
 | 材质底色浓度 | `glassTint` | `125` | 改值、说明 |
-| 播放底栏背景 | `barStyle` | `frosted` | 说明 |
+| 播放底栏背景 | `barStyle` | `frosted` | 说明、复测 `background` |
 | 播放底栏遮罩 | `barGlass` | `1` | 改值、说明 |
 | 背景可读性保护 | `readable` | 开 | 改值、往返、说明 |
 | 频谱配色 | `spectrumColor` | `follow` | 改值、说明 |
 | Folia 歌词配色 | `foliaColor` | `theme` | 改值、说明 |
-| 明暗模式 | `appearanceMode` | `theme` | 说明 |
-| 混合主题和封面强调色，保留主题底色 | `blendCover` | 关 | 字段 |
-| 让应用的深浅外观随系统变化 | `followOS` | 关 | 字段 |
-| 配色来源 | `coverAccent` | 关 | 说明 |
+| 明暗模式 | `appearanceMode` | `theme` | 说明、复测 `background` |
+| 混合主题和封面强调色，保留主题底色 | `blendCover` | 关 | 复测 `background` |
+| 让应用的深浅外观随系统变化 | `followOS` | 关 | 复测 `background` |
+| 配色来源 | `coverAccent` | 关 | 说明、复测 `background` |
 | 背景模糊 | `blur` | `45` | 改值、说明 |
-| 静音视频背景 | `videoBackdrop` | 关 | 说明 |
-| 铺满会裁切边缘，完整显示会保留原始画幅 | `backdropFit` | `cover` | 字段 |
-| 调整静音视频在原有背景上的覆盖程度 | `backdropOpacity` | `35` | 字段 |
+| 静音视频背景 | `videoBackdrop` | 关 | 说明、复测 `background` |
+| 铺满会裁切边缘，完整显示会保留原始画幅 | `backdropFit` | `cover` | 复测 `background` |
+| 调整静音视频在原有背景上的覆盖程度 | `backdropOpacity` | `35` | 复测 `background` |
 | 背景遮罩 | `shade` | `0` | 改值、说明 |
 
 </details>
@@ -211,23 +258,23 @@
 | 闲置时显示下一句 | `miniNext` | 关 | 改值、往返、说明 |
 | 当前句 | `miniCurrentRow` | `text` | 改值、说明 |
 | 当前句副行 | `miniCurrentExtra` | `off` | 改值、说明 |
-| 下一句 | `miniNextRow` | `text` | 说明 |
-| 下一句副行 | `miniNextExtra` | `off` | 说明 |
+| 下一句 | `miniNextRow` | `text` | 说明、复测 `mini` |
+| 下一句副行 | `miniNextExtra` | `off` | 说明、复测 `mini` |
 | 闲置文字底衬 | `miniTextShade` | 关 | 改值、往返、说明 |
 | 闲置时放大封面 | `miniExpandCover` | 关 | 改值、往返、说明 |
 | 窗口置顶 | `miniTop` | 开 | 改值、说明 |
 | 迷你窗口兼容显示 | `miniCompatibility` | 关 | 改值、说明 |
 | 停靠位置 | `miniEdge` | `free` | 改值、说明 |
-| 垂直位置 | `miniPosition` | `500` | 说明 |
+| 垂直位置 | `miniPosition` | `500` | 说明、复测 `mini` |
 | 窗口宽度 | `miniWidth` | `460` | 改值、说明 |
 | 贴边后自动收起 | `miniHide` | 开 | 改值、说明 |
 | 收起延迟 | `miniHideDelay` | `500` | 改值、说明 |
 | 边缘保留宽度 | `miniPeekSize` | `10` | 改值、说明 |
 | 显示当前歌词 | `miniLyric` | 开 | 改值、往返、说明 |
 | 任务栏仅显示歌词 | `islandLyricOnly` | 关 | 改值、往返、说明 |
-| 歌词文字对齐 | `islandLyricAlign` | `left` | 说明 |
+| 歌词文字对齐 | `islandLyricAlign` | `left` | 说明、复测 `mini` |
 | 显示歌词背景 | `islandLyricBackground` | 开 | 往返、说明 |
-| 歌词文字字号 | `islandLyricSize` | `13` | 说明 |
+| 歌词文字字号 | `islandLyricSize` | `13` | 说明、复测 `mini` |
 | 迷你歌词字号 | `miniLyricSize` | `12` | 改值、说明 |
 | 滚轮音量步长 | `miniVolumeStep` | `5` | 改值、说明 |
 | 队列最多显示行数 | `miniQueueRows` | `5` | 改值、说明 |
@@ -239,23 +286,23 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 使用 Windows 原生媒体控制 | `nativeSmtc` | 关 | 说明 |
-| 媒体卡片封面 | `systemMediaCover` | `off` | 说明 |
-| 使用自定义缩放 | `uiZoomEnabled` | 关 | 说明 |
-| 记住的比例 | `uiZoomStep` | `80` | 说明 |
-| 最小化到托盘 | `minimizeToTray` | 关 | 说明 |
-| 主窗口圆角兼容模式 | `mainCornerCompatibility` | 关 | 说明 |
-| 隐藏任务栏图标 | `hideTaskbarIcon` | 关 | 说明 |
-| 窗口按钮位置 | `titlebarSide` | `right` | 说明 |
-| 隐藏全屏按钮 | `hideFullscreenButton` | 关 | 说明 |
-| 使用系统的红黄绿窗口按钮，位置由 macOS 决定 | `nativeMacTrafficLights` | 关 | 字段 |
-| 轻音的全屏命令使用独立空间 | `nativeMacFullscreen` | 开 | 字段 |
-| 目标屏幕 | `wallpaperDisplay` | `auto` | 说明 |
-| 壁纸内容 | `wallpaperStyle` | `follow` | 说明 |
-| 暂停时 | `wallpaperIdle` | `dim` | 说明 |
-| 壁纸遮罩强度 | `wallpaperShade` | `30` | 说明 |
-| 仅在壁纸可见并能使用托盘时隐藏轻音的 Dock 图标，不修改系统 Dock 偏好 | `wallpaperMacDock` | 关 | 字段 |
-| 关闭主窗口 | `close` | `ask` | 说明 |
+| 使用 Windows 原生媒体控制 | `nativeSmtc` | 关 | 说明、复测 `desktop` |
+| 媒体卡片封面 | `systemMediaCover` | `off` | 说明、复测 `desktop` |
+| 使用自定义缩放 | `uiZoomEnabled` | 关 | 说明、复测 `desktop` |
+| 记住的比例 | `uiZoomStep` | `80` | 说明、复测 `desktop` |
+| 最小化到托盘 | `minimizeToTray` | 关 | 说明、复测 `desktop` |
+| 主窗口圆角兼容模式 | `mainCornerCompatibility` | 关 | 说明、复测 `desktop` |
+| 隐藏任务栏图标 | `hideTaskbarIcon` | 关 | 说明、复测 `desktop` |
+| 窗口按钮位置 | `titlebarSide` | `right` | 说明、复测 `desktop` |
+| 隐藏全屏按钮 | `hideFullscreenButton` | 关 | 说明、复测 `desktop` |
+| 使用系统的红黄绿窗口按钮，位置由 macOS 决定 | `nativeMacTrafficLights` | 关 | 模拟平台复测 `macUI` |
+| 轻音的全屏命令使用独立空间 | `nativeMacFullscreen` | 开 | 模拟平台复测 `macUI` |
+| 目标屏幕 | `wallpaperDisplay` | `auto` | 说明、复测 `desktop` |
+| 壁纸内容 | `wallpaperStyle` | `follow` | 说明、复测 `desktop` |
+| 暂停时 | `wallpaperIdle` | `dim` | 说明、复测 `desktop` |
+| 壁纸遮罩强度 | `wallpaperShade` | `30` | 说明、复测 `desktop` |
+| 仅在壁纸可见并能使用托盘时隐藏轻音的 Dock 图标，不修改系统 Dock 偏好 | `wallpaperMacDock` | 关 | 模拟平台复测 `macUI` |
+| 关闭主窗口 | `close` | `ask` | 说明、复测 `desktop` |
 
 </details>
 
@@ -295,9 +342,9 @@
 | 播放时优先无损 | `preferLossless` | 关 | 改值、往返、说明 |
 | MV 播放画质上限 | `mvQuality` | `720` | 改值、说明 |
 | 平滑播放与暂停 | `smoothPause` | 关 | 改值、往返、说明 |
-| 暂停淡出（毫秒） | `pauseFadeMs` | `75` | 说明 |
-| 恢复淡入（毫秒） | `resumeFadeMs` | `110` | 说明 |
-| 停止淡出（毫秒） | `stopFadeMs` | `200` | 说明 |
+| 暂停淡出（毫秒） | `pauseFadeMs` | `75` | 说明、复测 `mix` |
+| 恢复淡入（毫秒） | `resumeFadeMs` | `110` | 说明、复测 `mix` |
+| 停止淡出（毫秒） | `stopFadeMs` | `200` | 说明、复测 `mix` |
 | 本地音频解码失败时自动转码 | `transcodeFallback` | 开 | 改值、往返、说明 |
 | 默认入队位置 | `queuePlacement` | `append` | 改值、说明 |
 | 随机播放时一轮不重复 | `shuffleRoundNoRepeat` | 开 | 改值、往返、说明 |
@@ -311,8 +358,8 @@
 | 显示歌曲剩余时间 | `remaining` | 关 | 改值、往返、说明 |
 | 响度平衡 | `replay` | 关 | 改值、说明 |
 | 启用 ReplayGain 后优先使用专辑增益，保留同一专辑内的强弱对比 | `albumGain` | 开 | 改值 |
-| 配合 ReplayGain 使用 | `smartGain` | 关 | 字段 |
-| 响度上限（LUFS） | `smartTarget` | `-14` | 说明 |
+| 配合 ReplayGain 使用 | `smartGain` | 关 | 复测 `mix` |
+| 响度上限（LUFS） | `smartTarget` | `-14` | 说明、复测 `mix` |
 | 普通切歌时在曲首渐入、曲尾渐出 | `fade` | `0` | 改值 |
 | 记住播放进度 | `savePosition` | 开 | 改值、往返、说明 |
 | 字幕偏移（秒） | `subtitleOffset` | `0` | 改值、说明 |
@@ -333,29 +380,29 @@
 | 启动时自动继续播放 | `autoResume` | 关 | 改值、往返、说明 |
 | 提前准备下一曲（秒） | `preloadSeconds` | `30` | 改值、说明 |
 | 歌曲衔接 | `transition` | `normal` | 改值、说明 |
-| 混音风格 | `mixStyle` | `balanced` | 说明 |
-| 最长重叠（秒） | `mixMax` | `32` | 说明 |
+| 混音风格 | `mixStyle` | `balanced` | 说明、复测 `mix` |
+| 最长重叠（秒） | `mixMax` | `32` | 说明、复测 `mix` |
 | 保持音调对拍 | `mixStretch` | 开 | 往返、说明 |
 | 平滑过渡到下一曲速度 | `mixGlide` | 开 | 往返、说明 |
-| 最大变速幅度（%） | `mixDeviation` | `6` | 说明 |
+| 最大变速幅度（%） | `mixDeviation` | `6` | 说明、复测 `mix` |
 | 避开人声重叠 | `mixVocals` | 开 | 往返、说明 |
-| 分轨混音 · 人声、鼓点、低频与伴奏 | `mixStems` | 关 | 说明 |
-| 下载或导入经过校验的 HTDemucs 权重后，在 WebGPU 上分离鼓、贝斯、伴奏与人声 | `mixNeural` | 开 | 字段 |
-| 开启智能过渡与神经分轨后，每次启动最多自动尝试一次 | `mixNeuralAuto` | 关 | 字段 |
+| 分轨混音 · 人声、鼓点、低频与伴奏 | `mixStems` | 关 | 说明、复测 `mix` |
+| 下载或导入经过校验的 HTDemucs 权重后，在 WebGPU 上分离鼓、贝斯、伴奏与人声 | `mixNeural` | 开 | 复测 `mix` |
+| 开启智能过渡与神经分轨后，每次启动最多自动尝试一次 | `mixNeuralAuto` | 关 | 复测 `mix` |
 | 保护末段副歌 | `mixProtect` | 开 | 往返、说明 |
 | 交接低频与滤波扫频 | `mixBass` | 开 | 往返、说明 |
 | 衔接响度匹配 | `mixLevel` | 开 | 往返、说明 |
 | 延迟与混响尾音 | `mixTail` | 开 | 往返、说明 |
 | 允许跳过部分前奏 | `mixSkipIntro` | 关 | 往返、说明 |
 | 同专辑连续播放 | `mixAlbum` | 开 | 往返、说明 |
-| GPU 加速 · Beat This! | `mixGpu` | 开 | 说明 |
-| GPU 适配器 | `mixAdapter` | 空 | 说明 |
-| 暂停模型推理 | `mixSuspend` | 关 | 说明 |
-| 选择 Hugging Face、HF-Mirror 或填写兼容的 HTTPS 镜像地址 | `mixMirror` | `https://hf-mirror.com` | 字段 |
-| 每首歌最多使用指定数量的 CPU 线程 | `mixThreads` | `3` | 字段 |
-| Beat This! · 节拍 | `mixBeatModel` | 关 | 说明 |
-| S-KEY · 调性 | `mixKeyModel` | 关 | 说明 |
-| MDX-Net · 人声 | `mixVocalModel` | 关 | 说明 |
+| GPU 加速 · Beat This! | `mixGpu` | 开 | 说明、复测 `mix` |
+| GPU 适配器 | `mixAdapter` | 空 | 说明、复测 `mix` |
+| 暂停模型推理 | `mixSuspend` | 关 | 说明、复测 `mix` |
+| 选择 Hugging Face、HF-Mirror 或填写兼容的 HTTPS 镜像地址 | `mixMirror` | `https://hf-mirror.com` | 复测 `mix` |
+| 每首歌最多使用指定数量的 CPU 线程 | `mixThreads` | `3` | 复测 `mix` |
+| Beat This! · 节拍 | `mixBeatModel` | 关 | 说明、复测 `mix` |
+| S-KEY · 调性 | `mixKeyModel` | 关 | 说明、复测 `mix` |
+| MDX-Net · 人声 | `mixVocalModel` | 关 | 说明、复测 `mix` |
 | 回退淡化（秒） | `crossfadeSeconds` | `5` | 改值、说明 |
 | 淡化曲线 | `crossfadeCurve` | `power` | 改值、说明 |
 | 视频专注模式 | `videoFocus` | 关 | 改值、往返、说明 |
@@ -371,10 +418,10 @@
 | 自动选择采样率（重启生效） | `autoRate` | 开 | 改值、说明 |
 | 处理采样率 | `rate` | `44100` | 改值、说明 |
 | 输出设备 | `device` | 空 | 改值、说明 |
-| 为 WASAPI 输出指定音频设备 | `nativeDevice` | 空 | 字段 |
+| 为 WASAPI 输出指定音频设备 | `nativeDevice` | 空 | 复测 `output` |
 | 缩短音频缓冲以加快操作响应 | `lowLatency` | 关 | 改值 |
 | 音源和输出采样率不同时才需要转换 | `resampleQuality` | `4` | 改值 |
-| 输出模式 | `output` | `browser` | 说明 |
+| 输出模式 | `output` | `browser` | 说明、复测 `output` |
 | 自动协商会选择设备支持的格式 | `depth` | `auto` | 改值 |
 | 重连后恢复所选设备 | `restoreOutput` | 开 | 改值、往返、说明 |
 | 所选设备断开时暂停 | `pauseOnDisconnect` | 关 | 改值、往返、说明 |
@@ -451,8 +498,8 @@
 | 保存独立译文和罗马音 | `downloadLyricTracks` | 开 | 改值、往返、说明 |
 | 保留逐字时间轴 | `verbatimTimeline` | 开 | 改值、往返、说明 |
 | 额外保存逐行 LRC | `lyricLrcCopy` | 关 | 改值、往返、说明 |
-| 文件名模板 | `downloadPattern` | `{artist} - {title}` | 说明 |
-| 命名方式 | `customTemplate` | `{title} [{id}]` | 说明 |
+| 文件名模板 | `downloadPattern` | `{artist} - {title}` | 说明、复测 `downloads` |
+| 命名方式 | `customTemplate` | `{title} [{id}]` | 说明、复测 `downloads` |
 | 同名文件 | `duplicate` | `rename` | 改值、说明 |
 | 最大并发数 | `concurrency` | `2` | 改值、说明 |
 | 总限速（KiB/s，0 不限） | `downloadLimit` | `0` | 改值、说明 |
@@ -471,17 +518,17 @@
 | 启动时展开播放页 | `startupPlayer` | 关 | 改值、往返、说明 |
 | 本页使用提示 | `tipsMode` | `off` | 改值、说明 |
 | 始终显示触屏帮助入口 | `tipsTouch` | 关 | 改值、往返、说明 |
-| 界面语言 / Language | `language` | `zh` | 说明 |
-| 按系统语言顺序选择中文或英文 | `languageSystem` | 关 | 字段 |
+| 界面语言 / Language | `language` | `zh` | 说明、复测 `preferences` |
+| 按系统语言顺序选择中文或英文 | `languageSystem` | 关 | 复测 `downloads` |
 | 启动后自动检查更新 | `autoCheckUpdates` | 开 | 改值、说明 |
 | 自动下载更新，安装前询问 | `autoDownloadUpdates` | 关 | 改值、说明 |
 | 启动界面 | `startup` | `restore` | 改值、说明 |
 | 启动音量 | `volumeMode` | `last` | 改值、说明 |
 | 固定音量 | `fixedVolume` | `0.9` | 改值、说明 |
 | 启动页面 | `rememberLibraryPage` | 开 | 改值、说明 |
-| 选择每次启动时打开的页面 | `fixedPage` | 空 | 字段 |
-| 固定推荐页的起始音源，其他音源保留各自的浏览状态 | `fixedSource` | 空 | 字段 |
-| 优先打开指定栏目 | `fixedSection` | 空 | 字段 |
+| 选择每次启动时打开的页面 | `fixedPage` | 空 | 复测 `preferences` |
+| 固定推荐页的起始音源，其他音源保留各自的浏览状态 | `fixedSource` | 空 | 复测 `preferences` |
+| 优先打开指定栏目 | `fixedSection` | 空 | 复测 `preferences` |
 | 记住各页面的选项卡 | `rememberTabs` | 开 | 改值、往返、说明 |
 | 记住分类和筛选条件 | `rememberFilters` | 开 | 改值、往返、说明 |
 | 记住浏览位置 | `rememberScroll` | 开 | 改值、往返、说明 |
@@ -522,7 +569,7 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 在线代理 | `proxy` | 空 | 说明 |
+| 在线代理 | `proxy` | 空 | 说明、复测 `preferences` |
 | 媒体连接超时（秒） | `mediaTimeout` | `15` | 改值、说明 |
 | 网络缓冲容量（MiB） | `bufferMiB` | `4` | 改值、说明 |
 | 预读时长（秒） | `bufferSeconds` | `0` | 改值、说明 |
@@ -534,10 +581,10 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 转码容量上限（MiB） | `cacheLimit` | `512` | 说明 |
+| 转码容量上限（MiB） | `cacheLimit` | `512` | 说明、复测 `preferences` |
 | 单独限制在线音频容量 | `streamCacheLimit` | `-1` | 改值、说明 |
 | 转码音频清理策略 | `cachePolicy` | `trim` | 改值、说明 |
-| 同音质重播使用内存缓存 | `memoryReplay` | 开 | 说明 |
+| 同音质重播使用内存缓存 | `memoryReplay` | 开 | 说明、复测 `preferences` |
 | 短时缓存公开歌词 | `lyricMemory` | 关 | 改值、往返、说明 |
 | 将在线音频缓存到磁盘 | `diskCache` | 关 | 改值、说明 |
 
@@ -548,8 +595,8 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 更新通道 | `updateChannel` | `stable` | 说明 |
-| 跳过和延后只影响该通道的这个版本 | `updateReminder` | 空 | 字段 |
+| 更新通道 | `updateChannel` | `stable` | 说明、复测 `preferences` |
+| 跳过和延后只影响该通道的这个版本 | `updateReminder` | 空 | 复测 `downloads` |
 
 </details>
 
@@ -558,13 +605,13 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 采集运行日志 | `consoleCapture` | 开 | 说明 |
-| 日志写入本地文件 | `runtimeLogEnabled` | 关 | 说明 |
-| 追加保留当天已有内容 | `runtimeLogMode` | `append` | 字段 |
-| 监控内存与 CPU | `memoryMonitor` | 关 | 说明 |
-| 采样写入本地文件 | `memoryLogEnabled` | 关 | 说明 |
-| 追加可跨启动对比 | `memoryLogMode` | `overwrite` | 字段 |
-| 采样间隔 | `memoryInterval` | `2` | 说明 |
+| 采集运行日志 | `consoleCapture` | 开 | 说明、复测 `developer` |
+| 日志写入本地文件 | `runtimeLogEnabled` | 关 | 说明、复测 `developer` |
+| 追加保留当天已有内容 | `runtimeLogMode` | `append` | 复测 `developer` |
+| 监控内存与 CPU | `memoryMonitor` | 关 | 说明、复测 `developer` |
+| 采样写入本地文件 | `memoryLogEnabled` | 关 | 说明、复测 `developer` |
+| 追加可跨启动对比 | `memoryLogMode` | `overwrite` | 复测 `developer` |
+| 采样间隔 | `memoryInterval` | `2` | 说明、复测 `developer` |
 
 </details>
 
@@ -573,14 +620,14 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 调整音乐的播放音量 | `volume` | `0.55` | 字段 |
-| 暂时关闭声音，解除静音后继续使用原有音量 | `mute` | 关 | 字段 |
-| 控制当前歌曲结束后如何从播放队列选择下一首 | `mode` | `103` | 字段 |
+| 调整音乐的播放音量 | `volume` | `0.55` | 复测 `player` |
+| 暂时关闭声音，解除静音后继续使用原有音量 | `mute` | 关 | 复测 `player` |
+| 控制当前歌曲结束后如何从播放队列选择下一首 | `mode` | `103` | 复测 `player` |
 | 1× 为正常速度 | `speed` | `1` | 改值 |
-| 启用视频独立音量后，单独记住观看视频时的音量 | `videoVolume` | `0.6` | 字段 |
-| 为至少十分钟的媒体记忆上次播放位置，播放至末尾会清除 | `rememberLongMedia` | 开 | 字段 |
-| 隐藏系统媒体卡片中的曲名、专辑、歌手与封面 | `privateControls` | 关 | 字段 |
-| 给视频字幕加上不透明黑色底衬 | `highContrastCaptions` | 关 | 字段 |
+| 启用视频独立音量后，单独记住观看视频时的音量 | `videoVolume` | `0.6` | 复测 `video` |
+| 至少十分钟的节目可续播，跳过开头 3 秒和最后 5 秒 | `rememberLongMedia` | 开 | 复测 `player` |
+| 隐藏系统媒体卡片中的曲名、专辑、歌手与封面 | `privateControls` | 关 | 复测 `player` |
+| 给视频字幕加上不透明黑色底衬 | `highContrastCaptions` | 关 | 复测 `video` |
 
 </details>
 
@@ -589,20 +636,20 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 保存当前歌曲的歌词分词边界，只影响本曲的歌词舞台与逐字视图 | `lyricSegments` | `{}` | 字段 |
-| 使用 HTTPS 地址，本机回环地址也可使用 HTTP | `foliaAiEndpoint` | 空 | 字段 |
-| Folia 远程服务使用的模型名称 | `foliaAiModel` | 空 | 字段 |
-| 允许 Folia 发送当前歌曲的歌词原文或曲名 | `foliaAiEnabled` | 关 | 字段 |
-| 选择远程 AI 协议 | `foliaAiProvider` | `openai` | 字段 |
-| 只在按词排版的样式中，自动发送包含足够中文或日文的同步歌词 | `foliaAiAutoSegmentation` | 关 | 字段 |
-| 仅在有同步歌词且未绑定主题时发送曲名与歌词节选，通过对比度检查后自动保存并绑定 | `foliaAiAutoTheme` | 关 | 字段 |
-| 可设为 1 至 1000 次，含试连和分批请求 | `foliaAiDailyLimit` | `0` | 字段 |
-| 选择播放页歌词的布局和动画 | `style` | `normal` | 字段 |
-| 歌词动效参数 | `foliaProfiles` | `{}` | 说明 |
-| 选择陪听角色和场景装饰 | `tuneCharacter` | `original` | 字段 |
-| 跟随歌曲会按曲目自动选择场景 | `tuneScene` | `auto` | 字段 |
-| 让调谐的像素歌词为指定词语着色 | `tuneKeywordColors` | 开 | 字段 |
-| 用逗号或顿号分隔，最多采用前 16 个不同的词，每个词不超过 24 个字符 | `tuneKeywords` | `爱，梦，星，光，海，love，dream，star，light，sea` | 字段 |
+| 保存当前歌曲的歌词分词边界，只影响本曲的歌词舞台与逐字视图 | `lyricSegments` | `{}` | 复测 `lyrics` |
+| 使用 HTTPS 地址，本机回环地址也可使用 HTTP | `foliaAiEndpoint` | 空 | 复测 `remote` |
+| Folia 远程服务使用的模型名称 | `foliaAiModel` | 空 | 复测 `remote` |
+| 允许 Folia 发送当前歌曲的歌词原文或曲名 | `foliaAiEnabled` | 关 | 复测 `remote` |
+| 选择远程 AI 协议 | `foliaAiProvider` | `openai` | 复测 `remote` |
+| 只在按词排版的样式中，自动发送包含足够中文或日文的同步歌词 | `foliaAiAutoSegmentation` | 关 | 复测 `remote` |
+| 仅在有同步歌词且未绑定主题时发送曲名与歌词节选，通过对比度检查后自动保存并绑定 | `foliaAiAutoTheme` | 关 | 复测 `remote` |
+| 可设为 1 至 1000 次，含试连和分批请求 | `foliaAiDailyLimit` | `0` | 复测 `remote` |
+| 选择播放页歌词的布局和动画 | `style` | `normal` | 复测 `style` |
+| 歌词动效参数 | `foliaProfiles` | `{}` | 说明、复测 `style` |
+| 选择陪听角色和场景装饰 | `tuneCharacter` | `original` | 复测 `style` |
+| 跟随歌曲会按曲目自动选择场景 | `tuneScene` | `auto` | 复测 `style` |
+| 让调谐的像素歌词为指定词语着色 | `tuneKeywordColors` | 开 | 复测 `style` |
+| 用逗号或顿号分隔，最多采用前 16 个不同的词，每个词不超过 24 个字符 | `tuneKeywords` | `爱，梦，星，光，海，love，dream，star，light，sea` | 复测 `style` |
 
 </details>
 
@@ -628,13 +675,13 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 选择场景会载入四项增强参数，保留均衡器、变调和设备适配 | `soundScene` | `off` | 字段 |
-| 适当收敛低中频并提亮细节 | `fidelity` | `0` | 字段 |
-| 加强 80 Hz 以下的低频，智能音效会根据低音能量减少过量提升 | `subBass` | `0` | 字段 |
-| 利用中侧声道和短反射扩展双声道声场 | `surround` | `0` | 字段 |
-| 突出短促起音并收敛持续的强音 | `punch` | `0` | 字段 |
+| 选择场景会载入四项增强参数，保留均衡器、变调和设备适配 | `soundScene` | `off` | 复测 `studio` |
+| 适当收敛低中频并提亮细节 | `fidelity` | `0` | 复测 `studio` |
+| 加强 80 Hz 以下的低频，智能音效会根据低音能量减少过量提升 | `subBass` | `0` | 复测 `studio` |
+| 利用中侧声道和短反射扩展双声道声场 | `surround` | `0` | 复测 `studio` |
+| 突出短促起音并收敛持续的强音 | `punch` | `0` | 复测 `studio` |
 | 耳机模拟偏离中心的听感，音箱补偿两侧声程差 | `seatMode` | `off` | 改值 |
-| 以间距 2 米的双音箱为参考 | `seatPosition` | `7` | 字段 |
+| 以间距 2 米的双音箱为参考 | `seatPosition` | `7` | 复测 `studio` |
 | 关闭时保留参数，暂停均衡器、混响等处理 | `effectsOn` | 开 | 改值 |
 | 在当前速度下移调 | `pitch` | `0` | 改值 |
 | 增强左右声道的差异，让声场更宽 | `stereo` | `0` | 改值 |
@@ -662,12 +709,12 @@
 | 左右声道一起衰减强音，保留声像 | `compress` | 关 | 改值 |
 | 将左右声道合并，单耳听歌时也能听到两侧的内容 | `mono` | 关 | 改值 |
 | 开启后，音调随播放速度升降，暂停独立变调 | `tape` | 关 | 改值 |
-| 按设备类型选择通用调音曲线 | `deviceVoice` | `flat` | 字段 |
-| 独立启用左右耳的个人偏好曲线 | `earEnabled` | 关 | 字段 |
-| 左右耳各六段，每段可调 ±4 dB | `earCurve` | `[0,0,0,0,0,0,0,0,0,0,0,0]` | 字段 |
-| 按品牌和型号选择 | `ddcId` | 空 | 字段 |
-| 用所选耳机型号的滤波器校正频响 | `ddcEnabled` | 关 | 字段 |
-| 根据整条校正曲线的最大提升自动降低输入电平，减少叠加增强时的削波 | `ddcHeadroom` | 开 | 字段 |
+| 按设备类型选择通用调音曲线 | `deviceVoice` | `flat` | 复测 `studio` |
+| 独立启用左右耳的个人偏好曲线 | `earEnabled` | 关 | 复测 `studio` |
+| 左右耳各六段，每段可调 ±4 dB | `earCurve` | `[0,0,0,0,0,0,0,0,0,0,0,0]` | 复测 `studio` |
+| 按品牌和型号选择 | `ddcId` | 空 | 复测 `studio` |
+| 用所选耳机型号的滤波器校正频响 | `ddcEnabled` | 关 | 复测 `studio` |
+| 根据整条校正曲线的最大提升自动降低输入电平，减少叠加增强时的削波 | `ddcHeadroom` | 开 | 复测 `studio` |
 
 </details>
 
@@ -676,98 +723,98 @@
 
 | 设置或用途 | 字段 | 默认值 | 额外界面证据 |
 | --- | --- | --- | --- |
-| 独立十段均衡，可与主均衡器同时工作 | `viperEq` | 关 | 字段 |
-| 31 Hz 至 16 kHz 的十段增益 | `viperBands` | `[0,0,0,0,0,0,0,0,0,0]` | 字段 |
-| 衰减对侧声道 | `viperBalance` | `0` | 字段 |
-| 为小音箱衰减极低频并柔化高频 | `viperSpeaker` | 关 | 字段 |
-| 衰减低于此频率的信号，减少小音箱的低频负担 | `viperSpeakerLow` | `140` | 字段 |
-| 从此频率起轻微衰减高频，缓和尖锐感 | `viperSpeakerHigh` | `6000` | 字段 |
-| 将卷积湿声送到对侧 | `viperIrCross` | `0` | 字段 |
-| 校准模式按原版生成立体声混响 | `viperVerb` | 关 | 字段 |
-| 在校准模式下，面积越大，反射声衰减越慢 | `viperArea` | `5` | 字段 |
-| 校准模式下，宽度控制两侧反射声的分离程度 | `viperRoomWidth` | `5` | 字段 |
-| 让高频在连续反射中衰减 | `viperDamping` | `32` | 字段 |
-| 调整反射声电平，与卷积器湿声独立 | `viperReverbWet` | `24` | 字段 |
-| 校准模式下 50% 为单位增益，100% 可增加约 6 dB | `viperDry` | `45` | 字段 |
-| 压缩门限附近的过渡宽度 | `viperKnee` | `6` | 字段 |
-| 增加门限附近的增益迟滞，减轻电平反复越过门限时的波动 | `viperKneeGain` | `0` | 字段 |
-| 在 FET 压缩后补偿电平，默认不补偿 | `viperMakeup` | `0` | 字段 |
-| 选择允许峰值高于平均电平的幅度 | `viperCrest` | `0` | 字段 |
-| 根据信号持续时间自动延长恢复，减轻连续重拍带来的抽吸感 | `viperAdapt` | `0` | 字段 |
-| 根据峰均比调整启动时间 | `viperAutoAttack` | 关 | 字段 |
-| 信号回落后加快恢复，持续强音时放缓，减少电平晃动 | `viperAutoRelease` | 关 | 字段 |
-| 根据压缩比自动设置拐点宽度，关闭后恢复手动值 | `viperAutoKnee` | 关 | 字段 |
-| 按门限和压缩比计算补偿，自动补偿最多 6 dB | `viperAutoGain` | 关 | 字段 |
-| 只开关本页增强，保留参数，便于对比 | `viperEnabled` | 关 | 字段 |
-| 根据 ViPER4Android 2.3.4.0 的输出调整频响、动态和空间处理 | `viperReference` | 开 | 字段 |
-| 默认保持低延迟 | `viperLatency` | 关 | 字段 |
-| 自然提升整体低频，醇低音+结合基频和泛音 | `viperBassMode` | `natural` | 字段 |
-| 自然、醇低音+和谐波以此划分低频 | `viperBassHz` | `95` | 字段 |
-| 从小幅提升开始 | `viperBass` | `3` | 字段 |
-| 自然提亮中高频，醇氧+增加高频泛音，XHiFi 在高频较弱时突出细节 | `viperClarityMode` | `natural` | 字段 |
-| 调整选定频段的提升量 | `viperClarity` | `2` | 字段 |
-| 原版响应校准下，50% 对应实测近乎透明的标准档 | `viperTube` | `0` | 字段 |
-| 将一侧的低频轻微延迟后送到另一耳，减弱左右分离感 | `viperCrossfeed` | `0` | 字段 |
-| 校准模式下 50% 对应原版右声道延时，更高时额外扩展声场 | `viperSurround` | `0` | 字段 |
-| 差分环绕开启时生效 | `viperDelay` | `12` | 字段 |
-| 模拟复古功放的圆润听感 | `viperAnalog` | `0` | 字段 |
-| 从中高频合成泛音，重点补充 7.6 kHz 以上的亮度 | `viperExciter` | `0` | 字段 |
-| 联动声场宽度和纵深 | `viperField` | `0` | 字段 |
-| 单独调节左右声道的共同成分 | `viperCenter` | `0` | 字段 |
-| 逐步将约 135 Hz 以下的低频集中到中央，减少偏向一侧的鼓声 | `viperMonoBass` | `0` | 字段 |
-| 校准模式分别模拟两耳的相位、频响和反射 | `viperRoom` | `off` | 字段 |
-| 低频较弱时增加厚度，低频较强时自动收回增益 | `viperDynamic` | `0` | 字段 |
-| 可选择三种通用调音或 19 组设备参数 | `viperMonitor` | `buds` | 字段 |
-| 实时跟随双声道平均电平，提起安静段并压低响段 | `viperAgc` | `0` | 字段 |
-| 限制回放增益对安静段的最大放大倍数 | `viperMaxGain` | `4` | 字段 |
-| 回放增益跟随的平均电平，以数字满幅为参考 | `viperTarget` | `-18` | 字段 |
-| 用快速峰值检测和软拐点压缩突出瞬态 | `viperFet` | 关 | 字段 |
-| 峰值靠近门限时逐渐压缩 | `viperThreshold` | `-18` | 字段 |
-| 超过门限后的输入与输出变化之比 | `viperRatio` | `4` | 字段 |
-| 缩短启动时间会更快压住鼓点，延长则保留更多起音 | `viperAttack` | `3` | 字段 |
-| 控制峰值过去后压缩器恢复的速度 | `viperRelease` | `120` | 字段 |
-| 两声道共用增益，限制采样点与采样间的估算峰值 | `viperCeiling` | `0` | 字段 |
-| 导入 WAV 或使用 WAV 容器的 IRS | `viperImpulse` | 空 | 字段 |
-| 控制卷积信号与原声的比例 | `viperWet` | `100` | 字段 |
-| 调整本级输出电平 | `viperTrim` | `-3` | 字段 |
+| 独立十段均衡，可与主均衡器同时工作 | `viperEq` | 关 | 复测 `effects` |
+| 31 Hz 至 16 kHz 的十段增益 | `viperBands` | `[0,0,0,0,0,0,0,0,0,0]` | 复测 `effects` |
+| 衰减对侧声道 | `viperBalance` | `0` | 复测 `effects` |
+| 为小音箱衰减极低频并柔化高频 | `viperSpeaker` | 关 | 复测 `effects` |
+| 衰减低于此频率的信号，减少小音箱的低频负担 | `viperSpeakerLow` | `140` | 复测 `effects` |
+| 从此频率起轻微衰减高频，缓和尖锐感 | `viperSpeakerHigh` | `6000` | 复测 `effects` |
+| 将卷积湿声送到对侧 | `viperIrCross` | `0` | 复测 `effects` |
+| 校准模式按原版生成立体声混响 | `viperVerb` | 关 | 复测 `effects` |
+| 在校准模式下，面积越大，反射声衰减越慢 | `viperArea` | `5` | 复测 `effects` |
+| 校准模式下，宽度控制两侧反射声的分离程度 | `viperRoomWidth` | `5` | 复测 `effects` |
+| 让高频在连续反射中衰减 | `viperDamping` | `32` | 复测 `effects` |
+| 调整反射声电平，与卷积器湿声独立 | `viperReverbWet` | `24` | 复测 `effects` |
+| 校准模式下 50% 为单位增益，100% 可增加约 6 dB | `viperDry` | `45` | 复测 `effects` |
+| 压缩门限附近的过渡宽度 | `viperKnee` | `6` | 复测 `effects` |
+| 增加门限附近的增益迟滞，减轻电平反复越过门限时的波动 | `viperKneeGain` | `0` | 复测 `effects` |
+| 在 FET 压缩后补偿电平，默认不补偿 | `viperMakeup` | `0` | 复测 `effects` |
+| 选择允许峰值高于平均电平的幅度 | `viperCrest` | `0` | 复测 `effects` |
+| 根据信号持续时间自动延长恢复，减轻连续重拍带来的抽吸感 | `viperAdapt` | `0` | 复测 `effects` |
+| 根据峰均比调整启动时间 | `viperAutoAttack` | 关 | 复测 `effects` |
+| 信号回落后加快恢复，持续强音时放缓，减少电平晃动 | `viperAutoRelease` | 关 | 复测 `effects` |
+| 根据压缩比自动设置拐点宽度，关闭后恢复手动值 | `viperAutoKnee` | 关 | 复测 `effects` |
+| 按门限和压缩比计算补偿，自动补偿最多 6 dB | `viperAutoGain` | 关 | 复测 `effects` |
+| 只开关本页增强，保留参数，便于对比 | `viperEnabled` | 关 | 复测 `effects` |
+| 根据 ViPER4Android 2.3.4.0 的输出调整频响、动态和空间处理 | `viperReference` | 开 | 复测 `effects` |
+| 默认保持低延迟 | `viperLatency` | 关 | 复测 `effects` |
+| 自然提升整体低频，醇低音+结合基频和泛音 | `viperBassMode` | `natural` | 复测 `effects` |
+| 自然、醇低音+和谐波以此划分低频 | `viperBassHz` | `95` | 复测 `effects` |
+| 从小幅提升开始 | `viperBass` | `3` | 复测 `effects` |
+| 自然提亮中高频，醇氧+增加高频泛音，XHiFi 在高频较弱时突出细节 | `viperClarityMode` | `natural` | 复测 `effects` |
+| 调整选定频段的提升量 | `viperClarity` | `2` | 复测 `effects` |
+| 原版响应校准下，50% 对应实测近乎透明的标准档 | `viperTube` | `0` | 复测 `effects` |
+| 将一侧的低频轻微延迟后送到另一耳，减弱左右分离感 | `viperCrossfeed` | `0` | 复测 `effects` |
+| 校准模式下 50% 对应原版右声道延时，更高时额外扩展声场 | `viperSurround` | `0` | 复测 `effects` |
+| 差分环绕开启时生效 | `viperDelay` | `12` | 复测 `effects` |
+| 模拟复古功放的圆润听感 | `viperAnalog` | `0` | 复测 `effects` |
+| 从中高频合成泛音，重点补充 7.6 kHz 以上的亮度 | `viperExciter` | `0` | 复测 `effects` |
+| 联动声场宽度和纵深 | `viperField` | `0` | 复测 `effects` |
+| 单独调节左右声道的共同成分 | `viperCenter` | `0` | 复测 `effects` |
+| 逐步将约 135 Hz 以下的低频集中到中央，减少偏向一侧的鼓声 | `viperMonoBass` | `0` | 复测 `effects` |
+| 校准模式分别模拟两耳的相位、频响和反射 | `viperRoom` | `off` | 复测 `effects` |
+| 低频较弱时增加厚度，低频较强时自动收回增益 | `viperDynamic` | `0` | 复测 `effects` |
+| 可选择三种通用调音或 19 组设备参数 | `viperMonitor` | `buds` | 复测 `effects` |
+| 实时跟随双声道平均电平，提起安静段并压低响段 | `viperAgc` | `0` | 复测 `effects` |
+| 限制回放增益对安静段的最大放大倍数 | `viperMaxGain` | `4` | 复测 `effects` |
+| 回放增益跟随的平均电平，以数字满幅为参考 | `viperTarget` | `-18` | 复测 `effects` |
+| 用快速峰值检测和软拐点压缩突出瞬态 | `viperFet` | 关 | 复测 `effects` |
+| 峰值靠近门限时逐渐压缩 | `viperThreshold` | `-18` | 复测 `effects` |
+| 超过门限后的输入与输出变化之比 | `viperRatio` | `4` | 复测 `effects` |
+| 缩短启动时间会更快压住鼓点，延长则保留更多起音 | `viperAttack` | `3` | 复测 `effects` |
+| 控制峰值过去后压缩器恢复的速度 | `viperRelease` | `120` | 复测 `effects` |
+| 两声道共用增益，限制采样点与采样间的估算峰值 | `viperCeiling` | `0` | 复测 `effects` |
+| 导入 WAV 或使用 WAV 容器的 IRS | `viperImpulse` | 空 | 复测 `effects` |
+| 控制卷积信号与原声的比例 | `viperWet` | `100` | 复测 `effects` |
+| 调整本级输出电平 | `viperTrim` | `-3` | 复测 `effects` |
 
 </details>
 
 ## 连接选项清单
 
-按[独立连接配置](../../src/shared/connections.ts)列出。逐项校验在内存中运行，不会让所有服务同时监听。回环联调覆盖范围见上文。
+按[独立连接配置](../../src/shared/connections.ts)列出。第一轮在内存中检查修改、非法值和重置。第二轮通过 `connections` 分组操作界面并重启。服务联调范围见[运行时观察](#运行时观察)。
 
-| 设置 | 字段 | 默认值 | 修改、非法值与重置 |
+| 设置 | 字段 | 默认值 | 字段校验及第二轮结果 |
 | --- | --- | --- | --- |
-| OBS 浏览器源 | `obs` | 关 | 通过 |
-| OBS 监听端口 | `obsPort` | `32110` | 通过 |
-| 透明背景 | `transparent` | 开 | 通过 |
-| 显示曲名与歌手 | `showSong` | 开 | 通过 |
-| 暂停时隐藏 | `hidePaused` | 关 | 通过 |
-| 直播时保持主窗口动画 | `keepMotion` | 关 | 通过 |
-| 单行、当前与下一行或 Folia | `layout` | `line` | 通过 |
-| 直播文字对齐 | `alignment` | `center` | 通过 |
-| 副歌词 | `secondary` | `translation` | 通过 |
-| 主歌词字号（像素） | `size` | `54` | 通过 |
-| 文字颜色 | `color` | `#ffffff` | 通过 |
-| 输出延迟（毫秒） | `delay` | `0` | 通过 |
-| 本机歌词服务 | `lyrics` | 关 | 通过 |
-| 歌词服务端口 | `lyricsPort` | `32109` | 通过 |
-| 输出译文 | `translations` | 开 | 通过 |
-| 输出逐字时间 | `words` | 开 | 通过 |
-| 外部歌词舞台 | `stage` | 关 | 通过 |
-| 舞台端口 | `stagePort` | `32111` | 通过 |
-| 外部歌词来源 | `source` | `api` | 通过 |
-| PlayerCap 端口 | `capPort` | `8765` | 通过 |
-| Now Playing 端口 | `nowPort` | `9863` | 通过 |
-| 跟随播放器 | `player` | 空 | 通过 |
-| 补偿后的时间或原始时间 | `basis` | `play_time` | 通过 |
-| 保留最后的歌词 | `sticky` | 关 | 通过 |
-| Discord 状态 | `discord` | 关 | 通过 |
-| 应用 ID | `appId` | 空 | 通过 |
-| 分享歌手 | `shareArtist` | 开 | 通过 |
-| 分享专辑 | `shareAlbum` | 关 | 通过 |
-| 显示播放时间 | `showTime` | 开 | 通过 |
+| OBS 浏览器源 | `obs` | 关 | 字段、界面与重启通过 |
+| OBS 监听端口 | `obsPort` | `32110` | 字段、界面与重启通过 |
+| 透明背景 | `transparent` | 开 | 字段、界面与重启通过 |
+| 显示曲名与歌手 | `showSong` | 开 | 字段、界面与重启通过 |
+| 暂停时隐藏 | `hidePaused` | 关 | 字段、界面与重启通过 |
+| 直播时保持主窗口动画 | `keepMotion` | 关 | 字段、界面与重启通过 |
+| 单行、当前与下一行或 Folia | `layout` | `line` | 字段、界面与重启通过 |
+| 直播文字对齐 | `alignment` | `center` | 字段、界面与重启通过 |
+| 副歌词 | `secondary` | `translation` | 字段、界面与重启通过 |
+| 主歌词字号（像素） | `size` | `54` | 字段、界面与重启通过 |
+| 文字颜色 | `color` | `#ffffff` | 字段、界面与重启通过 |
+| 输出延迟（毫秒） | `delay` | `0` | 字段、界面与重启通过 |
+| 本机歌词服务 | `lyrics` | 关 | 字段、界面与重启通过 |
+| 歌词服务端口 | `lyricsPort` | `32109` | 字段、界面与重启通过 |
+| 输出译文 | `translations` | 开 | 字段、界面与重启通过 |
+| 输出逐字时间 | `words` | 开 | 字段、界面与重启通过 |
+| 外部歌词舞台 | `stage` | 关 | 字段、界面与重启通过 |
+| 舞台端口 | `stagePort` | `32111` | 字段、界面与重启通过 |
+| 外部歌词来源 | `source` | `api` | 字段、界面与重启通过 |
+| PlayerCap 端口 | `capPort` | `8765` | 字段、界面与重启通过 |
+| Now Playing 端口 | `nowPort` | `9863` | 字段、界面与重启通过 |
+| 跟随播放器 | `player` | 空 | 字段、界面与重启通过 |
+| 补偿后的时间或原始时间 | `basis` | `play_time` | 字段、界面与重启通过 |
+| 保留最后的歌词 | `sticky` | 关 | 字段、界面与重启通过 |
+| Discord 状态 | `discord` | 关 | 字段、界面与重启通过 |
+| 应用 ID | `appId` | 空 | 字段、界面与重启通过 |
+| 分享歌手 | `shareArtist` | 开 | 字段、界面与重启通过 |
+| 分享专辑 | `shareAlbum` | 关 | 字段、界面与重启通过 |
+| 显示播放时间 | `showTime` | 开 | 字段、界面与重启通过 |
 
 ## 其他入口与动作
 
@@ -826,7 +873,12 @@ npm run typecheck
 npm run lint
 npm test -- --maxWorkers=3
 npm test -- tests/unit/settings-parity.test.ts
+npm test -- tests/unit/volume-steps.test.ts
 npm run build
+node tests/e2e/settings-live.mjs
+node tests/e2e/command-palette.mjs
+node tests/e2e/video-pip.mjs
+node tests/e2e/appearance.mjs --mini-settings
 node tests/e2e/settings-parity-ui.mjs
 node tests/e2e/settings-audit.mjs
 node tests/e2e/settings-defaults.mjs
@@ -837,5 +889,7 @@ node tests/e2e/folia-ai.mjs
 node tests/e2e/effect-matrix.mjs browser wav --viper
 node tests/e2e/effect-matrix.mjs browser wav --sweep
 ```
+
+第二轮可按表中分组复测，例如 `node tests/e2e/settings-live.mjs player video effects studio`。完整套件按 Windows 环境设计，需要可选的 GPU 适配器和视频样本生成工具，执行连接分组时需关闭 Discord。日志中的 `PASS restart` 列出通过保存与重启比对的键，连接配置使用独立断言。
 
 [逐字段断言](../../tests/unit/settings-parity.test.ts)从默认值枚举键。新增选项时需提供与默认值不同的合法值。界面证据可从[控件改值脚本](../../tests/e2e/settings-parity-ui.mjs)输出的 `controls.json` 复查。运行[说明与开关脚本](../../tests/e2e/settings-audit.mjs)时可将环境变量 `LIGHTMUSIC_AUDIT` 指向新的临时 JSON 文件，记录各语言的页面、标识、标签及完成往返的开关。默认只打印统计结果。不同平台和可用设备会影响可见的控件数。

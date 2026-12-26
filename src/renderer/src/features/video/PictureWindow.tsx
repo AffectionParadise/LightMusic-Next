@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSP
 import { createPortal } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { active, trackByline } from '../../../../shared/model'
+import { stepVolume } from '../../../../core/volume'
+import { settingHelp } from '../settings/settingHelp'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../App'
 import { media, presentVideoFrames } from '../../audio/audio'
@@ -332,7 +334,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     else if (e.key === ' ' && !target.closest?.('button')) { if (!e.repeat) toggle() }
     else if (e.key.toLowerCase() === 'm') { if (!e.repeat) mute() }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') seek(e.key === 'ArrowRight' ? 1 : -1)
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') adjust(p[volume] + (e.key === 'ArrowUp' ? 0.05 : -0.05))
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') adjust(stepVolume(p[volume], e.key === 'ArrowUp' ? 5 : -5))
     else return
     e.preventDefault()
   })
@@ -395,11 +397,12 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
             <Icon name="skipAhead" />
           </Btn>
           <div className="grow" />
-          <div className="pip-volume" onWheel={e => adjust(p[volume] - Math.sign(e.deltaY) * 0.05)}>
+          <div className="pip-volume" onWheel={e => adjust(stepVolume(p[volume], -Math.sign(e.deltaY) * 5))}>
             <Btn title={p.mute ? tr('取消静音', 'Unmute') : tr('静音', 'Mute')} click={mute}>
               <Icon name={muted ? 'mute' : 'volume'} />
             </Btn>
             <input type="range" aria-label={tr('音量', 'Volume')} min={0} max={1} step={0.01}
+              aria-description={settingHelp(volume, en)}
               data-tip={tr('音量', 'Volume') + ' · ' + Math.round(p[volume] * 100) + '%'}
               aria-valuetext={Math.round(p[volume] * 100) + '%'} value={p[volume]} style={rangeStyle(p[volume])}
               onChange={e => adjust(e.currentTarget.valueAsNumber)} />
