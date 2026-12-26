@@ -524,10 +524,6 @@ function Station({
     : resultSongs
   const hasVideo = !!songsVisible?.some(t => t.video)
   const showPlays = !!songsVisible?.some(t => !t.video && visiblePlays(s.tracks[t.id] ?? t, s.prefs) != null)
-  // Recommendation landing pages are ordered editorial lists. Keep their
-  // first three songs visually ranked while account pages remain independent.
-  const recommendationSongs = !!result && isRecommendation(result.kind) &&
-    !result.kind.endsWith('Id') && !result.author?.local
   const ids = songsVisible?.map((t) => t.id) || []
   const batch = selected.length
     ? [...selected]
@@ -2128,11 +2124,9 @@ function Station({
             // A combined feed has one order even when several sources report their own top three.
             const original = resultPositions[i] ?? i
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
-            // Chart positions take precedence. Recommendation landing pages
-            // use their stable list order, while entity details stay neutral.
-            const ordinal = positions
-              ? rank ?? original + 1
-              : recommendationSongs ? original + 1 : undefined
+            // Only chart views have a podium. A recommendation's list index
+            // changes when filtered and must not imply a ranking.
+            const ordinal = positions ? rank ?? original + 1 : undefined
             const leader = t.video ? undefined : leaderRank(ordinal)
             const playing = chartRow === undefined ? t.id === playingId : chartRow === i
             return <div
