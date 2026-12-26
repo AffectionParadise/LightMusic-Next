@@ -123,6 +123,10 @@ try {
   await w.waitForFunction(() => document.activeElement?.dataset.group === '419')
   assert.ok(Math.abs((await grid.evaluate((el) => el.scrollTop)) - saved) < 2)
   await settled()
+  assert.ok(
+    Math.abs((await grid.evaluate((el) => el.scrollTop)) - saved) < 2,
+    'Header transitions must not shift the last row after focus returns'
+  )
   assert.equal(await last.locator('.music-art').evaluate((el) => el.style.opacity), '')
   console.log('PASS virtual album grid, keyboard entry, reverse motion, scroll and focus')
   await last.press('Enter')

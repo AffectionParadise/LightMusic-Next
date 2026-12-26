@@ -24,6 +24,12 @@
   color: var(--muted);
   margin-right: auto;
 }
+/* The cover flight and virtual scroll take their coordinates during layout.
+   Fade the incoming header in place so neither endpoint moves underneath them. */
+.local-music > .reveal-block:has(> .music-group-tools, > .music-release),
+.local-music:has(> .music-grid) > .track-toolbar {
+  transition-property: opacity;
+}
 .music-grid.scroll {
   scrollbar-gutter: stable;
   padding: 0 0 140px;
