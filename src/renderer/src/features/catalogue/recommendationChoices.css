@@ -3,6 +3,7 @@
   position: relative;
   display: flex;
   min-width: 0;
+  max-width: min(100%, var(--choices-width, 100%));
   align-items: center;
 }
 .recommendation-choices .choice-measure {
@@ -99,6 +100,7 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 164px;
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 .discoveryTitle:has(.recommendation-filters) > .catalogue-busy {
@@ -116,7 +118,7 @@
 .discoveryTitle:has(.recommendation-filters) > .grow {
   display: none;
 }
-.discoveryTitle .recommendation-filters {
+.recommendation-filter-slot {
   flex: 1 1 0;
   min-width: min(170px, 100%);
 }
@@ -151,4 +153,9 @@
 .recommendation-filters .browse-more:is(:hover, .on) {
   background: var(--hover);
   color: var(--fg);
+}
+@container (max-width: 435px) {
+  .recommendation-filter-slot :is(.choice-item, .choice-measure i, .browse-more) {
+    padding-inline: 7px;
+  }
 }

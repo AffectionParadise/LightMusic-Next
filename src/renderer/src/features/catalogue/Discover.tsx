@@ -1520,16 +1520,18 @@ function Station({
           </select>
         )}
         {categories.length > 0 && (
-          <RecommendationChoices
-            label={cn('筛选推荐分类', 'Filter recommendations')}
-            en={en}
-            items={categoryOptions}
-            value={result?.term || ''}
-            disabled={loading && !(memoryScope && !detail && result?.pendingView)}
-            onChange={(term) => {
-              if (term !== result?.term) void load(section, term, 1, result?.name, false, station)
-            }}
-          />
+          <div className="recommendation-filter-slot">
+            <RecommendationChoices
+              label={cn('筛选推荐分类', 'Filter recommendations')}
+              en={en}
+              items={categoryOptions}
+              value={result?.term || ''}
+              disabled={loading && !(memoryScope && !detail && result?.pendingView)}
+              onChange={(term) => {
+                if (term !== result?.term) void load(section, term, 1, result?.name, false, station)
+              }}
+            />
+          </div>
         )}
         {!!currentFeed?.failed.length && (
           <Btn

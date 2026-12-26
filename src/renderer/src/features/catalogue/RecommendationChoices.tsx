@@ -67,11 +67,12 @@ export function RecommendationChoices({
       const activeWidth = cells.pop()!
       const style = getComputedStyle(row)
       const gap = parseFloat(style.columnGap) || 0
-      const padding = parseFloat(style.paddingInlineStart) * 2
+      const padding = parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd)
+      const border = parseFloat(style.borderInlineStartWidth) + parseFloat(style.borderInlineEndWidth)
       const total = cells.reduce((w, size) => w + size + gap, 0) - gap
-      // Standalone filters can fit their contents without depending on how many
-      // buttons were visible during the previous measurement.
-      row.style.setProperty('--choices-width', Math.ceil(total + padding + 2) + 'px')
+      // Cap both rows from the complete sample, independent of the visible buttons.
+      // Include the section border and the rounding allowance used by the fit check.
+      row.style.setProperty('--choices-width', Math.ceil(total + padding + border + 1) + 'px')
       const budget = row.clientWidth - padding - 1
       let count = 0,
         pin = false

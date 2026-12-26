@@ -124,6 +124,43 @@ try {
     })
     assert.ok(good, label + ' selection geometry')
   }
+  // A short provider list should end at the last button, even on a wide desktop.
+  await resize(1366)
+  await station.selectOption('KW')
+  await recommendationTab(w, '新歌')
+  await ready()
+  const filters = control('筛选推荐分类')
+  await button(filters, '首页新单曲').waitFor()
+  const sections = page.locator('.browse-nav')
+  const checkCompact = async (bar) => {
+    assert.equal(await bar.locator('.browse-more').count(), 0)
+    const sizes = await bar.evaluate((row) => {
+      const style = getComputedStyle(row)
+      const buttons = row.querySelectorAll(':scope > button')
+      const labels = row.querySelectorAll('.choice-measure i')
+      const last = buttons[buttons.length - 1]
+      const padding = parseFloat(style.paddingRight)
+      return {
+        tail: row.clientWidth - last.offsetLeft - last.offsetWidth - padding,
+        growth: Math.max(...Array.from(buttons, (b, i) => b.offsetWidth - labels[i].offsetWidth))
+      }
+    })
+    assert.ok(Math.abs(sizes.tail) <= 2, JSON.stringify(sizes))
+    assert.ok(sizes.growth <= 2, JSON.stringify(sizes))
+  }
+  await checkCompact(filters)
+  await checkCompact(sections)
+  await button(filters, '默认分类').press('ArrowRight')
+  await ready()
+  assert.equal(await filters.locator('[aria-pressed=true]').innerText(), '首页新单曲')
+  await shot('short-choices')
+  await resize(690)
+  await sections.locator('.browse-more').waitFor()
+  await resize(1366)
+  await sections.locator('.browse-more').waitFor({ state: 'detached' })
+  await checkCompact(filters)
+  await checkCompact(sections)
+  await resize(1050)
   await choose('曲谱目录')
   const main = control('曲谱分类')
   const order = control('曲谱排序')

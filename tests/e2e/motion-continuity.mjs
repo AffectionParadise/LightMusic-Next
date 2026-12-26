@@ -252,7 +252,11 @@ try {
   await wait(700)
   await section(1)
   await wait(700)
-  await trace('.recommendation-filters', 'width', () => section(2), 730)
+  // Late tags can extend the visible track. Its allocation and leading edge must stay put.
+  await trace('.recommendation-filter-slot', 'width', () => section(2), 730)
+  await trace('.recommendation-filters', 'x', () => section(1), 730)
+  // Switching within the same set of tags must preserve the visible width as well.
+  await trace('.recommendation-filters', 'width', () => click('.recommendation-filters .choice-item:nth-of-type(2)'))
   await nav('搜索')
   await w.getByLabel('搜索音源', { exact: true }).selectOption('NC')
   const query = w.getByLabel('搜索在线歌曲', { exact: true })
