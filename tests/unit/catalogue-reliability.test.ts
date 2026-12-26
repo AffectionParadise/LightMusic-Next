@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { requireSource } from '../../src/services/sources/registry'
 import { videoPage as videos } from '../../src/services/sources/yy/search'
-import { videoPage as haokan } from '../../src/services/sources/hk/search'
+import { haokanVideoId } from '../../src/shared/haokan'
+import { haokanSearchRows, videoPage as haokan } from '../../src/services/sources/hk/search'
 
 const qs = requireSource('QS')
 const yy = requireSource('YY')
@@ -282,4 +283,36 @@ it('checks the public homepage only for a chart miss and requires every keyword'
   await expect(haokan('absent', 1, signal)).rejects.toThrow('restricted')
   await expect(haokan('Example', 2, signal)).rejects.toThrow('restricted')
   expect(feed).toHaveLength(2)
+})
+
+it('recognizes both official Haokan link hosts and rejects lookalikes and ambiguous IDs', () => {
+  const id = '8564028755979685425'
+  for (const host of ['haokan.baidu.com', 'hksp.baidu.com']) {
+    const url = 'https://' + host + '/v?vid=' + id
+    expect(haokanVideoId(url + '&from=share')).toBe(id)
+    for (const bad of [
+      url + '&vid=' + id,
+      url.replace(host, host + '.example'),
+      url.replace(host, 'user@' + host),
+      url.replace(host, host + ':8443'),
+      url.replace('/v?', '/other?'),
+      url.replace('https:', 'http:')
+    ])
+      expect(haokanVideoId(bad)).toBeUndefined()
+  }
+})
+
+it('keeps Haokan search identity, duration and restrictions together', () => {
+  const id = '8564028755979685425'
+  const rows = haokanSearchRows([
+    { vid: id, title: 'Example', source_name: 'Owner', duration: '01:05', is_preview: 1 },
+    { id: '42', name: 'Second', owner: { name: 'Test' }, duration: 11, canDownload: 0 },
+    { id: '3', vid: '4', title: 'Ambiguous' },
+    { id: 'bad', title: 'Invalid' }
+  ])
+  expect(rows).toMatchObject([
+    { title: 'Example', artist: 'Owner', restricted: true, noDownload: true, duration: 65, remote: { id } },
+    { title: 'Second', artist: 'Test', noDownload: true, duration: 11, remote: { id: '42' } }
+  ])
+  expect(() => haokanSearchRows(null)).toThrow('schema')
 })

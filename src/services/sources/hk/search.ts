@@ -2,17 +2,17 @@ import { haokanVideoId } from '../../../shared/haokan'
 import { offFlag, setFlag } from '../../../shared/access'
 import { recommendationParam, recommendationTags } from '../../../shared/recommendations'
 import { catalogueFilter } from '../../search/catalogueFilter'
-import { directoryHits } from '../../search/sourceSearch'
+import { directoryCover } from '../../search/sourceSearch'
 import { get, metadata, seconds, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
-import { body, field, json, obj, remoteTrack } from '../../media/remote'
+import { body, field, json, obj, remoteTrack, rowsOf } from '../../media/remote'
 
 function videoRows(id: unknown, meta: Row) {
   const rows = remoteTrack(
     'HK',
     id,
-    meta.title,
-    meta.source_name || meta.author,
+    meta.title || meta.name,
+    meta.source_name || meta.author || obj(meta.owner).name || meta.artist || obj(meta.user).username,
     'MV',
     seconds(meta.duration),
     true
@@ -22,7 +22,7 @@ function videoRows(id: unknown, meta: Row) {
       row.restricted = true
     if (row.restricted || offFlag(meta.canDownload)) row.noDownload = true
   }
-  return metadata(rows, meta.poster_big || meta.poster_pc || meta.poster || meta.poster_small, {
+  return metadata(rows, directoryCover(meta), {
     isPay: meta.is_pay_column,
     canDownload: meta.canDownload
   })
@@ -145,8 +145,19 @@ async function publicMatches(q: string, signal: AbortSignal) {
   }
 }
 
+// A search card can carry the same duration and access flags as a feed card.
+export function haokanSearchRows(list: unknown) {
+  if (!Array.isArray(list)) throw Error('schema')
+  return rowsOf(list)
+    .slice(0, 60)
+    .flatMap((row) => {
+      const id = String(row.vid ?? row.id)
+      if (!/^[1-9]\d{0,22}$/.test(id) || (row.id != null && String(row.id) !== id)) return []
+      return videoRows(id, row)
+    })
+}
+
 export async function videoPage(q: string, page: number, signal: AbortSignal): Promise<Results> {
-  const source = 'HK'
   signal.throwIfAborted()
   const input = q.trim()
   if (/^(?:https?:|vid:)/i.test(input)) {
@@ -166,8 +177,7 @@ export async function videoPage(q: string, page: number, signal: AbortSignal): P
   }
   if (field(data, 'data', 'anti') || [-412, -352].includes(Number(obj(data).code)))
     throw Error('restricted')
-  const list = field(data, 'data', 'list')
-  const songs = directoryHits(source, list, true)
+  const songs = haokanSearchRows(field(data, 'data', 'list'))
   return { items: [], songs, more: !offFlag(field(data, 'data', 'has_more')) && !!songs.length }
 }
 

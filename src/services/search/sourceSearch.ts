@@ -69,17 +69,20 @@ export function parseItems(
       return songFields(map(t), t)
     })
 }
+export function directoryCover(v: Record<string, unknown>) {
+  const cover = Array.isArray(v.covers) ? v.covers[0] : undefined
+  return [
+    v.poster_big, v.poster_pc, v.poster, v.image, v.pic,
+    typeof cover === 'string' ? cover : obj(cover).path,
+    obj(v.cover).path, obj(v.photo).path, v.cover, v.poster_small
+  ].map(picture).find(Boolean)
+}
 export function directoryHits(source: string, values: unknown, video: boolean) {
   if (!Array.isArray(values)) throw Error('schema')
   return rowsOf(values)
     .slice(0, 60)
     .flatMap((v) => {
-      const cover = Array.isArray(v.covers) ? v.covers[0] : undefined
-      const image = [
-        v.poster_big, v.poster_pc, v.poster, v.image, v.pic,
-        typeof cover === 'string' ? cover : obj(cover).path,
-        obj(v.cover).path, obj(v.photo).path, v.cover, v.poster_small
-      ].map(picture).find(Boolean)
+      const image = directoryCover(v)
       return metadata(
         remoteTrack(
           source,

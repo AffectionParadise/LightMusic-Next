@@ -90,7 +90,19 @@ try {
     assert.equal(String(direct.songs[0].remote?.id), id)
     assert.ok(direct.songs[0].title && direct.songs[0].duration > 0)
     assert.equal(stats.length, 1)
-    console.log('HK canonical link matched', direct.songs[0].duration)
+    const alias = await discover(
+      'mv',
+      'https://hksp.baidu.com/v?vid=' + id + '&from=share',
+      1,
+      budget(),
+      'HK'
+    )
+    assert.equal(alias.songs.length, 1)
+    assert.equal(alias.songs[0].id, direct.songs[0].id)
+    assert.equal(alias.songs[0].duration, direct.songs[0].duration)
+    assert.equal(alias.songs[0].title, direct.songs[0].title)
+    assert.equal(stats.length, 2)
+    console.log('HK canonical and hksp link matched', direct.songs[0].duration)
   })
   for (const source of ['HK', 'YY'])
     await test(source, async () => {
