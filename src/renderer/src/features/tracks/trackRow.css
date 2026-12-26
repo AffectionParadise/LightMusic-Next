@@ -116,7 +116,7 @@
 .track-line .bound-mv:active .mv-badge {
   transform: scale(0.94);
 }
-.track-line .track-credits:not(.artists) .credit {
+.track-line .track-credits:not(.artists) :is(.credit, .credit-label) {
   display: block;
   max-width: 100%;
   text-align: start;
@@ -376,6 +376,51 @@
   }
   .track-line .trackTitle .quality-unknown {
     display: none;
+  }
+}
+/* Flowing catalogue rows can put album, actions and duration below the
+   title and artists without changing the height of virtual library rows. */
+@container track-list (width < 350px) {
+  .track-line.track.item.resource-song {
+    grid-template-columns: 32px minmax(0, 1fr) var(--action-width) var(--timing-width, 44px);
+    grid-template-rows: minmax(min(28px, var(--row-half)), auto) min(28px, var(--row-half)) auto;
+    padding-inline-end: var(--text-clip-margin);
+    padding-block-end: 4px;
+  }
+  .track-line.track.item.resource-song > :is(.trackTitle, .artists, .track-by) {
+    grid-column: 2/-1;
+  }
+  .track-line.track.item.resource-song > :is(.track-record, .track-credits:not(.artists)) {
+    grid-area: 3 / 1 / 4 / 3;
+    align-self: center;
+  }
+  .track-line.track.item.resource-song .track-actions {
+    grid-area: 3 / 3;
+  }
+  .track-line.track.item.resource-song .track-numbers {
+    grid-area: 3 / 4;
+  }
+  .track-line.resource-song.lyric-result .lyric-excerpt {
+    grid-row: 4;
+  }
+}
+@container track-list (width < 250px) {
+  .track-line.resource-song .trackTitle > div {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .track-line.resource-song .track-name {
+    flex: 1 1 4em;
+  }
+  /* With a linked MV, give the title a full line and group MV with the badges. */
+  .track-line.resource-song .track-name:has(> .bound-mv) {
+    display: contents;
+  }
+  .track-line.resource-song .track-name:has(> .bound-mv) strong {
+    flex-basis: 100%;
+  }
+  .track-line.resource-song .trackTitle .track-badges {
+    max-width: 100%;
   }
 }
 /* Account lists flow in the document, so their actions can move below

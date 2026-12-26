@@ -66,6 +66,23 @@ try {
         throw Error('catalog-timeout')
       }
       if (kind === 'userFansId') return result
+      if (kind === 'albumId') {
+        result.songs = [2, 4].map((count) => ({
+          id: 'NC' + count,
+          source: 'NC',
+          title: '录音室特别版 · Acoustic Session',
+          artist: '合作歌手',
+          album: 'A very long album name that must fit the row',
+          releaseId: term,
+          mvId: '123',
+          credits: Array.from({ length: count }, (_, i) => ({
+            id: String(100 + i),
+            name: '合作歌手 ' + i
+          })),
+          duration: 246,
+          format: 'NC'
+        }))
+      }
       if (kind === 'artistVideosId') result.categories = ['0 全部', '22 现场']
       if (kind === 'rankId')
         result.kg =
@@ -164,6 +181,45 @@ try {
     if (g.below != null) assert.ok(g.below >= -1 && g.below < g.height, JSON.stringify(g))
   }
   const hits = () => app.evaluate(() => globalThis.hits)
+  const narrowBody = async (selector) => {
+    const issues = await scroll.evaluate((el, selector) => {
+      const style = el.style.cssText
+      const errors = []
+      const before = getComputedStyle(el)
+      const gutter = el.offsetWidth - el.clientWidth
+      const padding = parseFloat(before.paddingLeft) + parseFloat(before.paddingRight)
+      try {
+        el.style.boxSizing = 'border-box'
+        el.style.flex = 'none'
+        for (const width of [169, 176, 229, 249, 250, 349, 350, 575]) {
+          el.style.width = width + padding + gutter + 'px'
+          const rows = el.querySelectorAll(selector)
+          if (!rows.length || el.scrollWidth > el.clientWidth + 1)
+            errors.push([width, selector, el.scrollWidth, el.clientWidth])
+          for (const row of rows) {
+            const rect = row.getBoundingClientRect()
+            const cells = row.querySelectorAll(
+              '.track-name strong, .bound-mv, .track-mark, .track-credits > :not(.credit-divider), .track-actions button, .track-numbers small, h2, p'
+            )
+            const boxes = []
+            for (const cell of cells) {
+              const box = cell.getBoundingClientRect()
+              if (box.width < 12 || box.left < rect.left - 1 || box.right > rect.right + 1 ||
+                  box.top < rect.top - 1 || box.bottom > rect.bottom + 1 ||
+                  boxes.some((b) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 &&
+                    Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1))
+                errors.push([width, cell.className || cell.tagName, box.width])
+              boxes.push(box)
+            }
+          }
+        }
+      } finally {
+        el.style.cssText = style
+      }
+      return errors
+    }, selector)
+    assert.deepEqual(issues, [])
+  }
   const active = async (kind) => {
     await ready()
     await first.getByText(kind + ' row 0', { exact: true }).waitFor()
@@ -215,6 +271,7 @@ try {
   await ready()
   await pinned()
   assert.equal(await scroll.locator('.tile').count(), 0)
+  await narrowBody('.empty-state-card, :scope > p')
   step = 'failure and retry'
   await app.evaluate(() => {
     globalThis.rejectView = 'userAllId'
@@ -243,6 +300,8 @@ try {
   await first.locator('button').first().click()
   await active('albumId')
   assert.equal(await bar.count(), 0)
+  assert.equal(await scroll.locator('.track-line .bound-mv').count(), 2)
+  await narrowBody('.resource-song.track-line')
   await back()
   await active('userFollowsId')
   await card.locator('.playlist-name').waitFor()
