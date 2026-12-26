@@ -5,7 +5,10 @@ import './precision.css'
 
 // Only embedded editors need to distinguish a frame reset from a real
 // move to another control. Other documents keep synchronous blur commits.
-export const EditorFocus = createContext<(() => Promise<boolean>) | null>(null)
+export const EditorFocus = createContext<{
+  recover: () => Promise<boolean>
+  draft: { current: ((cancel: boolean) => void) | null }
+} | null>(null)
 
 type Props = {
   value: number
@@ -38,7 +41,8 @@ export function ExactValue({
   const input = useRef<HTMLInputElement>(null)
   const exit = useRef<'apply' | 'cancel' | undefined>(undefined)
   const pointer = useRef(0)
-  const recover = useContext(EditorFocus)
+  const inspector = useContext(EditorFocus)
+  const finished = useRef<HTMLInputElement | null>(null)
   const id = useId()
   const editing = initial !== undefined && !disabled
   const text = display ?? value + unit
@@ -53,6 +57,28 @@ export function ExactValue({
     }
     exit.current = undefined
   }, [editing, disabled])
+
+  function finish(field: HTMLInputElement, cancel: boolean) {
+    if (finished.current === field || input.current !== field) return
+    finished.current = field
+    const n = field.valueAsNumber
+    edit(undefined)
+    if (cancel || !Number.isFinite(n) || n === initial) return
+    const next = snapValue(n, min, max, step)
+    if (next !== value) change(next)
+  }
+
+  // Posting Save from the parent does not guarantee that Chromium has
+  // dispatched blur in this document. Read the current field synchronously.
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!inspector || !editing || !field) return
+    const commit = (cancel: boolean) => finish(field, cancel || exit.current === 'cancel')
+    inspector.draft.current = commit
+    return () => {
+      if (inspector.draft.current === commit) inspector.draft.current = null
+    }
+  })
 
   function close(action: 'apply' | 'cancel') {
     exit.current = action
@@ -113,19 +139,18 @@ export function ExactValue({
             onBlur={async (e) => {
               const field = e.currentTarget
               const doc = field.ownerDocument
-              if (recover && !exit.current && !e.relatedTarget && doc.activeElement === doc.body) {
-                const resume = await recover()
+              if (inspector && !exit.current && !e.relatedTarget) {
+                // Losing activation of the entire document can leave the
+                // field selected. Preserve it until a real move or Save.
+                if (doc.activeElement === field) return
+                const resume = await inspector.recover()
                 if (input.current !== field || doc.activeElement === field) return
                 if (resume && doc.activeElement === doc.body) {
                   field.focus({ preventScroll: true })
                   if (doc.activeElement === field) return
                 }
               }
-              const n = field.valueAsNumber
-              edit(undefined)
-              if (exit.current === 'cancel' || !Number.isFinite(n) || n === initial) return
-              const next = snapValue(n, min, max, step)
-              if (next !== value) change(next)
+              finish(field, exit.current === 'cancel')
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Tab') e.stopPropagation()

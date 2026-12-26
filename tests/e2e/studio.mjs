@@ -276,8 +276,15 @@ try {
       assert.equal(await readouts.first().textContent(), '61%')
       await readouts.first().click()
       await value.fill('73')
+      assert.equal(await value.inputValue(), '73')
       // Direct save must include the draft without waiting for a re-render.
       await click('仅保存')
+    } else if (id === 'mod:lizi-563-arcade:stage') {
+      // Trigger a real save without moving focus out of the iframe. This
+      // makes the missing-blur ordering deterministic on every desktop.
+      await value.fill('73')
+      assert.ok(await value.evaluate(el => el === document.activeElement))
+      await w.getByRole('button', { name: '仅保存', exact: true }).evaluate(button => button.click())
     } else {
       await value.fill('73')
       await value.press('Enter')
@@ -309,6 +316,13 @@ try {
       await w.locator('[data-edit="' + id + '"]').click()
       await inspectorReady()
       if (particles) await particlePreview()
+      // The inspector and enclosing pane have separate opening animations.
+      // Wait for their first completed layout before verifying saved values.
+      await w.locator('.fx-parameters iframe[data-ready]').evaluate(async pane => {
+        const animations = [pane, pane.closest('.body')].flatMap(el => el.getAnimations())
+        await Promise.allSettled(animations.map(a => a.finished))
+      })
+      await frame.locator('.lm-inspector').evaluate(() => document.fonts.ready.then(() => true))
       if (dedicated) {
         await readouts.nth(2).click()
         assert.equal(await value.inputValue(), changed)
