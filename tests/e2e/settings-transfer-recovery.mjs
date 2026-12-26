@@ -7,15 +7,24 @@ import { mkdtempDisposableSync, mkdirSync, readFileSync, writeFileSync, readdirS
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { systemSound } from '../helpers/local-source-sample.mjs'
 import { flacFixture } from '../helpers/flac-fixture.mjs'
 import { parseFile } from 'music-metadata'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-transfer-'))
 const folder = join(profile.path, 'downloads')
 mkdirSync(folder)
-const bytes = flacFixture(profile.path, 215)
+const sample = process.argv.includes('--system-sound') ? await systemSound(profile.path) : undefined
+const bytes = sample?.sound ?? flacFixture(profile.path, 215)
 const data = {}
-for (const [index, title] of ['不重试', '重试一次', '禁止换源', '同时更换', '保留原词'].entries()) {
+for (const [index, title] of [
+  '不重试',
+  '重试一次',
+  '禁止换源',
+  '同时更换',
+  '保留原词',
+  '只嵌入原词'
+].entries()) {
   const id = 'NC-' + (41 + index)
   data[id] = {
     id,
@@ -25,7 +34,7 @@ for (const [index, title] of ['不重试', '重试一次', '禁止换源', '同�
     album: 'Test',
     artist: 'Fixture',
     format: 'NC',
-    duration: 5
+    duration: sample?.duration ?? 5
   }
 }
 writeFileSync(
@@ -108,7 +117,7 @@ try {
               NAME: t.title,
               ARTIST: t.artist,
               ALBUM: t.album,
-              DURATION: 5
+              DURATION: t.duration
             }
           ]
         })
@@ -118,7 +127,7 @@ try {
           code: 200,
           data: {
             rid: Number(t.remote.id) + 100,
-            duration: 5,
+            duration: t.duration,
             canDownload: 1,
             url: 'https://cdn.kuwo.cn/test.flac'
           }
@@ -137,8 +146,9 @@ try {
     const patch = {
       connectionRetries: i === 1 ? 1 : 0,
       downloadSwitch: i >= 3,
-      downloadSwitchAudioOnly: i === 4,
-      downloadLyrics: i >= 3
+      downloadSwitchAudioOnly: i >= 4,
+      downloadLyrics: i === 3 || i === 4,
+      embedLyrics: i >= 4
     }
     await app.evaluate((_e, t) => {
       globalThis.sample = t
@@ -157,7 +167,11 @@ try {
     const lyric = added.find((f) => f.endsWith('.lrc')),
       media = added.find((f) => f.endsWith('.flac'))
     const text = lyric ? readFileSync(join(folder, lyric), 'utf8') : ''
-    const duration = media ? (await parseFile(join(folder, media), { duration: true })).format.duration : 0
+    const tags = media ? await parseFile(join(folder, media), { duration: true }) : undefined
+    const duration = tags?.format.duration ?? 0
+    const embedded = JSON.stringify(
+      tags?.native.vorbis?.filter((row) => row.id.toUpperCase().includes('LYRIC')) || []
+    )
     console.log(t.title, job?.state, requests, matches, duration?.toFixed(2), text.slice(0, 32))
     try {
       assert.equal(job?.state, i === 0 || i === 2 ? '失败' : '已完成')
@@ -166,9 +180,15 @@ try {
         i === 1 ? ['/original', '/original'] : i >= 3 ? ['/original', '/other'] : ['/original']
       )
       assert.equal(matches > 0, i >= 3)
-      if (i === 1 || i >= 3) assert.ok(Math.abs(duration - 5) < 0.15)
-      else assert.equal(added.length, 0)
-      if (i >= 3) {
+      if (i === 1 || i >= 3) {
+        assert.ok(Math.abs(duration - t.duration) < 0.15)
+        sample?.verify(join(folder, media), false)
+        assert.equal(Boolean(lyric), patch.downloadLyrics)
+        assert.equal(embedded.includes('Original'), patch.embedLyrics)
+        assert.ok(!embedded.includes('Replacement'))
+        console.log('verified embedded / sidecar', patch.embedLyrics, patch.downloadLyrics)
+      } else assert.equal(added.length, 0)
+      if (patch.downloadLyrics) {
         assert.ok(text.includes(i === 4 ? 'Original' : 'Replacement'))
         assert.ok(!text.includes(i === 4 ? 'Replacement' : 'Original'))
       }
@@ -186,6 +206,8 @@ try {
   assert.equal(prefs.downloadSwitch, true)
   assert.equal(prefs.downloadSwitchAudioOnly, true)
   assert.equal(prefs.javaResolvers, false)
+  assert.equal(prefs.embedLyrics, true)
+  assert.equal(prefs.downloadLyrics, false)
   console.log('PASS independent retry and source preferences after restart')
 } finally {
   await app?.close()

@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { parseFile } from 'music-metadata'
+import { systemSound } from '../helpers/local-source-sample.mjs'
 import { flacFixture } from '../helpers/flac-fixture.mjs'
 import { sample } from '../helpers/hls-sample.mjs'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
@@ -21,9 +22,13 @@ import assert from 'node:assert/strict'
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-signals-'))
 const folder = join(profile.path, 'audio')
 mkdirSync(folder)
-const sound = flacFixture(profile.path, 129)
-sample(profile.path)
-const clip = readFileSync(join(profile.path, 'sample.mp4'))
+// --system-sound uses the complete local WAV, including as the MV audio track.
+const localSample = process.argv.includes('--system-sound') ? await systemSound(profile.path) : undefined
+const sound = localSample?.sound ?? flacFixture(profile.path, 129)
+if (!localSample) sample(profile.path)
+const clip = localSample?.clip ?? readFileSync(join(profile.path, 'sample.mp4'))
+const duration = localSample?.duration ?? 3
+const videoDuration = localSample?.videoDuration ?? 6
 const hosts = {
   NC: 'a.music.126.net',
   KG: 'cdn.kugou.com',
@@ -43,7 +48,7 @@ const hosts = {
   HK: 'a.bdstatic.com',
   YY: 'a.yinyuetai.com'
 }
-const ids = process.argv.slice(2)
+const ids = process.argv.slice(2).filter((id) => id !== '--system-sound')
 const sources = ids.length ? ids : Object.keys(hosts)
 const links = {},
   data = {}
@@ -64,7 +69,7 @@ for (const source of sources) {
     source,
     remote,
     video,
-    duration: video ? 6 : 3,
+    duration: video ? videoDuration : duration,
     format: video ? 'MV' : source,
     title: 'Test ' + source,
     artist: 'Fixture',
@@ -158,7 +163,7 @@ try {
   const w = await app.firstWindow()
   await w.locator('main').waitFor()
   await app.evaluate(
-    (_e, { links, hash, base, size }) => {
+    (_e, { links, hash, base, size, duration, videoDuration }) => {
       const local = globalThis.fetch
       globalThis.seen = []
       globalThis.fetch = async (input, init) => {
@@ -174,11 +179,18 @@ try {
           })
         }
         const json = Response.json.bind(Response)
-        const ok = { canDownload: 1, duration: 3 }
+        const ok = { canDownload: 1, duration }
         if (p.includes('song/enhance/player'))
           return json({ code: 200, data: [{ ...ok, id: 42, code: 200, type: 'flac', url: links.NC }] })
         if (p === '/v5/url')
-          return json({ status: 1, hash, timeLength: 3, priv_status: 1, canDownload: 1, url: [links.KG] })
+          return json({
+            status: 1,
+            hash,
+            timeLength: duration,
+            priv_status: 1,
+            canDownload: 1,
+            url: [links.KG]
+          })
         if (h === 'u.y.qq.com')
           return json({
             code: 0,
@@ -225,13 +237,15 @@ try {
           return json({ code: 0, data: { ...ok, sid: 42, size, cdns: [links.BI] } })
         if (h === 'beta-luna.douyin.com')
           return json({
-            seo_track: { track: { id: '42', duration: 3000 } },
+            seo_track: { track: { id: '42', duration: Math.round(duration * 1000) } },
             track_player: { url_player_info: 'https://vod-luna.douyin.com/fixture' }
           })
         if (h === 'vod-luna.douyin.com')
           return json({
             Result: {
-              Data: { PlayInfoList: [{ ...ok, Quality: 'medium', Duration: 3, MainPlayUrl: links.QS }] }
+              Data: {
+                PlayInfoList: [{ ...ok, Quality: 'medium', Duration: duration, MainPlayUrl: links.QS }]
+              }
             }
           })
         if (h === 'haokan.baidu.com')
@@ -240,7 +254,7 @@ try {
               apiData: {
                 curVideoMeta: {
                   id: '42',
-                  duration: 6,
+                  duration: videoDuration,
                   canDownload: 1,
                   clarityUrl: [{ url: links.HK, key: 'sd', canDownload: 1 }]
                 }
@@ -255,7 +269,7 @@ try {
               id,
               ...(id === '42' ? { canDownload: 1 } : {}),
               fullClip: {
-                duration: 6,
+                duration: videoDuration,
                 canDownload: 1,
                 urls: [{ streamType: 2, url: links.YY, canDownload: 1 }]
               }
@@ -266,7 +280,14 @@ try {
         return new Response(null, { status: 404 })
       }
     },
-    { links, hash, base: 'http://127.0.0.1:' + server.address().port, size: sound.length }
+    {
+      links,
+      hash,
+      base: 'http://127.0.0.1:' + server.address().port,
+      size: sound.length,
+      duration,
+      videoDuration
+    }
   )
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
   const read = () => w.evaluate(() => window.light.initial())
@@ -315,7 +336,8 @@ try {
     }
     await send({ type: 'stop' })
     const opened = received.slice(index)
-    const complete = Math.abs(end - t.duration) < 0.25 && peaks >= 4 && opened.some(([s]) => s === source)
+    const complete =
+      !error && Math.abs(end - t.duration) < 0.25 && peaks >= 4 && opened.some(([s]) => s === source)
     const n = received.length
     await send({ type: 'download', id })
     let state = 'missing'
@@ -335,10 +357,12 @@ try {
     if (files.length === 1) {
       const path = join(folder, files[0])
       bytes = statSync(path).size
+      const decoded = localSample?.verify(path, t.video)
       length =
-        t.video && readFileSync(path).equals(clip)
-          ? 6
-          : (await parseFile(path, { duration: true })).format.duration || 0
+        decoded ??
+        (t.video && readFileSync(path).equals(clip)
+          ? videoDuration
+          : (await parseFile(path, { duration: true })).format.duration || 0)
     }
     // A playable rendition with no parent-level grant must not transfer
     // a single media byte for the download, even if the clip says yes.
