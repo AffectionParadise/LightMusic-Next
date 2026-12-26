@@ -58,3 +58,34 @@ export function cachedSegments<T extends { fullText?: string; wordSegments?: unk
     return result
   }
 }
+
+// Keep a slow GPU from accumulating a queue of obsolete Machi scenes.
+// Only the animation loop is gated. One-off updates (pause, seek, initial
+// picture) are still handled by the original renderer.
+export class ScenePacer {
+  private pending: WebGLSync | null = null
+  private submittedAt = 0
+
+  ready(gl: WebGL2RenderingContext, now: number) {
+    if (!this.pending) return true
+    if (gl.isContextLost()) {
+      this.pending = null
+      return true
+    }
+    const status = gl.clientWaitSync(this.pending, 0, 0)
+    if (status === gl.TIMEOUT_EXPIRED && now - this.submittedAt < 500) return false
+    this.clear(gl)
+    return true
+  }
+
+  submitted(gl: WebGL2RenderingContext, now: number) {
+    this.pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    this.submittedAt = now
+    // The next animation callback runs after the browser has flushed this frame.
+  }
+
+  clear(gl: WebGL2RenderingContext) {
+    if (this.pending && !gl.isContextLost()) gl.deleteSync(this.pending)
+    this.pending = null
+  }
+}

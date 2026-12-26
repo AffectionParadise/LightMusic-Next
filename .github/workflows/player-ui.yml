@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       endurance:
-        description: Test playback on a hosted Apple Silicon guest
+        description: Run a 61-minute Folia switching test on a hosted Apple Silicon guest
         type: boolean
         default: false
       folia:
@@ -15,61 +15,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance) && 'soak-stable' || (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || contains(github.event.head_commit.message, '[folia-compare]') && 'compare' || 'ui' }}
+  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance) && 'soak' || (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
   cancel-in-progress: true
 jobs:
-  compare:
-    if: contains(github.event.head_commit.message, '[folia-compare]')
-    name: summarize-${{ matrix.run }}
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: read
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        run: ['51958574761', '51960285606']
-    steps:
-      - uses: actions/download-artifact@v6
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ matrix.run }}
-          name: folia-virtual-metal
-          path: samples
-      - name: Compare aggregate playback and memory observations
-        shell: bash
-        run: |
-          node <<'NODE'
-          const assert = require('node:assert/strict')
-          const fs = require('node:fs')
-          const files = fs.readdirSync('samples', { recursive: true })
-          const path = files.find(p => p.endsWith('results.json'))
-          assert.ok(path)
-          const data = JSON.parse(fs.readFileSync('samples/' + path, 'utf8'))
-          const rows = data.checkpoints
-          const report = (name, obj) => console.log('::notice title=' + name + '::' + JSON.stringify(obj))
-          const agg = (key) => [Math.min(...rows.map(r => r[key])),Math.max(...rows.map(r => r[key])),rows.at(-1)[key]]
-          const gc = rows.filter(r => r.beforeGC != null).map(r => [r.round,r.beforeGC,r.heapMB])
-          const asNumber = n => typeof n === 'number' && Number.isFinite(n) ? n : null
-          const summary = data.summary ?? {}
-          const keys = ['seconds','elapsed','switches','crashes','issues','recoveries','gpuMean','gpuPeak','framesOver100ms','p95']
-          const p95 = a => a.sort((x,y) => x-y)[Math.floor((a.length-1)*0.95)]
-          const series = data.modes.map((_,i) => {
-            const times = rows.map(r=>r.switches[i])
-            const frames = rows.map(r=>r.intervals[i].gap)
-            return [i+1,p95(times),Math.max(...times),times.filter(x=>x>1000).length,p95(frames),Math.max(...frames),frames.filter(x=>x>1000).length]
-          })
-          report('Directions',series)
-          report('WorkingSet', [3,60,120,180,240,rows.length].map(n=>[n,...['rendererMB','gpuProcessMB'].map(k=>asNumber(rows[n-1][k]))]))
-          report('Playback', keys.map(k => asNumber(summary[k])))
-          report('Resources', [gc, ...['liveGL','documents','nodes','jsEventListeners','rendererMB','gpuProcessMB','keys','gapMax'].map(agg)])
-          report('Timing', ['mod:huajian:stage','diorama','partita'].map(mode => {
-            const t = data.timing?.[mode] ?? {}
-            return ['count','p95','max','over1000','longestGap','over100','withDraws'].map(k => asNumber(t[k]))
-          }))
-          report('Phases', data.phases.map(p => [asNumber(p.fps),asNumber(p.gpuPercent)]))
-          report('Peaks', rows.filter(r => r.gapMax >= 1000 || r.max >= 1000).slice(0,10).map(r => [r.round,r.gapMax,r.max]))
-          NODE
   folia:
     if: contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia
     name: folia-${{ matrix.os }}
@@ -162,7 +110,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   player:
-    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !contains(github.event.head_commit.message, '[folia-soak]') && !inputs.folia && !inputs.endurance && !contains(github.event.head_commit.message, '[folia-compare]')"
+    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !contains(github.event.head_commit.message, '[folia-soak]') && !inputs.folia && !inputs.endurance"
     name: controls-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 23

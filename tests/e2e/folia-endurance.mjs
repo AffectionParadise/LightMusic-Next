@@ -155,7 +155,7 @@ try {
       if (result.value === host.url()) stageContext = contextId
     }
     assert.ok(stageContext, 'unable to identify the active Folia document')
-    console.log('::notice title=Stage target::' + report.target)
+    console.log('Stage target', report.target)
   }
   await attach('partita')
   const ready = async (style, visualizerFps = 30) => {
@@ -174,7 +174,7 @@ try {
   // document, after the visualizer has replaced the provisional frame.
   const canvas = host.frameLocator('iframe').first().locator('canvas').first()
   await canvas.waitFor({ state: 'attached' })
-  console.log('::notice title=Playback::embedded canvas mounted')
+  console.log('Embedded canvas mounted')
   const installCounter = () => canvas.evaluate(() => {
     if (window.__drawCounter) return
     let dirty = false
@@ -217,7 +217,7 @@ try {
     const [finish, last] = await frameSample()
     const fps = Math.round(((last - first) * 1000) / (finish - begin))
     const phase = { name, fps, gpuPercent: mean(usage) }
-    console.log('::notice title=Phase::' + JSON.stringify(phase))
+    console.log('Phase', JSON.stringify(phase))
     report.phases.push(phase)
     if (name !== 'pause') assert.ok(fps > 0, 'no WebGL draws: ' + name)
     assert.ok(fps <= { open: Infinity, cap: 26, pause: 17, resume: 32 }[name], 'excess drawing: ' + name)
@@ -402,10 +402,9 @@ try {
       switches
     }
     report.checkpoints.push(point)
-    if (round === 1) console.log('::notice title=First cycle::' + JSON.stringify(point))
     console.log('Round', JSON.stringify(point))
     if (trio && (round % 100 === 0 || round === 3)) {
-      console.log('::notice title=Checkpoint::' + JSON.stringify([round, point.time, point.heapMB, point.liveGL, point.gpuProcessMB]))
+      console.log('Checkpoint', round, point.time, point.heapMB, point.liveGL, point.gpuProcessMB)
     }
     save()
     await host.evaluate(() => window.frameGaps.splice(0))
@@ -428,7 +427,20 @@ try {
       listeners: ranges('jsEventListeners'), renderer: ranges('rendererMB'), gpu: ranges('gpuProcessMB')
     }
     report.memory = memory
+    // Keep progress in the log. A busy run can exhaust Actions' notice
+    // quota before these end-of-run measurements are displayed.
     console.log('::notice title=Memory::' + JSON.stringify(memory))
+    // Keep the original ordering so a slow predecessor can be distinguished
+    // from a slow destination without relying on individual job logs.
+    const directions = modes.map((_, index) => {
+      const waits = samples.map((s) => s.switches[index])
+      const gaps = samples.map((s) => s.intervals[index].gap)
+      return [index + 1, ...[waits, gaps].flatMap((values) => [
+        percentile(values, 0.95), Math.max(...values), values.filter((v) => v > 1000).length
+      ]), samples.filter((s) => s.intervals[index].frames > 0).length]
+    })
+    report.directions = directions
+    console.log('::notice title=Directions::' + JSON.stringify(directions))
     report.timing = {}
     for (const mode of [flower, 'diorama', 'partita']) {
       const all = samples.flatMap((s) => modes.flatMap((name, i) => name === mode

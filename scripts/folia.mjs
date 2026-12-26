@@ -157,6 +157,22 @@ ${marker}
               ? code.replace('<Canvas\n', '<Canvas\n                    onCreated={({ gl }) => { gl.forceContextLoss = () => retireContext(gl.getContext()); }}\n')
               : code.replace('this.renderer.forceContextLoss();', 'retireContext(this.renderer.getContext());')
             if (patched === code) throw Error('Folia Three disposal changed: ' + id)
+            if (id.endsWith('/createMachiRuntime.ts')) {
+              const render = 'this.renderFrame(now);'
+              const abort = 'this.lifetime.abort();'
+              if (patched.split(render).length !== 2 || !patched.includes(abort)) throw Error('Machi frame loop changed')
+              return 'import { retireContext, ScenePacer } from ' + module + ';\n' + patched
+                .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
+                .replace(render, `
+        const gl = this.renderer.getContext();
+        if (!this.pacer.ready(gl, now)) {
+            this.raf = requestAnimationFrame(this.frame);
+            return;
+        }
+        ${render}
+        this.pacer.submitted(gl, now);`)
+                .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
+            }
             return 'import { retireContext } from ' + module + ';\n' + patched
           }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
