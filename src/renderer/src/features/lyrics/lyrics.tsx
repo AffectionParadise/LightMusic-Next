@@ -15,7 +15,9 @@ import {
 import { GraphicLyrics } from './GraphicLyrics'
 import { Reveal } from '../../ui/Disclosure'
 import { usePaneMotion } from '../../lib/useMotion'
-import { lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack } from '../../../../core/lyricReading'
+import {
+  duetAnswer, lyricDepths, lyricScrollTarget, lyricTracks, trackWords, type LyricTrack, type ReadingLine
+} from '../../../../core/lyricReading'
 import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
 import { positionLyrics, moveReadingFocus } from './lyricViewport'
 import { CornerDownLeft } from 'lucide-react'
@@ -29,6 +31,10 @@ import {
   wordMotion,
   wordFocus,
   rowSpring,
+  duetHold,
+  duetLift,
+  duetRowCurve,
+  duetRowDuration,
   wideRowCurve,
   wideRowDuration,
   wideRowDelay,
@@ -87,7 +93,7 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
     : time
 }
 
-type TextLineProps = { line: Line; reduce: boolean; typeface?: string } & (
+type TextLineProps = { line: ReadingLine; reduce: boolean; typeface?: string } & (
   | { desktopTime: number; end?: never; fontSize?: never }
   | { end: number; desktopTime?: never; fontSize: number }
 )
@@ -198,7 +204,11 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       else frontIndex = clock < w.startTime && completed >= 0 ? completed : i
     }
     if (reduce) return { offset: 0, glow: 0, progress }
-    if (cues[i].single) return { ...wideGlyph(progress, 0, 1, (clock - w.endTime) * 1000), progress }
+    if (cues[i].single) {
+      const glyph = wideGlyph(progress, 0, 1, (clock - w.endTime) * 1000)
+      if (line.singer) glyph.offset = duetLift(progress)
+      return { ...glyph, progress }
+    }
     const duration = w.endTime - w.startTime
     // A single timed phrase may wrap. Keep the halo and lift with the
     // moving edge instead of lighting all visual rows at once.
@@ -411,12 +421,16 @@ const LyricRows = memo(function LyricRows({
     seek(s, l)
     setReading(false)
   }
-  function voice(l: Line, i: number, backing?: number) {
+  function voice(l: ReadingLine, i: number, backing?: number) {
     const on = frame.active.has(l)
     const end = l.endTime ?? lineEnd(s.lines, i, total, p.offset)
     const bg = backing !== undefined
     const side = l.side ?? s.lines[i].side
     const tracks = lyricTracks(l, p)
+    const label = bg ? (en ? 'Backing vocals' : '和声')
+      : l.singer === 'male' ? (en ? 'Male vocal' : '男声')
+        : l.singer === 'female' ? (en ? 'Female vocal' : '女声')
+          : l.singer === 'both' ? (en ? 'Together' : '合唱') : undefined
     function content(track: LyricTrack, primary: boolean) {
       if (on && l.kind === 'instrumental')
         return <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
@@ -448,7 +462,7 @@ const LyricRows = memo(function LyricRows({
         data-side={side}
         data-active={on || undefined}
         role={l.time >= 0 ? 'button' : undefined}
-        aria-label={bg ? (en ? 'Backing vocals · ' : '和声 · ') + tracks.map((k) => l[k]).join(' · ') : undefined}
+        aria-label={label ? [label, ...tracks.map(k => l[k])].join(' · ') : undefined}
         data-tip={l.time >= 0 && !l.kind ? hint : undefined}
         aria-description={l.time >= 0 && !l.kind ? hint : undefined}
         tabIndex={-1}
@@ -493,13 +507,15 @@ const LyricRows = memo(function LyricRows({
         {text}
       </div>
     ))
-  return s.lines.map((l, i) => {
+  return s.lines.map((l: ReadingLine, i) => {
     const active = frame.groups.has(i)
     const paired = l.endTime !== undefined && s.lines[i + 1]?.time < l.endTime
     return (
       <div
         key={i}
         data-index={i}
+        data-singer={l.singer}
+        data-answer={duetAnswer(s.lines, i) || undefined}
         data-wait={l.kind === 'instrumental' || undefined}
         aria-current={i === frame.anchor || undefined}
         className={active ? 'line now' : 'line'}
@@ -692,7 +708,9 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      const curve = landscape ? wideRowCurve : handoff ? handoffSpring : rowSpring
+      const duet = landscape && row.hasAttribute('data-singer')
+      const hold = duet && row.hasAttribute('data-answer') && previousLead === index - 1
+      const curve = duet ? duetRowCurve : landscape ? wideRowCurve : handoff ? handoffSpring : rowSpring
       const keys = curve.map((f) => ({
         translate: '0 ' + delta * f + 'px'
       }))
@@ -700,8 +718,8 @@ export function Lyrics({
         const rank = (i - target) * Math.sign(delta) + 1
         // Overlapping phrases inherit the previous spring's remaining displacement.
         const animation = el.children[i].animate(keys, {
-          duration: landscape ? wideRowDuration : rowDuration,
-          delay: landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
+          duration: duet ? duetRowDuration : landscape ? wideRowDuration : rowDuration,
+          delay: duet ? (hold ? duetHold : 0) : landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
           composite: 'add',
           fill: 'backwards'
         })
@@ -781,7 +799,11 @@ export function Lyrics({
           (synced ? '' : ' untimed') +
           (playing ? ' playing' : '')
         }
-        style={{ textAlign: s.prefs.lyricAlign, '--align': s.prefs.lyricAlign } as CSSProperties}
+        style={{
+          textAlign: s.prefs.lyricAlign,
+          '--align': s.prefs.lyricAlign,
+          '--duet-hold': duetHold + 'ms'
+        } as CSSProperties}
         onWheel={(e) => {
           if (!e.currentTarget.contains(document.activeElement))
             e.currentTarget.focus({ preventScroll: true })

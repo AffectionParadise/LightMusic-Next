@@ -2,7 +2,62 @@ import type { Prefs, State } from '../shared/model'
 import type { Line } from './lyrics'
 
 export type LyricTrack = 'text' | 'roman' | 'sub'
+export type ReadingLine = Line & { singer?: 'male' | 'female' | 'both' }
 type Display = Pick<Prefs, 'translation' | 'romaji' | 'lyricHideOriginal' | 'lyricReadingFirst'>
+const singerTag = /^\p{Script=Han}[:：]$/u
+
+// Some word-timed files put a singer cue on its own timestamp. A complete
+// pair of plain labels is required. Never reinterpret authored vocal parts.
+function singerAt(lines: Line[], index: number): ReadingLine['singer'] {
+  const tag = lines[index]
+  const match = /^([男女合])[:：]$/u.exec(tag.text)
+  if (!match || !tag.words.length || tag.words.length > 2 || tag.sub || tag.roman ||
+    tag.kana || tag.before || tag.after || tag.furigana) return
+  const next = lines[index + 1]
+  if (!next?.words.length || next.time <= tag.time || lines[index - 1]?.time === tag.time ||
+    lines[index + 2]?.time === next.time || singerTag.test(next.text)) return
+  const end = Math.max(...tag.words.map(w => w.endTime))
+  if (Math.round((end - next.time) * 1000) !== 0 || (tag.endTime ?? end) > next.time + 0.0005) return
+  return match[1] === '男' ? 'male' : match[1] === '女' ? 'female' : 'both'
+}
+
+export function duetLines(lines: Line[]): ReadingLine[] {
+  if (lines.some(l => l.agent || l.side || l.backing?.length)) return lines
+  const roles = new Map<number, ReadingLine['singer']>()
+  const solos = new Set<ReadingLine['singer']>()
+  for (let i = 0; i < lines.length; i++) {
+    if (!singerTag.test(lines[i].text)) continue
+    const role = singerAt(lines, i)
+    if (!role) return lines
+    roles.set(i, role)
+    if (role !== 'both') solos.add(role)
+  }
+  if (solos.size !== 2) return lines
+  const first = solos.values().next().value
+  const result: ReadingLine[] = []
+  let singer: ReadingLine['singer']
+  for (const [i, line] of lines.entries()) {
+    const role = roles.get(i)
+    if (role) {
+      singer = role
+      continue
+    }
+    if (!line.words.length) singer = undefined
+    if (!singer) result.push(line)
+    else result.push({ ...line, singer, side: singer === 'both' ? undefined : singer === first ? 'start' : 'end' })
+  }
+  return result
+}
+
+// Delay only the visual handoff. Both singers still use their source word times.
+export function duetAnswer(lines: ReadingLine[], index: number) {
+  const line = lines[index]
+  const previous = lines[index - 1]
+  if (!line.singer || !line.side || !previous?.singer || !previous.side || line.side === previous.side)
+    return false
+  const gap = Math.round((line.time - (previous.words.at(-1)?.endTime ?? previous.time)) * 1000)
+  return gap >= 0 && gap <= 70 && (lines[index + 1]?.time ?? Infinity) - line.time >= 1
+}
 
 export function lyricLoadState(s: Pick<State, 'loadingLyrics' | 'lyricLookup'>, now = Date.now()) {
   if (s.loadingLyrics) return 'loading'
@@ -43,7 +98,6 @@ export function timingMode(
 
 // A short singer tag can be a separate timed row just before the vocal.
 // Move once to the phrase while keeping each row's own clock and seek target.
-const singerTag = /^\p{Script=Han}[:：]$/u
 export function lyricScrollTarget(lines: Line[], anchor: number, tail: number) {
   const tag = lines[anchor]
   const phrase = lines[anchor + 1]

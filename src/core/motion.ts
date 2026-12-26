@@ -37,6 +37,20 @@ export const wideLift = 0.058
 export const wideRowCurve = Array.from({ length: 49 }, (_, i) => (1 + Math.cos(Math.PI * i / 48)) / 2)
 export const wideRowDelay = (rank: number) => Math.max(0, Math.min(3, rank - 1)) * 15
 
+// Desktop duet rows accelerate together and settle without a second wave.
+export const duetRowDuration = 610
+export const duetHold = 300
+// The same 20 px character cell moves about two thirds of a pixel in
+// the desktop duet. Its rise spans the syllable rather than ending early.
+export function duetLift(progress: number) {
+  return -0.033 * progress * progress * (3 - 2 * progress)
+}
+export const duetRowCurve = Array.from({ length: 61 }, (_, i) => {
+  const ms = duetRowDuration * i / 60
+  const travel = ms - 30 * (1 - Math.exp(-ms / 30))
+  return i === 60 ? 0 : (1 - travel / (duetRowDuration - 30)) ** 3
+})
+
 // When the decoder gets ahead of the output clock, hold the last accepted
 // sample until the next snapshot. A seek resets the previous sample.
 export function lyricFrame(snapshot: number, sample: number, previous: number, rate: number) {

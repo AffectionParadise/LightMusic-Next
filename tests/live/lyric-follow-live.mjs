@@ -15,7 +15,7 @@ try {
   const { decodeLyrics } = await dev.ssrLoadModule('/src/services/lyrics/localLyrics.ts')
   const { parseLyric, withInterludes } = await dev.ssrLoadModule('/src/core/lyrics.ts')
   const { vocalTimeline } = await dev.ssrLoadModule('/src/core/vocals.ts')
-  const { lyricScrollTarget } = await dev.ssrLoadModule('/src/core/lyricReading.ts')
+  const { duetLines, duetAnswer, lyricScrollTarget } = await dev.ssrLoadModule('/src/core/lyricReading.ts')
 
   const signal = AbortSignal.timeout(25000)
   let reason
@@ -60,7 +60,18 @@ try {
     }
   }
   assert(Object.keys(counts).length, 'Source no longer contains the short tags under test')
-  console.log('PASS KG KRC, playback untested', { timedChineseRows: han.length, tagMilliseconds: counts })
+  const view = duetLines(parsed)
+  const phrases = parsed.filter(row => !/^[男女合][:：]$/u.test(row.text))
+  assert.equal(view.length, phrases.length)
+  assert(view.every((l, i) => l.words === phrases[i].words && l.time === phrases[i].time))
+  const sides = ['male', 'female', 'both'].map(role => view.filter(l => l.singer === role).length)
+  assert(sides.every(n => n > 0))
+  assert(view.some(l => l.side === 'start') && view.some(l => l.side === 'end'))
+  const answers = view.filter((_, i) => duetAnswer(view, i)).length
+  assert(answers > 0)
+  console.log('PASS KG KRC, playback untested', {
+    timedChineseRows: han.length, tagMilliseconds: counts, phrases: view.length, sides, answers
+  })
 } finally {
   await dev.close()
 }

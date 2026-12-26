@@ -39,11 +39,13 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   // Do not sacrifice the current phrase to an upcoming duet that cannot
   // fit even without fading. Once it starts the new voice takes precedence.
   if (upcoming && tail.bottom - first.top > height) tail = first
+  const duet = row.hasAttribute('data-singer')
   const wide = !!list.closest('main:not([data-immersive]) .playpage:not(.stack, .cinema)') &&
-    list.style.textAlign === 'left' && row === last && !row.matches('[data-wait]') &&
-    !row.querySelector('[data-side], .backing-lyric, [data-unplaced], p') && height >= 480
+    (duet || (list.style.textAlign === 'left' && !row.querySelector('[data-side]'))) &&
+    row === last && !row.matches('[data-wait]') &&
+    !row.querySelector('.backing-lyric, [data-unplaced], p') && height >= 480
   const preferred = wide
-    ? (first.top + first.bottom) / 2 - height * 0.266
+    ? (first.top + first.bottom) / 2 - height * (duet ? 0.45 : 0.266)
     : row.offsetTop + row.offsetHeight / 2 - height * 0.46
   const { scroll, fade } = lyricPosition(height, preferred, first, tail, wide)
   list.style.setProperty('--lyric-fade', fade + 'px')

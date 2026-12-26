@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 778" width="1160" height="778" role="img" aria-labelledby="title desc">
+<title id="title">珊瑚海 · 接唱滚动与长音上浮</title>
+<desc id="desc">Windows 录屏和轻音调整前后逐帧数据。三段换行的平均剩余行程误差由 19.58% 降至 8.12%。首个长音的上浮峰值从 0.058 em 调到 0.033 em。</desc>
+<rect width="1160" height="778" fill="#f2f6fa"/>
+<g font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-variant-numeric="tabular-nums">
+<text x="32" y="47" font-size="28" font-weight="700" fill="#172941" text-anchor="start">珊瑚海   /   对唱换行与长音上浮</text>
+<text x="32" y="79" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">Windows 录屏   ·   30 帧/秒     /     轻音   ·   酷狗 KRC 与本地静音时钟</text>
+<path d="M640 47h36" stroke="#263a58" stroke-width="3" />
+<circle cx="658" cy="47" r="4" fill="#263a58"/>
+<text x="686" y="53" font-size="17" font-weight="600" fill="#263a58" text-anchor="start">Apple Music</text>
+<path d="M821 47h36" stroke="#c8583e" stroke-width="3" stroke-dasharray="7 6"/>
+<text x="867" y="53" font-size="17" font-weight="600" fill="#c8583e" text-anchor="start">调整前</text>
+<path d="M967 47h36" stroke="#007c77" stroke-width="3" />
+<text x="1013" y="53" font-size="17" font-weight="600" fill="#007c77" text-anchor="start">调整后</text>
+<rect x="30" y="106" width="540" height="292" rx="16" fill="white" stroke="#dce5ef"/>
+<text x="52" y="142" font-size="18" font-weight="700" fill="#007c77" text-anchor="start">01</text>
+<text x="91" y="142" font-size="21" font-weight="600" fill="#172941" text-anchor="start">间隔后女声进入</text>
+<text x="542" y="141" font-size="17" font-weight="500" fill="#52667d" text-anchor="end">46.633 s</text>
+<text x="52" y="172" font-size="15" font-weight="400" fill="#52667d" text-anchor="start">剩余行程   /   按各自总位移归一</text>
+<path d="M106 331h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="336" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0%</text>
+<text x="106" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="start">0 ms</text>
+<path d="M106 264h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="269" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">50%</text>
+<text x="324" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="middle">500 ms</text>
+<path d="M106 197h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="202" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">100%</text>
+<text x="542" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">1000 ms</text>
+<polyline points="106,197 120.53,199.77 135.07,207.75 149.6,220.33 164.13,236.5 178.67,254.9 193.2,274.05 207.73,292.38 222.27,308.4 236.8,320.76 251.33,328.51 265.87,331 280.4,331 294.93,331 309.47,331 324,331 338.53,331 353.07,331 367.6,331 382.13,331 396.67,331 411.2,331 425.73,331 440.27,331 454.8,331 469.33,331 483.87,331 498.4,331 512.93,331 527.47,331 542,331" fill="none" stroke="#c8583e" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<polyline points="106,197 120.53,200.32 135.07,230.86 149.6,230.86 164.13,254.7 178.67,273.93 193.2,288.7 207.73,300.86 222.27,309.63 236.8,309.86 251.33,315.81 265.87,321.06 280.4,323.85 294.93,326.57 309.47,327.9 324,328.42 338.53,328.95 353.07,329.24 367.6,330.47 382.13,331 396.67,331.01 411.2,331.01 425.73,331.01 440.27,331 454.8,331 469.33,331 483.87,331 498.4,331 512.93,331 527.47,331 542,331" fill="none" stroke="#263a58" stroke-width="2.5" stroke-linejoin="round" />
+<polyline points="106,197 120.53,206.01 135.07,222.81 149.6,240.46 164.13,256.77 178.67,271.18 193.2,283.66 207.73,294.3 222.27,303.19 236.8,310.52 251.33,316.45 265.87,321.1 280.4,324.63 294.93,327.2 309.47,328.97 324,330.08 338.53,330.69 353.07,330.94 367.6,331 382.13,331 396.67,331 411.2,331 425.73,331 440.27,331 454.8,331 469.33,331 483.87,331 498.4,331 512.93,331 527.47,331 542,331" fill="none" stroke="#007c77" stroke-width="3" stroke-linejoin="round" />
+<circle cx="106" cy="197" r="2.25" fill="#263a58"/>
+<circle cx="120.53" cy="200.32" r="2.25" fill="#263a58"/>
+<circle cx="135.07" cy="230.86" r="2.25" fill="#263a58"/>
+<circle cx="149.6" cy="230.86" r="2.25" fill="#263a58"/>
+<circle cx="164.13" cy="254.7" r="2.25" fill="#263a58"/>
+<circle cx="178.67" cy="273.93" r="2.25" fill="#263a58"/>
+<circle cx="193.2" cy="288.7" r="2.25" fill="#263a58"/>
+<circle cx="207.73" cy="300.86" r="2.25" fill="#263a58"/>
+<circle cx="222.27" cy="309.63" r="2.25" fill="#263a58"/>
+<circle cx="236.8" cy="309.86" r="2.25" fill="#263a58"/>
+<circle cx="251.33" cy="315.81" r="2.25" fill="#263a58"/>
+<circle cx="265.87" cy="321.06" r="2.25" fill="#263a58"/>
+<circle cx="280.4" cy="323.85" r="2.25" fill="#263a58"/>
+<circle cx="294.93" cy="326.57" r="2.25" fill="#263a58"/>
+<circle cx="309.47" cy="327.9" r="2.25" fill="#263a58"/>
+<circle cx="324" cy="328.42" r="2.25" fill="#263a58"/>
+<circle cx="338.53" cy="328.95" r="2.25" fill="#263a58"/>
+<circle cx="353.07" cy="329.24" r="2.25" fill="#263a58"/>
+<circle cx="367.6" cy="330.47" r="2.25" fill="#263a58"/>
+<circle cx="382.13" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="396.67" cy="331.01" r="2.25" fill="#263a58"/>
+<circle cx="411.2" cy="331.01" r="2.25" fill="#263a58"/>
+<circle cx="425.73" cy="331.01" r="2.25" fill="#263a58"/>
+<circle cx="440.27" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="454.8" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="469.33" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="483.87" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="498.4" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="512.93" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="527.47" cy="331" r="2.25" fill="#263a58"/>
+<circle cx="542" cy="331" r="2.25" fill="#263a58"/>
+<text x="53" y="381" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">平均误差   3.63% → 1.34%</text>
+<text x="542" y="381" font-size="16" font-weight="600" fill="#007c77" text-anchor="end">过半均在第 5 帧</text>
+<rect x="590" y="106" width="540" height="292" rx="16" fill="white" stroke="#dce5ef"/>
+<text x="612" y="142" font-size="18" font-weight="700" fill="#007c77" text-anchor="start">02</text>
+<text x="651" y="142" font-size="21" font-weight="600" fill="#172941" text-anchor="start">女声转男声</text>
+<text x="1102" y="141" font-size="17" font-weight="500" fill="#52667d" text-anchor="end">50.600 s</text>
+<text x="612" y="172" font-size="15" font-weight="400" fill="#52667d" text-anchor="start">剩余行程   /   按各自总位移归一</text>
+<path d="M666 331h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="336" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0%</text>
+<text x="666" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="start">0 ms</text>
+<path d="M666 264h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="269" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">50%</text>
+<text x="884" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="middle">500 ms</text>
+<path d="M666 197h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="202" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">100%</text>
+<text x="1102" y="352" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">1000 ms</text>
+<polyline points="666,197 680.53,199.77 695.07,207.75 709.6,220.33 724.13,236.5 738.67,254.9 753.2,274.05 767.73,292.38 782.27,308.4 796.8,320.76 811.33,328.51 825.87,331 840.4,331 854.93,331 869.47,331 884,331 898.53,331 913.07,331 927.6,331 942.13,331 956.67,331 971.2,331 985.73,331 1000.27,331 1014.8,331 1029.33,331 1043.87,331 1058.4,331 1072.93,331 1087.47,331 1102,331" fill="none" stroke="#c8583e" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<polyline points="666,197 680.53,197.43 695.07,197.75 709.6,196.81 724.13,196.29 738.67,197.01 753.2,197.33 767.73,198.38 782.27,198.66 796.8,199.17 811.33,199.5 825.87,200.05 840.4,200.56 854.93,201.68 869.47,208.27 884,238.69 898.53,238.79 913.07,260.58 927.6,278.87 942.13,293.17 956.67,303.54 971.2,312.93 985.73,312.98 1000.27,319.05 1014.8,324.24 1029.33,326.15 1043.87,328.92 1058.4,329.95 1072.93,329.97 1087.47,331.28 1102,331.75" fill="none" stroke="#263a58" stroke-width="2.5" stroke-linejoin="round" />
+<polyline points="666,197 680.53,197 695.07,197 709.6,197 724.13,197 738.67,197 753.2,197 767.73,197 782.27,197 796.8,197 811.33,206.01 825.87,222.81 840.4,240.46 854.93,256.77 869.47,271.18 884,283.66 898.53,294.3 913.07,303.19 927.6,310.52 942.13,316.45 956.67,321.1 971.2,324.63 985.73,327.2 1000.27,328.97 1014.8,330.08 1029.33,330.69 1043.87,330.94 1058.4,331 1072.93,331 1087.47,331 1102,331" fill="none" stroke="#007c77" stroke-width="3" stroke-linejoin="round" />
+<circle cx="666" cy="197" r="2.25" fill="#263a58"/>
+<circle cx="680.53" cy="197.43" r="2.25" fill="#263a58"/>
+<circle cx="695.07" cy="197.75" r="2.25" fill="#263a58"/>
+<circle cx="709.6" cy="196.81" r="2.25" fill="#263a58"/>
+<circle cx="724.13" cy="196.29" r="2.25" fill="#263a58"/>
+<circle cx="738.67" cy="197.01" r="2.25" fill="#263a58"/>
+<circle cx="753.2" cy="197.33" r="2.25" fill="#263a58"/>
+<circle cx="767.73" cy="198.38" r="2.25" fill="#263a58"/>
+<circle cx="782.27" cy="198.66" r="2.25" fill="#263a58"/>
+<circle cx="796.8" cy="199.17" r="2.25" fill="#263a58"/>
+<circle cx="811.33" cy="199.5" r="2.25" fill="#263a58"/>
+<circle cx="825.87" cy="200.05" r="2.25" fill="#263a58"/>
+<circle cx="840.4" cy="200.56" r="2.25" fill="#263a58"/>
+<circle cx="854.93" cy="201.68" r="2.25" fill="#263a58"/>
+<circle cx="869.47" cy="208.27" r="2.25" fill="#263a58"/>
+<circle cx="884" cy="238.69" r="2.25" fill="#263a58"/>
+<circle cx="898.53" cy="238.79" r="2.25" fill="#263a58"/>
+<circle cx="913.07" cy="260.58" r="2.25" fill="#263a58"/>
+<circle cx="927.6" cy="278.87" r="2.25" fill="#263a58"/>
+<circle cx="942.13" cy="293.17" r="2.25" fill="#263a58"/>
+<circle cx="956.67" cy="303.54" r="2.25" fill="#263a58"/>
+<circle cx="971.2" cy="312.93" r="2.25" fill="#263a58"/>
+<circle cx="985.73" cy="312.98" r="2.25" fill="#263a58"/>
+<circle cx="1000.27" cy="319.05" r="2.25" fill="#263a58"/>
+<circle cx="1014.8" cy="324.24" r="2.25" fill="#263a58"/>
+<circle cx="1029.33" cy="326.15" r="2.25" fill="#263a58"/>
+<circle cx="1043.87" cy="328.92" r="2.25" fill="#263a58"/>
+<circle cx="1058.4" cy="329.95" r="2.25" fill="#263a58"/>
+<circle cx="1072.93" cy="329.97" r="2.25" fill="#263a58"/>
+<circle cx="1087.47" cy="331.28" r="2.25" fill="#263a58"/>
+<circle cx="1102" cy="331.75" r="2.25" fill="#263a58"/>
+<text x="613" y="381" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">平均误差   38.89% → 11.12%</text>
+<text x="1102" y="381" font-size="16" font-weight="600" fill="#007c77" text-anchor="end">过半早 4 帧</text>
+<rect x="30" y="417" width="540" height="292" rx="16" fill="white" stroke="#dce5ef"/>
+<text x="52" y="453" font-size="18" font-weight="700" fill="#007c77" text-anchor="start">03</text>
+<text x="91" y="453" font-size="21" font-weight="600" fill="#172941" text-anchor="start">男声转女声</text>
+<text x="542" y="452" font-size="17" font-weight="500" fill="#52667d" text-anchor="end">73.667 s</text>
+<text x="52" y="483" font-size="15" font-weight="400" fill="#52667d" text-anchor="start">剩余行程   /   按各自总位移归一</text>
+<path d="M106 642h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="647" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0%</text>
+<text x="106" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="start">0 ms</text>
+<path d="M106 575h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="580" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">50%</text>
+<text x="324" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="middle">500 ms</text>
+<path d="M106 508h436" stroke="#dce5ef" stroke-width="1" />
+<text x="93" y="513" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">100%</text>
+<text x="542" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">1000 ms</text>
+<polyline points="106,508 120.53,510.77 135.07,518.75 149.6,531.33 164.13,547.5 178.67,565.9 193.2,585.05 207.73,603.38 222.27,619.4 236.8,631.76 251.33,639.51 265.87,642 280.4,642 294.93,642 309.47,642 324,642 338.53,642 353.07,642 367.6,642 382.13,642 396.67,642 411.2,642 425.73,642 440.27,642 454.8,642 469.33,642 483.87,642 498.4,642 512.93,642 527.47,642 542,642" fill="none" stroke="#c8583e" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<polyline points="106,508 120.53,507.92 135.07,508.01 149.6,508.86 164.13,508.98 178.67,509.12 193.2,509.26 207.73,535.4 222.27,535.43 236.8,560.58 251.33,580.45 265.87,596.33 280.4,608.14 294.93,616.96 309.47,617.44 324,625.08 338.53,630.38 353.07,633.9 367.6,637.35 382.13,638.12 396.67,638.52 411.2,639.44 425.73,640.37 440.27,640.94 454.8,641.31 469.33,641.66 483.87,641.85 498.4,641.92 512.93,641.96 527.47,641.95 542,642.09" fill="none" stroke="#263a58" stroke-width="2.5" stroke-linejoin="round" />
+<polyline points="106,508 120.53,508 135.07,508 149.6,508 164.13,508 178.67,508 193.2,508 207.73,508 222.27,508 236.8,508 251.33,517.01 265.87,533.81 280.4,551.46 294.93,567.77 309.47,582.18 324,594.66 338.53,605.3 353.07,614.19 367.6,621.52 382.13,627.45 396.67,632.1 411.2,635.63 425.73,638.2 440.27,639.97 454.8,641.08 469.33,641.69 483.87,641.94 498.4,642 512.93,642 527.47,642 542,642" fill="none" stroke="#007c77" stroke-width="3" stroke-linejoin="round" />
+<circle cx="106" cy="508" r="2.25" fill="#263a58"/>
+<circle cx="120.53" cy="507.92" r="2.25" fill="#263a58"/>
+<circle cx="135.07" cy="508.01" r="2.25" fill="#263a58"/>
+<circle cx="149.6" cy="508.86" r="2.25" fill="#263a58"/>
+<circle cx="164.13" cy="508.98" r="2.25" fill="#263a58"/>
+<circle cx="178.67" cy="509.12" r="2.25" fill="#263a58"/>
+<circle cx="193.2" cy="509.26" r="2.25" fill="#263a58"/>
+<circle cx="207.73" cy="535.4" r="2.25" fill="#263a58"/>
+<circle cx="222.27" cy="535.43" r="2.25" fill="#263a58"/>
+<circle cx="236.8" cy="560.58" r="2.25" fill="#263a58"/>
+<circle cx="251.33" cy="580.45" r="2.25" fill="#263a58"/>
+<circle cx="265.87" cy="596.33" r="2.25" fill="#263a58"/>
+<circle cx="280.4" cy="608.14" r="2.25" fill="#263a58"/>
+<circle cx="294.93" cy="616.96" r="2.25" fill="#263a58"/>
+<circle cx="309.47" cy="617.44" r="2.25" fill="#263a58"/>
+<circle cx="324" cy="625.08" r="2.25" fill="#263a58"/>
+<circle cx="338.53" cy="630.38" r="2.25" fill="#263a58"/>
+<circle cx="353.07" cy="633.9" r="2.25" fill="#263a58"/>
+<circle cx="367.6" cy="637.35" r="2.25" fill="#263a58"/>
+<circle cx="382.13" cy="638.12" r="2.25" fill="#263a58"/>
+<circle cx="396.67" cy="638.52" r="2.25" fill="#263a58"/>
+<circle cx="411.2" cy="639.44" r="2.25" fill="#263a58"/>
+<circle cx="425.73" cy="640.37" r="2.25" fill="#263a58"/>
+<circle cx="440.27" cy="640.94" r="2.25" fill="#263a58"/>
+<circle cx="454.8" cy="641.31" r="2.25" fill="#263a58"/>
+<circle cx="469.33" cy="641.66" r="2.25" fill="#263a58"/>
+<circle cx="483.87" cy="641.85" r="2.25" fill="#263a58"/>
+<circle cx="498.4" cy="641.92" r="2.25" fill="#263a58"/>
+<circle cx="512.93" cy="641.96" r="2.25" fill="#263a58"/>
+<circle cx="527.47" cy="641.95" r="2.25" fill="#263a58"/>
+<circle cx="542" cy="642.09" r="2.25" fill="#263a58"/>
+<text x="53" y="692" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">平均误差   16.22% → 11.90%</text>
+<text x="542" y="692" font-size="16" font-weight="600" fill="#007c77" text-anchor="end">过半晚 4 帧</text>
+<rect x="590" y="417" width="540" height="292" rx="16" fill="white" stroke="#dce5ef"/>
+<text x="612" y="453" font-size="18" font-weight="700" fill="#007c77" text-anchor="start">04</text>
+<text x="651" y="453" font-size="21" font-weight="600" fill="#172941" text-anchor="start">持续 1.21 秒的单字</text>
+<text x="1102" y="452" font-size="17" font-weight="500" fill="#52667d" text-anchor="end">23.600 s</text>
+<text x="612" y="483" font-size="15" font-weight="400" fill="#52667d" text-anchor="start">上浮量   /   录屏字格与轻音 em</text>
+<path d="M666 642h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="647" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0.00</text>
+<text x="666" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="start">0%</text>
+<path d="M666 575h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="580" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0.03</text>
+<text x="884" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="middle">50%</text>
+<path d="M666 508h436" stroke="#dce5ef" stroke-width="1" />
+<text x="653" y="513" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">0.06</text>
+<text x="1102" y="663" font-size="14" font-weight="400" fill="#52667d" text-anchor="end">100%</text>
+<polyline points="674.18,641.98 686.18,641.69 698.2,640.97 710.21,639.82 722.21,637.52 734.24,632.55 746.24,632.55 758.24,622.57 770.27,618.32 782.27,607.71 794.28,603.33 806.3,594.57 818.31,583.86 830.31,567.83 842.34,565.66 854.34,554.75 866.34,546.38 878.37,535.52 890.37,534.18 902.38,524.48 914.4,521.07 926.41,518.99 938.41,514.63 950.44,513.49 962.44,512.76 974.44,512.49 986.47,512.47 998.47,512.47 1010.48,512.47 1022.5,512.47 1034.51,512.47 1046.51,512.47 1058.54,512.47 1070.54,512.47 1082.54,512.47 1094.57,512.47" fill="none" stroke="#c8583e" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<polyline points="674.18,642.03 686.18,640.73 698.2,640.31 710.21,639.66 722.21,639.75 734.24,636.9 746.24,634.55 758.24,630.66 770.27,628.88 782.27,624.81 794.28,622.83 806.3,619.53 818.31,618.25 830.31,614.99 842.34,611.62 854.34,608.2 866.34,603.87 878.37,601.48 890.37,598.57 902.38,596.07 914.4,591.55 926.41,588.05 938.41,586.9 950.44,584.54 962.44,584.42 974.44,581.97 986.47,581.84 998.47,580.05 1010.48,579.11 1022.5,577.29 1034.51,576.14 1046.51,574.85 1058.54,572.94 1070.54,571.01 1082.54,569.7 1094.57,568.56" fill="none" stroke="#263a58" stroke-width="2.5" stroke-linejoin="round" />
+<polyline points="674.18,641.96 686.18,641.72 698.2,641.26 710.21,640.8 722.21,638.85 734.24,637.94 746.24,637.19 758.24,634.86 770.27,632.85 782.27,630.3 794.28,628.02 806.3,626.07 818.31,622.7 830.31,620.51 842.34,617.37 854.34,615.25 866.34,612.15 878.37,609.17 890.37,605.19 902.38,602.69 914.4,599.34 926.41,597.29 938.41,592.25 950.44,590.08 962.44,589.11 974.44,584.46 986.47,582.74 998.47,581 1010.48,578.23 1022.5,576.18 1034.51,573.81 1046.51,572.3 1058.54,571.3 1070.54,570.5 1082.54,568.98 1094.57,568.67" fill="none" stroke="#007c77" stroke-width="3" stroke-linejoin="round" />
+<circle cx="674.18" cy="642.03" r="2.25" fill="#263a58"/>
+<circle cx="686.18" cy="640.73" r="2.25" fill="#263a58"/>
+<circle cx="698.2" cy="640.31" r="2.25" fill="#263a58"/>
+<circle cx="710.21" cy="639.66" r="2.25" fill="#263a58"/>
+<circle cx="722.21" cy="639.75" r="2.25" fill="#263a58"/>
+<circle cx="734.24" cy="636.9" r="2.25" fill="#263a58"/>
+<circle cx="746.24" cy="634.55" r="2.25" fill="#263a58"/>
+<circle cx="758.24" cy="630.66" r="2.25" fill="#263a58"/>
+<circle cx="770.27" cy="628.88" r="2.25" fill="#263a58"/>
+<circle cx="782.27" cy="624.81" r="2.25" fill="#263a58"/>
+<circle cx="794.28" cy="622.83" r="2.25" fill="#263a58"/>
+<circle cx="806.3" cy="619.53" r="2.25" fill="#263a58"/>
+<circle cx="818.31" cy="618.25" r="2.25" fill="#263a58"/>
+<circle cx="830.31" cy="614.99" r="2.25" fill="#263a58"/>
+<circle cx="842.34" cy="611.62" r="2.25" fill="#263a58"/>
+<circle cx="854.34" cy="608.2" r="2.25" fill="#263a58"/>
+<circle cx="866.34" cy="603.87" r="2.25" fill="#263a58"/>
+<circle cx="878.37" cy="601.48" r="2.25" fill="#263a58"/>
+<circle cx="890.37" cy="598.57" r="2.25" fill="#263a58"/>
+<circle cx="902.38" cy="596.07" r="2.25" fill="#263a58"/>
+<circle cx="914.4" cy="591.55" r="2.25" fill="#263a58"/>
+<circle cx="926.41" cy="588.05" r="2.25" fill="#263a58"/>
+<circle cx="938.41" cy="586.9" r="2.25" fill="#263a58"/>
+<circle cx="950.44" cy="584.54" r="2.25" fill="#263a58"/>
+<circle cx="962.44" cy="584.42" r="2.25" fill="#263a58"/>
+<circle cx="974.44" cy="581.97" r="2.25" fill="#263a58"/>
+<circle cx="986.47" cy="581.84" r="2.25" fill="#263a58"/>
+<circle cx="998.47" cy="580.05" r="2.25" fill="#263a58"/>
+<circle cx="1010.48" cy="579.11" r="2.25" fill="#263a58"/>
+<circle cx="1022.5" cy="577.29" r="2.25" fill="#263a58"/>
+<circle cx="1034.51" cy="576.14" r="2.25" fill="#263a58"/>
+<circle cx="1046.51" cy="574.85" r="2.25" fill="#263a58"/>
+<circle cx="1058.54" cy="572.94" r="2.25" fill="#263a58"/>
+<circle cx="1070.54" cy="571.01" r="2.25" fill="#263a58"/>
+<circle cx="1082.54" cy="569.7" r="2.25" fill="#263a58"/>
+<circle cx="1094.57" cy="568.56" r="2.25" fill="#263a58"/>
+<text x="613" y="692" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">横轴为单字时间进度</text>
+<text x="1102" y="692" font-size="16" font-weight="600" fill="#007c77" text-anchor="end">上浮峰值约 0.033 em</text>
+<text x="32" y="755" font-size="16" font-weight="400" fill="#52667d" text-anchor="start">帧号从 0 起算。长音用录屏字形亮度重心估算，受扫亮和压缩影响。全量 227 条采样见同页 CSV。</text>
+</g>
+</svg>

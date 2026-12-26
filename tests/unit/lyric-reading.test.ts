@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
-  lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
+  duetAnswer, duetLines, lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
 } from '../../src/core/lyricReading'
 import { parseLyric, type Line } from '../../src/core/lyrics'
 import { commandSchema } from '../../src/main/commands'
@@ -12,6 +13,41 @@ const line: Line = { time: 1, text: '云', words: [] }
 const translated = { ...line, sub: 'cloud', roman: 'yun' }
 const wait = { ...line, kind: 'instrumental' as const }
 const defaults = { ...empty().prefs, translation: true, romaji: true }
+const duet = readFileSync('tests/fixtures/lyric-duet.lml', 'utf8')
+
+it('uses timed role labels for display only and preserves each original syllable and entry time', () => {
+  const rows = parseLyric(duet)
+  const original = structuredClone(rows)
+  const view = duetLines(rows)
+  expect(view.map(l => [l.singer, l.side])).toEqual([
+    ['male', 'start'], ['female', 'end'], ['both', undefined], ['male', 'start']
+  ])
+  for (const [i, row] of view.entries()) {
+    expect(row.words).toBe(rows[i * 2 + 1].words)
+    expect(row.time).toBe(rows[i * 2 + 1].time)
+  }
+  expect(view.map((_, i) => duetAnswer(view, i))).toEqual([false, true, false, false])
+  expect(rows).toEqual(original)
+  const reversed = duetLines(parseLyric(duet.replaceAll(/男|女/g, s => s === '男' ? '女' : '男')))
+  expect(reversed[0]).toMatchObject({ side: 'start', singer: 'female' })
+  expect(reversed[1]).toMatchObject({ side: 'end', singer: 'male' })
+})
+
+it('leaves ambiguous, annotated and multi-voice lyrics intact and does not delay rapid lines', () => {
+  for (const change of [
+    { text: '白：' }, { sub: 'Narrator' }, { words: [] }, { agent: 'A' }, { side: 'end' as const },
+    { backing: [line] }, { endTime: 1.4 }, { after: ['旁白'] }
+  ]) {
+    const rows = parseLyric(duet)
+    rows[0] = { ...rows[0], ...change }
+    expect(duetLines(rows)).toBe(rows)
+  }
+  const one = parseLyric(duet.replaceAll('女', '男'))
+  expect(duetLines(one)).toBe(one)
+  const view = duetLines(parseLyric(duet))
+  view[2].time = 4.2
+  expect(duetAnswer(view, 1)).toBe(false)
+})
 
 it('uses only explicit source outcomes when explaining an empty reader', () => {
   const paused = { lyricLookup: { source: { pausedUntil: 1000 } } }

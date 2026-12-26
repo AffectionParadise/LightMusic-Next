@@ -178,6 +178,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   assert.equal(await list.evaluate(el => el.querySelector('.now').getAnimations().length), 0)
   await testLyricRest({ app, list, seek, send, settle })
   await testSingerTag({ w, list, seek, settle, send })
+  await testDuetRows({ w, app, list, seek, settle, send, resize })
   await resize(initial)
   console.log('PASS two-column lyric rise, replay, reduced motion, synchronized rows and early focus')
 }
@@ -263,4 +264,62 @@ async function testSingerTag({ w, list, seek, settle, send }) {
   assert.equal(Math.max(...frames.map(([, count]) => count)), 1)
   assert.equal(frames.at(-1)[1], 0)
   console.log('PASS singer tag shares one scroll with the phrase', positions, frames.length)
+}
+
+async function testDuetRows({ w, app, list, seek, settle, send, resize }) {
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
+  }, resolve('tests/fixtures/lyric-duet.lml'))
+  await send({ type: 'openLyrics' })
+  await list.locator('[data-singer=female]').waitFor()
+  assert.equal(await list.locator('.line').count(), 4)
+  assert.deepEqual(await list.locator('.line-body').evaluateAll(rows =>
+    rows.map(r => getComputedStyle(r).textAlign)), ['left', 'right', 'center', 'left'])
+  await seek(3.18)
+  await settle()
+  const last = list.locator('.line.now .word').last()
+  const lift = () => last.evaluate(el => {
+    const s = getComputedStyle(el)
+    return (-parseFloat(s.translate.split(' ')[1]) || 0) / parseFloat(s.fontSize)
+  })
+  assert(Math.abs(await lift() - 0.0165) < 0.001)
+  await list.evaluate(el => {
+    const samples = window.answerFrames = []
+    const row = el.children[1]
+    function sample() {
+      const clock = +document.querySelector('#audio-system').dataset.clock
+      if (row.matches('.now')) {
+        const a = row.getAnimations().find(a => a.effect.getTiming().duration === 610)
+        const prev = getComputedStyle(el.children[0].querySelector('.line-body'))
+        const progress = parseFloat(row.querySelector('.word').style.getPropertyValue('--progress'))
+        samples.push({ ms: a?.currentTime, delay: a?.effect.getTiming().delay,
+          y: row.getBoundingClientRect().top, progress, prev: +prev.opacity })
+      }
+      if (clock < 5.15) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await send({ type: 'toggle' })
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 5.2)
+  await send({ type: 'toggle' })
+  const frames = await w.evaluate(() => window.answerFrames)
+  const held = frames.filter(f => f.ms > 0 && f.ms < 280 && f.progress > 0)
+  assert(held.length && held.every(f => f.prev === 1 && f.delay === 300 && Math.abs(f.y - held[0].y) < 1))
+  assert(frames.some(f => f.ms > 400 && f.y < held[0].y && f.y > frames.at(-1).y))
+  assert(frames.at(-1).ms == null && frames.at(-1).prev < 0.5)
+  await seek(4.15)
+  const active = list.locator('.line[aria-current=true]')
+  assert.equal(await active.getAttribute('data-singer'), 'female')
+  assert.equal(await active.evaluate(r => r.getAnimations().length), 0)
+  assert(Math.abs(await active.locator('.word').first().evaluate(el =>
+    parseFloat(el.style.getPropertyValue('--progress'))) - 50) < 0.01)
+  await resize([740, 550])
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  await w.waitForSelector('.lyric-scroll.low-motion')
+  await seek(6.4)
+  assert.equal(await active.getAttribute('data-singer'), 'both')
+  await seek(3.18)
+  assert.equal(await lift(), 0)
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  console.log('PASS duet sides, sustained rise, live held answer, seek and reduced motion', frames.length)
 }

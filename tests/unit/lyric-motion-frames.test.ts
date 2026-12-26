@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
+  duetRowCurve, duetRowDuration, duetHold, duetLift,
   lyricFrame, rowDuration, rowSpring, rowDelay, handoffSpring, sustainedGlyph,
   wideRowDuration, wideRowCurve, wideRowDelay, wideGlyph
 } from '../../src/core/motion'
@@ -11,6 +12,38 @@ const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.le
 
 const landscape = readFileSync('docs/reports/data/lyrics-landscape-frames.csv', 'utf8')
   .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
+
+const duet = readFileSync('docs/reports/data/lyrics-coral-frames.csv', 'utf8')
+  .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
+
+it('keeps both duet handoffs closer to the recorded positions than the solo curve', () => {
+  expect(duetRowCurve[0]).toBe(1)
+  expect(duetRowCurve.at(-1)).toBe(0)
+  expect(duetRowCurve.every((v, i) => !i || v < duetRowCurve[i - 1])).toBe(true)
+  for (const segment of ['scroll11', 'scroll13', 'scroll21']) {
+    const rows = duet.filter(r => r[0] === segment)
+    expect(rows).toHaveLength(31)
+    const delay = segment === 'scroll11' ? 0 : duetHold
+    const errors = rows.map(r => {
+      const t = Math.max(0, Math.min(1, (+r[3] - delay) / duetRowDuration)) * (duetRowCurve.length - 1)
+      const i = Math.floor(t)
+      const a = duetRowCurve[i]
+      const v = a + (t - i) * ((duetRowCurve[i + 1] ?? a) - a)
+      expect(v).toBeCloseTo(+r[6], 4)
+      return Math.abs(v - Number(r[4]))
+    })
+    expect(mean(errors)).toBeLessThan(mean(rows.map(r => Math.abs(+r[5] - +r[4]))))
+  }
+})
+
+it('checks the desktop duet lift against three independently measured character cells', () => {
+  for (const name of ['lift6_8', 'lift9_4', 'lift9_6']) {
+    const rows = duet.filter(r => r[0] === name)
+    expect(rows.length).toBeGreaterThan(30)
+    const errors = rows.map(r => Math.abs(-duetLift(+r[10]) - Number(r[7])))
+    expect(mean(errors)).toBeLessThan(0.005)
+  }
+})
 
 it('keeps both active rows together and settles in one move at three landscape transitions', () => {
   expect([-1, 0, 1, 2, 3, 4, 5].map(wideRowDelay)).toEqual([0, 0, 0, 15, 30, 45, 45])

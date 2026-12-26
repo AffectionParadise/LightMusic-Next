@@ -1309,6 +1309,25 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 :where(.lyric-scroll[data-wide]) .line-body.singing {
   transition-duration: 200ms, 110ms, 145ms;
 }
+/* The two sides share one reading band. Keep the pitch stable during a
+   handoff, including a pause, a seek or the start of a manual scroll. */
+main:not([data-immersive]) .playpage:not(.stack, .cinema) .line[data-singer] {
+  padding-block: 0.25em;
+}
+.line[data-singer='both'] .line-body {
+  --align: center;
+  text-align: center;
+}
+.lyric-scroll[data-wide] .line[data-singer] {
+  --unsung: color-mix(in srgb, var(--sung) 33%, transparent);
+}
+:where(.lyric-scroll[data-wide] .line[data-singer]) .line-body.singing {
+  transition-duration: 260ms, 280ms, 180ms;
+  transition-timing-function: ease-in-out;
+}
+:where(.lyric-scroll[data-wide].playing:not(.reading, [data-seeking]) .line:has(+ .now[data-answer])) .line-body {
+  transition-delay: var(--duet-hold);
+}
 /* A short overlapping entrance needs to be clear before the first lead
    retires. Keep the normal defocus duration on the outgoing phrase. */
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
