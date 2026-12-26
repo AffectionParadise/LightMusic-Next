@@ -4,6 +4,7 @@ import { appendFileSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { graphics, monitor, readFrame, changed } from '../helpers/folia-gpu.mjs'
+import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
 // The remaining styles use canvas, DOM or both. A moving timecode or a
@@ -31,6 +32,7 @@ try {
   page.setDefaultTimeout(12000)
   await page.waitForSelector('main')
   const device = await graphics(app, page)
+  verifyMachine(device)
   if (process.env.FOLIA_ARCH) assert.equal(device.arch, process.env.FOLIA_ARCH)
   const fallback = !device.pixels
   const backend = fallback ? 'fallback' : device.hardware ? 'hardware' : 'software'

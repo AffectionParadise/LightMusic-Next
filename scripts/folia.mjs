@@ -81,6 +81,19 @@ async function compile(work, outDir) {
       visualizers(),
       icuFoliaDataPlugin(),
       {
+        name: 'lightmusic-embedded-clock',
+        // Run after the offline plugin has inlined each bundled stage.
+        transform(code, id) {
+          const path = id.replaceAll('\\', '/')
+          if (!/\/mods\/(lizi\/lizi-[^/]+|community\/visualizer-(prompt|kinetic))\/client\.mjs$/.test(path))
+            return
+          const adapter = JSON.stringify(join(entry, 'embeddedFrames.js').replaceAll('\\', '/'))
+          const patched = code.replace(/frame\.srcdoc = ([\s\S]*?);(?=\r?\n)/, 'mountEmbedded(frame, $1);')
+          if (patched === code) throw Error('Folia frame mount changed: ' + path)
+          return 'import { mountEmbedded } from ' + adapter + '\n' + patched
+        }
+      },
+      {
         name: 'lightmusic-folia-offline',
         enforce: 'pre',
         resolveId(id) {
@@ -89,6 +102,19 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/three/examples/jsm/controls/OrbitControls.js')) {
+            // Machi unmounts the canvas before disposing its controls. At
+            // that point getRootNode() returns the detached subtree.
+            const down = "document.addEventListener( 'keydown', this._interceptControlDown"
+            const off = "document.removeEventListener( 'keydown', this._interceptControlDown, { capture: true } );"
+            if (!code.includes(down) || !code.includes(off)) throw Error('OrbitControls keyboard hooks changed')
+            return code.replace(down, 'this._foliaKeyRoot = document; ' + down).replace(off, [
+              "this._foliaKeyRoot?.removeEventListener( 'keydown', this._interceptControlDown, true );",
+              "this._foliaKeyRoot?.removeEventListener( 'keyup', this._interceptControlUp, true );",
+              'this._foliaKeyRoot = null;',
+              'this._controlActive = false;'
+            ].join('\n'))
+          }
           // The inspector lives in a separate document. Delegate the kit's
           // wrapper to its own instance of the shared window hint layer.
           if (id.endsWith('/settings/kit/Tooltip.tsx')) {

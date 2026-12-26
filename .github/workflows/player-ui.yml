@@ -4,6 +4,10 @@ on:
     branches: ['test/player-ui-*']
   workflow_dispatch:
     inputs:
+      endurance:
+        description: Test playback on a hosted Apple Silicon guest
+        type: boolean
+        default: false
       folia:
         description: Test Folia rendering on macOS
         type: boolean
@@ -11,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: intel-recheck-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
+  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance) && 'soak' || (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
   cancel-in-progress: true
 jobs:
   folia:
@@ -22,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel]
+        os: [macos-26, macos-15, macos-26-intel, macos-15-intel]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -66,8 +70,47 @@ jobs:
           path: .scratch/runs/folia-gpu/
           if-no-files-found: ignore
           retention-days: 7
+  endurance:
+    if: contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance
+    name: folia-virtual-metal
+    runs-on: macos-26
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Check ARM and Metal
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sysctl -in sysctl.proc_translated)" != 1
+          devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
+          test -n "$devices"
+          echo "METAL_DEVICES=$devices" >> "$GITHUB_ENV"
+          echo FOLIA_ARCH=arm64 >> "$GITHUB_ENV"
+      - name: Build full player
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/runtime.mjs
+          npm run build
+      - name: Recheck 57 effects
+        run: node tests/e2e/folia-gpu.mjs --hardware
+      - name: Exercise playback and switching on hosted Metal
+        run: node tests/e2e/folia-endurance.mjs --minutes=8 --gc
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: folia-virtual-metal
+          path: |
+            .scratch/runs/folia-endurance/*.json
+            .scratch/runs/folia-gpu/hardware/*.json
+          if-no-files-found: ignore
+          retention-days: 7
   player:
-    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !inputs.folia"
+    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !contains(github.event.head_commit.message, '[folia-soak]') && !inputs.folia && !inputs.endurance"
     name: controls-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 23

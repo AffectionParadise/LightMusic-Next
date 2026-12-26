@@ -16,6 +16,7 @@ import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
+import { setEmbeddedRate } from './embeddedFrames'
 import { canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
@@ -212,6 +213,7 @@ function Stage({ port }) {
         // The limiter is scoped to this sandbox, never the host UI or the audio clock.
         still = !!props.staticMode
         setGlobalVisualizerFrameRate(frameLimit || 'off')
+        setEmbeddedRate(frameLimit, still || props.paused)
         setGlowBlurQuantized(!!quantize)
         props.quality = { scale: renderScale ?? 1, antialias: antialias ?? 'auto' }
         const requested = props.mode
