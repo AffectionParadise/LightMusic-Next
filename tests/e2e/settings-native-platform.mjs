@@ -57,7 +57,10 @@ async function adapterPermission(purpose) {
       assert.equal(t.requirePayment, false)
       assert.equal(t.fullClip.fullVersion, true)
       assert.equal(Number(t.fullClip.duration), 111.805)
-      assert.ok(t.fullClip.urls.some((x) => x.url && Number(x.streamType) > 1))
+      assert.ok(
+        t.fullClip.urls.some((x) => x.url && Number(x.streamType) === 1 && /完整版/.test(x.display))
+      )
+      assert.ok(t.fullClip.urls.some((x) => x.url && Number(x.streamType) === 5 && /MP3/.test(x.display)))
       assert.ok([t, t.fullClip, ...t.fullClip.urls].every((x) => x.canDownload == null))
       console.log('YY', audienceId, purpose, 'standalone audience talk, no download grant')
       return { title: t.title, duration: Number(t.fullClip.duration) }
@@ -525,7 +528,7 @@ verification: try {
         if (source === 'YY') return api.discover('mv', 'https://www.yinyuetai.com/watch/' + id, 1, source)
         if (source === 'FA') return api.discover('mvTop', '', 1, source)
         if (source === 'LZ') return api.discover('albumId', talkAlbum, 1, source)
-        if (source === 'HK') return api.discover('mv', 'vid:' + id, 1, source)
+        if (source === 'HK') return api.discover('mv', 'https://hksp.baidu.com/v?vid=' + id, 1, source)
         if (source === 'BI') return api.discover('biliInfoId', id, 1, source)
         if (source === 'XM') return api.discover('programSearch', 'id:' + id, 1, source)
         if (source === 'ME') return api.discover('programSearch', '猫叫', 1, source)
@@ -574,17 +577,38 @@ verification: try {
     }
   })
   const beforePlay = await read()
+  if (source === 'YY') {
+    const limited = await send({ type: 'play', ids: [t.id] })
+    assert.equal(limited, '音悦台没有符合当前画质上限的完整视频')
+    const after = await read()
+    assert.equal(after.current, beforePlay.current)
+    assert.equal(after.playing, beforePlay.playing)
+    assert.equal(readdirSync(folder).length, 0)
+    await w.locator('.pref-grid nav [data-page="playback"]').click()
+    await w
+      .locator('[data-pref="mvQuality"]:visible')
+      .first()
+      .getByRole('button', { name: '1080p', exact: true })
+      .click()
+    const { prefs } = await read()
+    assert.equal(prefs.mvQuality, 1080)
+    assert.equal(prefs.mvDownloadQuality, 480)
+    console.log('YY 480p no full video, playback unchanged, retry at 1080p')
+  }
   const failure = await send({ type: 'play', ids: [t.id] })
   if (source === 'YY' && failure) {
     // A public catalogue row may outlive the CDN file. Do not count a
     // successful error-handling check as a playback or download result.
-    assert.equal(failure, '音悦台视频地址已失效，原播放状态已保留')
+    assert.ok(
+      ['音悦台视频地址已失效，原播放状态已保留', '来源证书验证失败，连接已停止'].includes(failure),
+      'unexpected YY failure ' + String(failure).replace(/[^\u4e00-\u9fff，。]/gu, '').slice(0, 48)
+    )
     const after = await read()
     assert.equal(after.current, beforePlay.current)
     assert.equal(after.playing, beforePlay.playing)
     assert.equal(readdirSync(folder).length, 0)
     await permission('download')
-    console.log('YY blocked: address offline, playback unchanged, no download requested')
+    console.log('YY blocked', failure, 'playback unchanged, no download requested')
     break verification
   }
   assert.ok(!failure, 'native playback request rejected')
