@@ -8,7 +8,9 @@ import {
   validatedUrl
 } from '../../media/mediaPolicy'
 import { type Link, type PlaybackRequest } from '../contract'
-import { obj, mediaRows } from '../../media/remote'
+import { body, obj, mediaRows } from '../../media/remote'
+import { get } from '../../catalogue/catalogue'
+import { explicitDownload } from '../../../shared/access'
 import { fiveSingUrls, musicdlMedia } from '../../integrations/musicdl'
 import { offerFiveSing } from '../../media/fiveSingUpgrade'
 import { fiveSingSound, fiveSingVideo } from '../../integrations/fiveSingApi'
@@ -22,6 +24,39 @@ export async function media({ song, id, purpose, quality, signal }: PlaybackRequ
     .filter((t) => t.url && levels[String(t.title)] <= quality)
     .sort((a, b) => levels[String(b.title)] - levels[String(a.title)])
   return videoRendition(urls, purpose, (row) => validatedUrl(row.url))
+}
+
+// The web-capable response carries a numeric songKind. Its playback URLs
+// are also issued for uploads whose author has disabled downloads.
+async function checkWebDownload(kind: string, id: string, songKind: unknown, signal: AbortSignal) {
+  const type = kind === 'yc' ? 1 : kind === 'fc' ? 2 : kind === 'bz' ? 3 : 0
+  if (!type || String(songKind) !== String(type)) throw new NotAvailable('audio-download')
+  const html = await body('https://5sing.kugou.com/' + kind + '/' + id + '.html', signal)
+  const { load } = await import('cheerio')
+  signal.throwIfAborted()
+  const $ = load(html)
+  const button = $('#func_Down')
+  const setting = $('li > em').filter((_, el) => /^下载设置[：:]$/.test($(el).text().trim()))
+  if (
+    button.attr('data-songid') !== id ||
+    button.attr('data-songtype') !== String(type) ||
+    setting.length !== 1 ||
+    !/^下载设置[：:]\s*(?:免费|允许)下载$/.test(setting.parent().text().trim())
+  )
+    throw new NotAvailable('audio-download')
+  const right = await get(
+    'https://5sservice.kugou.com/song/getPermission?songId=' + id + '&songType=' + type,
+    signal
+  )
+  const detail = obj(right.data)
+  checkAudioAccess('download', right, detail)
+  if (
+    right.success !== true ||
+    (detail.songId != null && String(detail.songId) !== id) ||
+    (detail.songType != null && Number(detail.songType) !== type) ||
+    (![1007, 1008].includes(Number(right.code)) && !explicitDownload(right, detail))
+  )
+    throw new NotAvailable('audio-download')
 }
 
 export async function link({
@@ -55,6 +90,9 @@ export async function link({
       (Number(data.canDownload) === 0 || Number(data.allowDownload) === 0 || Number(data.payDown)))
   )
     throw new NotAvailable()
+  if (purpose === 'download' && data.songKind != null) {
+    await checkWebDownload(kind, key, data.songKind, signal)
+  }
   const choices = fiveSingUrls(data, quality)
   const primary = choices.find(Boolean)
   if (!primary) throw new EmptyMediaLink()

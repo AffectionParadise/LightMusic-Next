@@ -54,13 +54,30 @@ function soda(
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-it('selects the highest returned Qishui rendition despite stale catalogue tier masks', async () => {
+it('selects Qishui playback and download tiers independently', async () => {
   soda()
   expect(await resolveMedia(track('QS'), signal, 320000, 'play')).toContain('higher.m4a')
-  expect(await resolveMedia(track('QS'), signal, 320000, 'download')).toContain('higher.m4a')
+  expect(await resolveMedia(track('QS'), signal, 320000, 'download')).toContain('medium.m4a')
+  soda({ only_vip_download: true })
+  await expect(resolveMedia(track('QS'), signal, 320000, 'download')).rejects.toMatchObject({
+    detail: 'audio-download'
+  })
+  soda({ quality_only_vip_can_download: ['medium'] })
+  await expect(resolveMedia(track('QS'), signal, 128000, 'download')).rejects.toMatchObject({
+    detail: 'audio-download'
+  })
   const fetch = soda({ only_vip_download: true }, { canDownload: false })
   await expect(resolveMedia(track('QS'), signal, 320000, 'download')).rejects.toBeInstanceOf(NotAvailable)
   expect(fetch).toHaveBeenCalledTimes(2)
+})
+it('reports a 30 second Qishui preview even when only the higher tier was listed', async () => {
+  const fetch = soda({}, { Quality: 'higher', Duration: 30.001 })
+  for (const purpose of ['play', 'download'] as const) {
+    await expect(resolveMedia(track('QS'), signal, 128000, purpose)).rejects.toMatchObject({
+      detail: 'preview'
+    })
+  }
+  expect(fetch).toHaveBeenCalledTimes(4)
 })
 it('ignores SEO labels while rejecting gated, encrypted, truncated or untrusted media', async () => {
   for (const flags of [

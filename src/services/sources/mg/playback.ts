@@ -1,6 +1,6 @@
 import { miguChannel, miguVideoUrl } from './video'
 import { completeMiguTrack } from './songs'
-import { offFlag } from '../../../shared/access'
+import { explicitDownload, offFlag } from '../../../shared/access'
 import {
   allowed,
   checkAudioAccess,
@@ -70,7 +70,8 @@ async function migu(
     }
     checkAudioAccess(purpose, ...levels)
   }
-  let r = await listen(rate)
+  let selected = rate
+  let r = await listen(selected)
   checkListen(r)
   // HQ can return a successful envelope with no song at all. Try the same
   // copyright ID at PQ, never a different song or a preview.
@@ -84,7 +85,8 @@ async function migu(
     (clear(first.cannotCode) || ['440003', '440022'].includes(String(first.cannotCode)))
   ) {
     signal.throwIfAborted()
-    r = await listen('PQ')
+    selected = 'PQ'
+    r = await listen(selected)
     checkListen(r)
   }
   const data = obj(r.data),
@@ -98,6 +100,14 @@ async function migu(
       clear(info.vipType) &&
       (info.contentId == null || String(info.contentId) === String(t.contentId))
   )
+  // Recheck the tier actually returned after HQ falls back to PQ.
+  if (
+    purpose === 'download' &&
+    offFlag(t.isDownload) &&
+    offFlag(obj(obj(t.codeRate)[selected]).isCodeRateDownload) &&
+    !explicitDownload(r, data, info)
+  )
+    throw new NotAvailable('audio-download')
   const sameId = String(info.copyrightId) === id
   // PQ can also succeed without a song. Only an explicit empty data
   // object or a confirmed song can establish absence of this rendition.
