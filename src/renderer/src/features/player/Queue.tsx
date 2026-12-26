@@ -1,3 +1,4 @@
+import type { ListControls } from '../../ui/listControls'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { timerLabel } from '../../../../core/sleepClock'
 import { isRowContent } from '../../ui/rowActions'
@@ -52,23 +53,6 @@ export type QueueContext = {
   offset: number
 }
 type Expansion = (view: QueueContext) => void
-export type QueueControls = {
-  count: number
-  selected: number
-  filter: (text: string) => void
-  selectAll: () => void
-  invert: () => void
-  clear: () => void
-  play: () => void
-  append: () => void
-  insert: () => void
-  like: () => void
-  remove: () => void
-  jot: () => void
-  visible: (action: 'play' | 'append' | 'insert') => void
-  saveSort: () => void
-  filtered: boolean
-}
 
 export function Queue(props: Props & { expand: Expansion }) {
   const panel = useDialogFocus<HTMLElement>('queue', '.queue-trigger')
@@ -132,7 +116,7 @@ type BoardProps = Props & {
   expand?: Expansion
   initial?: QueueContext
   locate?: boolean
-  api?: Ref<QueueControls>
+  api?: Ref<ListControls>
   onJot?: (ids: string[]) => void
   comments?: (t: Track) => void
   details?: (track: Track, what: 'artist' | 'album') => void
@@ -461,9 +445,9 @@ export function QueueBoard({
   useLayoutEffect(() => {
     if (menu?.key && !exists.has(menu.key)) popup(undefined)
   }, [exists, menu?.key])
-  const controls = useRef<QueueControls | null>(null)
+  const controls = useRef<ListControls | null>(null)
   useImperativeHandle(api, () => {
-    const commands: QueueControls = {
+    const commands: ListControls = {
       count: keys.length,
       selected: selected.length,
       filter: input,

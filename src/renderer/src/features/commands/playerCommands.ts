@@ -30,7 +30,7 @@ export type PaletteContext = Shared & {
   videoControls?: () => import('../video/Video').VideoControls | null
   restorePip?: () => void
   openQuality?: () => void
-  selection?: () => import('../library/Library').ListControls | undefined
+  selection?: () => import('../../ui/listControls').LibraryControls | undefined
   visit: (page: string, query?: string, kind?: string, source?: string) => void
 }
 

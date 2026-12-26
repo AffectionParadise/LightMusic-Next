@@ -91,11 +91,11 @@ export function PageTabs<K extends string>({
       }
       // Transfer focus before hiding its button. Resizing while searching must not move focus.
       const focused = cells.findIndex((cell) => cell.parentElement === document.activeElement)
-      const hideTab = focused >= count && focused < widths.length && focused !== selected
+      const hideTab = focused >= count && focused !== selected
       const hideMore =
         count === cells.length &&
-        (focused === cells.length ||
-          (row.querySelector('[aria-expanded=true]') && document.activeElement?.closest('.page-tab-menu')))
+        (moreCell.parentElement === document.activeElement ||
+          (moreCell.parentElement?.getAttribute('aria-expanded') === 'true' && document.activeElement?.closest('.page-tab-menu')))
       if (hideTab || hideMore) (cells[selected] ?? cells[0])?.parentElement?.focus({ preventScroll: true })
       setLimit(count)
     }

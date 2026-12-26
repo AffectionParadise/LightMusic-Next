@@ -1,3 +1,4 @@
+import { wheelSteps } from './wheelSteps'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Segments } from './Controls'
@@ -51,7 +52,7 @@ export function SegmentNav<K extends string>({
   function page(direction: -1 | 1) {
     const row = viewport.current
     if (!row) return
-    row.scrollBy({ left: direction * Math.max(80, row.clientWidth * 0.78), behavior: 'smooth' })
+    row.scrollBy({ left: direction * Math.max(80, row.clientWidth * 0.78) })
   }
 
   useLayoutEffect(() => {
@@ -76,21 +77,7 @@ export function SegmentNav<K extends string>({
   useEffect(() => {
     const row = viewport.current
     if (!row) return
-    let distance = 0
-    let last = 0
-    const wheel = (event: WheelEvent) => {
-      if (!edges.overflow || event.ctrlKey || event.metaKey) return
-      if (!event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
-      event.preventDefault()
-      if (event.timeStamp - last > 160 || Math.sign(event.deltaY) !== Math.sign(distance)) distance = 0
-      last = event.timeStamp
-      distance += event.deltaMode ? Math.sign(event.deltaY) * 40 : event.deltaY
-      if (Math.abs(distance) < 40) return
-      page(distance > 0 ? 1 : -1)
-      distance = 0
-    }
-    row.addEventListener('wheel', wheel, { passive: false })
-    return () => row.removeEventListener('wheel', wheel)
+    return wheelSteps(row, () => edges.overflow, page)
   }, [edges.overflow])
 
   return (

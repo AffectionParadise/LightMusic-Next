@@ -1,3 +1,4 @@
+import { wheelSteps } from '../../ui/wheelSteps'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { moveTabFocus } from '../../ui/PageTabs'
@@ -94,23 +95,7 @@ export function CommandRail({ en, label, categories, items }: Props) {
 
   useLayoutEffect(() => {
     const rail = row.current!.parentElement!
-    let distance = 0
-    let last = 0
-    function wheel(e: WheelEvent) {
-      if (e.ctrlKey || e.metaKey || !rail.hasAttribute('data-paged')) return
-      // Native horizontal gestures use scroll snap. A vertical wheel advances
-      // one whole item, accumulating small touchpad deltas without changing focus.
-      if (!e.deltaY || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
-      e.preventDefault()
-      if (e.timeStamp - last > 160 || Math.sign(e.deltaY) !== Math.sign(distance)) distance = 0
-      last = e.timeStamp
-      distance += e.deltaMode ? Math.sign(e.deltaY) * 40 : e.deltaY
-      if (Math.abs(distance) < 40) return
-      move(Math.sign(distance), false)
-      distance = 0
-    }
-    rail.addEventListener('wheel', wheel, { passive: false })
-    return () => rail.removeEventListener('wheel', wheel)
+    return wheelSteps(rail, () => rail.hasAttribute('data-paged'), (direction) => move(direction, false))
   }, [])
 
   function arrow(direction: -1 | 1) {

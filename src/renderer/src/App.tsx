@@ -1,3 +1,4 @@
+import type { LibraryControls } from './ui/listControls'
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
@@ -83,7 +84,7 @@ import { VideoBackdrop } from './features/player/VideoBackdrop'
 import { useDialogSurface } from './ui/useDialogSurface'
 import { sceneSource } from '../../shared/sceneSource'
 import { FavoriteToast } from './features/library/Favorites'
-import { Library, type LibraryRequest, type ListControls } from './features/library/Library'
+import { Library, type LibraryRequest } from './features/library/Library'
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
 import { PlayerHint } from './features/library/QuickStart'
 import { HomePanel } from './features/catalogue/HomePanel'
@@ -229,7 +230,7 @@ export function App() {
   const paletteKey = commandKey(p, 'palette', mac)
   const paletteShortcut = p.shortcutsOn && paletteKey
   const [commandInput, seedPalette] = useState('')
-  const listControls = useRef<ListControls | undefined>(undefined)
+  const listControls = useRef<LibraryControls | undefined>(undefined)
   const shortcut = useRef<(id: string) => void>(() => {})
   const time = clock.session === s.session ? clock.time : s.time,
     total = (clock.session === s.session ? clock.duration : 0) || s.duration || t?.duration || 0

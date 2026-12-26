@@ -298,14 +298,38 @@ try {
         window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } })
       )
       await bar.getByRole('group', { name: 'Resource views' }).waitFor()
-      const more = scroll.locator('.profile-tabs > .page-tab-more:visible')
-      if (await more.count()) {
-        await more.click()
-        await w.getByRole('menuitem', { name: 'Fans' }).click()
-      } else {
-        await tabs.last().focus()
-        await tabs.last().press('Enter')
+      const more = scroll.locator('.profile-tabs > button.page-tab-more')
+      const row = scroll.locator('.profile-tabs')
+      const selected = row.locator('[aria-pressed=true]')
+      const outside = page.locator('.result-back').first()
+      // Give the strip enough room even on displays narrower than all English labels combined.
+      const expand = async () => {
+        await row.evaluate((el) => el.style.setProperty('min-width', '3000px'))
+        await more.waitFor({ state: 'detached' })
       }
+      const collapse = async () => {
+        await row.evaluate((el) => el.style.removeProperty('min-width'))
+        await more.waitFor()
+      }
+      await more.waitFor()
+      await selected.focus()
+      await w.keyboard.press('End')
+      assert.ok(await more.evaluate((el) => el === document.activeElement))
+      await expand()
+      assert.ok(await selected.evaluate((el) => el === document.activeElement))
+      await collapse()
+      await more.click()
+      await w.getByRole('menuitem', { name: 'Fans' }).focus()
+      await expand()
+      assert.ok(await selected.evaluate((el) => el === document.activeElement))
+      await collapse()
+      await outside.focus()
+      await expand()
+      assert.ok(await outside.evaluate((el) => el === document.activeElement))
+      await collapse()
+      assert.equal(await hits(), requests)
+      await more.click()
+      await w.getByRole('menuitem', { name: 'Fans' }).click()
       await ready()
       await pinned()
       const visible = await tabs.last().evaluate((el) => {

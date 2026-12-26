@@ -1,3 +1,4 @@
+import type { LibraryControls, ListControls } from '../../ui/listControls'
 import { listRows, useBrowsePosition } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
 import { launchPage, listMemoryKey, viewId } from '../../../../core/browseMemory'
@@ -63,31 +64,13 @@ import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
-import { QueueBoard,type QueueContext,type QueueControls } from '../player/Queue'
+import { QueueBoard,type QueueContext } from '../player/Queue'
 import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { candidate } from '../../../../core/quickStart'
 import {FavoriteTabs,FavoriteTools,FavoriteResults,FavoriteEmpty,FavoritePinChoice,useFavorites} from './Favorites'
 import { buildFavorites, favoritePlayable, orderFavorites, trackKey } from '../../../../core/favorites'
 export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
-export type ListControls = {
-  count: number
-  selected: number
-  filter: (text: string) => void
-  selectAll: () => void
-  invert: () => void
-  clear: () => void
-  play: () => void
-  append: () => void
-  insert: () => void
-  like: () => void
-  jot: () => void
-  playlist?: string
-  filtered: boolean
-  saveSort: () => void
-  remove: () => void
-  visible: (type: 'play' | 'append' | 'insert') => void
-}
 
 export function Library({
   s,
@@ -106,7 +89,7 @@ export function Library({
   playingPage: () => void
   guide: Guide
   playerHint?: React.ReactNode
-  controls?: Ref<ListControls | undefined>
+  controls?: Ref<LibraryControls | undefined>
   accountNotice: (message: string, failed: boolean) => void
   pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
@@ -235,7 +218,7 @@ export function Library({
   if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Icon name="users" />])
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
-  const queueApi=useRef<QueueControls>(null)
+  const queueApi=useRef<ListControls>(null)
   const queue = page === 'queue',
     online = page === 'search',
     catalogSearch = online && kind !== 'music',
@@ -1102,7 +1085,7 @@ export function Library({
     context(null)
     clearSelection()
   }
-  useImperativeHandle(controls, (): ListControls | undefined => {
+  useImperativeHandle(controls, (): LibraryControls | undefined => {
     if (account) return
     if(queue&&!creditPage)return queueApi.current??undefined
     if (music.browsing || creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history') return
