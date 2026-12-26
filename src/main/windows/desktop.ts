@@ -1,4 +1,5 @@
 import { backgroundTest, present } from './testWindow'
+import { followPlayerDesktop } from './virtualDesktop'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { screen, type BrowserWindow } from 'electron'
@@ -40,6 +41,7 @@ export function desktopWindow(
   save: (rect: DeskPlacement) => void,
   active: () => boolean
 ) {
+  followPlayerDesktop(win)
   watchFloatingLayer(win, () => active() && prefs().deskTop)
   const home = () =>
     screen.getDisplayMatching(owner()?.getNormalBounds() ?? screen.getPrimaryDisplay().workArea)

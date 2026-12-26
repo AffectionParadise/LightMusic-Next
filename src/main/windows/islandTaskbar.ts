@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { onOtherDesktop, watchMenuDesktop } from './virtualDesktop'
 import { screen, type BrowserWindow } from 'electron'
 
 const requireNative = createRequire(import.meta.url)
@@ -124,7 +125,9 @@ function shell() {
       if (!(style(hwnd, -20) & topmost)) position(hwnd, -1, 0, 0, 0, 0, layerOnly)
       return true
     }
-    if (!taskbar) return true
+    // Show Desktop can put the desktop surface above a pinned tool
+    // window while WS_EX_TOPMOST remains set. Leave minimized windows alone.
+    if (!taskbar && (!explorer(foreground()) || (style(hwnd, -20) & 0x20))) return true
     // GetWindowRect and WindowFromPoint use the same calling thread's DPI context.
     if (!bounds(hwnd, rect)) return true
     point.writeInt32LE(Math.floor((rect.readInt32LE() + rect.readInt32LE(8)) / 2))
@@ -157,7 +160,7 @@ function shell() {
     // (47 px on a 125% primary). Size only our frameless strip, without activation.
     return position(handle(win), 0, 0, 0, width, height, 0x0616)
   }
-  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu }
+  return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu, explorer }
 }
 let check: ReturnType<typeof shell> | undefined
 export function blockIslandActivation(win: BrowserWindow, block: boolean) {
@@ -194,15 +197,43 @@ export function currentForeground(): number | bigint | undefined {
   }
 }
 
+export function releasePopupOnClose(win: BrowserWindow) {
+  const current = currentForeground()
+  if (!current || win.isDestroyed()) return false
+  return check?.explorer(current) || (win.isFocusable() && BigInt(current) === BigInt(handle(win)))
+}
+
 const menus = new Set<BrowserWindow>()
-export function trackPopup(win: BrowserWindow) {
+export function trackPopup(win: BrowserWindow, dismiss: () => void) {
   if (process.platform !== 'win32') return
   menus.add(win)
-  win.once('closed', () => menus.delete(win))
+  let timer: NodeJS.Timeout | undefined
+  function stop() {
+    clearInterval(timer)
+    timer = undefined
+  }
+  win.on('show', () => {
+    stop()
+    // A menu may retain Chromium focus when Windows refused activation,
+    // or even keep native focus when its virtual desktop was switched away.
+    const moved = watchMenuDesktop()
+    timer = setInterval(() => {
+      if (win.isDestroyed() || !win.isVisible()) return stop()
+      const active = currentForeground()
+      if (moved?.() || (win.isFocusable() && active !== undefined && BigInt(active) !== BigInt(handle(win)))) {
+        dismiss()
+      }
+    }, 100)
+  })
+  win.on('hide', stop)
+  win.once('closed', () => {
+    stop()
+    menus.delete(win)
+  })
 }
 
 export function restoreTaskbarLayer(strip: BrowserWindow, taskbar = true) {
-  if (strip.isDestroyed()) return false
+  if (strip.isDestroyed() || onOtherDesktop(strip)) return false
   try {
     check ??= shell()
     const visible = check.sync(strip, taskbar)

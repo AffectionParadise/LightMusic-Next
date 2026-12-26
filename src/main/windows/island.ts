@@ -1,6 +1,7 @@
 import { windowTheme } from './windowTheme'
 import { sceneSource } from '../../shared/sceneSource'
 import { BrowserWindow, screen, type Display, type Rectangle } from 'electron'
+import { followPlayerDesktop } from './virtualDesktop'
 import { desktopPaused, usableDisplay, watchDesktopPower } from './windowRecovery'
 import { islandMedia, type LyricsLookup } from './islandMedia'
 import {
@@ -662,7 +663,10 @@ export function musicIsland(source: Source) {
         if (ready.has(w)) recoverSoon()
       })
     }
-    if (role === 'island-menu' && !backgroundTest) trackPopup(w)
+    if (role !== 'island-menu') followPlayerDesktop(w)
+    if (role === 'island-menu' && !backgroundTest) trackPopup(w, () => {
+      if (popup === w) dismiss(false)
+    })
     attachHintRegions(w)
     const web = w.webContents
     w.on('blur', () => {

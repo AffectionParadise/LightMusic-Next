@@ -1,4 +1,4 @@
-import { currentForeground, trackPopup } from './islandTaskbar'
+import { currentForeground, releasePopupOnClose, trackPopup } from './islandTaskbar'
 import { desktopPaused, watchDesktopPower } from './windowRecovery'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
@@ -61,6 +61,12 @@ export function trayPanel(
     clearTimeout(timer)
     timer = setTimeout(
       () => {
+        // Explorer remembers the previously active HWND across Win+D,
+        // and may keep a hidden menu active across virtual desktops.
+        if (panel && !backgroundTest && releasePopupOnClose(panel)) {
+          panel.destroy()
+          return
+        }
         panel?.hide()
         // Reuse on quick reopens, then release the extra Chromium renderer.
         timer = setTimeout(() => panel?.destroy(), 30000)
@@ -153,7 +159,7 @@ export function trayPanel(
         }
       })
       panel = win
-      if (!backgroundTest) trackPopup(win)
+      if (!backgroundTest) trackPopup(win, dismiss)
       // The initial native sizing frame can add several DIP at fractional
       // scales. Apply the actual popup bounds before the first visible frame.
       win.setBounds(bounds)

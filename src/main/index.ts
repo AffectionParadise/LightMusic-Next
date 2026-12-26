@@ -119,6 +119,7 @@ import { videoPip } from './windows/videoPip'
 import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { watchMainWindow } from './windows/mainRecovery'
+import { followPlayerDesktop, playerDesktop, recallPlayer } from './windows/virtualDesktop'
 import { currentForeground } from './windows/islandTaskbar'
 import { setFloatingPin } from './windows/floatingLayers'
 import { desktopPaused } from './windows/windowRecovery'
@@ -1017,6 +1018,7 @@ function show(role: Role, passiveRetry = false) {
       if (!desktopPaused() && !(s.prefs.hideDeskVideo && active(s)?.video)) present(old, 'inactive')
       return old
     }
+    recallPlayer()
     present(old, 'focus')
     return old
   }
@@ -1075,6 +1077,7 @@ function show(role: Role, passiveRetry = false) {
       w.setBounds(saved)
   }
   windows.set(role, w)
+  if (!desk) followPlayerDesktop(w)
   let retryOpaque = false
   attachHintRegions(w)
   if (process.platform === 'win32' && !desk && !backgroundTest) {
@@ -1136,6 +1139,10 @@ function show(role: Role, passiveRetry = false) {
     )
   if (role === 'mini') applyMiniInteraction()
   if (main) {
+    playerDesktop(() => ({
+      player: windows.get(s.mini ? 'mini' : 'main') ?? windows.get('main'),
+      skip: !!tray && !tray.isDestroyed() && (s.mini ? s.prefs.miniSkipTaskbar : s.prefs.hideTaskbarIcon)
+    }))
     mainRecovery = watchMainWindow(w, {
       normal: () => !exiting && !w.isDestroyed() && !w.isMinimized() &&
         !desktopSettings.isFullscreen(w) && !desktopSettings.isMaximized(w),
@@ -1291,6 +1298,7 @@ function toggleWindow(role: 'mini' | 'desktop') {
     windows.get('mini')?.destroy()
   s[role] = !s[role]
   if (role === 'mini') {
+    recallPlayer()
     // Leave the main window painted until the first mini frame is ready.
     if (switching) switching.switchTo(s.mini, s.prefs.reduce, !s.mini || !miniLocked())
     else if (!s.mini) show('main')
