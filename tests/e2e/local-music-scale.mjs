@@ -5,6 +5,22 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
+// Keep the extra waits and main-process inspection out of timing runs.
+const memory = process.argv.includes('--memory')
+async function sample(app, count, stage) {
+  const rows = await app.evaluate(({ app, BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
+    const pid = main?.webContents.getOSProcessId()
+    return app.getAppMetrics().map(({ type, pid: id, memory }) => ({
+      role: id === pid ? 'Renderer' : type,
+      workingMiB: Math.round(memory.workingSetSize / 1024),
+      privateMiB: memory.privateBytes == null ? null : Math.round(memory.privateBytes / 1024)
+    }))
+  })
+  assert.ok(rows.some((row) => row.role === 'Renderer'))
+  console.log(JSON.stringify({ count, stage, rows }))
+}
+
 for (const count of [10000, 50000, 100000]) {
   const temp = mkdtempDisposableSync(join(tmpdir(), 'lm-scale-'))
   const profile = temp.path
@@ -63,6 +79,7 @@ for (const count of [10000, 50000, 100000]) {
     const ready = performance.now()
     const rendered = await rows.count()
     assert.ok(rendered > 0 && rendered < 100)
+    if (memory) await sample(app, count, 'first rows')
     const query = performance.now()
     await box.fill('合成曲目 ' + (count - 1))
     await w.locator('[data-track="合成曲目 ' + (count - 1) + '"]').waitFor()
@@ -76,6 +93,11 @@ for (const count of [10000, 50000, 100000]) {
     await w.locator('.music-card').first().click()
     await rows.first().waitFor()
     assert.equal(await rows.count(), 10)
+    if (memory) {
+      await sample(app, count, 'album')
+      await new Promise((resolve) => setTimeout(resolve, 10000))
+      await sample(app, count, 'album + 10s')
+    }
     assert.deepEqual(errors, [])
     console.log(
       'PASS',

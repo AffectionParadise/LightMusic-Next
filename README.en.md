@@ -265,6 +265,8 @@ The app and tray share [cover.svg](resources/icon/brand/cover.svg). Run `npm run
 
 [Developer notes](docs/project-layout.md#development-layout) · [File and code redundancy audit (Chinese)](docs/reports/redundancy-audit.md) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Signed-in navigation and interaction design (Chinese)](docs/planning/source-account-ui.md) · [Quick start redesign proposal (Chinese)](docs/planning/quick-start.md) · [Play queue review and interactive proposal (Chinese)](docs/planning/queue-review.md) · [Music Island window design proposal (Chinese)](docs/planning/music-island.md) · [Documentation index](docs/README.md#english)
 
+[Responsiveness and memory optimization plan (Chinese)](docs/planning/performance.md) · [Large library, history and process memory benchmarks (Chinese)](docs/reports/performance-audit.md)
+
 ## Reporting issues and contributing
 
 In an [issue](https://github.com/AffectionParadise/LightMusic-Next/issues), include the app version, OS, CPU, steps, expected result and observed behavior. For online tracks, include the source, category, title, artist and failing stage. For lyrics, include a shareable timing sample and the failing timestamp. Remove cookies, keys, signed URLs, personal paths and private scripts. In a [pull request](https://github.com/AffectionParadise/LightMusic-Next/pulls), explain the change, scope and verification. Include before and after screenshots for UI changes.

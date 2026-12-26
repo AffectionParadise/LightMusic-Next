@@ -78,6 +78,8 @@ const files = [
   'docs/screenshots/sleep-timer.png',
   'docs/guides/settings.md',
   'docs/planning/folia-ai.md',
+  'docs/planning/performance.md',
+  'docs/reports/performance-audit.md',
   'docs/reports/folia-settings-gap.md',
   'docs/reports/folia-settings-checks.md',
   'docs/reports/folia-player-review.md',
