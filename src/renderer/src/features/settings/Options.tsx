@@ -59,7 +59,8 @@ import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
 import { Slider, ClearField } from '../../ui/Inputs'
-import { Btn, type Shared } from '../../App'
+import { Btn } from '../../ui/Btn'
+import type { Shared } from '../../App'
 
 type ThemeBrowseKind = 'all' | 'base' | 'season' | 'landscape' | 'festival' | 'custom'
 const themeBrowseKinds: readonly ThemeBrowseKind[] = ['all', 'base', 'season', 'landscape', 'festival', 'custom']

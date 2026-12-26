@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import type { foliaContent } from '../../../../shared/folia'
-import { Btn, type Shared } from '../../App'
+import { Btn } from '../../ui/Btn'
+import type { Shared } from '../../App'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'

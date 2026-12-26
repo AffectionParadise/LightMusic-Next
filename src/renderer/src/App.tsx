@@ -1,3 +1,4 @@
+import { Btn } from './ui/Btn'
 import type { LibraryControls } from './ui/listControls'
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
@@ -27,7 +28,7 @@ import {
   LoaderCircle
 } from 'lucide-react'
 import { fontFamily, lyricFamily } from '../../shared/fonts'
-import { useInsertionEffect, useEffect, useMemo, useState, useRef, type ReactNode, type CSSProperties } from 'react'
+import { useInsertionEffect, useEffect, useMemo, useState, useRef, type CSSProperties } from 'react'
 import { Icon, PlaybackToggleIcon } from './ui/Controls'
 import { iconHint } from './ui/Tooltip'
 import { privateMode } from '../../shared/playHistory'
@@ -106,37 +107,6 @@ export type Shared = {
   send: Send
   set: (p: Partial<Prefs>) => void
   open: (name: string) => void
-}
-export function Btn({
-  title,
-  hint,
-  pressed,
-  children,
-  click,
-  cls = '',
-  disabled = false
-}: {
-  title: string
-  hint?: string
-  pressed?: boolean
-  children: ReactNode
-  click: React.MouseEventHandler<HTMLButtonElement>
-  cls?: string
-  disabled?: boolean
-}) {
-  return (
-    <button
-      aria-label={title}
-      aria-description={hint}
-      aria-pressed={pressed}
-      data-tip={hint ? title + ' · ' + hint : title}
-      className={'btn ' + cls}
-      disabled={disabled}
-      onClick={click}
-    >
-      {children}
-    </button>
-  )
 }
 const toastIcons = {
   playback: CircleAlert,

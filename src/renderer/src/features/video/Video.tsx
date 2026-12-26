@@ -13,7 +13,8 @@ import { active, duration, trackByline } from '../../../../shared/model'
 import { chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { media } from '../../audio/audio'
 import { Tracks } from '../tracks/Tracks'
-import { Btn, type Shared } from '../../App'
+import { Btn } from '../../ui/Btn'
+import type { Shared } from '../../App'
 import type { VideoPip } from './PictureWindow'
 
 export type VideoControls = {

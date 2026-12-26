@@ -17,7 +17,7 @@ import { canAttemptPlayback } from '../../../../shared/sources'
 import { Reveal } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import type { ArtworkMotion } from '../../lib/entityMotion'
-import { Btn } from '../../App'
+import { Btn } from '../../ui/Btn'
 import { MusicActions, MusicAdd, type MusicProps } from './MusicTools'
 import './musicBrowse.css'
 

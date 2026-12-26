@@ -1,4 +1,4 @@
-import { Btn } from '../App'
+import { Btn } from './Btn'
 import { Icon } from './Controls'
 import './directoryPlay.css'
 

@@ -60,7 +60,8 @@ import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
 import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
-import { Btn, type Shared } from '../../App'
+import { Btn } from '../../ui/Btn'
+import type { Shared } from '../../App'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
   if (!hit)
