@@ -13,21 +13,23 @@
 - 「播放页 → 播放选项 → 生成歌曲主题」默认用本地配色。可请求远程草稿并修改名称和颜色。「保存并绑定」保留全局主题。「绑定并设为全局」才更换基础主题。
 - 「设置 → 歌词 → Folia 动效 → 跟随智能混音拍点」默认关闭。开启后只读当前会话已有拍点。没有拍点时使用原有频谱，切换此项不会下载模型或启动分析。
 
+- 「设置 → 歌词 → Folia 动效 → 本地歌曲整曲分析」默认关闭。开启后只用已安装的模型处理当前本地歌曲。开关下方显示模型缺失、混音优先、设备回退和分析结果。关闭可取消任务。
+
 ## 能力对照
 
 上游以 [Folia 主分支固定提交 6b0c2ab](https://github.com/chthollyphile/folia-major/tree/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537) 为准。[任务枚举](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/shared/ai/aiTasks.mjs)只有 `theme`、`segmentation`、`test`。前两项处理歌曲，第三项诊断连接。获取模型列表是单独的请求。本地音频和字形推理有独立的模型、线程和缓存。
 
 | 上游能力与证据 | 轻音当前行为 | 仍有差距或后续决策 |
 | --- | --- | --- |
-| [AI 服务设置](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/settings/pages/ai/AiProviderSettings.tsx)、[列模型](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/electron/ai/modelDiscovery.cjs)、[测试连接](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/electron/aiTextClient.cjs) | 三种协议、模型选择、测试、密钥清除、取消和按日限额 | 当前取首个响应页，服务商专有参数、分页和持久密钥另行评估 |
-| [命令面板分词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/command-palette/surfaces/LyricSegmentationSurfaceView.tsx)、[自动分词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useAutoLyricSegmentation.ts)、[导入和重置](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/lyricSegmentationRecord.ts) | 本地、手改、批量导入、手动远程及自动分词。原逐字时间保持不变 | 上游还可复制提示词、复制已有词界、部分成功和导出工程 |
-| [根据歌曲生成主题](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useThemeController.ts)、[主题编辑器交换 JSON](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/theme-park/aiThemeTransfer.tsx) | 本地草稿或远程生成一套可编辑主题，校验对比度后按曲绑定 | 亮暗双稿、关键词、图标和字体参数仍须制定映射 |
-| [按歌自动生成](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useSongThemeAutoGeneration.ts)、[同步登记](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/sync/themeSyncRegistry.ts)、[Web OBS 动态配色](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useObsAiTheme.ts) | 主播放页可按曲自动生成，已有主题同步路径独立工作 | Web OBS 独立推理和跨设备双主题同步尚未移植 |
-| [复制求助提示词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/AiHelpPromptModal.tsx) | 现有帮助和诊断入口可复用 | 上游复制含手册与仓库地址的文本，不请求模型。若移植，复制前展示内容，默认排除日志 |
-| [智能动感](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/beatFx/beatEffects.ts)、[AutoMix](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/automix/MODELS.md) | AutoMix 的已分析拍点可驱动低频响应。已有混音模型独立工作 | 舞台没有强拍、分类型鼓点、人声包络及全曲预分析 |
+| [AI 服务设置](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/settings/pages/ai/AiProviderSettings.tsx)、[列模型](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/electron/ai/modelDiscovery.cjs)、[测试连接](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/electron/aiTextClient.cjs) | 三种协议、模型选择、测试、密钥清除、取消和按日限额 | 支持具名站点、分页和按模型选择参数。密钥限本次运行 |
+| [命令面板分词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/command-palette/surfaces/LyricSegmentationSurfaceView.tsx)、[自动分词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useAutoLyricSegmentation.ts)、[导入和重置](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/lyricSegmentationRecord.ts) | 本地、手改、批量导入、手动远程及自动分词。原逐字时间保持不变 | 可预览复制、按字素校对、确认部分匹配行、读写 .fia |
+| [根据歌曲生成主题](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useThemeController.ts)、[主题编辑器交换 JSON](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/theme-park/aiThemeTransfer.tsx) | 明暗双稿单条绑定，兼容旧单稿，支持 JSON 交换 | 支持字面关键词、内置图标、字体类别和动效强度 |
+| [按歌自动生成](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useSongThemeAutoGeneration.ts)、[同步登记](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/sync/themeSyncRegistry.ts)、[Web OBS 动态配色](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useObsAiTheme.ts) | 主播放页按曲生成，OBS 使用已保存配色，同步库读写双份配色 | OBS 不发起额外模型请求。云端不传关键词和图标 |
+| [复制求助提示词](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/modal/AiHelpPromptModal.tsx) | 在设置内展开「预览求助提示词」后复制 | 仅包含问题引导及公开文档链接，不附日志和密钥 |
+| [智能动感](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/beatFx/beatEffects.ts)、[AutoMix](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/automix/MODELS.md) | 可复用交接分析或选择本地整曲分析 | 无分轨时不合成鼓点。保留原频谱回退 |
 | [分轨调音台](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerTask.ts)、[设备和播放路线判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts) | 现有声部分离服务于曲间过渡 | 持续分轨、伴奏和独听需另外验证延时、设备以及快速旁路 |
 | [笔顺推理](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts)、[字形缓存](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/index.ts) | 雾笺沿用字体骨架回退 | 两份模型权重的引入需先核对许可和设备负载 |
-| [Folium 分析接口](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/folium/analysis/service.ts)、[宿主读取](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/runtime/analysis/hostAnalysis.ts) | 内置舞台只读取受限数据 | 未向模组暴露模型、任意歌曲分析或凭据接口 |
+| [Folium 分析接口](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/folium/analysis/service.ts)、[宿主读取](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/mods/runtime/analysis/hostAnalysis.ts) | 舞台与模组只读取当前会话快照 | 未向模组暴露模型、任意歌曲分析或凭据接口 |
 
 **范围判断。** 没有在上述文本任务与调用链中发现通用聊天、AI 翻译、续写歌词、自动打轴、AI 歌单或生图任务。Folia 的[本地歌词与封面匹配](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/README.md)、本机封面取色、ICU 分词和轻音的[调谐角色名](../../src/shared/tune.ts)也不计为远程模型调用。轻音已有的[语音模型管理](../../src/services/lyrics/speechModels.ts)另属字幕转写流程。此结论限于所查主仓与本地集成，不覆盖全部第三方模组和音源服务端。
 
@@ -59,16 +61,19 @@
 
 | 命令 | 输入与副作用 | 返回和失败处理 |
 | --- | --- | --- |
-| `foliaAiStatus`、`foliaAiConfigure`、`foliaAiClearKey` | 只有保存才更新配置。地址、协议或模型变化时旧密钥失效 | 只返回配置、是否有 Key、版本及用量。清除密钥或替换配置时终止在途请求 |
-| `foliaAiModels` | 可用未保存的地址、协议和密钥，不需要预填模型。30 秒上限 | 去重后最多 200 个，允许手填。空列表、拒绝和取消分别提示 |
+| `foliaAiStatus`、`foliaAiConfigure`、`foliaAiClearKey` | 只有保存才更新配置。地址、协议或模型变化时旧密钥失效 | 返回配置、是否有 Key、版本、用量和脱敏失败记录。清除密钥或替换配置时终止在途请求 |
+| `foliaAiModels` | 可用未保存的地址、协议和密钥，不需要预填模型。30 秒上限 | 最多 8 页，重复游标停止，去重后最多 200 个，允许手填。空列表、拒绝和取消分别提示 |
 | `foliaAiTest` | 使用草稿配置发送固定测试文本，要求返回 `{"ok":true}` | 回显耗时。成功只代表此模型能通过回声测试 |
 | `foliaAiGenerate` | 任务、曲目 ID、播放会话、任务 ID 和自动标志。发送内容由主进程决定 | 每次 POST 最多 90 秒。手动返回结构化草稿，自动任务重新检查身份再保存 |
 | `foliaAiCancel` | 按任务 ID 取消，重复活动 ID 不可覆盖 | 取消阻止采用结果。服务端已接收的请求仍可能计费 |
+| `foliaProject` | 主窗口传曲目、会话和可选分词草稿，主进程弹出文件选择器 | 取消不写入。导入仅返回经校验的分词 |
 | `saveLyricSegments`、`saveSongTheme` | 按曲提交，主进程合并最新记录，复核歌曲、隐私和容量 | 确认成功后才关闭分词编辑器或显示主题保存反馈 |
 
 **协议细节**　OpenAI 兼容使用 Chat Completions 和 Bearer。Gemini 使用 `generateContent` 和 `x-goog-api-key`，按[官方模型能力字段](https://ai.google.dev/api/models)过滤明确不支持生成的模型。Anthropic 使用 Messages、`x-api-key` 和版本头，通过 [GET /v1/models](https://platform.claude.com/docs/en/api/models/list)读取目录。轻音只实现这三条传输路径。兼容协议仍须逐个核实推理参数、结构化输出、模型权限和返回字段。
 
-**自动任务**　两个开关独立，默认都关闭，启用时要求每日上限大于零。主播放页处于播放状态、没有遮挡面板且同步歌词稳定 2.5 秒后按分词、主题顺序执行。分词不适用或失败时仍检查主题。预览、工作室、壁纸、视频和隐私播放不发起自动生成。切歌、停止、关闭页面或打开面板时取消等待或请求。每个播放会话和连接版本分别去重，已有分词、已有主题和单曲停用标记受保护。自动失败保留本地展示，可在编辑器手动重试。
+[站点表与模型参数](../../src/shared/foliaProviders.ts)按服务地址和模型选择兼容参数。用户自行选择模型，切换站点清空临时密钥和模型。Gemini 用 pageToken，Anthropic 用 after_id，兼容协议只在 has_more 明确为真时用 after。所有页共用同一截止时间、请求地址和取消信号。每页独立限制 1 MiB，不跟随返回的链接。模型只返回推理过程、超长截断或限流时显示原因，用户决定是否再次请求。
+
+**自动任务**　两个开关独立，默认都关闭，启用时要求每日上限大于零。主播放页处于播放状态、没有遮挡面板且同步歌词稳定 2.5 秒后按分词、主题顺序执行。分词不适用或失败时仍检查主题。预览、工作室、壁纸、视频和隐私播放不发起自动生成。切歌、停止、关闭页面或打开面板时取消等待或请求。每个播放会话和连接版本分别去重，已有分词、已有主题和单曲停用标记受保护。自动失败保留本地展示，可在编辑器手动重试。设置页载入时列出本次运行最近 10 次失败的时间、任务和错误类别。取消、重复和失效任务不记入。清除密钥或退出即清空。
 
 ## 歌词分词
 
@@ -76,15 +81,15 @@
 
 [分词界面](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/command-palette/surfaces/LyricSegmentationSurfaceView.tsx)支持直接运行、复制提示词、复制当前分词和导入修正。[批处理](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/lyricSegmentationAi.ts)每批最多 100 行，按顺序请求。[解析器](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/shared/lyricSegmentationPrompt.mjs)检查行数，对空白差异按原文重对齐，改字的行退回默认分词。批次失败可以保留其他成功批次，全部失败报告错误。
 
-上游用播放键区分歌曲，再以[毫秒时间和原文](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/lyricSegmentationRecord.ts)定位行。[排版优先级](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/wordSegmentation.ts)是已保存的 `wordSegments`、ICU 派生的 `autoWordSegments`、通用分词。[Folia 的 .fia 文档](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/foliaLyricDocument.ts)可保留保存的分词。轻音目前不通过该格式交换词界。
+上游用播放键区分歌曲，再以[毫秒时间和原文](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/lyricSegmentationRecord.ts)定位行。[排版优先级](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/wordSegmentation.ts)是已保存的 `wordSegments`、ICU 派生的 `autoWordSegments`、通用分词。[Folia 的 .fia 文档](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/foliaLyricDocument.ts)可保留保存的分词。轻音支持[工程往返](../../src/core/foliaProject.ts)。导出有效主行的原文、字时、译文、读音与草稿分词。跳过间奏和无效主行，不含音频、绝对路径、登录信息、额外伴唱轨或图片。导入上限 2 MiB，按顺序核对原文、起点毫秒和字素边界，匹配后只载入词界。左右方向键移动到相邻字素，空格切换词界。
 
 [自动触发条件](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/utils/lyrics/autoLyricSegmentation.ts)要求样式使用词界、歌词加载完成、当前曲无保存结果且本次未尝试。判断语言时会排除署名等行，至少 2 行含汉字或假名，且达到有效行的 20%。[自动任务](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/hooks/useAutoLyricSegmentation.ts)等待歌词稳定约 2.5 秒。这个比例用于**判断是否触发**，不保证请求只包含中日文。轻音在提交前显示行数和预计请求次数。
 
 ### 轻音的数据流
 
 1. [显示过滤](../../src/core/lyricDisplay.ts)先处理过滤规则。[分词输入](../../src/core/lyricSegmentation.ts)排除无有效时间、空白与间奏行。只发送主行原文，排除译文、罗马音、路径和音频。自动触发的语种判断排除冒号形署名行，使用上游的行数、比例阈值和八种按词排版的样式。
-2. [输入规划](../../src/core/foliaAiInput.ts)按整行顺序拆批，每批最多 100 行，按 JSON 字符串的 UTF-8 字节和分隔符合计最多 16 KiB，不含提示词。全曲最多 512 行、6 批。超出或总额度不足时整首不发送。任一批文字、行数或词界校验失败，整首草稿保持原状。
-3. [编辑器](../../src/renderer/src/features/lyrics/FoliaSegmentation.tsx)保留输入中的空格与暂时无效的中间状态。保存时定位首个不匹配行。含斜杠的原文可用 JSON 导入。当前草稿在等待期间被编辑时，迟到结果不能覆盖用户修改。
+2. [输入规划](../../src/core/foliaAiInput.ts)按整行顺序拆批，每批最多 100 行，按 JSON 字符串的 UTF-8 字节和分隔符合计最多 16 KiB，不含提示词。全曲最多 512 行、6 批。超出或总额度不足时整首不发送。行数错误时拒收。手动请求遇到同批部分行校验失败时停止后续请求，只列出可恢复行供确认，未确认前不改草稿。自动任务任何一批失败均整首放弃。
+3. [编辑器](../../src/renderer/src/features/lyrics/FoliaSegmentation.tsx)保留输入中的空格与暂时无效的中间状态。保存时定位首个不匹配行。含斜杠的原文可用逐字校对或 JSON 导入。「预览提示词」展示手工复制用的完整文本，实际远程请求按前述上限分批。当前草稿在等待期间被编辑时，迟到结果不能覆盖用户修改。
 4. [记录](../../src/shared/lyricSegmentation.ts)按曲目、毫秒起点、原文摘要、声部和同键出现次数匹配，保存严格递增的字素切点。当前编辑主行，最多 256 首。复用旧记录，原文或起点变化后不套用旧切点。
 5. [时间轴](../../src/core/lyrics.ts)只为命中的行加 `wordSegments`。保留 `words`、`isWordByWord`、译词、伴唱和罗马音。上游按词界排版，跟唱仍按原字时推进。
 
@@ -100,11 +105,11 @@
 
 ### 轻音的字段与保存规则
 
-- [本地生成](../../src/core/foliaTheme.ts)从当前主题和封面色构建单份草稿。远程最多发送曲名前 256 个 UTF-16 代码单元及不超过 2,000 个代码单元的完整歌词行。没有可用节选时只允许手动发送曲名。
-- [结果类型](../../src/shared/foliaAi.ts)仅保留名称、`LIGHT` 或 `DARK` 模式、背景、正文、强调、歌词高亮和频谱色。颜色为 `#RRGGBB`。不载入模型指定的图片、字体、脚本或样式。自动生成与手动保存均要求正文对背景至少 4.5∶1、歌词高亮至少 3∶1。低对比度的手动草稿可留在[编辑器](../../src/renderer/src/features/lyrics/FoliaThemePanel.tsx)修正。
+- [本地生成](../../src/core/foliaTheme.ts)从当前主题和封面色构建明暗两份草稿。远程最多发送曲名前 256 个 UTF-16 代码单元及不超过 2,000 个代码单元的完整歌词行。没有可用节选时只允许手动发送曲名。
+- [结果类型](../../src/shared/foliaAi.ts)保留名称、`LIGHT` 或 `DARK` 模式、背景、正文、强调、歌词高亮和频谱色。颜色为 `#RRGGBB`。不载入模型指定的图片、字体文件、脚本或样式。[双主题校验器](../../src/core/foliaPair.ts)按枚举读取字体类别和动效强度。每侧最多 12 个原文命中的高对比度短词和 6 个内置图标。可移除装饰或通过 JSON 修改。自动生成与手动保存均要求正文对背景至少 4.5∶1、歌词高亮至少 3∶1。低对比度的手动草稿可留在[编辑器](../../src/renderer/src/features/lyrics/FoliaThemePanel.tsx)修正。
 - 仅复用此功能创建且只绑定本曲的非全局、无图片、未归档主题。保留手工主题、全局主题和共享主题。单曲主题原来关闭时，保存后进入手动绑定模式，已有自动模式保持不变。
 - [主窗口](../../src/renderer/src/App.tsx)已有主题预览、手选主题 ID、封面色和单曲停用标记 `-`。沿用 [bindSongTheme](../../src/shared/playerChoices.ts) 的 256 首上限，容量不足只淘汰派生封面色，保留手选和停用。自动生成结果不得覆盖这些决定。
-- [现有同步](../../src/main/integrations/syncThemeLibrary.ts)按当前明暗导入，`foliaRecord` 导出时会把同一调色板同时写到两侧。要无损往返，后续必须独立保存两个调色板及其关系、维护版本并验证导出再导入。沿用 `foliaFingerprint` 的本地与网易云识别范围，其他来源不凭歌名强行匹配。
+- [现有同步](../../src/main/integrations/syncThemeLibrary.ts)分别读写明暗配色，跳过歌词关键词、图标和字体。导入前列出匹配及冲突，云端写入前再次确认目标与配色。[主题包](../../src/core/theme.ts)在 v2 清单中用可选 folia 字段保留配对，手动导出主题包时含装饰关键词。沿用 `foliaFingerprint` 的本地与网易云识别范围，其他来源不凭歌名强行匹配。
 - [OBS](../../src/main/integrations/stream.ts)、壁纸及预览应只消费批准后的快照。默认只传颜色，不把提取自歌词的词表随配色带出。删除沿用[归档后永久删除](../../src/main/preferences/deleteTheme.ts)并同步清除关联。撤销本曲绑定不删除主题库里仍在使用的主题。
 
 ## 本地推理
@@ -116,7 +121,7 @@
 | 文件 | 字节 | 使用方式与轻音差距 |
 | --- | ---: | --- |
 | `beat_this-wgsl.bin` | 41,102,271 | 上游 [Beat This!](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/beatThis.ts) 识别拍点与小节强拍。轻音有 ONNX 版，已复用其拍点输出，不能把两种权重直接互换 |
-| `htdemucs-wgsl.bin` | 91,838,176 | 与轻音[模型登记表](../../src/services/mixCatalog.ts)中的大小和 SHA-256 一致。可复用已校验文件，须另做全曲调度和特征提取 |
+| `htdemucs-wgsl.bin` | 91,838,176 | 与轻音[模型登记表](../../src/services/mixCatalog.ts)中的大小和 SHA-256 一致。复用已校验文件，按窗口提取鼓点和人声，无额外权重 |
 | `strokes-full6-wgsl.bin` | 19,608,698 | 从字形图像估计依次书写的轨迹 |
 | `strokes-own2-wgsl.bin` | 4,009,690 | 将着墨像素归给各笔画，与 full6 共同产生轨迹和进度图 |
 
@@ -126,15 +131,16 @@
 
 | 需要的数据 | 上游效果举例 | 轻音实施要点 |
 | --- | --- | --- |
-| [拍点、强拍和重音](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/beatGrid.ts) | [商籁](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/sonnet/entry.tsx)镜头、[镜台](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/diorama/entry.tsx)涟漪、[调谐](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/tune/entry.tsx)角色 | 从 `MixFeatures.beatTimes` 开始。当前 [beats](../../src/services/mixModels.ts) 计算了全局强拍候选，但只把选定的开头和结尾小节线放进 `intro/outro`。若需整曲闪光，另存全曲强拍，缺失时只用普通拍点 |
+| [拍点、强拍和重音](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/beatGrid.ts) | [商籁](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/sonnet/entry.tsx)镜头、[镜台](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/diorama/entry.tsx)涟漪、[调谐](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/tune/entry.tsx)角色 | 独立存储强拍与有效覆盖区间。强拍对齐拍点，候选过密时再比较相邻拍的短时能量。缺失时只用普通拍点 |
 | [鼓点时间、类型与强度](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/drumHits.ts) | [时计](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/pendolo/entry.tsx)鼓面、[町景](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/machi/entry.tsx)屏幕、[凝彩](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/tempera/entry.tsx)墨色 | 先分离鼓轨再检测事件。无鼓、未分析和分析失败分开记录，避免拿低频峰值冒充底鼓 |
-| [人声能量与起音](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/vocalEnvelope.ts) | [雾笺](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/nebbia/entry.tsx)的雨滴与车辆 | 同一轮分离共享鼓轨和人声轨。轻音现有 `vocalMask` 只覆盖交接边界，不能当全曲人声。包络用于画面，不推算歌词字时 |
+| [人声能量与起音](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/vocalEnvelope.ts) | [雾笺](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/components/visualizer/nebbia/entry.tsx)的雨滴与车辆 | 同一轮分离共享鼓轨和人声轨。智能混音的 `vocalMask` 只覆盖交接边界。整曲任务单独计算人声包络。包络用于画面，不推算歌词字时 |
 
-[上游智能动感](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/beatFx/beatEffects.ts)有按效果选择的消费端。轻音现阶段提供关闭与仅用已有拍点两种行为。
+[上游智能动感](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/beatFx/beatEffects.ts)有按效果选择的消费端。轻音有两个独立开关。复用模式读取智能混音分析，整曲模式使用单独的本地任务。
 
 - [AutoMix](../../src/main/playback/autoMix.ts)筛选曲长内的有限拍点，最多 12,000 个，按时间升序排列。[播放页](../../src/renderer/src/features/lyrics/Folia.tsx)按会话发给[内嵌舞台](../../src/folia/stage.jsx)。[拍点定位](../../src/folia/playbackClock.ts)在稳定区间复用游标，跨区间或反向拖动时二分定位。拍点使用媒体时间，歌词偏移只影响文字。脉冲与频谱使用相同量级，220 毫秒衰减后还原实时低频。暂停、缓冲或减少动效时不叠加。
-- 若以后新增「后台分析」开关，只有明确开启才允许补算。初期限定本地可完整解码文件，不另取在线播放地址，不用试听、直播、受限片段补全整曲。优先级为播放与即将发生的混音、当前屏幕、后台预热。AutoMix 占用设备、GPU 丢失或持续掉帧时暂停补算，模型缺失明确提示。壁纸与主窗共享已完成的结果。
-- Folium 2.5 的 `getBeats`、`getDrums`、`getVocalEnvelope` 面向主上下文，只读取已存特征，公开人声数据降至 10 Hz。轻音的[模组入口](../../src/folia/stage.jsx)使用 `export` 上下文。若以后适配模组，只发当前歌曲的受限快照，避免开放按任意曲目查询、启动分离或读取 PCM 的接口。
+- [整曲分析控制器](../../src/main/playback/foliaScan.ts)只处理非隐私、非视频、无受限标记的本地常规文件。时长 12 至 480 秒，文件不超过 128 MiB。切到智能混音或暂停模型时停止补算。切歌或关闭开关时抛弃旧任务。只在内存保留当前会话结果，写回前核对文件大小、时间和文件标识。
+- Beat This! 整曲模式遍历全部帧，交接模式保留真实覆盖段。HTDemucs 每次发送一段 44.1 kHz 双声道采样，保留两端上下文，取中间 3 秒做鼓轨瞬态分类和 10 Hz 人声包络。持续掉帧时暂停交付下一段，仍未恢复则回退。没有 WebGPU 或分轨失败时尝试 MDX-Net 人声估计，报告局部结果，鼓点留空。主窗口和壁纸共用结果。
+- Folium 2.5 的 `getBeats`、`getDrums`、`getVocalEnvelope` 面向主上下文，只读取已存特征，公开人声数据降至 10 Hz。轻音的[模组入口](../../src/folia/stage.jsx)使用 `export` 上下文。通过 [analysis 快照](../../src/folia/analysisSnapshot.ts)提供上述三个只读方法，返回副本。切歌失效，不能按任意歌曲 ID 查询、启动分离或读取 PCM。
 
 ### 分轨调音台与笔顺分别评估
 
@@ -156,7 +162,7 @@
 
 ## 实施与验收
 
-| 优先级 | 仍待实现的上游能力 | 合入条件 |
+| 优先级 | 已接入能力与单独评估项 | 验收重点 |
 | --- | --- | --- |
 | P1 | 分词复制、工程导出与无障碍逐词校对 | 预览外发内容，特殊字符与重复行往返后不改变原文和字时 |
 | P1 | 服务商参数、模型分页与自动失败记录 | 固定测试响应覆盖游标重复、推理截断、取消及限流。禁止未经许可自动重试收费请求 |
@@ -164,6 +170,8 @@
 | P2 | 鼓点、人声、强拍与模组只读分析 | 验证本地覆盖区间、缓存失效、设备回退和显存峰值。自动混音优先，分析失败不得影响播放 |
 | P2 | OBS 和主题同步 | 多窗口共享已确认配色，跨账号同步前展示范围与冲突，避免重复请求 |
 | 单独评估 | 分轨调音台、笔顺权重和原生 MNN | 分别验证音频欠载旁路、权重许可、平台构建与签名。任何一项未满足时维持既有回退 |
+
+具体测试条件、实测结果与未验证范围见[移植验证记录](../reports/folia-ai-port.md)。
 
 ## 复核记录
 

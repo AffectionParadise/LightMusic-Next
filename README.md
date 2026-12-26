@@ -188,7 +188,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 常规 | 启动界面、初始音量、语言和更新 |
 | 快捷键 | [自定义命令面板和各命令的按键](docs/guides/playback.md#自定义命令快捷键)，可按需开启全局快捷键 |
 | 网络连接 | 超时、预读与代理 |
-| [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、[Jellyfin、Emby、Plex、Subsonic、OpenSubsonic 与 WebDAV](docs/architecture/account-media.md)、Navidrome、Folia 同步与 Discord |
+| [连接与集成](docs/guides/connections.md) | OBS 浏览器源、本机歌词接口、舞台输入、[Jellyfin、Emby、Plex、Subsonic、OpenSubsonic 与 WebDAV](docs/architecture/account-media.md)、Navidrome、[Folia AI 分词、双主题和本地分析](docs/planning/folia-ai.md)、Folia 同步与 Discord |
 | [存储与备份](docs/guides/storage.md) | 按类清理缓存、调整容量和目录、预览外观分享码、分组迁移设置、备份列表与回滚导入 |
 | 关于 | 项目与支持、[自愿捐赠](docs/guides/donation.md)、更新通道、检查更新、历史版本与更新日志 |
 | 播放引擎 | 缓冲趋势、实际输出、解码与事件日志 |

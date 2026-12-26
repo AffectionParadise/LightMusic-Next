@@ -104,6 +104,7 @@ const entries = [
   'docs/screenshots/immersive-autumn.png',
   'docs/screenshots/sleep-timer.png',
   'docs/guides/settings.md',
+  'docs/reports/folia-ai-port.md',
   'docs/planning/folia-ai.md',
   'docs/planning/performance.md',
   'docs/reports/performance-audit.md',
