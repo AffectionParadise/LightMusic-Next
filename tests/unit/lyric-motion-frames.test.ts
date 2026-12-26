@@ -1,10 +1,48 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { lyricFrame, rowDuration, rowSpring, rowDelay, handoffSpring, sustainedGlyph } from '../../src/core/motion'
+import {
+  lyricFrame, rowDuration, rowSpring, rowDelay, handoffSpring, sustainedGlyph,
+  wideRowDuration, wideRowCurve, wideRowDelay, wideGlyph
+} from '../../src/core/motion'
 
 const pts = readFileSync('docs/reports/data/lyrics-native-frames.csv', 'utf8')
   .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
+
+const landscape = readFileSync('docs/reports/data/lyrics-landscape-frames.csv', 'utf8')
+  .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
+
+it('keeps both active rows together and settles in one move at three landscape transitions', () => {
+  expect([-1, 0, 1, 2, 3, 4, 5].map(wideRowDelay)).toEqual([0, 0, 0, 15, 30, 45, 45])
+  expect(wideRowCurve[0]).toBe(1)
+  expect(wideRowCurve.at(-1)).toBe(0)
+  expect(wideRowCurve.every((f, i) => !i || f < wideRowCurve[i - 1])).toBe(true)
+  for (const segment of ['previous', 'focus', 'next']) {
+    const errors = landscape.filter(r => r[0] === segment).map(r => {
+      const t = Math.min(+r[2] / wideRowDuration, 1) * (wideRowCurve.length - 1)
+      const i = Math.floor(t)
+      const value = wideRowCurve[i] + (t - i) * ((wideRowCurve[i + 1] ?? 0) - wideRowCurve[i])
+      return Math.abs(value - Number(r[3]))
+    })
+    expect(errors).toHaveLength(24)
+    expect(mean(errors)).toBeLessThan(0.012)
+  }
+})
+
+it('leaves a landscape glyph raised after the glow recedes and resets on rewind', () => {
+  for (const [from, share] of [[0, 0.2], [0.2, 0.05], [0.25, 0.7], [0.95, 0.05]]) {
+    const trace = Array.from({ length: 101 }, (_, i) => wideGlyph(i / 100, from, share, 0))
+    expect(trace.every((g, i) => !i || g.offset <= trace[i - 1].offset)).toBe(true)
+    expect(trace[0].glow).toBe(0)
+    expect(Math.max(...trace.map(g => g.scale))).toBeLessThanOrEqual(1.014)
+    expect(wideGlyph(1, from, share, 250)).toEqual({ offset: -0.058, scale: 1, glow: 0 })
+    expect(Math.abs(wideGlyph(0, from, share, 0).offset)).toBe(0)
+  }
+  const errors = landscape.filter(r => r[0] === 'lift').map(r =>
+    Math.abs(-wideGlyph(+r[6], 0, 0.2, 0).offset - Number(r[3])))
+  expect(errors).toHaveLength(85)
+  expect(mean(errors)).toBeLessThan(0.007)
+})
 
 it('does not roll back when a media frame crosses the lookahead limit', () => {
   const snapshot = 2.597923

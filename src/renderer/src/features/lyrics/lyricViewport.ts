@@ -23,7 +23,7 @@ function currentBand(primary: HTMLElement, list: HTMLElement, body: Band) {
 
 export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLElement) {
   const height = list.clientHeight
-  if (!height) return
+  if (!height) return false
   const upcoming = last !== row && !last.classList.contains('now')
   const start = row.querySelector<HTMLElement>('[data-voice="lead"] > div')!
   const end = last === row ? start : last.querySelector<HTMLElement>('[data-voice="lead"] > div')!
@@ -48,6 +48,7 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   const { scroll, fade } = lyricPosition(height, preferred, first, tail, wide)
   list.style.setProperty('--lyric-fade', fade + 'px')
   list.scrollTop = scroll
+  return wide
 }
 
 // Arrow navigation is local to the reader. Hidden spacers and duplicate

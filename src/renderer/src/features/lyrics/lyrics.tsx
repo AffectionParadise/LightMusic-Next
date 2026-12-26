@@ -29,6 +29,11 @@ import {
   wordMotion,
   wordFocus,
   rowSpring,
+  wideRowCurve,
+  wideRowDuration,
+  wideRowDelay,
+  wideLift,
+  wideGlyph,
   handoffSpring,
   rowDuration,
   rowDelay,
@@ -45,6 +50,7 @@ import type { Shared } from '../../App'
 
 // One media sample per frame, shared by leads, backing vocals and the cue.
 const LyricClock = createContext(0)
+const WideLyrics = createContext(false)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 function usePlaybackClock(time: number, playing: boolean, session: number) {
@@ -90,6 +96,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
   const now = useContext(LyricClock)
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
+  const wide = useContext(WideLyrics) && !desktop && line.words.length > 0
   const text = useRef<HTMLSpanElement>(null)
   const [font, setFont] = useState('')
   const [width, setWidth] = useState(Infinity)
@@ -218,7 +225,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       return rubyText(line, value, start)
     }
     const { progress } = motion[i]
-    const front = letters && !reduce ? sustainedSweep(progress) : progress
+    const front = letters && !reduce && !wide ? sustainedSweep(progress) : progress
     const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
     const lift =
@@ -233,6 +240,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       desktop || reduce || w.startTime === w.endTime
         ? { offset: motion[i].offset, blur: 0 }
         : wordFocus(motion[i], motion[i - 1], motion[i + 1])
+    const rise = Math.min(offset, lift)
+    const shift = wide ? Math.max(-wideLift, rise) : rise
     return (
       <span
         key={i}
@@ -244,8 +253,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
           {
             '--progress': progress * 100 + '%',
             '--travel': !desktop ? front - 1 : undefined,
-            translate:
-              !letters && (offset || lift) ? '0 ' + Math.min(offset, lift) * envelope + 'em' : undefined,
+            translate: !letters && shift ? '0 ' + shift * envelope + 'em' : undefined,
             '--soft-edge':
               blur > 0.001
                 ? 'blur(' + Math.min(1.3, blur * (fontSize || 0) * 1.2) * envelope + 'px)'
@@ -262,13 +270,10 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
         {letters ? (
           <>
             {letters.map(({ text, from, share }, k) => {
-              const { offset, scale, glow } = sustainedGlyph(
-                progress,
-                k,
-                letters.length,
-                (clock - w.endTime) * 1000,
-                duration * 1000
-              )
+              const tail = (clock - w.endTime) * 1000
+              const { offset, scale, glow } = wide
+                ? wideGlyph(progress, from, share, tail)
+                : sustainedGlyph(progress, k, letters.length, tail, duration * 1000)
               return (
                 <span
                   className="lyric-glyph"
@@ -528,6 +533,7 @@ export function Lyrics({
   const touch = useRef(false)
   const [menu, showMenu] = useState<Target | null>(null)
   const [reading, setReading] = useState(false)
+  const [wide, setWide] = useState(false)
   const [activity, touched] = useState(0)
   const reduce = useMotion(s.prefs).lyrics
   const { translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal } = s.prefs
@@ -643,14 +649,18 @@ export function Lyrics({
       return
     }
     const last = (el.children[tailIndex] as HTMLElement | undefined) ?? row
-    const center = () => positionLyrics(el, row, last)
+    const center = () => {
+      const landscape = positionLyrics(el, row, last)
+      setWide(landscape)
+      return landscape
+    }
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || preview
     // The media element can finish seeking before React receives the new
     // snapshot. Include that commit in the same no-transition style pass.
     const mark = jump && !el.hasAttribute('data-seeking')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
-    center()
+    const landscape = center() && !handoff
     const delta = el.scrollTop - previous
     if (mark) delete el.dataset.seeking
     if (
@@ -662,15 +672,16 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      const keys = (handoff ? handoffSpring : rowSpring).map((f) => ({
+      const curve = landscape ? wideRowCurve : handoff ? handoffSpring : rowSpring
+      const keys = curve.map((f) => ({
         translate: '0 ' + delta * f + 'px'
       }))
       for (let i = Math.max(0, target - 10); i <= Math.min(el.children.length - 1, target + 10); i++) {
         const rank = (i - target) * Math.sign(delta) + 1
         // Overlapping phrases inherit the previous spring's remaining displacement.
         const animation = el.children[i].animate(keys, {
-          duration: rowDuration,
-          delay: handoff ? 0 : rowDelay(rank),
+          duration: landscape ? wideRowDuration : rowDuration,
+          delay: landscape ? wideRowDelay(rank) : handoff ? 0 : rowDelay(rank),
           composite: 'add',
           fill: 'backwards'
         })
@@ -742,6 +753,7 @@ export function Lyrics({
           : cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')}
         tabIndex={0}
         ref={ref}
+        data-wide={(wide && synced && !reading && !reduce) || undefined}
         className={
           'lyric-scroll' +
           (reduce ? ' low-motion' : '') +
@@ -842,7 +854,9 @@ export function Lyrics({
         }}
       >
         <LyricClock.Provider value={now}>
-          <LyricRows s={s} frame={frame} total={total} en={en} setReading={setReading} reduce={reduce} />
+          <WideLyrics.Provider value={wide}>
+            <LyricRows s={s} frame={frame} total={total} en={en} setReading={setReading} reduce={reduce} />
+          </WideLyrics.Provider>
         </LyricClock.Provider>
       </div>
       {!synced && (

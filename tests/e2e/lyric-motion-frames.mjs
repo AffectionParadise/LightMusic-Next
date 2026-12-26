@@ -59,7 +59,7 @@ export async function measureWave(list, section) {
   } else assert(frames.every(f => f.blur === 0 && f.opacity === 1))
 }
 
-export async function testMotionFrames({ w, app, list, seek, settle, send, snap }) {
+export async function testMotionFrames({ w, app, list, seek, settle, send, snap, resize }) {
   await seek(11.5)
   await settle()
   await send({ type: 'toggle' })
@@ -73,8 +73,11 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap 
   }, resolve('tests/fixtures/lyric-motion.ttml'))
   await send({ type: 'openLyrics' })
   await list.getByText('A shadow on the slope').waitFor()
+  // The historical recording is portrait. Exercise the same phrase in both layouts.
+  const initial = await resize([740, 550])
   await seek(1.1)
   await settle()
+  assert.equal(await list.getAttribute('data-wide'), null)
   await list.evaluate(el => {
     const word = [...el.querySelectorAll('.sustained')].find(n => n.textContent === 'cloud')
     const glyphs = [...word.querySelectorAll('.lyric-glyph')]
@@ -121,4 +124,58 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap 
   })
   console.log('MOTION seek focus', focus)
   assert.deepEqual(focus, ['none', '1'])
+  await resize([1440, 880])
+  await seek(3.1)
+  await settle()
+  assert.equal(await list.getAttribute('data-wide'), 'true')
+  const glyphs = list.locator('.sustained').filter({ hasText: 'cloud' }).locator('.lyric-glyph')
+  const lifts = () => glyphs.evaluateAll(nodes => nodes.map(node => {
+    const css = getComputedStyle(node)
+    return -(parseFloat(css.translate.split(' ')[1]) || 0) / parseFloat(css.fontSize)
+  }))
+  const mid = await lifts()
+  assert.equal(mid.length, 5)
+  const sweep = await glyphs.last().evaluate(node => getComputedStyle(node).backgroundImage)
+  assert(sweep.includes('0.86') && sweep.includes('linear-gradient'))
+  assert(mid[0] > 0.055 && mid[4] < 0.001)
+  await seek(5.1)
+  assert((await lifts()).every(y => Math.abs(y - 0.058) < 0.001))
+  await seek(3.1)
+  assert.deepEqual(await lifts(), mid)
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  await w.waitForSelector('.lyric-scroll.low-motion')
+  assert((await lifts()).every(y => !y))
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await seek(5.4)
+  await settle()
+  await send({ type: 'toggle' })
+  await w.waitForFunction(() => document.querySelector('.line.now')?.textContent.includes('A shadow'))
+  const landscape = await list.evaluate(el => {
+    const row = el.querySelector('.line.now')
+    const waves = [row.previousElementSibling, row, row.nextElementSibling].map(node =>
+      node.getAnimations().find(a => a.effect.getKeyframes().length === 49))
+    const body = row.querySelector('.line-body')
+    const tracks = [waves[1], ...body.getAnimations()]
+    const data = [0, 100, 200, 367].map(ms => {
+      for (const track of tracks) {
+        track.pause()
+        track.currentTime = ms
+      }
+      const css = getComputedStyle(body)
+      return [row.getBoundingClientRect().top, parseFloat(css.filter.slice(5)) || 0, +css.opacity]
+    })
+    for (const track of tracks) track.play()
+    return { data, delays: waves.map(a => a.effect.getTiming().delay) }
+  })
+  await send({ type: 'toggle' })
+  assert.deepEqual(landscape.delays, [0, 0, 15])
+  const [start, during, focused, end] = landscape.data
+  assert(start[0] > during[0] && during[0] > focused[0] && focused[0] > end[0])
+  assert(start[1] > during[1] && during[1] > focused[1] && !focused[1])
+  assert(start[2] < during[2] && focused[2] === 1)
+  assert(Math.abs((focused[0] - end[0]) / (start[0] - end[0]) - 0.424) < 0.01)
+  await seek(3.1)
+  assert.equal(await list.evaluate(el => el.querySelector('.now').getAnimations().length), 0)
+  await resize(initial)
+  console.log('PASS two-column lyric rise, replay, reduced motion, synchronized rows and early focus')
 }

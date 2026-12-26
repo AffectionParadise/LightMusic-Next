@@ -30,6 +30,13 @@ function lyricSpring(frequency: number, damping: number, attackLag = 0) {
 export const rowSpring = lyricSpring(11.5, 0.88, 6)
 export const handoffSpring = lyricSpring(10.3, 0.92)
 
+// In a two-column player the outgoing and incoming rows travel together.
+// The rows below catch up during the same move, without a second bounce.
+export const wideRowDuration = 365
+export const wideLift = 0.058
+export const wideRowCurve = Array.from({ length: 49 }, (_, i) => (1 + Math.cos(Math.PI * i / 48)) / 2)
+export const wideRowDelay = (rank: number) => Math.max(0, Math.min(3, rank - 1)) * 15
+
 // When the decoder gets ahead of the output clock, hold the last accepted
 // sample until the next snapshot. A seek resets the previous sample.
 export function lyricFrame(snapshot: number, sample: number, previous: number, rate: number) {
@@ -87,6 +94,17 @@ export function sungLift(elapsedSeconds: number, durationSeconds: number, timed:
 // expanded lettering, returning to the same endpoints at both ends.
 export function sustainedSweep(p: number) {
   return p - 0.28 * p * p * p * (1 - p)
+}
+
+// The landscape recording shows a small rise that stays in place once
+// the highlight passes. Move the halo independently of that baseline.
+export function wideGlyph(progress: number, from: number, share: number, tailMs: number) {
+  const center = from + share / 2
+  const start = Math.min(0.65, Math.max(0, center - 0.08))
+  const lift = ease((progress - start) / 0.35)
+  const pulse = ease(1 - Math.abs(progress - center - 0.12) / 0.36) *
+    ease(progress / 0.12) * (1 - ease(tailMs / 240))
+  return { offset: -wideLift * lift, scale: 1 + 0.014 * pulse, glow: 0.42 * pulse }
 }
 
 // A long word swells progressively across its glyphs. The luminance

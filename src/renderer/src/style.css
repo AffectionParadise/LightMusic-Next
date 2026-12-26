@@ -1249,6 +1249,18 @@ main.full {
   opacity: 0.48;
   transform: none;
 }
+/* A single lead in the two-column view comes into focus before the
+   scroll settles. Keep the previous line legible while it recedes. */
+.lyric-scroll[data-wide] {
+  --unsung: color-mix(in srgb, var(--sung) 86%, transparent);
+  --feather: 0.48em;
+}
+:where(.lyric-scroll[data-wide]) .line-body {
+  transition-duration: 220ms, 240ms, 160ms;
+}
+:where(.lyric-scroll[data-wide]) .line-body.singing {
+  transition-duration: 200ms, 110ms, 145ms;
+}
 /* A short overlapping entrance needs to be clear before the first lead
    retires. Keep the normal defocus duration on the outgoing phrase. */
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {

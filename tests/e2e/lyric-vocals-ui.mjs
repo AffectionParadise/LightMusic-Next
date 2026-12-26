@@ -320,7 +320,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     0
   )
   console.log('PASS live spring 820 ms, 109 samples, all cascade delays and seek cleanup')
-  await testMotionFrames({ w, app, list, seek, settle, send, snap })
+  await testMotionFrames({ w, app, list, seek, settle, send, snap, resize })
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
   }, resolve('tests/fixtures/lyric-layout.lrc'))
