@@ -3,13 +3,52 @@ on:
   push:
     branches: ['test/player-ui-*']
   workflow_dispatch:
+    inputs:
+      folia:
+        description: Test Folia rendering on macOS
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: control-audit-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  folia:
+    if: contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia
+    name: folia-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 21
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Check native architecture and Metal
+        run: |
+          devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
+          echo "METAL_DEVICES=$devices" >> "$GITHUB_ENV"
+          echo "::notice title=Metal::macOS $(sw_vers -productVersion) $(uname -m) devices=${devices:-none}"
+          if [[ "${{ matrix.os }}" == *intel ]]; then
+            test "$(uname -m)" = x86_64
+          else
+            test "$(uname -m)" = arm64
+            test "$(sysctl -in sysctl.proc_translated)" != 1
+          fi
+      - name: Probe Electron WebGL2
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/runtime.mjs
+          node tests/helpers/folia-gpu.mjs
   player:
+    if: "!contains(github.event.head_commit.message, '[folia-gpu]') && !inputs.folia"
     name: controls-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 23
