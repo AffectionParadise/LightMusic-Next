@@ -17,7 +17,7 @@ const { readPackedManifest } = require('./packedWeights.cjs');
 // never was (see the top of worker.cjs). Everything else is a short synchronous call.
 
 /** Matches folia_mnn_abi() in native/folia-mnn/folia_mnn.cpp. */
-const ABI = 2;
+const ABI = 3;
 
 /** The library's file name on this platform. */
 const LIBRARY_FILE = process.platform === 'win32' ? 'folia_mnn.dll'
@@ -70,6 +70,7 @@ const bind = () => {
         btFree: lib.func('folia_bt_weights_free', 'void', [weights]),
         btPut: lib.func('folia_bt_weights_put', 'int', [weights, 'str', 'uint8_t *', 'int', 'int *', 'int', 'int']),
         btBuild: lib.func('folia_bt_build', handle, [weights, 'int', 'char *', 'int']),
+        hdClone: lib.func('folia_hd_clone', handle, [handle]),
         hdBuild: lib.func('folia_hd_build', handle, [weights, 'int', 'str', 'char *', 'int']),
     };
     const abi = fns.abi();
@@ -195,6 +196,12 @@ const wrap = (fns, handle) => {
     };
 
     return {
+        clone() {
+            alive();
+            const copy = fns.hdClone(handle);
+            if (!copy) throw Error('Cannot clone model');
+            return wrap(fns, copy);
+        },
         inputCount: fns.inputCount(handle),
         /** The declared shape of input `index`; a dynamic axis reads -1. */
         inputShape: (index) => {

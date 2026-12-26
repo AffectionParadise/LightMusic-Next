@@ -27,6 +27,7 @@ struct FoliaMnn {
     std::vector<MNN::Express::VARP> inputs;
     std::vector<MNN::Express::VARP> outputs;
     std::string error;
+    bool cloneable = false;
 };
 
 /** A handle with its executor and runtime and no model, or null with `why` set. In folia_mnn.cpp. */

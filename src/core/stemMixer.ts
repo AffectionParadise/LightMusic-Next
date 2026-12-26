@@ -31,6 +31,14 @@ export function firstMixWindow(position: number, count: number, inference?: numb
   return Math.min(Math.ceil(count / windowSamples) - 1, Math.floor((position + lead) * rate / windowSamples))
 }
 
+// An in-order block that arrives during the previous fade is still useful.
+// Start inside the overlap and complete the fade when the preceding stem ends.
+export function stemJoin(now: number, until: number, start: number) {
+  if (!(Math.abs(start - until + overlap / rate) < 0.001 && until > now + 0.012)) return
+  const from = Math.max(start, now + 0.01)
+  return { from, fadeEnd: until }
+}
+
 // The residual preserves the input waveform at unity, including separation errors.
 export function mixBlock(index: number, pcm: Int16Array, samples: number, count: number,
   stems: { left: Float32Array; right: Float32Array }[]): MixBlock {

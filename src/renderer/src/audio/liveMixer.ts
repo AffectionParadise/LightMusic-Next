@@ -1,5 +1,5 @@
 import { active, type Bridge, type State } from '../../../shared/model'
-import { mixes, rate, blockPosition, firstMixWindow, stemEligibility, type MixBlock } from '../../../core/stemMixer'
+import { mixes, rate, blockPosition, firstMixWindow, stemJoin, stemEligibility, type MixBlock } from '../../../core/stemMixer'
 import { windowSamples } from '../../../core/foliaAnalysis'
 
 export type StemStatus = 'local' | 'route' | 'model' | 'off' | 'loading' | 'ready' | 'waiting' | 'dry' | 'failed'
@@ -72,10 +72,11 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     const el = media(), now = ctx.currentTime
     if (el.seeking || el.paused || el.readyState < 2) return
     const size = block.channels[0][0].length
-    const adjacent = until > now + 0.08 && Math.abs(anchor + block.offset - until + 0.05) < 0.001
+    const adjacent = until ? stemJoin(now, until, anchor + block.offset) : undefined
     const base = adjacent ? anchor : now - el.currentTime
     const end = base + block.offset + size / rate
-    const from = Math.max(now + 0.025, base + block.offset)
+    const from = adjacent?.from ?? Math.max(now + 0.025, base + block.offset)
+    const fadeEnd = adjacent?.fadeEnd ?? from + 0.05
     if (end - from < 0.12 || (!adjacent && until > from)) return
     anchor = base
     for (let k = 0; k < 4; k++) {
@@ -85,7 +86,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       src.buffer = buf
       src.connect(env).connect(gains[k])
       env.gain.setValueAtTime(0, from)
-      env.gain.linearRampToValueAtTime(1, from + 0.05)
+      env.gain.linearRampToValueAtTime(1, fadeEnd)
       env.gain.setValueAtTime(1, end - 0.05)
       env.gain.linearRampToValueAtTime(0, end)
       src.onended = () => { sources.delete(src); src.disconnect(); env.disconnect() }
@@ -93,9 +94,9 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       sources.add(src)
       src.start(from, Math.max(0, from - base - block.offset))
     }
-    if (adjacent) dry.gain.cancelScheduledValues(until - 0.05)
+    if (adjacent) dry.gain.cancelAndHoldAtTime(from)
     else dry.gain.setValueAtTime(1, from)
-    dry.gain.linearRampToValueAtTime(0, from + 0.05)
+    dry.gain.linearRampToValueAtTime(0, fadeEnd)
     dry.gain.setValueAtTime(0, end - 0.05)
     dry.gain.linearRampToValueAtTime(1, end)
     until = end
@@ -147,7 +148,10 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       until = 0
       return
     } else if (until > now && now >= started) publish('ready')
-    if (pending || !count || next * windowSamples >= count || (until && blockPosition(next) > el.currentTime + 4)) return
+    // CPU inference has more jitter. Keep an extra block in reserve once audio is
+    // running, without waiting for the reserve before starting playback.
+    const horizon = w.backend === 'mnn' ? 8.4 : 4
+    if (pending || !count || next * windowSamples >= count || (until && blockPosition(next) > el.currentTime + horizon)) return
     const index = next++
     pending = true
     deadline = performance.now() + 20000
@@ -181,13 +185,15 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
         worker.onmessage = ({ data }: MessageEvent<MixBlock | null>) => accept(w, data)
       } else {
         w.backend = 'mnn'
-        // Pick a future window when too little of the current block would remain after inference.
-        w.inference = 2.6
       }
       publish('loading')
+      const preparing = performance.now()
       const info = await api.stemWindow(session, -1, w.backend === 'mnn')
       if (w !== run) return
       if (!info || !('count' in info) || (w.worker && !info.weights)) return fallback(w)
+      // First-time CPU pressure is visible in the time to prepare the graph
+      // and decode PCM. Subsequent starts use measured window durations.
+      if (w.backend === 'mnn') w.inference = performance.now() - preparing > 3000 ? 2.65 : 1.95
       count = info.count
       weights = info.weights
       pending = false

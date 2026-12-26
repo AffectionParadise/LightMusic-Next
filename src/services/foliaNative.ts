@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { availableParallelism, freemem } from 'node:os'
+import { availableParallelism, constants, freemem, getPriority, setPriority } from 'node:os'
 import { writeFileSync } from 'node:fs'
 import { mixBlock } from '../core/stemMixer'
 import { analyzeMix } from '../core/mixAnalysis'
@@ -10,7 +10,7 @@ import { mixSnapshot, nativeStemPlan, stemSamples, stemWindow, summarizeStems, w
   type FoliaFeatures, type StemInput } from '../core/foliaAnalysis'
 
 type Tensor = { data: Float32Array; dims: number[] }
-type Model = { run(inputs: Tensor[]): Promise<Tensor[]>; release(): void }
+type Model = { clone(): Model; run(inputs: Tensor[]): Promise<Tensor[]>; release(): void }
 type Load = (path: string, options: { threads: number; scratchDir: string }) => Model
 type Input = { dir: string; temp: string; pcm: Int16Array; task: 'beat' | 'stems' | 'live' }
 type LiveInput = { part: StemInput; index: number; count: number }
@@ -31,6 +31,22 @@ function separator(model: Model) {
   }
 }
 
+// A single descheduled CPU lane stalls the whole synchronous inference. Give
+// only the live utility a small boost during each bounded inference. Leave
+// smaller hosts, custom priorities, background scans and idle periods alone.
+function boostLiveInference() {
+  if (process.platform !== 'win32' || process.type !== 'utility' || availableParallelism() < 12) return
+  const { PRIORITY_NORMAL, PRIORITY_ABOVE_NORMAL } = constants.priority
+  try {
+    if (getPriority() !== PRIORITY_NORMAL) return
+    setPriority(0, PRIORITY_ABOVE_NORMAL)
+    return () => {
+      try { if (getPriority() === PRIORITY_ABOVE_NORMAL) setPriority(0, PRIORITY_NORMAL) }
+      catch { /* best effort in a short-lived utility */ }
+    }
+  } catch { /* the OS may disallow changing priority */ }
+}
+
 async function live(model: Model): Promise<never> {
   const separate = separator(model)
   const port = process.parentPort
@@ -38,7 +54,10 @@ async function live(model: Model): Promise<never> {
   for (;;) {
     const { part, index, count } = await new Promise<LiveInput>(resolve =>
       port.once('message', event => resolve(event.data)))
-    const data = await separate(part)
+    // A delayed delivery can also mean a near-empty queue.
+    const restore = boostLiveInference()
+    let data: Float32Array
+    try { data = await separate(part) } finally { restore?.() }
     const stems = [0, 1, 3].map(source => {
       const start = source * 2 * stemSamples
       return { left: data.subarray(start, start + stemSamples), right: data.subarray(start + stemSamples, start + 2 * stemSamples) }
@@ -73,10 +92,10 @@ async function infer({ dir, pcm, task, temp }: Input): Promise<FoliaFeatures | u
       features.beatProvider = 'MNN'
       return mixSnapshot(features, true)
     }
-    // Independent single-thread graphs avoid a barrier at every operator under load.
-    // Keep the first graph usable even if memory pressure prevents additional loads.
+    // Clone only before the first run. The replicas share immutable weights, never
+    // activations. Keep the original alive until all in-flight clones are done.
     while (models.length < instances && freemem() >= 4 * 1024 ** 3) {
-      try { models.push(load(file, { threads, scratchDir: temp })) } catch { break }
+      try { models.push(model.clone()) } catch { break }
     }
     const separate = models.map(separator), n = stemSamples
     const drum = new Float32Array(n), voice = new Float32Array(n)
@@ -99,7 +118,7 @@ async function infer({ dir, pcm, task, temp }: Input): Promise<FoliaFeatures | u
         if (output.value) process.parentPort.postMessage(output.value)
       }
     }
-  } finally { for (const handle of models) handle.release() }
+  } finally { for (const handle of models.reverse()) handle.release() }
 }
 
 process.parentPort?.once('message', ({ data }) => {

@@ -1,9 +1,10 @@
+import { dirname } from 'node:path'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import type { ChorusScan } from '../../core/chorus'
 import { task } from '../worker'
-import { mediaRuntime } from './mediaRuntime'
+import { coldStemPlugins, mediaRuntime, stemPluginEnv } from './mediaRuntime'
 import { mixInputLimit } from './mediaBuffer'
 
 // Decode an already-open regular file or a bounded complete response. No media URLs,
@@ -16,8 +17,9 @@ export async function decodeChorus(
   signal: AbortSignal,
   rate = 8000,
   channels = 1,
-  singleRepeat = false
-) {
+  singleRepeat = false,
+  coldStart = true
+): Promise<Int16Array<ArrayBuffer> | undefined> {
   signal.throwIfAborted()
   // A complete response can precede the playback clock. Bound both mix
   // analysis and the stereo repeat scan to the same 900 s limit.
@@ -55,8 +57,11 @@ export async function decodeChorus(
       return
     signal.throwIfAborted()
     const { gstCommand, ffmpeg, env } = mediaRuntime(root, cache)
+    const plugins = coldStart && gstCommand && channels === 2 && rate === 44100 && 'path' in input
+      ? coldStemPlugins(env, input.path) : []
     const args = gstCommand
       ? [
+          ...plugins,
           '-q',
           'fdsrc',
           'fd=0',
@@ -97,13 +102,13 @@ export async function decodeChorus(
     let size = 0
     const ok = await new Promise<boolean>((resolve, reject) => {
       const child = spawn(gstCommand || ffmpeg!, args, {
-        cwd: cache,
+        cwd: plugins.length ? dirname(gstCommand!) : cache,
         // Windows still allocates a console host for hidden CLI children,
         // including those inheriting our verified descriptor. Detach from
         // the console only. Keep the child referenced, piped and abortable.
         detached: process.platform === 'win32',
         windowsHide: true,
-        env,
+        env: plugins.length ? stemPluginEnv(env) : env,
         signal,
         stdio: [file?.fd ?? 'pipe', 'pipe', 'ignore']
       })
@@ -131,8 +136,13 @@ export async function decodeChorus(
       size > pcm.length ||
       size % 2 ||
       (measure ? size < bytesPerSecond * 12 : Math.abs(size / bytesPerSecond - duration) > 2)
-    )
+    ) {
+      // Unusual codecs may need a plugin outside the fast set. Reopen and
+      // validate the file again, keeping the original cancellation deadline.
+      if (plugins.length && !signal.aborted && size <= pcm.length)
+        return decodeChorus(root, cache, input, duration, signal, rate, channels, singleRepeat, false)
       return
+    }
     return new Int16Array(measure ? pcm.buffer.slice(0, size) : pcm.buffer, 0, size / 2)
   } finally {
     await file?.close()

@@ -558,6 +558,7 @@ FOLIA_EXPORT FoliaMnn* folia_hd_build(FoliaBtWeights* weights, int threads, cons
         fb.Clear();
         handle->executor->gc(Executor::FULL);
         foliaReturnFreed();
+        handle->cloneable = threads == 1;
         handle->inputs.resize(1);
         return handle.release();
     } catch (const std::exception& e) {

@@ -141,15 +141,52 @@ export async function verify(app, w, state, patch, fallback) {
     })
     const forced = process.argv.includes('--gpu-fault')
     const native = (forced || fallback) && (await state()).mixFiles.length > 5 && !process.argv.includes('--corrupt-models')
+    const decoderFault = process.argv.includes('--decoder-fault')
+    if (decoderFault) assert.ok(native && process.platform === 'win32' && process.env.LIGHTMUSIC_TEST_SONG)
     if (native) {
-      await app.evaluate(({ utilityProcess }) => {
+      await app.evaluate(({ utilityProcess }, decoderFault) => {
         const fork = utilityProcess.fork
         const probe = globalThis.nativeProbe = { open: 0, runs: 0, metrics: [], events: [] }
+        const { ChildProcess } = process.getBuiltinModule('node:child_process')
+        const spawn = ChildProcess.prototype.spawn
+        probe.decodes = []
+        ChildProcess.prototype.spawn = function (options) {
+          if (!options.file.includes('gst-launch')) return spawn.call(this, options)
+          const event = { fast: options.args.includes('--gst-disable-registry-update') }
+          if (decoderFault && event.fast) {
+            // Omit the required core plugin in this test process only.
+            options.args = options.args.map(arg => arg.startsWith('--gst-plugin-load=')
+              ? arg.replace('../lib/gstreamer-1.0/gstcoreelements.dll,', '') : arg)
+          }
+          probe.decodes.push(event)
+          const start = Date.now()
+          const rc = spawn.call(this, options)
+          event.launch = Date.now() - start
+          this.stdout?.once('data', () => { event.first = Date.now() - start })
+          this.once('close', code => { event.code = code; event.done = Date.now() - start })
+          return rc
+        }
         utilityProcess.fork = function (...args) {
           const child = fork.apply(this, args)
           if (args[2]?.serviceName !== 'LightMusic MNN mixer') return child
           probe.open++
           probe.runs++
+          if (process.platform === 'win32') {
+            const { getPriority } = process.getBuiltinModule('node:os')
+            const levels = probe.priorities = []
+            const idle = probe.afterInference = []
+            child.on('message', () => {
+              if (child.pid) idle.push(getPriority(child.pid))
+            })
+            const timer = setInterval(() => {
+              if (!child.pid) return
+              try {
+                const level = getPriority(child.pid)
+                if (level !== levels.at(-1)) levels.push(level)
+              } catch { /* child may already have exited */ }
+            }, 100)
+            child.once('exit', () => clearInterval(timer))
+          }
           child.on('message', block => probe.events.push([block?.offset ?? String(block), Date.now()]))
           child.on('exit', code => probe.events.push(['exit', code]))
           child.once('exit', () => { probe.open-- })
@@ -175,13 +212,19 @@ export async function verify(app, w, state, patch, fallback) {
               }
               probe.metrics.push({ rms: energy.map(e => Math.sqrt(e / (2 * n))), error, ms: Date.now() - start })
             })
+            if (probe.delay) {
+              const delay = probe.delay
+              delete probe.delay
+              setTimeout(() => { probe.delayed = true; send(message) }, delay)
+              return
+            }
             if (!probe.hold) return send(message)
             probe.hold = false
             probe.resume = () => { delete probe.resume; send(message) }
           }
           return child
         }
-      })
+      }, decoderFault)
       if (forced) await w.evaluate(() => {
         const send = Worker.prototype.postMessage
         Worker.prototype.postMessage = function (message, ...args) {
@@ -195,7 +238,7 @@ export async function verify(app, w, state, patch, fallback) {
     const liveStart = Date.now()
     await button('伴奏').click()
     await wait(fallback && !native ? 'failed' : 'ready').catch(async e => {
-      if (native) console.log('Probe', await app.evaluate(() => globalThis.nativeProbe.events), await w.locator('[data-mixer]').getAttribute('data-backend'))
+      if (native) console.log('Probe', await app.evaluate(() => [globalThis.nativeProbe.events, globalThis.nativeProbe.decodes]), await w.locator('[data-mixer]').getAttribute('data-backend'))
       console.log('Unexpected mixer state', await read(), (await state()).playing, errors, await w.evaluate(() => window.mixProbe))
       throw e
     })
@@ -216,6 +259,8 @@ export async function verify(app, w, state, patch, fallback) {
       assert.deepEqual(await w.evaluate(() => window.stageBudget), { frameLimit: 24, renderScale: 0.5, antialias: 'off' })
     }
     await w.waitForTimeout(3400)
+    if (native && await read() !== 'ready') console.log('Startup events', await app.evaluate(() =>
+      [globalThis.nativeProbe.events, globalThis.nativeProbe.priorities, globalThis.nativeProbe.afterInference]))
     assert.equal(await read(), 'ready')
     const sources = await w.evaluate(() => window.scheduledStems)
     console.log('Scheduled channels', sources.length, 'peak', sources.slice(0, 4).map(s => +s.max.toFixed(5)))
@@ -225,6 +270,14 @@ export async function verify(app, w, state, patch, fallback) {
     assert.ok(Math.abs(overlap - 0.05) < 0.001)
     const metrics = native ? await app.evaluate(() => globalThis.nativeProbe.metrics) : await w.evaluate(() => window.stemMetrics)
     if (native) {
+      const decodes = await app.evaluate(() => globalThis.nativeProbe.decodes)
+      console.log('Decode', decodes)
+      if (decoderFault) {
+        assert.deepEqual(decodes.map(event => event.fast), [true, false])
+        assert.ok(decodes[0].code > 0 && decodes[1].code === 0)
+      }
+      const events = await app.evaluate(() => globalThis.nativeProbe.events)
+      console.log('MNN ready / first request since click (ms)', events[1][1] - liveStart, events[2][1] - liveStart)
       console.log('MNN windows (ms)', metrics.map(m => m.ms))
       assert.equal(await app.evaluate(() => globalThis.nativeProbe.runs), 1)
     }
@@ -232,6 +285,73 @@ export async function verify(app, w, state, patch, fallback) {
     const rms = metrics[0].rms
     assert.ok(rms.every(x => Number.isFinite(x) && x > 0))
     console.log('Stereo RMS', rms.map(v => +v.toFixed(6)), 'max reconstruction error', Math.max(...metrics.map(m => m.error)))
+    if (process.argv.includes('--continuity')) {
+      assert.ok(native && process.env.LIGHTMUSIC_TEST_SONG)
+      const begin = (await state()).time
+      await w.evaluate(() => {
+        const meter = window.busMeter
+        const samples = new Float32Array(meter.fftSize)
+        const results = window.continuity = { stalls: 0, dry: 0, states: [], silent: 0, samples: 0, maxGap: 0, peak: 0 }
+        const status = document.querySelector('[data-mixer]')
+        window.watchMix = new MutationObserver(() => {
+          if (status.dataset.mixer !== 'ready') {
+            results.dry++
+            results.states.push([status.dataset.mixer, Math.round(meter.context.currentTime * 1000)])
+          }
+        })
+        window.watchMix.observe(status, { attributes: true, attributeFilter: ['data-mixer'] })
+        let clock = meter.context.currentTime
+        window.tickMix = setInterval(() => {
+          const now = meter.context.currentTime
+          if (now <= clock) results.stalls++
+          results.maxGap = Math.max(results.maxGap, now - clock)
+          clock = now
+          meter.getFloatTimeDomainData(samples)
+          let peak = 0
+          for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
+          if (peak === 0) results.silent++
+          results.peak = Math.max(results.peak, peak)
+          results.samples++
+        }, 50)
+      })
+      // Model one delayed inference after the normal prefetch buffer has filled.
+      await w.waitForTimeout(5500)
+      await app.evaluate(() => { globalThis.nativeProbe.delay = 4200 })
+      await w.waitForTimeout(15500)
+      const report = await w.evaluate(() => {
+        clearInterval(window.tickMix)
+        window.watchMix.disconnect()
+        const list = window.scheduledStems
+        const gaps = []
+        for (let i = 4; i < list.length; i += 4) {
+          const a = list[i - 4]
+          gaps.push(list[i].time - (a.time + a.length - a.offset - 0.05))
+        }
+        return { ...window.continuity, windows: list.length / 4, worst: Math.max(...gaps.map(Math.abs)) }
+      })
+      const elapsed = (await state()).time - begin
+      const delayed = await app.evaluate(() => globalThis.nativeProbe.delayed)
+      const priorities = await app.evaluate(() => globalThis.nativeProbe.priorities)
+      if (priorities?.length) {
+        console.log('Live utility priority changes', priorities)
+        const idle = await app.evaluate(() => globalThis.nativeProbe.afterInference)
+        assert.ok(idle.length > 1 && idle.every(level => level === idle[0]))
+      }
+      const timing = await app.evaluate(() => globalThis.nativeProbe.metrics.map(m => m.ms))
+      console.log('Continuity', JSON.stringify({ ...report, elapsed, delayed, timing }))
+      assert.equal(delayed, true)
+      assert.ok(elapsed > 20 && elapsed < 22.5)
+      assert.ok(report.samples > 250 && report.peak > 0 && Number.isFinite(report.peak))
+      assert.equal(report.stalls, 0)
+      assert.equal(report.dry, 0)
+      assert.equal(report.silent, 0)
+      assert.ok(report.windows >= 8 && report.worst < 0.001)
+      await button('原曲').click()
+      await wait('off')
+      assert.deepEqual(errors, [])
+      console.log('PASS continuous playback with delayed inference')
+      return
+    }
     for (const label of ['鼓组', '贝斯', '其他伴奏', '人声']) {
       const slider = w.getByRole('slider', { name: label, exact: true })
       await slider.press('Home')

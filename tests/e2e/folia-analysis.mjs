@@ -89,6 +89,21 @@ const app = await electron.launch({ executablePath, args: [...(executablePath ? 
 try {
   if (executablePath) assert.ok(await app.evaluate(({ app }) => app.isPackaged))
   const w = await app.firstWindow()
+  if (process.argv.includes('--continuity')) {
+    // Observe the actual final Web Audio bus in the isolated player. Keep no audio.
+    await w.addInitScript(() => {
+      const connect = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function (to, ...args) {
+        if (to === this.context.destination && this instanceof GainNode && !window.busMeter) {
+          const meter = window.busMeter = this.context.createAnalyser()
+          meter.fftSize = 8192
+          connect.call(this, meter)
+        }
+        return connect.call(this, to, ...args)
+      }
+    })
+    await w.reload()
+  }
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
   }, wav)
@@ -107,7 +122,7 @@ try {
     await verify(app, w, state, patch, fallback)
   } else {
   if (native) {
-    await app.evaluate(({ utilityProcess }) => {
+    await app.evaluate(({ utilityProcess, app }) => {
       const fork = utilityProcess.fork
       const progress = globalThis.nativeProgress = []
       utilityProcess.fork = function (...args) {
@@ -115,7 +130,10 @@ try {
         if (args[2]?.serviceName === 'LightMusic MNN') {
           const start = Date.now()
           child.on('message', message => {
-            if (message?.summary) progress.push({ start: message.start, ms: Date.now() - start })
+            if (!message?.summary) return
+            const memory = app.getAppMetrics().find(p => p.pid === child.pid)?.memory
+            progress.push({ start: message.start, ms: Date.now() - start,
+              kib: memory?.peakWorkingSetSize || memory?.workingSetSize || 0 })
           })
         }
         return child
@@ -156,6 +174,9 @@ try {
     if (native) {
       const progress = await app.evaluate(() => globalThis.nativeProgress)
       console.log('MNN windows', progress.length, 'first/last ms', progress[0]?.ms, progress.at(-1)?.ms)
+      const peak = Math.max(0, ...progress.map(m => m.kib)) / 1024
+      console.log('MNN stem process peak MiB', peak.toFixed(1))
+      if (process.platform === 'win32' && progress.length) assert.ok(peak > 0)
       assert.ok(progress.every((m, i) => m.start === i * 132300))
       if (scan?.data?.vocals) assert.equal(progress.length, Math.ceil(scan.data.vocals.levels.length / 30))
     }

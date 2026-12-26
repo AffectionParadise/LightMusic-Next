@@ -131,9 +131,9 @@ const char* folia_dconv_isa();
 
 /**
  * Version of this library's interface; worker.cjs refuses a library that answers another. 2: htdemucs is
- * built from its WebGPU export (folia_hd_build) rather than loaded from htdemucs-v3.mnn.
+ * built from its WebGPU export (folia_hd_build) rather than loaded from htdemucs-v3.mnn. 3: adds folia_hd_clone for scan graphs.
  */
-FOLIA_EXPORT int folia_mnn_abi() { return 2; }
+FOLIA_EXPORT int folia_mnn_abi() { return 3; }
 
 /** The instruction set the Folia operators run with on this CPU ("neon", "sse2", "avx2+fma"), for the log. */
 FOLIA_EXPORT const char* folia_mnn_isa() { return folia_dconv_isa(); }
@@ -277,6 +277,23 @@ void foliaReturnFreed() {
 #elif defined(__GLIBC__)
     malloc_trim(0);
 #endif
+}
+
+// Clone only idle single-thread scan graphs. Each worker needs private activations
+// and an executor, while the source graph owns shared constant weights.
+FOLIA_EXPORT FoliaMnn* folia_hd_clone(FoliaMnn* source) {
+    if (!source || !source->cloneable || !source->net) return nullptr;
+    try {
+        std::string why;
+        std::unique_ptr<FoliaMnn> handle(foliaNewHandle(1, 1, why));
+        if (!handle) return nullptr;
+        ExecutorScope scope(handle->executor);
+        handle->net.reset(Module::clone(source->net.get(), true));
+        if (!handle->net || !handle->net->getInfo()) return nullptr;
+        handle->runtime = handle->net->getInfo()->runTimeManager;
+        handle->inputs.resize(1);
+        return handle.release();
+    } catch (...) { return nullptr; }
 }
 
 FOLIA_EXPORT void folia_mnn_free(FoliaMnn* handle) {

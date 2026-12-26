@@ -2,10 +2,11 @@ import { EventEmitter } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { empty, type Local } from '../../src/shared/model'
 import { files } from '../../src/services/mixCatalog'
+import { coldStemPlugins, stemPluginEnv } from '../../src/main/playback/mediaRuntime'
 import { directStemPcm } from '../../src/main/playback/stemPcm'
 import { StemSource } from '../../src/main/playback/stemSource'
 import { openNativeMixer } from '../../src/main/playback/nativeMixer'
-import { blockPosition, firstMixWindow, overlap } from '../../src/core/stemMixer'
+import { blockPosition, firstMixWindow, overlap, stemJoin } from '../../src/core/stemMixer'
 import { nativeStemPlan, stemWindow, windowSamples } from '../../src/core/foliaAnalysis'
 
 const mock = vi.hoisted(() => ({ fork: vi.fn(), available: vi.fn(() => true) }))
@@ -23,6 +24,23 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+it('uses only bundled plugins for a cold MP3 or M4A, never a path from the song', () => {
+  const env = { GST_PLUGIN_SYSTEM_PATH: 'bundled plugins', GST_REGISTRY: 'missing-for-test.bin' }
+  for (const path of ['user,folder/a.MP3', 'user path/b.m4a']) {
+    const [flag, plugins] = coldStemPlugins(env, path)
+    expect(flag).toBe('--gst-disable-registry-update')
+    expect(plugins).toContain('gstisomp4.dll')
+    expect(plugins).not.toContain('user')
+  }
+  expect(coldStemPlugins(process.env, 'a.mp3')).toEqual([])
+  expect(coldStemPlugins(env, 'a.ogg')).toEqual([])
+  const chinese = { ...env, GST_PLUGIN_SYSTEM_PATH: '本地,插件' }
+  expect(coldStemPlugins(chinese, 'a.mp3')[1]).toMatch(/^--gst-plugin-load=\.\.\/lib\/gstreamer-1\.0\/gstcoreelements\.dll,/)
+  expect(coldStemPlugins(chinese, 'a.mp3')[1]).not.toContain(chinese.GST_PLUGIN_SYSTEM_PATH)
+  expect(stemPluginEnv(chinese).GST_PLUGIN_SYSTEM_PATH_1_0).toMatch(/gstcoreelements\.dll$/)
+  expect(coldStemPlugins({ ...env, GST_REGISTRY: 'package.json' }, 'a.mp3')).toEqual([])
+})
+
 it('reserves the second inference even when starting immediately before a window boundary', () => {
   const count = 60 * windowSamples
   for (const seconds of [0.7, 1.5, 2.5, 2.6, 2.8]) {
@@ -37,14 +55,26 @@ it('reserves the second inference even when starting immediately before a window
   expect(firstMixWindow(41.85, count)).toBe(14)
 })
 
+it('uses the remaining overlap only for an adjacent, schedulable block', () => {
+  expect(stemJoin(2.5, 3, 2.95)).toEqual({ from: 2.95, fadeEnd: 3 })
+  expect(stemJoin(2.96, 3, 2.95)?.from).toBeCloseTo(2.97)
+  expect(stemJoin(2.96, 3, 2.95)?.fadeEnd).toBe(3)
+  expect(stemJoin(2.99, 3, 2.95)).toBeUndefined()
+  expect(stemJoin(2.5, 3, 5.95)).toBeUndefined()
+  expect(stemJoin(2.5, 3, NaN)).toBeUndefined()
+})
+
 it('bounds the number of graphs and total CPU threads by memory, track length and CPU count', () => {
   const frames = 30 * windowSamples
   const gib = 1024 ** 3
   expect(nativeStemPlan(frames - 1, 24, 20 * gib)).toEqual({ instances: 1, threads: 4 })
   expect(nativeStemPlan(frames, 24, 5 * gib)).toEqual({ instances: 1, threads: 4 })
   expect(nativeStemPlan(frames, 1, 8 * gib)).toEqual({ instances: 1, threads: 1 })
-  expect(nativeStemPlan(frames, 6, 6 * gib)).toEqual({ instances: 3, threads: 1 })
-  expect(nativeStemPlan(frames, 24, 6 * gib)).toEqual({ instances: 4, threads: 1 })
+  expect(nativeStemPlan(frames, 24, 6 * gib)).toEqual({ instances: 2, threads: 1 })
+  expect(nativeStemPlan(frames, 24, 7 * gib)).toEqual({ instances: 3, threads: 1 })
+  expect(nativeStemPlan(frames, 24, 8 * gib)).toEqual({ instances: 4, threads: 1 })
+  expect(nativeStemPlan(90 * windowSamples, 6, 8 * gib)).toEqual({ instances: 3, threads: 1 })
+  expect(nativeStemPlan(90 * windowSamples, 24, 8 * gib)).toEqual({ instances: 4, threads: 1 })
 })
 
 function session() {
