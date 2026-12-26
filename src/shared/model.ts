@@ -690,6 +690,7 @@ export type Command =
     }
   | {
       type: 'saveSongTheme'
+      session?: number
       track: string
       apply?: boolean
       theme: {
@@ -714,10 +715,11 @@ export type Command =
       apiKey?: string
     }
   | { type: 'foliaAiStatus' }
-  | { type: 'foliaAiTest'; jobId?: string }
-  | { type: 'foliaAiModels' }
+  | { type: 'foliaAiTest' | 'foliaAiModels'; jobId?: string; probe?: import('./foliaAi').FoliaAiProbe }
+  | { type: 'foliaAiClearKey' }
+  | { type: 'saveLyricSegments'; track: string; session: number; rows: import('./lyricSegmentation').LyricSegmentRow[] }
   | { type: 'foliaAiCancel'; jobId: string }
-  | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string; jobId?: string }
+  | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string; jobId?: string; session: number; auto?: boolean }
   | import('./downloadCenter').CenterRequest
   | import('./downloadCenter').DirectoryRequest
   | { type: 'playDirectory'; key: string }

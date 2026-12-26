@@ -1,25 +1,30 @@
 import { useState } from 'react'
 import type { Shared } from '../../App'
 import type { Theme } from '../../../../core/theme'
+import { aiFeedback, decode } from './foliaAiFeedback'
 import { active } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
+import { ThemeEditor } from '../settings/ThemeEditor'
 import { FoliaAiConnection } from './FoliaAiConnection'
 import type { FoliaAiReply } from '../../../../shared/foliaAi'
-import { ThemeEditor } from '../settings/ThemeEditor'
 import './foliaThemePanel.css'
 
 type Props = Pick<Shared, 's' | 'en' | 'send'> & { theme: Theme; close: () => void }
 
-export function FoliaThemePanel({ s, en, send, theme, close }: Props) {
+export function FoliaThemePanel({ s, en, theme, close }: Props) {
   const track = active(s)
   const [draft, edit] = useState(theme)
   const [saved, setSaved] = useState('')
   const dialog = useDialogFocus<HTMLElement>('foliaTheme', '.folia-theme-launch')
   const cn = (zh: string, english: string) => (en ? english : zh)
-  function save(apply: boolean) {
-    if (!track) return
-    send({
+  const [saving, setSaving] = useState(false)
+  async function save(apply: boolean) {
+    if (!track || saving) return
+    setSaving(true)
+    try {
+      const result = decode<{ ok: boolean; code?: string }>(await window.light.send({
+      session: s.session,
       type: 'saveSongTheme',
       track: track.id,
       apply,
@@ -32,11 +37,19 @@ export function FoliaThemePanel({ s, en, send, theme, close }: Props) {
         spectrum: draft.colors.spectrum || draft.colors.accent,
         mode: draft.mode === 'LIGHT' || draft.mode === 'DARK' ? draft.mode : 'DARK'
       }
-    })
-    setSaved(cn('已保存到当前歌曲。', 'Saved to the current track.'))
+      }))
+      setSaved(result?.ok
+        ? apply ? cn('已绑定并设为全局主题。', 'Bound and applied globally.') : cn('已保存到当前歌曲。', 'Saved to the current track.')
+        : aiFeedback(en, result?.code))
+    } catch {
+      setSaved(cn('保存失败，请检查主题名称和颜色。', 'Could not save. Check the name and colors.'))
+    } finally {
+      setSaving(false)
+    }
   }
   function acceptRemote(reply: FoliaAiReply) {
     if (!reply.ok || !reply.theme) return
+    setSaved('')
     const generated = reply.theme
     edit((old) => ({
       ...old,
@@ -67,16 +80,16 @@ export function FoliaThemePanel({ s, en, send, theme, close }: Props) {
           <div className="grow" />
           <button className="pill" type="button" onClick={close}><Icon name="close" size={16} />{cn('关闭', 'Close')}</button>
         </div>
-        <FoliaAiConnection en={en} task="theme" track={track?.id} onGenerated={acceptRemote} />
-        <ThemeEditor draft={draft} image="" edit={edit} en={en} />
+        <FoliaAiConnection en={en} session={s.session} task="theme" track={track?.id} onGenerated={acceptRemote} />
+        <ThemeEditor draft={draft} image="" edit={(next) => { setSaved(''); edit(next) }} en={en} />
         {saved && <p className="folia-theme-saved" role="status">{saved}</p>}
         <div className="row folia-theme-actions">
           <span className="folia-theme-note">{cn('AI 草稿会先经过颜色和对比度校验。', 'AI drafts are checked for colors and contrast before saving.')}</span>
           <div className="grow" />
-          <button className="pill" type="button" onClick={() => save(false)} disabled={!track}>
+          <button className="pill" type="button" onClick={() => save(false)} disabled={!track || saving}>
             <Icon name="applyThemeEdit" size={16} />{cn('保存并绑定', 'Save and bind')}
           </button>
-          <button className="pill primary" type="button" onClick={() => save(true)} disabled={!track}>
+          <button className="pill primary" type="button" onClick={() => save(true)} disabled={!track || saving}>
             <Icon name="applyTheme" size={16} />{cn('绑定并设为全局', 'Bind and apply globally')}
           </button>
         </div>

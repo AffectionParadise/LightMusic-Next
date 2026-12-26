@@ -6,7 +6,7 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { timeline } from '../../../../core/lyrics'
-import { applyLyricSegments, lyricSegmentEntries, lyricTextDigest, segmentCuts } from '../../../../core/lyricSegmentation'
+import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
 import { active, type Clock, type Command, type State } from '../../../../shared/model'
 import { engine } from '../../audio/dsp'
@@ -92,44 +92,29 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [port, relayActivity])
   const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
-  const autoAiKey = useRef('')
+  const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
+    !p.historyPrivate && s.playing && p.foliaAiEnabled &&
+    p.foliaAiDailyLimit > 0 && (p.foliaAiAutoSegmentation || p.foliaAiAutoTheme)
+  const lyricKey = useMemo(() => automatic ? lyricSegmentEntries(s.lines).map(row => row.key).join('|') : '', [automatic, s.lines])
   useEffect(() => {
-    if (!send || preview || studio || wallpaper || !s.playing || !song || !p.foliaAiEnabled) return
-    const timedEntries = lyricSegmentEntries(s.lines)
-    const task = p.foliaAiAutoSegmentation && timedEntries.length > 0 && !(p.lyricSegments?.[song.id]?.length)
-      ? 'segmentation'
-      : p.foliaAiAutoTheme && !p.songThemes?.[song.id]
-        ? 'theme'
-        : undefined
-    if (!task) return
-    const key = `${song.id}:${s.session}:${task}`
-    if (autoAiKey.current === key) return
-    autoAiKey.current = key
+    if (!automatic || !song?.id || !lyricKey) return
+    const track = song.id
     const jobId = crypto.randomUUID()
-    void window.light.send({ type: 'foliaAiGenerate', task, track: song.id, jobId }).then((raw) => {
-      let value: import('../../../../shared/foliaAi').FoliaAiReply | undefined
-      try { value = JSON.parse(raw) as import('../../../../shared/foliaAi').FoliaAiReply } catch { return }
-      if (!value?.ok) return
-      if (task === 'segmentation' && value.lines) {
-        const rows = timedEntries.flatMap((entry, index) => {
-          const cuts = segmentCuts(entry.line.text, value.lines?.[index] ?? [])
-          return cuts ? [{
-            startMs: Math.round(entry.line.time * 1000),
-            textDigest: lyricTextDigest(entry.line.text),
-            occurrence: entry.occurrence,
-            voice: 'lead' as const,
-            cuts,
-            source: 'accepted-ai' as const
-          }] : []
-        })
-        if (rows.length === timedEntries.length) {
-          send({ type: 'settings', patch: { lyricSegments: { ...s.prefs.lyricSegments, [song.id]: rows } } })
-        }
-      } else if (task === 'theme' && value.theme) {
-        send({ type: 'saveSongTheme', track: song.id, apply: false, theme: value.theme })
+    let live = true
+    const timer = window.setTimeout(async () => {
+      for (const task of ['segmentation', 'theme'] as const) {
+        if (!live) break
+        if (task === 'segmentation' ? !p.foliaAiAutoSegmentation : !p.foliaAiAutoTheme) continue
+        await window.light.send({ type: 'foliaAiGenerate', auto: true, session: s.session, task, track, jobId }).catch(() => undefined)
       }
-    }).catch(() => undefined)
-  }, [send, preview, studio, wallpaper, s.playing, s.session, s.lines, s.prefs.foliaAiEnabled, s.prefs.foliaAiAutoSegmentation, s.prefs.foliaAiAutoTheme, s.prefs.lyricSegments, s.prefs.songThemes, song])
+    }, 2500)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+      void window.light.send({ type: 'foliaAiCancel', jobId }).catch(() => undefined)
+    }
+  }, [automatic, song?.id, lyricKey, s.session, p.style, p.foliaAiAutoSegmentation, p.foliaAiAutoTheme,
+    p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]

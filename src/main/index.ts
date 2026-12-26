@@ -62,9 +62,10 @@ import { candidate as guideCandidate, firstCandidate, importOutcome, type Import
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
 import { bindSongTheme } from '../shared/playerChoices'
-import { cancelFoliaAi, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
-import { validFoliaAiTheme, type FoliaAiReply } from '../shared/foliaAi'
-import { lyricSegmentEntries, parseSegmentationJson } from '../core/lyricSegmentation'
+import { resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFoliaUsage, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
+import { readableSongTheme } from '../core/foliaAiInput'
+import type { FoliaAiReply } from '../shared/foliaAi'
+import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -2336,15 +2337,27 @@ async function downloadDirectory(c: DirectoryRequest) {
 }
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
+function restoreFoliaConnection() {
+  const p = s.prefs
+  if (p.foliaAiEndpoint && p.foliaAiModel) {
+    try {
+      configureFoliaAi({
+        endpoint: p.foliaAiEndpoint, model: p.foliaAiModel, enabled: p.foliaAiEnabled,
+        provider: p.foliaAiProvider as import('../shared/foliaAi').FoliaAiProvider,
+        autoSegmentation: p.foliaAiAutoSegmentation, autoTheme: p.foliaAiAutoTheme, dailyLimit: p.foliaAiDailyLimit
+      })
+      return
+    } catch { /* Incomplete legacy configuration must not keep the previous key alive. */ }
+  }
+  resetFoliaAi()
+  p.foliaAiEnabled = false
+}
+
 function foliaAiFailure(error: unknown) {
   const failure: FoliaAiReply = error instanceof FoliaAiError
     ? { ok: false, code: error.code, message: error.message }
     : { ok: false, code: 'network', message: '远程 AI 请求失败' }
   return JSON.stringify(failure)
-}
-function foliaAiJson(raw: string): unknown {
-  const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-  return JSON.parse(text)
 }
 async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'videoPip') {
@@ -2868,6 +2881,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const { diskCache, memoryReplay } = s.prefs
         update(s.prefs, c.patch)
+        if (Object.keys(c.patch).some(key => key.startsWith('foliaAi'))) restoreFoliaConnection()
         if ('language' in c.patch || 'languageSystem' in c.patch) systemLanguage()
         if ('miniClickThrough' in c.patch || 'miniSkipTaskbar' in c.patch) applyMiniInteraction()
         if (('lyricMemory' in c.patch || 'historyPrivate' in c.patch) && (!s.prefs.lyricMemory || privateMode(s)))
@@ -3831,6 +3845,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiConfigure': {
         try {
+          if (c.enabled && ((c.autoTheme ?? s.prefs.foliaAiAutoTheme) || (c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation)) &&
+              !(c.dailyLimit ?? s.prefs.foliaAiDailyLimit))
+            throw new FoliaAiError('quota', '自动任务需要设置每日上限')
           configureFoliaAi({
             endpoint: c.endpoint,
             model: c.model,
@@ -3854,12 +3871,15 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           return foliaAiFailure(error)
         }
       }
+      case 'foliaAiClearKey':
+        clearFoliaAiKey()
+        return JSON.stringify({ ok: true })
       case 'foliaAiStatus':
         return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
       case 'foliaAiTest': {
         const started = Date.now()
         try {
-          const result = foliaAiJson(await requestFoliaAi('test', {}, fetch, c.jobId))
+          const result = foliaAiJson(await requestFoliaAi('test', {}, fetch, c.jobId, c.probe))
           if (!result || typeof result !== 'object' || (result as { ok?: unknown }).ok !== true)
             throw new FoliaAiError('invalidShape', '连接测试返回格式无效')
           return JSON.stringify({ ok: true, elapsedMs: Date.now() - started })
@@ -3869,43 +3889,31 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiModels': {
         try {
-          return JSON.stringify({ ok: true, models: await discoverFoliaAiModels() })
+          return JSON.stringify({ ok: true, models: await discoverFoliaAiModels(fetch, c.jobId, c.probe) })
         } catch (error) {
           return foliaAiFailure(error)
         }
       }
       case 'foliaAiCancel':
         return JSON.stringify({ ok: cancelFoliaAi(c.jobId) })
-      case 'foliaAiGenerate': {
-        const track = s.tracks[c.track]
-        if (!track || active(s)?.id !== c.track || track.video || privateMode(s) || s.privateTrack)
-          return foliaAiFailure(new FoliaAiError('unavailable', '当前歌曲不支持远程 AI'))
-        const started = Date.now()
+      case 'saveLyricSegments': {
         try {
-          const entries = lyricSegmentEntries(s.lines)
-          if (c.task === 'segmentation') {
-            const lines: string[] = []
-            let bytes = 0
-            for (const entry of entries) {
-              const next = entry.line.text
-              if (lines.length >= 100 || bytes + new TextEncoder().encode(next).byteLength + 1 > 16384) break
-              lines.push(next)
-              bytes += new TextEncoder().encode(next).byteLength + 1
-            }
-            if (!lines.length) throw new FoliaAiError('emptyInput', '当前歌曲没有可发送的同步歌词')
-            const result = foliaAiJson(await requestFoliaAi('segmentation', { lines }, fetch, c.jobId))
-            const returned = result && typeof result === 'object' && Array.isArray((result as { lines?: unknown }).lines)
-              ? (result as { lines: unknown[] }).lines
-              : undefined
-            if (!returned) throw new FoliaAiError('invalidShape', '分词结果缺少 lines')
-            const segmented = parseSegmentationJson(JSON.stringify({ lines: returned }), lines)
-            const reply: FoliaAiReply = { ok: true, task: c.task, lines: segmented, elapsedMs: Date.now() - started }
-            return JSON.stringify(reply)
+          saveSegments(s, c.track, c.session, c.rows)
+          refresh()
+          return JSON.stringify({ ok: true })
+        } catch (error) {
+          return foliaAiFailure(error)
+        }
+      }
+      case 'foliaAiGenerate': {
+        try {
+          const reply = await generateFoliaDraft(s, c)
+          if (c.auto && reply.theme) {
+            if (s.prefs.songThemes[c.track] || !s.playing || !s.prefs.foliaAiAutoTheme)
+              throw new FoliaAiError('stale', '自动主题已取消')
+            return command({ type: 'saveSongTheme', track: c.track, session: c.session, theme: reply.theme })
           }
-          const lyric = entries.map((entry) => entry.line.text).join('\n').slice(0, 2000)
-          const result = foliaAiJson(await requestFoliaAi('theme', { title: track.title, lyric }, fetch, c.jobId))
-          if (!validFoliaAiTheme(result)) throw new FoliaAiError('invalidShape', '主题结果缺少有效颜色')
-          const reply: FoliaAiReply = { ok: true, task: c.task, theme: result, elapsedMs: Date.now() - started }
+          if (c.auto) refresh()
           return JSON.stringify(reply)
         } catch (error) {
           return foliaAiFailure(error)
@@ -3913,16 +3921,18 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'saveSongTheme': {
         const track = s.tracks[c.track]
-        if (!track || track.video || privateMode(s) || s.privateTrack) {
-          return s.prefs.language === 'en' ? 'Song theme is unavailable for this track' : '当前歌曲不支持单曲主题'
-        }
+        if (!track || active(s)?.id !== c.track || (c.session !== undefined && s.session !== c.session) ||
+            track.video || privateMode(s) || s.privateTrack)
+          return foliaAiFailure(new FoliaAiError('unavailable', '当前歌曲不支持单曲主题'))
+        if (!readableSongTheme(c.theme)) return foliaAiFailure(new FoliaAiError('contrast', '请提高正文和歌词高亮与背景的对比度'))
         const previous = s.prefs.songThemes[c.track]
         const reusable = !!previous && previous !== '-' && !previous.startsWith('#') &&
-          s.themes.some((theme) => theme.id === previous) &&
+          previous !== s.prefs.theme && !s.themeArchive.includes(previous) &&
+          s.themes.some((theme) => theme.id === previous && theme.category === 'folia-song' && !theme.image) &&
           Object.values(s.prefs.songThemes).filter((value) => value === previous).length === 1
         const id = reusable ? previous : crypto.randomUUID()
         const bindings = bindSongTheme(s.prefs.songThemes, c.track, id)
-        if (!bindings) return s.prefs.language === 'en' ? 'Song theme limit reached' : '单曲主题数量已达上限'
+        if (!bindings) return foliaAiFailure(new FoliaAiError('capacity', '单曲主题数量已达上限'))
         const { theme } = c
         const saved = {
           id,
@@ -3937,19 +3947,19 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             lyricHighlight: theme.lyricHighlight,
             spectrum: theme.spectrum
           },
-          category: 'custom'
+          category: 'folia-song'
         }
         const existing = s.themes.find((item) => item.id === id)
         if (existing) Object.assign(existing, saved)
         else s.themes.push(saved)
         s.prefs.songThemes = bindings
-        s.prefs.songThemeMode = 'manual'
+        if (s.prefs.songThemeMode === 'off') s.prefs.songThemeMode = 'manual'
         if (c.apply) {
           s.prefs.theme = id
           applyTheme(id)
         }
         refresh()
-        return s.prefs.language === 'en' ? 'Song theme saved' : '单曲主题已保存'
+        return JSON.stringify({ ok: true })
       }
       case 'starTheme': {
         if ([...catalog.themes, ...s.themes].some((x) => x.id === c.id))
@@ -5075,21 +5085,8 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
-      if (s.prefs.foliaAiEndpoint && s.prefs.foliaAiModel) {
-        try {
-          configureFoliaAi({
-            endpoint: s.prefs.foliaAiEndpoint,
-            model: s.prefs.foliaAiModel,
-            enabled: s.prefs.foliaAiEnabled,
-            provider: s.prefs.foliaAiProvider as import('../shared/foliaAi').FoliaAiProvider,
-            autoSegmentation: s.prefs.foliaAiAutoSegmentation,
-            autoTheme: s.prefs.foliaAiAutoTheme,
-            dailyLimit: s.prefs.foliaAiDailyLimit
-          })
-        } catch {
-          s.prefs.foliaAiEnabled = false
-        }
-      }
+      loadFoliaUsage(profile)
+      restoreFoliaConnection()
       s.videoBackdropFile = await backgroundVideo.restore(profile)
       systemLanguage()
       app.on('browser-window-focus', () => {

@@ -1329,7 +1329,7 @@ export function App() {
       {full && animated && !parked && (
         <Folia
           s={s}
-          send={send}
+          send={panel ? undefined : send}
           content={content}
           theme={theme}
           coverColor={sampled}
@@ -1475,9 +1475,10 @@ export function App() {
         ) : panel === 'foliaReading' ? (
           <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
         ) : panel === 'foliaSegmentation' ? (
-          <FoliaSegmentation s={s} en={en} send={send} close={() => open('')} />
+          <FoliaSegmentation key={s.session} s={s} en={en} send={send} close={() => open('')} />
         ) : panel === 'foliaTheme' && t ? (
           <FoliaThemePanel
+            key={s.session}
             s={s}
             en={en}
             theme={generateFoliaTheme(theme, t.title, sampled || coverColor)}

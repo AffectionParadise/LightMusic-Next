@@ -1,3 +1,4 @@
+import { readableSongTheme } from './foliaAiInput'
 import type { Theme } from './theme'
 
 function hex(value: string) {
@@ -35,7 +36,8 @@ export function generateFoliaTheme(base: Theme, trackTitle: string, coverColor =
   const light = luminance(accent) > 0.48
   const background = light ? mix('#f5f7fb', accent, 0.16) : mix('#151a23', accent, 0.26)
   const ink = light ? '#151a23' : '#eff4fc'
-  const highlight = light ? mix(accent, ink, 0.18) : mix(accent, '#ffffff', 0.2)
+  let highlight = light ? mix(accent, ink, 0.18) : mix(accent, '#ffffff', 0.2)
+  if (!readableSongTheme({ background, textPrimary: ink, lyricHighlight: highlight })) highlight = mix(highlight, ink, 0.6)
   return {
     ...base,
     id: 'folia-ai-preview',

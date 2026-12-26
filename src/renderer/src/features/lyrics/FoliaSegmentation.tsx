@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Shared } from '../../App'
-import { active, type Command } from '../../../../shared/model'
-import { lyricSegmentEntries, lyricTextDigest, localSegmentParts, parseSegmentationJson, partsFromCuts, segmentCuts } from '../../../../core/lyricSegmentation'
+import { aiFeedback, decode } from './foliaAiFeedback'
+import { active } from '../../../../shared/model'
+import {
+  lyricSegmentEntries,
+  segmentationRows,
+  segmentRowKey,
+  localSegmentParts,
+  parseSegmentationJson,
+  partsFromCuts,
+  segmentCuts
+} from '../../../../core/lyricSegmentation'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
 import { FoliaAiConnection } from './FoliaAiConnection'
@@ -10,82 +19,89 @@ import './foliaSegmentation.css'
 
 type Props = Pick<Shared, 's' | 'en' | 'send'> & { close: () => void }
 
-export function FoliaSegmentation({ s, en, send, close }: Props) {
+export function FoliaSegmentation({ s, en, close }: Props) {
   const track = active(s)
   const entries = useMemo(() => lyricSegmentEntries(s.lines), [s.lines])
-  const existing = track?.id ? s.prefs.lyricSegments?.[track.id] ?? [] : []
-  const initial = useMemo(() => Object.fromEntries(entries.map((entry) => {
-    const row = existing.find((item) => item.startMs === Math.round(entry.line.time * 1000) &&
-      item.textDigest === lyricTextDigest(entry.line.text) && item.occurrence === entry.occurrence)
-    return [entry.key, row ? (partsFromCuts(entry.line.text, row.cuts) ?? [entry.line.text]) : localSegmentParts(entry.line.text)]
-  })), [entries, existing])
-  const [draft, setDraft] = useState<Record<string, string[] | undefined>>(initial)
+  const existing = useMemo(
+    () => (track?.id ? (s.prefs.lyricSegments?.[track.id] ?? []) : []),
+    [s.prefs.lyricSegments, track?.id]
+  )
+  const signature = entries.map(entry => entry.key).join('|')
+  const existingRows = useMemo(() => new Map(existing.map(row => [segmentRowKey(row), row])), [existing])
+  const [draft, setDraft] = useState<Record<string, string[]>>({})
   const [selected, setSelected] = useState(0)
   const [json, setJson] = useState('')
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [remote, setRemote] = useState(false)
   const dialog = useDialogFocus<HTMLElement>('foliaSegmentation', '.folia-segmentation-launch')
   useEffect(() => {
-    setDraft(initial)
+    setDraft({})
     setSelected(0)
+    setJson('')
     setMessage('')
-  }, [initial])
+    setRemote(false)
+  }, [signature])
   const current = entries[selected]
-  const currentParts = current ? draft[current.key] ?? localSegmentParts(current.line.text) : []
+  const partsFor = (entry: (typeof entries)[number]) => {
+    const row = existingRows.get(entry.key)
+    return draft[entry.key] ?? (row && partsFromCuts(entry.line.text, row.cuts)) ?? localSegmentParts(entry.line.text)
+  }
+  const currentParts = current ? partsFor(current) : []
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const choose = (index: number) => setSelected(Math.max(0, Math.min(entries.length - 1, index)))
   function updateCurrent(value: string) {
-    const parts = value.split('/').map((part) => part.trim())
-    if (!current || !segmentCuts(current.line.text, parts)) {
-      setMessage(cn('分段拼接后必须与原文完全一致。含有斜杠的歌词请使用 JSON 导入。', 'Segments must reproduce the original text exactly. Use JSON when the lyric contains a slash.'))
-      return
-    }
+    if (!current) return
+    const parts = value.split('/')
     setDraft((old) => ({ ...old, [current.key]: parts }))
-    setMessage('')
+    setRemote(false)
+    setMessage(segmentCuts(current.line.text, parts) ? '' : cn(
+      '分词须保留所有文字、空格和标点。原文包含斜杠时请使用 JSON 导入。',
+      'Keep all text, spaces and punctuation. Import JSON for lines containing slashes.'
+    ))
   }
   function importJson() {
     try {
-      const rows = parseSegmentationJson(json, entries.map((entry) => entry.line.text))
+      const rows = parseSegmentationJson(
+        json,
+        entries.map((entry) => entry.line.text)
+      )
       setDraft(Object.fromEntries(entries.map((entry, index) => [entry.key, rows[index]])))
+      setRemote(false)
       setJson('')
       setMessage(cn('已导入分词草稿。', 'Segmentation draft imported.'))
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : cn('JSON 无效。', 'Invalid JSON.'))
+    } catch {
+      setMessage(cn('请检查 JSON 的行数、格式和原文。', 'Check the JSON format, line count and original text.'))
     }
   }
-  function save() {
-    if (!track || !entries.length) return
-    const rows = entries.flatMap((entry) => {
-      const parts = draft[entry.key] ?? localSegmentParts(entry.line.text)
-      const cuts = segmentCuts(entry.line.text, parts)
-      return cuts ? [{
-        startMs: Math.round(entry.line.time * 1000),
-        textDigest: lyricTextDigest(entry.line.text),
-        occurrence: entry.occurrence,
-        voice: 'lead' as const,
-        cuts,
-        source: 'manual' as const
-      }] : []
-    })
-    const patch: Command = { type: 'settings', patch: { lyricSegments: { ...s.prefs.lyricSegments, [track.id]: rows } } }
-    send(patch)
-    close()
-  }
-  function reset() {
-    if (!track) return
-    const next = { ...s.prefs.lyricSegments }
-    delete next[track.id]
-    send({ type: 'settings', patch: { lyricSegments: next } })
-    close()
+  async function save(reset = false) {
+    if (!track || !entries.length || saving) return
+    const parts = entries.map(partsFor)
+    const rows = reset ? [] : segmentationRows(entries, parts, remote ? 'accepted-ai' : 'manual')
+    if (!rows) {
+      const index = entries.findIndex((entry, i) => !segmentCuts(entry.line.text, parts[i]))
+      choose(index)
+      setMessage(cn(`第 ${index + 1} 行与原文不符，未保存。`, `Line ${index + 1} does not match. Nothing was saved.`))
+      return
+    }
+    setSaving(true)
+    try {
+      const result = decode<{ ok: boolean; code?: string }>(await window.light.send({
+        type: 'saveLyricSegments', track: track.id, session: s.session, rows
+      }))
+      if (result?.ok) close()
+      else setMessage(aiFeedback(en, result?.code))
+    } catch {
+      setMessage(cn('保存失败，请检查记录容量。', 'Could not save. Check storage limits.'))
+    } finally {
+      setSaving(false)
+    }
   }
   function acceptRemote(reply: FoliaAiReply) {
-    if (!reply.ok || !reply.lines) return
-    setDraft((old) => {
-      const next = { ...old }
-      reply.lines!.forEach((parts, index) => {
-        const entry = entries[index]
-        if (entry && segmentCuts(entry.line.text, parts)) next[entry.key] = parts
-      })
-      return next
-    })
+    if (!reply.ok || reply.lines?.length !== entries.length) return
+    setDraft(Object.fromEntries(entries.map((entry, index) => [entry.key, reply.lines![index]])))
+    setRemote(true)
+    setMessage('')
   }
   return (
     <div className="backdrop folia-segmentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
@@ -99,7 +115,7 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
             </p>
           </div>
           <div className="grow" />
-          <button className="pill" type="button" onClick={reset} disabled={!track || !existing.length}>
+          <button className="pill" type="button" onClick={() => void save(true)} disabled={saving || !track || !existing.length}>
             <Icon name="resetPage" size={16} />{cn('恢复默认', 'Reset')}
           </button>
           <button className="pill" type="button" onClick={close}>
@@ -112,12 +128,12 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
           </div>
         ) : (
           <>
-            <FoliaAiConnection en={en} task="segmentation" track={track.id} onGenerated={acceptRemote} />
+            <FoliaAiConnection en={en} session={s.session} task="segmentation" track={track.id} onGenerated={acceptRemote} />
             <div className="folia-segmentation-grid">
               <div className="folia-segmentation-list" role="listbox" aria-label={cn('歌词行', 'Lyric lines')}>
                 {entries.map((entry, index) => (
                   <button key={entry.key} type="button" role="option" aria-selected={index === selected}
-                    className={index === selected ? 'selected' : ''} onClick={() => setSelected(index)}>
+                    className={index === selected ? 'selected' : ''} onClick={() => choose(index)}>
                     <small>{index + 1}</small><span>{entry.line.text}</span>
                   </button>
                 ))}
@@ -154,7 +170,7 @@ export function FoliaSegmentation({ s, en, send, close }: Props) {
             <div className="row folia-segmentation-actions">
               <span className="folia-segmentation-count">{entries.length}{cn(' 行同步歌词', ' timed lines')}</span>
               <div className="grow" />
-              <button className="pill primary" type="button" onClick={save}>
+              <button className="pill primary" type="button" onClick={() => void save()} disabled={saving}>
                 <Icon name="applyTheme" size={16} />{cn('保存分词', 'Save segmentation')}
               </button>
             </div>

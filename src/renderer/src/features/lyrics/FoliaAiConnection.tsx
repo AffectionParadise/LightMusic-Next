@@ -9,6 +9,7 @@ type Props = {
   en: boolean
   task: FoliaAiTask
   track?: string
+  session: number
   onGenerated: (reply: FoliaAiReply) => void
 }
 
@@ -20,7 +21,7 @@ function decode<T>(raw: string) {
   }
 }
 
-export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
+export function FoliaAiConnection({ en, task, track, session, onGenerated }: Props) {
   const [endpoint, setEndpoint] = useState('')
   const [model, setModel] = useState('')
   const [provider, setProvider] = useState<'openai' | 'gemini' | 'anthropic'>('openai')
@@ -125,7 +126,7 @@ export function FoliaAiConnection({ en, task, track, onGenerated }: Props) {
     try {
       if (!(await configure())) return
       const value = decode<FoliaAiReply>(
-        await window.light.send({ type: 'foliaAiGenerate', task, track, jobId: id })
+        await window.light.send({ type: 'foliaAiGenerate', task, track, session, jobId: id })
       )
       if (!value || value.ok === false) {
         setMessage(value?.message || cn('生成失败。', 'Generation failed.'))

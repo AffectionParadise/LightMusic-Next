@@ -33,6 +33,20 @@ const queueKeys = z.custom<string[]>((keys) => {
   return true
 })
 const favoriteKey=z.string().min(3).max(514).regex(/^[te]:/)
+const aiProbe = z.strictObject({
+  endpoint: z.string().max(512).refine(validFoliaAiEndpoint),
+  model: z.union([z.literal(''), z.string().max(160).refine(validFoliaAiModel)]),
+  provider: z.enum(['openai', 'gemini', 'anthropic']).optional(),
+  apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
+})
+const segmentRows = z.array(z.strictObject({
+  startMs: z.number().int().min(0).max(604800000),
+  textDigest: z.string().regex(/^[0-9a-f]{8}$/i),
+  occurrence: z.number().int().min(0).max(10000),
+  voice: z.enum(['lead', 'backing']),
+  cuts: z.array(z.number().int().min(1).max(4096)).max(2048).refine((cuts) => cuts.every((c, i) => !i || c > cuts[i - 1])),
+  source: z.enum(['manual', 'accepted-ai'])
+})).max(512)
 const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const unit = z.enum([
   'toggle',
@@ -357,6 +371,7 @@ export const commandSchema = z.union([
   }),
   z.object({
     type: z.literal('saveSongTheme'),
+    session: z.number().int().nonnegative().optional(),
     track: id,
     apply: z.boolean().optional(),
     theme: z.object({
@@ -381,11 +396,14 @@ export const commandSchema = z.union([
     apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
   }).strict(),
   z.object({ type: z.literal('foliaAiStatus') }).strict(),
-  z.object({ type: z.literal('foliaAiTest'), jobId: z.string().min(1).max(96).optional() }).strict(),
-  z.object({ type: z.literal('foliaAiModels') }).strict(),
+  z.strictObject({ type: z.enum(['foliaAiTest', 'foliaAiModels']), jobId: z.string().min(1).max(96).optional(), probe: aiProbe.optional() }),
+  z.strictObject({ type: z.literal('foliaAiClearKey') }),
+  z.strictObject({ type: z.literal('saveLyricSegments'), track: id, session: z.number().int().nonnegative(), rows: segmentRows }),
   z.object({ type: z.literal('foliaAiCancel'), jobId: z.string().min(1).max(96) }).strict(),
   z.object({
     type: z.literal('foliaAiGenerate'),
+    session: z.number().int().nonnegative(),
+    auto: z.boolean().optional(),
     task: z.enum(['segmentation', 'theme']),
     track: id,
     jobId: z.string().min(1).max(96).optional()
@@ -397,14 +415,7 @@ export const commandSchema = z.union([
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
       songThemes: z.record(z.string().min(1).max(520),z.string().max(96)).refine(v=>Object.keys(v).length<=256).optional(),
-      lyricSegments: z.record(z.string().min(1).max(520), z.array(z.object({
-        startMs: z.number().int().min(0).max(604800000),
-        textDigest: z.string().regex(/^[0-9a-f]{8}$/i),
-        occurrence: z.number().int().min(0).max(10000),
-        voice: z.enum(['lead', 'backing']),
-        cuts: z.array(z.number().int().min(1).max(4096)).max(2048),
-        source: z.enum(['manual', 'accepted-ai'])
-      }).strict()).max(512)).refine(v => Object.keys(v).length <= 256).optional(),
+      lyricSegments: z.record(z.string().min(1).max(520), segmentRows).refine(v => Object.keys(v).length <= 256).optional(),
       commandKeys: z.record(z.string().max(64), z.strictObject({
         key: z.string().max(48), global: z.boolean().optional()
       })).optional()
