@@ -1,5 +1,7 @@
 # 官网账号、个人推荐和收藏实测
 
+后续已接入酷我、好看视频和咕咕音乐。三站的新入口、旧会话退出方法和仍受限的站点见[六站复测](website-sessions.md)。下文保留首轮测试时的范围。
+
 2026-12-26，Windows，Node.js 26.15.1。接续[上轮逐源比对](upstream-recommendations.md)，复核当时未能在轻音内确认本人身份的音源。现行登记见[账号清单](../../src/shared/sourceAccounts.ts)和[官网窗口配置](../../src/main/integrations/platformWindow.ts)。
 
 ## 从哪里进入

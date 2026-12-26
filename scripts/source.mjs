@@ -267,6 +267,7 @@ const entries = [
   'docs/reports/account-api-audit.md',
   'docs/reports/upstream-recommendations.md',
   'docs/reports/website-accounts.md',
+  'docs/reports/website-sessions.md',
   'docs/reports/verification.md',
   ...[
     'bad-apple',
