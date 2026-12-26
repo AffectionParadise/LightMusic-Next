@@ -81,6 +81,19 @@ async function compile(work, outDir) {
       visualizers(),
       icuFoliaDataPlugin(),
       {
+        name: 'lightmusic-embedded-clock',
+        // Run after the offline plugin has inlined each bundled stage.
+        transform(code, id) {
+          const path = id.replaceAll('\\', '/')
+          if (!/\/mods\/(lizi\/lizi-[^/]+|community\/visualizer-(prompt|kinetic))\/client\.mjs$/.test(path))
+            return
+          const adapter = JSON.stringify(join(entry, 'embeddedFrames.js').replaceAll('\\', '/'))
+          const patched = code.replace(/frame\.srcdoc = ([\s\S]*?);(?=\r?\n)/, 'mountEmbedded(frame, $1);')
+          if (patched === code) throw Error('Folia frame mount changed: ' + path)
+          return 'import { mountEmbedded } from ' + adapter + '\n' + patched
+        }
+      },
+      {
         name: 'lightmusic-folia-offline',
         enforce: 'pre',
         resolveId(id) {
@@ -89,11 +102,63 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          if (id.endsWith('/nebbia/nebbiaGl.ts')) {
+            const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
+            const release = "this.gl.getExtension('WEBGL_lose_context')?.loseContext();"
+            const destroy = '    destroy() {'
+            if (!code.includes(destroy) || !code.includes(release)) throw Error('Nebbia GL disposal changed')
+            return 'import { retireStage } from ' + retire + ';\n' + code.replace(destroy, `
+    releaseWhenReady() {
+        try {
+            if (!this.build.poll()) return false;
+        } catch {
+            // A failed program cannot be used either.
+        }
+        ${release}
+        return true;
+    }
+
+    destroy() {
+        if (this.gl.isContextLost()) return;
+        if (!this.linked && this.gl.getExtension('KHR_parallel_shader_compile')) {
+            retireStage(this);
+            return;
+        }`)
+          }
+          if (id.endsWith('/three/examples/jsm/controls/OrbitControls.js')) {
+            // Machi unmounts the canvas before disposing its controls. At
+            // that point getRootNode() returns the detached subtree.
+            const down = "document.addEventListener( 'keydown', this._interceptControlDown"
+            const off = "document.removeEventListener( 'keydown', this._interceptControlDown, { capture: true } );"
+            if (!code.includes(down) || !code.includes(off)) throw Error('OrbitControls keyboard hooks changed')
+            return code.replace(down, 'this._foliaKeyRoot = document; ' + down).replace(off, [
+              "this._foliaKeyRoot?.removeEventListener( 'keydown', this._interceptControlDown, true );",
+              "this._foliaKeyRoot?.removeEventListener( 'keyup', this._interceptControlUp, true );",
+              'this._foliaKeyRoot = null;',
+              'this._controlActive = false;'
+            ].join('\n'))
+          }
           if (id.endsWith('/nebbia/nebbiaGlyphs.ts') || id.endsWith('/nebbia/createNebbiaRuntime.ts')) {
             const module = JSON.stringify(join(entry, 'handwriting.ts').replaceAll('\\', '/'))
-            if (id.endsWith('/nebbiaGlyphs.ts'))
-              return 'import { ink } from ' + module + ';\n' + code.replace(
-                'polys = skeletonPolys(ch,', 'polys = ink(ch, this.fontFamily, this.fontWeight) ?? skeletonPolys(ch,')
+            if (id.endsWith('/nebbiaGlyphs.ts')) {
+              // Only the built-in Lucide geometry is independent of the song,
+              // theme font and random warping. Do not cache unresolved icons.
+              const marker = 'const iconPolys = (name: string): Pt[][] | null => {'
+              const result = 'return polys.length ? polys : null;'
+              if (!code.includes(marker) || !code.includes(result)) throw Error('Nebbia icon sampling changed')
+              return 'import { ink } from ' + module + ';\n' + code
+                .replace(marker, `
+const iconPaths = new Map<string, Pt[][]>();
+${marker}
+    const cached = iconPaths.get(name);
+    if (cached) return cached;`)
+                .replace(result, `
+    if (!polys.length) return null;
+    if (iconPaths.size >= 128) iconPaths.delete(iconPaths.keys().next().value!);
+    iconPaths.set(name, polys);
+    return polys;`)
+                .replace('polys = skeletonPolys(ch,', 'polys = ink(ch, this.fontFamily, this.fontWeight) ?? skeletonPolys(ch,')
+            }
             return 'import { watchInk } from ' + module + ';\n' + code
               .replace('void loadNebbiaStrokes()', 'this.offInk = watchInk(() => { if (!this.dead) { this.glyphs.clear(); this.rebuild(); } }); void loadNebbiaStrokes()')
               .replace('destroy() {', 'private offInk?: () => void; destroy() { this.offInk?.();')
