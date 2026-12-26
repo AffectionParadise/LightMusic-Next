@@ -1,7 +1,24 @@
 import { expect, it } from 'vitest'
-import { restoreDesk, deskFrame, deskHeight, dragDesk, constrainDesk } from '../../src/core/desktop'
+import { restoreDesk, deskFrame, deskHeight, deskTravelArea, dragDesk, constrainDesk } from '../../src/core/desktop'
 
 const left = { x: -1920, y: -128, width: 1920, height: 1040 }
+
+it('opens only contiguous desktop seams and keeps outer edges safe', () => {
+  const primary = { x: 0, y: 0, width: 1024, height: 768 }
+  const above = { x: 128, y: -900, width: 1280, height: 900 }
+  const screens = [primary, left, above, { ...primary, x: 1050 }].map(bounds => ({
+    bounds, workArea: { ...bounds, height: bounds.height - 40 }
+  }))
+  const area = (i: number, x: number, y: number) => deskTravelArea(screens[i], screens, { x, y })
+  const start = { x: -300, y: -50, width: 600, height: 100 }
+  expect(dragDesk(start, area(1, -1, 400), 'move', -1, 450).x).toBe(-301)
+  expect(dragDesk(start, area(0, 1, 400), 'move', 1, 450).x).toBe(-299)
+  expect(dragDesk(start, area(2, 500, -1), 'move', 500, -1).y).toBe(-51)
+  expect(dragDesk(start, area(0, 500, 1), 'move', 500, 1).y).toBe(-49)
+  expect(area(0, 50, 1).y).toBe(0)
+  expect(area(1, -1, -100).width).toBe(left.width)
+  expect(area(0, 1023, 1).width).toBe(1024 + 1920)
+})
 
 it('anchors desktop captions on a negative-coordinate display and restores relative positions', () => {
   const original = restoreDesk(left, 110)

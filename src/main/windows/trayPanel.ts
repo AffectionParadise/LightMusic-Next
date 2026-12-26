@@ -20,6 +20,26 @@ export function trayPanel(
   let timer: ReturnType<typeof setTimeout> | undefined
   let last: TrayView | undefined
   let origin: TrayView['origin']
+  let anchor: { display: number; x: number; y: number } | undefined
+  function relocate() {
+    if (!open || !panel || !anchor) return
+    const id = anchor.display
+    const area = screen.getAllDisplays().find(d => d.id === id)?.workArea
+    if (!area || area.width <= 0 || area.height <= 0) {
+      dismiss()
+      panel.hide()
+      return
+    }
+    // The cursor may have left the tray while choosing an action.
+    const placement = trayPlacement(area, {
+      x: area.x + Math.round(anchor.x * area.width),
+      y: area.y + Math.round(anchor.y * area.height)
+    })
+    panel.setBounds(placement.bounds)
+    origin = placement.origin
+    last = undefined
+    refresh()
+  }
   function refresh() {
     if (!panel || !ready || !open) return
     const next = snapshot()
@@ -78,7 +98,13 @@ export function trayPanel(
     open = true
     try {
       const cursor = screen.getCursorScreenPoint()
-      const area = screen.getDisplayNearestPoint(cursor).workArea
+      const { id, workArea: area } = screen.getDisplayNearestPoint(cursor)
+      if (area.width <= 0 || area.height <= 0) return failed()
+      anchor = {
+        display: id,
+        x: Math.max(0, Math.min(1, (cursor.x - area.x) / area.width)),
+        y: Math.max(0, Math.min(1, (cursor.y - area.y) / area.height))
+      }
       const placement = trayPlacement(area, cursor)
       const { bounds } = placement
       origin = placement.origin
@@ -107,6 +133,9 @@ export function trayPanel(
         }
       })
       panel = win
+      // The initial native sizing frame can add several DIP at fractional
+      // scales. Apply the actual popup bounds before the first visible frame.
+      win.setBounds(bounds)
       attachHintRegions(win)
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       win.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -129,12 +158,18 @@ export function trayPanel(
       failed()
     }
   }
+  screen.on('display-metrics-changed', relocate)
+  screen.on('display-added', relocate)
+  screen.on('display-removed', relocate)
   tray.on('right-click', popup)
   ipcMain.on('tray-action', receive)
   return {
     refresh,
     dispose() {
       clearTimeout(timer)
+      screen.off('display-metrics-changed', relocate)
+      screen.off('display-added', relocate)
+      screen.off('display-removed', relocate)
       ipcMain.off('tray-action', receive)
       tray.off('right-click', popup)
       panel?.destroy()

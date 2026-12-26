@@ -29,8 +29,11 @@ export function javaDeskPlacement(input: unknown, legacy?: Rect): DeskPlacement 
   }
 }
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+export const deskMinWidth = 320
 export const deskTools = 56
-export const deskPanel = 172
+// Toolbar, three segmented rows and the account shortcut. deskFrame still
+// caps this allowance at the available space on the chosen side.
+export const deskPanel = 244
 
 // The stored rectangle is the reading area. Neither opening the toolbar nor
 // flipping it below the lyrics should change the saved lyric position.
@@ -53,7 +56,7 @@ function safe(area: Rect) {
 
 export function constrainDesk(area: Rect, rect: Rect, snap = false) {
   const box = safe(area)
-  const width = clamp(rect.width, Math.min(320, box.width), box.width)
+  const width = clamp(rect.width, Math.min(deskMinWidth, box.width), box.width)
   const height = Math.min(rect.height, box.height)
   const edge = (x: number, lo: number, hi: number) => {
     const gap = snap ? 12 : 0
@@ -123,10 +126,31 @@ export function deskFrame(area: Rect, reading: Rect, expanded: boolean) {
   }
 }
 
+type DeskScreen = { bounds: Rect; workArea: Rect }
+
+// Open only shared edges under the pointer. A union of all monitors would
+// also open gaps and the exposed edges of staggered displays.
+export function deskTravelArea(current: DeskScreen, screens: DeskScreen[], point: Pick<Rect, 'x' | 'y'>) {
+  const { bounds: here, workArea: area } = current
+  let x = area.x, y = area.y, right = x + area.width, bottom = y + area.height
+  for (const { bounds: other, workArea: work } of screens) {
+    if (work.width <= 0 || work.height <= 0) continue
+    if (point.y >= other.y && point.y < other.y + other.height) {
+      if (Math.abs(other.x + other.width - here.x) <= 1) x = Math.min(x, work.x)
+      if (Math.abs(here.x + here.width - other.x) <= 1) right = Math.max(right, work.x + work.width)
+    }
+    if (point.x >= other.x && point.x < other.x + other.width) {
+      if (Math.abs(other.y + other.height - here.y) <= 1) y = Math.min(y, work.y)
+      if (Math.abs(here.y + here.height - other.y) <= 1) bottom = Math.max(bottom, work.y + work.height)
+    }
+  }
+  return { x, y, width: right - x, height: bottom - y }
+}
+
 export function dragDesk(start: Rect, area: Rect, kind: 'left' | 'right' | 'move', dx: number, dy: number) {
   if (kind === 'move') return constrainDesk(area, { ...start, x: start.x + dx, y: start.y + dy }, true)
   const box = safe(area)
-  const min = Math.min(320, box.width)
+  const min = Math.min(deskMinWidth, box.width)
   const right = start.x + start.width
   if (kind === 'left') {
     const x = clamp(start.x + dx, box.x, right - min)

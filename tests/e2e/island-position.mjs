@@ -346,7 +346,8 @@ try {
   near(await pos(s), first)
   console.log('PASS I11 find when closed, keep, reset, undo, lock')
   await sleep(650)
-  const obstacle = file + '.new'
+  // Block the asynchronous snapshot, not the synchronous exit checkpoint.
+  const obstacle = file + '.saving'
   assert.ok(!existsSync(obstacle))
   mkdirSync(obstacle)
   try {

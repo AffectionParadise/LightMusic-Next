@@ -28,6 +28,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   // Keep the requested DIP geometry separate from the outward-rounded OS
   // rectangle. Feeding the latter back on every re-open grows a 125% window.
   let base = initial
+  let detached: PipPlacement | undefined
   let known = win.getBounds()
   let lastMove: Rectangle | undefined
   let applying = false
@@ -54,10 +55,10 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   }
   const motion = resizeMotion(win, draw)
   const save = () => {
-    if (store.prefs().rememberPip) store.write(base)
+    if (!detached && store.prefs().rememberPip) store.write(base)
   }
-  const lock = () => {
-    const { minWidth, minHeight, ratio } = pipLimits(base.display.workArea, aspect)
+  const lock = (display = base.display) => {
+    const { minWidth, minHeight, ratio } = pipLimits(display.workArea, aspect)
     win.setMinimumSize(minWidth, minHeight)
     win.setAspectRatio(store.prefs().pipLock ? ratio : 0)
   }
@@ -72,10 +73,15 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     dragging = false
   }
   const recover = (final: boolean) => {
-    const next = layout(main, aspect, store, base)
-    // Retain the original monitor through the first pass of a dock reconnect.
-    if (final) base = next
-    lock()
+    // A disconnected dock may stay absent well beyond the settle timer.
+    // Only a deliberate move on the fallback display replaces the preference.
+    const preferred = detached ?? base
+    const next = layout(main, aspect, store, preferred)
+    if (final) {
+      detached = next.display.id === preferred.display.id ? undefined : preferred
+      base = next
+    }
+    lock(next.display)
     draw(next.bounds)
     if (final) save()
   }
@@ -100,6 +106,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     if (crossed || Math.abs(box.height - known.height) <= 2) box.height = base.bounds.height
     const p = store.prefs()
     const bounds = settlePip(area, aspect, box, p.pipLock, p.pipSnap, base.bounds)
+    detached = undefined
     base = { display, bounds }
     known = actual
     save()

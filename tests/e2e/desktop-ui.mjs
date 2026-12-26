@@ -53,16 +53,44 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await $('.desk-playback [data-icon="nextSolid"]').waitFor()
   await $('.desk-reset-size').hover()
   assert.equal(await $('.desk-reset-size').innerText(), '42')
+  const opening = await app.evaluateHandle(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#desktop'))
+    const heights = [win.getBounds().height]
+    const sample = () => heights.push(win.getBounds().height)
+    win.on('resize', sample)
+    return () => {
+      win.off('resize', sample)
+      return heights
+    }
+  })
   await desk.locator('[data-tip*="显示选项"]').click()
   await $('.desk-choices').waitFor()
   await checkSurface(desk, '.desk-bar')
   await checkSurface(desk, '.desk-choices')
   await wait()
   assert.ok(Math.abs(originalY - (await actualY())) <= 2, 'opening toolbar must preserve screen baseline')
+  const heights = await opening.evaluate((finish) => finish())
+  await opening.dispose()
+  assert.ok(heights.some((h) => h > heights[0] + 2 && h < heights.at(-1) - 2), JSON.stringify(heights))
   const panel = await $('.desk-choices').boundingBox()
   const bar = await $('.desk-bar').boundingBox()
   const lyric = await row.boundingBox()
   assert.ok(panel.y >= 0 && panel.y + panel.height <= bar.y && bar.y + bar.height <= lyric.y)
+  const choices = await $('.desk-choices').evaluate((panel) => {
+    const rows = [...panel.querySelectorAll('.segments, :scope > .pill')].map((el) =>
+      el.getBoundingClientRect()
+    )
+    return {
+      count: rows.length,
+      gaps: rows.slice(1).map((rect, i) => rect.top - rows[i].bottom),
+      clipped: panel.scrollHeight - panel.clientHeight,
+      overflow: panel.scrollWidth - panel.clientWidth
+    }
+  })
+  assert.equal(choices.count, 4)
+  assert.ok(choices.gaps.every((gap) => gap >= 3), JSON.stringify(choices))
+  assert.ok(choices.overflow <= 1, JSON.stringify(choices))
+  if (panel.height >= 175) assert.ok(choices.clipped <= 1, JSON.stringify(choices))
   await snap('desktop-edit', desk)
   await desk.keyboard.press('Escape')
   await $('.desk-choices').waitFor({ state: 'detached' })

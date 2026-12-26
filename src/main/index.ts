@@ -922,25 +922,46 @@ function transparentMini() {
 }
 function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
   if (role === 'mini') return miniPlacement(box, screen.getAllDisplays(), miniWorkArea(), s.prefs)
-  return fitWindow(
-    box,
-    screen.getPrimaryDisplay().workArea,
-    screen.getAllDisplays().map((d) => d.workArea),
-    690,
-    490
-  )
+  const areas = screen.getAllDisplays().map(d => d.workArea).filter(a => a.width > 0 && a.height > 0)
+  if (!areas.length) return
+  const primary = screen.getPrimaryDisplay().workArea
+  return fitWindow(box, primary.width > 0 && primary.height > 0 ? primary : areas[0], areas, 690, 490)
+}
+function fitMainWindow(w: BrowserWindow) {
+  const current = w.getNormalBounds()
+  const bounds = fit('main', current)
+  if (!bounds) return
+  const [width, height] = w.getMinimumSize()
+  const minWidth = Math.min(690, bounds.width)
+  const minHeight = Math.min(490, bounds.height)
+  if (width !== minWidth || height !== minHeight) w.setMinimumSize(minWidth, minHeight)
+  // On fractional DPI Windows rounds both edges outwards. Never feed the
+  // measured size back into setBounds for duplicate display notifications.
+  const tolerance = process.platform === 'win32' ? 2 : 0
+  if (
+    Math.abs(current.x - bounds.x) > tolerance ||
+    Math.abs(current.y - bounds.y) > tolerance ||
+    Math.abs(current.width - bounds.width) > tolerance ||
+    Math.abs(current.height - bounds.height) > tolerance
+  ) w.setBounds(bounds)
+}
+const pendingFit = new WeakSet<BrowserWindow>()
+function restoreMainBounds(w: BrowserWindow) {
+  if (w.isDestroyed()) return
+  if (w.isMinimized() || desktopSettings.isMaximized(w) || desktopSettings.isFullscreen(w)) {
+    pendingFit.add(w)
+    return
+  }
+  pendingFit.delete(w)
+  fitMainWindow(w)
 }
 function rescueWindows() {
   if (!screen.getAllDisplays().some(({ workArea }) => workArea.width && workArea.height)) return
   for (const [role, w] of windows) {
     // The mini dock coalesces display events and waits for the desktop to unlock.
-    if (role === 'mini' || w.isDestroyed() || desktopSettings.isMaximized(w) || desktopSettings.isFullscreen(w)) continue
-    if (role === 'desktop') {
-      desktopDock?.restore()
-      continue
-    }
-    const bounds = fit(role, w.getNormalBounds())
-    if (bounds) w.setBounds(bounds)
+    if (role === 'mini' || w.isDestroyed()) continue
+    if (role === 'desktop') desktopDock?.displaysChanged()
+    else restoreMainBounds(w)
   }
 }
 function systemLanguage() {
@@ -1004,6 +1025,7 @@ function show(role: Role) {
     bounds = screen.getPrimaryDisplay().workArea
   const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
   const initial = mainBounds(s.prefs.windowSize, bounds)
+  const placement = desk || (main && !s.prefs.rememberWindow) ? undefined : fit(role)
   const width = reading?.width ?? (main ? initial.width : Math.min(bounds.width, s.prefs.miniWidth)),
     height = reading ? reading.height + deskTools : main ? initial.height : 88
   const w = new BrowserWindow({
@@ -1016,16 +1038,16 @@ function show(role: Role) {
     height,
     icon,
     title: appTitle,
-    minWidth: main ? 690 : role === 'mini' ? 340 : 1,
+    minWidth: main ? Math.min(690, placement?.width ?? width) : role === 'mini' ? 340 : 1,
     maxWidth: role === 'mini' ? 640 : undefined,
-    minHeight: main ? 490 : desk ? 1 : height,
+    minHeight: main ? Math.min(490, placement?.height ?? height) : desk ? 1 : height,
     maxHeight: role === 'mini' ? height : undefined,
     transparent,
     backgroundColor: transparent ? '#00000000' : '#101927',
     skipTaskbar: desk,
     alwaysOnTop: (desk ? s.prefs.deskTop : false) || (role === 'mini' && s.prefs.miniTop),
     ...testWindowOptions,
-    ...(desk ? { thickFrame: false } : main && !s.prefs.rememberWindow ? {} : fit(role)),
+    ...(desk ? { thickFrame: false } : placement),
     webPreferences: {
       partition: main ? undefined : displayPartition,
       preload: join(dir, '../preload/index.cjs'),
@@ -1100,9 +1122,15 @@ function show(role: Role) {
       }
     )
   if (role === 'mini') applyMiniInteraction()
+  let mainDisplay = main ? screen.getDisplayMatching(w.getNormalBounds()).id : undefined
   const remember = () => {
     if (role !== 'main') return
     if (exiting || w.isDestroyed() || w.isMinimized() || desktopSettings.isFullscreen(w) || desktopSettings.isMaximized(w)) return
+    const id = screen.getDisplayMatching(w.getNormalBounds()).id
+    if (id !== mainDisplay) {
+      mainDisplay = id
+      fitMainWindow(w)
+    }
     lib.bounds[role] = w.getNormalBounds()
     lib.later('bounds')
   }
@@ -1115,6 +1143,17 @@ function show(role: Role) {
     }
     w.on('maximize', () => displayMaximized(true))
     w.on('unmaximize', () => displayMaximized(false))
+    // Native restore and the transparent-frame restore both run before the
+    // next turn. Only revisit windows affected by an actual desktop change.
+    const afterRestore = () => {
+      if (!pendingFit.has(w)) return
+      setImmediate(() => {
+        if (pendingFit.has(w)) restoreMainBounds(w)
+      })
+    }
+    w.on('restore', afterRestore)
+    w.on('unmaximize', afterRestore)
+    w.on('leave-full-screen', afterRestore)
   }
   if (desk) {
     desktopDock = desktopWindow(

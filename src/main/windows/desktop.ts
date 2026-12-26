@@ -7,6 +7,8 @@ import {
   constrainDesk,
   deskFrame,
   deskHeight,
+  deskMinWidth,
+  deskTravelArea,
   dragDesk,
   restoreDesk,
   type DeskPlacement
@@ -47,11 +49,22 @@ export function desktopWindow(
   let shrink: ReturnType<typeof setTimeout> | undefined
   let side: boolean | undefined
   let applying = false
+  let measured = win.getBounds()
+  let drawn: typeof reading | undefined
+  const same = (a: typeof reading, b: typeof reading) =>
+    a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+  let travel: typeof reading | undefined
   const remember = () => save({ ...reading, area: display.workArea, display: display.id })
   const resize = resizeMotion(win, draw)
   let returning = false
   function apply(center = false) {
-    const { frame } = deskFrame(display.workArea, reading, mode === 'options')
+    const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
+    // An ink update must not animate from the rounded native frame back
+    // to an unchanged logical frame. That shifts the clip during a duet.
+    if (!resize.active() && drawn && same(drawn, frame) && same(measured, win.getBounds())) {
+      shape(frame)
+      return
+    }
     returning =
       (center || (returning && resize.active())) &&
       !gesture &&
@@ -60,32 +73,33 @@ export function desktopWindow(
       win.isVisible()
     resize.to(
       frame,
-      !gesture && !prefs().reduce && (returning || frame.width === win.getBounds().width),
+      // A one-pixel native rounding difference is not a width edit.
+      !gesture && !prefs().reduce && (returning || Math.abs(frame.width - win.getBounds().width) <= 2),
       undefined,
       returning
     )
   }
   function draw(frame: typeof reading) {
-    const { underneath } = deskFrame(display.workArea, reading, mode === 'options')
-    const extra = Math.max(0, frame.height - reading.height)
     const current = win.getBounds()
-    if (current.width !== frame.width) {
+    if ((drawn ?? current).width !== frame.width) {
       clearTimeout(shrink)
       ink = undefined
     }
-    if (
-      current.x !== frame.x ||
-      current.y !== frame.y ||
-      current.width !== frame.width ||
-      current.height !== frame.height
-    ) {
+    if (!same(current, frame)) {
       applying = true
       try {
         win.setBounds(frame)
+        measured = win.getBounds()
       } finally {
         applying = false
       }
-    }
+    } else measured = current
+    drawn = frame
+    shape(frame)
+  }
+  function shape(frame: typeof reading) {
+    const { underneath } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
+    const extra = Math.max(0, frame.height - reading.height)
     if (side !== underneath) {
       side = underneath
       win.webContents.send('desk-side', underneath)
@@ -110,9 +124,13 @@ export function desktopWindow(
     }
   }
   function restore(center = false) {
+    const screens = screen.getAllDisplays().filter(d => d.workArea.width > 0 && d.workArea.height > 0)
+    if (!screens.length) return
     gesture = undefined
+    travel = undefined
     let saved = center ? undefined : read()
-    display = home()
+    const preferred = home()
+    display = screens.find(d => d.id === preferred.id) ?? screens[0]
     if (
       saved &&
       !saved.javaAnchor?.owner &&
@@ -120,7 +138,7 @@ export function desktopWindow(
       saved.width > 0 &&
       saved.height > 0
     ) {
-      const match = screen.getAllDisplays().find((d) => saved!.display === d.id)
+      const match = screens.find((d) => saved!.display === d.id)
       if (match) display = match
       else if (saved.display !== undefined) saved = undefined
       else {
@@ -133,18 +151,26 @@ export function desktopWindow(
           saved.y + saved.height <= y
         ) {
           if (!saved.javaAnchor) saved = undefined
-        } else display = near
+        } else if (width > 0 && height > 0) display = near
       }
     }
     reading = restoreDesk(display.workArea, deskHeight(prefs()), saved)
     apply(center)
-    remember()
+    // Temporary fallback screens must not replace the user's monitor or width.
+    if (center || read()?.display === undefined) remember()
+  }
+  function displaysChanged() {
+    const same = screen.getAllDisplays().find(d => d.id === display.id)
+    if (gesture && same && same.scaleFactor === display.scaleFactor &&
+      same.workArea.x === display.workArea.x && same.workArea.y === display.workArea.y &&
+      same.workArea.width === display.workArea.width && same.workArea.height === display.workArea.height) return
+    restore()
   }
   function sync() {
     const p = prefs()
     if (p.lock) {
       mode = 'idle'
-      gesture = undefined
+      if (gesture) restore()
     }
     win.setIgnoreMouseEvents(backgroundTest || p.lock)
     if (!backgroundTest && win.isAlwaysOnTop() !== p.deskTop) win.setAlwaysOnTop(p.deskTop)
@@ -155,7 +181,7 @@ export function desktopWindow(
         height,
         y: reading.y + reading.height - height
       })
-      remember()
+      if (read()?.display === display.id) remember()
     }
     apply()
   }
@@ -199,6 +225,7 @@ export function desktopWindow(
           })
           remember()
         }
+        if (gesture) restore()
         gesture = { kind: a.type, x: a.x, y: a.y, start: reading, moving: false }
         return
       }
@@ -207,26 +234,44 @@ export function desktopWindow(
         dy = a.horizontal ? 0 : a.y - gesture.y
       if (!gesture.moving && Math.hypot(dx, dy) < 5) return
       gesture.moving = true
-      if (gesture.kind === 'move')
-        display = screen.getDisplayNearestPoint({ x: a.x, y: a.horizontal ? gesture.y : a.y })
-      reading = dragDesk(gesture.start, display.workArea, gesture.kind, dx, dy)
+      if (gesture.kind === 'move') {
+        const pointer = { x: a.x, y: a.horizontal ? gesture.y : a.y }
+        const next = screen.getDisplayNearestPoint(pointer)
+        if (next.workArea.width <= 0 || next.workArea.height <= 0) return
+        display = next
+        travel = deskTravelArea(display, screen.getAllDisplays(), pointer)
+      }
+      reading = dragDesk(gesture.start, travel ?? display.workArea, gesture.kind, dx, dy)
     } else if (a.type === 'end') {
-      if (gesture?.moving) remember()
+      const moved = gesture?.moving
+      const travelTarget = gesture?.kind === 'move'
       gesture = undefined
+      travel = undefined
+      if (moved) {
+        const target = travelTarget ? constrainDesk(display.workArea, reading, true) : reading
+        const settle = target.x !== reading.x || target.y !== reading.y
+        reading = target
+        remember()
+        return apply(settle)
+      }
     } else mode = a.type
     apply()
   }
   win.once('closed', () => clearTimeout(shrink))
   win.on('hide', () => {
     if (win.isDestroyed()) return
-    gesture = undefined
     mode = 'idle'
-    apply()
+    if (gesture) restore()
+    else apply()
   })
   win.on('resize', () => {
     if (applying || gesture || resize.active() || win.isDestroyed()) return
-    const width = win.getBounds().width
-    if (width !== reading.width) {
+    // Ignore delayed native echoes. At 175% a request for the minimum
+    // width can report 321 DIP, then grow again when the frame is applied.
+    if (win.getBounds().width === measured.width) return
+    const [clientWidth] = win.getContentSize()
+    const width = clientWidth <= deskMinWidth + 2 ? deskMinWidth : clientWidth
+    if (Math.abs(width - reading.width) > 2) {
       reading = constrainDesk(display.workArea, { ...reading, width })
       remember()
       apply()
@@ -234,5 +279,5 @@ export function desktopWindow(
   })
   restore()
   sync()
-  return { restore, sync, handle }
+  return { restore, displaysChanged, sync, handle }
 }
