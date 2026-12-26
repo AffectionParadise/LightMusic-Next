@@ -10,7 +10,7 @@ import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import type { NextRendition, NextSource } from './nextSource'
 import { openStream } from './openStream'
-import { mp3PlaybackBody } from '../../services/media/mediaInspection'
+import { hasMediaPrefix, mp3PlaybackBody } from '../../services/media/mediaInspection'
 import { lxStream } from '../integrations/lx'
 import { fontPath } from '../preferences/fontLibrary'
 import { fonts } from '../../shared/fonts'
@@ -391,7 +391,10 @@ export function setupProtocol(
           const delivered = next?.selected?.track ?? t
           const source = deliveredSource(delivered, r)
           const label = qualityLabel(delivered, r)
-          quality(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
+          // A signed byte-range retry can resolve a fresh link with no ID3 or
+          // STREAMINFO evidence. Keep the decoder's original measured quality.
+          if (delivered.video || lx?.used || hasMediaPrefix(r))
+            quality(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
           const h = new Headers({
             'Access-Control-Allow-Origin': '*',
             'Content-Type': r.headers.get('content-type') || (t.video ? 'video/mp4' : 'audio/mpeg')

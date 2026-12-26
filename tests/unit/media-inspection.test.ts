@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { remoteTrack } from '../../src/services/media/remote'
-import { detectMedia, mp3PlaybackBody, rememberDelivery, qualityLabel } from '../../src/services/media/mediaInspection'
+import { detectMedia, hasMediaPrefix, mp3PlaybackBody, rememberDelivery, qualityLabel } from '../../src/services/media/mediaInspection'
 import { preferLosslessStream } from '../../src/services/online'
 import { flacPrefix } from '../helpers/media-header'
 
@@ -106,9 +106,15 @@ it('skips a large cover for MP3 probing and excludes ID3 from the bitrate on pla
   expect(calls).toEqual(['bytes=166184-182567'])
   expect(track.duration).toBeCloseTo(180)
   expect(qualityLabel(track, rememberDelivery(probe, link))).toBe('MP3 · ≈128 kbps')
+  expect(hasMediaPrefix(probe)).toBe(true)
   expect(new Uint8Array(await probe.arrayBuffer())).toEqual(tag)
   const seek = rememberDelivery(partial(mp3(), size + offset, 'audio/flac', offset), link)
   expect(qualityLabel(track, seek)).toBe('MP3 · ≈128 kbps')
+  // A newly signed link has no verified prefix. Its raw size includes the
+  // artwork and must not replace the player's previously measured quality.
+  const renewed = rememberDelivery(partial(mp3(), size + offset, 'audio/mpeg', offset), {})
+  expect(qualityLabel(track, renewed)).not.toBe(qualityLabel(track, probe))
+  expect(hasMediaPrefix(renewed)).toBe(false)
 })
 it.each(['Hi-Res', 'Master', 'Atmosphere'] as const)(
   'does not elevate a mislabelled MP3 to %s',

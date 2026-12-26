@@ -65,11 +65,14 @@ export function qualityLabel(t: Local, response: Response, completeBytes?: numbe
 // the exact short-lived link, never with a song or its advertised quality.
 type Delivery = { type: string; size: number; tag?: number; enhancement?: EnhancedAudio }
 const confirmed = new WeakMap<object, Delivery>()
+export function hasMediaPrefix(response: Response) {
+  return response.status !== 206 || /^bytes 0-/i.test(response.headers.get('content-range') || '')
+}
 export function rememberDelivery(response: Response, link: object, declared?: EnhancedAudio) {
   const headers = response.headers
   const size = mediaSize(response)
   const type = headers.get('content-type')?.split(';')[0].toLowerCase() || ''
-  if (response.status === 206 && !/^bytes 0-/i.test(headers.get('content-range') || '')) {
+  if (!hasMediaPrefix(response)) {
     const known = confirmed.get(link)
     if (!known || !size || known.size !== size) return response
     if (known.type !== type) {
