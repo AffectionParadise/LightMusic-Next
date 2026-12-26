@@ -279,8 +279,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Fits the window to the current display. If you remember window bounds, the last size takes priority at startup.'
   ],
   javaResolvers: [
-    '默认开启。网易云、酷狗、QQ 音乐和酷我可将曲目 ID 或哈希值及音质发送给第三方。原有解析和平台取链失败时，播放、换源及允许下载的曲目可尝试 musicdl 备用接口。关闭后仅停用第三方解析，平台自身接口仍可用。',
-    'Enabled by default. NetEase, KuGou, QQ Music and Kuwo may share a track ID or hash and quality with third-party resolvers. Backup APIs from musicdl can recover playback, source switches and permitted downloads. Provider APIs remain available when disabled.'
+    '默认开启。网易云、酷狗、QQ 音乐和酷我可将曲目 ID 或哈希值及音质发送给第三方。原有解析和平台取链失败时，播放、换源及允许下载的曲目可尝试 musicdl 备用接口。第三方服务可能超时或要求授权。关闭后仍可使用平台自身接口。',
+    'Enabled by default. NetEase, KuGou, QQ Music and Kuwo may share a track ID or hash and quality with third-party resolvers. Backup APIs from musicdl can recover playback, source switches and permitted downloads. Third-party services may time out or require authorization. Provider APIs remain available when disabled.'
   ],
   autoSwitch: [
     '歌曲或点播节目拿不到完整音频时，包括仅限试听、要求登录或音轨受保护，会按标题、歌手或主播、版本、专辑和时长匹配其他来源。同等匹配下优先选择符合音质偏好的版本。下一首在线歌曲预读失败时，也会提前匹配同一录音，保留队列中的原曲。未匹配到时，支持原站播放的节目仍会尝试原站播放器。',
@@ -537,8 +537,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Read-ahead budget for each direct media stream. Larger queues use more memory. Applies to new connections.'
   ],
   preloadSeconds: [
-    '为下一首网络歌曲提前建立连接。通常为衔接多留 5 秒。智能混音或单曲循环换源后需要补做分析时，至少提前 80 秒，并为衔接多留 8 秒。当前歌曲缓冲不足时会推迟。',
-    'Load the next online track early. Normally allow 5 seconds beyond the transition. AutoMix and repeat transitions that need new analysis after a source switch allow at least 80 seconds or the transition plus 8 seconds, whichever is longer. Low buffer levels can delay loading.'
+    '为下一首网络歌曲提前建立连接。通常为衔接多留 5 秒。智能混音或单曲循环换源后需要补做分析时，至少提前 80 秒，并为衔接多留 8 秒。按实际播放进度触发。当前歌曲缓冲不足或音频输出被占用时可能推迟。',
+    'Load the next online track early. Normally allow 5 seconds beyond the transition. AutoMix and repeat transitions that need new analysis after a source switch allow at least 80 seconds or the transition plus 8 seconds, whichever is longer. Timing follows playback progress. Low buffer levels or a busy audio device may delay loading.'
   ],
   rememberLongMedia: [
     '时长至少 10 分钟时，重新打开可从上次位置继续。开头 3 秒内、最后 5 秒和隐私播放不续播。关闭后不再更新进度，已有位置仍保留。',
@@ -609,8 +609,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Reduce buffering for faster response. Turn this off if you hear dropouts.'
   ],
   depth: [
-    '自动协商会选择设备支持的格式。提高输出位深无法恢复音源中缺失的细节。',
-    'Negotiation selects a supported device format. Higher output bit depth cannot recover detail missing from the recording.'
+    '设备不支持所选位深时会尝试兼容格式。播放时可在音频输出栏查看实际格式，24 位音频也可能使用 32 位容器。',
+    'Unsupported bit depths may fall back to a compatible format. Check the active format under Audio output during playback. A 32-bit container can hold 24-bit samples.'
   ],
   minimum: [
     '扫描时跳过短于此时长的音频。设为 0 可保留短音频和无法读取时长的文件。',
@@ -1047,8 +1047,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Let the audio engine choose its processing rate. Turn off to use a fixed rate. Restart to apply.'
   ],
   rate: [
-    '音频引擎每秒处理的样本数，重启生效。提高采样率会增加负载，无法补回音源缺失的细节。',
-    'Set the processing rate after restart. Higher rates use more resources and cannot recover detail missing from the source.'
+    '重启后按此采样率处理音频。WASAPI 会立即尝试所选输出采样率，设备不支持时可能改用其他采样率。',
+    'The processing rate applies after restart. WASAPI tries the requested output rate immediately and may use a different rate if the device requires it.'
   ],
   eqPreset: [
     '24 组内置曲线可切换到十段均衡器。手动修改后显示为自定义。也可以只载入已保存音效中的均衡器，保留变调、速度和其他音效。',
@@ -1654,9 +1654,9 @@ export const explanations: Record<SettingKey, [string, string]> = {
   ],
   downloadCompact:['缩小下载列表的封面与行间距。','Use smaller artwork and shorter rows.'],
   downloadPreview:['添加任务前核对音质、大小估算、保存位置和同名策略。','Review quality, estimated size, destination and conflicts before queueing.'],
-  downloadLimit:['所有下载共用限速。设为 0 不限速。','Shared across transfers. Zero disables throttling.'],
+  downloadLimit:['所有下载任务共用限速。设为 0 取消限制，已开始的下载也会生效。','All transfers share this limit. Set it to zero to remove the limit, including for active downloads.'],
   downloadReserve:['开始传输前检查磁盘剩余空间。','Check free space before each transfer.'],
-  downloadAfter:['队列结束后可发送桌面通知或打开音频下载目录。','Notify or open the music download folder when the queue finishes.'],
+  downloadAfter:['整个队列结束时通知一次或打开音频下载目录。若未看到横幅，请检查系统通知权限和勿扰模式。','Notify once or open the music download folder when the whole queue finishes. If no banner appears, check system notification permissions and Do Not Disturb.'],
   concurrency: [
     '限制同时进行的下载任务数。网络拥堵或下载频繁失败时可降低。',
     'Limit simultaneous downloads. Reduce this if your connection is busy or downloads often fail.'

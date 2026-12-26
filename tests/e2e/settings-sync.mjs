@@ -4,6 +4,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { guideWave } from '../helpers/guide-wave.mjs'
+import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-sync-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -14,7 +15,7 @@ writeFileSync(path, guideWave(130))
 const other = 'd'.repeat(64),
   otherPath = join(profile.path, other + '.wav')
 const scenario = process.argv.find((s) => s.startsWith('--effects='))?.slice(10)
-const media = ['network', 'videoQuality', 'downloads'].includes(scenario)
+const media = ['network', 'videoQuality', 'downloads', 'toast', 'preload', 'transfer', 'folder'].includes(scenario)
   ? (await import('./settings-effects.mjs')).mediaTracks
   : {}
 writeFileSync(otherPath, guideWave(140))
@@ -22,7 +23,7 @@ writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({
     version: 1,
-    ...(scenario === 'downloads' && { folder: profile.path }),
+    ...(['downloads', 'toast', 'transfer', 'folder'].includes(scenario) && { folder: profile.path }),
     data: {
       ...media,
       [other]: {
@@ -768,6 +769,9 @@ async function layout() {
     'PASS sidebar, captions, motto, compact density and seek buttons after restart and re-enabling'
   )
 }
+const releaseOutput = ['network', 'preload', 'device', 'videoQuality', 'audio', 'curves', 'scenes'].includes(scenario)
+  ? await reserveAudioOutput()
+  : undefined
 try {
   await open()
   if (scenario) {
@@ -812,4 +816,5 @@ try {
   assert.deepEqual(errors, [])
 } finally {
   await app?.close()
+  releaseOutput?.()
 }

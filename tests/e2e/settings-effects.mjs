@@ -5,6 +5,11 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 
 export async function checkEffects(name, api) {
   const run = {
+    preload,
+    transfer,
+    device,
+    toast,
+    folder,
     windows,
     pulse,
     downloads,
@@ -615,7 +620,10 @@ export const mediaTracks = {
   'NC-three': { ...item, id: 'NC-three', title: 'Three' },
   [video]: { ...item, id: video, remote: { id: 15 }, video: true, title: 'Film', duration: 6 }
 }
-async function fixtures({ app, profile, set }, movie = false) {
+async function fixtures(
+  { app, profile, set },
+  { movie = false, liveToast = false, serverUrl = '', liveFolder = false } = {}
+) {
   const { flacFixture } = await import('../helpers/flac-fixture.mjs')
   const flac = flacFixture(profile, 215)
   if (movie) (await import('../helpers/hls-sample.mjs')).sample(profile)
@@ -634,18 +642,37 @@ async function fixtures({ app, profile, set }, movie = false) {
   await app.evaluate(
     ({ shell, Notification }, data) => {
       const calls = (globalThis.requests = [])
+      const open = shell.openPath.bind(shell)
       shell.openPath = async (path) => {
         calls.push(path === data.profile ? 'folder' : 'unexpected')
+        if (data.liveFolder && path === data.profile) {
+          const result = await open(path)
+          calls.push(result ? 'failed' : 'opened')
+          return result
+        }
         return ''
       }
-      Notification.isSupported = () => true
-      Notification.prototype.show = function () {
-        calls.push('notify')
+      if (data.liveToast) {
+        const show = Notification.prototype.show
+        Notification.prototype.show = function () {
+          calls.push('submitted')
+          this.once('show', () => calls.push('shown'))
+          this.once('failed', () => calls.push('failed'))
+          return show.call(this)
+        }
+      } else {
+        Notification.isSupported = () => true
+        Notification.prototype.show = function () {
+          calls.push('notify')
+        }
       }
-      globalThis.fetch = async (input) => {
+      const fetchLocal = globalThis.fetch
+      globalThis.fetch = async (input, init) => {
         const url = new URL(input)
         const path = url.pathname
         calls.push(path)
+        if (data.serverUrl && path === '/fixture.flac')
+          return fetchLocal(data.serverUrl, { signal: init?.signal })
         if (path.includes('song/lyric'))
           return Response.json({ code: 200, lrc: { lyric: '[00:00.00]Test lyrics\n[00:02.00]Line two' } })
         if (path.includes('song/detail'))
@@ -713,6 +740,9 @@ async function fixtures({ app, profile, set }, movie = false) {
     },
     {
       profile,
+      liveToast,
+      liveFolder,
+      serverUrl,
       flac: flac.toString('base64'),
       mp4: movie ? readFileSync(join(profile, 'sample.mp4'), 'base64') : ''
     }
@@ -720,7 +750,7 @@ async function fixtures({ app, profile, set }, movie = false) {
   return () => app.evaluate(() => globalThis.requests)
 }
 async function videoQuality(api) {
-  const calls = await fixtures(api, true)
+  const calls = await fixtures(api, { movie: true })
   const { send, set, waitFor, read } = api
   await set({ mvQuality: 480 })
   await send({ type: 'play', ids: [video] })
@@ -792,6 +822,197 @@ async function network(api) {
     await mini.locator('.mini-actions [data-icon=sheetMusic]').waitFor()
   } finally {
     console.log(await calls())
+  }
+}
+
+async function device(api) {
+  const { set, send, read, id, restart, checkPrefs } = api
+  const endpoints = await api.w.evaluate(() => window.light.endpoints())
+  assert.ok(endpoints.length)
+  const nativeDevice = endpoints[0].id
+  const first = {
+    output: 'exclusive',
+    nativeDevice,
+    autoRate: false,
+    rate: 48000,
+    depth: 'S16LE',
+    lowLatency: false,
+    resampleQuality: 0
+  }
+  const openings = async () => JSON.parse(await send({ type: 'streamMetrics' })).outputOpenings
+  const tap = async () =>
+    api.app.evaluate(({ ipcMain }) => {
+      globalThis.blocks = 0
+      ipcMain.prependListener('pcm', (_e, _session, _rate, bytes) => {
+        if (bytes.some((n) => n !== 0)) globalThis.blocks++
+        bytes.fill(0)
+      })
+    })
+  const verify = async (previous, session, name) => {
+    const end = Date.now() + 14000
+    const blocks = () => api.app.evaluate(() => globalThis.blocks)
+    let at
+    while (Date.now() < end) {
+      const s = await read()
+      assert.ok(
+        !s.error && !s.outputFallback && !s.deviceMissing && s.session === session && s.playing,
+        name
+      )
+      if ((await openings()) > previous && /WASAPI.*48000.*S16LE/.test(s.outputInfo)) {
+        at ??= { time: s.time, n: await blocks() }
+        if (s.time > at.time + 0.2 && (await blocks()) > at.n) {
+          console.log(name, s.outputInfo, (await openings()) - previous, 'opening(s)')
+          return
+        }
+      }
+      await api.w.waitForTimeout(50)
+    }
+    assert.fail(name)
+  }
+  await tap()
+  await set(first)
+  await send({ type: 'play', ids: [id] })
+  const session = (await read()).session
+  await verify(0, session, 'exclusive')
+  for (const patch of [{ resampleQuality: 9 }, { lowLatency: true }, { output: 'shared' }]) {
+    const n = await openings()
+    await set(patch)
+    await verify(n, session, Object.keys(patch)[0])
+  }
+  await send({ type: 'stop' })
+  await restart()
+  await checkPrefs({ ...first, resampleQuality: 9, lowLatency: true, output: 'shared' })
+  await tap()
+  await send({ type: 'play', ids: [id] })
+  await verify(0, (await read()).session, 'shared after restart')
+  await send({ type: 'stop' })
+}
+
+async function transfer(api) {
+  const { createServer } = await import('node:http')
+  const { once } = await import('node:events')
+  const { set, send, read, w, profile } = api
+  let data,
+    count = 0
+  const held = []
+  const server = createServer((_req, res) => {
+    count++
+    res.writeHead(200, { 'Content-Type': 'audio/flac', 'Content-Length': data.length })
+    if (count === 1) res.end(data)
+    else {
+      res.write(data.subarray(0, 1024))
+      held.push(res)
+    }
+  })
+  const wait = async (test, label) => {
+    for (let i = 0; i < 100; i++) {
+      if (await test()) return
+      await w.waitForTimeout(50)
+    }
+    assert.fail(label)
+  }
+  server.listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    await fixtures(api, { serverUrl: 'http://127.0.0.1:' + server.address().port + '/fixture.flac' })
+    data = readFileSync(join(profile, 'fixture.flac'))
+    await set({
+      downloadLyrics: false,
+      embedLyrics: false,
+      downloadAfter: 'none',
+      downloadLimit: 64,
+      concurrency: 1
+    })
+    const done = async (n) => (await read()).jobs.filter((j) => j.state === '已完成').length === n
+    const start = performance.now()
+    await send({ type: 'download', id: nc })
+    await wait(() => done(1), 'limited transfer')
+    const ms = performance.now() - start
+    console.log('limited', data.length, 'bytes', Math.round(ms), 'ms')
+    assert.ok(ms >= (data.length / 65536 - 0.25) * 1000)
+    await set({ downloadLimit: 0 })
+    for (const id of ['NC-two', 'NC-three']) await send({ type: 'download', id })
+    await wait(() => held.length > 0, 'first request')
+    await w.waitForTimeout(250)
+    assert.equal(count, 2)
+    assert.equal((await read()).jobs.length, 3)
+    await set({ concurrency: 2 })
+    await wait(() => held.length === 2, 'second request after raising concurrency')
+    const release = performance.now()
+    for (const res of held) res.end(data.subarray(1024))
+    await wait(() => done(3), 'two transfers finished')
+    const elapsed = performance.now() - release
+    console.log('unlimited', held.length, 'parallel', Math.round(elapsed), 'ms')
+    assert.ok(elapsed < ms)
+    assert.equal(count, 3)
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+}
+
+async function folder(api) {
+  assert.equal(process.platform, 'win32')
+  const { execFileSync } = await import('node:child_process')
+  const { set, send, waitFor, profile, w } = api
+  const calls = await fixtures(api, { liveFolder: true })
+  const explorer = (check) =>
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', check], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 12000,
+      env: { ...process.env, LM_DOWNLOAD_TEST: profile }
+    }).trim()
+  const windows = '$app=New-Object -ComObject Shell.Application; '
+  const previous = explorer(windows + '@($app.Windows()|ForEach-Object {[long]$_.HWND}) -join ","')
+  assert.match(previous, /^[0-9,]*$/)
+  await set({ downloadLyrics: false, embedLyrics: false, downloadAfter: 'folder' })
+  await send({ type: 'download', id: nc })
+  await waitFor((s) => s.jobs.some((j) => j.id === nc && j.state === '已完成'), 'download complete')
+  for (let n = 0; n < 50 && !(await calls()).includes('opened'); n++) await w.waitForTimeout(100)
+  assert.deepEqual(
+    (await calls()).filter((e) => !e.startsWith('/')),
+    ['folder', 'opened']
+  )
+  // Close only a newly created Explorer window dedicated to this test folder.
+  const found = explorer(
+    windows +
+      `
+    $old=@(${previous})
+    for($n=0;$n -lt 30;$n++){
+      $all=@($app.Windows())
+      foreach($win in $all) {
+        if($win.Document.Folder.Self.Path -ne $env:LM_DOWNLOAD_TEST){continue}
+        $id=[long]$win.HWND
+        if($id -and $id -notin $old -and @($all|Where-Object {$_.HWND -eq $id}).Count -eq 1 -and $win.Document.Folder.Self.Path -eq $env:LM_DOWNLOAD_TEST){ $win.Quit() }
+        Write-Output 'found'
+        exit
+      }
+      Start-Sleep -Milliseconds 150
+    }`
+  )
+  assert.equal(found, 'found')
+  console.log('PASS Explorer displaying the test download directory')
+}
+
+async function toast(api) {
+  const calls = await fixtures(api, { liveToast: true })
+  const { set, send, waitFor, w, app } = api
+  assert.ok(await app.evaluate(({ Notification }) => Notification.isSupported()))
+  for (const [id, downloadAfter] of [
+    [nc, 'none'],
+    ['NC-two', 'notify']
+  ]) {
+    await set({ downloadAfter, downloadLyrics: false, embedLyrics: false })
+    await send({ type: 'download', id })
+    await waitFor((s) => s.jobs.some((j) => j.id === id && j.state === '已完成'), 'download complete')
+    if (downloadAfter === 'notify') {
+      for (let i = 0; i < 50 && !(await calls()).some((e) => e === 'shown' || e === 'failed'); i++)
+        await w.waitForTimeout(100)
+    }
+    const events = (await calls()).filter((s) => !s.startsWith('/'))
+    console.log(downloadAfter, events)
+    assert.deepEqual(events, downloadAfter === 'none' ? [] : ['submitted', 'shown'])
   }
 }
 
@@ -900,6 +1121,106 @@ async function pulse({ app, set, send, read, w, id, other, el, path }) {
   }
 }
 
+// Diagnose the same seek with and without a competing silent exclusive sink.
+// Use only with the desktop playback reservation held.
+async function preload(api) {
+  const { w, send, read, set, id, profile, waitFor } = api
+  assert.equal(process.platform, 'win32')
+  const { createServer } = await import('vite')
+  const { resolve } = await import('node:path')
+  const dev = await createServer({
+    configFile: false,
+    appType: 'custom',
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true }
+  })
+  const { sinkProcess } = await dev
+    .ssrLoadModule('/src/services/media/wasapi.ts')
+    .finally(() => dev.close())
+  const calls = await fixtures(api)
+  await w.evaluate(() => {
+    const original = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function (...a) {
+      window.track = this
+      return original.apply(this, a)
+    }
+    const bins = AnalyserNode.prototype.getByteFrequencyData
+    AnalyserNode.prototype.getByteFrequencyData = function (...a) {
+      window.audioCtx = this.context
+      return bins.apply(this, a)
+    }
+  })
+  await set({ transition: 'crossfade', crossfadeSeconds: 2, preloadSeconds: 5 })
+  await send({ type: 'play', ids: [id, nc] })
+  await waitFor((s) => s.playing && s.time > 0.1, 'playback')
+  const sample = async () =>
+    w.evaluate(async () => {
+      const { track: t, audioCtx: c } = window
+      const state = await window.light.initial()
+      return [
+        +state.time.toFixed(3),
+        +t.currentTime.toFixed(3),
+        t.readyState,
+        t.seeking,
+        t.paused,
+        c.state,
+        +c.currentTime.toFixed(3),
+        typeof c.sinkId
+      ]
+    })
+  async function seek(label) {
+    await send({ type: 'seek', session: (await read()).session, time: 109 })
+    const frames = [],
+      start = Date.now()
+    for (let n = 0; n < 90; n++) {
+      const values = await sample()
+      if (n % 10 === 0) frames.push(values)
+      if (values[0] > 109.45 && values[1] > 109.45 && values[5] === 'running' && values[7] === 'string') {
+        console.log(label, 'ms', Date.now() - start, JSON.stringify([frames[0], values]))
+        return true
+      }
+      await w.waitForTimeout(45)
+    }
+    console.log(label, 'stalled', JSON.stringify([frames[0], frames.at(-1)]))
+    return false
+  }
+  for (let i = 0; i < 3; i++) assert.ok(await seek('baseline'))
+  const session = (await read()).session
+  const child = sinkProcess(resolve('resources'), profile, 48000, 48000, 'S16LE', true, false, '', 7, true)
+  let caps = false
+  child.stdout.on('data', (b) => {
+    if (b.toString().includes(':endpoint.GstPad:sink: caps = audio/x-raw')) caps = true
+  })
+  child.stderr.resume()
+  child.stdin.on('error', () => {})
+  const silence = Buffer.alloc(4096)
+  const interval = setInterval(() => {
+    if (child.stdin.writable && child.stdin.writableLength < 8192) child.stdin.write(silence)
+  }, 10)
+  try {
+    for (let i = 0; i < 40 && !caps; i++) await w.waitForTimeout(50)
+    assert.ok(caps, 'exclusive sink negotiation')
+    console.log('exclusive acquired', await sample())
+    assert.equal(await seek('exclusive'), false, 'expected a real interruption of the default output')
+    assert.ok(!(await calls()).includes('/fixture.flac'))
+  } finally {
+    clearInterval(interval)
+    child.stdin.end()
+    if (child.exitCode == null && !child.signalCode) {
+      const exited = new Promise((resolve) => child.once('exit', resolve))
+      child.kill()
+      await exited
+    }
+  }
+  assert.ok(await seek('after release'))
+  assert.equal((await read()).session, session)
+  assert.ok(await seek('released'))
+  assert.ok(!(await calls()).includes('/fixture.flac'))
+  await set({ preloadSeconds: 30 })
+  await waitFor((s) => s.time > 111, 'continued after exclusive release')
+  assert.ok((await calls()).includes('/fixture.flac'))
+}
+
 async function windows({ app, set, read, profile }) {
   // Hidden app windows intentionally suppress OS integration. Run the same
   // controller on two never-shown windows and observe the native calls.
@@ -929,9 +1250,9 @@ async function windows({ app, set, read, profile }) {
   }
   const states = await app.evaluate(
     ({ BrowserWindow }, { file, samples }) => {
-      const { syncMiniWindow, miniInteraction, windowPin } = process.getBuiltinModule('module').createRequire(file)(
-        file
-      )
+      const { syncMiniWindow, miniInteraction, windowPin } = process
+        .getBuiltinModule('module')
+        .createRequire(file)(file)
       const mini = new BrowserWindow({ show: false, alwaysOnTop: windowPin('mini', samples[0].prefs) })
       const desk = new BrowserWindow({ show: false, alwaysOnTop: windowPin('desktop', samples[0].prefs) })
       let locked,
