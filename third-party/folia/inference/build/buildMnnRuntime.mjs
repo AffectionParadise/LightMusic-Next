@@ -82,12 +82,33 @@ const mnnSource = async () => {
         if (!text.includes(PATCH.from)) throw new Error(`${PATCH.file} no longer reads as expected; the UTF-8 path patch does not apply`);
         await writeFile(file, text.replace(PATCH.from, PATCH.to));
     }
+    if (process.platform === 'win32' && process.env.MNN_ASSEMBLER) {
+        // GNU as may interpret UTF-8 absolute filenames using the process ANSI code page.
+        // MSBuild runs custom commands in CMAKE_CURRENT_BINARY_DIR. Keep its paths ASCII.
+        const asm = path.join(dir, 'source/backend/cpu/x86_x64/CMakeLists.txt');
+        const cmake = await readFile(asm, 'utf8');
+        const original = 'COMMAND "$ENV{MNN_ASSEMBLER}" -o "${DEST}.obj" "${DEST}.i"';
+        const relative = 'COMMAND "$ENV{MNN_ASSEMBLER}" -o "${ASM_REL}.obj" "${ASM_REL}.i"';
+        if (!cmake.includes(relative)) {
+            if (!cmake.includes(original) || !cmake.includes('        add_custom_command(')) throw Error('MNN assembly rule changed');
+            await writeFile(asm, cmake.replace('        add_custom_command(',
+                '        file(RELATIVE_PATH ASM_REL "${CMAKE_CURRENT_BINARY_DIR}" "${DEST}")\n        add_custom_command(')
+                .replace(original, relative));
+        }
+    }
     return dir;
 };
 
 /** What a cached build must match: the commit, the patch, and every source file of ours. */
 const fingerprint = async () => {
     const hash = createHash('sha256').update(MNN_COMMIT).update(JSON.stringify(PATCH)).update(MACOS_DEPLOYMENT_TARGET);
+    // MSVC only compiles MNN's AVX assembly kernels with an explicit GNU assembler.
+    // Changing (or removing) the tool must invalidate the previous library.
+    if (process.platform === 'win32' && process.arch === 'x64' && process.env.MNN_ASSEMBLER) {
+        const assembler = path.resolve(process.env.MNN_ASSEMBLER);
+        process.env.MNN_ASSEMBLER = assembler.replaceAll('\\', '/');
+        hash.update('win-asm-relative-v1').update(await readFile(assembler));
+    }
     for (const name of (await readdir(NATIVE)).sort()) hash.update(name).update(await readFile(path.join(NATIVE, name)));
     return hash.digest('hex');
 };
