@@ -137,7 +137,7 @@ if (island) {
   }
 }
 if (lyricTest || process.argv.includes('--desktop')) {
-  writeFileSync(track + '.trans.lrc', '[00:04]云影随风')
+  writeFileSync(track + '.trans.lrc', '[00:04]云影随风' + (lyricTest ? '\n[00:44]春日的天空' : ''))
   writeFileSync(track + '.roman.lrc', '[00:04]yun de ying zi')
 }
 writeFileSync(

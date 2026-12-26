@@ -13,6 +13,8 @@ export const playerChoices = {
   excludedLyrics: '',
   preferredLyrics: '',
   keepWordLyrics: true,
+  lyricReadingFirst: false,
+  lyricHideOriginal: false,
   hideLyricCredits: false,
   lyricRulesPaused: false,
   lyricKeywords: '',

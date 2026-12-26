@@ -120,6 +120,7 @@ export function displayLyrics(
     (l) => (generate && needsReading(l, allowHan)) || (furigana && needsFurigana(l, allowHan))
   )
   const target = traditionalLyric ? 'tw' : script
+  s.preparingReadings = needsJapanese
   if (!raw.length || (target === 'original' && !needsJapanese)) {
     s.lines = prepared
     renderedScript = target
@@ -153,6 +154,7 @@ export function displayLyrics(
       if (!ctrl.signal.aborted) {
         renderedScript = target
         s.lines = lines
+        s.preparingReadings = false
         refresh()
       }
     })
@@ -160,6 +162,7 @@ export function displayLyrics(
       if (!ctrl.signal.aborted) {
         s.lines = prepared
         renderedScript = undefined
+        s.preparingReadings = false
         s.error = '歌词转换失败，已保留原文'
         refresh()
       }

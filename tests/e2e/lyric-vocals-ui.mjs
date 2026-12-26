@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { testLyricViewport, testLyricLayout } from './lyric-viewport.mjs'
 
 export async function testVocalParts({ w, app, send, read, snap }) {
   const session = (await read()).session
@@ -141,6 +142,21 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     () => Math.abs(Number(document.querySelector('#audio-system').dataset.clock) - 10.6) < 0.02
   )
   await w.mouse.move(15, 15)
+  await settings({ offset: 0.5 })
+  await seek(10.7)
+  await list.focus()
+  await w.keyboard.press('ArrowDown')
+  assert(await backing.evaluate(el => el.matches(':focus-visible')))
+  await w.keyboard.press('Space')
+  await w.waitForFunction(
+    () => Math.abs(Number(document.querySelector('#audio-system').dataset.clock) - 10.1) < 0.02
+  )
+  await main.locator('..').locator('.stamp').click()
+  await w.waitForFunction(
+    () => Math.abs(Number(document.querySelector('#audio-system').dataset.clock) - 8.5) < 0.02
+  )
+  await settings({ offset: 0 })
+  await w.mouse.move(15, 15)
   await seek(10.7)
   console.log('PASS half-open boundaries, backward seek, independent backing seek and duet layout')
   await w.emulateMedia({ reducedMotion: 'reduce' })
@@ -189,6 +205,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
       return old
     }, size)
   const old = await resize([740, 550])
+  await testLyricViewport({ w, list, settings, seek, settle, send, snap })
   await seek(43.5)
   await settle()
   const slices = await samples(main)
@@ -301,4 +318,8 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     0
   )
   console.log('PASS live spring 820 ms, 109 samples, all cascade delays and seek cleanup')
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
+  }, resolve('tests/fixtures/lyric-layout.lrc'))
+  await testLyricLayout({ w, app, list, resize, settings, seek, settle, send, snap })
 }

@@ -457,6 +457,7 @@ export type State = {
   podcasts?: import('./podcast').PodcastView
   stopping?: boolean
   loadingLyrics?: boolean
+  preparingReadings?: boolean
   lyricLookup?: LookupReport
   lyricProvider?: string
   nextKey?: string

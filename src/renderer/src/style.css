@@ -837,13 +837,42 @@ main.full {
 .words {
   container-type: size;
 }
+@media (min-width: 960px) and (min-height: 640px) {
+  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) {
+    padding-inline-start: max(5%, calc(50% - clamp(300px, 31vw, 440px) - 108px));
+    gap: clamp(36px, 4.25vw, 68px);
+  }
+  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album {
+    align-self: safe flex-end;
+    margin-block-end: clamp(0px, calc(38vh - 273px), 25vh);
+    gap: 8px;
+  }
+  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album .bars {
+    height: clamp(36px, 5vh, 76px);
+  }
+  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album .cover {
+    width: min(28vw, 45vh, calc(100vh - 305px), 100%);
+  }
+}
+.lyric-availability,
+.lyric-menu > .lyric-status {
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lyric-availability .lyric-status {
+  color: var(--fg);
+  font-weight: 600;
+}
 .lyric-scroll {
   touch-action: none;
   user-select: none;
   -webkit-user-drag: none;
   --sung: var(--lyric-ink, #fff);
   --feather: 0.68em;
-  --unsung: color-mix(in srgb, var(--fg) 38%, transparent);
+  --unsung: color-mix(in srgb, var(--fg) 48%, transparent);
   --shine: color-mix(in srgb, var(--sung) 45%, white);
   height: 100%;
   overflow-y: auto;
@@ -851,12 +880,49 @@ main.full {
   padding: 0 0.6em 0 max(var(--stamp-width), clamp(48px, 4.6vw, 72px));
   overflow-anchor: none;
   position: relative;
-  mask-image: linear-gradient(transparent, #0009 11%, #000 24%, #000 74%, #000a 88%, transparent);
+  --fade: var(--lyric-fade, 21cqh);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
   scrollbar-width: none;
+  scroll-padding-block: 9cqh max(15cqh, 50px);
+}
+.words:has(> .lyric-scroll:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.words > .lyric-scroll:focus-visible {
   outline: none;
+}
+.lyric-scroll.reading,
+.lyric-scroll.untimed {
+  --fade: 8cqh;
+}
+.lyric-scroll.reading {
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - max(52px, 15cqh)), transparent calc(100% - 34px));
+}
+@media (forced-colors: active) {
+  .words:has(> .lyric-scroll:focus-visible) {
+    outline-color: Highlight;
+  }
+  .words .lyric-scroll .line .line-body,
+  .words .lyric-scroll .line .word,
+  .words .lyric-scroll .line .lyric-glyph {
+    color: CanvasText;
+    opacity: 1;
+    filter: none;
+    text-shadow: none;
+  }
+  .words .line-body.singing > div {
+    text-decoration: underline;
+    text-decoration-color: Highlight;
+  }
+  .words .lyric-scroll {
+    mask-image: none;
+  }
 }
 .light .lyric-scroll {
   --sung: var(--lyric-ink, var(--fg));
+  --unsung: color-mix(in srgb, var(--fg) 50%, transparent);
   --shine: color-mix(in srgb, var(--sung) 72%, var(--lyric));
 }
 .lyric-scroll.untimed {
@@ -875,7 +941,11 @@ main.full {
     background-color 180ms ease,
     color 360ms ease;
 }
+.playpage:not(.stack) .line:not([data-wait], [data-paired]):not(:has([data-side])) {
+  padding-block: clamp(0.46em, 4.7cqh, 1em);
+}
 .line-body {
+  position: relative;
   text-wrap: balance;
   white-space: pre-wrap;
   transform-origin: var(--align) center;
@@ -973,7 +1043,7 @@ main.full {
   line-height: 1;
   -webkit-text-stroke: 0;
 }
-.line-body > div:has(.lyric-ruby) {
+.line-body > :is(div, p):has(.lyric-ruby) {
   line-height: 1.68;
 }
 .line-body > div {
@@ -1004,10 +1074,10 @@ main.full {
 .lyric-scroll.untimed .line-body {
   opacity: 0.78;
 }
-.line:is(:hover, :focus-within):has(.stamp) {
+.line:is(:hover, :has(:focus-visible)):has(.stamp) {
   background-color: var(--hover);
 }
-.lyric-scroll .line:is(.now, :hover, :focus-within) .line-body {
+.lyric-scroll .line:is(.now, :hover, :has(:focus-visible)) .line-body {
   filter: none;
   opacity: 1;
   transform: none;
@@ -1037,7 +1107,7 @@ main.full {
   pointer-events: none;
 }
 .line:hover .stamp,
-.line:focus-within .stamp,
+.line:has(:focus-visible) .stamp,
 .stamp:focus-visible {
   opacity: 1;
 }
@@ -1046,6 +1116,12 @@ main.full {
 }
 .line[data-wait]:not(.now) {
   visibility: hidden;
+  overflow: clip;
+  block-size: 1.52em;
+}
+.lyric-scroll.reading .line[data-wait]:not(.now) {
+  margin-block-end: -1.2em;
+  transition: margin-block-end var(--disclosure-time) var(--ease-out);
 }
 .lyric-count {
   display: inline-flex;
@@ -1128,7 +1204,21 @@ main.full {
   pointer-events: none;
 }
 .lyric-scroll:not(.untimed)::after {
-  height: 54%;
+  height: 75%;
+}
+/* Only reduce whitespace in the pair that has to share a short viewport. */
+@container (max-height: 520px) {
+  .line[data-paired],
+  .line[data-paired] + .line {
+    padding-block: 0.1em;
+  }
+  .line[data-paired] .line-body p {
+    margin-block-start: 0.08em;
+    line-height: 1.32;
+  }
+  .line[data-paired] .line-body.backing-lyric {
+    margin-block-start: 0.1em;
+  }
 }
 .line-body[data-side] {
   max-inline-size: 89%;
@@ -1143,7 +1233,7 @@ main.full {
   margin-left: auto;
   text-align: right;
 }
-.line-body[role='button']:focus-visible {
+.lyric-scroll .line-body:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 0.14em;
   border-radius: 0.2em;
@@ -1191,10 +1281,18 @@ main.full {
     text-shadow 42ms linear;
 }
 
-.follow {
+.lyric-return {
   position: absolute;
-  bottom: 7%;
-  right: 5%;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.lyric-return:not([inert]) .follow {
+  pointer-events: auto;
+}
+.follow {
   background: var(--flyout-background);
 }
 .folia {

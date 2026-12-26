@@ -413,6 +413,8 @@ export const commandSchema = z.union([
     patch: z.object({
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
+      lyricReadingFirst: z.boolean().optional(),
+      lyricHideOriginal: z.boolean().optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
       songThemes: z.record(z.string().min(1).max(520),z.string().max(96)).refine(v=>Object.keys(v).length<=256).optional(),
       lyricSegments: z.record(z.string().min(1).max(520), segmentRows).refine(v => Object.keys(v).length <= 256).optional(),

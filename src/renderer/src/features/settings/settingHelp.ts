@@ -320,6 +320,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '减少界面过渡和动态背景的运动。需要更安静的画面时可以开启。',
     'Limit transitions and background motion for a steadier interface.'
   ],
+  lyricReadingFirst: [
+    '在普通歌词列表中用大字显示罗马音，原文排在下方。请先打开「显示罗马音」。缺少读音的句子仍以原文为主。',
+    'Turn on Show romanization to use large readings above the original in the regular lyrics view. Lines without readings keep their original text.'
+  ],
+  lyricHideOriginal: [
+    '普通歌词列表只显示已开启的罗马音和译文。两者都没有的句子保留原文。不会修改歌词文件或桌面歌词。',
+    'In the regular lyrics view, show only enabled readings and translations. Keep the original wherever both are missing. Files and desktop lyrics are unchanged.'
+  ],
   simulateLyrics: [
     '开启逐字高亮后，缺少逐字时间轴的歌词会按每行时长估算进度。已有逐字时间轴的歌词仍使用原始时间。',
     'With word highlighting on, line timing is used to estimate progress only when word timing is missing.'

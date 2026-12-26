@@ -13,9 +13,13 @@ import {
   type PointerEvent
 } from 'react'
 import { GraphicLyrics } from './GraphicLyrics'
+import { Reveal } from '../../ui/Disclosure'
+import { usePaneMotion } from '../../lib/useMotion'
+import { lyricDepths, lyricTracks, trackWords, type LyricTrack } from '../../../../core/lyricReading'
+import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
+import { positionLyrics, moveReadingFocus } from './lyricViewport'
 import { CornerDownLeft } from 'lucide-react'
-import { withInterludes, lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
-import { applyLyricSegments } from '../../../../core/lyricSegmentation'
+import { lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
 import { active, timestamp, type State } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
@@ -161,23 +165,34 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       return start
     })
   }, [line, words])
-  if (!words.length) return <>{rubyText(line)}</>
+  let frontIndex = -1
   const entrance = Math.min(1, Math.max(0, (clock - line.time) / 0.07))
   const envelope = desktop ? entrance : Math.min(entrance, Math.max(0, (end - clock) / 0.14))
-  const motion = words.map((w) => {
-    if (reduce) return { offset: 0, glow: 0 }
+  const motion = words.map((w, i) => {
+    const progress = paintedProgress(words, i, clock)
+    if (!desktop && frontIndex < 0 && progress < 1 && w.text.trim()) frontIndex = i
+    if (reduce) return { offset: 0, glow: 0, progress }
     const duration = w.endTime - w.startTime
     // A single timed phrase may wrap. Keep the halo and lift with the
     // moving edge instead of lighting all visual rows at once.
     const from = w.fragment?.from ?? 0
     const to = w.fragment?.to ?? 1
-    return wordMotion(
+    const effect = wordMotion(
       (clock - w.startTime - duration * from) * 1000,
       duration * (to - from) * 1000,
       timed,
       desktop ? 'desktop' : 'list'
     )
+    return { ...effect, progress }
   })
+  if (!desktop && frontIndex < 0) frontIndex = words.findLastIndex((w) => !!w.text.trim())
+  useLayoutEffect(() => {
+    // Only oversized cues need a new measurement when the sweep advances.
+    const span = text.current
+    if (desktop || !span?.closest('[data-overflow-cue]')) return
+    span.dispatchEvent(new Event('lyricfront', { bubbles: true }))
+  }, [desktop, frontIndex])
+  if (!words.length) return <>{rubyText(line)}</>
   for (let i = words.length - 1; i >= 0; i--) {
     const w = words[i]
     if (w.startTime === w.endTime)
@@ -195,7 +210,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       index += value.length
       return rubyText(line, value, start)
     }
-    const progress = paintedProgress(words, i, clock)
+    const { progress } = motion[i]
     const front = letters && !reduce ? sustainedSweep(progress) : progress
     const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
@@ -217,6 +232,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
         className={letters ? 'word sustained' : 'word'}
         data-segments={w.segments?.ends.join(',')}
         data-fragment={w.fragment ? i : undefined}
+        data-front={i === frontIndex || undefined}
         style={
           {
             '--progress': progress * 100 + '%',
@@ -367,27 +383,28 @@ const LyricRows = memo(function LyricRows({
     const end = l.endTime ?? lineEnd(s.lines, i, total, p.offset)
     const bg = backing !== undefined
     const side = l.side ?? s.lines[i].side
-    function secondary(type: 'sub' | 'roman') {
-      const text = l[type]
-      if (!text) return null
-      const words = type === 'sub' ? l.subWords : l.romanWords
+    const tracks = lyricTracks(l, p)
+    function content(track: LyricTrack, primary: boolean) {
+      if (on && l.kind === 'instrumental')
+        return <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
+      const words = trackWords(l, track)
+      const original = track === 'text'
+      if (!on || !p.wordByWord || (!words?.length && !(original && p.simulateLyrics)))
+        return original ? rubyText(l) : l[track]
+      const part = original ? l : { text: l[track]!, words: words!, time: words![0].startTime }
       return (
-        <p dir="auto" data-track={type}>
-          {on && p.wordByWord && words?.length ? (
-            <TextLine
-              line={{ text, words, time: words[0].startTime }}
-              end={words.at(-1)!.endTime || end}
-              fontSize={p.fontSize * (bg ? 0.77 : 1) * 0.59}
-              typeface={typeface}
-              reduce={reduce}
-            />
-          ) : (
-            text
-          )}
-        </p>
+        <TextLine
+          line={part}
+          end={original ? end : part.words.at(-1)!.endTime}
+          fontSize={p.fontSize * (bg ? 0.77 : 1) * (primary ? 1 : 0.59)}
+          typeface={typeface}
+          reduce={reduce}
+        />
       )
     }
-    const sung = on && p.wordByWord && (l.words.length > 0 || p.simulateLyrics)
+    const hint = en
+      ? 'Double-click or press Enter to jump. Tap on a touchscreen.'
+      : '双击或按回车定位，触屏轻点定位'
     return (
       <div
         key={bg ? backing : 'lead'}
@@ -398,48 +415,45 @@ const LyricRows = memo(function LyricRows({
         data-side={side}
         data-active={on || undefined}
         role={l.time >= 0 ? 'button' : undefined}
-        aria-label={bg ? (en ? 'Backing vocals · ' : '和声 · ') + l.text : undefined}
-        tabIndex={0}
+        aria-label={bg ? (en ? 'Backing vocals · ' : '和声 · ') + tracks.map((k) => l[k]).join(' · ') : undefined}
+        data-tip={l.time >= 0 && !l.kind ? hint : undefined}
+        aria-description={l.time >= 0 && !l.kind ? hint : undefined}
+        tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
             e.stopPropagation()
+            if (l.time >= 0)
+              e.currentTarget.closest<HTMLElement>('.lyric-scroll')?.focus({ preventScroll: true })
             locate(l)
           }
+        }}
+        onClick={(e) => {
+          // A physical mouse keeps single-click focus for Ctrl+C. Assistive
+          // activation and touchscreen taps need no second click.
+          if (e.detail === 0 || (e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') locate(l)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()
           locate(l)
         }}
       >
-        <div dir="auto">
-          {on && l.kind === 'instrumental' ? (
-            <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
-          ) : sung ? (
-            <TextLine
-              line={l}
-              fontSize={p.fontSize * (bg ? 0.77 : 1)}
-              typeface={typeface}
-              end={end}
-              reduce={reduce}
-            />
-          ) : (
-            rubyText(l)
-          )}
-        </div>
-        {secondary('roman')}
-        {p.translation && secondary('sub')}
+        <div dir="auto" data-track={tracks[0]}>{content(tracks[0], true)}</div>
+        {tracks.slice(1).map((track) => (
+          <p key={track} dir="auto" data-track={track}>{content(track, false)}</p>
+        ))}
       </div>
     )
   }
   const focus = frame.groups.size ? frame.groups : new Set(frame.anchor >= 0 ? [frame.anchor] : [])
+  const depths = lyricDepths(s.lines, focus)
   const unplaced = (rows?: string[]) =>
     rows?.map((text, i) => (
       <div
         key={i}
         className="line-body"
         data-unplaced=""
-        tabIndex={0}
+        tabIndex={-1}
         dir="auto"
         onDoubleClick={(e) => e.stopPropagation()}
       >
@@ -448,9 +462,7 @@ const LyricRows = memo(function LyricRows({
     ))
   return s.lines.map((l, i) => {
     const active = frame.groups.has(i)
-    let distance = 4
-    for (let j = Math.max(0, i - 3); j <= i + 3; j++)
-      if (focus.has(j)) distance = Math.min(distance, Math.abs(i - j))
+    const paired = l.endTime !== undefined && s.lines[i + 1]?.time < l.endTime
     return (
       <div
         key={i}
@@ -458,13 +470,15 @@ const LyricRows = memo(function LyricRows({
         data-wait={l.kind === 'instrumental' || undefined}
         aria-current={i === frame.anchor || undefined}
         className={active ? 'line now' : 'line'}
-        data-distance={frame.anchor >= 0 ? distance : undefined}
+        data-distance={frame.anchor >= 0 ? depths[i] : undefined}
+        data-paired={paired || undefined}
         aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
         onDoubleClick={() => locate(l)}
       >
         {l.time >= 0 && (
           <button
             className="stamp"
+            tabIndex={-1}
             type="button"
             aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(Math.max(0, l.time - p.offset))}
             onClick={(e) => {
@@ -497,26 +511,30 @@ export function Lyrics({
   set,
   preview
 }: Shared & { time: number; total: number; preview: boolean }) {
-  const sourceTrack = active(state)
-  const lines = useMemo(
-    () => withInterludes(applyLyricSegments(state.lines, sourceTrack?.id ? state.prefs.lyricSegments?.[sourceTrack.id] ?? [] : [])),
-    [state.lines, state.prefs.lyricSegments, sourceTrack?.id]
-  )
+  const lines = useReadingLines(state)
   const s = useMemo(() => ({ ...state, lines }), [state, lines])
   const ref = useRef<HTMLDivElement>(null)
   const springs = useRef(new Set<Animation>())
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
+  const touch = useRef(false)
   const [menu, showMenu] = useState<Target | null>(null)
   const [reading, setReading] = useState(false)
   const [activity, touched] = useState(0)
   const reduce = useMotion(s.prefs).lyrics
+  const { translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal } = s.prefs
+  // One interruptible transition for the whole document, independent of clock ticks.
+  usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && !preview && !reduce
   const now = usePlaybackClock(time, playing, s.session) + s.prefs.offset
   const frame = useVocalFrame(s.lines, now)
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
+  // Reserve the overlapping lead's space before its first note.
+  const next = s.lines[lastLead + 1]
+  const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
+  const tailIndex = anticipate ? lastLead + 1 : lastLead
   const track = active(s)
   const selected = menu?.session === s.session ? menu.voice : undefined
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -532,7 +550,11 @@ export function Lyrics({
   }
   useEffect(() => {
     if (!reading || menu || drag.current?.active || !s.prefs.follow) return
-    const id = window.setTimeout(() => setReading(false), s.prefs.follow * 1000)
+    const id = window.setTimeout(() => {
+      const list = ref.current
+      if (list?.parentElement?.contains(document.activeElement)) list.focus({ preventScroll: true })
+      setReading(false)
+    }, s.prefs.follow * 1000)
     return () => clearTimeout(id)
   }, [reading, menu, activity, s.prefs.follow])
   useLayoutEffect(() => {
@@ -597,6 +619,7 @@ export function Lyrics({
       running.clear()
     }
     const changed = lastSession.current !== s.session
+    const previousLead = previousLeads.current[0]
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     lastSession.current = s.session
@@ -611,20 +634,15 @@ export function Lyrics({
       stop()
       return
     }
-    const last = (el.children[lastLead] as HTMLElement | undefined) ?? row
-    const center = () => {
-      const height = last.offsetTop + last.offsetHeight - row.offsetTop
-      // Hold the first lead through a duet. Only shift the group when the
-      // new lead would fall into the fading lower margin.
-      const overflow = height - row.offsetHeight / 2 - el.clientHeight * 0.31
-      const correction = height <= el.clientHeight * 0.68 ? Math.max(0, overflow) : 0
-      el.scrollTop = row.offsetTop + row.offsetHeight / 2 + correction - el.clientHeight * 0.46
-    }
+    const last = (el.children[tailIndex] as HTMLElement | undefined) ?? row
+    const center = () => positionLyrics(el, row, last)
     const previous = el.scrollTop
     center()
     const delta = el.scrollTop - previous
     if (
       changed ||
+      index < previousLead ||
+      (!s.playing && index !== previousLead) ||
       reduce ||
       preview ||
       media.seeking ||
@@ -649,11 +667,13 @@ export function Lyrics({
         animation.onfinish = () => running.delete(animation)
       }
     }
-    const resize = new ResizeObserver(() => {
+    const reflow = () => {
       const before = el.scrollTop
       center()
       if (Math.abs(el.scrollTop - before) >= 1) stop()
-    })
+    }
+    el.addEventListener('lyricfront', reflow)
+    const resize = new ResizeObserver(reflow)
     resize.observe(el)
     resize.observe(row)
     if (last !== row) resize.observe(last)
@@ -663,11 +683,14 @@ export function Lyrics({
     })
     return () => {
       disposed = true
+      el.removeEventListener('lyricfront', reflow)
       resize.disconnect()
     }
   }, [
     index,
     lastLead,
+    tailIndex,
+    s.playing,
     reduce,
     preview,
     typeface,
@@ -675,8 +698,11 @@ export function Lyrics({
     menu,
     synced,
     s.prefs.fontSize,
+    s.prefs.lyricAlign,
     s.prefs.translation,
-    s.lines.length,
+    s.prefs.lyricReadingFirst,
+    s.prefs.lyricHideOriginal,
+    s.lines,
     s.session
   ])
   if (s.lyricGraphic)
@@ -686,7 +712,7 @@ export function Lyrics({
       <div className="no-lyrics">
         <span>
           {s.loadingLyrics && <BusyIcon />}
-          {s.loadingLyrics ? cn('正在加载歌词…', 'Loading lyrics…') : cn('暂无歌词', 'No lyrics available')}
+          {emptyLyricsMessage(s, en)}
         </span>
         {track && (
           <button className="pill" onClick={() => send({ type: 'openLyrics' })}><Icon name="lyricOpen" size={15} cls="action-symbol" />
@@ -698,6 +724,11 @@ export function Lyrics({
   return (
     <section className="words">
       <div
+        role="group"
+        aria-label={cn('歌词', 'Lyrics')}
+        aria-description={synced
+          ? cn('方向键选择歌词，回车定位，Home 恢复跟随', 'Arrow keys to choose a line, Enter to jump, Home to follow')
+          : cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')}
         tabIndex={0}
         ref={ref}
         className={
@@ -735,6 +766,7 @@ export function Lyrics({
         onDragStart={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
+          touch.current = e.pointerType === 'touch'
           suppressClick.current = false
           drag.current = { id: e.pointerId, y: e.clientY, active: false }
           const target = (e.target as HTMLElement).closest('button,.line-body,.line') ?? e.currentTarget
@@ -763,7 +795,8 @@ export function Lyrics({
           }
         }}
         onDoubleClickCapture={(e) => {
-          if (suppressClick.current || (e.target as HTMLElement).closest('.stamp')) e.stopPropagation()
+          if (touch.current || suppressClick.current || (e.target as HTMLElement).closest('.stamp'))
+            e.stopPropagation()
         }}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
@@ -776,15 +809,25 @@ export function Lyrics({
             return
           }
           if (e.ctrlKey || e.altKey || e.metaKey) return
-          if (e.key === 'Home') {
+          const list = e.currentTarget
+          if (e.key === 'Home' || (reading && e.key === 'Escape')) {
             e.preventDefault()
+            e.stopPropagation()
+            list.focus({ preventScroll: true })
             reset()
-            if (!synced) e.currentTarget.scrollTop = 0
+            if (!synced) list.scrollTop = 0
           } else if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault()
+            e.stopPropagation()
+            list.focus({ preventScroll: true })
             read()
-            e.currentTarget.scrollTop += e.currentTarget.clientHeight * (e.key === 'PageUp' ? -0.8 : 0.8)
-          } else if (['ArrowDown', 'ArrowUp', 'End'].includes(e.key)) read()
+            list.scrollTop += list.clientHeight * (e.key === 'PageUp' ? -0.8 : 0.8)
+          } else if (['ArrowDown', 'ArrowUp', 'End'].includes(e.key)) {
+            e.preventDefault()
+            e.stopPropagation()
+            read()
+            moveReadingFocus(list, e.key)
+          }
         }}
       >
         <LyricClock.Provider value={now}>
@@ -796,12 +839,17 @@ export function Lyrics({
           {cn('歌词暂无时间轴，可手动滚动', 'Unsynced lyrics · scroll to read')}
         </small>
       )}
-      {reading && synced && (
-        <button className="pill follow" onClick={reset}>
-          <CornerDownLeft size={16} />
-          {cn('回到当前行', 'Follow')}
-        </button>
-      )}
+      <Reveal mode="overlay" className="lyric-return">
+        {reading && synced && (
+          <button className="pill follow" onClick={() => {
+            ref.current?.focus({ preventScroll: true })
+            reset()
+          }}>
+            <CornerDownLeft size={16} />
+            {cn('回到当前行', 'Follow')}
+          </button>
+        )}
+      </Reveal>
       {menu && selected && (
         <PopupMenu
           cls="lyric-menu"
@@ -809,6 +857,7 @@ export function Lyrics({
           label={cn('歌词菜单', 'Lyric menu')}
           close={() => showMenu(null)}
         >
+          <TimingLabel line={selected} s={s} en={en} />
           {selected.time >= 0 && (
             <Choice
               icon="seekLine"

@@ -75,6 +75,7 @@ import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
 import { DesktopLyrics } from './features/lyrics/DesktopLyrics'
 import { Lyrics } from './features/lyrics/lyrics'
+import { LyricStatus } from './features/lyrics/LyricStatus'
 
 import { Video, type VideoControls } from './features/video/Video'
 import { PictureWindow, useVideoPip } from './features/video/PictureWindow'
@@ -810,6 +811,7 @@ export function App() {
       title={cn('歌词选项', 'Lyric options')}
       content={
         <>
+          {!animated && !t?.video && !s.lyricGraphic && <LyricStatus s={s} time={time} en={en} />}
           {!animated && (
             <>
               <Choice icon="style" hint={settingHelp('style', en)} click={() => open('style')}>

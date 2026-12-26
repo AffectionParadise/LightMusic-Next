@@ -1046,13 +1046,19 @@ export function Options({
                   {
                     title: cn('显示', 'Display'),
                     keywords:
-                      '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 歌词字号 逐字 歌词对齐 显示 Display',
+                      '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音优先 隐藏原文 romanization hide original 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 歌词字号 逐字 歌词对齐 显示 Display',
                     body: (
                       <>
                         {settingLink('local', 'onlineLyrics', cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority'))}
                         {check('translation', cn('显示翻译', 'Show translation'))}
                         {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
                         {check('romaji', cn('显示罗马音', 'Show romanization'))}
+                        {check('lyricReadingFirst', cn('罗马音优先显示', 'Larger romanization'), !p.romaji)}
+                        {check(
+                          'lyricHideOriginal',
+                          cn('有译文或罗马音时隐藏原文', 'Hide original when a translation or reading is shown'),
+                          !p.romaji && !p.translation
+                        )}
                         <Reveal>
                           {(p.romaji || (p.furigana && t)) && (
                             <ReadingEditor key={t?.id ?? ''} s={s} en={en} track={t?.id ?? ''} />
