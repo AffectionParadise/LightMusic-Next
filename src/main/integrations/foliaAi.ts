@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   normalizeFoliaAiEndpoint,
   validFoliaAiEndpoint,
@@ -5,6 +7,7 @@ import {
   validFoliaAiModel,
   validFoliaAiProvider,
   type FoliaAiConfig,
+  type FoliaAiProbe,
   type FoliaAiModel,
   type FoliaAiStatus,
   type FoliaAiTask
@@ -13,7 +16,7 @@ import {
 const maxResponseBytes = 1024 * 1024
 const timeoutMs = 90000
 type RuntimeConfig = Required<FoliaAiConfig> & { provider: NonNullable<FoliaAiConfig['provider']> }
-let config: RuntimeConfig = {
+const defaults: RuntimeConfig = {
   endpoint: '',
   model: '',
   enabled: false,
@@ -22,8 +25,10 @@ let config: RuntimeConfig = {
   autoTheme: false,
   dailyLimit: 0
 }
+let config = defaults
 let apiKey = ''
 let revision = 0
+let usageFile = ''
 let usage = { day: '', requests: 0, promptTokens: 0, completionTokens: 0 }
 const jobs = new Map<string, AbortController>()
 
@@ -45,8 +50,8 @@ export function configureFoliaAi(next: FoliaAiConfig, key?: string) {
   if (!Number.isInteger(dailyLimit) || dailyLimit < 0 || dailyLimit > 1000)
     throw new FoliaAiError('invalidConfig', '远程 AI 每日额度无效')
   const targetChanged = config.endpoint !== normalizedEndpoint || config.model !== normalizedModel || config.provider !== provider
-  if (targetChanged || !next.enabled) for (const controller of jobs.values()) controller.abort()
-  config = {
+  const nextKey = key !== undefined ? key.trim() : targetChanged ? '' : apiKey
+  const updated = {
     endpoint: normalizedEndpoint,
     model: normalizedModel,
     enabled: next.enabled,
@@ -55,9 +60,16 @@ export function configureFoliaAi(next: FoliaAiConfig, key?: string) {
     autoTheme: !!next.autoTheme,
     dailyLimit
   }
-  if (key !== undefined) apiKey = key.trim()
-  else if (targetChanged) apiKey = ''
+  if (apiKey === nextKey && JSON.stringify(config) === JSON.stringify(updated)) return
+  for (const controller of jobs.values()) controller.abort()
+  config = updated
+  apiKey = nextKey
   revision++
+}
+
+export function resetFoliaAi() {
+  config = defaults
+  clearFoliaAiKey()
 }
 
 export function clearFoliaAiKey() {
@@ -67,11 +79,10 @@ export function clearFoliaAiKey() {
 }
 
 export function foliaAiStatus(saved: FoliaAiConfig): FoliaAiStatus {
-  const day = new Date().toISOString().slice(0, 10)
-  if (usage.day !== day) usage = { day, requests: 0, promptTokens: 0, completionTokens: 0 }
+  today()
   return {
-    endpoint: saved.endpoint || config.endpoint,
-    model: saved.model || config.model,
+    endpoint: config.endpoint,
+    model: config.model,
     enabled: saved.enabled && config.enabled,
     provider: config.provider,
     autoSegmentation: config.autoSegmentation,
@@ -79,32 +90,55 @@ export function foliaAiStatus(saved: FoliaAiConfig): FoliaAiStatus {
     dailyLimit: config.dailyLimit,
     hasKey: !!apiKey,
     revision,
-    usage
+    usage: { ...usage }
   }
 }
 
-function endpoint() {
-  if (!config.endpoint || !config.model || !apiKey || !config.enabled)
-    throw new FoliaAiError('notConfigured', '请先启用远程 AI 并填写 API Key')
-  if (config.provider === 'gemini') {
-    if (config.endpoint.includes(':generateContent')) return config.endpoint
-    const base = config.endpoint.endsWith('/v1beta') ? config.endpoint : config.endpoint + '/v1beta'
-    return base + '/models/' + encodeURIComponent(config.model) + ':generateContent'
-  }
-  if (config.provider === 'anthropic') {
-    return config.endpoint.endsWith('/messages')
-      ? config.endpoint
-      : config.endpoint + (config.endpoint.endsWith('/v1') ? '' : '/v1') + '/messages'
-  }
-  return config.endpoint.endsWith('/chat/completions')
-    ? config.endpoint
-    : config.endpoint + (config.endpoint.endsWith('/v1') ? '' : '/v1') + '/chat/completions'
+// Probes never save settings or enable automation. Only the configured target can use its in-memory key.
+function target(probe?: FoliaAiProbe) {
+  if (!probe) return { ...config, apiKey }
+  if (!validFoliaAiEndpoint(probe.endpoint) || (probe.model && !validFoliaAiModel(probe.model)) ||
+      !validFoliaAiProvider(probe.provider ?? 'openai') || (probe.apiKey !== undefined && !validFoliaAiKey(probe.apiKey)))
+    throw new FoliaAiError('invalidConfig', '请检查远程 AI 配置')
+  const endpoint = normalizeFoliaAiEndpoint(probe.endpoint)
+  const provider = probe.provider ?? 'openai'
+  const matches = endpoint === config.endpoint && provider === config.provider && probe.model === config.model
+  return { ...probe, endpoint, enabled: true, provider, apiKey: probe.apiKey?.trim() || (matches ? apiKey : '') }
+}
+
+function endpoint(connection: ReturnType<typeof target>, models = false) {
+  const { endpoint, provider, model, apiKey, enabled } = connection
+  if (!endpoint || !apiKey || (!models && (!model || !enabled)))
+    throw new FoliaAiError('notConfigured', '请检查服务、模型和 API Key')
+  const gemini = provider === 'gemini'
+  const version = gemini ? '/v1beta' : '/v1'
+  const action = gemini ? '/models/' + encodeURIComponent(model) + ':generateContent'
+    : provider === 'anthropic' ? '/messages' : '/chat/completions'
+  const base = endpoint.replace(/\/(?:chat\/completions|messages|models(?:\/[^/]+:generateContent)?)$/, '')
+  const prefix = base !== endpoint || /\/v\d+(?:beta)?$/.test(base) ? base : base + version
+  return prefix + (models ? '/models' : action)
 }
 
 async function boundedText(response: Response) {
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.byteLength > maxResponseBytes) throw new FoliaAiError('truncated', '远程 AI 响应过大')
-  return new TextDecoder().decode(bytes)
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let text = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return text + decoder.decode()
+      bytes += value.byteLength
+      if (bytes > maxResponseBytes) {
+        void reader.cancel().catch(() => undefined)
+        throw new FoliaAiError('truncated', '远程 AI 响应过大')
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 function contentOf(value: unknown) {
@@ -146,27 +180,53 @@ function promptText(task: FoliaAiTask | 'test', input: { lines?: string[]; title
   return task === 'test' ? '只返回 JSON {"ok":true}。' : prompt(task, input)
 }
 
+export function loadFoliaUsage(profile: string) {
+  usageFile = join(profile, 'folia-ai-usage.json')
+  usage = { day: '', requests: 0, promptTokens: 0, completionTokens: 0 }
+  if (!existsSync(usageFile)) return
+  try {
+    const { day, requests, promptTokens, completionTokens } = JSON.parse(readFileSync(usageFile, 'utf8'))
+    if (typeof day === 'string' && [requests, promptTokens, completionTokens].every(n => Number.isSafeInteger(n) && n >= 0))
+      usage = { day, requests, promptTokens, completionTokens }
+  } catch { /* Ignore invalid local statistics. */ }
+}
+
+function persistUsage() {
+  if (!usageFile) return
+  try {
+    writeFileSync(usageFile + '.tmp', JSON.stringify(usage))
+    renameSync(usageFile + '.tmp', usageFile)
+  } catch {
+    throw new FoliaAiError('storage', '无法保存请求计数，请检查资料目录')
+  }
+}
+
 function today() {
   const day = new Date().toISOString().slice(0, 10)
   if (usage.day !== day) usage = { day, requests: 0, promptTokens: 0, completionTokens: 0 }
   return day
 }
 
-function consumeQuota() {
+export function checkFoliaQuota(count: number) {
   today()
-  if (config.dailyLimit > 0 && usage.requests >= config.dailyLimit)
-    throw new FoliaAiError('quota', '已达到远程 AI 今日请求上限')
-  usage.requests++
+  if (config.dailyLimit > 0 && usage.requests + count > config.dailyLimit)
+    throw new FoliaAiError('quota', '今日剩余请求次数不足')
 }
 
-function recordUsage(value: unknown) {
-  if (!value || typeof value !== 'object') return
-  const u = (value as { usage?: unknown }).usage
-  if (!u || typeof u !== 'object') return
-  const promptTokens = Number((u as { prompt_tokens?: unknown; input_tokens?: unknown }).prompt_tokens ?? (u as { input_tokens?: unknown }).input_tokens)
-  const completionTokens = Number((u as { completion_tokens?: unknown; output_tokens?: unknown }).completion_tokens ?? (u as { output_tokens?: unknown }).output_tokens)
-  if (Number.isFinite(promptTokens)) usage.promptTokens += Math.max(0, Math.floor(promptTokens))
-  if (Number.isFinite(completionTokens)) usage.completionTokens += Math.max(0, Math.floor(completionTokens))
+function consumeQuota() {
+  checkFoliaQuota(1)
+  usage.requests++
+  try { persistUsage() } catch (error) { usage.requests--; throw error }
+}
+
+function recordUsage(value: Record<string, unknown>) {
+  const info = value.usage ?? value.usageMetadata
+  if (!info || typeof info !== 'object') return
+  const u = info as Record<string, unknown>
+  const tokens = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && n <= 100000000 ? n : 0
+  usage.promptTokens += tokens(u.prompt_tokens ?? u.input_tokens ?? u.promptTokenCount)
+  usage.completionTokens += tokens(u.completion_tokens ?? u.output_tokens ?? u.candidatesTokenCount)
+  persistUsage()
 }
 
 function prompt(task: FoliaAiTask, input: { lines?: string[]; title?: string; lyric?: string }) {
@@ -181,74 +241,94 @@ function prompt(task: FoliaAiTask, input: { lines?: string[]; title?: string; ly
   return [
     '你是歌曲主题设计器。只返回 JSON，不要 Markdown，不要解释。',
     '输出字段必须为 name、background、textPrimary、accent、lyricHighlight、spectrum、mode。',
-    '颜色必须是 6 位十六进制格式，mode 只能是 LIGHT 或 DARK。',
+    '颜色须为 #RRGGBB，mode 只能是 LIGHT 或 DARK。正文和背景对比度至少 4.5，歌词高亮至少 3。',
     JSON.stringify({ title: input.title ?? '', lyric: input.lyric ?? '' })
   ].join('\n')
+}
+
+async function runJob<T>(jobId: string | undefined, duration: number, run: (signal: AbortSignal) => Promise<T>) {
+  const id = jobId ?? crypto.randomUUID()
+  if (jobs.has(id)) throw new FoliaAiError('busy', '该请求正在处理中')
+  const controller = new AbortController()
+  jobs.set(id, controller)
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, duration)
+  try {
+    const result = await run(controller.signal)
+    controller.signal.throwIfAborted()
+    return result
+  } catch (error) {
+    if (controller.signal.aborted)
+      throw new FoliaAiError(timedOut ? 'timeout' : 'cancelled', timedOut ? '远程 AI 请求超时' : '远程 AI 请求已取消')
+    if (error instanceof FoliaAiError) throw error
+    throw new FoliaAiError('network', '无法连接远程 AI 服务')
+  } finally {
+    clearTimeout(timer)
+    jobs.delete(id)
+  }
+}
+
+async function readResponse(response: Response, signal: AbortSignal): Promise<Record<string, unknown>> {
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined)
+    throw new FoliaAiError(response.status === 401 || response.status === 403 ? 'denied' : response.status === 429 ? 'rateLimited' : 'network', '远程 AI 请求失败（' + response.status + '）')
+  }
+  const text = await boundedText(response)
+  signal.throwIfAborted()
+  try {
+    const data: unknown = JSON.parse(text)
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data as Record<string, unknown>
+  } catch { /* Never return the provider response in errors. */ }
+  throw new FoliaAiError('invalidShape', '远程 AI 返回的 JSON 无效')
 }
 
 export async function requestFoliaAi(
   task: FoliaAiTask | 'test',
   input: { lines?: string[]; title?: string; lyric?: string },
   fetchImpl: typeof fetch = fetch,
-  jobId?: string
+  jobId?: string,
+  probe?: FoliaAiProbe
 ) {
-  const url = endpoint()
-  if (task !== 'test') consumeQuota()
-  const controller = new AbortController()
-  if (jobId) jobs.set(jobId, controller)
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, timeoutMs)
-  try {
+  const connection = target(task === 'test' ? probe : undefined)
+  const { provider, apiKey, model } = connection
+  const url = endpoint(connection)
+  return runJob(jobId, timeoutMs, async (signal) => {
+    consumeQuota()
     const promptBody = promptText(task, input)
     const common = {
       method: 'POST',
       redirect: 'error' as const,
       credentials: 'omit' as const,
-      signal: controller.signal,
+      signal,
       headers: { accept: 'application/json', 'content-type': 'application/json' }
     }
-    const request = config.provider === 'gemini'
+    const request = provider === 'gemini'
       ? {
           ...common,
           headers: { ...common.headers, 'x-goog-api-key': apiKey },
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: promptBody }] }], generationConfig: { temperature: 0.2, maxOutputTokens: task === 'segmentation' ? 4096 : 512 } })
         }
-      : config.provider === 'anthropic'
+      : provider === 'anthropic'
         ? {
             ...common,
             headers: { ...common.headers, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-            body: JSON.stringify({ model: config.model, max_tokens: task === 'segmentation' ? 4096 : 512, temperature: 0.2, system: '你是一个严格输出 JSON 的助手。', messages: [{ role: 'user', content: promptBody }] })
+            body: JSON.stringify({ model, max_tokens: task === 'segmentation' ? 4096 : 512, temperature: 0.2, system: '你是一个严格输出 JSON 的助手。', messages: [{ role: 'user', content: promptBody }] })
           }
         : {
             ...common,
             headers: { ...common.headers, authorization: 'Bearer ' + apiKey },
-            body: JSON.stringify({ model: config.model, messages: [{ role: 'system', content: promptBody }], temperature: 0.2, max_tokens: task === 'segmentation' ? 4096 : 512 })
+            body: JSON.stringify({ model, messages: [{ role: 'system', content: promptBody }], temperature: 0.2, max_tokens: task === 'segmentation' ? 4096 : 512 })
           }
-    const response = await fetchImpl(url, request)
-    const text = await boundedText(response)
-    if (controller.signal.aborted) throw new FoliaAiError('cancelled', '远程 AI 请求已取消')
-    if (!response.ok) {
-      try { recordUsage(JSON.parse(text)) } catch { /* Provider errors may have an empty body. */ }
-      throw new FoliaAiError(response.status === 401 || response.status === 403 ? 'denied' : response.status === 429 ? 'rateLimited' : 'network', '远程 AI 请求失败（' + response.status + '）')
-    }
-    let body: unknown
-    try { body = JSON.parse(text) } catch { throw new FoliaAiError('invalidShape', '远程 AI 返回的 JSON 无效') }
+    const body = await readResponse(await fetchImpl(url, request), signal)
     recordUsage(body)
-    const content = config.provider === 'gemini' ? geminiContentOf(body) : config.provider === 'anthropic' ? anthropicContentOf(body) : contentOf(body)
+    const finish = body.stop_reason ?? (Array.isArray(body.choices) && body.choices[0]?.finish_reason)
+    const geminiFinish = Array.isArray(body.candidates) && body.candidates[0]?.finishReason
+    if (finish === 'length' || finish === 'max_tokens' || geminiFinish === 'MAX_TOKENS')
+      throw new FoliaAiError('truncated', '模型输出达到长度上限')
+    const content = provider === 'gemini' ? geminiContentOf(body) : provider === 'anthropic' ? anthropicContentOf(body) : contentOf(body)
     if (!content) throw new FoliaAiError('noText', '远程 AI 没有返回正文')
     return content
-  } catch (error) {
-    if (error instanceof FoliaAiError) throw error
-    if (error instanceof DOMException && error.name === 'AbortError')
-      throw new FoliaAiError(timedOut ? 'timeout' : 'cancelled', timedOut ? '远程 AI 请求超时' : '远程 AI 请求已取消')
-    throw new FoliaAiError('network', '无法连接远程 AI 服务')
-  } finally {
-    clearTimeout(timer)
-    if (jobId) jobs.delete(jobId)
-  }
+  })
 }
 
 export function cancelFoliaAi(jobId: string) {
@@ -258,48 +338,30 @@ export function cancelFoliaAi(jobId: string) {
   return true
 }
 
-function modelsEndpoint() {
-  if (config.provider === 'gemini') {
-    const marker = config.endpoint.indexOf('/models/')
-    const base = marker >= 0
-      ? config.endpoint.slice(0, marker)
-      : config.endpoint.endsWith('/v1beta') ? config.endpoint : config.endpoint + '/v1beta'
-    return base + '/models'
-  }
-  const marker = config.endpoint.indexOf('/v1/models')
-  const withoutRequest = config.endpoint.endsWith('/chat/completions')
-    ? config.endpoint.slice(0, -'/chat/completions'.length)
-    : config.endpoint
-  const base = marker >= 0
-    ? config.endpoint.slice(0, marker) + '/v1'
-    : withoutRequest.endsWith('/v1') ? withoutRequest : withoutRequest + '/v1'
-  return base + '/models'
-}
-
-export async function discoverFoliaAiModels(fetchImpl: typeof fetch = fetch): Promise<FoliaAiModel[]> {
-  if (!config.endpoint || !apiKey) throw new FoliaAiError('notConfigured', '请先填写服务地址和 API Key')
-  if (config.provider === 'anthropic') return []
-  const url = modelsEndpoint()
-  const response = await fetchImpl(url, {
-    method: 'GET',
-    redirect: 'error',
-    credentials: 'omit',
-    headers: config.provider === 'gemini' ? { accept: 'application/json', 'x-goog-api-key': apiKey } : { accept: 'application/json', authorization: 'Bearer ' + apiKey }
-  })
-  const text = await boundedText(response)
-  if (!response.ok) throw new FoliaAiError(response.status === 401 || response.status === 403 ? 'denied' : response.status === 429 ? 'rateLimited' : 'network', '模型列表请求失败（' + response.status + '）')
-  let body: unknown
-  try { body = JSON.parse(text) } catch { throw new FoliaAiError('invalidShape', '模型列表格式无效') }
-  const raw = config.provider === 'gemini'
-    ? (body && typeof body === 'object' && Array.isArray((body as { models?: unknown }).models) ? (body as { models: unknown[] }).models : [])
-    : (body && typeof body === 'object' && Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data : [])
-  return raw.slice(0, 200).flatMap((item) => {
-    if (!item || typeof item !== 'object') return []
-    const id = typeof (item as { id?: unknown }).id === 'string'
-      ? (item as { id: string }).id
-      : typeof (item as { name?: unknown }).name === 'string'
-        ? (item as { name: string }).name.replace(/^models\//, '')
-        : ''
-    return id && validFoliaAiModel(id) ? [{ id, name: id, provider: config.provider }] : []
+export async function discoverFoliaAiModels(fetchImpl: typeof fetch = fetch, jobId?: string, probe?: FoliaAiProbe): Promise<FoliaAiModel[]> {
+  const connection = target(probe)
+  const { provider, apiKey } = connection
+  const url = endpoint(connection, true)
+  return runJob(jobId, 30000, async (signal) => {
+    const headers = new Headers({ accept: 'application/json' })
+    if (provider === 'gemini') headers.set('x-goog-api-key', apiKey)
+    else if (provider === 'anthropic') {
+      headers.set('x-api-key', apiKey)
+      headers.set('anthropic-version', '2023-06-01')
+    } else headers.set('authorization', 'Bearer ' + apiKey)
+    const response = await fetchImpl(url, { method: 'GET', redirect: 'error', credentials: 'omit', headers, signal })
+    const body = await readResponse(response, signal)
+    const raw = provider === 'gemini' ? body.models : body.data
+    if (!Array.isArray(raw)) throw new FoliaAiError('invalidShape', '模型列表格式无效')
+    const models = new Map<string, FoliaAiModel>()
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue
+      if (provider === 'gemini' && Array.isArray(item.supportedGenerationMethods) &&
+        !item.supportedGenerationMethods.includes('generateContent')) continue
+      const id = typeof item.id === 'string' ? item.id : typeof item.name === 'string' ? item.name.replace(/^models\//, '') : ''
+      if (validFoliaAiModel(id)) models.set(id, { id, name: id, provider })
+      if (models.size >= 200) break
+    }
+    return [...models.values()]
   })
 }
