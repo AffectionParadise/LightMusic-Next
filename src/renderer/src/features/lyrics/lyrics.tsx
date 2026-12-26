@@ -122,6 +122,12 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
     return paintWords(parts, width, measure)
   }, [line, end, timed, font, typeface, width])
+  const cues = useMemo(() => words.map((w, i) => ({
+    // The list's lift and halo have both settled 350 ms after a word.
+    rest: i > 0 && w.startTime - words[i - 1].endTime >= 0.35,
+    single: wide && !w.fragment && !w.segments && w.endTime - w.startTime >= 1 &&
+      /^\p{Script=Han}\p{M}*\s*$/u.test(w.text)
+  })), [wide, words])
   const glyphs = useMemo(() => {
     if (desktop || !timed || !font) return []
     const ctx = document.createElement('canvas').getContext('2d')
@@ -180,12 +186,19 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     })
   }, [line, words])
   let frontIndex = -1
+  let completed = -1
   const entrance = Math.min(1, Math.max(0, (clock - line.time) / 0.07))
   const envelope = desktop ? entrance : Math.min(entrance, Math.max(0, (end - clock) / 0.14))
   const motion = words.map((w, i) => {
     const progress = paintedProgress(words, i, clock)
-    if (!desktop && frontIndex < 0 && progress < 1 && w.text.trim()) frontIndex = i
+    if (!desktop && frontIndex < 0 && w.text.trim()) {
+      // Keep the last sung visual row in view during a rest. The next
+      // word may be on a different screen of an oversized cue.
+      if (progress >= 1) completed = i
+      else frontIndex = clock < w.startTime && completed >= 0 ? completed : i
+    }
     if (reduce) return { offset: 0, glow: 0, progress }
+    if (cues[i].single) return { ...wideGlyph(progress, 0, 1, (clock - w.endTime) * 1000), progress }
     const duration = w.endTime - w.startTime
     // A single timed phrase may wrap. Keep the halo and lift with the
     // moving edge instead of lighting all visual rows at once.
@@ -199,7 +212,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     )
     return { ...effect, progress }
   })
-  if (!desktop && frontIndex < 0) frontIndex = words.findLastIndex((w) => !!w.text.trim())
+  if (frontIndex < 0) frontIndex = completed
   useLayoutEffect(() => {
     // Only oversized cues need a new measurement when the sweep advances.
     const span = text.current
@@ -224,7 +237,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       index += value.length
       return rubyText(line, value, start)
     }
-    const { progress } = motion[i]
+    const effect = motion[i]
+    const { progress } = effect
     const front = letters && !reduce && !wide ? sustainedSweep(progress) : progress
     const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
@@ -239,9 +253,13 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const { offset, blur } =
       desktop || reduce || w.startTime === w.endTime
         ? { offset: motion[i].offset, blur: 0 }
-        : wordFocus(motion[i], motion[i - 1], motion[i + 1])
+        : wordFocus(
+            effect,
+            cues[i].rest ? undefined : motion[i - 1],
+            cues[i + 1]?.rest ? undefined : motion[i + 1]
+          )
     const rise = Math.min(offset, lift)
-    const shift = wide ? Math.max(-wideLift, rise) : rise
+    const shift = cues[i].single ? effect.offset : wide ? Math.max(-wideLift, rise) : rise
     return (
       <span
         key={i}
@@ -261,7 +279,9 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
             '--glow': !desktop && glow ? glow : undefined,
             scale:
               !desktop && !letters && glow
-                ? 1 + glow * glow * Math.min(0.052, 0.115 / w.text.length)
+                ? 'scale' in effect
+                  ? 1 + (effect.scale - 1) * envelope
+                  : 1 + glow * glow * Math.min(0.052, 0.115 / w.text.length)
                 : undefined,
             filter: desktop && glow ? 'drop-shadow(0 0 ' + glow * 0.18 + 'em var(--lyric))' : undefined
           } as CSSProperties

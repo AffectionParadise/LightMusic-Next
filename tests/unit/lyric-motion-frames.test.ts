@@ -44,6 +44,17 @@ it('leaves a landscape glyph raised after the glow recedes and resets on rewind'
   expect(mean(errors)).toBeLessThan(0.007)
 })
 
+it('raises a sustained standalone character gradually instead of clipping its attack', () => {
+  const glyph = (phase: number) => wideGlyph(phase, 0, 1, 0)
+  expect(Math.abs(glyph(0).offset)).toBe(0)
+  expect(-glyph(0.1).offset).toBeLessThan(0.005)
+  expect(-glyph(0.35).offset).toBeCloseTo(0.029)
+  expect(glyph(0.7).offset).toBe(-0.058)
+  expect(glyph(0.62).scale).toBeCloseTo(1.014)
+  expect(glyph(0.62).glow).toBeGreaterThan(glyph(0.35).glow)
+  expect(glyph(1)).toEqual({ offset: -0.058, scale: 1, glow: 0 })
+})
+
 it('does not roll back when a media frame crosses the lookahead limit', () => {
   const snapshot = 2.597923
   const accepted = lyricFrame(snapshot, 2.620907, snapshot, 1)

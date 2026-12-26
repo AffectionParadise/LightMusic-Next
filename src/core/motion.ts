@@ -101,7 +101,9 @@ export function sustainedSweep(p: number) {
 export function wideGlyph(progress: number, from: number, share: number, tailMs: number) {
   const center = from + share / 2
   const start = Math.min(0.65, Math.max(0, center - 0.08))
-  const lift = ease((progress - start) / 0.35)
+  // A sustained single character owns the entire interval. Start raising
+  // it immediately and hold the final height as its halo recedes.
+  const lift = share === 1 ? ease(progress / 0.7) : ease((progress - start) / 0.35)
   const pulse = ease(1 - Math.abs(progress - center - 0.12) / 0.36) *
     ease(progress / 0.12) * (1 - ease(tailMs / 240))
   return { offset: -wideLift * lift, scale: 1 + 0.014 * pulse, glow: 0.42 * pulse }

@@ -176,6 +176,48 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   assert(Math.abs((focused[0] - end[0]) / (start[0] - end[0]) - 0.424) < 0.01)
   await seek(3.1)
   assert.equal(await list.evaluate(el => el.querySelector('.now').getAnimations().length), 0)
+  await testLyricRest({ app, list, seek, send, settle })
   await resize(initial)
   console.log('PASS two-column lyric rise, replay, reduced motion, synchronized rows and early focus')
+}
+
+async function testLyricRest({ app, list, seek, send, settle }) {
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
+  }, resolve('tests/fixtures/lyric-rest.lml'))
+  await send({ type: 'settings', patch: { simulateLyrics: false } })
+  await send({ type: 'openLyrics' })
+  await list.getByText('山谷渐渐安静').waitFor()
+  const read = async time => {
+    await seek(time)
+    return list.locator('.line.now .word').evaluateAll(words => words.map(word => {
+      const s = getComputedStyle(word)
+      return {
+        front: word.hasAttribute('data-front'),
+        progress: parseFloat(word.style.getPropertyValue('--progress')),
+        rise: Math.abs(parseFloat(s.translate.split(' ')[1]) || 0) / parseFloat(s.fontSize),
+        scale: Number(s.scale) || 1,
+        blur: s.filter
+      }
+    }))
+  }
+  await seek(0.88)
+  await settle()
+  const start = await read(0.88)
+  assert.equal(start.length, 3)
+  assert(Math.abs(start[0].progress - 50) < 0.01)
+  assert.equal(start[1].rise, 0)
+  assert.equal(start[1].blur, 'none')
+  const rest = await read(1.9)
+  assert.deepEqual(rest.map(x => x.front), [true, false, false])
+  assert.deepEqual(rest.map(x => x.progress), [100, 0, 0])
+  const next = await read(2.35)
+  assert(next[1].front && next[0].blur === 'none')
+  const early = (await read(2.71))[2]
+  const middle = (await read(3.26))[2]
+  const held = (await read(4.25))[2]
+  assert(early.rise < 0.005 && early.rise < middle.rise && middle.rise < held.rise)
+  assert(Math.abs(held.rise - 0.058) < 0.001 && held.scale <= 1.0141)
+  assert.deepEqual(await read(1.9), rest)
+  console.log('PASS timed Chinese rest, focus, gradual single-glyph lift and backward seek')
 }

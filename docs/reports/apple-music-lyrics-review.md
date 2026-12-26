@@ -2,6 +2,41 @@
 
 2026-12-26 · Windows / Electron · 轻音 0.26.0 开发工作区（基于 `bb847e7`） · [文档中心](../README.md) · [原生录屏校准](../guides/lyrics-native.md) · [复测方法](#复测方法)
 
+## 第四轮 · 中文随曲逐字歌词实测
+
+**2026-12-26，Windows / Electron。轻音实曲复测通过，最新版 Apple Music 同曲逐帧对照未完成。** 本轮只使用曲库中 DJ阿喵《热爱105°C的你 (DJ版)》的本地 MP3 及同名 LML。下图和表格均为轻音改前、改后实测。没有用拼音视频、其他混音、外语曲线或手工打点代替本轮所需的 Apple Music 中文录屏。
+
+### 素材核对
+
+- 当日以 [iOS 27.3.1（24C101）](https://developer.apple.com/news/releases/release-20261221k/) 和 [macOS 27.3.1（26C91）](https://developer.apple.com/news/releases/release-20261221i) 的正式发布记录为准。另以 [Android 7.1.0（1635）历史版本表](https://apkpure.net/apple-music-app/com.apple.android.music/versions)及 [Windows 1.1795.15105.0 / 15106.0 版本表](https://applesn.info/device/software/software/apple-music-windows/)为检索线索，后两者是第三方记录。
+- 查找中文、繁体及英文曲名、DJ 署名、专辑和版本号。两轮 B 站检索覆盖 328 条去重投稿，标题或简介提到 Apple Music 或苹果音乐的有 123 条，未能同时确认该 DJ 版本和相应构建号。[同一 DJ 版的动态歌词视频](https://www.youtube.com/watch?v=zRMmgdip4W0)缺少客户端版本证据。[Apple Music 中的同名电影推广曲](https://music.apple.com/us/song/1601813277)表演者不符。Apple 公开目录抽查也未核实该混音的对应条目。不能据此断言该曲从未上架。
+- 用轻音的[内嵌歌词读取](../../src/services/lyrics/embeddedLyrics.ts)、[本地解析](../../src/services/lyrics/songLyrics.ts)及[歌词时间轴](../../src/core/lyrics.ts)检查 674 个曲库文件。只有一首中文候选读到多个独立字时间段。来源是随曲的 `.lml` 文件，音频标签未内嵌歌词。轻音自动关联，媒体时长约 186.797 秒，60 行共 416 个时间段。关闭「模拟逐字」和在线取词，无需另行导入或改写歌词。
+
+### 轻音窗口验收
+
+![中文单字长音上浮高度与光晕强度随逐字进度的变化，两条曲线均为轻音实测](apple-music-lyrics-chinese.svg)
+
+| 检查项 | 复现与结果 |
+| --- | --- |
+| 跟随滚动 | 首字结束到次字开始相隔 2.43 秒。原来停顿时跟随标记提前落到次字，长句跨屏时可能提前翻行。现在 0.900 和 2.300 秒都指向首字，3.160 秒已移到次字 |
+| 逐字高亮 | 双栏快句、双栏长音和窄窗长音分别采到 675、682、753 个绘制回调。同一行中扫色没有倒退，任一回调至多一个字的进度介于 0 和 1。减少动态后 45.200 秒仍按原文件显示约 51.69% 进度 |
+| 长音上浮 | 44.130–46.200 秒的独立汉字原来在宽屏过早顶到高度上限。改用单字的完整时长驱动抬升和光晕，保留 0.058 em 最终高度。第一次达到其 95% 时的进度由 9.23% 推迟到 58.45%。最大缩放由 1.052 降至约 1.014，光晕峰值从 1 降至约 0.42 |
+| 模糊渐变 | 原来相隔很远的字仍互相传递上浮与模糊。0.510 秒时，尚未起唱的次字从约 0.00785 em 上浮、0.333 px 模糊恢复为两者均为零。间隔达到词动效的 350 ms 尾段上限后，不再互相影响。三段换行中的唱入行均从 2.16 px 渐清至 0，透明度从 0.36 升到 1，未见反向变化 |
+| 换行动效 | 46.530 秒换句。双栏当前行的位移动画保持 365 ms、零延迟，窄窗保持 820 ms、48 ms 延迟。只调整已确认的停顿和单字问题，未用未核实的视频重定换行曲线 |
+
+### 复测方法和范围
+
+[轻音改前、改后逐帧表](data/lyrics-chinese-motion.csv)记录隔离资料静音播放的计算样式。`live`、`narrow` 取 43.70–47.31 秒，窗口分别为 1440 × 880 和 740 × 550。`fast` 取双栏 2.62–6.09 秒。`rest` 是四次定位采样。使用主字号 36 px，每个回调读取行框、播放时钟、行透明度、模糊半径和字级进度。`front` 是跟随字序号，从零开始。字级数值在 `rest` 取第二字，其余取当前行末字。`advancing` 是推进中的字数。相邻相同记录合并，`repeats` 保留回调次数，不推算显示器帧率。文件不含歌曲音频、歌词原文或本地路径。
+
+自动回归用[独立中文 LML 样本](../../tests/fixtures/lyric-rest.lml)检验停顿、回跳及单字抬升，见[窗口测试](../../tests/e2e/lyric-motion-frames.mjs)。本轮 100 项定向单测、类型检查、静态检查、构建及完整歌词窗口回归通过。使用无设备时钟，不包含声卡实听或两端声画延迟测量。
+
+```powershell
+npm test -- tests/unit/appearance.test.ts tests/unit/lyric-reading.test.ts tests/unit/player-choices.test.ts tests/unit/lyrics.test.ts tests/unit/lyric-vocals.test.ts tests/unit/lyric-motion-frames.test.ts tests/unit/untimed-lyrics.test.ts
+npm run build
+$env:LIGHTMUSIC_TEST_WINDOWS = 'hidden'
+node tests/e2e/appearance.mjs --lyrics --silent-clock
+```
+
 ## 第三轮 · Blank Space 双栏实测
 
 **2026-12-26，Windows / Electron。** 在轻音播放本地 Taylor Swift《Blank Space》，对照[12 月 12 日的公开滚动歌词录屏](https://www.bilibili.com/video/BV1W8yPz5EMt/)。录屏左侧显示歌名、歌手和《1989》封面，投稿说明指向 [Apple Music 专辑](https://music.apple.com/cn/album/1989/1445888258)。本地文件同名同歌手，时长 231.876 秒，句序吻合。录屏没有客户端版本页，未核实是否为相同母带。不能把这个样本标为最新版原生客户端的复现。
