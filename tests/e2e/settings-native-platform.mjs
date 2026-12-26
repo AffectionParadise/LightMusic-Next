@@ -9,12 +9,19 @@ import assert from 'node:assert/strict'
 
 const video = process.argv[2] === 'BI'
 const source = process.argv[2]
-assert.ok(['BI', 'ME', 'KG', 'NC'].includes(source), 'choose BI, ME, KG or NC')
+assert.ok(
+  ['BI', 'ME', 'KG', 'NC', 'QS', 'XM', 'KW', 'QQ', 'FS'].includes(source),
+  'choose BI, ME, KG, NC, QS, XM, KW, QQ or FS'
+)
 const calibrationId = '703874370'
 const toneId = '559193200'
+const bubbleId = '1037619784'
+const qqId = '0043P22f3pTgyL'
+const kwId = '81164440'
+const sodaId = '7448849953747683344'
 const sound = '11574363'
 const bvid = 'BV1Jr421W7Xq'
-async function kugouPermission(purpose) {
+async function adapterPermission(purpose) {
   const { createServer } = await import('vite')
   const dev = await createServer({
     configFile: false,
@@ -23,6 +30,82 @@ async function kugouPermission(purpose) {
     optimizeDeps: { noDiscovery: true }
   })
   try {
+    if (source === 'FS') {
+      const { fiveSingSound } = await dev.ssrLoadModule('/src/services/integrations/fiveSingApi.ts')
+      const detail = await fetch('https://5sing.kugou.com/bz/2213169.html', {
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000)
+      })
+      assert.equal(detail.status, 200)
+      const html = await detail.text()
+      const title = '早上的鸟叫 很好有环境音 少量水声【音效】'
+      assert.ok(html.includes(title) && html.includes('<em>下载设置：</em>允许下载</li>'))
+      const { data } = await fiveSingSound('bz', '2213169', AbortSignal.timeout(10000))
+      assert.equal(String(data.songid), '2213169')
+      assert.equal(data.songtype, 'bz')
+      assert.equal(data.songName, title)
+      assert.equal(Number(data.lqsize), 411733)
+      if (purpose === 'download') {
+        const r = await fetch('https://5sservice.kugou.com/song/getPermission?songId=2213169&songType=3', {
+          credentials: 'omit',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000)
+        })
+        assert.equal(r.status, 200)
+        const permission = await r.json()
+        assert.equal(permission.code, 8)
+        assert.equal(permission.success, false)
+        console.log('FS permission requires login, expect download refusal')
+      }
+      // The listing omits duration. Check the active tier's published size
+      // and the 128 kbps playback rate against the end of the decoded signal.
+      return { title, duration: (Number(data.lqsize) * 8) / 128000 }
+    }
+    if (source === 'QQ') {
+      const { qqDetail } = await dev.ssrLoadModule('/src/services/catalogue/qqTracks.ts')
+      const { track } = await qqDetail(qqId, AbortSignal.timeout(10000))
+      assert.equal(track.mid, qqId)
+      assert.equal(track.title, '1000 Hz')
+      assert.equal(track.album.name, 'Audio Tools')
+      assert.equal(track.interval, 11)
+      assert.equal(track.pay.pay_play, 0)
+      assert.equal(track.pay.pay_month, 0)
+      console.log('QQ', qqId, purpose, 'free playback, no download grant inferred')
+      return { title: track.title, duration: 11 }
+    }
+    if (source === 'KW') {
+      const { kuwoSongs } = await dev.ssrLoadModule('/src/services/search/searchApi.ts')
+      const { default: JSON5 } = await import('json5')
+      const r = await fetch(kuwoSongs('正弦波', 1), {
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000)
+      })
+      assert.equal(r.status, 200)
+      const listing = JSON5.parse(await r.text())
+      const row = listing.abslist.find((t) => t.MUSICRID === 'MUSIC_' + kwId)
+      assert.equal(row.SONGNAME, '1KHZ正弦波 0dB')
+      assert.equal(row.ALBUM, '发烧测试音响CD')
+      assert.equal(Number(row.DURATION), 64)
+      assert.equal(row.payInfo.cannotOnlinePlay, '0')
+      assert.equal(row.payInfo.listen_fragment, '0')
+      assert.equal(row.isdownload, '0')
+      console.log('KW', kwId, purpose, 'public playback, no download grant')
+      return { title: row.SONGNAME, duration: 64 }
+    }
+    if (source === 'XM') {
+      const { program, publicEpisode } = await dev.ssrLoadModule('/src/services/sources/xm/podcast.ts')
+      const [track] = await program(bubbleId, AbortSignal.timeout(10000))
+      assert.equal(String(track.remote.releaseId), '130624206')
+      assert.equal(track.title, 'ASMR 3D泡沫声 温柔细腻的酥麻放松 第11期')
+      assert.equal(track.duration, 116)
+      const granted = await publicEpisode(track, bubbleId, AbortSignal.timeout(10000), purpose)
+      assert.equal(new URL(granted.url).hostname, 'jt.ximalaya.com')
+      if (purpose === 'download') assert.equal(granted.recording.id, bubbleId)
+      console.log('XM', bubbleId, purpose, 'verified publisher enclosure')
+      return { title: track.title, duration: 116 }
+    }
     const { requireSource } = await dev.ssrLoadModule('/src/services/sources/registry.ts')
     const { kgTracker } = await dev.ssrLoadModule('/src/services/media/mediaRequests.ts')
     const { checkAudioAccess } = await dev.ssrLoadModule('/src/services/media/mediaPolicy.ts')
@@ -64,7 +147,32 @@ async function kugouPermission(purpose) {
   }
 }
 async function permission(purpose) {
-  if (source === 'KG') return kugouPermission(purpose)
+  if (source === 'QS') {
+    const response = await fetch(
+      'https://beta-luna.douyin.com/luna/h5/seo_track?track_id=' + sodaId + '&device_platform=web',
+      {
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000)
+      }
+    )
+    assert.equal(response.status, 200)
+    const data = JSON.parse((await response.text()).replace(/"id":(\d{16,24})/g, '"id":"$1"'))
+    const song = data.seo_track.track
+    assert.equal(String(song.id), sodaId)
+    assert.equal(song.name, 'Sine Wave 1000 Hz')
+    assert.equal(song.album.name, 'SPEAKERS & HEADPHONES BREAK IN')
+    assert.equal(song.duration, 87000)
+    assert.ok(!song.is_trial)
+    const level = song.label_info.quality_map.medium
+    assert.equal(level.play_detail.need_vip, false)
+    assert.equal(level.play_detail.need_purchase, false)
+    assert.equal(level.download_detail.need_vip, true)
+    assert.equal(song.label_info.only_vip_download, true)
+    console.log('QS', sodaId, purpose, 'standard playback allowed, download requires membership')
+    return { title: song.name, duration: 87 }
+  }
+  if (['KG', 'XM', 'QQ', 'KW', 'FS'].includes(source)) return adapterPermission(purpose)
   if (source === 'NC') {
     const query = encodeURIComponent(JSON.stringify([{ id: Number(toneId) }]))
     const response = await fetch('https://music.163.com/api/v3/song/detail?c=' + query, {
@@ -158,6 +266,7 @@ const prefs = {
   transition: 'normal',
   fade: 0,
   volume: 0.01,
+  speed: source === 'XM' ? 1.5 : 1,
   output: 'browser',
   playQuality: source === 'NC' ? 320000 : 128000,
   downloadQuality: 128000,
@@ -245,23 +354,46 @@ try {
       assert.equal((await read()).prefs[key], 480)
     }
   }
-  const page = video
-    ? await w.evaluate((id) => window.light.discover('biliInfoId', id, 1, 'BI'), bvid)
-    : source === 'KG'
-      ? { songs: await w.evaluate(() => window.light.search('正弦波', 'KG', 1)) }
-      : source === 'NC'
-        ? { songs: await w.evaluate(() => window.light.search('1000Hz', 'NC', 1)) }
-        : await w.evaluate(() => window.light.discover('programSearch', '猫叫', 1, 'ME'))
-  const t = page.songs.find(
-    (t) =>
-      !!t.video === video &&
-      t.resourceId === { BI: bvid, KG: calibrationId, NC: toneId, ME: sound }[source] &&
-      t.source === source
+  const id = {
+    BI: bvid,
+    KG: calibrationId,
+    NC: toneId,
+    ME: sound,
+    QS: sodaId,
+    XM: bubbleId,
+    QQ: qqId,
+    KW: kwId,
+    FS: 'bz_2213169'
+  }[source]
+  const t = await w.evaluate(
+    async ({ source, id, video }) => {
+      const api = window.light
+      async function find() {
+        if (source === 'BI') return api.discover('biliInfoId', id, 1, source)
+        if (source === 'XM') return api.discover('programSearch', 'id:' + id, 1, source)
+        if (source === 'ME') return api.discover('programSearch', '猫叫', 1, source)
+        const term = {
+          FS: '环境音效',
+          KG: '正弦波',
+          KW: '正弦波',
+          QS: 'Sine Wave 1000 Hz',
+          NC: '1000Hz',
+          QQ: '1000Hz'
+        }[source]
+        const songs = await api.search(term, source, 1)
+        if (source === 'QS' && !songs.some((t) => t.resourceId === id))
+          return api.discover('albumId', '7448849871426144273', 1, source)
+        return { songs }
+      }
+      const page = await find()
+      return page.songs.find((t) => !!t.video === video && t.resourceId === id && t.source === source)
+    },
+    { id, source, video }
   )
-  assert.ok(t && !t.restricted && !t.noDownload, 'no eligible native entry')
+  assert.ok(t && !t.restricted && (source === 'KW' || !t.noDownload), 'no eligible native entry')
   assert.equal(t.title, info.title)
-  if (source === 'KG') assert.equal(t.album, '发烧测试音响CD')
-  if (source === 'NC') assert.equal(t.album, 'Audio Tools')
+  if (source === 'KG' || source === 'KW') assert.equal(t.album, '发烧测试音响CD')
+  if (source === 'NC' || source === 'QQ') assert.equal(t.album, 'Audio Tools')
   console.log('verified entry', t.duration)
   await w.evaluate(() => {
     const meter = (window.calibration = { ended: 0, duration: 0, frames: 0 })
@@ -342,6 +474,7 @@ try {
     )
   } else {
     console.log(source, 'end', report, clock, ticks, peak, requested, returned)
+    if (source === 'FS') assert.match(audioQuality, /12[6789] kbps/)
     if (source === 'NC') {
       console.log('NC playback quality', audioQuality)
       assert.match(audioQuality, /12[78-9] kbps/)
@@ -360,97 +493,112 @@ try {
   const fresh = await permission('download')
   if (source === 'KG') assert.ok(fresh.hash === info.hash)
   if (video) assert.equal(info.cid, fresh.cid)
-  await send({ type: 'download', id: t.id })
-  let job
-  for (let i = 0; i < 120; i++) {
-    await w.waitForTimeout(500)
-    job = (await read()).jobs.find((j) => (j.trackId || j.id) === t.id)
-    if (job && !job.busy && ['已完成', '失败', '已跳过'].includes(job.state)) break
-  }
-  console.log(source, 'download', job?.state, job?.actualQuality, job?.bytes, job?.total, job?.integrity)
-  if (source === 'ME' && job?.state === '失败' && /受保护的分段音轨/.test(job.reason || job.error)) {
-    assert.equal(job.bytes, 0)
+  if (source === 'KW') {
     assert.equal(readdirSync(folder).length, 0)
-    console.log('ME download unavailable: protected segments, zero files')
+    console.log(source, 'no download requested, no grant')
   } else {
-    assert.equal(job?.state, '已完成')
-    assert.equal(job.bytes, job.total)
-    assert.equal(job.integrity, 'ok')
-    const files = readdirSync(folder, { recursive: true }).filter((f) =>
-      video ? f.endsWith('.mp4') : /\.(mp3|aac|ogg|m4a|flac|wav)$/i.test(f)
-    )
-    assert.equal(files.length, 1)
-    const file = join(folder, files[0])
-    const { format } = await parseFile(file, { duration: true })
-    const size = statSync(file).size
-    console.log(source, 'saved', size, format.duration, format.hasVideo, format.hasAudio)
-    assert.ok(size > 0)
-    if (source === 'NC') {
-      console.log('NC requested, listed, file', job.requested, fresh.expected, format.bitrate)
-      assert.equal(job.requested, 320000)
-      assert.equal(job.actualSource, 'NC')
-      assert.ok(Math.abs(format.bitrate - fresh.expected) < 3000)
+    await send({ type: 'download', id: t.id })
+    let job
+    for (let i = 0; i < 120; i++) {
+      await w.waitForTimeout(500)
+      job = (await read()).jobs.find((j) => (j.trackId || j.id) === t.id)
+      if (job && !job.busy && ['已完成', '失败', '已跳过'].includes(job.state)) break
     }
-    if (video) {
-      assert.ok(format.hasVideo && format.hasAudio)
-      assert.equal(job.actualQuality, 'MP4 · 480p')
-    }
-    await w.evaluate(() => {
-      const input = document.createElement('input')
-      input.type = 'file'
-      input.id = 'check-saved'
-      input.hidden = true
-      document.body.append(input)
-    })
-    const input = w.locator('#check-saved')
-    await input.setInputFiles(file)
-    const decoded = await input.evaluate(async (el, video) => {
-      const url = URL.createObjectURL(el.files[0])
-      const player = document.createElement(video ? 'video' : 'audio')
-      const ctx = new AudioContext()
-      const analyser = ctx.createAnalyser()
-      ctx.createMediaElementSource(player).connect(analyser)
-      try {
-        player.src = url
-        player.playbackRate = 2
-        await ctx.resume()
-        await player.play()
-        let peak = 0
-        const samples = new Float32Array(2048)
-        for (let i = 0; i < 600 && !player.ended && !player.error; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 100))
-          analyser.getFloatTimeDomainData(samples)
-          peak = Math.max(peak, ...samples)
-        }
-        return {
-          ended: player.ended,
-          duration: player.currentTime,
-          frames: player.getVideoPlaybackQuality?.().totalVideoFrames || 0,
-          peak
-        }
-      } finally {
-        player.pause()
-        await ctx.close()
-        URL.revokeObjectURL(url)
+    console.log(source, 'download', job?.state, job?.actualQuality, job?.bytes, job?.total, job?.integrity)
+    if (source === 'QS' || source === 'QQ' || source === 'FS') {
+      assert.equal(job?.state, '失败')
+      assert.ok(/下载/.test(job.reason || job.error))
+      assert.equal(job.bytes, 0)
+      assert.equal(readdirSync(folder).length, 0)
+      console.log(source, 'download denied, zero bytes and zero files')
+    } else if (
+      source === 'ME' &&
+      job?.state === '失败' &&
+      /受保护的分段音轨/.test(job.reason || job.error)
+    ) {
+      assert.equal(job.bytes, 0)
+      assert.equal(readdirSync(folder).length, 0)
+      console.log('ME download unavailable: protected segments, zero files')
+    } else {
+      assert.equal(job?.state, '已完成')
+      assert.equal(job.bytes, job.total)
+      assert.equal(job.integrity, 'ok')
+      const files = readdirSync(folder, { recursive: true }).filter((f) =>
+        video ? f.endsWith('.mp4') : /\.(mp3|aac|ogg|m4a|flac|wav)$/i.test(f)
+      )
+      assert.equal(files.length, 1)
+      const file = join(folder, files[0])
+      const { format } = await parseFile(file, { duration: true })
+      const size = statSync(file).size
+      console.log(source, 'saved', size, format.duration, format.hasVideo, format.hasAudio)
+      assert.ok(size > 0)
+      if (source === 'NC') {
+        console.log('NC requested, listed, file', job.requested, fresh.expected, format.bitrate)
+        assert.equal(job.requested, 320000)
+        assert.equal(job.actualSource, 'NC')
+        assert.ok(Math.abs(format.bitrate - fresh.expected) < 3000)
       }
-    }, video)
-    console.log(source, 'decoded', decoded)
-    assert.ok(decoded.ended && decoded.peak > 0 && (!video || decoded.frames > 0))
-    assert.ok(Math.abs(decoded.duration - (report.duration || info.duration)) < 0.4)
-    if (video || source === 'NC') {
-      await app.close()
-      app = await start()
-      const restarted = await app.firstWindow()
-      await restarted.locator('main').waitFor()
-      const restored = await restarted.evaluate(() => window.light.initial())
       if (video) {
-        assert.equal(restored.prefs.mvQuality, 480)
-        assert.equal(restored.prefs.mvDownloadQuality, 480)
-        console.log('BI resolution limits retained')
-      } else {
-        assert.equal(restored.prefs.playQuality, 128000)
-        assert.equal(restored.prefs.downloadQuality, 320000)
-        console.log('NC independent preferences retained')
+        assert.ok(format.hasVideo && format.hasAudio)
+        assert.equal(job.actualQuality, 'MP4 · 480p')
+      }
+      await w.evaluate(() => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.id = 'check-saved'
+        input.hidden = true
+        document.body.append(input)
+      })
+      const input = w.locator('#check-saved')
+      await input.setInputFiles(file)
+      const decoded = await input.evaluate(async (el, video) => {
+        const url = URL.createObjectURL(el.files[0])
+        const player = document.createElement(video ? 'video' : 'audio')
+        const ctx = new AudioContext()
+        const analyser = ctx.createAnalyser()
+        ctx.createMediaElementSource(player).connect(analyser)
+        try {
+          player.src = url
+          player.playbackRate = 2
+          await ctx.resume()
+          await player.play()
+          let peak = 0
+          const samples = new Float32Array(2048)
+          for (let i = 0; i < 600 && !player.ended && !player.error; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            analyser.getFloatTimeDomainData(samples)
+            peak = Math.max(peak, ...samples)
+          }
+          return {
+            ended: player.ended,
+            duration: player.currentTime,
+            frames: player.getVideoPlaybackQuality?.().totalVideoFrames || 0,
+            peak
+          }
+        } finally {
+          player.pause()
+          await ctx.close()
+          URL.revokeObjectURL(url)
+        }
+      }, video)
+      console.log(source, 'decoded', decoded)
+      assert.ok(decoded.ended && decoded.peak > 0 && (!video || decoded.frames > 0))
+      assert.ok(Math.abs(decoded.duration - (report.duration || info.duration)) < 0.4)
+      if (video || source === 'NC') {
+        await app.close()
+        app = await start()
+        const restarted = await app.firstWindow()
+        await restarted.locator('main').waitFor()
+        const restored = await restarted.evaluate(() => window.light.initial())
+        if (video) {
+          assert.equal(restored.prefs.mvQuality, 480)
+          assert.equal(restored.prefs.mvDownloadQuality, 480)
+          console.log('BI resolution limits retained')
+        } else {
+          assert.equal(restored.prefs.playQuality, 128000)
+          assert.equal(restored.prefs.downloadQuality, 320000)
+          console.log('NC independent preferences retained')
+        }
       }
     }
   }
