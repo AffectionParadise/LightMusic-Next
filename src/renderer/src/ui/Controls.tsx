@@ -66,7 +66,6 @@ import sort from '../../../../resources/icon/action/sort.svg?inline'
 import settings from '../../../../resources/icon/app/settings.svg?inline'
 import help from '../../../../resources/icon/app/help.svg?inline'
 import create from '../../../../resources/icon/collection/create.svg?inline'
-import collectionFolder from '../../../../resources/icon/collection/folder.svg?inline'
 import romaji from '../../../../resources/icon/lyrics/romaji.svg?inline'
 import furigana from '../../../../resources/icon/lyrics/furigana.svg?inline'
 import traditional from '../../../../resources/icon/lyrics/traditional.svg?inline'
@@ -1456,7 +1455,6 @@ const art = {
   settings,
   help,
   create,
-  collectionFolder,
   romaji,
   furigana,
   traditional,

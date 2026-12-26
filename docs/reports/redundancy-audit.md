@@ -41,7 +41,7 @@
 
 ### 两个图标需先确认用途
 
-- [collection/folder.svg](../../resources/icon/collection/folder.svg)（304 字节）在 [Controls.tsx](../../src/renderer/src/ui/Controls.tsx) 中被导入并注册。基线 `art` 的 757 个键中，仅 `collectionFolder` 未在主图代码中找到同名字符串字面量。先查运行时键、菜单和命令映射。确认停用后在同一提交移除导入、注册和文件。
+- `collection/folder.svg`（304 字节）在 [Controls.tsx](../../src/renderer/src/ui/Controls.tsx) 中被导入并注册。基线 `art` 的 757 个键中，仅 `collectionFolder` 未在主图代码中找到同名字符串字面量。先查运行时键、菜单和命令映射。确认停用后在同一提交移除导入、注册和文件。
 - [brand/mark.svg](../../resources/icon/brand/mark.svg)（354 字节）未找到直接路径引用。[图标生成脚本](../../scripts/icons.cjs)读取的是 `cover.svg`，[图标盘点](../../tests/helpers/icon-inventory.mjs)会遍历品牌目录，打包也会复制资源。先核对品牌原稿、外部链接及打包用途，保留到用途明确。
 
 ## 无调用声明与未读属性

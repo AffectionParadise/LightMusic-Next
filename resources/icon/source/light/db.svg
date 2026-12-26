@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
-    <title>豆</title>
-    <rect width="20" height="20" rx="5" fill="#6edd54"/>
-    <g transform="translate(-.32 .54) scale(.86)">
-        <path d="M4 4h16M6 7h12v5H6zM8 14l2 3M16 14l-2 3M3 18h18" fill="none" stroke="#101827" stroke-width="1.68"
-              stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-</svg>
