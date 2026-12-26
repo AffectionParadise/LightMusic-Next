@@ -1,6 +1,6 @@
 import { BrowserWindow, session } from 'electron'
 import { randomUUID } from 'node:crypto'
-import type { AccountSource } from '../../shared/sourceAccounts'
+import { officialAccountSources, type AccountSource } from '../../shared/sourceAccounts'
 import type { AccountClient } from '../../services/integrations/sourceAccount'
 
 const sites: Partial<Record<AccountSource, { start: string; navigation: string[]; api: string[] }>> = {
@@ -39,6 +39,41 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
     ]
   },
   KW: { start: 'https://www.kuwo.cn/', navigation: ['www.kuwo.cn', 'login.kuwo.cn'], api: [] },
+  HK: { start: 'https://haokan.baidu.com/', navigation: ['haokan.baidu.com', 'passport.baidu.com'], api: [] },
+  HF: { start: 'https://www.hifiti.net/user/login', navigation: ['www.hifiti.net'], api: [] },
+  GG: { start: 'https://www.gggmusic.com/user-login.htm', navigation: ['www.gggmusic.com'], api: [] },
+  FA: { start: 'https://www.chatcyf.com/login/', navigation: ['www.chatcyf.com'], api: [] },
+  YY: { start: 'https://www.yinyuetai.com/', navigation: ['www.yinyuetai.com'], api: [] },
+  DT: {
+    start: 'https://www.duitang.com/',
+    navigation: ['www.duitang.com'],
+    api: ['www.duitang.com']
+  },
+  DB: {
+    start: 'https://accounts.douban.com/passport/login?redir=https%3A%2F%2Fmusic.douban.com%2F',
+    navigation: ['accounts.douban.com', 'www.douban.com', 'music.douban.com'],
+    api: ['music.douban.com']
+  },
+  QI: {
+    start: 'https://music.91q.com/',
+    navigation: ['music.91q.com'],
+    api: ['music.91q.com']
+  },
+  ME: {
+    start: 'https://www.missevan.com/member/login',
+    navigation: ['www.missevan.com', 'passport.bilibili.com'],
+    api: ['www.missevan.com']
+  },
+  FS: {
+    start: 'https://5sing.kugou.com/login/',
+    navigation: ['5sing.kugou.com', 'activity.kugou.com', 'login.kugou.com'],
+    api: ['5sservice.kugou.com', '5sing.kugou.com']
+  },
+  LZ: {
+    start: 'https://www.lizhinb.com/account/login/',
+    navigation: ['www.lizhinb.com'],
+    api: ['www.lizhinb.com']
+  },
   XM: {
     start: 'https://www.ximalaya.com/',
     navigation: ['www.ximalaya.com', 'passport.ximalaya.com'],
@@ -129,7 +164,7 @@ export function platformWindow(
   }
   // Website authentication is user initiated. Never follow a URL from a QR reply.
   const interactive =
-    ((website || source === 'MG') && mode !== 'restore') ||
+    ((website || officialAccountSources.some((s) => s === source)) && mode !== 'restore') ||
     ((source === 'NC' || source === 'QQ' || source === 'XM') && mode === 'official')
   const win = interactive ? createWindow() : undefined
   let pending = true

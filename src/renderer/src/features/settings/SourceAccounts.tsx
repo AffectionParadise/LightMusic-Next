@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { sourceName } from '../../../../shared/catalogue'
-import type { AccountRequest } from '../../../../shared/sourceAccounts'
+import { officialAccountSources, type AccountRequest } from '../../../../shared/sourceAccounts'
 import {
   type AccountView,
   accountError,
@@ -98,8 +98,8 @@ function AccountList({
           <small className="account-public-note">
             {websites.map((a) => sourceName(a.source)).join(en ? ', ' : '、')}
             {cn(
-              ' 暂不支持扫码登录，可直接浏览公开内容。',
-              ' · Public content only. QR sign-in is unavailable.'
+              ' 可在「设置 → 音源」管理独立官网会话，轻音只读取公开内容。',
+              ' · Manage separate website sessions in Settings → Sources. Only public content appears here.'
             )}
           </small>
         )}
@@ -185,8 +185,8 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
               : source === 'XM'
                 ? cn('请在喜马拉雅窗口完成登录', 'Finish signing in on the Ximalaya website')
                 : cn('请在网易云窗口完成登录', 'Finish signing in on the NetEase website')
-            : source === 'MG'
-              ? cn('请在咪咕音乐窗口完成登录', 'Finish signing in on the Migu website')
+            : officialAccountSources.some((s) => s === source)
+              ? cn('请在' + sourceName(source) + '窗口完成登录', 'Finish signing in on the website')
               : cn('等待平台确认', 'Awaiting confirmation'),
     public: cn('仅公开内容 · 请在官网退出登录', 'Public content only · Sign out on the website'),
     expired: expired ? cn('二维码已失效', 'QR code expired') : cn('登录已过期', 'Expired')
@@ -305,7 +305,7 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
           button(
             expired || error === 'qrInterrupted'
               ? cn('刷新二维码', 'Refresh QR code')
-              : source === 'MG'
+              : officialAccountSources.some((s) => s === source)
                 ? cn('在官网登录', 'Sign in on website')
                 : cn('登录', 'Sign in'),
             () => void run({ ...base, op: 'login' }),

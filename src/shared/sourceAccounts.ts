@@ -1,9 +1,14 @@
-export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'KW', 'MG', 'XM'] as const
+export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI'] as const
+export const websiteOnlySources = ['KW', 'HK', 'HF', 'GG', 'FA', 'YY'] as const
+export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
 export type AccountSource = (typeof accountSources)[number]
 export const personalFeeds = [
   'daily',
   'dailyHistory',
+  'suggestedCreators',
+  'wishAlbums',
+  'listeningAlbums',
   'newSongs',
   'newVideos',
   'suggestedRadios',

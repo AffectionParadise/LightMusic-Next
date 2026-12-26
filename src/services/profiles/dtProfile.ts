@@ -1,7 +1,12 @@
 import { asRows, get, resultCount, tiles, type Results } from '../catalogue/catalogue'
 import { obj } from '../media/remote'
 
-const cursors = new Map<string, { start: number; expires: number }>()
+import type { AccountClient } from '../integrations/sourceAccount'
+import { accountJson } from '../integrations/websiteAccount'
+
+type Cursors = Map<string, { start: number; expires: number }>
+const publicCursors: Cursors = new Map()
+const privateCursors = new WeakMap<AccountClient, Cursors>()
 
 // The friendship API can return 24 entries even when limit is 30.
 // Its next_start is the only reliable boundary following a short page.
@@ -9,9 +14,12 @@ export async function dtProfile(
   kind: 'follows' | 'fans' | 'albums',
   id: string,
   page: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  client?: AccountClient
 ): Promise<Results> {
   if (!/^[1-9]\d{0,19}$/.test(id) || !Number.isSafeInteger(page) || page < 1) throw Error('id')
+  const cursors: Cursors = client ? privateCursors.get(client) ?? new Map() : publicCursors
+  if (client) privateCursors.set(client, cursors)
   const prefix = kind + ':' + id + ':'
   const path = kind === 'albums' ? 'album/list/by_user' : 'friendship/' + kind
   const hit = cursors.get(prefix + page)
@@ -21,13 +29,12 @@ export async function dtProfile(
   if (page === 1) for (const key of cursors.keys()) if (key.startsWith(prefix)) cursors.delete(key)
   for (let n = from; n <= page; n++) {
     signal.throwIfAborted()
-    const reply = await get(
-      'https://www.duitang.com/napi/' + path + '/?user_id=' + id + '&start=' + initial + '&limit=30',
-      signal
-    )
+    const url = 'https://www.duitang.com/napi/' + path + '/?user_id=' + id + '&start=' + initial + '&limit=30'
+    const reply = client ? await accountJson(client, url) : await get(url, signal)
     signal.throwIfAborted()
     if (reply.status != null && Number(reply.status) !== 1) throw Error('restricted')
     const data = obj(reply.data)
+    if (client && !Array.isArray(data.object_list)) throw Error('invalid')
     const rows = asRows(data.object_list)
     const next = resultCount(data.next_start) ?? initial + rows.length
     const total = resultCount(data.total)

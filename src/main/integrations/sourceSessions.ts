@@ -1,5 +1,6 @@
 import { requireVault } from '../vault'
 import { safeStorage } from 'electron'
+import { officialAccountSources } from '../../shared/sourceAccounts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, unlinkSync } from 'node:fs'
 import { lstat, readFile, unlink, writeFile } from 'node:fs/promises'
@@ -40,12 +41,13 @@ const kugou = z.object({
 })
 const record = z.strictObject({
   version: z.literal(1),
-  source: z.enum(['NC', 'QQ', 'QS', 'KG', 'BI', 'MG', 'XM']),
+  source: z.enum(['NC', 'QQ', 'QS', 'KG', 'BI', 'XM', ...officialAccountSources]),
   owner: z.string().max(165),
   cookies: z.array(cookie).max(256),
   kugou: kugou.optional()
 }).refine(({ source, owner }) =>
   /^[1-9]\d{0,23}$/.test(owner) ||
+  (source === 'DB' && /^DB:[\w-]{1,100}$/.test(owner)) ||
   (source === 'QQ' && owner.startsWith('QQ:') && !!qqProfileKey(owner.slice(3)))
 )
 function hostFor(row: z.infer<typeof cookie>, hosts: string[]) {

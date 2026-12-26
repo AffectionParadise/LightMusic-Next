@@ -3,8 +3,10 @@ import { search } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
+import { account } from './account'
 
 export default {
+  account,
   search,
   lyrics,
   media,

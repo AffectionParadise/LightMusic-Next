@@ -107,6 +107,12 @@ function platforms(app, root, mqtt) {
       if (initial && pathname.includes('/check_qrconnect/')) return json({ data: { status: 'confirmed' } })
       const source = hostname === 'api.bilibili.com' ? 'BI'
         : hostname === 'www.ximalaya.com' ? 'XM'
+        : hostname === '5sservice.kugou.com' ? 'FS'
+        : hostname === 'www.missevan.com' ? 'ME'
+        : hostname === 'www.duitang.com' ? 'DT'
+        : hostname === 'music.douban.com' ? 'DB'
+        : hostname === 'www.lizhinb.com' ? 'LZ'
+        : hostname === 'music.91q.com' ? 'QI'
         : hostname === 'app.c.nf.migu.cn' ? 'MG'
         : hostname.endsWith('.163.com') ? 'NC' : hostname.endsWith('.qq.com') ? 'QQ' : 'QS'
       const url = origin + '/'
@@ -136,6 +142,19 @@ function platforms(app, root, mqtt) {
       if (!initial && (await ses.cookies.get({})).length !== (source === 'QQ' ? 3 : 1))
         throw Error('Foreign cookie')
       if (source === 'BI') return json({ code: 0, data: { mid: 7, uname: 'test', isLogin: true } })
+      if (source === 'ME') {
+        if (pathname === '/account/userinfo') return json({ success: true, info: { id: 7, username: 'test' } })
+        if (pathname === '/you-might-like/get-persona') return json({ success: true, info: 2 })
+        if (pathname === '/youmightlike/my-favors') return json({ success: true, info: [
+          { type: 2, elements: [{ id: 13, name: 'Fixture drama' }] }
+        ] })
+        throw Error('Unexpected Maoer path')
+      }
+      if (source === 'FS') return json({ isLogin: true, id: 7, nickname: 'test' })
+      if (source === 'DT') return new Response('<script>var USER = {};USER.ID = 7;USER.username = "test";</script>')
+      if (source === 'DB') return new Response('<div id="db-global-nav"><div class="top-nav-info"><a class="bn-more"><span>test的账号</span></a><a href="https://www.douban.com/people/test-account/">test</a></div></div>')
+      if (source === 'LZ') return json({ user: { id: 7, name: 'test' } })
+      if (source === 'QI') return json({ state: true, errno: 22000, data: { uid: 7, nickname: 'test' } })
       if (source === 'XM') {
         if (pathname === '/revision/main/getCurrentUser')
           return json({ ret: 200, data: { uid: 7, nickname: 'test' } })
@@ -180,8 +199,15 @@ function platforms(app, root, mqtt) {
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
 const launcher = join(profile.path, 'launch.mjs')
-const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', 'MG', 'XM']
-const websites = ['KW']
+const loginSites = {
+  MG: 'music.migu.cn', XM: 'www.ximalaya.com', FS: '5sing.kugou.com', ME: 'www.missevan.com',
+  DT: 'www.duitang.com', DB: 'accounts.douban.com', LZ: 'www.lizhinb.com', QI: 'music.91q.com'
+}
+const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', ...Object.keys(loginSites)]
+const websites = {
+  KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', HF: 'www.hifiti.net', GG: 'www.gggmusic.com',
+  YY: 'www.yinyuetai.com', FA: 'www.chatcyf.com'
+}
 const record = (source) => join(profile.path, 'source-session-' + source + '.bin')
 let app
 try {
@@ -210,13 +236,13 @@ try {
     const status = async () => (await send({ op: 'status' })).accounts
     const act = async (op, source) => {
       const { revision } = (await status()).find((a) => a.source === source)
-      const official = op === 'login' && ['XM', 'MG'].includes(source) ? app.waitForEvent('window') : undefined
+      const official = op === 'login' && loginSites[source] ? app.waitForEvent('window') : undefined
       const result = await send({ op, source, revision, ...(op === 'login' && source === 'XM' && { official: true }) })
       assert.equal(result.error, undefined, [stage, source, op, result.error].join(' '))
       assert.ok(!JSON.stringify(result).includes('fixture-secret'))
       if (official) {
         assert.equal(result.qr, undefined)
-        await (await official).waitForURL(source === 'XM' ? 'https://www.ximalaya.com/**' : 'https://music.migu.cn/**')
+        await (await official).waitForURL('https://' + loginSites[source] + '/**')
         assert.equal(app.windows().length, 2, source + ' opens an official login window')
       } else if (op === 'login') {
         assert.ok(result.qr?.startsWith('data:image/'))
@@ -248,6 +274,10 @@ try {
         })
         await w.evaluate(() => window.dispatchEvent(new Event('online')))
         await w.waitForFunction((n) => document.querySelectorAll('aside .account-nav').length === n, sources.length)
+        const me = (await status()).find((a) => a.source === 'ME')
+        const dramas = await send({ op: 'feed', source: 'ME', revision: me.revision, feed: 'suggestedRadios', page: 1 })
+        assert.equal(dramas.page?.items[0].entity, 'radioId')
+        assert.equal(dramas.page?.items[0].title, 'Fixture drama')
         const xm = (await status()).find((a) => a.source === 'XM')
         const subscribed = await send({ op: 'feed', source: 'XM', revision: xm.revision, feed: 'radios', page: 1 })
         assert.equal(subscribed.page?.items[0].entity, 'radioId')
@@ -305,12 +335,12 @@ try {
         }
       }
     }
-    for (const source of websites) {
+    for (const source of Object.keys(websites)) {
       assert.equal((await status()).find((a) => a.source === source).phase, 'public')
       const opened = app.waitForEvent('window')
       await act('website', source)
       const site = await opened
-      await site.waitForURL('https://www.kuwo.cn/**')
+      await site.waitForURL('https://' + websites[source] + '/**')
       const names = await (
         await app.browserWindow(site)
       ).evaluate(

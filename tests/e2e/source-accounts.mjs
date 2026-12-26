@@ -19,7 +19,7 @@ try {
   await w.locator('.pref-side nav button[data-page="sources"]').click()
   const list = w.locator('.source-accounts')
   await list.locator('[data-account="NC"]').waitFor()
-  assert.equal(await list.locator('[data-account]').count(), 8)
+  assert.equal(await list.locator('[data-account]').count(), 19)
   for (const width of [1120, 850]) {
     await (await app.browserWindow(w)).evaluate((win, width) => win.setSize(width, 690), width)
     await w.waitForTimeout(260)
@@ -54,7 +54,11 @@ try {
     .waitFor()
   await list.locator('[data-account="MG"]').getByRole('button', { name: 'Sign in on website' }).waitFor()
   await list.locator('[data-account="XM"]').getByRole('button', { name: 'Sign in on website' }).waitFor()
-  console.log('PASS eight installed sources, widths, keyboard and English')
+  for (const source of ['ME', 'FS', 'LZ', 'QI', 'DT', 'DB'])
+    await list.locator('[data-account="' + source + '"]').getByRole('button', { name: 'Sign in on website' }).waitFor()
+  for (const source of ['KW', 'HF', 'GG', 'FA', 'HK', 'YY'])
+    await list.locator('[data-account="' + source + '"]').getByRole('button', { name: 'Manage website session' }).waitFor()
+  console.log('PASS installed account and website entries, widths, keyboard and English')
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'zh' } })
   // Renderer-only fixture. No login, cloud call or access to a user profile.

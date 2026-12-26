@@ -10,6 +10,7 @@ import {
 } from '../../shared/comments'
 import {
   accountSources,
+  websiteOnlySources,
   accountItemLimit,
   personalFeeds,
   type AccountSource,
@@ -180,6 +181,11 @@ type Options = {
 }
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
+// The session row can open a private list, but it must never become a public catalogue resource.
+function privateDirectory(item: { title: string; directory?: { private?: boolean } }) {
+  return item.directory?.private === true
+}
+
 export class SourceAccounts {
   // Only a real QR challenge may offer this alternative. Keep the offer through
   // window cancellation, but never persist it or start a website on restoration.
@@ -314,7 +320,7 @@ export class SourceAccounts {
     const api = this.options.provider(source)
     if (!this.options.installed(source)) throw Error('unsupported')
     if (this.revision(source) !== q.revision) throw Error('changed')
-    if (q.op === 'website' && !api && ['KG', 'KW', 'MG'].includes(source)) {
+    if (q.op === 'website' && !api && websiteOnlySources.some((s) => s === source)) {
       // These providers have no verified identity API. Their website session never enters the native adapters.
       const previous = this.sites.get(source)
       if (previous) {
@@ -519,7 +525,7 @@ export class SourceAccounts {
         const items = data.items.map((item) => {
           const links = accountTargets(source, item)
           const image = 'image' in item ? picture(item.image) ?? avatarPicture(item.image) : undefined
-          const resource = !('song' in item)
+          const resource = !('song' in item) && !privateDirectory(item)
             ? item.playlist
               ? ({
                   kind: 'playlist',

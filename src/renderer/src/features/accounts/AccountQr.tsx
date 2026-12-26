@@ -27,9 +27,9 @@ export function AccountQr({
     QS: ['汽水音乐', 'Soda Music']
   }
   const app =
-    account.source === 'KW' || account.source === 'MG'
-      ? sourceName(account.source)
-      : names[account.source][Number(en)]
+    Object.hasOwn(names, account.source)
+      ? names[account.source as keyof typeof names][Number(en)]
+      : sourceName(account.source)
   if (!qr && !refreshing) return null
   return (
     <div className="account-qr" aria-busy={refreshing}>

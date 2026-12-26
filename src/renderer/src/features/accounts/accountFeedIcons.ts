@@ -6,6 +6,7 @@ import {
   AudioWaveform,
   Badge,
   BookOpenText,
+  BookHeart,
   Bookmark,
   CalendarHeart,
   CalendarRange,
@@ -20,6 +21,7 @@ import {
   Crown,
   Disc3,
   DiscAlbum,
+  Ear,
   FolderHeart,
   FolderOpen,
   GalleryVerticalEnd,
@@ -51,6 +53,7 @@ import {
   TvMinimalPlay,
   UserRoundCheck,
   UserRoundMinus,
+  UserRoundSearch,
   UsersRound,
   Video
 } from 'lucide-react'
@@ -61,6 +64,9 @@ import type { IconName } from '../../ui/Controls'
 const icons = {
   daily: CalendarHeart,
   dailyHistory: CalendarRange,
+  suggestedCreators: UserRoundSearch,
+  wishAlbums: BookHeart,
+  listeningAlbums: Ear,
   newSongs: Music2,
   newVideos: Clapperboard,
   suggestedRadios: RadioTower,

@@ -2,6 +2,9 @@ import type { PersonalFeed, SourceAccount } from '../../../../shared/sourceAccou
 
 export const feeds: Record<PersonalFeed, [string, string]> = {
   dailyHistory: ['历史日推', 'Past daily mixes'],
+  suggestedCreators: ['推荐创作者', 'Recommended creators'],
+  wishAlbums: ['想听', 'Want to listen'],
+  listeningAlbums: ['在听', 'Listening now'],
   newSongs: ['关注歌手新歌', 'New songs from followed artists'],
   newVideos: ['关注歌手新 MV', 'New MVs from followed artists'],
   suggestedRadios: ['推荐电台', 'Recommended stations'],
@@ -54,6 +57,7 @@ export function sectionOf(feed: PersonalFeed) {
     [
       'daily',
       'dailyHistory',
+      'suggestedCreators',
       'recommended',
       'fm',
       'radar',
@@ -75,6 +79,8 @@ export function sectionOf(feed: PersonalFeed) {
       'playlists',
       'playlist',
       'albums',
+      'wishAlbums',
+      'listeningAlbums',
       'artists',
       'videos',
       'likedVideos',
@@ -120,6 +126,20 @@ export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   if (a.source === 'QQ' && feed === 'newSongs') return cn('新歌推荐', 'New releases')
   if (a.source === 'XM' && feed === 'suggestedRadios') return cn('推荐专辑', 'Recommended albums')
   if (a.source === 'XM' && feed === 'radios') return cn('订阅专辑', 'Subscribed albums')
+  if (a.source === 'ME' && feed === 'fm') return cn('猜你喜欢', 'For you')
+  if (a.source === 'ME' && feed === 'recommended') return cn('专属推荐音单', 'Personalized audio lists')
+  if (a.source === 'ME' && feed === 'suggestedRadios') return cn('专属推荐剧集', 'Personalized dramas')
+  if (a.source === 'ME' && feed === 'likes') return cn('喜欢的声音', 'Liked sounds')
+  if (a.source === 'ME' && feed === 'playlists') return cn('创建的音单', 'Created audio lists')
+  if (a.source === 'ME' && feed === 'collection') return cn('收藏的音单', 'Saved audio lists')
+  if (a.source === 'ME' && feed === 'radios') return cn('订阅的剧集', 'Subscribed dramas')
+  if (a.source === 'ME' && feed === 'myRadio') return cn('我的剧集', 'My dramas')
+  if (a.source === 'DB' && feed === 'albums') return cn('听过', 'Listened')
+  if (a.source === 'DT' && feed === 'albums') return cn('我的专辑', 'My albums')
+  if (a.source === 'QI' && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
+  if (a.source === 'QI' && feed === 'artists') return cn('收藏歌手', 'Saved artists')
+  if (a.source === 'FS' && feed === 'likes') return cn('歌曲收藏', 'Saved songs')
+  if (a.source === 'FS' && feed === 'collection') return cn('歌单收藏', 'Saved playlists')
   if (a.source === 'MG' && feed === 'playlists') return cn('自建歌单', 'Created playlists')
   if (['NC', 'QQ', 'MG'].includes(a.source) && feed === 'collection') return cn('收藏歌单', 'Saved playlists')
   if (a.source === 'QQ' && feed === 'home') return cn('首页推荐歌单', 'Home playlists')

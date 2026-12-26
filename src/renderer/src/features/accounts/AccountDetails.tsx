@@ -223,7 +223,7 @@ export function PersonalTrack({
 }
 
 export function cardLayout(feed: PersonalFeed) {
-  if (['artists', 'followers', 'following', 'friends', 'dislikedArtists'].includes(feed)) return 'people'
+  if (['artists', 'suggestedCreators', 'followers', 'following', 'friends', 'dislikedArtists'].includes(feed)) return 'people'
   if (
     [
       'playlists',
@@ -232,6 +232,8 @@ export function cardLayout(feed: PersonalFeed) {
       'home',
       'recentPlaylists',
       'albums',
+      'wishAlbums',
+      'listeningAlbums',
       'purchasedAlbums',
       'recentAlbums',
       'suggestedRadios',

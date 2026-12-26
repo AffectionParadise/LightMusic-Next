@@ -3,8 +3,10 @@ import { search, decode, program } from './search'
 import { link } from './playback'
 import { lyrics } from './lyrics'
 import type { SourceAdapter } from '../contract'
+import { account } from './account'
 
 export default {
+  account,
   directBrowse: ['userHotId'],
   search,
   program,

@@ -21,10 +21,12 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
   ) {
     if (!name || typeof term !== 'string' || !term) return
     if (kind === 'userId') {
-      if (!['NC', 'BI'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
-    } else if (source === 'XM') {
+      if (!['NC', 'BI', 'ME', 'FS', 'DT'].includes(source) || slot !== 'entity' || !validUserId(source, term)) return
+    } else if (source === 'XM' || source === 'ME') {
       if (slot !== 'entity' || kind !== 'radioId' || !/^[1-9]\d{0,19}$/.test(term)) return
-    } else if (source === 'QS' || source === 'MG') {
+    } else if (source === 'DT') {
+      if (slot !== 'entity' || kind !== 'albumId' || !validAlbumId(source, term)) return
+    } else if (source === 'QS' || source === 'MG' || source === 'QI') {
       if (
         kind === 'albumId'
           ? !validAlbumId(source, term)
