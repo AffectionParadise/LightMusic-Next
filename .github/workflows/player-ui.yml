@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel, macos-15, macos-15-intel]
+        os: [macos-26, macos-15, macos-26-intel, macos-15-intel]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,16 +44,21 @@ jobs:
             test "$(uname -m)" = arm64
             test "$(sysctl -in sysctl.proc_translated)" != 1
           fi
-      - name: Probe Electron WebGL2
+      - name: Build full player
         run: |
           npm ci --no-audit --no-fund
           node scripts/runtime.mjs
-          node tests/helpers/folia-gpu.mjs
-      - name: Render all 57 effects in the player
-        run: |
           npm run build
-          node tests/e2e/folia-gpu.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Verify Folia rendering
+        run: |
+          # Require native hardware on ARM. Intel guests with no GL must
+          # demonstrate readable lyrics, tracked separately from GPU passes.
+          if [[ "$FOLIA_ARCH" == arm64 ]]; then
+            node tests/e2e/folia-gpu.mjs --hardware
+          else
+            node tests/e2e/folia-gpu.mjs --allow-fallback
+          fi
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: folia-${{ matrix.os }}
