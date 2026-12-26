@@ -34,6 +34,39 @@ async function decode(src: string): Promise<Artwork> {
   return { image, ...palette(g.getImageData(0, 0, 64, 64).data) }
 }
 
+// Share one palette across the main canvas and the dialog surface. Bound
+// concurrency during rapid switches and keep the image path as a fallback.
+let theme: { src: string; result: Promise<Artwork> } | undefined
+let sampling = false
+function themeColors(src: string) {
+  if (theme?.src === src) return theme.result
+  if (sampling || typeof OffscreenCanvas === 'undefined') return sample(src)
+  const result = new Promise<Artwork>((resolve, reject) => {
+    const worker = new Worker(new URL('./palette.worker.ts', import.meta.url), { type: 'module' })
+    sampling = true
+    const stop = (art?: Artwork) => {
+      clearTimeout(timer)
+      worker.terminate()
+      sampling = false
+      if (art) resolve(art)
+      else reject()
+    }
+    const timer = setTimeout(stop, 3000)
+    worker.onmessage = ({ data }) => stop(data)
+    worker.onerror = (event) => {
+      event.preventDefault()
+      stop()
+    }
+    worker.onmessageerror = () => stop()
+    worker.postMessage(src)
+  }).catch(() => {
+    if (theme?.result === result) theme = undefined
+    return sample(src)
+  })
+  theme = { src, result }
+  return result
+}
+
 export async function loadArtwork({
   settings,
   url,
@@ -55,7 +88,8 @@ export async function loadArtwork({
   for (const src of new Set([url, fallback])) {
     if (!src) continue
     try {
-      const art = await sample(src)
+      const colorsOnly = ['fluid', 'fbm', 'cloud'].includes(settings.texture)
+      const art = colorsOnly && src.startsWith('light://theme/') ? await themeColors(src) : await sample(src)
       return { ...art, position: src === fallback ? position(imagePosition) : [0.5, 0.5] }
     } catch {
       // A missing cover can still use the theme image, then its palette.

@@ -123,14 +123,31 @@ export class SnapshotWriter {
         backup = temp + '.bak'
       async function* chunks() {
         const iterator = build()[Symbol.iterator]()
+        // Keep the CPU slice small without paying a thread-pool round trip
+        // for every slice on a busy disk. Only one write is outstanding.
+        let block: Buffer[] = [], bytes = 0, started = performance.now()
         try {
           while (current()) {
             const end = costs?.start('save.encode')
             const result = iterator.next()
+            if (!result.done && current() && result.value) {
+              const part = Buffer.from(result.value)
+              block.push(part)
+              bytes += part.byteLength
+            }
             end?.()
-            if (result.done || !current()) break
-            if (result.value) yield result.value
-            await yieldLoop()
+            if (!current()) break
+            if (bytes && (result.done || bytes >= 1024 * 1024)) {
+              const packet = block.length === 1 ? block[0] : Buffer.concat(block, bytes)
+              block = []
+              bytes = 0
+              yield packet
+              started = performance.now()
+            } else if (!result.done && performance.now() - started >= 4) {
+              await yieldLoop()
+              started = performance.now()
+            }
+            if (result.done) break
           }
         } finally {
           iterator.return?.()
