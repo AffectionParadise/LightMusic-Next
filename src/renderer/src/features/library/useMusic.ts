@@ -1,5 +1,6 @@
 import { useRecord, useChoice, recall } from '../../ui/browseMemory'
 import { viewId } from '../../../../core/browseMemory'
+import { changedIds, searchVersion } from '../../../../core/catalogSnapshot'
 import { browseViews } from '../../../../core/musicGroups'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadLayout, layoutKey, type MusicLayout } from './musicLayout'
@@ -51,8 +52,35 @@ export function useMusic(s: State, active: boolean, filter: string, liked: Set<s
   }, [active, rule?.days])
   const [panel, show] = useState('')
   const ids = active ? s.lists.find((l) => l.id === 'local')?.ids : undefined
-  const previous = useRef<MusicIndex | undefined>(undefined)
+  const previous = useRef<{
+    tracks: State['tracks']; ids?: string[]
+    source: { rows: MusicRow[]; index: MusicIndex; bytes: number; albums: number; artists: number }
+  } | undefined>(undefined)
   const source = useMemo(() => {
+    const prior = previous.current
+    if (prior && ids && prior.ids === ids && prior.source.rows.length === ids.length &&
+        searchVersion(prior.tracks) === searchVersion(s.tracks)) {
+      const updates = changedIds(prior.tracks, s.tracks)
+      if (updates && updates.length <= 8) {
+        const old = prior.source
+        let rows = old.rows, bytes = old.bytes, counts = false
+        for (const id of updates) {
+          const t = s.tracks[id]
+          for (let i = ids.indexOf(id); i >= 0; i = ids.indexOf(id, i + 1)) {
+            if (rows === old.rows) rows = old.rows.slice()
+            const before = rows[i].t
+            bytes += (t.bytes || 0) - (before.bytes || 0)
+            counts ||= before.year !== t.year || before.folderId !== t.folderId ||
+              before.artists !== t.artists || before.album !== t.album ||
+              before.albumArtist !== t.albumArtist || before.artist !== t.artist
+            rows[i] = { t, i }
+          }
+        }
+        if (rows === old.rows) return old
+        return { ...old, rows, bytes, ...(counts ? musicCounts(rows) : {}) }
+      }
+    }
+    const start = s.performanceSequence ? performance.now() : 0
     const rows: MusicRow[] = []
 
     let bytes = 0
@@ -62,12 +90,19 @@ export function useMusic(s: State, active: boolean, filter: string, liked: Set<s
       rows.push({ t, i })
       bytes += t.bytes || 0
     })
-    return { rows, index: musicIndex(rows, previous.current), bytes, ...musicCounts(rows) }
+    const index = prior && prior.ids === ids && searchVersion(prior.tracks) === searchVersion(s.tracks)
+      ? prior.source.index : musicIndex(rows, prior?.source.index)
+    const result = { rows, index, bytes, ...musicCounts(rows) }
+    if (s.performanceSequence && ids) {
+      performance.clearMeasures('lm.localIndex')
+      performance.measure('lm.localIndex', { start, detail: s.performanceSequence })
+    }
+    return result
   }, [ids, s.tracks])
   const { index } = source
   useEffect(() => {
-    previous.current = index
-  }, [index])
+    previous.current = { source, tracks: s.tracks, ids }
+  }, [source, s.tracks, ids])
   const [aliases, setAliases] = useState<{ index: MusicIndex; query: string; hits: Set<number> }>()
   const worker = useRef<Worker | undefined>(undefined)
   const prior = useRef<MusicIndex | undefined>(undefined)

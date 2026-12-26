@@ -35,6 +35,7 @@ export function releaseKey(t: Track) {
 export function musicGroups(rows: MusicRow[], view: BrowseView, en = false) {
   const groups = new Map<string, MusicGroup>()
   if (view === 'songs' || view === 'recent') return []
+  let last: Track | undefined, lastKey = ''
   for (const row of rows) {
     const t = row.t
     function put(key: string, name: string, detail = '') {
@@ -46,13 +47,15 @@ export function musicGroups(rows: MusicRow[], view: BrowseView, en = false) {
       group.cover ||= t.cover
       group.rows.push(row)
     }
-    if (view === 'albums')
+    if (view === 'albums') {
+      if (!last || !t.album || !sameRelease(last, t)) lastKey = releaseKey(t)
+      last = t
       put(
-        releaseKey(t),
+        lastKey,
         t.album || t.folder?.split('/').at(-1) || (en ? 'Unknown album' : '未知专辑'),
         t.album ? t.albumArtist || t.artist : en ? 'Untagged album' : '缺少专辑标签'
       )
-    else if (view === 'artists') {
+    } else if (view === 'artists') {
       const people = performers(t)
       if (!people.length) put('', en ? 'Unknown artist' : '未知歌手')
       else for (const artist of people) put(artist.toLowerCase(), artist)
@@ -87,11 +90,23 @@ export function groupOrder(rows: MusicRow[], view: BrowseView) {
       )
   return rows
 }
+function sameRelease(a: Track, b: Track) {
+  return a.album === b.album && a.year === b.year &&
+    (a.albumArtist || a.artist || a.folderId) === (b.albumArtist || b.artist || b.folderId)
+}
 export function musicCounts(rows: MusicRow[]) {
   const albums = new Set<string>(),
     artists = new Set<string>()
+  let previous: Track | undefined
+  const parsed = new Set<string>()
   for (const { t } of rows) {
-    if (t.album) albums.add(releaseKey(t))
+    if (t.album && (!previous || !sameRelease(previous, t)))
+      albums.add(releaseKey(t))
+    previous = t
+    if (!t.artists?.length) {
+      if (parsed.has(t.artist)) continue
+      if (parsed.size < 8192) parsed.add(t.artist)
+    }
     for (const artist of performers(t)) artists.add(artist.toLowerCase())
   }
   return { albums: albums.size, artists: artists.size }

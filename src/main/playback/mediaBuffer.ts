@@ -1,5 +1,5 @@
 import { createReadStream, lstatSync, readdirSync, unlinkSync } from 'node:fs'
-import { open, lstat, unlink, type FileHandle } from 'node:fs/promises'
+import { open, lstat, unlink, readdir, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import type { Local, Prefs } from '../../shared/model'
@@ -119,7 +119,10 @@ export class AudioCache {
   private hits = 0
   private last = { budget: 0, peak: 0 }
   metrics() {
-    return { ...this.last, hits: this.hits, replayBytes: this.memoryBytes() }
+    let reservedBytes = 0
+    for (const entry of this.pending.values()) if (entry.memory) reservedBytes += entry.size
+    return { ...this.last, hits: this.hits, replayBytes: this.memoryBytes(), reservedBytes,
+      writing: this.pending.size, readers: this.readers.size }
   }
   measure(budget: number) {
     const request = (this.last = { budget, peak: 0 })
@@ -144,6 +147,25 @@ export class AudioCache {
     }
   }
   constructor(private dir: string) {}
+  // Startup awaits this barrier before registering the media protocol. Never
+  // run delayed stale-file deletion against an already active playback cache.
+  async cleanPreviousSession() {
+    const names = (await readdir(this.dir).catch(() => [] as string[]))
+      .filter(name => /^stream-[a-f0-9-]{36}\.tmp$/.test(name))
+    for (let i = 0; i < names.length; i += 4) {
+      await Promise.all(names.slice(i, i + 4).map(async name => {
+        const path = join(this.dir, name)
+        try {
+          const info = await lstat(path)
+          if (info.isFile() && info.nlink === 1 && !this.busy(path) &&
+              !Array.from(this.entries.values()).some(entry => entry.path === path))
+            await unlink(path)
+        } catch {
+          // An open file or a disappearing directory can wait until the next session.
+        }
+      }))
+    }
+  }
   private capacity = 256 * MiB
   setLimit(mib: number) {
     this.capacity = mib * MiB

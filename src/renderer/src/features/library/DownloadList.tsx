@@ -1,4 +1,5 @@
 import { sourceName } from '../../../../shared/catalogue'
+import { useJob, useJobs } from './downloadProgress'
 import { useAccounts } from '../accounts/session'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { isRowContent } from '../../ui/rowActions'
@@ -219,7 +220,7 @@ function JobMenu({
   en,
   send,
   menu,
-  jobs,
+  jobs: originalJobs,
   checked,
   schedule,
   toggle,
@@ -233,6 +234,7 @@ function JobMenu({
   close: () => void
 }) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
+  const jobs = useJobs(originalJobs)
   const j = jobs[0]
   const many = jobs.length > 1
   const track = s.tracks[j.trackId || j.id]
@@ -389,7 +391,7 @@ function DownloadRow({
   s,
   en,
   send,
-  j,
+  j: original,
   checked,
   toggle,
   pick,
@@ -409,6 +411,7 @@ function DownloadRow({
   pick: (shift: boolean, additive: boolean) => void
   disabled: boolean
 }) {
+  const j = useJob(original)
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const track = s.tracks[j.trackId || j.id]
   const source = j.actualSource || track?.source
@@ -765,10 +768,11 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
   const terms = en
     ? ['All', 'Queue', 'Attention', 'Complete', 'Other']
     : ['全部', '下载队列', '待处理', '已完成', '其他记录']
+  const sortable = useJobs(s.jobs, order?.key === 'size')
   const { jobs, counts } = useMemo(() => {
     const q = query.trim().toLowerCase()
     const counts = { all: 0, active: 0, done: 0, retry: 0, skipped: 0 }
-    const jobs = s.jobs.filter((j) => {
+    const jobs = sortable.filter((j) => {
       if (
         q &&
         ![
@@ -815,7 +819,7 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
           ]
         : jobs
     return { jobs: ordered, counts }
-  }, [query, scope, order, s.jobs, s.tracks, en])
+  }, [query, scope, order, sortable, s.tracks, en])
   const { batches, visible } = useMemo(() => {
     const batchKey = (j: Job) =>
       scope === 'all' && !order && j.batchId ? group(j) + '/' + j.batchId : j.batchId || ''

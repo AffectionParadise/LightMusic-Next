@@ -2,7 +2,7 @@ import type { Local } from '../../shared/model'
 import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import type { MemoryDetail, SourceMemory } from '../../shared/storage'
 
-type CatalogueValue = { value: { item: { source?: string; kind: string } } }
+type CatalogueValue = { value: { item: { source?: string; kind: string } }; estimate?: number }
 type MemorySource = { source: string; active: boolean }
 type CachedLyric = { source: string; expires: number; bytes: number; data: LyricsData }
 const ttl = 120000
@@ -59,20 +59,20 @@ export class MemoryRecords {
     this.expire()
     for (const [key, v] of this.lyrics)
       yield { key, source: v.source, type: 'lyrics' as const, bytes: v.bytes, playlist: false }
-    for (const key of this.browse.keys()) {
+    for (const [key, record] of this.browse) {
       const [source, kind] = JSON.parse(key)
       yield {
         key,
         source: String(source),
         type: 'browse' as const,
         playlist: /playlist/i.test(kind),
-        bytes: 0
+        bytes: (record as { estimate?: number } | undefined)?.estimate ?? 0
       }
     }
     for (const [
       key,
       {
-        value: { item }
+        value: { item }, estimate
       }
     ] of this.details)
       yield {
@@ -80,7 +80,7 @@ export class MemoryRecords {
         source: item.source || 'NC',
         type: 'details' as const,
         playlist: item.kind === 'playlist',
-        bytes: 0
+        bytes: estimate ?? 0
       }
   }
   report(sources: MemorySource[], mix: number): MemoryDetail {

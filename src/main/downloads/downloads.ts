@@ -201,7 +201,7 @@ async function transfer(
   temp: string,
   control: AbortSignal,
   owned: () => void,
-  refresh: () => void,
+  refresh: (progressOnly?: boolean) => void,
   bandwidth: Bandwidth,
   live: LivePauses,
   checkpoint?: TransferCheckpoint,
@@ -332,6 +332,7 @@ async function transfer(
       throw error
     }
     job.phase = 'transfer'
+    refresh()
     const writer = createWriteStream(temp, { flags: prefixBytes ? 'a' : 'wx' })
     let created = !!prefixBytes
     writer.once('open', () => {
@@ -378,7 +379,7 @@ async function transfer(
           snapshot = undefined
         })
       }
-      refresh()
+      refresh(true)
     }, 500)
     const { cancel, chunks } = body
     signal.addEventListener('abort', cancel, { once: true })
@@ -527,7 +528,8 @@ export class Downloads {
     private refresh: () => void,
     private current?: (track: Local) => PlaybackContext | undefined,
     private coverWindow?: () => WebContents | undefined,
-    private onDrain?: () => void
+    private onDrain?: () => void,
+    private progress?: (job: Job) => void
   ) {}
   batch(action: JobAction, selected = this.lib.s.jobs.slice()) {
     const wanted = new Set(selected)
@@ -1281,7 +1283,11 @@ export class Downloads {
             () => {
               ownTemp = true
             },
-            this.refresh,
+            (progressOnly) => {
+              if (control.signal.aborted || this.running.get(job.id) !== control) return
+              if (progressOnly && this.progress) this.progress(job)
+              else this.refresh()
+            },
             this.bandwidth,
             this.live,
             // The recording ID, provider, chosen quality and delivered provider

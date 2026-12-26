@@ -147,7 +147,8 @@ export function MemoryDetails({
                   v.active ? tr('已加载', 'Loaded') : tr('未加载', 'Unavailable'),
                   tr('浏览 ', 'Browse ') + v.browse,
                   tr('详情 ', 'Details ') + v.details,
-                  tr('歌词 ', 'Lyrics ') + v.lyrics + (v.bytes ? ' / ' + compact(v.bytes) : '')
+                  tr('歌词 ', 'Lyrics ') + v.lyrics,
+                  ...(v.bytes ? [tr('合计约 ', 'Total approx. ') + compact(v.bytes)] : [])
                 ].join(' · '),
                 v.browse + v.details + v.lyrics,
                 'source',

@@ -1,62 +1,109 @@
 import { existsSync, renameSync } from 'node:fs'
 import { copyFile, unlink, writeFile } from 'node:fs/promises'
+import { setImmediate as yieldLoop } from 'node:timers/promises'
+import { costs } from '../diagnostics/performance'
 
-// Slice the large vectors as well as the track dictionary. A frozen JSON
-// string for an entire library can cost more than the live JS objects.
+// Bound encoded bytes as well as row count. Split oversized individual
+// records only at Unicode boundaries so separate UTF-8 writes round-trip.
+const budget = 256 * 1024
+function* pieces(text: string): Generator<string> {
+  if (text.length <= budget / 3 || Buffer.byteLength(text) <= budget) {
+    yield text
+    return
+  }
+  for (let i = 0; i < text.length;) {
+    let end = Math.min(text.length, i + Math.floor(budget / 3))
+    if (end < text.length && /[\ud800-\udbff]/.test(text[end - 1])) end--
+    yield text.slice(i, end)
+    i = end
+  }
+}
+
 function* field(value: unknown): Generator<string> {
+  if (value && typeof value === 'object' && 'toJSON' in value && typeof value.toJSON === 'function')
+    value = value.toJSON()
   if (Array.isArray(value)) {
     yield '['
-    for (let i = 0; i < value.length; i += 1024) {
+    for (let i = 0; i < value.length;) {
       if (i) yield ','
-      yield JSON.stringify(value.slice(i, i + 1024)).slice(1, -1)
+      // A single list may contain the entire catalog. Splitting its already
+      // encoded string would still block the main thread for that whole list.
+      const item = value[i]
+      if (Array.isArray(item) || Array.isArray(item?.ids) || Array.isArray(item?.queue)) {
+        yield* field(item)
+        i++
+      } else {
+        let end = Math.min(i + 128, value.length)
+        for (let j = i + 1; j < end; j++) {
+          const next = value[j]
+          if (Array.isArray(next) || Array.isArray(next?.ids) || Array.isArray(next?.queue)) end = j
+        }
+        yield* pieces(JSON.stringify(value.slice(i, end)).slice(1, -1))
+        i = end
+      }
     }
     yield ']'
   } else if (value && typeof value === 'object') {
     yield '{'
     let comma = ''
-    for (const [key, v] of Object.entries(value)) {
-      if (v === undefined) continue
-      yield comma + JSON.stringify(key) + ':'
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue
+      const v = (value as Record<string, unknown>)[key]
+      if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue
+      yield* pieces(comma + JSON.stringify(key) + ':')
       yield* field(v)
       comma = ','
     }
     yield '}'
-  } else yield JSON.stringify(value)
+  } else yield* pieces(JSON.stringify(value))
+}
+
+function* serialize(
+  snapshot: Record<string, unknown>,
+  data: Record<string, unknown>,
+  retained: Iterable<string>
+): Generator<string> {
+  yield '{'
+  let comma = ''
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (value === undefined) continue
+    yield comma + JSON.stringify(key) + ':'
+    yield* field(value)
+    comma = ','
+  }
+  yield comma + '"data":{'
+  const seen = new Set<string>()
+  comma = ''
+  let n = 0
+  for (const id of retained) {
+    // Even a long run of duplicate history IDs has to yield.
+    if (++n % 512 === 0) yield ''
+    if (seen.has(id) || !Object.hasOwn(data, id) || data[id] === undefined) continue
+    seen.add(id)
+    yield* pieces(comma + JSON.stringify(id) + ':' + JSON.stringify(data[id]))
+    comma = ','
+  }
+  yield '}}'
 }
 
 export function* libraryChunks(
   snapshot: Record<string, unknown>,
   data: Record<string, unknown>,
-  retained: Set<string>
+  retained: Iterable<string>
 ): Generator<string> {
-  const { lists, queue, queueSave, ...small } = snapshot
-  yield JSON.stringify(small).slice(0, -1)
-  yield ',"lists":['
-  let comma = ''
-  for (const list of lists as unknown[]) {
-    yield comma
-    yield* field(list)
-    comma = ','
-  }
-  yield '],"queue":'
-  yield* field(queue)
-  if (queueSave) {
-    yield ',"queueSave":'
-    yield* field(queueSave)
-  }
-  yield ',"data":{'
-  let block = ''
-  comma = ''
-  for (const id of retained) {
-    if (!Object.hasOwn(data, id) || data[id] === undefined) continue
-    block += comma + JSON.stringify(id) + ':' + JSON.stringify(data[id])
-    comma = ','
-    if (block.length >= 256 * 1024) {
+  let bytes = 0, block = '', started = performance.now()
+  for (const part of serialize(snapshot, data, retained)) {
+    const size = Buffer.byteLength(part)
+    if (bytes + size > budget || performance.now() - started >= 4) {
       yield block
+      started = performance.now()
+      bytes = 0
       block = ''
     }
+    block += part
+    bytes += size
   }
-  yield block + '}}'
+  if (block) yield block
 }
 
 // A later edit, synchronous exit save, or rollback can invalidate an in-flight
@@ -71,29 +118,39 @@ export class SnapshotWriter {
     const token = ++this.generation
     const current = () => token === this.generation
     const next = this.pending.then(async () => {
-      if (!current()) return
+      if (!current()) return false
       const temp = file + '.saving',
         backup = temp + '.bak'
-      function* chunks() {
-        for (const chunk of build()) {
-          if (!current()) return
-          if (chunk) yield chunk
+      async function* chunks() {
+        const iterator = build()[Symbol.iterator]()
+        try {
+          while (current()) {
+            const end = costs?.start('save.encode')
+            const result = iterator.next()
+            end?.()
+            if (result.done || !current()) break
+            if (result.value) yield result.value
+            await yieldLoop()
+          }
+        } finally {
+          iterator.return?.()
         }
       }
       try {
         await writeFile(temp, chunks(), { flush: true })
-        if (!current()) return
+        if (!current()) return false
         if (existsSync(file)) {
           await copyFile(file, backup)
-          if (!current()) return
+          if (!current()) return false
           renameSync(backup, file + '.bak')
         }
         renameSync(temp, file)
+        return true
       } finally {
         await Promise.allSettled([unlink(temp), unlink(backup)])
       }
     })
-    this.pending = next.catch(() => {})
+    this.pending = next.then(() => {}, () => {})
     return next
   }
 }

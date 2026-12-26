@@ -1,9 +1,5 @@
-import { Wallpaper } from './features/desktop/Wallpaper'
-import { MusicIsland } from './features/island/MusicIsland'
 import { createRoot } from 'react-dom/client'
-import { App } from './App'
-import { prepareQueueIcons } from './ui/Controls'
-import { TrayMenu } from './features/tray/TrayMenu'
+import type { ReactNode } from 'react'
 import './style.css'
 import './ui/widgets.css'
 import './ui/dialogSurface.css'
@@ -22,18 +18,30 @@ import './features/settings/settings.css'
 import './ui/buttonMotion.css'
 import './ui/compactLayout.css'
 import './ui/surfaceMotion.css'
-const surfaces: Record<string, typeof App> = {
-  '#wallpaper': Wallpaper,
-  '#island': MusicIsland,
-  '#island-card': MusicIsland,
-  '#island-menu': MusicIsland,
-  '#tray': TrayMenu
+async function surface(role: string): Promise<() => ReactNode> {
+  switch (role) {
+    case '#wallpaper':
+      return (await import('./features/desktop/Wallpaper')).Wallpaper
+    case '#island':
+    case '#island-card':
+    case '#island-menu':
+      return (await import('./features/island/MusicIsland')).MusicIsland
+    case '#tray':
+      return (await import('./features/tray/TrayMenu')).TrayMenu
+    default:
+      return (await import('./App')).App
+  }
 }
-const Surface = surfaces[location.hash] ?? App
 const root = document.getElementById('root')!
-createRoot(root).render(<Surface />)
-if (location.hash === '#main') {
-  requestAnimationFrame(() => {
-    if (!root.hasChildNodes()) prepareQueueIcons()
+const role = location.hash
+void surface(role).then(Surface => {
+  createRoot(root).render(<Surface />)
+  if (role === '#main') requestAnimationFrame(() => {
+    if (!root.hasChildNodes()) void import('./ui/Controls').then(ui => ui.prepareQueueIcons())
   })
-}
+}).catch(error => {
+  // One retry for interrupted loads, never reload a broken bundle in a loop.
+  if (performance.getEntriesByType('navigation').some(e => (e as PerformanceNavigationTiming).type === 'reload'))
+    throw error
+  location.reload()
+})

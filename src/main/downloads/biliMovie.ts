@@ -19,7 +19,7 @@ export async function saveBiliMovie(
   temp: string,
   control: AbortSignal,
   owned: () => void,
-  refresh: () => void,
+  refresh: (progressOnly?: boolean) => void,
   timeout: number,
   throttle: (bytes: number, signal: AbortSignal) => Promise<void>,
   checkpoint?: TransferCheckpoint,
@@ -63,6 +63,7 @@ export async function saveBiliMovie(
     job.phase = 'transfer'
     job.total = video.size + tracks[1].size
     job.bytes = 0
+    refresh()
     if (process.env.LIGHTMUSIC_TAG_TEST === '1')
       console.error('LM_CHECK dash.' + (video.tag ? 'strong' : 'live'))
     if (checkpoint && video.tag && (await checkpoint.dashOffset(identity, video.size, video.tag))) {
@@ -121,7 +122,7 @@ export async function saveBiliMovie(
             job.speed = Math.round(((job.bytes - previous) * 1000) / (now - last))
             last = now
             previous = job.bytes
-            refresh()
+            refresh(true)
           }
         }
       } finally {

@@ -453,6 +453,17 @@ export function App() {
       window.removeEventListener('resize', resize)
     }
   }, [])
+  useEffect(() => {
+    const sequence = s.performanceSequence
+    if (!sequence || !ready) return
+    performance.clearMarks('lm.commit')
+    performance.mark('lm.commit', { detail: sequence })
+    const frame = requestAnimationFrame(() => {
+      performance.clearMarks('lm.frame')
+      performance.mark('lm.frame', { detail: sequence })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [s.performanceSequence, ready])
   // The player keeps its error for retry. Only a new failure or playback session should notify again.
   useEffect(() => {
     if (s.error) note({ message: s.error, kind: 'playback', sourceId: s.playbackErrorId })

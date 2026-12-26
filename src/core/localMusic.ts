@@ -42,7 +42,9 @@ export function musicIndex(rows: MusicRow[], prior?: MusicIndex): MusicIndex {
     if (prior?.raw[i] === fields) text.push(prior.text[i])
     else {
       same = false
-      text.push(fields.split('\n').map(cleanMusicText).join('\n'))
+      // Normalize once. Join compact runs here so the first keystroke doesn't
+      // need to flatten a chain of strings for every song in the library.
+      text.push(fields.normalize('NFKC').toLowerCase().split(/[^\S\n]+|\p{P}+/gu).join(''))
     }
   }
   return same && prior ? prior : { raw, text }

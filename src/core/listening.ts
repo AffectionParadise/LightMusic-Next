@@ -232,6 +232,12 @@ export class ListeningLog {
   toJSON() {
     return [...this.songs.values()]
   }
+  snapshot() {
+    const rows = this.toJSON()
+    const row = this.current && this.songs.get(this.current.song.id)
+    if (row) rows[rows.indexOf(row)] = { ...row, slots: { ...row.slots } }
+    return rows
+  }
 
   clear(ids?: Set<string>) {
     if (ids) for (const id of ids) this.songs.delete(id)

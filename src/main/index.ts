@@ -169,7 +169,7 @@ import { MemoryRecords } from './preferences/memoryRecords'
 import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
 import { SourceSessions } from './integrations/sourceSessions'
-import { listener } from '../services/integrations/sourceAccount'
+import { listener, onListenerChange } from '../services/integrations/sourceAccount'
 import { platformWindow } from './integrations/platformWindow'
 import { sourceAdapter } from '../services/sources/registry'
 import { entityPage } from '../services/catalogue/otherCatalogue'
@@ -197,9 +197,24 @@ import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
 import { previewPage } from '../services/catalogue/songFields'
-const summaryCache = new Map<string, { time: number; value: PlaylistInfo }>()
+import { QueryCache, SharedPages } from './preferences/queryCache'
+type PageResult = Awaited<ReturnType<typeof discover>>
+const summaryCache = new QueryCache<PlaylistInfo>(96, 4 * 1024 * 1024)
 let summaryTask: { key: string; control: AbortController } | undefined
-const browseCache = new Map<string, { time: number; value: Awaited<ReturnType<typeof discover>> }>()
+const browseCache = new QueryCache<PageResult>(30, 12 * 1024 * 1024)
+const pages = new SharedPages<PageResult>()
+let catalogueEpoch = 0
+function invalidateRequests() {
+  catalogueEpoch++
+  pages.clear()
+  summaryTask?.control.abort()
+}
+const unsubscribeSession = onListenerChange(() => {
+  invalidateRequests()
+  browseCache.clear()
+  summaryCache.clear()
+})
+app.once('will-quit', unsubscribeSession)
 const memoryRecords = new MemoryRecords(browseCache,summaryCache)
 async function browse(
   kind: Parameters<typeof discover>[0],
@@ -213,15 +228,24 @@ async function browse(
 ) {
   signal.throwIfAborted()
   const key = JSON.stringify([source, kind, term, page, category])
-  if (force) browseCache.delete(key)
+  const epoch = catalogueEpoch
+  if (force) {
+    browseCache.delete(key)
+    pages.cancel(key)
+  }
   const hit = browseCache.get(key)
   const ttl = source === 'XM' && (kind === 'xmFm' || term.startsWith('fm_')) ? 30000 : 120000
   if (hit && Date.now() - hit.time < ttl) return hit.value
-  const read = () => discover(kind, term, page, signal, source, force, category)
-  const value = await (preview ? previewPage(signal, read, preview) : read()).catch((e) => {
+  const read = (request = signal) => discover(kind, term, page, request, source, force, category)
+  const value = await (preview ? previewPage(signal, () => read(), (songs, page) => {
+    if (epoch === catalogueEpoch) preview(songs, page)
+  }) :
+    pages.read(key, signal, read)).catch((e) => {
     throw Error('catalog-' + serviceError(e, signal.aborted))
   })
-  if (!signal.aborted && source === 'KW' && kind === 'artistId' && page === 1) {
+  signal.throwIfAborted()
+  if (epoch !== catalogueEpoch) throw Error('catalog-cancelled')
+  if (source === 'KW' && kind === 'artistId' && page === 1) {
     // A new ranking supersedes cached pages of the previous visit.
     const prefix = JSON.stringify([source, kind, term]).slice(0, -1) + ','
     for (const stored of browseCache.keys()) if (stored.startsWith(prefix)) browseCache.delete(stored)
@@ -241,27 +265,20 @@ async function browse(
       value.photos?.length ||
       (kind === 'comments' && value.total !== undefined))
   ) {
-    if (browseCache.size >= 30) browseCache.delete(browseCache.keys().next().value!)
     browseCache.set(key, { time: Date.now(), value })
   }
   return value
 }
 // A menu and a dialog can request the same page, including the next page
 // when a reopened dialog fills a batch. The term includes order and cursor.
-const pendingComments = new Map<string, ReturnType<typeof discover>>()
 function commentPage(source: string, term: string, page: number) {
-  const key = JSON.stringify([source, term, page])
-  const pending = pendingComments.get(key)
-  if (pending) return pending
-  const request = browse('comments', term, page, AbortSignal.timeout(6500), source).finally(() => {
-    pendingComments.delete(key)
-  })
-  pendingComments.set(key, request)
-  return request
+  return browse('comments', term, page, AbortSignal.timeout(6500), source)
 }
 import { picture, scenes, type Scene } from '../shared/appearance'
 import { sound, resetTrackEffects } from '../shared/effects'
 import { Downloads } from './downloads/downloads'
+import { DownloadProgress } from './downloads/progress'
+import { costs } from './diagnostics/performance'
 import { loadThemeFolders, loadTheme, saveTheme } from './preferences/themes'
 import { deleteArchivedTheme } from './preferences/deleteTheme'
 import {HomeLibrary} from './library/homeLibrary'
@@ -326,7 +343,7 @@ function queryCounts() {
 function clearQueries() {
   const counts = queryCounts()
   clearTagCache()
-  summaryTask?.control.abort()
+  invalidateRequests()
   summaryCache.clear()
   browseCache.clear()
   for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
@@ -343,6 +360,11 @@ const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
 const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/index.html')).href
 type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
+const downloadProgress = new DownloadProgress((batch) => {
+  const main = windows.get('main')
+  if (!exiting && main && !main.isDestroyed() && !main.webContents.isDestroyed())
+    main.webContents.send('download-progress', batch)
+})
 let floatingVideo: ReturnType<typeof videoPip> | undefined
 const taskbarSync = new Set<() => void>()
 let islandMemory: IslandMemory
@@ -378,7 +400,7 @@ const desktopSettings = new DesktopSettings({
   notify: () => {
     if (exiting) return
     const main = windows.get('main')
-    if (main && !main.isDestroyed()) main.webContents.send('state', stateFor(main))
+    if (main && !main.isDestroyed() && queueSenders.has(main)) main.webContents.send('state', stateFor(main))
     trayMenu?.refresh()
     if (s.windowing?.wallpaper === 'error') trayActions()
     lib.later()
@@ -489,8 +511,6 @@ function recentSummary(key: string) {
 }
 function cacheSummary(value: PlaylistInfo) {
   const key = entityKey(value.item)
-  summaryCache.delete(key)
-  if (summaryCache.size >= 96) summaryCache.delete(summaryCache.keys().next().value!)
   summaryCache.set(key, { time: Date.now(), value })
 }
 // Browse and detail responses are cached independently. Project the current
@@ -553,15 +573,23 @@ function registerCover(t: import('../shared/model').Local) {
   art.set(t.id, url)
   t.cover = 'light://art/' + t.id
 }
+function registeredCover(id: string) {
+  const found = directoryArt.registered(id)
+  if (found) return found
+  const track = Object.hasOwn(lib.data, id) && lib.data[id]
+  if (!track || track.cover !== 'light://art/' + id) return
+  registerCover(track)
+  return art.get(id)
+}
 // Upgrade pre-existing libraries in small batches, without replacing edited tags.
-async function restoreAudioMetadata() {
+async function restoreAudioMetadata(songs: Local[]) {
   const cached = new Set(await fs.promises.readdir(cache))
   const missingCover = (t: Local) =>
     !!t.path &&
     /\.m4a$/i.test(t.path) &&
     ((!t.coverChecked && !t.cover) ||
       (t.cover?.startsWith('light://cover/') && !cached.has(t.cover.slice('light://cover/'.length))))
-  const pending = Object.values(lib.data).filter(
+  const pending = songs.filter(
     (t): t is Local & { path: string } =>
       !!t.path &&
       !t.remote &&
@@ -616,10 +644,10 @@ async function restoreAudioMetadata() {
     else if (tracks.length) lib.later()
   }
 }
-function restoreCovers() {
-  void restoreAudioMetadata().catch((e) => console.warn('Audio metadata scan failed', e))
+function restoreCovers(songs = Object.values(lib.data)) {
+  void restoreAudioMetadata(songs).catch((e) => console.warn('Audio metadata scan failed', e))
   for (const item of s.favorites) cover(item)
-  for (const t of Object.values(lib.data)) {
+  for (const t of songs) {
     if (!t.remote) continue
     registerCover(t)
     if (s.tracks[t.id]) s.tracks[t.id].cover = t.cover
@@ -636,18 +664,49 @@ function putSongs(tracks: import('../shared/model').Local[]) {
   lib.add(tracks)
 }
 const queueSenders = new WeakMap<BrowserWindow,QueueSender>()
+let performanceSequence = 0
 function stateFor(w:BrowserWindow) {
   let sender=queueSenders.get(w)
   if(!sender){sender=new QueueSender();queueSenders.set(w,sender)}
-  return sender.send(s)
+  const end = costs?.start('state.encode')
+  const packet = sender.send(s)
+  end?.()
+  if (costs) {
+    costs.gauge('queue', s.queue.length)
+    costs.gauge('lists.ids', s.lists.reduce((n, l) => n + l.ids.length, 0))
+    costs.gauge('jobs.active', s.jobs.filter(job => job.state === '下载中').length)
+    costs.gauge('cache.pages', browseCache.size)
+    costs.gauge('cache.details', summaryCache.size)
+    costs.gauge('cache.estimated', browseCache.estimatedBytes + summaryCache.estimatedBytes)
+    costs.gauge('cache.art', art.size)
+    costs.gauge('cache.entities', entities.size)
+    const metrics = audioCache.metrics()
+    costs.gauge('audio.reserved', metrics.reservedBytes)
+    costs.gauge('audio.replay', metrics.replayBytes)
+    const role = [...windows].find(([, window]) => w === window)?.[0]
+    if (role) costs.count('state.' + role)
+    costs.count('queueBase' in packet ? 'state.delta' : 'state.base')
+    if ('catalogPages' in packet)
+      for (const page of packet.catalogPages) costs.count('state.catalogBytes', page.byteLength)
+    costs.gauge('state.sequence', ++performanceSequence)
+    return { ...packet, performanceSequence }
+  }
+  return packet
 }
 function broadcast(channel: string, value: unknown, aux = false) {
+  if (channel === 'state' && value === s && !aux) {
+    costs?.count('state.broadcast')
+    s.downloadRevision = downloadProgress.reset()
+  }
   if (channel === 'clock') nativeMedia?.clock()
   if (channel === 'state' && value === s) nativeMedia?.sync()
   desktopSettings.broadcast(channel, value)
   island?.broadcast(channel, value)
+  // Initial state is a pull from the renderer. Earlier broadcasts have no
+  // consumer yet and would encode the full catalog again on queue-resync.
   for (const [role, w] of windows)
-    if (!w.isDestroyed() && (!aux || role !== 'main') && (role === 'main' || w.isVisible()))
+    if (!w.isDestroyed() && (channel !== 'state' || value !== s || queueSenders.has(w)) &&
+        (!aux || role !== 'main') && (role === 'main' || w.isVisible()))
       w.webContents.send(channel, channel==='state' && value===s ? stateFor(w) : role === 'mini' && channel === 'clock'
         ? { ...(value as Clock), bins: [], peak: 0 }
         : value)
@@ -794,6 +853,7 @@ function runUpdate(main: BrowserWindow, automatic = false) {
 }
 let timerBlocksNext = false
 function refresh() {
+  costs?.count('refresh')
   syncBackgroundKeys()
   environment.sync()
   if (!exiting) {
@@ -836,7 +896,7 @@ function refresh() {
   if (nextQuality && (nextQuality.session !== s.session || nextQuality.key !== next)) nextQuality = undefined
   syncAutoMix()
   broadcast('state', s)
-  lib.later()
+  lib.later('refresh')
 }
 function fail(msg: string, playbackErrorId?: string) {
   s.playbackErrorId = playbackErrorId
@@ -987,7 +1047,9 @@ function show(role: Role) {
     taskbarSync.add(sync)
     w.once('closed', () => taskbarSync.delete(sync))
   }
-  w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
+  w.webContents.on('did-start-navigation', event => {
+    if (event.isMainFrame && !event.isSameDocument) queueSenders.delete(w)
+  })
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {
     alphaMainWindow = transparent
@@ -1036,14 +1098,14 @@ function show(role: Role) {
     if (role !== 'main') return
     if (exiting || w.isDestroyed() || w.isMinimized() || desktopSettings.isFullscreen(w) || desktopSettings.isMaximized(w)) return
     lib.bounds[role] = w.getNormalBounds()
-    lib.later()
+    lib.later('bounds')
   }
   w.on('moved', remember)
   w.on('resized', remember)
   if (main) {
     const displayMaximized = (maximized: boolean) => {
       s.maximized = maximized
-      if (!exiting && !w.isDestroyed()) w.webContents.send('state', stateFor(w))
+      if (!exiting && !w.isDestroyed() && queueSenders.has(w)) w.webContents.send('state', stateFor(w))
     }
     w.on('maximize', () => displayMaximized(true))
     w.on('unmaximize', () => displayMaximized(false))
@@ -2965,7 +3027,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         if (previousProxy !== s.prefs.proxy) {
           proxy(s.prefs.proxy)
-          summaryTask?.control.abort()
+          invalidateRequests()
           summaryCache.clear()
           browseCache.clear()
           for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
@@ -3091,7 +3153,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const url = new URL(c.src)
         const key = decodeURIComponent(url.pathname.slice(1))
         if (!key || /[\/\\\0]/.test(key) || key === '.' || key === '..') return ''
-        if (url.host === 'art' && !art.has(key) && !avatars.has(key) && !galleryArt.has(key))
+        if (url.host === 'art' && !registeredCover(key) && !avatars.has(key) && !galleryArt.has(key))
           return s.prefs.language === 'en' ? 'Image expired' : '图片已失效'
         // Match the viewer's full-resolution lookup and its original-size fallback.
         if (url.host === 'art') url.search = '?large'
@@ -3390,6 +3452,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             description:en?'Only temporary records in memory will be cleared. Playback, sign-ins, playlists and downloaded files stay intact.':'仅清理内存中的临时记录。保留播放状态、登录信息、个人歌单和已下载的文件。',
             confirm:en?'Clear':'清理'
           })!=='confirm')return ''
+          if (c.kind === 'playlists' || c.kind === 'source') invalidateRequests()
           const records=c.kind==='mix'?autoMix.scanRecords(true):memoryRecords.clear(c.kind,provider)
           return JSON.stringify({records})
         }finally{cleaningStorage=false}
@@ -5061,7 +5124,10 @@ else {
   })
   app.on('browser-window-focus', syncBackgroundKeys)
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
-  app.on('before-quit', () => {
+  let savingOnExit = false
+  app.on('before-quit', (event) => {
+    if (savingOnExit) return event.preventDefault()
+    if (exiting) return
     nativeMedia?.close()
     directoryLoad?.abort()
     floatingVideo?.flush()
@@ -5082,6 +5148,7 @@ else {
     tools.close()
     sink.stop()
     exiting = true
+    downloadProgress.reset()
     clearTimeout(startupUpdateTimer)
     clearTimeout(reminderTimer)
     closeUpdateHistory()
@@ -5107,20 +5174,24 @@ else {
       const { cachePolicy, cacheLimit } = s.prefs
       if (cachePolicy !== 'manual')
         trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
-      downloads.shutdown()
-      try {
-        lib.save()
-      } catch {
+      downloads?.shutdown()
+      event.preventDefault()
+      savingOnExit = true
+      void lib.finish().catch(() => {
         console.error('无法保存曲库，请检查磁盘空间与写入权限')
-      }
+      }).finally(() => {
+        savingOnExit = false
+        app.quit()
+      })
     }
   })
   app
     .whenReady()
     .then(async () => {
       setDesktopSearchTransport((url, init) => net.fetch(url, { ...init, credentials: 'omit' }))
-      audioCache.clear()
-      lib = new Library(profile)
+      const cleanStreams = audioCache.cleanPreviousSession()
+      let startupSongs: Local[] = []
+      lib = new Library(profile, songs => { startupSongs = songs })
       s = lib.s
       loadFoliaUsage(profile)
       restoreFoliaConnection()
@@ -5148,7 +5219,7 @@ else {
       s.islandPosition = islandMemory.status
       lib.onSaveResult = ok => islandMemory.saved(ok)
       s.mixFolder = mixInstaller.name
-      s.mixFiles = await mixInstaller.inventory()
+      const inventory = mixInstaller.inventory().catch(() => undefined)
       queueEdits.reset(s,lib.queueSave)
       queueEdits.sync(s)
       lib.queueSave=queueEdits.save
@@ -5164,7 +5235,8 @@ else {
       s.mediaBackend = mediaStartup.active && s.prefs.nativeSmtc ? 'starting' : 'chromium'
       recorder.observe(s)
       s.home=home.view
-      await podcasts.init()
+      const [, mixFiles] = await Promise.all([podcasts.init(), inventory, cleanStreams])
+      if (mixFiles) s.mixFiles = mixFiles
       s.podcasts = podcasts.view()
       if(podcasts.cleanup){
         await expireEpisodes(profile,s,lib.data,file=>shell.trashItem(file),()=>podcasts.cleanup)
@@ -5185,7 +5257,7 @@ else {
       }
       await restoreLx(profile, s)
       // Earlier libraries classified every local manifest as a movie.
-      const manifests = Object.values(lib.data).filter(
+      const manifests = startupSongs.filter(
         (t) => t.format === 'M3U8' && t.video && t.path && !t.missing
       )
       const inspect = async (t: Local) => {
@@ -5202,7 +5274,7 @@ else {
         }
         if (manifests.length && !exiting) refresh()
       })()
-      const legacyFiles = Object.values(lib.data).filter((t) => t.path && !t.filename)
+      const legacyFiles = startupSongs.filter((t) => t.path && !t.filename)
       if (legacyFiles.length)
         void audit(legacyFiles).then(() => {
           for (const t of legacyFiles) if (lib.data[t.id] === t) publishTrack(s, publicInfo(t))
@@ -5231,9 +5303,11 @@ else {
           if(s.prefs.downloadAfter==='folder')void shell.openPath(lib.folder)
           if(s.prefs.downloadAfter==='notify'&&Notification.isSupported())
             new Notification({title:'LightMusic',body:s.prefs.language==='en'?'Download queue finished':'下载队列已结束'}).show()
-        }
+        },
+        process.env.LIGHTMUSIC_LEGACY_PROGRESS === '1' ? undefined : (job) => downloadProgress.update(job)
       )
-      restoreCovers()
+      restoreCovers(startupSongs)
+      startupSongs = []
       if(s.jobs.some(j=>j.state==='等待中'))setImmediate(()=>downloads.pump())
       localLibrary.sync()
       setupProtocol(
@@ -5250,7 +5324,7 @@ else {
           ? artwork(lib.data[id.slice(6)]?.localMatch?.cover)
           : id.startsWith('avatar-account-')
             ? sourceAccounts.avatar(id)
-            : directoryArt.registered(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
+            : registeredCover(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
         (id) => {
           if (id && warming?.id === id) return playbackPrefs(warming.level)
           return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs

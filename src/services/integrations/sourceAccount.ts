@@ -132,12 +132,21 @@ export function identity(id: unknown, name: unknown, avatar?: string): Self | un
 // Only native media adapters use this lookup. Neither IPC nor third-party resolvers receive a client.
 export type Listener = { client: AccountClient; user: Self }
 const listeners = new Map<string, Listener>()
+const sessionObservers = new Set<() => void>()
+export function onListenerChange(observer: () => void) {
+  sessionObservers.add(observer)
+  return () => sessionObservers.delete(observer)
+}
 export function publishListener(source: AccountSource, value: Listener) {
   listeners.set(source, value)
+  for (const observer of sessionObservers) observer()
   value.client.signal.addEventListener(
     'abort',
     () => {
-      if (listeners.get(source) === value) listeners.delete(source)
+      if (listeners.get(source) === value) {
+        listeners.delete(source)
+        for (const observer of sessionObservers) observer()
+      }
     },
     { once: true }
   )

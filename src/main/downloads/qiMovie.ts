@@ -207,7 +207,7 @@ export async function saveQiMovie(
   temp: string,
   control: AbortSignal,
   owned: () => void,
-  refresh: () => void,
+  refresh: (progressOnly?: boolean) => void,
   timeout: number,
   throttle?: (bytes: number, signal: AbortSignal) => Promise<void>,
   checkpoint?: TransferCheckpoint
@@ -235,7 +235,10 @@ export async function saveQiMovie(
       for (; index < parts.length; index++) {
         control.throwIfAborted()
         const bytes = await parts[index](bounded())
-        job.phase = 'transfer'
+        if (job.phase !== 'transfer') {
+          job.phase = 'transfer'
+          refresh()
+        }
         await throttle?.(bytes.length, control)
         control.throwIfAborted()
         // Only count fully written, validated MPEG-TS segments. A partial
@@ -247,7 +250,7 @@ export async function saveQiMovie(
           job.speed = Math.round(((job.bytes - previous) * 1000) / (now - last))
           previous = job.bytes
           last = now
-          refresh()
+          refresh(true)
         }
       }
     } finally {
@@ -261,11 +264,11 @@ export async function saveQiMovie(
       }
     }
     delete job.speed
+    job.phase = 'verify'
     refresh()
     const root = app.isPackaged
       ? join(process.resourcesPath, 'assets')
       : join(app.getAppPath(), 'resources')
-    job.phase = 'verify'
     const movie = await remuxVideo(root, dir, control)
     const actual = await movieDuration(movie)
     if (!actual || Math.abs(actual - duration) > Math.max(2, duration * 0.01)) throw Error('incomplete')

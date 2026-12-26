@@ -121,6 +121,11 @@ export type Local = Track & {
 }
 // Keep the legacy bucket for Java backup round trips. All playlists have the same capabilities.
 export type List = { id: string; title: string; ids: string[]; kind: 'local' | 'collection' }
+export type DownloadBatch = {
+  revision: number
+  sequence: number
+  updates: Pick<Job, 'id' | 'bytes' | 'total' | 'speed'>[]
+}
 export type Job = import('./downloadCenter').DownloadInfo & {
   id: string
   matchOnly?: boolean
@@ -583,6 +588,8 @@ export type State = {
   downloadDestination?: string
   videoDestination?: string
   jobs: Job[]
+  downloadRevision?: number
+  performanceSequence?: number
   downloadFree?:number
   downloadsUndo?:number
   styleStars: string[]
@@ -906,6 +913,7 @@ export type Bridge = {
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
   requestState: () => void
+  onDownloadProgress?: (cb: (batch: DownloadBatch) => void) => () => void
   onQueueUpdate: (cb: (state: import('../core/queueTransfer').QueueUpdate) => void) => () => void
   exportV4a: (options: import('./v4aExport').V4aExport) => Promise<boolean>
   deviceEffects: (request: import('./deviceEffects').DeviceEffectsRequest) => Promise<boolean>

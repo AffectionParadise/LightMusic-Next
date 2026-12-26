@@ -61,7 +61,8 @@ function listen<T>(name: string, fn: (v: T) => void) {
     ipcRenderer.removeListener(name, handler)
   }
 }
-const queueReceiver = new QueueReceiver()
+// Legacy subscribers cross contextBridge, which requires plain objects.
+const queueReceiver = new QueueReceiver(false)
 const observers = new Set<(s:State)=>void>()
 listen<QueueUpdate>('state',update=>{
   if (!observers.size) return
@@ -145,6 +146,7 @@ const bridge: Bridge = {
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
   requestState: () => ipcRenderer.send('queue-resync'),
+  onDownloadProgress: (cb) => listen('download-progress', cb),
   onQueueUpdate: (cb) => listen<QueueUpdate>('state', cb),
   exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),
   deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),

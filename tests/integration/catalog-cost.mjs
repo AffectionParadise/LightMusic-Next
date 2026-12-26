@@ -2,6 +2,17 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
+const detailed = process.argv.includes('--samples')
+const rounds = detailed ? 21 : 8
+function record(name, count, values) {
+  if (!detailed) return
+  const sorted = values.slice().sort((a, b) => a - b)
+  console.log('SAMPLE ' + JSON.stringify({
+    name, count, median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    values: values.map(n => +n.toFixed(4))
+  }))
+}
+
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
@@ -57,7 +68,7 @@ for (const count of [10000, 50000, 100000]) {
   const state = { tracks, lists, queue: [], queueView }
   const samples = {}
   let bytes
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < rounds; step++) {
     const sender = new QueueSender()
     const receiver = new QueueReceiver()
     const base = measure(samples, 'encode', () => sender.send(state))
@@ -78,6 +89,7 @@ for (const count of [10000, 50000, 100000]) {
     assert.notEqual(before.tracks[id].title, update.title)
   }
   console.log({ count, bytes, medianMs: medians(samples) })
+  for (const [key, values] of Object.entries(samples)) record(key, count, values.slice(1))
 
   // Even with the same total number of IDs, small playlists can take another path.
   const shortLists = Array.from({ length: count / 500 }, (_, i) => ({
@@ -98,7 +110,7 @@ for (const count of [10000, 50000, 100000]) {
   const rows = ids.map((id, i) => ({ t: tracks[id], i }))
   const index = musicIndex(rows)
   const indexing = {}
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < rounds; step++) {
     const reused = measure(indexing, 'unchangedFields', () => musicIndex(rows, index))
     assert.equal(reused.text[count - 1], index.text[count - 1])
   }
@@ -131,13 +143,32 @@ for (const events of [0, 10000, 50000]) {
   const snapshot = { version: 1, historyLog, lists: [], queue: [] }
   const samples = {}
   let text, first
-  for (let step = 0; step < 8; step++) {
+  const slices = [], totals = []
+  for (let step = 0; step < rounds; step++) {
     const chunks = libraryChunks(snapshot, {}, new Set())
     first = measure(samples, 'firstChunk', () => chunks.next().value)
+    if (detailed) {
+      const durations = [samples.firstChunk.at(-1)]
+      const all = [first]
+      for (;;) {
+        const start = performance.now()
+        const result = chunks.next()
+        if (result.done) break
+        durations.push(performance.now() - start)
+        all.push(result.value)
+      }
+      if (step) {
+        slices.push(...durations)
+        totals.push(durations.reduce((sum, n) => sum + n, 0))
+      }
+      assert.ok(all.join('') === JSON.stringify({ ...snapshot, data: {} }))
+    }
     text = measure(samples, 'stringify', () => JSON.stringify(snapshot))
     const parsed = measure(samples, 'parse', () => JSON.parse(text))
     assert.equal(parsed.historyLog.length, events)
   }
+  record('encodeSlice', events, slices)
+  record('encodeTotal', events, totals)
   console.log({
     events,
     firstBytes: Buffer.byteLength(first),

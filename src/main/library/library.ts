@@ -16,6 +16,7 @@ import { audit } from '../audit'
 import { entityKey } from '../../shared/model'
 import fs from 'node:fs'
 import { libraryChunks, SnapshotWriter } from './snapshotWriter'
+import { costs } from '../diagnostics/performance'
 import { localTrackId } from '../../core/fileInfo'
 import { join, basename, dirname, isAbsolute } from 'node:path'
 import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
@@ -79,6 +80,26 @@ function retainBiliMetadata(t: Local, old: Local | undefined) {
   t.translation ||= old.translation
 }
 
+// Neighboring local files usually share a directory. Retain at most the last
+// one and avoid re-hashing the same absolute path on every projection.
+let cachedDirectory: { path: string; name: string; id: string } | undefined
+function directoryOf(file: string) {
+  const path = dirname(file)
+  if (cachedDirectory?.path !== path)
+    cachedDirectory = { path, name: basename(path), id: localTrackId(path) }
+  return cachedDirectory
+}
+
+// Only copy public tags. Paths, provider records and raw playback notes must
+// never cross the renderer boundary, including on the fast local path.
+const localTags = [
+  'filename', 'albumArtist', 'artists', 'trackNo', 'trackTotal', 'discNo', 'discTotal',
+  'composer', 'rating', 'addedAt', 'folderRoot', 'year', 'version', 'lyricKind', 'tagTitle',
+  'bytes', 'created', 'modified', 'accessed', 'cover', 'missing', 'video', 'albumGain',
+  'trackPeak', 'albumPeak', 'bpm', 'genre', 'replayGain', 'sampleRate', 'bitrate',
+  'lossless', 'lastQuality', 'bitDepth', 'channels'
+] as const satisfies readonly (keyof Track & keyof Local)[]
+
 export function publicInfo(t: Local): Track {
   const { id, duration, format, missing, video, source } = t
   const matched = t.path && !video ? t.localMatch : undefined
@@ -87,6 +108,22 @@ export function publicInfo(t: Local): Track {
   const album = t.album || matched?.album || ''
   const cover = t.cover || (matched?.cover ? 'light://art/local-' + id : undefined)
   const restricted = playbackRestricted(t)
+  const dir = t.path && (!t.folder || !t.folderId) ? directoryOf(t.path) : undefined
+  if (t.path && !source && !t.remote && !matched && !t.playbackNotes && !restricted && !missing) {
+    const local: Track = {
+      id, title, artist, album, duration, format,
+      folder: t.folder || dir?.name, folderId: t.folderId || dir?.id,
+      suggestion: false, catalogueMatch: false, restricted, noDownload: deniesTrackDownload(t)
+    }
+    for (const key of localTags) {
+      const value = t[key]
+      if (value !== undefined) (local as Record<string, unknown>)[key] = value
+    }
+    if (cover && t.coverSource !== undefined) local.coverSource = t.coverSource
+    if (t.chapters) local.chapterCount = t.chapters.length
+    if (t.musicalKey) local.musicalKey = t.musicalKey
+    return local
+  }
   const info: Track = {
     id,
     title,
@@ -94,7 +131,7 @@ export function publicInfo(t: Local): Track {
     ...(t.path ? {
       albumArtist:t.albumArtist,artists:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,
       discNo:t.discNo,discTotal:t.discTotal,composer:t.composer,rating:t.rating,addedAt:t.addedAt,
-      folder:t.folder||basename(dirname(t.path)),folderId:t.folderId||localTrackId(dirname(t.path)),folderRoot:t.folderRoot,
+      folder:t.folder||dir?.name,folderId:t.folderId||dir?.id,folderRoot:t.folderRoot,
       coverSource:t.cover?t.coverSource:matched?.cover?'online' as const:undefined
     }:{}),
     year: t.year,
@@ -207,13 +244,18 @@ export class Library {
   readonly resumeDir:string
   queueSave?: import('../../core/queueEdits').QueueSave
   private file: string
-  constructor(dir: string) {
+  constructor(dir: string, loaded?: (songs: Local[]) => void) {
     this.resumeDir=join(dir,'transfer-resume')
     this.file = join(dir, 'library.json')
     for (const file of [this.file, this.file + '.bak']) {
       if (!fs.existsSync(file)) continue
       try {
-        const save = JSON.parse(fs.readFileSync(file, 'utf8'))
+        const read = costs?.start('library.read')
+        const raw = fs.readFileSync(file, 'utf8')
+        read?.()
+        const parse = costs?.start('library.parse')
+        const save = JSON.parse(raw)
+        parse?.()
         if (save.version !== 1 || !save.data || !Array.isArray(save.lists)) throw Error()
         setCatalogs(this,save.catalogs)
         if (Array.isArray(save.excludedMusic)) for (const pair of save.excludedMusic) {
@@ -226,7 +268,9 @@ export class Library {
         this.data = save.data
         // Older XM search results persisted a derived catalogue restriction.
         // Only the media endpoint can distinguish a full episode from a trailer.
-        for (const song of Object.values(this.data)) {
+        const songs = Object.values(this.data)
+        costs?.gauge('library.loaded', songs.length)
+        for (const song of songs) {
           if (song) {
             cleanSongSections(song)
             repairTags(song)
@@ -327,12 +371,15 @@ export class Library {
         this.listening.load(save.listening)
         this.historyBook.load(save.historyLog,save.historyLegacy,Array.isArray(save.historyLog)
           ? save.historyProgress
-          : Object.keys(this.data).filter(id=>this.data[id].playbackNotes?.position))
+          : songs.filter(t => t.playbackNotes?.position).map(t => t.id))
         this.limitHistory()
         if (this.bounds.mini && save.prefs?.miniWidth === undefined)
           update(s.prefs, { miniWidth: this.bounds.mini.width })
-        for (const t of Object.values(this.data)) s.tracks[t.id] = publicInfo(t)
+        const projected = costs?.start('library.public')
+        for (const t of songs) s.tracks[t.id] = publicInfo(t)
+        projected?.()
         if (file !== this.file) fs.copyFileSync(file, this.file)
+        loaded?.(songs)
         return
       } catch {
         this.s.error = '曲库文件损坏，正在尝试恢复备份'
@@ -431,15 +478,16 @@ export class Library {
   }
   private snapshot() {
     const { lists, history, current, queue, prefs, time, jobs, searches } = this.s
-    const retained = new Set([
-      ...history,
-      ...this.historyBook.trackIds(),
-      ...jobs.map((j) => j.trackId || j.id)
-    ])
-    for (const list of lists) for (const id of list.ids) retained.add(id)
-    for (const e of queue) retained.add(e.id)
-    for (const slot of Object.values(this.queueSave?.slots ?? {}))
-      for (const e of slot.queue) retained.add(e.id)
+    const historyIds = this.historyBook.trackIds()
+    const slots = Object.values(this.queueSave?.slots ?? {})
+    function* retained() {
+      yield* history
+      yield* historyIds
+      for (const job of jobs) yield job.trackId || job.id
+      for (const list of lists) yield* list.ids
+      for (const e of queue) yield e.id
+      for (const slot of slots) for (const e of slot.queue) yield e.id
+    }
     const fields = {
       version: 1,
       catalogs: [...this.catalogs.values()],
@@ -474,10 +522,10 @@ export class Library {
       themeArchive: this.s.themeArchive,
       lists,
       history,
-      historyLog: this.historyBook,
+      historyLog: this.historyBook.snapshot(),
       historyLegacy: this.historyBook.legacy,
       historyProgress: this.historyBook.legacyPositions,
-      listening: this.listening,
+      listening: this.listening.snapshot(),
       current,
       queue,
       queueSave: this.queueSave && {
@@ -486,17 +534,17 @@ export class Library {
       },
       prefs,
       time: prefs.savePosition && !this.s.privateTrack && !privateMode(this.s) ? time : 0,
-      jobs,
+      jobs: jobs.map(job => job.state === '下载中' ? { ...job } : job),
       searches,
       folder: this.folder,
       videoFolder: this.videoFolder,
       extra: this.extra
     }
-    return { fields, retained }
+    return { fields, retained: retained() }
   }
   save = () => {
-    clearTimeout(this.timer)
-    this.writer.cancel()
+    this.invalidate()
+    costs?.count('save.sync')
     const file = this.file
     const { fields, retained } = this.snapshot()
     const data = Object.create(null)
@@ -507,23 +555,74 @@ export class Library {
     fs.renameSync(file + '.new', file)
   }
   onSaveResult?: (ok: boolean) => void
-  later() {
+  private dirtySince?: number
+  private revision = 0
+  private closing = false
+  private invalidate() {
     clearTimeout(this.timer)
+    this.dirtySince = undefined
+    this.revision++
     this.writer.cancel()
-    this.timer = setTimeout(async () => {
-      try {
-        if (this.s.queue.length >= 5000 || this.s.lists.some((list) => list.ids.length >= 5000)) {
-          await this.writer.save(this.file, () => {
-            const { fields, retained } = this.snapshot()
-            return libraryChunks(fields, this.data, retained)
-          })
-        } else this.save()
+  }
+  private async commit() {
+    const revision = this.revision
+    costs?.count('save.start')
+    const finish = costs?.start('save.total')
+    try {
+      const committed = await this.writer.save(this.file, () => {
+        const end = costs?.start('save.snapshot')
+        const { fields, retained } = this.snapshot()
+        end?.()
+        return libraryChunks(fields, this.data, retained)
+      })
+      costs?.count(committed ? 'save.commit' : 'save.cancel')
+      if (committed && revision === this.revision) {
+        this.dirtySince = undefined
         this.onSaveResult?.(true)
-      } catch {
+        return true
+      }
+    } catch {
+      if (revision === this.revision) {
+        costs?.count('save.error')
         this.s.error = '无法写入曲库，请检查可用空间'
         this.onSaveResult?.(false)
       }
-    }, 400)
+    } finally {
+      finish?.()
+    }
+    return false
+  }
+  later(reason: 'refresh' | 'bounds' | 'edit' = 'edit') {
+    costs?.count('save.schedule')
+    costs?.count('save.reason.' + reason)
+    clearTimeout(this.timer)
+    this.revision++
+    costs?.gauge('save.revision', this.revision)
+    this.writer.cancel()
+    if (this.closing) return
+    const now = performance.now()
+    this.dirtySince ??= now
+    const wait = Math.max(0, Math.min(400, this.dirtySince + 5000 - now))
+    this.timer = setTimeout(() => void this.commit(), wait)
+  }
+
+  // Called after shutdown of playback and download producers. A late change
+  // invalidates the async generation and forces one final synchronous save.
+  async finish(timeout = 3000) {
+    this.closing = true
+    this.invalidate()
+    let timer: NodeJS.Timeout | undefined
+    try {
+      const done = await Promise.race([
+        this.commit(),
+        new Promise<false>(resolve => {
+          timer = setTimeout(() => resolve(false), timeout)
+        })
+      ])
+      if (!done) this.save()
+    } finally {
+      clearTimeout(timer)
+    }
   }
   async export() {
     const save = await dialog.showSaveDialog({
@@ -819,8 +918,7 @@ export class Library {
     if (check.version !== 1 || !check.data || !Array.isArray(check.lists))
       throw Error(en ? 'Invalid snapshot' : '快照损坏')
     await copyFile(snapshot, this.file + '.rollback')
-    clearTimeout(this.timer)
-    this.writer.cancel()
+    this.invalidate()
     fs.renameSync(this.file + '.rollback', this.file)
     return 'restart'
   }

@@ -371,7 +371,12 @@ export function attachAudio(notify: (c: Clock) => void) {
       )
     if ((media.paused && performance.now() - last > 330) || media.seeking) samples.fill(0)
     else analysis.getByteFrequencyData(samples)
-    const bins = Array.from(samples)
+    const bins = new Array<number>(samples.length)
+    let peak = 0
+    for (let i = 0; i < samples.length; i++) {
+      bins[i] = samples[i]
+      if (samples[i] > samples[peak]) peak = i
+    }
     const c = {
       session,
       time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : (firLag + engine.lookahead) * media.playbackRate)),
@@ -379,7 +384,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       live: live || liveStream(media),
       buffering: engine.waiting || media.readyState < 2,
       bins,
-      peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
+      peak: Math.round((peak * ctx.sampleRate) / 1024)
     }
     notify(c)
     api.clock(c)

@@ -29,6 +29,11 @@ function historyAlias(field: string, latin: boolean) {
   if (!/[\u3400-\u9fff]/.test(field)) return ''
   if (!latin) return cleanMusicText(simplifyChinese(field))
   if (/^[\u3400-\u9fff]+$/.test(field)) return alias(field)
+  const numbered = /^([\u3400-\u9fff]+)\s*([0-9]+)$/.exec(field)
+  if (numbered) {
+    const [simple, full, initials] = alias(numbered[1]).split('\n')
+    return simple + numbered[2] + '\n' + full + numbered[2] + '\n' + initials + numbered[2]
+  }
   let simple = '',
     full = '',
     initials = ''

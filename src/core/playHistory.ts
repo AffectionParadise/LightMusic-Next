@@ -107,6 +107,14 @@ export class PlayHistory {
   toJSON() {
     return this.events
   }
+  snapshot() {
+    // Only the active row is updated by ticks without scheduling a save.
+    if (!this.active) return this.events
+    const rows = this.events.slice()
+    const i = rows.lastIndexOf(this.active)
+    if (i >= 0) rows[i] = { ...this.active, slots: { ...this.active.slots } }
+    return rows
+  }
   load(raw: unknown, legacy?: unknown, progress?: unknown) {
     this.stopUndo()
     this.active = undefined

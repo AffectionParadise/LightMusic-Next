@@ -10,11 +10,25 @@ function imageOf(item?: Entity) {
 
 export type ArtworkRepair = { src: string; fallback?: string; accept: () => void }
 
+// Only cache URL projections. The original entity or track is authoritative.
+class ArtworkIndex extends Map<string, string> {
+  override set(id: string, src: string) {
+    this.delete(id)
+    if (this.size >= 2048) this.delete(this.keys().next().value!)
+    return super.set(id, src)
+  }
+  override get(id: string) {
+    const src = super.get(id)
+    if (src) this.set(id, src)
+    return src
+  }
+}
+
 // Catalogue results, account cards and restored favorites must agree on a
 // durable image and on the resource served by light://art/tile-<entityKey>.
 export class EntityArtwork {
   readonly entities = new Map<string, Entity>()
-  readonly art = new Map<string, string>()
+  readonly art = new ArtworkIndex()
   private indexed?: Entity[]
   private saved = new Map<string, Entity>()
   private attempts = new WeakMap<Entity, number>()
@@ -57,10 +71,17 @@ export class EntityArtwork {
   // A later visit to an account card or public detail can yield a newer URL.
   // Keep the saved address until the protocol has verified its replacement.
   registered(id: string) {
-    const src = this.art.get(id)
-    if (!src || !id.startsWith('tile-')) return src
+    let src = this.art.get(id)
+    if (!id.startsWith('tile-')) return src
     const key = id.slice(5)
     const saved = this.favorite(key)
+    if (!src) {
+      const item = this.entities.get(key) ?? saved
+      const validated = imageOf(item)
+      src = item?.kind === 'user' ? validated : artwork(validated)
+      if (!src) return
+      this.art.set(id, src)
+    }
     const image = this.entities.get(key)?.image
     if (!saved || !image) return src
     const prior = saved.image !== image ? imageOf(saved) : undefined

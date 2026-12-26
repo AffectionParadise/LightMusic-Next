@@ -23,6 +23,7 @@ import {
   Check
 } from 'lucide-react'
 import { canManage, jobProgress, needsFile, type CenterOp } from '../../../../shared/downloadCenter'
+import { useJob, useJobs } from './downloadProgress'
 import { acceptsJob, canMatchDownload, describeBytes } from '../../../../shared/download'
 import type { Job } from '../../../../shared/model'
 import { audioLevels, qualityName, type AudioLevel } from '../../../../shared/quality'
@@ -39,7 +40,7 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleString() : undefined)
 const time = (sec: number) => Math.floor(sec / 60) + ':' + String(Math.round(sec) % 60).padStart(2, '0')
 
 export function DownloadStatus({ jobs, en, small }: { jobs: Job[]; en: boolean; small: boolean }) {
-  const p = jobProgress(jobs)
+  const p = jobProgress(useJobs(jobs))
   const count = p.active + p.waiting + p.paused
   if (!count) return null
   return (
@@ -85,7 +86,7 @@ export function DownloadSummary({
   toggle
 }: Props & { multi: boolean; toggle: () => void }) {
   const tr = (zh: string, eng: string) => (en ? eng : zh)
-  const { active, paused, waiting, speed, percent } = jobProgress(s.jobs)
+  const { active, paused, waiting, speed, percent } = jobProgress(useJobs(s.jobs))
   const compact = s.prefs.downloadCompact
   const space = s.downloadFree
   useEffect(() => {
@@ -298,7 +299,7 @@ export function requestedQuality(job: Pick<Job, 'requested' | 'kind'>, en: boole
 
 export function DownloadDetails(props: ToolsProps) {
   const { jobs, en, s, send } = props,
-    j = jobs[0]
+    j = useJob(jobs[0])
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const t = s.tracks[j.trackId || j.id]
   const restart =

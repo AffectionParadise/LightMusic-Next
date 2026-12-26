@@ -1,4 +1,5 @@
 import type { State, Track } from '../shared/model'
+import { catalogBuilder, updateCatalog } from './catalogSnapshot'
 import { isQueueSuffix, queuePositions, queueSuffix, type Entry, type QueueView } from './queue'
 
 // The library owns a mutable dictionary. Journal IDs only, never historical
@@ -28,8 +29,10 @@ export function publishTrack(s: Pick<State, 'tracks'>, track: Track) {
   trackChanged(s, track.id)
 }
 
-type Base = Pick<State, 'queue' | 'queueView' | 'tracks' | 'lists'>
+type Base = Pick<State, 'queue' | 'queueView' | 'tracks' | 'lists' | 'lines'>
 type Delta = Omit<State, keyof Base> & {
+  sequence: number
+  lines?: State['lines']
   queueBase: number
   catalogBase: number
   cursor: number
@@ -56,25 +59,30 @@ type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
 export type QueueUpdate = State | CatalogBase | Delta
 
 function initialState(s: State): State | CatalogBase {
-  if (s.queue.length < 8192 && !s.lists.some((l) => l.ids.length >= 8192)) return s
+  if (s.queue.length < 8192 && s.lists.reduce((n, l) => n + l.ids.length, 0) < 8192 &&
+      Object.keys(s.tracks).length < 8192) return s
   const { tracks, queue, lists, queueView, ...state } = s
   const encoder = new TextEncoder()
   const catalogPages: Uint8Array[] = []
-  const batch: (string | Track)[] = []
+  const order: string[] = []
+  const batch: (string | Track | null)[] = []
   function flush() {
     catalogPages.push(encoder.encode(JSON.stringify(batch)))
     batch.length = 0
   }
   for (const id in tracks) {
     if (!Object.hasOwn(tracks, id)) continue
-    batch.push(id, tracks[id])
+    // The overwhelmingly common case already carries the full ID on the song.
+    batch.push(tracks[id].id === id ? null : id, tracks[id])
+    order.push(id)
     if (batch.length === pageSize * 2) flush()
   }
   if (batch.length) flush()
   function pages(rows: Entry[] | string[]) {
     const result: Uint8Array[] = []
     for (let i = 0; i < rows.length; i += pageSize)
-      result.push(encoder.encode(JSON.stringify(rows.slice(i, i + pageSize))))
+      result.push(encoder.encode(JSON.stringify(rows.slice(i, i + pageSize).map((row, j) =>
+        typeof row === 'string' && order[i + j] === row ? i + j : row))))
     return result
   }
   const suffixStart = queueView && isQueueSuffix(queue, queueView.upcoming)
@@ -89,14 +97,37 @@ function initialState(s: State): State | CatalogBase {
   }
 }
 
-function unpack({ catalogPages, queuePages, listPages, suffixStart, queueView, ...state }: CatalogBase): State {
+function unpack({ catalogPages, queuePages, listPages, suffixStart, queueView, ...state }: CatalogBase, partition: boolean): State {
   const decoder = new TextDecoder()
-  const tracks: State['tracks'] = Object.create(null)
+  const builder = partition ? catalogBuilder() : undefined
+  const plain: State['tracks'] = Object.create(null)
+  const order: string[] = []
+  const shared = new Map<string, string>()
+  const intern = (text: string) => {
+    const known = shared.get(text)
+    if (known !== undefined) return known
+    if (shared.size < 16384) shared.set(text, text)
+    return text
+  }
   for (const bytes of catalogPages) {
     const batch = JSON.parse(decoder.decode(bytes))
-    for (let i = 0; i < batch.length; i += 2) tracks[batch[i]] = batch[i + 1]
+    for (let i = 0; i < batch.length; i += 2) {
+      const t: Track = batch[i + 1]
+      const id = batch[i] ?? t.id
+      order.push(id)
+      if (t.folderId) t.folderId = intern(t.folderId)
+      if (t.folder) t.folder = intern(t.folder)
+      if (t.album) t.album = intern(t.album)
+      if (t.artist) t.artist = intern(t.artist)
+      if (builder) builder.put(id, t)
+      else plain[id] = t
+    }
   }
-  const canonical = (id: string) => tracks[id]?.id === id ? tracks[id].id : id
+  const tracks = builder?.finish() ?? plain
+  const canonical = (id: string) => {
+    const song = tracks[id]
+    return song?.id === id ? song.id : id
+  }
   const queue: Entry[] = []
   for (const bytes of queuePages) {
     const rows: Entry[] = JSON.parse(decoder.decode(bytes))
@@ -108,7 +139,7 @@ function unpack({ catalogPages, queuePages, listPages, suffixStart, queueView, .
   const lists = listPages.map(({ pages, ...list }) => {
     const ids: string[] = []
     for (const bytes of pages)
-      for (const id of JSON.parse(decoder.decode(bytes))) ids.push(canonical(id))
+      for (const id of JSON.parse(decoder.decode(bytes))) ids.push(typeof id === 'number' ? order[id] : canonical(id))
     return { ...list, ids }
   })
   return {
@@ -140,14 +171,18 @@ function sameLists(a: State['lists'], b: State['lists']) {
 // Each renderer has its own cursor. Update lists even if an editor changed
 // the ID array in place. Index by occurrence, not song ID, for repeated songs.
 export class QueueSender {
+  private sequence = 0
   private previous?: Base
   private prior?: Entry[]
   private cursor = 0
   private origin = 0
   send(s: State): QueueUpdate {
     const previous = this.previous
-    const { queue, queueView, tracks, lists, ...rest } = s
-    if (!queueView || (queue.length < 512 && !lists.some((l) => l.ids.length >= 512))) {
+    const { queue, queueView, tracks, lists, lines, ...rest } = s
+    // Once active, keep the journal until a new dictionary or view replaces
+    // it. Never walk a large catalog on ordinary progress/state messages.
+    if (!queueView || (previous?.tracks !== tracks && !lines?.length && queue.length < 512 &&
+        lists.reduce((n, l) => n + l.ids.length, 0) < 512 && Object.keys(tracks).length < 512)) {
       this.previous = this.prior = undefined
       return s
     }
@@ -156,7 +191,8 @@ export class QueueSender {
     const reset = () => {
       this.origin = this.cursor = end
       this.prior = undefined
-      this.previous = { queue, queueView, tracks, lists: snapshot(lists) }
+      this.sequence = 0
+      this.previous = { queue, queueView, tracks, lines, lists: snapshot(lists) }
       return initialState(s)
     }
     if (!previous?.queueView || previous.tracks !== tracks || this.cursor < log.first) return reset()
@@ -178,6 +214,7 @@ export class QueueSender {
     }
     const delta: Delta = {
       ...rest,
+      sequence: ++this.sequence,
       queueBase: previous.queueView.version,
       catalogBase: this.cursor - this.origin,
       cursor: end - this.origin,
@@ -189,6 +226,9 @@ export class QueueSender {
       const ids = new Set(log.ids.slice(this.cursor - log.first))
       delta.changes = Array.from(ids, (id) => [id, tracks[id] ?? null])
     }
+    // Lyrics are published as immutable arrays. An unrelated settings or
+    // artwork update must not restart the Folia timeline.
+    if (lines !== previous.lines) delta.lines = lines
     if (!sameLists(lists, previous.lists)) delta.lists = lists
     if (queueView !== previous.queueView) {
       const { upcoming, ...fields } = queueView
@@ -211,7 +251,7 @@ export class QueueSender {
     }
     this.cursor = end
     if (queue !== previous.queue) this.prior = previous.queue
-    this.previous = { queue, queueView, tracks, lists: delta.lists ? snapshot(lists) : previous.lists }
+    this.previous = { queue, queueView, tracks, lines, lists: delta.lists ? snapshot(lists) : previous.lists }
     return delta
   }
 }
@@ -220,19 +260,24 @@ function snapshot(lists: State['lists']) {
 }
 
 export class QueueReceiver {
+  private sequence = 0
+  constructor(private readonly partition = true) {}
   private prior?: Entry[]
   private previous?: Base
   private cursor = 0
   receive(update: QueueUpdate): State | undefined {
-    if ('catalogPages' in update) update = unpack(update)
+    if ('catalogPages' in update) update = unpack(update, this.partition)
     if ('queue' in update) {
-      const { queue, queueView, tracks, lists } = update
+      const { queue, queueView, tracks, lists, lines } = update
+      this.sequence = 0
       this.prior = undefined
-      this.previous = { queue, queueView, tracks, lists }
+      this.previous = { queue, queueView, tracks, lists, lines }
       this.cursor = 0
       return update
     }
     const {
+      sequence,
+      lines,
       queueBase,
       catalogBase,
       cursor,
@@ -246,7 +291,8 @@ export class QueueReceiver {
       ...rest
     } = update
     const p = this.previous
-    if (!p?.queueView || p.queueView.version !== queueBase || catalogBase !== this.cursor) return
+    if (!p?.queueView || p.queueView.version !== queueBase || catalogBase !== this.cursor ||
+        sequence !== this.sequence + 1) return
     let queue = p.queue
     if (restorePrevious) {
       if (!this.prior || indices) return
@@ -273,18 +319,13 @@ export class QueueReceiver {
         keys[i] = e.key
       }
     }
-    let tracks = p.tracks
-    if (changes) {
-      tracks = { ...tracks }
-      for (const [id, track] of changes) {
-        if (track) tracks[id] = track
-        else delete tracks[id]
-      }
-    }
+    const tracks = changes ? updateCatalog(p.tracks, changes) : p.tracks
     if (queue !== p.queue) this.prior = p.queue
     this.cursor = cursor
+    this.sequence = sequence
     this.previous = {
       queue,
+      lines: lines ?? p.lines,
       queueView: queueView ? { ...queueView, upcoming: keys } : p.queueView,
       tracks,
       lists: lists ?? p.lists
