@@ -34,7 +34,7 @@ function viewport(window: Window) {
 
 type Viewport = ReturnType<typeof viewport>
 
-function inView(rect: DOMRect, view: Viewport) {
+function inView(rect: DOMRect, view: Viewport | DOMRect) {
   return (
     rect.right > view.left && rect.bottom > view.top && rect.left < view.right && rect.top < view.bottom
   )
@@ -568,13 +568,16 @@ function connect(tip: HTMLDivElement) {
     } else if (['keydown', 'focusout', 'pointercancel', 'blur'].includes(event.type)) clearPress()
     // Chromium can dispatch pointerover on the newly exposed row before
     // scroll. Also cancel the previous row's exit when owner is already null.
-    if (
-      event.type === 'scroll' &&
-      owner &&
-      (validating() ||
-        (event.target instanceof Element && !event.target.contains(owner)))
-    )
-      return
+    if (event.type === 'scroll' && owner) {
+      if (validating()) return
+      if (event.target instanceof Element) {
+        if (!event.target.contains(owner)) return
+        // Tabbing into an off-screen row scrolls it into view after focusin.
+        // Keep the pending keyboard hint, but still dismiss an already visible one.
+        if (!pointer && tip.hidden && owner.contains(document.activeElement) &&
+          inView(owner.getBoundingClientRect(), event.target.getBoundingClientRect())) return
+      }
+    }
     // A passive hint must not consume Escape or change focus.
     reset()
   }
