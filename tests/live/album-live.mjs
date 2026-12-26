@@ -1,3 +1,4 @@
+import { logSample, pageStats, reason } from '../helpers/catalogue-sample.mjs'
 import '../helpers/test-output.mjs'
 import { createServer } from 'vite'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -9,10 +10,6 @@ const dev = await createServer({
   optimizeDeps: { noDiscovery: true }
 })
 const time = () => AbortSignal.timeout(9500)
-const reason = (e) =>
-  e.cause?.code ||
-  e.detail ||
-  (/^(schema( -?\d+)?|restricted|HTTP \d+)$/.test(e.message) ? e.message : e.constructor.name)
 const all = ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'QS', 'LZ']
 try {
   const { discover } = await dev.ssrLoadModule('/src/services/catalogue/discover.ts')
@@ -49,20 +46,7 @@ try {
             tags: m.tags.length,
             tracks: m.tracks
           }
-        output.total = first.total
-        output.more = first.more
-        if (first.more === true) {
-          try {
-            const next = await get('albumId', card.id, 2)
-            output.second = next.songs.length
-            output.repeatsFirstPage =
-              first.songs.length > 0 &&
-              first.songs.length === next.songs.length &&
-              first.songs.every((x, i) => x.id === next.songs[i].id)
-          } catch (e) {
-            output.second = reason(e)
-          }
-        }
+        await pageStats(output, first, () => get('albumId', card.id, 2))
         await sampleTracks({
           playbackRestricted,
           qiVideo,
@@ -76,17 +60,7 @@ try {
       } catch (e) {
         output.error = reason(e)
       }
-      console.log(
-        source,
-        output.details?.titleMatch,
-        output.total,
-        output.count,
-        output.second,
-        output.repeatsFirstPage,
-        output.play?.bytes || output.play,
-        output.download?.bytes || output.download,
-        output.error
-      )
+      logSample(source, output)
     }
   }
   await Promise.all(Array.from({ length: 3 }, worker))

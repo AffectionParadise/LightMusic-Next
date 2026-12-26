@@ -1,3 +1,4 @@
+import { wav } from '../helpers/library-wave.mjs'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
@@ -8,37 +9,12 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 const dir = mkdtempSync(join(tmpdir(), 'LightMusic 歌单 ')),
   profile = join(dir, 'profile')
-function wav(name, freq) {
-  const path = join(dir, name),
-    n = 44100 * 18,
-    b = Buffer.alloc(n * 2 + 44)
-  b.write('RIFF')
-  b.writeUInt32LE(b.length - 8, 4)
-  b.write('WAVEfmt ', 8)
-  b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20)
-  b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(44100, 24)
-  b.writeUInt32LE(88200, 28)
-  b.writeUInt16LE(2, 32)
-  b.writeUInt16LE(16, 34)
-  b.write('data', 36)
-  b.writeUInt32LE(2 * n, 40)
-  for (let i = 0; i < n; i++)
-    b.writeInt16LE(Math.round(2400 * Math.sin((i * freq * 2 * Math.PI) / 44100)), 44 + i * 2)
-  writeFileSync(path + '.wav', b)
-  writeFileSync(
-    path + '.lrc',
-    '[00:00.00]海风穿过早晨的窗\n[00:01.00]听见熟悉的旋律\n[00:03.00]光落在远处的山岗\n[00:06.00]云朵缓缓向前\n[00:09.00]潮水轻轻回响\n[00:13.00]等一朵花开\n[00:16.00]沿着海岸线出发'
-  )
-  return path + '.wav'
-}
 
-const paths = [wav('第10首', 440), wav('第2首', 550), wav('第3首', 660)]
+const paths = [wav(dir, '第10首', 440), wav(dir, '第2首', 550), wav(dir, '第3首', 660)]
 const folder = join(dir, 'archive')
 mkdirSync(folder)
 mkdirSync(profile)
-wav('archive/旧时光', 330)
+wav(dir, 'archive/旧时光', 330)
 const oldLists = [
   { id: 'old-local', kind: 'local', title: '旧日清单', ids: ['remote'] },
   { id: 'old-collection', kind: 'collection', title: '旧日收藏', ids: ['missing', 'remote'] }
@@ -330,7 +306,7 @@ try {
   assert.match(await missing, /离线目录 1/)
   assert.equal((await read()).lists[0].ids.length, 1)
   mkdirSync(offline)
-  wav('unplugged/重连', 420)
+  wav(dir, 'unplugged/重连', 420)
   const reconnected = folderAction('scan', absent.id)
   await answerPrompt(w, 'settings')
   const recovered = await answerPrompt(w, 'playlist', 'cancel')

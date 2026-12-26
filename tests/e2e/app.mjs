@@ -1,3 +1,4 @@
+import { wav } from '../helpers/library-wave.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
@@ -5,37 +6,13 @@ import { resolve, join } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+const stageFrame = (frame) => /^light:\/\/folia\/index\.html(?:\?frame=\d+)?$/.test(frame.url())
 const packaged = process.argv.includes('--packaged')
 const dir = mkdtempSync(join(tmpdir(), '轻音 E2E ')),
   profile = join(dir, 'profile')
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/screenshots')
 mkdirSync(shots, { recursive: true })
-function wav(name, freq) {
-  const path = join(dir, name),
-    n = 44100 * 18,
-    b = Buffer.alloc(n * 2 + 44)
-  b.write('RIFF')
-  b.writeUInt32LE(b.length - 8, 4)
-  b.write('WAVEfmt ', 8)
-  b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20)
-  b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(44100, 24)
-  b.writeUInt32LE(88200, 28)
-  b.writeUInt16LE(2, 32)
-  b.writeUInt16LE(16, 34)
-  b.write('data', 36)
-  b.writeUInt32LE(2 * n, 40)
-  for (let i = 0; i < n; i++)
-    b.writeInt16LE(Math.round(2400 * Math.sin((i * freq * 2 * Math.PI) / 44100)), 44 + i * 2)
-  writeFileSync(path + '.wav', b)
-  writeFileSync(
-    path + '.lrc',
-    '[00:00.00]海风穿过早晨的窗\n[00:01.00]听见熟悉的旋律\n[00:03.00]光落在远处的山岗\n[00:06.00]云朵缓缓向前\n[00:09.00]潮水轻轻回响\n[00:13.00]等一朵花开\n[00:16.00]沿着海岸线出发'
-  )
-  return path + '.wav'
-}
-const paths = [wav('海岸线', 440), wav('暮色', 880)]
+const paths = [wav(dir, '海岸线', 440), wav(dir, '暮色', 880)]
 let app, w
 async function launch() {
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
@@ -273,7 +250,7 @@ try {
   await w.frameLocator('iframe.folia').locator('canvas').first().waitFor({ timeout: 14000 })
   await w.waitForTimeout(500)
   await snap('folia')
-  const frame = w.frames().find((x) => x.url() === 'light://folia/index.html')
+  const frame = w.frames().find(stageFrame)
   assert.ok(frame)
   assert.equal(await frame.evaluate(() => typeof window.light), 'undefined')
   assert.deepEqual(external, [])
@@ -309,7 +286,7 @@ try {
       errors = []
       await send({ type: 'settings', patch: { style: style.id } })
       await w.waitForTimeout(style.id.includes('go-code') ? 2800 : 1250)
-      const activeFrame = w.frames().find((x) => x.url() === 'light://folia/index.html')
+      const activeFrame = w.frames().find(stageFrame)
       assert.ok(activeFrame)
       // A lazy renderer may still be mounting on a cold start. Keep the same
       // content and error assertions and give it a bounded number of frames.
@@ -468,7 +445,7 @@ try {
     await patch({ output: 'browser', mute: false })
     await peak(880)
   }
-  const japanese = wav('语言测试', 440)
+  const japanese = wav(dir, '语言测试', 440)
   writeFileSync(japanese.slice(0, -4) + '.lrc', '[00:00]夜空の星が光る\n[00:05]音乐与梦想')
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })

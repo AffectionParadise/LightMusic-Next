@@ -1,3 +1,5 @@
+import { recommendationTab } from './recommendation-tab.mjs'
+import { wav } from '../helpers/library-wave.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
 import { sample } from '../helpers/hls-sample.mjs'
@@ -8,31 +10,6 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 const dir = mkdtempSync(join(tmpdir(), '轻音 行为验收 ')),
   profile = join(dir, 'profile')
-function wav(name, freq) {
-  const path = join(dir, name),
-    n = 44100 * 18,
-    b = Buffer.alloc(n * 2 + 44)
-  b.write('RIFF')
-  b.writeUInt32LE(b.length - 8, 4)
-  b.write('WAVEfmt ', 8)
-  b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20)
-  b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(44100, 24)
-  b.writeUInt32LE(88200, 28)
-  b.writeUInt16LE(2, 32)
-  b.writeUInt16LE(16, 34)
-  b.write('data', 36)
-  b.writeUInt32LE(2 * n, 40)
-  for (let i = 0; i < n; i++)
-    b.writeInt16LE(Math.round(2400 * Math.sin((i * freq * 2 * Math.PI) / 44100)), 44 + i * 2)
-  writeFileSync(path + '.wav', b)
-  writeFileSync(
-    path + '.lrc',
-    '[00:00.00]海风穿过早晨的窗\n[00:01.00]听见熟悉的旋律\n[00:03.00]光落在远处的山岗\n[00:06.00]云朵缓缓向前\n[00:09.00]潮水轻轻回响\n[00:13.00]等一朵花开\n[00:16.00]沿着海岸线出发'
-  )
-  return path + '.wav'
-}
 
 let app, w
 const errors = []
@@ -60,7 +37,7 @@ try {
   await launch()
   const bad = join(dir, 'invalid.webm')
   writeFileSync(bad, 'invalid')
-  await choose([wav('海岸线', 440), wav('暮色', 880), bad, sample(dir)])
+  await choose([wav(dir, '海岸线', 440), wav(dir, '暮色', 880), bad, sample(dir)])
   await send({ type: 'files' })
   const tracks = Object.values((await read()).tracks)
   const [a, b, invalid, stream] = ['海岸线', '暮色', 'invalid', 'stream'].map(
@@ -186,12 +163,15 @@ try {
         '/api/artist/albums/10': { hotAlbums: [{ id: 7, name: '雾中专辑' }] },
         '/api/artist/mvs': { mvs: [{ id: 8, name: '试音短片' }] }
       }
-      return fixtures[p]
-        ? Response.json({ code: 200, ...fixtures[p] })
+      const fixture = p === '/api/toplist/detail' ? fixtures['/api/toplist'] : fixtures[p]
+      return fixture
+        ? Response.json({ code: 200, ...fixture })
         : new Response(null, { status: 403 })
     }
   })
   await click('推荐')
+  await w.locator('select.station').selectOption('NC')
+  await recommendationTab(w, '榜单')
   await w.locator('.tile').getByText('本周榜单').waitFor()
   assert.equal(await w.getByLabel('搜索类型').count(), 0)
   await click('搜索')
