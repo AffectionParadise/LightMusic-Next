@@ -57,7 +57,8 @@ const feeds: Record<string, Record<string, Record<string, string>>> = {
     BI: { 入站必刷: 'biPrecious' },
     KW: { '首页热门 MV': 'kwVideos' },
     FS: { '首页精选 MV': 'fsVideos' },
-    HK: { 猜你喜欢: 'hkGuess' }
+    HK: { 猜你喜欢: 'hkGuess' },
+    YY: { 韩语: 'yyKorean', 音悦人: 'yyCreators' }
   },
   hotRadio: {
     NC: {
@@ -90,10 +91,13 @@ export const isMusicHall = (kind: string) =>
 export function presetTags(source: string, kind: string): Readonly<Record<string, TagParams>> {
   return isRecommendation(kind) && Object.hasOwn(groups[kind], source) ? groups[kind][source] : {}
 }
+export const favoriteVideoTag = '本地收藏艺人的 MV'
 export function recommendationTags(source: string, kind: string) {
   if (!isRecommendation(kind)) return []
   const sites = source === 'ALL' ? Object.values(groups[kind]) : [presetTags(source, kind)]
-  return [...new Set(sites.flatMap((t) => Object.keys(t)))].filter(Boolean)
+  const tags = [...new Set(sites.flatMap((t) => Object.keys(t)))].filter(Boolean)
+  if (source === 'YY' && kind === 'mvTop') tags.push(favoriteVideoTag)
+  return tags
 }
 export function recommendationParam(source: string, kind: string, term: string) {
   const site = presetTags(source, kind)

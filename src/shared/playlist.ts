@@ -34,11 +34,13 @@ export function validPlaylistId(source: string, id: string) {
   if (source === 'QI') return /^[\w-]{1,100}$/.test(id)
   if (source === 'KG') return /^[a-zA-Z0-9_-]{1,80}$/.test(id)
   if (source === 'QQ' && !Number.isSafeInteger(Number(id))) return false
-  return ['NC', 'QQ', 'KW', 'QS', 'MG', 'ME'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
+  return ['NC', 'QQ', 'KW', 'QS', 'MG', 'ME', 'YY'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
 }
 export function playlistLink(source: string, id: string): string | undefined {
   if (!validPlaylistId(source, id)) return
   switch (source) {
+    case 'YY':
+      return 'https://www.yinyuetai.com/playlist/' + id
     case 'NC':
       return 'https://music.163.com/#/playlist?id=' + id
     case 'QQ':
@@ -72,7 +74,16 @@ export function playlistInput(text: string, source: string) {
   const path = url.pathname.replace(/\/$/, '')
   let site = '',
     id: string | undefined
-  if (host === 'music.163.com' || host === 'y.music.163.com') {
+  if (url.hostname === 'www.yinyuetai.com' || url.hostname === 'index.yinyuetai.com') {
+    site = 'YY'
+    id = path.match(/^\/playlist\/(\d+)$/)?.[1]
+  } else if (url.hostname === 'share.yinyuetai.com' && !path && url.hash.startsWith('#/plshatre?')) {
+    // The public mobile router spells this share page "plshatre".
+    const ids = new URLSearchParams(url.hash.slice('#/plshatre?'.length)).getAll('id')
+    if (ids.length !== 1) return
+    site = 'YY'
+    id = ids[0]
+  } else if (host === 'music.163.com' || host === 'y.music.163.com') {
     const route = url.hash.startsWith('#/') ? URL.parse(url.hash.slice(1), url.origin) : url
     if (!route || route.origin !== url.origin || !/^\/(?:(?:m|share)\/)?playlist\/?$/.test(route.pathname))
       return

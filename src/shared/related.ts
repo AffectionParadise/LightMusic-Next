@@ -4,6 +4,7 @@ export const relatedKinds: Record<string, string[]> = {
   KG: ['artist', 'song', 'playlist'],
   QQ: ['artist', 'song', 'video'],
   QI: ['video'],
+  YY: ['video'],
   HF: ['song'],
   GG: ['song'],
   ME: ['song', 'radio'],

@@ -58,6 +58,8 @@ export function LookupSummary({
     offline: tr('接口不可用', 'Offline'),
     limited: tr('请求频繁', 'Rate limited'),
     format: tr('响应异常', 'Invalid response'),
+    yyDns: tr('域名解析失败', 'DNS lookup failed'),
+    yyProtocol: tr('官网协议限制（1102）', 'Website protocol required (1102)'),
     certificate: tr('证书异常', 'Certificate error')
   }
   const label = (key: string) => {

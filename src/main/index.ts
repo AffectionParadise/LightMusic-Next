@@ -143,7 +143,7 @@ import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
 import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
-import { songIds, trackKey } from '../core/favorites'
+import { favoriteIds, songIds, trackKey } from '../core/favorites'
 import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
@@ -161,6 +161,7 @@ import {
   qualityLabel,
   lyrics,
   search,
+  catalogueIssue,
   serviceError,
   mediaIssue
 } from '../services/online'
@@ -190,7 +191,7 @@ import { userInfo } from '../services/catalogue/userInfo'
 import { programInput, programLink, validRadioId } from '../shared/radio'
 import { radioInfo } from '../services/catalogue/radioInfo'
 import { artistInfo } from '../services/catalogue/artistInfo'
-import { isMusicHall } from '../shared/recommendations'
+import { favoriteVideoTag, isMusicHall } from '../shared/recommendations'
 import { linkedVideo } from '../services/media/mvDetails'
 import { lookup as searchLookup, lookupSchema } from '../services/search/lookup'
 import { isLookup } from '../shared/lookup'
@@ -237,6 +238,21 @@ async function browse(
   preview?: (songs: Local[], page: Awaited<ReturnType<typeof discover>>) => void
 ) {
   signal.throwIfAborted()
+  // Use the current local favorites only for an explicit source-specific
+  // request. This result must not outlive edits in the public page cache.
+  if (kind === 'mvTop' && term === favoriteVideoTag) {
+    const feed = sourceAdapter(source)?.favoriteVideos
+    if (!feed) throw Error('catalog-restricted')
+    function* saved() {
+      for (const id of favoriteIds(s)) {
+        const track = lib.data[id]
+        if (track?.source === source && track.video) yield track
+      }
+    }
+    return feed(saved(), page, signal).catch((e) => {
+      throw Error('catalog-' + catalogueIssue(source, e, signal.aborted))
+    })
+  }
   const key = JSON.stringify([source, kind, term, page, category])
   const epoch = catalogueEpoch
   if (force) {
@@ -251,7 +267,7 @@ async function browse(
     if (epoch === catalogueEpoch) preview(songs, page)
   }) :
     pages.read(key, signal, read)).catch((e) => {
-    throw Error('catalog-' + serviceError(e, signal.aborted))
+    throw Error('catalog-' + catalogueIssue(source, e, signal.aborted))
   })
   signal.throwIfAborted()
   if (epoch !== catalogueEpoch) throw Error('catalog-cancelled')

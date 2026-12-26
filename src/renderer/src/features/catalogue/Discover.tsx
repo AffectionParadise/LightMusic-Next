@@ -27,7 +27,7 @@ import { DetailNavigation, detailOffset, detailRank } from './DetailNavigation'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
 import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../shared/sourceSections'
-import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
+import { favoriteVideoTag, isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
 import { batchWindow } from '../../../../core/batches'
@@ -510,8 +510,16 @@ function Station({
     [section, station, currentFeed, result?.categories, result?.term]
   )
   const categoryOptions = useMemo(
-    () => [['', en ? 'Default' : '默认分类'] as const, ...categories.map((tag) => [tag, tag] as const)],
-    [categories, en]
+    () => [
+      ['', en ? 'Default' : '默认分类'] as const,
+      ...categories.map((tag) => {
+        if (!en || station !== 'YY') return [tag, tag] as const
+        const label = tag === favoriteVideoTag ? 'Artists from local favorites'
+          : tag === '韩语' ? 'Korean' : tag === '音悦人' ? 'YinYueTai creators' : tag
+        return [tag, label] as const
+      })
+    ],
+    [categories, en, station]
   )
   const canPage =
     !!result && (pageable(result.source, result.kind) || !!(result.term && isRecommendation(result.kind)))
@@ -586,7 +594,7 @@ function Station({
     const songs =
       (kind === 'albumId' || kind === 'playlistId') &&
       r.songs.length &&
-      (r.total != null || current.total != null)
+      (r.total != null || current.total != null || (kind === 'playlistId' && source === 'YY'))
         ? [...current.songs, ...r.songs]
         : appendPage(current.songs, r.songs, (t) => t.id)
     const photos = r.photos ? appendPage(current.photos || [], r.photos, (t) => t.src) : current.photos
@@ -632,6 +640,7 @@ function Station({
       more:
         (data && ended ? anotherPage(data,ended) : r.more !== false) &&
         (added ||
+          (source === 'YY' && term === favoriteVideoTag && r.more === true) ||
           !!(
             r.more &&
             !current.emptyPages &&
@@ -862,14 +871,17 @@ function Station({
         !kg && !xm &&
         !album && !ncGap &&
         kind !== 'saved' &&
-        !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
+        !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop') ||
+          (target === 'YY' && term === favoriteVideoTag))) &&
         !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
         !detailCard && !profileTabs(target, kind, term).length
       ) {
         if (!data) error(
           failed?.length
             ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
-            : cn('没有可用内容', 'No results')
+            : term === favoriteVideoTag && target === 'YY'
+              ? cn('暂无更多作品。可先收藏带艺人信息的音悦台 MV。', 'No more videos. Save a YinYueTai MV with artist credits first.')
+              : cn('没有可用内容', 'No results')
         )
         if (page === 1 && (data || isRecommendation(kind) || categories?.length))
           show({
@@ -940,6 +952,8 @@ function Station({
       if(data&&!items.length&&!songs.length&&data.failed.length){
         const issue=Object.values(data.issues)[0]
         status(data.responded?cn('已有来源返回，暂无匹配','No matches from responding sources'):
+          issue==='yyDns'?cn('音悦台搜索域名解析失败，可粘贴公开 MV 链接。','Search DNS lookup failed. Paste a public YinYueTai MV link.'):
+          issue==='yyProtocol'?cn('音悦台要求官网请求信息（1102）','YinYueTai requires website request information (1102)'):
           issue==='timeout'?cn('请求超时','Request timed out'):issue==='restricted'?cn('来源限制访问','Access restricted'):cn('暂时无法访问音源','Sources unavailable'))
       }
       show(next)
@@ -963,6 +977,8 @@ function Station({
         error(
           (
             {
+              yyProtocol: cn('音悦台要求官网请求信息（1102），请在官网查看。', 'YinYueTai requires website request information (1102). Open the website.'),
+              yyDns: cn('无法解析音悦台服务域名，可尝试公开 MV 或悦单链接。', 'YinYueTai service name could not be resolved. Try a public MV or playlist link.'),
               certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
               restricted: target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
                 ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
@@ -2307,6 +2323,9 @@ function Station({
             en={en}
             auto={
               !filter &&
+              // An artist's entire page may already be saved. Keep the
+              // next artist accessible without polling the whole library.
+              !(result.source === 'YY' && result.term === favoriteVideoTag && result.emptyPages) &&
               (result.more === true ||
                 !result.failed?.length ||
                 result.items.length + result.songs.length >= 8)

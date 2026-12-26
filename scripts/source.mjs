@@ -275,6 +275,7 @@ const entries = [
   'docs/reports/website-accounts.md',
   'docs/reports/website-sessions.md',
   'docs/reports/community-accounts.md',
+  'docs/reports/yinyuetai.md',
   'docs/reports/verification.md',
   ...[
     'bad-apple',

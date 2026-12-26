@@ -9,7 +9,7 @@ import type { Local, Entity, CatalogueTrack } from '../../shared/model'
 import { querySource } from '../providers'
 import { discover } from '../catalogue/discover'
 import { sourceAdapter } from '../sources/registry'
-import { serviceError } from '../online'
+import { catalogueIssue } from '../online'
 import type { Results } from '../catalogue/catalogue'
 
 export const lookupSchema = z
@@ -207,7 +207,7 @@ export async function lookup(
         const enrich = req.kind === 'music' && sourceAdapter(key)?.enrich
         if (enrich && data.songs.length) covers.push(enrich(data.songs, budget).catch(() => {}))
       } catch (e) {
-        issues[key] = serviceError(e, budget.aborted)
+        issues[key] = catalogueIssue(key, e, budget.aborted)
       }
     }
   }

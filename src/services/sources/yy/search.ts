@@ -1,6 +1,7 @@
-import { metadata } from '../../catalogue/catalogue'
+import { yinyuetaiVideoId } from '../../../shared/yinyuetai'
+import { checkCode, detail, videos as mapVideos } from './videos'
 import { type Local } from '../../../shared/model'
-import { body, clean, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
+import { body, clean, json, obj, rowsOf } from '../../media/remote'
 
 // The website uses the last sort key. Older results only include a video ID.
 const yyCursors = new Map<string, { at: number; id: string }>()
@@ -32,24 +33,10 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
         })
       )
     )
-    if ([401, 403, 451].includes(Number(data.code))) throw Error('restricted')
+    checkCode(data)
     if (!Array.isArray(data.data)) throw Error('schema')
     const list = rowsOf(data.data).slice(0, 60)
-    videos = list.flatMap((r) =>
-      metadata(
-        remoteTrack(
-          'YY',
-          r.id,
-          r.title || r.name,
-          r.artists || r.artist || r.author,
-          'MV',
-          obj(r.fullClip).duration,
-          true
-        ),
-        r.headImg,
-        { credits: credits(r.artists), canDownload: r.canDownload, isVip: r.isVip }
-      )
-    )
+    videos = mapVideos(list)
     signal.throwIfAborted()
     const tail = list.at(-1)
     const last = clean(tail?.sortId || tail?.id)
@@ -61,5 +48,8 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
   return videos
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+  const id = yinyuetaiVideoId(q)
+  if (id) return page === 1 ? [await detail(id, signal)] : []
+  if (/^https?:\/\//i.test(q.trim())) throw Error('id')
   return yyVideos('https://search-api.yinyuetai.com/search/get_search_result.json', q, page, signal)
 }

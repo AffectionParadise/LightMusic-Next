@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../../../shared/sources'
 import { userInput } from '../../../../shared/user'
+import { yinyuetaiVideoId } from '../../../../shared/yinyuetai'
 import { programInput, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
@@ -43,6 +44,8 @@ const openers: Record<string, typeof albumInput> = {
   programSearch: programInput
 }
 function identifyLink(raw: string) {
+  const yy = yinyuetaiVideoId(raw)
+  if (yy && supports('YY', 'mv')) return { kind: 'mv', source: 'YY', id: 'https://www.yinyuetai.com/watch/' + yy }
   const bili = biliInput(raw)
   if (bili && supports('BI', 'biliInfoId')) return { kind: 'biliInfoId', ...bili }
   for (const [kind, parse] of Object.entries(openers)) {

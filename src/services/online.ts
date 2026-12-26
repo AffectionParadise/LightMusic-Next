@@ -69,6 +69,13 @@ export function serviceError(e: unknown, timedOut = false) {
   if (e instanceof SyntaxError || e instanceof z.ZodError || /^schema/.test(message)) return 'format'
   return 'network'
 }
+export function catalogueIssue(source: string, error: unknown, timedOut = false) {
+  if (source === 'YY' && !timedOut && error instanceof Error) {
+    if (error.message === 'restricted YY 1102') return 'yyProtocol'
+    if ((error.cause as NodeJS.ErrnoException)?.code === 'ENOTFOUND') return 'yyDns'
+  }
+  return serviceError(error, timedOut)
+}
 export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
   if (e instanceof NotAvailable) {
     if (e.detail === 'preview')

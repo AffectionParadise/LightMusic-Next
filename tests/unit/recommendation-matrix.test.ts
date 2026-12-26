@@ -280,6 +280,9 @@ function matches(req: RequestData, key: string, p: string, params: TagParams) {
       qiShow: '/v1/album/xdpublish'
     }
     const period = ['meWeek', 'meMonth', 'meAll'].indexOf(p) + 1
+    if (p === 'yyKorean' || p === 'yyCreators')
+      return url.hostname === 'video-api.yinyuetai.com' && path === '/video/explore/channelVideos' &&
+        values.channelId === (p === 'yyKorean' ? '6998475633361805312' : '7005423896983887872')
     if (p.startsWith('fs')) return url.hostname === '5sing.kugou.com' && path === '/index.html'
     if (p.startsWith('kw')) return url.hostname === 'www.kuwo.cn' && path === '/pc/index/info' && values.apiVer === '1'
     if (period) return path.endsWith('/drama-reward-rank') && values.period === String(period)

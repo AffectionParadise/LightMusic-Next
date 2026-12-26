@@ -1,0 +1,197 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { playlistInput, playlistLink } from '../../src/shared/playlist'
+import { favoriteVideoTag, recommendationTags } from '../../src/shared/recommendations'
+import { relatedTerm } from '../../src/shared/related'
+import { discover } from '../../src/services/catalogue/discover'
+import { lookup } from '../../src/services/search/lookup'
+import { catalogueIssue } from '../../src/services/online'
+import { requireSource } from '../../src/services/sources/registry'
+import { videos } from '../../src/services/sources/yy/videos'
+import { yinyuetaiVideoId as videoInput } from '../../src/shared/yinyuetai'
+import { media } from '../../src/services/sources/yy/playback'
+import type { PlaybackRequest } from '../../src/services/sources/contract'
+const id = '7098204220213551104'
+const signal = new AbortController().signal
+const api = requireSource('YY')
+const song = (id: string, artist = '8') => ({
+  id,
+  title: 'Video ' + id,
+  artists: [{ id: artist, name: 'Sample' }],
+  fullClip: { videoId: id, duration: '56.5', fullVersion: true }
+})
+const reply = (data: unknown) => Response.json({ code: 0, data })
+function stub(read: (url: URL) => Response) {
+  const requests: URL[] = []
+  vi.stubGlobal('fetch', async (input: string) => {
+    const url = new URL(input)
+    expect(url.origin).toBe('https://video-api.yinyuetai.com')
+    requests.push(url)
+    return read(url)
+  })
+  return requests
+}
+afterEach(() => vi.unstubAllGlobals())
+it('keeps only canonical public MV and playlist identifiers, including the mobile share spelling', () => {
+  expect(playlistInput(playlistLink('YY', id)!, 'NC')).toEqual({ source: 'YY', id })
+  const share = 'https://share.yinyuetai.com/#/plshatre?id=' + id
+  expect(playlistInput(share, 'QQ')).toEqual({ source: 'YY', id })
+  expect(videoInput(share)).toBe('')
+  expect(videoInput(share.replace('plshatre', 'home'))).toBe(id)
+  expect(videoInput('https://www.yinyuetai.com/watch/' + id + '?listType=playlist')).toBe(id)
+  for (const value of [
+    share + '&id=1',
+    share.replace('share.', 'x.'),
+    share.replace('share.', 'user@share.'),
+    share.replace(id, '0'),
+    share.replace('share.', 'share.yinyuetai.com.invalid/'),
+    share.replace('plshatre', 'home')
+  ])
+    expect(playlistInput(value, 'YY')).toBeUndefined()
+  for (const u of [
+    'https://evil.test/watch/1',
+    'https://www.yinyuetai.com:444/watch/3',
+    'https://a@www.yinyuetai.com/watch/1',
+    'https://share.yinyuetai.com/#/home?id=1&id=2'
+  ])
+    expect(videoInput(u)).toBe('')
+})
+it('reads direct links without forwarding share parameters and keeps long numbers exact', async () => {
+  const calls = stub(
+    () =>
+      new Response('{"code":0,"data":{"id":' + id + ',"title":"Demo","fullClip":{"videoId":' + id + '}}}')
+  )
+  const q = 'https://share.yinyuetai.com/#/home?id=' + id + '&ignored=not-for-api'
+  expect(await api.search(q, 1, signal)).toMatchObject([{ source: 'YY', video: true, remote: { id } }])
+  expect(await api.search(q, 2, signal)).toEqual([])
+  expect(calls.map((u) => u.pathname + u.search)).toEqual(['/video/get?id=' + id])
+  await expect(api.search('https://evil.test/watch/9', 1, signal)).rejects.toThrow('id')
+  await expect(api.search('https://www.yinyuetai.com/watch/9', 1, signal)).rejects.toThrow('schema id')
+})
+it('derives related and local selections only from matching credits and omits saved videos', async () => {
+  const [a, b, c] = videos([song('1'), song('2'), song('3', '9')])
+  const calls = stub((u) =>
+    u.pathname === '/video/get'
+      ? reply(song('1'))
+      : reply([song('1'), song('2'), song('4'), song('5', '9')])
+  )
+  expect(recommendationTags('YY', 'mvTop')).toContain(favoriteVideoTag)
+  expect(recommendationTags('ALL', 'mvTop')).not.toContain(favoriteVideoTag)
+  expect(await api.favoriteVideos!([], 1, signal)).toEqual({ items: [], songs: [], more: false })
+  expect(calls).toHaveLength(0)
+  const saved = [a, b, c, { ...a, source: 'NC' }]
+  expect(await api.favoriteVideos!(saved, 1, signal)).toMatchObject({
+    songs: [{ remote: { id: '4' } }],
+    more: true
+  })
+  expect(await api.favoriteVideos!(saved, 2, signal)).toMatchObject({
+    songs: [{ remote: { id: '5' } }],
+    more: false
+  })
+  expect(calls.map((u) => u.searchParams.get('artistId'))).toEqual(['8', '9'])
+  expect(calls.every((u) => [...u.searchParams.keys()].join(',') === 'artistId,sinceId,size')).toBe(true)
+  expect(relatedTerm({ ...a, resourceId: '1' })).toBe('video.1')
+  expect((await discover('related', 'video.1', 1, signal, 'YY')).songs.map((s) => s.remote?.id)).toEqual([
+    '2',
+    '4'
+  ])
+  await expect(discover('related', 'video.1/1', 1, signal, 'YY')).rejects.toThrow('id')
+})
+it('offers the next artist when the first page is already saved and deduplicates that artist’s results', async () => {
+  const saved = videos([song('1'), song('2', '9')])
+  const calls = stub((u) =>
+    u.searchParams.get('artistId') === '8'
+      ? reply([song('1')])
+      : reply([song('2', '9'), song('3', '9'), song('3', '9')])
+  )
+  expect(await api.favoriteVideos!(saved, 1, signal)).toMatchObject({ songs: [], more: true })
+  expect(await api.favoriteVideos!(saved, 2, signal)).toMatchObject({
+    songs: [{ remote: { id: '3' } }],
+    more: false
+  })
+  expect(calls).toHaveLength(2)
+})
+it('uses only public channel routes for ranking and respects paging, empty responses and cancellation', async () => {
+  const calls = stub(() => reply([]))
+  for (const tag of ['', '韩语', '音悦人'])
+    expect(await discover('mvTop', tag, 2, signal, 'YY')).toMatchObject({ songs: [], more: false })
+  expect(calls.map((x) => x.searchParams.get('detailType'))).toEqual(['1', '2', '2'])
+  expect(
+    calls.every(
+      (x) => x.pathname === '/video/explore/channelVideos' && x.searchParams.get('offset') === '20'
+    )
+  ).toBe(true)
+  await expect(api.recommendation!('hot', 1, AbortSignal.abort())).rejects.toMatchObject({
+    name: 'AbortError'
+  })
+  expect(calls).toHaveLength(3)
+})
+it('pages a public playlist by occurrence, without dropping repeats or treating a protocol failure as an empty response', async () => {
+  const tracks = Array.from({ length: 33 }, (_, i) => song(String(i + 1)))
+  tracks[30] = tracks[29]
+  const calls = stub((url) =>
+    reply({ id, title: 'List', privacy: 1, videos: tracks.slice(0, Number(url.searchParams.get('size'))) })
+  )
+  const one = await discover('playlistId', id, 1, signal, 'YY')
+  const two = await discover('playlistId', id, 2, signal, 'YY')
+  expect(one.more).toBe(true)
+  expect(two.more).toBe(false)
+  expect([...one.songs, ...two.songs].map((t) => t.remote?.id)).toEqual(tracks.map((t) => t.id))
+  expect((await api.playlistInfo!(id, signal))?.tracks).toBe(33)
+  expect(calls.map((u) => u.searchParams.get('size'))).toEqual(['31', '61', '100'])
+  for (const invalid of [
+    { id: '2', privacy: 1 },
+    { id, privacy: 0 },
+    { id, privacy: 2 },
+    { id, privacy: 1, videos: null }
+  ]) {
+    stub(() => reply({ title: 'Bad', videos: [], ...invalid }))
+    await expect(discover('playlistId', id, 1, signal, 'YY')).rejects.toThrow()
+  }
+  stub(() => reply({ id, title: 'Empty', privacy: 1, videos: [] }))
+  expect((await discover('playlistId', id, 1, signal, 'YY')).songs).toEqual([])
+})
+it('labels 1102 and DNS failures separately in the search path and preserves cancellation', async () => {
+  const search = () =>
+    lookup({ kind: 'mv', source: 'YY', term: 'Sample', page: 1 }, signal, {
+      songs: () => [],
+      item: (r) => r
+    })
+  vi.stubGlobal('fetch', async () => Response.json({ code: 1102, data: null }))
+  expect((await search()).issues).toEqual({ YY: 'yyProtocol' })
+  const e = new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })
+  vi.stubGlobal('fetch', async () => {
+    throw e
+  })
+  expect((await search()).issues).toEqual({ YY: 'yyDns' })
+  expect(catalogueIssue('YY', e, true)).toBe('timeout')
+  expect(catalogueIssue('QQ', e)).toBe('network')
+})
+it('rejects wrong clip IDs and paid or preview-only media before accepting a rendition', async () => {
+  const row = song('81')
+  expect(videos([{ ...row, fullClip: { videoId: '82' } }])).toEqual([])
+  expect(videos([{ ...row, requirePayment: true }])[0].restricted).toBe(true)
+  for (const [payment, fullVersion] of [
+    [true, true],
+    [false, false]
+  ]) {
+    stub(() =>
+      reply({
+        ...row,
+        requirePayment: payment,
+        fullClip: {
+          ...row.fullClip,
+          fullVersion,
+          urls: [{ streamType: 1, url: 'https://cdn.yinyuetai.com/example.mp4' }]
+        }
+      })
+    )
+    const req = {
+      song: videos([row])[0],
+      id: '81',
+      purpose: 'play',
+      quality: 1080,
+      signal
+    } as PlaybackRequest
+    await expect(media(req)).rejects.toThrow()
+  }
+})
