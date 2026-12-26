@@ -60,6 +60,9 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     await w.waitForTimeout(350)
   }
   await click('暂停')
+  // Wait for the playback session to acknowledge pause before opening the
+  // dialog. On a busy desktop the toolbar can still be updating after click.
+  await w.waitForFunction(async () => !(await window.light.initial()).playing)
   await click('设置')
   const page = w.locator('.pref-page')
   const tabs = w.locator('.pref-grid nav button')
