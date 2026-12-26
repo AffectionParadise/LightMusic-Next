@@ -19,6 +19,7 @@ import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { UserAvatar } from '../../ui/UserAvatar'
+import { detailDescription } from '../catalogue/detailDescription'
 import { TileButton } from '../catalogue/TileButton'
 import { localizedCount } from '../../../../shared/playCount'
 import { duration } from '../../../../shared/model'
@@ -415,6 +416,7 @@ export function DirectoryInfo({
   showPlays: boolean
 }) {
   const summary = cardSummary(item, en)
+  const description = detailDescription(item.description)
   return (
     <section className="account-recording">
       <div className="account-collection-head">
@@ -429,7 +431,7 @@ export function DirectoryInfo({
               {en ? ' plays' : ' 次播放'}
             </p>
           )}
-          {item.description && <p className="account-description">{item.description}</p>}
+          {description && <p className="account-description">{description}</p>}
           <div className="account-recording-actions">
             <button className="pill" type="button" onClick={back}>
               {en ? 'Back to list' : '返回列表'}
@@ -458,6 +460,7 @@ export function CollectionHeader({
   more?: boolean
   songs: PersonalItem[]
 }) {
+  const description = detailDescription(item.description)
   const seconds =
     songs.length > 0 && songs.every((t) => t.duration && t.duration > 0)
       ? songs.reduce((sum, t) => sum + (t.duration || 0), 0)
@@ -483,9 +486,9 @@ export function CollectionHeader({
             .filter(Boolean)
             .join(' · ')}
         </p>
-        {item.description && (
-          <p className="account-description" data-tip={item.description}>
-            {item.description}
+        {description && (
+          <p className="account-description" data-tip={description}>
+            {description}
           </p>
         )}
       </div>

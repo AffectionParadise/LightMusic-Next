@@ -7,6 +7,7 @@ import { Choice, MenuButton } from '../../ui/Popups'
 import { rangeStyle } from '../../ui/Inputs'
 import { tileCover } from '../../../../shared/picture'
 import { VideoPoster } from './VideoPoster'
+import { detailDescription } from './detailDescription'
 import './BiliPanel.css'
 
 const roles: Record<number, [string, string]> = {
@@ -146,6 +147,7 @@ export function BiliPanel({
   cover?: string
 }) {
   const l = en ? 1 : 0
+  const description = detailDescription(d.description)
   const metrics = [
     [en ? 'Plays' : '播放', d.plays],
     [en ? 'Likes' : '点赞', d.likes],
@@ -198,7 +200,7 @@ export function BiliPanel({
           )}
         </div>
       )}
-      {d.description && <p dir="auto">{d.description}</p>}
+      {description && <p dir="auto">{description}</p>}
       {!!d.tags?.length && (
         <div className="bili-tags">
           {[...new Set(d.tags)].map((t) => (

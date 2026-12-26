@@ -86,7 +86,7 @@ try {
           title: bvid === 'BV1234567890' ? '第一集' : '续集 ' + bvid,
           owner: { name: '作者', mid: 111 },
           duration: 64,
-          desc: '示例资料',
+          desc: bvid === 'BV1234567891' ? '\u115f'.repeat(512) : '示例资料' + '\u115f'.repeat(400) + '简介结尾',
           stat: { view: 125, reply: 1 },
           rights: { download: bvid === 'BV1234567890' ? 1 : 0 },
           pages: [{ page: 2, cid: 456, part: '第二段', duration: 63 }],
@@ -160,9 +160,11 @@ try {
           el.contains(document.activeElement) &&
           el.getBoundingClientRect().height <= innerHeight &&
           el.getBoundingClientRect().width <= innerWidth &&
-          [...el.querySelectorAll('.bili-window-scroll,.bili-window-hero,.bili-window-toolbar')].every(
-            (child) => child.scrollWidth <= child.clientWidth + 1
-          )
+          [
+            ...el.querySelectorAll(
+              '.bili-window-scroll,.bili-window-hero,.bili-window-toolbar,.bili-info,.bili-episode-grid'
+            )
+          ].every((child) => child.scrollWidth <= child.clientWidth + 1)
       )
     )
   }
@@ -193,7 +195,7 @@ try {
   await field.press('Enter')
   await heading('第二段')
   await layout()
-  assert.match(await modal.innerText(), /示例资料/)
+  assert.equal(await modal.locator('.bili-info > p[dir="auto"]').textContent(), '示例资料 简介结尾')
   assert.equal(await modal.locator('.bili-window-cover-badge').textContent(), '01:03')
   assert.equal(app.windows().filter((p) => p.url().endsWith('#bili')).length, 0)
   await button(modal, '评论').click()
@@ -220,6 +222,7 @@ try {
   await checkTitle()
   await button(modal, '续集').click()
   await heading('续集 BV1234567891')
+  assert.equal(await modal.locator('.bili-info > p[dir="auto"]').count(), 0)
   assert.equal(await button(modal, '下载').count(), 0)
   await page.keyboard.press('Escape')
   await dismissed()

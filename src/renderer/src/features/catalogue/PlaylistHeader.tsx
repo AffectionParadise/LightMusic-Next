@@ -19,6 +19,7 @@ import { api } from '../../audio/audio'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { sourceIcon } from '../tracks/TrackBadges'
+import { detailDescription } from './detailDescription'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './playlistHeader.css'
 
@@ -237,7 +238,8 @@ export function CollectionHeader({
     profile && profile.id === ownerId && profile.source === source && profile.name === author
       ? profile
       : undefined
-  const details = info?.description || (user || rank || gallery ? item?.by : undefined)
+  const details =
+    detailDescription(info?.description) || (user || rank || gallery ? detailDescription(item?.by) : undefined)
   const stats = user ? item?.userStats : undefined
   const kindLabel = entityLabel(kind, source, id, en)
   const noun = kindLabel.toLowerCase()

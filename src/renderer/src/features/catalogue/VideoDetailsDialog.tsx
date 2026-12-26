@@ -7,6 +7,7 @@ import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
+import { detailDescription } from './detailDescription'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './BiliDetailsWindow.css'
 
@@ -90,6 +91,7 @@ export function VideoDetailsDialog({
   const locale = en ? 'en-US' : 'zh-CN'
   const label = audio ? cn('音频详情', 'Audio details') : cn('视频详情', 'Video details')
   const image = tileCover(video?.cover) || fallback
+  const description = detailDescription(video?.description)
   const play = audio ? cn('播放此音频', 'Play this track') : cn('播放此视频', 'Play this video')
   const poster = (
     <>
@@ -212,7 +214,7 @@ export function VideoDetailsDialog({
                   )}
                 </div>
               </section>
-              {video.description && <p className="bili-window-note">{video.description}</p>}
+              {description && <p className="bili-window-note">{description}</p>}
               <div
                 className="bili-window-toolbar"
                 role="group"
