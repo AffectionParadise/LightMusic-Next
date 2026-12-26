@@ -7,11 +7,14 @@ import { join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
 import assert from 'node:assert/strict'
 
-const video = process.argv[2] === 'BI'
 const source = process.argv[2]
+const video = source === 'BI' || source === 'HK'
+const qiId = 'T10049729365'
+const playOnly = ['KW', 'HK', 'QI'].includes(source)
+const hkId = '8564028755979685425'
 assert.ok(
-  ['BI', 'ME', 'KG', 'NC', 'QS', 'XM', 'KW', 'QQ', 'FS'].includes(source),
-  'choose BI, ME, KG, NC, QS, XM, KW, QQ or FS'
+  ['BI', 'HK', 'QI', 'ME', 'KG', 'NC', 'QS', 'XM', 'KW', 'QQ', 'FS'].includes(source),
+  'choose BI, HK, QI, ME, KG, NC, QS, XM, KW, QQ or FS'
 )
 const calibrationId = '703874370'
 const toneId = '559193200'
@@ -30,6 +33,44 @@ async function adapterPermission(purpose) {
     optimizeDeps: { noDiscovery: true }
   })
   try {
+    if (source === 'QI') {
+      const { qiDirectory } = await dev.ssrLoadModule('/src/services/catalogue/qiDirectory.ts')
+      const albumAssetCode = 'P10002735035'
+      const album = (await qiDirectory('album/info', { albumAssetCode }, AbortSignal.timeout(12000))).data
+      assert.equal(album.albumAssetCode, albumAssetCode)
+      assert.equal(album.available, true)
+      assert.match(album.introduce, /creating pink noise/i)
+      const t = (
+        await qiDirectory('song/tracklink', { TSID: qiId, rate: '128' }, AbortSignal.timeout(12000))
+      ).data
+      assert.equal(t.TSID, qiId)
+      assert.equal(t.albumAssetCode, albumAssetCode)
+      assert.equal(t.title, '纯粉红噪音 音频循环')
+      assert.equal(Number(t.duration), 328)
+      assert.equal(Number(t.isVip), 0)
+      assert.equal(Number(t.isPaid), 0)
+      assert.ok(t.path && t.path !== t.trail_audio_info?.path)
+      assert.equal(t.canDownload, undefined)
+      console.log('QI', qiId, purpose, 'full public playback, no download grant')
+      return { title: t.title, duration: Number(t.duration) }
+    }
+    if (source === 'HK') {
+      const { get } = await dev.ssrLoadModule('/src/services/catalogue/catalogue.ts')
+      const page = await get(
+        'https://haokan.baidu.com/v?vid=' + hkId + '&_format=json',
+        AbortSignal.timeout(12000)
+      )
+      const t = page.data.apiData.curVideoMeta
+      assert.equal(String(t.id), hkId)
+      assert.equal(t.title, '40赫兹40Hz声光正弦波（减压放松24）')
+      assert.equal(Number(t.duration), 10)
+      assert.equal(Number(t.video_status), 0)
+      assert.equal(Number(t.is_pay_column), 0)
+      assert.ok(!t.is_preview && t.playurl && t.clarityUrl.some((x) => x.key === 'hd' && x.url))
+      assert.equal(t.canDownload, undefined)
+      console.log('HK', hkId, purpose, 'public player, no download grant')
+      return { title: t.title, duration: Number(t.duration) }
+    }
     if (source === 'FS') {
       const { fiveSingSound } = await dev.ssrLoadModule('/src/services/integrations/fiveSingApi.ts')
       const detail = await fetch('https://5sing.kugou.com/bz/2213169.html', {
@@ -172,7 +213,7 @@ async function permission(purpose) {
     console.log('QS', sodaId, purpose, 'standard playback allowed, download requires membership')
     return { title: song.name, duration: 87 }
   }
-  if (['KG', 'XM', 'QQ', 'KW', 'FS'].includes(source)) return adapterPermission(purpose)
+  if (['KG', 'XM', 'QQ', 'KW', 'FS', 'HK', 'QI'].includes(source)) return adapterPermission(purpose)
   if (source === 'NC') {
     const query = encodeURIComponent(JSON.stringify([{ id: Number(toneId) }]))
     const response = await fetch('https://music.163.com/api/v3/song/detail?c=' + query, {
@@ -266,7 +307,7 @@ const prefs = {
   transition: 'normal',
   fade: 0,
   volume: 0.01,
-  speed: source === 'XM' ? 1.5 : 1,
+  speed: source === 'QI' ? 2 : source === 'XM' ? 1.5 : 1,
   output: 'browser',
   playQuality: source === 'NC' ? 320000 : 128000,
   downloadQuality: 128000,
@@ -356,6 +397,8 @@ try {
   }
   const id = {
     BI: bvid,
+    HK: hkId,
+    QI: qiId,
     KG: calibrationId,
     NC: toneId,
     ME: sound,
@@ -369,10 +412,12 @@ try {
     async ({ source, id, video }) => {
       const api = window.light
       async function find() {
+        if (source === 'HK') return api.discover('mv', 'vid:' + id, 1, source)
         if (source === 'BI') return api.discover('biliInfoId', id, 1, source)
         if (source === 'XM') return api.discover('programSearch', 'id:' + id, 1, source)
         if (source === 'ME') return api.discover('programSearch', '猫叫', 1, source)
         const term = {
+          QI: id,
           FS: '环境音效',
           KG: '正弦波',
           KW: '正弦波',
@@ -390,7 +435,7 @@ try {
     },
     { id, source, video }
   )
-  assert.ok(t && !t.restricted && (source === 'KW' || !t.noDownload), 'no eligible native entry')
+  assert.ok(t && !t.restricted && (playOnly || !t.noDownload), 'no eligible native entry')
   assert.equal(t.title, info.title)
   if (source === 'KG' || source === 'KW') assert.equal(t.album, '发烧测试音响CD')
   if (source === 'NC' || source === 'QQ') assert.equal(t.album, 'Audio Tools')
@@ -419,7 +464,9 @@ try {
     audioQuality,
     requested,
     returned
-  for (let i = 0; i < 400; i++) {
+  // Keep the startup budget separate from the duration of the longer noise sample.
+  const polls = source === 'QI' ? Math.ceil((info.duration / prefs.speed + 15) * 4) : 400
+  for (let i = 0; i < polls; i++) {
     await w.waitForTimeout(250)
     const p = await w.evaluate(async () => {
       const s = await window.light.initial()
@@ -480,8 +527,8 @@ try {
       assert.match(audioQuality, /12[78-9] kbps/)
     }
     assert.ok(peak > 0 && ticks > (video ? 20 : 5))
-    if (video) {
-      assert.ok(report.frames > 0)
+    if (video) assert.ok(report.frames > 0)
+    if (source === 'BI') {
       assert.equal(requested, 32)
       assert.ok(returned > 0 && returned <= 32)
     }
@@ -492,8 +539,8 @@ try {
   await send({ type: 'stop' })
   const fresh = await permission('download')
   if (source === 'KG') assert.ok(fresh.hash === info.hash)
-  if (video) assert.equal(info.cid, fresh.cid)
-  if (source === 'KW') {
+  if (source === 'BI') assert.equal(info.cid, fresh.cid)
+  if (playOnly) {
     assert.equal(readdirSync(folder).length, 0)
     console.log(source, 'no download requested, no grant')
   } else {
