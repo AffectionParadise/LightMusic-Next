@@ -1,5 +1,6 @@
 // Windows only. Feed each real adapter a synthetic catalogue and provider
-// response. The only media connection is to our own loopback HTTP server.
+// response. With --public-sample the test bridge fetches a licensed WAV
+// from a fixed HTTPS endpoint on each play and each download.
 import { _electron as electron } from 'playwright'
 import {
   mkdtempDisposableSync,
@@ -23,7 +24,10 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-signals-'))
 const folder = join(profile.path, 'audio')
 mkdirSync(folder)
 // --system-sound uses the complete local WAV, including as the MV audio track.
-const localSample = process.argv.includes('--system-sound') ? await systemSound(profile.path) : undefined
+const online = process.argv.includes('--public-sample')
+const windows = process.argv.includes('--system-sound')
+assert.ok(!online || !windows, 'select only one WAV source')
+const localSample = online || windows ? await systemSound(profile.path, online) : undefined
 const sound = localSample?.sound ?? flacFixture(profile.path, 129)
 if (!localSample) sample(profile.path)
 const clip = localSample?.clip ?? readFileSync(join(profile.path, 'sample.mp4'))
@@ -48,7 +52,7 @@ const hosts = {
   HK: 'a.bdstatic.com',
   YY: 'a.yinyuetai.com'
 }
-const ids = process.argv.slice(2).filter((id) => id !== '--system-sound')
+const ids = process.argv.slice(2).filter((id) => id !== '--system-sound' && id !== '--public-sample')
 const sources = ids.length ? ids : Object.keys(hosts)
 const links = {},
   data = {}
@@ -127,15 +131,37 @@ writeFileSync(
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const received = []
-const server = createServer((req, res) => {
+// Keep identical bytes across Range requests within one operation only.
+let operation
+const begin = (source, action) => {
+  operation = { source, action }
+  return received.length
+}
+const server = createServer(async (req, res) => {
   const key = req.url.slice(1)
-  if (!sources.includes(key)) {
+  if (!sources.includes(key) || key !== operation?.source) {
     res.writeHead(404)
     res.end()
     return
   }
   const video = data[key + '-fixture'].video
-  const buf = video ? clip : sound
+  const current = operation
+  let buf
+  if (online) {
+    try {
+      if (!current.body) {
+        console.log(key, current.action)
+        current.body = localSample.transfer(video)
+      }
+      buf = await current.body
+      assert.equal(operation, current)
+    } catch (error) {
+      console.error(key, current.action, error.name, error.cause?.code)
+      res.writeHead(502)
+      res.end()
+      return
+    }
+  } else buf = video ? clip : sound
   const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
   const start = range ? Number(range[1]) : 0,
     end = Math.min(buf.length, range?.[2] ? Number(range[2]) + 1 : buf.length)
@@ -313,7 +339,7 @@ try {
     await w.evaluate(() => {
       window.finish = 0
     })
-    const index = received.length
+    const index = begin(source, 'play')
     await send({ type: 'play', ids: [id] })
     let last = 0,
       end = 0,
@@ -338,7 +364,7 @@ try {
     const opened = received.slice(index)
     const complete =
       !error && Math.abs(end - t.duration) < 0.25 && peaks >= 4 && opened.some(([s]) => s === source)
-    const n = received.length
+    const n = begin(source, 'download')
     await send({ type: 'download', id })
     let state = 'missing'
     for (let i = 0; i < 48; i++) {
@@ -370,6 +396,7 @@ try {
       assert.ok(complete)
       assert.equal(state, '失败')
       assert.equal(received.length, n)
+      assert.equal(operation.body, undefined)
       assert.equal(files.length, 0)
       console.log(source, 'PASS playable but no download grant')
       continue
