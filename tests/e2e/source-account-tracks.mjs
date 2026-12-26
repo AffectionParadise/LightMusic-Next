@@ -65,7 +65,7 @@ try {
       revision: 8 + i,
       phase: 'active',
       name: 'Account ' + source,
-      feeds: ['daily', 'likes'],
+      feeds: ['daily', 'recommended', 'likes'],
       likes: true,
       sync: true,
       comments: false,
@@ -76,7 +76,15 @@ try {
     let liked = false
     ipcMain.handle('source-account', (_, q) => {
       if (q.op === 'status') return { accounts }
-      if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
+      if (q.op === 'feed') {
+        const song = {
+          key: 'track-1', kind: 'song', title: '海边来信 · A very long track title',
+          subtitle: 'Example Artist', album: 'Example Album', duration: 4123,
+          media: { id: 'QQ-11', source: 'QQ', title: 'Demo', artist: 'Sample', duration: 4123, format: 'QQ' }
+        }
+        const mixes = [{ key: 'mix', kind: 'playlist', title: '推荐歌单' }]
+        return { accounts, page: { items: q.feed === 'recommended' ? [...mixes, song] : [song], more: false } }
+      }
       if (q.op !== 'trackLike') throw Error('unexpected write')
       globalThis.trackOps.push([q.source, q.revision, q.song, q.value ?? 'read'])
       if (q.value !== undefined) liked = q.value
@@ -88,7 +96,40 @@ try {
   await w.keyboard.press('Escape')
   await w.locator('.source-accounts').waitFor({ state: 'hidden' })
   await w.locator('aside .account-nav[data-source="QQ"]').click()
-  await w.locator('.account-content').waitFor()
+  const panel = w.locator('.account-content')
+  await panel.waitFor()
+  for (const feed of ['daily', 'recommended']) {
+    if (feed === 'recommended') await panel.getByRole('button', { name: '推荐歌单', exact: true }).click()
+    const item = panel.locator('[data-feed="' + feed + '"] .account-item.track-line')
+    await item.waitFor()
+    for (const width of [880, 610, 520, 345, 320, 246]) {
+      await panel.evaluate((el, width) => {
+        Object.assign(el.style, { flex: 'none', boxSizing: 'content-box', width: width + 'px' })
+      }, width)
+      const layout = await item.evaluate(el => {
+        const rect = selector => el.querySelector(selector).getBoundingClientRect()
+        const actions = rect('.track-actions')
+        const time = rect('.track-numbers')
+        const title = rect('.track-name strong')
+        const buttons = [...el.querySelectorAll('.track-actions > button')]
+        return {
+          fits: el.scrollWidth <= el.clientWidth + 1,
+          readable: title.width >= 48,
+          controls: buttons.length >= 2 && buttons.every(button => {
+            const b = button.getBoundingClientRect()
+            return b.width >= 24 && b.left >= actions.left - 1 && b.right <= actions.right + 1 &&
+              b.right <= time.left + 1 && b.bottom <= el.getBoundingClientRect().bottom + 1
+          }),
+          duration: rect('.account-duration').right <= el.getBoundingClientRect().right + 1
+        }
+      })
+      assert.deepEqual(layout, { fits: true, readable: true, controls: true, duration: true }, feed + ' at ' + width)
+    }
+    await panel.evaluate(el => {
+      for (const prop of ['width', 'flex', 'box-sizing']) el.style.removeProperty(prop)
+    })
+  }
+  console.log('PASS account song titles, action targets and durations in ordinary and mixed feeds')
   const prompt = w.locator('dialog.decision[open]')
   const open = async () => {
     await w.locator('.track-more:visible').first().click()

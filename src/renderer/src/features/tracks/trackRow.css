@@ -1,6 +1,7 @@
 /* Use one column model for virtual library rows and ordinary, flowing catalogue rows. */
 .content:has(> .track-line),
 .song-results,
+.account-items[data-mixed],
 .video-grid,
 .queue-list {
   container: track-list / inline-size;
@@ -138,6 +139,12 @@
   height: 32px;
   border-radius: 9px;
   color: var(--muted);
+}
+/* Cloud, local favorite and more share the action column. A fixed minimum
+   per button would push the last hit target into the time column. */
+.account-items .track-line .track-actions:has(> button:nth-child(3)) > button {
+  min-width: 24px;
+  flex: 1;
 }
 :where(html:not([data-list-keys])) .track-line .track-actions button:hover,
 .track-line .track-actions button:focus-visible {
@@ -369,5 +376,28 @@
   }
   .track-line .trackTitle .quality-unknown {
     display: none;
+  }
+}
+/* Account lists flow in the document, so their actions can move below
+   the two lines of metadata without changing virtual library row heights. */
+@container track-list (width < 320px) {
+  .account-items .track-line.track.item {
+    grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, min(28px, var(--row-half))) auto;
+    padding-inline-end: var(--text-clip-margin);
+    padding-block-end: 4px;
+  }
+  .account-items .track-line.track.item .track-actions {
+    grid-area: 3 / 2;
+    width: var(--action-width);
+  }
+  .account-items .track-line.track.item .track-numbers {
+    grid-area: 3 / 3;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .account-items .track-line .track-numbers small {
+    margin-inline-start: 0;
   }
 }
