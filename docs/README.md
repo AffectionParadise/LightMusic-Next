@@ -39,7 +39,7 @@
 
 - **环境和交付** · [开发、构建与复验](development.md) · [代码目录与依赖](project-layout.md) · [更新通道、提醒和续传](updating.md#更新通道和下载管理) · [更新与传输验证](reports/update-transfer.md) · [发布和更新](updating.md) · [资源出处与鸣谢](credits.md)
 - **协作与提交** · [AI 协作指南](../AGENTS.md) · [Git 提交说明格式](commit-messages.md) · [发布时核对逐条变更](updating.md#中文发布说明)
-- **性能与内存** · [响应速度与内存优化技术方案](planning/performance.md) · [大曲库、播放历史与进程内存基线](reports/performance-audit.md)
+- **性能与内存** · [响应速度与内存优化技术方案](planning/performance.md) · [大曲库、播放历史与进程内存基线](reports/performance-audit.md) · [优化验收与前后对照](reports/performance-acceptance.md)
 - **程序结构** · [架构与调用路径](architecture/architecture.md) · [冗余文件与代码审计](reports/redundancy-audit.md) · [来源拆装](architecture/source-modules.md) · [播放管线与 Java 的差异](architecture/java-runtime.md) · [AutoMix 技术实现与 Folia、HyPlayer 对照](architecture/automix.md)
 - **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md) · [Apple Music 歌词列表设计差异与实测](reports/apple-music-lyrics-review.md) · [Lyricify 高亮与滚动](reports/lyricify-lyrics-motion.md)
 - **Folia AI** · [上游功能与轻音移植方案](planning/folia-ai.md) · [歌词分词](planning/folia-ai.md#歌词分词) · [歌曲主题](planning/folia-ai.md#歌曲主题) · [音乐分析与笔顺模型](planning/folia-ai.md#本地推理) · [移植与设备验证](reports/folia-ai-port.md)

@@ -265,7 +265,7 @@ The app and tray share [cover.svg](resources/icon/brand/cover.svg). Run `npm run
 
 [Developer notes](docs/project-layout.md#development-layout) · [File and code redundancy audit (Chinese)](docs/reports/redundancy-audit.md) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Signed-in navigation and interaction design (Chinese)](docs/planning/source-account-ui.md) · [Quick start redesign proposal (Chinese)](docs/planning/quick-start.md) · [Play queue review and interactive proposal (Chinese)](docs/planning/queue-review.md) · [Music Island window design proposal (Chinese)](docs/planning/music-island.md) · [Documentation index](docs/README.md#english)
 
-[Responsiveness and memory optimization plan (Chinese)](docs/planning/performance.md) · [Large library, history and process memory benchmarks (Chinese)](docs/reports/performance-audit.md)
+[Responsiveness and memory optimization plan (Chinese)](docs/planning/performance.md) · [Large library, history and process memory benchmarks (Chinese)](docs/reports/performance-audit.md) · [Before and after measurements (Chinese)](docs/reports/performance-acceptance.md)
 
 ## Reporting issues and contributing
 

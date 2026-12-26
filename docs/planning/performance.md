@@ -1,6 +1,6 @@
 # 轻音响应速度与内存优化技术方案
 
-适用于 LightMusic 0.26.0 开发工作区。2026-12-26 完成首轮排查。本文给出改造设计和准入条件，当前产品行为保持原样。环境、原始读数、统计口径与复测步骤见[性能基线](../reports/performance-audit.md)。
+适用于 LightMusic 0.26.0 开发工作区。2026-12-26 完成首轮排查。本文保留改造前的分析和准入目标。环境和统计口径见[性能基线](../reports/performance-audit.md)，实施范围、对照数据和待验项见[性能优化验收](../reports/performance-acceptance.md)。
 
 ## 架构判断
 

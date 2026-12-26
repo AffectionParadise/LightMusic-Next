@@ -260,7 +260,7 @@ npm run dev:snapshot
 
 [完整目录与主要依赖](docs/project-layout.md) · [冗余文件与代码审计](docs/reports/redundancy-audit.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [登录后各模块入口与交互设计](docs/planning/source-account-ui.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [播放队列评估与交互提案](docs/planning/queue-review.md) · [音乐岛窗口交互](docs/planning/music-island.md) · [音乐岛验收](docs/reports/music-island.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
 
-[响应速度与内存优化技术方案](docs/planning/performance.md) · [大曲库、播放历史与进程内存实测](docs/reports/performance-audit.md)
+[响应速度与内存优化技术方案](docs/planning/performance.md) · [大曲库、播放历史与进程内存实测](docs/reports/performance-audit.md) · [优化验收与前后对照](docs/reports/performance-acceptance.md)
 
 ## 问题反馈与贡献
 
