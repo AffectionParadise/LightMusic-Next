@@ -125,7 +125,7 @@ export function useScrollMotion(step: number, reduced: boolean) {
       if (
         e.target instanceof HTMLTextAreaElement &&
         e.target === document.activeElement &&
-        !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.deltaX && e.deltaY
+        !e.ctrlKey && !e.shiftKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)
       ) {
         const field = e.target
         const end = field.scrollHeight - field.clientHeight

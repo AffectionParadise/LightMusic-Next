@@ -56,6 +56,7 @@ audit() {
   tail -n 32 "$log"
   echo "::endgroup::"
 }
+audit textareas tests/e2e/textarea-motion.mjs
 audit windows tests/e2e/window-controls.mjs
 audit hints tests/e2e/tooltips.mjs --controls-only
 audit pickers tests/e2e/focus-rings.mjs
