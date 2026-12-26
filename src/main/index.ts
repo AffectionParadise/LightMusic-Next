@@ -162,7 +162,7 @@ import {
 import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue/recommendationTags'
 import { requireSource } from '../services/sources/registry'
 import { discover, kinds, artwork } from '../services/catalogue/discover'
-import { comments } from '../services/catalogue/comments'
+import { accountComments } from './integrations/accountComments'
 import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
@@ -4899,7 +4899,7 @@ function connect() {
           source === 'BI')
       const account = personalized ? listener(source) : undefined
       const data = account
-          ? await comments(source, query, index, AbortSignal.timeout(6500), account.client)
+          ? await accountComments(source, query, index, account.client, retry === true)
           : kind === 'comments'
             ? retry === true
               ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)

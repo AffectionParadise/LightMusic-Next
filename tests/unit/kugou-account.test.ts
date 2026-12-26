@@ -3,9 +3,11 @@ import * as records from '../../src/services/sources/kg/records'
 import { remoteTrack } from '../../src/services/media/remote'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
 import { account as kg } from '../../src/services/sources/kg/account'
+import { members } from '../../src/services/sources/kg/likes'
 import { account as qs } from '../../src/services/sources/qs/account'
 import { bindKugou, kugouSession } from '../../src/services/integrations/kgSession'
 import { comments } from '../../src/services/catalogue/comments'
+import { accountComments } from '../../src/main/integrations/accountComments'
 import { kgTracker } from '../../src/services/media/mediaRequests'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
 import { kgCommentTarget } from '../../src/shared/comments'
@@ -296,6 +298,96 @@ describe('Kugou catalogue and member access', () => {
     ]
   })
   const denied = { status: 0, error_code: 20028 }
+  it('shares an unmapped playlist read only within one login and honors refresh and expiry', async () => {
+    const id = 'collection_3_777_2_0'
+    const header = { global_collection_id: id, status: 1, is_publish: 1, is_pri: 0, is_drop: 0 }
+    const fetch = vi.fn(async (input: string | URL) => {
+      const path = new URL(input).pathname
+      if (path.endsWith('/get_list_info')) return Response.json(ok([header]))
+      if (path.endsWith('/info_v2')) return Response.json({ status: 0, errcode: 1001 })
+      throw Error('unexpected request')
+    })
+    vi.stubGlobal('fetch', fetch)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(100000)
+    try {
+      const first = fixture(), second = fixture()
+      first.client.fetch.mockImplementation(fetch)
+      second.client.fetch.mockImplementation(fetch)
+      const open = (retry = false, owner = first) =>
+        accountComments('KG', 'new.playlist.' + id, 1, owner.client, retry)
+      const results = await Promise.all([open(), open(), open()])
+      for (const page of results) {
+        expect(page.commentUnavailable).toBe('missingPlaylistId')
+        expect(page.total).toBeUndefined()
+      }
+      await open()
+      expect(fetch).toHaveBeenCalledTimes(2)
+      await open(false, second)
+      await open(true)
+      expect(fetch).toHaveBeenCalledTimes(6)
+      clock.mockReturnValue(131000)
+      await open()
+      expect(fetch).toHaveBeenCalledTimes(8)
+      first.controller.abort()
+      await expect(open()).rejects.toMatchObject({ name: 'AbortError' })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+  it('keeps real zeroes fresh and never caches a verification failure as a missing ID', async () => {
+    const id = 'collection_3_777_3_0'
+    const header = { global_collection_id: id, status: 1, is_publish: 1, is_pri: 0, is_drop: 0 }
+    let lookups = 0
+    const fetch = vi.fn(async (input: string | URL) => {
+      const path = new URL(input).pathname
+      if (path.endsWith('/get_list_info')) return Response.json(ok([header]))
+      if (path.endsWith('/info_v2')) return Response.json(++lookups === 1
+        ? { status: 0, errcode: 0, error_code: 20028 }
+        : ok({ global_specialid: id, specialid: 46 }))
+      if (path.endsWith('/special/info')) return Response.json(ok({ global_specialid: id, specialid: 46 }))
+      if (path.endsWith('/cmtlist')) return Response.json({ status: 1, count: lookups - 2, list: [] })
+      throw Error('unexpected request')
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { client } = fixture()
+    client.fetch.mockImplementation(fetch)
+    const open = () => accountComments('KG', 'new.playlist.' + id, 1, client, false)
+    await expect(open()).rejects.toThrow('schema')
+    expect((await open()).total).toBe(0)
+    expect((await open()).total).toBe(1)
+  })
+  it('stops parallel member reads on the first security challenge without mixing lists', async () => {
+    const { client } = fixture(denied, member, member)
+    const reads = [23, 23, 24].map(list => members(client, user, String(list), 1))
+    const finished = await Promise.allSettled(reads)
+    expect(client.fetch).toHaveBeenCalledOnce()
+    for (const result of finished)
+      expect(result).toMatchObject({ status: 'rejected', reason: { message: 'listRestricted' } })
+  })
+  it('shares one in-flight member page, never a completed snapshot or a different page', async () => {
+    const { client } = fixture(member, ok({ listid: 23, info: [] }), member)
+    const rows = await Promise.all([1, 1, 2].map(page => members(client, user, '23', page)))
+    expect(rows.map(r => r.ids)).toEqual([['13'], ['13'], []])
+    expect(client.fetch).toHaveBeenCalledTimes(2)
+    expect((await members(client, user, '23', 1)).ids).toEqual(['13'])
+    expect(client.fetch).toHaveBeenCalledTimes(3)
+  })
+  it('always rechecks before a write, and never shares a cancelled directory read', async () => {
+    const { client } = fixture(member, ok({ listid: 23, info: [] }), member)
+    const first = members(client, user, '23', 1)
+    const next = members(client, user, '23', 1, true)
+    expect((await first).ids).toEqual(['13'])
+    expect((await next).ids).toEqual([])
+    const cancelled = { ...client, fetch: async () => { throw new DOMException('cancelled', 'AbortError') } }
+    const rejected = members(cancelled, user, '23', 1)
+    const independent = members(client, user, '23', 1)
+    await expect(rejected).rejects.toMatchObject({ name: 'AbortError' })
+    expect((await independent).ids).toEqual(['13'])
+  })
+  it('does not show zero when a second error field carries a challenge', async () => {
+    const { client } = fixture({ status: 1, count: 0, err_code: 0, error_code: 20028 })
+    await expect(comments('KG', 'new.playlist.46', 1, client.signal, client)).rejects.toThrow('unavailable')
+  })
   it('rechecks both owner lists and the heart snapshot without requesting nonexistent members', async () => {
     const { client } = fixture(empty, empty, empty, empty, empty)
     const lists = await kg.feed(client, user, 'playlists', 1)

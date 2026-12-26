@@ -60,7 +60,8 @@ export async function kgCommentPage(
   // A successful empty page can omit list altogether. Missing counts and
   // provider failures must still leave the menu badge blank.
   const empty = r.list == null && (r.count === 0 || r.count === '0')
-  if (r.status !== 1 || Number(r.err_code ?? r.error_code ?? r.errcode) || (!empty && !Array.isArray(r.list)))
+  const failed = [r.err_code, r.error_code, r.errcode].some(code => code != null && code !== 0 && code !== '0')
+  if (r.status !== 1 || failed || (!empty && !Array.isArray(r.list)))
     throw Error('unavailable')
   const rows = rowsOf(r.list ?? [])
   const childrenid = String(r.childrenid || rows[0]?.special_child_id || (kind === 'song' ? '' : resolved))

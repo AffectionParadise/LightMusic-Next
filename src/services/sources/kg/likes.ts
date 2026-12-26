@@ -65,8 +65,38 @@ export async function playlistMembers(client: AccountClient, user: Self, list: s
   }
   return members(client, user, list, page)
 }
-export async function members(client: AccountClient, user: Self, list: string, page: number) {
+// The member endpoint limits the whole session. Wait until the previous
+// response has installed any cooldown before sending another page.
+type MemberRead = {
+  client: AccountClient
+  owner: string
+  list: string
+  page: number
+  result: ReturnType<typeof readMembers>
+}
+const pendingMembers = new WeakMap<AbortSignal, MemberRead>()
+export async function members(client: AccountClient, user: Self, list: string, page: number, fresh = false) {
   if (!numeric(list)) throw Error('invalid')
+  const { signal } = client
+  for (;;) {
+    signal.throwIfAborted()
+    const current = pendingMembers.get(signal)
+    if (!current) break
+    // A directory operation may wrap fetch with its own cancellation signal.
+    // A write always needs its own fresh membership check.
+    if (!fresh && current.client === client && current.owner === user.id &&
+        current.list === list && current.page === page) return current.result
+    await current.result.catch(() => undefined)
+  }
+  const result = readMembers(client, user, list, page)
+  pendingMembers.set(signal, { client, owner: user.id, list, page, result })
+  try {
+    return await result
+  } finally {
+    pendingMembers.delete(signal)
+  }
+}
+async function readMembers(client: AccountClient, user: Self, list: string, page: number) {
   const data = await gateway(client, '/v4/get_list_all_file_v3', cloud, {
     listid: Number(list),
     ...credentials(client, user),
@@ -123,7 +153,7 @@ async function snapshot(client: AccountClient, user: Self, forWrite = false) {
   // A mutation still needs the full member response, even for an empty list.
   if (!count && !forWrite) return { list, files }
   for (let page = 1; page <= Math.max(1, Math.ceil(count / 100)); page++) {
-    const chunk = await members(client, user, list, page)
+    const chunk = await members(client, user, list, page, forWrite)
     if (Number.isSafeInteger(chunk.count) && chunk.count !== count) throw Error('changed')
     if (chunk.rows.length !== Math.min(100, count - files.size)) throw Error('changed')
     for (const [i, id] of chunk.ids.entries()) {

@@ -49,11 +49,11 @@ export async function commentPlaylistId(id: string, signal: AbortSignal) {
       signal
     )
     const mapped = obj(info.data)
-    const code = info.errcode ?? info.err_code ?? info.error_code ?? 0
-    const success = code === 0 || code === '0'
-    if ((info.status === 0 || info.status === '0') && (success || code === 1001 || code === '1001'))
+    const errors = [info.errcode, info.err_code, info.error_code]
+      .filter(code => code != null && code !== 0 && code !== '0')
+    if ((info.status === 0 || info.status === '0') && errors.every(code => code === 1001 || code === '1001'))
       throw new MissingKugouCommentId()
-    if ((info.status !== 1 && info.status !== '1') || !success) throw Error('schema')
+    if ((info.status !== 1 && info.status !== '1') || errors.length) throw Error('schema')
     if (mapped.global_specialid !== id) throw Error('schema id')
     value = mapped.specialid
     if (value == null || value === 0 || value === '0' || value === '') throw new MissingKugouCommentId()
