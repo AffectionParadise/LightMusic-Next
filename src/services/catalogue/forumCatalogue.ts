@@ -1,3 +1,4 @@
+import { checkForumMaintenance } from './forum'
 import { validUserId } from '../../shared/user'
 import { load } from 'cheerio'
 import { metadata, type Results } from './catalogue'
@@ -65,6 +66,7 @@ export function forumListings(site: string, html: string, current?: string, limi
     )
     if (results.length >= limit) break
   }
+  if (!results.length) checkForumMaintenance(site, $)
   if (!results.length && /captcha|请完成验证|access denied/i.test(html)) throw Error('restricted')
   return results
 }

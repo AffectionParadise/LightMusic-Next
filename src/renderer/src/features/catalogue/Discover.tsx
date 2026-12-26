@@ -957,6 +957,7 @@ function Station({
       if(data&&!items.length&&!songs.length&&data.failed.length){
         const issue=Object.values(data.issues)[0]
         status(data.responded?cn('已有来源返回，暂无匹配','No matches from responding sources'):
+          issue==='hfMaintenance'?cn('HiFiTi 正在维护，请稍后重试。','HiFiTi is under maintenance. Try again later.'):
           issue==='yyDns'?cn('音悦台搜索域名解析失败，可粘贴公开 MV 链接。','Search DNS lookup failed. Paste a public YinYueTai MV link.'):
           issue==='yyProtocol'?cn('音悦台要求官网请求信息（1102）','YinYueTai requires website request information (1102)'):
           issue==='timeout'?cn('请求超时','Request timed out'):issue==='restricted'?cn('来源限制访问','Access restricted'):cn('暂时无法访问音源','Sources unavailable'))
@@ -982,6 +983,7 @@ function Station({
         error(
           (
             {
+              hfMaintenance: cn('HiFiTi 正在维护，请稍后重试。', 'HiFiTi is under maintenance. Try again later.'),
               yyWebsite: cn('官网频道加载失败，可切回默认分类查看精选悦单。', 'Website channel unavailable. Choose Default for selected playlists.'),
               yyProtocol: cn('音悦台要求官网请求信息（1102），请在官网查看。', 'YinYueTai requires website request information (1102). Open the website.'),
               yyDns: cn('无法解析音悦台服务域名，可尝试公开 MV 或悦单链接。', 'YinYueTai service name could not be resolved. Try a public MV or playlist link.'),

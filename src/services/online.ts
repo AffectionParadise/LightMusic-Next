@@ -63,6 +63,7 @@ export function serviceError(e: unknown, timedOut = false) {
     )
   )
     return 'certificate'
+  if (message === 'HF maintenance') return 'hfMaintenance'
   if (/HTTP (401|402|403|412|451)|restricted|schema (-352|-412|22001)/.test(message)) return 'restricted'
   if (/HTTP 429|schema 2001/.test(message)) return 'limited'
   if (/HTTP 4(04|10)/.test(message)) return 'offline'
@@ -133,6 +134,8 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
     return en ? 'No authorized full media' : '来源未提供可用的完整媒体'
   }
   const issue = serviceError(e, timedOut)
+  if (issue === 'hfMaintenance')
+    return en ? 'HiFiTi is under maintenance. Try again later.' : 'HiFiTi 正在维护，请稍后重试'
   if (issue === 'restricted')
     return en ? 'Access restricted by the source' : '来源限制访问，请在原站检查权限'
   if (issue === 'certificate')
@@ -184,7 +187,7 @@ async function searchPages(
         groups[i] = await querySource(key, q, page, deadline)
         if (withCovers) await sourceAdapter(key)?.enrich?.(groups[i], deadline)
       } catch (e) {
-        onFailure?.(key, serviceError(e, deadline.aborted))
+        onFailure?.(key, catalogueIssue(key, e, deadline.aborted))
       }
     }
   }

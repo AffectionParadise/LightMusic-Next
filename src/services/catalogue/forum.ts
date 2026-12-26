@@ -3,6 +3,14 @@ import { body, obj, remoteTrack } from '../media/remote'
 import { load } from 'cheerio'
 import JSON5 from 'json5'
 
+// HiFiTi sometimes serves a maintenance card with HTTP 200 on every route.
+// Check the empty-page template, not arbitrary post or lyric text.
+export function checkForumMaintenance(site: string, $: ReturnType<typeof load>) {
+  if (site === 'HF' && $('.card-body.text-center > h4.card-title').toArray().some((el) =>
+    /^(?:大版本|系统|网站)?维护升级中/.test($(el).text().trim())
+  )) throw Error('HF maintenance')
+}
+
 interface Player {
   source: 'KW' | 'NC'
   id: string
@@ -120,6 +128,7 @@ export function parseForum(html: string, source: string): ForumInfo {
     }
     if (lines.length) info.lyrics = lines.join('\n').slice(0, 400000)
   }
+  if (!info.direct && !info.player) checkForumMaintenance(source, $)
   if (!info.direct && !info.player && /captcha|access denied|请完成验证/i.test(html))
     throw Error('restricted')
   return info

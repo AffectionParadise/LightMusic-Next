@@ -1035,6 +1035,7 @@ export function Library({
         certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
         limited: cn('请求过于频繁，请稍后重试', 'Rate limited. Try later.'),
         offline: cn('平台接口已下线或地址失效', 'Endpoint unavailable'),
+        hfMaintenance: cn('HiFiTi 正在维护，请稍后重试', 'HiFiTi is under maintenance. Try again later.'),
         format: cn('暂时无法解析平台响应', 'Unexpected response format')
       }
       hint(
