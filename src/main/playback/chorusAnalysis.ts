@@ -19,9 +19,11 @@ export async function decodeChorus(
   singleRepeat = false
 ) {
   signal.throwIfAborted()
-  // Some catalogues have no duration. Only AutoMix may measure a complete
-  // file during decoding, with the same hard limit as a known duration.
-  const measure = rate === 22050 && channels === 1 && duration === 0
+  // A complete response can precede the playback clock. Bound both mix
+  // analysis and the stereo repeat scan to the same 900 s limit.
+  const measure = duration === 0 && (
+    (rate === 22050 && channels === 1) || (singleRepeat && rate === 12000 && channels === 2)
+  )
   if (!measure && (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900))
     return
   const bytes = 'bytes' in input ? input.bytes : undefined

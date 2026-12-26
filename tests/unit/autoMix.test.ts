@@ -87,7 +87,7 @@ it.each([12, 19, 24, 59.9, 120, 185.428594, 240, 480, 900])(
     for (const bpm of [0, 68, 97, 120, 155, 192]) {
       const bars = bpm ? Array.from({ length: Math.ceil(duration * bpm / 240) }, (_, i) => i * 240 / bpm) : []
       const grid = { bpm, stable: !!bpm, confidence: bpm ? 1 : 0, bars }
-      for (const [head, end] of [[0, 0], [0.4, 0.7], [1, 1.5]]) {
+      for (const [head, end] of [[0, 0], [0.4, 0.7], [1, 1.5], [0, 3]]) {
         const tail = duration - end
         const f = {
           ...features(bpm), duration, head, tail, intro: grid, outro: grid,
@@ -101,6 +101,10 @@ it.each([12, 19, 24, 59.9, 120, 185.428594, 240, 480, 900])(
           expect(plan!.exit + plan!.seconds).toBeLessThanOrEqual(duration + 0.04)
           expect(plan!.entry + plan!.seconds * plan!.rate).toBeLessThan(duration)
           expect(plan!.seconds - (plan!.lead || 0)).toBeGreaterThan(0.1)
+          if (['beat', 'bars', 'beats'].includes(plan!.kind)) {
+            const handover = plan!.exit + (plan!.seconds + (plan!.lead || 0)) / 2
+            expect(handover).toBeLessThan(tail)
+          }
           expect(mixFrame(plan!, 0.5).out).toBeGreaterThan(0)
           expect(mixFrame(plan!, 0.5).into).toBeGreaterThan(0)
         }

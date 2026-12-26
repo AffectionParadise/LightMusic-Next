@@ -178,7 +178,7 @@ export function audioHandoff(
     release()
     return el
   }
-  function consider(mode: string, seconds: number, p: Prefs, plan?: MixDecision, covers?: MixCovers) {
+  function consider(mode: string, seconds: number, p: Prefs, plan?: MixDecision, covers?: MixCovers, fadeOffset = 0) {
     if (blend) return
     const now = live.el,
       next = spare.el
@@ -287,7 +287,7 @@ export function audioHandoff(
     // MSE needs time to start the first decoded fragment. Let it run under the
     // tail, but keep the final complementary ramp short.
     const lead = streamInfo(next) ? 0.044 : 0.022
-    if (left > Math.max(lead, overlap) || left < 0) return
+    if (left > Math.max(lead, overlap + fadeOffset) || left < 0) return
     const buffered = next.buffered
     if (
       !buffered.length ||

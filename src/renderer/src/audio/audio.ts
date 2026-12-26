@@ -7,6 +7,7 @@ import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
 import { deviceRoute } from './deviceRoute'
 import { isSingleRepeat } from '../../../core/queue'
+import { repeatFadeOffset } from '../../../core/repeatFade'
 import { mixPlan } from '../../../core/playbackControl'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
@@ -293,6 +294,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         seconds: number
         covers: [string | undefined, string | undefined]
         smart?: import('../../../core/autoMix').MixDecision
+        fadeOffset: number
         remote: boolean
         duration: number
         hls: boolean
@@ -312,7 +314,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       plan.mode === 'automix'
         ? Math.max(plan.seconds, plan.smart ? media.duration - plan.smart.exit : 0)
         : plan.mode === 'crossfade'
-          ? plan.seconds
+          ? plan.seconds + plan.fadeOffset
           : 0
     if (
       plan.remote &&
@@ -329,7 +331,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     // before competing for bandwidth. Always leave time for the next deck.
     if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
     handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote, plan.duration)
-    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers)
+    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers, plan.fadeOffset)
   }
   let firLag = 0
   let advanceTimer = 0
@@ -341,7 +343,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const boundary = advance.smart
       ? media.duration - advance.smart.exit
       : ['automix', 'crossfade'].includes(advance.mode)
-        ? advance.seconds
+        ? advance.seconds + advance.fadeOffset
         : 0
     if ((remaining < 0.15 || (remaining > boundary && remaining - boundary < 0.15)) && remaining > 0)
       advanceTimer = window.setTimeout(scheduleBoundary, 6)
@@ -607,6 +609,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             covers: [track.cover, upcoming.cover],
             mode: p.transition,
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
+            fadeOffset: repeat ? repeatFadeOffset(s) : 0,
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
             duration: (repeat && s.duration) || upcoming.duration,

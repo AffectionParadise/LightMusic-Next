@@ -286,16 +286,18 @@ export function planAutoMix(
     )
       return reject('window')
     const synchronized = kind === 'beat' || kind === 'bars' || kind === 'beats'
-    const lead = Math.max(0, b.head - entry) / rate
-    // Keep deck A audible while B is still playing leading silence.
-    if (seconds - lead - Math.max(0, exit + seconds - a.tail) < 0.11) return reject('silence')
-    if (synchronized && lead > 0.6 * seconds) return reject('silence')
     if (synchronized) {
       const fit = align(a, b, exit, entry, seconds, rate, p)
       if (!fit) return reject('grid')
       exit = fit.exit
       rate = fit.rate
     }
+    // Alignment may move both clocks. A beat match must still have sound
+    // on deck A when smartBlend hands over midway through B's audible part.
+    const lead = Math.max(0, b.head - entry) / rate
+    if (seconds - lead - Math.max(0, exit + seconds - a.tail) < 0.11) return reject('silence')
+    if (synchronized && (lead > 0.6 * seconds || exit + (seconds + lead) / 2 >= a.tail))
+      return reject('silence')
     const trim = Math.max(0, a.tail - exit - seconds)
     if (trim > (dj ? 16 : 6) || (p.mixProtect && exit + seconds < protection - 0.05))
       return reject('protection')
@@ -371,7 +373,7 @@ export function planAutoMix(
       release: clamp(2 + Math.abs(correction + recoverDb) * 1.25, 2, 9.5),
       score,
       clash,
-      lead: Math.max(0, b.head - entry) / rate,
+      lead,
       beat: fullBeat
     })
   }

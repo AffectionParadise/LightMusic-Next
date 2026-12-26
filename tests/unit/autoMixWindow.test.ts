@@ -219,6 +219,45 @@ it.each(['QQ', 'NC', 'KG', 'KW', 'MG'] as const)('can analyze a complete %s spar
   expect(state.autoMix?.plan).toBeUndefined()
   mix.stop()
 })
+it.each([0, 30])('measures a fixed repeat fade once across promotions with initial duration %i', async duration => {
+  const { a, state, sync, mix } = onlinePair()
+  a.duration = state.duration = duration
+  state.prefs.transition = 'crossfade'
+  state.prefs.mode = 101
+  state.nextKey = state.current
+  state.next = a.id
+  const pcm = new Int16Array(30 * 24000).fill(6500)
+  pcm.fill(4, 27 * 24000)
+  vi.mocked(decodeChorus).mockClear().mockResolvedValueOnce(pcm)
+  sync(a)
+  const { response, full } = stream()
+  const writer = mix.observe(a, response, '42', state)!
+  await writer.write(full)
+  await writer.finish(true)
+  await vi.waitFor(() => expect(state.repeatFade?.offset).toBeCloseTo(2.8))
+  expect(state.autoMix).toBeUndefined()
+  expect(vi.mocked(decodeChorus).mock.calls[0][3]).toBe(duration)
+  state.duration = 30
+  sync(a)
+  state.transitionFrom = state.session++
+  sync(a)
+  expect(state.repeatFade).toEqual({ session: 43, duration: 30, key: state.current, offset: 2.8 })
+  expect(decodeChorus).toHaveBeenCalledTimes(1)
+  expect(runMixTask).not.toHaveBeenCalled()
+  state.handoff = 'handoff-1'
+  sync(a)
+  expect(state.repeatFade).toBeUndefined()
+  const pending = mix.observe(a, response, 'next-43', state)!
+  state.prefs.transition = 'normal'
+  sync(a)
+  await pending.write(full)
+  await pending.finish(true)
+  expect(state.repeatFade).toBeUndefined()
+  expect(mix.preparingFade).toBe(false)
+  expect(decodeChorus).toHaveBeenCalledTimes(1)
+  mix.stop()
+})
+
 it('shares the full analysis budget only for one verified repeat response', async () => {
   const { a, b, state, mix, sync } = onlinePair()
   const size = 43536928

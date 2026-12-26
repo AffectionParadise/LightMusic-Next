@@ -14,6 +14,7 @@ const fixtures = {}
 const routing = process.argv.includes('--devices')
 const smart = process.argv[3]==='mix'
 const repeat = smart && process.argv.includes('--repeat')
+const quietOutro = repeat && process.argv.includes('--quiet-outro')
 const lossless = repeat && process.argv.includes('--lossless')
 const aac = repeat && Number(process.argv.find(arg => arg.startsWith('--aac='))?.slice(6) || 0)
 const mp3 = repeat && Number(process.argv.find(arg => arg.startsWith('--mp3='))?.slice(6) || 0)
@@ -53,6 +54,7 @@ function tone(id, frequency) {
       ),
       44 + i * 2
     )
+  if (quietOutro && frequency === 440) data.fill(0, 44 + Math.round(rate * (duration - 3)) * 2)
   writeFileSync(path, data)
   return {
     id,
@@ -577,7 +579,13 @@ try {
         const plan = transition === 'automix'
           ? (await wait(s => s.autoMix?.status === 'ready')).autoMix.plan : undefined
         if (transition === 'automix') assert.ok(plan?.seconds > 0)
-        const exit = plan?.exit ?? current.duration - fade
+        let offset = 0
+        if (quietOutro && transition === 'crossfade') {
+          const measured = await wait(s => s.repeatFade?.session === current.session)
+          offset = measured.repeatFade.offset
+          assert.ok(offset >= 2.5 && offset <= 3, 'missed the quiet ending')
+        }
+        const exit = plan?.exit ?? current.duration - fade - offset
         console.log('repeat', transition, current.actualSource, current.duration, plan?.kind, exit)
         await w.evaluate(() => { window.framesAudio = [] })
         if (continuous) {

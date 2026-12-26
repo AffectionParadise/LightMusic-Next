@@ -407,7 +407,8 @@ export function setupProtocol(
               : undefined
           // An alternate recording may feed this mix, never the original's cache.
           const observe = !writer || (!writer.memory && settings.mode === 101)
-          const observer = observe && !lx?.used && !t.video && settings.transition === 'automix'
+          const analyze = settings.transition === 'automix' || (settings.transition === 'crossfade' && settings.mode === 101)
+          const observer = observe && !lx?.used && !t.video && analyze
             ? observeMix?.(t, r, session, delivered) : undefined
           return new Response(readAhead(r.body, budget, writer, audioCache?.measure(budget), observer), {
             headers: h,

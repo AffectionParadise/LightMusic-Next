@@ -479,6 +479,7 @@ export type State = {
     total: number
   }
   autoMix?: import('../core/autoMix').MixView
+  repeatFade?: { session: number; key: string; duration: number; offset: number }
   // Natural queue advance, including when no preloaded decoder can be reused.
   autoAdvanceFrom?: number
   transitionFrom?: number

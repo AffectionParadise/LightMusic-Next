@@ -2,6 +2,7 @@ import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
 import { isSingleRepeat } from '../../core/queue'
+import { quietOutro } from '../../core/repeatFade'
 import {
   selectedMixDevice,
   windowStamp,
@@ -107,6 +108,10 @@ export class AutoMix {
   private scans = new Map<string, MixFeatures>()
   private listeners = new Map<Local, Observation>()
   private nextRecording?: Local
+  private fadeInput?: { track: Local; key: string }
+  get preparingFade() {
+    return !!this.fadeInput
+  }
   constructor(
     private root: string,
     private cache: string,
@@ -132,6 +137,7 @@ export class AutoMix {
     this.token = ''
     this.listeners.clear()
     this.nextRecording = undefined
+    this.fadeInput = undefined
   }
 
   // Observe the same response being played, without another request or a disk
@@ -269,6 +275,43 @@ export class AutoMix {
     }
     return features
   }
+  // A fixed repeat fade needs only the ending level, not beat tracking or
+  // inference. Reuse the measurement only across a confirmed promotion.
+  private prepareFade(s: State, track: Local, key: string, duration: number) {
+    const { session, current, handoff } = s
+    const token = JSON.stringify(['fade', session, current, track.id, key, handoff])
+    if (this.token === token && this.fadeInput?.track === track) return
+    const prior = s.repeatFade
+    const reuse = prior && prior.session === s.transitionFrom && prior.key === current && !handoff &&
+      this.fadeInput?.track === track && this.fadeInput.key === key && Math.abs(prior.duration - duration) <= 1
+    this.stop()
+    s.autoMix = undefined
+    this.token = token
+    this.fadeInput = { track, key }
+    const job = (this.job = new AbortController())
+    if (reuse) {
+      s.repeatFade = { ...prior, session }
+      return
+    }
+    s.repeatFade = undefined
+    const signal = AbortSignal.any([job.signal, AbortSignal.timeout(920000)])
+    void this.input(track, key, String(session), signal, true).then(async input => {
+      if (!input || signal.aborted || this.job !== job) return
+      const rate = 12000
+      const pcm = await decodeChorus(this.root, this.cache, input, s.duration || duration,
+        AbortSignal.any([signal, AbortSignal.timeout(40000)]), rate, 2, true)
+      if (!pcm || signal.aborted || this.job !== job || s.session !== session || s.handoff !== handoff ||
+        s.prefs.transition !== 'crossfade' || !isSingleRepeat(s) || s.current !== current) return
+      const measured = pcm.length / (rate * 2)
+      // Metadata may still be pending. Both clocks validate the measured
+      // duration again before applying the offset.
+      if (s.duration && Math.abs(measured - s.duration) > 1) return
+      s.repeatFade = { session, key: current, duration: measured, offset: quietOutro(pcm, rate) }
+      this.publish()
+    }).catch(() => {
+      // Missing or cancelled analysis leaves the ordinary fixed fade intact.
+    })
+  }
   sync(s: State, a: Local | undefined, b: Local | undefined, currentPrefs: Prefs) {
     if (s.prefs.transition !== 'automix' || s.stopping) this.streamed.clear()
     // Inventory is refreshed when returning to AutoMix, never on the audio clock.
@@ -281,8 +324,10 @@ export class AutoMix {
       key = s.nextKey,
       session = s.session
     const sameRepeat = isSingleRepeat(s) && a?.id === b?.id
+    const fade = sameRepeat && p.transition === 'crossfade'
+    if (!fade) s.repeatFade = undefined
     if (
-      p.transition !== 'automix' ||
+      (p.transition !== 'automix' && !fade) ||
       !a ||
       !b ||
       !key ||
@@ -294,6 +339,7 @@ export class AutoMix {
     ) {
       if (this.job) this.stop()
       s.autoMix = undefined
+      s.repeatFade = undefined
       return
     }
     const duration = s.duration || a.duration
@@ -320,12 +366,14 @@ export class AutoMix {
       !(b.duration === 0 || (b.duration >= 12 && b.duration <= 900))
     ) {
       if (this.job) this.stop()
-      s.autoMix = { session, key, status: 'unsupported' }
+      s.repeatFade = undefined
+      s.autoMix = fade ? undefined : { session, key, status: 'unsupported' }
       return
     }
     // Authenticated playback bypasses the guest replay cache in media.ts.
     const ak = listener(a.source) ? '' : this.audioCache.key(a, currentPrefs, true),
       bk = sameRepeat ? ak : listener(b.source) ? '' : this.audioCache.key(b, p, true)
+    if (fade) return this.prepareFade(s, a, ak, duration)
     const token = JSON.stringify([
       session,
       key,

@@ -128,6 +128,7 @@ import { audit } from './audit'
 import { sections, startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { entries, chooseQueue, isSingleRepeat } from '../core/queue'
+import { repeatFadeOffset } from '../core/repeatFade'
 import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
@@ -769,7 +770,8 @@ async function refreshMixFiles() {
 function syncAutoMix() {
   if (!exiting) foliaScan.sync(s, replacement ?? lib.data[active(s)?.id ?? ''])
   if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
-  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
+  const fade = s.prefs.transition === 'crossfade' && isSingleRepeat(s)
+  if (!exiting && (fade || autoMix.preparingFade || s.repeatFade || s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
     const current = replacement ?? lib.data[active(s)?.id ?? '']
     autoMix.sync(s, current, isSingleRepeat(s) ? current : lib.data[s.next ?? ''], playbackPrefs(playbackLevel))
   }
@@ -5054,7 +5056,8 @@ function connect() {
     connections.sample(c.bins)
     const durationKnown = !s.duration && c.duration > 0
     s.duration = c.duration || s.duration
-    if (sectionTimeline.sample(s, c.time, c.bins) || (durationKnown && s.prefs.transition === 'automix')) {
+    const repeatFadeReady = durationKnown && s.prefs.transition === 'crossfade' && isSingleRepeat(s)
+    if (sectionTimeline.sample(s, c.time, c.bins) || repeatFadeReady || (durationKnown && s.prefs.transition === 'automix')) {
       syncAutoMix()
       broadcast('state', s)
     }
@@ -5088,7 +5091,7 @@ function connect() {
         order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg &&
         s.duration > 0 &&
         s.duration - s.time <=
-          Math.max(overlap, smart ? s.duration - smart.exit - smart.seconds * 0.5 : 0) + 0.6
+          Math.max(overlap + repeatFadeOffset(s), smart ? s.duration - smart.exit - smart.seconds * 0.5 : 0) + 0.6
       ) {
         const incoming =
           smart &&
