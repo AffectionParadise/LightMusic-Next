@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright'
 import { build } from 'electron-vite'
-import { withSnapshot } from '../../scripts/debug-snapshot.mjs'
+import { snapshotProfile, withSnapshot } from '../../scripts/debug-snapshot.mjs'
 
 function checkMap(file, source) {
   const map = JSON.parse(readFileSync(file, 'utf8'))
@@ -52,7 +52,9 @@ mkdirSync(scratch, { recursive: true })
 assert.equal(realpathSync(scratch), scratch)
 const workspace = mkdtempSync(join(scratch, '快照验收-'))
 try {
-  for (const item of ['package.json', 'src', 'resources', 'electron.vite.config.ts', 'tsconfig.json'])
+  for (const item of [
+    'package.json', 'src', 'resources', 'third-party/folia/inference', 'electron.vite.config.ts', 'tsconfig.json'
+  ])
     cpSync(item, join(workspace, item), { recursive: true })
   process.chdir(workspace)
   process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1/unreachable'
@@ -79,8 +81,12 @@ try {
     checkMap(join(out, 'main/index.js.map'), 'src/main/index.ts')
     checkMap(join(out, 'preload/index.cjs.map'), 'src/preload/index.ts')
     const assets = join(out, 'renderer/assets')
-    const renderer = readdirSync(assets).find((name) => /^index-.*\.js\.map$/.test(name))
-    checkMap(join(assets, renderer), 'src/renderer/src/App.tsx')
+    const maps = readdirSync(assets).filter(name => name.endsWith('.js.map'))
+    for (const entry of ['index', 'App']) {
+      const map = maps.find(name => name.startsWith(entry + '-'))
+      assert.ok(map, 'Missing renderer source map for ' + entry)
+      checkMap(join(assets, map), 'src/renderer/src/' + entry + '.tsx')
+    }
     console.log('PASS source maps for main, preload and renderer')
     const app = await electron.launch({ args: [dir, '--mute-audio'], env })
     try {
@@ -88,6 +94,12 @@ try {
       await w.waitForSelector('main')
       assert.equal(fileURLToPath(w.url()), join(out, 'renderer/index.html'))
       assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile)
+      if (process.platform === 'win32') {
+        assert.equal(snapshotProfile(profile), resolve('.scratch/vscode-snapshot-fallback'))
+        const custom = resolve('custom-profile')
+        assert.equal(snapshotProfile(custom), custom)
+        console.log('PASS busy snapshot profile selects separate data without redirecting custom profiles')
+      }
       await app.evaluate(({ dialog }, path) => {
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
       }, audio)
@@ -123,6 +135,11 @@ try {
     }
   })
   assert.ok(!existsSync(snapshot) && existsSync(profile) && existsSync('out/main/index.js'))
+  if (process.platform === 'win32') {
+    writeFileSync(join(profile, 'lockfile'), 'stale')
+    assert.equal(snapshotProfile(profile), profile)
+    assert.equal(readFileSync(join(profile, 'lockfile'), 'utf8'), 'stale')
+  }
   console.log('PASS cleanup preserves the profile and ordinary build')
 } finally {
   process.chdir(root)

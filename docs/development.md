@@ -42,6 +42,8 @@ npm run dev
 
 两个 [VS Code 配置](../.vscode/launch.json)分别使用 `.scratch/vscode-snapshot-profile` 和 `.scratch/vscode-profile`。按 F5 前检查选中的复合配置。端口用于本机调试，避免对外开放。[快照启动器](../scripts/debug-snapshot.mjs)把构建结果放在独立目录，部分依赖仍从项目解析。运行时保留 `node_modules` 和当前快照目录。
 
+Windows 上，如果另一个进程正占用默认快照资料，启动器会在调试控制台提示并改用 `.scratch/vscode-snapshot-fallback`。备用目录单独保存曲库、设置和登录状态，与原目录互不合并。原实例退出后，停止调试并重新按 F5 即可用回原资料。如果两个目录都被占用，先结束已有调试或等待后台测试退出。不要手动删除锁文件。自动化测试应为每个实例分配独立的 `LIGHTMUSIC_PROFILE`，也要避免把 Electron 的 `userData` 指向调试资料。
+
 命令行也可以隔离资料。以下 PowerShell 示例适合在新的终端里试验导入、下载与清理逻辑。退出调试后关闭这个终端即可结束环境变量的作用范围。
 
 ```powershell

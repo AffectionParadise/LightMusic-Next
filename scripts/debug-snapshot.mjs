@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import {
+  closeSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -15,6 +17,31 @@ import { fileURLToPath } from 'node:url'
 import electron from 'electron'
 import { build } from 'electron-vite'
 import { buildFolia } from './folia.mjs'
+
+// Chromium holds the Windows profile lock open with writes denied. Merely
+// finding a lockfile is not evidence of a live instance after a crash.
+function profileBusy(profile) {
+  try {
+    closeSync(openSync(join(profile, 'lockfile'), 'r+'))
+    return false
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    if (error.code === 'EBUSY') return true
+    throw error
+  }
+}
+
+export function snapshotProfile(requested) {
+  const primary = resolve('.scratch/vscode-snapshot-profile')
+  const profile = requested || primary
+  if (process.platform !== 'win32' || resolve(profile) !== primary || !profileBusy(primary))
+    return profile
+  const fallback = resolve('.scratch/vscode-snapshot-fallback')
+  if (profileBusy(fallback))
+    throw new Error('两个调试资料目录均被占用。请先退出已有的轻音快照或等待后台测试完成。')
+  console.warn('轻音快照资料正在使用，改用独立的 vscode-snapshot-fallback。原资料释放后，重新启动即可恢复。')
+  return fallback
+}
 
 function removeSnapshot(dir) {
   try {
@@ -69,7 +96,7 @@ export async function withSnapshot(run) {
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
     delete env.ELECTRON_RENDERER_URL
-    env.LIGHTMUSIC_PROFILE ||= resolve('.scratch/vscode-snapshot-profile')
+    env.LIGHTMUSIC_PROFILE = snapshotProfile(env.LIGHTMUSIC_PROFILE)
     return await run(dir, env)
   } finally {
     removeSnapshot(dir)
