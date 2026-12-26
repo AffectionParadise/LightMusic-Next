@@ -208,6 +208,27 @@ try {
   await snapshot('charts')
   await targets()
   const entry = trigger(0)
+  // Focus returns to Top 3 on close, even if the pointer is over a different card.
+  const cardState = () =>
+    cards.first().evaluate(async (card) => {
+      await Promise.allSettled(
+        card
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.finished)
+      )
+      const style = (selector) => getComputedStyle(card.querySelector(selector))
+      return {
+        cover: style('.tile-art img').transform,
+        play: style('.tile-play').pointerEvents,
+        actions: [...card.querySelectorAll(':scope > .btn')].map((el) => getComputedStyle(el).opacity),
+        fill: style('.chart-preview-link').backgroundColor
+      }
+    })
+  const idle = await cardState()
+  assert.equal(idle.cover, 'none')
+  assert.equal(idle.play, 'none')
+  assert.deepEqual(idle.actions, ['0', '0', '0'])
   const verifyInk = async () => {
     const state = await entry.evaluate(async (button) => {
       await Promise.allSettled(
@@ -244,11 +265,16 @@ try {
   const rest = await verifyInk()
   await entry.hover()
   assert.deepEqual(await verifyInk(), rest)
+  const hovered = await cardState()
+  assert.notEqual(hovered.cover, idle.cover)
+  assert.equal(hovered.play, 'auto')
+  assert.deepEqual(hovered.actions, ['1', '1', '1'])
   await snapshot('charts-hover')
   await w.mouse.down()
   assert.deepEqual(await verifyInk(), rest)
   await w.mouse.move(10, 10)
   await w.mouse.up()
+  assert.deepEqual(await cardState(), idle)
   assert.deepEqual(await app.evaluate(() => globalThis.chartCalls), {})
   await trigger(0).press('Enter')
   await list.nth(2).waitFor()
@@ -264,7 +290,23 @@ try {
       .evaluate((el) => el === document.activeElement)
   )
   await close()
-  assert.ok(await trigger(0).evaluate((el) => el === document.activeElement))
+  assert.ok(await entry.evaluate((el) => el.matches(':focus-visible')))
+  assert.deepEqual(await cardState(), hovered)
+  await w.mouse.move(20, 20)
+  assert.deepEqual(await cardState(), idle)
+
+  await entry.click()
+  await list.nth(2).waitFor()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await trigger(1).hover()
+  assert.ok(await entry.evaluate((el) => el === document.activeElement))
+  assert.deepEqual(await cardState(), idle)
+  await entry.hover()
+  assert.deepEqual(await cardState(), hovered)
+  await w.mouse.move(10, 10)
+  assert.deepEqual(await cardState(), idle)
+  console.log('PASS pointer exit resets the cover and actions after cancel, Escape and mouse dismissal')
   await cards.nth(1).click({ button: 'right' })
   await w.getByRole('menuitem', { name: '查看榜单前三名' }).click()
   await dialog.getByText('重试').waitFor()
@@ -319,6 +361,8 @@ try {
   await trigger(0).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await targets()
   await snapshot('charts-en')
+  await w.mouse.move(10, 10)
+  const compact = await cardState()
   await trigger(0).click()
   await list.nth(2).waitFor()
   await dialog.getByRole('button', { name: 'Full chart' }).waitFor()
@@ -334,7 +378,10 @@ try {
       )
     })
   )
-  await close()
+  await w.mouse.click(10, 80)
+  await dialog.waitFor({ state: 'hidden' })
+  assert.ok(await entry.evaluate((el) => el === document.activeElement))
+  assert.deepEqual(await cardState(), compact)
   await resize(1280)
   await w.emulateMedia({ forcedColors: 'active' })
   await entry.press('Enter')

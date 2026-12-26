@@ -507,9 +507,21 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   box-shadow: 0 5px 12px #0002;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
 }
-:where(html:not([data-list-keys])) .tile:hover .tile-art,
-:where(html[data-list-keys]) .tile:has(:focus-visible) .tile-art {
-  box-shadow: 0 9px 17px #0003;
+/* Dialogs restore focus to their trigger. Only the current input method
+   should lift a card or reveal its transient actions. */
+:where(html:not([data-list-keys])) .tile:hover,
+:where(html[data-list-keys]) .tile:has(:focus-visible) {
+  .tile-art {
+    box-shadow: 0 9px 17px #0003;
+  }
+  .btn {
+    opacity: 1;
+  }
+  @container (min-width: 655px) {
+    &.chart-feature img {
+      transform: translateY(-8px) scale(1.045);
+    }
+  }
 }
 .tile strong {
   font-size: 15px;
@@ -535,7 +547,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   width: 16px;
   height: 16px;
 }
-.tile:is(:hover, :focus-within) .btn,
+.tile .btn:focus-visible,
 .tile .btn[aria-pressed='true'] {
   opacity: 1;
 }
@@ -634,9 +646,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     rotate: 12deg;
     box-shadow: 0 9px 24px #03072342;
     border: 1px solid #ffffff30;
-  }
-  .chart-feature:is(:hover, :focus-within) img {
-    transform: translateY(-8px) scale(1.045);
   }
   .chart-feature > button:first-child > strong {
     display: -webkit-box;

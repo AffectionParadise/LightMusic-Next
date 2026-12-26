@@ -32,19 +32,22 @@
   height: 24px;
   padding: 0;
 }
-:is(.tile, .music-group, .fav-result):is(:hover, :focus-within) > .btn.tile-play {
+:where(html:not([data-list-keys])) .tile:hover > .btn.tile-play,
+:where(html[data-list-keys]) .tile:has(:focus-visible) > .btn.tile-play,
+.tile > .btn.tile-play:focus-visible,
+:is(.music-group, .fav-result):is(:hover, :focus-within) > .btn.tile-play {
   opacity: 1;
   pointer-events: auto;
   scale: 1;
+  &:disabled {
+    opacity: 0.5;
+  }
 }
 :is(.tile, .music-group, .fav-result) > .btn.tile-play:enabled:hover {
   background: var(--accent);
   box-shadow:
     0 2px 10px #0005,
     0 0 0 3px var(--selected);
-}
-:is(.tile, .music-group, .fav-result):is(:hover, :focus-within) > .btn.tile-play:disabled {
-  opacity: 0.5;
 }
 @media (hover: none) {
   :is(.tile, .music-group, .fav-result) > .btn.tile-play {
