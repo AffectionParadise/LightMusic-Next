@@ -246,6 +246,19 @@ main:has(> .popup-layer > .backdrop) {
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
+/* Overflow categories carry the full action name. Give long translations
+   another line, including while the popup is animating out. */
+:is(.popup-menu, .menu-exit).library-actions:is(.choice-menu, .page-tab-menu) > button {
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+}
+:is(.popup-menu, .menu-exit):is(.choice-menu, .page-tab-menu) > button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: start;
+}
 :is(.popup-menu, .menu-exit) button .control-icon {
   width: 17px;
   height: 17px;

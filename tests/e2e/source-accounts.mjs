@@ -268,7 +268,7 @@ try {
   await firstSong.getByRole('button', { name: '取消云端喜欢', exact: true }).waitFor()
   assert.deepEqual(await app.evaluate(() => globalThis.accountWrites), [])
   await panel.getByRole('button', { name: '更多操作' }).first().click()
-  await w.getByRole('menuitem', { name: '添加到歌单' }).click()
+  await w.getByRole('menuitem', { name: /^添加到(?:云端)?歌单$/ }).click()
   await panel.locator('.account-items .tile').getByRole('button', { name: /添加到此歌单/ }).click()
   const prompt = w.locator('dialog.decision[open]')
   await prompt.getByRole('button', { name: '添加到云端歌单' }).click()

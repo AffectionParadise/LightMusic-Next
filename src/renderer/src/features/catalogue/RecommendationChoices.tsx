@@ -24,6 +24,7 @@ import './recommendationChoices.css'
 
 type Item = readonly [string, string]
 type Props = {
+  icons?: Readonly<Record<string, LucideIcon | IconName>>
   sectionSource?: string
   items: readonly Item[]
   label: string
@@ -37,6 +38,7 @@ type Props = {
 // Measure the rendered font, including changes to UI language, scale and font.
 export function RecommendationChoices({
   sectionSource,
+  icons,
   items,
   label,
   value,
@@ -46,7 +48,7 @@ export function RecommendationChoices({
 }: Props) {
   const menu = useItemMenu()
   const sections = !!sectionSource
-  const Icon = choiceIcon(sectionSource, value)
+  const Icon = icons?.[value] ?? choiceIcon(sectionSource, value)
   const root = useRef<HTMLDivElement>(null)
   const meter = useRef<HTMLDivElement>(null)
   const [layout, arrange] = useState({ count: 0, pin: false })
@@ -138,7 +140,7 @@ export function RecommendationChoices({
           {sections && !disabled && menu.render(key, name, () => (
             <>
               <Choice icon="open" click={() => onChange(key)}>{(en ? 'Open · ' : '打开 · ') + name}</Choice>
-              <OverflowItems sectionSource={sectionSource} items={items} from={0} value={key} onChange={onChange} />
+              <OverflowItems icons={icons} sectionSource={sectionSource} items={items} from={0} value={key} onChange={onChange} />
             </>
           ))}
           {key === value && (typeof Icon === 'string'
@@ -152,8 +154,10 @@ export function RecommendationChoices({
           title={moreTitle}
           disabled={disabled}
           cls="browse-more"
+          menuClass="library-actions choice-menu"
           content={
             <OverflowItems
+              icons={icons}
               sectionSource={sectionSource}
               items={items}
               from={layout.count}
@@ -197,16 +201,17 @@ function choiceIcon(source: Props['sectionSource'], key: string) {
 
 function OverflowItems({
   sectionSource,
+  icons,
   items,
   from,
   value,
   onChange
-}: Pick<Props, 'sectionSource' | 'items' | 'value' | 'onChange'> & { from: number }) {
+}: Pick<Props, 'icons' | 'sectionSource' | 'items' | 'value' | 'onChange'> & { from: number }) {
   return (
     <>
       {items.slice(from).map(([key, name]) => {
         if (key === value) return null
-        const Glyph = choiceIcon(sectionSource, key)
+        const Glyph = icons?.[key] ?? choiceIcon(sectionSource, key)
         return (
           <button role="menuitemradio" key={key} aria-checked={false} onClick={() => onChange(key)}>
             {typeof Glyph === 'string' ? <ControlIcon name={Glyph} size={17} /> : <Glyph aria-hidden size={17} />}

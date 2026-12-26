@@ -8,6 +8,7 @@ main {
 }
 .library aside,
 .library .download-center > .jobs,
+.library .account-stack > .scroll,
 .library .content > :is(.scroll, .empty) {
   padding-bottom: var(--bar-space);
   scroll-padding-bottom: var(--bar-space);
@@ -23,6 +24,7 @@ main {
   );
 }
 .library .content > .scroll,
+.library .account-stack > .scroll,
 .library .download-center > .jobs,
 .library aside {
   mask-image: linear-gradient(#000 calc(100% - 82px), transparent 100%);

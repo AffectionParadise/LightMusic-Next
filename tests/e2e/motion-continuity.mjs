@@ -340,6 +340,9 @@ try {
     await untilGone('dialog.command-palette[open]')
     assert.equal(await selected(), before)
     await esc()
+    // Reveal keeps the outgoing count painted but removes it from interaction immediately.
+    assert.ok(await w.locator(selection).evaluateAll((nodes) => nodes.every((el) => el.closest('[inert]'))))
+    await w.locator(selection).waitFor({ state: 'detached' })
     assert.equal(await selected(), '')
     await esc()
     await untilGone('.hist-options')

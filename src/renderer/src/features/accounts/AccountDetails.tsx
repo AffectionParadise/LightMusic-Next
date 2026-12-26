@@ -13,6 +13,7 @@ import {
   Video
 } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
+import { PlayCount } from '../tracks/PlayCount'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
@@ -104,6 +105,7 @@ export function AccountTile({
 
 export function PersonalTrack({
   item,
+  showPlays,
   index,
   leader,
   source,
@@ -120,6 +122,7 @@ export function PersonalTrack({
   leader?: 1 | 2 | 3
   source: string
   selected: boolean
+  showPlays: boolean
   en: boolean
   busy: boolean
   play: () => void
@@ -199,12 +202,7 @@ export function PersonalTrack({
       <span className="track-credits account-album">{credit(item.album, 'album', !!item.albumLink)}</span>
       <div className="track-actions">{children}</div>
       <div className="track-numbers">
-        {item.plays !== undefined && (
-          <span className="account-plays">
-            {item.plays}
-            {en ? ' plays' : ' 次'}
-          </span>
-        )}
+        {showPlays && <PlayCount value={item.plays} en={en} />}
         {item.playedAt && (
           <time
             className="account-listen-time"

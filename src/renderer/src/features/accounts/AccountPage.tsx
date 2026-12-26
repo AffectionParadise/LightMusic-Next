@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey, type Entity, type Track } from '../../../../shared/model'
 import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
 import { Reveal } from '../../ui/Disclosure'
@@ -45,6 +45,7 @@ import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
 import { AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
 import { useShortAccount } from './accountViewport'
+import { accountFeedIcons } from './accountFeedIcons'
 import { SourceBadge } from '../tracks/TrackBadges'
 import {
   ShieldCheck,
@@ -156,6 +157,33 @@ export function AccountPage({
   const choices = (id: Section) => a.feeds.filter((f) => f !== 'playlist' && sectionOf(f) === id)
   const visible = choices(section)
   const view = useRef<HTMLDivElement>(null)
+  // Keep the same controls and results mounted across the short-window
+  // breakpoint. Only ownership of scrolling moves between the two boxes.
+  const categoryAnchor = useRef<'account-tabs' | 'recommendation-choices'>(undefined)
+  useLayoutEffect(() => {
+    const anchor = categoryAnchor.current
+    categoryAnchor.current = undefined
+    if (!anchor || !short) return
+    // A selection from More can resize the active label. Keep the activating
+    // bar visible above the player without taking focus from the menu trigger.
+    view.current?.querySelector('.' + anchor)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [route, section, short])
+  const resumeOffset = useRef(0)
+  const bindView = useCallback((node: HTMLDivElement) => {
+    const headerHeight = () => {
+      const results = node.querySelector<HTMLElement>(':scope > .account-results')
+      return results ? results.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop : 0
+    }
+    view.current = node
+    if (resumeOffset.current > 0) node.scrollTop = headerHeight() + resumeOffset.current
+    const active = document.activeElement
+    if (active instanceof HTMLElement && node.contains(active))
+      active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    return () => {
+      resumeOffset.current = Math.max(0, node.scrollTop - headerHeight())
+      view.current = null
+    }
+  }, [])
   const [adding, choose] = useState<{ key: string; title: string }>()
   const [editable, editList] = useState<{ key: string; title: string }>()
   const request = useRef(0)
@@ -299,7 +327,7 @@ export function AccountPage({
         editList(undefined)
       }
       if (q.feed !== 'playlists') choose(undefined)
-      view.current?.scrollTo(0, 0)
+      if (!short || !categoryAnchor.current) view.current?.scrollTo(0, 0)
     }
     try {
       const result = await requestAccount(q, () => request.current === id && currentSession(a))
@@ -558,9 +586,9 @@ export function AccountPage({
     if (recording) {
       const target = view.current?.querySelector<HTMLElement>('.account-recording button')
       target?.focus({ preventScroll: true })
-      if (short) target?.scrollIntoView({ block: 'nearest' })
+      if (target?.closest('.account-viewport')) target.scrollIntoView({ block: 'nearest' })
     }
-  }, [recording, short])
+  }, [recording])
   const button = (text: string, click: () => void, primary = false) => (
     <button type="button" className={'pill' + (primary ? ' primary' : '')} disabled={busy} onClick={click}>
       {text}
@@ -807,7 +835,7 @@ export function AccountPage({
   }
   const shelves = route?.feed === 'home' || (route?.feed === 'recommended' && source !== 'KG')
   const listeningTime = songs.some((song) => song.playedAt !== undefined)
-  const metrics = listeningTime || songs.some((song) => song.plays !== undefined)
+  const metrics = listeningTime || (showPlays && songs.some((song) => song.plays !== undefined))
   const layout = route ? cardLayout(route.feed) : 'rows'
   const videoGrid =
     (layout === 'videos' && songs.some((item) => item.video)) ||
@@ -933,6 +961,7 @@ export function AccountPage({
           onChange={(id) => {
             const next = sections.find((s) => String(s) === id)
             if (!writing && next !== undefined && (next !== section || plan || parent || recording)) {
+              categoryAnchor.current = 'account-tabs'
               explain(false)
               openSection(next)
             }
@@ -942,6 +971,7 @@ export function AccountPage({
       {visible.length > 1 && (
         <RecommendationChoices
           key={section}
+          icons={accountFeedIcons(source)}
           label={cn('账号分类', 'Personal categories')}
           items={visible.map((feed) => [feed, feedName(feed)] as const)}
           value={detail ? (parent?.route.feed ?? visible[0]) : (route?.feed ?? visible[0])}
@@ -950,6 +980,7 @@ export function AccountPage({
           onChange={(key) => {
             const next = visible.find((f) => f === key)
             if (next && (next !== route?.feed || adding || plan || recording || (!busy && !data))) {
+              categoryAnchor.current = 'recommendation-choices'
               explain(false)
               load(next)
             }
@@ -966,7 +997,7 @@ export function AccountPage({
       {controls}
       <div
         className={short ? 'account-results' : 'scroll account-results'}
-        ref={short ? undefined : view}
+        ref={short ? undefined : bindView}
         aria-busy={busy}
       >
         {recording?.kind === 'info' && route && (
@@ -1642,6 +1673,7 @@ export function AccountPage({
                     ) : song ? (
                       <PersonalTrack
                         item={item}
+                        showPlays={showPlays && !listeningTime}
                         index={index}
                         source={source}
                         selected={selected}
@@ -1740,13 +1772,9 @@ export function AccountPage({
   )
   return (
     <>
-      {short ? (
-        <div className="scroll account-viewport" ref={view}>
-          {page}
-        </div>
-      ) : (
-        page
-      )}
+      <div className={short ? 'scroll account-viewport' : 'account-stack'} ref={short ? bindView : undefined}>
+        {page}
+      </div>
       <Layer portal>
         {discussion && (
           <Comments

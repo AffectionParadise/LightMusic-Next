@@ -22,8 +22,7 @@
   }
 }
 
-.account-listen-time,
-.account-plays {
+.account-listen-time {
   color: var(--control-focus);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -111,11 +110,6 @@
   width: 46%;
   height: 46%;
   stroke-width: 1.3;
-}
-.account-recording-overview .account-cover > svg {
-  width: 96%;
-  height: 96%;
-  bottom: -20%;
 }
 .account-collection-head h2,
 .account-recording h2 {
@@ -363,6 +357,14 @@
   border-radius: 12px;
   outline-offset: 2px;
 }
+.account-stack {
+  display: contents;
+}
+/* The short version owns its header and list in one scroll area. Never
+   put this scroller inside the extended virtual-library viewport. */
+main .library:has(> .account-content:not([hidden])) {
+  min-height: 0;
+}
 .account-viewport {
   overflow-anchor: none;
   scrollbar-gutter: stable;
@@ -370,6 +372,9 @@
 }
 .account-viewport > :is(.account-top, .account-tabs, .recommendation-choices) {
   margin-bottom: var(--account-gap);
+}
+.account-viewport > :is(.account-tabs, .recommendation-choices) {
+  scroll-margin-block-end: min(48px, 14vh);
 }
 .account-viewport .account-results {
   scrollbar-gutter: auto;

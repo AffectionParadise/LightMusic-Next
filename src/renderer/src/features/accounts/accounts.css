@@ -122,8 +122,8 @@
 .library .content.account-content {
   container-type: inline-size;
   --account-gap: clamp(10px, 1.8vh, 16px);
-  --account-outline: color-mix(in srgb, var(--fg) 12%, transparent);
-  --account-fill: color-mix(in srgb, var(--fg) 5%, transparent);
+  --account-outline: var(--line);
+  --account-fill: var(--card-fill);
   gap: var(--account-gap);
   padding: clamp(12px, 2.2vw, 24px) clamp(8px, 1.5vw, 18px) 0 clamp(12px, 2.2vw, 24px);
 }
@@ -152,7 +152,7 @@
   min-height: 48px;
 }
 .account-content > .account-heading,
-.account-content > .account-tabs {
+.account-stack > .account-tabs {
   margin-right: 6px;
 }
 .account-portrait {
@@ -218,6 +218,21 @@
   width: var(--choices-width, 100%);
   max-width: 100%;
   overflow: clip;
+}
+.account-content .recommendation-filters :is(.choice-item, .choice-measure i) {
+  max-width: none;
+}
+@container (width < 435px) {
+  .account-content .recommendation-filters .choice-item {
+    height: auto;
+    min-height: 29px;
+    padding-block: 4px;
+  }
+  .account-content .recommendation-filters .choice-item > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
 }
 .account-content .account-results {
   overscroll-behavior: contain;
@@ -366,13 +381,9 @@
   object-fit: cover;
 }
 .account-cover > svg {
-  width: 46px;
-  height: 46px;
-  position: absolute;
-  bottom: -13px;
-  left: -3px;
-  stroke-width: 0.85;
-  opacity: 0.74;
+  width: 68%;
+  height: 68%;
+  stroke-width: 1.65;
 }
 .account-footer,
 .account-message,
@@ -477,15 +488,12 @@
 .sync-overview,
 .sync-options article {
   border: 1px solid var(--account-outline);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   padding: 18px 20px;
+  box-shadow: var(--card-shadow);
   background: var(--account-fill);
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.account-session,
-.sync-overview {
-  background: linear-gradient(125deg, var(--selected), var(--account-fill));
 }
 .account-session {
   margin-bottom: 16px;

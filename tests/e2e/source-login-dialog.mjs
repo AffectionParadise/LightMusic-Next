@@ -345,6 +345,10 @@ try {
   await escape()
   assert.equal(await nav('NC').count(), 0)
   assert.equal(await heading.count(), 0)
+  // Signing out does not change the main window's independent compact breakpoint.
+  await w.locator('aside.icons-only .account-login-trigger').waitFor()
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement))
+  await main.evaluate((win) => win.webContents.setZoomFactor(1))
   await w.locator('aside:not(.icons-only) .account-login-trigger').waitFor()
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await app.evaluate(() => {

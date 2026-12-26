@@ -270,7 +270,7 @@ try {
   const shot = async (name) => {
     if (!process.env.LM_ACCOUNT_SHOTS) return
     await w.mouse.move(2, 2)
-    await panel.locator(':scope > .scroll').evaluate((el) => (el.scrollTop = 0))
+    await panel.locator('.account-viewport, .account-results.scroll').evaluate((el) => (el.scrollTop = 0))
     await w.waitForTimeout(310)
     const snap = await main.evaluate(async (b) => (await b.webContents.capturePage()).toPNG())
     writeFileSync(join(process.env.LM_ACCOUNT_SHOTS, name + '.png'), Buffer.from(snap))
