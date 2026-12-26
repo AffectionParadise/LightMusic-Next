@@ -175,8 +175,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Check formats reported by Chromium. MSE indicates Media Source Extensions support. No local files are opened. Actual playback also depends on the encoding profile.'
   ],
   engineLog: [
-    '仅保留本次运行最近 30 条播放事件。展开「诊断详情」后可选中文字，用快捷键复制。报告包括引擎版本、输出路径、音效状态、已检测的格式和事件时间，不含曲名、文件路径和网址。',
-    'Keep the latest 30 playback events in memory. Open Diagnostic details to select text and copy it with the keyboard. The report includes engine versions, routing, effects, checked formats and event times. Song titles, file paths and URLs are excluded.'
+    '本次运行仅在内存中保留最近 30 条播放事件和 5 条同一音频会话内的 WASAPI 重开记录。展开「诊断详情」可查看重开时间与原因、引擎版本、输出路径、音效及格式。可选中文字并复制。报告不含曲名、设备名称、文件路径或网址。',
+    'This run keeps the latest 30 playback events and 5 in-session WASAPI reopen requests in memory. Open Diagnostic details to review or copy times, reasons, engine versions, routing, effects and formats. The report excludes song titles, device names, file paths and URLs.'
   ],
   diagnostics: [
     'Web Audio 显示处理采样率和基础延迟，协商流格式可能与硬件实际输出不同。卡顿时可对照缓冲时长、重试次数和预读峰值。最近一次衔接会显示切歌方式或回退原因。缓存命中按本次启动后复用缓存的请求次数统计。',

@@ -2,6 +2,11 @@ export function outputPreference(p: { output: string; device: string; nativeDevi
   return p.output + ':' + (p.output === 'browser' ? p.device : p.nativeDevice)
 }
 export type Endpoint = { id: string; label: string }
+export type OutputReopen = {
+  at: number
+  reason: 'default' | 'missing' | 'restored' | 'retry' | 'playback' | 'settings' | 'format' |
+    'timeout' | 'failure' | 'backpressure'
+}
 export const endpointId = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^\{0\.0\.0\.00000000\}\.\{[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$/i.test(value)

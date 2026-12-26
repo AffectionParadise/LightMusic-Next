@@ -1,4 +1,4 @@
-import { nativeOptions } from '../../shared/output'
+import { nativeOptions, type OutputReopen } from '../../shared/output'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 export const sampleRates = [44100, 48000, 88200, 96000, 192000]
@@ -79,17 +79,21 @@ function candidates(rate: number, depth: string) {
 
 export class Output {
   openings = 0
+  readonly reopens: OutputReopen[] = []
+  private lastSession?: number
+  private stoppedBy: OutputReopen['reason'] = 'playback'
   private proc?: ReturnType<typeof sinkProcess>
   private ready = false
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
-  stop() {
+  stop(reason: OutputReopen['reason'] = 'playback') {
     clearTimeout(this.watchdog)
     const proc = this.proc
     this.ready = false
     this.proc = undefined
     this.identity = ''
     if (proc) {
+      this.stoppedBy = reason
       proc.stdin.destroy()
       proc.kill()
     }
@@ -114,17 +118,24 @@ export class Output {
     if (bytes.byteLength !== 4096 || !sampleRates.includes(input)) return
     const identity = [session, input, rate, depth, exclusive, device, quality, lowLatency].join('/')
     if (this.identity !== identity) {
-      this.stop()
+      this.stop('format')
+      // A new song normally has its own PCM session. Count only reopens
+      // within one session, not format negotiation or repeated stop calls.
+      if (session === this.lastSession) {
+        this.reopens.push({ at: Date.now(), reason: this.stoppedBy })
+        if (this.reopens.length > 5) this.reopens.shift()
+      }
+      this.lastSession = session
       this.identity = identity
       this.openings++
       const choices = candidates(rate, depth)
-      const fail = () => {
-        this.stop()
+      const fail = (reason: OutputReopen['reason'] = 'failure') => {
+        this.stop(reason)
         this.fallback()
       }
       // One deadline for the entire negotiation. A closed pipe often arrives
       // before the caps diagnostic. Wait for close to drain stderr first.
-      this.watchdog = setTimeout(fail, 12000)
+      this.watchdog = setTimeout(() => fail('timeout'), 12000)
       const open = (index: number) => {
         const { hz, format } = choices[index]
         const proc = (this.proc = sinkProcess(
@@ -186,7 +197,7 @@ export class Output {
     const child = this.proc
     if (!child || !child.stdin.writable) return
     if (child.stdin.writableLength > input * 4) {
-      this.stop()
+      this.stop('backpressure')
       this.fallback()
       return
     }

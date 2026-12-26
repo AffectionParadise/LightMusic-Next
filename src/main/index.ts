@@ -769,7 +769,7 @@ function pauseLostOutput() {
 }
 function fallbackOutput() {
   pauseLostOutput()
-  sink.stop()
+  sink.stop('failure')
   s.outputFallback = true
   s.outputInfo = ''
   refresh()
@@ -3096,7 +3096,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         if (routing() !== oldOutput) {
           s.outputFallback = false
-          sink.stop()
+          sink.stop('settings')
           s.outputInfo = ''
         }
         if ('material' in c.patch || 'playerMaterial' in c.patch) material()
@@ -3453,7 +3453,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!(await lib.export())) return ''
         return s.prefs.language === 'en' ? 'Playlist backup saved.' : '已保存列表备份。'
       case 'streamMetrics':
-        return JSON.stringify({ ...audioCache.metrics(), outputOpenings: sink.openings })
+        return JSON.stringify({ ...audioCache.metrics(), outputOpenings: sink.openings, outputReopens: sink.reopens })
       case 'chooseCacheFolder':
       case 'defaultCacheFolder':
       case 'cacheLocation': {
@@ -4534,7 +4534,7 @@ function connect() {
       if (browser || (s.prefs[key] && !s.deviceMissing)) return
     } else if (event !== 'retry' || !s.outputFallback || browser) return
     if (!browser) {
-      sink.stop()
+      sink.stop(event)
       s.outputInfo = ''
       s.outputFallback = false
     }

@@ -42,6 +42,31 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('keeps only bounded same-session reopen reasons without exposing device IDs', () => {
+  const { output, push, device, children, reject } = setup()
+  push()
+  reject(children[0])
+  expect(output.reopens).toEqual([])
+  output.stop('default')
+  output.stop()
+  push()
+  push()
+  expect(output.reopens).toEqual([{ at: Date.now(), reason: 'default' }])
+  for (let i = 0; i < 5; i++) {
+    output.stop('restored')
+    push()
+  }
+  expect(output.reopens).toHaveLength(5)
+  expect(output.reopens.every(event => event.reason === 'restored')).toBe(true)
+  output.push(8, 48000, 0, 'S16LE', true, Buffer.alloc(4096), device, 8, false)
+  expect(output.reopens.at(-1)?.reason).toBe('restored')
+  expect(JSON.stringify(output.reopens)).not.toContain(device)
+  vi.advanceTimersByTime(12000)
+  output.push(8, 48000, 0, 'S16LE', true, Buffer.alloc(4096), device, 8, false)
+  expect(output.reopens.at(-1)?.reason).toBe('timeout')
+  output.stop()
+})
+
 it('reopens the shared pipeline for each changed output preference in the same session', () => {
   const { output, device } = setup()
   for (const [depth, quality, fast] of [

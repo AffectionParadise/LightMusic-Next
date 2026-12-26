@@ -21,11 +21,25 @@ import { SettingExplanation } from './SettingExplanation'
 import { engine } from '../../audio/dsp'
 import { stageFailed } from '../../audio/listeningNode'
 import type { State } from '../../../../shared/model'
+import type { OutputReopen } from '../../../../shared/output'
 import { channels } from '../../../../shared/sources'
 import './engine-report.css'
 
-type Metrics = { peak: number; budget: number; hits: number }
+type Metrics = { peak: number; budget: number; hits: number; outputReopens?: OutputReopen[] }
 type Sample = { history: number[]; metrics?: Metrics }
+
+const reopenReasons: Record<OutputReopen['reason'], [string, string]> = {
+  default: ['默认输出变化', 'Default output changed'],
+  missing: ['首选设备断开', 'Preferred device lost'],
+  restored: ['首选设备恢复', 'Preferred device restored'],
+  retry: ['重试原生输出', 'Retry native output'],
+  playback: ['恢复播放', 'Playback resumed'],
+  settings: ['输出设置变化', 'Output settings changed'],
+  format: ['音频格式或路由变化', 'Audio format or route changed'],
+  timeout: ['格式协商超时', 'Format negotiation timed out'],
+  failure: ['原生输出中断', 'Native output interrupted'],
+  backpressure: ['输出缓冲积压', 'Output backlog']
+}
 
 // Keep only the current track's last 30 observations. Poll only while the
 // settings panel is mounted, and never queue overlapping IPC requests.
@@ -396,6 +410,10 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
         'Read ahead · ' + prefetch,
         'Cache hits · ' + (metrics?.hits ?? '—'),
         transition,
+        ...(metrics?.outputReopens ?? []).map(({ at, reason }) =>
+          new Date(at).toTimeString().slice(0, 8) + cn('  WASAPI 重开请求 · ', '  WASAPI reopen · ') +
+          reopenReasons[reason][en ? 1 : 0]
+        ),
         ...formats.map((v) => v.name + ' · ' + v.result + (v.mse ? ' + MSE' : '')),
         ...events.map((e) => e.time + '  ' + e.name)
       ]
