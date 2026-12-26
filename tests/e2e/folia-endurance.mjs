@@ -11,7 +11,8 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 
 const minutes = Number(process.argv.find((arg) => arg.startsWith('--minutes='))?.split('=')[1] ?? 30)
 assert.ok(Number.isFinite(minutes) && minutes >= 1 && minutes <= 120)
-const duration = Math.ceil(minutes * 60) + 150
+const trio = process.argv.includes('--trio')
+const duration = Math.ceil(minutes * 60) + 240
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
@@ -217,7 +218,13 @@ try {
     assert.ok(fps <= { open: Infinity, cap: 26, pause: 17, resume: 32 }[name], 'excess drawing: ' + name)
   }
 
-  const modes = [
+  // Exercise all ordered pairs, then repeat the two entry paths which
+  // stalled in the original 12-effect test. Finish at the same DOM renderer.
+  const flower = 'mod:huajian:stage'
+  const modes = trio ? [
+    'diorama', flower, 'partita', flower, 'diorama', 'partita',
+    'machi', 'diorama', 'metaphor', flower, 'partita'
+  ] : [
     'machi',
     'diorama',
     road,
@@ -235,6 +242,7 @@ try {
   const start = performance.now()
   const end = start + minutes * 60000
   report.modes = modes
+  report.trio = trio
   report.forceGC = process.argv.includes('--gc')
   sampling = true
   void sampleLoad()
@@ -242,16 +250,50 @@ try {
   let previous = startTime
   // Count long frames independently of the app's own statistics. The native
   // audio position must continue advancing even during a slow first mount.
-  await host.evaluate(() => {
+  await host.evaluate((measure) => {
     window.frameGaps = []
+    window.glFrames = 0
+    let drawn = false
+    if (measure) {
+      const gl = WebGL2RenderingContext.prototype
+      for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+        const draw = gl[method]
+        gl[method] = function (...args) {
+          drawn = true
+          return draw.apply(this, args)
+        }
+      }
+      // Record only weak refs. A strong handle here would itself retain
+      // the outgoing renderer for the entire run.
+      const original = HTMLCanvasElement.prototype.getContext
+      const seen = new WeakSet()
+      let contexts = []
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        const gl = original.call(this, kind, ...args)
+        if (kind.startsWith('webgl') && gl && !seen.has(gl)) {
+          seen.add(gl)
+          contexts.push(new WeakRef(gl))
+        }
+        return gl
+      }
+      window.liveContexts = () => {
+        contexts = contexts.filter((ref) => {
+          const gl = ref.deref()
+          return gl && !gl.isContextLost()
+        })
+        return contexts.length
+      }
+    }
     let last = 0
     function frame(t) {
+      if (drawn) window.glFrames++
+      drawn = false
       if (last) window.frameGaps.push(t - last)
       last = t
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
-  })
+  }, trio)
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -268,24 +310,40 @@ try {
   do {
     const from = gpuReadings.length
     const switches = []
+    const intervals = []
+    const gaps = []
     for (const mode of modes) {
       const ms = await ready(mode)
       switches.push(ms)
       // Hold some effects for sustained playback, interleaved with bursts.
-      await page.waitForTimeout(mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470)
+      const hold = mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470
+      await page.waitForTimeout(trio ? (round % 6 === 0 && switches.length === 1 ? 3800 : 850) : hold)
       if (mode === 'machi')
         await host.evaluate(() =>
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }))
         )
       if (mode === 'diorama')
         await host.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' })))
+      if (trio) {
+        const interval = await host.evaluate(() => {
+          const frames = window.glFrames
+          window.glFrames = 0
+          return { frames, gaps: window.frameGaps.splice(0) }
+        })
+        gaps.push(...interval.gaps)
+        intervals.push({
+          frames: interval.frames,
+          gap: Math.round(Math.max(0, ...interval.gaps)),
+          over100: interval.gaps.filter((time) => time > 100).length
+        })
+      }
       const current = await state()
       assert.equal(current.session, session, 'unexpected session switch')
       assert.ok(current.playing && current.time >= previous, 'playback interrupted')
       previous = current.time
     }
     await page.waitForTimeout(500)
-    const gaps = await host.evaluate(() => window.frameGaps.splice(0))
+    gaps.push(...await host.evaluate(() => window.frameGaps.splice(0)))
     const keys = await countKeys()
     const memory = await app.evaluate(({ app }) =>
       app.getAppMetrics().map((row) => [row.type, row.memory.workingSetSize])
@@ -294,7 +352,11 @@ try {
       Math.round(memory.reduce((n, [kind, kb]) => n + (kind === type ? kb : 0), 0) / 1024)
     // GC only at equal, quiescent checkpoints. Do not count the forced
     // collection itself as a playback hitch.
-    if (report.forceGC) await dev.send('HeapProfiler.collectGarbage')
+    // In the long run use natural collection between sparse, comparable
+    // checkpoints. Keep pre-collection readings to distinguish both.
+    const collect = report.forceGC || (trio && (round === 2 || (round + 1) % 20 === 0 || performance.now() >= end))
+    const pre = collect ? (await dev.send('Runtime.getHeapUsage')).usedSize : undefined
+    if (collect) await dev.send('HeapProfiler.collectGarbage')
     const heap = await dev.send('Runtime.getHeapUsage')
     const { documents, nodes, jsEventListeners } = await dev.send('Memory.getDOMCounters')
     const point = {
@@ -305,6 +367,9 @@ try {
       nodes,
       jsEventListeners,
       heapMB: Math.round(heap.usedSize / 1048576),
+      beforeGC: collect ? Math.round(pre / 1048576) : undefined,
+      liveGL: trio ? await host.evaluate(() => window.liveContexts()) : undefined,
+      intervals: trio ? intervals : undefined,
       rendererMB: rss('Tab'),
       gpuProcessMB: rss('GPU'),
       gpuPercent: mean(gpuReadings.slice(from)),
@@ -317,6 +382,9 @@ try {
     report.checkpoints.push(point)
     if (round === 1) console.log('::notice title=First cycle::' + JSON.stringify(point))
     console.log('Round', JSON.stringify(point))
+    if (trio && (round % 100 === 0 || round === 3)) {
+      console.log('::notice title=Checkpoint::' + JSON.stringify([round, point.time, point.heapMB, point.liveGL, point.gpuProcessMB]))
+    }
     save()
     await host.evaluate(() => window.frameGaps.splice(0))
   } while (performance.now() < end)
@@ -326,6 +394,35 @@ try {
   const warm = samples[Math.min(2, samples.length - 1)]
   const crashes = await app.evaluate(() => globalThis.gpuFailures)
   const elapsed = Math.round(previous - startTime)
+  if (trio) {
+    const reclaimed = samples.filter((s) => s.beforeGC != null)
+    const ranges = (field) => {
+      const values = samples.map((s) => s[field])
+      return [Math.min(...values), Math.max(...values), values.at(-1)]
+    }
+    const memory = {
+      gc: reclaimed.map((s) => [s.round, s.beforeGC, s.heapMB]),
+      liveGL: ranges('liveGL'), documents: ranges('documents'), nodes: ranges('nodes'),
+      listeners: ranges('jsEventListeners'), renderer: ranges('rendererMB'), gpu: ranges('gpuProcessMB')
+    }
+    report.memory = memory
+    console.log('::notice title=Memory::' + JSON.stringify(memory))
+    report.timing = {}
+    for (const mode of [flower, 'diorama', 'partita']) {
+      const all = samples.flatMap((s) => modes.flatMap((name, i) => name === mode
+        ? [{ ms: s.switches[i], ...s.intervals[i] }] : []))
+      const times = all.map((item) => item.ms)
+      const info = {
+        count: all.length, p95: percentile(times, 0.95), max: Math.max(...times),
+        over1000: times.filter((ms) => ms > 1000).length,
+        longestGap: Math.max(...all.map((item) => item.gap)),
+        over100: all.reduce((n, item) => n + item.over100, 0),
+        withDraws: all.filter((item) => item.frames > 0).length
+      }
+      report.timing[mode] = info
+      console.log('::notice title=Timing::' + mode + ' ' + JSON.stringify(info))
+    }
+  }
   const summary = {
     seconds,
     elapsed,
@@ -346,6 +443,15 @@ try {
   }
   report.summary = summary
   console.log('::notice title=Endurance::' + JSON.stringify(summary))
+  if (trio) {
+    assert.ok(elapsed >= (minutes - 0.1) * 60, 'media clock short of requested duration')
+    assert.equal(last.liveGL, 0, 'WebGL contexts still alive at the last Partita checkpoint')
+    assert.ok(last.heapMB <= warm.heapMB + 32, 'check post-GC heap growth')
+    for (const name of [flower, 'diorama']) {
+      const timing = report.timing[name]
+      assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
+    }
+  }
   assert.equal(crashes, 0)
   assert.deepEqual(report.issues, [])
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')

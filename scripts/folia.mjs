@@ -120,6 +120,35 @@ ${marker}
     iconPaths.set(name, polys);
     return polys;`)
           }
+          if (id.endsWith('/community/huajian/vendor/pixi.min.mjs')) {
+            // Pixi's getTestContext() creates a new context if the old one
+            // was lost. Only inspect the existing probe during teardown.
+            const probe = /let (\w+);function (\w+)\(\)\{return\(!\1\|\|\1!=null&&\1\.isContextLost\(\)\)/.exec(code)
+            if (!probe || !code.includes(probe[2] + ' as getTestContext')) throw Error('Pixi precision probe changed')
+            return code + '\nexport const currentProbe = () => ' + probe[1] + ';'
+          }
+          if (id.endsWith('/community/huajian/client.mjs')) {
+            code = code.replaceAll('\r\n', '\n')
+            const start = 'const app = new PIXI.Application();'
+            const stop = 'app.destroy({removeView: true, releaseGlobalResources: false}, {children: true, texture: true});'
+            if (!code.includes(start) || !code.includes(stop)) throw Error('Huajian application lifetime changed')
+            const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
+            return 'import { usePrecisionProbe } from ' + module + ';\n' + code
+              .replace(start, start + '\n            app.releaseProbe = usePrecisionProbe(PIXI.currentProbe);')
+              .replace(stop, 'try { ' + stop + ' } finally { app.releaseProbe(); }')
+              .replace('await app.init({', 'try { await app.init({')
+              .replace('if (disposed) {\n                destroyApp(app);',
+                '} catch (error) { app.releaseProbe(); throw error; }\n            if (disposed) {\n                destroyApp(app);')
+          }
+          if (/\/(machi\/createMachiRuntime|metaphor\/createMetaphorRuntime|diorama\/VisualizerDiorama)\.tsx?$/.test(id)) {
+            const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
+            code = code.replaceAll('\r\n', '\n')
+            const patched = id.endsWith('/VisualizerDiorama.tsx')
+              ? code.replace('<Canvas\n', '<Canvas\n                    onCreated={({ gl }) => { gl.forceContextLoss = () => retireContext(gl.getContext()); }}\n')
+              : code.replace('this.renderer.forceContextLoss();', 'retireContext(this.renderer.getContext());')
+            if (patched === code) throw Error('Folia Three disposal changed: ' + id)
+            return 'import { retireContext } from ' + module + ';\n' + patched
+          }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
             const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
             const release = "this.gl.getExtension('WEBGL_lose_context')?.loseContext();"

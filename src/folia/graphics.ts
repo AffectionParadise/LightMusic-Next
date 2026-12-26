@@ -15,14 +15,22 @@ export const needsWebGL2 = new Set([
   'mod:lizi-621-overpass:stage'
 ])
 
-// One capability check per selection in the stage's own document. Release
-// the probe immediately so it can't compete with the real renderer.
+// Reuse only a recent successful check within this stage. A failed check
+// must be retried immediately, and losing a live canvas invalidates success.
+let validUntil = 0
+let listening = false
 export function stageMode(mode: string) {
   if (!needsWebGL2.has(mode)) return mode
+  if (performance.now() < validUntil) return mode
+  if (!listening) {
+    document.addEventListener('webglcontextlost', () => { validUntil = 0 }, true)
+    listening = true
+  }
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const gl = canvas.getContext('webgl2')
   if (!gl || gl.isContextLost()) return 'partita'
   gl.getExtension('WEBGL_lose_context')?.loseContext()
+  validUntil = performance.now() + 10000
   return mode
 }

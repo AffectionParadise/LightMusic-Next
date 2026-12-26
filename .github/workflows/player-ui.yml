@@ -74,7 +74,7 @@ jobs:
     if: contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance
     name: folia-virtual-metal
     runs-on: macos-26
-    timeout-minutes: 28
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v6
         with:
@@ -96,10 +96,10 @@ jobs:
           npm ci --no-audit --no-fund
           node scripts/runtime.mjs
           npm run build
+      - name: Exercise playback and switching on hosted Metal
+        run: node tests/e2e/folia-endurance.mjs --minutes=61 --trio
       - name: Recheck 57 effects
         run: node tests/e2e/folia-gpu.mjs --hardware
-      - name: Exercise playback and switching on hosted Metal
-        run: node tests/e2e/folia-endurance.mjs --minutes=8 --gc
       - uses: actions/upload-artifact@v7
         if: always()
         with:
