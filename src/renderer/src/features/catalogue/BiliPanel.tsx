@@ -3,7 +3,10 @@ import type { BiliDetails, BiliRankEntry } from '../../../../shared/bili'
 import { leaderRank } from '../../../../shared/chartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
 import { Icon } from '../../ui/Controls'
+import { Choice, MenuButton } from '../../ui/Popups'
 import { rangeStyle } from '../../ui/Inputs'
+import { tileCover } from '../../../../shared/picture'
+import { VideoPoster } from './VideoPoster'
 import './BiliPanel.css'
 
 const roles: Record<number, [string, string]> = {
@@ -88,7 +91,11 @@ function Preview({ data, en }: { data: NonNullable<BiliDetails['preview']>; en: 
   )
 }
 
-export function ChartVideos({ entry, en, open }: {
+export function ChartVideos({
+  entry,
+  en,
+  open
+}: {
   entry: BiliRankEntry
   en: boolean
   open: (id: string, title: string) => void
@@ -103,8 +110,11 @@ export function ChartVideos({ entry, en, open }: {
         </button>
       )}
       {creation && (
-        <button className="pill" aria-label={(en ? 'Related video' : '相关创作') + ' · ' + title}
-          onClick={() => open(creation, title)}>
+        <button
+          className="pill"
+          aria-label={(en ? 'Related video' : '相关创作') + ' · ' + title}
+          onClick={() => open(creation, title)}
+        >
           <Icon name="relatedVideos" size={15} />
           {en ? 'Related video' : '相关创作'}
         </button>
@@ -118,12 +128,22 @@ export function BiliPanel({
   details: d,
   en,
   matches,
-  open
+  open,
+  play,
+  next,
+  append,
+  download,
+  cover
 }: {
   details: BiliDetails
   en: boolean
   matches: (value: string) => boolean
   open: (id: string, title: string) => void
+  play?: (id: string, title: string) => void
+  next?: (id: string, title: string) => void
+  append?: (id: string, title: string) => void
+  download?: (id: string, title: string) => void
+  cover?: string
 }) {
   const l = en ? 1 : 0
   const metrics = [
@@ -133,6 +153,10 @@ export function BiliPanel({
     [en ? 'Comments' : '评论', d.replies]
   ] as const
   const entries = d.chart?.filter((t) => matches([t.title, t.singer, t.album, t.musicId].join(' ')))
+  const playVideo = (id: string, title: string) => {
+    if (play) play(id, title)
+    else open(id, title)
+  }
   return (
     <section className="bili-info" aria-label={en ? 'Bilibili details' : '哔哩哔哩详情'}>
       {d.partial && <p role="status">{messages[d.partial][l]}</p>}
@@ -215,15 +239,63 @@ export function BiliPanel({
         </details>
       )}
       {!!d.episodes?.length && (
-        <details>
+        <details className="bili-episodes">
           <summary>
             {en ? 'Videos in this collection' : '本合集视频'} · {d.episodes.length}
           </summary>
-          <div className="bili-actions">
-            {d.episodes.map((t) => (
-              <button key={t.id} className="pill" onClick={() => open(t.id, t.title)}>
-                {t.title}
-              </button>
+          <div className="bili-episode-grid" aria-label={en ? 'Collection videos' : '合集视频列表'}>
+            {d.episodes.map((t, i) => (
+              <article className="bili-episode-card video-card resource-song" key={t.id}>
+                <VideoPoster
+                  title={t.title}
+                  en={en}
+                  cover={tileCover(t.cover || cover)}
+                  open={() => playVideo(t.id, t.title)}
+                />
+                <div className="video-actions bili-episode-actions">
+                  <MenuButton
+                    title={en ? 'Video actions' : '视频操作'}
+                    cls="resource-more"
+                    content={
+                      <>
+                        <Choice icon="play" click={() => playVideo(t.id, t.title)}>
+                          {en ? 'Play now' : '立即播放'}
+                        </Choice>
+                        {next && (
+                          <Choice icon="playNext" click={() => next(t.id, t.title)}>
+                            {en ? 'Play next' : '下一首播放'}
+                          </Choice>
+                        )}
+                        {append && (
+                          <Choice icon="append" click={() => append(t.id, t.title)}>
+                            {en ? 'Add to queue' : '加入播放队列'}
+                          </Choice>
+                        )}
+                        {download && (
+                          <Choice icon="downloadVideo" click={() => download(t.id, t.title)}>
+                            {en ? 'Download video' : '下载视频'}
+                          </Choice>
+                        )}
+                        <Choice icon="videoInfo" click={() => open(t.id, t.title)}>
+                          {en ? 'View details' : '查看详情'}
+                        </Choice>
+                      </>
+                    }
+                  >
+                    <Icon name="entityActions" size={16} />
+                  </MenuButton>
+                </div>
+                <div className="song grow bili-episode-copy">
+                  <button type="button" className="bili-episode-title" onClick={() => open(t.id, t.title)}>
+                    {t.title}
+                  </button>
+                  <small>
+                    {en ? 'Episode ' : '第'}
+                    {i + 1}
+                    {en ? '' : ' 集'}
+                  </small>
+                </div>
+              </article>
             ))}
           </div>
         </details>

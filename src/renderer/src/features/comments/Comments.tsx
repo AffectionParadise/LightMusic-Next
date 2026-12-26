@@ -335,12 +335,13 @@ type Props = {
   track: CommentTarget
   en: boolean
   close: () => void
+  embedded?: boolean
 }
 export function Comments(props: Props) {
   return <ThreadList key={commentSource(props.track) + ':' + commentTerm(props.track, false)} {...props} />
 }
 
-function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
+function ThreadList({ track, en, close, pageSize, onAuthor, embedded = false }: Props) {
   const [avatar, view] = useState<Avatar>()
   const [hot, sort] = useState(false),
     [retry, refresh] = useState(0)
@@ -490,20 +491,14 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [avatar, close, cancelReply])
-  return (
-    <div
-      className="backdrop comment-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
+  const panel = (
       <section
         ref={dialog}
         tabIndex={-1}
         role="dialog"
-        aria-modal="true"
+        aria-modal={embedded ? undefined : true}
         aria-label={cn('评论', 'Comments')}
-        className="dialog comment-panel"
+        className={'dialog comment-panel' + (embedded ? ' comment-panel-embedded' : '')}
       >
         <div className="comment-title">
           <img
@@ -596,6 +591,20 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           ) : null}
         </div>
       </section>
+  )
+  return embedded ? (
+    <section className="comment-embedded" aria-label={cn('评论', 'Comments')}>
+      {panel}
+      <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />
+    </section>
+  ) : (
+    <div
+      className="backdrop comment-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      {panel}
       <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />
     </div>
   )

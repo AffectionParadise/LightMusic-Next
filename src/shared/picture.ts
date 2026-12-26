@@ -191,6 +191,7 @@ function providerImage(value: unknown, avatar: boolean) {
     (avatarHosts.has(hostname) ||
       (['www.hifiti.net', 'www.gggmusic.com'].includes(hostname) && pathname.startsWith('/upload/avatar/')))
   const namedImage =
+    (hostname === 'archive.biliimg.com' && pathname.startsWith('/bfs/archive/')) ||
     (hostname === 'cdn.chatcyf.com' && /^\/static\/[\w./-]+\.(?:jpe?g|png|webp)$/i.test(pathname)) ||
     (hostname === 'pic.hifiti.net' &&
       /^\/upload\/albumcover\/[\w./-]+\.(?:jpe?g|png|webp)$/i.test(pathname))

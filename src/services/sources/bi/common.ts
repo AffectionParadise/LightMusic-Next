@@ -1,6 +1,7 @@
 import { get, metadata, seconds, resultCount, type Row } from '../../catalogue/catalogue'
 import { obj, clean, remoteTrack } from '../../media/remote'
 import { deniesDownload, hasPlaybackBlock } from '../../../shared/access'
+import { picture } from '../../../shared/picture'
 
 export const api = 'https://api.bilibili.com/x/'
 export const audio = 'https://www.bilibili.com/audio/music-service-c/web/'
@@ -37,6 +38,9 @@ export function video(t: Row, part?: Row, popular = false) {
   if (part && (!page || !cid || page.length > 5 || cid.length > 23)) return []
   const id = part ? bvid + '_p' + page + '_' + cid : bvid
   const name = part ? 'P' + page + ' · ' + (clean(part.part) || clean(t.title) || bvid) : t.title
+  const cover = [part?.first_frame, t.pic, t.cover, t.cover_url, t.pic_url]
+    .map(picture)
+    .find(Boolean)
   const rows = metadata(
     remoteTrack(
       'BI',
@@ -47,7 +51,7 @@ export function video(t: Row, part?: Row, popular = false) {
       seconds(part ? part.duration : t.duration || t.length),
       true
     ),
-    part?.first_frame || t.pic || t.cover,
+    cover,
     { credits: author ? [{ id: mid || undefined, name: author }] : undefined }
   )
   const rights = obj(t.rights)

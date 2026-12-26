@@ -15,6 +15,9 @@ import { DeveloperOverlay } from './features/settings/Recordings'
 import { DecisionHost } from './ui/DecisionDialog'
 import { ClosePrompt } from './ui/ClosePrompt'
 import { TrackLinks } from './features/tracks/TrackLinks'
+import { isBiliDetailTerm } from '../../shared/bili'
+import type { OpenAuthor } from './features/comments/Comments'
+import { BiliDetailsDialog } from './features/catalogue/BiliDetailsWindow'
 import type { CatalogueRequest } from './features/catalogue/SearchPanel'
 import { AccountActions } from './features/accounts/CloudLike'
 import { TrackTools } from './features/tracks/TrackTools'
@@ -163,6 +166,8 @@ function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
 }
 
 const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
+type BiliDetailsRequest = { term: string; title: string }
+
 export function App() {
   const [closeTray, promptClose] = useState<boolean>()
   const [original, store] = useState(empty),
@@ -175,6 +180,7 @@ export function App() {
     [panel, open] = useState(''),
     [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
     [pageRequest, requestPage] = useState<LibraryRequest>(),
+    [biliDetails, setBiliDetails] = useState<BiliDetailsRequest>(),
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
     [narrow, stack] = useState(innerWidth < 844)
@@ -184,6 +190,14 @@ export function App() {
   const [ready, setReady] = useState(false)
   const [mainVisible, setMainVisible] = useState(true)
   const suspended = role === 'main' && !mainVisible
+  useEffect(() => {
+    if (role !== 'main') return
+    return api.onBiliDetails((detail) => {
+      if (detail === null) setBiliDetails(undefined)
+      else if (isBiliDetailTerm(detail?.term) && typeof detail.title === 'string' && detail.title.length <= 240)
+        setBiliDetails(detail)
+    })
+  }, [])
   const [parkVisuals, park] = useState(false)
   useEffect(() => {
     if (!suspended) {
@@ -550,6 +564,7 @@ export function App() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || closeTray !== undefined || panel === 'commands') return
+      if (document.querySelector('.popup-layer:not([inert]) > .bili-details-backdrop')) return
       if (e.key === 'Escape' && document.querySelector('dialog:modal')) return
       const value = chord(e)
       const zoom =
@@ -670,6 +685,13 @@ export function App() {
     '--bar-strength': (p.barGlass - 1) * 18 + '%',
     '--size': p.fontSize + 'px'
   } as CSSProperties
+  const visitAuthor: OpenAuthor = (a, coverOrigin) => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
+    setBrowse(false)
+    expand(false)
+    open('')
+  }
   const shared = { s, en, send, set, open }
   const watching = full && !!t?.video
   const toggle = (
@@ -1441,6 +1463,20 @@ export function App() {
         <CommandPalette {...commandContext} initial={commandInput} close={() => open('')} />
       )}
       {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
+      <Layer portal cssTransition>
+        {biliDetails && (
+          <BiliDetailsDialog
+            key={biliDetails.term}
+            en={en}
+            pageSize={s.prefs.commentPageSize}
+            term={biliDetails.term}
+            initialTitle={biliDetails.title}
+            onAuthor={visitAuthor}
+            close={() => void api.closeBiliDetails()}
+            openDetails={(term, title) => void api.openBiliDetails(term, title?.slice(0, 240))}
+          />
+        )}
+      </Layer>
       <Layer fullscreen>
         {panel === 'foliaTools' ? (
           <FoliaTools title={toolsTitle} en={en} open={open}
@@ -1485,13 +1521,7 @@ export function App() {
             scoreInstrument={scoreInstrument}
             pageSize={s.prefs.commentPageSize}
             track={toolTrack}
-            onAuthor={(a, coverOrigin) => {
-              if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-              requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
-              setBrowse(false)
-              expand(false)
-              open('')
-            }}
+            onAuthor={visitAuthor}
             en={en}
             tool={tool}
             send={send}

@@ -890,7 +890,7 @@ export type Bridge = {
   developerInfo: () => Promise<DeveloperInfo>
   openDeveloperTools: () => Promise<void>
   openBiliDetails: (term: string, title?: string) => Promise<boolean>
-  onBiliDetails: (cb: (request: { term: string; title: string }) => void) => () => void
+  onBiliDetails: (cb: (request: { term: string; title: string } | null) => void) => () => void
   closeBiliDetails: () => Promise<boolean>
   onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void
   answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void

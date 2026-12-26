@@ -1,0 +1,468 @@
+.bili-window {
+  width: min(860px, 100%);
+  max-height: min(820px, 100%, calc(100dvh - 32px));
+  min-height: 0;
+  min-width: 0;
+  color: var(--fg);
+  background: var(--dialog-background);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 18px);
+  box-shadow: 0 14px 55px #0004;
+  overflow: hidden;
+}
+
+.backdrop.bili-details-backdrop {
+  padding: 16px;
+  background: var(--dialog-scrim);
+  animation: none;
+  overscroll-behavior: contain;
+}
+
+.bili-window-bar {
+  height: 56px;
+  padding: 0 16px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.bili-window-brand,
+.bili-window-primary-actions,
+.bili-window-toolbar,
+.bili-window-stats,
+.bili-window-section-heading {
+  display: flex;
+  align-items: center;
+}
+
+.bili-window-brand {
+  gap: 11px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: .01em;
+}
+
+.bili-window-brand small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-start: 11px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bili-window-icon,
+.bili-window-close-section {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.bili-window-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  transition: color 140ms ease, background 140ms ease, scale 150ms var(--ease-out);
+}
+
+.bili-window-icon:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+
+.bili-window-icon:active { scale: .94; }
+
+.bili-window-icon:focus-visible,
+.bili-window-close-section:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bili-window-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: clamp(16px, 3vw, 26px);
+  padding-inline-end: clamp(12px, 2.2vw, 22px);
+}
+
+.bili-window-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 30px);
+  align-items: center;
+}
+
+.bili-window-cover-wrap {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--card-radius, 14px);
+  background: var(--hover);
+  box-shadow: var(--card-shadow);
+  isolation: isolate;
+}
+
+.bili-window-cover-wrap:enabled { cursor: pointer; }
+
+.bili-window-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: scale 260ms var(--ease-out), filter 220ms ease;
+}
+
+.bili-window-cover-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 48%, rgb(0 0 0 / 58%));
+  opacity: .7;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.bili-window-cover-wrap:enabled:hover .bili-window-cover,
+.bili-window-cover-wrap:focus-visible .bili-window-cover {
+  scale: 1.045;
+  filter: saturate(1.08);
+}
+
+.bili-window-cover-wrap:enabled:hover::after,
+.bili-window-cover-wrap:focus-visible::after { opacity: .9; }
+
+.bili-window-cover-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.bili-window-cover-badge {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  bottom: 12px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgb(0 0 0 / 62%);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bili-window-cover-play {
+  position: absolute;
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  opacity: 0;
+  translate: -50% -45%;
+  scale: .9;
+  transition: opacity 170ms ease, translate 190ms var(--ease-out), scale 190ms var(--ease-out);
+}
+
+.bili-window-cover-wrap:enabled:hover .bili-window-cover-play,
+.bili-window-cover-wrap:focus-visible .bili-window-cover-play {
+  opacity: 1;
+  translate: -50% -50%;
+  scale: 1;
+}
+
+.bili-window-cover-play .control-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.bili-window-hero-copy {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  min-width: 0;
+}
+
+.bili-window-hero h1 {
+  margin: 0;
+  color: var(--fg);
+  font-size: clamp(22px, 3.1vw, 30px);
+  line-height: 1.24;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.bili-window-byline {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+
+.bili-window-stats {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.bili-window :is(.bili-window-stats, .bili-window-byline) button {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding: 2px 0;
+  max-width: 100%;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--accent);
+  white-space: normal;
+  text-align: start;
+  transition: color var(--disclosure-fade) var(--ease-out);
+}
+.bili-window :is(.bili-window-stats, .bili-window-byline) button:hover {
+  color: var(--fg);
+}
+.bili-window-byline svg,
+.bili-window-stats svg { flex: none; }
+
+.bili-window-stats b {
+  margin-right: 4px;
+  color: var(--fg);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bili-window-primary-actions,
+.bili-window-toolbar {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.bili-window-primary-actions .pill,
+.bili-window-toolbar .pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 7px;
+}
+
+.bili-window-primary-actions .pill.primary { min-width: 112px; }
+
+.bili-window-toolbar {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.bili-window-stats:empty,
+.bili-window-toolbar:empty { display: none; }
+.bili-window-primary-actions { margin-top: 20px; }
+
+.bili-window-toolbar .pill[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.bili-window-note {
+  margin: 16px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.bili-window-feedback { padding-top: 12px; color: var(--muted); font-size: 12px; }
+
+.bili-window-details {
+  margin-top: 24px;
+}
+
+.bili-window-details-heading { margin-bottom: 10px; }
+
+.bili-window-details-heading > span {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.bili-window-details-heading h2 {
+  margin-top: 4px;
+  color: var(--fg);
+  font-size: 20px;
+  letter-spacing: -.015em;
+}
+
+.bili-window-details .bili-info {
+  margin: 0 0 24px;
+  background: var(--card-fill);
+}
+
+.bili-window-comments {
+  margin-top: 24px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+}
+
+.bili-window-section-heading {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.bili-window-section-heading h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: 18px;
+}
+
+.bili-window-close-section {
+  padding: 6px 9px;
+  border-radius: 8px;
+}
+
+.bili-window-close-section:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+
+.bili-window-state {
+  min-height: min(36vh, 260px);
+  overflow-wrap: anywhere;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.bili-window-state strong { color: var(--fg); font-size: 18px; }
+.bili-window-state p { max-width: 420px; margin: 0 0 10px; }
+.bili-window-spinner { color: var(--accent); animation: bili-window-spin 1s linear infinite; }
+
+@keyframes bili-window-spin { to { rotate: 1turn; } }
+
+@media (max-width: 690px) {
+  .bili-window-hero { grid-template-columns: minmax(0, 1fr); }
+  .bili-window-cover-wrap { max-width: 440px; justify-self: center; }
+  .bili-window-primary-actions { margin-top: 14px; }
+  .bili-window-toolbar { margin-top: 16px; padding-top: 14px; }
+  .bili-window-comments { padding: 12px; }
+}
+
+/* Keep the title and play controls in reach at large desktop zoom levels. */
+@media (max-width: 690px) and (max-height: 520px) {
+  .backdrop.bili-details-backdrop { padding: 8px; }
+  .bili-details-dialog { max-height: calc(100dvh - 16px); }
+  .bili-window-bar { height: 44px; padding: 0 8px 0 14px; }
+  .bili-window-scroll { padding: 12px 8px 14px 14px; }
+  .bili-window-hero {
+    grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .bili-window-hero-copy { display: contents; }
+  .bili-window-cover-wrap { grid-row: 1 / 3; border-radius: 10px; }
+  .bili-window-cover-play { width: 30px; height: 30px; }
+  .bili-window-cover-play .control-icon { width: 14px; height: 14px; }
+  .bili-window-cover-badge { right: 4px; bottom: 4px; padding: 2px 4px; font-size: 10px; }
+  .bili-window-cover-wrap:is(:hover, :focus-visible):enabled .bili-window-cover-play {
+    translate: -70% -60%;
+  }
+  .bili-window-hero h1 {
+    font-size: 18px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    align-self: end;
+  }
+  .bili-window-byline { margin-top: 0; align-self: start; font-size: 13px; }
+  .bili-window-stats, .bili-window-primary-actions, .bili-window-note {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .bili-window-toolbar { margin-top: 12px; padding-top: 12px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays) .bili-details-backdrop {
+    transition: opacity var(--disclosure-time) var(--ease-out);
+  }
+  main:not(.reduce, .still-overlays) .bili-details-dialog {
+    transition: translate var(--disclosure-time) var(--ease-out), scale var(--disclosure-time) var(--ease-out);
+  }
+  .popup-layer[inert] > .bili-details-backdrop { opacity: 0; }
+  .popup-layer[inert] .bili-details-dialog { translate: 0 8px; scale: .985; }
+  @starting-style {
+    .backdrop.bili-details-backdrop { opacity: 0; }
+    .bili-details-dialog { translate: 0 8px; scale: .985; }
+  }
+}
+
+.reduce .bili-window-spinner { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bili-window-cover,
+  .bili-window-cover-wrap::after,
+  .bili-window-cover-play,
+  .bili-window-icon,
+  .bili-window-hero,
+  .bili-window-toolbar,
+  .bili-window-details,
+  .bili-window-comments { transition-duration: 0s; animation: none; }
+  .bili-window-spinner { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .bili-details-dialog,
+  .bili-window-hero,
+  .bili-window-comments,
+  .bili-window-details .bili-info {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .bili-window-cover-play,
+  .bili-window-icon:focus-visible,
+  .bili-window-cover-wrap:focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -4,8 +4,9 @@ import { playlistInfo } from '../../src/services/catalogue/playlistInfo'
 import { remoteTrack } from '../../src/services/media/remote'
 import { resolveMedia } from '../../src/services/media/mediaSources'
 import { playlistInput, playlistLink } from '../../src/shared/playlist'
-import { biliInput, biliQualityNote } from '../../src/shared/bili'
+import { biliInput, biliQualityNote, isBiliDetailTerm } from '../../src/shared/bili'
 import { lyrics } from '../../src/services/sources/bi/lyrics'
+import { video } from '../../src/services/sources/bi/common'
 import { videoParent } from '../../src/shared/related'
 import { pageFor } from '../../src/services/providers'
 import { Library } from '../../src/main/library/library'
@@ -114,6 +115,41 @@ it('preserves per-part identities, owner, cover and parent comments', async () =
   expect(pageFor(song)).toBe('https://www.bilibili.com/video/' + bvid + '?p=2')
   fixture(() => ({ ...v, bvid: 'BVother' }))
   await expect(resolveMedia(song, sig(), 720, 'play')).rejects.toThrow()
+})
+it('admits only supported Bilibili resource IDs at the dialog boundary', () => {
+  for (const id of [bvid, 'av42', '42', 'av42_p1', bvid + '_p99999', bvid + '_p2_456'])
+    expect(isBiliDetailTerm(id)).toBe(true)
+  for (const id of [null, {}, 42, '42_p1', 'av42_p2_456', 'au42', '0', '9'.repeat(24),
+    bvid + '_p0', bvid + '_p1_0', bvid + '_p100000', 'https://www.bilibili.com/video/' + bvid])
+    expect(isBiliDetailTerm(id)).toBe(false)
+})
+it('keeps a usable Bilibili video cover when the first provider field is invalid', () => {
+  const [song] = video({
+    bvid: 'BVcoverFallback',
+    title: 'cover fallback',
+    pic: 'https://untrusted.example/cover.jpg',
+    cover: 'https://archive.biliimg.com/bfs/archive/cover.jpg'
+  })
+  expect(song.remote?.albumThumbUrl).toBe('https://archive.biliimg.com/bfs/archive/cover.jpg')
+})
+it('keeps a valid Bilibili episode cover after rejecting an invalid preferred field', async () => {
+  fixture((u) =>
+    u.pathname.endsWith('/detail')
+      ? {
+          View: {
+            ...v,
+            ugc_season: {
+              id: 3,
+              mid: 77,
+              sections: [{ episodes: [{ bvid, title: 'Episode', cover: 'https://untrusted.example/a.jpg', arc: { pic: v.pic } }] }]
+            }
+          },
+          Tags: []
+        }
+      : v
+  )
+  const result = await request('biliInfoId', bvid)
+  expect(result.bili?.episodes?.[0].cover).toBe(v.pic)
 })
 it('preserves legacy edits and fills sparse BI metadata only on the identical part', async () => {
   const lib = new Library(join(tmpdir(), randomUUID()))
@@ -536,7 +572,26 @@ it('keeps role credits separate from uploader IDs and checks linked video CID', 
 it('keeps chapters and background music scoped to one CID and filters remote preview URLs', async () => {
   let cid = 22
   fixture((u) => {
-    if (u.pathname.endsWith('/detail')) return { View: v, Tags: [{ tag_name: 'song' }] }
+    if (u.pathname.endsWith('/detail'))
+      return {
+        View: {
+          ...v,
+          ugc_season: {
+            id: 9,
+            mid: 77,
+            sections: [
+              {
+                episodes: [
+                  { bvid: 'BVepisode1', title: '第一集', arc: { pic: 'https://i0.hdslb.com/episode1.jpg' } },
+                  { bvid: 'BVepisode2', title: '第二集', pic: 'https://i0.hdslb.com/episode2.jpg' },
+                  { bvid: 'BVepisode3', title: '第三集', cover: 'https://i0.hdslb.com/episode3.jpg' }
+                ]
+              }
+            ]
+          }
+        },
+        Tags: [{ tag_name: 'song' }]
+      }
     if (u.pathname.endsWith('/v2'))
       return {
         cid,
@@ -562,7 +617,12 @@ it('keeps chapters and background music scoped to one CID and filters remote pre
     chapters: [{ title: 'first', seconds: 3 }],
     bgm: 'track',
     subtitles: [],
-    description: 'description'
+    description: 'description',
+    episodes: [
+      { id: 'BVepisode1', title: '第一集', cover: 'https://i0.hdslb.com/episode1.jpg' },
+      { id: 'BVepisode2', title: '第二集', cover: 'https://i0.hdslb.com/episode2.jpg' },
+      { id: 'BVepisode3', title: '第三集', cover: 'https://i0.hdslb.com/episode3.jpg' }
+    ]
   })
   expect(page.bili?.preview).toBeUndefined()
   cid = 11

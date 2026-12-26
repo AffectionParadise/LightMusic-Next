@@ -1,4 +1,4 @@
-import { dashTier } from '../shared/bili'
+import { dashTier, isBiliDetailTerm } from '../shared/bili'
 import { Connections } from './integrations/connections'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
 import { rasterMime } from '../shared/picture'
@@ -4471,6 +4471,24 @@ function connect() {
     if(w){queueSenders.delete(w);e.sender.send('state',stateFor(w))}
   })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
+  // The dialog belongs to the main frame. Closing it must never close its host.
+  let biliFrame: IpcMainInvokeEvent['senderFrame'] = null
+  ipcMain.handle('bili-window', (e, term: unknown, title: unknown = '') => {
+    if (!trusted(e, true) || !installedSources.includes('BI') || !isBiliDetailTerm(term) ||
+        typeof title !== 'string' || title.length > 240) return false
+    const main = windows.get('main')
+    if (!main || main.isDestroyed()) return false
+    biliFrame = e.senderFrame
+    e.sender.send('bili-details', { term, title })
+    present(main, 'focus')
+    return true
+  })
+  ipcMain.handle('bili-window-close', (e) => {
+    if (!trusted(e, true) || biliFrame !== e.senderFrame) return false
+    biliFrame = null
+    e.sender.send('bili-details', null)
+    return true
+  })
   ipcMain.on('diagnostic-heap', (e, id, bytes) => {
     if (trusted(e, true)) recorder.heap(id, bytes)
   })
@@ -4868,15 +4886,25 @@ function connect() {
     }
     putSongs(data.songs)
     const preview = data.bili?.preview
-    const bili = preview
+    const bili = data.bili
       ? {
           ...data.bili,
-          preview: {
-            ...preview,
-            images: galleryPages(preview.images.map((src) => ({ src, title: '' })))!.map((t) => t.src)
-          }
+          ...(preview && {
+            preview: {
+              ...preview,
+              images: galleryPages(preview.images.map((src) => ({ src, title: '' })))!.map((t) => t.src)
+            }
+          }),
+          ...(data.bili.episodes && {
+            episodes: data.bili.episodes.map((episode) => ({
+              ...episode,
+              ...(episode.cover && {
+                cover: galleryPages([{ title: episode.title, src: episode.cover }])?.[0]?.src
+              })
+            }))
+          })
         }
-      : data.bili
+      : undefined
     refresh()
     return {
       items,

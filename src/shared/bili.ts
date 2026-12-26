@@ -1,3 +1,5 @@
+import { videoPart } from './related'
+
 // Report only the rendition attached to the response accepted by the active player.
 export type BiliDelivery = {
   transport?: 'DASH'
@@ -90,7 +92,7 @@ export type BiliDetails = {
   saves?: number
   replies?: number
   chart?: BiliRankEntry[]
-  episodes?: { id: string; title: string }[]
+  episodes?: { id: string; title: string; cover?: string }[]
   preview?: { images: string[]; times: number[]; columns: number; rows: number; ratio: number }
   partial?:
     | 'incomplete'
@@ -104,6 +106,18 @@ export type BiliDetails = {
     | 'ranking'
     | 'recent'
     | 'unavailable'
+}
+
+export function biliVideoId(key: string) {
+  const part = videoPart(key)
+  if (part) return part
+  const match = /^(BV[a-zA-Z0-9]{1,40}|av[1-9]\d{0,22})(?:_p([1-9]\d{0,4}))?$/.exec(key)
+  if (match) return { bvid: match[1], page: Number(match[2] || 0), cid: undefined }
+}
+
+export function isBiliDetailTerm(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 80 &&
+    (/^[1-9]\d{0,22}$/.test(value) || !!biliVideoId(value))
 }
 
 // Parse the resource only. Pasted URLs are never followed by the provider.

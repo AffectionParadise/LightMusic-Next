@@ -141,6 +141,11 @@ it('does not resize signed, unsupported, unrelated or already large URLs', () =>
     expect(artworkCandidates(url, 'tile')).toEqual([url])
   }
   expect(picture('https://pic.hifiti.net/upload/albumcover/2026-01-01/1.webp')).toBeDefined()
+  expect(picture('https://archive.biliimg.com/bfs/archive/cover.jpg')).toBe(
+    'https://archive.biliimg.com/bfs/archive/cover.jpg'
+  )
+  expect(picture('https://archive.biliimg.com/other/cover.jpg')).toBeUndefined()
+  expect(picture('https://archive.biliimg.com.example.org/bfs/archive/cover.jpg')).toBeUndefined()
   expect(picture('https://pic.hifiti.net/upload/avatar/1.webp')).toBeUndefined()
   expect(picture('https://cdn.chatcyf.com/static/2020/file.jpg')).toBeDefined()
   expect(picture('https://cdn.chatcyf.com/audio/file.jpg')).toBeUndefined()

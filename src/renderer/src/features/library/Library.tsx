@@ -1377,8 +1377,7 @@ export function Library({
             open={(mode,src,id)=>{
               if (mode==='biliInfoId') {
                 rememberKeyword()
-                clearResults()
-                setCatalogue({kind:mode,term:id,source:src,id:++request.current,name:cn('哔哩哔哩详情','Bilibili details')})
+                void window.light.openBiliDetails(id, cn('哔哩哔哩详情', 'Bilibili details'))
                 return
               }
               if(mode.endsWith('Id')) rememberKeyword()
@@ -2038,6 +2037,12 @@ export function Library({
                       key={kind}
                       onClick={() => {
                         rememberRow(menu.i)
+                        if (kind === 'biliInfoId') {
+                          void window.light.openBiliDetails(term, track.title.slice(0, 240))
+                          setRetrying(false)
+                          context(null)
+                          return
+                        }
                         setCatalogue({
                           kind,
                           term,

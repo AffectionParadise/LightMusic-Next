@@ -106,6 +106,7 @@ export type PersonalItem = DirectoryFacts & {
   download?: boolean
   unavailable?: boolean
   video?: boolean
+  videoId?: string
   group?: string
   album?: string
   duration?: number

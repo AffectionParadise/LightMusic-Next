@@ -45,7 +45,8 @@ it('exposes only the details payload and disposes each listener independently', 
   const next = { term: 'av42', title: '' }
   ipcRenderer.emit('bili-details', { sender: ipcRenderer }, next)
   expect(first).toHaveBeenCalledTimes(1)
-  expect(second.mock.calls).toEqual([[detail], [next]])
+  ipcRenderer.emit('bili-details', { sender: ipcRenderer }, null)
+  expect(second.mock.calls).toEqual([[detail], [next], [null]])
   stopSecond()
   expect(ipcRenderer.listenerCount('bili-details')).toBe(0)
 })

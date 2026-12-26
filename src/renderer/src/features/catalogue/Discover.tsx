@@ -426,6 +426,10 @@ function Station({
   const captureCover = covers.capture
   const leaders = useChartPreview({ s, en, send }, (kind, id, site, title, cover) => {
     captureCover(cover)
+    if (kind === 'biliInfoId' && site === 'BI') {
+      void window.light.openBiliDetails(id, title.slice(0, 240))
+      return
+    }
     void load(kind, id, 1, title, true, site)
   })
   const returning = useRef<Result | null>(null)
@@ -1136,7 +1140,7 @@ function Station({
           <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
         )}
         {!tile && t.source === 'BI' && t.resourceId && result?.kind !== 'biliInfoId' && (
-          <button role="menuitem" onClick={() => void load('biliInfoId', t.resourceId!, 1, t.title, true, 'BI')}>
+          <button role="menuitem" onClick={() => void window.light.openBiliDetails(t.resourceId!, t.title.slice(0, 240))}>
             <Icon name={t.video ? 'videoInfo' : 'songInfo'} />
             <span>{cn('哔哩哔哩详情', 'Bilibili details')}</span>
           </button>
@@ -1857,7 +1861,7 @@ function Station({
             details={result.bili}
             en={en}
             matches={matches}
-            open={(id, title) => void load('biliInfoId', id, 1, title, true, 'BI')}
+            open={(id, title) => void window.light.openBiliDetails(id, title.slice(0, 240))}
           />
         )}
         {result?.source === 'QI' && !loading && (

@@ -1,9 +1,10 @@
 import { asRows, get, resultCount, tracks, type Results, type Row } from '../../catalogue/catalogue'
-import { videoPart } from '../../../shared/related'
+import { biliVideoId } from '../../../shared/bili'
 import { clean, obj, rowsOf } from '../../media/remote'
 import { audioSong } from '../../media/biliAudio'
 import { audio, bv, checked, numberId, optional, read, video } from './common'
 import { seasonCards } from './collections'
+import { picture } from '../../../shared/picture'
 
 export async function audioInfo(id: string, signal: AbortSignal) {
   if (!numberId(id)) throw Error('id')
@@ -126,10 +127,9 @@ async function preview(id: string, cid: string, signal: AbortSignal) {
   return { images, times, rows, columns, ratio }
 }
 export async function videoDetails(key: string, signal: AbortSignal): Promise<Results> {
-  const part = videoPart(key)
-  const input = /^(BV[a-zA-Z0-9]{1,40}|av[1-9]\d{0,22})(?:_p([1-9]\d{0,4}))?$/.exec(key)
-  const requested = part?.bvid || input?.[1]
-  if (!requested) throw Error('id')
+  const input = biliVideoId(key)
+  if (!input) throw Error('id')
+  const requested = input.bvid
   const aid = requested.startsWith('av') ? requested.slice(2) : ''
   const detail = obj(
     await read('web-interface/view/detail?' + (aid ? 'aid=' + aid : 'bvid=' + requested), signal)
@@ -137,9 +137,9 @@ export async function videoDetails(key: string, signal: AbortSignal): Promise<Re
   const v = obj(detail.View),
     id = bv(v.bvid)
   if (!id || (aid ? String(v.aid) !== aid : id !== requested)) throw Error('schema bvid')
-  const page = part?.page || Number(input?.[2])
+  const page = input.page
   const selected = page
-    ? rowsOf(v.pages).find((p) => (!part || String(p.cid) === part.cid) && Number(p.page) === page)
+    ? rowsOf(v.pages).find((p) => (!input.cid || String(p.cid) === input.cid) && Number(p.page) === page)
     : undefined
   if (page && !selected) throw Error('schema cid')
   const cid = numberId(selected?.cid || v.cid)
@@ -173,7 +173,14 @@ export async function videoDetails(key: string, signal: AbortSignal): Promise<Re
   const episodes = rowsOf(season.sections)
     .flatMap((t) => rowsOf(t.episodes))
     .slice(0, 100)
-    .map((t) => ({ id: bv(t.bvid), title: clean(t.title) }))
+    .map((t) => {
+      const arc = obj(t.arc)
+      return {
+        id: bv(t.bvid),
+        title: clean(t.title),
+        cover: [t.cover, t.pic, arc.pic, arc.cover].map(picture).find(Boolean)
+      }
+    })
     .filter((t, i, a) => t.id && t.title && a.findIndex((x) => x.id === t.id) === i)
   return {
     items,

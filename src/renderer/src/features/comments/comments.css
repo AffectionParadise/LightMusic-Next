@@ -226,6 +226,28 @@
   padding: 0;
   border-radius: 21px;
 }
+.comment-embedded {
+  width: 100%;
+}
+.dialog.comment-panel-embedded {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.comment-panel-embedded .comment-title {
+  padding-inline: 0;
+}
+.comment-panel-embedded .comment-toolbar,
+.comment-panel-embedded .comment-editor,
+.comment-panel-embedded .body {
+  padding-inline: 0;
+}
 .comment-title,
 .comment-toolbar,
 .comment-meta,

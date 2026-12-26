@@ -554,6 +554,9 @@ export class SourceAccounts {
             })
           }
           const track = 'song' in item ? this.options.describe?.(item.song) : undefined
+          const videoId = 'song' in item && track?.video && source === 'BI'
+            ? track.resourceId || nativeId(item.song)
+            : undefined
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
@@ -595,7 +598,8 @@ export class SourceAccounts {
               comments: canComment(track),
               download: canRequestDownload(track),
               ...(track.video && { plays: track.videoPlays ?? track.plays }),
-              video: track.video
+              video: track.video,
+              ...(videoId && { videoId })
             }),
             ...(item.playedAt && { playedAt: item.playedAt }),
             ...(data.group && { group: data.group.slice(0, 80) }),

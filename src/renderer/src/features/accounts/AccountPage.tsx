@@ -576,6 +576,14 @@ export function AccountPage({
   }
   function see(item: PersonalItem) {
     if (busy) return
+    if (a.source === 'BI' && item.video && item.videoId) {
+      show('')
+      const generation = request.current
+      void window.light.openBiliDetails(item.videoId, item.title.slice(0, 240)).catch(() => false).then((opened) => {
+        if (!opened && generation === request.current) inspect(item)
+      })
+      return
+    }
     recordOrigin.current = { top: view.current?.scrollTop ?? 0, focus: item.key }
     if (item.kind === 'song' && !picked.has(item.key)) select(item.key)
     inspect(item)

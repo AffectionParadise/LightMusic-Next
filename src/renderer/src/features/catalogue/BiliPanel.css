@@ -89,6 +89,76 @@
   height: auto;
   min-height: 32px;
 }
+.bili-episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.bili-episode-card {
+  position: relative;
+  min-width: 0;
+  padding: 5px 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--poster-radius, 13px) + 5px);
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  transition:
+    border-color var(--disclosure-fade) var(--ease-out),
+    background var(--disclosure-fade) var(--ease-out),
+    translate var(--disclosure-time) var(--ease-out);
+}
+.bili-episode-card:hover,
+.bili-episode-card:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: var(--hover);
+  translate: 0 -1px;
+}
+.bili-episode-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 5px 0;
+}
+.bili-episode-title {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  cursor: pointer;
+}
+.bili-episode-title:hover {
+  color: var(--accent);
+}
+.bili-episode-copy small {
+  color: var(--muted);
+}
+.bili-episode-actions {
+  right: 12px;
+  top: 12px;
+  justify-content: flex-end;
+}
+.bili-episode-actions .btn {
+  background: var(--dialog-background);
+  color: var(--fg);
+}
+.reduce .bili-episode-card { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bili-episode-card { transition: none; }
+}
+@media (max-width: 540px) {
+  .bili-episode-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .bili-preview {
   gap: 18px;
 }
