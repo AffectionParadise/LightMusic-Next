@@ -1,0 +1,165 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { requireSource } from '../../src/services/sources/registry'
+import { videoPage as videos } from '../../src/services/sources/yy/search'
+import { videoPage as haokan } from '../../src/services/sources/hk/search'
+
+const qs = requireSource('QS')
+const yy = requireSource('YY')
+const signal = new AbortController().signal
+const fail = (code = 'ENOTFOUND') => new TypeError('fetch failed', { cause: { code } })
+const trackSet = (base: number) =>
+  Response.json({
+    data: {
+      list: Array.from({ length: 70 }, (_, i) => ({
+        item_id: String(base + i),
+        title: 'Track ' + i,
+        author_info: { name: 'Name' },
+        duration: 24
+      }))
+    }
+  })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  qs.clearCatalogue?.()
+  yy.clearCatalogue?.()
+})
+
+it('recovers one transient resolver miss on the public index and reuses the first ordered set only for scrolling', async () => {
+  let calls = 0
+  vi.stubGlobal('fetch', async (raw: string) => {
+    if (new URL(raw).hostname === 'api.qishui.com') return new Response('')
+    calls++
+    if (calls === 1) throw fail()
+    return trackSet(calls * 1000)
+  })
+  expect((await qs.search('a', 1, signal))[0].remote?.id).toBe('2000')
+  const page = await qs.search('a', 2, signal)
+  expect(page[0].remote?.id).toBe('2030')
+  page[0].title = 'changed'
+  expect((await qs.search('a', 2, signal))[0].title).toBe('Track 30')
+  expect(calls).toBe(2)
+  expect((await qs.search('b', 2, signal))[0].remote?.id).toBe('3030')
+  expect((await qs.search('a', 1, signal))[0].remote?.id).toBe('4000')
+  qs.clearCatalogue?.()
+  expect((await qs.search('a', 2, signal))[0].remote?.id).toBe('5030')
+})
+it('expires a page set and never serves it over a current refusal', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  let calls = 0,
+    blocked = false
+  vi.stubGlobal('fetch', async (raw: string) =>
+    new URL(raw).hostname === 'api.qishui.com'
+      ? new Response('', { status: blocked ? 403 : 200 })
+      : trackSet(++calls * 1000)
+  )
+  await qs.search('a', 1, signal)
+  blocked = true
+  await expect(qs.search('a', 2, signal)).rejects.toThrow('403')
+  blocked = false
+  vi.advanceTimersByTime(90001)
+  expect((await qs.search('a', 2, signal))[0].remote?.id).toBe('2030')
+})
+it.each([401, 403, 429])('does not repeat a public index HTTP %s', async (status) => {
+  const read = vi.fn(async (raw: string) =>
+    new URL(raw).hostname === 'api.qishui.com' ? new Response('') : new Response('', { status })
+  )
+  vi.stubGlobal('fetch', read)
+  await expect(qs.search('q', 1, signal)).rejects.toThrow(String(status))
+  expect(read).toHaveBeenCalledTimes(2)
+})
+it('cancels the wait between failed lookups', async () => {
+  const ctrl = new AbortController()
+  const read = vi.fn(async (raw: string) => {
+    if (new URL(raw).hostname === 'api.qishui.com') return new Response('')
+    setTimeout(() => ctrl.abort(), 10)
+    throw fail('UND_ERR_SOCKET')
+  })
+  vi.stubGlobal('fetch', read)
+  await expect(qs.search('x', 1, ctrl.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('reuses a DNS miss briefly, then probes again and clears it on catalogue reset', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  let attempts = 0
+  vi.stubGlobal('fetch', async (raw: string) => {
+    if (new URL(raw).hostname === 'search-api.yinyuetai.com') {
+      attempts++
+      throw fail()
+    }
+    return Response.json({ code: 0, data: [] })
+  })
+  for (const query of ['unknown', 'another'])
+    await expect(videos(query, 1, signal)).rejects.toMatchObject({ cause: { code: 'ENOTFOUND' } })
+  expect(attempts).toBe(1)
+  vi.advanceTimersByTime(60001)
+  await expect(videos('unknown', 1, signal)).rejects.toThrow()
+  expect(attempts).toBe(2)
+  yy.clearCatalogue?.()
+  await expect(videos('unknown', 1, signal)).rejects.toThrow()
+  expect(attempts).toBe(3)
+})
+it('includes only exact current public playlist hits and deduplicates against channels', async () => {
+  const song = (id: string, title: string) => ({ id, title, fullClip: { videoId: id, canDownload: 0 } })
+  const first = song('125', 'KCON One')
+  let playlists = 0
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (u.hostname === 'search-api.yinyuetai.com') throw fail()
+    if (u.pathname.endsWith('channelVideos')) return Response.json({ code: 0, data: [first] })
+    expect(u.pathname).toBe('/video/playlist/get')
+    playlists++
+    return Response.json({
+      code: 0,
+      data: {
+        id: u.searchParams.get('playlistId'),
+        title: 'KCON',
+        privacy: playlists === 1 ? 1 : 0,
+        videos: [first, song(String(playlists + 125), 'KCON Live'), song('333', 'different')]
+      }
+    })
+  })
+  const r = await videos('KCON', 1, signal)
+  expect(playlists).toBe(2)
+  expect(r.songs.map((t) => t.remote?.id)).toEqual(['125', '126'])
+  expect(r.songs.every((t) => t.remote?.catalogueMatch && t.noDownload)).toBe(true)
+})
+it('never turns a renamed playlist into a matching video result', async () => {
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (u.hostname === 'search-api.yinyuetai.com') throw fail()
+    if (u.pathname.endsWith('channelVideos')) return Response.json({ code: 0, data: [] })
+    return Response.json({
+      code: 0,
+      data: {
+        id: u.searchParams.get('playlistId'),
+        privacy: 1,
+        title: 'Renamed',
+        videos: [{ title: 'KCON live', id: '5' }]
+      }
+    })
+  })
+  await expect(videos('KCON', 1, signal)).rejects.toMatchObject({ cause: { code: 'ENOTFOUND' } })
+})
+it('uses only matching valid top video IDs when the public index is unavailable', async () => {
+  const row = { vid: '159', title: 'Local test', author: 'Artist', duration: 20 }
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (raw.includes('ui-search')) return Response.json({ data: { anti: true } })
+    if (u.hostname === 'v.baidu.com')
+      return new Response('', { status: 301, headers: { location: 'https://example.org/' } })
+    expect(u.pathname).toBe('/videoui/page/pc/toplist')
+    expect(u.searchParams.has('query')).toBe(false)
+    return Response.json({
+      apiData: {
+        response: { video: [row, row, { ...row, vid: 'bad' }, { ...row, vid: '2', title: 'irrelevant' }] }
+      }
+    })
+  })
+  const r = await haokan('LOCAL Artist', 1, signal)
+  expect(r.songs).toHaveLength(1)
+  expect(r.songs[0].remote).toMatchObject({ id: '159', catalogueMatch: true })
+  await expect(haokan('missing', 1, signal)).rejects.toThrow('restricted')
+  await expect(haokan('Local', 2, signal)).rejects.toThrow('restricted')
+})

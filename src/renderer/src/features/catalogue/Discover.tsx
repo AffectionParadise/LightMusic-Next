@@ -1866,8 +1866,11 @@ function Station({
               {cn('可输入 id: 加作者编号，或粘贴好看视频作者主页链接。', 'Enter id: followed by the author ID, or paste a Haokan profile link.')}
             </p>
           )}
+        {result?.source === 'HK' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
+          <p role="status">{cn('好看视频搜索受限，仅显示公开索引或榜单中的匹配项。', 'Haokan search is restricted. Showing matches from the public index or chart.')}</p>
+        )}
         {result?.source === 'YY' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
-          <p role="status">{cn('全站搜索暂不可用，当前匹配公开频道和同名艺人的作品。', 'Site search is unavailable. Showing public channel and matching artist videos.')}</p>
+          <p role="status">{cn('全站搜索暂不可用，当前匹配公开频道、精选悦单和艺人作品。', 'Site search is unavailable. Showing matches from public channels, selected playlists and artist videos.')}</p>
         )}
         {result?.source === 'YY' && result.kind === 'playlist' && (
           <p role="status">{cn('仅匹配精选悦单标题，其他悦单可粘贴分享链接打开。', 'Only selected playlist titles are indexed. Paste a share link to open another playlist.')}</p>

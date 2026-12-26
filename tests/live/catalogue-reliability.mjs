@@ -1,0 +1,130 @@
+// Public metadata only. Emit counts and timings, never search results or addresses.
+import assert from 'node:assert/strict'
+import { lookup, resolve4, resolve6 } from 'node:dns/promises'
+import { createServer } from 'vite'
+const dev = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+  appType: 'custom',
+  optimizeDeps: { noDiscovery: true }
+})
+const load = (f) => dev.ssrLoadModule('/src/services/' + f + '.ts')
+const real = globalThis.fetch
+const failures = []
+const hosts = [
+  'search-api.yinyuetai.com',
+  'video-api.yinyuetai.com',
+  'api.qishui.com',
+  'api-vehicle.volcengine.com',
+  'haokan.baidu.com',
+  'v.baidu.com',
+  'www.hifiti.net'
+]
+const stats = []
+globalThis.fetch = async (input, init) => {
+  const u = new URL(input)
+  if (
+    !hosts.includes(u.hostname) ||
+    u.protocol !== 'https:' ||
+    /\.(mp4|mp3|aac|flac|m4a|m3u8|wav)$/i.test(u.pathname)
+  )
+    throw Error('catalogue only')
+  const start = Date.now()
+  let status
+  try {
+    const response = await real(input, { ...init, credentials: 'omit', redirect: 'manual' })
+    status = response.status
+    return response
+  } catch (e) {
+    status = e.cause?.code || e.name
+    throw e
+  } finally {
+    stats.push([u.hostname, status, Date.now() - start])
+  }
+}
+const budget = () => AbortSignal.timeout(12000)
+async function test(label, task) {
+  stats.length = 0
+  try {
+    await task()
+    console.log('PASS', label, JSON.stringify(stats))
+  } catch (e) {
+    failures.push(label)
+    console.log('FAIL', label, e.cause?.code || e.name, JSON.stringify(stats))
+  }
+}
+try {
+  const { discover } = await load('catalogue/discover')
+  const { search } = await load('sources/qs/search')
+  for (const host of hosts.slice(0, 4)) {
+    const res = await Promise.all(
+      [lookup(host, { all: true }), resolve4(host), resolve6(host)].map((p) =>
+        p.then(
+          (x) => x.length,
+          (e) => e.code
+        )
+      )
+    )
+    console.log(host, 'system / A / AAAA', res.join('/'))
+  }
+  await test('QS', async () => {
+    const ids = new Set()
+    for (const page of [1, 2]) {
+      const s = await search('春天', page, budget())
+      console.log('QS page', page, s.length)
+      assert.ok(s.length)
+      for (const t of s) {
+        assert.ok(!ids.has(t.id), 'duplicate track')
+        ids.add(t.id)
+      }
+    }
+    assert.ok(
+      stats.filter(([h]) => h === 'api-vehicle.volcengine.com').filter(([, status]) => status === 200)
+        .length <= 1
+    )
+  })
+  for (const source of ['HK', 'YY'])
+    await test(source, async () => {
+      const top = await discover('mvTop', '', 1, budget(), source)
+      const first = top.songs[0]
+      const hits = await discover('mv', first.title, 1, budget(), source)
+      const match = hits.songs.find((t) => t.id === first.id)
+      assert.ok(match)
+      console.log(
+        source,
+        'chart',
+        top.songs.length,
+        'exact hit',
+        !!match,
+        'directory',
+        !!match.remote?.catalogueMatch
+      )
+    })
+  for (const q of ['KCON', '茄子蛋'])
+    await test('YY ' + q, async () => {
+      const ids = new Set()
+      for (const page of [1, 2]) {
+        const r = await discover('mv', q, page, budget(), 'YY')
+        assert.ok(r.songs.length)
+        for (const t of r.songs) {
+          assert.ok((t.title + ' ' + t.artist).toLowerCase().includes(q.toLowerCase()))
+          assert.ok(!ids.has(t.id), 'duplicate video')
+          ids.add(t.id)
+        }
+        console.log(
+          'YY',
+          q,
+          'page',
+          page,
+          r.songs.length,
+          'directory',
+          r.songs.filter((t) => t.remote?.catalogueMatch).length
+        )
+        if (!r.more) break
+      }
+    })
+} finally {
+  globalThis.fetch = real
+  await dev.close()
+}
+assert.deepEqual(failures, [])

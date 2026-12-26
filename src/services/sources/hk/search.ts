@@ -1,6 +1,6 @@
 import { offFlag } from '../../../shared/access'
 import { directoryHits } from '../../search/sourceSearch'
-import { metadata, seconds } from '../../catalogue/catalogue'
+import { get, metadata, seconds, tracks } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, field, json, obj, remoteTrack } from '../../media/remote'
 
@@ -40,6 +40,53 @@ async function indexedVideos(term: string, signal: AbortSignal) {
   return { items: [], songs, more: false }
 }
 
+export async function publicTop(page: number, signal: AbortSignal) {
+  const r = await get(
+    'https://haokan.baidu.com/videoui/page/pc/toplist?type=hotvideo&sfrom=haokan_web_banner&page=' +
+      page +
+      '&pageSize=30&_format=json',
+    signal
+  )
+  return tracks(field(r, 'apiData', 'response', 'video'), (t) =>
+    metadata(
+      remoteTrack('HK', t.vid, t.title, t.author, 'MV', t.duration, true),
+      t.poster_big || t.poster || t.poster_pc || t.poster_small,
+      { isPay: t.is_pay_column }
+    )
+  )
+}
+
+async function publicMatches(q: string, signal: AbortSignal) {
+  try {
+    return await indexedVideos(q, signal)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!(error instanceof Error) || error.message !== 'restricted') throw error
+    // Use the public chart locally. A miss is still a restricted search.
+    const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim()
+    const terms = normalize(q).split(/\s+/u).filter(Boolean)
+    if (!terms.length) throw error
+    const chart = await publicTop(1, signal).catch(() => undefined)
+    signal.throwIfAborted()
+    const seen = new Set<string>()
+    const songs = (chart?.songs || [])
+      .filter((song) => {
+        const text = normalize(song.title + ' ' + song.artist)
+        if (
+          !/^[1-9]\d{0,22}$/.test(String(song.remote?.id)) ||
+          seen.has(song.id) ||
+          !terms.every((term) => text.includes(term))
+        )
+          return false
+        seen.add(song.id)
+        return true
+      })
+      .map((t) => ({ ...t, remote: { ...t.remote, catalogueMatch: true } }))
+    if (!songs.length) throw error
+    return { items: [], songs, more: false }
+  }
+}
+
 export async function videoPage(q: string, page: number, signal: AbortSignal) {
   const source = 'HK'
   const t = encodeURIComponent(q)
@@ -50,7 +97,7 @@ export async function videoPage(q: string, page: number, signal: AbortSignal) {
   const data = json(text)
   if (field(data, 'data', 'anti') && page === 1) {
     signal.throwIfAborted()
-    return indexedVideos(q, signal)
+    return publicMatches(q, signal)
   }
   if (field(data, 'data', 'anti') || [-412, -352].includes(Number(obj(data).code)))
     throw Error('restricted')

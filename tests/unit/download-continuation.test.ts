@@ -31,8 +31,9 @@ it('matches beyond the visible Qishui page without changing pagination or reques
   expect(first).toHaveLength(30)
   expect(first.some((t) => t.title === 'Wanted')).toBe(false)
   expect(second[0].title).toBe('Other 30')
+  expect(requests).toBe(1)
   const all = await api.searchCandidates!('Wanted', signal)
-  expect(requests).toBe(3)
+  expect(requests).toBe(2) // one stable page set plus a fresh match lookup
   expect(all).toHaveLength(200)
   expect(all[109].title).toBe('Wanted')
 })

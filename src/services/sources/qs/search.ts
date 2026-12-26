@@ -1,3 +1,5 @@
+import { clearTimeout, setTimeout } from 'node:timers'
+import { setTimeout as delay } from 'node:timers/promises'
 import { sectionFields } from '../../catalogue/songSections'
 import { supplement } from '../../catalogue/songFields'
 import { parseItems } from '../../search/sourceSearch'
@@ -9,23 +11,60 @@ import { metadata, get } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, clean, field, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
 
-// The public backup ignores real_offset. Java requests one bounded result set and slices it locally.
-async function sodaSearchFallback(term: string, page: number, signal: AbortSignal, matching: boolean) {
-  if (page > 7) return []
-  const response = json(
-    await body(
-      'https://api-vehicle.volcengine.com/v2/search/type?keyword=' +
-        term +
-        '&search_type=music&real_offset=0&limit=200&search_source=qishui',
-      signal
+// The public index ignores real_offset and re-ranks its result on every read.
+// Keep only the latest public page set for scrolling. Never cache playback
+// candidates, private app responses or artist/album enrichment.
+let snapshot: { term: string; songs: Local[]; until: number } | undefined
+let expiry: ReturnType<typeof setTimeout> | undefined
+let revision = 0
+export function clearCatalogue() {
+  revision++
+  clearTimeout(expiry)
+  expiry = undefined
+  snapshot = undefined
+}
+function transportError(error: unknown) {
+  return (
+    error instanceof Error &&
+    /^(ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/.test(
+      String(obj(error.cause).code)
     )
   )
+}
+async function publicIndex(term: string, signal: AbortSignal) {
+  const url =
+    'https://api-vehicle.volcengine.com/v2/search/type?keyword=' +
+    term +
+    '&search_type=music&real_offset=0&limit=200&search_source=qishui'
+  try {
+    return await body(url, signal)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!transportError(error)) throw error
+    // A Windows resolver miss may be transient. Use the original deadline
+    // and the system resolver again, never a pinned IP or a different origin.
+    await delay(200, undefined, { signal })
+    signal.throwIfAborted()
+    return body(url, signal)
+  }
+}
+async function sodaSearchFallback(
+  term: string,
+  page: number,
+  signal: AbortSignal,
+  matching: boolean,
+  version: number
+) {
+  signal.throwIfAborted()
+  if (page > 7) return []
+  const start = (page - 1) * 30
+  if (!matching && page > 1 && snapshot?.term === term && snapshot.until > Date.now())
+    return structuredClone(snapshot.songs.slice(start, start + 30))
+  const response = json(await publicIndex(term, signal))
+  signal.throwIfAborted()
   const list = field(response, 'data', 'list')
   if (!Array.isArray(list)) throw Error('schema')
-  // The one response often contains the exact release after the first 30.
-  // Keep visible pages stable and avoid refetching a differently ranked list.
-  const candidates = matching ? list.slice(0, 200) : list.slice((page - 1) * 30, Math.min(200, page * 30))
-  return rowsOf(candidates).flatMap((t) => {
+  const songs = rowsOf(list.slice(0, 200)).flatMap((t) => {
     const author = obj(t.author_info)
     return metadata(
       remoteTrack('QS', t.item_id, t.title, author.name, t.collection_name, t.duration),
@@ -36,6 +75,13 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
       }
     )
   })
+  if (matching) return songs
+  if (page === 1 && songs.length && version === revision) {
+    snapshot = { term, songs, until: Date.now() + 90000 }
+    expiry = setTimeout(clearCatalogue, 90000)
+    expiry.unref()
+  }
+  return structuredClone(songs.slice(start, start + 30))
 }
 export async function trackDetail(id: string, signal: AbortSignal) {
   const data = await get(
@@ -110,6 +156,9 @@ export function searchCandidates(q: string, signal: AbortSignal) {
   return lookup(q, 1, signal, true)
 }
 async function lookup(q: string, page: number, signal: AbortSignal, matching: boolean): Promise<Local[]> {
+  signal.throwIfAborted()
+  if (!matching && page === 1) clearCatalogue()
+  const version = revision
   const term = encodeURIComponent(q)
   const url = sodaSearchUrl('track', q, page)
   let text: string
@@ -117,13 +166,10 @@ async function lookup(q: string, page: number, signal: AbortSignal, matching: bo
     text = await body(url, signal)
   } catch (error) {
     signal.throwIfAborted()
-    if (
-      error instanceof Error &&
-      /^(ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT)$/.test(String(obj(error.cause).code))
-    )
-      return sodaSearchFallback(term, page, signal, matching)
+    if (transportError(error)) return sodaSearchFallback(term, page, signal, matching, version)
     throw error
   }
-  if (!text.trim()) return sodaSearchFallback(term, page, signal, matching)
+  signal.throwIfAborted()
+  if (!text.trim()) return sodaSearchFallback(term, page, signal, matching, version)
   return decode(json(text))
 }

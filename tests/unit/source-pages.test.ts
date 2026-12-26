@@ -40,8 +40,11 @@ it('QS splits its 200-entry alternate response, preserves exact IDs and flags, a
   const a = await querySource('QS', '月光', 1, sig()),
     b = await querySource('QS', '月光', 2, sig())
   expect(calls.map((u) => [u.searchParams.get('real_offset'), u.searchParams.get('limit')])).toEqual([
-    ['0', '200'],
     ['0', '200']
+  ])
+  // Both pages still probe the primary, but the fallback ranking is read once.
+  expect(mock.mock.calls.map(([raw]) => new URL(String(raw)).hostname)).toEqual([
+    'api.qishui.com', 'api-vehicle.volcengine.com', 'api.qishui.com'
   ])
   expect(a.length).toBe(30)
   expect(b.length).toBe(21)
@@ -57,7 +60,7 @@ it('QS splits its 200-entry alternate response, preserves exact IDs and flags, a
   })
   mock.mockResolvedValueOnce(new Response('forbidden', { status: 403 }))
   await expect(querySource('QS', '月光', 1, sig())).rejects.toThrow('HTTP 403')
-  expect(mock).toHaveBeenCalledTimes(5)
+  expect(mock).toHaveBeenCalledTimes(4)
 })
 it('QS uses 20-entry primary pages and expands its album cover template only on supported hosts', async () => {
   let cursor = ''

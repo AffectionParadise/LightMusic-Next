@@ -2,7 +2,7 @@ import type { Results } from '../../catalogue/catalogue'
 import type { Local } from '../../../shared/model'
 import { rowsOf } from '../../media/remote'
 import { artistPage, recommendation, yyId } from './videos'
-import { picks, recommended } from './playlists'
+import { picks, recommended, selectedVideos } from './playlists'
 
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
 function matcher(term: string) {
@@ -84,12 +84,30 @@ async function readArtist(pool: Directory, artist: string, cursor: string, signa
 export async function directoryVideos(term: string, page: number, signal: AbortSignal): Promise<Results> {
   const matches = matcher(term)
   const optional = AbortSignal.any([signal, AbortSignal.timeout(10000)])
+  // Bound the optional reads to two known public playlists. No query terms
+  // are sent to the channel or public playlist services.
+  const selected =
+    normalize(term).length < 2
+      ? []
+      : Object.entries(picks)
+          .filter(([, title]) => matches(title))
+          .slice(0, 2)
+  const extraVideos = Promise.allSettled(selected.map(([id]) => selectedVideos(id, matches, optional)))
   const pool = await load(signal)
   const filter = (t: Local) => matches(t.title + ' ' + t.artist)
   const found = pool.songs.filter(filter)
   let artist = matchingArtist(pool.songs, term, found.length === 0)
-  // Do not hold up an existing hit with another channel download. A second
-  // page can still supply a missing title or artist when the first has neither.
+  const seen = new Set(found.map((t) => t.id))
+  for (const result of await extraVideos) {
+    if (result.status !== 'fulfilled') continue
+    for (const song of result.value) {
+      if (!filter(song) || seen.has(song.id)) continue
+      found.push(song)
+      seen.add(song.id)
+    }
+  }
+  signal.throwIfAborted()
+  // Do not hold up existing hits with another channel download.
   if (!found.length && !artist && pool.more.length) {
     const next = pool.extra ? undefined : await channels(pool.more, 2, signal)
     if (next?.complete && directory === pool) pool.extra = next.songs

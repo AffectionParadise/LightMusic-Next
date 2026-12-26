@@ -1,7 +1,7 @@
 import { offFlag } from '../../../shared/access'
 import { recommendationParam } from '../../../shared/recommendations'
 import { get, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { videoPage } from './search'
+import { publicTop, videoPage } from './search'
 import { userInput } from '../../../shared/user'
 import { userInfo } from '../../catalogue/userInfo'
 import { field, obj, remoteTrack } from '../../media/remote'
@@ -29,15 +29,7 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
         more: false
       }
     }
-    const r = await get(
-      'https://haokan.baidu.com/videoui/page/pc/toplist?type=hotvideo&sfrom=haokan_web_banner&page=' +
-        page +
-        '&pageSize=30&_format=json',
-      signal
-    )
-    return tracks(field(r, 'apiData', 'response', 'video'), (t) =>
-      metadata(remoteTrack('HK', t.vid, t.title, t.author, 'MV', t.duration, true), t.poster_big || t.poster || t.poster_pc || t.poster_small)
-    )
+    return publicTop(page, signal)
   }
   if (kind === 'user') {
     const direct = /^(?:id:|https?:\/\/)/i.test(term)
