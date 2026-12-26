@@ -42,9 +42,6 @@
 .catalogue-field .segments {
   min-height: var(--tool-height);
 }
-.catalogue-field.field-wide .segments {
-  min-width: 100%;
-}
 .catalogue-filters .catalogue-field select {
   width: 100%;
   max-width: 100%;
@@ -127,9 +124,6 @@
   .field-switch:has(+ .field-choice + .field-choice) {
     flex-basis: 100%;
   }
-  .field-switch .segments {
-    min-width: 100%;
-  }
   .catalogue-filters .pill {
     padding-inline: 10px;
   }
@@ -175,7 +169,7 @@
 }
 .catalogue-filters .field-wide .segment-nav .segments,
 .catalogue-scroll[data-source-section] .kg-extras > .segment-nav .segments {
-  width: 100%;
+  max-width: 100%;
 }
 .catalogue-filters .field-wide .segments > button,
 .catalogue-scroll[data-source-section] .kg-extras > .segment-nav .segments > button {

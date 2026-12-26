@@ -1,7 +1,7 @@
 import { wheelSteps } from '../../ui/wheelSteps'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 
 type Choice = {
@@ -66,11 +66,11 @@ export function CommandRail({ en, label, categories, items }: Props) {
     function measure() {
       if (!rail.clientWidth || !cells.length) return
       const css = getComputedStyle(rail)
-      const available = rail.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
       const gap = parseFloat(getComputedStyle(el).columnGap)
       // Measure the natural icon and label widths, independent of the slots.
-      const widths = cells.map((cell) => cell.offsetWidth + gap)
-      const paged = widths.reduce((sum, width) => sum + width, 0) > available + gap - 1
+      const widths = cells.map((cell) => cell.getBoundingClientRect().width + gap)
+      const total = widths.reduce((sum, width) => sum + width, 0) - gap
+      const paged = total > fitTabRow(rail, css, total) - 1
       rail.toggleAttribute('data-paged', paged)
       const slots = Math.max(1, Math.floor((el.clientWidth + gap) / Math.max(...widths)))
       el.style.setProperty('--slots', String(slots))

@@ -39,7 +39,8 @@ export function SegmentNav<K extends string>({
   function updateEdges() {
     const row = viewport.current
     if (!row) return
-    const overflow = row.scrollWidth > row.clientWidth + 1
+    // Once the track fits the whole row, the arrows must release their space.
+    const overflow = row.scrollWidth > row.parentElement!.clientWidth + 1
     const first = row.scrollLeft <= 1
     const last = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1
     setEdges((old) =>

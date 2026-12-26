@@ -27,6 +27,17 @@ type Props<K extends string> = {
   actions?: (id: K) => ReactNode
 }
 
+// Size from the complete set, including entries currently inside More. Capping
+// the row at the visible buttons alone would prevent it from unfolding again.
+export function fitTabRow(row: HTMLElement, css: CSSStyleDeclaration, content: number) {
+  const padding = parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd)
+  const border = parseFloat(css.borderInlineStartWidth) + parseFloat(css.borderInlineEndWidth)
+  const frame = padding + border
+  // Allow for fractional pixels at non-integer display scales.
+  row.style.setProperty('--choices-width', Math.ceil(content + frame + 1) + 'px')
+  return row.getBoundingClientRect().width - frame
+}
+
 // Move focus only. Switching views can clear a selection or start a network request.
 export function moveTabFocus(e: KeyboardEvent<HTMLElement>) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
@@ -76,9 +87,10 @@ export function PageTabs<K extends string>({
       const gap = parseFloat(css.columnGap)
       const widths = cells.map((el) => el.getBoundingClientRect().width + gap)
       const more = moreCell.getBoundingClientRect().width + gap
-      let space = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + gap - 1
+      const total = widths.reduce((sum, width) => sum + width, 0)
+      let space = fitTabRow(row, css, total - gap) + gap - 1
       let count = widths.length
-      if (widths.reduce((sum, width) => sum + width, 0) > space) {
+      if (total > space) {
         space -= more + (widths[selected] ?? 0)
         count = 0
         while (count < widths.length) {

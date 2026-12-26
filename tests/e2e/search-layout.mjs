@@ -199,12 +199,12 @@ try {
     await checkIds(920, 'userId')
     // Keep container styles fixed and shrink just the tab row to its exact content width.
     const exact = await tabs.evaluate((bar) => {
-      // A full-width segmented row distributes spare space between the buttons.
       // Measure the controls at their intrinsic widths, including both borders.
       const previous = bar.style.width
       bar.style.width = 'max-content'
       const width = Math.ceil(bar.getBoundingClientRect().width)
       bar.style.width = previous
+      if (bar.getBoundingClientRect().width > width + 2) throw Error('ID navigation stretched')
       return width
     })
     await tabs.evaluate((bar, width) => (bar.style.width = width + 'px'), exact - 1)
@@ -328,6 +328,13 @@ try {
           )
           const track = by('.track.item')
           const issues = []
+          if (kinds.length === bar.querySelectorAll('.lookup-measure > span').length - 1) {
+            const width = bar.style.width
+            const actual = rect(bar).width
+            bar.style.width = 'max-content'
+            if (actual > rect(bar).width + 2) issues.push('keyword navigation stretched')
+            bar.style.width = width
+          }
           for (const button of bar.querySelectorAll('button[data-kind]')) {
             const glyph = button.querySelector('.category-icon')
             const active = button.getAttribute('aria-pressed') === 'true'

@@ -285,14 +285,14 @@
   gap: 5px;
 }
 .mini-tabs .segments {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 .mini-tabs [role='tab'] {
   min-width: 0;
   min-height: 27px;
   white-space: normal;
-  padding: 1px;
+  padding: 1px 6px;
   font-size: 12px;
   line-height: 1.05;
 }

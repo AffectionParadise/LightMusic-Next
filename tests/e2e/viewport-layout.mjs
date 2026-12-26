@@ -201,6 +201,21 @@ function checkLayout(root) {
   const view = root.getBoundingClientRect()
   if (view.left < -1 || view.right > innerWidth + 1 || view.top < -1 || view.bottom > innerHeight + 1)
     problems.push('outside viewport')
+  // Compare static navigation with its unwrapped width, independent of the
+  // available toolbar space. Adaptive rows have separate folding tests.
+  for (const el of root.querySelectorAll(
+    '.pref-anchors, .studio-tabs, .report-tabs, .hist-dates .segments, .playback-tools nav .segments, .viper-nav .segments'
+  )) {
+    if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('[inert]')) continue
+    const width = el.offsetWidth
+    const previous = el.style.cssText
+    el.style.width = 'max-content'
+    el.style.minWidth = '0'
+    el.style.flex = 'none'
+    const natural = el.offsetWidth
+    el.style.cssText = previous
+    if (width > natural + 1) problems.push(el.className + ' stretched by ' + (width - natural))
+  }
   for (const el of root.querySelectorAll(
     'header .window-controls .btn, .library > aside .nav, .queue-bar .qb-tabs, .music-nav .music-tabs, .source-actions button, .studio-footer button, .recording-picker .source-version, .equalizer .eq-head'
   )) {

@@ -1,6 +1,6 @@
 import { sourceSections } from '../../../../shared/sourceSections'
 import { Icon as ControlIcon, moveSegment, type IconName } from '../../ui/Controls'
-import { moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import {
   ChevronDown,
@@ -67,13 +67,8 @@ export function RecommendationChoices({
       const activeWidth = cells.pop()!
       const style = getComputedStyle(row)
       const gap = parseFloat(style.columnGap) || 0
-      const padding = parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd)
-      const border = parseFloat(style.borderInlineStartWidth) + parseFloat(style.borderInlineEndWidth)
       const total = cells.reduce((w, size) => w + size + gap, 0) - gap
-      // Cap both rows from the complete sample, independent of the visible buttons.
-      // Include the section border and the rounding allowance used by the fit check.
-      row.style.setProperty('--choices-width', Math.ceil(total + padding + border + 1) + 'px')
-      const budget = row.clientWidth - padding - 1
+      const budget = fitTabRow(row, style, total) - 1
       let count = 0,
         pin = false
       if (cells.length === items.length && total <= budget) count = cells.length

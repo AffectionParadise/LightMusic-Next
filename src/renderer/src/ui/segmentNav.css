@@ -66,7 +66,6 @@
   flex: none;
 }
 .segment-nav[data-level='primary'] > .segment-viewport > .segments {
-  min-width: 100%;
   padding: 4px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);

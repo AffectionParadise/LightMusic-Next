@@ -414,8 +414,7 @@
 }
 @media (max-width: 810px) {
   .viper-panel .viper-nav .segments {
-    flex: auto;
-    width: 100%;
+    width: max-content;
   }
   .viper-nav [role='status'] {
     text-align: left;

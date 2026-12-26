@@ -113,7 +113,14 @@ try {
       const mark = getComputedStyle(el, '::before')
       const x = parseFloat(mark.translate) || 0
       const dx = mark.translate.includes('%') ? (x * parseFloat(mark.width)) / 100 : x
+      const width = el.offsetWidth
+      const previous = el.style.cssText
+      el.style.width = 'max-content'
+      el.style.minWidth = '0'
+      const natural = el.offsetWidth
+      el.style.cssText = previous
       return (
+        width <= natural + 1 &&
         !active.disabled &&
         active.tabIndex === 0 &&
         el.querySelectorAll('[tabindex="0"]').length === 1 &&

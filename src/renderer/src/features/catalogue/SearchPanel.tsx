@@ -1,6 +1,6 @@
 import { Icon, type IconName } from '../../ui/Controls'
 import { TrendingSearches } from './TrendingSearches'
-import { moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { useResultSelection } from '../../lib/Interactions'
 import { Reveal } from '../../ui/Disclosure'
@@ -197,17 +197,12 @@ function SearchTypes({
       if (!node.clientWidth) return
       const style = getComputedStyle(node)
       const gap = parseFloat(style.columnGap) || 0
-      const room =
-        node.getBoundingClientRect().width -
-        parseFloat(style.borderLeftWidth) -
-        parseFloat(style.borderRightWidth) -
-        parseFloat(style.paddingLeft) -
-        parseFloat(style.paddingRight) -
-        (back ? back.getBoundingClientRect().width + gap : 0)
+      const backWidth = back ? back.getBoundingClientRect().width + gap : 0
       const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
       const more = widths.pop()!
       // Measure the whole row first. Only the keyword level needs a permanent ID entry.
       const total = widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1)
+      const room = fitTabRow(node, style, total + backWidth + (openId ? more + gap : 0)) - backWidth
       if (!openId && total <= room) {
         setSlots(widths.length)
         return

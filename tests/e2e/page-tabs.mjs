@@ -86,7 +86,7 @@ try {
           patch: { language: 'en', appearanceMode: 'light', theme: 'day' }
         })
       )
-    for (const width of [1140, 690]) {
+    for (const width of [1140, 690, 1920]) {
       await win.evaluate((win, width) => win.setContentSize(width, width === 690 ? 530 : 735), width)
       let reference
       for (const [key, zh, english] of pages) {
@@ -126,6 +126,14 @@ try {
           const selection = getComputedStyle(marker)
           const target = item.getBoundingClientRect()
           const current = marker.getBoundingClientRect()
+          const css = getComputedStyle(bar)
+          const labels = [...bar.querySelectorAll(':scope > button:not(.page-tab-more) > .page-tab-content')]
+          // Keep fractional borders and label widths in the same coordinate system.
+          const content =
+            labels.reduce((width, label) => width + label.getBoundingClientRect().width, 0) +
+            (labels.length - 1) * parseFloat(css.columnGap) +
+            parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) +
+            parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth)
           const clipped = [...bar.querySelectorAll(':scope > button')]
             .filter((el) => {
               if (!el.checkVisibility({ visibilityProperty: true })) return false
@@ -142,6 +150,8 @@ try {
             .map((el) => el.getAttribute('aria-label'))
           return {
             clipped,
+            spare: rect.width - content,
+            folded: bar.hasAttribute('data-folded'),
             aligned: ['left', 'top', 'width', 'height'].every((k) => Math.abs(current[k] - target[k]) < 1),
             skin: [
               getComputedStyle(bar).backgroundColor,
@@ -156,6 +166,8 @@ try {
           }
         })
         assert.deepEqual(actual.clipped, [], shot)
+        assert.ok(actual.spare <= 2, shot + ' spare width ' + actual.spare)
+        if (width === 1920) assert.equal(actual.folded, false, shot)
         assert.ok(actual.aligned, shot)
         assert.equal(actual.skin[3], '1', shot)
         reference ??= actual.skin

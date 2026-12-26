@@ -93,6 +93,7 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   display: flex;
   align-items: center;
   flex: none;
+  max-width: var(--choices-width, 100%);
   gap: 2px;
   padding: 4px;
   margin: 4px 12px 3px;

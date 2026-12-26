@@ -4,6 +4,7 @@
   isolation: isolate;
   flex: none;
   min-width: 0;
+  max-width: var(--choices-width, max-content);
   align-items: center;
   gap: 3px;
   padding: 4px;
@@ -23,6 +24,10 @@
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
+}
+/* A short final line should retain the same button widths as the first. */
+.page-tabs:where(.report-tabs, .tag-tabs, .studio-tabs) > button {
+  flex-grow: 0;
 }
 .adaptive-tabs > button {
   padding: 0;

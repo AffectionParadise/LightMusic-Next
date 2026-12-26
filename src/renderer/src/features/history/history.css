@@ -903,9 +903,6 @@
 .hist-dates .segment-nav {
   flex: 1;
 }
-.hist-dates .segments {
-  min-width: 100%;
-}
 @container history (width > 760px) {
   .hist-page:not([data-view='timeline']) .hist-dates {
     /* Match the width above, leaving room for the selection count. */

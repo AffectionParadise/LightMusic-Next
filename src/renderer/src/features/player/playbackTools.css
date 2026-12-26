@@ -29,14 +29,11 @@
 .playback-tools nav {
   flex: none;
 }
-.playback-tools nav .segments {
-  width: 100%;
-}
 .playback-tools nav button {
   min-width: 0;
   min-height: 34px;
   white-space: normal;
-  padding-inline: 4px;
+  padding-inline: clamp(4px, 1.6cqw, 11px);
   text-wrap: balance;
 }
 .playback-tools .tool-body {
