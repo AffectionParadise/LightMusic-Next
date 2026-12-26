@@ -99,6 +99,10 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en ? 'A Migu MV segment is missing. Please retry later.' : '咪咕 MV 分段暂时缺失，请稍后重试'
     if (e.detail === 'migu-login')
       return en ? 'Migu requires sign-in for this quality.' : '咪咕音乐要求登录后才能获取此档音质或画质'
+    if (e.detail === 'yy-quality')
+      return en
+        ? 'YinYueTai has no full video within the selected resolution limit.'
+        : '音悦台没有符合当前画质上限的完整视频'
     if (e.detail === 'yy-missing')
       return en ? 'YinYueTai returned no video for this ID.' : '音悦台未返回这个编号的视频详情'
     if (e.detail === 'video-address')

@@ -5565,7 +5565,9 @@ else {
                   : '音悦台视频地址已失效，原播放状态已保留'
               } else if (
                 track.source === 'LZ' ||
-                (e instanceof NotAvailable && (e.detail === 'video-address' || e.detail === 'migu-login'))
+                (track.source === 'YY' && serviceError(e, timeout) === 'certificate') ||
+                (e instanceof NotAvailable &&
+                  (e.detail === 'video-address' || e.detail === 'yy-quality' || e.detail === 'migu-login'))
               ) {
                 videoProbeIssue = mediaIssue(e, en, timeout)
               }

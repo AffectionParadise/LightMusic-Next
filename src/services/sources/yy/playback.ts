@@ -14,6 +14,28 @@ import { type Local } from '../../../shared/model'
 import { obj, mediaRows } from '../../media/remote'
 import { get } from '../../catalogue/catalogue'
 
+// The public fullClip also includes an "MP3播放地址" with an .mp4 suffix
+// and sometimes a separate excerpt. Neither is a lower resolution video.
+export function videoChoices(urls: unknown, quality: number) {
+  const videos = mediaRows(urls).filter((row) => {
+    const type = String(row.streamType)
+    return (
+      typeof row.url === 'string' &&
+      !!row.url.trim() &&
+      /^[0-9]+$/.test(type) &&
+      Number(type) !== 5 &&
+      !/mp3|音频|纯音|audio|剪辑版/i.test(String(row.display)) &&
+      !/\.mp3(?:$|[?#])/i.test(row.url)
+    )
+  })
+  if (!videos.length) throw new NotAvailable('video-address')
+  const choices = videos
+    .filter((row) => quality >= 1080 || Number(row.streamType) > 1)
+    .sort((a, b) => Number(a.streamType) - Number(b.streamType))
+  if (!choices.length) throw new NotAvailable('yy-quality')
+  return choices
+}
+
 async function yinyuetai(song: Local, id: string, signal: AbortSignal, quality: number, purpose: Purpose) {
   allowed(song.video && /^\d{1,24}$/.test(id))
   const reply = await get('https://video-api.yinyuetai.com/video/get?id=' + id, signal)
@@ -31,13 +53,7 @@ async function yinyuetai(song: Local, id: string, signal: AbortSignal, quality: 
   checkVideoAccess(clip, purpose)
   fullAccess(clip, 'play')
   checkLength(song, clip.duration)
-  const choices = mediaRows(clip.urls)
-    .filter((t) => {
-      const type = Number(t.streamType)
-      return t.url && Number.isInteger(type) && type >= 0 && (quality >= 1080 || type > 1)
-    })
-    .sort((a, b) => Number(a.streamType) - Number(b.streamType))
-  if (!choices.length) throw new NotAvailable('video-address')
+  const choices = videoChoices(clip.urls, quality)
   return videoRendition(choices, purpose, (row) => validatedUrl(row.url))
 }
 

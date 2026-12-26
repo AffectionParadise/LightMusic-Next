@@ -20,6 +20,7 @@ export class NotAvailable extends Error {
       | 'migu-login'
       | 'migu-segment'
       | 'yy-missing'
+      | 'yy-quality'
       | 'video-address'
       | 'video-download'
       | 'nc-mv-play-only'

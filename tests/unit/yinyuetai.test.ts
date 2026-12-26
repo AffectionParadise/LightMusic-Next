@@ -6,6 +6,7 @@ import { discover } from '../../src/services/catalogue/discover'
 import { lookup } from '../../src/services/search/lookup'
 import { catalogueIssue } from '../../src/services/online'
 import { requireSource } from '../../src/services/sources/registry'
+import { videoChoices } from '../../src/services/sources/yy/playback'
 import { videos } from '../../src/services/sources/yy/videos'
 import { directoryVideos } from '../../src/services/sources/yy/directory'
 import {
@@ -488,5 +489,26 @@ it('rejects wrong clip IDs and paid or preview-only media before accepting a ren
       signal
     } as PlaybackRequest
     await expect(media(req)).rejects.toThrow()
+  }
+})
+
+it('distinguishes full video from audio and cut versions even with MP4 filenames', () => {
+  const url = 'https://cdn.yinyuetai.com/example.mp4'
+  const full = { streamType: 1, display: '完整版2500码流', url }
+  const others = [
+    { streamType: 5, display: 'MP3播放地址', url },
+    { streamType: '5', url },
+    { streamType: 3, display: '剪辑版窄带1H265动态码流', url },
+    { streamType: 2, display: '纯音频', url },
+    { streamType: 2, url: url.replace('.mp4', '.mp3?x=1') }
+  ]
+  const low = { streamType: '2', url }
+  expect(videoChoices([full, ...others], 1080)).toEqual([full])
+  expect(videoChoices([full, ...others, low], 480)).toEqual([low])
+  expect(() => videoChoices(others, 1080)).toThrow(expect.objectContaining({ detail: 'video-address' }))
+  for (const limit of [480, 720]) {
+    expect(() => videoChoices([full, ...others], limit)).toThrow(
+      expect.objectContaining({ detail: 'yy-quality' })
+    )
   }
 })

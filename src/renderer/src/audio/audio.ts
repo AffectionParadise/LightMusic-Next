@@ -833,7 +833,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       cancelProbe()
       return
     }
-    void available(track)
+    void available(track, id)
       .then((ok) => api.probed(id, ok))
       .catch(() => api.probed(id, false))
   })

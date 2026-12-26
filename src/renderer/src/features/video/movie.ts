@@ -136,8 +136,11 @@ export function cancelProbe() {
   pending?.abort()
   pending = undefined
 }
-export async function available(t: Track) {
+export async function available(t: Track, probeId: number) {
   cancelProbe()
+  // A retry after changing resolution needs a fresh media request, even
+  // when Chromium still has the previous failed probe for the same track.
+  const preview = 'light://media/' + t.id + '?preview=' + probeId
   const req = (pending = new AbortController())
   return new Promise<boolean>((resolve, reject) => {
     const video = document.createElement('video')
@@ -167,7 +170,7 @@ export async function available(t: Track) {
             if (err.fatal && t.source === 'QI' && err.response?.code === 415) {
               probe?.destroy()
               probe = undefined
-              video.src = 'light://media/' + t.id + '?preview'
+              video.src = preview
             } else if (err.fatal) finish(false)
           })
           probe.on(Hls.Events.MEDIA_ATTACHED, () =>
@@ -176,6 +179,6 @@ export async function available(t: Track) {
           probe.attachMedia(video)
         })
         .catch(() => finish(false))
-    } else video.src = 'light://media/' + t.id + '?preview'
+    } else video.src = preview
   })
 }
