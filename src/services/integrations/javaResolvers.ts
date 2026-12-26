@@ -1,3 +1,4 @@
+import { resolverReady, resolverFailed } from './resolverBackoff'
 import { createDecipheriv, createHmac } from 'node:crypto'
 import { clearTimeout, setTimeout } from 'node:timers'
 import type { Local } from '../../shared/model'
@@ -77,29 +78,6 @@ async function znnu(id: string, level: string, signal: AbortSignal) {
   aes.setAuthTag(bytes('tag'))
   return obj(json(Buffer.concat([aes.update(bytes('ciphertext')), aes.final()]).toString('utf8')))
 }
-async function chksz(hash: string, quality: MediaQuality, signal: AbortSignal) {
-  const size =
-    typeof quality === 'string'
-      ? quality === 'hires'
-        ? 'hires'
-        : 'master'
-      : quality >= 999000
-        ? 'flac'
-        : quality >= 192000
-          ? '320k'
-          : '128k'
-  const r = await read(
-    'https://api.chksz.com/api/kugou_music?' + new URLSearchParams({ id: hash, size }),
-    signal,
-    { headers: { Referer: 'https://cp.chksz.top/' } }
-  )
-  if (Number(r.code) !== 200) return
-  const list = mediaRows(r.data)
-  const nested =
-    list.find((item) => String(item.hash).toLowerCase() === hash.toLowerCase()) ??
-    (list.length === 1 ? list[0] : undefined)
-  return r.url ? r : nested ? { ...r, ...nested } : undefined
-}
 // Apply only to fresh resolver envelopes and the returned file, never to a search hit.
 function permitsFile(meta: Record<string, unknown>) {
   return (
@@ -162,7 +140,7 @@ async function vkeys(id: string, quality: MediaQuality, signal: AbortSignal, rep
 }
 
 type ResolverInfo = Record<string, unknown> | undefined
-type Reader = (signal: AbortSignal) => Promise<ResolverInfo>
+type Reader = { host: string; run: (signal: AbortSignal) => Promise<ResolverInfo> }
 
 // Keep ordinary lookups sequential. A switch probe has less time than
 // one resolver's timeout. Stagger its readers under the same deadline so
@@ -175,7 +153,18 @@ async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: nu
   function start() {
     const index = next++
     const attempt = AbortSignal.any([budget, AbortSignal.timeout(2000)])
-    pending.set(index, jobs[index](attempt).catch(() => undefined).then((info) => ({ index, info })))
+    const { host, run } = jobs[index]
+    pending.set(
+      index,
+      run(attempt)
+        .catch((error) => {
+          // Short switch probes, the winning reader and explicit cancellation
+          // can all close the shared budget. None indicates a host failure.
+          if (!budget.aborted) resolverFailed(host, error)
+          return undefined
+        })
+        .then((info) => ({ index, info }))
+    )
   }
   try {
     while (pending.size || next < jobs.length) {
@@ -225,24 +214,23 @@ export async function* javaLinks(
   )
     return
   const fileId = netEaseFileId(t)
-  const verifyKG = t.source === 'KG' && t.duration > 0
-  // The hash-only resolver cannot confirm a KuGou download grant.
-  if (purpose === 'download' && t.source === 'KG') return
+  // The old KuGou resolver now requires an API key. Keep hashes on the
+  // provider's own tracker, including for anonymous playback.
+  if (t.source !== 'NC' && t.source !== 'QQ') return
   if (purpose === 'download' && (t.noDownload || !(t.duration > 0) || (t.source === 'NC' && !fileId)))
     return
-  const id = String(meta.id || ''),
-    hash = String(meta.hash || id)
+  const id = String(meta.id || '')
   const level = netEaseLevel(quality)
   const jobs: Reader[] = []
-  if (t.source === 'NC' && /^\d{1,22}$/.test(id))
-    jobs.push(
-      (s) => songV1('ncm.kangqiovo.com', id, level, s),
-      (s) => songV1('dm.jfjt.cc', id, level, s),
-      (s) => znnu(id, level, s)
-    )
-  if (t.source === 'KG' && /^[a-f0-9]{32}$/i.test(hash)) jobs.push((s) => chksz(hash, quality, s))
-  if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id)) jobs.push((s) => vkeys(id, quality, s, report))
-  for await (const info of resolverResults(jobs, signal, timeout)) {
+  if (t.source === 'NC' && /^\d{1,22}$/.test(id)) {
+    for (const host of ['dm.jfjt.cc', 'ncm.kangqiovo.com'] as const)
+      jobs.push({ host, run: (s) => songV1(host, id, level, s) })
+    jobs.push({ host: 'music.znnu.com', run: (s) => znnu(id, level, s) })
+  }
+  if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id))
+    jobs.push({ host: 'api.vkeys.cn', run: (s) => vkeys(id, quality, s, report) })
+  const available = jobs.filter(({ host }) => resolverReady(host))
+  for await (const info of resolverResults(available, signal, timeout)) {
     let url: string
     delete report.netEaseFileId
     try {
@@ -251,23 +239,20 @@ export async function* javaLinks(
         continue
       if ([info.canPlay, info.playable].some((v) => v === false || v === 'false' || v === 0 || v === '0'))
         continue
-      if (verifyKG && String(info.hash).toLowerCase() !== hash.toLowerCase()) continue
       if (t.source === 'NC' && info.id != null && String(info.id) !== id) continue
-      if (fileId || verifyKG) {
-        const length = Number(info.duration ?? (verifyKG ? info.timeLength : info.time))
+      if (fileId) {
+        const length = Number(info.duration ?? info.time)
         const seconds = length > t.duration * 100 ? length / 1000 : length
         const full = Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - t.duration) <= 3
         const exact = full && String(info.id) === id
-        if (!full || (fileId && !exact)) continue
-        if (fileId && permitsFile(info)) report.netEaseFileId = fileId
-        if (purpose === 'download' && fileId && !report.netEaseFileId) continue
+        if (!exact) continue
+        if (permitsFile(info)) report.netEaseFileId = fileId
+        if (purpose === 'download' && !report.netEaseFileId) continue
       }
       if (t.source === 'QQ' && [info.mid, info.songmid].some((v) => v != null && v !== id)) continue
       if (t.source === 'QQ' && (Number(info.quality) === 0 || (info.mid == null && info.songmid !== id)))
         continue
       if (purpose === 'download' && !fileId && !explicitDownload(info)) continue
-      if (t.source === 'KG' && info.hash != null && String(info.hash).toLowerCase() !== hash.toLowerCase())
-        continue
       checkAccess(info, purpose)
       url = validatedUrl(info.url)
       const u = new URL(url)

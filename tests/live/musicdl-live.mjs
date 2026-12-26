@@ -90,7 +90,6 @@ try {
           'dm.jfjt.cc',
           'music.znnu.com',
           'api.vkeys.cn',
-          'api.chksz.com',
           'mobi.kuwo.cn',
           'service.5sing.kugou.com'
         ].includes(host) ||

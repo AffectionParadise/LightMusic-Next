@@ -96,34 +96,40 @@ try {
   const fetchReal = globalThis.fetch
   try {
     const events = []
+    const attempted = []
     globalThis.fetch = async (input, init) => {
       const url = new URL(input)
       const host = url.hostname
+      attempted.push(host)
       if (host === 'raw.githubusercontent.com') return fetchReal(input, init)
       // Only the resolver's control requests may leave the process.
       const allowed = {
         'ncm.kangqiovo.com': ['/Song_V1'],
         'dm.jfjt.cc': ['/Song_V1'],
-        'api.chksz.com': ['/api/kugou_music'],
+        'gateway.kugou.com': ['/v5/url'],
         'api.vkeys.cn': ['/music/tencent/song/link'],
         'music.znnu.com': ['/api/key', '/api/song']
       }
-      if (!allowed[host]?.includes(url.pathname)) throw Error('Metadata only')
+      if (!allowed[host]?.includes(url.pathname) || url.protocol !== 'https:') throw Error('Metadata only')
+      const started = performance.now()
+      const elapsed = () => Math.round(performance.now() - started)
       try {
-        const r = await fetchReal(input, init)
-        events.push([host, r.status])
+        const r = await fetchReal(input, { ...init, redirect: 'error' })
+        events.push([host, r.status, elapsed()])
         return r
       } catch (err) {
-        events.push([host, status(err)])
+        events.push([host, status(err), elapsed()])
         throw err
       }
     }
     for (const [source, id] of [
       ['NC', '0'],
-      ['KG', '0'.repeat(32)],
+      ['KG', '0'.repeat(31) + '1'],
       ['QQ', 'MissingTest000']
     ]) {
-      for (const enabled of [false, true]) {
+      let blocked = []
+      for (const phase of source === 'NC' ? ['off', 'on', 'repeat'] : ['off', 'on']) {
+        const enabled = phase !== 'off'
         update(prefs, { javaResolvers: enabled })
         const from = events.length
         const track = {
@@ -146,8 +152,27 @@ try {
         ).catch(() => null)
         assert.ok(response === null, 'unexpected result for a nonexistent ID')
         const calls = events.slice(from)
-        console.log(source, enabled, calls, 'no media')
-        assert.equal(new Set(calls.map((c) => c[0])).size, enabled ? (source === 'NC' ? 3 : 1) : 0)
+        console.log(source, phase, calls, 'no media')
+        const hosts = [...new Set(calls.map(([host]) => host))]
+        assert.ok(!attempted.includes('api.chksz.com'), 'no anonymous request to a key-only service')
+        if (source === 'KG') {
+          assert.deepEqual(hosts, ['gateway.kugou.com'])
+        } else if (!enabled) assert.deepEqual(hosts, [])
+        else if (source === 'QQ') assert.deepEqual(hosts, ['api.vkeys.cn'])
+        else {
+          const order = ['dm.jfjt.cc', 'ncm.kangqiovo.com', 'music.znnu.com']
+          assert.deepEqual(
+            hosts,
+            order.filter((host) => !blocked.includes(host))
+          )
+          blocked = calls
+            .filter(
+              ([, code]) =>
+                ['TimeoutError', 'ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED', 429].includes(code) ||
+                code >= 500
+            )
+            .map(([host]) => host)
+        }
       }
     }
   } finally {

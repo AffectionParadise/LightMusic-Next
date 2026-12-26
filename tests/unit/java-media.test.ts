@@ -35,7 +35,7 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
       return Response.json({
         status: 200,
         data:
-          url.hostname === 'dm.jfjt.cc'
+          url.hostname === 'ncm.kangqiovo.com'
             ? [data]
             : { ...data, url: 'https://a.music.126.net.invalid/bad.mp3' }
       })
@@ -52,7 +52,7 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
   for (const purpose of ['download', 'play', 'play'] as const)
     await stream(song, null, signal, 128000, purpose, true, defaults.javaResolvers)
   await stream(song, null, signal, 128000, 'play', true, false)
-  const attempt = ['ncm.kangqiovo.com', 'dm.jfjt.cc', 'a.music.126.net']
+  const attempt = ['dm.jfjt.cc', 'ncm.kangqiovo.com', 'a.music.126.net']
   expect(calls).toEqual([
     ...attempt,
     ...attempt,
@@ -78,7 +78,7 @@ it('keeps time for another resolver if the first one stalls during a short switc
   const link = await links.next()
   await links.return(undefined)
   expect(link.value).toBe('https://a.music.126.net/full.mp3')
-  expect(calls).toEqual(['ncm.kangqiovo.com', 'dm.jfjt.cc'])
+  expect(calls).toEqual(['dm.jfjt.cc', 'ncm.kangqiovo.com'])
 })
 
 it('can accept a late first reply after starting a second resolver and cancels outstanding work', async () => {
@@ -87,7 +87,7 @@ it('can accept a late first reply after starting a second resolver and cancels o
   vi.stubGlobal('fetch', (input: string, init: RequestInit) => {
     attempts.push(init.signal!)
     if (attempts.length === 1) return new Promise<Response>(resolve => { complete = resolve })
-    expect(new URL(input).hostname).toBe('dm.jfjt.cc')
+    expect(new URL(input).hostname).toBe('ncm.kangqiovo.com')
     complete(Response.json({ status: 200, data: { id: 42, url: 'https://a.music.126.net/full.mp3' } }))
     return new Promise<Response>((_, reject) =>
       init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true })
@@ -313,19 +313,26 @@ it('authenticates the Znnu reply after invalid Song_V1 responses', async () => {
 it('uses KG hashes and QQ song MIDs with the requested rendition and validates returned hosts', async () => {
   const calls: string[] = []
   vi.stubGlobal('fetch', async (input: string) => {
-    calls.push(input)
-    return input.includes('chksz.com')
-      ? Response.json({ code: 200, url: 'https://cdn.kugou.com/test.flac', hash })
-      : Response.json({ code: 0, data: { mid: 'a21', url: 'https://dl.stream.qqmusic.qq.com/test.flac' } })
+    const u = new URL(input)
+    calls.push(u.hostname === 'gateway.kugou.com' ? u.origin + u.pathname : u.href)
+    if (u.hostname === 'gateway.kugou.com') {
+      expect(u.searchParams.get('quality')).toBe('flac')
+      expect(u.searchParams.get('hash')).toBe(hash)
+      return Response.json({ status: 1, hash, url: ['https://cdn.kugou.com/test.flac'] })
+    }
+    if (u.hostname === 'cdn.kugou.com') return file()
+    return Response.json({ code: 0, data: { mid: 'a21', url: 'https://dl.stream.qqmusic.qq.com/test.flac' } })
   })
-  expect((await javaLinks(track('KG', hash), 999000, 'play', signal).next()).value).toContain(
-    'cdn.kugou.com'
-  )
+  const kg = track('KG', hash)
+  expect((await javaLinks(kg, 999000, 'play', signal).next()).done).toBe(true)
+  expect(calls).toHaveLength(0)
+  await stream(kg, null, signal, 999000, 'play', false, true)
   expect((await javaLinks(track('QQ', 'a21'), 'hires', 'play', signal).next()).value).toContain(
     'qqmusic.qq.com'
   )
   expect(calls).toEqual([
-    'https://api.chksz.com/api/kugou_music?id=' + hash + '&size=flac',
+    'https://gateway.kugou.com/v5/url',
+    'https://cdn.kugou.com/test.flac',
     'https://api.vkeys.cn/music/tencent/song/link?mid=a21&quality=11'
   ])
 })

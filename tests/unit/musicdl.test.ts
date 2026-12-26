@@ -273,6 +273,29 @@ it('keeps provider rate limits and explicit refusals terminal', async () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   }
 })
+it('requires a verifiable QQ MID and rejects ambiguous links even with a valid CDN and download flag', async () => {
+  const t = song('QQ', 'A234')
+  const url = 'https://y.qq.com/n/ryqq/songDetail/A234'
+  const media = { music_url: qq, canDownload: 1 }
+  const resolve = async (reply: object, purpose: 'play' | 'download') => {
+    vi.stubGlobal('fetch', async () => Response.json({ code: 200, ...reply }))
+    return (await musicdlLinks(t, 128000, purpose, signal, true).next()).value
+  }
+  for (const purpose of ['play', 'download'] as const) {
+    for (const bad of [
+      media,
+      { ...media, link: 'https://y.qq.com/' },
+      { ...media, link: url.replace('y.qq.com', 'unrelated.invalid') },
+      { ...media, link: url + '/other' },
+      { ...media, mid: 'A234', songMid: 'other' },
+      { link: url, data: { ...media, songmid: 'other' } },
+      { mid: 'A234', data: { ...media, link: url + '5' } }
+    ]) expect(await resolve(bad, purpose)).toBeUndefined()
+    expect(await resolve({ ...media, mid: 'A234' }, purpose)).toBe(qq)
+    expect(await resolve({ link: url, data: media }, purpose)).toBe(qq)
+  }
+})
+
 it('rejects wrong QQ detail links, trial redirects and an oversized response', async () => {
   const t = song('QQ', 'A234')
   for (const reply of [

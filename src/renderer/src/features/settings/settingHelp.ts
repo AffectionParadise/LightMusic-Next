@@ -279,8 +279,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Fits the window to the current display. If you remember window bounds, the last size takes priority at startup.'
   ],
   javaResolvers: [
-    '默认开启。网易云、酷狗、QQ 音乐和酷我可将曲目 ID 或哈希值及音质发送给第三方。原有解析和平台取链失败时，播放、换源及允许下载的曲目可尝试 musicdl 备用接口。第三方服务可能超时或要求授权。关闭后仍可使用平台自身接口。',
-    'Enabled by default. NetEase, KuGou, QQ Music and Kuwo may share a track ID or hash and quality with third-party resolvers. Backup APIs from musicdl can recover playback, source switches and permitted downloads. Third-party services may time out or require authorization. Provider APIs remain available when disabled.'
+    '默认开启。网易云、QQ 音乐和酷我可将曲目 ID 和音质发送给第三方，供播放、换源或已获准的下载使用。超时后暂停请求该服务 1 分钟，域名找不到时暂停 10 分钟。关闭后仍可用平台接口。酷狗直接使用平台接口。',
+    'On by default. NetEase, QQ Music and Kuwo may share track IDs and quality with third parties for playback, source switching and permitted downloads. A timeout pauses that service for a minute, an unknown host for ten. Provider APIs remain available when disabled. KuGou uses its own endpoints.'
   ],
   autoSwitch: [
     '歌曲或点播节目拿不到完整音频时，包括仅限试听、要求登录或音轨受保护，会按标题、歌手或主播、版本、专辑和时长匹配其他来源。同等匹配下优先选择符合音质偏好的版本。下一首在线歌曲预读失败时，也会提前匹配同一录音，保留队列中的原曲。未匹配到时，支持原站播放的节目仍会尝试原站播放器。',
@@ -593,8 +593,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Wait two seconds after a failure and stop at the skip limit. Repeat one, pause after track and single-track queues never skip.'
   ],
   connectionRetries: [
-    '网络连接失败后最多重试的次数。设为 0 可关闭自动重试。',
-    'Maximum retries after a connection failure. Set to 0 to disable automatic retries.'
+    '播放或下载遇到临时网络错误时，在首次请求之外最多再试几次。设为 0 关闭重试，不会关闭自动换源。重试不能解除登录或下载限制。',
+    'Extra attempts after a temporary playback or download network failure. Zero disables retries but leaves source switching unchanged. Retries cannot remove sign-in or download restrictions.'
   ],
   output: [
     '共享模式允许其他应用同时发声。WASAPI 独占会单独占用所选设备，遇到无声或设备冲突时可切回系统共享。',

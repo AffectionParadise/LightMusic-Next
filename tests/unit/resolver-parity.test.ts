@@ -86,13 +86,16 @@ it('KuGou catalogue privilege can only be rechecked with the correct hash and fu
     song = track('KG')
   Object.assign(song.remote!, { hash, privilege: 10 })
   const urlFor = async (extra: object) => {
-    reply({ code: '200', data: [{ hash, url, duration: 180, ...extra }] })
-    return (await javaLinks(song, 128000, 'play', signal).next()).value
+    reply({ status: 1, priv_status: 1, hash, url: [url], timeLength: 180, ...extra })
+    return resolveMedia(song, signal, 128000, 'play').catch((e) => {
+      expect(e).toBeInstanceOf(NotAvailable)
+      return undefined
+    })
   }
   expect(await urlFor({})).toBe(url)
-  expect(await urlFor({ duration: 180000 })).toBe(url)
+  expect(await urlFor({ timeLength: 180000 })).toBe(url)
   expect(await urlFor({ hash: 'a'.repeat(32) })).toBeUndefined()
-  expect(await urlFor({ duration: 30 })).toBeUndefined()
+  expect(await urlFor({ timeLength: 30 })).toBeUndefined()
   expect(await urlFor({ isTrial: 'true' })).toBeUndefined()
   expect((await javaLinks(song, 128000, 'download', signal).next()).done).toBe(true)
 })

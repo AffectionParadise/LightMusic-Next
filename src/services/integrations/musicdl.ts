@@ -1,3 +1,4 @@
+import { resolverReady, resolverFailed } from './resolverBackoff'
 import { createHash } from 'node:crypto'
 import type { Local } from '../../shared/model'
 import { hasPlaybackBlock, playbackRestricted, explicitDownload } from '../../shared/access'
@@ -170,12 +171,8 @@ function matches({ source, id }: Recording, info: Info, t: Local, purpose: Purpo
   checkAccess(info, purpose)
   const mobileSuccess = source === 'FS' && Number(info.code) === 1000 && info.success === true
   if (info.code != null && !mobileSuccess && ![0, 200].includes(Number(info.code))) return false
-  if (source === 'QQ' && typeof info.link === 'string') {
-    const mid = URL.parse(info.link)?.pathname.match(/\/songDetail\/([a-z0-9]+)/i)?.[1]
-    if (mid && mid !== id) return false
-  }
   if (info.status != null && ![0, 1, 200].includes(Number(info.status))) return false
-  if (!sameRecording(source, id, info)) return false
+  if (source !== 'QQ' && !sameRecording(source, id, info)) return false
   const duration = String(info.duration ?? info.timeLength ?? info.song_play_time ?? '')
   const clock = /^(\d+)(?:分|:)(\d+)秒?$/.exec(duration)
   const length = clock ? Number(clock[1]) * 60 + Number(clock[2]) : Number(duration)
@@ -183,11 +180,29 @@ function matches({ source, id }: Recording, info: Info, t: Local, purpose: Purpo
   return !(t.duration > 0 && seconds > 0 && Math.abs(t.duration - seconds) > Math.max(4, t.duration * 0.03))
 }
 
-function sameRecording(source: Recording['source'], id: string, info: Info) {
-  const equals = (v: unknown) => v == null || String(v) === id
+// Some services return HTTP 200 and a candidate URL even for a nonexistent
+// MID. Require positive identity across the envelope and the chosen item.
+function matchesQQ(id: string, reply: Info, data: Info) {
+  let found = false
+  for (const row of reply === data ? [reply] : [reply, data]) {
+    for (const mid of [row.mid, row.songmid, row.song_mid, row.songMid]) {
+      if (mid == null) continue
+      if (mid !== id) return false
+      found = true
+    }
+    if (row.link == null || row.link === '') continue
+    const u = typeof row.link === 'string' && URL.parse(row.link)
+    if (!u || u.origin !== 'https://y.qq.com' || u.username || u.password) return false
+    const detail = /^\/n\/ryqq\/songDetail\/([a-z0-9]+)\/?$/i.exec(u.pathname)
+      ?? /^\/n\/yqq\/song\/([a-z0-9]+)\.html$/i.exec(u.pathname)
+    if (detail?.[1] !== id) return false
+    found = true
+  }
+  return found
+}
+
+function sameRecording(source: Exclude<Recording['source'], 'QQ'>, id: string, info: Info) {
   switch (source) {
-    case 'QQ':
-      return [info.mid, info.songmid, info.song_mid].every(equals)
     case 'KG':
       return [info.hash, info.fileHash, info.file_hash].every(
         (v) => v == null || String(v).toLowerCase() === id.toLowerCase()
@@ -245,7 +260,6 @@ export function musicdlMedia(source: string, u: URL) {
 
 // A dead service must not delay every subsequent track. The keyspace is the fixed set of API hosts.
 const next = { play: new WeakMap<Local, number>(), download: new WeakMap<Local, number>() }
-const cooldown = new Map<string, number>()
 export async function* musicdlLinks(
   track: Local,
   quality: MediaQuality,
@@ -286,7 +300,7 @@ export async function* musicdlLinks(
     // Try its remaining addresses only if the shared time budget allows it.
     if (budget.aborted || (!matched && count >= 3)) return
     const host = new URL(request.url).host
-    if ((cooldown.get(host) || 0) > Date.now() || (request.afterMediaFailure && host !== failedHost))
+    if (!resolverReady(host) || (request.afterMediaFailure && host !== failedHost))
       continue
     count++
     cursor.set(track, (index + 1) % options.length)
@@ -301,12 +315,11 @@ export async function* musicdlLinks(
       )
     } catch (error) {
       signal.throwIfAborted()
-      if (
-        !budget.aborted &&
-        error instanceof Error &&
-        (error.name === 'TypeError' || /^HTTP (429|5\d\d)$/.test(error.message))
-      )
-        cooldown.set(host, Date.now() + 60000)
+      if (!budget.aborted) resolverFailed(host, error)
+      // The single QQ reader owns the entire 8 s deadline. If the shared
+      // timer fires first, count its timeout but never the caller's abort.
+      else if (r.source === 'QQ' && budget.reason?.name === 'TimeoutError')
+        resolverFailed(host, budget.reason)
       continue
     }
     signal.throwIfAborted()
@@ -314,6 +327,7 @@ export async function* musicdlLinks(
     const data = reply.data != null ? obj(reply.data) : reply
     if (!matches(r, reply, track, purpose) || (data !== reply && !matches(r, data, track, purpose)))
       continue
+    if (r.source === 'QQ' && !matchesQQ(r.id, reply, data)) continue
     // The KG request explicitly selects download mode. Generic playback-only
     // resolvers must confirm download availability in their own response.
     if (
