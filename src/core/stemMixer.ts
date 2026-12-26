@@ -20,8 +20,20 @@ export function stemEligibility(s: State, t?: Partial<Local>) {
   if (s.prefs.mixSuspend || !s.mixFiles?.[4]) return 'model'
 }
 
-export function blockPosition(i: number) {
-  return Math.max(0, i * windowSamples - overlap) / rate
+export function blockPosition(i: number, shift = 0) {
+  return (Math.max(0, i * windowSamples - overlap) + shift) / rate
+}
+
+// Start the CPU grid where two inferences fit before the first join, instead
+// of waiting up to three additional seconds for a fixed grid boundary.
+export function nativeStart(position: number, count: number, seconds: number) {
+  const lead = Math.min(6, 2 * seconds + 0.35)
+  const delay = Math.max(0, lead - (windowSamples - overlap) / rate)
+  let frame = Math.min(Math.max(0, count - windowSamples), Math.ceil((position + delay) * rate))
+  // Do not strand a few milliseconds after the last complete window.
+  const tail = (count - frame) % windowSamples
+  if (tail && tail < 0.12 * rate) frame += tail
+  return { index: Math.floor(frame / windowSamples), shift: frame % windowSamples }
 }
 
 // A selection near a 3 s boundary can leave almost no audio after the first

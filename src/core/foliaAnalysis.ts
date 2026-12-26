@@ -47,6 +47,11 @@ export function stemWindow(pcm: Int16Array, start: number): StemInput {
   const count = pcm.length / 2
   const samples = Math.min(windowSamples, count - start)
   if (samples <= 0) throw Error('Window out of range')
+  const left = start - contextSamples
+  if (left >= 0 && left + stemSamples <= count) {
+    // A slice gives IPC a bounded backing buffer, not the full recording.
+    return { samples, pcm: pcm.slice(left * 2, (left + stemSamples) * 2) }
+  }
   const out = new Int16Array(stemSamples * 2)
   for (let i = 0; i < stemSamples; i++) {
     const pos = Math.abs(start + i - contextSamples) % (count * 2)

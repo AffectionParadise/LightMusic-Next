@@ -4567,11 +4567,11 @@ function connect() {
       return (await readStrokes(choice.filePaths)) ?? []
     } catch { return [] } finally { choosingInk = false }
   })
-  ipcMain.handle('stem-window', async (e, session, index, native = false) => {
+  ipcMain.handle('stem-window', async (e, session, index, native = false, shift = 0) => {
     if (!trusted(e, true) || typeof native !== 'boolean' || !Number.isSafeInteger(session) || session !== s.session ||
-        !Number.isSafeInteger(index) || index < -2 || index > 160) return
+        !Number.isSafeInteger(index) || index < -2 || index > 160 || !Number.isSafeInteger(shift)) return
     const local = replacement ?? lib.data[active(s)?.id ?? '']
-    const result = stemSource.window(s, local, session, index, native)
+    const result = stemSource.window(s, local, session, index, native, shift)
     if (index === -1 && stemSource.active(s, local) && s.foliaScan?.status === 'analyzing') {
       foliaScan.stop()
       delete s.foliaScan

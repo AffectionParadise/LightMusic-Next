@@ -85,7 +85,8 @@ export async function verify(app, w, state, patch, fallback) {
       await w.waitForFunction(code => [code, 'failed'].includes(document.querySelector('[data-mixer]')?.dataset.mixer), code)
       assert.equal(await read(), code)
     }
-    if (process.env.LIGHTMUSIC_TEST_SONG) {
+    const whole = process.argv.includes('--whole-play'), controls = process.argv.includes('--live-controls')
+    if (process.env.LIGHTMUSIC_TEST_SONG && !whole) {
       await send({ type: 'seek', session, time: 40 })
       await w.waitForFunction(async () => (await window.light.initial()).time >= 39)
     }
@@ -131,7 +132,7 @@ export async function verify(app, w, state, patch, fallback) {
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function (time, ...rest) {
         const b = this.buffer
-        if (b?.sampleRate === 44100 && b.numberOfChannels === 2 && b.duration >= 3 && b.duration <= 3.051) {
+        if (b?.sampleRate === 44100 && b.numberOfChannels === 2 && b.duration > 0 && b.duration <= 3.051) {
           let max = 0
           for (const x of b.getChannelData(0)) max = Math.max(max, Math.abs(x))
           starts.push({ time, max, length: b.duration, offset: rest[0] || 0 })
@@ -150,6 +151,7 @@ export async function verify(app, w, state, patch, fallback) {
         const { ChildProcess } = process.getBuiltinModule('node:child_process')
         const spawn = ChildProcess.prototype.spawn
         probe.decodes = []
+        probe.indices = []
         ChildProcess.prototype.spawn = function (options) {
           if (!options.file.includes('gst-launch')) return spawn.call(this, options)
           const event = { fast: options.args.includes('--gst-disable-registry-update') }
@@ -194,6 +196,7 @@ export async function verify(app, w, state, patch, fallback) {
           child.postMessage = message => {
             probe.events.push([message?.index ?? 'load', Date.now()])
             if (!message?.part) return send(message)
+            probe.indices.push(message.index)
             const offset = 19866 - (message.index ? 2205 : 0)
             const pcm = message.part.pcm
             const start = Date.now()
@@ -235,6 +238,8 @@ export async function verify(app, w, state, patch, fallback) {
         }
       })
     }
+    const journey = whole || controls ? await import('./folia-live-playback.mjs') : null
+    if (whole) await journey.begin(w, session)
     const liveStart = Date.now()
     await button('伴奏').click()
     await wait(fallback && !native ? 'failed' : 'ready').catch(async e => {
@@ -257,6 +262,12 @@ export async function verify(app, w, state, patch, fallback) {
     if (native && fallback) {
       assert.equal((await state()).softwareGraphics, true)
       assert.deepEqual(await w.evaluate(() => window.stageBudget), { frameLimit: 24, renderScale: 0.5, antialias: 'off' })
+    }
+    if (journey) {
+      if (whole) await journey.complete(w, app)
+      else await journey.controls(w, app, { session, state, send, button, wait })
+      assert.deepEqual(errors, [])
+      return
     }
     await w.waitForTimeout(3400)
     if (native && await read() !== 'ready') console.log('Startup events', await app.evaluate(() =>

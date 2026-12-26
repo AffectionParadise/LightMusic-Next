@@ -174,7 +174,7 @@ const bridge: Bridge = {
   saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
   strokeModels: () => ipcRenderer.invoke('stroke-models'),
-  stemWindow: (session, index, native = false) => ipcRenderer.invoke('stem-window', session, index, native),
+  stemWindow: (session, index, native = false, shift = 0) => ipcRenderer.invoke('stem-window', session, index, native, shift),
   foliaWindow: (job, index, summary) => ipcRenderer.invoke('folia-window', job, index, summary),
   mixWindow: (session, key, stamp) => ipcRenderer.invoke('mix-window', session, key, stamp),
   stageProbe: (token, start) => ipcRenderer.invoke('stage-probe', token, start),

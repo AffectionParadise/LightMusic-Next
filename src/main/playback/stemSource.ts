@@ -1,5 +1,5 @@
 import type { Local, State } from '../../shared/model'
-import { stemEligibility } from '../../core/stemMixer'
+import { blockPosition, stemEligibility } from '../../core/stemMixer'
 import { stemWindow, windowSamples } from '../../core/foliaAnalysis'
 import { files, verified } from '../../services/mixCatalog'
 import { directStemPcm } from './stemPcm'
@@ -20,8 +20,9 @@ export class StemSource {
         this.run.path !== t?.path || stemEligibility(s, t))) this.stop()
     return !!this.run
   }
-  async window(s: State, t: Local | undefined, session: number, index: number, native = false) {
+  async window(s: State, t: Local | undefined, session: number, index: number, native = false, shift = 0) {
     if (session !== s.session || !Number.isSafeInteger(index) || index < -2 || index > 160) return
+    if (!Number.isSafeInteger(shift) || shift < 0 || shift >= windowSamples || (shift && (!native || index < 0))) return
     if (index === -2) { this.stop(); return }
     if (!t?.path || !s.playing || stemEligibility(s, t) || s.mixFiles?.[4] !== files[4][1]) return
     let owner: AbortController | undefined
@@ -52,11 +53,15 @@ export class StemSource {
         return { weights: new Uint8Array(resource.buffer, resource.byteOffset, resource.length), count: pcm.length / 2 }
       }
       const pcm = this.active(s, t) && this.run?.pcm
-      if (!pcm || index * windowSamples >= pcm.length / 2 || native !== !!this.run?.mix) return
-      const input = stemWindow(pcm, index * windowSamples)
+      const start = index * windowSamples + shift
+      if (!pcm || start >= pcm.length / 2 || native !== !!this.run?.mix) return
+      const input = stemWindow(pcm, start)
       if (!this.run?.mix) return input
       owner = this.run.ctl
-      const block = await this.run.mix(input, index, pcm.length / 2)
+      // The utility operates on its own zero-based grid. Translate that grid back
+      // to the original media clock only after it validates the returned block.
+      const block = await this.run.mix(input, index, pcm.length / 2 - shift)
+      if (block && shift) block.offset = blockPosition(index, shift)
       if (owner === this.run?.ctl && !owner.signal.aborted) return block
     } catch {
       if (owner && this.run?.ctl === owner) this.stop()

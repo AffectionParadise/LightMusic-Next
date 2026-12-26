@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { StemFeed } from '../../services/foliaWindows'
 import { NativeStemCollector, type FoliaFeatures } from '../../core/foliaAnalysis'
 
 export function hasNative() {
@@ -25,6 +26,7 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
       const cancel = () => { child.kill() }
       // The scan owns the whole-track deadline. Require real progress on each 3 s window.
       const collector = task === 'stems' ? new NativeStemCollector(pcm.length / 2) : undefined
+      const feed = task === 'stems' ? new StemFeed(pcm) : undefined
       let completed = 0
       const beatBlocks = Math.ceil((Math.floor(pcm.length / (4 * 441)) + 1) / 1488)
       let stopped = false
@@ -37,9 +39,17 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
         resolve(signal.aborted ? undefined : result)
       })
       child.on('message', data => {
-        if (stopped) return
+        if (stopped || signal.aborted) return
         if (collector) {
+          if (data && typeof data === 'object' && 'need' in data) {
+            // Requests do not count as progress and cannot extend the deadline.
+            const part = feed?.take(data.need, completed)
+            if (!part) { stop(); return }
+            try { child.postMessage({ start: data.need, part }) } catch { stop() }
+            return
+          }
           if (!collector.append(data)) { stop(); return }
+          completed++
           result = collector.complete()
           if (!result) { idle.refresh(); return }
         } else if (typeof data === 'number') {
@@ -49,7 +59,9 @@ export async function nativeFeatures(task: 'beat' | 'stems', dir: string, pcm: I
         } else result = completed === beatBlocks ? data || undefined : undefined
         stop()
       })
-      try { child.postMessage({ dir, pcm, task, temp }) } catch { stop() }
+      try {
+        child.postMessage(task === 'beat' ? { dir, pcm, task, temp } : { dir, frames: pcm.length / 2, task, temp })
+      } catch { stop() }
     })
   } catch { return } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 2 }).catch(() => {})

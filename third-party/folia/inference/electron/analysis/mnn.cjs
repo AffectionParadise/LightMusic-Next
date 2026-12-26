@@ -1,7 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readPackedManifest } = require('./packedWeights.cjs');
+const { readPackedManifest, unpackWeights } = require('./packedWeights.cjs');
 
 // electron/analysis/mnn.cjs
 // The CPU runtime both analysis models run on: MNN, compiled into native/folia-mnn and reached
@@ -139,11 +139,13 @@ const loadHtdemucs = (file, { threads = 4, scratchDir = os.tmpdir() } = {}) => {
  */
 const buildFromExport = (file, model, build, threads, extra = []) => {
     const fns = bind();
-    const fd = fs.openSync(file, 'r');
+    // LightMusic has already verified the exact bytes. Use views until btPut
+    // has copied each tensor, avoiding a second copy via a temporary file.
+    const packed = file instanceof Uint8Array ? unpackWeights(file) : null;
+    const fd = packed ? null : fs.openSync(file, 'r');
     const set = fns.btCreate();
     try {
-        const size = fs.fstatSync(fd).size;
-        const manifest = readPackedManifest(fd, size);
+        const manifest = packed ? packed.manifest : readPackedManifest(fd, fs.fstatSync(fd).size);
         const span = (entry) => {
             // stride: a padded row length, the padding inside the tensor's own bytes (beat_this' matmuls)
             const cols = entry.shape[entry.shape.length - 1];
@@ -152,14 +154,15 @@ const buildFromExport = (file, model, build, threads, extra = []) => {
             return (count / cols) * pitch * (entry.dtype === 'f16' ? 2 : 4);
         };
         const entries = Object.entries(manifest.tensors);
-        const buffer = Buffer.allocUnsafe(Math.max(0, ...entries.map(([, entry]) => span(entry))));
+        const buffer = packed ? null : Buffer.allocUnsafe(Math.max(0, ...entries.map(([, entry]) => span(entry))));
         for (const [name, entry] of entries) {
             const bytes = span(entry);
-            if (entry.byte_offset + bytes > manifest.bytes || fs.readSync(fd, buffer, 0, bytes, entry.byte_offset) !== bytes) {
+            if (entry.byte_offset + bytes > manifest.bytes || (!packed && fs.readSync(fd, buffer, 0, bytes, entry.byte_offset) !== bytes)) {
                 throw new Error(`${model} tensor ${name} runs past the end of the weights`);
             }
             const shape = Int32Array.from(entry.shape);
-            if (fns.btPut(set, name, buffer, entry.dtype === 'f16' ? 1 : 0, shape, shape.length, entry.stride ?? 0) !== 0) {
+            const tensor = packed ? packed.weights.subarray(entry.byte_offset, entry.byte_offset + bytes) : buffer;
+            if (fns.btPut(set, name, tensor, entry.dtype === 'f16' ? 1 : 0, shape, shape.length, entry.stride ?? 0) !== 0) {
                 throw new Error(`${model} tensor ${name} [${entry.shape}] was refused`);
             }
         }
@@ -169,7 +172,7 @@ const buildFromExport = (file, model, build, threads, extra = []) => {
         return wrap(fns, handle);
     } finally {
         fns.btFree(set);
-        fs.closeSync(fd);
+        if (fd !== null) fs.closeSync(fd);
     }
 };
 
@@ -208,7 +211,7 @@ const wrap = (fns, handle) => {
             alive();
             return shapeOf(fns.inputShape, index);
         },
-        run: async (inputs) => {
+        run: async (inputs, reuse) => {
             alive();
             inputs.forEach(({ data, dims }, index) => {
                 const count = dims.reduce((a, b) => a * b, 1);
@@ -228,7 +231,9 @@ const wrap = (fns, handle) => {
             const outputs = [];
             for (let index = 0; index < fns.outputCount(handle); index += 1) {
                 const dims = shapeOf(fns.outputShape, index);
-                const data = new Float32Array(dims.reduce((a, b) => a * b, 1));
+                const size = dims.reduce((a, b) => a * b, 1);
+                const data = reuse?.[index]?.length === size && reuse[index] instanceof Float32Array
+                    ? reuse[index] : new Float32Array(size);
                 fns.output(handle, index, data, data.length);
                 outputs.push({ data, dims });
             }

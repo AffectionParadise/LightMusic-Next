@@ -932,7 +932,7 @@ export type Bridge = {
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   strokeModels: () => Promise<Uint8Array[] | undefined>
-  stemWindow: (session: number, index: number, native?: boolean) => Promise<
+  stemWindow: (session: number, index: number, native?: boolean, shift?: number) => Promise<
     { weights?: Uint8Array; count: number } | import('../core/foliaAnalysis').StemInput |
     import('../core/stemMixer').MixBlock | undefined>
   foliaWindow: (job: string, index: number, summary?: import('../core/foliaAnalysis').StemSummary | null) => Promise<import('../core/foliaAnalysis').StemInput | undefined>

@@ -89,10 +89,23 @@ const app = await electron.launch({ executablePath, args: [...(executablePath ? 
 try {
   if (executablePath) assert.ok(await app.evaluate(({ app }) => app.isPackaged))
   const w = await app.firstWindow()
-  if (process.argv.includes('--continuity')) {
+  const controls = process.argv.includes('--live-controls')
+  const whole = process.argv.includes('--whole-play')
+  if (whole || controls) assert.ok(song && native && process.argv.includes('--mixer'))
+  if (process.argv.includes('--continuity') || controls || whole) {
     // Observe the actual final Web Audio bus in the isolated player. Keep no audio.
     await w.addInitScript(() => {
       const connect = AudioNode.prototype.connect
+      const create = AudioContext.prototype.createMediaElementSource
+      window.mixInputs = []
+      AudioContext.prototype.createMediaElementSource = function (el) {
+        const source = create.call(this, el)
+        const meter = this.createAnalyser()
+        meter.fftSize = 8192
+        connect.call(source, meter)
+        window.mixInputs.push({ el, meter })
+        return source
+      }
       AudioNode.prototype.connect = function (to, ...args) {
         if (to === this.context.destination && this instanceof GainNode && !window.busMeter) {
           const meter = window.busMeter = this.context.createAnalyser()
@@ -104,16 +117,31 @@ try {
     })
     await w.reload()
   }
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-  }, wav)
+  const paths = [wav]
+  if (controls) {
+    const other = process.env.LIGHTMUSIC_TEST_SECOND
+    assert.ok(other && other !== song && existsSync(other))
+    paths.push(other)
+  }
+  await app.evaluate(({ dialog }, paths) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
+  }, paths)
   await w.getByRole('button', { name: '添加歌曲文件', exact: true }).click()
   await w.locator(song ? '[data-track]' : '[data-track="夜色刚好"]').first().dblclick()
   const state = () => w.evaluate(() => window.light.initial())
   const patch = changes => w.evaluate(changes => window.light.send({ type: 'settings', patch: changes }), changes)
   if (song) {
     const local = Object.values((await state()).tracks).filter(t => !t.source)
-    assert.equal(local.length, 1)
+    assert.equal(local.length, paths.length)
+    if (whole && process.argv.includes('--load')) assert.ok(local[0].duration <= 280, 'Use a sample within the load-worker lifetime')
+    if (controls) {
+      const ids = local.sort((a, b) => a.duration - b.duration).map(t => t.id)
+      await w.evaluate(ids => window.light.send({ type: 'play', ids, index: 0 }), ids)
+      await w.waitForFunction(async id => {
+        const s = await window.light.initial()
+        return s.playing && s.queue.find(e => e.key === s.current)?.id === id
+      }, ids[0])
+    }
     console.log('Local sample', local[0].format, local[0].sampleRate, local[0].duration)
   }
   await startLoad()
@@ -125,10 +153,23 @@ try {
     await app.evaluate(({ utilityProcess, app }) => {
       const fork = utilityProcess.fork
       const progress = globalThis.nativeProgress = []
+      const feed = globalThis.stemFeed = { frames: 0, bytes: 0, sent: 0, outstanding: 0, invalid: 0 }
       utilityProcess.fork = function (...args) {
         const child = fork.apply(this, args)
         if (args[2]?.serviceName === 'LightMusic MNN') {
           const start = Date.now()
+          const send = child.postMessage
+          child.postMessage = function (message, ...rest) {
+            if (message.task === 'stems') {
+              feed.frames = message.frames
+              if ('pcm' in message) feed.invalid++
+            } else if (message.part) {
+              if (message.start !== feed.sent * 132300) feed.invalid++
+              feed.bytes = Math.max(feed.bytes, message.part.pcm.buffer.byteLength)
+              feed.outstanding = Math.max(feed.outstanding, ++feed.sent - progress.length)
+            }
+            return send.call(this, message, ...rest)
+          }
           child.on('message', message => {
             if (!message?.summary) return
             const memory = app.getAppMetrics().find(p => p.pid === child.pid)?.memory
@@ -178,7 +219,16 @@ try {
       console.log('MNN stem process peak MiB', peak.toFixed(1))
       if (process.platform === 'win32' && progress.length) assert.ok(peak > 0)
       assert.ok(progress.every((m, i) => m.start === i * 132300))
-      if (scan?.data?.vocals) assert.equal(progress.length, Math.ceil(scan.data.vocals.levels.length / 30))
+      if (scan?.data?.vocals) {
+        const feed = await app.evaluate(() => globalThis.stemFeed)
+        console.log('Native PCM feed', JSON.stringify(feed))
+        assert.equal(feed.invalid, 0)
+        assert.equal(feed.bytes, 172032 * 4)
+        assert.ok(feed.outstanding >= 1 && feed.outstanding <= 8)
+        assert.equal(feed.sent, Math.ceil(feed.frames / 132300))
+        assert.equal(progress.length, feed.sent)
+        assert.equal(progress.length, Math.ceil(scan.data.vocals.levels.length / 30))
+      }
     }
     assert.ok(['partial', 'ready'].includes(scan?.status))
     if (native) {

@@ -6,8 +6,58 @@ import { coldStemPlugins, stemPluginEnv } from '../../src/main/playback/mediaRun
 import { directStemPcm } from '../../src/main/playback/stemPcm'
 import { StemSource } from '../../src/main/playback/stemSource'
 import { openNativeMixer } from '../../src/main/playback/nativeMixer'
-import { blockPosition, firstMixWindow, overlap, stemJoin } from '../../src/core/stemMixer'
-import { nativeStemPlan, stemWindow, windowSamples } from '../../src/core/foliaAnalysis'
+import { blockPosition, firstMixWindow, nativeStart, overlap, rate, stemJoin } from '../../src/core/stemMixer'
+import { scanWindows, StemFeed } from '../../src/services/foliaWindows'
+import { nativeStemPlan, stemSamples, stemWindow, windowSamples } from '../../src/core/foliaAnalysis'
+
+it('feeds bounded private stereo windows, including the short final window', () => {
+  const pcm = new Int16Array(2 * (windowSamples * 8 + 17))
+  const feed = new StemFeed(pcm)
+  expect(feed.take(windowSamples, 0)).toBeUndefined()
+  expect(feed.take('0', 0)).toBeUndefined()
+  for (let i = 0; i < 8; i++) {
+    const part = feed.take(i * windowSamples, 0)!
+    expect(part.pcm.buffer).not.toBe(pcm.buffer)
+    expect(part.pcm.buffer.byteLength).toBe(stemSamples * 4)
+    expect(feed.take(i * windowSamples, 0)).toBeUndefined()
+  }
+  expect(feed.take(8 * windowSamples, 0)).toBeUndefined()
+  expect(feed.take(8 * windowSamples, 1)?.samples).toBe(17)
+  expect(feed.take(9 * windowSamples, 2)).toBeUndefined()
+})
+
+it('refills free lanes without publishing gaps or buffering an entire song', async () => {
+  const starts: number[] = [], done: number[] = []
+  let finish!: () => void
+  const slow = new Promise<void>(resolve => { finish = resolve })
+  const job = scanWindows(10 * windowSamples - 1, 2, async (lane, start) => {
+    starts.push(start / windowSamples)
+    if (!start) await slow
+    return { drums: [], voice: [start] }
+  }, (start, result) => {
+    expect(result.voice).toEqual([start])
+    done.push(start / windowSamples)
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  expect(starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  expect(done).toEqual([])
+  finish()
+  await job
+  expect(done).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+})
+
+it('waits for outstanding native work before propagating a failed lane', async () => {
+  let finished = false
+  const publish = vi.fn()
+  await expect(scanWindows(5 * windowSamples, 2, async lane => {
+    if (lane === 0) throw Error('inference failed')
+    await new Promise(resolve => setImmediate(resolve))
+    finished = true
+    return { drums: [], voice: [] }
+  }, publish)).rejects.toThrow('inference failed')
+  expect(finished).toBe(true)
+  expect(publish).not.toHaveBeenCalled()
+})
 
 const mock = vi.hoisted(() => ({ fork: vi.fn(), available: vi.fn(() => true) }))
 vi.mock('../../src/main/playback/stemPcm', () => ({ directStemPcm: vi.fn() }))
@@ -53,6 +103,24 @@ it('reserves the second inference even when starting immediately before a window
   }
   expect(firstMixWindow(179.99, count, 2.8)).toBe(59)
   expect(firstMixWindow(41.85, count)).toBe(14)
+})
+
+it('starts a sample-aligned CPU grid with room for two calls and no tiny trailing block', () => {
+  const count = 61 * windowSamples + 17
+  for (const seconds of [0.8, 1.95, 2.65, 8]) {
+    for (let i = 0; i < 300; i++) {
+      const position = 39 + i / 100
+      const { index, shift } = nativeStart(position, count, seconds)
+      expect(Number.isInteger(shift) && shift >= 0 && shift < windowSamples).toBe(true)
+      const join = blockPosition(index + 1, shift) - position
+      expect(join).toBeGreaterThanOrEqual(Math.min(6, 2 * seconds + 0.35) - 1e-6)
+      expect(blockPosition(index, shift) - position).toBeLessThan(3.18)
+      const tail = (count - shift) % windowSamples
+      expect(!tail || tail >= rate * 0.12).toBe(true)
+    }
+  }
+  const tail = nativeStart(182.99, count, 2)
+  expect(tail.index * windowSamples + tail.shift + windowSamples).toBe(count)
 })
 
 it('uses the remaining overlap only for an adjacent, schedulable block', () => {
@@ -109,6 +177,19 @@ it('changes from WebGPU to MNN without a second decode and revokes access on tra
   expect(await source.window(s, track, s.session, -1, true)).toEqual({ count })
   expect(await source.window(s, track, s.session, -1, true)).toBeUndefined()
   expect(await source.window(s, track, s.session, 0, false)).toBeUndefined()
+  for (const shift of [-1, NaN, 1.5, windowSamples, Infinity]) {
+    expect(await source.window(s, track, s.session, 0, true, shift)).toBeUndefined()
+  }
+  expect(await source.window(s, track, s.session, -2, true, 1)).toBeUndefined()
+  expect(worker.kill).not.toHaveBeenCalled()
+  const shift = 12345
+  const result = source.window(s, track, s.session, 2, true, shift)
+  const size = windowSamples + overlap
+  worker.emit('message', {
+    offset: blockPosition(2),
+    channels: Array.from({ length: 4 }, () => [new Float32Array(size), new Float32Array(size)])
+  })
+  expect(await result).toHaveProperty('offset', blockPosition(2, shift))
   expect(directStemPcm).toHaveBeenCalledOnce()
   expect(source.active(s, { ...track, path: 'other.wav' })).toBe(false)
   expect(worker.kill).toHaveBeenCalledOnce()

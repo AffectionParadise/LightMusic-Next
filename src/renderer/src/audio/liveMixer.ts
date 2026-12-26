@@ -1,5 +1,5 @@
 import { active, type Bridge, type State } from '../../../shared/model'
-import { mixes, rate, blockPosition, firstMixWindow, stemJoin, stemEligibility, type MixBlock } from '../../../core/stemMixer'
+import { mixes, rate, blockPosition, firstMixWindow, nativeStart, stemJoin, stemEligibility, type MixBlock } from '../../../core/stemMixer'
 import { windowSamples } from '../../../core/foliaAnalysis'
 
 export type StemStatus = 'local' | 'route' | 'model' | 'off' | 'loading' | 'ready' | 'waiting' | 'dry' | 'failed'
@@ -25,9 +25,20 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
   let timer: number | undefined
   type Run = { backend?: Backend; worker?: Worker; generation: number; inference?: number; sent: number; index: number }
   let run: Run | undefined, generation = 0, preferNative = false
-  let count = 0, next = 0, pending = false, anchor = NaN, until = 0, started = 0
+  let count = 0, next = 0, shift = 0, pending = false, anchor = NaN, until = 0, started = 0
   let deadline = 0, stalled = 0
   const sources = new Set<AudioBufferSourceNode>()
+  // Keep only references to Web Audio buffers already queued for this route.
+  // A short pause can then resume while a fresh native process is loading.
+  type Buffered = { offset: number; index: number; buffers: AudioBuffer[] }
+  let scheduled: Buffered[] = []
+  let paused: { blocks: Buffered[]; shift: number; count: number } | undefined
+  let expiry: number | undefined
+  function discardPause() {
+    clearTimeout(expiry)
+    expiry = undefined
+    paused = undefined
+  }
   const publish = (status: StemStatus, values = snapshot.gains) => {
     const backend = run?.backend
     if (status === snapshot.status && values === snapshot.gains && snapshot.backend === backend) return
@@ -46,6 +57,8 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       source.stop(now + 0.026)
     }
     sources.clear()
+    scheduled = []
+    discardPause()
     until = 0
     anchor = NaN
     stalled = 0
@@ -61,17 +74,17 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     }
     run = undefined
     weights = undefined
-    count = 0
+    count = shift = 0
     pending = false
   }
   function fail() {
     stop()
     publish('failed', mixes.original)
   }
-  function schedule(block: MixBlock) {
+  function schedule(block: MixBlock | Buffered, index: number) {
     const el = media(), now = ctx.currentTime
     if (el.seeking || el.paused || el.readyState < 2) return
-    const size = block.channels[0][0].length
+    const size = 'buffers' in block ? block.buffers[0].length : block.channels[0][0].length
     const adjacent = until ? stemJoin(now, until, anchor + block.offset) : undefined
     const base = adjacent ? anchor : now - el.currentTime
     const end = base + block.offset + size / rate
@@ -79,9 +92,13 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     const fadeEnd = adjacent?.fadeEnd ?? from + 0.05
     if (end - from < 0.12 || (!adjacent && until > from)) return
     anchor = base
-    for (let k = 0; k < 4; k++) {
+    const buffers = 'buffers' in block ? block.buffers : block.channels.map(pair => {
       const buf = ctx.createBuffer(2, size, rate)
-      for (let c = 0; c < 2; c++) buf.getChannelData(c).set(block.channels[k][c])
+      for (let c = 0; c < 2; c++) buf.getChannelData(c).set(pair[c])
+      return buf
+    })
+    for (let k = 0; k < 4; k++) {
+      const buf = buffers[k]
       const src = ctx.createBufferSource(), env = ctx.createGain()
       src.buffer = buf
       src.connect(env).connect(gains[k])
@@ -93,6 +110,10 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       envelopes.set(src, env)
       sources.add(src)
       src.start(from, Math.max(0, from - base - block.offset))
+    }
+    if (run?.backend === 'mnn') {
+      scheduled = adjacent ? scheduled.filter(b => b.offset + b.buffers[0].duration > el.currentTime) : []
+      scheduled.push({ offset: block.offset, index, buffers })
     }
     if (adjacent) dry.gain.cancelAndHoldAtTime(from)
     else dry.gain.setValueAtTime(1, from)
@@ -120,9 +141,9 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     try {
       const elapsed = (performance.now() - w.sent) / 1000
       // Leave enough material for the following inference after a seek or an underrun.
-      if (w.backend === 'mnn') w.inference = elapsed
-      if (w.generation === generation && block.offset === blockPosition(w.index)) {
-        if (!schedule(block) && !until && !media().seeking && !media().paused && ++stalled >= 3) {
+      if (w.generation === generation && block.offset === blockPosition(w.index, shift)) {
+        if (w.backend === 'mnn') w.inference = elapsed
+        if (!schedule(block, w.index) && !until && !media().seeking && !media().paused && ++stalled >= 3) {
           fallback(w)
           return
         }
@@ -141,8 +162,26 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       publish('waiting')
       return
     }
-    if (!until && !pending) next = firstMixWindow(el.currentTime, count, w.inference)
-    else if (until && until <= now && (pending || next * windowSamples < count)) {
+    if (paused && w.backend === 'mnn') {
+      const saved = paused
+      discardPause()
+      const blocks = saved.blocks.filter(b => b.offset + b.buffers[0].duration > el.currentTime + 0.15)
+      if (blocks.length && blocks[0].offset <= el.currentTime + 0.05 && (!count || saved.count === count)) {
+        shift = saved.shift
+        count = saved.count
+        for (const block of blocks) {
+          if (!schedule(block, block.index)) break
+          next = block.index + 1
+        }
+      }
+    }
+    if (!until && !pending) {
+      if (w.backend === 'mnn') {
+        const start = nativeStart(el.currentTime, count, w.inference!)
+        next = start.index
+        shift = start.shift
+      } else next = firstMixWindow(el.currentTime, count)
+    } else if (until && until <= now && (pending || next * windowSamples + shift < count)) {
       if (++stalled >= 3) { fallback(w); return }
       publish('dry')
       until = 0
@@ -151,14 +190,14 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     // CPU inference has more jitter. Keep an extra block in reserve once audio is
     // running, without waiting for the reserve before starting playback.
     const horizon = w.backend === 'mnn' ? 8.4 : 4
-    if (pending || !count || next * windowSamples >= count || (until && blockPosition(next) > el.currentTime + horizon)) return
+    if (pending || !count || next * windowSamples + shift >= count || (until && blockPosition(next, shift) > el.currentTime + horizon)) return
     const index = next++
     pending = true
     deadline = performance.now() + 20000
     w.index = index
     w.generation = generation
     w.sent = performance.now()
-    void api.stemWindow(session, index, w.backend === 'mnn').then(part => {
+    void api.stemWindow(session, index, w.backend === 'mnn', shift).then(part => {
       if (w !== run) return
       if (!part) return fallback(w)
       if ('channels' in part) { accept(w, part); return }
@@ -194,6 +233,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       // First-time CPU pressure is visible in the time to prepare the graph
       // and decode PCM. Subsequent starts use measured window durations.
       if (w.backend === 'mnn') w.inference = performance.now() - preparing > 3000 ? 2.65 : 1.95
+      if (count && count !== info.count) reset()
       count = info.count
       weights = info.weights
       pending = false
@@ -214,10 +254,14 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
   }
   request = set
   return {
-    output, reset,
+    output,
+    reset() {
+      reset()
+      if (run) publish('waiting')
+    },
     update(s: State) {
       issue = stemEligibility(s, active(s))
-      const key = JSON.stringify([s.prefs.output, s.prefs.device, s.session, issue])
+      const key = JSON.stringify([s.prefs.output, s.prefs.device, s.session, s.current, issue])
       playing = s.playing && !s.error && !s.stopping
       if (route !== key) {
         stop()
@@ -227,7 +271,18 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
         publish(issue ?? 'off', mixes.original)
       } else if (snapshot.gains !== mixes.original) {
         if (playing) start()
-        else { stop(); publish('waiting') }
+        else {
+          if (s.stopping || s.error) stop()
+          else if (run) {
+            const save = run.backend === 'mnn' && scheduled.length ? { blocks: scheduled, shift, count } : undefined
+            stop()
+            if (save) {
+              paused = save
+              expiry = window.setTimeout(discardPause, 12000)
+            }
+          }
+          publish('waiting')
+        }
       }
     },
     close() { request = undefined; stop() }

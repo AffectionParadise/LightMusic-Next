@@ -1,30 +1,34 @@
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { availableParallelism, constants, freemem, getPriority, setPriority } from 'node:os'
-import { writeFileSync } from 'node:fs'
 import { mixBlock } from '../core/stemMixer'
 import { analyzeMix } from '../core/mixAnalysis'
+import { scanWindows } from './foliaWindows'
 import { beats } from './mixModels'
 import { verified } from './mixCatalog'
-import { mixSnapshot, nativeStemPlan, stemSamples, stemWindow, summarizeStems, windowSamples,
+import { mixSnapshot, nativeStemPlan, stemSamples, summarizeStems, windowSamples,
   type FoliaFeatures, type StemInput } from '../core/foliaAnalysis'
 
 type Tensor = { data: Float32Array; dims: number[] }
-type Model = { clone(): Model; run(inputs: Tensor[]): Promise<Tensor[]>; release(): void }
-type Load = (path: string, options: { threads: number; scratchDir: string }) => Model
-type Input = { dir: string; temp: string; pcm: Int16Array; task: 'beat' | 'stems' | 'live' }
+type Model = { clone(): Model; run(inputs: Tensor[], reuse?: Float32Array[]): Promise<Tensor[]>; release(): void }
+type Load = (weights: Uint8Array, options: { threads: number; scratchDir: string }) => Model
+type Input = { dir: string; temp: string } & (
+  { task: 'beat'; pcm: Int16Array } | { task: 'stems'; frames: number } | { task: 'live' }
+)
 type LiveInput = { part: StemInput; index: number; count: number }
 
 // A live session and a full scan must feed exactly the same stereo samples to the graph.
 function separator(model: Model) {
   const n = stemSamples, x = new Float32Array(2 * n)
+  // Per-lane storage is private. Both consumers copy out the parts they keep
+  // before dispatching the next window to this model.
+  const output = [new Float32Array(8 * n)]
   return async ({ pcm }: StemInput) => {
     if (pcm.length !== 2 * n) throw Error('Invalid window')
     for (let i = 0; i < n; i++) {
       x[i] = pcm[2 * i] / 32768
       x[n + i] = pcm[2 * i + 1] / 32768
     }
-    const [{ data, dims }] = await model.run([{ data: x, dims: [1, 2, n] }])
+    const [{ data, dims }] = await model.run([{ data: x, dims: [1, 2, n] }], output)
     if (dims.join() !== [1, 4, 2, n].join() || data.length !== 8 * n) throw Error('Invalid shape')
     for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i])) throw Error('Invalid output')
     return data
@@ -66,19 +70,25 @@ async function live(model: Model): Promise<never> {
   }
 }
 
-async function infer({ dir, pcm, task, temp }: Input): Promise<FoliaFeatures | undefined> {
+async function infer(input: Input): Promise<FoliaFeatures | undefined> {
+  const { dir, task, temp } = input
   const api = createRequire(import.meta.url)('./mnn/mnn.cjs') as { loadBeatThis: Load; loadHtdemucs: Load }
-  const file = join(temp, 'weights.bin')
-  writeFileSync(file, await verified(dir, task === 'beat' ? 5 : 4))
+  const bytes = await verified(dir, task === 'beat' ? 5 : 4)
   const load = task === 'beat' ? api.loadBeatThis : api.loadHtdemucs
   // Under contention a fixed set of P-cores can starve MNN's synchronous thread pool.
   // Let the OS place these threads, reserving spare capacity on smaller machines.
-  const { instances, threads } = nativeStemPlan(task === 'stems' ? pcm.length / 2 : 0, availableParallelism(), freemem())
-  const model = load(file, { threads, scratchDir: temp })
+  const { instances, threads } = nativeStemPlan(task === 'stems' ? input.frames : 0, availableParallelism(), freemem())
+  const model = load(bytes, { threads, scratchDir: temp })
+  // The library owns its tensors now. Retire the private readFile allocation
+  // before MNN allocates activation buffers for the first inference.
+  const allocation = bytes.buffer
+  if (allocation instanceof ArrayBuffer && bytes.byteLength === allocation.byteLength &&
+      'transfer' in allocation && typeof allocation.transfer === 'function') allocation.transfer(0)
   const models = [model]
   try {
     if (task === 'live') return await live(model)
     if (task === 'beat') {
+      const { pcm } = input
       const mono = new Float32Array(Math.floor(pcm.length / 4))
       for (let i = 0; i < mono.length; i++) mono[i] = (pcm[4*i] + pcm[4*i+1] + pcm[4*i+2] + pcm[4*i+3]) / 131072
       const features = analyzeMix(mono, 22050)
@@ -99,25 +109,30 @@ async function infer({ dir, pcm, task, temp }: Input): Promise<FoliaFeatures | u
     }
     const separate = models.map(separator), n = stemSamples
     const drum = new Float32Array(n), voice = new Float32Array(n)
-    for (let base = 0; base < pcm.length / 2; base += models.length * windowSamples) {
-      // Native handles cannot be released while another Koffi call is in flight.
-      // Make a bounded batch and publish only in sample order, including the short tail.
-      const batch = await Promise.allSettled(separate.map(async (run, lane) => {
-        const start = base + lane * windowSamples
-        if (start >= pcm.length / 2) return
-        const input = stemWindow(pcm, start)
-        const data = await run(input)
+    const port = process.parentPort
+    const waiting = new Map<number, (part: StemInput) => void>()
+    const accept = ({ data }: Electron.MessageEvent) => {
+      const resolve = waiting.get(data.start)
+      if (!resolve) return
+      waiting.delete(data.start)
+      resolve(data.part)
+    }
+    port.on('message', accept)
+    try {
+      await scanWindows(input.frames, models.length, async (lane, start) => {
+        const part = await new Promise<StemInput>(resolve => {
+          waiting.set(start, resolve)
+          port.postMessage({ need: start })
+        })
+        if (part.samples !== Math.min(windowSamples, input.frames - start)) throw Error('Invalid window size')
+        const data = await separate[lane](part)
         for (let i = 0; i < n; i++) {
           drum[i] = (data[i] + data[n + i]) / 2
           voice[i] = (data[6 * n + i] + data[7 * n + i]) / 2
         }
-        return { start, summary: summarizeStems(drum, voice, input.samples) }
-      }))
-      for (const output of batch) {
-        if (output.status === 'rejected') throw output.reason
-        if (output.value) process.parentPort.postMessage(output.value)
-      }
-    }
+        return summarizeStems(drum, voice, part.samples)
+      }, (start, summary) => port.postMessage({ start, summary }))
+    } finally { port.off('message', accept) }
   } finally { for (const handle of models.reverse()) handle.release() }
 }
 
