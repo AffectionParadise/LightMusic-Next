@@ -161,6 +161,17 @@
     radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 75%),
     radial-gradient(ellipse at 0% 100%, #8972da2e, transparent 70%), var(--base);
 }
+.fx-screen .words {
+  position: absolute;
+  inset: 0;
+  --lyric-ink: var(--fg);
+}
+.fx-screen .lyric-scroll {
+  padding-inline: 5%;
+}
+.fx-screen .stamp {
+  visibility: hidden;
+}
 .fx-screen .folia {
   position: absolute;
   inset: 0;
@@ -272,6 +283,20 @@
   }
 }
 @media (max-width: 670px) {
+  /* Keep a complete preview and a usable control viewport at high zoom.
+     Let the dialog body scroll when its toolbar and actions also wrap. */
+  .style-adjust .dialog > .body:has(.fx-workspace[data-mode="normal"]) {
+    overflow-y: auto;
+  }
+  .fx-workspace[data-mode="normal"] {
+    min-block-size: min-content;
+  }
+  .fx-workspace[data-mode="normal"] .fx-columns {
+    min-block-size: 22rem;
+  }
+  .fx-workspace[data-mode="normal"] .fx-screen .lyric-scroll {
+    padding-inline-start: max(5%, 48px);
+  }
   .fx-columns {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 37% minmax(0, 1fr);

@@ -151,7 +151,7 @@ try {
       await find.press('Enter')
       await w.locator('.pref-page[data-page="desktop"]').waitFor()
     }
-    for (const [key, zh, en] of [
+    for (const [key, zh, en, regular] of [
       ['close', '关闭主窗口', 'On close'],
       ['reduce', '减少动画', 'Reduce motion'],
       ['reduceListMotion', '减少列表动画', 'Reduce list motion'],
@@ -162,14 +162,37 @@ try {
       ['streamCacheLimit', '单独限制在线音频容量', 'Separate online limit'],
       ['preloadSeconds', '提前准备下一曲（秒）', 'Prepare next track (s)'],
       ['miniLyricSize', '迷你歌词字号', 'Mini lyric size'],
-      ['fontSize', '歌词字号', 'Font size']
+      ['fontSize', '歌词字号', 'Font size', true],
+      ['lyricAlign', '歌词对齐', 'Lyric alignment', true],
+      ['lyricReadingFirst', '罗马音优先显示', 'Larger romanization', true],
+      ['lyricHideOriginal', '有译文或罗马音时隐藏原文', 'Hide original when a translation or reading is shown', true],
+      ['follow', '恢复跟随', 'Follow delay', true]
     ]) {
       const title = language === 'zh' ? zh : en
       await w.keyboard.press('Control+f')
       assert(await find.evaluate((el) => document.activeElement === el))
       await find.fill(title)
       assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), [title])
-      await find.press('Enter')
+      if (key === 'lyricAlign') await w.locator('.pref-results strong').click()
+      else await find.press('Enter')
+      if (regular) {
+        assert.ok(!owners.has(key), key + ' must not remain in global settings')
+        const panel = w.frameLocator('.fx-parameters iframe[data-ready]')
+        const row = panel.locator('.st-row:has([data-regular="' + key + '"])')
+        // Hidden Electron windows don't match :focus. Check both focus owners.
+        await w.waitForFunction(() => document.activeElement === document.querySelector('.fx-parameters iframe[data-ready]'))
+        if (key === 'fontSize' || key === 'follow')
+          assert.ok(await row.locator('input[type=range]').evaluate(el => document.activeElement === el), title)
+        assert.ok(await row.evaluate(el => {
+          const box = el.getBoundingClientRect()
+          return el.contains(document.activeElement) && box.top >= -1 && box.bottom <= innerHeight + 1 &&
+            el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+        }), title + ' must be focused in the regular inspector')
+        await w.locator('.fx-close').click()
+        await w.getByRole('button', { name: language === 'zh' ? '设置' : 'Settings', exact: true }).click()
+        await find.waitFor()
+        continue
+      }
       const row = w.locator('.pref-page[data-page="' + owners.get(key) + '"] [data-pref="' + key + '"]')
       await row.waitFor()
       assert(
@@ -194,7 +217,7 @@ try {
     themes: ['material', 'blur', 'shade'],
     appearance: ['showMotto', 'rememberWindow'],
     desktop: ['close'],
-    lyrics: ['desktop', 'fontSize'],
+    lyrics: ['desktop', 'foliaProfiles'],
     mini: ['miniLyricSize'],
     playback: ['preloadSeconds', 'preload', 'crossfadeSeconds', 'trackTools'],
     storage: ['streamCacheLimit']
@@ -211,6 +234,8 @@ try {
     const link = w.locator('.pref-page[data-page="' + owner + '"]').getByRole('button', { name: label })
     assert(await link.evaluate((el) => el === document.activeElement))
   }
+  for (const pref of ['lyricAlign', 'fontSize', 'lyricReadingFirst', 'lyricHideOriginal', 'follow'])
+    assert.equal(owners.has(pref), false, pref + ' belongs in the regular inspector')
   assert(!owners.has('effectsOn') && !owners.has('spectrum'))
   console.log(
     'PASS',

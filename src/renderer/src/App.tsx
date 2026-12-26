@@ -678,8 +678,7 @@ export function App() {
     '--base': theme.background,
     '--art-color': immersive ? sampled || theme.colors.accent : undefined,
     '--material-tint': Math.max(100 / 255, p.glassTint / 10) + '%',
-    '--bar-strength': (p.barGlass - 1) * 18 + '%',
-    '--size': p.fontSize + 'px'
+    '--bar-strength': (p.barGlass - 1) * 18 + '%'
   } as CSSProperties
   const visitAuthor: OpenAuthor = (a, coverOrigin) => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})

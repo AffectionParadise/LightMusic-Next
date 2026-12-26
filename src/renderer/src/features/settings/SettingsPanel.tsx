@@ -59,7 +59,7 @@ const groups: Partial<Record<SettingsTab, [string, string]>> = {
   general: ['应用', 'Application'],
   engine: ['高级', 'Advanced']
 }
-type SearchItem = { label: string; pref?: string; aliases?: string }
+type SearchItem = { label: string; pref?: string; aliases?: string; activate?: () => void }
 export type SettingSection = {
   title: string
   keywords: string
@@ -84,7 +84,7 @@ type Props = {
 
 // Inspect declarative labels only. Inactive pages (including audio previews)
 // should never mount just to populate the search index.
-type SearchHit = { tab: SettingsTab; index: number; title: string; word?: string }
+type SearchHit = { tab: SettingsTab; index: number; title: string; word?: string; activate?: () => void }
 function labels(content: ReactNode, words: string[], settings: SearchItem[]) {
   Children.forEach(content, (child) => {
     if (typeof child === 'string') words.push(child)
@@ -126,12 +126,12 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
       // A nested component may also expose its label through a declarative row.
       // Keep the scope local so identical labels in different contexts stay accessible.
       const seen = new Set<string>()
-      for (const { label, pref = '', aliases = '' } of items) {
+      for (const { label, pref = '', aliases = '', activate } of items) {
         const key = normalize(label)
         if (seen.has(key) || !matches([label, pref, aliases].join(' '))) continue
         seen.add(key)
         const bucket = key === query ? exact : partial
-        bucket.push({ ...location, word: label })
+        bucket.push({ ...location, word: label, activate })
       }
       if (!seen.size && matches([name, title, keywords, ...words].join(' '))) related.push(location)
     })
@@ -257,6 +257,10 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         duration: 950
       })
   }
+  function openHit(item: SearchHit) {
+    if (item.activate) item.activate()
+    else go(item.tab, item.index, item.word)
+  }
   function go(i: SettingsTab, index?: number, word?: string) {
     if (tab === i && !searching) {
       jump(index ?? 0, word)
@@ -360,7 +364,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
               if (e.key === 'Enter') {
                 e.preventDefault()
                 const item = hits[selection] || hits[0]
-                go(item.tab, item.index, item.word)
+                openHit(item)
               }
             }}
           />
@@ -415,7 +419,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
                     onFocus={(e) => {
                       if (e.currentTarget.matches(':focus-visible')) highlight(i)
                     }}
-                    onClick={() => go(hit.tab, hit.index, hit.word)}
+                    onClick={() => openHit(hit)}
                   >
                     <ControlIcon name={icon} size={18} />
                     <span>

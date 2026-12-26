@@ -14,12 +14,13 @@ Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可�
 
 ## 按效果调节
 
-从「歌词选项 → 歌词样式」或「设置 → 歌词 → Folia 动效 → 样式与参数」进入。点击样式名立即切换，点击右侧的调节图标可先预览。已启用 Folia 时，可用「调整当前效果」直达当前样式。可搜索中英文名称，用收藏或最近使用缩小范围。
+从「歌词选项 → 歌词样式」或「设置 → 歌词 → 歌词样式 → 样式与参数」进入。点击样式名立即切换，点击右侧的调节图标可先预览。可用「调整当前效果」直达当前样式。「普通」使用轻音的[普通歌词参数](../../docs/guides/lyrics-and-sources.md#在普通播放页跟唱和阅读)，不创建 Folia 参数记录。可搜索中英文名称，用收藏或最近使用缩小范围。
 
 ![商籁参数面板，左侧预览示例歌词，右侧正在原位编辑纹理分辨率倍率](../../docs/screenshots/folia-studio.png)
 
 - 预览有独立的播放时钟。有可用时间轴时使用当前歌词，否则循环显示示例歌词。暂停预览不改变播放器状态。
-- 每个效果可单独调节画面不透明度和歌词缩放。其他选项跟随上游效果的设置面板或模组自己的参数定义。点击滑杆旁的读数即可按显示的单位输入数值。再次点击、按 Enter 或移开焦点应用，按 Esc 取消。拖动滑杆可实时预览。
+- 普通歌词的五项参数沿用[原有偏好字段](../../src/shared/regularLyrics.ts)。逐字高亮和模拟逐字还用于音乐岛与歌词视频，保留在歌词通用设置中。切歌随机、播放栏隐藏、拍点和本地分析由多种动效共用，保留在「Folia 动效」中。
+- Folia 和 Folium 的每个效果可单独调节画面不透明度和歌词缩放。其他选项跟随上游效果的设置面板或模组自己的参数定义。点击滑杆旁的读数即可按显示的单位输入数值。再次点击、按 Enter 或移开焦点应用，按 Esc 取消。拖动滑杆可实时预览。
 - 「仅保存」保留原来使用的样式，「保存并使用」同时切换样式。调整当前样式时点「保存」。返回或关闭会丢弃未保存的参数。「恢复默认」只重置预览中的效果，保存后生效。
 - 自定义图片由 Folia 在本机单独保存，导入和删除立即生效。图片不会写入效果参数。离线舞台不启用社区模组的远程 AI、密钥或预取功能。
 
@@ -27,7 +28,7 @@ Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可�
 
 ## 调谐 / Tune
 
-打开 **设置 → 歌词 → Folia 动效 → 样式与参数**，点击「调谐」旁的调节图标。每种效果都有独立的参数面板。在这里可以选择 8 个陪听角色之一、自动场景或固定的飞行、山丘、屋里、雪地场景。开启「关键字着色」后，在「着色词语」中用逗号或顿号隔开各词。预览后保存。播放器向渲染器发送歌词、播放时间和 Web Audio 频谱，调谐使用上游的低频起音估拍逻辑，无需额外的节拍分析服务。见[实机画面](../../docs/screenshots/folia-tune.png)。
+打开 **设置 → 歌词 → 歌词样式 → 样式与参数**，点击「调谐」旁的调节图标。每种效果都有独立的参数面板。在这里可以选择 8 个陪听角色之一、自动场景或固定的飞行、山丘、屋里、雪地场景。开启「关键字着色」后，在「着色词语」中用逗号或顿号隔开各词。预览后保存。播放器向渲染器发送歌词、播放时间和 Web Audio 频谱，调谐使用上游的低频起音估拍逻辑，无需额外的节拍分析服务。见[实机画面](../../docs/screenshots/folia-tune.png)。
 
 The stage uses Folia's bass-onset fallback for beat animation. The local bitmap subset is based on Fusion Pixel Font 10px. See the [four OFL notices](../../resources/folia/tune/) and the conversion notes under `src/components/visualizer/tune/fonts/README.md` in the snapshot.
 
@@ -49,7 +50,7 @@ The stage uses Folia's bass-onset fallback for beat animation. The local bitmap 
 ## 歌词样式一览
 
 从底栏 **歌词选项 → 歌词样式** 选择效果。下列 58 个名称与应用界面一致。
-Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics → Folia effects → Styles and controls**. Use the sliders icon next to **Tune** to edit the character, scene and highlighted words. Save the changes in this effect’s panel.
+Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics → Lyric style → Styles and controls**. Use the sliders icon next to **Tune** to edit the character, scene and highlighted words. Save the changes in this effect’s panel.
 
 ### 普通、Folia 与 Folium 模组
 

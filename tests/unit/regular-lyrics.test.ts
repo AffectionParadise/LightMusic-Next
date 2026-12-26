@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { defaults } from '../../src/shared/model'
+import { readRegularDraft, regularSettings } from '../../src/shared/regularLyrics'
+
+describe('ordinary lyrics inspector', () => {
+  const base = { lyricAlign: 'left', fontSize: 28, follow: 5, lyricReadingFirst: false, lyricHideOriginal: false }
+  it('isolates the five existing preferences from global controls and visualizer data', () => {
+    expect(regularSettings(defaults)).toEqual(base)
+    const changed = { ...base, lyricAlign: 'right', fontSize: 52, follow: 0, lyricReadingFirst: true, lyricHideOriginal: true }
+    expect(readRegularDraft({ tuning: { ...changed, style: 'tune', translation: false }, section: {} }))
+      .toEqual({ tuning: changed })
+    expect(readRegularDraft({ tuning: { ...base, fontSize: 16, follow: 30, lyricAlign: 'center' } })).toBeDefined()
+  })
+
+  it('rejects incomplete, mistyped and out-of-range drafts', () => {
+    for (const raw of [null, {}, { tuning: null }, { tuning: [] }, { tuning: { follow: 0 } }])
+      expect(readRegularDraft(raw)).toBeUndefined()
+    for (const patch of [
+      { fontSize: NaN }, { fontSize: 15 }, { fontSize: 53 }, { fontSize: '28' },
+      { follow: -1 }, { follow: 31 }, { follow: Infinity }, { follow: null },
+      { lyricAlign: 'justify' }, { lyricHideOriginal: 1 }, { lyricReadingFirst: 'true' }
+    ]) expect(readRegularDraft({ tuning: { ...base, ...patch } })).toBeUndefined()
+  })
+})

@@ -1,0 +1,220 @@
+import '../helpers/test-output.mjs'
+import { _electron as electron } from 'playwright'
+import assert from 'node:assert/strict'
+import { join, resolve } from 'node:path'
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-regular-'))
+const data = join(profile.path, 'profile')
+mkdirSync(data)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: data, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const prefs = {
+  style: 'nebbia', autoCheckUpdates: false, translation: true, romaji: true,
+  lyricAlign: 'center', fontSize: 31, follow: 3, lyricReadingFirst: false, lyricHideOriginal: false
+}
+writeFileSync(join(data, 'library.json'), JSON.stringify({
+  version: 1, lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids: [] }], data: {}, prefs
+}))
+
+let app, w
+async function launch() {
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  w = await app.firstWindow()
+  w.setDefaultTimeout(10000)
+  await w.locator('main').waitFor()
+  await w.keyboard.press('Escape')
+}
+const click = name => w.getByRole('button', { name, exact: true }).first().click()
+const get = () => w.evaluate(async () => (await window.light.initial()).prefs)
+const set = patch => w.evaluate(patch => window.light.send({ type: 'settings', patch }), patch)
+const frame = () => w.frameLocator('.fx-parameters iframe[data-ready]')
+const row = key => frame().locator('.st-row:has([data-regular="' + key + '"])')
+const slider = key => row(key).locator('input[type=range]')
+const toggle = key => row(key).getByRole('switch')
+const edit = async (key, value) => {
+  await row(key).locator('.exact-readout').click()
+  const input = row(key).locator('.exact-editor input')
+  await input.fill(String(value))
+  await input.press('Enter')
+  await input.waitFor({ state: 'detached' })
+  assert.equal(await slider(key).inputValue(), String(value))
+}
+async function styles() {
+  await click('歌词选项')
+  await w.getByRole('menuitem', { name: '歌词样式' }).click()
+  await w.locator('[data-edit=normal]').waitFor()
+}
+const layout = (align, size, tracks) => w.waitForFunction(({ align, size, tracks }) => {
+  const panel = document.querySelector('.fx-screen .words')
+  const list = panel?.querySelector('.lyric-scroll')
+  const line = list?.querySelector('.line.now .line-body')
+  return line && getComputedStyle(list).textAlign === align &&
+    getComputedStyle(panel).getPropertyValue('--size') === size + 'px' &&
+    [...line.querySelectorAll('[data-track]')].map(x => x.dataset.track).join(' ') === tracks
+}, { align, size, tracks })
+async function modify() {
+  await row('lyricAlign').getByText('靠右', { exact: true }).click()
+  await layout('right', 31, 'text roman sub')
+  await edit('fontSize', 36)
+  await layout('right', 36, 'text roman sub')
+  await toggle('lyricReadingFirst').click()
+  await layout('right', 36, 'roman text sub')
+  await toggle('lyricHideOriginal').click()
+  await layout('right', 36, 'roman sub')
+  await edit('follow', 1)
+}
+async function saved(style) {
+  const p = await get()
+  assert.equal(p.style, style)
+  assert.equal(p.lyricAlign, 'right')
+  assert.equal(p.fontSize, 36)
+  assert.equal(p.lyricReadingFirst, true)
+  assert.equal(p.lyricHideOriginal, true)
+  assert.equal(p.follow, 1)
+  assert.equal(p.foliaProfiles?.normal, undefined)
+  assert.ok(p.translation && p.romaji)
+}
+async function sizes() {
+  for (const [width, height, zoom] of [[1366, 768, 100], [760, 560, 125], [1920, 1080, 150],
+    [1366, 768, 175], [760, 560, 200], [2560, 1440, 200]]) {
+    await app.evaluate(({ BrowserWindow }, [width, height]) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(width, height)
+    }, [width, height])
+    await w.waitForTimeout(180)
+    // Direct page magnification also exercises sizes beyond the app's presets.
+    await app.evaluate(({ BrowserWindow }, zoom) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).webContents.setZoomFactor(zoom / 100)
+    }, zoom)
+    await w.waitForTimeout(380)
+    const actual = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+    const dims = { width, height, zoom, actual }
+    console.log('layout', JSON.stringify(dims))
+    const play = w.locator('.fx-play')
+    await play.scrollIntoViewIfNeeded()
+    assert.ok(await play.evaluate(el => {
+      const b = el.getBoundingClientRect()
+      const box = el.closest('.fx-audition').getBoundingClientRect()
+      return b.top >= box.top && b.bottom <= box.bottom && box.height >= 90 &&
+        document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.fx-play') === el
+    }), 'preview control clipped ' + JSON.stringify(dims))
+    if (process.env.LIGHTMUSIC_SHOTS)
+      writeFileSync(join(process.env.LIGHTMUSIC_SHOTS, width + '-' + zoom + '.png'), Buffer.from(await app.evaluate(
+        async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()
+          .find(win => win.webContents.getURL().endsWith('#main')).webContents.capturePage()).toPNG().toString('base64')
+      ), 'base64'))
+    assert.ok(await w.locator('.fx-toolbar, .fx-actions, .fx-workspace').evaluateAll(elements =>
+      elements.length === 3 && elements.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+    ), JSON.stringify(dims))
+    assert.ok(await frame().locator('.lm-inspector').evaluate(el => el.scrollWidth <= el.clientWidth + 1), JSON.stringify(dims))
+    await slider('follow').focus()
+    await slider('follow').scrollIntoViewIfNeeded()
+    await slider('follow').press('ArrowRight')
+    assert.equal(await slider('follow').inputValue(), '2')
+    await slider('follow').press('ArrowLeft')
+    assert.equal(await slider('follow').inputValue(), '1')
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).webContents.setZoomFactor(1)
+  })
+}
+
+async function player() {
+  const wav = join(profile.path, '普通歌词测试.wav')
+  const rate = 16000
+  const pcm = Buffer.alloc(rate * 2 * 36)
+  const header = Buffer.alloc(44)
+  header.write('RIFF')
+  header.writeUInt32LE(pcm.length + 36, 4)
+  header.write('WAVEfmt ', 8)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(pcm.length, 40)
+  writeFileSync(wav, Buffer.concat([header, pcm]))
+  writeFileSync(wav.replace('.wav', '.lrc'), Array.from({ length: 18 }, (_, i) =>
+    '[00:' + String(i * 2).padStart(2, '0') + '.00]测试行 ' + i).join('\n'))
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, wav)
+  await click('添加歌曲文件')
+  await w.locator('[data-track="普通歌词测试"]').first().dblclick()
+  await click('打开播放页')
+  const lyrics = w.locator('.playpage .lyric-scroll')
+  const button = w.locator('.words .follow')
+  await lyrics.locator('.line.now [data-track=text]').first().waitFor()
+  const s = await w.evaluate(() => window.light.initial())
+  assert.equal(s.playing, true)
+  assert.equal(s.lines.length, 18)
+  assert.equal(await lyrics.evaluate(el => getComputedStyle(el).textAlign), 'right')
+  assert.equal(await lyrics.evaluate(el => getComputedStyle(el).getPropertyValue('--size')), '36px')
+  await lyrics.hover()
+  await w.mouse.wheel(0, 160)
+  await button.waitFor()
+  await w.waitForTimeout(400)
+  assert.ok(await button.isVisible())
+  await button.waitFor({ state: 'hidden', timeout: 2500 })
+  await set({ follow: 0 })
+  await lyrics.press('PageDown')
+  await button.waitFor()
+  await w.waitForTimeout(1600)
+  assert.ok(await button.isVisible())
+  await w.keyboard.press('Home')
+  await button.waitFor({ state: 'hidden' })
+  console.log('PASS playback with timed lines, original fallback, delayed and manual follow')
+}
+
+try {
+  await launch()
+  await styles()
+  const regular = w.locator('[data-edit=normal]')
+  assert.equal(await regular.getAttribute('data-custom'), 'true')
+  await regular.click()
+  await layout('center', 31, 'text roman sub')
+  await click('暂停预览')
+  await modify()
+  assert.equal((await get()).fontSize, 31)
+  assert.equal((await get()).follow, 3)
+  await click('恢复默认')
+  await layout('left', 28, 'text roman sub')
+  assert.equal(await slider('follow').inputValue(), '5')
+  assert.equal(await toggle('lyricHideOriginal').isChecked(), false)
+  assert.equal(await toggle('lyricReadingFirst').isChecked(), false)
+  await w.locator('.fx-back').click()
+  await regular.click()
+  await layout('center', 31, 'text roman sub')
+  await modify()
+  await click('仅保存')
+  await regular.waitFor()
+  await saved('nebbia')
+  console.log('PASS legacy preferences, draft, preview, reset, discard and save only')
+  await regular.click()
+  await layout('right', 36, 'roman sub')
+  await sizes()
+  await click('保存并使用')
+  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
+  await saved('normal')
+  await app.close()
+  await launch()
+  await saved('normal')
+  console.log('PASS apply, restart and profile isolation')
+  await set({ romaji: false, translation: false })
+  await styles()
+  await w.locator('.style-tune-current').click()
+  assert.ok(await toggle('lyricReadingFirst').isDisabled())
+  assert.ok(await toggle('lyricHideOriginal').isDisabled())
+  await layout('right', 36, 'text')
+  await w.locator('.fx-close').click()
+  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
+  await set({ romaji: true, translation: true })
+  await player()
+} finally {
+  await app?.close()
+  profile.remove()
+}

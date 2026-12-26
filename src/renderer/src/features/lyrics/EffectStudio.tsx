@@ -10,6 +10,8 @@ import { active, defaults, type State } from '../../../../shared/model'
 import catalog from '../../../../shared/catalog.json'
 import type { Theme } from '../../../../core/theme'
 import { Folia } from './Folia'
+import { Lyrics } from './lyrics'
+import { readRegularDraft, regularSettings } from '../../../../shared/regularLyrics'
 import { handwriting } from './handwriting'
 import { ColorPicker } from '../../ui/ColorPicker'
 import './studio.css'
@@ -17,7 +19,33 @@ import './studio.css'
 const sample = parseLyric(
   '[00:00.00]LightMusic\n[00:04.00]夜空落下一颗星\n[00:08.00]Turn up the music\n[00:12.00]沿着节拍 慢慢靠近\n[00:16.00]Stay a little longer'
 )
+const regularSample = [
+  ['青い空', 'Aoi sora', '蓝色的天空', 'Blue sky'],
+  ['白い雲', 'Shiroi kumo', '白云', 'White clouds'],
+  ['小さな森', 'Chiisana mori', '小树林', 'A little forest'],
+  ['春の雨', 'Haru no ame', '春雨', 'Spring rain'],
+  ['夜の星', 'Yoru no hoshi', '夜晚的星星', 'Stars at night']
+]
+
+function RegularPreview({ s, en, start, duration, running }: {
+  s: State; en: boolean; start: number; duration: number; running: boolean
+}) {
+  // Use the player's real layout with a local clock. The inert preview must
+  // neither seek the player nor start another playback session.
+  const [time, tick] = useState(start)
+  const still = useMotion(s.prefs).lyrics
+  useEffect(() => {
+    if (!running || still) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) tick(t => (t + 0.25) % duration)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [duration, running, still])
+  return <Lyrics s={s} en={en} time={time} total={duration} preview open={() => {}} send={() => {}} set={() => {}} />
+}
+
 type Props = {
+  focusSetting?: string
   s: State
   en: boolean
   theme: Theme
@@ -43,22 +71,28 @@ function Preview({
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
   const real = !!(song && timed && s.duration > 0)
   const duration = real ? s.duration : 20
-  const [start] = useState(real ? time : 0)
+  const regular = mode === 'normal'
+  const [start] = useState(real ? time : regular ? 8 : 0)
+  const demo = useMemo(() => regular ? regularSample.map(([text, roman, zh, english], index) => ({
+    time: index * 4, text, roman, sub: en ? english : zh, words: []
+  })) : sample, [en, regular])
   const state = useMemo(
     () => ({
       ...s,
       playing: running,
-      lines: real ? s.lines : sample,
+      lines: real ? s.lines : demo,
+      lyricGraphic: undefined,
       prefs: {
         ...s.prefs,
         style: mode,
         offset: 0,
         speed: 1,
-        foliaProfiles: { [mode]: profile },
+        ...(regular && !real ? { lyricSegments: {} } : {}),
+        ...(regular ? profile.tuning : { foliaProfiles: { [mode]: profile } }),
         ...(mode === 'tune' ? { ...tunePatch(profile), tuneKeywords: keywords } : {})
       }
     }),
-    [s, running, real, mode, profile, keywords]
+    [s, running, real, mode, profile, keywords, demo, regular]
   )
   const spectrum = running ? bins : undefined
   const clock = useMemo(
@@ -74,10 +108,12 @@ function Preview({
       {/* The preview can mount nested frames while the user edits a value. */}
       <div
         className="fx-screen"
-        style={s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
+        style={!regular && s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
         inert
       >
-        <Folia
+        {regular ? (
+          <RegularPreview s={state} {...{ en, start, duration, running }} />
+        ) : <Folia
           s={state}
           theme={theme}
           coverColor=""
@@ -87,7 +123,7 @@ function Preview({
           studio
           onPreviewFallback={setFallback}
           clock={clock}
-        />
+        />}
       </div>
       <div className="fx-sample" data-running={running}>
         <button
@@ -114,7 +150,7 @@ export function EffectStudio(props: Props) {
   const motion = useMotion(p)
   const [keywords, setKeywords] = useState(p.tuneKeywords)
   const [profile, update] = useState<EffectProfile>(() => ({
-    ...p.foliaProfiles?.[mode],
+    ...(mode === 'normal' ? { tuning: regularSettings(p) } : p.foliaProfiles?.[mode]),
     ...(mode === 'tune'
       ? { tuning: { character: p.tuneCharacter, scene: p.tuneScene, keywordColors: p.tuneKeywordColors } }
       : {})
@@ -126,6 +162,10 @@ export function EffectStudio(props: Props) {
   const saving = saveState === 'saving'
   const parameters = useRef<HTMLIFrameElement>(null)
   const resetting = useRef(false)
+  useEffect(() => {
+    if (ready && mode === 'normal' && props.focusSetting)
+      channel.current?.postMessage({ focusSetting: props.focusSetting })
+  }, [ready, mode, props.focusSetting])
   usePaneMotion(parameters, Number(ready), !ready || motion.overlays || p.powerSave)
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
@@ -207,7 +247,8 @@ export function EffectStudio(props: Props) {
         update((previous) => ({ ...previous, opacity: data.opacity }))
       if (data?.profile) {
         try {
-          const safe = effectProfile(mode, JSON.parse(JSON.stringify(data.profile)))
+          const safe = mode === 'normal' ? readRegularDraft(data.profile)
+            : effectProfile(mode, JSON.parse(JSON.stringify(data.profile)))
           if (safe) update(safe)
           else fail(true)
         } catch {
@@ -221,6 +262,7 @@ export function EffectStudio(props: Props) {
       mode,
       profile,
       ...(mode === 'tune' ? { keywords } : {}),
+      ...(mode === 'normal' ? { tracks: { translation: p.translation, romaji: p.romaji } } : {}),
       reduce: motion.reduce || p.powerSave,
       stillFeedback: motion.feedback,
       stillOverlays: motion.overlays,
@@ -251,17 +293,20 @@ export function EffectStudio(props: Props) {
         inspector.postMessage({ readProfile: true }, [port2])
       })
       if (channel.current !== inspector) return
-      const latest = effectProfile(mode, JSON.parse(JSON.stringify(snapshot)))
+      const latest = mode === 'normal' ? readRegularDraft(snapshot)
+        : effectProfile(mode, JSON.parse(JSON.stringify(snapshot)))
       if (!latest) throw Error('Invalid effect profile')
-      const result = await window.light.send({
-        type: 'effectProfile',
-        mode,
-        ...(mode === 'tune' ? { keywords } : {}),
-        payload: JSON.stringify(latest)
-      })
+      const result = mode === 'normal'
+        ? await window.light.send({ type: 'settings', patch: { ...latest.tuning, ...(use ? { style: mode } : {}) } })
+        : await window.light.send({
+            type: 'effectProfile',
+            mode,
+            ...(mode === 'tune' ? { keywords } : {}),
+            payload: JSON.stringify(latest)
+          })
       if (result) throw Error(result)
       if (channel.current !== inspector) return
-      if (use && p.style !== mode) {
+      if (mode !== 'normal' && use && p.style !== mode) {
         const message = await window.light.send({ type: 'settings', patch: { style: mode } })
         if (message) throw Error(message)
       }
@@ -278,7 +323,7 @@ export function EffectStudio(props: Props) {
     }
   }
   return (
-    <div className="fx-workspace">
+    <div className="fx-workspace" data-mode={mode}>
       {picker && (
         <ColorPicker {...picker} en={en}
           change={(color) => { chosenColor.current = color }}
@@ -298,13 +343,13 @@ export function EffectStudio(props: Props) {
           <span>{cn('歌词样式', 'Lyric styles')}</span>
         </button>
         <h2 data-tip={name}>{name}</h2>
-        <span className="fx-family">{mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
+        <span className="fx-family">{mode === 'normal' ? 'LightMusic' : mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
         <button
           className="fx-reset"
           disabled={saving || (!ready && !error)}
           onClick={() => {
             setSaveState('idle')
-            const resetProfile = mode === 'tune'
+            const resetProfile = mode === 'normal' ? { tuning: regularSettings(defaults) } : mode === 'tune'
               ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
               : {}
             if (mode === 'tune') setKeywords(defaults.tuneKeywords)
@@ -354,6 +399,7 @@ export function EffectStudio(props: Props) {
             {error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
               : saving ? cn('正在保存参数…', 'Saving settings…')
               : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
+              : mode === 'normal' ? cn('排版设置也用于「阅读歌词」。字号仅影响普通播放页。', 'Layout also applies to Read lyrics. Font size affects the regular player only.')
               : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')}
           </span>
         </small>

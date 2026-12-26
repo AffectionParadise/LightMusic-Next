@@ -6,6 +6,7 @@ import { iconHint } from '../../ui/Tooltip'
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Check as ActionCheck } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
+import { regularLabels } from '../../../../shared/regularLyrics'
 import { MovieSettings } from '../lyrics/MovieSettings'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { localSections, useLocalSettings } from './LocalLibrarySettings'
@@ -38,7 +39,7 @@ import { StartCard } from '../library/QuickStart'
 import { guidedStart, type Guide } from '../library/useQuickStart'
 import { Check, ChevronRight, Archive, ArchiveRestore, Link2 } from 'lucide-react'
 import { privateMode } from '../../../../shared/playHistory'
-import { active, spectrumDefaults, type Prefs } from '../../../../shared/model'
+import { active, defaults, spectrumDefaults, type Prefs } from '../../../../shared/model'
 import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
@@ -101,7 +102,11 @@ export function Options({
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
-  const [editMode, editStyle] = useState('')
+  const [selectedStyle, editStyle] = useState('')
+  const fromSearch = kind === 'style' && id === 'normal'
+  const editMode = fromSearch ? 'normal' : selectedStyle
+  const regularCustom = kind === 'style' && (Object.keys(regularLabels) as (keyof typeof regularLabels)[])
+    .some(key => p[key] !== defaults[key])
   const editing = kind === 'style' && editMode
   const styleOrigin = useRef<{ top: number; selector: string } | undefined>(undefined)
   function tuneStyle(mode: string, current = false) {
@@ -113,6 +118,7 @@ export function Options({
   }
   function backToStyles() {
     editStyle('')
+    if (fromSearch) open('style')
   }
   const [styleScope, styleTab] = useState(() => Number(choice('tab', 'styles.scope', ['0','1','2'], '0'))),
     [styleFilter, filterStyle] = useText('styles.filter')
@@ -124,14 +130,10 @@ export function Options({
           catalog.styles.filter((v) => v.id === id)
         )
   ).filter((v) => {
-    const extra = v.id === 'nebbia' ? ' AI 笔顺 handwriting stroke full6 own2' : ''
+    const extra = v.id === 'nebbia' ? ' AI 笔顺 handwriting stroke full6 own2'
+      : v.id === 'normal' ? ' ' + Object.values(regularLabels).flat().join(' ') : ''
     return (v.zh + ' ' + v.en + ' ' + v.id + extra).toLowerCase().includes(styleFilter.trim().toLowerCase())
   })
-  const alignment = [
-    ['left', cn('靠左', 'Left')],
-    ['center', cn('居中', 'Center')],
-    ['right', cn('靠右', 'Right')]
-  ]
   const [scope, sortThemes] = useState(0)
   const [themeKind, setThemeKind] = useState<ThemeBrowseKind>('all')
   const [themeFilter, filterTheme] = useText('themes.filter', 'search')
@@ -776,6 +778,7 @@ export function Options({
               key={editMode}
               mode={editMode}
               {...{ s, en, theme, bins, time, close }}
+              focusSetting={id === 'normal' ? pref : undefined}
               back={backToStyles}
             />
           )}
@@ -790,12 +793,10 @@ export function Options({
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               {shuffleStyles}
               <div className="row style-tools">
-                {p.style !== 'normal' && (
-                  <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
-                    <Icon name="styleControls" size={15} />
-                    {cn('调整当前效果', 'Tune current')}
-                  </button>
-                )}
+                <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
+                  <Icon name="styleControls" size={15} />
+                  {cn('调整当前效果', 'Tune current')}
+                </button>
                 <Segments
                   label={cn('样式分类', 'Style category')}
                   value={styleScope}
@@ -823,18 +824,16 @@ export function Options({
                     >
                       {en ? l.en : l.zh}
                     </button>
-                    {l.id !== 'normal' && (
-                      <button
-                        className="style-edit"
-                        data-edit={l.id}
-                        data-custom={!!p.foliaProfiles?.[l.id]}
-                        data-tip={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
-                        aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
-                        onClick={() => tuneStyle(l.id)}
-                      >
-                        <Icon name="styleControls" size={15} />
-                      </button>
-                    )}
+                    <button
+                      className="style-edit"
+                      data-edit={l.id}
+                      data-custom={l.id === 'normal' ? regularCustom : !!p.foliaProfiles?.[l.id]}
+                      data-tip={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
+                      aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
+                      onClick={() => tuneStyle(l.id)}
+                    >
+                      <Icon name="styleControls" size={15} />
+                    </button>
                     <button
                       className="style-star"
                       aria-pressed={s.styleStars.includes(l.id)}
@@ -1050,19 +1049,13 @@ export function Options({
                   {
                     title: cn('显示', 'Display'),
                     keywords:
-                      '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音优先 隐藏原文 romanization hide original 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 歌词字号 逐字 歌词对齐 显示 Display',
+                      '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音 romanization 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 逐字 显示 Display',
                     body: (
                       <>
                         {settingLink('local', 'onlineLyrics', cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority'))}
                         {check('translation', cn('显示翻译', 'Show translation'))}
                         {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
                         {check('romaji', cn('显示罗马音', 'Show romanization'))}
-                        {check('lyricReadingFirst', cn('罗马音优先显示', 'Larger romanization'), !p.romaji)}
-                        {check(
-                          'lyricHideOriginal',
-                          cn('有译文或罗马音时隐藏原文', 'Hide original when a translation or reading is shown'),
-                          !p.romaji && !p.translation
-                        )}
                         <Reveal>
                           {(p.romaji || (p.furigana && t)) && (
                             <ReadingEditor key={t?.id ?? ''} s={s} en={en} track={t?.id ?? ''} />
@@ -1076,24 +1069,28 @@ export function Options({
                               ['cn', cn('简体', 'Simplified')]
                             ])}
                         </Reveal>
-                        {segmented('lyricAlign', cn('歌词对齐', 'Lyric alignment'), alignment)}
                         {check('wordByWord', cn('逐字高亮', 'Word-by-word highlighting'))}
                         {check('simulateLyrics', cn('普通歌词模拟逐字', 'Simulate timing for line lyrics'))}
-                        {range('fontSize', cn('歌词字号', 'Font size'), 16, 52)}
                       </>
                     )
                   },
                   {
-                    title: cn('Folia 动效', 'Folia effects'),
+                    title: cn('歌词样式', 'Lyric style'),
+                    entries: Object.entries(regularLabels).map(([key, names]) => ({
+                      pref: key,
+                      label: names[Number(en)],
+                      aliases: '普通歌词 Normal lyrics ' + names.join(' '),
+                      activate: () => open('style:normal:' + key)
+                    })),
                     keywords:
-                      '雾笺 AI 笔顺 handwriting stroke full6 own2 歌词样式 lyric style Folia 动效 参数 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
+                      '雾笺 AI 笔顺 handwriting stroke full6 own2 歌词样式 lyric style Folia 动效 参数 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
                       catalog.styles.map((l) => l.zh + ' ' + l.en).join(' '),
                     body: (
                       <>
                         <SettingExplanation
                           pref="foliaProfiles"
                           en={en}
-                          title={cn('歌词动效参数', 'Lyric effect settings')}
+                          title={cn('歌词样式参数', 'Lyric style settings')}
                           action={
                             <button className="style-tune-current" onClick={() => open('style')}>
                               <Icon name="style" size={16} />
@@ -1101,6 +1098,20 @@ export function Options({
                             </button>
                           }
                         />
+                        <p className="folia-panel-guide">
+                          {cn(
+                            '在「样式与参数」中点击样式旁的调节按钮，可单独设置该效果。字号、对齐、副歌词排版和恢复跟随在「普通」中调整。',
+                            'Open Styles and controls and use the sliders beside a style. Choose Normal for font size, alignment, secondary lyrics and follow delay.'
+                          )}
+                        </p>
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('Folia 动效', 'Folia effects'),
+                    keywords: 'Folia 动效 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar',
+                    body: (
+                      <>
                         {shuffleStyles}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
@@ -1120,12 +1131,6 @@ export function Options({
                             ].filter(Boolean).join(' · ') :
                             cn('适用于 12 秒至 8 分钟的本地歌曲，不上传音频。', 'Local tracks from 12 seconds to 8 minutes. No audio uploads.')}
                         </p>}</Reveal>
-                        <p className="folia-panel-guide">
-                          {cn(
-                            '每种效果都需要在自己的参数面板中单独设置。打开「样式与参数」，点击效果名称旁的调节图标，即可预览并保存。修改只对该效果生效。',
-                            'Each effect has its own controls. Open Styles and controls, then click the sliders beside an effect to preview and save changes for that effect only.'
-                          )}
-                        </p>
                       </>
                     )
                   },
@@ -1153,17 +1158,11 @@ export function Options({
                   },
                   {
                     title: cn('时间轴', 'Timing'),
-                    keywords: '偏移 跟随 时间轴 Timing',
+                    keywords: '偏移 时间轴 Timing',
                     entries:[{label:cn('歌词偏移','Lyric offset'),pref:'offset',aliases:'毫秒 延时 精调 ms timing delay'}],
                     body: (
                       <>
                         <FineTiming {...sharedParts} key={s.session+'-'+p.offset} time={time}/>
-                        {range(
-                          'follow',
-                          cn('恢复跟随（秒，0 为手动）', 'Follow delay (s), 0 for manual'),
-                          0,
-                          30
-                        )}
                       </>
                     )
                   },

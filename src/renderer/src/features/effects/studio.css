@@ -14,7 +14,7 @@
   width: min(968px, calc(100vw - 42px));
   height: min(732px, calc(100dvh - 38px));
   max-height: none;
-  font-size: clamp(13px, var(--size), 16px);
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 .dark .effects .studio {

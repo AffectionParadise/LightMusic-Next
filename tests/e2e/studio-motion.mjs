@@ -132,7 +132,8 @@ try {
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.locator('[data-edit]').first().waitFor()
   const ids = await w.locator('[data-edit]').evaluateAll((all) => all.map((e) => e.dataset.edit))
-  assert.equal(ids.length, 57)
+  assert.equal(ids.length, 58)
+  assert.ok(ids.includes('normal'))
   const actions = {
     tune: '[role=switch]',
     sonnet: '[role=switch]',
@@ -161,15 +162,17 @@ try {
     }
     const slider = viewport.locator('input[type=range]').first()
     await slider.press('ArrowLeft')
-    assert.equal(await slider.inputValue(), '99')
+    assert.equal(await slider.inputValue(), id === 'normal' ? '27' : '99', id)
     await viewport.evaluate((el) => {
       el.scrollTop = el.scrollHeight
     })
     const top = await viewport.evaluate((el) => el.scrollTop)
     await click('恢复默认')
-    await viewport.locator('.lm-common .exact-readout').filter({ hasText: /^100%$/ }).nth(1).waitFor()
+    const defaults = viewport.locator('.lm-common .exact-readout')
+    if (id === 'normal') await defaults.filter({ hasText: /^28$/ }).waitFor()
+    else await defaults.filter({ hasText: /^100%$/ }).nth(1).waitFor()
     assert.ok(await surface.evaluate((el, y) => el.isConnected && Math.abs(el.scrollTop - y) <= 1, top), id)
-    assert.equal(await slider.inputValue(), '100', id)
+    assert.equal(await slider.inputValue(), id === 'normal' ? '28' : '100', id)
     if (id === 'tune') assert.equal(await viewport.locator('[role=radio]').first().getAttribute('aria-checked'), 'true')
     await w.locator('.fx-back').click()
   }

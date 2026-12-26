@@ -79,7 +79,17 @@ try {
   assert.ok((await w.locator('[role=menuitemcheckbox] .menu-switch').count()) > 0)
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.waitForSelector('[data-edit]')
-  assert.equal(await w.locator('[data-edit]').count(), 57)
+  assert.equal(await w.locator('[data-edit]').count(), 58)
+  const regular = w.locator('[data-edit="normal"]')
+  await regular.click()
+  const regularPanel = w.frameLocator('.fx-parameters iframe[data-ready]')
+  await regularPanel.locator('[data-regular="fontSize"]').waitFor()
+  assert.equal(await regularPanel.locator('[data-regular]').count(), 5)
+  await w.locator('.fx-screen .words .line').first().waitFor()
+  assert.equal(await w.locator('.fx-screen iframe').count(), 0)
+  await checkLayout('normal', regularPanel)
+  await click('返回歌词样式')
+  await w.locator('[data-edit="normal"]:focus').waitFor()
   const webGL = await w.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2')
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
@@ -87,7 +97,7 @@ try {
   })
   if (env.LIGHTMUSIC_UI_DESKTOP) console.log('BACKEND WebGL2', webGL)
   const ids = process.argv.includes('--all')
-    ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
+    ? await w.locator('[data-edit]:not([data-edit="normal"])').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
   for (const id of ids) {
     if (process.env.LIGHTMUSIC_UI_DESKTOP) console.log('Inspector', id)

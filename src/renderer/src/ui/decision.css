@@ -8,7 +8,7 @@ dialog.decision {
   --tone: var(--ink);
   color: var(--fg);
   font: inherit;
-  font-size: clamp(14px, var(--size), 17px);
+  font-size: 17px;
   width: min(462px, calc(100vw - 32px));
   max-width: none;
   max-height: none;

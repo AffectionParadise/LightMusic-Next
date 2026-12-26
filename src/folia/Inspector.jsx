@@ -15,6 +15,7 @@ import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
 import { StrokeControl } from './StrokeControl'
+import { RegularControls } from './RegularControls'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -38,7 +39,7 @@ export class Inspector extends React.Component {
 }
 
 function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners,
-  stillFeedback, stillOverlays, hydrate }) {
+  stillFeedback, stillOverlays, hydrate, tracks }) {
   useInputModality()
   const viewport = useRef(null)
   useDisclosureViewport(viewport, mode)
@@ -46,7 +47,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
   const [words, editWords] = useState(keywords ?? '')
-  const read = (source) => ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
+  const read = (source) => mode === 'normal' ? source : ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
   const [value, show] = useState(() => read(profile))
   const draft = useRef(value)
   // The renderer may supply defaults for the preview. Keep those out of a
@@ -72,13 +73,25 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   useEffect(() => {
     let resetting = false
     const off = useFoliumParamStore.subscribe((state) => {
-      if (resetting) return
+      if (resetting || mode === 'normal') return
       change({
         params: state.byScope['visualizer:' + mode.slice(4)] || {},
         section: state.byScope['section:' + mode] || {}
       })
     })
     const reset = async ({ data, ports }) => {
+      if (mode === 'normal' && typeof data?.focusSetting === 'string') {
+        const label = viewport.current?.querySelector('[data-regular="' + CSS.escape(data.focusSetting) + '"]')
+        const row = label?.closest('.st-row')
+        row?.scrollIntoView({ block: 'center' })
+        const target = row?.querySelector('input:enabled, [aria-checked=true]:enabled, [aria-pressed=true]:enabled')
+          ?? row?.querySelector('button:enabled')
+        // A disabled switch can still be a search destination. Focus its
+        // explanation without adding an extra stop to the usual tab order.
+        if (!target && row) row.tabIndex = -1
+        ;(target ?? row)?.focus({ preventScroll: true })
+        return
+      }
       if (data?.readProfile && ports[0]) {
         // A click on Save can arrive before the blur response. Wait for the
         // same draft, even if the parent hasn't rendered the new value yet.
@@ -190,6 +203,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         }}
       >
         <Hints />
+        {mode === 'normal' ? (
+          <RegularControls en={en} tracks={tracks} value={value.tuning} change={change} />
+        ) : <>
         <h3>{en ? 'Presentation' : '画面'}</h3>
         <div className="lm-common">
           <Group bare def={{ id: 'lm-screen', titleKey: 'options.lyricRenderSection' }}>
@@ -263,6 +279,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         {!entry.renderSettingsPanel && !section && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
+        </>}
       </main>
       </SettingsKitThemeContext.Provider>
     </EditorFocus.Provider>

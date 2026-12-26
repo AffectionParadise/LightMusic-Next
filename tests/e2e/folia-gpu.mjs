@@ -65,7 +65,9 @@ try {
   await click('歌词选项')
   await page.getByRole('menuitem', { name: '歌词样式' }).click()
   await page.waitForSelector('[data-edit]')
-  const ids = await page.locator('[data-edit]').evaluateAll(entries => entries.map(el => el.dataset.edit))
+  // Normal uses native lyrics, so only Folia and Folium should create GPU stages.
+  assert.equal(await page.locator('[data-edit="normal"]').count(), 1)
+  const ids = await page.locator('[data-edit]:not([data-edit="normal"])').evaluateAll(entries => entries.map(el => el.dataset.edit))
   assert.equal(ids.length, 57)
   assert.equal(new Set(ids).size, 57)
   const screen = page.locator('.fx-screen')
