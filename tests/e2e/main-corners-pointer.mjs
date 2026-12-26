@@ -14,6 +14,12 @@ assert(
   process.argv.includes('--native-pointer'),
   'This test moves the desktop mouse. Supply --native-pointer on a reserved desktop.'
 )
+const intensity = process.argv.find((s) => s.startsWith('--stress='))?.slice(9)
+const rounds = Number(intensity ?? 0)
+assert(
+  intensity === undefined || (Number.isInteger(rounds) && rounds >= 1 && rounds <= 20),
+  '--stress=1..20'
+)
 const { checkRegion } = await import('../helpers/window-region.mjs')
 const user = koffi.load('user32.dll')
 const ctx = user.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')
@@ -24,6 +30,11 @@ const down = user.func('void __stdcall mouse_event(uint32,uint32,uint32,uint32,u
 const foreground = user.func('uintptr_t __stdcall GetForegroundWindow()')
 const target = user.func('uintptr_t __stdcall WindowFromPoint(int64)')
 const root = user.func('uintptr_t __stdcall GetAncestor(uintptr_t,uint32)')
+const nameOf = user.func('int __stdcall GetClassNameW(uintptr_t,void*,int)')
+function windowClass(handle) {
+  const buffer = Buffer.alloc(512)
+  return buffer.toString('utf16le', 0, 2 * nameOf(handle, buffer, 256))
+}
 const send = user.func('intptr_t __stdcall SendMessageW(uintptr_t,uint32,uintptr_t,intptr_t)')
 const rect = user.func('int __stdcall GetWindowRect(uintptr_t,void*)')
 const client = user.func('int __stdcall GetClientRect(uintptr_t,void*)')
@@ -45,10 +56,14 @@ const verify = () => {
   assert.deepEqual(cursor(), expected, 'Pointer moved outside the test, stopping')
   assert(![2, 4, 16, 17, 18, 27, 91, 92].some((k) => pressed(k) < 0), 'User input detected')
 }
-const move = (x, y) => {
+const move = async (x, y) => {
   verify()
+  const previous = expected
   assert(set(x, y))
   expected = [x, y]
+  // Under CPU pressure GetCursorPos may briefly report the previous
+  // position. Never re-inject the move or accept a third position.
+  if (cursor().every((v, i) => v === previous[i])) await delay(12)
   verify()
 }
 const scan = desktopProbe()
@@ -64,7 +79,7 @@ async function run(mode) {
     autoResume: false,
     onlineLyrics: false,
     language: 'zh',
-    reduce: true
+    reduce: !rounds
   }
   writeFileSync(
     join(profile.path, 'library.json'),
@@ -84,6 +99,10 @@ async function run(mode) {
         area: d.workArea
       }))
     )
+    if (rounds) {
+      const gpu = await app.evaluate(({ app }) => app.getGPUFeatureStatus().gpu_compositing)
+      console.log(mode, 'compositor', gpu, 'displays', JSON.stringify(displays))
+    }
     const home = displays.find((d) => d.primary)
     const other = displays.find((d) => d.scale !== home.scale)
     if (process.argv.includes('--require-cross-screen'))
@@ -144,13 +163,14 @@ async function run(mode) {
       assert(origin(hwnd, point.fill(0)))
       return [point.readInt32LE(), point.readInt32LE(4), data.readInt32LE(8), data.readInt32LE(12)]
     }
-    const owner = (x, y) => {
+    const windowAt = (x, y) => {
       point.writeInt32LE(x)
       point.writeInt32LE(y, 4)
-      return Number(root(target(point.readBigInt64LE()), 2)) === hwnd
+      return Number(root(target(point.readBigInt64LE()), 2))
     }
+    const owner = (x, y) => windowAt(x, y) === hwnd
     const hit = (x, y) => Number(send(hwnd, 0x84, 0, (y << 16) | (x & 65535)))
-    const start = (code) => {
+    const start = async (code) => {
       const [x, y, w, h] = frame()
       const [cx, cy, cw] = content()
       const scale = dpi(hwnd) / 96
@@ -163,12 +183,37 @@ async function run(mode) {
       } else {
         const sx = [10, 13, 16].includes(code) ? -1 : [11, 14, 17].includes(code) ? 1 : 0
         const sy = [12, 13, 14].includes(code) ? -1 : [15, 16, 17].includes(code) ? 1 : 0
+        let covered
         for (let i = 2; i <= Math.ceil(scale * 16); i++)
           for (let j = 2; j <= Math.ceil(scale * 16); j++) {
             const px = x + (sx < 0 ? i : sx > 0 ? w - 1 - i : w >> 1)
             const py = y + (sy < 0 ? j : sy > 0 ? h - 1 - j : h >> 1)
-            if (owner(px, py) && hit(px, py) === code) return [px, py]
+            const surface = windowAt(px, py)
+            if (surface === hwnd) {
+              if (hit(px, py) === code) return [px, py]
+            } else if (
+              !covered &&
+              hit(px, py) === code &&
+              windowClass(surface) === 'Windows.UI.Core.CoreWindow'
+            ) {
+              covered = [px, py]
+            }
           }
+        // A shell notification can cover a valid lower grip. Leave it alone.
+        // Wait only while the correct hit code, focus and pointer are intact.
+        if (covered) {
+          console.log(mode, 'waiting for shell overlay over grip', code)
+          for (let i = 0; i < 60; i++) {
+            await delay(100)
+            verify()
+            assert(pressed(1) >= 0 && Number(foreground()) === hwnd, 'Input changed during shell overlay')
+            assert.deepEqual(frame(), [x, y, w, h], 'Window moved during shell overlay')
+            assert.equal(hit(...covered), code, 'Resize grip changed during shell overlay')
+            const surface = windowAt(...covered)
+            if (surface === hwnd) return covered
+            if (windowClass(surface) !== 'Windows.UI.Core.CoreWindow') break
+          }
+        }
       }
       throw Error(mode + ' missing live hit ' + code + ' at ' + frame())
     }
@@ -210,8 +255,8 @@ async function run(mode) {
     const expect = (value, label) => {
       if (!value) failures.push(mode + ' ' + label)
     }
-    const drag = async (code, travel, steps = 8, hold = 0) => {
-      const from = start(code)
+    const drag = async (code, travel, steps = 8, hold = 0, fast = 0) => {
+      const from = await start(code)
       const dest = travel(from)
       const label = code === 2 ? 'move' : 'edge ' + code
       const begin = await w.evaluate((b) => b.transcript.length)
@@ -219,7 +264,7 @@ async function run(mode) {
       const snapAssist = await w.evaluate((b) => b.isSnapped())
       if (!snapAssist) guard()
       assert(pressed(1) >= 0)
-      move(...from)
+      await move(...from)
       await delay(50)
       verify()
       if (!snapAssist) guard()
@@ -227,12 +272,24 @@ async function run(mode) {
       down(2, 0, 0, 0, 0)
       try {
         await delay(45)
+        const grab = [...from]
+        if (code === 2) {
+          // Cross the system drag threshold within the title strip first.
+          // A single large jump can land over a control before capture begins.
+          guard()
+          if (pressed(1) >= 0) throw Error('Button released')
+          const distance = Math.hypot(dest[0] - from[0], dest[1] - from[1])
+          const fraction = Math.min(1, (10 * dpi(hwnd)) / 96 / distance)
+          for (let i = 0; i < 2; i++) grab[i] += Math.round((dest[i] - from[i]) * fraction)
+          await move(...grab)
+          await delay(55)
+        }
         for (let step = 1; step <= steps; step++) {
           guard()
           if (pressed(1) >= 0) throw Error('Button released')
-          move(...from.map((v, i) => Math.round(v + ((dest[i] - v) * step) / steps)))
-          await delay(19)
-          sample(label)
+          await move(...grab.map((v, i) => Math.round(v + ((dest[i] - v) * step) / steps)))
+          await delay(fast || 19)
+          if (!fast) sample(label)
         }
         if (hold) await delay(hold)
         verify()
@@ -240,7 +297,13 @@ async function run(mode) {
         down(4, 0, 0, 0, 0)
       }
       await delay(hold ? 550 : 135)
-      const messages = await w.evaluate((b, n) => b.transcript.slice(n), begin)
+      let messages = await w.evaluate((b, n) => b.transcript.slice(n), begin)
+      // Do not begin the next gesture inside a stalled native sizing loop.
+      for (let i = 0; i < 12 && !messages.includes(0x232); i++) {
+        verify()
+        await delay(25)
+        messages = await w.evaluate((b, n) => b.transcript.slice(n), begin)
+      }
       expect(
         messages.includes(0x231) && messages.includes(0x232),
         label + ' missing native drag ' + messages
@@ -267,8 +330,84 @@ async function run(mode) {
     }
     validate()
     sample('ready')
+    const stress = rounds ? await import('../helpers/main-corner-stress.mjs') : null
+    await using load = await stress?.startLoad()
+    if (stress) {
+      // Keep a contrasting backing under the entire swept area. A dropped
+      // strip in an alpha surface can expose the desktop instead of black.
+      const [x, y, width, height] = content()
+      assert(place(boardH, hwnd, x - 100, y - 100, width + 130, height + 130, 0x10))
+      await delay(400)
+      assert.equal(stress.backingCount(hwnd), 0, 'Unexpected tool before first drag')
+      let projected = 0
+      const report = await stress.stressResize(hwnd, rounds, async (i) => {
+        const [x, y, width, height] = frame()
+        const area = Buffer.alloc(40)
+        area.writeUInt32LE(area.length)
+        assert(info(monitor(hwnd, 0), area))
+        const distance = Math.min(84, x - area.readInt32LE(20) - 16, y - area.readInt32LE(24) - 16)
+        assert(
+          distance >= 36,
+          i
+            ? 'Unexpected bounds after reversal: ' + [x, y, width, height] + ' ' + failures.join(', ')
+            : 'Increase the available work area to test rapid corner growth'
+        )
+        const speed = [5, 9, 14][i % 3]
+        await drag(13, ([a, b]) => [a - distance, b - distance], 8, 0, speed)
+        const grown = frame()
+        const count = stress.backingCount(hwnd)
+        assert(count <= 1, 'Overlapping resize backings')
+        projected += count
+        expect(
+          grown.every(
+            (v, k) =>
+              Math.abs(v - [x - distance, y - distance, width + distance, height + distance][k]) <= 2
+          ),
+          'wrong upper-left drag ' + grown
+        )
+        validate()
+        await drag(13, ([a, b]) => [a + x - grown[0], b + y - grown[1]], 8, 0, speed)
+        expect(
+          frame().every((v, k) => Math.abs(v - [x, y, width, height][k]) <= 2),
+          'corner drift after shrinking'
+        )
+        expect(!stress.backingCount(hwnd), 'Resize backing survived a reversal')
+        validate()
+      })
+      console.log(mode, 'stress', JSON.stringify({ ...report, projected, ...load.stats() }))
+      expect(
+        report.resizes >= rounds &&
+          report.frames >= rounds &&
+          report.exposed === 0 &&
+          report.black === 0 &&
+          report.white === 0 &&
+          report.seams === 0,
+        'rapid drag artifacts or insufficient samples'
+      )
+    }
     await w.evaluate((b) => b.board.destroy())
     await delay(650)
+    if (stress && mode === 'transparent') {
+      // Check the explicit player material separately from a normal page
+      // hosted by an alpha-capable window. It must keep the desktop visible.
+      await page.evaluate(() => window.light.playerPage(true))
+      try {
+        await page.waitForFunction(
+          async () => (await window.light.initial()).playerSurface === 'transparent',
+          undefined,
+          { timeout: 5000 }
+        )
+        const before = frame()
+        await drag(13, ([x, y]) => [x - 36, y - 36], 6)
+        expect(stress.backingCount(hwnd) === 0, 'Transparent player obscured by resize backing')
+        const enlarged = frame()
+        expect(Math.abs(enlarged[2] - before[2] - 36) <= 2, 'Transparent player resize failed')
+        await drag(13, ([x, y]) => [x + before[0] - enlarged[0], y + before[1] - enlarged[1]], 6)
+        validate()
+      } finally {
+        await page.evaluate(() => window.light.playerPage(false))
+      }
+    }
     const sides = [
       [11, 1, 0],
       [15, 0, 1],
@@ -344,9 +483,7 @@ async function run(mode) {
         await delay(300)
       }
       if (Number(foreground()) !== hwnd) {
-        const name = Buffer.alloc(512)
-        user.func('int __stdcall GetClassNameW(uintptr_t,void*,int)')(foreground(), name, 256)
-        const shell = name.toString('utf16le').split('\0')[0]
+        const shell = windowClass(foreground())
         assert(
           ['MultitaskingViewFrame', 'XamlExplorerHostIslandWindow'].includes(shell),
           'Unexpected foreground window'
@@ -364,6 +501,8 @@ async function run(mode) {
       validate()
       expect(!(await w.evaluate((b) => b.isSnapped())), 'not restored from snap')
     }
+    if (stress) assert.equal(stress.backingCount(hwnd), 0, 'Resize backing left on the desktop')
+    if (load) console.log(mode, 'system load', load.stats())
     console.log(mode, 'result', stats, failures)
     expect(
       stats.frames > 0 && stats.white === 0 && stats.stale === 0 && stats.black === 0 && stats.seams === 0,

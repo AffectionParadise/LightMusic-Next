@@ -112,6 +112,7 @@ import { displayPartition, playerUI } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
 import { needsClientFrame } from './windows/mainCorners'
+import { resizeBacking } from './windows/resizeBacking'
 import { IslandMemory } from './windows/islandMemory'
 import { musicIsland } from './windows/island'
 import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
@@ -957,9 +958,12 @@ function miniWorkArea() {
     : screen.getPrimaryDisplay().workArea
 }
 let miniSurfaceFailed = false
+function acceleratedCompositor() {
+  return app.isHardwareAccelerationEnabled() && !/disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
+}
 function transparentMini() {
   if (process.platform !== 'win32' || s.prefs.miniCompatibility || miniSurfaceFailed) return false
-  return app.isHardwareAccelerationEnabled() && !/disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
+  return acceleratedCompositor()
 }
 function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
   if (role === 'mini') return miniPlacement(box, screen.getAllDisplays(), miniWorkArea(), s.prefs)
@@ -1026,7 +1030,11 @@ function show(role: Role, passiveRetry = false) {
   // with white until the drawer finishes opening. Let the desktop show through.
   const desk = role === 'desktop',
     main = role === 'main',
-    transparent = desk || (role === 'mini' && transparentMini()) ||
+    // Win10 can expose an unpainted black strip opposite the moving edge
+    // on software-composited frames. Keep the normal page background opaque
+    // in CSS and let the compositor retain the previous client underneath.
+    softwareFrame = main && needsClientFrame() && !acceleratedCompositor(),
+    transparent = desk || softwareFrame || (role === 'mini' && transparentMini()) ||
       (main && s.prefs.playerMaterial === 'transparent' && ['win32', 'darwin'].includes(process.platform)),
     bounds = screen.getPrimaryDisplay().workArea
   const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
@@ -1107,6 +1115,7 @@ function show(role: Role, passiveRetry = false) {
       broadcast('state', s)
     })
     desktopSettings.attach(w, transparent)
+    if (softwareFrame) resizeBacking(w, () => !s.materialActive)
     // Audio keeps running with background throttling disabled, so document.hidden
     // alone does not tell the spectrum when to stop rendering.
     const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())

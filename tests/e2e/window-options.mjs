@@ -193,7 +193,19 @@ try {
   await send({ type: 'main' })
   await set({ miniClickThrough: false, miniSkipTaskbar: false, playerMaterial: 'transparent' })
   const supportsAlpha = ['win32', 'darwin'].includes(process.platform)
-  assert.equal((await state()).playerSurface, supportsAlpha ? 'restart' : 'unavailable')
+  // Windows 10 software compositing already has an alpha-capable main
+  // surface, even when the app started with the opaque player.
+  const softwareFrame = await app.evaluate(({ app }) =>
+    process.platform === 'win32' && Number(process.getSystemVersion().split('.')[2]) < 22000 &&
+    (!app.isHardwareAccelerationEnabled() ||
+      /disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)))
+  assert.equal((await state()).playerSurface, !supportsAlpha ? 'unavailable' : softwareFrame ? undefined : 'restart')
+  if (softwareFrame) {
+    await page.evaluate(() => window.light.playerPage(true))
+    await page.waitForFunction(async () => (await window.light.initial()).playerSurface === 'transparent')
+    await page.evaluate(() => window.light.playerPage(false))
+    await page.waitForFunction(async () => !(await window.light.initial()).playerSurface)
+  }
   console.log('PASS resolved system language and mini lyrics. Hidden test windows force click-through and taskbar flags.')
   await app.close()
   app = await launch()

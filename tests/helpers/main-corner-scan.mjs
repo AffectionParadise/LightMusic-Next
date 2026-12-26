@@ -4,6 +4,50 @@
 import assert from 'node:assert/strict'
 import koffi from 'koffi'
 
+// BGRA desktop surface. Ignore rounded corners, sparse icons and content.
+// Report top, bottom, left, right. Measure the depth of a continuous black
+// edge only when it covers the same fraction as the original line detector.
+export function edgeBands(pixels, stride, w, h) {
+  const luma = (j) => (pixels[j] + 2 * pixels[j + 1] + pixels[j + 2]) / 4
+  return [
+    [0, 1, w, stride],
+    [(h - 1) * stride, 1, w, -stride],
+    [0, stride, h, 1],
+    [w - 1, stride, h, -1]
+  ].map(([start, step, length, inset]) => {
+    const count = Math.ceil((length - 64) / 4)
+    const percentage = (n) => Math.round((100 * n) / count)
+    let bright = 0,
+      dark = 0,
+      jump = 0,
+      board = 0
+    for (let k = 32; k < length - 32; k += 4) {
+      const i = (start + step * k) * 4
+      const v = luma(i)
+      if (
+        Math.abs(pixels[i] - 80) < 8 &&
+        Math.abs(pixels[i + 1] - 207) < 8 &&
+        Math.abs(pixels[i + 2] - 39) < 8
+      )
+        board++
+      if (v > 242) bright++
+      if (v < 3) dark++
+      if (Math.abs(v - luma(i + 4 * inset)) > 85) jump++
+    }
+    let depth = 0
+    if (percentage(dark) > 95) {
+      for (depth = 1; depth < 64; depth++) {
+        let black = 0
+        for (let k = 32; k < length - 32; k += 4) {
+          if (luma((start + step * k + depth * inset) * 4) < 3) black++
+        }
+        if (percentage(black) <= 95) break
+      }
+    }
+    return [percentage(bright), percentage(dark), percentage(jump), depth, percentage(board)]
+  })
+}
+
 export function desktopProbe() {
   const user = koffi.load('user32.dll')
   const gdi = koffi.load('gdi32.dll')
@@ -49,35 +93,15 @@ export function desktopProbe() {
     pixels = new Uint8Array(koffi.view(out[0], stride * rows * 4))
   }
   return {
-    sample([x, y, w, h]) {
+    flush() {
+      assert.equal(flush(), 0)
+    },
+    sample([x, y, w, h], wait = true) {
       assert(w > 100 && h > 100)
       reserve(w, h)
-      assert.equal(flush(), 0)
+      if (wait) assert.equal(flush(), 0)
       assert(blit(target, 0, 0, w, h, dc, x, y, 0x40cc0020) && ready())
-      // Require a long continuous light line, not a few white control icons.
-      const bands = []
-      for (const [start, step, length, inset] of [
-        [0, 1, w, stride],
-        [(h - 1) * stride, 1, w, -stride],
-        [0, stride, h, 1],
-        [w - 1, stride, h, -1]
-      ]) {
-        let bright = 0,
-          count = 0,
-          jump = 0,
-          dark = 0
-        for (let k = 32; k < length - 32; k += 4) {
-          const i = (start + k * step) * 4
-          const luma = (j) => (pixels[j] + 2 * pixels[j + 1] + pixels[j + 2]) / 4
-          const v = luma(i)
-          if (v > 242) bright++
-          if (v < 3) dark++
-          if (Math.abs(v - luma(i + 4 * inset)) > 85) jump++
-          count++
-        }
-        bands.push([bright, dark, jump].map((n) => Math.round((100 * n) / count)))
-      }
-      return bands
+      return edgeBands(pixels, stride, w, h)
     },
     // The four points just beyond the client must show the green board,
     // even on systems where GetWindowRect includes non-client grips.
