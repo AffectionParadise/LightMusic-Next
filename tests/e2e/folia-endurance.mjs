@@ -12,7 +12,9 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 const minutes = Number(process.argv.find((arg) => arg.startsWith('--minutes='))?.split('=')[1] ?? 30)
 assert.ok(Number.isFinite(minutes) && minutes >= 1 && minutes <= 120)
 const trio = process.argv.includes('--trio')
-const duration = Math.ceil(minutes * 60) + 240
+const releaseProfile = process.argv.includes('--release-profile')
+assert.ok(!releaseProfile || trio, '--release-profile requires --trio')
+const duration = Math.ceil(minutes * 60) + (releaseProfile ? 600 : 240)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
@@ -493,6 +495,51 @@ try {
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')
   assert.ok(last.keys <= samples[0].keys, 'retained keyboard listeners')
   assert.ok(last.documents <= warm.documents + 2, 'retained stage documents')
+  if (releaseProfile) {
+    // Keep these measurements outside the timed run. Sample only on
+    // Partita after the last mounted scene had time to drop its probe.
+    const checkpoint = async () => {
+      await dev.send('HeapProfiler.collectGarbage')
+      const heap = await dev.send('Runtime.getHeapUsage')
+      const gpu = await app.evaluate(({ app }) => app.getAppMetrics()
+        .filter((row) => row.type === 'GPU')
+        .reduce((total, row) => total + row.memory.workingSetSize, 0))
+      const { live, frames } = await host.evaluate(() => {
+        const frames = window.glFrames
+        window.frameGaps.length = 0
+        window.glFrames = 0
+        return { live: window.liveContexts(), frames }
+      })
+      const current = await state()
+      assert.equal(current.session, session)
+      assert.ok(current.playing && current.time > previous, 'playback interrupted during release profile')
+      previous = current.time
+      return { gpu: Math.round(gpu / 1024), heap: Math.round(heap.usedSize / 1048576), live, frames }
+    }
+    const group = [flower, 'diorama', 'machi', 'metaphor']
+    const points = []
+    report.releaseProfile = points
+    for (const mode of ['idle', ...group, ...group.toReversed(), 'idle']) {
+      if (mode === 'idle') {
+        await page.waitForTimeout(15000)
+      } else {
+        for (let visit = 0; visit < 12; visit++) {
+          await ready(mode)
+          await page.waitForTimeout(850)
+          await ready('partita')
+          await page.waitForTimeout(650)
+        }
+      }
+      const point = await checkpoint()
+      points.push({ mode, ...point })
+      if (mode !== 'idle') assert.ok(point.frames > 0, mode + ' did not draw during release profile')
+      save()
+    }
+    console.log('::notice title=Release profile::' + JSON.stringify(points))
+    assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
+    assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
+    assert.deepEqual(report.issues, [])
+  }
 } catch (error) {
   const line = error.stack?.match(/folia-endurance\.mjs:(\d+)/)?.[1]
   console.log('::error title=Endurance::' + error.name + ' at line ' + line + ' ' + error.message.split('\n')[0].slice(0, 150))

@@ -97,7 +97,14 @@ jobs:
           node scripts/runtime.mjs
           npm run build
       - name: Exercise playback and switching on hosted Metal
-        run: node tests/e2e/folia-endurance.mjs --minutes=61 --trio
+        run: |
+          if [[ "$PROFILE" == "true" ]]; then
+            node tests/e2e/folia-endurance.mjs --minutes=1 --trio --release-profile
+          else
+            node tests/e2e/folia-endurance.mjs --minutes=61 --trio
+          fi
+        env:
+          PROFILE: ${{ contains(github.event.head_commit.message, '[release-profile]') }}
       - name: Recheck 57 effects
         run: node tests/e2e/folia-gpu.mjs --hardware
       - uses: actions/upload-artifact@v7

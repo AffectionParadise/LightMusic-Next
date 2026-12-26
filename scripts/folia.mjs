@@ -135,20 +135,29 @@ ${marker}
           }
           if (id.endsWith('/community/huajian/client.mjs')) {
             code = code.replaceAll('\r\n', '\n')
-            const start = 'const app = new PIXI.Application();'
-            const stop = 'app.destroy({removeView: true, releaseGlobalResources: false}, {children: true, texture: true});'
-            const segment = 'const segment = (line) => {'
-            if (![start, stop, segment, 'return fallbackSegment(line);\n            };', 'await app.init({', 'if (disposed) {\n                destroyApp(app);'].every(token => code.includes(token)))
-              throw Error('Huajian application lifetime changed')
+            // Retain the probe while init is in flight, even if its host has
+            // already left. From then on unwind the director, app and probe
+            // independently on both startup errors and normal unmount.
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
-            return 'import { usePrecisionProbe, cachedSegments } from ' + module + ';\n' + code
-              .replace(segment, 'const segment = cachedSegments((line) => {')
-              .replace('return fallbackSegment(line);\n            };', 'return fallbackSegment(line);\n            });')
-              .replace(start, start + '\n            app.releaseProbe = usePrecisionProbe(PIXI.currentProbe);')
-              .replace(stop, 'try { ' + stop + ' } finally { app.releaseProbe(); }')
-              .replace('await app.init({', 'try { await app.init({')
-              .replace('if (disposed) {\n                destroyApp(app);',
-                '} catch (error) { app.releaseProbe(); throw error; }\n            if (disposed) {\n                destroyApp(app);')
+            const edits = [
+              ['const segment = (line) => {', 'const segment = cachedSegments((line) => {'],
+              ['return fallbackSegment(line);\n            };', 'return fallbackSegment(line);\n            });'],
+              ['const start = async () => {', 'const resources = huajianResources(PIXI.currentProbe); const start = async () => {'],
+              ['if (disposed) {\n                destroyApp(app);',
+                'resources.defer(() => destroyApp(app)); cleanup = () => resources.dispose(); if (disposed) { cleanup();'],
+              ['const seed = hashString(ctx.seed', 'resources.defer(() => handle.detach()); const seed = hashString(ctx.seed'],
+              ['                handle.detach();\n', ''],
+              ['cleanup = () => {\n                offUpdate();', 'resources.defer(() => {\n                offUpdate();'],
+              ['                destroyApp(app);\n            };', '            });'],
+              ['start().catch((error) => {', 'start().catch((error) => { disposed = true; resources.dispose();'],
+              ['cleanup();\n            host.remove();',
+                'try { cleanup(); } finally { host.remove(); }']
+            ]
+            for (const [from, to] of edits) {
+              if (code.split(from).length !== 2) throw Error('Huajian application lifetime changed: ' + from)
+              code = code.replace(from, () => to)
+            }
+            return 'import { huajianResources, cachedSegments } from ' + module + ';\n' + code
           }
           if (/\/(machi\/createMachiRuntime|metaphor\/createMetaphorRuntime|diorama\/VisualizerDiorama)\.tsx?$/.test(id)) {
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
@@ -160,13 +169,18 @@ ${marker}
             if (id.endsWith('/createMachiRuntime.ts')) {
               const render = 'this.renderFrame(now);'
               const abort = 'this.lifetime.abort();'
-              if (patched.split(render).length !== 2 || !patched.includes(abort)) throw Error('Machi frame loop changed')
+              const pause = 'setPaused(paused: boolean) {'
+              const seek = 'renderOnce() {'
+              if (![render, abort, pause, seek, 'private readonly frame ='].every(token => patched.split(token).length === 2))
+                throw Error('Machi frame loop changed')
               return 'import { retireContext, ScenePacer } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
+                .replace(pause, pause + ' if (this.paused !== paused) this.pacer.clear(this.renderer.getContext());')
+                .replace(seek, seek + ' this.pacer.clear(this.renderer.getContext());')
                 .replace(render, `
         const gl = this.renderer.getContext();
         if (!this.pacer.ready(gl, now)) {
-            this.raf = requestAnimationFrame(this.frame);
+            if (!gl.isContextLost()) this.raf = requestAnimationFrame(this.frame);
             return;
         }
         ${render}
