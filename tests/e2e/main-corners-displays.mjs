@@ -202,6 +202,41 @@ async function run(mode) {
         notices,
         [other, home, other, home].map((d) => Math.round(d.scale * 96))
       )
+    if (!other) {
+      // A single monitor cannot deliver a real WM_DPICHANGED. Exercise the
+      // handoff where Electron picks another scale first, including negative
+      // screen coordinates. All changes are local to the hidden test process.
+      const start = frame()
+      const left = -Math.floor(start[2] / 3)
+      await app.evaluate(({ screen }) => {
+        screen.previousMatching = screen.getDisplayMatching
+      })
+      try {
+        for (const scale of [1, 1.5, 2, home.scale]) {
+          await app.evaluate(({ screen }, s) => {
+            screen.getDisplayMatching = (bounds) => ({
+              ...screen.previousMatching(bounds),
+              scaleFactor: s
+            })
+          }, scale)
+          assert(place(hwnd, 0, left + Math.round(scale * 10), start[1], 0, 0, 0x15))
+          await w.evaluate((b) => {
+            b.emit('moved')
+            return new Promise((resolve) => setImmediate(resolve))
+          })
+          check()
+        }
+      } finally {
+        await app.evaluate(({ screen }) => {
+          screen.getDisplayMatching = screen.previousMatching
+          delete screen.previousMatching
+        })
+        assert(place(hwnd, 0, start[0], start[1], start[2], start[3], 0x14))
+        await delay(80)
+      }
+      check()
+      console.log(mode, 'simulated display mismatch only')
+    }
     // Alternate sides while growing and shrinking, including odd pixel widths.
     const [x, y, width, height] = frame()
     for (let i = 0; i < 24; i++) {

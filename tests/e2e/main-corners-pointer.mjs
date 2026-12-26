@@ -5,6 +5,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir, release } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
 import koffi from 'koffi'
 import { _electron as electron } from 'playwright'
 import { desktopProbe } from '../helpers/main-corner-scan.mjs'
@@ -14,6 +15,8 @@ assert(
   process.argv.includes('--native-pointer'),
   'This test moves the desktop mouse. Supply --native-pointer on a reserved desktop.'
 )
+const videoPath = process.argv.find((s) => s.startsWith('--edge-video='))?.slice(13)
+const win10 = process.argv.includes('--win10-policy')
 const intensity = process.argv.find((s) => s.startsWith('--stress='))?.slice(9)
 const rounds = Number(intensity ?? 0)
 assert(
@@ -49,12 +52,28 @@ const cursor = () => {
   assert(get(point))
   return [point.readInt32LE(), point.readInt32LE(4)]
 }
+const lastInput = user.func('int __stdcall GetLastInputInfo(void*)')
+const ticks = koffi.load('kernel32.dll').func('uint32 __stdcall GetTickCount()')
+const idle = () => {
+  const b = Buffer.alloc(8)
+  b.writeUInt32LE(8)
+  assert(lastInput(b))
+  return (ticks() - b.readUInt32LE(4)) >>> 0
+}
+if (process.argv.includes('--wait-idle')) {
+  const deadline = performance.now() + 120000
+  while (idle() < 15000) {
+    assert(performance.now() < deadline, 'No idle desktop, skipping live input')
+    await delay(500)
+  }
+  console.log('Desktop idle for 15 seconds')
+}
 const old = ctx(-4n)
 let expected = cursor()
 const initial = expected
 const verify = () => {
   assert.deepEqual(cursor(), expected, 'Pointer moved outside the test, stopping')
-  assert(![2, 4, 16, 17, 18, 27, 91, 92].some((k) => pressed(k) < 0), 'User input detected')
+  for (let k = 2; k <= 254; k++) assert(pressed(k) >= 0, 'User input detected')
 }
 const move = async (x, y) => {
   verify()
@@ -87,7 +106,21 @@ async function run(mode) {
   )
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
   delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--disable-audio-output'], env })
+  let entry = resolve('.')
+  if (win10) {
+    console.log('Win10 policy only, desktop compositor is unchanged')
+    const url = pathToFileURL(resolve('out/main/index.js')).href
+    entry = join(profile.path, 'version.cjs')
+    writeFileSync(
+      entry,
+      "require('electron').app.setAppPath(" +
+        JSON.stringify(resolve('.')) +
+        ");process.getSystemVersion=()=> '10.0.19045';import(" +
+        JSON.stringify(url) +
+        ')'
+    )
+  }
+  const app = await electron.launch({ args: [entry, '--mute-audio', '--disable-audio-output'], env })
   try {
     const page = await app.firstWindow()
     await page.locator('main').waitFor()
@@ -255,7 +288,7 @@ async function run(mode) {
     const expect = (value, label) => {
       if (!value) failures.push(mode + ' ' + label)
     }
-    const drag = async (code, travel, steps = 8, hold = 0, fast = 0) => {
+    const drag = async (code, travel, steps = 8, hold = 0, fast = 0, reverse = false) => {
       const from = await start(code)
       const dest = travel(from)
       const label = code === 2 ? 'move' : 'edge ' + code
@@ -269,6 +302,7 @@ async function run(mode) {
       verify()
       if (!snapAssist) guard()
       assert(pressed(1) >= 0 && owner(...from) && hit(...from) === code, 'Target changed before press')
+      video?.begin(reverse ? 'reverse' : hold ? 'snap' : snapAssist ? 'restore' : label)
       down(2, 0, 0, 0, 0)
       try {
         await delay(45)
@@ -284,12 +318,32 @@ async function run(mode) {
           await move(...grab)
           await delay(55)
         }
-        for (let step = 1; step <= steps; step++) {
-          guard()
-          if (pressed(1) >= 0) throw Error('Button released')
-          await move(...grab.map((v, i) => Math.round(v + ((dest[i] - v) * step) / steps)))
-          await delay(fast || 19)
-          if (!fast) sample(label)
+        const sizes = []
+        const positions = reverse ? [1, 0, 1, 0] : [1]
+        let previous = 0
+        for (const end of positions) {
+          for (let step = 1; step <= steps; step++) {
+            guard()
+            if (pressed(1) >= 0) throw Error('Button released')
+            const fraction = previous + ((end - previous) * step) / steps
+            await move(...grab.map((v, i) => Math.round(v + (dest[i] - v) * fraction)))
+            await delay(fast || 19)
+            if (!fast) sample(label)
+            if (reverse) sizes.push(frame()[2])
+          }
+          previous = end
+        }
+        if (reverse) {
+          // Demand two observed peaks separated by a valley, not just a
+          // successful return to the original size after input coalescing.
+          const change = Math.abs(dest[0] - from[0]) / 3
+          const a = sizes.slice(0, steps + 1)
+          const b = sizes.slice(steps + 1, steps * 3)
+          const c = sizes.slice(steps * 3 - 1)
+          expect(
+            Math.min(Math.max(...a), Math.max(...c)) - Math.min(...b) >= change,
+            'missed reversal ' + sizes
+          )
         }
         if (hold) await delay(hold)
         verify()
@@ -297,6 +351,7 @@ async function run(mode) {
         down(4, 0, 0, 0, 0)
       }
       await delay(hold ? 550 : 135)
+      video?.end()
       let messages = await w.evaluate((b, n) => b.transcript.slice(n), begin)
       // Do not begin the next gesture inside a stalled native sizing loop.
       for (let i = 0; i < 12 && !messages.includes(0x232); i++) {
@@ -313,6 +368,42 @@ async function run(mode) {
     }
     await delay(1400)
     verify()
+    if (Number(foreground()) !== hwnd && process.argv.includes('--wait-idle')) {
+      // Windows may deny focus to a newly launched app. Only activate the
+      // inert part of this exact title bar after another idle/owner check.
+      assert(idle() >= 15000 && pressed(1) >= 0, 'Desktop no longer idle')
+      await w.evaluate((b) => b.setAlwaysOnTop(true))
+      try {
+        await delay(300)
+        verify()
+        assert(place(hwnd, -1n, 0, 0, 0, 0, 0x13))
+        await delay(180)
+        verify()
+        const [cx, cy, cw] = content()
+        const p = [cx + Math.floor(cw / 2), cy + Math.floor((24 * dpi(hwnd)) / 96)]
+        for (let i = 0; i < 35 && !owner(...p); i++) {
+          verify()
+          assert(idle() >= 15000 && pressed(1) >= 0, 'Input before activation')
+          await delay(80)
+        }
+        const pos = await start(2)
+        assert(idle() >= 15000 && pressed(1) >= 0, 'Input before title activation')
+        await move(...pos)
+        await delay(60)
+        verify()
+        assert(pressed(1) >= 0 && owner(...pos) && hit(...pos) === 2, 'Title target lost')
+        down(2, 0, 0, 0, 0)
+        down(4, 0, 0, 0, 0)
+      } finally {
+        place(hwnd, -2n, 0, 0, 0, 0, 0x13)
+        await w.evaluate((b) => b.setAlwaysOnTop(false))
+      }
+      await delay(600)
+      verify()
+      assert(place(boardH, hwnd, 0, 0, 0, 0, 0x13))
+      await delay(120)
+    }
+    assert.equal(Number(foreground()), hwnd, 'Test window is not foreground, stopping')
     console.log(
       mode,
       'ready',
@@ -323,13 +414,31 @@ async function run(mode) {
       displays.map((d) => d.scale)
     )
     const native = region(hwnd, data) === 0
-    if (mode !== 'normal' || Number(release().split('.')[2]) < 22000) assert(!native)
+    if (mode !== 'normal' || win10 || Number(release().split('.')[2]) < 22000) assert(!native)
     const validate = () => {
       assert.equal(region(hwnd, data), native ? 0 : 3, 'Unexpected region on a normal frame')
       checkRegion(hwnd, dpi(hwnd) / 96, { main: true, native })
     }
     validate()
+    if (videoPath) {
+      // Keep both test windows in the same z-order band. An intervening
+      // overlay hides the green reference and invalidates every exposure test.
+      assert(place(hwnd, -1n, 0, 0, 0, 0, 0x13))
+      assert(place(boardH, hwnd, 0, 0, 0, 0, 0x13))
+      for (let i = 0; i < 20; i++) {
+        await delay(60)
+        verify()
+        if (scan.cleanMargins(content())) break
+        assert(place(boardH, hwnd, 0, 0, 0, 0, 0x13))
+      }
+      assert(scan.cleanMargins(content()), 'Test board obscured before recording')
+    }
     sample('ready')
+    await using video = videoPath
+      ? await (
+          await import('../helpers/main-corner-video.mjs')
+        ).recordVideo(videoPath, hwnd, await app.evaluate(() => process.pid), displays.length)
+      : null
     const stress = rounds ? await import('../helpers/main-corner-stress.mjs') : null
     await using load = await stress?.startLoad()
     if (stress) {
@@ -338,6 +447,7 @@ async function run(mode) {
       const [x, y, width, height] = content()
       assert(place(boardH, hwnd, x - 100, y - 100, width + 130, height + 130, 0x10))
       await delay(400)
+      assert(scan.cleanMargins(content()), 'Test board obscured before stress')
       assert.equal(stress.backingCount(hwnd), 0, 'Unexpected tool before first drag')
       let projected = 0
       const report = await stress.stressResize(hwnd, rounds, async (i) => {
@@ -353,6 +463,14 @@ async function run(mode) {
             : 'Increase the available work area to test rapid corner growth'
         )
         const speed = [5, 9, 14][i % 3]
+        if (video) {
+          await drag(13, ([a, b]) => [a - distance, b - distance], 6, 0, speed, true)
+          expect(
+            frame().every((v, k) => Math.abs(v - [x, y, width, height][k]) <= 2),
+            'reversal drift'
+          )
+          validate()
+        }
         await drag(13, ([a, b]) => [a - distance, b - distance], 8, 0, speed)
         const grown = frame()
         const count = stress.backingCount(hwnd)
@@ -385,6 +503,7 @@ async function run(mode) {
         'rapid drag artifacts or insufficient samples'
       )
     }
+    if (videoPath) assert(place(hwnd, -2n, 0, 0, 0, 0, 0x13))
     await w.evaluate((b) => b.board.destroy())
     await delay(650)
     if (stress && mode === 'transparent') {
@@ -504,6 +623,7 @@ async function run(mode) {
     if (stress) assert.equal(stress.backingCount(hwnd), 0, 'Resize backing left on the desktop')
     if (load) console.log(mode, 'system load', load.stats())
     console.log(mode, 'result', stats, failures)
+    await video?.report()
     expect(
       stats.frames > 0 && stats.white === 0 && stats.stale === 0 && stats.black === 0 && stats.seams === 0,
       'unexpected desktop pixels or clipping ' + JSON.stringify(stats)
