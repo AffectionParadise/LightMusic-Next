@@ -4,6 +4,9 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
+// Pass --interrupt to exercise transitions in motion with the same fixtures.
+const interrupt = process.argv.includes('--interrupt')
+
 // Synthetic metadata, no account writes or playback. Device scale and web
 // zoom are varied independently. Values beyond fitZoom are stress cases.
 const panels = [
@@ -43,7 +46,9 @@ async function run(dpi, sizes) {
     onlineLyrics: false,
     hotSearch: false,
     suggest: false,
-    reduce: true,
+    reduce: !interrupt,
+    language: sizes[0][3],
+    appearanceMode: sizes[0][3] === 'en' ? 'light' : 'dark',
     rememberLibraryPage: false,
     followOS: false
   }
@@ -83,6 +88,12 @@ async function run(dpi, sizes) {
     })
     const nav = w.locator('.library > aside button.nav:not(.playlist-nav)')
     await nav.first().waitFor()
+    if (interrupt) {
+      const { exerciseTransitions } = await import('../helpers/viewport-transitions.mjs')
+      await exerciseTransitions({ w, win, nav, open, panels, dpi, en: sizes[0][3] === 'en' })
+      assert.deepEqual(errors, [])
+      return
+    }
     for (const [width, height, zoom, language] of sizes) {
       await win.evaluate((b, size) => b.setContentSize(...size), [width, height])
       await w.evaluate(

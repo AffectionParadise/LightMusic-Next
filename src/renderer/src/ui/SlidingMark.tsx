@@ -37,6 +37,7 @@ function followSelection(node: HTMLSpanElement | null) {
   let previous: HTMLElement | null = null
   let last: ReturnType<typeof slidePosition> | undefined
   let lastHeight = 0
+  let lastWidth = 0
   function align() {
     const target = group.querySelector<HTMLElement>(selector)
     if (!target?.offsetHeight || !target.checkVisibility({ visibilityProperty: true })) {
@@ -44,7 +45,7 @@ function followSelection(node: HTMLSpanElement | null) {
       // Opening Now Playing hides the whole library without changing pages.
       // Returning must not reveal the old selection over a manual scroll.
       if (!vertical || target !== previous) previous = null
-      lastHeight = 0
+      lastHeight = lastWidth = 0
       last = undefined
       return
     }
@@ -60,7 +61,11 @@ function followSelection(node: HTMLSpanElement | null) {
       }
       lastHeight = height
     }
+    const width = group.clientWidth
+    const resized = !vertical && width !== lastWidth
+    lastWidth = width
     if (
+      !resized &&
       target === previous &&
       box.transform === last?.transform &&
       box.width === last.width &&
@@ -70,7 +75,29 @@ function followSelection(node: HTMLSpanElement | null) {
     // A resize or a refreshed count can correct the destination during a slide.
     // Removing the transition then would snap the mark to its final position.
     const changed = previous !== target
-    const offscreen = vertical && changed && !reveal(group, target, mark, inset)
+    let offscreen = vertical && changed && !reveal(group, target, mark, inset)
+    if (!vertical && (changed || resized)) {
+      // Tab rows can switch from wrapping to horizontal scrolling. Move
+      // only this row, and preserve a keyboard visit to an unselected tab.
+      if (group.scrollWidth > width && getComputedStyle(group).overflowX === 'auto') {
+        const focus = document.activeElement
+        const tab = !changed && focus instanceof HTMLButtonElement && focus.parentElement === group
+          ? focus
+          : target
+        const pad = parseFloat(getComputedStyle(group).scrollPaddingLeft) || 0
+        const start = tab.offsetLeft - pad
+        const end = tab.offsetLeft + tab.offsetWidth + pad
+        if (start < group.scrollLeft) group.scrollLeft = start
+        else if (end > group.scrollLeft + width) group.scrollLeft = end - width
+      }
+      // A mid-slide reflow can put the old highlight outside the new rail.
+      // Do not animate through a clipped or completely unrelated selection.
+      if (previous && !mark.hidden) {
+        const rail = group.getBoundingClientRect()
+        const current = mark.getBoundingClientRect()
+        offscreen = current.left < rail.left - 1 || current.right > rail.right + 1
+      }
+    }
     const reflow = !changed && !mark.getAnimations().length
     mark.toggleAttribute('data-static', !previous || offscreen || reflow)
     mark.hidden = false

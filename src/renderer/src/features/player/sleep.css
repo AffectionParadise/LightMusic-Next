@@ -178,18 +178,22 @@
 .sleep-card .lm-spinner {
   max-width: 108px;
 }
+/* Animate only the change of timer mode. The viewport terms must track
+   the current frame even when resizing during that transition. */
+@property --timer-half-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 276px;
+}
 .dialog.playback-tools.sleep-dialog:has(.sleep-card[data-running='true']) {
-  --timer-inset: max(4dvh, 50dvh - 135px);
+  --timer-half-height: 135px;
 }
 .dialog.playback-tools.sleep-dialog {
-  /* Reserve a common top edge for all editing modes. */
-  --timer-inset: max(4dvh, 50dvh - 276px);
+  --timer-inset: max(4dvh, 50dvh - var(--timer-half-height));
   align-self: start;
   margin-block-start: var(--timer-inset);
   max-height: calc(96dvh - var(--timer-inset));
-  transition:
-    margin-block-start var(--disclosure-time) var(--ease-out),
-    max-height var(--disclosure-time) var(--ease-out);
+  transition: --timer-half-height var(--disclosure-time) var(--ease-out);
   height: auto;
   width: min(488px, 94%);
   padding: 0;

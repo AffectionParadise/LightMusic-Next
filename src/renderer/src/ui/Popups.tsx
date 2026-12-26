@@ -57,6 +57,7 @@ function place(el: HTMLElement, anchor: MenuAnchor, nested = false, align: MenuA
 }
 
 const Closing = createContext(false)
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 export function useLayerClosing() {
   return useContext(Closing)
 }
@@ -86,6 +87,7 @@ export function Layer({
   }, [fullscreen])
   const visible = !!children
   const last = useRef<ReactNode>(null)
+  const resume = useRef<(() => void) | undefined>(undefined)
   const shell = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(visible)
   useLayoutEffect(() => {
@@ -93,6 +95,8 @@ export function Layer({
   }, [visible, children])
   useLayoutEffect(() => {
     if (visible) {
+      resume.current?.()
+      resume.current = undefined
       setMounted(true)
       return
     }
@@ -102,7 +106,7 @@ export function Layer({
       setMounted(false)
     }
     const surface = shell.current?.firstElementChild
-    if (!surface || surface.closest('.reduce,.still-overlays')) return finish()
+    if (!surface || reducedMotion.matches || surface.closest('.reduce,.still-overlays')) return finish()
     if (cssTransition) {
       // Retain the surface until it settles. Reopening lets CSS reverse from
       // the current frame and invalidates only this pending unmount.
@@ -140,9 +144,31 @@ export function Layer({
           ],
           timing
         )
-    fade.onfinish = finish
+    let completed = false
+    fade.onfinish = () => {
+      completed = true
+      finish()
+    }
     return () => {
       fade.onfinish = null
+      if (!completed && surface.isConnected) {
+        // Reopening the same layer cancels its exit. Preserve the frame on
+        // screen, including a partially complete entrance under that exit.
+        const opacity = getComputedStyle(surface).opacity
+        const pose = { translate: css.translate, scale: css.scale, ...(panel && { opacity: css.opacity }) }
+        resume.current = () => {
+          if (
+            reducedMotion.matches ||
+            surface !== shell.current?.firstElementChild ||
+            !surface.contains(target) ||
+            surface.closest('.reduce,.still-overlays')
+          ) return
+          // An empty final keyframe resolves to the live CSS destination.
+          const options = { duration: timing.duration, easing: 'ease-out' }
+          surface.animate([{ opacity }, {}], options)
+          if (slide) target.animate([pose, {}], options)
+        }
+      }
       fade.cancel()
       slide?.cancel()
     }
@@ -166,6 +192,7 @@ const focusable =
 function watchSize(el: HTMLElement, place?: () => void) {
   let last: { width: number; height: number; x: number; y: number; vw: number; vh: number } | undefined
   let motion: Animation | undefined
+  let resizing = 0
   const observer = new ResizeObserver(() => {
     place?.()
     const old = last
@@ -174,14 +201,22 @@ function watchSize(el: HTMLElement, place?: () => void) {
     const x = el.offsetLeft + width / 2,
       y = el.offsetTop + height / 2
     last = { width, height, x, y, vw: innerWidth, vh: innerHeight }
+    // A new viewport can produce several ResizeObserver deliveries before
+    // paint. In particular the queue recomputes its anchor and max-height
+    // after its parent resizes. This is one reflow, not a content transition.
+    if (old && (old.vw !== innerWidth || old.vh !== innerHeight)) {
+      motion?.cancel()
+      cancelAnimationFrame(resizing)
+      resizing = requestAnimationFrame(() => { resizing = 0 })
+    }
     if (
+      resizing ||
+      reducedMotion.matches ||
       !old ||
       !width ||
       !height ||
       !old.width ||
       !old.height ||
-      old.vw !== innerWidth ||
-      old.vh !== innerHeight ||
       // A dialog that is itself a disclosure viewport animates its height
       // and offset together. Scaling it here would also move its controls.
       el.hasAttribute('data-disclosure-viewport') ||
@@ -226,6 +261,7 @@ function watchSize(el: HTMLElement, place?: () => void) {
   observer.observe(el, { box: 'border-box' })
   return () => {
     observer.disconnect()
+    cancelAnimationFrame(resizing)
     motion?.cancel()
   }
 }
@@ -273,8 +309,11 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
 
 // Leave only an inert visual copy while focus and event handlers return immediately.
 function fadeMenu(el: HTMLElement) {
-  if (!el.isConnected || el.closest('.reduce,.still-overlays') ||
+  if (reducedMotion.matches || !el.isConnected || el.closest('.reduce,.still-overlays') ||
       (!el.classList.contains('child-menu') && document.querySelectorAll('.popup-menu:not(.child-menu)').length > 1)) return
+  // A context menu can be dismissed by the resize itself.
+  const rect = el.getBoundingClientRect()
+  if (rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight) return
   const copy = el.cloneNode(true) as HTMLElement
   // A clone does not inherit the Web Animation's current time.
   if (copy.hasAttribute('data-dialog-blend')) {
@@ -297,7 +336,12 @@ function fadeMenu(el: HTMLElement) {
     ],
     { duration: 130, easing: 'ease-out', fill: 'forwards' }
   )
-  anim.onfinish = anim.oncancel = () => copy.remove()
+  const discard = () => {
+    window.removeEventListener('resize', discard)
+    copy.remove()
+  }
+  window.addEventListener('resize', discard)
+  anim.onfinish = anim.oncancel = discard
 }
 
 // Siblings share the same open branch and dwell timer. A closing timer
