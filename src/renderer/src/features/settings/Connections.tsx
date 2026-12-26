@@ -618,7 +618,7 @@ function tool(m: Model, id: Group) {
       </Entry>
     )
   }
-  function options(key: keyof ConnectionOptions, label: string, items: [string, string][], help?: string) {
+  function options(key: keyof ConnectionOptions, label: string, items: [string, string][], help: string) {
     return (
       <Entry label={label} help={help}>
         <Choices label={label} items={items} value={String(c[key])} select={(k) => change({ [key]: k })} />
@@ -737,7 +737,7 @@ function Output({ m }: { m: Model }) {
               '跟随播放页的 Folia 样式与参数。普通样式或无时间轴时使用单行。',
               'Uses the player’s Folia style and tuning. Falls back to one line for normal or untimed lyrics.'
             )
-          : undefined
+          : tr('单行只显示当前歌词。双行在下方预告下一句。', 'Single shows the current line. Current & next adds the upcoming line below it.')
       )}
       <Reveal>
         {!folia && (
@@ -746,7 +746,7 @@ function Output({ m }: { m: Model }) {
               ['left', tr('左', 'Left')],
               ['center', tr('居中', 'Center')],
               ['right', tr('右', 'Right')]
-            ])}
+            ], tr('调整直播画面中的文字位置，播放页和桌面歌词保持原样。', 'Align text in the overlay. Player and desktop lyrics keep their own alignment.'))}
             {number(
               'size',
               tr('字号（像素）', 'Font size (px)'),
@@ -766,7 +766,7 @@ function Output({ m }: { m: Model }) {
         ['translation', tr('翻译', 'Translation')],
         ['roman', tr('罗马音', 'Romaji')],
         ['off', tr('关闭', 'Off')]
-      ])}
+      ], tr('选择随原文显示的译文或罗马音。缺少对应内容时只显示原文。', 'Show a translation or romaji with the lyrics when available. Otherwise only the original is shown.'))}
       <Entry
         label={tr('文字颜色', 'Text color')}
         help={tr(
@@ -858,7 +858,7 @@ function Input({ m }: { m: Model }) {
         ['api', 'Stage API'],
         ['now', 'Now Playing'],
         ['cap', 'PlayerCap']
-      ])}
+      ], tr('Stage API 接收其他程序推送的歌词。另两项连接本机播放器服务，端口需与服务设置一致。', 'Stage API accepts lyrics sent by other apps. The other options connect to a local player service using its configured port.'))}
       <Reveal>
         {c.source === 'api' && (
           <>
@@ -1014,7 +1014,7 @@ function Discord({ m }: { m: Model }) {
         }}
       >
         <label>
-          <span>{tr('应用 ID', 'Application ID')}</span>
+          <span>{tr('应用 ID（16 至 24 位数字）', 'Application ID (16–24 digits)')}</span>
           <input
             inputMode="numeric"
             aria-label={tr('Discord 应用 ID', 'Discord Application ID')}

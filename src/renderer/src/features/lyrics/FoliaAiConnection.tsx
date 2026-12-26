@@ -3,6 +3,7 @@ import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../
 import { Icon, Segments } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { Spinner } from '../../ui/Inputs'
+import { helpTip } from '../settings/settingHelp'
 import './foliaAiConnection.css'
 
 type Props = {
@@ -231,7 +232,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
         {expanded && (
           <div id={'folia-ai-body-' + task} className="folia-ai-body">
             <div className="folia-ai-fields">
-              <label className="folia-ai-provider">
+              <label className="folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
                 <span>{cn('协议', 'Protocol')}</span>
                 <Segments
                   className="folia-ai-provider-segments"
@@ -248,6 +249,8 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 <span>{cn('兼容服务地址', 'Compatible endpoint')}</span>
                 <input
                   aria-label={cn('兼容服务地址', 'Compatible endpoint')}
+                  {...helpTip('foliaAiEndpoint', en)}
+                  maxLength={512}
                   value={endpoint}
                   onChange={(event) => setEndpoint(event.target.value)}
                   placeholder="https://api.example.com"
@@ -258,6 +261,8 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 <span>{cn('模型', 'Model')}</span>
                 <input
                   aria-label={cn('模型', 'Model')}
+                  {...helpTip('foliaAiModel', en)}
+                  maxLength={160}
                   value={model}
                   onChange={(event) => setModel(event.target.value)}
                   placeholder="model-id"
@@ -288,6 +293,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 <span>{cn('API Key', 'API key')}</span>
                 <input
                   aria-label={cn('API Key', 'API key')}
+                  maxLength={512}
                   type="password"
                   value={apiKey}
                   onChange={(event) => setApiKey(event.target.value)}
@@ -303,6 +309,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 <input
                   type="checkbox"
                   checked={enabled}
+                  {...helpTip('foliaAiEnabled', en)}
                   onChange={(event) => setEnabled(event.target.checked)}
                 />
                 {cn('启用远程请求', 'Enable remote requests')}
@@ -311,6 +318,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                 <input
                   type="checkbox"
                   checked={task === 'segmentation' ? autoSegmentation : autoTheme}
+                  {...helpTip(task === 'segmentation' ? 'foliaAiAutoSegmentation' : 'foliaAiAutoTheme', en)}
                   onChange={(event) =>
                     task === 'segmentation'
                       ? setAutoSegmentation(event.target.checked)
@@ -321,7 +329,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   ? cn('播放时自动分词', 'Auto-segment while playing')
                   : cn('播放时自动主题', 'Auto-theme while playing')}
               </label>
-              <label className="folia-ai-limit">
+              <label className="folia-ai-limit" {...helpTip('foliaAiDailyLimit', en)}>
                 <span>{cn('每日请求上限', 'Daily limit')}</span>
                 <Spinner
                   label={cn('每日请求上限', 'Daily limit')}

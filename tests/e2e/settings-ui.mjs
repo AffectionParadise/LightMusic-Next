@@ -220,7 +220,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await page.locator('.cache-summary p').first().waitFor()
   assert.match(await page.locator('.storage-head').innerText(), /个文件.*可释放/)
   assert.deepEqual(await page.locator('.storage-item > div:first-of-type strong').allTextContents(),
-    ['转码音频', '在线音频', '本地封面', '其他文件', '网络资源', '浏览与查询', '音频分析'])
+    ['转码音频', '在线音频', '本地封面', '其他文件', '在线歌词', '在线歌单', '混音特征', '网络资源', '浏览与查询', '音频分析'])
   const cleanup = page.locator('[data-pref="cachePolicy"]')
   await cleanup.getByRole('button', { name: '仅手动', exact: true }).click()
   assert.equal((await read()).prefs.cachePolicy, 'manual')

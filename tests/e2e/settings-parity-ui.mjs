@@ -203,6 +203,14 @@ async function exerciseSettings(w) {
           return true
         })
         if (!changed) continue
+        if (key === 'offset') {
+          // The ruler and slider edit a millisecond preview until confirmed.
+          const ms = Number(await input.inputValue())
+          assert.notEqual(ms, Math.round(before * 1000))
+          assert.equal(valueOf(await read()), before)
+          await page.getByRole('button', { name: '应用偏移', exact: true }).click()
+          assert.equal(valueOf(await read()), ms / 1000)
+        }
       if (changed === 'color') {
         const hex = w.getByLabel('HEX', { exact: true })
         await hex.fill('#11cc77')
@@ -397,7 +405,9 @@ try {
   assert.equal(original.lines[3].furigana, undefined)
   assert.equal(original.lines[4].furigana, undefined)
   assert.equal(await lead.locator('.word').count(), 5)
-  assert.equal(await lead.locator('[data-track]').count(), 0)
+  // The original line can itself carry data-track="text". No alternative track may be visible yet.
+  assert.equal(original.lines[0].text, '今日は青い空')
+  assert.equal(await lead.locator('[data-track]:not([data-track=text])').count(), 0)
   await w.waitForTimeout(450)
   const snap = (window, name) => window.screenshot({ path: join(shots, name + '.png') })
   await snap(w, 'timed')
@@ -406,6 +416,21 @@ try {
   assert.equal(await lead.locator('[data-track=roman]').textContent(), 'supplied')
   assert.equal(await lead.locator('[data-track=sub]').textContent(), '今天的蓝天')
   await snap(w, 'bilingual')
+  if ('lyricReadingFirst' in original.prefs) {
+    const tracks = () => lead.locator('[data-track]').evaluateAll((els) => els.map((el) => el.dataset.track))
+    assert.deepEqual(await tracks(), ['text', 'roman', 'sub'])
+    await set({ lyricReadingFirst: true })
+    await lead.locator('div[data-track=roman]').waitFor()
+    assert.deepEqual(await tracks(), ['roman', 'text', 'sub'])
+    await set({ lyricHideOriginal: true })
+    await lead.locator('[data-track=text]').waitFor({ state: 'detached' })
+    assert.deepEqual(await tracks(), ['roman', 'sub'])
+    assert.equal((await state()).lines[0].text, '今日は青い空')
+    await set({ lyricReadingFirst: false, lyricHideOriginal: false })
+    await lead.locator('div[data-track=text]').waitFor()
+    assert.deepEqual(await tracks(), ['text', 'roman', 'sub'])
+    console.log('PASS romanization order, hidden original and restoring all three tracks')
+  }
   const next = app.waitForEvent('window', { timeout: 8500 })
   await send({ type: 'desktop' })
   const desk = await next

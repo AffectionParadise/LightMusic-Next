@@ -3,7 +3,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { defaults, type Prefs } from '../../src/shared/model'
-import { update } from '../../src/main/preferences/preferences'
+import { restorePreferences, update } from '../../src/main/preferences/preferences'
+import { connectionDefaults, optionsWith, type ConnectionOptions } from '../../src/shared/connections'
+import { connectionReset } from '../../src/shared/settingsDefaults'
 import { commandSchema } from '../../src/main/commands'
 import { Library } from '../../src/main/library/library'
 import { startPreferences, readBehavior } from '../../src/core/behavior'
@@ -18,6 +20,11 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  lyricSegments: { sample: [{ startMs: 0, textDigest: '11223344', occurrence: 0, voice: 'lead', source: 'manual', cuts: [1] }] },
+  foliaAiEndpoint: 'https://example.com/' + 'a'.repeat(492),
+  foliaAiModel: 'sample',
+  foliaAiProvider: 'gemini',
+  foliaAiDailyLimit: 1000,
   excludedLyrics:'MG,KG',wallAction:'search',wallShortcutKey:'F',
   downloadAfter:'notify',
   soundScene: 'cinema',
@@ -143,9 +150,10 @@ const alternate: Partial<Prefs> = {
   subtitleOffset: -0.5
 }
 const keys = Object.keys(defaults) as (keyof Prefs)[]
+const shortcutKeys = keys.filter((key) => key.startsWith('key'))
 function alternative(key: keyof Prefs) {
   const initial = defaults[key]
-  if (key.startsWith('key')) return 'Ctrl+Shift+F12'
+  if (key.startsWith('key')) return 'Ctrl+Shift+F' + (shortcutKeys.indexOf(key) + 1)
   if (typeof initial === 'boolean') return !initial
   return alternate[key] ?? (typeof initial === 'number' ? initial + 1 : undefined)
 }
@@ -155,19 +163,69 @@ it.each(keys)('accepts and restores %s, with Chinese and English help', (key) =>
   const value = alternative(key)
   expect(value).toBeDefined()
   expect(value).not.toEqual(defaults[key])
+  const before = structuredClone(prefs)
+  // Effect parameters and the AI connection have dedicated renderer commands.
+  const request = key === 'foliaProfiles'
+    ? { type: 'effectProfile', mode: 'sonnet', payload: JSON.stringify(alternate.foliaProfiles?.sonnet) }
+    : key.startsWith('foliaAi')
+      ? { type: 'foliaAiConfigure', endpoint: alternate.foliaAiEndpoint, model: alternate.foliaAiModel,
+          enabled: true, dailyLimit: 1000, provider: 'gemini', autoSegmentation: true, autoTheme: true }
+      : { type: 'settings', patch: { [key]: value } }
+  expect(commandSchema.safeParse(request).success).toBe(true)
   update(prefs, { [key]: value })
-  expect(prefs[key]).toEqual(value)
+  const expected = { ...before, [key]: value }
+  expect(prefs).toEqual(expected)
+  for (const wrong of [null, typeof value === 'number' ? 1e9 : typeof value === 'string' ? 'x'.repeat(600) : 'invalid']) {
+    update(prefs, { [key]: wrong })
+    expect(prefs).toEqual(expected)
+  }
   const restored = structuredClone(defaults)
-  update(restored, JSON.parse(JSON.stringify(prefs)))
+  restorePreferences(restored, JSON.parse(JSON.stringify(prefs)))
   expect(restored[key]).toEqual(value)
+  update(prefs, { [key]: defaults[key] })
+  expect(prefs).toEqual(before)
   expect(settingHelp(key, false)).toMatch(/[一-龥]/)
   expect(settingHelp(key, true)).toMatch(/[a-z]/i)
+})
+it('keeps long AI endpoints and the full daily limit across partial and legacy settings', () => {
+  const p = structuredClone(defaults)
+  restorePreferences(p, {})
+  expect(p).toEqual(defaults)
+  for (const limit of [0, 100, 101, 1000]) {
+    restorePreferences(p, { foliaAiDailyLimit: limit, foliaAiEndpoint: alternate.foliaAiEndpoint })
+    for (const invalid of [-1, 1.5, 1001, '20']) {
+      update(p, { foliaAiDailyLimit: invalid, foliaAiEndpoint: alternate.foliaAiEndpoint + 'x' })
+      expect(p.foliaAiDailyLimit).toBe(limit)
+      expect(p.foliaAiEndpoint).toBe(alternate.foliaAiEndpoint)
+    }
+  }
+})
+
+const connectionValues: ConnectionOptions = {
+  obs: true, obsPort: 34567, transparent: false, showSong: false, hidePaused: true, keepMotion: true,
+  layout: 'pair', alignment: 'left', secondary: 'roman', size: 30, color: '#223344', delay: -120,
+  lyrics: true, lyricsPort: 34568, translations: false, words: false, stage: true, stagePort: 34569,
+  source: 'cap', capPort: 9876, nowPort: 9877, player: 'example', basis: 'timestamp', sticky: true,
+  discord: true, appId: '123456789012345678', shareArtist: false, shareAlbum: true, showTime: false
+}
+it.each(Object.keys(connectionDefaults) as (keyof ConnectionOptions)[])('validates and resets connection %s', (key) => {
+  const patch = key === 'discord'
+    ? { discord: true, appId: connectionValues.appId }
+    : { [key]: connectionValues[key] }
+  const changed = optionsWith(connectionDefaults, patch)!
+  expect(changed).toEqual({ ...connectionDefaults, ...patch })
+  expect(changed[key]).not.toEqual(connectionDefaults[key])
+  expect(optionsWith(changed, { [key]: null })).toBeUndefined()
+  expect(optionsWith(changed, connectionReset(changed).patch)).toEqual(connectionDefaults)
 })
 it('persists all preferences through the real library serializer together', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prefs-'))
   const lib = new Library(dir)
-  for (const k of keys) if (!k.startsWith('key')) update(lib.s.prefs, { [k]: alternative(k) })
-  update(lib.s.prefs, { keyNext: 'Ctrl+Shift+F12' })
+  // Submit all shortcuts together and validate the FIR delay against the
+  // new taps. Otherwise an ignored write could pass the round-trip check.
+  const patch = Object.fromEntries(keys.map((k) => [k, alternative(k)]))
+  update(lib.s.prefs, patch)
+  for (const k of keys) expect(lib.s.prefs[k], k).toEqual(patch[k])
   lib.save()
   const restored = new Library(dir).s.prefs
   for (const k of keys) expect(restored[k], k).toEqual(lib.s.prefs[k])

@@ -158,7 +158,8 @@ try {
   assert.deepEqual(await w.locator('.pref-results button strong').allTextContents(), [
     '播放失败时自动换源',
     '音质不足时自动换源',
-    '下载失败或音质不足时自动换源'
+    '下载失败或音质不足时自动换源',
+    '下载换源时仅替换音频链接'
   ])
   await snap('lookup')
   await field.press('Enter')

@@ -14,7 +14,7 @@ import { windowOptionValid } from '../../shared/windowOptions'
 import { sorts } from '../../core/lists'
 import { endpointId } from '../../shared/output'
 import { depths } from '../../services/media/wasapi'
-import { spectrumId, spectrumRates } from '../../core/spectrum'
+import { parseSpectrumId, spectrumRates } from '../../core/spectrum'
 import { validListeningKey } from '../../shared/listening'
 import { validCurve, curves, limits as effectLimits, type CurveName } from '../../shared/effects'
 import { viperModes } from '../../shared/viper'
@@ -114,6 +114,12 @@ export function update(prefs: Prefs, data: unknown) {
       continue
     }
     if (!validPlayerChoice(k,raw) || !validRecording(k, raw)) continue
+    // The dedicated Folia configuration command allows 512 characters and
+    // 1000 requests. Use the same validated values when reading a library.
+    if (k === 'foliaAiEndpoint' || k === 'foliaAiDailyLimit') {
+      Reflect.set(prefs, k, raw)
+      continue
+    }
     if (!validGraphics(k,raw) || !validDesktop(k, raw)) continue
     if (!windowOptionValid(k, raw)) continue
     if(k==='foliaProfiles') {
@@ -122,7 +128,7 @@ export function update(prefs: Prefs, data: unknown) {
     }
     const value = (k === 'uiFont' || k === 'lyricFont') && raw === 'pingfang' ? 'sourcehan' : raw
     if (k === 'spectrumType' && value !== undefined) {
-      prefs.spectrumType = spectrumId(value)
+      prefs.spectrumType = parseSpectrumId(value) ?? prefs.spectrumType
       continue
     }
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue

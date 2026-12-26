@@ -19,8 +19,12 @@ export const spectrumEnglish = [
   'Twin peaks',
   'Twin wave'
 ]
+export function parseSpectrumId(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number') return
+  return spectrumTypes.find((id, i) => id === value || String(i) === String(value))
+}
 export function spectrumId(value: unknown) {
-  return spectrumTypes.find((id, i) => id === value || String(i) === String(value)) ?? 'ground'
+  return parseSpectrumId(value) ?? 'ground'
 }
 export const spectrumRates = [0, 30, 60, 90, 120, 144, 165, 180, 240]
 

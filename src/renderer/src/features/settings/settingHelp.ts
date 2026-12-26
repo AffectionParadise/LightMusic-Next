@@ -325,8 +325,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'With word highlighting on, line timing is used to estimate progress only when word timing is missing.'
   ],
   offset: [
-    '歌词慢了就调大，快了就调小。正值让歌词提前显示，负值让歌词延后显示。',
-    'Increase the value if lyrics lag behind the music. Positive values show lyrics earlier, negative values later.'
+    '歌词慢了就调大，快了就调小。正值提前，负值延后。设置页按毫秒预览，点「应用偏移」后保存。点「取消」保留原值。',
+    'Positive values show lyrics earlier and negative values show them later. Preview in milliseconds in Settings. Choose Apply offset to save, or Cancel to keep the previous value.'
   ],
   follow: [
     '手动滚动歌词后，等待这段时间再回到当前行。设为 0 时，需手动恢复跟随。',
@@ -1186,7 +1186,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   songThemeMode:['自动模式在本机提取封面主色，手动绑定优先。最多保留 256 首。','Generate from local cover colors. Manual bindings take priority. Stores up to 256 tracks.'],
   songThemes:['仅记住本曲的主题编号或封面主色。移除关联会恢复基础配色。','Store the theme ID or cover color for this track. Remove to restore the base theme.'],
   lyricSegments:['保存当前歌曲的歌词分词边界，只影响本曲的歌词舞台与逐字视图。','Store lyric segmentation boundaries for the current track. Only its lyric stage and word view are affected.'],
-  foliaAiEndpoint:['Folia 远程服务地址。仅允许 HTTPS 或本机回环 HTTP。','Folia remote service endpoint. HTTPS or loopback HTTP only.'],
+  foliaAiEndpoint:['使用 HTTPS 地址，本机回环地址也可使用 HTTP。不要在地址中填写账号、密钥或查询参数。','Use HTTPS, or HTTP on a loopback address. Keep credentials and query parameters out of the URL.'],
   foliaAiModel:['Folia 远程服务使用的模型名称。','Model name used by the Folia remote service.'],
   foliaAiEnabled:['允许 Folia 发送当前歌曲的歌词原文或曲名。API Key 不写入偏好。','Allow Folia to send current lyrics or the title. The API key is not stored in preferences.'],
   foliaAiProvider:['选择远程 AI 协议。Gemini 与 Anthropic 使用各自的官方请求格式。','Choose the remote AI protocol. Gemini and Anthropic use their official request formats.'],
