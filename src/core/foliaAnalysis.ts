@@ -20,7 +20,7 @@ export type StemInput = { weights?: Uint8Array; pcm: Int16Array; samples: number
 export type StemSummary = { drums: DrumHit[]; voice: number[] }
 
 export function mixSnapshot(f: MixFeatures, whole = false): FoliaFeatures | undefined {
-  const clean = (values: number[] = []) => values.filter(t => Number.isFinite(t) && t >= 0 && t <= f.duration)
+  const clean = (values: number[] = []) => values.filter(t => Number.isFinite(t) && t >= 0 && t < f.duration)
     .slice(0, 12000).sort((a, b) => a - b)
   const beatTimes = clean(f.beatTimes)
   const downbeats = clean(f.downbeats)

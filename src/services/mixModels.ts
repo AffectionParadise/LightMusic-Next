@@ -101,8 +101,9 @@ async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures, 
     beat.set((result.beat.data as Float32Array).subarray(6, 6 + length), start + 6)
     bar.set((result.downbeat.data as Float32Array).subarray(6, 6 + length), start + 6)
   }
-  const times = peaks(beat),
-    bars = peaks(bar)
+  // The last STFT frame can be centered exactly at EOF. It has no audible sample.
+  const times = peaks(beat).filter(t => t < f.duration),
+    bars = peaks(bar).filter(t => t < f.duration)
   const a = grid(times, bars, f.head, f.head + 48),
     b = grid(times, bars, f.tail - 48, f.tail)
   if (!a && !b) throw Error('No beats')

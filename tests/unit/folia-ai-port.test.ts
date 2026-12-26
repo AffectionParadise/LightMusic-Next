@@ -113,7 +113,7 @@ it('bounds stem frames, distinguishes silence, expires mod data and rejects non-
   expect(result.voice).toHaveLength(10)
   result.voice[0] = NaN
   expect(validSummary(result, input.samples)).toBe(false)
-  const partial = mixSnapshot({ duration: 90, beatTimes: [2, 1, NaN, 91], downbeats: [1.02],
+  const partial = mixSnapshot({ duration: 90, beatTimes: [2, 1, NaN, 90, 91], downbeats: [1.02],
     models: ['MDX-Net'], vocals: [0, 0, 0.4], vocalMask: { start: 2, rows: ['aaa'] } } as MixFeatures)!
   expect(partial.vocals).toEqual({ start: 0.2, levels: [0.4] })
   const { events, key } = setSnapshot({ ...partial, drums: result.drums })
@@ -133,4 +133,35 @@ it('checks dense downbeat candidates against neighboring accents without assumin
   expect(strongBeats(times, times, mono)).toEqual([0, 1.5, 3, 4.5])
   expect(strongBeats(times, [0.51, 3.52], mono)).toEqual([0.5, 3.5])
   expect(strongBeats(times, times, mono.fill(0))).toEqual([])
+})
+
+it.each(foliaSites)('constructs and parses the $label transport without contacting the provider', async site => {
+  const models: Record<string, string> = {
+    OpenAI: 'gpt-5', Gemini: 'gemini-2.5-flash', Anthropic: 'claude-test', DeepSeek: 'deepseek-v4-flash',
+    GLM: 'glm-4.6', Kimi: 'kimi-k2.6', MiMo: 'mimo-v2.6-flash', Qwen: 'qwen3', TokenHub: 'deepseek-v4-flash'
+  }
+  const brand = site.label.split(' ')[0]
+  const model = models[brand]
+  const expected = '{"ok":true}'
+  configureFoliaAi({ endpoint: site.endpoint, model, provider: site.provider, enabled: true }, 'example-key')
+  let sent: Request | undefined
+  const response = await requestFoliaAi('test', {}, async (url, init) => {
+    sent = new Request(url, init)
+    if (site.provider === 'gemini') return Response.json({ candidates: [{ content: {
+      parts: [{ thought: true, text: 'private' }, { text: expected }]
+    } }] })
+    if (site.provider === 'anthropic') return Response.json({ content: [{ type: 'text', text: expected }] })
+    return Response.json({ choices: [{ message: { content: expected } }] })
+  })
+  expect(response).toBe(expected)
+  expect(sent!.url).toBe(site.endpoint + (site.provider === 'gemini' ? '/models/' + model + ':generateContent'
+    : site.provider === 'anthropic' ? '/messages' : '/chat/completions'))
+  expect(sent!.redirect).toBe('error')
+  expect(sent!.credentials).toBe('omit')
+  const body = await sent!.json()
+  expect(JSON.stringify(body)).not.toContain('example-key')
+  if (brand === 'Qwen') expect(body.enable_thinking).toBe(false)
+  if (['GLM', 'Kimi', 'TokenHub', 'MiMo', 'DeepSeek'].includes(brand)) expect(body.thinking.type).toBe('disabled')
+  if (brand === 'OpenAI') expect(body.max_completion_tokens).toBeGreaterThan(0)
+  clearFoliaAiKey()
 })

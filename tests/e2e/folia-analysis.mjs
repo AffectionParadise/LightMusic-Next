@@ -86,7 +86,12 @@ try {
       backend: scan?.data?.provider, stems: scan?.device, elapsed: Date.now() - start
     }))
     assert.ok(['partial', 'ready'].includes(scan?.status))
+    const unexpected = scan.data.beatTimes.filter((time, i, times) =>
+      time >= seconds || Math.abs(time - Math.round(time * 2) / 2) > 0.1 || time - times[i - 1] < 0.4)
+    console.log('Pulse alignment', { first: scan.data.beatTimes.slice(0, 3), last: scan.data.beatTimes.slice(-3), unexpected: unexpected.slice(0, 4) })
     assert.ok(scan.data.beatTimes.length > 10)
+    assert.deepEqual(unexpected, [])
+    assert.equal(scan.data.beatTimes.length, seconds * 2)
     assert.ok(scan.data.downbeats.length > 0 && scan.data.downbeats.length < scan.data.beatTimes.length / 2)
     const aligned = scan.data.downbeats.filter(t => Math.abs(t - Math.round(t / 2) * 2) < 0.1)
     assert.ok(aligned.length >= scan.data.downbeats.length * 0.8, 'Expected downbeats on the louder pulses')
