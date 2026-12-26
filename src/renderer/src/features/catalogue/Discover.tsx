@@ -1264,7 +1264,7 @@ function Station({
     (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
   const featureRank = result?.kind === 'rank' ||
     (result?.source === 'KG' && result.kind === 'kgChartsId' && result.term === 'recommended')
-  const feature = !filter && cards.length >= 6 && (
+  const feature = !filter && cards.length >= (featureRank ? 3 : 6) && (
     featureRank || (
       isRecommendation(result?.kind ?? '') &&
       cards.slice(0, 6).every((item) => ['playlist', 'album', 'radio'].includes(item.kind))
@@ -1950,11 +1950,8 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
-            // Only Kugou's featured chart rows expose the compact Top 3
-            // preview. The More charts section and every other source stay
-            // free of this secondary entry point.
-            const top = source === 'KG' && featureRank && feature && index < 3 &&
-              t.kind === 'rank' && supports(t.source || source, 'rankId')
+            // Aggregated charts can come from different providers on the same row.
+            const top = hero && t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
             const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image || result?.kind === 'saved' ? 'light://art/tile-' + key : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
