@@ -220,6 +220,33 @@ it.each(['QQ', 'NC', 'KG', 'KW', 'MG'] as const)('can analyze a complete %s spar
   expect(state.autoMix?.plan).toBeUndefined()
   mix.stop()
 })
+it.each(['automix', 'crossfade'] as const)('releases the stale cache waiter when %s gets a fresh response', async transition => {
+  const { a, state, sync, mix, cache } = onlinePair()
+  state.prefs.mode = 101
+  state.prefs.transition = transition
+  state.nextKey = state.current
+  state.next = a.id
+  cache.key = () => 'stale'
+  let waiting: AbortSignal | undefined
+  cache.mixInput = async (_, signal) => {
+    waiting = signal
+    await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+    return undefined
+  }
+  try {
+    sync(a)
+    expect(waiting?.aborted).toBe(false)
+    const { response, full } = stream()
+    const writer = mix.observe(a, response, 'next-42', state)!
+    await writer.write(full)
+    await writer.finish(true)
+    await new Promise(resolve => setImmediate(resolve))
+    expect(waiting?.aborted).toBe(true)
+    expect(vi.mocked(decodeChorus).mock.lastCall?.[2]).toEqual({ bytes: full })
+  } finally {
+    mix.stop()
+  }
+})
 it.each([0, 30])('measures a fixed repeat fade once across promotions with initial duration %i', async duration => {
   const { a, state, sync, mix } = onlinePair()
   a.duration = state.duration = duration

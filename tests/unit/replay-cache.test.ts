@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -198,5 +198,63 @@ it('keeps the delivered quality on a short-lived fallback and retries on an expl
     expect(await cache.hit(key, null)).toBeUndefined()
   } finally {
     clock.mockRestore()
+  }
+})
+
+it.each(['ram:', 'disk:'])('waits for fresh repeat analysis after %s fallback quality expires', async prefix => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-expired-'))
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  const abort = new AbortController()
+  try {
+    const cache = new AudioCache(dir)
+    const key = prefix + 'repeat'
+    const first = await cache.begin(key, body(), 'MP3 · 128 kbps', undefined, true)
+    await first!.write(content)
+    await first!.finish(true)
+    clock.mockReturnValue(601000)
+    const pending = cache.mixInput(key, abort.signal, true)
+    // Analysis starts before Chromium requests the next rendition.
+    await new Promise(resolve => setImmediate(resolve))
+    expect(await cache.hit(key, null)).toBeUndefined()
+    const fresh = await cache.begin(key, body(), 'MP3 · 320 kbps')
+    await fresh!.write(content.slice().reverse())
+    await fresh!.finish(true)
+    const input = await pending
+    if (prefix === 'ram:') expect(input).toEqual({ bytes: Buffer.from(content.slice().reverse()) })
+    else expect(input).toEqual(await cache.completeFile(key, abort.signal))
+    expect(cache.metrics().hits).toBe(0)
+  } finally {
+    abort.abort()
+    clock.mockRestore()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it.each(['truncate', 'rewrite'])('rejects a disk cache %s and resumes analysis on the replacement', async kind => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-invalid-'))
+  const abort = new AbortController()
+  try {
+    const cache = new AudioCache(dir)
+    const seed = async () => {
+      const writer = await cache.begin('track', body(), 'MP3')
+      await writer!.write(content)
+      await writer!.finish(true)
+      return (await cache.completeFile('track', abort.signal))!
+    }
+    const original = await seed()
+    if (kind === 'truncate') await truncate(original.path, 5)
+    else {
+      await writeFile(original.path, content.slice().reverse())
+      await utimes(original.path, 1000, 1000)
+    }
+    const analysis = cache.mixInput('track', abort.signal, true)
+    expect(await cache.hit('track', 'bytes=0-')).toBeUndefined()
+    const replacement = await seed()
+    expect(replacement.path).not.toBe(original.path)
+    expect(await analysis).toEqual(replacement)
+    expect(cache.metrics().hits).toBe(0)
+  } finally {
+    abort.abort()
+    await rm(dir, { recursive: true, force: true })
   }
 })

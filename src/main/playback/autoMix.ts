@@ -196,9 +196,15 @@ export class AutoMix {
       this.listeners.set(t, entry)
       signal.addEventListener('abort', cancel, { once: true })
     })
+    const cacheRead = key ? new AbortController() : undefined
     try {
-      return await (key ? Promise.race([this.audioCache.mixInput(key, signal, repeat), observer]) : observer)
+      if (!cacheRead) return await observer
+      const readSignal = AbortSignal.any([signal, cacheRead.signal])
+      return await Promise.race([this.audioCache.mixInput(key, readSignal, repeat), observer])
     } finally {
+      // The response can finish even if the replacement cannot be cached.
+      // Release only this pending lookup, leaving the active decoder alone.
+      cacheRead?.abort()
       signal.removeEventListener('abort', cancel)
       if (this.listeners.get(t) === entry!) this.listeners.delete(t)
     }

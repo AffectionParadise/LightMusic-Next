@@ -22,6 +22,7 @@ export function mixInputLimit(singleRepeat = false) {
 }
 type Entry = {
   path: string
+  stamp?: { ino: number; mtimeMs: number }
   memory?: Buffer
   size: number
   mime: string
@@ -257,23 +258,40 @@ export class AudioCache {
     }
     return signal.aborted ? undefined : this.entries.get(key)
   }
+  private async validFile(key: string, entry: Entry) {
+    const info = await lstat(entry.path).catch(() => undefined)
+    if (this.entries.get(key) !== entry) return false
+    if (info?.isFile() && info.nlink === 1 && info.size === entry.size &&
+        info.ino === entry.stamp?.ino && info.mtimeMs === entry.stamp.mtimeMs) return true
+    // Forget the stale index without unlinking a possible replacement.
+    this.entries.delete(key)
+    return false
+  }
+  private async analysisEntry(key: string, signal: AbortSignal, repeat: boolean) {
+    // An invalid cache must not win the race against the fresh full response.
+    // Keep the repeat listener available for a new commit or session cancellation.
+    do {
+      const entry = await this.committed(key, signal)
+      if (!entry || signal.aborted) return
+      if (this.entries.get(key) !== entry) continue
+      if (entry.retryAt && entry.retryAt <= Date.now()) {
+        this.drop(key, entry)
+        continue
+      }
+      if (entry.memory || await this.validFile(key, entry)) {
+        if (!signal.aborted && this.entries.get(key) === entry) return entry
+      }
+    } while (repeat && !signal.aborted)
+  }
   async mixInput(key: string, signal: AbortSignal, singleRepeat = false) {
-    if (!key.startsWith('ram:')) return this.completeFile(key, signal)
-    const bytes = (await this.committed(key, signal))?.memory
-    if (bytes && bytes.length <= mixInputLimit(singleRepeat)) return { bytes }
+    const entry = await this.analysisEntry(key, signal, singleRepeat)
+    if (!entry || signal.aborted) return
+    if (!entry.memory) return { path: entry.path, size: entry.size }
+    if (entry.memory.length <= mixInputLimit(singleRepeat)) return { bytes: entry.memory }
   }
   async completeFile(key: string, signal: AbortSignal) {
-    const entry = await this.committed(key, signal)
-    if (!entry || entry.memory || signal.aborted) return
-    const info = await lstat(entry.path).catch(() => undefined)
-    if (
-      !signal.aborted &&
-      info?.isFile() &&
-      info.nlink === 1 &&
-      info.size === entry.size &&
-      this.entries.get(key) === entry
-    )
-      return { path: entry.path, size: entry.size }
+    const entry = await this.analysisEntry(key, signal, false)
+    if (entry && !entry.memory && !signal.aborted) return { path: entry.path, size: entry.size }
   }
   private drop(key: string, entry: Entry) {
     this.entries.delete(key)
@@ -295,14 +313,7 @@ export class AudioCache {
     const start = m ? (m[1] ? +m[1] : Math.max(0, e.size - Number(m[2]))) : 0
     const end = m?.[1] && m[2] ? Math.min(+m[2], e.size - 1) : e.size - 1
     if (start > end || start < 0) return
-    if (!e.memory) {
-      const stat = await lstat(e.path).catch(() => undefined)
-      if (this.entries.get(key) !== e) return
-      if (!stat?.isFile() || stat.nlink !== 1 || stat.size !== e.size) {
-        this.entries.delete(key)
-        return
-      }
-    }
+    if (!e.memory && !(await this.validFile(key, e))) return
     const headers = new Headers({
       'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*',
@@ -385,6 +396,11 @@ export class AudioCache {
       await file?.close().catch(() => {
         ok = false
       })
+      if (ok && !memory && count === size && active()) {
+        const info = await lstat(entry.path).catch(() => undefined)
+        if (!info?.isFile() || info.nlink !== 1 || info.size !== size) ok = false
+        else entry.stamp = { ino: info.ino, mtimeMs: info.mtimeMs }
+      }
       if (ok && count === size && active() && this.reserve(0, memory)) {
         this.entries.set(key, entry)
         for (const notify of this.completed) notify(key)
