@@ -1294,6 +1294,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   minimizeToTray: ['最小化时将主窗口收进托盘。双击托盘图标或选择「打开 LightMusic」即可返回。','Hide the main window in the tray when minimized. Double-click its icon or choose Open LightMusic to return.'],
   hideTaskbarIcon: ['隐藏主窗口的任务栏入口。最小化时自动收进托盘，未检测到托盘时保留任务栏入口。','Remove the main taskbar entry and minimize to the tray. The entry stays visible when no tray is available.'],
   titlebarSide: ['调整最小化、最大化和关闭按钮的位置，不改变侧栏方向。','Move minimize, maximize and close controls without moving the sidebar.'],
+  mainCornerCompatibility: [
+    '普通窗口仍是直角时开启，由应用裁出圆角，系统阴影可能减弱。关闭后恢复自动判断。最大化、全屏和分屏时保留直角。',
+    'Turn on if the restored window still has square corners. App rounding may reduce the system shadow. Turn off for automatic detection. Maximized, full-screen and snapped windows stay square.'
+  ],
   hideFullscreenButton: ['精简标题栏。仍可用已启用的全屏快捷键进入全屏，退出按钮在全屏时保留。','Simplify the title bar. The fullscreen shortcut still works when enabled and the exit button remains available in fullscreen.'],
   nativeMacTrafficLights: ['使用系统的红黄绿窗口按钮，位置由 macOS 决定。','Use the standard macOS traffic lights, positioned by the system.'],
   nativeMacFullscreen: ['轻音的全屏命令使用独立空间。关闭后在当前空间铺满屏幕，系统绿灯仍遵循 macOS 行为。','Use a separate Space for the app fullscreen command. Turn off to fill the current Space. The system green button keeps its macOS behavior.'],

@@ -279,7 +279,7 @@ export function desktopSections(props: Controls): SettingSection[] {
     },
     {
       title: cn('窗口与托盘', 'Window & tray'),
-      keywords: '系统托盘 最小化 关闭 退出 询问 迷你 隐藏图标 taskbar minimize close tray quit ask',
+      keywords: '系统托盘 最小化 关闭 退出 询问 迷你 隐藏图标 主窗口 圆角 直角 兼容 taskbar minimize close tray quit ask corners compatibility',
       body: (
         <>
           {segmented('close', cn('关闭主窗口', 'On close'), [
@@ -328,6 +328,8 @@ export function desktopSections(props: Controls): SettingSection[] {
               </p>
             )}
           </Reveal>
+          {s.windowing?.platform === 'win32' &&
+            check('mainCornerCompatibility', cn('主窗口圆角兼容模式', 'Main window corner compatibility'))}
           <button className="link" onClick={lyrics}>
             <MonitorSmartphone size={16} />
             {cn('桌面歌词样式与位置', 'Desktop lyrics style & position')}

@@ -17,7 +17,7 @@ import {
   intersects,
   type MiniAnchor
 } from '../../core/mini'
-import { miniClientCorners } from './miniBorder'
+import { clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
 import { watchMiniDisplays } from './miniRecovery'
 import { present } from './testWindow'
@@ -53,7 +53,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // Chromium paints the antialiased transparent edge. Opaque windows
   // rely on the native region for both the outline and hit testing.
   const opaque = surface?.transparent === false
-  const roundClient = surface && miniClientCorners(w, surface.transparent)
+  const roundClient = surface && clientCorners(w, surface.transparent ? 'transparentMini' : 'mini')
   const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
   function clip({ width, height }: Rect) {
     if (opaque && roundClient) {

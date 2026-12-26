@@ -863,7 +863,7 @@ function rescueWindows() {
   if (!screen.getAllDisplays().some(({ workArea }) => workArea.width && workArea.height)) return
   for (const [role, w] of windows) {
     // The mini dock coalesces display events and waits for the desktop to unlock.
-    if (role === 'mini' || w.isDestroyed() || w.isMaximized() || w.isFullScreen()) continue
+    if (role === 'mini' || w.isDestroyed() || desktopSettings.isMaximized(w) || desktopSettings.isFullscreen(w)) continue
     if (role === 'desktop') {
       desktopDock?.restore()
       continue
@@ -993,7 +993,7 @@ function show(role: Role) {
       material()
       broadcast('state', s)
     })
-    desktopSettings.attach(w)
+    desktopSettings.attach(w, transparent)
     // Audio keeps running with background throttling disabled, so document.hidden
     // alone does not tell the spectrum when to stop rendering.
     const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())
@@ -1027,7 +1027,7 @@ function show(role: Role) {
   if (role === 'mini') applyMiniInteraction()
   const remember = () => {
     if (role !== 'main') return
-    if (exiting || w.isDestroyed() || w.isMinimized() || w.isFullScreen() || w.isMaximized()) return
+    if (exiting || w.isDestroyed() || w.isMinimized() || desktopSettings.isFullscreen(w) || desktopSettings.isMaximized(w)) return
     lib.bounds[role] = w.getNormalBounds()
     lib.later()
   }
@@ -2890,8 +2890,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!s.nativeOutput) s.prefs.output = 'browser'
         if (s.prefs.windowSize !== previousSize) {
           const main = windows.get('main')
-          if (main && !main.isDestroyed() && !main.isFullScreen()) {
-            if (main.isMaximized()) main.unmaximize()
+          if (main && !main.isDestroyed() && !desktopSettings.isFullscreen(main)) {
+            if (desktopSettings.isMaximized(main)) desktopSettings.unmaximize(main)
             const current = main.getNormalBounds()
             const area = screen.getDisplayMatching(current).workArea
             main.setBounds(mainBounds(s.prefs.windowSize, area, current))
@@ -4095,8 +4095,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         desktopSettings.minimize(main)
         return ''
       case 'max':
-        if (main.isMaximized()) main.unmaximize()
-        else main.maximize()
+        desktopSettings.toggleMaximize(main)
         return ''
       default:
         return '操作不可用'

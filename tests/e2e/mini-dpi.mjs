@@ -1,85 +1,12 @@
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
-import koffi from 'koffi'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 
 // Query only the test HWND. No physical pointer moves or changes to desktop DPI.
 if (process.platform !== 'win32') process.exit(0)
-const u = koffi.load('user32.dll')
-const sendHit = u.func('intptr_t __stdcall SendMessageW(uintptr_t, uint32_t, uintptr_t, intptr_t)')
-const context = u.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')
-const clientRect = u.func('bool __stdcall GetClientRect(uintptr_t,void *)')
-const map = u.func('bool __stdcall ClientToScreen(uintptr_t,void *)')
-const getWindow = u.func('bool __stdcall GetWindowRect(uintptr_t, void *)')
-const gdi = koffi.load('gdi32.dll')
-const empty = gdi.func('uintptr_t __stdcall CreateRectRgn(int,int,int,int)')
-const pt = gdi.func('bool __stdcall PtInRegion(uintptr_t,int,int)')
-const free = gdi.func('bool __stdcall DeleteObject(uintptr_t)')
-const get = u.func('int __stdcall GetWindowRgn(uintptr_t,uintptr_t)')
-
-function checkRegion(hwnd, scale, compat, expectedWidth, expectedHeight) {
-  const previous = context(-4n)
-  const region = empty(0, 0, 0, 0)
-  try {
-    const frame = Buffer.alloc(16),
-      client = Buffer.alloc(16),
-      point = Buffer.alloc(8)
-    assert(getWindow(hwnd, frame) && clientRect(hwnd, client) && map(hwnd, point) && get(hwnd, region))
-    const left = point.readInt32LE(0),
-      top = point.readInt32LE(4)
-    const x = left - frame.readInt32LE(0),
-      y = top - frame.readInt32LE(4)
-    const width = client.readInt32LE(8),
-      height = client.readInt32LE(12)
-    // getBounds() includes the invisible resize frame, rounded outward twice.
-    assert(
-      Math.abs(width / scale - expectedWidth) <= 2 && Math.abs(height / scale - expectedHeight) <= 2,
-      JSON.stringify({ width, height, scale, expectedWidth, expectedHeight })
-    )
-    const outer = frame.readInt32LE(8) - frame.readInt32LE(0)
-    // All four diagonals should meet the 20 DIP curve within a physical
-    // pixel of the raster edge. The transparent guard leaves one pixel for AA.
-    const radius = 20 * scale
-    for (const right of [false, true])
-      for (const bottom of [false, true]) {
-        const inside = (i, j) =>
-          pt(region, x + (right ? width - 1 - i : i), y + (bottom ? height - 1 - j : j))
-        assert(!inside(0, 0))
-        assert(inside(radius, 0) && inside(0, radius))
-        for (let j = 0; j < radius; j++) {
-          let i = 0
-          while (i < radius && !inside(i, j)) i++
-          const dist = Math.hypot(radius - i, radius - j - 0.5)
-          assert(
-            Math.abs(dist - radius) <= (compat ? 1 : 2),
-            'offset curve ' + JSON.stringify({ scale, compat, right, bottom, i, j, dist })
-          )
-        }
-      }
-    const mid = height >> 1
-    for (const [edge, code] of [
-      [-x, 10],
-      [outer - x - 1, 11]
-    ]) {
-      let hits = 0
-      for (let i = 0; i < 12; i++) {
-        const dx = edge + (code === 10 ? i : -i)
-        if (
-          pt(region, x + dx, y + mid) &&
-          Number(sendHit(hwnd, 0x84, 0, ((top + mid) << 16) | ((left + dx) & 65535))) === code
-        )
-          hits++
-      }
-      assert(hits >= 4, 'missing resize grip ' + code)
-    }
-  } finally {
-    free(region)
-    context(previous)
-  }
-}
-
+const { checkRegion } = await import('../helpers/window-region.mjs')
 for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
   const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-mini-dpi-'))
   writeFileSync(
@@ -143,7 +70,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
         const box = await read()
         assert.equal(box.compat, compat)
         assert.equal(await main.evaluate(async () => (await window.light.initial()).prefs.miniWidth), width)
-        checkRegion(BigInt(box.hwnd), scale, compat, width, height)
+        checkRegion(BigInt(box.hwnd), scale, { compat, expectedWidth: width, expectedHeight: height })
         return box
       }
       await set({ miniEdge: 'free', miniWidth: 461, miniHide: false, reduce: true })

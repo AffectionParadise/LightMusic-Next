@@ -1,5 +1,5 @@
 import { displayPartition } from './displaySession'
-import { app, BrowserWindow, screen } from 'electron'
+import { app, BrowserWindow, screen, type Rectangle } from 'electron'
 import { active, empty, type State, type Prefs, type Clock } from '../../shared/model'
 import { graphicsDefaults } from '../../shared/graphics'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../shared/desktop'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { placeOnDesktop } from './wallpaperLayer'
+import { mainCorners } from './mainCorners'
 
 const mac = process.platform === 'darwin'
 const win = process.platform === 'win32'
@@ -97,6 +98,8 @@ export class DesktopSettings {
   private appliedZoom = 100
   private hiddenTaskbar = false
   private nativeButtons?: boolean
+  private syncCorners?: () => void
+  private alpha?: { win: BrowserWindow; fullscreen: boolean; normal: Rectangle }
   constructor(private source: Source) {}
 
   start() {
@@ -116,7 +119,28 @@ export class DesktopSettings {
     screen.on('display-metrics-changed', this.schedule)
     this.sync()
   }
-  attach(w: BrowserWindow) {
+  attach(w: BrowserWindow, transparent: boolean) {
+    // Transparent HWNDs emit full-screen events even when Electron keeps
+    // reporting isFullScreen() as false. Use the same state for F11 and clipping.
+    if (win && transparent) {
+      const alpha = { win: w, fullscreen: false, normal: w.getBounds() }
+      this.alpha = alpha
+      w.on('enter-full-screen', () => {
+        alpha.fullscreen = true
+      })
+      w.on('leave-full-screen', () => {
+        alpha.fullscreen = false
+      })
+      w.once('closed', () => {
+        if (this.alpha === alpha) this.alpha = undefined
+      })
+    }
+    this.syncCorners = mainCorners(
+      w,
+      transparent,
+      () => this.isFullscreen(w) || this.isMaximized(w),
+      () => this.source.state().prefs.mainCornerCompatibility
+    )
     w.on('move', this.schedule)
     w.on('resize', this.schedule)
     // Restoring to the same bounds need not emit a resize event.
@@ -144,9 +168,30 @@ export class DesktopSettings {
     if (this.shouldHide()) w.hide()
     else w.minimize()
   }
+  isFullscreen(w: BrowserWindow) {
+    return (this.alpha?.win === w && this.alpha.fullscreen) || w.isFullScreen() || (mac && w.isSimpleFullScreen())
+  }
+  isMaximized(w: BrowserWindow) {
+    // Windows may round a transparent frame one DIP beyond the work area.
+    // Electron emits maximize but then returns false from isMaximized().
+    return w.isMaximized() || (this.alpha?.win === w && !!this.source.state().maximized)
+  }
+  unmaximize(w: BrowserWindow) {
+    if (w.isMaximized() || this.alpha?.win !== w) return w.unmaximize()
+    // In that case unmaximize() is a no-op and getNormalBounds() already
+    // reports the maximized rectangle. Restore the last normal frame directly.
+    this.source.state().maximized = false
+    w.setBounds(this.alpha.normal)
+    this.source.notify()
+  }
+  toggleMaximize(w: BrowserWindow) {
+    if (this.isMaximized(w)) return this.unmaximize(w)
+    if (this.alpha?.win === w && !this.isFullscreen(w)) this.alpha.normal = w.getBounds()
+    w.maximize()
+  }
   fullscreen(w: BrowserWindow) {
     if (mac && w.isSimpleFullScreen()) w.setSimpleFullScreen(false)
-    else if (w.isFullScreen()) w.setFullScreen(false)
+    else if (this.isFullscreen(w)) w.setFullScreen(false)
     else if (mac && !this.source.state().prefs.nativeMacFullscreen) w.setSimpleFullScreen(true)
     else w.setFullScreen(true)
     this.schedule()
@@ -157,6 +202,9 @@ export class DesktopSettings {
     const s = this.source.state(),
       p = s.prefs,
       tray = this.source.tray()
+    if (this.alpha?.win === w && !w.isMinimized() && !this.isFullscreen(w) && !this.isMaximized(w))
+      this.alpha.normal = w.getBounds()
+    this.syncCorners?.()
     const [width, height] = w.getContentSize()
     // Windows reports a 0 × 0 client area while minimized. Ignore transient sizes
     // without suspending tray, screen and wallpaper updates.
@@ -189,7 +237,7 @@ export class DesktopSettings {
       win ? screen.getDisplayMatching(w.getBounds()).id : primary
     )
     const selected = displayKey(display)
-    const fullscreen = w.isFullScreen() || (mac && w.isSimpleFullScreen())
+    const fullscreen = this.isFullscreen(w)
     const previous = JSON.stringify(s.windowing)
     s.windowing = {
       platform: process.platform,

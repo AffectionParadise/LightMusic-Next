@@ -108,6 +108,14 @@ try {
   const panel = page.locator('.pref-page[data-page=desktop]')
   await panel.waitFor()
   await shot('desktop-settings')
+  if (process.platform === 'win32') {
+    const corners = panel.locator('[data-pref=mainCornerCompatibility] input')
+    assert.equal(await corners.isChecked(), false)
+    await corners.click()
+    await until(async () => (await read()).prefs.mainCornerCompatibility)
+    await corners.click()
+    await until(async () => !(await read()).prefs.mainCornerCompatibility)
+  }
   await panel.getByRole('button', { name: '歌词样式与位置' }).click()
   await page.locator('.pref-page[data-page=lyrics]').waitFor()
   await until(async () =>

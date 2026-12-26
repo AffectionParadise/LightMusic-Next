@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import koffi from 'koffi'
+
+const u = koffi.load('user32.dll')
+const sendHit = u.func('intptr_t __stdcall SendMessageW(uintptr_t, uint32_t, uintptr_t, intptr_t)')
+const context = u.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')
+const clientRect = u.func('bool __stdcall GetClientRect(uintptr_t,void *)')
+const map = u.func('bool __stdcall ClientToScreen(uintptr_t,void *)')
+const getWindow = u.func('bool __stdcall GetWindowRect(uintptr_t, void *)')
+const gdi = koffi.load('gdi32.dll')
+const empty = gdi.func('uintptr_t __stdcall CreateRectRgn(int,int,int,int)')
+const pt = gdi.func('bool __stdcall PtInRegion(uintptr_t,int,int)')
+const free = gdi.func('bool __stdcall DeleteObject(uintptr_t)')
+const get = u.func('int __stdcall GetWindowRgn(uintptr_t,uintptr_t)')
+
+export function checkRegion(hwnd, scale, { main = false, compat, expectedWidth, expectedHeight }) {
+  const previous = context(-4n)
+  const region = empty(0, 0, 0, 0)
+  try {
+    const frame = Buffer.alloc(16),
+      client = Buffer.alloc(16),
+      point = Buffer.alloc(8)
+    assert(getWindow(hwnd, frame) && clientRect(hwnd, client) && map(hwnd, point) && get(hwnd, region))
+    const left = point.readInt32LE(0),
+      top = point.readInt32LE(4)
+    const x = left - frame.readInt32LE(0),
+      y = top - frame.readInt32LE(4)
+    const width = client.readInt32LE(8),
+      height = client.readInt32LE(12)
+    // getBounds() includes the invisible resize frame, rounded outward twice.
+    if (!main) assert(
+      Math.abs(width / scale - expectedWidth) <= 2 && Math.abs(height / scale - expectedHeight) <= 2,
+      JSON.stringify({ width, height, scale, expectedWidth, expectedHeight })
+    )
+    // All four diagonals should meet the expected curve within a physical
+    // pixel of the raster edge. The transparent guard leaves one pixel for AA.
+    const radius = (main ? 8 : 20) * scale
+    for (const right of [false, true])
+      for (const bottom of [false, true]) {
+        const inside = (i, j) =>
+          pt(region, x + (right ? width - 1 - i : i), y + (bottom ? height - 1 - j : j))
+        assert(!inside(0, 0))
+        assert(inside(radius, 0) && inside(0, radius))
+        for (let j = 0; j < radius; j++) {
+          let i = 0
+          while (i < radius && !inside(i, j)) i++
+          const dist = Math.hypot(radius - i, radius - j - 0.5)
+          assert(
+            Math.abs(dist - radius) <= (main || compat ? 1 : 2),
+            'offset curve ' + JSON.stringify({ scale, compat, right, bottom, i, j, dist })
+          )
+        }
+      }
+    const hit = (x, y) => Number(sendHit(hwnd, 0x84, 0, (y << 16) | (x & 65535)))
+    const fw = frame.readInt32LE(8) - frame.readInt32LE(0)
+    const fh = frame.readInt32LE(12) - frame.readInt32LE(4)
+    const edges = [
+      [10, (i) => [i, y + (height >> 1)]],
+      [11, (i) => [fw - 1 - i, y + (height >> 1)]]
+    ]
+    if (main) {
+      edges.push([12, (i) => [x + (width >> 1), i]], [15, (i) => [x + (width >> 1), fh - 1 - i]])
+    }
+    for (const [code, point] of edges) {
+      let hits = 0
+      for (let i = 0; i < 12; i++) {
+        const [dx, dy] = point(i)
+        if (pt(region, dx, dy) && hit(left - x + dx, top - y + dy) === code) hits++
+      }
+      assert(hits >= 4, 'missing resize grip ' + code + ' at ' + scale + 'x (' + hits + ')')
+    }
+  } finally {
+    free(region)
+    context(previous)
+  }
+}

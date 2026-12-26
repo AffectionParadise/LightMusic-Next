@@ -5,6 +5,7 @@ export const desktopDefaults = {
   uiZoomEnabled: false,
   uiZoomStep: 80,
   minimizeToTray: false,
+  mainCornerCompatibility: false,
   hideTaskbarIcon: false,
   titlebarSide: 'right',
   hideFullscreenButton: false,

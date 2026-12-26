@@ -18,6 +18,7 @@ it('defaults old profiles safely and rejects invalid display, zoom, sidebar and 
     uiZoomEnabled: 'false',
     hideTaskbarIcon: 1,
     minimizeToTray: 1,
+    mainCornerCompatibility: 'true',
     titlebarSide: 'middle',
     wallpaperIdle: 'play',
     wallpaperStyle: 'bad',
@@ -26,6 +27,9 @@ it('defaults old profiles safely and rejects invalid display, zoom, sidebar and 
     wallpaperEnabled: true
   })
   expect(p).toMatchObject(desktopDefaults)
+  expect(p.mainCornerCompatibility).toBe(false)
+  update(p, { mainCornerCompatibility: true })
+  expect(p.mainCornerCompatibility).toBe(true)
   expect(p).not.toHaveProperty('wallpaperEnabled')
   update(p, {
     wallpaperDisplay: '-1527@-1920,0,1920,1080',
