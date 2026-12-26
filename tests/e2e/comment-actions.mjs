@@ -151,6 +151,19 @@ async function check(source, qrOnly = false) {
     const first = rows.first()
     const second = rows.nth(1)
     const vote = first.locator('.comment-heart')
+    const checkActionBounds = async () => {
+      const fits = await body.locator('.comment-actions').evaluateAll(groups =>
+        groups.length > 0 && groups.every(group => {
+          const meta = group.closest('.comment-meta').getBoundingClientRect()
+          return [...group.querySelectorAll('button')].every(button => {
+            const box = button.getBoundingClientRect()
+            return box.left >= meta.left - 1 && box.right <= meta.right + 1 &&
+              box.top >= meta.top - 1 && box.bottom <= meta.bottom + 1
+          })
+        })
+      )
+      assert.ok(fits, 'Comment actions must stay inside the author and time row')
+    }
     const writes = () => app.evaluate(() => globalThis.writes)
     const reads = () => app.evaluate(() => globalThis.reads)
     await vote.waitFor()
@@ -158,6 +171,7 @@ async function check(source, qrOnly = false) {
     assert.ok((await reads()).every(([, page]) => page <= 2))
     await top.locator('.comment-send:disabled').waitFor()
     await snap(source + '-comments')
+    await checkActionBounds()
     assert.equal(await vote.getAttribute('aria-pressed'), 'true')
     assert.equal(await first.locator('.comment-likes').count(), 0)
     assert.equal(await vote.isDisabled(), source === 'KG')
@@ -295,6 +309,7 @@ async function check(source, qrOnly = false) {
     await w.setViewportSize({ width: 346, height: 246 })
     await editor.scrollIntoViewIfNeeded()
     await snap('tiny')
+    await checkActionBounds()
     assert.ok(await editor.evaluate(el => {
       const view = el.closest('.comment-panel').getBoundingClientRect()
       const box = el.getBoundingClientRect()

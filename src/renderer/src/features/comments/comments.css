@@ -122,7 +122,7 @@
   padding-inline: 13px;
 }
 .comment-actions {
-  margin: -5px -6px -5px auto;
+  margin-inline-start: auto;
   gap: 3px;
   max-width: 100%;
   flex-wrap: wrap;
