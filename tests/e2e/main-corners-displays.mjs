@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -98,7 +98,8 @@ async function run(mode) {
       b.setSize(771, 547)
     })
     await delay(200)
-    const native = mode === 'normal' && !region(hwnd, box)
+    const clientOnly = alpha || mode === 'win10-policy' || Number(release().split('.')[2]) < 22000
+    const native = !clientOnly && mode === 'normal' && !region(hwnd, box)
     const frame = () => {
       assert(rect(hwnd, box))
       const x = box.readInt32LE(),
@@ -108,9 +109,11 @@ async function run(mode) {
     let samples = 0
     const check = () => {
       assert.equal(region(hwnd, box), native ? 0 : 3, mode + ' region')
-      if (alpha) {
+      if (clientOnly) {
         // A custom HTCAPTION alone can move this window but cannot snap it.
         assert(style(hwnd, -16) & 0x40000, 'Windows resize frame missing')
+      }
+      if (alpha) {
         assert.equal(attribute(hwnd, 1, box, 4), 0, 'DWM non-client state unavailable')
         assert.equal(box.readUInt32LE(), 0, 'DWM is drawing an extra non-client frame')
       }
@@ -211,7 +214,12 @@ async function run(mode) {
     }
     if (!native) {
       assert(clear(hwnd, 0, 1))
-      await w.evaluate((b) => b.emit('restore'))
+      // The restore listener queues the native update. Wait for that turn
+      // before inspecting the HWND from this separate test process.
+      await w.evaluate((b) => {
+        b.emit('restore')
+        return new Promise((resolve) => setImmediate(resolve))
+      })
       await until(() => region(hwnd, box) === 3, 'restore missing region')
       check()
     }

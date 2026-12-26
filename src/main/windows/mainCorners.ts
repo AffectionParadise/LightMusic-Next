@@ -4,6 +4,12 @@ import { miniShape } from '../../core/mini'
 import { clientCorners, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
 
+// Windows 10 paints the classic resize margins inside a custom window
+// region. Start with only the client surface, then opt into native sizing.
+export function needsClientFrame() {
+  return process.platform === 'win32' && Number(process.getSystemVersion?.().split('.')[2]) < 22000
+}
+
 // Electron opts regular Windows 11 frames into DWM rounding. This attribute
 // expresses a preference, not proof of the compositor's final pixels.
 function frameMetrics(win: BrowserWindow, transparent: boolean) {
@@ -17,7 +23,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
     const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
     const hwnd = windowHandle(win)
     const value = Buffer.alloc(4)
-    const modern = Number(process.getSystemVersion().split('.')[2]) >= 22000
+    const modern = !needsClientFrame()
     const style = user.func('uint32 __stdcall GetWindowLongW(uintptr_t, int)')
     const setStyle = user.func('uint32 __stdcall SetWindowLongW(uintptr_t, int, uint32)')
     const updateFrame = user.func(
@@ -32,17 +38,17 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
         get(hwnd, 33, value, 4) === 0 && // DWMWA_WINDOW_CORNER_PREFERENCE
         [2, 3].includes(value.readInt32LE()), // DWMWCP_ROUND / DWMWCP_ROUNDSMALL
       refresh(full: boolean) {
-        // Chromium omits WS_THICKFRAME on layered windows. Windows then allows
+        // Client-only frames can lack WS_THICKFRAME. Windows then allows
         // dragging them off screen but never offers the shell's snap preview.
-        if (transparent && !full && win.isResizable()) {
+        if ((!modern || (transparent && win.isResizable())) && !full) {
           const bits = style(hwnd, -16)
           if (bits && !(bits & 0x40000) && setStyle(hwnd, -16, bits | 0x40000)) {
             updateFrame(hwnd, 0, 0, 0, 0, 0, 0x37) // FRAMECHANGED without moving, sizing or activating
           }
         }
-        // A layered window already draws its complete frame. Otherwise DWM
-        // can paint the newly exposed right/bottom strip white before the
-        // resized Chromium surface arrives. Keep the standard frame on opaque HWNDs.
+        // A layered window can briefly expose a white strip as it grows.
+        // Opaque windows still need DWM to compose the area opposite the
+        // dragged edge until Chromium submits the next frame.
         if (transparent) {
           value.writeUInt32LE(1) // DWMNCRP_DISABLED
           set(hwnd, 2, value, 4) // DWMWA_NCRENDERING_POLICY

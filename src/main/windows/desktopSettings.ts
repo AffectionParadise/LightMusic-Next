@@ -11,7 +11,7 @@ import {
 } from '../../shared/desktop'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { placeOnDesktop } from './wallpaperLayer'
-import { mainCorners } from './mainCorners'
+import { mainCorners, needsClientFrame } from './mainCorners'
 import { captureFrame } from './windowRegion'
 
 const mac = process.platform === 'darwin'
@@ -100,7 +100,7 @@ export class DesktopSettings {
   private hiddenTaskbar = false
   private nativeButtons?: boolean
   private syncCorners?: () => void
-  private alpha?: {
+  private customFrame?: {
     win: BrowserWindow
     fullscreen: boolean
     normal: Rectangle
@@ -127,19 +127,19 @@ export class DesktopSettings {
     this.sync()
   }
   attach(w: BrowserWindow, transparent: boolean) {
-    // Transparent HWNDs emit full-screen events even when Electron keeps
-    // reporting isFullScreen() as false. Use the same state for F11 and clipping.
-    if (win && transparent) {
-      const alpha = { win: w, fullscreen: false, normal: w.getBounds() }
-      this.alpha = alpha
+    // Windows client-only frames emit full-screen events even when Electron
+    // reports isFullScreen() as false. Use the same state for F11 and clipping.
+    if (win && (transparent || needsClientFrame())) {
+      const customFrame = { win: w, fullscreen: false, normal: w.getBounds() }
+      this.customFrame = customFrame
       w.on('enter-full-screen', () => {
-        alpha.fullscreen = true
+        customFrame.fullscreen = true
       })
       w.on('leave-full-screen', () => {
-        alpha.fullscreen = false
+        customFrame.fullscreen = false
       })
       w.once('closed', () => {
-        if (this.alpha === alpha) this.alpha = undefined
+        if (this.customFrame === customFrame) this.customFrame = undefined
       })
     }
     this.syncCorners = mainCorners(
@@ -176,29 +176,34 @@ export class DesktopSettings {
     else w.minimize()
   }
   isFullscreen(w: BrowserWindow) {
-    return (this.alpha?.win === w && this.alpha.fullscreen) || w.isFullScreen() || (mac && w.isSimpleFullScreen())
+    return (
+      (this.customFrame?.win === w && this.customFrame.fullscreen) ||
+      w.isFullScreen() ||
+      (mac && w.isSimpleFullScreen())
+    )
   }
   isMaximized(w: BrowserWindow) {
-    // Windows may round a transparent frame one DIP beyond the work area.
+    // Windows may round a client-only frame one DIP beyond the work area.
     // Electron emits maximize but then returns false from isMaximized().
-    return w.isMaximized() || (this.alpha?.win === w && !!this.source.state().maximized)
+    return w.isMaximized() || (this.customFrame?.win === w && !!this.source.state().maximized)
   }
   unmaximize(w: BrowserWindow) {
-    if (this.alpha?.win !== w) return w.unmaximize()
-    const restore = this.alpha.beforeMax
-    this.alpha.beforeMax = undefined
+    if (this.customFrame?.win !== w) return w.unmaximize()
+    const restore = this.customFrame.beforeMax
+    this.customFrame.beforeMax = undefined
     if (w.isMaximized()) w.unmaximize()
     // After maximize → F11 → F11 the event can fire without actually
     // restoring the HWND. Use the last normal bounds if the display changed.
-    if (!restore?.() && (w.isMaximized() || this.source.state().maximized)) w.setBounds(this.alpha.normal)
+    if (!restore?.() && (w.isMaximized() || this.source.state().maximized))
+      w.setBounds(this.customFrame.normal)
     this.source.state().maximized = false
     this.source.notify()
   }
   toggleMaximize(w: BrowserWindow) {
     if (this.isMaximized(w)) return this.unmaximize(w)
-    if (this.alpha?.win === w && !this.isFullscreen(w)) {
-      this.alpha.normal = w.getBounds()
-      this.alpha.beforeMax = captureFrame(w)
+    if (this.customFrame?.win === w && !this.isFullscreen(w)) {
+      this.customFrame.normal = w.getBounds()
+      this.customFrame.beforeMax = captureFrame(w)
     }
     w.maximize()
   }
@@ -206,13 +211,13 @@ export class DesktopSettings {
     if (mac && w.isSimpleFullScreen()) w.setSimpleFullScreen(false)
     else if (this.isFullscreen(w)) {
       w.setFullScreen(false)
-      if (this.alpha?.win === w) {
-        this.alpha.beforeFull?.()
-        this.alpha.beforeFull = undefined
+      if (this.customFrame?.win === w) {
+        this.customFrame.beforeFull?.()
+        this.customFrame.beforeFull = undefined
       }
     } else if (mac && !this.source.state().prefs.nativeMacFullscreen) w.setSimpleFullScreen(true)
     else {
-      if (this.alpha?.win === w && !this.isMaximized(w)) this.alpha.beforeFull = captureFrame(w)
+      if (this.customFrame?.win === w && !this.isMaximized(w)) this.customFrame.beforeFull = captureFrame(w)
       w.setFullScreen(true)
     }
     this.schedule()
@@ -223,8 +228,8 @@ export class DesktopSettings {
     const s = this.source.state(),
       p = s.prefs,
       tray = this.source.tray()
-    if (this.alpha?.win === w && !w.isMinimized() && !this.isFullscreen(w) && !this.isMaximized(w))
-      this.alpha.normal = w.getBounds()
+    if (this.customFrame?.win === w && !w.isMinimized() && !this.isFullscreen(w) && !this.isMaximized(w))
+      this.customFrame.normal = w.getBounds()
     const [width, height] = w.getContentSize()
     // Windows reports a 0 × 0 client area while minimized. Ignore transient sizes
     // without suspending tray, screen and wallpaper updates.

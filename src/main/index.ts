@@ -109,6 +109,7 @@ import { miniBorder } from './windows/miniBorder'
 import { displayPartition, playerUI } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
+import { needsClientFrame } from './windows/mainCorners'
 import { IslandMemory } from './windows/islandMemory'
 import { musicIsland } from './windows/island'
 import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
@@ -1014,7 +1015,8 @@ function show(role: Role) {
     skipTaskbar: desk,
     alwaysOnTop: (desk ? s.prefs.deskTop : false) || (role === 'mini' && s.prefs.miniTop),
     ...testWindowOptions,
-    ...(desk ? { thickFrame: false } : placement),
+    ...placement,
+    ...(desk || (main && needsClientFrame()) ? { thickFrame: false } : {}),
     webPreferences: {
       partition: main ? undefined : displayPartition,
       preload: join(dir, '../preload/index.cjs'),
