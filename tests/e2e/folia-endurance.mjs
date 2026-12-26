@@ -114,6 +114,7 @@ try {
         /too many active webgl|shader error|stage renderer failed|initialization failed|CONTEXT_LOST_WEBGL/i
       )
     if (problem) report.issues.push(problem[0])
+    if (/Folia stage recreated/.test(msg.text())) console.log('::warning title=Stage::' + msg.text().slice(0, 110))
   })
   const send = (command) => page.evaluate((value) => window.light.send(value), command)
   const state = () =>
@@ -123,36 +124,40 @@ try {
     })
   await send({ type: 'play', ids: [id] })
   await page.getByRole('button', { name: '打开播放页' }).click()
-  const root = await page.locator('main > iframe.folia').elementHandle()
-  const host = await root.contentFrame()
   const session = (await state()).session
-  await host.locator('#stage[data-mode=partita]').waitFor()
-  // Some macOS builds place the stage in the player's renderer. Select
-  // the actual stage document even when both frames share a CDP target.
-  let dev
-  try {
-    dev = await page.context().newCDPSession(host)
-    report.target = 'stage'
-  } catch (error) {
-    if (!error.message.includes('does not have a separate CDP session')) throw error
-    dev = await page.context().newCDPSession(page)
-    report.target = 'shared'
-  }
-  const contexts = []
-  dev.on('Runtime.executionContextCreated', ({ context }) => {
-    if (context.auxData?.isDefault) contexts.push(context.id)
-  })
-  await dev.send('Runtime.enable')
-  let stageContext
-  for (const contextId of contexts) {
-    const { result } = await dev.send('Runtime.evaluate', {
-      contextId,
-      expression: 'document.getElementById("stage") && location.href'
+  let host, dev, stageContext
+  report.recoveries = []
+  const attach = async (mode) => {
+    const root = await page.locator('main > iframe.folia').elementHandle()
+    host = await root.contentFrame()
+    await host.waitForFunction((name) => document.getElementById('stage')?.dataset.mode === name, mode)
+    // Some macOS builds place the stage in the player's renderer. Select
+    // the actual stage document even when both frames share a CDP target.
+    try {
+      dev = await page.context().newCDPSession(host)
+      report.target = 'stage'
+    } catch (error) {
+      if (!error.message.includes('does not have a separate CDP session')) throw error
+      dev = await page.context().newCDPSession(page)
+      report.target = 'shared'
+    }
+    const contexts = []
+    dev.on('Runtime.executionContextCreated', ({ context }) => {
+      if (context.auxData?.isDefault) contexts.push(context.id)
     })
-    if (result.value === host.url()) stageContext = contextId
+    await dev.send('Runtime.enable')
+    stageContext = undefined
+    for (const contextId of contexts) {
+      const { result } = await dev.send('Runtime.evaluate', {
+        contextId,
+        expression: 'document.getElementById("stage") && location.href'
+      })
+      if (result.value === host.url()) stageContext = contextId
+    }
+    assert.ok(stageContext, 'unable to identify the active Folia document')
+    console.log('::notice title=Stage target::' + report.target)
   }
-  assert.ok(stageContext, 'unable to identify the active Folia document')
-  console.log('::notice title=Stage target::' + report.target)
+  await attach('partita')
   const ready = async (style, visualizerFps = 30) => {
     const start = performance.now()
     await send({ type: 'settings', patch: { style, visualizerFps } })
@@ -250,7 +255,7 @@ try {
   let previous = startTime
   // Count long frames independently of the app's own statistics. The native
   // audio position must continue advancing even during a slow first mount.
-  await host.evaluate((measure) => {
+  const observeStage = () => host.evaluate((measure) => {
     window.frameGaps = []
     window.glFrames = 0
     let drawn = false
@@ -294,6 +299,7 @@ try {
     }
     requestAnimationFrame(frame)
   }, trio)
+  await observeStage()
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -313,7 +319,23 @@ try {
     const intervals = []
     const gaps = []
     for (const mode of modes) {
-      const ms = await ready(mode)
+      const started = performance.now()
+      let ms
+      try {
+        ms = await ready(mode)
+      } catch (error) {
+        if (!host.isDetached() || page.isClosed()) throw error
+        // Only follow the player's own recovery. Do not reload the page,
+        // restart playback, retry settings or reset the elapsed clock.
+        report.recoveries.push({ round: round + 1, mode, at: Math.round(previous) })
+        console.log('::warning title=Stage recreated::' + JSON.stringify(report.recoveries.at(-1)))
+        save()
+        await dev.detach().catch(() => {})
+        await attach(mode)
+        await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+        await observeStage()
+        ms = Math.round(performance.now() - started)
+      }
       switches.push(ms)
       // Hold some effects for sustained playback, interleaved with bursts.
       const hold = mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470
@@ -429,6 +451,7 @@ try {
     switches: round * modes.length,
     crashes,
     issues: report.issues.length,
+    recoveries: report.recoveries.length,
     keys: [samples[0].keys, last.keys],
     heapMB: [warm.heapMB, last.heapMB],
     gpuProcessMB: [warm.gpuProcessMB, last.gpuProcessMB],
@@ -452,6 +475,7 @@ try {
       assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
     }
   }
+  assert.equal(report.recoveries.length, 0, 'visualizer restarted during switching')
   assert.equal(crashes, 0)
   assert.deepEqual(report.issues, [])
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')

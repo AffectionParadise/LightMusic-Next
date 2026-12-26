@@ -42,3 +42,19 @@ export function usePrecisionProbe(getProbe: () => WebGLRenderingContext | null) 
     }, 400)
   }
 }
+
+// Huajian asks for the same immutable line's words in multiple layout
+// passes. Keep results only for this mount and never retain old timelines.
+export function cachedSegments<T extends { fullText?: string; wordSegments?: unknown }, R>(
+  split: (line: T) => R
+) {
+  const cache = new WeakMap<T, { text?: string; segments?: unknown; result: R }>()
+  return (line: T) => {
+    if (!line || typeof line !== 'object') return split(line)
+    const item = cache.get(line)
+    if (item && item.text === line.fullText && item.segments === line.wordSegments) return item.result
+    const result = split(line)
+    cache.set(line, { text: line.fullText, segments: line.wordSegments, result })
+    return result
+  }
+}

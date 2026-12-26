@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance) && 'soak' || (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
+  group: control-audit-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance) && 'soak-stable' || (contains(github.event.head_commit.message, '[folia-gpu]') || inputs.folia) && 'gpu' || 'ui' }}
   cancel-in-progress: true
 jobs:
   folia:

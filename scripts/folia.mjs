@@ -125,15 +125,25 @@ ${marker}
             // was lost. Only inspect the existing probe during teardown.
             const probe = /let (\w+);function (\w+)\(\)\{return\(!\1\|\|\1!=null&&\1\.isContextLost\(\)\)/.exec(code)
             if (!probe || !code.includes(probe[2] + ' as getTestContext')) throw Error('Pixi precision probe changed')
-            return code + '\nexport const currentProbe = () => ' + probe[1] + ';'
+            // Pixi appends a per-mount counter to SHADER_NAME. That debug
+            // label is embedded in each source and thus in the permanent
+            // program-ID dictionary. Keep the name and shader stage stable:
+            // distinct GLSL sources still have distinct keys.
+            const serial = 'const s=e?yw:Tw;return s[t]?(s[t]++,t+=`-${s[t]}`):s[t]=1,'
+            if (!code.includes(serial + 'r.indexOf("#define SHADER_NAME")')) throw Error('Pixi shader label changed')
+            return code.replace(serial, 'return ') + '\nexport const currentProbe = () => ' + probe[1] + ';'
           }
           if (id.endsWith('/community/huajian/client.mjs')) {
             code = code.replaceAll('\r\n', '\n')
             const start = 'const app = new PIXI.Application();'
             const stop = 'app.destroy({removeView: true, releaseGlobalResources: false}, {children: true, texture: true});'
-            if (!code.includes(start) || !code.includes(stop)) throw Error('Huajian application lifetime changed')
+            const segment = 'const segment = (line) => {'
+            if (![start, stop, segment, 'return fallbackSegment(line);\n            };', 'await app.init({', 'if (disposed) {\n                destroyApp(app);'].every(token => code.includes(token)))
+              throw Error('Huajian application lifetime changed')
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
-            return 'import { usePrecisionProbe } from ' + module + ';\n' + code
+            return 'import { usePrecisionProbe, cachedSegments } from ' + module + ';\n' + code
+              .replace(segment, 'const segment = cachedSegments((line) => {')
+              .replace('return fallbackSegment(line);\n            };', 'return fallbackSegment(line);\n            });')
               .replace(start, start + '\n            app.releaseProbe = usePrecisionProbe(PIXI.currentProbe);')
               .replace(stop, 'try { ' + stop + ' } finally { app.releaseProbe(); }')
               .replace('await app.init({', 'try { await app.init({')
