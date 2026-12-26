@@ -90,6 +90,8 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --aac=128 --downgrade --disk` | 首选 320 kbps，换源后实际收到低码率 AAC。核对两路声音重叠、旧播放器退出，以及缓存有效期内未重复读取整曲 |
 | `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --disk` | 测试音末尾静音 3 秒。检查交叉淡化是否提前开始、两路有效信号是否重叠，以及智能混音是否仍独立选点。将 `--qq --disk` 换成 `--mp3=320 --unknown-current --no-replay` 检查无缓存、时长晚到时的首轮衔接 |
 | `node tests/e2e/output-transitions.mjs exclusive mix --repeat --qq --long --quiet-outro --miss-plan --disk` | Windows 独占输出，使用本机 HTTP 测试音，主动拖过智能混音起点。检查回退淡化的双频重叠、旧解码器退出、PCM 会话连续且未重开设备。换成 `shared` 可检查共享输出。进入设备前静音，独占期间其他应用可能暂时无法使用该设备 |
+| `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --no-replay --retry-preload` | 模拟 QQ 目录和本机 HTTP 音频，每种衔接的首次预读返回一次 503。关闭回放缓存后，检查两轮循环只多读一次，淡化和对拍都能接续。服务端指定等待时间时不立即重试 |
+| `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --long --quiet-outro --no-replay` | 模拟换源后立即拖到距曲尾 55 秒处，检查备用播放器能及时提供新版本的完整分析输入，下一轮复用结果 |
 | `node tests/e2e/output-transitions.mjs browser mix --online-pair --switch-preload` | 模拟下一首取流失败、切换自动换源开关、排除同名不同歌手、核对实际音源、缓存和连续三首交接 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |

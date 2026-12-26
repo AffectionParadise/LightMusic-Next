@@ -297,6 +297,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         covers: [string | undefined, string | undefined]
         smart?: import('../../../core/autoMix').MixDecision
         fadeOffset: number
+        analysisPreload: boolean
         remote: boolean
         duration: number
         hls: boolean
@@ -314,7 +315,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     const lead =
       plan.mode === 'automix'
-        ? Math.max(plan.seconds, plan.smart ? media.duration - plan.smart.exit : 0)
+        ? Math.max(plan.seconds + plan.fadeOffset, plan.smart ? media.duration - plan.smart.exit : 0)
         : plan.mode === 'crossfade'
           ? plan.seconds + plan.fadeOffset
           : 0
@@ -324,7 +325,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         left >
           Math.max(
             plan.settings.preloadSeconds,
-            plan.mode === 'automix' ? Math.max(80, lead + 8) : lead + 5
+            plan.analysisPreload ? Math.max(80, lead + 8) : lead + 5
           ))
     )
       return
@@ -613,6 +614,12 @@ export function attachAudio(notify: (c: Clock) => void) {
             mode: p.transition,
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             fadeOffset: repeat ? repeatFadeOffset(s) : 0,
+            // A staged switch starts before the new recording owns the mix
+            // observer. A subsequent seek may leave only the spare's full
+            // response to measure. Give it the normal AutoMix lead time.
+            analysisPreload: p.transition === 'automix' ||
+              (repeat && p.transition === 'crossfade' && !!s.handoff && !s.repeatFade &&
+                p.speed === 1 && !upcoming.restricted && !upcoming.noDownload && !s.lxPlayback?.used),
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
             duration: (repeat && s.duration) || upcoming.duration,
