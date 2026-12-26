@@ -10,6 +10,7 @@ import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import type { NextRendition, NextSource } from './nextSource'
 import { openStream } from './openStream'
+import { mp3PlaybackBody } from '../../services/media/mediaInspection'
 import { lxStream } from '../integrations/lx'
 import { fontPath } from '../preferences/fontLibrary'
 import { fonts } from '../../shared/fonts'
@@ -414,7 +415,9 @@ export function setupProtocol(
           const analyze = settings.transition === 'automix' || (settings.transition === 'crossfade' && settings.mode === 101)
           const observer = observe && !lx?.used && !t.video && analyze
             ? observeMix?.(t, r, session, delivered) : undefined
-          return new Response(readAhead(r.body, budget, writer, audioCache?.measure(budget), observer), {
+          const body = readAhead(r.body, budget, writer, audioCache?.measure(budget), observer)
+          const repeat = settings.mode === 101 && analyze && !t.video && !lx?.used
+          return new Response(repeat ? mp3PlaybackBody(r, body) : body, {
             headers: h,
             status: r.status
           })

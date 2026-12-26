@@ -108,6 +108,57 @@ function id3Offset(start: Buffer) {
   }
   return 10 + size + (start[3] === 4 && start[5] & 16 ? 10 : 0)
 }
+
+// Chromium can probe several MiB before opening an MP3 with an attached
+// picture. Give only the playback decoder an unknown ID3 frame of identical
+// length. Never edit the buffers shared with the cache or the analysis pass.
+export function mp3PlaybackBody(response: Response, body: ReadableStream<Uint8Array>) {
+  const size = tagBytes.get(response)
+  const range = response.headers.get('content-range')
+  if (!size || size < 64 * 1024 || size > 16 * 1024 * 1024 ||
+      (range && !range.startsWith('bytes 0-')) || !/^audio\/mpeg\b/i.test(response.headers.get('content-type') || ''))
+    return body
+
+  // Bound startup buffering even for large or malformed tags. Only inspect
+  // frame headers in the prefix, never search artwork or audio for a marker.
+  const prefix = Buffer.alloc(64 * 1024)
+  let filled = 0
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      if (filled < prefix.length) {
+        const take = Math.min(chunk.length, prefix.length - filled)
+        prefix.set(chunk.subarray(0, take), filled)
+        filled += take
+        if (filled < prefix.length) return
+        hidePictureFrames(prefix, size)
+        controller.enqueue(prefix)
+        chunk = chunk.subarray(take)
+      }
+      if (chunk.length) controller.enqueue(chunk)
+    },
+    flush(controller) {
+      if (filled < prefix.length && filled) controller.enqueue(prefix.subarray(0, filled))
+    }
+  }))
+}
+
+function hidePictureFrames(prefix: Buffer, size: number) {
+  // Leave ID3v2.2, extended headers, unsynchronisation and footers alone.
+  if (id3Offset(prefix) !== size || prefix[3] < 3 || prefix[4] || prefix[5]) return
+  for (let pos = 10; pos + 10 <= prefix.length;) {
+    const id = prefix.toString('latin1', pos, pos + 4)
+    if (!/^[A-Z0-9]{4}$/.test(id)) return
+    let length = prefix.readUInt32BE(pos + 4)
+    if (prefix[3] === 4) {
+      if (length & 0x80808080) return
+      length = 0
+      for (let i = pos + 4; i < pos + 8; i++) length = length * 128 + prefix[i]
+    }
+    if (!length || pos + 10 + length > size) return
+    if (id === 'APIC' && !prefix.readUInt16BE(pos + 8)) prefix.write('XAPC', pos, 'ascii')
+    pos += 10 + length
+  }
+}
 async function frameDuration(
   start: Buffer,
   size: number,
