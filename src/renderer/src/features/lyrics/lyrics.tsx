@@ -57,6 +57,19 @@ const LyricClock = createContext(0)
 const Appearance = createContext(regularDefaults)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
+// Canvas text measurement is synchronous. Reuse the same backing store for
+// simultaneous voices without retaining any lyrics or stale font settings.
+let ruler: CanvasRenderingContext2D | null
+function measureContext(font: string, spacing: string) {
+  if (!font) return null
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (ruler) {
+    ruler.font = font
+    ruler.letterSpacing = spacing
+  }
+  return ruler
+}
+
 // The player and the current-song preview share a decoder sample and a
 // React batch. A paused preview and the example clock never subscribe.
 const readers = new Set<(time: number, rate: number) => void>()
@@ -147,10 +160,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     return () => observer.disconnect()
   }, [fontSize, desktop, timed, end, typeface, look.weight, look.tracking])
   const words = useMemo<PaintedWord[]>(() => {
-    const context = document.createElement('canvas').getContext('2d')
-    if (!context || !font) return timed || end === undefined ? line.words : lyricWords(line, end)
-    context.font = font
-    context.letterSpacing = tracking
+    const context = measureContext(font, tracking)
+    if (!context) return timed || end === undefined ? line.words : lyricWords(line, end)
     const measure = (value: string) => context.measureText(value).width
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
     return paintWords(parts, width, measure)
@@ -161,10 +172,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
   ), [words])
   const glyphs = useMemo(() => {
     if (desktop || !timed || !font) return []
-    const ctx = document.createElement('canvas').getContext('2d')
+    const ctx = measureContext(font, tracking)
     if (!ctx) return []
-    ctx.font = font
-    ctx.letterSpacing = tracking
     return words.map((w) => {
       // Leave cursive runs, wrapped fragments and whitespace intact.
       if (
@@ -266,13 +275,6 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const w = words[i]
     if (!desktop && !w.text.trim()) return w.text
     const letters = glyphs[i]
-    let index = offsets?.[i] ?? -1
-    function content(value: string) {
-      if (index < 0) return value
-      const start = index
-      index += value.length
-      return rubyText(line, value, start)
-    }
     const effect = motion[i]
     const { progress } = effect
     const front = letters && !reduce && !look.soft ? sustainedSweep(progress) : progress
@@ -298,62 +300,27 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const shift = (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
       : Math.min(offset, lift)) * look.lift / 100
     return (
-      <span
+      <WordPaint
         key={i}
-        className={letters ? 'word sustained' : 'word'}
-        data-segments={w.segments?.ends.join(',')}
-        data-fragment={w.fragment ? i : undefined}
-        data-front={i === frontIndex || undefined}
-        style={
-          {
-            '--progress': progress * 100 + '%',
-            '--travel': !desktop ? front - 1 : undefined,
-            translate: !letters && shift ? '0 ' + shift * envelope + 'em' : undefined,
-            '--soft-edge':
-              blur > 0.001
-                ? 'blur(' + Math.min(1.3, blur * (fontSize || 0) * 1.2) * envelope + 'px)'
-                : undefined,
-            '--glow': !desktop && glow ? glow * look.halo / 100 : undefined,
-            scale:
-              !desktop && !letters && glow
-                ? 1 + ('scale' in effect && typeof effect.scale === 'number'
-                  ? (effect.scale - 1) * envelope : glow * glow * Math.min(0.052, 0.115 / w.text.length)) * look.magnify / 100
-                : undefined,
-            filter: desktop && glow ? 'drop-shadow(0 0 ' + glow * 0.18 + 'em var(--lyric))' : undefined
-          } as CSSProperties
-        }
-      >
-        {letters ? (
-          <>
-            {letters.map(({ text, from, share }, k) => {
-              const tail = (clock - w.endTime) * 1000
-              const { offset, scale, glow } = gentle
-                ? wideGlyph(progress, from, share, tail)
-                : sustainedGlyph(progress, k, letters.length, tail)
-              return (
-                <span
-                  className="lyric-glyph"
-                  key={k}
-                  style={
-                    {
-                      '--progress': ((front - from) / share) * 100 + '%',
-                      '--glow': reduce ? 0 : glow * envelope * look.halo / 100,
-                      transformOrigin: ((0.5 - from) / share) * 100 + '% 50%',
-                      translate: reduce ? undefined : '0 ' + offset * envelope * look.lift / 100 + 'em',
-                      scale: reduce ? undefined : 1 + (scale - 1) * envelope * look.magnify / 100
-                    } as CSSProperties
-                  }
-                >
-                  {content(text)}
-                </span>
-              )
-            })}
-            {w.text.slice(w.text.trimEnd().length)}
-          </>
-        ) : (
-          content(w.text)
-        )}
-      </span>
+        w={w}
+        line={line}
+        start={offsets?.[i] ?? -1}
+        letters={letters}
+        fragment={w.fragment ? i : undefined}
+        current={i === frontIndex}
+        progress={progress}
+        front={front}
+        tail={letters ? Math.max(0, Math.min(350, (clock - w.endTime) * 1000)) : 0}
+        desktop={desktop}
+        reduce={reduce}
+        gentle={gentle}
+        envelope={envelope}
+        glow={glow}
+        shift={shift}
+        blur={blur}
+        fontSize={fontSize}
+        magnification={'scale' in effect && typeof effect.scale === 'number' ? effect.scale : undefined}
+      />
     )
   }
   return (
@@ -370,6 +337,97 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     </span>
   )
 }
+
+// The cue clock can tick several times within one decoder block. Only
+// reconcile a word when its sweep, neighbours or release actually changed.
+const WordPaint = memo(function WordPaint({
+  w, line, start, letters, fragment, current, progress, front, tail, desktop,
+  reduce, gentle, envelope, glow, shift, blur, fontSize, magnification
+}: {
+  w: PaintedWord
+  line: ReadingLine
+  start: number
+  letters?: { text: string; from: number; share: number }[]
+  fragment?: number
+  current: boolean
+  progress: number
+  front: number
+  tail: number
+  desktop: boolean
+  reduce: boolean
+  gentle: boolean
+  envelope: number
+  glow: number
+  shift: number
+  blur: number
+  fontSize?: number
+  magnification?: number
+}) {
+  const look = useContext(Appearance)
+  let index = start
+  function content(value: string) {
+    if (index < 0) return value
+    const start = index
+    index += value.length
+    return rubyText(line, value, start)
+  }
+  return (
+    <span
+      className={letters ? 'word sustained' : 'word'}
+      data-segments={w.segments?.ends.join(',')}
+      data-fragment={fragment}
+      data-front={current || undefined}
+      style={
+        {
+          '--progress': progress * 100 + '%',
+          '--travel': !desktop ? front - 1 : undefined,
+          translate: !letters && shift ? '0 ' + shift * envelope + 'em' : undefined,
+          '--soft-edge':
+            blur > 0.001
+              ? 'blur(' + Math.min(1.3, blur * (fontSize || 0) * 1.2) * envelope + 'px)'
+              : undefined,
+          '--glow': !desktop && glow ? glow * look.halo / 100 : undefined,
+          scale:
+            !desktop && !letters && glow
+              ? 1 + (magnification !== undefined
+                ? (magnification - 1) * envelope : glow * glow * Math.min(0.052, 0.115 / w.text.length)) * look.magnify / 100
+              : undefined,
+          filter: desktop && glow ? 'drop-shadow(0 0 ' + glow * 0.18 + 'em var(--lyric))' : undefined
+        } as CSSProperties
+      }
+    >
+      {letters ? (
+        <>
+          {letters.map(({ text, from, share }, k) => {
+            const { offset, scale, glow } = gentle
+              ? wideGlyph(progress, from, share, tail)
+              : sustainedGlyph(progress, k, letters.length, tail)
+            return (
+              <span
+                className="lyric-glyph"
+                key={k}
+                style={
+                  {
+                    '--progress': ((front - from) / share) * 100 + '%',
+                    '--glow': reduce ? 0 : glow * envelope * look.halo / 100,
+                    transformOrigin: ((0.5 - from) / share) * 100 + '% 50%',
+                    translate: reduce ? undefined : '0 ' + offset * envelope * look.lift / 100 + 'em',
+                    scale: reduce ? undefined : 1 + (scale - 1) * envelope * look.magnify / 100
+                  } as CSSProperties
+                }
+              >
+                {content(text)}
+              </span>
+            )
+          })}
+          {w.text.slice(w.text.trimEnd().length)}
+        </>
+      ) : (
+        content(w.text)
+      )}
+    </span>
+  )
+})
 
 function WaitingDots({
   start,
@@ -734,7 +792,9 @@ export function Lyrics({
     const previousLead = previousLeads.current[0]
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
-    lastSession.current = s.session
+    // A new track may render an empty shell before the sidecar arrives.
+    // Anchor the first real cue directly, even if the session is already known.
+    lastSession.current = el && synced ? s.session : undefined
     if (!el || reading || menu || !synced) {
       stop()
       if (el && changed) el.scrollTop = 0
@@ -753,7 +813,7 @@ export function Lyrics({
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
     // The media element can finish seeking before React receives the new
     // snapshot. Include that commit in the same no-transition style pass.
-    const mark = jump && !el.hasAttribute('data-seeking')
+    const mark = jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     center()
@@ -776,7 +836,16 @@ export function Lyrics({
       // Parse the sampled curve once per handoff. Each row still owns its
       // interruption, additive displacement and stagger on the document clock.
       const template = new KeyframeEffect(null, keys, { duration, composite: 'add', fill: 'backwards' })
-      for (let i = Math.max(0, target - 10); i <= Math.min(el.children.length - 1, target + 10); i++) {
+      // Measure the union of both viewports before starting any animations.
+      // Keep one extra row on either side for overlapping springs and glow.
+      const top = Math.min(previous, el.scrollTop)
+      const bottom = Math.max(previous, el.scrollTop) + el.clientHeight
+      let first = Math.max(0, target - 3)
+      let end = Math.min(el.children.length - 1, target + 3)
+      while (first > 0 && (el.children[first] as HTMLElement).offsetTop > top) first--
+      while (end < el.children.length - 1 && (el.children[end] as HTMLElement).offsetTop < bottom) end++
+      first = Math.max(0, first - 1)
+      for (let i = first; i <= end; i++) {
         const rank = (i - target) * Math.sign(delta) + 1
         const effect = new KeyframeEffect(template)
         effect.target = el.children[i]
@@ -801,8 +870,8 @@ export function Lyrics({
     resize.observe(row)
     if (last !== row) resize.observe(last)
     let disposed = false
-    void document.fonts.ready.then(() => {
-      if (!disposed) center()
+    if (document.fonts.status === 'loading') void document.fonts.ready.then(() => {
+      if (!disposed) reflow()
     })
     return () => {
       disposed = true
@@ -859,6 +928,7 @@ export function Lyrics({
           : cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')}
         tabIndex={0}
         ref={ref}
+        data-scrubbing={preview && !studio || undefined}
         className={
           'lyric-scroll' +
           (reduce ? ' low-motion' : '') +

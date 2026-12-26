@@ -100,7 +100,13 @@ function Preview({
   bins,
   keywords
 }: Props & { profile: EffectProfile; keywords: string }) {
-  const [running, play] = useState(true)
+  const [enabled, play] = useState(true)
+  // Opening a paused song still allows an audition. Once playback starts,
+  // follow pauses and seeks until the user explicitly restarts the preview.
+  const [audition, auditionWhilePaused] = useState(!s.playing)
+  useLayoutEffect(() => {
+    if (s.playing) auditionWhilePaused(false)
+  }, [s.playing])
   const [fallback, setFallback] = useState('')
   const song = active(s)
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
@@ -108,7 +114,12 @@ function Preview({
   const regular = mode === 'normal'
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
   const [start] = useState(real ? time : regular ? samplePeriod + 8 : 0)
-  const followPlayer = regular && real && running && s.playing
+  const followPlayer = regular && real && enabled && (s.playing || !audition)
+  const running = enabled && (!followPlayer || s.playing)
+  function togglePreview() {
+    if (regular && real && !s.playing && !running) auditionWhilePaused(true)
+    play(!running)
+  }
   const demoDuet = regular && !!(profile.tuning?.regularLook as State['prefs']['regularLook'])?.duet
   const demo = useMemo(() => {
     if (!regular) return sample
@@ -190,12 +201,12 @@ function Preview({
           className="fx-play"
           aria-label={action}
           data-tip={action}
-          onClick={() => play((value) => !value)}
+          onClick={togglePreview}
         >
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
         <span data-tip={title}>{title}</span>
-        <small>{followPlayer ? (en ? 'In sync' : '跟随播放') :
+        <small>{followPlayer && running ? (en ? 'In sync' : '跟随播放') :
           running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>
     </div>

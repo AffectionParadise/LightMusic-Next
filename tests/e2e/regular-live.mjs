@@ -1,5 +1,6 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
+import { scenarios, wholeSong } from '../helpers/regular-playback.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { regularDefaults } from '../../src/shared/regularAppearance.ts'
 import assert from 'node:assert/strict'
@@ -327,22 +328,7 @@ async function supplemental(expected) {
   assert.ok(Math.abs(height - 1.52) < 0.01)
   console.log('PASS supplemental duet tags, spacing, anchor, delay, compact interlude and romanization')
 }
-try {
-  await w.locator('main').waitFor()
-  await w.keyboard.press('Escape')
-  await app.evaluate(({ dialog }, paths) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
-  }, paths)
-  await click('添加歌曲文件')
-  await w.locator('[data-track]').first().waitFor()
-  const local = Object.values((await state()).tracks).filter(t => !t.source)
-  assert.equal(local.length, paths.length)
-  const ids = paths.map(file => local.find(t => t.filename === basename(file) || t.id === file)?.id)
-  console.log('resolved',ids.map(Boolean))
-  await send({ type: 'play', ids: [local[0].id], index: 0 })
-  await w.waitForTimeout(500)
-  await click('打开播放页')
-  assert.ok(ids.every(Boolean))
+async function sampleTracks(ids) {
   let example
   for (const [i,id] of ids.entries()) {
     const { s, target, anchor } = await play(id)
@@ -385,6 +371,28 @@ try {
     assert.ok(example, 'Include a translated, word-timed track with a sustained multi-letter lead')
     await inspect(example)
   }
+}
+
+try {
+  await w.locator('main').waitFor()
+  await w.keyboard.press('Escape')
+  await app.evaluate(({ dialog }, paths) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
+  }, paths)
+  await click('添加歌曲文件')
+  await w.locator('[data-track]').first().waitFor()
+  const local = Object.values((await state()).tracks).filter(t => !t.source)
+  assert.equal(local.length, paths.length)
+  const ids = paths.map(file => local.find(t => t.filename === basename(file) || t.id === file)?.id)
+  console.log('resolved',ids.map(Boolean))
+  await send({ type: 'play', ids: [local[0].id], index: 0 })
+  await w.waitForTimeout(500)
+  await click('打开播放页')
+  assert.ok(ids.every(Boolean))
+  const runner = { ids, w, state, play, send, seek, open, measure, click }
+  if (process.argv.includes('--whole')) await wholeSong(runner)
+  else if (process.argv.includes('--actions')) await scenarios(runner)
+  else await sampleTracks(ids)
 } finally {
   await app.close()
   profile.remove()

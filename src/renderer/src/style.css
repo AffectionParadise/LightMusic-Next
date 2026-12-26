@@ -1329,9 +1329,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
   transition-duration: 140ms, 150ms, 260ms;
 }
-.lyric-scroll[data-seeking] .line,
-.lyric-scroll[data-seeking] .line-body,
-.lyric-scroll[data-seeking] .line-body p,
+.lyric-scroll:is([data-seeking], [data-scrubbing]) .line,
+.lyric-scroll:is([data-seeking], [data-scrubbing]) .line-body,
+.lyric-scroll:is([data-seeking], [data-scrubbing]) .line-body p,
 .lyric-scroll.low-motion .line,
 .lyric-scroll.low-motion .line-body,
 .lyric-scroll.low-motion .line-body p {
@@ -1356,7 +1356,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     background: none;
   }
 }
-.lyric-scroll.playing:not([data-seeking]) .word {
+/* The regular reader computes the envelope at each animation frame.
+   Restarting a second CSS transition on every sample trails the sweep. */
+.words:not([data-regular-reader]) .lyric-scroll.playing:not([data-seeking]) .word {
   transition:
     translate 35ms linear,
     filter 42ms linear,
