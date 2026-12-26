@@ -5,6 +5,7 @@ main,
 .cinema .video,
 .lm-inspector {
   --field-radius: 11px;
+  --textarea-gutter: 14px;
   --field-in: 0s;
   --field-out: 0s;
 }
@@ -29,6 +30,7 @@ main,
 }
 .corners-large {
   --field-radius: 22px;
+  --textarea-gutter: 18px;
 }
 input,
 textarea {
@@ -98,10 +100,28 @@ textarea {
   }
 }
 textarea {
-  line-height: 1.5;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(2lh + 18px);
+  flex-shrink: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 9px 13px;
+  line-height: 1.6;
+  user-select: text;
   resize: vertical;
 }
-/* Keep the drag target of resizable editors, including tag and lyric fields. */
+/* Chromium sizes the grip from the scrollbar when text overflows. Keep both inside the focus ring. */
+textarea::-webkit-scrollbar {
+  width: var(--textarea-gutter, 14px);
+  height: var(--textarea-gutter, 14px);
+}
+textarea::-webkit-scrollbar-thumb {
+  border: solid transparent;
+  border-width: 4px calc((var(--textarea-gutter, 14px) - 6px) / 2);
+  background-clip: padding-box;
+}
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
@@ -110,6 +130,9 @@ textarea::-webkit-resizer {
     linear-gradient(135deg, transparent 38%, currentColor 38% 48%, transparent 48% 65%, currentColor 65% 75%, transparent 75%)
     center / 9px 9px no-repeat;
   color: var(--muted, currentColor);
+}
+.corners-large textarea::-webkit-resizer {
+  background-position: 1px 1px;
 }
 textarea:where(:enabled:hover, :focus)::-webkit-resizer {
   color: var(--accent, currentColor);

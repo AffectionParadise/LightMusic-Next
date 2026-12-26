@@ -10,10 +10,9 @@
 .folia-segmentation-editor label, .folia-segmentation-import label { display: grid; gap: 6px; }
 .folia-segmentation-editor label > span, .folia-segmentation-import label > span { color: var(--text-secondary); font-size: 13px; }
 .folia-segmentation-editor strong { font-size: 24px; line-height: 1.4; overflow-wrap: anywhere; }
-.folia-segmentation-editor input, .folia-segmentation-import textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: inherit; padding: 10px 12px; font: inherit; }
 .folia-segmentation-import { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
 .folia-segmentation-import label { flex: 1; }
-.folia-segmentation-import textarea { min-height: 68px; resize: vertical; font-family: ui-monospace, monospace; }
+.folia-segmentation-import textarea { font: 13px/1.6 ui-monospace, Consolas, monospace; }
 .folia-segmentation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .folia-segmentation-chips span { border-radius: 8px; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .folia-segmentation-hint, .folia-segmentation-count { color: var(--text-secondary); font-size: 13px; }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { renderSVG } from 'uqr'
+import { checkTextarea } from '../helpers/browser-ui.mjs'
 
 // All reads and writes use local fixtures. No comment or vote leaves this profile.
 const shots = process.env.LIGHTMUSIC_SHOTS
@@ -146,6 +147,7 @@ async function check(source, qrOnly = false) {
     }
     const top = panel.locator('.comment-editor')
     const input = top.locator('textarea')
+    await checkTextarea(w, input)
     const body = panel.locator('.body')
     const rows = body.locator(':scope > .comment-row')
     const first = rows.first()

@@ -518,15 +518,9 @@
   color: var(--danger);
 }
 .studio .fx-taps {
-  width: 100%;
-  padding: 11px;
-  resize: vertical;
-  min-height: 68px;
-  line-height: 1.6;
   font:
-    13px Consolas,
+    13px/1.6 Consolas,
     monospace;
-  color: inherit;
   margin-block: 8px;
 }
 .studio-presets form,

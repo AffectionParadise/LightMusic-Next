@@ -68,13 +68,6 @@
     flex: 1 1 max-content;
   }
 }
-.folia-exchange-preview textarea,
-.folia-exchange textarea {
-  width: 100%;
-  min-width: 0;
-  resize: none;
-  overflow-wrap: anywhere;
-}
 .folia-exchange-actions small {
   flex: 1 1 12em;
   min-width: 0;
@@ -106,16 +99,6 @@
 }
 .folia-ai-action-buttons .folia-help-trigger {
   margin-inline-end: auto;
-}
-:is(.folia-exchange, .folia-exchange-preview) textarea {
-  box-sizing: border-box;
-  border: 0;
-  border-radius: var(--field-radius, 11px);
-  padding: 9px 11px;
-  background: var(--field-bed);
-  color: var(--fg);
-  box-shadow: var(--field-stroke);
-  font: inherit;
 }
 .folia-theme-editor-shell > small {
   display: block;

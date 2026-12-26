@@ -223,28 +223,70 @@
   cursor: pointer;
   padding: 10px 0;
 }
-.reading-fields label,
-.reading-fields textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-}
-.reading-fields textarea {
-  resize: vertical;
-  margin: 6px 0 12px;
-  padding: 9px 13px;
+.reading-guide,
+.reading-meta,
+.reading-save {
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.6;
-  color: inherit;
+  overflow-wrap: anywhere;
 }
+.reading-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.reading-heading,
+.reading-actions,
+.reading-meta,
 .reading-save {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.reading-heading,
+.reading-meta,
+.reading-save {
+  justify-content: space-between;
+}
+.reading-heading label {
+  min-height: 0;
+  border: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fg);
+}
+.reading-actions {
   gap: 6px;
-  font-size: 12px;
+}
+.reading-actions .pill {
+  height: 32px;
+  padding-inline: 10px;
+}
+.reading-meta {
+  align-items: baseline;
+}
+.reading-meta > :first-child,
+.reading-save > span {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+.reading-meta > :last-child {
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.reading-field textarea[aria-invalid='true'] + .reading-meta > :first-child {
+  color: var(--danger);
+}
+.reading-save {
+  padding-block-start: 10px;
 }
 .reading-save button {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .pref-card > h4 {
   font-size: 14px;

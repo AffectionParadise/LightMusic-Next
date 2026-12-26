@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkTextarea } from '../helpers/browser-ui.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -106,9 +107,12 @@ try {
   await ai.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
   const segments = segmentation.getByLabel('分词结果，用 / 分隔')
   await w.waitForFunction(() => document.querySelector('[aria-label="分词结果，用 / 分隔"]')?.value === '夜色/刚好')
+  await checkTextarea(w, segments)
+  await checkTextarea(w, segmentation.getByLabel('批量导入 JSON'))
   assert.equal(await segments.inputValue(), '夜色/刚好')
   await segmentation.getByText('预览提示词', { exact: true }).click()
   const preview = segmentation.getByLabel('复制内容预览')
+  await checkTextarea(w, preview)
   assert.match(await preview.inputValue(), /微光相随/)
   await segmentation.getByText('预览提示词', { exact: true }).click()
   const first = segmentation.locator('.folia-boundaries button').first()

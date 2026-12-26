@@ -418,12 +418,6 @@
 .dialog :is(.pattern, .name)::placeholder {
   color: var(--muted);
 }
-.dialog textarea.name {
-  height: auto;
-  line-height: 1.5;
-  resize: vertical;
-  min-height: 68px;
-}
 
 .sliding {
   position: relative;

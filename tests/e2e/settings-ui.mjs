@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { checkControls } from '../helpers/browser-ui.mjs'
+import { checkControls, checkTextarea } from '../helpers/browser-ui.mjs'
 
 // Measure hit targets, including wrapped rows, at the player's minimum supported size.
 function spacing(root, settings) {
@@ -132,9 +132,12 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await editor.locator('summary').click()
   const dictionary = editor.getByLabel('本地读音词典')
   const saveReading = editor.getByRole('button', { name: '保存读音' })
+  await checkTextarea(w, dictionary)
   await dictionary.fill('東京')
   assert.ok(await saveReading.isDisabled())
+  assert.equal(await dictionary.getAttribute('aria-invalid'), 'true')
   await dictionary.fill('東京 = toukyou')
+  assert.equal(await dictionary.getAttribute('aria-invalid'), 'false')
   await editor.getByLabel('本曲整行修正').fill('明日 = asu')
   await editor.getByRole('button', { name: '日语', exact: true }).click()
   await saveReading.click()

@@ -1016,17 +1016,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   pointer-events: none;
 }
 .lyricFile textarea {
-  display: block;
-  width: 100%;
   height: min(56vh, 560px);
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: none;
-  resize: none;
-  user-select: text;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.75;
 }
@@ -1981,10 +1971,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 }
 .param {
   padding: 4px 0;
-}
-.dialog textarea {
-  color: inherit;
-  border: 0;
 }
 .still-lists .library :is(.track, .playlist-nav, .playlist-cover, .catalogue-scroll, .entity-detail),
 .still-lists .library :is(.track, .playlist-nav, .catalogue-scroll, .entity-detail) * {

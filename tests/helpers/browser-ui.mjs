@@ -1,5 +1,41 @@
 import assert from 'node:assert/strict'
 
+// A visible grip alone doesn't guarantee that the surrounding layout allows resizing.
+export async function checkTextarea(page, field) {
+  await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await field.scrollIntoViewIfNeeded()
+  await page.mouse.move(0, 0)
+  const surface = () => field.evaluate(async el => {
+    const css = getComputedStyle(el)
+    void css.boxShadow
+    await Promise.allSettled(el.getAnimations().map(animation => animation.finished))
+    return [css.resize, css.boxShadow, css.backgroundColor]
+  })
+  await field.blur()
+  const idle = await surface()
+  assert.equal(idle[0], 'vertical')
+  await field.focus()
+  const focus = await surface()
+  assert.notEqual(focus[1], idle[1], 'focus should light the inner edge')
+  assert.notEqual(focus[2], idle[2], 'focus should tint the surface')
+  const before = await field.boundingBox()
+  const x = before.x + before.width - 5
+  const y = before.y + before.height - 5
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(x + 12, y + 28, { steps: 5 })
+  } finally {
+    await page.mouse.up()
+  }
+  const after = await field.boundingBox()
+  assert.ok(after.height >= before.height + 18, 'drag should increase editor height')
+  assert.ok(Math.abs(after.width - before.width) <= 1, 'drag should preserve editor width')
+  await page.mouse.move(0, 0)
+  await field.blur()
+  assert.deepEqual(await surface(), idle, 'blur should restore the idle surface')
+}
+
 // Check rendered elements, including attributes passed by props, plugin rows
 // and portal content. Never inspect or print field values or user text.
 export async function checkControls(page, context) {
@@ -27,9 +63,9 @@ export async function checkControls(page, context) {
           ['file', 'color', 'date', 'time', 'month', 'week', 'datetime-local'].includes(el.type))
       )
         fail(el, 'visible chooser')
-      if (!forced && el.localName === 'textarea' && css.resize !== 'none' &&
-        (css.resize !== 'vertical' || getComputedStyle(el, '::-webkit-resizer').backgroundImage === 'none'))
-        fail(el, 'native resize handle')
+      if (el.localName === 'textarea' && (css.resize !== 'vertical' ||
+        (!forced && getComputedStyle(el, '::-webkit-resizer').backgroundImage === 'none')))
+        fail(el, 'missing vertical resize or unthemed handle')
       if (el.localName === 'fieldset' && css.borderTopStyle === 'groove') fail(el, 'native fieldset')
       if (el.matches('input,textarea,[contenteditable=true]') && el.spellcheck) fail(el, 'spellcheck')
       if (el.localName === 'summary' && css.listStyleType !== 'none') fail(el, 'native disclosure')

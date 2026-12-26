@@ -112,14 +112,8 @@
   border-top: 1px solid var(--line);
 }
 .library-editor textarea {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
   min-height: 94px;
-  max-height: 240px;
-  resize: vertical;
-  padding: 11px 13px;
-  color: inherit;
+  max-height: max(240px, 44vh);
   font:
     13px/1.55 Consolas,
     monospace;

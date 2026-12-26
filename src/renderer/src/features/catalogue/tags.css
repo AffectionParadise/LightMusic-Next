@@ -131,11 +131,12 @@
 .tag-field input,
 .tag-field textarea {
   --field-error: var(--tag-danger);
-  padding: 9px 12px;
   width: 100%;
-  line-height: 1.4;
-  resize: vertical;
   user-select: text;
+}
+.tag-field input {
+  padding: 9px 12px;
+  line-height: 1.4;
 }
 .tag-editor .tag-issue-link {
   padding-inline: 7px;

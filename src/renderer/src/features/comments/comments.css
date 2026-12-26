@@ -51,44 +51,27 @@
 }
 .comment-composer {
   container-type: inline-size;
-  padding: 7px 8px 7px 13px;
   color: var(--fg);
-  background: var(--field-bed);
-  border-radius: calc(var(--field-radius, 11px) + 4px);
-  box-shadow: var(--field-stroke);
-  transition: background-color var(--field-out), box-shadow var(--field-out);
 }
-.comment-composer:has(textarea:hover) {
-  background: var(--field-hot);
-  box-shadow: var(--field-hot-stroke);
-}
-.comment-composer:has(textarea:focus) {
-  background: var(--field-hot);
-  box-shadow: var(--field-ring);
-}
-.comment-writing,
 .comment-compose-bar,
 .comment-actions {
   display: flex;
   align-items: center;
 }
 .comment-writing {
-  align-items: flex-start;
-  gap: 4px;
+  position: relative;
+}
+.comment-writing .field-clear {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: var(--textarea-gutter);
 }
 .comment-composer .comment-writing textarea {
   field-sizing: content;
-  flex: 1;
-  min-height: 30px;
-  max-height: clamp(3lh, 12vh, 5lh);
-  resize: none;
-  padding: 3px 0;
+  min-height: calc(1lh + 18px);
+  max-height: clamp(3lh, 18vh, 7lh);
+  padding-inline-end: calc(var(--textarea-gutter) + 32px);
   font-size: 14px;
-  line-height: 1.6;
-  color: var(--fg);
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
 }
 .comment-compose-bar {
   gap: 7px;
@@ -213,9 +196,6 @@
 @media (max-height: 520px) {
   .comment-composer .comment-writing textarea {
     max-height: 2.5lh;
-  }
-  .comment-composer {
-    padding-block: 4px;
   }
 }
 .dialog.comment-panel {

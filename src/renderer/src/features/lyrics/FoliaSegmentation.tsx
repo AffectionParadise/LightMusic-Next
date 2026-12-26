@@ -200,9 +200,12 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                 </label>
                 <label>
                   <span>{cn('分词结果，用 / 分隔', 'Segments, separated with /')}</span>
-                  <input
+                  <textarea
                     aria-label={cn('分词结果，用 / 分隔', 'Segmentation result, separated with /')}
-                    value={currentParts.join('/')} onChange={(event) => updateCurrent(event.target.value)} />
+                    rows={2}
+                    value={currentParts.join('/')}
+                    onChange={(event) => updateCurrent(event.target.value.replace(/[\r\n]/g, ''))}
+                  />
                 </label>
                 <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
                   {currentParts.map((part, index) => <span key={index}>{part || '·'}</span>)}

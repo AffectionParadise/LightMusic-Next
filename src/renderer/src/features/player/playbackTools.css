@@ -131,8 +131,7 @@
   flex-shrink: 1;
   word-break: break-all;
 }
-.playback-tools :is(.tool-section, .caption-edit) input:not([type]),
-.playback-tools .caption-edit textarea {
+.playback-tools :is(.tool-section, .caption-edit) input:not([type]) {
   font: inherit;
   padding: 8px 12px;
   min-width: 0;
@@ -225,8 +224,7 @@
   overflow-wrap: anywhere;
 }
 .caption-edit textarea {
-  resize: vertical;
-  max-height: 150px;
+  max-height: max(150px, 40vh);
 }
 .caption-edit .media-actions > span:not(.lm-spinner) {
   font-size: 13px;
