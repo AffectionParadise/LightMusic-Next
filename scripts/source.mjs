@@ -28,6 +28,8 @@ const files = [
   'docs/assets/lightmusic.svg',
   'docs/guides/annual.md',
   'docs/reports/annual.md',
+  'docs/planning/listening-insights.md',
+  'docs/planning/listening-insights.html',
   'docs/reports/command-shortcuts.md',
   'docs/reports/chorus.md',
   'docs/reports/data/chorus-evaluation.json',

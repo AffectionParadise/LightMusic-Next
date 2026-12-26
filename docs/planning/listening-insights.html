@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>听歌报告 · 统计口径交互样例 | LightMusic</title>
+  <style>
+    * { box-sizing:border-box }
+    :root {
+      color-scheme:dark; --bg:#0c1b23; --paper:#132932; --fg:#f1f7f8; --muted:#b1c7ce; --line:#32505a;
+      --accent:#8ce5d4; --other:#a5c8f6; --peak:#ffbb89; --wash:#1b3943; --heat:#367d78;
+      --ease-out:cubic-bezier(.2,.75,.2,1); --disclosure-time:220ms; --disclosure-fade:150ms;
+    }
+    @media (prefers-color-scheme:light), print {
+      :root {
+        color-scheme:light; --bg:#edf4f3; --paper:white; --fg:#142f35; --muted:#455f69; --line:#cbdcdc;
+        --accent:#006c61; --other:#365f98; --peak:#a54813; --wash:#e5f0ef; --heat:#83d4c5;
+      }
+    }
+    body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif; font-variant-numeric:tabular-nums }
+    main { max-width:1160px; padding:clamp(16px,3vw,36px); margin:auto }
+    h1,h2,h3,p,ol { margin:0 }
+    h1 { font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; margin:4px 0 }
+    h2 { font-size:18px }
+    h3 { font-size:15px }
+    .row,nav,.switch { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+    .kicker { letter-spacing:.12em; font-size:12px; font-weight:700; color:var(--accent) }
+    .meta,footer,.note { color:var(--muted); font-size:13px }
+    button { appearance:none; border:none; font:inherit; background:transparent; color:inherit; cursor:pointer; transition:background-color var(--disclosure-fade) var(--ease-out) }
+    button:focus-visible { outline:2px solid var(--fg); outline-offset:2px }
+    .switch { justify-content:start; padding:4px; border:1px solid var(--line); border-radius:13px; background:var(--paper); gap:2px; font-size:13px }
+    .switch button { border-radius:9px; padding:6px 12px; color:var(--muted) }
+    .switch button:hover { color:var(--fg); background:var(--wash) }
+    .switch [aria-pressed=true],.switch [aria-pressed=true]:hover { font-weight:700; background:var(--accent); color:var(--bg) }
+    .summary { border-block:1px solid var(--line); margin:22px 0; padding:16px 0; gap:14px 24px }
+    .summary strong { display:inline-block; font:italic bold 36px Georgia,serif; margin-right:6px; color:var(--accent) }
+    .total { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap }
+    .explain { max-width:36em }
+    .grid { display:grid; grid-template-columns:1.26fr 1fr; gap:18px; align-items:start }
+    section { background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:clamp(15px,2vw,24px); min-width:0 }
+    .matrix { display:grid; grid-template-columns:3.5em repeat(7,minmax(0,1fr)) 2.6em; align-items:center; gap:6px; font-size:13px; text-align:center; margin:18px 0; color:var(--muted) }
+    .matrix button { position:relative; border-radius:8px; min-height:43px; color:var(--fg); background:color-mix(in srgb,var(--heat) var(--level),var(--wash)); padding:0; font-weight:650 }
+    .matrix button:disabled { background:var(--bg); color:var(--muted); font-weight:400; cursor:default }
+    .matrix button:enabled:hover { box-shadow:inset 0 0 0 1px var(--fg) }
+    .matrix button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--peak); text-decoration:underline; text-underline-offset:4px }
+    .matrix button:focus-visible { z-index:1 }
+    .matrix b { color:var(--accent) }
+    #inspect { border-top:1px solid var(--line); padding-top:14px; min-height:98px }
+    #inspect h3 { color:var(--peak); margin-bottom:4px }
+    .note { margin-top:12px }
+    ol { list-style:none; padding:0; margin-top:12px }
+    li { padding:9px 0; display:grid; grid-template-columns:auto 1fr auto; gap:5px 12px; align-items:baseline }
+    li .num { grid-row:span 2; font:italic 18px Georgia,serif; color:var(--muted) }
+    li .bar { grid-column:2 / -1; height:5px; background:var(--wash); border-radius:5px }
+    .bar i { display:block; background:var(--other); height:100%; border-radius:inherit; transition:width var(--disclosure-time) var(--ease-out) }
+    li:first-child .bar i { background:var(--accent) }
+    .split { border-top:1px solid var(--line); margin-top:16px; padding-top:16px }
+    .group { margin-top:9px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 10px }
+    .group .meta { width:100% }
+    footer { padding:18px 0 }
+    @media(max-width:930px) { .grid { grid-template-columns:1fr } .summary { align-items:start; flex-direction:column } }
+    @media(max-width:535px) {
+      .matrix { font-size:12px; gap:3px; grid-template-columns:3em repeat(7,minmax(0,1fr)) 2em }
+      .matrix button { min-height:36px; border-radius:5px }
+      .switch button { padding:6px 8px }
+      .total { gap:10px; font-size:13px }
+      .summary strong { font-size:28px }
+    }
+    @media(max-width:360px) { main { padding:10px } section { padding:10px } .matrix { gap:2px } }
+    @media(prefers-reduced-motion:reduce) { :root { --disclosure-time:0s; --disclosure-fade:0s } }
+    @media(forced-colors:active) { button[aria-pressed=true] { border:2px solid Highlight } .bar i { background:CanvasText } }
+  </style>
+</head>
+<body>
+<main>
+  <header class="row">
+    <div>
+      <p class="kicker">LIGHTMUSIC　/　统计口径样例</p>
+      <h1>这两周，哪些歌常常出现？</h1>
+      <p class="meta">2026 年 6 月 1 日至 14 日　·　虚构曲目和模拟记录</p>
+    </div>
+    <nav class="switch" aria-label="切换记录场景" id="mode">
+      <button aria-pressed="true">完整报告</button>
+      <button aria-pressed="false">所选夜晚</button>
+      <button aria-pressed="false">仅余汇总</button>
+    </nav>
+  </header>
+  <div class="row summary" aria-live="polite" aria-atomic="true">
+    <div class="total" id="total"></div>
+    <div class="explain">
+      <p id="coverage"></p>
+      <p class="meta" id="condition"></p>
+    </div>
+  </div>
+  <div class="grid">
+    <section>
+      <div class="row"><h2>星期与时段</h2><span class="meta">累计分钟 · 青色越浓，时长越长</span></div>
+      <p id="contrast" class="note"></p>
+      <div id="matrix" class="matrix" role="group" aria-label="星期与时段，方向键移动，回车查看"></div>
+      <div id="inspect" aria-live="polite" aria-atomic="true"></div>
+      <p class="note">点选有数字的格子查看对应日期和曲目。横向合计为时段总量，纵向合计为星期总量。横杠表示没有计入时长。</p>
+    </section>
+    <section>
+      <div class="row">
+        <h2>单曲榜</h2>
+        <div class="switch" role="group" aria-label="排行指标" id="sort">
+          <button aria-pressed="true">总时长</button>
+          <button aria-pressed="false">听歌天数</button>
+        </div>
+      </div>
+      <ol id="rank" aria-live="polite"></ol>
+      <p class="note" id="rankNote"></p>
+      <div class="split">
+        <h2>曲目足迹</h2>
+        <div id="groups"></div>
+        <p class="note" id="groupNote"></p>
+      </div>
+    </section>
+  </div>
+  <footer>离线设计样例　·　切换场景只影响本页，不读取曲库或播放音频。所有结果均由同一组样本计算。</footer>
+  <noscript>请启用 JavaScript 试算。技术文档中的算例表列出了完整输入与预期结果。</noscript>
+</main>
+<script>
+  // 日期为六月日号，时段从零计。相同的明细键表示同一次播放，null 表示仅有汇总。
+  const names = { A:'潮汐笔记', B:'北岸来信', C:'纸月亮', D:'橙花', E:'末班渡船' }
+  const prior = { A:'2026-05-30', B:'2026-05-02', D:'2026-05-25' }
+  const inputs = [
+    ['B',1,1,6,'e1'], ['B',2,3,6,'e2'], ['C',3,3,8,'e3'], ['A',6,2,36,'e4'],
+    ['E',6,3,4,'e5'], ['E',7,0,6,'e5'], ['B',8,1,6,'e6'], ['C',10,3,10,'e7'],
+    ['D',11,3,12,null], ['B',12,3,6,'e8']
+  ]
+  const weekdays = ['周一','周二','周三','周四','周五','周六','周日']
+  const periods = ['00–06','06–12','12–18','18–24']
+  const get = id => document.getElementById(id)
+  const sum = rows => rows.reduce((n,r) => n + r.minutes,0)
+  const distinct = (rows,key) => new Set(rows.map(row => row[key])).size
+  const number = (v,unit) => '<span><strong>' + v + '</strong>' + unit + '</span>'
+  let mode = 0, sort = 0, rows, ranking, cells, focusIndex
+  function controls(id,change) {
+    const buttons = Array.from(get(id).querySelectorAll('button'))
+    buttons.forEach((b,i) => {
+      b.onclick = () => {
+        buttons.forEach((item,j) => item.setAttribute('aria-pressed',i === j))
+        change(i)
+      }
+      b.onkeydown = e => {
+        if (!['ArrowRight','ArrowLeft'].includes(e.key)) return
+        e.preventDefault()
+        const next = buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]
+        next.focus()
+        next.click()
+      }
+    })
+  }
+
+  function render() {
+    const scoped = mode === 1
+    rows = inputs.map(([id,day,p,minutes,key]) => ({
+      id, day, p, minutes, key:mode === 2 ? null : key, w:(day - 1) % 7
+    })).filter(r => !scoped || (r.key && r.p === 3))
+    const live = rows.filter(r => r.key)
+    const total = sum(rows), known = sum(live)
+    get('total').innerHTML = number(total,'分钟') + number(distinct(rows,'day'),'天') + number(distinct(rows,'id'),'首')
+    get('coverage').textContent = '可查明细 ' + known + ' 分钟（' + distinct(live,'key') + ' 条） · 仅有汇总 ' + (total-known) + ' 分钟'
+    get('condition').textContent = [
+      '《橙花》保留了 12 分钟汇总，已没有逐次明细。',
+      '仅选仍有明细的 18–24 时段。跨午夜的《末班渡船》只计前 4 分钟。',
+      '模拟明细全部到期。榜单与时段分布仍然可用，无法还原次数。'
+    ][mode]
+
+    ranking = [...new Set(rows.map(r => r.id))].map(id => {
+      const track = rows.filter(r => r.id === id)
+      const first = Math.min(...track.map(r => r.day))
+      const gap = scoped || !prior[id] ? null : (Date.UTC(2026,5,first) - Date.parse(prior[id])) / 86400000
+      return { id, minutes:sum(track), days:distinct(track,'day'), gap }
+    })
+    const groups = scoped ? ['所选内首次记录'] : ['首次记录','相隔 1–29 天','相隔至少 30 天']
+    get('groups').innerHTML = groups.map((label,i) => {
+      const items = ranking.filter(r => (r.gap === null ? 0 : r.gap < 30 ? 1 : 2) === i)
+      return '<div class="group"><b>' + label + '</b><span>' + items.length + ' 首 · ' + sum(items) +
+        ' 分钟</span><span class="meta">' + items.map(r => names[r.id]).join('、') + '</span></div>'
+    }).join('')
+    get('groupNote').textContent = scoped ? '选择中没有更早的记录。不能判断这些歌在本机首次出现的日期。' :
+      '用本期听到这首歌的第一天减去上次记录日期。《北岸来信》从 5 月 2 日到 6 月 1 日刚好相隔 30 天。'
+    drawRank()
+    drawMatrix()
+  }
+
+  function drawRank() {
+    const sorted = [...ranking].sort((a,b) =>
+      (sort ? b.days - a.days : 0) || b.minutes - a.minutes || a.id.localeCompare(b.id))
+    const metric = r => sort ? r.days : r.minutes
+    get('rank').innerHTML = sorted.map((r,i) => {
+      const time = r.minutes + ' 分钟', days = r.days + ' 天'
+      return '<li><span class="num">0' + (i+1) + '</span><b>' + names[r.id] +
+        '</b><span><span class="meta">' + (sort ? time : days) + ' · </span><b>' + (sort ? days : time) +
+        '</b></span><div class="bar"><i style="width:' + 100*metric(r)/metric(sorted[0]) + '%"></i></div></li>'
+    }).join('')
+    get('rankNote').textContent = mode === 1 ? '《纸月亮》和《北岸来信》各有 2 天记录。天数相同时，时长较长的排在前面。' :
+      '《潮汐笔记》只出现了 1 天。《北岸来信》出现在 4 个不同的日期，按听歌天数排在首位。'
+  }
+
+  function drawMatrix() {
+    const totals = weekdays.map((_,w) => sum(rows.filter(r => r.w === w)))
+    const parts = periods.map((_,p) => sum(rows.filter(r => r.p === p)))
+    cells = Array.from({length:28},(_,i) => rows.filter(r => 7*r.p + r.w === i))
+    const values = cells.map(sum), max = Math.max(...values)
+    focusIndex = values.indexOf(max)
+    let html = '<span>时段</span>' + weekdays.map(day => '<span>' + day + '</span>').join('') + '<span>合计</span>'
+    for (const [p,label] of periods.entries()) {
+      html += '<span>' + label + '</span>'
+      for (const [w,day] of weekdays.entries()) {
+        const i = p*7 + w, n = values[i]
+        html += '<button style="--level:' + 100*n/max + '%" aria-label="' + day + ' ' + label + '，' +
+          (n ? n + ' 分钟，' + distinct(cells[i],'day') + ' 天有记录' : '无计入记录') +
+          '" ' + (n ? '' : 'disabled') + '>' + (n || '–') + '</button>'
+      }
+      html += '<b>' + parts[p] + '</b>'
+    }
+    get('matrix').innerHTML = html + '<span>合计</span>' + totals.map(n => '<b>' + n + '</b>').join('') + '<b>' + sum(rows) + '</b>'
+    get('contrast').textContent = mode === 1 ?
+      '所选夜晚共 34 分钟，其中两个周三合计 18 分钟。' :
+      '周六听得最多，夜晚也是时长最高的时段。两者交集只有 4 分钟，最长的一格在周六下午。'
+    const buttons = [...get('matrix').querySelectorAll('button')]
+    function focusable(index) {
+      buttons.forEach((b,j) => { b.tabIndex = index === j ? 0 : -1 })
+    }
+    function inspect(i) {
+      focusIndex = i
+      focusable(i)
+      buttons.forEach((b,j) => b.setAttribute('aria-pressed',j === i))
+      const list = cells[i], { w,p } = list[0]
+      const details = list.map(r => '6 月 ' + r.day + ' 日《' + names[r.id] + '》' + r.minutes + ' 分钟' + (r.key ? '' : '（仅汇总）'))
+      get('inspect').innerHTML = '<h3>' + weekdays[w] + ' ' + periods[p] + ' 时 · ' + sum(list) +
+        ' 分钟 · ' + distinct(list,'day') + ' 天有记录</h3>' + details.join('、')
+    }
+    buttons.forEach((b,i) => {
+      b.onclick = () => inspect(i)
+      b.onkeydown = e => {
+        const delta = { ArrowRight:1, ArrowLeft:-1, ArrowDown:7, ArrowUp:-7 }[e.key]
+        if (e.key === 'Escape') { focusable(focusIndex); buttons[focusIndex].focus(); return }
+        if (!delta) return
+        e.preventDefault()
+        let next = i + delta
+        while (buttons[next] && buttons[next].disabled) next += delta
+        if (buttons[next]) {
+          focusable(next)
+          buttons[next].focus()
+        }
+      }
+    })
+    inspect(focusIndex)
+  }
+  controls('mode',i => { mode = i; render() })
+  controls('sort',i => { sort = i; drawRank() })
+  render()
+</script>
+</body>
+</html>

@@ -96,6 +96,8 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 > [!NOTE]
 > 在[播放历史](docs/guides/history.md)按日期或连续收听片段回看时间轴。为一首歌或一组播放生成报告，也可以从日历和榜单返回明细。暂停记录或把最近播放上限设为 0 会保留已有统计。[统计说明与海报示例](docs/guides/annual.md)
 
+[听歌报告统计维度扩展提案](docs/planning/listening-insights.md) · [用模拟记录比较听歌天数、重听间隔与星期时段](docs/planning/listening-insights.html)
+
 ### 导入本地音乐
 
 在空的[本地音乐](docs/screenshots/guide-start.png)中选一首歌，点击高亮行的播放按钮，再点底栏封面看歌词或收藏歌曲。没有本地文件时可在线搜索。随时从 **主菜单 → [首次使用指南](docs/guides/widgets.md#首次使用指南)** 继续。

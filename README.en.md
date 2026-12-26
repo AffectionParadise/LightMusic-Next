@@ -96,6 +96,8 @@ Explore [listening patterns](docs/screenshots/listening-patterns.png) to see how
 > [!NOTE]
 > Group the [playback timeline](docs/guides/history.md#playback-history) by date or session. Create a report for a track or a selection, then open individual plays from the calendar and rankings. Pausing recording or setting the recent limit to zero preserves totals. [How it works](docs/guides/annual.md#listening-report) · [Sample poster](docs/screenshots/annual-poster.png)
 
+[Listening report metrics proposal (Chinese)](docs/planning/listening-insights.md) · [Explore days heard, gaps between listens and time of day with sample data (Chinese)](docs/planning/listening-insights.html)
+
 ### Import local music
 
 Start in an empty **Local music** library. Add a file, press Enter on the highlighted track, then select the cover for lyrics or save the song to Favorites. Choose **Search online** if you have no local files. Reopen **Main menu → [Quick start](docs/screenshots/guide-en.png)** at any time.

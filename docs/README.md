@@ -45,6 +45,7 @@
 - **音源账号** · [登录后各模块入口和界面设计](planning/source-account-ui.md) · [离线交互原型](planning/source-account-ui.html) · [逐项验收](planning/source-account-ui.md#逐项验收)
 - **首次使用指南** · [操作说明](guides/widgets.md#首次使用指南) · [设计与实施清单](planning/quick-start.md) · [交互原型](planning/quick-start.html) · [逐项验收记录](reports/quick-start.md)
 - **播放队列** · [现状评估与改进建议](planning/queue-review.md) · [队列交互原型](planning/queue-review.html)
+- **听歌报告** · [统计维度评估与技术设计](planning/listening-insights.md) · [离线交互样例](planning/listening-insights.html) · [验收清单](planning/listening-insights.md#验收清单)
 - **音乐岛** · [现有操作](guides/widgets.md#音乐岛) · [窗口位置与移动设计](planning/music-island.md) · [16 项验收](reports/music-island.md) · [可拖动原型](planning/music-island.html) · [Windows 桌面实测](reports/island-windows.md)
 - **定时停止** · [现有操作](guides/playback.md#定时停止与精确输入) · [功能评估与改进建议](planning/sleep-timer-review.md)
 - **维护计划** · [媒体能力建议](architecture/media-capabilities.md) · [产品规划](planning/product-roadmap.md) · [迁移进度](planning/progress.md) · [旧版记录](planning/release-history.md)。计划和历史文档中的版本、用语、未完成项均保留各自的时间背景。
