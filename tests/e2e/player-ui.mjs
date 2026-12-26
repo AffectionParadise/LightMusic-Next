@@ -146,6 +146,96 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
   console.log('PASS guided setup, picker cancellation, empty folder, search focus, import, playback, favorites and lyrics')
 }
 
+async function checkAlbumColumn({ app, w, send, read, snap }) {
+  const win = await app.browserWindow(w)
+  const original = await win.evaluate((b) => [...b.getContentSize(), b.webContents.getZoomFactor()])
+  const { spectrum, showSeekButtons, reduce } = (await read()).prefs
+  const resize = async ([width, height, zoom = 1]) => {
+    await win.evaluate(
+      (b, [x, y, scale]) => {
+        b.setContentSize(x, y)
+        b.webContents.setZoomFactor(scale)
+      },
+      [width, height, zoom]
+    )
+    await w.waitForFunction(
+      ([x, y]) => Math.abs(innerWidth - x) < 1 && Math.abs(innerHeight - y) < 1,
+      [width / zoom, height / zoom]
+    )
+    await w.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+  }
+  const check = async () => {
+    const issues = await w.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const cover = box('.album .cover')
+      const issues = []
+      const play = box('.sidecontrols .center .play')
+      if (Math.abs(play.left + play.width / 2 - cover.left - cover.width / 2) > 1)
+        issues.push(['play', play.left, play.width, cover.left, cover.width])
+      for (const selector of [
+        '.album-meta',
+        '.bar-slot',
+        'footer.sidecontrols',
+        '.sidecontrols .progress',
+        '.sidecontrols .center',
+        '.sidecontrols .right',
+        ...(document.querySelector('.album .bars') ? ['.album .bars'] : [])
+      ]) {
+        const { left, right } = box(selector)
+        if (Math.abs(left - cover.left) > 1 || Math.abs(right - cover.right) > 1)
+          issues.push([selector, left - cover.left, right - cover.right])
+      }
+      for (const row of ['.sidecontrols .center', '.sidecontrols .right']) {
+        const items = [...document.querySelectorAll(row + ' :is(button,input)')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.width)
+          .sort((a, b) => a.left - b.left)
+        let end = cover.left
+        for (const item of items) {
+          if (item.left < end - 1 || item.right > cover.right + 1 || item.bottom > innerHeight + 1)
+            issues.push([row, item.left, end, item.right, cover.right])
+          end = item.right
+        }
+      }
+      return issues
+    })
+    assert.deepEqual(
+      issues,
+      [],
+      'Album column alignment at ' + (await w.evaluate(() => innerWidth + '×' + innerHeight))
+    )
+  }
+  try {
+    await send({ type: 'settings', patch: { reduce: true, spectrum: true } })
+    await w.locator('.album .bars').waitFor()
+    for (const size of [
+      [1480, 880],
+      [960, 640],
+      [880, 490],
+      [1800, 900, 2],
+      [1800, 1080, 2],
+      [1176, 820]
+    ]) {
+      await resize(size)
+      await check()
+    }
+    await snap('player-column')
+    await send({ type: 'settings', patch: { showSeekButtons: true, spectrum: false } })
+    await w.locator('.album .bars').waitFor({ state: 'detached' })
+    await w.locator('.sidecontrols .center > :nth-child(7)').waitFor()
+    await resize([1440, 490])
+    await check()
+    await snap('player-short')
+    await resize([960, 640])
+    await check()
+  } finally {
+    await send({ type: 'settings', patch: { spectrum, showSeekButtons, reduce } })
+    await resize(original)
+  }
+}
+
 export async function testPlayerUi({ app, w, click, snap, send, read }) {
   const $ = (s) => w.locator(s)
   // The cover button extends over the text. Exercise the physical hit area,
@@ -182,6 +272,7 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   assert.equal(await $('.album-meta .now-actions button').count(), 2)
   assert.equal(await shortcuts.count(), 1)
   await frame('player-meta')
+  await checkAlbumColumn({ app, w, send, read, snap })
   const artwork = $('.playpage .album .cover')
   assert.equal(await artwork.getAttribute('role'), 'button')
   await artwork.click()

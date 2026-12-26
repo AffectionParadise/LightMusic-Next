@@ -765,6 +765,7 @@ main.full {
   gap: clamp(12px, 2.2vw, 42px);
 }
 .album {
+  --controls-width: min(30vw, 48vh, 100vh - 305px, 100%);
   width: 31vw;
   min-width: 300px;
   max-width: 440px;
@@ -773,9 +774,59 @@ main.full {
   align-items: center;
   gap: 10px;
 }
+/* Keep the lyric column fixed. The player follows the cover's resting edges. */
+main:not([data-immersive]) .album > :is(.cover, .album-meta, .bar-anchor) {
+  width: var(--controls-width);
+}
+main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
+  container: album-controls / inline-size;
+}
+/* Leave room for six tools and the volume slider in short windows. */
+@container album-controls (width < 264px) {
+  .album .album-meta .song strong {
+    font-size: 19px;
+  }
+  .album .album-meta .now-actions .btn {
+    width: 30px;
+    height: 30px;
+  }
+  .playback-bar.sidecontrols :is(.right, .volume, .bar-tools) {
+    gap: clamp(0px, (100cqi - 240px) / 6, 4px);
+  }
+  .playback-bar.sidecontrols .volume input {
+    min-width: 32px;
+  }
+  .sidecontrols .right .btn {
+    --tool-size: clamp(24px, (100cqi - 36px) / 6, 34px);
+    width: var(--tool-size);
+    height: var(--tool-size);
+  }
+  .sidecontrols .right .quality-trigger .track-mark img {
+    max-width: min(28px, var(--tool-size));
+  }
+  .playback-bar.sidecontrols .center {
+    gap: 0;
+    padding-inline: 0;
+  }
+}
+@container album-controls (width < 300px) {
+  .playback-bar.sidecontrols .center:has(> :nth-child(7)) {
+    gap: 0;
+    padding-inline: 0;
+    & .btn:not(.play) {
+      --skip-size: clamp(24px, (100cqi - 46px) / 6, 34px);
+      width: var(--skip-size);
+      height: var(--skip-size);
+    }
+    & .btn.play {
+      --play-size: clamp(32px, 100cqi - 144px, 40px);
+      width: var(--play-size);
+      height: var(--play-size);
+    }
+  }
+}
 .album .cover {
   height: auto;
-  width: min(30vw, 48vh, calc(100vh - 305px), 100%);
   aspect-ratio: 1;
   border-radius: 4.5%;
   margin-bottom: 8px;
@@ -785,7 +836,6 @@ main.full {
 .album-meta {
   display: flex;
   align-items: center;
-  width: 100%;
   gap: 8px;
 }
 .album .song {
@@ -843,15 +893,13 @@ main.full {
     gap: clamp(36px, 4.25vw, 68px);
   }
   main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album {
+    --controls-width: min(28vw, 45vh, 100vh - 305px, 100%);
     align-self: safe flex-end;
     margin-block-end: clamp(0px, calc(38vh - 273px), 25vh);
     gap: 8px;
   }
   main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album .bars {
     height: clamp(36px, 5vh, 76px);
-  }
-  main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words) .album .cover {
-    width: min(28vw, 45vh, calc(100vh - 305px), 100%);
   }
 }
 .lyric-availability,
@@ -1891,10 +1939,8 @@ main.full {
     padding-bottom: 8px;
   }
   .album {
+    --controls-width: clamp(176px, 100vh - 314px, 90%);
     gap: 2px;
-  }
-  .album .cover {
-    width: min(90%, calc(100vh - 314px));
   }
   .sidecontrols .center {
     margin: 4px auto;
