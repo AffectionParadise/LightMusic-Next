@@ -19,57 +19,6 @@
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.tile > button:first-child > :is(strong, small) {
-  max-width: calc(100% - var(--text-clip-margin));
-}
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
-  gap: 22px 17px;
-  padding: 0 6px 12px;
-}
-.tile {
-  position: relative;
-  min-width: 0;
-}
-.tile > button:first-child {
-  width: 100%;
-  display: flex;
-  align-items: stretch;
-  flex-direction: column;
-  text-align: left;
-}
-.tile img {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 11px;
-  box-shadow: 0 5px 12px #0002;
-}
-.tile strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.tile small {
-  color: var(--muted);
-}
-.tile .btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  color: white;
-  background: #1117;
-  backdrop-filter: blur(9px);
-  width: 30px;
-  height: 30px;
-}
-.tile .btn.resource-more {
-  left: 8px;
-  right: auto;
-}
-.tile .btn :is(svg, .control-icon) {
-  width: 16px;
-  height: 16px;
-}
 :is(.track-credits, .resource-song) .credit {
   display: inline;
   font: inherit;
@@ -126,8 +75,4 @@
   font-size: 12px;
   white-space: nowrap;
   color: var(--muted);
-}
-.tile img {
-  object-fit: cover;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
 }

@@ -442,7 +442,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 .album-skeletons,
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 17cqw, 188px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(130px, 17cqw, 188px)), 1fr));
   gap: 22px 18px;
   padding: 0 6px;
 }
@@ -457,9 +457,21 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     opacity: 0.4;
   }
 }
+.tile {
+  position: relative;
+  min-width: 0;
+}
 .tile > button:first-child {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
   gap: 5px;
   justify-content: flex-start;
+}
+.tile > button:first-child > :is(strong, small) {
+  max-width: calc(100% - var(--text-clip-margin));
 }
 .tile-art {
   position: relative;
@@ -468,7 +480,12 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 .tile-art img {
   display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
   border-radius: inherit;
+  box-shadow: 0 5px 12px #0002;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
 }
 :where(html:not([data-list-keys])) .tile:hover .tile-art,
 :where(html[data-list-keys]) .tile:has(:focus-visible) .tile-art {
@@ -479,11 +496,24 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   font-weight: 600;
 }
 .tile small {
+  color: var(--muted);
   font-size: 12px;
 }
 .tile .btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  color: white;
+  background: #1117;
+  backdrop-filter: blur(9px);
   opacity: 0;
   transition: opacity 0.15s ease;
+}
+.tile .btn :is(svg, .control-icon) {
+  width: 16px;
+  height: 16px;
 }
 .tile:is(:hover, :focus-within) .btn,
 .tile .btn[aria-pressed='true'] {
@@ -494,15 +524,12 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 .tile .btn.resource-more {
   left: 6px;
+  right: auto;
 }
 .tile .btn[aria-expanded='true'],
 .video-actions .btn[aria-expanded='true'] {
   opacity: 1;
   pointer-events: auto;
-}
-.tile .btn {
-  width: 28px;
-  height: 28px;
 }
 .other-charts {
   grid-column: 1/-1;
@@ -517,20 +544,17 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 @container (min-width: 655px) {
   .featured-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: 0;
-    margin-inline: -8px;
+    /* Three featured cards share a row above 4, 5 or 6 regular cards. */
+    --cards-per-row: 4;
+    grid-template-columns: repeat(calc(3 * var(--cards-per-row)), minmax(0, 1fr));
+    column-gap: 16px;
   }
   .featured-grid .tile {
     grid-column: span 3;
-    margin-inline: 8px;
   }
   .featured-grid .chart-feature {
-    grid-column: span 4;
+    grid-column: span var(--cards-per-row);
     isolation: isolate;
-  }
-  .other-charts {
-    margin-inline: 8px;
   }
   .chart-feature > button:first-child {
     anchor-name: --directory-cover;
@@ -618,21 +642,15 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 @container (min-width: 875px) {
   .featured-grid {
-    grid-template-columns: repeat(15, minmax(0, 1fr));
-  }
-  .featured-grid .chart-feature {
-    grid-column: span 5;
+    --cards-per-row: 5;
   }
 }
 @container (min-width: 1140px) {
   .featured-grid {
-    grid-template-columns: repeat(18, minmax(0, 1fr));
-  }
-  .featured-grid .chart-feature {
-    grid-column: span 6;
+    --cards-per-row: 6;
   }
 }
-@container (max-width:654px) {
+@container (width < 655px) {
   .chart-wash,
   .chart-feature > button:first-child > svg {
     display: none;

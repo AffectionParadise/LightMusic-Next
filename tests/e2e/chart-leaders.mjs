@@ -3,9 +3,10 @@ import { mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _electron as electron } from 'playwright'
+import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import { recommendationTab } from './recommendation-tab.mjs'
 
-const profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-chart-leaders-'))
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-chart-leaders-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 let app
@@ -20,11 +21,15 @@ try {
     globalThis.fetch = async (input) => {
       const u = new URL(input.url || input)
       if (u.pathname.includes('/mobileservice/api/v5/rank/rec_rank_list')) {
+        const names = [
+          'TOP500', '内地榜', '青少年专属飙升榜', '飙升榜', '新歌榜',
+          '国韵音乐榜', '原创榜', '网络热歌榜', '民谣榜', '摇滚榜'
+        ]
         return Response.json({
           status: 1,
-          data: { list: Array.from({ length: 8 }, (_, i) => ({
+          data: { list: names.map((rankname, i) => ({
             rankid: String(800 + i),
-            rankname: ['TOP500', '内地榜', '巅峰潮流榜', '飙升榜', '新歌榜', '国韵音乐榜', '原创榜', '网络热歌榜'][i],
+            rankname,
             update_frequency: '每天',
             imgurl: '',
             is_publish: 1
@@ -39,7 +44,7 @@ try {
   await w.getByLabel('推荐音源', { exact: true }).selectOption('KG')
   await recommendationTab(w, '推荐榜单')
   const cards = w.locator('.discover-page .tile')
-  await cards.nth(7).waitFor()
+  await cards.nth(9).waitFor()
   assert.equal(await cards.locator('.chart-preview-link').count(), 3)
   assert.equal(await cards.nth(0).locator('.chart-preview-link').count(), 1)
   assert.equal(await cards.nth(2).locator('.chart-preview-link').count(), 1)
@@ -47,6 +52,47 @@ try {
   assert.equal(await cards.nth(7).locator('.chart-preview-link').count(), 0)
   await w.getByText('更多榜单', { exact: true }).waitFor()
 
+  // Exercise the loaded app styles on both sides of each content-box breakpoint.
+  const page = w.locator('.discover-page:visible')
+  const sizes = [[360, 2], [654.5, 3], [655, 4], [874.5, 4], [875, 5], [1139.5, 5], [1140, 6]]
+  for (const [width, columns] of sizes) {
+    const layout = await page.evaluate((el, width) => {
+      Object.assign(el.style, { flex: 'none', boxSizing: 'content-box', width: width + 'px' })
+      const scroll = el.querySelector('.catalogue-scroll')
+      const tiles = [...el.querySelectorAll('.featured-grid .tile')]
+      const rowSize = (cards) => cards.filter((card) => card.offsetTop === cards[0].offsetTop).length
+      return {
+        first: rowSize(tiles.slice(0, 3)),
+        more: rowSize(tiles.slice(3)),
+        overflow: scroll.scrollWidth > scroll.clientWidth + 1,
+        banner: getComputedStyle(el.querySelector('.chart-wash')).display !== 'none',
+        coversFit: tiles.every((card) => {
+          const image = card.querySelector('.tile-art img')
+          if (width < 655 || !card.classList.contains('chart-feature')) {
+            return Math.abs(image.offsetWidth - card.offsetWidth) <= 1 &&
+              Math.abs(image.offsetWidth - image.offsetHeight) <= 1
+          }
+          const cover = image.getBoundingClientRect()
+          return [...card.querySelectorAll('strong, small, .chart-preview-link')].every(
+            (text) => text.getBoundingClientRect().right <= cover.left + 1
+          )
+        })
+      }
+    }, width)
+    assert.deepEqual(layout, {
+      first: Math.min(3, columns),
+      more: columns,
+      overflow: false,
+      banner: width >= 655,
+      coversFit: true
+    }, 'chart grid at ' + width + 'px')
+  }
+  await page.evaluate((el) => {
+    for (const prop of ['flex', 'box-sizing', 'width']) el.style.removeProperty(prop)
+  })
+
+  await checkDirectoryPlay(cards.first())
+  await checkDirectoryPlay(cards.nth(3))
   await cards.nth(3).click({ button: 'right' })
   const menu = w.getByRole('menu')
   await menu.getByRole('menuitem', { name: '查看详情' }).waitFor()
