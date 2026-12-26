@@ -12,7 +12,12 @@ const weak = process.argv.includes('--weak')
 const fixtures = {}
 const routing = process.argv.includes('--devices')
 const smart = process.argv[3]==='mix'
-const duration = smart?24:routing ? 30 : weak ? 6 : 4,
+const repeat = smart && process.argv.includes('--repeat')
+const switchCurrent = repeat && process.argv.includes('--switch-current')
+const manual = repeat && process.argv.includes('--manual')
+const qq = repeat && (manual || switchCurrent || process.argv.includes('--qq'))
+const longRepeat = repeat && process.argv.includes('--long')
+const duration = longRepeat ? 185.4285 : smart ? 24 : routing ? 30 : weak ? 6 : 4,
   rate = 48000
 function tone(id, frequency) {
   const path = join(dir, id + '.wav')
@@ -32,7 +37,8 @@ function tone(id, frequency) {
   for (let i = 0; i < rate * duration; i++)
     data.writeInt16LE(
       Math.round(
-        (smart ? 5000 : 10000) * Math.sin((i * 2 * Math.PI * frequency) / rate) +
+        // Different head and tail tones make an overlap measurable even on a self-transition.
+        (smart ? 5000 : 10000) * Math.sin((i * 2 * Math.PI * (repeat && i < rate * duration / 2 ? 880 : frequency)) / rate) +
           (smart
             ? 16000 *
               Math.exp(-((i / rate) % (60 / (frequency === 880 ? 117 : 120))) * 38) *
@@ -193,10 +199,10 @@ const tracks = ids.map((id, i) =>
 const onlinePair = smart && process.argv.includes('--online-pair')
 const switchPreload = onlinePair && process.argv.includes('--switch-preload')
 const interrupted = onlinePair && process.argv.includes('--pause-preload')
-const remoteMix = onlinePair || (smart && process.argv.includes('--network-fixture'))
+const remoteMix = qq || onlinePair || (smart && process.argv.includes('--network-fixture'))
 if (remoteMix) {
   fixtures.wav = {}
-  for (const i of onlinePair ? [0, 1, 2] : [1]) {
+  for (const i of repeat ? [0] : onlinePair ? [0, 1, 2] : [1]) {
     const rid = String(720 + i)
     fixtures.wav[rid] = readFileSync(tracks[i].path).toString('base64')
     if (i === 0 && process.argv.includes('--unknown-current')) tracks[i].duration = 0
@@ -205,7 +211,13 @@ if (remoteMix) {
     tracks[i] = { ...tracks[i], path: undefined, id: ids[i], source: 'KW', format: 'KW', remote: { id: rid } }
   }
 }
-if (switchPreload) {
+if (qq) {
+  ids[0] = 'QQ-003gWSqH1OFHfw'
+  tracks[0] = {
+    ...tracks[0], id: ids[0], source: 'QQ', format: 'QQ', remote: { id: '003gWSqH1OFHfw', mediaMid: 'fixture' },
+    title: '三万孤单', artist: '那艺娜', album: '三万孤单', duration: Math.floor(duration)
+  }
+} else if (switchPreload) {
   ids[1] = 'QQ-second'
   tracks[1] = { ...tracks[1], id: ids[1], source: 'QQ', format: 'QQ', remote: { id: 'abc763', mediaMid: 'asset' } }
 }
@@ -230,7 +242,7 @@ writeFileSync(
       skipFailed: false,
       transcodeFallback: true,
       preload: true,
-      autoSwitch: switchPreload,
+      autoSwitch: switchPreload || switchCurrent,
       javaResolvers: false,
       connectionRetries: 2,
       transition: 'gapless',
@@ -250,7 +262,7 @@ try {
   })
   const failNext = onlinePair && process.argv.includes('--fail-preload')
   if (remoteMix)
-    await app.evaluate((_, { encoded, interrupted, failNext, switchPreload }) => {
+    await app.evaluate((_, { encoded, interrupted, failNext, switchPreload, switchCurrent, qq, duration }) => {
       const audio = Object.fromEntries(
         Object.entries(encoded).map(([id, wav]) => [id, Buffer.from(wav, 'base64')])
       )
@@ -258,8 +270,17 @@ try {
       globalThis.mixProbes = []
       globalThis.fetch = async (input, options) => {
         const u = new URL(input.url || input)
-        if (switchPreload && u.host === 'u.y.qq.com')
-          return Response.json({ code: 0, req: { code: 0, data: { midurlinfo: [{ songmid: 'abc763', errtype: 1 }] } } })
+        if ((switchPreload || qq) && u.host === 'u.y.qq.com') {
+          const songmid = qq ? '003gWSqH1OFHfw' : 'abc763'
+          if (qq && !switchCurrent) return Response.json({ code: 0, req: { code: 0, data: {
+            sip: ['https://isure.stream.qqmusic.qq.com/'], midurlinfo: [{ songmid, result: 0, purl: '720.wav' }]
+          } } })
+          return Response.json({ code: 0, req: { code: 0, data: { midurlinfo: [{ songmid, errtype: 1 }] } } })
+        }
+        if (qq && u.host === 'search.kuwo.cn')
+          return Response.json({ abslist: [
+            { MUSICRID: 'MUSIC_720', NAME: '三万孤单', ARTIST: '那艺娜', ALBUM: '三万孤单', DURATION: Math.floor(duration) }
+          ] })
         if (switchPreload && u.host === 'search.kuwo.cn')
           return Response.json({
             abslist: [
@@ -272,12 +293,12 @@ try {
           if (failNext && rid === '721') return Response.json({ code: 407, msg: 'Region unavailable' })
           return Response.json({
             code: 200,
-            data: { rid, duration: 24, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
+            data: { rid, duration, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
           })
         }
         const rid = u.pathname.slice(1, -4)
         const wav = audio[rid]
-        if (u.host !== 'cdn.kuwo.cn' || !wav) return new Response(null, { status: 404 })
+        if (!['cdn.kuwo.cn', 'isure.stream.qqmusic.qq.com'].includes(u.host) || !wav) return new Response(null, { status: 404 })
         const match = new Headers(options?.headers).get('range')?.match(/^bytes=(\d+)-(\d*)$/)
         const from = Number(match?.[1] || 0),
           to = Math.min(wav.length - 1, Number(match?.[2] || wav.length - 1))
@@ -303,7 +324,7 @@ try {
           }
         }), init)
       }
-    }, { encoded: fixtures.wav, interrupted, failNext, switchPreload })
+    }, { encoded: fixtures.wav, interrupted, failNext, switchPreload, switchCurrent, qq, duration })
   if (weak)
     await app.evaluate((_, parts) => {
       globalThis.failures = 0
@@ -378,8 +399,12 @@ try {
   if (output === 'browser') {
     await w.addInitScript(() => {
       window.framesAudio = []
+      window.testDecks = []
       const original = AudioNode.prototype.connect
       AudioNode.prototype.connect = function (dest, ...args) {
+        if (this instanceof MediaElementAudioSourceNode && dest instanceof GainNode &&
+            !window.testDecks.some(deck => deck.el === this.mediaElement))
+          window.testDecks.push({ el: this.mediaElement, volume: dest.gain })
         if (dest instanceof AudioDestinationNode && this instanceof GainNode) {
           const context = this.context
           const probe = context.createScriptProcessor(512, 1, 1)
@@ -502,7 +527,74 @@ try {
     await send({ type: 'stop' })
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
-  if (failNext) {
+  if (repeat) {
+    assert.equal(output, 'browser')
+    for (const transition of ['crossfade', 'automix']) {
+      const fade = longRepeat ? 5 : 3
+      await send({ type: 'settings', patch: {
+        transition, mode: 101, crossfadeSeconds: fade, mixMax: 8, mixStyle: 'balanced',
+        mixAlbum: true, mixStems: false, autoUpgrade: switchCurrent, diskCache: process.argv.includes('--disk'),
+        preloadSeconds: 30, bufferSeconds: 0, playQuality: 320000, preferLossless: false
+      } })
+      await send({ type: 'play', ids, index: 0 })
+      let current = await wait(s => s.playing && s.time > 0.35 && s.duration > 0 && (!switchCurrent || s.actualSource === 'KW'))
+      if (manual) {
+        const { session } = current
+        const token = 'repeat-source'
+        const choices = await w.evaluate(({ session, token }) => window.light.findSources(session, token), { session, token })
+        const choice = choices.find(t => t.source === 'KW')
+        assert.ok(choice)
+        assert.equal(await send({ type: 'switchSource', id: choice.id, token, session }), '')
+        current = await wait(s => s.handoff && s.actualSource === 'KW')
+        assert.equal(current.session, session)
+        if (longRepeat) await send({ type: 'seek', session, time: current.duration - 55 })
+      }
+      const start = current.session
+      for (let round = 1; round <= 2; round++) {
+        assert.equal(current.current, current.queue[0].key)
+        assert.equal(current.nextKey, current.current)
+        const plan = transition === 'automix'
+          ? (await wait(s => s.autoMix?.status === 'ready')).autoMix.plan : undefined
+        if (transition === 'automix') assert.ok(plan?.seconds > 0)
+        const exit = plan?.exit ?? current.duration - fade
+        console.log('repeat', transition, current.actualSource, current.duration, plan?.kind, exit)
+        await w.evaluate(() => { window.framesAudio = [] })
+        await send({ type: 'seek', session: current.session, time: exit - 1.5 })
+        const mid = await wait(s => s.session !== current.session)
+        assert.equal(mid.current, current.current)
+        assert.equal(mid.transitionFrom, current.session, 'repeat restarted without the prepared deck')
+        assert.equal(mid.pcmSession, start)
+        assert.equal(mid.handoff, undefined)
+        if (switchCurrent || manual) {
+          assert.equal(mid.queue[0].id, ids[0])
+          assert.equal(mid.actualSource, 'KW')
+          assert.equal(mid.actualRecording.id, current.actualRecording.id)
+          assert.ok(mid.actualQuality)
+        }
+        if (plan) assert.ok(mid.time >= plan.entry + plan.seconds * 0.4, 'AutoMix fell back to a hard restart or fixed fade')
+        const length = plan?.seconds ?? fade
+        current = await wait(s => s.time > (plan?.entry ?? 0) + length + 0.6)
+        const { frames, decks } = await w.evaluate(() => ({
+          frames: window.framesAudio,
+          decks: window.testDecks.map(({ el, volume }) => [el.paused, el.currentTime, volume.value])
+        }))
+        assert.equal(decks.filter(([paused]) => !paused).length, 1, 'old decoder is still playing')
+        const both = frames.filter(f => f[1] > 0.009 && f[2] > 0.009)
+        const tail = frames.slice(-30)
+        const rms = i => Math.sqrt(tail.reduce((n, f) => n + f[i] ** 2, 0) / tail.length)
+        console.log('round', round, 'overlapping PCM frames', both.length, 'planned seconds', length, 'decks', decks, 'tail RMS', rms(1), rms(2))
+        assert.ok(both.length > length * 35, 'missing sustained overlap of tail and head')
+        assert.ok(rms(2) > 0.01 && rms(1) < rms(2) * 0.1 && tail.every(f => f[2] > 0.002), 'old deck did not retire')
+      }
+      await send({ type: 'next' })
+      const skipped = await wait(s => s.current === s.queue[1].key && s.time > 0.15)
+      assert.equal(skipped.actualSource, undefined)
+      assert.equal(skipped.actualRecording, undefined)
+      assert.equal(skipped.transitionFrom, undefined)
+      await send({ type: 'stop' })
+      await wait(s => !s.playing)
+    }
+  } else if (failNext) {
     await send({ type: 'settings', patch: { transition: 'automix', autoUpgrade: false } })
     await send({ type: 'play', ids, index: 0 })
     const failed = await wait((s) => s.autoMix?.status === 'preloadFailed' && s.time > 0.4)

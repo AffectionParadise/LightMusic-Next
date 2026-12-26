@@ -11,7 +11,7 @@ type Input = {
   models: boolean[]
   dir: string
   threads: number
-  side: 'a' | 'b'
+  side?: 'a' | 'b'
   device?: number
 }
 const url = new URL('./mixWorker.js', import.meta.url)

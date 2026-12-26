@@ -1,4 +1,11 @@
 export type Entry = { id: string; key: string }
+
+// Queue IDs may be duplicated. Only the current occurrence can inherit a
+// manually selected or recovered recording across a single-track loop.
+export function isSingleRepeat(s: { prefs: { mode: number }; current: string; nextKey?: string }) {
+  return s.prefs.mode === 101 && !!s.current && s.nextKey === s.current
+}
+
 // Queue arrays and entries are immutable. Share one occurrence index between
 // validation, order calculation and all window senders until the edit expires.
 // Most sequential operations only ask about the current occurrence and a

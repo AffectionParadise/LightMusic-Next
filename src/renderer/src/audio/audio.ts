@@ -6,6 +6,7 @@ import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
 import { deviceRoute } from './deviceRoute'
+import { isSingleRepeat } from '../../../core/queue'
 import { mixPlan } from '../../../core/playbackControl'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
@@ -574,7 +575,11 @@ export function attachAudio(notify: (c: Clock) => void) {
     expectedDuration = network && !isVideo && !live ? s.actualRecording?.duration || track.duration : 0
     if (changed || start) excerpt = false
     const mixing = !live && p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
-    const upcoming = s.next && s.tracks[s.next]
+    const queued = s.next && s.tracks[s.next]
+    const repeat = isSingleRepeat(s) && s.next === track?.id
+    // Media requests use the queue ID. Timing and transport checks must use
+    // the version actually playing, including a recovered or upgraded source.
+    const upcoming = (repeat && s.actualRecording) || queued
     // Manual skips can reuse a prepared local file. Remote media still wait
     // for the tail window and are only promoted by the end event.
     const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
@@ -585,20 +590,21 @@ export function attachAudio(notify: (c: Clock) => void) {
       !s.stopping &&
       s.playing &&
       s.nextKey &&
+      queued &&
       upcoming &&
       !upcoming.video &&
       !upcoming.missing &&
       !s.error &&
-      !(s.next === track.id && (s.actualSource || s.handoff))
+      (repeat || !(s.next === track.id && (s.actualSource || s.handoff)))
         ? {
             key: s.nextKey,
-            id: upcoming.id,
+            id: queued.id,
             covers: [track.cover, upcoming.cover],
             mode: p.transition,
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
-            duration: upcoming.duration,
+            duration: (repeat && s.duration) || upcoming.duration,
             hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
             settings: p
           }
@@ -615,8 +621,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     else if (
       !changed && !playing && mixing && p.transition === 'automix' && !s.stopping &&
       s.autoMix?.session === token && s.autoMix.key === s.nextKey &&
-      s.autoMix.status !== 'unsupported' && upcoming && upcoming.source && !handoff.blending()
-    ) handoff.retain(s.autoMix.key, upcoming.id, p.autoSwitch)
+      s.autoMix.status !== 'unsupported' && queued && upcoming && upcoming.source && !handoff.blending()
+    ) handoff.retain(s.autoMix.key, queued.id, p.autoSwitch)
     else handoff.clearPrepared()
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
     fadeDuration = track?.video || mixing ? 0 : p.fade / 1000

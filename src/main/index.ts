@@ -123,7 +123,7 @@ import { fingerprint, relocationCandidates } from '../services/library/fileMatch
 import { audit } from './audit'
 import { sections, startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
-import { entries, chooseQueue } from '../core/queue'
+import { entries, chooseQueue, isSingleRepeat } from '../core/queue'
 import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
@@ -702,13 +702,10 @@ async function refreshMixFiles() {
 }
 function syncAutoMix() {
   if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
-  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices))
-    autoMix.sync(
-      s,
-      replacement ?? lib.data[active(s)?.id ?? ''],
-      lib.data[s.next ?? ''],
-      playbackPrefs(playbackLevel)
-    )
+  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
+    const current = replacement ?? lib.data[active(s)?.id ?? '']
+    autoMix.sync(s, current, isSingleRepeat(s) ? current : lib.data[s.next ?? ''], playbackPrefs(playbackLevel))
+  }
 }
 const sectionTimeline = new SectionTimeline({
   key: (track) => track.path || (s.lxPlayback?.used ? '' : audioCache.key(track, playbackPrefs(playbackLevel))),
@@ -1591,6 +1588,14 @@ async function switchSource(
       const original = candidate.id === t.id
       cancelSkip()
       cancelSourceMenu()
+      // A staged switch can replace the live decoder without a new session.
+      // Its old spare deck and selected rendition no longer describe the loop.
+      if (isSingleRepeat(s)) {
+        autoMix.stop()
+        nextSource?.cancel()
+        nextSource = undefined
+        nextQuality = undefined
+      }
       if (!automatic) failedVersions.clear()
       manualSource = !automatic
       if (!automatic) providerFallback = false
@@ -1856,7 +1861,11 @@ function select(key: string, play = true, time = 0, options: {
   if (!afterFailure) failures.reset()
   lookup?.abort()
   cancelSourceMenu()
-  clearPlaybackSource()
+  // The spare has already opened the effective recording through the queue
+  // ID. Keep that mapping for range reads, but retire the one-shot stage ID.
+  const repeat = prepared && key === s.current && isSingleRepeat(s)
+  if (repeat) s.handoff = undefined
+  else clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
   if (t && !t.video && key !== s.current && s.prefs.foliaRandom)
     s.prefs.style = nextFoliaStyle(s.prefs.style)
@@ -1878,7 +1887,7 @@ function select(key: string, play = true, time = 0, options: {
     current: t ? key : '',
     lines: same ? s.lines : [],
     time,
-    duration: t?.duration || 0,
+    duration: (repeat && s.duration) || t?.duration || 0,
     playing: !!t && play,
     playbackErrorId: undefined,
     error: ''
@@ -5217,6 +5226,7 @@ else {
           if (s.transitionFrom != null && session === 'next-' + s.transitionFrom && id === active(s)?.id)
             session = String(s.session)
           if (session === 'next-' + s.session && id === s.next) {
+            if (isSingleRepeat(s) && track !== (nextSource?.selected?.track ?? replacement ?? lib.data[id])) return
             nextQuality = { id, key: s.nextKey, session: s.session, label, via, lx }
             return
           }
@@ -5263,9 +5273,14 @@ else {
           if (requestSession === 'next-' + s.session && id === s.next) {
             const view = s.autoMix
             return (error) => {
-              if (error && view && s.autoMix === view && view.status === 'analyzing' &&
-                  s.session === view.session && s.nextKey === view.key && id === s.next && lib.data[id] === track) {
+              // A self-transition can be ready before the spare even opens.
+              // Don't advertise a usable plan if that decoder failed to load.
+              const repeat = isSingleRepeat(s)
+              if (error && view && s.autoMix === view && (view.status === 'analyzing' || (repeat && view.status === 'ready')) &&
+                  s.session === view.session && s.nextKey === view.key && id === s.next &&
+                  (repeat && replacement ? replacement : lib.data[id]) === track) {
                 view.status = 'preloadFailed'
+                view.plan = undefined
                 broadcast('state', s)
               }
             }

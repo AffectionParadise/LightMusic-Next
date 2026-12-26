@@ -6,10 +6,11 @@ import { files, verified } from '../../src/services/mixCatalog'
 import { readAhead, type AudioCache } from '../../src/main/playback/mediaBuffer'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
 import { runMixTask } from '../../src/main/playback/mixTask'
+import { decodeChorus } from '../../src/main/playback/chorusAnalysis'
 
 vi.mock('../../src/main/playback/mixTask', () => ({ runMixTask: vi.fn() }))
 vi.mock('../../src/main/playback/chorusAnalysis', () => ({
-  decodeChorus: async () => new Int16Array(44100 * 2 * 30)
+  decodeChorus: vi.fn(async () => new Int16Array(44100 * 2 * 30))
 }))
 vi.mock('../../src/services/mixCatalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/services/mixCatalog')>()),
@@ -60,23 +61,23 @@ it.each([{ mePlayback: true }, { lxPlayback: { used: true } }, { tools: { stopAt
     expect(state.autoMix?.status).toBe('unsupported')
   }
 )
-function mockAnalysis() {
-  const grid = { bpm: 120, confidence: 1, bars: Array.from({ length: 15 }, (_, i) => 2 * i), stable: true }
-  vi.mocked(runMixTask)
-    .mockClear()
-    .mockResolvedValue({
-      level: -14,
-      levels: Array(300).fill(-14),
-      duration: 30,
-      head: 0,
-      tail: 30,
-      vocals: Array(300).fill(0),
-      intro: grid,
-      outro: grid,
-      models: [],
-      sections: [],
-      key: 0
-    })
+function mockAnalysis(duration = 30) {
+  const grid = { bpm: 120, confidence: 1, bars: Array.from({ length: duration / 2 }, (_, i) => 2 * i), stable: true }
+  const features = {
+    level: -14,
+    levels: Array(duration * 10).fill(-14),
+    duration,
+    head: 0,
+    tail: duration,
+    vocals: Array(duration * 10).fill(0),
+    intro: grid,
+    outro: grid,
+    models: [],
+    sections: [],
+    key: 0
+  }
+  vi.mocked(runMixTask).mockClear().mockResolvedValue(features)
+  return features
 }
 it('analyzes a single-track repeat once and produces a self-transition plan', async () => {
   const { sync, mix, state, a } = fixture()
@@ -89,10 +90,55 @@ it('analyzes a single-track repeat once and produces a self-transition plan', as
   expect(vi.mocked(runMixTask)).toHaveBeenCalledTimes(1)
   mix.stop()
 })
+it('uses separate head and tail PCM for an extended repeat and publishes before optional models finish', async () => {
+  const { sync, mix, state, a } = fixture({ current: 'B', duration: 70 })
+  state.prefs.mode = 101
+  a.duration = 70
+  const features = mockAnalysis(70)
+  const samples = new Int16Array(44100 * 2 * 70)
+  samples.fill(17, 0, 44100 * 2 * 30)
+  samples.fill(41, 44100 * 2 * 40)
+  vi.mocked(decodeChorus).mockResolvedValueOnce(samples)
+  vi.mocked(verified).mockResolvedValue(Buffer.alloc(1))
+  let complete!: () => void
+  const slow = new Promise<typeof features>(resolve => { complete = () => resolve(features) })
+  vi.mocked(runMixTask).mockImplementationOnce(async (_, _signal, progress) => {
+    progress(features)
+    return slow
+  })
+  sync(a)
+  try {
+    await vi.waitFor(() => expect(state.autoMix?.status).toBe('ready'))
+    expect(vi.mocked(runMixTask).mock.calls[0][0].side).toBeUndefined()
+    const cut = await mix.neuralWindow(state, 42, 'B', windowStamp(state.autoMix!.plan!))
+    expect(cut?.pcm.map(edge => edge[0])).toEqual([41, 17])
+    expect(runMixTask).toHaveBeenCalledTimes(1)
+  } finally {
+    mix.stop()
+    complete()
+  }
+})
+it('handles failed self-analysis without publishing a plan or leaving a pending job', async () => {
+  const { sync, mix, state, a } = fixture({ current: 'B' })
+  state.prefs.mode = 101
+  mockAnalysis()
+  vi.mocked(runMixTask).mockRejectedValueOnce(Error('decoder stopped'))
+  sync(a)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('unavailable'))
+  expect(state.autoMix?.plan).toBeUndefined()
+  mix.stop()
+})
+it.each([100, 101, 102, 103, 104])('does not treat duplicate IDs in different occurrences as a repeat in mode %i', mode => {
+  const { sync, mix, state, a } = fixture({ current: 'A' })
+  state.prefs.mode = mode
+  sync(a)
+  expect(state.autoMix?.status).toBe('unsupported')
+  mix.stop()
+})
 it('rejects wrong sessions, stale plans, repeated windows and late model reads', async () => {
   const { sync, mix, state } = fixture()
   mockAnalysis()
-  const weights = vi.mocked(verified)
+  const weights = vi.mocked(verified).mockClear()
   weights.mockResolvedValue(Buffer.alloc(1))
   sync()
   await vi.waitFor(() => expect(state.autoMix?.neural).toBe(true))
@@ -142,6 +188,51 @@ function stream() {
   )
   return { response, full }
 }
+
+it.each(['QQ', 'NC', 'KG', 'KW', 'MG'] as const)('can analyze a complete %s spare response after a switch without replay cache', async source => {
+  const { a, b, sync, mix, state } = onlinePair()
+  a.source = source
+  state.prefs.mode = 101
+  state.nextKey = state.current
+  state.handoff = 'stage'
+  state.next = a.id
+  sync(a)
+  const { response, full } = stream()
+  expect(mix.observe(a, response, 'next-41', state)).toBeUndefined()
+  expect(mix.observe(a, response, 'next-42', state, b)).toBeUndefined()
+  const writer = mix.observe(a, response, 'next-42', state)!
+  expect(mix.observe(a, response, '42', state)).toBeUndefined()
+  await writer.write(full)
+  await writer.finish(true)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('ready'))
+  // After promotion the staged ID is gone and a new session owns both edges.
+  state.handoff = undefined
+  state.transitionFrom = state.session++
+  sync(a)
+  expect(state.autoMix).toMatchObject({ session: 43, status: 'ready', neural: true })
+  expect(runMixTask).toHaveBeenCalledTimes(1)
+  // A hard restart has no continuity with the promoted stream.
+  state.transitionFrom = undefined
+  state.session++
+  sync(a)
+  expect(state.autoMix).toMatchObject({ session: 44, status: 'analyzing' })
+  expect(state.autoMix?.plan).toBeUndefined()
+  mix.stop()
+})
+it('rejects a repeat whose decoded length differs from the live recording', async () => {
+  const { a, sync, mix, state } = onlinePair()
+  state.prefs.mode = 101
+  state.nextKey = state.current
+  state.duration = 185.428
+  sync(a)
+  const { response, full } = stream()
+  const writer = mix.observe(a, response, '42', state)!
+  await writer.write(full)
+  await writer.finish(true)
+  await vi.waitFor(() => expect(state.autoMix?.status).toBe('unavailable'))
+  expect(state.autoMix?.plan).toBeUndefined()
+  mix.stop()
+})
 
 it('finishes bounded online analysis even when both decoders stop pulling on pause', async () => {
   const { a, b, sync, mix, state } = onlinePair()

@@ -2,6 +2,8 @@ import { it, expect } from 'vitest'
 import { addLyrics, selectedMixDevice, planAutoMix, mixFrame, sameAlbum } from '../../src/core/autoMix'
 import { analyzeMix, tempo, wheel, type MixFeatures } from '../../src/core/mixAnalysis'
 import { defaults, type Track } from '../../src/shared/model'
+import { mixPlan } from '../../src/core/playbackControl'
+import { transitionDuration, transitionGains } from '../../src/core/transition'
 import { update } from '../../src/main/preferences/preferences'
 import { vocalSpectrum } from '../../src/services/mixModels'
 import { commandSchema } from '../../src/main/commands'
@@ -78,6 +80,48 @@ it('protects the album boundary only for the same release with minimal silence',
   expect(planAutoMix(features(), features(), p, true)?.kind).toBe('gapless')
   expect(planAutoMix(features(), { ...features(), head: 2 }, p, true)?.kind).not.toBe('gapless')
 })
+it.each([12, 19, 24, 59.9, 120, 185.428594, 240, 480, 900])(
+  'schedules audible self-transitions across beat grids and head/tail silence at %f seconds',
+  duration => {
+    const bins = Math.ceil(duration * 10)
+    for (const bpm of [0, 68, 97, 120, 155, 192]) {
+      const bars = bpm ? Array.from({ length: Math.ceil(duration * bpm / 240) }, (_, i) => i * 240 / bpm) : []
+      const grid = { bpm, stable: !!bpm, confidence: bpm ? 1 : 0, bars }
+      for (const [head, end] of [[0, 0], [0.4, 0.7], [1, 1.5]]) {
+        const tail = duration - end
+        const f = {
+          ...features(bpm), duration, head, tail, intro: grid, outro: grid,
+          levels: Array.from({ length: bins }, (_, i) => i / 10 < head || i / 10 >= tail ? -80 : -16),
+          vocals: Array(bins).fill(0)
+        }
+        for (const mixStyle of ['balanced', 'natural', 'dj']) {
+          const plan = planAutoMix(f, f, { ...p, mode: 101, mixStyle, mixAlbum: true })
+          expect(plan, JSON.stringify({ duration, bpm, head, end, mixStyle })).toBeDefined()
+          expect(plan!.kind).not.toBe('gapless')
+          expect(plan!.exit + plan!.seconds).toBeLessThanOrEqual(duration + 0.04)
+          expect(plan!.entry + plan!.seconds * plan!.rate).toBeLessThan(duration)
+          expect(plan!.seconds - (plan!.lead || 0)).toBeGreaterThan(0.1)
+          expect(mixFrame(plan!, 0.5).out).toBeGreaterThan(0)
+          expect(mixFrame(plan!, 0.5).into).toBeGreaterThan(0)
+        }
+      }
+      for (const speed of [0.75, 1, 1.25, 2]) {
+        for (const crossfadeSeconds of [1, 3, 5, 12]) {
+          const { seconds } = mixPlan({ speed, crossfadeSeconds, adaptiveMix: true, transition: 'crossfade' }, bpm, bpm)
+          const overlap = transitionDuration('crossfade', seconds, duration, duration, speed)
+          expect(overlap).toBeGreaterThan(0)
+          expect(overlap).toBeLessThanOrEqual(crossfadeSeconds)
+          expect(overlap * speed).toBeLessThanOrEqual(duration / 2 + 1e-6)
+          for (const power of [true, false]) {
+            const [out, into] = transitionGains(0.5, power)
+            expect(out).toBeCloseTo(into)
+            expect(into).toBeGreaterThan(0)
+          }
+        }
+      }
+    }
+  }
+)
 it('distinguishes harmonic instruments from timed vocals and preserves chorus endings', () => {
   const a = features(),
     b = features()

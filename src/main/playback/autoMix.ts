@@ -1,6 +1,7 @@
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
+import { isSingleRepeat } from '../../core/queue'
 import {
   selectedMixDevice,
   windowStamp,
@@ -24,7 +25,7 @@ import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
 
 type Input = { path: string; size?: number } | { bytes: Buffer }
 type Pair = { a: MixFeatures; b: MixFeatures }
-type Observation = { session: string; pending: boolean; resolve: (value: Input | undefined) => void }
+type Observation = { session: string; repeat: boolean; pending: boolean; resolve: (value: Input | undefined) => void }
 export class AutoMix {
   private job?: AbortController
   private token = ''
@@ -140,7 +141,8 @@ export class AutoMix {
       range = r.headers.get('content-range')
     if (
       !observer ||
-      session !== observer.session ||
+      (session !== observer.session && !(observer.repeat && session === 'next-' + observer.session)) ||
+      (observer.repeat && delivered !== t) ||
       observer.pending ||
       t.noDownload ||
       t.restricted ||
@@ -177,13 +179,13 @@ export class AutoMix {
     }
   }
 
-  private async input(t: Local, key: string, session: string, signal: AbortSignal): Promise<Input | undefined> {
+  private async input(t: Local, key: string, session: string, signal: AbortSignal, repeat: boolean): Promise<Input | undefined> {
     if (t.path) return { path: t.path }
     if (!t.source || t.restricted || t.noDownload || t.format === 'M3U8') return
     let entry: Observation
     const cancel = () => entry.resolve(undefined)
     const observer = new Promise<Input | undefined>((resolve) => {
-      entry = { session, resolve, pending: false }
+      entry = { session, repeat, resolve, pending: false }
       this.listeners.set(t, entry)
       signal.addEventListener('abort', cancel, { once: true })
     })
@@ -203,9 +205,10 @@ export class AutoMix {
     signal: AbortSignal,
     side: keyof Pair,
     neural: boolean,
+    repeat: boolean,
     progress: (value: MixFeatures) => void
   ) {
-    const input = await this.input(t, key, session, signal)
+    const input = await this.input(t, key, session, signal, repeat)
     if (!input || signal.aborted) return
     const device = this.device
     const dir = this.modelDir()
@@ -224,7 +227,7 @@ export class AutoMix {
         ...models,
         neural,
         device,
-        p.mixVocalModel ? side : ''
+        p.mixVocalModel ? (repeat ? 'both' : side) : ''
       ])
       cached = this.scans.get(identity)
       if (cached && !neural) return cached
@@ -249,12 +252,13 @@ export class AutoMix {
       // No complete recording in the renderer or persistent cache.
       const start = side === 'a' ? Math.max(0, pcm.length / 2 - 44100 * 30) : 0
       this.boundaries[side] = { start: start / 44100, pcm: pcm.slice(2 * start, 2 * (start + 44100 * 30)) }
+      if (repeat) this.boundaries.b = start ? { start: 0, pcm: pcm.slice(0, 2 * 44100 * 30) } : this.boundaries.a
     }
     // Reuse validated features across output switches and promoted decks.
     // Only the active pair holds PCM, never the 40-entry analysis cache.
     if (cached) return cached
     const features = await runMixTask(
-      { pcm, rate, channels, models, side, dir, device, threads: p.mixThreads },
+      { pcm, rate, channels, models, side: repeat ? undefined : side, dir, device, threads: p.mixThreads },
       bounded,
       progress
     )
@@ -275,11 +279,7 @@ export class AutoMix {
     const p = s.prefs,
       key = s.nextKey,
       session = s.session
-    // Single-track repeat intentionally schedules the same recording under a
-    // new queue occurrence. It is safe to mix only this explicit mode. A
-    // duplicate ID in other queue modes can represent an unresolved or stale
-    // entry, so keep the existing rejection there.
-    const sameRepeat = p.mode === 101 && !!key && key === s.current && a?.id === b?.id
+    const sameRepeat = isSingleRepeat(s) && a?.id === b?.id
     if (
       p.transition !== 'automix' ||
       !a ||
@@ -324,7 +324,7 @@ export class AutoMix {
     }
     // Authenticated playback bypasses the guest replay cache in media.ts.
     const ak = listener(a.source) ? '' : this.audioCache.key(a, currentPrefs, true),
-      bk = listener(b.source) ? '' : this.audioCache.key(b, p, true)
+      bk = sameRepeat ? ak : listener(b.source) ? '' : this.audioCache.key(b, p, true)
     const token = JSON.stringify([
       session,
       key,
@@ -363,6 +363,10 @@ export class AutoMix {
       return
     }
     if (s.autoMix?.plan && s.transitionFrom === s.autoMix.session) this.previous = s.autoMix.plan.kind
+    const previousEdges =
+      sameRepeat && this.pair && this.pair.a === this.pair.b && s.autoMix?.session === s.transitionFrom
+        ? this.boundaries
+        : undefined
     this.stop()
     if (!s.playing) {
       s.autoMix = undefined
@@ -408,11 +412,11 @@ export class AutoMix {
     )
     const available: Partial<Pair> = {}
     const accept = (side: keyof Pair, value?: MixFeatures) => {
-      if (this.job !== job || s.autoMix !== view || !value || signal.aborted) return
+      if (this.job !== job || s.autoMix !== view || !value || signal.aborted || view.status === 'preloadFailed') return
       if (view.plan && s.time >= view.plan.exit - 0.5) return
       if (side === 'a' && !a.path && s.duration && Math.abs(value.duration - s.duration) > 2) return
       const t = side === 'a' ? a : this.nextRecording ?? b
-      if (!t.path && t.source && !s.handoff) {
+      if (!t.path && t.source && (!s.handoff || sameRepeat)) {
         if (this.streamed.size >= 4) this.streamed.delete(this.streamed.keys().next().value!)
         this.streamed.set(t, {
           session,
@@ -422,12 +426,18 @@ export class AutoMix {
         })
       }
       available[side] = value
+      // Publish the first validated DSP pass for both decks immediately.
+      // Optional model results may arrive after the transition has begun.
+      if (sameRepeat) available.b = value
       if (!available.a || !available.b) return
       this.pair = { a: available.a, b: available.b }
       this.decide(s, a, b)
       this.publish()
     }
-    const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number): Promise<MixFeatures | undefined> => {
+    const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number) => {
+      // A staged quality switch may keep the same track object and session.
+      // Only a fresh observation may seed the following repeat in that case.
+      if (sameRepeat && s.handoff) this.streamed.delete(t)
       const prior = this.streamed.get(t)
       if (
         prior &&
@@ -439,19 +449,19 @@ export class AutoMix {
         (prior.session === session || (side === 'a' && prior.session === s.transitionFrom)) &&
         prior.key === (side === 'a' ? s.current : key)
       ) {
+        if (neural && previousEdges?.a && previousEdges.b) this.boundaries = previousEdges
         accept(side, prior.scan)
-        return prior.scan
+        return
       }
       const request = side === 'a' ? String(session) : 'next-' + session
-      const result = await this.analyze(t, cacheKey, request, length, p, signal, side, neural, (x) =>
+      const result = await this.analyze(t, cacheKey, request, length, p, signal, side, neural, sameRepeat, (x) =>
         accept(side, x)
       )
-      if (!available[side]) accept(side, result)
-      return result
+      if (!available[side] || (sameRepeat && available[side] !== result)) accept(side, result)
     }
     // Prefetch only lyrics for the queued song. Never search for a different
     // recording or let a late reply modify a new playback session.
-    if (p.mixVocals && !b.lyric && b.source && !b.restricted && p.onlineLyrics && this.previewLyrics) {
+    if (!sameRepeat && p.mixVocals && !b.lyric && b.source && !b.restricted && p.onlineLyrics && this.previewLyrics) {
       void this.previewLyrics(b, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
         .then((text) => {
           if (!text || text.length > 250000 || this.job !== job || signal.aborted || s.autoMix !== view)
@@ -463,21 +473,9 @@ export class AutoMix {
         })
         .catch(() => {})
     }
-    const analyzePair = sameRepeat
-      ? run('a', a, ak, duration).then((value) => {
-          if (this.job !== job || job.signal.aborted || !value || s.autoMix !== view) return
-          // Both decks use the same recording. Reusing the first feature set
-          // avoids two observers for one response and keeps self-repeat
-          // deterministic when the online stream is still being buffered.
-          available.a = value
-          available.b = value
-          if (this.boundaries.a) this.boundaries.b = this.boundaries.a
-          this.pair = { a: value, b: value }
-          this.decide(s, a, b)
-          this.publish()
-        })
-      : Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)])
-    void Promise.resolve(analyzePair).then(() => {
+    const jobs = [run('a', a, ak, duration)]
+    if (!sameRepeat) jobs.push(run('b', b, bk, b.duration))
+    void Promise.allSettled(jobs).then(() => {
       if (this.job !== job || s.autoMix !== view || this.pair || view.status === 'preloadFailed') return
       view.status = 'unavailable'
       this.publish()
@@ -486,9 +484,10 @@ export class AutoMix {
   private decide(s: State, a: Local, b: Local) {
     const { a: x, b: y } = this.pair!
     const view = s.autoMix!
+    if (view.status === 'preloadFailed') return
     this.lines = s.lines
     this.sections = s.songSections
-    const lines = this.nextLines ?? (b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : [])
+    const lines = a.id === b.id ? s.lines : this.nextLines ?? (b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : [])
     const trace = mixTrace()
     const plan = planAutoMix(
       addLyrics(x, s.lines, a.title),

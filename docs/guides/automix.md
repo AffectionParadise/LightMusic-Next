@@ -61,6 +61,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | --- | --- |
 | 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音。在线歌曲缺少时长时可在完整文件解码后测量，忽略时长明显不匹配的样本 |
 | 在线普通文件 | 复用本次播放或预读的完整响应。未写入缓存时只接收长度已知、完整且不超过 32 MiB 的响应。不会为了分析额外请求整首歌。暂停后继续播放同一组曲目时可沿用已开始的分析 |
+| 单曲循环 | 将队列设为「单曲循环」，选择「交叉淡化」或「智能混音」，等待自动衔接。换源或调整音质后，下一轮会预读当前播放的版本。交接成功后队列保留原曲目，智能混音从同一份录音中分别取曲尾和曲首。手动切歌会结束这次循环 |
 | 下一曲预读失败 | 在设置的「换源与重试」中开启「播放失败时自动换源」，可在下一首在线歌曲取流失败时提前匹配同一录音。队列保留原条目，播放来源以实际接管的录音为准。仍预读失败时，智能混音卡片会提示本次无法混音，当前曲目继续播放 |
 | 未取得完整音频、分段流、非常速播放或分析晚到 | 按两路解码及缓冲情况尝试常规交叉淡化。缓冲不足时可缩短或在自然结束后切歌 |
 | 视频、直播、练习循环、定点停止或缺少下一曲 | 遵循原播放规则，跳过智能重叠 |
@@ -84,6 +85,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | `node tests/e2e/output-transitions.mjs browser mix` | 双频 PCM、进度、拖动、专辑无缝、变速回退 |
 | `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 本地曲目接在线曲目，关闭磁盘缓存 |
 | `node tests/e2e/output-transitions.mjs browser mix --online-pair` | 连续在线曲目，检查两路 PCM 重叠。附加 `--no-replay --unknown-current --unknown-duration --pause-preload` 验证无缓存、无标称时长、暂停与恢复。单独附加 `--fail-preload` 验证预读失败时当前曲目继续播放 |
+| `node tests/e2e/output-transitions.mjs browser mix --repeat --switch-current --long --disk` | 使用首尾频率不同的合成音和模拟响应，验证 QQ 自动换源后两种衔接各连续循环两轮，再手动切歌。将 `--switch-current` 改为 `--qq` 验证直连，改为 `--manual` 验证手动换源。去掉 `--disk` 并附加 `--no-replay` 验证无缓存 |
 | `node tests/e2e/output-transitions.mjs browser mix --online-pair --switch-preload` | 模拟下一首取流失败、切换自动换源开关、排除同名不同歌手、核对实际音源、缓存和连续三首交接 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
