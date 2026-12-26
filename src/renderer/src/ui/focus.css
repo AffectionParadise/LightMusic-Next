@@ -1,3 +1,19 @@
+/* Keep selectable titles, metadata, lyrics and transcripts on the surface palette.
+   The accent can change while the player samples the active cover. */
+@media (forced-colors: none) {
+  ::selection {
+    background-color: var(--accent, var(--st-accent, Highlight));
+    color: contrast-color(var(--accent, var(--st-accent, Highlight)));
+    text-shadow: none;
+  }
+  :where(button, [role='button'], [role='tab'], summary, a[href], [tabindex]) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(summary, [role='button'], [role='link'], [role='tab'], a[href]) {
+    border-radius: 6px;
+  }
+}
+
 /* Every document, including the sandboxed lyric stage, has its own focus
    context. Use an inset ring so clipped list rows and edge controls keep it.
    Fields, slider thumbs and roving lists can provide a more specific cue. */
@@ -18,12 +34,14 @@
 }
 /* A click on the current keyboard target does not fire a new focus event. */
 @media (forced-colors: none) {
+  /* Component rules can supply their own ring. Override it only on the
+     pointer-pressed target until the next key, focus change or blur. */
   [data-pointer-focus]:focus-visible {
-    outline: none;
+    outline: none !important;
   }
 }
 @media (forced-colors: active) {
   :focus-visible {
-    outline-color: Highlight;
+    outline-color: Highlight !important;
   }
 }

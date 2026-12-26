@@ -82,12 +82,11 @@
 :is(.segments, .segment-track) > button:enabled:active:not([aria-disabled='true']) {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
+/* The selected fill represents state. Focus follows only the item reached
+   by keyboard, so the whole group never gains a second outline. */
 :is(.segments, .segment-track) > button:focus-visible {
   outline-color: currentColor;
-  outline-width: 1px;
-}
-:is(.segments, .segment-track):has(> button:focus-visible) {
-  box-shadow: 0 0 0 1px var(--accent);
+  outline-offset: -3px;
 }
 .dialog .segments {
   flex: none;

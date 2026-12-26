@@ -138,8 +138,19 @@ export function EffectStudio(props: Props) {
     const { port1, port2 } = new MessageChannel()
     disconnect()
     channel.current = port1
-    port1.onmessage = ({ data }) => {
+    port1.onmessage = ({ data, ports }) => {
       if (channel.current !== port1) return
+      if (data?.checkEditorFocus && ports[0]) {
+        // Chromium can return focus to the host body when a nested preview
+        // starts. Never redirect a click, Tab, an overlay or an inactive window.
+        const resume = document.hasFocus() && document.activeElement === document.body &&
+          !resetting.current && frame.isConnected && !frame.closest('[inert]') &&
+          !document.querySelector('dialog:modal, .popup-menu')
+        if (resume) frame.focus({ preventScroll: true })
+        ports[0].postMessage(resume && document.activeElement === frame)
+        ports[0].close()
+        return
+      }
       // A readout can commit on blur just before Reset. Discard earlier
       // drafts until the inspector has replaced the values in place.
       if (resetting.current) {
@@ -199,19 +210,34 @@ export function EffectStudio(props: Props) {
     })
   }
   async function save(use: boolean) {
+    const inspector = channel.current
+    if (!inspector) return
+    const { port1, port2 } = new MessageChannel()
+    let timer: number | undefined
     try {
+      const snapshot = await new Promise<unknown>((resolve, reject) => {
+        timer = window.setTimeout(() => reject(Error('Inspector unavailable')), 2500)
+        port1.onmessage = ({ data }) => resolve(data)
+        inspector.postMessage({ readProfile: true }, [port2])
+      })
+      if (channel.current !== inspector) return
+      const latest = effectProfile(mode, JSON.parse(JSON.stringify(snapshot)))
+      if (!latest) throw Error('Invalid effect profile')
       const result = await window.light.send({
         type: 'effectProfile',
         mode,
         ...(mode === 'tune' ? { keywords } : {}),
-        payload: JSON.stringify(profile)
+        payload: JSON.stringify(latest)
       })
       if (result) throw Error(result)
       if (use && p.style !== mode) await window.light.send({ type: 'settings', patch: { style: mode } })
       if (use) close()
       else back()
     } catch {
-      fail(true)
+      if (channel.current === inspector) fail(true)
+    } finally {
+      window.clearTimeout(timer)
+      port1.close()
     }
   }
   return (

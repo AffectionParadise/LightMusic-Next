@@ -83,22 +83,21 @@ try {
     await body.getByRole('button', { name: 'Verify or get HTDemucs' }).click()
     await waitForState((s) => s.mixInstall?.state === 'done')
     assert.equal((await state()).mixFiles[4], 91838176)
-    await app.evaluate(({ dialog, shell }) => {
-      globalThis.prompts = 0
-      dialog.showMessageBox = async () => ({ response: globalThis.prompts++ })
+    await app.evaluate(({ shell }) => {
       shell.trashItem = async (file) => {
         globalThis.trashed = file
       }
     })
     await remove.click()
-    for (let i = 0; i < 25 && !(await app.evaluate(() => globalThis.prompts)); i++)
-      await page.waitForTimeout(100)
-    assert.equal(await app.evaluate(() => globalThis.prompts), 1)
+    const prompt = page.locator('dialog.decision[open]')
+    await prompt.getByText('HTDemucs', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await prompt.waitFor({ state: 'hidden' })
     assert.equal(await app.evaluate(() => globalThis.trashed), undefined)
     await remove.click()
+    await prompt.locator('[data-answer="confirm"]').click()
     for (let i = 0; i < 25 && !(await app.evaluate(() => globalThis.trashed)); i++)
       await page.waitForTimeout(100)
-    assert.equal(await app.evaluate(() => globalThis.prompts), 2)
     assert.equal(await app.evaluate(() => globalThis.trashed), path)
     await waitForState((s) => !s.prefs.mixNeuralAuto)
   }

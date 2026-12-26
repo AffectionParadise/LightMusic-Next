@@ -442,7 +442,6 @@
   padding: 0 6px 10px;
   overflow: auto;
   flex: none;
-  scrollbar-width: thin;
 }
 .music-chips button span {
   overflow: hidden;

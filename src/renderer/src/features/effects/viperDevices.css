@@ -116,7 +116,6 @@
 .device-bindings {
   max-height: 142px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .device-bindings .device-detail {
   border-top: 1px solid var(--edge);

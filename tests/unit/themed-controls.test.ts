@@ -32,6 +32,16 @@ it('keeps browser-only widgets out of renderer features while allowing themed co
     '<input type="file" hidden={false} />',
     '<select multiple />',
     '<datalist />',
+    '<input list="recent" />',
+    '<button {...{title: "native"}} />',
+    '<input {...{type: "time"}} />',
+    '<button style={{ outline: "auto" }} />',
+    '<button style={{ appearance: "auto" }} />',
+    '<button ref={el => { if (el) el.title = "native" }} />',
+    '<button ref={el => el?.setAttributeNS(null, "TITLE", "native")} />',
+    '<button onClick={() => alert("native")} />',
+    '<button onClick={() => globalThis["prompt"]("native")} />',
+    '<button onClick={() => window.confirm("native")} />',
     '<video controls />',
     '<dialog />',
     '<button title="native">Help</button>',
@@ -40,6 +50,24 @@ it('keeps browser-only widgets out of renderer features while allowing themed co
     '<button ref={el => el?.setAttribute("title", "native")}>Help</button>'
   ]
   expect(await lint(unsupported.join('\n'))).toEqual(unsupported.map(() => 'lightmusic/themed-controls'))
+})
+
+it('distinguishes browser dialogs and DOM titles from application data and OS file pickers', async () => {
+  const eslint = new ESLint()
+  const [ui] = await eslint.lintText(`
+    const help = { title: 'native' }
+    export const item = <button {...help} />
+    export const action = (confirm) => confirm()
+    export const details = <Card title="metadata" />
+    win.document.title = track.title
+    const button = document.createElement("button")
+    button.title = "native"
+  `, { filePath: 'src/renderer/src/features/ControlProbe.tsx' })
+  expect(ui.messages.map(m => m.line)).toEqual([3, 8])
+  const [main] = await eslint.lintText('dialog.showOpenDialog({})\ndialog.showMessageBox({})', {
+    filePath: 'src/main/probe.ts'
+  })
+  expect(main.messages.map(m => m.line)).toEqual([2])
 })
 
 it('checks the local binding of a reused slider fill in renderer and Folia controls', async () => {

@@ -178,7 +178,6 @@ dialog.year-story {
   padding: 1vh 8.5vw 2vh;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .story-viewport:focus {
   outline: none;

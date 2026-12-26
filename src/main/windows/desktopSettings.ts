@@ -1,4 +1,4 @@
-import { displayPartition } from './displaySession'
+import { displayPartition, playerUI } from './displaySession'
 import { app, BrowserWindow, screen } from 'electron'
 import { active, empty, type State, type Prefs, type Clock } from '../../shared/model'
 import { graphicsDefaults } from '../../shared/graphics'
@@ -235,6 +235,7 @@ export class DesktopSettings {
         ...(process.platform === 'linux' ? { type: 'desktop' } : {}),
         ...testWindowOptions,
         webPreferences: {
+          ...playerUI,
           partition: displayPartition,
           sandbox: true,
           contextIsolation: true,

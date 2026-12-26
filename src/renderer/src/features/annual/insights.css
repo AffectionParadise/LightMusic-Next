@@ -37,7 +37,6 @@
   display: flex;
   gap: 6px;
   overflow: auto;
-  scrollbar-width: thin;
   margin: 10px -3px 6px;
   padding: 3px;
 }

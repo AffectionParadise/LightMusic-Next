@@ -646,7 +646,6 @@
     width: 100%;
     margin-block: 6px 8px;
     overflow-x: auto;
-    scrollbar-width: thin;
   }
   .hub-intro {
     gap: 4cqi;

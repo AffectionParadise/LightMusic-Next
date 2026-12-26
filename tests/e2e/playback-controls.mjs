@@ -234,18 +234,19 @@ try {
     assert.deepEqual(readFileSync(join(location, 'skey.onnx')), readFileSync(file))
     await page.getByRole('button', { name: 'Verify or get S-KEY' }).click()
     await until('done')
-    await app.evaluate(({ dialog, shell }) => {
-      dialog.showMessageBox = async () => ({ response: 0 })
+    await app.evaluate(({ shell }) => {
       shell.trashItem = async (path) => {
         globalThis.mixTrashTest = path
       }
     })
     await page.getByRole('button', { name: 'Remove S-KEY' }).click()
+    const prompt = w.locator('dialog.decision[open]')
+    await prompt.getByText('S-KEY', { exact: true }).waitFor()
+    await prompt.locator('[data-answer="cancel"]').click()
+    await prompt.waitFor({ state: 'hidden' })
     assert.equal(await app.evaluate(() => globalThis.mixTrashTest), undefined)
-    await app.evaluate(({ dialog }) => {
-      dialog.showMessageBox = async () => ({ response: 1 })
-    })
     await page.getByRole('button', { name: 'Remove S-KEY' }).click()
+    await prompt.locator('[data-answer="confirm"]').click()
     for (let i = 0; i < 25 && !(await app.evaluate(() => globalThis.mixTrashTest)); i++)
       await w.waitForTimeout(100)
     assert.equal(await app.evaluate(() => globalThis.mixTrashTest), join(location, 'skey.onnx'))

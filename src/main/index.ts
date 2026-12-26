@@ -96,7 +96,7 @@ import { MePlayer } from './playback/mePlayer'
 import { deskHeight, deskTools, restoreDesk } from '../core/desktop'
 import { dock } from './windows/miniDock'
 import { miniBorder } from './windows/miniBorder'
-import { displayPartition } from './windows/displaySession'
+import { displayPartition, playerUI } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
 import { IslandMemory } from './windows/islandMemory'
@@ -958,6 +958,7 @@ function show(role: Role) {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      ...playerUI,
       // The hidden mini renderer must be able to acknowledge its first paint
       // even if Chromium has already classified the window as occluded.
       backgroundThrottling: role === 'mini' ? false : !main || s.prefs.backgroundThrottling
@@ -3279,13 +3280,17 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const dir = mixInstaller.dir
         const en = s.prefs.language === 'en'
         const name = ['Beat This! + mel-filterbank.bin', 'S-KEY', 'MDX-Net', '', 'HTDemucs'][c.model]
-        const result = await dialog.showMessageBox(main, {
-          type: 'warning',
-          message: en ? 'Move ' + name + ' to the recycle bin?' : '将 ' + name + ' 移至回收站？',
-          detail: dir, defaultId: 0, cancelId: 0,
-          buttons: en ? ['Cancel', 'Move to recycle bin'] : ['取消', '移至回收站']
+        const answer = await ask({
+          kind: 'trash',
+          danger: true,
+          title: en ? 'Move AutoMix model to trash?' : '将 AutoMix 模型移至回收站？',
+          description: en
+            ? 'To use this model again, restore its files or download it again.'
+            : '再次使用前，需要恢复模型文件或重新下载。',
+          items: [{ title: name, detail: dir }],
+          confirm: en ? 'Move to trash' : '移至回收站'
         })
-        if (result.response !== 1) return ''
+        if (answer !== 'confirm') return ''
         if (!(await mixInstaller.remove(c.model, dir, path => shell.trashItem(path)))) return 'error'
         if (c.model === 4 && s.prefs.mixNeuralAuto) {
           s.prefs.mixNeuralAuto = false

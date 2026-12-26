@@ -1,4 +1,4 @@
-import { displayPartition } from './displaySession'
+import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
@@ -102,7 +102,9 @@ export function trayPanel(
         thickFrame: false,
         hasShadow: false,
         ...testWindowOptions,
-        webPreferences: { partition: displayPartition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
+        webPreferences: {
+          ...playerUI, partition: displayPartition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false
+        }
       })
       panel = win
       attachHintRegions(win)
