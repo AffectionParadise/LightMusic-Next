@@ -30,7 +30,7 @@
 | 播放时在其他窗口上方看歌词、切歌 | [音乐岛与专注模式](guides/widgets.md#音乐岛) | [迷你模式设置](guides/widgets.md#迷你播放器) · [桌面歌词](guides/widgets.md#桌面歌词) |
 | 在音乐岛控制网易云音乐、QQ 音乐等播放器 | [跟随 Windows 播放器](guides/widgets.md#跟随-windows-播放器) | [任务栏贴靠与恢复](guides/widgets.md#音乐岛) |
 | 换主题、字体、背景和频谱 | [外观与动效](guides/appearance.md) · [播放底栏背景](guides/appearance.md#播放底栏背景) · [Folia 随机样式与播放选项](guides/appearance.md#播放与歌词) | [交互规范](architecture/interaction.md) · [逐屏动效验收](reports/ui-motion-visual-review.md) |
-| 登录音源、查看个人推荐或同步喜欢 | [扫码登录、刷新二维码、退出与同步](reports/source-account-verification.md#从哪里进入) | [各音源登录方式、个人栏目和上游实测](reports/account-api-audit.md) · [酷狗播放与汽水扫码](reports/source-account-verification.md#酷狗媒体与汽水扫码复测) · [网易云实测与限制](reports/source-account-verification.md#网易云实测) · [接入设计与上游清单](planning/source-account-integration.md) |
+| 登录音源、查看个人推荐或同步喜欢 | [扫码登录、刷新二维码、退出与同步](reports/source-account-verification.md#从哪里进入) | [喜马拉雅登录、各源上游与新增推荐](reports/upstream-recommendations.md) · [各音源登录方式、个人栏目和上游实测](reports/account-api-audit.md) · [酷狗播放与汽水扫码](reports/source-account-verification.md#酷狗媒体与汽水扫码复测) · [网易云实测与限制](reports/source-account-verification.md#网易云实测) · [接入设计与上游清单](planning/source-account-integration.md) |
 | 比较版本或管理 LX 脚本 | [音质与手动换源](guides/lyrics-and-sources.md#无损偏好与手动换源) | [LX 导入与备份](guides/lyrics-and-sources.md#lx-自定义音源) · [musicdl 备用接口](guides/musicdl.md) |
 | 清理缓存或换电脑 | [存储与备份](guides/storage.md) | [备份资料与回滚导入](guides/backup.md) |
 | 处理播放失败、丢失文件或异常退出 | [按现象排障](guides/troubleshooting.md) | [找回下载](guides/playback.md#找回已有下载) · [恢复资料](guides/backup.md) |

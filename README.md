@@ -110,7 +110,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 搜索与收藏在线歌单
 
-在侧栏点 **登录音源**。网易云音乐、QQ 音乐、酷狗音乐、汽水音乐和哔哩哔哩可用对应手机 App 扫码。咪咕音乐点 **在官网登录**。QQ 音乐扫码失败时可取消后改用官网，网易云提示额外验证时也可转到官网。[个人栏目与实测范围](docs/reports/account-api-audit.md) · [登录、恢复与退出](docs/reports/source-account-verification.md#从哪里进入)
+在侧栏点 **登录音源**。网易云音乐、QQ 音乐、酷狗音乐、汽水音乐、哔哩哔哩和喜马拉雅可用对应手机 App 扫码。咪咕音乐点 **在官网登录**。QQ 音乐和喜马拉雅扫码失败时可取消后改用官网，网易云提示额外验证时也可转到官网。[喜马拉雅账号与新增推荐](docs/reports/upstream-recommendations.md) · [个人栏目与实测范围](docs/reports/account-api-audit.md) · [登录、恢复与退出](docs/reports/source-account-verification.md#从哪里进入)
 
 - 在「推荐」选择**酷狗**，可直接切换到「推荐榜单」「免费听书」或「曲谱目录」。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
 
