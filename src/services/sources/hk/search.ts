@@ -56,34 +56,57 @@ export async function publicTop(page: number, signal: AbortSignal) {
   )
 }
 
+export async function publicFeed(param: string, signal: AbortSignal) {
+  const r = await get(
+    'https://haokan.baidu.com/web/video/feed?tab=' + encodeURIComponent(param) + '&act=pcFeed&pd=pc&num=30',
+    signal
+  )
+  const list = field(r, 'data', 'response', 'videos')
+  return {
+    ...tracks(list, (t) =>
+      metadata(
+        remoteTrack('HK', t.id || t.vid, t.title, t.source_name || t.author, 'MV', t.duration, true),
+        t.poster_big || t.poster_pc || t.poster || t.poster_small,
+        { isPay: t.is_pay_column }
+      )
+    ),
+    more: false
+  }
+}
+
 async function publicMatches(q: string, signal: AbortSignal) {
   try {
     return await indexedVideos(q, signal)
   } catch (error) {
     signal.throwIfAborted()
-    if (!(error instanceof Error) || error.message !== 'restricted') throw error
-    // Use the public chart locally. A miss is still a restricted search.
+    if (!(error instanceof Error) || !['restricted', 'HTTP 403'].includes(error.message)) throw error
+    // A miss in these bounded catalogues is still a restricted search.
     const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim()
     const terms = normalize(q).split(/\s+/u).filter(Boolean)
-    if (!terms.length) throw error
-    const chart = await publicTop(1, signal).catch(() => undefined)
-    signal.throwIfAborted()
-    const seen = new Set<string>()
-    const songs = (chart?.songs || [])
-      .filter((song) => {
-        const text = normalize(song.title + ' ' + song.artist)
-        if (
-          !/^[1-9]\d{0,22}$/.test(String(song.remote?.id)) ||
-          seen.has(song.id) ||
-          !terms.every((term) => text.includes(term))
-        )
-          return false
-        seen.add(song.id)
-        return true
-      })
-      .map((t) => ({ ...t, remote: { ...t.remote, catalogueMatch: true } }))
-    if (!songs.length) throw error
-    return { items: [], songs, more: false }
+    if (!terms.length) throw Error('restricted')
+    // Do not forward the query to the feed or substitute unrelated suggestions.
+    for (const read of [() => publicTop(1, signal), () => publicFeed('recommend', signal)]) {
+      signal.throwIfAborted()
+      const catalogue = await read().catch(() => undefined)
+      signal.throwIfAborted()
+      const seen = new Set<string>()
+      const songs = (catalogue?.songs ?? [])
+        .slice(0, 30)
+        .filter((song) => {
+          const text = normalize(song.title + ' ' + song.artist)
+          if (
+            !/^[1-9]\d{0,22}$/.test(String(song.remote?.id)) ||
+            seen.has(song.id) ||
+            !terms.every((term) => text.includes(term))
+          )
+            return false
+          seen.add(song.id)
+          return true
+        })
+        .map((t) => ({ ...t, remote: { ...t.remote, catalogueMatch: true } }))
+      if (songs.length) return { items: [], songs, more: false }
+    }
+    throw Error('restricted')
   }
 }
 

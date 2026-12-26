@@ -8,7 +8,8 @@ const api = 'https://video-api.yinyuetai.com/video/'
 const channels = {
   hot: ['7050347093579354112', 1],
   yyKorean: ['6998475633361805312', 2],
-  yyCreators: ['7005423896983887872', 2]
+  yyCreators: ['7005423896983887872', 2],
+  yyLive: ['6998499728862334976', 2]
 } as const
 export function yyId(value: unknown) {
   if (typeof value !== 'string' && !Number.isSafeInteger(value)) return ''
@@ -48,7 +49,7 @@ export function videos(list: Row[]) {
     for (const song of rows) {
       if (setFlag(r.requirePayment) || setFlag(clip.requirePayment) || offFlag(clip.fullVersion))
         song.restricted = true
-      if (offFlag(clip.canDownload)) song.noDownload = true
+      if (offFlag(r.canDownload) || offFlag(clip.canDownload)) song.noDownload = true
     }
     return metadata(rows, r.headImg || clip.headImg || clip.cover, {
       credits: artist,
@@ -68,7 +69,7 @@ export async function recommendation(
   code: string,
   page: number,
   signal: AbortSignal,
-  size: 20 | 100 = 20
+  size: 20 | 50 | 100 = 20
 ): Promise<Results> {
   if (!Object.hasOwn(channels, code)) throw Error('id')
   const [channel, detail] = channels[code as keyof typeof channels]

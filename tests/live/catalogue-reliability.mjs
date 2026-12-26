@@ -100,6 +100,31 @@ try {
         !!match.remote?.catalogueMatch
       )
     })
+  // Verify identical IDs through the production search path, not just status codes.
+  for (const source of ['YY', 'HK']) {
+    await test(source + ' public catalogue', async () => {
+      const batch =
+        source === 'YY'
+          ? await (await load('sources/yy/videos')).recommendation('yyLive', 1, budget(), 100)
+          : await (await load('sources/hk/search')).publicFeed('recommend', budget())
+      assert.ok(batch.songs.length)
+      const chart = await discover('mvTop', '', 1, budget(), source)
+      const first = batch.songs.find((t) => t.title.length >= 3 && !chart.songs.some((s) => s.id === t.id))
+      assert.ok(first)
+      const hits = await discover('mv', first.title, 1, budget(), source)
+      const exact = hits.songs.find((t) => t.id === first.id)
+      assert.ok(exact)
+      console.log(
+        source,
+        'public rows',
+        batch.songs.length,
+        'exact hit',
+        !!exact,
+        'directory',
+        !!exact.remote?.catalogueMatch
+      )
+    })
+  }
   for (const q of ['KCON', '茄子蛋'])
     await test('YY ' + q, async () => {
       const ids = new Set()

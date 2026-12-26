@@ -7,6 +7,7 @@ import { lookup } from '../../src/services/search/lookup'
 import { catalogueIssue } from '../../src/services/online'
 import { requireSource } from '../../src/services/sources/registry'
 import { videos } from '../../src/services/sources/yy/videos'
+import { directoryVideos } from '../../src/services/sources/yy/directory'
 import {
   channelUrl,
   publicPlaylistId,
@@ -115,14 +116,15 @@ it.each(['dns', 'protocol'])(
     const next = await discover('mv', 'Ｓample video', 2, signal, 'YY')
     expect(next.songs).toHaveLength(3)
     expect(next.more).toBe(false)
-    expect(requests).toHaveLength(3)
+    expect(requests).toHaveLength(4)
+    expect(requests.map((u) => u.searchParams.get('channelId'))).toContain('6998499728862334976')
     expect(
       requests.every((u) => u.pathname === '/video/explore/channelVideos' && !u.href.includes('ample'))
     ).toBe(true)
     await expect(api.search('unrelated', 1, signal)).rejects.toThrow()
     api.clearCatalogue?.()
     await api.search('Sample', 1, signal)
-    expect(requests).toHaveLength(6)
+    expect(requests).toHaveLength(8)
   }
 )
 function catalogue(read: (url: URL) => Response) {
@@ -135,6 +137,70 @@ function catalogue(read: (url: URL) => Response) {
   })
   return calls
 }
+it('shares simultaneous anonymous pages but keeps cancellation and matches independent', async () => {
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const signals: AbortSignal[] = []
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+    signals.push(init.signal!)
+    await gate
+    return reply([song('11'), song('12')])
+  })
+  const ctrl = new AbortController()
+  const first = directoryVideos('Video 11', 1, ctrl.signal)
+  const second = directoryVideos('Video 12', 1, signal)
+  ctrl.abort()
+  await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+  expect(signals).toHaveLength(4)
+  expect(signals.every((s) => !s.aborted)).toBe(true)
+  resume()
+  expect((await second).songs.map((t) => t.remote?.id)).toEqual(['12'])
+  expect((await directoryVideos('Video 11', 1, signal)).songs.map((t) => t.remote?.id)).toEqual(['11'])
+  expect(signals).toHaveLength(4)
+})
+
+it('stops the final cancelled channel read and never caches its partial response', async () => {
+  const signals: AbortSignal[] = []
+  vi.stubGlobal('fetch', async (_input: string, init: RequestInit) => {
+    signals.push(init.signal!)
+    return reply([song('11')])
+  })
+  const ctrl = new AbortController()
+  const pending = directoryVideos('Video 11', 1, ctrl.signal)
+  ctrl.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(signals).toHaveLength(4)
+  expect(signals.every((s) => s.aborted)).toBe(true)
+  await directoryVideos('Video 11', 1, signal)
+  expect(signals).toHaveLength(8)
+})
+
+it('keeps the second channel page in order when its two ranges finish backwards', async () => {
+  let finish!: (response: Response) => void
+  const slow = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  const offsets: string[] = []
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (u.searchParams.get('channelId') !== '6998475633361805312') return reply([])
+    const offset = u.searchParams.get('offset')!
+    offsets.push(offset + '/' + u.searchParams.get('size'))
+    if (offset === '0') return reply(Array.from({ length: 100 }, (_, i) => song(String(i + 1))))
+    if (offset === '100') return slow
+    const other = reply([{ ...song('151'), title: 'Extra 2' }])
+    finish(reply([{ ...song('101'), title: 'Extra 1' }]))
+    return other
+  })
+  for (let n = 0; n < 2; n++) {
+    const result = await directoryVideos('Extra', 1, signal)
+    expect(result.songs.map((t) => t.remote?.id)).toEqual(['101', '151'])
+  }
+  expect(offsets).toEqual(['0/100', '100/50', '150/50'])
+})
+
 it('keeps channel order and follows verified artist cursors only as needed', async () => {
   const batch = Array.from({ length: 40 }, (_, i) => song(String(1000 + i)))
   const calls = catalogue((u) => {
@@ -149,14 +215,14 @@ it('keeps channel order and follows verified artist cursors only as needed', asy
   expect(first.total).toBeUndefined()
   expect(first.more).toBe(true)
   const all = [...first.songs]
-  expect(calls).toHaveLength(4)
+  expect(calls).toHaveLength(5)
   const last = await read(2)
   expect(last).toMatchObject({ more: false, total: 41 })
   const ids = [...all, ...last.songs].map((t) => t.remote?.id)
   expect(new Set(ids).size).toBe(41)
   expect(ids.at(-1)).toBe('1201')
   expect(ids).not.toContain('1200')
-  expect(calls.slice(3).map((u) => u.pathname + u.search)).toEqual([
+  expect(calls.slice(4).map((u) => u.pathname + u.search)).toEqual([
     '/video/listByArtist?artistId=8&sinceId=0&size=40',
     '/video/listByArtist?artistId=8&sinceId=1039&size=40'
   ])
@@ -193,12 +259,12 @@ it('uses an exact artist phrase plus title even if only the second channel page 
   expect(calls.at(-1)?.searchParams.get('artistId')).toBe('99')
   expect(calls.some((u) => u.href.includes('New'))).toBe(false)
   await expect(api.search('Band New', 1, signal)).rejects.toThrow('1102')
-  expect(calls).toHaveLength(7)
+  expect(calls).toHaveLength(9)
 })
 it('does not combine namesakes or use an ambiguous artist as a new query', async () => {
   const calls = catalogue(() => reply([song('101'), song('102', '9')]))
   expect(await api.search('sample', 1, signal)).toHaveLength(2)
-  expect(calls).toHaveLength(3)
+  expect(calls).toHaveLength(4)
 })
 it('returns channel hits when optional work expires and skips unnecessary channel pages', async () => {
   const rows = Array.from({ length: 100 }, (_, i) => song(String(1 + i), '88'))
@@ -209,7 +275,7 @@ it('returns channel hits when optional work expires and skips unnecessary channe
     const first = await discover('mv', 'Solo', 1, signal, 'YY')
     expect(first.songs).toMatchObject([{ remote: { id: '1', catalogueMatch: true } }])
     expect(first.total).toBeUndefined()
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(4)
     expect(calls.every((u) => u.searchParams.get('offset') === '0')).toBe(true)
   } finally {
     optional.mockRestore()

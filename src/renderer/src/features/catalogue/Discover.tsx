@@ -1867,7 +1867,7 @@ function Station({
             </p>
           )}
         {result?.source === 'HK' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
-          <p role="status">{cn('好看视频搜索受限，仅显示公开索引或榜单中的匹配项。', 'Haokan search is restricted. Showing matches from the public index or chart.')}</p>
+          <p role="status">{cn('好看视频搜索受限，仅显示公开索引、榜单或首页推荐中的匹配项。', 'Haokan search is restricted. Showing matches from the public index, chart or home feed.')}</p>
         )}
         {result?.source === 'YY' && result.kind === 'mv' && result.songs[0]?.catalogueMatch && (
           <p role="status">{cn('全站搜索暂不可用，当前匹配公开频道、精选悦单和艺人作品。', 'Site search is unavailable. Showing matches from public channels, selected playlists and artist videos.')}</p>

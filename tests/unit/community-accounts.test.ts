@@ -37,8 +37,17 @@ const forumClient = (html: string) => client('hifiti.net', () => new Response(ht
 
 it('HF verifies the configured viewer and refuses maintenance, visitor, ambiguous or public pages', async () => {
   expect(await hf.self(forumClient(forum()))).toEqual(user)
+  expect(
+    await hf.self(
+      forumClient(forum('<main><p>网站维护中</p><div class="thread"><h4>维护升级中</h4></div></main>'))
+    )
+  ).toEqual(user)
   for (const [html, error] of [
     [forum('<h4>大版本维护升级中</h4>', '0'), 'maintenance'],
+    [
+      '<div class="card-body text-center"><h4 class="card-title">大版本维护升级中（时间未知）</h4></div>',
+      'maintenance'
+    ],
     [forum('<a href="user/7">someone</a>', '0'), 'expired'],
     [forum() + forum(), 'unavailable'],
     [forum().replace('var uid = 7;', 'var uid = 7; var uid = 8;'), 'invalid'],
@@ -97,7 +106,9 @@ const post = (id: number, category = 45) => ({
 })
 const member = (content: string) =>
   '<body class="logged-in"><main class="user-main"><a href="/topics/19/">Unrelated</a>' +
-  '<div class="user-postlist">' + content + '</div></main></body>'
+  '<div class="user-postlist">' +
+  content +
+  '</div></main></body>'
 const collected =
   '<a href="/topics/11/">Clip</a><a href="/topics/12/">Post</a><a href="/topics/13/">Draft</a>' +
   '<a href="/topics/14/">Wrong link</a><a href="/topics/11/">Duplicate</a><a href="//example.org/topics/18/">Other</a>' +

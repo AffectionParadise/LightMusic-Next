@@ -14,7 +14,17 @@ function path(href?: string) {
 
 async function forumPage(client: AccountClient, route: string, expected?: string) {
   const $ = load(await accountBody(client, home + route, home))
-  if (/维护升级中|网站维护中/.test($('main, .card, h4').text())) throw Error('maintenance')
+  // Topic text can mention maintenance even when the viewer is signed in.
+  if (
+    $('h4')
+      .toArray()
+      .some(
+        (el) =>
+          !$(el).closest('.thread, .message').length &&
+          /^(?:(?:大版本|系统|网站)?维护升级中|网站维护中)/.test($(el).text().trim())
+      )
+  )
+    throw Error('maintenance')
   // Only read the viewer in the site's inline configuration. A row or
   // submitted post can contain someone else's user ID and profile link.
   const config = $('script:not([src])')

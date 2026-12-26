@@ -149,6 +149,7 @@ it('uses only matching valid top video IDs when the public index is unavailable'
     if (raw.includes('ui-search')) return Response.json({ data: { anti: true } })
     if (u.hostname === 'v.baidu.com')
       return new Response('', { status: 301, headers: { location: 'https://example.org/' } })
+    if (u.pathname === '/web/video/feed') return Response.json({ data: { response: { videos: [] } } })
     expect(u.pathname).toBe('/videoui/page/pc/toplist')
     expect(u.searchParams.has('query')).toBe(false)
     return Response.json({
@@ -162,4 +163,55 @@ it('uses only matching valid top video IDs when the public index is unavailable'
   expect(r.songs[0].remote).toMatchObject({ id: '159', catalogueMatch: true })
   await expect(haokan('missing', 1, signal)).rejects.toThrow('restricted')
   await expect(haokan('Local', 2, signal)).rejects.toThrow('restricted')
+})
+
+it('matches a public live channel without sending it the query or granting download', async () => {
+  const calls: URL[] = []
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (u.hostname === 'search-api.yinyuetai.com') throw fail()
+    calls.push(u)
+    const live = u.searchParams.get('channelId') === '6998499728862334976'
+    return Response.json({
+      code: 0,
+      data: live
+        ? [
+            { id: '42', title: 'Unique live', canDownload: 0 },
+            { id: '41', title: 'Other' }
+          ]
+        : []
+    })
+  })
+  const hits = await videos('Unique', 1, signal)
+  expect(calls).toHaveLength(4)
+  expect(calls.every((u) => !u.href.includes('Unique'))).toBe(true)
+  expect(hits.songs).toMatchObject([{ noDownload: true, remote: { id: '42', catalogueMatch: true } }])
+})
+
+it('checks the public homepage only for a chart miss and requires every keyword', async () => {
+  const feed: URL[] = []
+  const row = { id: '8880000000000000123', title: 'Example clip', source_name: 'Owner', is_pay_column: 1 }
+  vi.stubGlobal('fetch', async (raw: string) => {
+    const u = new URL(raw)
+    if (raw.includes('ui-search')) return Response.json({ data: { anti: true } })
+    if (u.hostname === 'v.baidu.com') return new Response('', { status: 403 })
+    if (u.pathname.endsWith('toplist'))
+      return Response.json({ apiData: { response: { video: [{ vid: '8', title: 'chart' }] } } })
+    feed.push(u)
+    return Response.json({
+      data: {
+        response: { videos: [row, row, { ...row, id: 'x' }, { ...row, id: '11', source_name: 'Other' }] }
+      }
+    })
+  })
+  expect((await haokan('chart', 1, signal)).songs).toHaveLength(1)
+  expect(feed).toHaveLength(0)
+  const r = await haokan('Ｅxample owner', 1, signal)
+  expect(feed.map((u) => u.pathname + u.search)).toEqual([
+    '/web/video/feed?tab=recommend&act=pcFeed&pd=pc&num=30'
+  ])
+  expect(r.songs).toMatchObject([{ remote: { id: row.id, isPay: 1, catalogueMatch: true } }])
+  await expect(haokan('absent', 1, signal)).rejects.toThrow('restricted')
+  await expect(haokan('Example', 2, signal)).rejects.toThrow('restricted')
+  expect(feed).toHaveLength(2)
 })

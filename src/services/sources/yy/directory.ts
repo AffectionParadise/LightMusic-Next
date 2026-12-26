@@ -18,22 +18,70 @@ function matcher(term: string) {
 type Directory = { songs: Local[]; more: string[]; extra?: Local[] }
 let directory: (Directory & { until: number }) | undefined
 const artistPages = new Map<string, Awaited<ReturnType<typeof artistPage>>>()
+type Batch = {
+  request: ReturnType<typeof readChannels>
+  controller: AbortController
+  readers: number
+}
+const pending = new Map<string, Batch>()
 let generation = 0
 export function clearDirectory() {
   generation++
+  pending.clear()
   artistPages.clear()
   directory = undefined
 }
 
+// Different keywords and the chart can overlap. Share only anonymous channel
+// reads. Cancelling the last reader also cancels the underlying HTTP requests.
 async function channels(codes: string[], page: number, signal: AbortSignal) {
   signal.throwIfAborted()
-  const results = await Promise.allSettled(codes.map((code) => recommendation(code, page, signal, 100)))
+  const key = [page, ...codes].join('/')
+  let batch = pending.get(key)
+  if (!batch) {
+    const controller = new AbortController()
+    batch = { controller, readers: 0, request: readChannels(codes, page, controller.signal) }
+    pending.set(key, batch)
+  }
+  const shared = batch
+  shared.readers++
+  let cancel!: () => void
+  const aborted = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+    if (signal.aborted) cancel()
+  })
+  try {
+    const result = await Promise.race([shared.request, aborted])
+    signal.throwIfAborted()
+    return result
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    shared.readers--
+    if (!shared.readers) {
+      if (pending.get(key) === shared) pending.delete(key)
+      if (signal.aborted) shared.controller.abort()
+    }
+  }
+}
+
+async function readChannels(codes: string[], page: number, signal: AbortSignal) {
+  signal.throwIfAborted()
+  // The second 100-row page can take longer than the remaining search budget.
+  // Keep the same offsets and order, with at most four concurrent reads.
+  const split = page === 2 && codes.length <= 2
+  const requests = codes.flatMap((code) =>
+    split
+      ? [recommendation(code, 3, signal, 50), recommendation(code, 4, signal, 50)]
+      : [recommendation(code, page, signal, 100)]
+  )
+  const results = await Promise.allSettled(requests)
   signal.throwIfAborted()
   const unique = new Map<string, Local>()
   const more: string[] = []
   for (const [i, result] of results.entries()) {
     if (result.status !== 'fulfilled') continue
-    if (result.value.more) more.push(codes[i])
+    if (page === 1 && result.value.more) more.push(codes[i])
     for (const song of result.value.songs) if (!unique.has(song.id)) unique.set(song.id, song)
   }
   return { songs: [...unique.values()], more, complete: results.every((r) => r.status === 'fulfilled') }
@@ -43,8 +91,9 @@ async function load(signal: AbortSignal): Promise<Directory> {
   signal.throwIfAborted()
   if (directory && directory.until > Date.now()) return directory
   const revision = generation
-  const result = await channels(['hot', 'yyKorean', 'yyCreators'], 1, signal)
+  const result = await channels(['hot', 'yyKorean', 'yyCreators', 'yyLive'], 1, signal)
   if (result.songs.length && result.complete && generation === revision) {
+    if (directory && directory.until > Date.now()) return directory
     artistPages.clear()
     directory = { ...result, until: Date.now() + 180000 }
     return directory

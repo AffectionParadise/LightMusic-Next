@@ -1,34 +1,16 @@
 import { offFlag } from '../../../shared/access'
 import { recommendationParam } from '../../../shared/recommendations'
-import { get, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { publicTop, videoPage } from './search'
+import { get, tiles, type Context, type Results } from '../../catalogue/catalogue'
+import { publicFeed, publicTop, videoPage } from './search'
 import { userInput } from '../../../shared/user'
 import { userInfo } from '../../catalogue/userInfo'
-import { field, obj, remoteTrack } from '../../media/remote'
+import { obj } from '../../media/remote'
 
 export async function browse({ source, kind, term, page, signal }: Context): Promise<Results> {
   const q = encodeURIComponent(term)
   const param = recommendationParam(source, kind, term)
   if (kind === 'mvTop') {
-    if (param) {
-      const r = await get(
-        'https://haokan.baidu.com/web/video/feed?tab=' +
-          encodeURIComponent(param) +
-          '&act=pcFeed&pd=pc&num=30',
-        signal
-      )
-      const list = field(r, 'data', 'response', 'videos')
-      return {
-        ...tracks(list, (t) =>
-          metadata(
-            remoteTrack('HK', t.id || t.vid, t.title, t.source_name || t.author, 'MV', t.duration, true),
-            t.poster_big || t.poster_pc || t.poster || t.poster_small,
-            { isPay: t.is_pay_column }
-          )
-        ),
-        more: false
-      }
-    }
+    if (param) return publicFeed(param, signal)
     return publicTop(page, signal)
   }
   if (kind === 'user') {

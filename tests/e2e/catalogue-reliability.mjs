@@ -46,6 +46,10 @@ for (const language of ['zh', 'en']) {
           }
           return Response.json({ code: 0, data: pathname.endsWith('playlist/get') ? row : [] })
         }
+        if (hostname === 'haokan.baidu.com' && pathname === '/web/video/feed')
+          return Response.json({
+            data: { response: { videos: [{ id: '1004', title: 'Home Only', duration: 70 }] } }
+          })
         if (hostname === 'haokan.baidu.com')
           return Response.json(
             pathname.includes('ui-search')
@@ -87,6 +91,14 @@ for (const language of ['zh', 'en']) {
           (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1
         )
       )
+      if (source === 'HK') {
+        assert.match(await status.innerText(), /首页推荐|home feed/i)
+        await input.fill('Home')
+        await input.press('Enter')
+        await page.getByText('Home Only', { exact: true }).first().waitFor({ timeout: 4000 })
+        await status.waitFor({ timeout: 5000 })
+        assert.equal(await page.getByText('KCON Example', { exact: true }).count(), 0)
+      }
       console.log('PASS', source, language, 'limited search notice')
     }
   } finally {
