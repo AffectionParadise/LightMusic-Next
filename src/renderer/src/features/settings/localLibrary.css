@@ -112,8 +112,8 @@
   border-top: 1px solid var(--line);
 }
 .library-editor textarea {
+  --textarea-limit: max(240px, 44vh);
   min-height: 94px;
-  max-height: max(240px, 44vh);
   font:
     13px/1.55 Consolas,
     monospace;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { clickGlyph } from '../helpers/icon-target.mjs'
+import { dragTextarea } from '../helpers/browser-ui.mjs'
 
 // Run with node tests/e2e/appearance.mjs --lyrics and an isolated temporary library.
 export async function testLyrics({ w, send, read, snap, click }) {
@@ -169,6 +170,14 @@ export async function testLyrics({ w, send, read, snap, click }) {
   const source = $('.lyricFile textarea')
   assert.match(await source.inputValue(), /<1150,900>晚风/)
   assert.equal(await $('.lyricFile button').filter({ hasText: '复制' }).count(), 0)
+  await source.evaluate(el => Promise.allSettled(el.closest('.dialog').getAnimations().map(a => a.finished)))
+  await source.scrollIntoViewIfNeeded()
+  const viewerTop = (await source.boundingBox()).y
+  for (const delta of [-98, 98]) {
+    const change = await dragTextarea(w, source, delta)
+    assert.ok(Math.abs(change - delta) < 2, 'file viewer grip should follow the pointer')
+    assert.ok(Math.abs((await source.boundingBox()).y - viewerTop) < 2, 'file viewer should keep its top edge')
+  }
   await source.press('Control+a')
   assert(await source.evaluate((el) => el.selectionEnd === el.value.length))
   await press('Escape')

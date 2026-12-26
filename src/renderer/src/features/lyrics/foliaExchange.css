@@ -59,6 +59,13 @@
 .folia-segmentation-import + .reveal-block .pill {
   margin-top: 10px;
 }
+/* Keep the import action alongside the first line as the editor grows. */
+@media (min-width: 681px) {
+  .folia-segmentation-import > :is(.folia-segmentation-import-copy, .pill) {
+    align-self: start;
+    margin-block-start: 8px;
+  }
+}
 @container folia-exchange (width < 540px) {
   .folia-exchange-row {
     flex-direction: column;

@@ -349,12 +349,34 @@ export function FieldClear({
       aria-hidden={!visible}
       onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
-        e.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true })
+        e.currentTarget.parentElement?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
         onClear()
       }}
     >
       <Icon name={icon} size={size} />
     </button>
+  )
+}
+
+export function ClearTextArea({
+  value,
+  change,
+  clearLabel,
+  ...props
+}: Omit<ComponentPropsWithRef<'textarea'>, 'onChange' | 'value'> & {
+  value: string
+  change: (value: string) => void
+  clearLabel: string
+}) {
+  return (
+    <div className="clear-textarea">
+      <textarea {...props} value={value} onChange={(e) => change(e.currentTarget.value)} />
+      <FieldClear
+        visible={!!value && !props.disabled && !props.readOnly}
+        label={clearLabel}
+        onClear={() => change('')}
+      />
+    </div>
   )
 }
 

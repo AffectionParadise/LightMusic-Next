@@ -58,19 +58,10 @@
   display: flex;
   align-items: center;
 }
-.comment-writing {
-  position: relative;
-}
-.comment-writing .field-clear {
-  position: absolute;
-  inset-block-start: 6px;
-  inset-inline-end: var(--textarea-gutter);
-}
-.comment-composer .comment-writing textarea {
+.comment-composer textarea {
   field-sizing: content;
   min-height: calc(1lh + 18px);
   max-height: clamp(3lh, 18vh, 7lh);
-  padding-inline-end: calc(var(--textarea-gutter) + 32px);
   font-size: 14px;
 }
 .comment-compose-bar {
@@ -194,7 +185,7 @@
   }
 }
 @media (max-height: 520px) {
-  .comment-composer .comment-writing textarea {
+  .comment-composer textarea {
     max-height: 2.5lh;
   }
 }

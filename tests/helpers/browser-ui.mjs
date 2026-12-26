@@ -1,5 +1,24 @@
 import assert from 'node:assert/strict'
 
+export async function dragTextarea(page, field, delta) {
+  const box = await field.boundingBox()
+  const x = box.x + box.width - 6
+  const y = box.y + box.height - 6
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(x, y + delta / 2, { steps: 4 })
+    assert.ok(await field.evaluate(el => el.hasAttribute('data-resizing')), 'missing drag feedback')
+    await page.mouse.move(x + 12, y + delta, { steps: 4 })
+  } finally {
+    await page.mouse.up()
+  }
+  assert.equal(await field.getAttribute('data-resizing'), null, 'release outside must end resize')
+  const after = await field.boundingBox()
+  assert.ok(Math.abs(after.width - box.width) <= 1, 'drag should preserve editor width')
+  return after.height - box.height
+}
+
 // A visible grip alone doesn't guarantee that the surrounding layout allows resizing.
 export async function checkTextarea(page, field) {
   await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -18,19 +37,8 @@ export async function checkTextarea(page, field) {
   const focus = await surface()
   assert.notEqual(focus[1], idle[1], 'focus should light the inner edge')
   assert.notEqual(focus[2], idle[2], 'focus should tint the surface')
-  const before = await field.boundingBox()
-  const x = before.x + before.width - 5
-  const y = before.y + before.height - 5
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  try {
-    await page.mouse.move(x + 12, y + 28, { steps: 5 })
-  } finally {
-    await page.mouse.up()
-  }
-  const after = await field.boundingBox()
-  assert.ok(after.height >= before.height + 18, 'drag should increase editor height')
-  assert.ok(Math.abs(after.width - before.width) <= 1, 'drag should preserve editor width')
+  assert.ok(await dragTextarea(page, field, 28) >= 18, 'drag should increase editor height')
+  assert.ok(await dragTextarea(page, field, -24) <= -16, 'reverse drag should shrink the editor')
   await page.mouse.move(0, 0)
   await field.blur()
   assert.deepEqual(await surface(), idle, 'blur should restore the idle surface')

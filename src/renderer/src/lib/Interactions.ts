@@ -1,12 +1,14 @@
 import { useEffect, useState, type SetStateAction } from 'react'
 import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
 import { createPickerHighlight } from '../ui/pickerHighlight'
+import { watchTextareaResize } from '../ui/textareaMotion'
 
 // Chromium leaves :hover on the stationary pointer during keyboard scrolling.
 // Switch transient row and button fills once per input change. Keep actual selections,
 // focus outlines and the playing track independent of the input method.
 export function useInputModality() {
   useEffect(() => {
+    const stopTextareas = watchTextareaResize()
     let picker: HTMLSelectElement | null = null
     const highlight = createPickerHighlight()
     let keys = false
@@ -43,6 +45,7 @@ export function useInputModality() {
     window.addEventListener('pointermove', pointer, true)
     window.addEventListener('wheel', pointer, true)
     return () => {
+      stopTextareas()
       pointer()
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('blur', highlight.clear)
@@ -117,6 +120,19 @@ export function useScrollMotion(step: number, reduced: boolean) {
       else frame = requestAnimationFrame(tick)
     }
     function wheel(e: WheelEvent) {
+      // A long edit owns its scroll boundaries. A field that already fits
+      // must still let the surrounding page scroll.
+      if (
+        e.target instanceof HTMLTextAreaElement &&
+        e.target === document.activeElement &&
+        !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.deltaX && e.deltaY
+      ) {
+        const field = e.target
+        const end = field.scrollHeight - field.clientHeight
+        if (end > 0 && (e.deltaY < 0 ? field.scrollTop <= 0 : field.scrollTop >= end - 1))
+          e.preventDefault()
+        return stop()
+      }
       if (
         e.defaultPrevented ||
         e.ctrlKey ||

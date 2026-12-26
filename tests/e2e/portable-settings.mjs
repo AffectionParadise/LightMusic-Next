@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { answerPrompt } from '../helpers/decision.mjs'
+import { checkTextarea } from '../helpers/browser-ui.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'lightmusic-bridge-'))
 const profile = join(root, 'profile'),
@@ -140,6 +141,12 @@ try {
   await grid.locator('[data-group=shortcuts] b').click()
   assert.equal(await checked(), 5)
   const userCode = page.getByLabel('轻音分享码', { exact: true })
+  await userCode.fill('LM1.' + 'a'.repeat(4096))
+  await checkTextarea(page, userCode)
+  assert.ok(await userCode.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth))
+  await btn('清空分享码').click()
+  assert.equal(await userCode.inputValue(), '')
+  assert.ok(await userCode.evaluate(el => document.activeElement === el))
   await userCode.fill('LM1.invalid')
   await userCode.press('Enter')
   await transfer.getByText(/请检查轻音/).waitFor()
@@ -148,7 +155,7 @@ try {
   const incoming =
     'folia-theme://' +
     Buffer.from(JSON.stringify({ sst: !(await prefs()).translation, stp: 'always' })).toString('base64')
-  await userCode.fill(incoming)
+  await userCode.fill(incoming.slice(0, 20) + '\n' + incoming.slice(20))
   await userCode.press('Enter')
   await transfer.getByText(/来自 Folia/).waitFor()
   await transfer.getByRole('button', { name: '取消全选' }).click()
@@ -199,6 +206,7 @@ try {
   await btn('登记目录').click()
   await btn('忽略规则').click()
   await btn('.foliaignore').click()
+  await checkTextarea(page, page.getByLabel('磁盘忽略规则', { exact: true }))
   await page.getByLabel('磁盘忽略规则', { exact: true }).fill('Drafts/')
   await btn('预览影响').click()
   await btn('仅保存规则').click()
