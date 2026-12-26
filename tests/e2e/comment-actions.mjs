@@ -312,6 +312,13 @@ async function check(source, qrOnly = false) {
     await editor.scrollIntoViewIfNeeded()
     await snap('tiny')
     await checkActionBounds()
+    assert.ok(await first.evaluate(row => {
+      const text = row.querySelector('.comment-text')
+      const box = text.getBoundingClientRect()
+      const avatar = row.querySelector('.comment-avatar').getBoundingClientRect()
+      return box.top >= avatar.bottom && box.width >= row.clientWidth - 1 &&
+        text.scrollWidth <= text.clientWidth + 1
+    }), 'Narrow comments must have the full row below the avatar')
     assert.ok(await editor.evaluate(el => {
       const view = el.closest('.comment-panel').getBoundingClientRect()
       const box = el.getBoundingClientRect()

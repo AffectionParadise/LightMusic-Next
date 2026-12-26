@@ -269,6 +269,7 @@
   font-size: 13px;
 }
 .comment-panel .body {
+  container: comment-list / inline-size;
   padding: 0 20px 0 26px;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -547,6 +548,28 @@ details.comment-thread::details-content {
   .comment-replies .comment-replies {
     margin-inline-start: -30px;
     padding-inline-start: 7px;
+  }
+}
+/* An avatar must not take a column away from the entire reply thread. */
+@container comment-list (width < 360px) {
+  .comment-panel .comment-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 8px;
+  }
+  .comment-content {
+    display: contents;
+  }
+  .comment-content > .comment-meta {
+    grid-column: 2;
+  }
+  .comment-content > :not(.comment-meta) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .comment-replies .comment-replies {
+    margin-inline-start: 0;
   }
 }
 @media (max-height: 610px) {
