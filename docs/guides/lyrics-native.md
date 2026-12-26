@@ -51,4 +51,9 @@ node tests/e2e/appearance.mjs --desktop
 
 测试包括采样轨迹、独立长音词例、半开边界、和声跳转、RTL、折行、前奏与间奏、无文本选区、桌面窗口及系统减少动态设置。命令复测当前实现。逐帧 CSV 保存本次校准记录，不要求联网或下载原始视频。
 
+[普通歌词实测记录](../reports/regular-lyrics-playback.md)列出了本地样本和测量范围。要复测播放页和预览，给环境变量 `LIGHTMUSIC_TEST_TRACKS` 传入本地歌曲路径列表，Windows 使用分号分隔。为每首歌配好同名定时歌词。运行 [本地歌曲回归](../../tests/e2e/regular-live.mjs) 时使用隔离资料、关闭在线取词并静音输出。
+
+- `node tests/e2e/regular-live.mjs --timing` 自动选择长音片段或行级歌词中段，先采样播放页，再设置 1.25 倍速和 0.6 秒歌词偏移，比对两侧行号和同词进度。日志中的帧间隔是渲染进程采样值，不能代替显示器实测。
+- `node tests/e2e/regular-live.mjs --controls` 需要一首有译文、含 1.4 秒至不足 3 秒的多字母长音且后面仍有下一行的独唱歌曲。逐项调整普通歌词设置，对比保存前后并检查恢复跟随。最后在同一会话临时载入测试字幕，单独核验罗马音、对唱交接与间奏。省略参数会依次运行两部分。
+
 ![校准后的播放页，主唱和和声分别点亮](../screenshots/lyrics-native-harmony.png)

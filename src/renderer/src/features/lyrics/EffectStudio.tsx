@@ -1,7 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Info, RotateCcw, Save, Check } from 'lucide-react'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { effectProfile, tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
@@ -29,22 +29,28 @@ const regularSample = [
 
 const samplePeriod = regularSample.length * 4
 
-function RegularPreview({ s, en, start, duration, running, example }: {
-  s: State; en: boolean; start: number; duration: number; running: boolean; example: boolean
+function RegularPreview({ s, en, start, duration, running, example, liveTime }: {
+  s: State; en: boolean; start: number; duration: number; running: boolean; example: boolean; liveTime?: number
 }) {
-  // Use the player's real layout with a local clock. The inert preview must
-  // neither seek the player nor start another playback session.
+  // Live playback uses the same media clock as the player. An example or
+  // audition with paused audio advances locally without seeking the song.
   const [time, tick] = useState(start)
   const still = useMotion(s.prefs).lyrics
   const cursor = useRef(start)
+  const live = liveTime !== undefined
+  const speed = s.prefs.speed
+  useLayoutEffect(() => {
+    if (liveTime !== undefined) cursor.current = liveTime
+    else tick(cursor.current)
+  }, [liveTime])
   useEffect(() => {
-    if (!running) return
+    if (!running || live) return
     let frame = 0
     let previous = 0
     let sampled = 0
     const advance = (at: number) => {
       if (previous) {
-        cursor.current += (at - previous) / 1000
+        cursor.current += (at - previous) * speed / 1000
         // Three copies keep identical neighbours on both sides. Rebase in
         // the middle of a phrase, after the last row animation has settled.
         if (example && cursor.current >= 2 * samplePeriod + 2.5)
@@ -69,8 +75,8 @@ function RegularPreview({ s, en, start, duration, running, example }: {
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [duration, running, still, example])
-  return <Lyrics s={s} en={en} time={time} total={duration} preview studio open={() => {}} send={() => {}} set={() => {}} />
+  }, [duration, running, still, example, live, speed])
+  return <Lyrics s={s} en={en} time={liveTime ?? time} total={duration} preview={!live} studio open={() => {}} send={() => {}} set={() => {}} />
 }
 
 type Props = {
@@ -102,6 +108,7 @@ function Preview({
   const regular = mode === 'normal'
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
   const [start] = useState(real ? time : regular ? samplePeriod + 8 : 0)
+  const followPlayer = regular && real && running && s.playing
   const demoDuet = regular && !!(profile.tuning?.regularLook as State['prefs']['regularLook'])?.duet
   const demo = useMemo(() => {
     if (!regular) return sample
@@ -136,8 +143,8 @@ function Preview({
       prefs: {
         ...s.prefs,
         style: mode,
-        offset: 0,
-        speed: 1,
+        offset: regular && real ? s.prefs.offset : 0,
+        speed: regular && real ? s.prefs.speed : 1,
         ...(regular && !real ? { lyricSegments: {} } : {}),
         ...(regular ? profile.tuning : { foliaProfiles: { [mode]: profile } }),
         ...(mode === 'tune' ? { ...tunePatch(profile), tuneKeywords: keywords } : {})
@@ -163,7 +170,9 @@ function Preview({
         inert
       >
         {regular ? (
-          <RegularPreview key={real ? 'track' : 'example'} s={state} example={!real} {...{ en, start, duration, running }} />
+          <RegularPreview key={real ? 'track' : 'example'} s={state} example={!real}
+            start={real ? time : samplePeriod + 8} liveTime={followPlayer ? time : undefined}
+            {...{ en, duration, running }} />
         ) : <Folia
           s={state}
           theme={theme}
@@ -186,7 +195,8 @@ function Preview({
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
         <span data-tip={title}>{title}</span>
-        <small>{running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
+        <small>{followPlayer ? (en ? 'In sync' : '跟随播放') :
+          running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>
     </div>
   )

@@ -164,7 +164,6 @@
 .fx-screen .words {
   position: absolute;
   inset: 0;
-  --lyric-ink: var(--fg);
 }
 .fx-screen .lyric-scroll {
   padding-inline: 5%;

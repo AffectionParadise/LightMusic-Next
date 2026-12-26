@@ -57,6 +57,28 @@ const LyricClock = createContext(0)
 const Appearance = createContext(regularDefaults)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
+// The player and the current-song preview share a decoder sample and a
+// React batch. A paused preview and the example clock never subscribe.
+const readers = new Set<(time: number, rate: number) => void>()
+let nextFrame = 0
+let lastSample = -1
+let sampleAt = 0
+function readFrame(at: number) {
+  const rate = media.playbackRate
+  if (!media.paused && !media.seeking && !document.hidden && media.readyState >= 3) {
+    const position = media.currentTime
+    // Chromium can report one identical audio block for several paints.
+    // Only bridge a short block. A stalled decoder must not run on a timer.
+    if (position !== lastSample) {
+      lastSample = position
+      sampleAt = at
+    }
+    const sample = position + Math.min(0.014, (at - sampleAt) / 1000) * rate
+    for (const read of readers) read(sample, rate)
+  } else lastSample = -1
+  if (readers.size) nextFrame = requestAnimationFrame(readFrame)
+}
+
 function usePlaybackClock(time: number, playing: boolean, session: number) {
   const [frame, setFrame] = useState(0)
   const snapshot = useRef(time)
@@ -66,23 +88,26 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
   useLayoutEffect(() => {
     setFrame(0)
     if (!playing) return
-    let id = 0
-    function sample() {
-      if (!media.paused && !media.seeking && !document.hidden) {
-        const now = snapshot.current
-        const current = media.currentTime
-        const rate = media.playbackRate
-        setFrame(previous => lyricFrame(now, current, previous, rate))
-      }
-      id = requestAnimationFrame(sample)
+    const player = media
+    const sample = (position: number, rate: number) => {
+      const now = snapshot.current
+      setFrame(previous => lyricFrame(now, position, previous, rate))
     }
-    const reset = () => setFrame(0)
-    media.addEventListener('seeking', reset)
+    const reset = () => {
+      lastSample = -1
+      setFrame(0)
+    }
+    if (!readers.size) nextFrame = requestAnimationFrame(readFrame)
+    readers.add(sample)
+    player.addEventListener('seeking', reset)
     document.addEventListener('visibilitychange', reset)
-    sample()
     return () => {
-      cancelAnimationFrame(id)
-      media.removeEventListener('seeking', reset)
+      readers.delete(sample)
+      if (!readers.size) {
+        cancelAnimationFrame(nextFrame)
+        lastSample = -1
+      }
+      player.removeEventListener('seeking', reset)
       document.removeEventListener('visibilitychange', reset)
     }
   }, [playing, session])
@@ -103,6 +128,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
   const desktop = desktopTime !== undefined
   const text = useRef<HTMLSpanElement>(null)
   const [font, setFont] = useState('')
+  const [tracking, setTracking] = useState('0px')
   const [width, setWidth] = useState(Infinity)
   const timed = line.words.length > 0
   useLayoutEffect(() => {
@@ -110,7 +136,9 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const box = span?.parentElement
     if (!box || !span) return
     const measure = () => {
-      setFont(getComputedStyle(span).font)
+      const css = getComputedStyle(span)
+      setFont(css.font)
+      setTracking(css.letterSpacing === 'normal' ? '0px' : css.letterSpacing)
       if (!desktop && box.clientWidth > 0) setWidth(box.clientWidth)
     }
     measure()
@@ -122,10 +150,11 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const context = document.createElement('canvas').getContext('2d')
     if (!context || !font) return timed || end === undefined ? line.words : lyricWords(line, end)
     context.font = font
+    context.letterSpacing = tracking
     const measure = (value: string) => context.measureText(value).width
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
     return paintWords(parts, width, measure)
-  }, [line, end, timed, font, typeface, width])
+  }, [line, end, timed, font, typeface, tracking, width])
   // The list's lift and halo have both settled 350 ms after a word.
   const rests = useMemo(() => words.map((w, i) =>
     i > 0 && w.startTime - words[i - 1].endTime >= 0.35
@@ -135,6 +164,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const ctx = document.createElement('canvas').getContext('2d')
     if (!ctx) return []
     ctx.font = font
+    ctx.letterSpacing = tracking
     return words.map((w) => {
       // Leave cursive runs, wrapped fragments and whitespace intact.
       if (
@@ -160,7 +190,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
         return { text, from, share: widths[i] / total }
       })
     })
-  }, [words, desktop, font, timed, look.sustain])
+  }, [words, desktop, font, tracking, timed, look.sustain])
   const groups = useMemo(() => {
     const result: number[][] = []
     for (const [i, word] of words.entries()) {
@@ -377,7 +407,7 @@ function WaitingDots({
   )
 }
 
-function seek(s: State, line: Line) {
+function seek(s: Pick<State, 'session' | 'prefs'>, line: Line) {
   if (line.time >= 0)
     void api.send({ type: 'seek', time: Math.max(0, line.time - s.prefs.offset), session: s.session })
 }
@@ -410,18 +440,55 @@ const LyricRows = memo(function LyricRows({
   reduce: boolean
   setReading: (reading: boolean) => void
 }) {
-  const p = s.prefs
-  const typeface = useLyricFont(p)
+  const typeface = useLyricFont(s.prefs)
+  const focus = frame.groups.size ? frame.groups : new Set(frame.anchor >= 0 ? [frame.anchor] : [])
+  const depths = lyricDepths(s.lines, focus)
+  // Most lines keep the same distance and have no active voices on a handoff.
+  // Don't reformat every timestamp and rebuild every voice for each new lead.
+  return s.lines.map((_, i) => (
+    <LyricRow
+      key={i}
+      i={i}
+      lines={s.lines}
+      prefs={s.prefs}
+      session={s.session}
+      total={total}
+      typeface={typeface}
+      en={en}
+      reduce={reduce}
+      setReading={setReading}
+      voices={frame.groups.has(i) ? frame.active : undefined}
+      current={i === frame.anchor}
+      distance={frame.anchor >= 0 ? depths[i] : undefined}
+    />
+  ))
+})
+
+const LyricRow = memo(function LyricRow({
+  i, lines, prefs: p, session, total, typeface, en, reduce, setReading, voices, current, distance
+}: Pick<State, 'lines' | 'prefs' | 'session'> & {
+  i: number
+  total: number
+  typeface: string
+  en: boolean
+  reduce: boolean
+  setReading: (reading: boolean) => void
+  voices?: VocalFrame['active']
+  current: boolean
+  distance?: number
+}) {
+  const l: ReadingLine = lines[i]
+  const secondary = p.style === 'normal' ? p.regularLook.secondary / 100 : 0.59
   function locate(l: Line) {
     if (l.time < 0) return
-    seek(s, l)
+    seek({ session, prefs: p }, l)
     setReading(false)
   }
   function voice(l: ReadingLine, i: number, backing?: number) {
-    const on = frame.active.has(l)
-    const end = l.endTime ?? lineEnd(s.lines, i, total, p.offset)
+    const on = voices?.has(l)
+    const end = l.endTime ?? lineEnd(lines, i, total, p.offset)
     const bg = backing !== undefined
-    const side = l.side ?? s.lines[i].side
+    const side = l.side ?? lines[i].side
     const tracks = lyricTracks(l, p)
     const label = bg ? (en ? 'Backing vocals' : '和声')
       : l.singer === 'male' ? (en ? 'Male vocal' : '男声')
@@ -439,7 +506,7 @@ const LyricRows = memo(function LyricRows({
         <TextLine
           line={part}
           end={original ? end : part.words.at(-1)!.endTime}
-          fontSize={p.fontSize * (bg ? 0.77 : 1) * (primary ? 1 : 0.59)}
+          fontSize={p.fontSize * (bg ? 0.77 : 1) * (primary ? 1 : secondary)}
           typeface={typeface}
           reduce={reduce}
         />
@@ -488,8 +555,6 @@ const LyricRows = memo(function LyricRows({
       </div>
     )
   }
-  const focus = frame.groups.size ? frame.groups : new Set(frame.anchor >= 0 ? [frame.anchor] : [])
-  const depths = lyricDepths(s.lines, focus)
   const unplaced = (rows?: string[]) =>
     rows?.map((text, i) => (
       <div
@@ -503,43 +568,39 @@ const LyricRows = memo(function LyricRows({
         {text}
       </div>
     ))
-  return s.lines.map((l: ReadingLine, i) => {
-    const active = frame.groups.has(i)
-    const paired = l.endTime !== undefined && s.lines[i + 1]?.time < l.endTime
-    return (
-      <div
-        key={i}
-        data-index={i}
-        data-singer={l.singer}
-        data-wait={l.kind === 'instrumental' || undefined}
-        aria-current={i === frame.anchor || undefined}
-        className={active ? 'line now' : 'line'}
-        data-distance={frame.anchor >= 0 ? depths[i] : undefined}
-        data-paired={paired || undefined}
-        aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
-        onDoubleClick={() => locate(l)}
-      >
-        {l.time >= 0 && (
-          <button
-            className="stamp"
-            tabIndex={-1}
-            type="button"
-            aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(Math.max(0, l.time - p.offset))}
-            onClick={(e) => {
-              if (e.detail < 2) locate(l)
-            }}
-          >
-            <Icon name="seekLine" size={11} />
-            {timestamp(Math.max(0, l.time - p.offset))}
-          </button>
-        )}
-        {unplaced(l.before)}
-        {voice(l, i)}
-        {l.backing?.map((part, j) => voice(part, i, j))}
-        {unplaced(l.after)}
-      </div>
-    )
-  })
+  const paired = l.endTime !== undefined && lines[i + 1]?.time < l.endTime
+  return (
+    <div
+      data-index={i}
+      data-singer={l.singer}
+      data-wait={l.kind === 'instrumental' || undefined}
+      aria-current={current || undefined}
+      className={voices ? 'line now' : 'line'}
+      data-distance={distance}
+      data-paired={paired || undefined}
+      aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
+      onDoubleClick={() => locate(l)}
+    >
+      {l.time >= 0 && (
+        <button
+          className="stamp"
+          tabIndex={-1}
+          type="button"
+          aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(Math.max(0, l.time - p.offset))}
+          onClick={(e) => {
+            if (e.detail < 2) locate(l)
+          }}
+        >
+          <Icon name="seekLine" size={11} />
+          {timestamp(Math.max(0, l.time - p.offset))}
+        </button>
+      )}
+      {unplaced(l.before)}
+      {voice(l, i)}
+      {l.backing?.map((part, j) => voice(part, i, j))}
+      {unplaced(l.after)}
+    </div>
+  )
 })
 
 type Target = { voice: Line; x: number; y: number; session: number }
@@ -575,7 +636,7 @@ export function Lyrics({
   // One interruptible transition for the whole document, independent of clock ticks.
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
-  const now = usePlaybackClock(time, playing && !studio, s.session) + s.prefs.offset
+  const now = usePlaybackClock(time, playing && !preview, s.session) + s.prefs.offset
   const frame = useVocalFrame(s.lines, now)
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
@@ -636,7 +697,7 @@ export function Lyrics({
       cancel()
       if (!document.hidden) reset()
     }
-    if (studio) return cancel
+    if (studio && preview) return cancel
     player.addEventListener('seeking', restart)
     player.addEventListener('seeked', afterSeek)
     document.addEventListener('visibilitychange', visibility)
@@ -702,7 +763,7 @@ export function Lyrics({
       jump ||
       reduce ||
       !duration ||
-      (studio ? !s.playing : media.seeking) ||
+      (studio && !s.playing) || (!preview && media.seeking) ||
       el.dataset.seeking ||
       Math.abs(delta) > el.clientHeight
     ) {
@@ -712,16 +773,19 @@ export function Lyrics({
       const keys = curve.map((f) => ({
         translate: '0 ' + delta * f + 'px'
       }))
+      // Parse the sampled curve once per handoff. Each row still owns its
+      // interruption, additive displacement and stagger on the document clock.
+      const template = new KeyframeEffect(null, keys, { duration, composite: 'add', fill: 'backwards' })
       for (let i = Math.max(0, target - 10); i <= Math.min(el.children.length - 1, target + 10); i++) {
         const rank = (i - target) * Math.sign(delta) + 1
-        // Overlapping phrases inherit the previous spring's remaining displacement.
-        const animation = el.children[i].animate(keys, {
-          duration,
+        const effect = new KeyframeEffect(template)
+        effect.target = el.children[i]
+        effect.updateTiming({
           delay: duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
-            (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger,
-          composite: 'add',
-          fill: 'backwards'
+            (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
         })
+        const animation = new Animation(effect, document.timeline)
+        animation.play()
         running.add(animation)
         animation.onfinish = () => running.delete(animation)
       }

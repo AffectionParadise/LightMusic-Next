@@ -41,6 +41,7 @@ const entries = [
   'docs/reports/queue-online.md',
   'docs/reports/recommendation-filters.md',
   'docs/reports/recommendation-tabs.md',
+  'docs/reports/regular-lyrics-playback.md',
   'docs/reports/ui-motion-visual-review.md',
   'docs/reports/ui-viewport-review.md',
   'docs/reports/data/download-center-live.json',
