@@ -283,6 +283,9 @@ function AutoMixPanel({
         cn('分轨混音 · 人声、鼓点、低频与伴奏', 'Stem mixing · vocals, drums, bass and backing')
       )}
       <Reveal>
+        {p.mixStems && range('mixRoll', cn('换鼓滚奏强度（%）', 'Drum roll intensity (%)'), 0, 100)}
+      </Reveal>
+      <Reveal>
         {p.mixStems &&
           check('mixNeural', cn('HTDemucs · 神经网络分轨（WebGPU）', 'HTDemucs · Neural stems (WebGPU)'))}
       </Reveal>

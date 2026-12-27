@@ -1,3 +1,93 @@
+// Adapted from Folia 0.8.6 expansionGesture. The streaming mixer has no
+// random access to stems. Capture one beat of attacks, then read from a
+// bounded stereo slice without allocating or delaying the underlying decks.
+class DrumRoll {
+  constructor(beat, pivot, lead, intensity) {
+    this.beat = Math.round(beat * sampleRate)
+    this.depth = intensity >= 75 ? 3 : intensity >= 50 ? 2 : 1
+    const length = intensity >= 100 ? 12 : 2 ** this.depth
+    const beats = Math.min(length, Math.floor((pivot - lead) / beat) - 1)
+    this.end = Math.round(pivot * sampleRate)
+    this.start = this.end - beats * this.beat
+    this.capture = this.start - this.beat
+    this.tail = intensity >= 75 ? Math.round(this.beat * (intensity >= 100 ? 1 : 0.5)) : 0
+    this.repeat = this.end - this.start - this.tail
+    this.amount = intensity / 100
+    this.rise = intensity >= 100 ? 0.2 : this.depth === 3 ? 0.12 : this.depth === 2 ? 0.06 : 0.02
+    this.edge = Math.round(0.002 * sampleRate)
+    this.l = new Float32Array(this.beat)
+    this.r = new Float32Array(this.beat)
+    this.lp = 1 - Math.exp(-2 * Math.PI * 220 / sampleRate)
+    this.slew = 1 - Math.exp(-1 / (0.04 * sampleRate))
+    this.lowL = this.lowR = this.power = this.peak = this.offset = this.count = 0
+    this.previous = -1
+    this.done = false
+  }
+  apply(dst, time) {
+    const frame = Math.round(time * sampleRate)
+    const left = dst[0], right = dst[1]
+    // Never replay material after a seek, an underrun or a suspended clock.
+    if (frame >= this.end || (this.previous >= 0 &&
+      (frame <= this.previous || frame - this.previous > Math.max(3 * left.length, sampleRate * 0.025)))) {
+      this.done = true
+      return
+    }
+    if (frame + left.length <= this.capture) return
+    this.previous = frame
+    for (let j = 0; j < left.length; j++) {
+      const now = frame + j
+      if (now < this.capture) continue
+      if (now >= this.end) break
+      if (now < this.start) {
+        const i = now - this.capture
+        this.lowL += this.lp * (left[j] - this.lowL)
+        this.lowR += this.lp * (right[j] - this.lowR)
+        const a = left[j] - this.lowL, b = right[j] - this.lowR
+        const power = a * a + b * b
+        this.power += this.slew * (power - this.power)
+        const attack = Math.max(0, 1 - 3 * this.power / (power + 1e-7))
+        this.l[i] = a * attack
+        this.r[i] = b * attack
+        if (power * attack > this.peak) {
+          this.peak = power * attack
+          this.offset = (i + this.beat - this.edge) % this.beat
+        }
+        this.count++
+        continue
+      }
+      if (this.peak < 0.0004 || this.count < this.beat * 0.9) {
+        this.done = true
+        return
+      }
+      const t = now - this.start
+      let index, envelope
+      if (t < this.repeat) {
+        // Powers of two preserve beat alignment as the subdivisions get faster.
+        const level = Math.min(this.depth, 1 + Math.floor(Math.floor(t / this.beat) * this.beat * this.depth / this.repeat))
+        const span = this.beat / (1 << level)
+        const local = t % span
+        const rate = 1 + this.rise * t / this.repeat
+        index = (this.offset + local * rate) % this.beat
+        envelope = Math.min(1, local / this.edge, (span - local) / this.edge,
+          (this.repeat - t) / this.edge)
+      } else {
+        const f = (t - this.repeat) / this.tail
+        // The final ramp travels 1.8 times its nominal span. Cap the read
+        // distance at one beat so a single captured kick never sounds twice.
+        const span = Math.min(this.tail, this.beat / 1.8)
+        index = (this.offset + this.beat * 2 + span * (0.35 - f - 0.8 * f * f)) % this.beat
+        envelope = Math.min(1, (t - this.repeat) / this.edge, (1 - f) / 0.35)
+      }
+      const i = Math.floor(index), next = (i + 1) % this.beat
+      const gain = this.amount * 0.65 * envelope
+      const x = this.l[i] + (this.l[next] - this.l[i]) * (index - i)
+      const y = this.r[i] + (this.r[next] - this.r[i]) * (index - i)
+      left[j] += Math.max(0, 1 - Math.abs(left[j])) * Math.tanh(x) * gain
+      right[j] += Math.max(0, 1 - Math.abs(right[j])) * Math.tanh(y) * gain
+    }
+  }
+}
+
 // A causal, complementary bank. The last band is the exact residual.
 // No dry/wet delay, buffering or temporary arrays in the render callback.
 // Keep these boundaries paired with the MDX bins in mixModels.ts.
@@ -15,6 +105,11 @@ class StemMixer extends AudioWorkletProcessor {
       this.index = 0
     }
     this.incoming = side === 1
+    const { beat, roll } = options.processorOptions
+    const swap = lead + pivot * (seconds - lead)
+    if (!this.incoming && roll > 0 && roll <= 100 && beat >= 0.25 && beat <= 1 &&
+      swap - lead >= 3 * beat && swap <= seconds && sampleRate <= 384000)
+      this.roll = new DrumRoll(beat, swap, lead, roll)
     this.seconds = seconds
     this.lead = lead
     this.pivot = pivot
@@ -36,6 +131,7 @@ class StemMixer extends AudioWorkletProcessor {
     this.slew = 1 - Math.exp(-1 / (0.014 * sampleRate))
     this.closed = false
     this.port.onmessage = () => {
+      this.roll = undefined
       this.closed = true
     }
   }
@@ -43,7 +139,10 @@ class StemMixer extends AudioWorkletProcessor {
     if (this.closed) return false
     const input = inputs[0],
       dst = outputs[0]
-    if (!input.length) return true
+    if (!input.length) {
+      if (this.roll?.previous >= 0) this.roll = undefined
+      return true
+    }
     const left = input[0],
       right = input[1] || left
     const time = params.progress[0] * this.seconds
@@ -74,6 +173,7 @@ class StemMixer extends AudioWorkletProcessor {
         dst[0][j] = a
         dst[1][j] = b
       }
+      if (this.roll && !this.roll.done) this.roll.apply(dst, time)
       return true
     }
     const t = Math.max(0, Math.min(1, (time - this.lead) / Math.max(0.01, this.seconds - this.lead)))
@@ -137,6 +237,7 @@ class StemMixer extends AudioWorkletProcessor {
       dst[0][j] = l - cutL
       dst[1][j] = r - cutR
     }
+    if (this.roll && !this.roll.done) this.roll.apply(dst, time)
     return true
   }
 }

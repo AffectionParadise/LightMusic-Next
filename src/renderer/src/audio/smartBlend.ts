@@ -67,6 +67,8 @@ export function smartBlend(
               seconds: plan.seconds,
               lead: plan.lead || 0,
               pivot: plan.pivot,
+              beat: plan.beat,
+              roll: tempo && !side ? p.mixRoll : 0,
               bass: p.mixBass && !tempo
             }
           })
