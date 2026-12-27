@@ -1,14 +1,17 @@
 import { useState, useSyncExternalStore } from 'react'
 import { stemControls } from '../../audio/liveMixer'
 import { mixes } from '../../../../core/stemMixer'
-import { Reveal } from '../../ui/Disclosure'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Segments } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import './stemMixer.css'
 
 export function StemMixer({ en }: { en: boolean }) {
   const { gains, status, backend } = useSyncExternalStore(stemControls.subscribe, stemControls.read)
   const [open, toggle] = useState(false)
-  const active = gains !== mixes.original
+  const presets = ['original','backing','voice'] as const
+  const preset = presets.findIndex(id => mixes[id].every((v, i) => gains[i] === v))
+  const active = preset !== 0
   const disabled = ['local', 'model', 'route'].includes(status)
   const labels = en ? ['Drums', 'Bass', 'Other', 'Vocals'] : ['鼓组', '贝斯', '其他伴奏', '人声']
   const text = {
@@ -23,24 +26,22 @@ export function StemMixer({ en }: { en: boolean }) {
     failed: ['分轨不可用，已恢复原曲。调节滑块可重试。', 'Original restored. Adjust a stem to retry.']
   }[status][Number(en)]
   return <div className="stem-mixer">
-    <button className="btn" aria-expanded={open} onClick={() => toggle(!open)}>
-      {en ? 'Stem mixer' : '分轨调音台'}<span>{open ? en ? 'Collapse' : '收起' : active ? en ? 'On' : '已启用' : en ? 'Expand' : '展开'}</span>
+    <button type="button" className="pill stem-toggle" aria-expanded={open} onClick={() => toggle(!open)}>
+      {en ? 'Stem mixer' : '分轨调音台'}
+      <DisclosureLabel expanded={open} more={active ? en ? 'On' : '已启用' : en ? 'Expand' : '展开'}
+        less={en ? 'Collapse' : '收起'} />
     </button>
     <Reveal>{open && <div className="stem-deck">
       <small role="status" data-mixer={status} data-backend={backend}>
         {text}{backend === 'mnn' ? ' · MNN CPU' : backend === 'webgpu' ? ' · WebGPU' : ''}
       </small>
-      <div className="stem-presets">
-        {([['original', en ? 'Original' : '原曲'], ['backing', en ? 'Karaoke' : '伴奏'], ['voice', en ? 'Vocals only' : '人声独听']] as const)
-          .map(([id, name]) => <button className="btn" key={id} disabled={disabled}
-            aria-pressed={mixes[id].every((v, i) => gains[i] === v)}
-            onClick={() => stemControls.set(mixes[id])}>{name}</button>)}
-      </div>
-      {labels.map((label, i) => <div className="stem-strip" key={label}>
-        <span>{label}</span>
-        <Slider label={label} disabled={disabled} value={Math.round(gains[i] * 100)} min={0} max={100} unit="%"
+      <Segments className="stem-presets" label={en ? 'Stem preset' : '分轨预设'}
+        items={en ? ['Original','Karaoke','Vocals only'] : ['原曲','伴奏','人声独听']}
+        value={preset} disabled={presets.map(()=>disabled)} change={index=>stemControls.set(mixes[presets[index]])} />
+      <div className="stem-levels">{labels.map((label, i) =>
+        <Slider key={label} label={label} disabled={disabled} value={Math.round(gains[i] * 100)} min={0} max={100} unit="%"
           change={n => stemControls.set(gains.map((old, j) => i === j ? n / 100 : old))} />
-      </div>)}
+      )}</div>
     </div>}</Reveal>
   </div>
 }

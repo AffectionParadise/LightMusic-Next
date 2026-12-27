@@ -13,16 +13,18 @@ import { FoliaFaces } from './FoliaFaces'
 type Props = { prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void }
 
 export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
-  const [editing, edit] = useState(false)
+  const [panel, select] = useState<'pool' | 'strategy'>()
+  const editing = panel === 'pool'
   const display = prefs.foliaDisplay
   const pool = display.pool.length ? display.pool : stageModes
   const save = (pool: string[]) => set({ foliaDisplay: { ...display, pool } })
   return (
-    <>
+    <FoliaDirectorControls prefs={prefs} en={en} set={set} song={song} open={panel === 'strategy'}
+      expand={open => select(open ? 'strategy' : undefined)} tools={
       <div className="row folia-pool-actions">
-        <button type="button" className="pill" onClick={() => edit(!editing)} aria-expanded={editing}>
+        <button type="button" className="pill" onClick={() => select(editing ? undefined : 'pool')} aria-expanded={editing}>
           <DisclosureLabel expanded={editing} more={en ? 'Choose shuffle pool' : '选择随机范围'} less={en ? 'Done' : '完成选择'} />
-          {pool.length} / {stageModes.length}
+          <span className="folia-pool-count">{pool.length} / {stageModes.length}</span>
         </button>
         <button type="button" className="pill" disabled={pool.length === 1 && prefs.style === pool[0]}
           onClick={() => set({ style: nextFoliaStyle(prefs.style === 'normal' ? '' : prefs.style, Math.random, pool) })}>
@@ -32,7 +34,7 @@ export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
           {en ? 'Include all' : '全部参与'}
         </button>
       </div>
-      <FoliaDirectorControls prefs={prefs} en={en} set={set} song={song} />
+      }>
       <Reveal>{editing && (
         <div className="folia-pool" role="group" aria-label={en ? 'Shuffle pool' : '随机范围'}>
           {catalog.styles.filter(item => item.id !== 'normal').map(({ id, zh, en: title }) => {
@@ -45,7 +47,7 @@ export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
           })}
         </div>
       )}</Reveal>
-    </>
+    </FoliaDirectorControls>
   )
 }
 

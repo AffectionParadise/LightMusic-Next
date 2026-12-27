@@ -7,29 +7,103 @@
 }
 .folia-faces .clear-field { flex: 1 1 12rem; min-width: 0; }
 .folia-faces .clear-field input { width: 100%; min-width: 0; }
-.folia-pool-actions {
+.folia-shuffle-toolbar,
+.folia-pool-actions,
+.folia-strategy-actions,
+.folia-bpm-range,
+.folia-bpm-actions {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 .folia-director {
-  margin-block: .55rem;
+  container: folia-switching / inline-size;
+  margin-block: .65rem;
+  padding: .75rem;
+  background: var(--card-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+}
+.folia-director .pill {
+  --disclosure-label-wrap: normal;
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.folia-director :is(.folia-shuffle-toolbar,.folia-strategy-actions) > * { min-width: 0; }
+.folia-pool-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.folia-director .folia-strategy {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .65rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  margin-top: .75rem;
+}
+.folia-strategy > .segment-setting {
+  justify-content: flex-start;
+  gap: .6rem 1rem;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+}
+.folia-strategy > .segment-setting > .segments { margin-inline-start: 0; }
+.folia-director .folia-pool { padding-top: .8rem; }
+.folia-director .folia-strategy p {
+  margin: 0;
+  color: var(--text-secondary);
 }
 .folia-director p {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
+.folia-bpm {
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+}
 .folia-bpm-rule {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 10.75rem minmax(0,25rem) max-content;
   align-items: center;
-  gap: .5rem;
-  margin-block: .5rem;
+  gap: .5rem .75rem;
+  padding-block: .5rem;
   font-variant-numeric: tabular-nums;
 }
-.folia-bpm-rule select {
-  flex: 1 1 12rem;
+.folia-bpm-rule > * {
   min-width: 0;
   max-width: 100%;
+}
+.folia-bpm-range > span:first-child { min-width: 4.5ch; }
+.folia-director .folia-bpm-rule select { width: 100%; max-width: 100%; }
+@container folia-switching (min-width: 53rem) {
+  .folia-director .folia-strategy {
+    grid-template-columns: minmax(0,max-content) auto;
+    align-items: center;
+    justify-content: start;
+    column-gap: 1rem;
+  }
+  .folia-strategy > .folia-strategy-actions { grid-area: 1 / 2; }
+  .folia-strategy > :is(p,.reveal-block) { grid-column: 1 / -1; }
+}
+@container folia-switching (max-width: 36rem) {
+  .folia-bpm-rule {
+    grid-template-columns: 1fr auto;
+    border-top: 1px solid var(--line);
+    margin-top: .5rem;
+  }
+  .folia-bpm-rule > :nth-child(2) { grid-column: 1 / -1; }
+  .folia-bpm-actions { grid-area: 1 / 2; }
+}
+@container folia-switching (max-width: 23rem) {
+  .folia-bpm-rule { grid-template-columns: minmax(0,1fr); }
+  .folia-bpm-actions { grid-area: auto; }
+  .folia-shuffle-toolbar, .folia-pool-actions { width: 100%; }
+  .folia-shuffle-toolbar > button, .folia-pool-actions > button { flex: 1 1 auto; }
+  .folia-strategy > .segment-setting > .segments { width: 100%; }
 }
 .folia-pool {
   display: grid;

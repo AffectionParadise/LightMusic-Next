@@ -1,8 +1,27 @@
-.stem-mixer { margin-block-start: 10px; }
-.stem-mixer > .btn { width: 100%; justify-content: space-between; }
-.stem-mixer > .btn span, .stem-deck small { opacity: .83; font-size: .92em; }
-.stem-deck { display: grid; gap: 10px; padding: 10px 2px 4px; }
-.stem-presets { display: flex; gap: 5px; flex-wrap: wrap; }
-.stem-presets .btn { flex: 1 0 auto; }
-.stem-presets [aria-pressed=true] { box-shadow: inset 0 0 0 1px currentColor; font-weight: 650; }
-.stem-strip { display: grid; grid-template-columns: 4.3em minmax(0, 1fr); gap: 5px; align-items: center; }
+.stem-mixer {
+  min-width: 0;
+  margin-block-start: 10px;
+}
+.stem-mixer > .stem-toggle {
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding-block: 7px;
+  justify-content: space-between;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  --disclosure-label-wrap: normal;
+}
+.stem-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 2px 0;
+}
+.stem-deck small {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.stem-presets { width: 100%; }
+.stem-levels { min-width: 0; font-variant-numeric: tabular-nums; }
