@@ -97,6 +97,7 @@ const providers = new Map(Object.entries({
   NC: 'netease', QQ: 'qq', KG: 'kugou', KW: 'kuwo', MG: 'migu', QI: 'qianqian', QS: 'qishui', FS: '5sing'
 }))
 const online = new Set(providers.values())
+online.add('qqmusic')
 export function restorableFingerprint(value: string) {
   const exact = /^([a-z0-9]+):id:([\w.-]{1,128})$/.exec(value)
   if (exact) return online.has(exact[1])
@@ -117,15 +118,16 @@ export function foliaFingerprints(t: Local): string[] {
     for (const item of candidates) {
       if (typeof item !== 'string' && !(typeof item === 'number' && Number.isSafeInteger(item))) continue
       const id = String(item).trim()
-      if (t.source === 'NC' ? /^\d{1,22}$/.test(id) : /^[\w.-]{1,128}$/.test(id))
+      if (t.source === 'NC' ? /^\d{1,22}$/.test(id) : /^[\w.-]{1,128}$/.test(id)) {
         ids.add(provider + ':id:' + id)
+      }
     }
   }
   const clean = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
-  const parts = [clean(t.title || ''), clean(t.artists?.join(', ') || t.artist || '')]
-  if (Number.isFinite(t.duration) && t.duration >= 0 && !parts.some(v => !v || /[|\\/\p{Cc}]/u.test(v))) {
-    const fingerprint = [provider, ...parts, Math.round(t.duration / 5) * 5].join('|')
-    if (fingerprint.length <= 600) ids.add(fingerprint)
+  const parts = [clean(t.title || ''), clean(t.artists?.filter(Boolean).join(', ') || t.artist || '')]
+  if (Number.isFinite(t.duration) && t.duration >= 0 && parts.some(Boolean) && !parts.some(v => /[|:\\/\p{Cc}]/u.test(v))) {
+    const fingerprint = [provider, parts[0] || 'unknown-title', parts[1] || 'unknown-artist', Math.round(t.duration / 5) * 5].join('|')
+    if (fingerprint.length <= 600 && restorableFingerprint(fingerprint)) ids.add(fingerprint)
   }
   return [...ids]
 }
@@ -133,7 +135,7 @@ export function foliaFingerprint(t: Local) {
   return foliaFingerprints(t)[0]
 }
 type TrackedTheme = Theme & {
-  foliaOrigin?: { source: ThemeRecord['source']; updatedAt: string; signature: string }
+  foliaOrigin?: { source: ThemeRecord['source']; updatedAt: string; signature: string; decoration?: string }
 }
 function publicPalette(theme: Theme) {
   const palette = {
@@ -155,13 +157,29 @@ function publicPalette(theme: Theme) {
 }
 const signature = (palette: ReturnType<typeof publicPalette>) =>
   createHash('sha256').update(JSON.stringify(palette)).digest('hex')
-export function foliaRecord(fingerprint: string, theme: TrackedTheme) {
+function ornaments(theme: Theme) {
+  const pair = songPair(theme.folia)
+  if (!pair || !readablePair(pair)) return
+  const fields = (p: FoliaAiTheme) => ({
+    ...(p.wordColors?.length && { wordColors: p.wordColors }),
+    ...(p.lyricsIcons?.length && { lyricsIcons: p.lyricsIcons })
+  })
+  return { light: fields(pair.light), dark: fields(pair.dark) }
+}
+function ornamentRevision(theme: Theme) {
+  return createHash('sha256').update(JSON.stringify(ornaments(theme) ?? {})).digest('hex')
+}
+export function foliaRecord(fingerprint: string, theme: TrackedTheme, localPreview = false) {
   const colors = publicPalette(theme)
   const origin = theme.foliaOrigin
-  const same = origin && origin.signature === signature(colors)
+  const same = origin && origin.signature === signature(colors) &&
+    (!localPreview || !origin.decoration || origin.decoration === ornamentRevision(theme))
+  const decorations = localPreview && ornaments(theme)
   const result = {
     fingerprint,
-    theme: colors,
+    theme: decorations ? {
+      light: { ...colors.light, ...decorations.light }, dark: { ...colors.dark, ...decorations.dark }
+    } : colors,
     updatedAt: same ? origin.updatedAt : new Date().toISOString(),
     source: same ? origin.source : origin ? 'edited' as const : 'manual' as const
   }
@@ -185,7 +203,10 @@ export function paletteTheme(record: ThemeRecord, dark: boolean): TrackedTheme {
       spectrum: p.spectrum ?? p.accentColor
     }
   }
-  result.foliaOrigin = { source: record.source, updatedAt: record.updatedAt, signature: signature(publicPalette(result)) }
+  result.foliaOrigin = {
+    source: record.source, updatedAt: record.updatedAt, signature: signature(publicPalette(result)),
+    decoration: ornamentRevision(result)
+  }
   return result
 }
 const object = (v: unknown): Record<string, unknown> =>
@@ -269,13 +290,13 @@ export function foliaVisualData(p: Prefs, existing: Record<string, unknown> = {}
   }
 }
 
-export function exportFolia(p: Prefs, themes: ThemeRecord[]) {
+export function exportFolia(p: Prefs, themes: ThemeRecord[], decorations = false) {
   if (themes.length > 4000) throw Error('size')
   const at = new Date().toISOString()
   const file = (value: unknown) => Buffer.from(JSON.stringify(value))
   const entries: Record<string, Uint8Array> = {
     'meta.json': file({ kind: 'folia-sync-zip', schemaVersion: 1, exportedAt: at }),
-    'themes/themes.json': file(themes.map(publicThemeRecord))
+    'themes/themes.json': file(themes.map(row => decorations ? themeRow.parse(row) : publicThemeRecord(row)))
   }
   if (p.style !== 'normal')
     entries['settings/current.json'] = file({
@@ -387,7 +408,7 @@ export function mappedThemes(items: unknown[], tracks: Local[]) {
   for (const item of items) {
     const parsed = themeRow.safeParse(item)
     if (!parsed.success) continue
-    const track = ids.get(parsed.data.fingerprint)
+    const track = ids.get(parsed.data.fingerprint.replace(/^qqmusic(?=:id:|\|)/, 'qq'))
     if (!track) continue
     const previous = rows.get(track.id)
     if (previous) {

@@ -111,11 +111,11 @@ export async function syncThemeLibrary(
             : undefined)
       )
     }
-    const record = (t: Local) => {
+    const record = (t: Local, localPreview = false) => {
       const id = foliaFingerprint(t),
         theme = associated(t)
       if (!id || !theme || s.themeArchive.includes(theme.id)) return []
-      return [foliaRecord(id, theme)]
+      return [foliaRecord(id, theme, localPreview)]
     }
     const bulk = action === 'downloadAll' || action === 'writeMerged'
     const session = bulk ? connections.themeSession() : undefined
@@ -132,11 +132,13 @@ export async function syncThemeLibrary(
     if (action === 'write' || action === 'writeMerged') {
       const tracks = Object.keys(old).flatMap((k) => (data[k] ? [data[k]] : []))
       if (!remote && currentTrack && !tracks.includes(currentTrack)) tracks.push(currentTrack)
-      const records = newestThemes([...(remote ?? []), ...tracks.flatMap(record)])
+      const records = newestThemes([...(remote ?? []), ...tracks.flatMap(t => record(t))])
+      const decorated = !remote && tracks.flatMap(t => record(t, true))
+      const withDetails = decorated && decorated.some(({theme}) =>
+        [theme.light, theme.dark].some(side => side.wordColors?.length || side.lyricsIcons?.length))
       if (!records.length && s.prefs.style === 'normal')
         return tr('暂无兼容主题或 Folia 样式。', 'No supported themes or Folia style available.')
-      if (
-        (await ask({
+      const choice = await ask({
           kind: 'settings',
           title: tr('导出 Folia 同步库？', 'Export Folia library?'),
           description: tr(
@@ -148,17 +150,22 @@ export async function syncThemeLibrary(
               records.length +
               ' color records, potentially with titles, artists, durations and track IDs. No audio, images, lyrics or accounts.' +
               (remote ? ' Local bindings without sync dates use the export time.' : '')
-          ),
-          confirm: tr('选择位置', 'Choose location')
-        })) !== 'confirm'
-      )
-        return ''
+          ) + (withDetails ? tr(
+            ' 选择「包含歌词装饰」才会额外导出关键词、颜色和图标名。关键词可能含歌词片段。',
+            ' Include lyric decorations also exports icons and colored keywords, which may contain lyric excerpts.'
+          ) : ''),
+          confirm: tr('选择位置', 'Choose location'),
+          alternate: withDetails ? tr('包含歌词装饰', 'Include lyric decorations') : undefined
+        })
+      const detailed = choice === 'alternate' && withDetails && decorated
+      if (choice !== 'confirm' && !detailed) return ''
       const target = await dialog.showSaveDialog(main, {
         defaultPath: 'Folia-sync.zip',
         filters: [{ name: 'Folia', extensions: ['zip'] }]
       })
       if (target.canceled || !target.filePath) return ''
-      await writeFile(target.filePath, exportFolia(s.prefs, records), { mode: 0o600 })
+      const bytes = detailed ? exportFolia(s.prefs, newestThemes(detailed), true) : exportFolia(s.prefs, records)
+      await writeFile(target.filePath, bytes, { mode: 0o600 })
       return tr('已导出同步库。', 'Library exported.')
     }
     let items: unknown[] = []
