@@ -18,6 +18,7 @@ import { playlistLink, type PlaylistInfo } from '../../../../shared/playlist'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import { api } from '../../audio/audio'
 import type { Shared } from '../../App'
+import { PlaylistSourceButton } from '../library/PlaylistLinks'
 import { Icon } from '../../ui/Controls'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { detailDescription } from './detailDescription'
@@ -440,6 +441,7 @@ export function CollectionHeader({
                   {saved ? cn('取消收藏'+noun, 'Unsave '+noun) : cn('收藏' + noun, 'Save ' + noun)}
                 </button>
               )}
+              {kind==='playlist' && item && <PlaylistSourceButton item={item} s={s} en={en} send={send} />}
               {related && (
                 <button className="artist-related" onClick={related}>
                   <Icon name="relatedItems" />

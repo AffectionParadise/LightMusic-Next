@@ -151,6 +151,7 @@ import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
+import { PlaylistSync } from './library/playlistSync'
 import { exchangePlaylist } from './library/playlistFile'
 import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
@@ -227,8 +228,11 @@ const summaryCache = new QueryCache<PlaylistInfo>(96, 4 * 1024 * 1024)
 let summaryTask: { key: string; control: AbortController } | undefined
 const browseCache = new QueryCache<PageResult>(30, 12 * 1024 * 1024)
 const pages = new SharedPages<PageResult>()
+const playlistSync = new PlaylistSync((origin, page, signal) =>
+  discover('playlistId', origin.id, page, signal, origin.source), ask)
 let catalogueEpoch = 0
 function invalidateRequests() {
+  playlistSync.cancel()
   catalogueEpoch++
   pages.clear()
   summaryTask?.control.abort()
@@ -3476,6 +3480,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if(!file?.path||!s.lists.find(l=>l.id==='local')?.ids.includes(c.id))return '[]'
         return JSON.stringify(file.chapters?.slice(0,5000).map(({label,time})=>({label,time}))??[])
       }
+      case 'playlistSync':
+        return playlistSync.run(c,lib, key => entities.get(key) ?? s.favorites.find(t => entityKey(t) === key),
+          tracks => putSongs(tracks), refresh)
       case 'playlistFile':
         return exchangePlaylist(c, main, lib, favorites, refresh)
       case 'musicSnapshot': {

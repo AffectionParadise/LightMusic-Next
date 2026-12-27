@@ -52,6 +52,7 @@ import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
 import { playlistInput } from '../../../../shared/playlist'
 import { active, entityKey, type Track } from '../../../../shared/model'
+import { LinkedPlaylistActions } from './PlaylistLinks'
 import { Icon } from '../../ui/Controls'
 import { AccountNavigation, AccountSidebar, useAccountNavigation } from '../accounts/AccountNavigation'
 import { useCompactLibrary, useNarrowAccount } from '../accounts/accountViewport'
@@ -265,6 +266,7 @@ export function Library({
   }
   function playlistFiles(id: string, count: number) {
     return <>
+      <LinkedPlaylistActions list={s.lists.find(l=>l.id===id)} s={s} en={en} send={send} />
       <Choice icon="playlistFileImport" click={() => send({ type: 'playlistFile', action: 'import' })}>
         {cn('导入歌单文件', 'Import playlist file')}
       </Choice>

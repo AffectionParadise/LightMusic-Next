@@ -129,6 +129,9 @@ export const queueEditSchema = z.object({
 }).strict()
 export const commandSchema = z.union([
   z.strictObject({type:z.literal('graphicsAdapter')}),
+  z.object({ type:z.literal('playlistSync'), action:z.literal('copy'), key:z.string().min(1).max(256),
+    target:z.string().regex(/^(?:[A-Z]{2}|local)$/) }).strict(),
+  z.object({ type:z.literal('playlistSync'), action:z.enum(['refresh','detach','cancel']), key:z.string().min(1).max(256) }).strict(),
   z.object({ type: z.literal('playlistFile'), action: z.literal('import') }).strict(),
   z.object({ type: z.literal('playlistFile'), action: z.literal('export'), list: id.min(1) }).strict(),
   z.object({type:z.literal('islandPosition'),action:z.enum(islandSettings)}).strict(),

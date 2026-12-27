@@ -284,6 +284,10 @@ import manageQueue from '../../../../resources/icon/action/manageQueue.svg?inlin
 import miniTools from '../../../../resources/icon/action/miniTools.svg?inline'
 import nextMatch from '../../../../resources/icon/action/nextMatch.svg?inline'
 import playlistActions from '../../../../resources/icon/action/playlistActions.svg?inline'
+import playlistLink from '../../../../resources/icon/action/playlistLink.svg?inline'
+import playlistRefresh from '../../../../resources/icon/action/playlistRefresh.svg?inline'
+import playlistDetach from '../../../../resources/icon/action/playlistDetach.svg?inline'
+import playlistCancel from '../../../../resources/icon/action/playlistCancel.svg?inline'
 import playlistFileImport from '../../../../resources/icon/action/playlistFileImport.svg?inline'
 import playlistFileExport from '../../../../resources/icon/action/playlistFileExport.svg?inline'
 import restoreReports from '../../../../resources/icon/action/restoreReports.svg?inline'
@@ -1177,6 +1181,10 @@ const art = {
   miniTools,
   nextMatch,
   playlistActions,
+  playlistLink,
+  playlistRefresh,
+  playlistDetach,
+  playlistCancel,
   playlistFileImport,
   playlistFileExport,
   restoreReports,

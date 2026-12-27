@@ -1,3 +1,4 @@
+import { playlistOrigin } from '../../shared/playlist'
 import { trackChanged } from '../../core/queueTransfer'
 import { libraryPage } from '../../core/libraryPage'
 import { PlayHistory } from '../../core/playHistory'
@@ -317,6 +318,13 @@ export class Library {
           'favorites'
         ] as const)
           if (save[k] !== undefined) Object.assign(s, { [k]: save[k] })
+        for (const list of s.lists) {
+          if (!list?.origin) continue
+          const origin = playlistOrigin(list.origin)
+          if (origin && list.kind === 'local' && !['local','liked','scratchpad','later','history'].includes(list.id))
+            list.origin = origin
+          else delete list.origin
+        }
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
         this.queueSave = save.queueSave

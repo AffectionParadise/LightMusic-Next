@@ -37,6 +37,21 @@ export function validPlaylistId(source: string, id: string) {
   if (source === 'QQ' && !Number.isSafeInteger(Number(id))) return false
   return ['NC', 'QQ', 'KW', 'QS', 'MG', 'ME', 'YY'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
 }
+export interface PlaylistOrigin {
+  source: string
+  id: string
+  /** Original provider, another provider already in this library, or on-disk music. */
+  target: string
+}
+
+export function playlistOrigin(raw: unknown): PlaylistOrigin | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  const { source, id, target } = raw as PlaylistOrigin
+  if (typeof source !== 'string' || typeof id !== 'string' || !validPlaylistId(source,id) ||
+      typeof target !== 'string' || !/^(?:[A-Z]{2}|local)$/.test(target)) return
+  return { source, id, target }
+}
+
 export function playlistLink(source: string, id: string): string | undefined {
   if (!validPlaylistId(source, id)) return
   switch (source) {

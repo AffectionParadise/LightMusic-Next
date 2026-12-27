@@ -130,6 +130,8 @@ export type List = {
   title: string
   ids: string[]
   kind: 'local' | 'collection'
+  /** Only for a manually linked local playlist. No session or remote URL is stored. */
+  origin?: import('./playlist').PlaylistOrigin
   /** Only for new scratchpad additions. Older lists have no recorded times. */
   jotted?: Record<string, { at: number; origin?: string }>
 }
@@ -547,6 +549,7 @@ export type State = {
     reminder?: boolean
   }
   wallpaperEnabled: boolean
+  playlistSync?: { key: string; list?: string }
   mainClickThrough?: boolean
   windowing?: Windowing
   wallpaper: string
@@ -690,6 +693,8 @@ export type Command =
   | import('./localLibrary').LocalCommand
   | import('./localLibrary').MusicCareCommand
   | {type:'musicSnapshot';action:'playlist'|'export';name:string;items:string[]}
+  | { type: 'playlistSync'; action: 'copy'; key: string; target: string }
+  | { type: 'playlistSync'; action: 'refresh' | 'detach' | 'cancel'; key: string }
   | { type: 'playlistFile'; action: 'import' }
   | { type: 'playlistFile'; action: 'export'; list: string }
   | {type:'musicChapters';id:string}
