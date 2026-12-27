@@ -80,7 +80,7 @@ export const SPRING_TAIL = 1.4;
  */
 const rayAt = (index) => {
     const angle = (Math.PI * 2 * index) / IMPACT_DUST + 0.42;
-    return {x: Math.cos(angle), y: Math.sin(angle) * 0.5};
+    return { x: Math.cos(angle), y: Math.sin(angle) * 0.5 };
 };
 
 /**
@@ -112,10 +112,10 @@ export const resolveLandingBurst = (options = {}) => {
         const ray = rayAt(index);
         // 每粒飞得一样快、远近差一点：全挤在同一个圆上就成了一圈珠子，不像溅开的尘。
         const reach = spread * (0.62 + 0.38 * ((index % 3) / 2));
-        dust.push({x: ray.x * reach, y: ray.y * reach, opacity: fade * 0.7});
+        dust.push({ x: ray.x * reach, y: ray.y * reach, opacity: fade * 0.7 });
     }
     return {
-        ring: {radius: 0.62 + 0.38 * spread, opacity: fade},
+        ring: { radius: 0.62 + 0.38 * spread, opacity: fade },
         dust,
     };
 };

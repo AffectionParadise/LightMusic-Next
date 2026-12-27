@@ -11,6 +11,26 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.folia-director {
+  margin-block: .55rem;
+}
+.folia-director p {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.folia-bpm-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .5rem;
+  font-variant-numeric: tabular-nums;
+}
+.folia-bpm-rule select {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+}
 .folia-pool {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));

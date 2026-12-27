@@ -142,7 +142,7 @@ const extractAutoKeywords = (texts, accentColor) => {
         .slice(0, 3);
     const base = typeof accentColor === 'string' && accentColor.startsWith('#') ? accentColor : '#e6b877';
     const palette = [base, '#e6b877', '#8fd3c0', '#e59a9a'];
-    return ranked.map(([word], index) => ({word, color: palette[index % palette.length]}));
+    return ranked.map(([word], index) => ({ word, color: palette[index % palette.length] }));
 };
 
 const tokenHitsPhrase = (tokenText, phrase) => {
@@ -157,7 +157,7 @@ const tokenHitsPhrase = (tokenText, phrase) => {
  * 生成整首歌的歌词模型。
  * @returns {{ lines: Array<{ text: string, start: number, end: number, renderEnd: number, tokens: Array<{ text: string, start: number, end: number, keyword: boolean, color: string }> }>, keywords: Array<{ word: string, color: string }> }}
  */
-export const buildLyricModel = ({folium, lines, theme, fallbackKeywords = true}) => {
+export const buildLyricModel = ({ folium, lines, theme, fallbackKeywords = true }) => {
     const wordColors = Array.isArray(theme?.wordColors) ? theme.wordColors : [];
     const keywords = wordColors.length === 0 && fallbackKeywords
         ? extractAutoKeywords(lines.map((line) => line.fullText || ''), theme?.accentColor)
@@ -167,13 +167,7 @@ export const buildLyricModel = ({folium, lines, theme, fallbackKeywords = true})
     lines.forEach((line, lineIndex) => {
         const text = line.fullText || '';
         if (!text.trim()) {
-            model.push({
-                text,
-                start: line.startTime || 0,
-                end: line.endTime || 0,
-                renderEnd: line.endTime || 0,
-                tokens: []
-            });
+            model.push({ text, start: line.startTime || 0, end: line.endTime || 0, renderEnd: line.endTime || 0, tokens: [] });
             return;
         }
 
@@ -224,5 +218,5 @@ export const buildLyricModel = ({folium, lines, theme, fallbackKeywords = true})
         });
     });
 
-    return {lines: model, keywords};
+    return { lines: model, keywords };
 };

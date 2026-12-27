@@ -1,0 +1,27 @@
+Lyrics Motion for Folia | Folia-only license notice
+
+Kinetic Lyrics by Il-Kikkinu
+https://steamcommunity.com/sharedfiles/filedetails/?id=3837239839
+Folia adaptation and extensions by NaLuna
+
+Il-Kikkinu has authorized publication of this adaptation as a free mod for Folia under the following conditions.
+
+- Use only in Folia. No wallpaper versions, including Wallpaper Engine, Lively or similar software.
+- Keep the mod completely free. No paid versions, paywalled features, donations or tips tied to the mod.
+- Keep the credit to Il-Kikkinu, the original Kinetic Lyrics link and this notice with the mod.
+- Do not reuse the code in other projects or sell it.
+- The author allows this public GitHub repository for submission to the official Folia community mod library. The maintainers may copy the mod into their repository for distribution with this notice included. No other reuploads are permitted.
+
+流动字幕 | 仅限 Folia 使用的许可说明
+
+原作 Kinetic Lyrics 由 Il-Kikkinu 创作
+https://steamcommunity.com/sharedfiles/filedetails/?id=3837239839
+Folia 适配与扩展由 NaLuna 完成
+
+Il-Kikkinu 已授权本移植作品作为免费的 Folia 模组发布，须遵守以下条件。
+
+- 仅限 Folia 使用。禁止制作 Wallpaper Engine、Lively 或其他同类软件的壁纸版本。
+- 模组须完全免费。不得推出付费版本或付费功能，不得接受与本模组相关的捐赠或打赏。
+- 须随模组保留 Il-Kikkinu 的署名、Kinetic Lyrics 原作链接和本许可说明。
+- 禁止将代码用于其他项目或出售。
+- 原作者允许为向 Folia 官方社区模组库投稿而在本 GitHub 仓库公开托管。维护者可将模组复制到官方社区库并随附本许可说明进行分发。禁止在其他地方重新上传。

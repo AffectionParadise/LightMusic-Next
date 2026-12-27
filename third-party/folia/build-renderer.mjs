@@ -167,6 +167,10 @@ export default function visualizerPlugin() {
                     // 跳转时取消旧句尚未结束的翻面，暂停时让当前歌词面朝镜头。
                     let cube = replaceRendererSource(stage, 'if (T < lastT - 0.6) {',
                         'const seeking = lastT >= 0 && (Math.abs(T - lastT) > 0.6 || (curIdx >= 0 && T < lines[curIdx].t)); if (seeking) {');
+                    // The new bridge includes null placeholders for uncoloured glyphs.
+                    // Preserve actual timings and let the scene interpolate other glyphs.
+                    cube = replaceRendererSource(cube, 'chs && isFinite(+chs[i].t)',
+                        'chs && chs[i] && isFinite(+chs[i].t)');
                     cube = replaceRendererSource(cube, 'if (!spin) startSpin(fi, 0.6);',
                         'if (seeking || !playing) { spin = null; fadeFace = -1; rotX = FACES[fi].tx; rotY = FACES[fi].ty; } else if (!spin) startSpin(fi, 0.6);');
                     cube = replaceRendererSource(cube, 'if (nx < lines.length && brewIdx !== nx)',

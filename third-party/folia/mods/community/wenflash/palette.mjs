@@ -42,7 +42,7 @@ const quantize = (data) => {
             found.g += g;
             found.b += b;
         } else {
-            buckets.set(key, {count: 1, r, g, b});
+            buckets.set(key, { count: 1, r, g, b });
         }
     }
     if (buckets.size === 0) return null;
@@ -64,7 +64,7 @@ const quantize = (data) => {
     while (palette.length < 3) {
         palette.push(buildPalette(dominant)[palette.length] ?? dominant);
     }
-    return {dominant, palette};
+    return { dominant, palette };
 };
 
 const hueOf = (r, g, b) => {
@@ -143,7 +143,7 @@ const sampleImage = (image) => {
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
-        const context = canvas.getContext('2d', {willReadFrequently: true});
+        const context = canvas.getContext('2d', { willReadFrequently: true });
         if (!context) return null;
         context.drawImage(image, 0, 0, size, size);
         return context.getImageData(0, 0, size, size).data;
@@ -169,14 +169,14 @@ const readPixels = async (url) => {
         if (data) return data;
     }
     try {
-        const response = await fetch(url, {cache: 'force-cache', mode: 'cors'});
+        const response = await fetch(url, { cache: 'force-cache', mode: 'cors' });
         if (!response.ok) return null;
         const blob = await response.blob();
         const bitmap = await createImageBitmap(blob);
         const canvas = document.createElement('canvas');
         canvas.width = 40;
         canvas.height = 40;
-        const context = canvas.getContext('2d', {willReadFrequently: true});
+        const context = canvas.getContext('2d', { willReadFrequently: true });
         if (!context) {
             bitmap.close();
             return null;

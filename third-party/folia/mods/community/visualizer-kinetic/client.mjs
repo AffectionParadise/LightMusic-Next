@@ -13,15 +13,9 @@
 // 点开后是一层自建全屏浮层。原版单文件版 editor.html 同样走 srcdoc，
 // 打开时把当前歌词与已存工程注进去，改动经 BroadcastChannel 回到这里，再转给渲染页。
 
-import {
-    applyGlobalPrefs,
-    initProjectMemory,
-    isLiteHost,
-    readKineticProject,
-    readKineticProjectMany
-} from './projectMemory.mjs';
-import {mountEditorOverlay} from './editorPage.mjs';
-import {renderHtml} from './renderPage.mjs';
+import { applyGlobalPrefs, initProjectMemory, isLiteHost, readExportPrefs, readKineticProject, readKineticProjectMany } from './projectMemory-v2.mjs';
+import { mountEditorOverlay } from './editorPage.mjs';
+import { renderHtml } from './renderPage.mjs';
 
 /** 图片里相对资源的落点：模组自己目录下的 jizura/。 */
 const JIZURA_BASE = new URL('./jizura/', import.meta.url).href;
@@ -176,40 +170,21 @@ let editorOverlay = null;
 const openEditor = (folium, source) => {
     if (editorOverlay) return;
     // 真操作台一开，预热那份就先拆掉：两套引擎一起跑会掉帧、也白占内存。
-    try {
-        destroyWarmEditor();
-    } catch { /* 还没定义也没关系 */
-    }
+    try { destroyWarmEditor(); } catch { /* 还没定义也没关系 */ }
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#0b0b0c;';
     document.body.appendChild(host);
 
-    try {
-        stageBridge?.pause(true);
-    } catch (error) {
-        console.warn('[kinetic] 暂停舞台失败', error);
-    }
+    try { stageBridge?.pause(true); } catch (error) { console.warn('[kinetic] 暂停舞台失败', error); }
 
     let handle = null;
     const teardown = () => {
-        try {
-            handle?.destroy();
-        } catch (error) {
-            console.warn('[kinetic] 关闭操作台失败', error);
-        }
+        try { handle?.destroy(); } catch (error) { console.warn('[kinetic] 关闭操作台失败', error); }
         host.remove();
         editorOverlay = null;
-        try {
-            stageBridge?.pause(false);
-        } catch (error) {
-            console.warn('[kinetic] 恢复舞台失败', error);
-        }
+        try { stageBridge?.pause(false); } catch (error) { console.warn('[kinetic] 恢复舞台失败', error); }
         // 广播可能因为键/时序没落到渲染页：关台后从存盘再推一次，保证「改完就生效」。
-        try {
-            stageBridge?.refresh?.();
-        } catch (error) {
-            console.warn('[kinetic] 重放工程失败', error);
-        }
+        try { stageBridge?.refresh?.(); } catch (error) { console.warn('[kinetic] 重放工程失败', error); }
     };
 
     handle = mountEditorOverlay(folium, host, {
@@ -339,16 +314,11 @@ const installStageChip = (folium, wrap, ctx) => {
         dimTimer = window.setTimeout(() => {
             if (!chromeVisible) return;
             if (btn.dataset.chipState === 'idle') btn.style.opacity = '.34';
-            if (pill.textContent) {
-                pill.style.opacity = '0';
-                pill.dataset.show = '0';
-            }
+            if (pill.textContent) { pill.style.opacity = '0'; pill.dataset.show = '0'; }
         }, 2600);
     };
     const wake = () => {
-        if (!chromeVisible) {
-            chromeVisible = true;
-        }
+        if (!chromeVisible) { chromeVisible = true; }
         applyChrome();
         armDim();
     };
@@ -381,19 +351,13 @@ const installStageChip = (folium, wrap, ctx) => {
             const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
             paint(ok ? 'ok' : 'fail', ok ? `已重新生成 · ${secs}s` : '没生成出来，进操作台试试');
             window.clearTimeout(resetTimer);
-            resetTimer = window.setTimeout(() => {
-                paint('idle');
-                armDim();
-            }, 1900);
+            resetTimer = window.setTimeout(() => { paint('idle'); armDim(); }, 1900);
         });
         if (!started) {
             // 操作台开着或已有一次在跑：给一句就收，不再排第二条。
             paint(btn.dataset.chipState === 'running' ? 'running' : 'idle', '操作台开着，在里面点「一键生成」');
             window.clearTimeout(resetTimer);
-            resetTimer = window.setTimeout(() => {
-                if (btn.dataset.chipState === 'idle') paint('idle');
-                armDim();
-            }, 1700);
+            resetTimer = window.setTimeout(() => { if (btn.dataset.chipState === 'idle') paint('idle'); armDim(); }, 1700);
             return;
         }
         paint('running', '正在生成…首次会慢一点');
@@ -416,28 +380,17 @@ const installStageChip = (folium, wrap, ctx) => {
             pressTimer = null;
             longPressed = true;
             btn.style.transform = 'scale(1)';
-            try {
-                openEditor(folium, {theme: ctx?.getTheme?.() ?? null});
-            } catch (error) {
-                console.warn('[kinetic] 打开操作台失败', error);
-            }
+            try { openEditor(folium, { theme: ctx?.getTheme?.() ?? null }); } catch (error) { console.warn('[kinetic] 打开操作台失败', error); }
         }, 700);
     });
-    btn.addEventListener('pointerup', (event) => {
-        event.stopPropagation();
-        cancelPress();
-        wake();
-    });
+    btn.addEventListener('pointerup', (event) => { event.stopPropagation(); cancelPress(); wake(); });
     btn.addEventListener('pointercancel', () => cancelPress());
     btn.addEventListener('pointerleave', () => cancelPress());
     btn.addEventListener('click', (event) => {
         // 按钮在舞台上：宿主靠单击显隐控制条，别让它跟着一起触发。
         event.preventDefault();
         event.stopPropagation();
-        if (longPressed) {
-            longPressed = false;
-            return;
-        }
+        if (longPressed) { longPressed = false; return; }
         cancelPress();
         wake();
         run();
@@ -497,6 +450,7 @@ const installStageChip = (folium, wrap, ctx) => {
 };
 
 
+
 /**
  * 预热着的那一份后台操作台：面板一打开就悄悄装到屏幕外，点按钮时只注歌词 + 点大按钮，
  * 不用每次再解析 4.5MB 的引擎（之前慢主要慢在装页面）。
@@ -522,11 +476,7 @@ const destroyWarmEditor = () => {
     const entry = warmEditor;
     warmEditor = null;
     if (!entry) return;
-    try {
-        entry.handle?.destroy();
-    } catch (error) {
-        console.warn('[kinetic] 关闭预热操作台失败', error);
-    }
+    try { entry.handle?.destroy(); } catch (error) { console.warn('[kinetic] 关闭预热操作台失败', error); }
     entry.host.remove();
 };
 
@@ -550,29 +500,21 @@ const ensureWarmEditor = (folium) => {
     // 空闲时也始终 opacity:0：0.01 在深色播放页上会透出一层操作台面板的灰影，生成期间闪一下同样刺眼。
     host.style.cssText = 'position:fixed;left:0;top:0;width:1440px;height:900px;opacity:0;pointer-events:none;z-index:1;overflow:hidden;';
     document.body.appendChild(host);
-    const entry = {host, handle: null, ready: false, waiters: [], usedAt: Date.now()};
+    const entry = { host, handle: null, ready: false, waiters: [], usedAt: Date.now() };
     warmEditor = entry;
     entry.handle = mountEditorOverlay(folium, host, {
         background: true,
         themeGetter: () => stageBridge?.theme ?? null,
         // 一键导出的进度：预热的这份台子是常驻的，回调经模块级口子转给当前这次导出。
         onExportProgress: (percent) => {
-            try {
-                exportProgressSink?.(percent);
-            } catch { /* 忽略 */
-            }
+            try { exportProgressSink?.(percent); } catch { /* 忽略 */ }
         },
         onReady: () => {
             entry.ready = true;
             entry.usedAt = Date.now();
             // 装好就藏到底：预热层永远不参与绘制。
             setWarmOpacity(entry, WARM_OPACITY_IDLE);
-            entry.waiters.splice(0).forEach((fn) => {
-                try {
-                    fn();
-                } catch { /* 忽略 */
-                }
-            });
+            entry.waiters.splice(0).forEach((fn) => { try { fn(); } catch { /* 忽略 */ } });
             armWarmIdle();
         },
     });
@@ -587,11 +529,7 @@ const prewarmOmakase = (folium) => {
     prewarmTimer = window.setTimeout(() => {
         prewarmTimer = null;
         if (warmEditor || omakaseRunning || editorOverlay) return;
-        try {
-            ensureWarmEditor(folium);
-        } catch (error) {
-            console.warn('[kinetic] 预热操作台失败', error);
-        }
+        try { ensureWarmEditor(folium); } catch (error) { console.warn('[kinetic] 预热操作台失败', error); }
     }, 800);
 };
 
@@ -605,10 +543,7 @@ const runOmakaseInBackground = (folium, onDone) => {
     if (omakaseRunning) return false;
     if (editorOverlay) {
         // 操作台已经开着：让用户在里面点，别开第二份引擎抢资源。
-        try {
-            folium.ui?.toast?.('操作台已打开，在里面点「一键生成」就行', {type: 'info'});
-        } catch { /* 忽略 */
-        }
+        try { folium.ui?.toast?.('操作台已打开，在里面点「一键生成」就行', { type: 'info' }); } catch { /* 忽略 */ }
         return false;
     }
     omakaseRunning = true;
@@ -618,12 +553,10 @@ const runOmakaseInBackground = (folium, onDone) => {
     entry.usedAt = startedAt;
     // 跑动画也不需要露出来：opacity:0 不影响 rAF，保持不可见即可。
     setWarmOpacity(entry, WARM_OPACITY_RUNNING);
-    window.__kineticOmakase = {startedAt, warm: entry.ready, ms: null, ok: null};
+    window.__kineticOmakase = { startedAt, warm: entry.ready, ms: null, ok: null };
 
     let settled = false;
-    const label = () => {
-        if (!settled) activeChips.forEach((item) => setRunningChip(item, Date.now() - startedAt));
-    };
+    const label = () => { if (!settled) activeChips.forEach((item) => setRunningChip(item, Date.now() - startedAt)); };
     label();
     const tick = window.setInterval(label, 500);
 
@@ -644,26 +577,16 @@ const runOmakaseInBackground = (folium, onDone) => {
             window.__kineticOmakase.ok = ok;
         }
         // 广播可能没赶上渲染页：从存盘再推一次，保证画面立刻变。
+        try { stageBridge?.refresh?.(); } catch (error) { console.warn('[kinetic] 重放工程失败', error); }
         try {
-            stageBridge?.refresh?.();
-        } catch (error) {
-            console.warn('[kinetic] 重放工程失败', error);
-        }
-        try {
-            folium.ui?.toast?.(ok ? '已按当前选项重新生成' : '一键生成没跑完，打开操作台试试', {type: ok ? 'success' : 'error'});
-        } catch { /* 没 toast 就静默：按钮本身已经给了反馈 */
-        }
-        try {
-            onDone?.(ok);
-        } catch { /* 面板可能已经关了 */
-        }
+            folium.ui?.toast?.(ok ? '已按当前选项重新生成' : '一键生成没跑完，打开操作台试试', { type: ok ? 'success' : 'error' });
+        } catch { /* 没 toast 就静默：按钮本身已经给了反馈 */ }
+        try { onDone?.(ok); } catch { /* 面板可能已经关了 */ }
     };
 
     const watchdog = window.setTimeout(() => finish(false), 25000);
 
-    const whenReady = () => (entry.ready ? Promise.resolve() : new Promise((resolve) => {
-        entry.waiters.push(resolve);
-    }));
+    const whenReady = () => (entry.ready ? Promise.resolve() : new Promise((resolve) => { entry.waiters.push(resolve); }));
 
     whenReady().then(() => {
         if (settled) return null;
@@ -673,17 +596,11 @@ const runOmakaseInBackground = (folium, onDone) => {
         let same = false;
         try {
             same = entry.handle.signature() === entry.handle.injectedSignature();
-        } catch {
-            same = false;
-        }
+        } catch { same = false; }
         if (!same) {
-            try {
-                entry.handle.inject();
-            } catch (error) {
-                console.warn('[kinetic] 注入歌词失败', error);
-            }
+            try { entry.handle.inject(); } catch (error) { console.warn('[kinetic] 注入歌词失败', error); }
         }
-        return entry.handle.startAuto({settleMs: same ? 40 : 620}).then((result) => finish(result.ok !== false));
+        return entry.handle.startAuto({ settleMs: same ? 40 : 620 }).then((result) => finish(result.ok !== false));
     }).catch((error) => {
         console.warn('[kinetic] 后台生成失败', error);
         finish(false);
@@ -707,18 +624,12 @@ let exportProgressSink = null;
 const runExportInBackground = (folium, onProgress, onDone) => {
     if (exportRunning) return false;
     if (omakaseRunning) {
-        try {
-            folium.ui?.toast?.('正在重新生成，等这一步跑完再导出', {type: 'info'});
-        } catch { /* 忽略 */
-        }
+        try { folium.ui?.toast?.('正在重新生成，等这一步跑完再导出', { type: 'info' }); } catch { /* 忽略 */ }
         return false;
     }
     if (editorOverlay) {
         // 操作台已经开着：在里面点，别开第二份引擎抢资源。
-        try {
-            folium.ui?.toast?.('操作台已打开，在里面点「导出 MP4」就行', {type: 'info'});
-        } catch { /* 忽略 */
-        }
+        try { folium.ui?.toast?.('操作台已打开，在里面点「导出 MP4」就行', { type: 'info' }); } catch { /* 忽略 */ }
         return false;
     }
     exportRunning = true;
@@ -727,7 +638,7 @@ const runExportInBackground = (folium, onProgress, onDone) => {
     const entry = ensureWarmEditor(folium);
     entry.usedAt = startedAt;
     setWarmOpacity(entry, WARM_OPACITY_RUNNING);
-    window.__kineticExportRun = {startedAt, percent: 0, ok: null};
+    window.__kineticExportRun = { startedAt, percent: 0, ok: null };
 
     let settled = false;
     // 预热层闲置 120s 会自己回收：导出要跑好几分钟，盯住它别在编码中途被拆掉。
@@ -739,10 +650,7 @@ const runExportInBackground = (folium, onProgress, onDone) => {
     exportProgressSink = (percent) => {
         if (settled) return;
         window.__kineticExportRun.percent = percent;
-        try {
-            onProgress?.(percent);
-        } catch { /* 按钮可能已卸载 */
-        }
+        try { onProgress?.(percent); } catch { /* 按钮可能已卸载 */ }
     };
 
     let finishing = false;
@@ -774,9 +682,7 @@ const runExportInBackground = (folium, onProgress, onDone) => {
                     if (tries < 6) window.setTimeout(() => check(tries + 1), 500);
                     else settle(false, 'nofile', null);
                 })
-                .then(() => {
-                    if (settled) finishing = false;
-                });
+                .then(() => { if (settled) finishing = false; });
         };
         check(0);
     };
@@ -799,20 +705,14 @@ const runExportInBackground = (folium, onProgress, onDone) => {
         try {
             if (ok) {
                 const name = String(savedPath || '').split(/[\\/]/).pop();
-                folium.ui?.toast?.(name ? `导出完成：${name}` : '导出完成，文件已保存', {type: 'success'});
-            } else if (reason === 'cancelled') folium.ui?.toast?.('已取消导出', {type: 'info'});
-            else if (reason === 'nofile') folium.ui?.toast?.('导出没有产出文件，请重试', {type: 'error'});
-        } catch { /* 没 toast 就静默：按钮本身已经给了反馈 */
-        }
-        try {
-            onDone?.(ok, reason);
-        } catch { /* 面板可能已经关了 */
-        }
+                folium.ui?.toast?.(name ? `导出完成：${name}` : '导出完成，文件已保存', { type: 'success' });
+            } else if (reason === 'cancelled') folium.ui?.toast?.('已取消导出', { type: 'info' });
+            else if (reason === 'nofile') folium.ui?.toast?.('导出没有产出文件，请重试', { type: 'error' });
+        } catch { /* 没 toast 就静默：按钮本身已经给了反馈 */ }
+        try { onDone?.(ok, reason); } catch { /* 面板可能已经关了 */ }
     };
 
-    const whenReady = () => (entry.ready ? Promise.resolve() : new Promise((resolve) => {
-        entry.waiters.push(resolve);
-    }));
+    const whenReady = () => (entry.ready ? Promise.resolve() : new Promise((resolve) => { entry.waiters.push(resolve); }));
 
     whenReady().then(() => {
         if (settled) return null;
@@ -836,8 +736,7 @@ const installOmakaseChip = (folium) => {
             const mode = folium.visualizer.getMode();
             if (mode === KINETIC_MODE_ID) return true;
             if (typeof mode === 'string') return false;
-        } catch { /* 忽略 */
-        }
+        } catch { /* 忽略 */ }
         // 安卓壳/Lite 版里 getMode() 可能返回 undefined：退回「舞台是否已挂载」判断。
         return Boolean(stageBridge);
     };
@@ -846,7 +745,7 @@ const installOmakaseChip = (folium) => {
     const barHosts = new Set();
     // 导出按钮会被宿主随带条重挂：进度不能只记在按钮上，否则鼠标一移开就「回到默认」。
     // 这里存一份全局导出态，新按钮挂上来时按它重画。
-    const exportUi = {state: 'idle', text: '', apply: null};
+    const exportUi = { state: 'idle', text: '', apply: null };
     const syncExport = (state, text) => {
         exportUi.state = state;
         exportUi.text = text || '';
@@ -872,10 +771,7 @@ const installOmakaseChip = (folium) => {
             hideWhenCollapsed: true,
             mount(container, ctx) {
                 if (typeof barCleanup === 'function') {
-                    try {
-                        barCleanup();
-                    } catch { /* 旧实例已随宿主卸载 */
-                    }
+                    try { barCleanup(); } catch { /* 旧实例已随宿主卸载 */ }
                     barCleanup = null;
                 }
                 // 宿主给我们的这层容器脱流、绝对贴到槽右缘：
@@ -967,9 +863,7 @@ const installOmakaseChip = (folium) => {
                         (ok, reason) => {
                             if (ok) {
                                 syncExport('pct', '100%');
-                                window.setTimeout(() => {
-                                    if (exportUi.state === 'pct') syncExport('idle');
-                                }, 1800);
+                                window.setTimeout(() => { if (exportUi.state === 'pct') syncExport('idle'); }, 1800);
                                 return;
                             }
                             if (reason === 'cancelled' || reason === 'closed') {
@@ -977,9 +871,7 @@ const installOmakaseChip = (folium) => {
                                 return;
                             }
                             syncExport('pct', '!');
-                            window.setTimeout(() => {
-                                if (exportUi.state === 'pct') syncExport('idle');
-                            }, 2000);
+                            window.setTimeout(() => { if (exportUi.state === 'pct') syncExport('idle'); }, 2000);
                         },
                     );
                     if (!started) syncExport('idle');
@@ -994,10 +886,7 @@ const installOmakaseChip = (folium) => {
                     if (exportBtn.parentElement !== container) container.appendChild(exportBtn);
                     const r = container.getBoundingClientRect();
                     if (!isKinetic() || r.width <= 0 || r.height <= 0) {
-                        if (exportShown) {
-                            exportBtn.style.display = 'none';
-                            exportShown = false;
-                        }
+                        if (exportShown) { exportBtn.style.display = 'none'; exportShown = false; }
                         return;
                     }
                     exportShown = true;
@@ -1006,7 +895,7 @@ const installOmakaseChip = (folium) => {
 
                 // 导出按钮也由这里统一摆放：同一父级、同一坐标系，缩放动画里与「一键生成」同步缩放；
                 // 它自己的两态（图标 22、百分比 30×18）只差一点尺寸，偏移在这里补，按钮自己不再写 left/top。
-                const exportOffset = () => (exportUi.state === 'pct' ? {dx: -4, dy: 2} : {dx: 0, dy: 0});
+                const exportOffset = () => (exportUi.state === 'pct' ? { dx: -4, dy: 2 } : { dx: 0, dy: 0 });
                 // 「一键导出」跟上一行的「下一首」站到同一条水平线上（用户要的「平行」）。
                 // 只读它的矩形，不写它任何样式；宿主重渲染脱离 DOM 时重找一次。
                 let nextBtnRef = null;
@@ -1030,7 +919,7 @@ const installOmakaseChip = (folium) => {
                     const r = nextBtnRef.getBoundingClientRect();
                     return r.top + r.height / 2;
                 };
-                const shownPos = {hl: null, ht: null, xl: null, xt: null};
+                const shownPos = { hl: null, ht: null, xl: null, xt: null };
                 const put = (el, key, val) => {
                     const slot = el === hostEl ? (key === 'left' ? 'hl' : 'ht') : (key === 'left' ? 'xl' : 'xt');
                     const prev = shownPos[slot];
@@ -1096,9 +985,7 @@ const installOmakaseChip = (folium) => {
                     rafId = requestAnimationFrame(follow);
                 };
                 rafId = requestAnimationFrame(follow);
-                const bumpLayout = () => {
-                    place();
-                };
+                const bumpLayout = () => { place(); };
                 let resizeObserver = null;
                 // 定时轮询会把亚像素坐标取整后反复写回，播放时槽若有零点几像素的位移，
                 // 就会在 933/934 之间来回跳，看着像抖。改成纯事件驱动：transition、Resize、窗口缩放。
@@ -1117,12 +1004,8 @@ const installOmakaseChip = (folium) => {
                 button.style.cssText = 'display:flex;align-items:center;justify-content:center;'
                     + 'width:22px;height:22px;padding:0;border:0;border-radius:7px;background:transparent;'
                     + `color:${color || 'currentColor'};font:inherit;cursor:pointer;transition:background .15s,opacity .15s;`;
-                button.addEventListener('mouseenter', () => {
-                    button.style.background = 'rgba(127,127,127,.16)';
-                });
-                button.addEventListener('mouseleave', () => {
-                    button.style.background = 'transparent';
-                });
+                button.addEventListener('mouseenter', () => { button.style.background = 'rgba(127,127,127,.16)'; });
+                button.addEventListener('mouseleave', () => { button.style.background = 'transparent'; });
                 button.addEventListener('click', (event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -1174,12 +1057,7 @@ const installOmakaseChip = (folium) => {
 
     /** 只有「文字PV」样式下这枚才有意义；切走时把宿主那层藏起来，不摘注册（摘了下次还得重注册）。 */
     const syncBarChip = () => {
-        barVisibility.forEach((apply) => {
-            try {
-                apply();
-            } catch { /* 按钮已随宿主卸载 */
-            }
-        });
+        barVisibility.forEach((apply) => { try { apply(); } catch { /* 按钮已随宿主卸载 */ } });
         if (isKinetic()) prewarmOmakase(folium);
     };
     syncBarChip();
@@ -1200,10 +1078,7 @@ const installOmakaseChip = (folium) => {
         activeChips.clear();
         barHosts.clear();
         if (barEntry && typeof barEntry.unregister === 'function') {
-            try {
-                barEntry.unregister();
-            } catch { /* 宿主收尾时自己也会清 */
-            }
+            try { barEntry.unregister(); } catch { /* 宿主收尾时自己也会清 */ }
         }
         destroyWarmEditor();
     };
@@ -1251,7 +1126,7 @@ const mountKinetic = async (folium, container, ctx) => {
 
     /* ---- 工程：全局开关打底 → 存过的覆盖 → 主题四色与字体 ---- */
     // 开关与主题是面板级选择，不该因为这首歌没存过就退回默认：切歌保持同一套。
-    const {themeId: _prefTheme, ...prefSwitches} = applyGlobalPrefs({});
+    const { themeId: _prefTheme, ...prefSwitches } = applyGlobalPrefs({});
     let project = {
         lyrics: lrc,
         sourceLyrics: lrc,
@@ -1264,15 +1139,27 @@ const mountKinetic = async (folium, container, ctx) => {
             accent: theme?.accentColor || '#f4f4f5',
             accentOn: true,
         },
-        fonts: saved?.fonts ?? (fontFamily ? {display: fontFamily} : undefined),
+        fonts: saved?.fonts ?? (fontFamily ? { display: fontFamily } : undefined),
         wordColors: theme?.wordColors,
     };
     if (saved) {
         // 把存下来的参数铺回来，但不带 plan（plan 单独走 'plan' 消息）。
-        const {plan: _plan, ...params} = saved;
-        project = {...project, ...params, lyrics: lrc, sourceLyrics: lrc};
+        const { plan: _plan, ...params } = saved;
+        project = { ...project, ...params, lyrics: lrc, sourceLyrics: lrc };
         if (!params.colors) project.colors = saved.colors;
     }
+
+    /*
+     * 下面的「导出」区只给导出用：比例、分辨率、fps、绿幕/黑底、留中。
+     * 播放页的构图按屏幕、清晰度按「播放效果」；这几项混进播放工程就会
+     * 变成「改导出 fps 播放也跟着变」，所以推给渲染页前统一剥掉。
+     */
+    const PLAYBACK_EXPORT_ONLY = ['aspect', 'res', 'fps', 'keyBg', 'centerFree', 'centerDir'];
+    const playbackProjectOf = (source) => {
+        const out = { ...(source || {}) };
+        for (const key of PLAYBACK_EXPORT_ONLY) delete out[key];
+        return out;
+    };
 
     const viewport = () => {
         const rect = typeof container.getBoundingClientRect === 'function' ? container.getBoundingClientRect() : null;
@@ -1282,16 +1169,16 @@ const mountKinetic = async (folium, container, ctx) => {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         /*
          * 渲染短边：按这块舞台实际占多少物理像素出画，不再固定 540。
-         *
-         * 之前的 540 是给手机留的性能红线，桌面端也被一并按住了 —— 1080p 上
-         * 960×540 的画布放大 2 倍，2K 上放大更多，表现就是「操作台清楚、播放页糊」。
-         * 手机（Lite）仍然 540；桌面按物理短边给，上限 1440（约 2560×1440）。
+         * 手机（Lite）仍然 540；桌面按「播放效果」里选的 1080/1440/2160 出画。
          */
-        const physicalShort = Math.min(cssW, cssH) * dpr;
+        const quality = readExportPrefs();
+        const wantedRes = Number(quality.playRes);
         const renderShort = isLiteHost()
             ? 540
-            : Math.max(540, Math.min(1440, Math.round(physicalShort)));
-        return {width: cssW, height: cssH, dpr, renderShort};
+            : ([1080, 1440, 2160].includes(wantedRes) ? wantedRes : 1440);
+        const wantedFps = Number(quality.playFps);
+        const playFps = [24, 30, 60].includes(wantedFps) ? wantedFps : 60;
+        return { width: cssW, height: cssH, dpr, renderShort, playFps };
     };
 
     let ready = false;
@@ -1299,7 +1186,7 @@ const mountKinetic = async (folium, container, ctx) => {
     let sentPlanKey = '';
 
     const post = (message) => {
-        frame.contentWindow?.postMessage({target: 'jizura-render', ...message}, '*');
+        frame.contentWindow?.postMessage({ target: 'jizura-render', ...message }, '*');
     };
 
     // 这一份桥给设置面板用：打开操作台时停外层渲染，关掉再恢复。
@@ -1308,7 +1195,7 @@ const mountKinetic = async (folium, container, ctx) => {
         lrc,
         theme,
         fontFamily,
-        pause: (flag) => post({type: 'pause', paused: Boolean(flag)}),
+        pause: (flag) => post({ type: 'pause', paused: Boolean(flag) }),
     };
     stageBridge = bridge;
 
@@ -1319,34 +1206,29 @@ const mountKinetic = async (folium, container, ctx) => {
     const sendProject = (force = false) => {
         if (!frame.contentWindow) return;
         const vp = viewport();
-        const signature = `${JSON.stringify(project)}|${vp.width}x${vp.height}|${vp.renderShort}`;
+        const nextProject = playbackProjectOf(project);
+        const signature = `${JSON.stringify(nextProject)}|${vp.width}x${vp.height}|${vp.renderShort}|${vp.playFps}`;
         if (!force && signature === sentSignature) return;
         sentSignature = signature;
         post({
             type: 'project',
             songKey,
-            project,
+            project: nextProject,
             viewport: vp,
             time: ctx.lyricTime.get(),
             playing: !ctx.isPaused(),
-            // 模组拿不到宿主的「帧率上限」设置，交给引擎贴屏幕刷新率跑。
-            frameCap: 'off',
+            frameCap: vp.playFps,
         });
     };
 
     // 窗口尺寸或系统缩放变了：重发一次工程，让渲染页按新的物理短边重建画布。
-    const onResize = () => {
-        try {
-            sendProject(true);
-        } catch { /* 舞台已卸载 */
-        }
-    };
+    const onResize = () => { try { sendProject(true); } catch { /* 舞台已卸载 */ } };
     window.addEventListener('resize', onResize);
     disposers.push(() => window.removeEventListener('resize', onResize));
 
     const postSeek = (time) => {
         if (!frame.contentWindow) return;
-        post({type: 'seek', time, playing: !ctx.isPaused()});
+        post({ type: 'seek', time, playing: !ctx.isPaused() });
     };
 
     /** 存下来的 plan：与当前歌词一致、且与容器比例相符才还原。 */
@@ -1365,25 +1247,18 @@ const mountKinetic = async (folium, container, ctx) => {
         sentPlanKey = key;
         // 歌曲身份先于 plan 到达；否则渲染页仍持有上一首，会正确拒掉这份新 plan。
         sendProject(true);
-        post({
-            type: 'plan',
-            songKey,
-            sourceLyrics: lrc,
-            plan: saved.plan,
-            time: ctx.lyricTime.get(),
-            playing: !ctx.isPaused()
-        });
+        post({ type: 'plan', songKey, sourceLyrics: lrc, plan: saved.plan, time: ctx.lyricTime.get(), playing: !ctx.isPaused() });
     };
 
     /** 关掉操作台后强制重放最新存盘工程：不依赖广播时序，存了就一定能看到。 */
     bridge.refresh = () => {
         const latest = readKineticProjectMany(songKeys);
         if (!latest) return;
-        const {plan, ...params} = latest;
-        project = {...project, ...params, lyrics: lrc, sourceLyrics: lrc};
+        const { plan, ...params } = latest;
+        project = { ...project, ...params, lyrics: lrc, sourceLyrics: lrc };
         sendProject(true);
         if (plan) {
-            post({type: 'plan', songKey, sourceLyrics: lrc, plan, time: ctx.lyricTime.get(), playing: !ctx.isPaused()});
+            post({ type: 'plan', songKey, sourceLyrics: lrc, plan, time: ctx.lyricTime.get(), playing: !ctx.isPaused() });
         }
     };
 
@@ -1422,6 +1297,13 @@ const mountKinetic = async (folium, container, ctx) => {
         channel.onmessage = (event) => {
             const data = event.data;
             if (!data) return;
+            // 播放效果只改画布/帧率，不属于任何一首的排版：不做过关校验，收到就重推。
+            if (data.type === 'playback-quality') {
+                const vp = viewport();
+                post({ type: 'frameRate', frameCap: vp.playFps });
+                sendProject(true);
+                return;
+            }
             // 键可能对不上（舞台的 song 没 id、播放状态的有）：键相等，或歌词正文相同，都算同一首。
             const keyHit = songKeys.includes(String(data.songKey));
             const lyrHit = sameLyrics(
@@ -1442,7 +1324,7 @@ const mountKinetic = async (folium, container, ctx) => {
                 return;
             }
             if (data.type !== 'project' || !data.project) return;
-            project = {...project, ...data.project, lyrics: lrc, sourceLyrics: lrc};
+            project = { ...project, ...data.project, lyrics: lrc, sourceLyrics: lrc };
             sendProject(true);
         };
     }
@@ -1475,7 +1357,7 @@ const mountKinetic = async (folium, container, ctx) => {
     const resize = () => {
         const vp = viewport();
         if (!frame.contentWindow) return;
-        post({type: 'viewport', viewport: vp});
+        post({ type: 'viewport', viewport: vp });
         sendProject(true);
     };
     ctx.onResize(resize);
@@ -1495,7 +1377,7 @@ const mountKinetic = async (folium, container, ctx) => {
             lastFontSignature = nextSignature;
             // 字体只跟主题：主题换了就按新主题重推一次。
             const liveFamily = resolveFontFamily(folium, liveTheme);
-            project.fonts = liveFamily ? {display: liveFamily} : undefined;
+            project.fonts = liveFamily ? { display: liveFamily } : undefined;
             sendProject(true);
             return;
         }
@@ -1510,17 +1392,10 @@ const mountKinetic = async (folium, container, ctx) => {
     }
 
     disposers.push(() => window.removeEventListener('message', onMessage));
-    disposers.push(() => {
-        if (channel) channel.close();
-    });
+    disposers.push(() => { if (channel) channel.close(); });
 
     return () => {
-        disposers.forEach((fn) => {
-            try {
-                fn();
-            } catch { /* 忽略 */
-            }
-        });
+        disposers.forEach((fn) => { try { fn(); } catch { /* 忽略 */ } });
         if (stageBridge === bridge) stageBridge = null;
         wrap.remove();
     };
@@ -1587,7 +1462,7 @@ export default function activate(folium) {
 
         btn.appendChild(svg);
         btn.appendChild(text);
-        btn.addEventListener('click', () => openEditor(folium, {theme: panelCtx.getTheme?.()}));
+        btn.addEventListener('click', () => openEditor(folium, { theme: panelCtx.getTheme?.() }));
 
         box.appendChild(btn);
 
@@ -1651,7 +1526,7 @@ export default function activate(folium) {
 
     folium.registries.visualizers.register({
         id: 'kinetic',
-        label: {'zh-CN': '文字PV', en: 'Text PV'},
+        label: { 'zh-CN': '文字PV', en: 'Text PV' },
         // 与内建模式的位置一致：排在其他内建样式之后。
         order: 55,
         mount: (container, ctx) => mountKinetic(folium, container, ctx),
@@ -1659,7 +1534,7 @@ export default function activate(folium) {
             {
                 key: 'editorHint',
                 type: 'text',
-                label: {'zh-CN': '文字PV 操作台', en: 'Text PV console'},
+                label: { 'zh-CN': '文字PV 操作台', en: 'Text PV console' },
                 description: {
                     'zh-CN': '占位字段：操作台入口由 settingsPanel 自己画。',
                     en: 'Placeholder: the console entry is drawn by settingsPanel.',
@@ -1669,14 +1544,14 @@ export default function activate(folium) {
         ],
         settingsPanel,
         // 画面完全由 JIZURA 引擎自带（含背景）：让宿主别再挂共享背景层，否则两份 canvas 一起跑。
-        hostLayers: {background: false, subtitles: true},
+        hostLayers: { background: false, subtitles: true },
     });
 
     // 命令面板里的入口：不进导航，但随手能用。
     try {
         folium.registries.commands?.register({
             id: 'editor',
-            label: {'zh-CN': '文字PV 操作台', en: 'Text PV console'},
+            label: { 'zh-CN': '文字PV 操作台', en: 'Text PV console' },
             run: () => openEditor(folium, null),
         });
     } catch (error) {
@@ -1686,6 +1561,3 @@ export default function activate(folium) {
     // 播放页面板行的小按钮：切到文字PV 就挂上去，点一下后台跑生成。
     return installOmakaseChip(folium);
 }
-
-
-

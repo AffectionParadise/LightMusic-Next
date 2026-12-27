@@ -7,7 +7,7 @@
  */
 // 必须是第一条：引擎模块在求值时就会读 localStorage，这里先把内存实现装好。
 import './wenflashStorageShim';
-import {createWenflashScene} from './ui/overlapScene';
+import { createWenflashScene } from './ui/overlapScene';
 import {
     currentWenflashSettings,
     defaultWenflashSettings,
@@ -22,8 +22,8 @@ import {
     setOverlapFx,
     type OverlapSettings,
 } from './ui/overlapSettings';
-import type {LumiereSongInput} from './ui/lumiere';
-import type {Theme} from './ui/lumiere-folia/types';
+import type { LumiereSongInput } from './ui/lumiere';
+import type { Theme } from './ui/lumiere-folia/types';
 
 export interface WenflashEngineOptions {
     song: LumiereSongInput | null;
@@ -71,8 +71,8 @@ const withSeed = <T>(seed: number | undefined, run: () => T): T => {
 };
 
 export function createWenflashEngine(host: HTMLElement, options: WenflashEngineOptions) {
-    previewWenflashSettings({...defaultWenflashSettings(), ...options.settings});
-    setOverlapFx({...OVERLAP_DEFAULTS, ...options.overlap});
+    previewWenflashSettings({ ...defaultWenflashSettings(), ...options.settings });
+    setOverlapFx({ ...OVERLAP_DEFAULTS, ...options.overlap });
 
     // 与 Zilux2 文闪设置面板的实况刷新同一套：先把值写进模块级设置，再把重合样式折算回场景。
     let textureResolutionValue = options.textureResolution ?? 1.5;
@@ -81,7 +81,7 @@ export function createWenflashEngine(host: HTMLElement, options: WenflashEngineO
         const layout = wenflashLayout();
         const win = currentWenflashSettings();
         return {
-            ...overlapStyleOf({...value, splitLyrics: layout !== 'whole'}),
+            ...overlapStyleOf({ ...value, splitLyrics: layout !== 'whole' }),
             wenflashLayout: layout,
             textureResolution: textureResolutionValue,
             postProcessLensDistortion: win.lensDistortion,
@@ -115,7 +115,7 @@ export function createWenflashEngine(host: HTMLElement, options: WenflashEngineO
         setConfig: (next: Partial<WenflashSettings>, options2?: { restyle?: boolean }) => {
             // 与 Zilux2 面板一致：apply() 只在结构类参数变化时自己派发 WENFLASH_SPLIT_EVENT，
             // 场景收到后重排；普通滑杆只改 getter 读的实时值，不重编译整首歌。
-            previewWenflashSettings({...defaultWenflashSettings(), ...next});
+            previewWenflashSettings({ ...defaultWenflashSettings(), ...next });
             // 结构变化时内部 refreshSplit 会用不带 textureResolution 的样式重设一次，
             // 这里补回自己的样式（同帧内的两次 invalidate 会合并成一次编译）。
             if (options2?.restyle) scene.setStyle(styleOf() as never);
@@ -123,9 +123,7 @@ export function createWenflashEngine(host: HTMLElement, options: WenflashEngineO
         /** 只改渲染清晰度：原地 resize，不重建 Pixi、不重编译整首。 */
         setResolution: (value: number) => {
             textureResolutionValue = Math.max(0.5, Math.min(3, value));
-            (scene as unknown as {
-                setTextureResolution?: (next: number) => void
-            }).setTextureResolution?.(textureResolutionValue);
+            (scene as unknown as { setTextureResolution?: (next: number) => void }).setTextureResolution?.(textureResolutionValue);
         },
         dispose: () => scene.dispose(),
     };

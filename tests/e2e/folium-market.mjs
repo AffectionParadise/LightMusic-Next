@@ -24,7 +24,12 @@ for (const [name, contents] of notices)
 const args = process.argv.slice(2)
 const shots = args.includes('--shots')
 const variants = args.includes('--presets')
-const selected = variants ? ['visualizer-motionlab'] : args.filter((a) => a !== '--shots')
+const updated = [
+  ...Object.keys(JSON.parse(String(notices.get('folium/lizi-sources.json')))),
+  'zichao', 'cinerama', 'room', 'visualizer-kinetic', 'wenflash', 'letterpress', 'visualizer-jump',
+  'lyrics-motion-picker', 'lyrics-motion-custom'
+]
+const selected = variants ? ['visualizer-motionlab'] : args.includes('--updated') ? updated : args.filter((a) => a !== '--shots')
 const ids = selected.length
   ? selected
   : Object.keys(JSON.parse(readFileSync('third-party/folia/mods/market.json', 'utf8')))

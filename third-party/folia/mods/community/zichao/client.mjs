@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 furry-maimai-fork
 // mods/zichao/client.mjs
-import {mountZichao} from './stage.mjs';
+import { mountZichao } from './stage.mjs';
 
-const label = (zh, en) => ({'zh-CN': zh, en});
-const desc = (zh, en) => ({'zh-CN': zh, en});
+const label = (zh, en) => ({ 'zh-CN': zh, en });
+const desc = (zh, en) => ({ 'zh-CN': zh, en });
 
 const settings = [
 
@@ -14,8 +14,8 @@ const settings = [
         label: label('排版', 'Composition'),
         description: desc('丰富用全部 16 种构图；简单只用横排行。', 'Rich uses all sixteen compositions; simple keeps rows.'),
         options: [
-            {value: 'rich', label: label('丰富', 'Rich')},
-            {value: 'simple', label: label('简单', 'Simple')},
+            { value: 'rich', label: label('丰富', 'Rich') },
+            { value: 'simple', label: label('简单', 'Simple') },
         ],
         defaultValue: 'rich',
     },
@@ -95,11 +95,11 @@ const settings = [
         label: label('色彩', 'Colour'),
         description: desc('Muci 自带的四个电影 LUT。', 'The four film LUTs from Muci.'),
         options: [
-            {value: '', label: label('无', 'None')},
-            {value: 'luts/F-8840-LOG.cube', label: label('中性', 'Neutral')},
-            {value: 'luts/F-9300-LOG.cube', label: label('电影', 'Cinema')},
-            {value: 'luts/DELUTS_CLOG3_Look_29.cube', label: label('复古', 'Retro')},
-            {value: 'luts/C-8020-LOG.cube', label: label('绚烂', 'Vivid')},
+            { value: '', label: label('无', 'None') },
+            { value: 'luts/F-8840-LOG.cube', label: label('中性', 'Neutral') },
+            { value: 'luts/F-9300-LOG.cube', label: label('电影', 'Cinema') },
+            { value: 'luts/DELUTS_CLOG3_Look_29.cube', label: label('复古', 'Retro') },
+            { value: 'luts/C-8020-LOG.cube', label: label('绚烂', 'Vivid') },
         ],
         defaultValue: 'luts/F-8840-LOG.cube',
     },
@@ -126,11 +126,11 @@ const settings = [
         label: label('画幅', 'Aspect'),
         description: desc('电影模式的黑边比例。', 'The letterbox aspect used in cinema mode.'),
         options: [
-            {value: 'none', label: label('无', 'None')},
-            {value: 'academy', label: label('学院 1.37', 'Academy 1.37')},
-            {value: 'imax', label: label('IMAX 1.43', 'IMAX 1.43')},
-            {value: 'flat', label: label('标准 1.85', 'Flat 1.85')},
-            {value: 'scope', label: label('宽银幕 2.39', 'Scope 2.39')},
+            { value: 'none', label: label('无', 'None') },
+            { value: 'academy', label: label('学院 1.37', 'Academy 1.37') },
+            { value: 'imax', label: label('IMAX 1.43', 'IMAX 1.43') },
+            { value: 'flat', label: label('标准 1.85', 'Flat 1.85') },
+            { value: 'scope', label: label('宽银幕 2.39', 'Scope 2.39') },
         ],
         defaultValue: 'scope',
     },
@@ -140,11 +140,11 @@ const settings = [
         label: label('电影风格', 'Cinema style'),
         description: desc('抽离 6fps / 滞留 15fps / 经典 24fps / 纯净。', 'Detached 6fps, linger 15fps, classic 24fps or pure.'),
         options: [
-            {value: 'none', label: label('无', 'None')},
-            {value: 'detached', label: label('抽离 6fps', 'Detached 6fps')},
-            {value: 'linger', label: label('滞留 15fps', 'Linger 15fps')},
-            {value: 'classic', label: label('经典 24fps', 'Classic 24fps')},
-            {value: 'pure', label: label('纯净', 'Pure')},
+            { value: 'none', label: label('无', 'None') },
+            { value: 'detached', label: label('抽离 6fps', 'Detached 6fps') },
+            { value: 'linger', label: label('滞留 15fps', 'Linger 15fps') },
+            { value: 'classic', label: label('经典 24fps', 'Classic 24fps') },
+            { value: 'pure', label: label('纯净', 'Pure') },
         ],
         defaultValue: 'none',
     },
@@ -211,11 +211,11 @@ const settings = [
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'zichao',
-        label: {'zh-CN': '字潮', en: 'Word Tide'},
+        label: { 'zh-CN': '字潮', 'zh-TW': '字潮', en: 'Word Tide', in: 'Pasang Kata', vi: 'Thủy triều chữ' },
         order: 63,
         mount: (container, ctx) => mountZichao(container, ctx, folium),
         settings,
         // 背景始终用宿主（Folia）自己的封面背景，模组只画歌词层。
-        hostLayers: {background: true, subtitles: false},
+        hostLayers: { background: true, subtitles: false },
     });
 }

@@ -4,6 +4,7 @@ import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
 import { useFoliumParamStore } from '@/mods/params/paramStore'
 import { FoliumSettingsCard } from '@/mods/params/FoliumSettingsCard'
+import { FoliumTuningCards } from '@/mods/folium/registries/tunings'
 import { useEffectAssets } from './effectAssets'
 import { cappellaPackActions } from '@/components/visualizer/cappella/customPacks'
 import { monetPortraitActions } from '@/components/visualizer/monet/portraitUpload'
@@ -78,6 +79,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     let resetting = false
     const off = useFoliumParamStore.subscribe((state) => {
       if (resetting || mode === 'normal') return
+      if (mode === 'sonnet') {
+        change({ section: state.byScope['tuning:k3panel:sonnet-deep-tuning'] || {} })
+        return
+      }
       change({
         params: state.byScope['visualizer:' + mode.slice(4)] || {},
         section: state.byScope['section:' + mode] || {}
@@ -257,6 +262,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
             </Group>
           )}
           {React.isValidElement(panel) && panel.type === Suspense ? panel.props.children : panel}
+          {mode === 'sonnet' && <FoliumTuningCards {...props} mode={mode} description="" />}
           <BeatControls effects={entry.beatEffects} value={value.beatEffects}
             change={beatEffects => change({ beatEffects })} t={props.t} en={en} />
           {section && (

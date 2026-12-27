@@ -2,7 +2,8 @@ import { useState } from 'react'
 import catalog from '../../../../shared/catalog.json'
 import { nextFoliaStyle } from '../../../../shared/folia'
 import { stageModes, type FoliaDisplay } from '../../../../shared/foliaPresentation'
-import type { Prefs } from '../../../../shared/model'
+import { FoliaDirectorControls } from './FoliaDirectorControls'
+import type { Prefs, Track } from '../../../../shared/model'
 import { SegmentSetting } from '../../ui/Controls'
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Slider } from '../../ui/Inputs'
@@ -11,7 +12,7 @@ import { FoliaFaces } from './FoliaFaces'
 
 type Props = { prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void }
 
-export function FoliaPool({ prefs, en, set }: Props) {
+export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
   const [editing, edit] = useState(false)
   const display = prefs.foliaDisplay
   const pool = display.pool.length ? display.pool : stageModes
@@ -31,6 +32,7 @@ export function FoliaPool({ prefs, en, set }: Props) {
           {en ? 'Include all' : '全部参与'}
         </button>
       </div>
+      <FoliaDirectorControls prefs={prefs} en={en} set={set} song={song} />
       <Reveal>{editing && (
         <div className="folia-pool" role="group" aria-label={en ? 'Shuffle pool' : '随机范围'}>
           {catalog.styles.filter(item => item.id !== 'normal').map(({ id, zh, en: title }) => {

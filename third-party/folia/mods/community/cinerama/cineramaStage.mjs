@@ -105,7 +105,7 @@ const chromeStyles = (palette) => ({
  * ——它们是 alpha 纹理，不挡底下的背景，又是「巨幕」自己的画面语汇。屏面让位不重建 DOM，
  * 只换一条 background 声明，所以用户改「背景类型」时逐帧就能跟上（`applyScreenFill`）。
  */
-export const createCineramaStage = (element, palette, {transparentSurface = false, hostBackground = false} = {}) => {
+export const createCineramaStage = (element, palette, { transparentSurface = false, hostBackground = false } = {}) => {
     const root = createLayer([
         'position:absolute', 'inset:0',
         'overflow:hidden', 'pointer-events:none',
@@ -168,10 +168,8 @@ export const createCineramaStage = (element, palette, {transparentSurface = fals
             root,
             screen: null,
             textHost,
-            applyPalette: () => {
-            },
-            applyScreenFill: () => {
-            },
+            applyPalette: () => {},
+            applyScreenFill: () => {},
             dispose: () => root.remove(),
         };
     }

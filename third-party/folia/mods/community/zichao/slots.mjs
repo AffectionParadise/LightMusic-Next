@@ -4,11 +4,11 @@
 // 字潮的歌词层：按 Muci `components/slot.json` + `manifest.json` 的 `let` 公式，
 // 把 director 排好的每个词逐字画到 canvas 上（入场弹簧、位移、旋转、模糊、辉光）。
 
-import {springValue, cssColor, mixColor, withLightness, saturate} from './expr.mjs';
+import { springValue, cssColor, mixColor, withLightness, saturate } from './expr.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-export const slotDebug = {calls: 0, items: 0, glyphs: 0, painted: 0, lastError: null};
+export const slotDebug = { calls: 0, items: 0, glyphs: 0, painted: 0, lastError: null };
 const clamp01 = (value) => clamp(value, 0, 1);
 const smoothstep = (edge0, edge1, value) => {
     const range = edge1 - edge0;
@@ -47,24 +47,9 @@ const wordColor = (item, theme, runtime) => {
     const accent = theme.accent;
     const harmony = theme.lyricHarmony;
     const role = item.role ?? 0;
-    const tintA = role === 2 ? withLightness(saturate(accent, 1.25), 0.88) : mixColor(accent, {
-        lightness: 1,
-        chroma: 0,
-        hue: null,
-        alpha: 1
-    }, role === 1 ? 0.76 : 0.93);
-    const tintH = role === 2 ? withLightness(saturate(harmony, 1.25), 0.86) : mixColor(harmony, {
-        lightness: 1,
-        chroma: 0,
-        hue: null,
-        alpha: 1
-    }, role === 1 ? 0.62 : 0.8);
-    const back = mixColor(mixColor(accent, {
-        lightness: 1,
-        chroma: 0,
-        hue: null,
-        alpha: 1
-    }, 0.62), mixColor(harmony, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.62), item.c ?? 0);
+    const tintA = role === 2 ? withLightness(saturate(accent, 1.25), 0.88) : mixColor(accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, role === 1 ? 0.76 : 0.93);
+    const tintH = role === 2 ? withLightness(saturate(harmony, 1.25), 0.86) : mixColor(harmony, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, role === 1 ? 0.62 : 0.8);
+    const back = mixColor(mixColor(accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.62), mixColor(harmony, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.62), item.c ?? 0);
     if ((item.b ?? 0) === 1) return withLightness(back, back.lightness * 0.72);
     if ((item.c ?? 0) <= 0) return tintA;
     if ((item.c ?? 0) >= 1) return tintH;
@@ -81,7 +66,7 @@ const glyphState = (item, glyphIndex, glyphCount, line, clock, settings, slot) =
     const entryDuration = clamp((item.k === 1 ? glyphSpan : item.end - item.start) * 1.2, entryMin, Math.max(entryMin, entryTime));
     const bounce = (item.eb ?? line.entry?.bounce ?? 0.2) * (item.k === 1 ? 0.35 : 1);
     const gin = springValue(since + 0.25, entryDuration, bounce);
-    return {since, entry: entryDuration, gin, stagger};
+    return { since, entry: entryDuration, gin, stagger };
 };
 
 /**
@@ -263,8 +248,8 @@ export const drawSlot = (options) => {
                     ? 0.9 * Math.sin(Math.PI * clamp01(accentAge / accentDuration))
                     : (accentValue === 1 || accentValue === 5
                         ? (accentValue === 1 ? 0.75 : 1) * smoothstep(-0.05, 0.18, glyph.since)
-                        * (1 + 0.7 * Math.exp(-Math.max(0, glyph.since) * 4))
-                        * (1 - smoothstep(0.2, 1.1, clock - Math.max(item.end, item.start + 0.6)))
+                            * (1 + 0.7 * Math.exp(-Math.max(0, glyph.since) * 4))
+                            * (1 - smoothstep(0.2, 1.1, clock - Math.max(item.end, item.start + 0.6)))
                         : 0);
                 const glowAmount = clamp01(accentTime) * glyphAlpha;
                 if (glowAmount > 0.01) {
@@ -294,22 +279,7 @@ export const drawSlot = (options) => {
     slotDebug.lastCall = callCount;
     // 翻译行：挂在整块歌词下面（Muci 的 caption 是 slot 的第二个 child，不是逐词画）。
     if (line.cap && line.cap.text) {
-        drawCaption(ctx, {
-            line,
-            unit,
-            stageW,
-            stageH,
-            camX,
-            camY,
-            slotDX,
-            slotDY,
-            clock,
-            theme,
-            slotFade,
-            slotResting,
-            gapT0,
-            settings
-        });
+        drawCaption(ctx, { line, unit, stageW, stageH, camX, camY, slotDX, slotDY, clock, theme, slotFade, slotResting, gapT0, settings });
     }
 };
 
@@ -372,10 +342,7 @@ export const drawBacking = (options) => {
             const rest = bag.get('slotResting') ? smoothstep(0, line.fade ?? 0.4, restTime - gi * 0.03 * (line.fade ?? 0.4)) : 0;
             const travel = (item.k === 1 ? 0.16 : 0.28) * (item.m === 4 ? 1.8 : (item.m === 1 ? 0.25 : (item.m === 3 ? 1.1 : 1))) * fontSize;
             const opacity = smoothstep(0, 0.4 * glyph.entry, glyph.since + 0.25) * slotFade * (1 - rest) * (1 - bkOut);
-            if (opacity <= 0.002) {
-                cursor += advances[gi];
-                continue;
-            }
+            if (opacity <= 0.002) { cursor += advances[gi]; continue; }
             const scale = (1 + (1 - glyph.gin) * (item.m === 1 ? (item.k === 1 ? 0.2 : 0.35) : (item.m === 2 ? -0.15 : (item.k === 1 ? 0 : -0.1)))) * (1 - 0.18 * bkOut);
             const rotation = (item.m === 2 || item.m === 4)
                 ? (1 - glyph.gin) * ((item.ex ?? 0) >= 0 ? 1 : -1) * (item.m === 2 ? (item.k === 1 ? 14 : 28) : 6)
@@ -384,8 +351,8 @@ export const drawBacking = (options) => {
                 ? ((item.r ?? 0) > 45 ? (item.ex ?? 0) : -(item.ey ?? 0)) * (gi % 2 === 0 ? 1 : -1)
                 : ((item.r ?? 0) > 45 ? (item.ey ?? 0) : (item.ex ?? 0)));
             const y = (1 - glyph.gin) * travel * (item.m === 3
-                    ? ((item.r ?? 0) > 45 ? (item.ey ?? 0) : (item.ex ?? 0)) * (gi % 2 === 0 ? 1 : -1)
-                    : ((item.r ?? 0) > 45 ? -(item.ex ?? 0) : (item.ey ?? 0)))
+                ? ((item.r ?? 0) > 45 ? (item.ey ?? 0) : (item.ex ?? 0)) * (gi % 2 === 0 ? 1 : -1)
+                : ((item.r ?? 0) > 45 ? -(item.ex ?? 0) : (item.ey ?? 0)))
                 + Math.sin(clock * 1.1 - gi * 0.5 - (item.q ?? index) * 0.7) * fontSize * 0.01
                 - 0.14 * rest * fontSize;
             const blurRaw = Math.min(18,
@@ -407,22 +374,7 @@ export const drawBacking = (options) => {
 };
 
 const drawCaption = (ctx, options) => {
-    const {
-        line,
-        unit,
-        stageW,
-        stageH,
-        camX,
-        camY,
-        slotDX,
-        slotDY,
-        clock,
-        theme,
-        slotFade,
-        slotResting,
-        gapT0,
-        settings
-    } = options;
+    const { line, unit, stageW, stageH, camX, camY, slotDX, slotDY, clock, theme, slotFade, slotResting, gapT0, settings } = options;
     const cap = line.cap;
     const since = clock - (cap.start ?? 0) + 0.1;
     if (!(since > 0)) return;
@@ -440,7 +392,7 @@ const drawCaption = (ctx, options) => {
     ctx.font = `500 ${fontSize.toFixed(2)}px ${fontFamily(settings, 1, theme)}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = cssColor(mixColor(theme.accent, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.82), 0.8);
+    ctx.fillStyle = cssColor(mixColor(theme.accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.82), 0.8);
     if (blur > 0.3) ctx.filter = `blur(${blur.toFixed(2)}px)`;
     const words = String(cap.text).split(/(?=\s)|\s+/).filter(Boolean);
     const lines = [];
@@ -480,7 +432,7 @@ export const weightCss = (settings, cjk) => {
     const weight = settings?.__fontWeight ?? 700;
     // 宿主给了数字字重就直接用（主题的 resolveFontWeight）；否则按名字映射。
     if (typeof weight === 'number' && Number.isFinite(weight)) return weight;
-    const table = {heavy: 800, bold: 700, medium: 500, regular: 400, light: 300};
+    const table = { heavy: 800, bold: 700, medium: 500, regular: 400, light: 300 };
     return table[weight] ?? 700;
 };
 

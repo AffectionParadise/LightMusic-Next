@@ -1,0 +1,191 @@
+{
+  "lizi-001-particles": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "d1c14931ef1fb697c9535021dadc2f6dc516a409f40081b3667645697ba51e24",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-002-starfield": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "3ba4bfab865c68e611e1480a3abc3083d95576de74b025a755da7c56a709dde3",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-010-embers": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "8a07683ca7b10d24eb5093499f8bf77d796af39e9c4dd7ef7501c9ac694464b2",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-031-cube": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "829bbe059ec4fd883a21743736b107023b2832482b2d87848beb6b2c52e234ba",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-067-etch": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "a0f308e5d02ca68e16f9a7c0ec798878ac3f4711e10d7aa67d946a6052e7babb",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-083-frost": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "0ec629eaaba251f94c351a4becddbf356d39dabdaf86410d1b8e4dd018e859ad",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-099-bioluma": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "e4e96bf11b7574017b6cd5a88dbd65ea3bc3b65ede12997ef036b54dc51847d1",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-510-blockwall": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "fdcb144888315ef66f34d10b7bc894e25ac0b1030310bc5708eb6c9fcf74a9b5",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-542-thunderhead": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "73051e6b7b16d5a6d8719ebe905c63b5fe200b5ea0b09c53196a84fe6e237e56",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-552-rainpavilion": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "ee621a75fc3fe1f46b6fa5bf930b7c6fdf916bde36ed25419e54ede556a400ae",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-559-highway": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "6d6768c384c896f60def621a6bf12f9421597772",
+    "sha256": "734eb138d3e643a72b242afa43eca8e70c9689c75a17dbcd98b26af8ffe05a31",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-561-popart": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "774b1acc5cab6fe408b3afd1acebb631910e18fa7322a14e6f3b2d9dae3e26b4",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-563-arcade": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "6d6768c384c896f60def621a6bf12f9421597772",
+    "sha256": "a8fb6d1454e39a6c4de9523bbcd8390433f89c579dae55eb35e5442e342404c7",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-582-tunnel": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "a07fbdccba64c65811ecd2febe834c4a44c7238c8dca967712ba5bcd101128bb",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-604-noir": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "915e7602ee0db3402f1ad35efd1a23cab700bc2144bca02582547c5fb41cb1cf",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-614-portal": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "5a6522eb4e659fe52a417d63e39980f28658342902bba40dde64cdb8bd6fc8bb",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-617-underwater": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "49e1b169bec7714146eebd2bec725639f5f4d74248ee50a3d6f3d29a59e3de2f",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-621-overpass": {
+    "version": "1.0.1",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "8a51b67afd8e4c7638c91cce873e5a40c420b99a56921dfbafccf14500865f6e",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-628-paperflash": {
+    "version": "1.2.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "c8672fa59e593e9c4233d31be7254fd4b033ba4ab9aabb63e486794591298787",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-629-motionpath": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "f0d70ffcc4746a23c5e8adec6f9f98876d47f2c1ba9e238031089a0c1ae41d3c",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  },
+  "lizi-631-startrack": {
+    "version": "1.0.2",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "commit": "9656e76b3bfd7e9625ccedf326b2c40d907da514",
+    "sha256": "587839ea2ca81bd0b6bb293afc53c4408af2e4b693d5516e06a6f00b4d5d6a2f",
+    "author": "furry-maimai-fork",
+    "distribution": "unconfirmed",
+    "licenseScope": "bridge"
+  }
+}

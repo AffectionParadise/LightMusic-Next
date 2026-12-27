@@ -39,13 +39,13 @@ const smoothstep = (value) => {
  * `phase: 'pre'` 表示**这一行还没出现**（`progress` 恒为 0），调用方必须按 opacity 0
  * 显示它——落进恒等帧就是整屏满不透明地提前出现。
  */
-export const resolveCineramaLinePhase = (window, time, {enter = 0.28, exit = 0.22} = {}) => {
+export const resolveCineramaLinePhase = (window, time, { enter = 0.28, exit = 0.22 } = {}) => {
     const span = Math.max(0.001, window.endTime - window.startTime);
     const enterDuration = Math.min(enter, span * 0.4);
     const exitDuration = Math.min(exit, span * 0.35);
-    if (time < window.startTime) return {phase: 'pre', progress: 0};
+    if (time < window.startTime) return { phase: 'pre', progress: 0 };
     if (time < window.startTime + enterDuration) {
-        return {phase: 'enter', progress: (time - window.startTime) / enterDuration};
+        return { phase: 'enter', progress: (time - window.startTime) / enterDuration };
     }
     if (exitDuration > 0 && time > window.endTime - exitDuration) {
         return {
@@ -53,7 +53,7 @@ export const resolveCineramaLinePhase = (window, time, {enter = 0.28, exit = 0.2
             progress: Math.min(1, (time - (window.endTime - exitDuration)) / exitDuration),
         };
     }
-    return {phase: 'hold', progress: 1};
+    return { phase: 'hold', progress: 1 };
 };
 
 /*
@@ -61,7 +61,7 @@ export const resolveCineramaLinePhase = (window, time, {enter = 0.28, exit = 0.2
  * units carry their own window, so a line lands as one wave sweeping across the
  * screen instead of appearing all at once.
  */
-export const resolveCineramaUnitProgress = (unit, time, {enter = 0.3} = {}) => {
+export const resolveCineramaUnitProgress = (unit, time, { enter = 0.3 } = {}) => {
     const span = Math.max(0.001, (unit?.endTime ?? 0) - (unit?.startTime ?? 0));
     const duration = Math.min(enter, span * 0.5);
     return smoothstep((time - (unit?.startTime ?? 0)) / duration);

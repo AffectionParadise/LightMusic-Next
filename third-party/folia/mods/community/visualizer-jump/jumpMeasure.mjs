@@ -72,7 +72,7 @@ export const getMeasureContext = () => {
         measureContext = {
             stub: true,
             font: '',
-            measureText: (text) => ({width: Array.from(String(text ?? '')).length * estimateGlyphPx(measureContext.font)}),
+            measureText: (text) => ({ width: Array.from(String(text ?? '')).length * estimateGlyphPx(measureContext.font) }),
         };
     }
     return measureContext;
@@ -85,9 +85,7 @@ const getCanvasContext = () => {
 };
 
 /** 丢掉那块画布（测试与卸载时用）。 */
-export const clearMeasureContext = () => {
-    measureContext = null;
-};
+export const clearMeasureContext = () => { measureContext = null; };
 
 /**
  * 一块字排出来有多宽（以字号为单位，em）：`MEASURE_PX` 上量一次再换算。
@@ -132,7 +130,7 @@ export const resolveUnitMetrics = (text, fontFamily, fontWeight) => {
     const source = typeof text === 'string' ? text : '';
     const widthEm = measureTextEm(source, fontFamily, fontWeight);
     if (widthEm === null) {
-        return {span: estimateTextSpan(source), glyph: estimateGlyphEm(source)};
+        return { span: estimateTextSpan(source), glyph: estimateGlyphEm(source) };
     }
-    return {span: Math.max(0, widthEm), glyph: TYPE_BOX_EM};
+    return { span: Math.max(0, widthEm), glyph: TYPE_BOX_EM };
 };

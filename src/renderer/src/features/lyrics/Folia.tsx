@@ -220,6 +220,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         frameLimit: limitStage ? Math.min(fps || 24, 24) : fps,
         renderScale: limitStage ? Math.min(p.lyricRenderScale, 0.5) : p.lyricRenderScale,
         antialias: limitStage ? 'off' : p.lyricAntialias,
+        sampling: limitStage ? undefined : display.sampling,
         quantize:
           p.glowQuantize === 'on' || (p.glowQuantize === 'auto' && /linux/i.test(navigator.userAgent)),
         profile: stageProfile,

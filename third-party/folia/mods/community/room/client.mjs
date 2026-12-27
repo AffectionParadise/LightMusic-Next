@@ -12,7 +12,7 @@
 //   - ctx.onChange 覆盖暂停、换主题、改设置这些时钟不走时的变化；
 //   - 所有定时和监听由宿主在挂载结束时停掉，disposer 只清自己创建的 DOM。
 
-import {buildLyricModel, clamp, hashSeed, mulberry32} from './lyrics.mjs';
+import { buildLyricModel, clamp, hashSeed, mulberry32 } from './lyrics.mjs';
 
 const TAU = Math.PI * 2;
 const FOV_Y = (50 * Math.PI) / 180;
@@ -58,118 +58,112 @@ const DEFAULTS = {
 const SETTINGS = [
     {
         key: 'textColor', type: 'color', defaultValue: DEFAULTS.textColor,
-        label: {'zh-CN': '歌词颜色', en: 'Lyric color'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '歌词颜色', 'zh-TW': '歌詞顏色', en: 'Lyric color', in: 'Lyric color', vi: 'Lyric color' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'keywordColoring', type: 'boolean', defaultValue: DEFAULTS.keywordColoring,
-        label: {'zh-CN': '关键词着色', en: 'Keyword coloring'},
-        description: {
-            'zh-CN': '跟着「关键词配色」给重点词上色，并放大一点。',
-            en: 'Tint keyword words with the theme keyword colors and scale them up slightly.'
-        },
-        group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '关键词着色', 'zh-TW': '關鍵詞著色', en: 'Keyword coloring', in: 'Keyword coloring', vi: 'Keyword coloring' },
+        description: { 'zh-CN': '跟着「关键词配色」给重点词上色，并放大一点。', 'zh-TW': '跟著「關鍵詞配色」給重點詞上色，並放大一點。', en: 'Tint keyword words with the theme keyword colors and scale them up slightly.', in: 'Tint keyword words with the theme keyword colors and scale them up slightly.', vi: 'Tint keyword words with the theme keyword colors and scale them up slightly.' },
+        group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'keywordScale', type: 'number', min: 1, max: 1.4, step: 0.01, defaultValue: DEFAULTS.keywordScale,
-        label: {'zh-CN': '关键词字号', en: 'Keyword size'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '关键词字号', 'zh-TW': '關鍵詞字號', en: 'Keyword size', in: 'Keyword size', vi: 'Keyword size' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'autoKeywords', type: 'boolean', defaultValue: DEFAULTS.autoKeywords,
-        label: {'zh-CN': '自动挑关键词', en: 'Auto keywords'},
-        description: {
-            'zh-CN': '没有配置关键词配色时，从整首歌词里挑反复出现的词上色。',
-            en: 'When no keyword colors are configured, pick repeated words from the song and color them.'
-        },
-        group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '自动挑关键词', 'zh-TW': '自動挑關鍵詞', en: 'Auto keywords', in: 'Auto keywords', vi: 'Auto keywords' },
+        description: { 'zh-CN': '没有配置关键词配色时，从整首歌词里挑反复出现的词上色。', 'zh-TW': '沒有配置關鍵詞配色時，從整首歌詞裡挑反覆出現的詞上色。', en: 'When no keyword colors are configured, pick repeated words from the song and color them.', in: 'When no keyword colors are configured, pick repeated words from the song and color them.', vi: 'When no keyword colors are configured, pick repeated words from the song and color them.' },
+        group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'glow', type: 'number', min: 0, max: 2, step: 0.05, defaultValue: DEFAULTS.glow,
-        label: {'zh-CN': '正在唱的辉光', en: 'Active glow'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '正在唱的辉光', 'zh-TW': '正在唱的輝光', en: 'Active glow', in: 'Active glow', vi: 'Active glow' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'spreadX', type: 'number', min: 0.12, max: 0.45, step: 0.005, defaultValue: DEFAULTS.spreadX,
-        label: {'zh-CN': '横向离散', en: 'Horizontal spread'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '横向离散', 'zh-TW': '橫向離散', en: 'Horizontal spread', in: 'Horizontal spread', vi: 'Horizontal spread' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'rotation', type: 'number', min: 0, max: 15, step: 0.1, defaultValue: DEFAULTS.rotation,
-        label: {'zh-CN': '词的随机角度', en: 'Word rotation'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '词的随机角度', 'zh-TW': '詞的隨機角度', en: 'Word rotation', in: 'Word rotation', vi: 'Word rotation' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'neighborLines', type: 'select', defaultValue: '1',
         options: [
-            {value: '0', label: {'zh-CN': '只看当前句', en: 'Current line only'}},
-            {value: '1', label: {'zh-CN': '前后各一句', en: 'One either side'}},
-            {value: '2', label: {'zh-CN': '前后各两句', en: 'Two either side'}},
+            { value: '0', label: { 'zh-CN': '只看当前句', 'zh-TW': '只看當前句', en: 'Current line only', in: 'Current line only', vi: 'Current line only' } },
+            { value: '1', label: { 'zh-CN': '前后各一句', 'zh-TW': '前後各一句', en: 'One either side', in: 'One either side', vi: 'One either side' } },
+            { value: '2', label: { 'zh-CN': '前后各两句', 'zh-TW': '前後各兩句', en: 'Two either side', in: 'Two either side', vi: 'Two either side' } },
         ],
-        label: {'zh-CN': '残影句数', en: 'Ghost lines'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '残影句数', 'zh-TW': '殘影句數', en: 'Ghost lines', in: 'Ghost lines', vi: 'Ghost lines' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'entrance', type: 'boolean', defaultValue: DEFAULTS.entrance,
-        label: {'zh-CN': '逐词浮现', en: 'Word entrance'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '逐词浮现', 'zh-TW': '逐詞浮現', en: 'Word entrance', in: 'Word entrance', vi: 'Word entrance' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'entranceMs', type: 'number', min: 0, max: 800, step: 10, defaultValue: DEFAULTS.entranceMs,
-        label: {'zh-CN': '浮现时长', en: 'Entrance time'}, group: {'zh-CN': '歌词', en: 'Lyrics'},
+        label: { 'zh-CN': '浮现时长', 'zh-TW': '浮現時長', en: 'Entrance time', in: 'Entrance time', vi: 'Entrance time' }, group: { 'zh-CN': '歌词', 'zh-TW': '歌詞', en: 'Lyrics', in: 'Lyrics', vi: 'Lyrics' },
     },
     {
         key: 'bgTop', type: 'color', defaultValue: DEFAULTS.bgTop,
-        label: {'zh-CN': '背景上端', en: 'Background top'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '背景上端', 'zh-TW': '背景上端', en: 'Background top', in: 'Background top', vi: 'Background top' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'bgBottom', type: 'color', defaultValue: DEFAULTS.bgBottom,
-        label: {'zh-CN': '背景下端', en: 'Background bottom'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '背景下端', 'zh-TW': '背景下端', en: 'Background bottom', in: 'Background bottom', vi: 'Background bottom' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'bgAngle', type: 'number', min: 0, max: 180, step: 1, defaultValue: DEFAULTS.bgAngle,
-        label: {'zh-CN': '渐变角度', en: 'Gradient angle'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '渐变角度', 'zh-TW': '漸變角度', en: 'Gradient angle', in: 'Gradient angle', vi: 'Gradient angle' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'vignette', type: 'number', min: 0, max: 1, step: 0.01, defaultValue: DEFAULTS.vignette,
-        label: {'zh-CN': '暗角', en: 'Vignette'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '暗角', 'zh-TW': '暗角', en: 'Vignette', in: 'Vignette', vi: 'Vignette' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'grain', type: 'number', min: 0, max: 0.2, step: 0.005, defaultValue: DEFAULTS.grain,
-        label: {'zh-CN': '颗粒', en: 'Grain'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '颗粒', 'zh-TW': '顆粒', en: 'Grain', in: 'Grain', vi: 'Grain' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'meteorCount', type: 'number', min: 0, max: 20, step: 1, defaultValue: DEFAULTS.meteorCount,
-        label: {'zh-CN': '流星数量', en: 'Meteors'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '流星数量', 'zh-TW': '流星數量', en: 'Meteors', in: 'Meteors', vi: 'Meteors' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'meteorStrength', type: 'number', min: 0, max: 2, step: 0.05, defaultValue: DEFAULTS.meteorStrength,
-        label: {'zh-CN': '流星亮度', en: 'Meteor brightness'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '流星亮度', 'zh-TW': '流星亮度', en: 'Meteor brightness', in: 'Meteor brightness', vi: 'Meteor brightness' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'particleCount', type: 'number', min: 0, max: 80, step: 1, defaultValue: DEFAULTS.particleCount,
-        label: {'zh-CN': '光点数量', en: 'Particles'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '光点数量', 'zh-TW': '光點數量', en: 'Particles', in: 'Particles', vi: 'Particles' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'particleSize', type: 'number', min: 0.3, max: 3, step: 0.05, defaultValue: DEFAULTS.particleSize,
-        label: {'zh-CN': '光点大小', en: 'Particle size'}, group: {'zh-CN': '背景', en: 'Background'},
+        label: { 'zh-CN': '光点大小', 'zh-TW': '光點大小', en: 'Particle size', in: 'Particle size', vi: 'Particle size' }, group: { 'zh-CN': '背景', 'zh-TW': '背景', en: 'Background', in: 'Background', vi: 'Background' },
     },
     {
         key: 'rugVisible', type: 'boolean', defaultValue: DEFAULTS.rugVisible,
-        label: {'zh-CN': '地面地毯', en: 'Floor rug'}, group: {'zh-CN': '地面', en: 'Floor'},
+        label: { 'zh-CN': '地面地毯', 'zh-TW': '地面地毯', en: 'Floor rug', in: 'Floor rug', vi: 'Floor rug' }, group: { 'zh-CN': '地面', 'zh-TW': '地面', en: 'Floor', in: 'Floor', vi: 'Floor' },
     },
     {
         key: 'rugColor', type: 'color', defaultValue: DEFAULTS.rugColor,
-        label: {'zh-CN': '地毯颜色', en: 'Rug color'}, group: {'zh-CN': '地面', en: 'Floor'},
+        label: { 'zh-CN': '地毯颜色', 'zh-TW': '地毯顏色', en: 'Rug color', in: 'Rug color', vi: 'Rug color' }, group: { 'zh-CN': '地面', 'zh-TW': '地面', en: 'Floor', in: 'Floor', vi: 'Floor' },
     },
     {
         key: 'rugWidth', type: 'number', min: 0.4, max: 1.6, step: 0.01, defaultValue: DEFAULTS.rugWidth,
-        label: {'zh-CN': '地毯宽度', en: 'Rug width'}, group: {'zh-CN': '地面', en: 'Floor'},
+        label: { 'zh-CN': '地毯宽度', 'zh-TW': '地毯寬度', en: 'Rug width', in: 'Rug width', vi: 'Rug width' }, group: { 'zh-CN': '地面', 'zh-TW': '地面', en: 'Floor', in: 'Floor', vi: 'Floor' },
     },
     {
         key: 'rugOpacity', type: 'number', min: 0, max: 1, step: 0.01, defaultValue: DEFAULTS.rugOpacity,
-        label: {'zh-CN': '地毯不透明度', en: 'Rug opacity'}, group: {'zh-CN': '地面', en: 'Floor'},
+        label: { 'zh-CN': '地毯不透明度', 'zh-TW': '地毯不透明度', en: 'Rug opacity', in: 'Rug opacity', vi: 'Rug opacity' }, group: { 'zh-CN': '地面', 'zh-TW': '地面', en: 'Floor', in: 'Floor', vi: 'Floor' },
     },
     {
         key: 'shake', type: 'number', min: 0, max: 2, step: 0.05, defaultValue: DEFAULTS.shake,
-        label: {'zh-CN': '手持晃动', en: 'Handheld shake'}, group: {'zh-CN': '镜头', en: 'Camera'},
+        label: { 'zh-CN': '手持晃动', 'zh-TW': '手持晃動', en: 'Handheld shake', in: 'Handheld shake', vi: 'Handheld shake' }, group: { 'zh-CN': '镜头', 'zh-TW': '鏡頭', en: 'Camera', in: 'Camera', vi: 'Camera' },
     },
     {
         key: 'roll', type: 'boolean', defaultValue: DEFAULTS.roll,
-        label: {'zh-CN': '换句滚转', en: 'Roll per line'}, group: {'zh-CN': '镜头', en: 'Camera'},
+        label: { 'zh-CN': '换句滚转', 'zh-TW': '換句滾轉', en: 'Roll per line', in: 'Roll per line', vi: 'Roll per line' }, group: { 'zh-CN': '镜头', 'zh-TW': '鏡頭', en: 'Camera', in: 'Camera', vi: 'Camera' },
     },
 ];
 
@@ -269,7 +263,7 @@ const createNoiseSprite = () => {
 };
 
 const mountRoom = (folium, container, ctx) => {
-    const settingsOf = () => ({...DEFAULTS, ...(ctx.getSettings() || {})});
+    const settingsOf = () => ({ ...DEFAULTS, ...(ctx.getSettings() || {}) });
 
     const root = document.createElement('div');
     root.className = 'folr-root';
@@ -311,7 +305,7 @@ const mountRoom = (folium, container, ctx) => {
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let model = {lines: [], keywords: []};
+    let model = { lines: [], keywords: [] };
     let sceneLines = [];
     let hasLyrics = false;
     let lineEls = new Map();
@@ -330,7 +324,7 @@ const mountRoom = (folium, container, ctx) => {
     let camRollEff = 0;
     let camCosRoll = 1;
     let camSinRoll = 0;
-    let camView = {x: 0, y: 0.9, z: 0};
+    let camView = { x: 0, y: 0.9, z: 0 };
     let camCosYaw = 1;
     let camSinYaw = 0;
     let camCosPitch = 1;
@@ -408,7 +402,7 @@ const mountRoom = (folium, container, ctx) => {
                 for (let tries = 0; tries < 220; tries += 1) {
                     const cx = (random() * 2 - 1) * Math.max(0, halfW);
                     const cy = usableTop + random() * Math.max(1, usableBottom - usableTop);
-                    const candidate = {x: cx, y: cy, w: textWidth + pad * 1.2, h: textHeight + pad};
+                    const candidate = { x: cx, y: cy, w: textWidth + pad * 1.2, h: textHeight + pad };
                     let overlap = false;
                     for (const placed of boxes) {
                         if (Math.abs(placed.x - candidate.x) < (placed.w + candidate.w) / 2
@@ -605,14 +599,14 @@ const mountRoom = (folium, container, ctx) => {
         const floorShade = context2d.createLinearGradient(0, height * 0.66, 0, height);
         floorShade.addColorStop(0, 'rgba(10,58,47,0)');
         floorShade.addColorStop(1, 'rgba(10,58,47,0.26)');
-        gradientCache = {sky, glow, bloom, horizon, vignette, floorShade};
+        gradientCache = { sky, glow, bloom, horizon, vignette, floorShade };
     };
 
     const ensureMeteors = () => {
         const count = Math.max(0, Math.round(settings.meteorCount));
         if (meteors.length === count) return;
         const random = mulberry32(0x2f6e1b3d);
-        meteors = Array.from({length: count}, () => {
+        meteors = Array.from({ length: count }, () => {
             const angle = random() * TAU;
             const reach = 0.7 + random() * 5.2;
             return {
@@ -633,7 +627,7 @@ const mountRoom = (folium, container, ctx) => {
         if (particleCount === count) return;
         particleCount = count;
         const random = mulberry32(0x51ed270b);
-        particles = Array.from({length: count}, () => ({
+        particles = Array.from({ length: count }, () => ({
             x: (random() * 2 - 1) * 2.4,
             y: 0.15 + random() * 1.6,
             depth: random() * 30,
@@ -1067,8 +1061,7 @@ const mountRoom = (folium, container, ctx) => {
             if (disposed) return;
             layoutKey = '';
             buildLayout();
-        }).catch(() => {
-        });
+        }).catch(() => {});
     }
 
     ctx.onResize(() => {
@@ -1133,9 +1126,9 @@ const mountRoom = (folium, container, ctx) => {
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'room',
-        label: {'zh-CN': '房间', en: 'Room'},
+        label: { 'zh-CN': '房间', 'zh-TW': '房間', en: 'Room', in: 'Room', vi: 'Room' },
         order: 460,
-        hostLayers: {background: false, subtitles: true},
+        hostLayers: { background: false, subtitles: true },
         settings: SETTINGS,
         mount: (container, ctx) => mountRoom(folium, container, ctx),
     });

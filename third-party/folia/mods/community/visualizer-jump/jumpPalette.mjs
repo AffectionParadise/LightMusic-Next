@@ -42,7 +42,7 @@ const readChannels = (color) => {
         const hex = text.slice(1);
         const byte = (value) => Number.parseInt(value, 16);
         if (/^[0-9a-f]{3}$/i.test(hex)) {
-            return {r: byte(hex[0] + hex[0]), g: byte(hex[1] + hex[1]), b: byte(hex[2] + hex[2])};
+            return { r: byte(hex[0] + hex[0]), g: byte(hex[1] + hex[1]), b: byte(hex[2] + hex[2]) };
         }
         if (/^[0-9a-f]{6}$/i.test(hex)) {
             return {
@@ -65,7 +65,7 @@ const readChannels = (color) => {
     if (!match) return null;
     const parts = match[1].split(',').slice(0, 3).map((part) => Number.parseFloat(part.trim()));
     if (parts.some((part) => !Number.isFinite(part))) return null;
-    return {r: parts[0], g: parts[1], b: parts[2]};
+    return { r: parts[0], g: parts[1], b: parts[2] };
 };
 
 /** 给一个颜色套上 alpha；解析不出来的按原样透传（它本来就是合法 CSS 颜色）。 */

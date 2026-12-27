@@ -2,6 +2,8 @@
 // independent animation queue, even when the outer stage is rate limited.
 let rate = 0
 
+import { embeddedSampling } from './sampling'
+
 function install(initialRate) {
   let fps = initialRate
   let last = 0
@@ -69,6 +71,6 @@ export function mountEmbedded(frame, html) {
   frame.addEventListener('load', () => notify(frame), { once: true })
   // Keep the doctype and charset ahead of the clock, and install it before
   // the visualizer or its engine can cache requestAnimationFrame.
-  const script = '<script>(' + install.toString() + ')(' + rate + ')</script>'
+  const script = '<script>' + embeddedSampling() + '(' + install.toString() + ')(' + rate + ')</script>'
   frame.srcdoc = html.replace(/<script\b/i, token => script + token)
 }

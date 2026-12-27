@@ -22,17 +22,17 @@
   },
   "zichao": {
     "stage": "zichao",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "source": "https://github.com/furry-maimai-fork/zichao",
-    "commit": "28499acdc87a",
-    "sha256": "e750ed1d9b8835ec677547a0313871b954e97e5a2b97ef2cbb8ba6becc1d1640"
+    "commit": "43403d6eaacfa5028a65f19edfe4948084475c80",
+    "sha256": "4618ff66a7bc6253c73336204de7d93a9718e55b7517a8c0a2169e238fac1810"
   },
   "cinerama": {
     "stage": "cinerama-screen",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "source": "https://cnb.cool/ai-zoomer/fork-from/folia",
-    "commit": "2498536c457f",
-    "sha256": "dbfe5833b8b55781e12d02fff502edb4860ee42835294d4a9628ffa9bf5c9ad1"
+    "commit": "a75b8f18f6a9f2f17e5538fc3797a7e43bedd3cd",
+    "sha256": "b33c622bb466236ed77feb8eb5aec4a708731e509fd874e881e4d4f10d3b2d9c"
   },
   "lizi-imessage-504": {
     "stage": "delivered",
@@ -43,10 +43,10 @@
   },
   "room": {
     "stage": "room",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "source": "https://github.com/furry-maimai-fork/room",
-    "commit": "fa94a5f86b9a",
-    "sha256": "048bdd1e3365ea893bd82d2e4d8ed621abb961b3e17ced1e379d52f97ea827c2"
+    "commit": "0fc0dd35c13a44e9ef300c057a5b4c4cf4e9dee8",
+    "sha256": "1a92076b5fd21224ab40424bf2481cdcdafd45dad0cb8304e17275af9c8c10dd"
   },
   "visualizer-prompt": {
     "stage": "prompt",
@@ -57,17 +57,17 @@
   },
   "visualizer-kinetic": {
     "stage": "kinetic",
-    "version": "1.1.10",
+    "version": "1.1.12",
     "source": "https://github.com/baixiao0919/folia-visualizer-mods",
-    "commit": "59c69cdb4156",
-    "sha256": "7d9a6c031bdb54ceb064e6fdee0881be722cf12617fb0035646787161505608a"
+    "commit": "7b5358bd76772b3c51c8ba00957d190fae17ab44",
+    "sha256": "7b1068e20c17ac5a1086385e56a3fe1131bccecd744e85e7d52789805f15c767"
   },
   "wenflash": {
     "stage": "wenflash",
-    "version": "2.0.1",
+    "version": "2.0.3",
     "source": "https://github.com/furry-maimai-fork/wenflash",
-    "commit": "f68d6160ea9b",
-    "sha256": "c3589cdc378aa49bccb42a0550acecc84a9e3384ea8421e61576757ed0b00045"
+    "commit": "b42aa76b7c37fa1d211f50896d048b26cac69907",
+    "sha256": "781f9155af259473aa9c887e74ff8c4143d4f69beb5e272dbb19af2abe67b520"
   },
   "stardrift": {
     "stage": "stardrift",
@@ -78,10 +78,10 @@
   },
   "letterpress": {
     "stage": "letterpress",
-    "version": "1.1.8",
+    "version": "1.1.9",
     "source": "https://github.com/furry-maimai-fork/letterpress",
-    "commit": "603d41e30f8c",
-    "sha256": "7067b27061be482af495a0b76ebf3fc94deedb8de4ad88fbfae903f4dd6fcdf4"
+    "commit": "5c82c5807a2f474a582b54b6d3c3c6a8bb43dfee",
+    "sha256": "65d8cc13f0dda4fe2a35cf8bde65544c5a7b06a8b35714e1749070679b460502"
   },
   "sweet-lyrics": {
     "stage": "sweet-lyrics",
@@ -106,9 +106,9 @@
   },
   "visualizer-jump": {
     "stage": "jump-course",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "source": "https://cnb.cool/ai-zoomer/fork-from/folia",
-    "commit": "f77181ca827f",
-    "sha256": "fe9935420867f3118b4154008c94833c99b29f3fe9218b3e28fedab6dbb79ea4"
+    "commit": "3994f22a9a0a82eccbca09e6d362084d5b4ece46",
+    "sha256": "fe711543dae4390fe27ae8eb4766def34886249a57814ce2978eb34757dc0638"
   }
 }

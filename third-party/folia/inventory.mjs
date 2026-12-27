@@ -39,5 +39,11 @@ export function checkModInventory(root = fileURLToPath(new URL('./mods/', import
     check('lizi/shared', ['bridge.mjs']);
     const external = Object.keys(market).filter(id => !isLiziStage(id) && market[id].source !== 'LightMusic');
     check('community', ['sources.json', ...Object.keys(legacy), ...external]);
+    check('extensions', ['sources.json', 'k3panel', 'antialias-ssaa-msaa', 'bpm-style-director',
+        'lyrics-motion-custom', 'random-pool-plus']);
+    check('extensions/k3panel', ['mod.json', 'client.mjs']);
+    check('extensions/lyrics-motion-custom', ['UPSTREAM-LICENSE.txt']);
+    for (const id of ['random-pool-plus', 'bpm-style-director', 'antialias-ssaa-msaa'])
+        check('extensions/' + id, ['LICENSE']);
     return {sources, additions, legacy, market, reviewLizi};
 }

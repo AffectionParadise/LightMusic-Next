@@ -16,13 +16,13 @@ const DEFAULTS = {
 const SETTINGS = [
     {
         key: 'opacity', type: 'number', min: 0.2, max: 1, step: 0.01, defaultValue: DEFAULTS.opacity,
-        label: { 'zh-CN': '不透明度', en: 'Opacity' }, group: { 'zh-CN': '外观', en: 'Appearance' },
+        label: { 'zh-CN': '不透明度', 'zh-TW': '不透明度', en: 'Opacity', in: 'Opasitas', vi: 'Độ mờ' }, group: { 'zh-CN': '外观', 'zh-TW': '外觀', en: 'Appearance', in: 'Tampilan', vi: 'Giao diện' },
     },
     {
         key: 'accentColor', type: 'color', defaultValue: DEFAULTS.accentColor,
-        label: { 'zh-CN': '强调色', en: 'Accent color' },
-        description: { 'zh-CN': '形态用自己的强调色画歌词和光效；改这个会重新注入一次 init。', en: 'The stage uses this accent for lyrics and glow; changing it re-sends init.' },
-        group: { 'zh-CN': '外观', en: 'Appearance' },
+        label: { 'zh-CN': '强调色', 'zh-TW': '強調色', en: 'Accent color', in: 'Warna aksen', vi: 'Màu nhấn' },
+        description: { 'zh-CN': '形态用自己的强调色画歌词和光效；改这个会重新注入一次 init。', 'zh-TW': '形態用自己的強調色畫歌詞和光效；改這個會重新注入一次 init。', en: 'The stage uses this accent for lyrics and glow; changing it re-sends init.', in: 'Stage memakai aksen ini untuk lirik dan cahaya; mengubahnya mengirim ulang init.', vi: 'Stage dùng màu nhấn này cho lời và ánh sáng; đổi sẽ gửi lại init.' },
+        group: { 'zh-CN': '外观', 'zh-TW': '外觀', en: 'Appearance', in: 'Tampilan', vi: 'Giao diện' },
     },
 ];
 
@@ -45,7 +45,79 @@ const mountStage = (container, ctx) => {
     frame.setAttribute('scrolling', 'no');
     frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;';
     frame.style.mixBlendMode = 'screen';
-    const html = STAGE_HTML.replace('</head>', '<style>html,body{background:transparent!important}</style></head>');;
+
+    const KEYWORD_HOOK_SCRIPT = `<script>(function () {
+        if (window.__foliaKeywordReady) return;
+        window.__foliaKeywordReady = true;
+        window.__foliaKw = null;
+        window.addEventListener('message', function (event) {
+            var data = event.data;
+            if (!data || data.__c100 !== 1 || data.type !== 'kw') return;
+            window.__foliaKw = data.payload || null;
+        });
+        var proto = window.CanvasRenderingContext2D && window.CanvasRenderingContext2D.prototype;
+        if (!proto || typeof proto.fillText !== 'function') return;
+        var original = proto.fillText;
+        function colorAt(kw, offset) {
+            for (var i = 0; i < kw.ranges.length; i++) {
+                var range = kw.ranges[i];
+                if (range.startOffset <= offset && range.endOffset > offset) return range.color;
+            }
+            return '';
+        }
+        proto.fillText = function (text, x, y, maxWidth) {
+            var kw = window.__foliaKw;
+            if (!kw || !kw.ranges || !kw.ranges.length || typeof text !== 'string' || !text) {
+                return original.call(this, text, x, y, maxWidth);
+            }
+            var value = String(text);
+            var saved = this.fillStyle;
+            try {
+                if (value === kw.text) {
+                    var chars = Array.from(value);
+                    var total = this.measureText(value).width;
+                    var align = this.textAlign;
+                    var cursor = align === 'center' ? x - total / 2 : (align === 'right' || align === 'end') ? x - total : x;
+                    for (var i = 0; i < chars.length; i++) {
+                        var color = colorAt(kw, i);
+                        if (color) this.fillStyle = color;
+                        original.call(this, chars[i], cursor, y);
+                        cursor += this.measureText(chars[i]).width;
+                    }
+                    return;
+                }
+                if (Array.from(value).length === 1) {
+                    var at = kw.text.indexOf(value);
+                    var single = at >= 0 ? colorAt(kw, at) : '';
+                    if (single) {
+                        this.fillStyle = single;
+                        original.call(this, text, x, y, maxWidth);
+                        return;
+                    }
+                }
+            } finally {
+                this.fillStyle = saved;
+            }
+            return original.call(this, text, x, y, maxWidth);
+        };
+    })();<\/script>`;
+
+    const colorRangesOf = (text) => {
+        const wordColors = Array.isArray(ctx.getTheme().wordColors) ? ctx.getTheme().wordColors : [];
+        if (!wordColors.length || !text) return [];
+        try {
+            return folium.lyrics.buildWordColorRanges(text, wordColors) || [];
+        } catch {
+            return [];
+        }
+    };
+
+    const keywordPayloadOf = (line) => {
+        const text = String(line && (line.fullText || line.text) || '');
+        return { text, ranges: colorRangesOf(text) };
+    };
+
+    const html = STAGE_HTML.replace('</head>', KEYWORD_HOOK_SCRIPT + '<style>html,body{background:transparent!important}</style></head>');;
     frame.srcdoc = html;
     root.appendChild(frame);
     container.appendChild(root);
@@ -68,11 +140,20 @@ const mountStage = (container, ctx) => {
     const linesOf = () => ctx.lines.map((line) => {
         const start = Number.isFinite(line.startTime) ? line.startTime : 0;
         const end = Number.isFinite(line.endTime) ? line.endTime : start + 3;
+        const text = line.fullText || '';
+        const ranges = colorRangesOf(text);
+        const chars = Array.from(text).map((ch, index) => {
+            let kc = '';
+            for (const range of ranges) {
+                if (range.startOffset <= index && range.endOffset > index) { kc = range.color; break; }
+            }
+            return kc ? { kc } : null;
+        });
         return {
             t: start,
             dur: Math.max(0.4, end - start),
-            text: line.fullText || '',
-            chars: null,
+            text,
+            chars,
         };
     });
 
@@ -122,6 +203,11 @@ const mountStage = (container, ctx) => {
         }
         frame.style.visibility = 'visible';
         const seconds = ctx.lyricTime.get();
+        try {
+            const lyricIndex = ctx.getLineIndex();
+            const currentLine = lyricIndex >= 0 ? ctx.lines[lyricIndex] : null;
+            send('kw', currentLine ? keywordPayloadOf(currentLine) : null);
+        } catch {}
         send('tick', { time: seconds, playing: !ctx.isPaused() });
 
         const bands = ctx.audio.getBands();
@@ -174,7 +260,7 @@ const mountStage = (container, ctx) => {
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'stage',
-        label: { 'zh-CN': '水底教室', en: 'Underwater Classroom' },
+        label: { 'zh-CN': '水底教室', 'zh-TW': '水底教室', en: 'Underwater Classroom', in: 'Kelas Dasar Laut', vi: 'Lớp học dưới nước' },
         order: 486,
         hostLayers: { background: true, subtitles: true },
         settings: SETTINGS,

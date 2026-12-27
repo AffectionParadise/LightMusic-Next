@@ -993,6 +993,16 @@
       "id": "mod:lightmusic-poster:poster",
       "zh": "动感海报",
       "en": "Motion Poster"
+    },
+    {
+      "id": "mod:lyrics-motion-picker:picker",
+      "zh": "流动字幕 · 简单配置版",
+      "en": "Lyrics Motion · Presets"
+    },
+    {
+      "id": "mod:lyrics-motion-custom:custom",
+      "zh": "流动字幕 · 完全自定义",
+      "en": "Lyrics Motion · Custom"
     }
   ]
 }

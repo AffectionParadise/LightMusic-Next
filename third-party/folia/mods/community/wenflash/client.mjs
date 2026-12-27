@@ -6,9 +6,9 @@
  * Folium 的歌词/主题翻成 Zilux2 的输入、按歌词时钟驱动 update、把设置面板的值写回引擎、封装挂载与清理。
  * 因为渲染代码就是 Zilux2 的那一份，默认参数下画面与 Zilux2 的文闪一致。
  */
-import {createWenflashEngine} from './vendor/wenflash-engine.mjs';
-import {coverColorsOfUrl, fallbackColors} from './palette.mjs';
-import {SETTINGS} from './settings.mjs';
+import { createWenflashEngine } from './vendor/wenflash-engine.mjs';
+import { coverColorsOfUrl, fallbackColors } from './palette.mjs';
+import { SETTINGS } from './settings.mjs';
 
 const DEFAULTS = {
     backgroundColor: '#09090b',
@@ -89,9 +89,7 @@ const read = (fn, fallback) => {
 /** 封面取色最多等这么久；超时就先用兜底色板，颜色回来再补。 */
 const withTimeout = (promise, ms) => Promise.race([
     promise,
-    new Promise((resolve) => {
-        setTimeout(() => resolve(null), ms);
-    }),
+    new Promise((resolve) => { setTimeout(() => resolve(null), ms); }),
 ]);
 
 const hashSeed = (value) => {
@@ -120,7 +118,7 @@ const toZiluxWords = (words) => {
         }
         const startMs = Math.max(0, Number(word.startTime) * 1000);
         const endMs = Math.max(startMs + 1, Number(word.endTime) * 1000);
-        result.push({text: trimmed, startMs, endMs, spaceBefore: pendingSpace || /^\s/.test(raw)});
+        result.push({ text: trimmed, startMs, endMs, spaceBefore: pendingSpace || /^\s/.test(raw) });
         pendingSpace = /\s+$/u.test(raw);
     }
     return result;
@@ -215,7 +213,7 @@ const mountWenflash = async (folium, container, ctx) => {
     let visible = read(() => ctx.getDisplay()?.showText, true) !== false;
     // 透明表面（OBS、透明导出）不铺底色，和内置样式一样让画面透明。
     const transparentSurface = Boolean(read(() => ctx.getSurface(), null)?.transparent);
-    const stageValues = () => (transparentSurface ? {...values, backdropMode: 'clear'} : values);
+    const stageValues = () => (transparentSurface ? { ...values, backdropMode: 'clear' } : values);
 
     // 与 Zilux2 的 applyTextTint 一样：先按「歌名|歌手」散列出兜底色板；封面取色能等到就等，
     // 拿不到再退回兜底（Zilux2 也是拿到封面色才建舞台，避免整首编译两次、颜色跳一下）。
@@ -308,7 +306,7 @@ const mountWenflash = async (folium, container, ctx) => {
             values = nextValues;
             const next = engineSettings(stageValues());
             host.style.background = stageColor(stageValues());
-            engine?.setConfig(next, {restyle: structureChanged(previous, next)});
+            engine?.setConfig(next, { restyle: structureChanged(previous, next) });
             // 清晰度是引擎的 textureResolution：原地 resize，不重建 Pixi。
             if (textureResolution(values, resolutionScale) !== previousResolution) {
                 engine?.setResolution?.(textureResolution(values, resolutionScale));
@@ -349,9 +347,9 @@ const mountWenflash = async (folium, container, ctx) => {
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'wenflash',
-        label: {'zh-CN': '文闪', en: 'Wenflash'},
+        label: { 'zh-CN': '文闪', 'zh-TW': '文閃', en: 'Wenflash', in: 'Kilat Aksen', vi: 'Chớp chữ' },
         order: 450,
-        hostLayers: {background: true, subtitles: false},
+        hostLayers: { background: true, subtitles: false },
         settings: SETTINGS,
         mount: (container, ctx) => mountWenflash(folium, container, ctx),
     });

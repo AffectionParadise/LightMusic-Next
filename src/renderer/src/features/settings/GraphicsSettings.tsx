@@ -222,6 +222,14 @@ function Presets({ s, en, set }: Props) {
 
 export function graphicsSections({ s, en, set }: Props): SettingSection[] {
   const p = s.prefs
+  const sampling = p.foliaDisplay.sampling ?? { ssaa: false, msaa: false }
+  const sample = (key: 'ssaa' | 'msaa', title: string) => (
+    <SettingRow pref={key === 'ssaa' ? 'foliaSSAA' : 'foliaMSAA'} title={title} en={en}>
+      <input type="checkbox" checked={sampling[key]} onChange={e => set({
+        foliaDisplay: { ...p.foliaDisplay, sampling: { ...sampling, [key]: e.target.checked } }
+      })} />
+    </SettingRow>
+  )
   const cn = (zh: string, english: string) => (en ? english : zh)
   const windows = !!s.nativeOutput
   const flag = (pref: keyof Prefs, zh: string, english: string) => (
@@ -275,7 +283,7 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
     {
       title: cn('渲染质量', 'Rendering'),
       keywords:
-        'Folia 分辨率 清晰度 帧率上限 抗锯齿 Linux 卡死 光辉 画质 静态模式 FPS quality antialias resolution',
+        'Folia 分辨率 清晰度 帧率上限 抗锯齿 超采样 多重采样 SSAA MSAA Linux 卡死 光辉 画质 静态模式 FPS quality antialias resolution',
       body: (
         <>
           {flag('powerSave', '节能模式', 'Power saving')}
@@ -293,6 +301,12 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
             pixelScales.map((n) => [n, n + '×'])
           )}
           {choice('lyricAntialias', '歌词抗锯齿', 'Lyric antialiasing', auto)}
+          {sample('ssaa', cn('歌词画布 2× 超采样（SSAA）', '2× lyric supersampling (SSAA)'))}
+          {sample('msaa', cn('歌词画布多重采样（MSAA）', 'Lyric multisampling (MSAA)'))}
+          <p className="graphics-caption">{cn(
+            '仅作用于歌词舞台。高分辨率或同时启用两项时可能暂停超采样，避免占用过多显存。',
+            'Applies to the lyric stage only. High resolutions or combined sampling can exceed the supersampling budget.'
+          )}</p>
           {choice('glowQuantize', '歌词发光兼容模式', 'Glow compatibility', auto)}
           <p className="graphics-caption">
             {cn(

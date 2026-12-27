@@ -41,7 +41,7 @@ const resolveGap = (options = {}) => {
     const begin = Number.isFinite(options.begin) ? options.begin : null;
     const end = Number.isFinite(options.end) ? options.end : null;
     if (begin === null || end === null || !(end > begin)) return null;
-    return {begin, end, span: end - begin};
+    return { begin, end, span: end - begin };
 };
 
 const clamp01 = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -72,10 +72,10 @@ export const resolvePathWeights = (phase, share = 0.5) => {
     const corner = Math.max(0, Math.min(1, Number.isFinite(share) ? share : 0.5));
     if (t <= corner) {
         const local = corner > 0 ? t / corner : 0;
-        return {first: 1 - local, mid: local, second: 0};
+        return { first: 1 - local, mid: local, second: 0 };
     }
     const local = corner < 1 ? (t - corner) / (1 - corner) : 1;
-    return {first: 0, mid: 1 - local, second: local};
+    return { first: 0, mid: 1 - local, second: local };
 };
 
 /**
@@ -85,11 +85,11 @@ export const resolvePathWeights = (phase, share = 0.5) => {
  * 落地与起跳那两圈环、以及被压住的柱子都靠它避开：人一旦上路，柱子就得弹回来。
  */
 const phaseAtGap = (gap, time) => {
-    const rest = {phase: 0, airborne: false};
+    const rest = { phase: 0, airborne: false };
     if (!gap) return rest;
     if (time <= gap.begin) return rest;
-    if (time >= gap.end) return {phase: 1, airborne: false};
-    return {phase: (time - gap.begin) / gap.span, airborne: true};
+    if (time >= gap.end) return { phase: 1, airborne: false };
+    return { phase: (time - gap.begin) / gap.span, airborne: true };
 };
 
 /**
@@ -118,7 +118,7 @@ export const resolveShiftLanding = (options = {}) => {
     const nextStart = Number.isFinite(options.nextStart) ? options.nextStart : null;
     if (release === null || nextStart === null || !(nextStart > release)) return null;
     const target = Math.max(release, nextStart);
-    if (resolveRestPillar({...options, release, nextStart})) return target;
+    if (resolveRestPillar({ ...options, release, nextStart })) return target;
     return Math.min(release + resolveShiftFly(options), target);
 };
 
@@ -126,21 +126,22 @@ export const resolveShiftLanding = (options = {}) => {
 export const TRANSLATION_FADE_SECONDS = 0.22;
 
 /**
- * 这一行译文的**上台时刻**（秒）：译文不该在这一行开口之前就亮着——
- * 那样上一句还在唱，屏幕正中已经是下一句的译文了。
+ * 这一行译文的**上台时刻**（秒）：它自己开口那一刻。
  *
- * 行末立了歇脚柱（间奏够宽）时，它是小人落到那根柱子上、这一行唱完的那一刻
- * （`rest.landTime`）：镜头已经在往下一句走，这时换译文正好与「这一行过完了」对上。
- * 没有歇脚柱时就是下一行开口（`nextStart`）——连唱时那一句本来也就唱到那里。
- * 两个都不成立（整首最后一行、或者时刻排得奇怪）时才退回这一行开口。
+ * 「上一句还在唱、屏幕正中已经是下一句的译文」不会因为这个时刻发生：
+ * `pickTranslationLine` 挑行时要求 `time >= 那一行的 startTime`，宿主提前把行号挪到下一句
+ * 只会让它退回按时刻找，取到的仍是正在唱的那一句。
+ *
+ * 曾经行末立了歇脚柱（间奏够宽）就把这一刻推到柱子落地（`rest.landTime`）——那是
+ * **这一行唱完**的时刻，于是从开口到唱完，`resolveTranslationReveal` 一直是 0、
+ * `translationLayoutOf` 一路返回 `null`，整层 `visibility:hidden`：有译文，画面里却没有
+ * （Issue #66 的第二条）。歇脚柱管的是镜头与小人站哪儿，不该决定这块字什么时候能看。
  *
  * 只由时刻算出来、不累加：拖进度、暂停、导出看到的都是同一段淡入。
  */
 export const resolveTranslationStart = (options = {}) => {
     const start = Number.isFinite(options.start) ? options.start : null;
     const nextStart = Number.isFinite(options.nextStart) ? options.nextStart : null;
-    const restLand = Number.isFinite(options.rest?.landTime) ? options.rest.landTime : null;
-    if (restLand !== null && (nextStart === null || restLand < nextStart)) return restLand;
     return start ?? nextStart ?? 0;
 };
 
@@ -207,7 +208,7 @@ export const resolveRestPillar = (options = {}) => {
     const fly = resolveShiftFly(options);
     const gap = Number.isFinite(options.restGap) ? Math.max(0, options.restGap) : DEFAULT_REST_GAP_SECONDS;
     if (!(target - release > Math.max(gap, fly * 2))) return null;
-    return {landTime: release + fly, liftTime: target - fly};
+    return { landTime: release + fly, liftTime: target - fly };
 };
 
 /**
@@ -222,8 +223,8 @@ export const resolveShiftAirborne = (options = {}) => {
     const gap = resolveGap(options);
     const time = Number.isFinite(options.time) ? options.time : null;
     if (!gap || time === null) return null;
-    const {phase, airborne} = phaseAtGap(gap, time);
-    return {phase, airborne};
+    const { phase, airborne } = phaseAtGap(gap, time);
+    return { phase, airborne };
 };
 
 /**
@@ -283,7 +284,7 @@ export const resolveMotionWindow = (options = {}) => {
         || (Number.isFinite(options.motionEnd) && voiced > options.motionEnd + 1e-6);
     const voicedEnd = estimate ? fallback : Math.min(Math.max(voiced, start), target);
     const afterStart = Math.min(voicedEnd, target - MIN_IDLE_SECONDS);
-    return {afterStart: Math.max(start, afterStart), afterEnd: target};
+    return { afterStart: Math.max(start, afterStart), afterEnd: target };
 };
 
 /**
@@ -309,11 +310,11 @@ export const MIN_SHIFT_FLY_SECONDS = 0.14;
 export const MAX_SHIFT_FLY_SECONDS = 1.5;
 
 export const buildLineTimeline = (options = {}) => {
-    const {startTime, endTime} = options;
+    const { startTime, endTime } = options;
     // 滞空是**几秒**，不是「占这一跳几成」：同一首歌里唱得快、唱得慢，跳这一下本身一样快。
     const flySeconds = Math.max(0.05, Math.min(3, Number.isFinite(options.flySeconds) ? options.flySeconds : 0.45));
     // 跨行那一跳的滞空同样按秒给（见 resolveShiftFly）：间奏再长也不该飘成慢动作。
-    const shiftFly = resolveShiftFly({flySeconds: options.flySeconds});
+    const shiftFly = resolveShiftFly({ flySeconds: options.flySeconds });
     const count = options.count;
     const start = Number.isFinite(startTime) ? startTime : 0;
     const end = Number.isFinite(endTime) && endTime > start ? endTime : start + 2;
@@ -518,7 +519,7 @@ export const buildLineTimeline = (options = {}) => {
         ? Math.max(cameraStop + 1e-3, restLift - shiftFly)
         : cameraStop;
     const cameraTail = tailRelease && Number.isFinite(options.nextStart) && shiftLanding > tailBegin
-        ? {begin: tailBegin, end: shiftLanding}
+        ? { begin: tailBegin, end: shiftLanding }
         : null;
     /*
      * 每根柱子自己的两个时刻（柱子被踩下去 / 弹回来，见 jumpCourse.resolvePillarSpring）：
@@ -574,7 +575,7 @@ export const buildLineTimeline = (options = {}) => {
          * 没有它（间奏窄）就是 `null`，那一跳直接跨到下一行首块上。
          */
         restPillar: restIndex >= 0 && restLift !== null
-            ? {index: restIndex, landTime: landings[restIndex], liftTime: restLift}
+            ? { index: restIndex, landTime: landings[restIndex], liftTime: restLift }
             : null,
         /*
          * 跨行那一跳**在路上**的那一截：
@@ -583,8 +584,8 @@ export const buildLineTimeline = (options = {}) => {
          */
         gapShift: tailRelease
             ? (restIndex >= 0 && restLift !== null
-                ? {begin: restLift, end: tailEnd}
-                : {begin: lastRelease, end: shiftLanding})
+                ? { begin: restLift, end: tailEnd }
+                : { begin: lastRelease, end: shiftLanding })
             : null,
         /*
          * 他落在**下一行首块**上的那一刻：行末有空柱子时就是下一行开口那一刻
@@ -599,7 +600,7 @@ export const buildLineTimeline = (options = {}) => {
          * ——间奏里看上去就是「跳过去又弹回来」。
          */
         // 行末有空柱子时这一段不存在：间奏他歇在那根柱子上，而不是提前站到下一行首块上。
-        shiftHold: tailRelease && restIndex < 0 ? {begin: shiftLanding, end: tailEnd} : null,
+        shiftHold: tailRelease && restIndex < 0 ? { begin: shiftLanding, end: tailEnd } : null,
     };
 };
 
@@ -649,25 +650,25 @@ export const resolveRowReveal = (options = {}) => {
  * 一整段空档。`from` / `to` 仍是末块号：跨行那一跳的另一端在**下一行**，由调用方接。
  */
 export const resolveRunnerState = (options = {}) => {
-    const {timeline, time} = options;
+    const { timeline, time } = options;
     if (!timeline || timeline.pillars.length === 0) {
-        return {index: 0, from: 0, to: 0, progress: 1, airborne: false};
+        return { index: 0, from: 0, to: 0, progress: 1, airborne: false };
     }
     const t = Number.isFinite(time) ? time : timeline.start;
     const last = timeline.pillars.length - 1;
-    if (t < timeline.start) return {index: 0, from: 0, to: 0, progress: 0, airborne: false};
+    if (t < timeline.start) return { index: 0, from: 0, to: 0, progress: 0, airborne: false };
     const shift = timeline.gapShift;
     if (shift) {
-        const cross = resolveShiftAirborne({begin: shift.begin, end: shift.end, time: t});
+        const cross = resolveShiftAirborne({ begin: shift.begin, end: shift.end, time: t });
         if (cross?.airborne) {
-            return {index: last, from: last, to: last, progress: cross.phase, airborne: true};
+            return { index: last, from: last, to: last, progress: cross.phase, airborne: true };
         }
     }
 
     for (const hop of timeline.hops) {
         // 起跳是窗口里的第二个时刻：之前他站在上一块上，跟着那块自己的词一起唱。
         const lift = Number.isFinite(hop.liftTime) ? hop.liftTime : hop.start;
-        if (t < lift) return {index: hop.from, from: hop.from, to: hop.from, progress: 1, airborne: false};
+        if (t < lift) return { index: hop.from, from: hop.from, to: hop.from, progress: 1, airborne: false };
         if (t < hop.landTime) {
             return {
                 index: hop.to,
@@ -677,9 +678,9 @@ export const resolveRunnerState = (options = {}) => {
                 airborne: true,
             };
         }
-        if (t < hop.end) return {index: hop.to, from: hop.to, to: hop.to, progress: 1, airborne: false};
+        if (t < hop.end) return { index: hop.to, from: hop.to, to: hop.to, progress: 1, airborne: false };
     }
-    return {index: last, from: last, to: last, progress: 1, airborne: false};
+    return { index: last, from: last, to: last, progress: 1, airborne: false };
 };
 
 /**
@@ -697,10 +698,10 @@ export const resolveRunnerState = (options = {}) => {
 export const resolveCameraPath = (options = {}) => {
     const stops = options.timeline?.cameraTimes;
     const time = Number.isFinite(options.time) ? options.time : 0;
-    if (!Array.isArray(stops) || stops.length === 0) return {index: 0, progress: 0, path: 'inline'};
+    if (!Array.isArray(stops) || stops.length === 0) return { index: 0, progress: 0, path: 'inline' };
     const last = stops.length - 1;
-    if (last === 0) return {index: 0, progress: 0, path: 'inline'};
-    if (time <= stops[0]) return {index: 0, progress: 0, path: 'inline'};
+    if (last === 0) return { index: 0, progress: 0, path: 'inline' };
+    if (time <= stops[0]) return { index: 0, progress: 0, path: 'inline' };
     for (let index = 0; index < last; index += 1) {
         const end = stops[index + 1];
         if (time >= end) continue;
@@ -713,12 +714,12 @@ export const resolveCameraPath = (options = {}) => {
         };
     }
     // 已经走完：停在下一行第一根上（或末块上），等这一行自己的行内段接手。
-    return {index: Math.max(0, last - 1), progress: 1, path: 'gap'};
+    return { index: Math.max(0, last - 1), progress: 1, path: 'gap' };
 };
 
 /** 第 index 根柱子此刻的起立进度：0 还没出现，1 已经立稳（起立时略冲过头再落定）。 */
 export const resolvePillarRise = (options = {}) => {
-    const {timeline, index, time} = options;
+    const { timeline, index, time } = options;
     const riseSeconds = Number.isFinite(options.riseSeconds) ? options.riseSeconds : 0.28;
     const pillar = timeline?.pillars?.[index];
     if (!pillar) return 0;
@@ -730,7 +731,7 @@ export const resolvePillarRise = (options = {}) => {
 
 /** 这一块里已经亮了几个字（没给逐字时刻的块整块算亮）。 */
 export const resolveLitChars = (options = {}) => {
-    const {unit, time} = options;
+    const { unit, time } = options;
     const chars = unit?.chars ?? [];
     let lit = 0;
     chars.forEach((char) => {
@@ -773,7 +774,7 @@ export const resolveTrailFade = (options = {}) => {
 
 /** 整行唱完之后淡出的进度 0..1（旧一行是压暗，不是突然消失）。 */
 export const resolveLineRetirement = (options = {}) => {
-    const {timeline, time} = options;
+    const { timeline, time } = options;
     const fadeSeconds = Number.isFinite(options.fadeSeconds) ? options.fadeSeconds : 0.45;
     if (!timeline) return 0;
     const t = Number.isFinite(time) ? time : 0;

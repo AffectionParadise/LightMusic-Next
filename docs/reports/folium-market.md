@@ -4,30 +4,36 @@
 
 ## 市场接入核对
 
-2026-12-27 从[歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)的[在线目录](https://folium-compound.cielaniska.top/catalog.json)读取[快照 6002aeb0](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de)。用模组 ID 对照[渲染器注册表](../../third-party/folia/visualizers.mjs)，102 项中已接入 **95 项**，其中 67 项版本一致，28 项本地版本较旧。轻音独立实现的「流动排版」和「动感海报」不计入市场 ID。
+按[歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)的[在线目录](https://folium-compound.cielaniska.top/catalog.json)核对 [2026-12-27 快照 6002aeb0](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de)。102 个市场 ID 中，96 项使用上游组件，3 项沿用轻音宿主实现适配，3 项按公开说明独立实现。全部可在轻音找到相应功能。独立实现的版本指参考版本，不能与原包互换配置。轻音原有的「流动排版」和「动感海报」另行保留。
 
-### 未接入的 7 项
+### 本轮新增的 7 项
 
-| 市场条目与 ID | 市场版本 | 作用 |
+| 市场条目 | 轻音入口及实现 | Windows x64 隔离回归 |
 | --- | --- | --- |
-| [K3Panel 商籁深度精调](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/official/k3panel)<br>`k3panel` | 1.0.1 | 调整商籁的相机、逐字运动和转场倍率。 |
-| [流动字幕 · 完全自定义](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/lyrics-motion-custom)<br>`lyrics-motion-custom` | 1.5.3 | 独立模组，支持逐词跟拍、自定义构图和运镜。 |
-| [流动字幕 · 简单配置版](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/lyrics-motion-picker)<br>`lyrics-motion-picker` | 1.5.3 | 独立模组，以预设简化运镜和排版配置。 |
-| [随机池＋](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/random-pool-plus)<br>`random-pool-plus` | 1.1.2 | 管理随机候选、洗牌和近期去重。轻音有自己的随机池。 |
-| [BPM 歌词样式导演](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/bpm-style-director)<br>`bpm-style-director` | 1.0.0 · 测试版 | 按 BPM 区间自动选择样式。 |
-| [智能歌词样式切换](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/lyric-style-switcher)<br>`lyric-style-switcher` | 1.2.1 · 测试版 | 控制随机切换和记忆策略。 |
-| [超采样与多重采样抗锯齿](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/antialias-ssaa-msaa)<br>`antialias-ssaa-msaa` | 1.1.9 · 测试版 | 为画布提供超采样或多重采样。 |
+| K3Panel 商籁深度精调 | 歌词选项 → 歌词样式 → 商籁参数。沿用原模组，映射 11 个倍率到 Folia 0.8.6 调节接口 | 修改相机幅度、仅保存、重启读取，默认值为 1 |
+| 流动字幕 · 简单配置版 | 歌词样式。轻音独立绘制，一镜到底或跟随唱词，自动选择构图、海报和进场 | 定位到不同歌词行，画面变化，参数保存后仍可读取 |
+| 流动字幕 · 完全自定义 | 歌词样式。轻音独立绘制，可指定构图、海报、进场和译文样式 | 独立加载、播放和回跳，单独保存参数 |
+| 随机池＋ | 歌词样式 → 智能歌词样式切换。共用随机范围，一轮内每种样式一次，尽可能避开最近三首 | 连续四首遍历四种样式，跨轮和单候选另有单测 |
+| BPM 歌词样式导演 | 同一入口选择 BPM 导演。沿用现有标签、测量及整曲分析，支持手动校正和区间编辑 | 拆分、合并、跨区间切歌、校正和重启恢复 |
+| 智能歌词样式切换 | 同一入口。按 Huaq520 公开说明独立实现每曲随机、固定随机和单曲固定 | 点击固定与取消，切走再切回、重启读取本地记忆 |
+| 超采样与多重采样抗锯齿 | 设置 → 动画与性能。仅在隔离歌词舞台中挂载 SSAA 与 MSAA，均默认关闭 | 独立与组合开关，检查实际画布倍率、WebGL 属性与播放会话 |
 
-其中两款「流动字幕」是独立的歌词舞台，另外五项提供参数、切换或后处理能力。相似功能不代表已安装对应模组，也不表示配置可互通。原版「流动字幕」的[使用范围](https://github.com/NalunaDev/Folia-Lyrics-Motion/blob/bef813d21a2a2309e148eccadc010c2a9925c39c/LICENSE)见上游声明。
+[七项来源及参考版本](../../third-party/folia/mods/extensions/sources.json) · [署名与许可](../../third-party/folia/mods/MARKET-NOTICE.md) · [独立排版实现](../../src/folia/motion/motionStage.mjs)。原版「流动字幕」由 Il-Kikkinu 创作，NaLuna 移植到 Folia。[原许可](../../third-party/folia/mods/extensions/lyrics-motion-custom/UPSTREAM-LICENSE.txt)限定 Folia 且禁止重新上传。轻音两款样式沿用自身分词、时钟和画布，提供 38 种排版组合、15 种海报变化和 22 种进场。没有引入原客户端或素材，画面和参数不保证逐项相同。
 
-### 已接入的版本差异
+启用切歌随机并选择一个 Folia 舞台后，策略从下一曲生效。普通歌词、视频和同一队列项的重播不自动切换。BPM 未知时保持当前样式，当前会话的测量结果到达后可选一次，手动选择取消等待。不会因选择此策略申请网络音频或开启模型下载。单曲固定优先于其他策略。关闭自动切换不删除记忆。旧配置继续每曲随机，两项采样均关闭。
 
-沿用原有的 21 个 LIZI 场景和 7 个社区舞台版本。下表只比较版本，未替换这些实现。
+切换策略、区间、固定、固定随机记忆和校正放在 `foliaDisplay.director` 中。单曲记录按曲目标识分别最多保留最近 2000 条，私密播放不新增自动记忆。「清除随机记忆」只清除自动抽选记录，固定与校正可在对应歌曲上取消。切换效果、背景或设置预览不再抽取。单独导出的 Folia 上游主题不会携带这些本地映射。
+
+### 升级的 28 项
+
+原有 21 个 LIZI 的场景字节未变，更新入口和清单。7 个社区舞台更新显示客户端及其所需引擎。文字 PV 保留现有播放边界，不加载上游编辑台、文件导出和主进程代码。原包摘要见 [LIZI 更新清单](../../third-party/folia/mods/lizi-sources.json)和[社区清单](../../third-party/folia/mods/community/sources.json)。LIZI 原场景和「失真频道」美术资源的分发范围仍待确认。
+
+Windows x64 使用合成音频逐项核对舞台 ID、实际渲染、向前定位和回跳、画面像素变化、运行错误与离线请求。首轮 CSS 立方体读取空的逐字颜色占位时出错。修复后，有时间的字使用实际时间，其余字按原场景的句内比例计算。第二轮 28 项全部通过。
 
 <details>
-<summary>查看本地与市场版本逐项对照</summary>
+<summary>查看升级前后版本，表内 28 项均已复测通过</summary>
 
-| 舞台与 ID | 轻音 | 市场 |
+| 舞台与 ID | 升级前 | 升级后 |
 | --- | --- | --- |
 | LIZI 001 粒子歌词<br>`lizi-001-particles` | 1.0.0 | 1.0.1 |
 | LIZI 002 星际歌词<br>`lizi-002-starfield` | 1.0.0 | 1.0.1 |
@@ -64,9 +70,9 @@
 
 在仓库根目录运行 [`node scripts/audit-folium-market.mjs`](../../scripts/audit-folium-market.mjs)。默认只读取公开目录，可在命令后传入已保存的 `catalog.json` 路径离线复查。脚本报告缺项、版本差异、同版本的摘要差异和仅在本机注册的模组。
 
-同版本的 67 项中，65 项的本地原包 SHA-256 与在线目录一致，含本次合入的 44 项。52Hz 和 IronTime 没有同口径的本地原包摘要，仅比对 ID 与版本。没有下载原包重新计算摘要。版本、摘要与授权范围分别核对。
+本次对 35 个下载包逐一校验大小和 SHA-256。市场 102 项中，100 项有同口径的来源摘要，52Hz 与 IronTime 只比对 ID 和版本。脚本将宿主适配和独立实现单列，摘要指向参考包。它不能证明分发授权。
 
-## 此次合入的舞台
+## 上一批合入的舞台
 
 在原有 14 项新增样式之外，合入 43 个 LIZI 场景和「失真频道」。在底栏的 **歌词选项 → 歌词样式** 中按名称选择。原有 21 个 LIZI 场景沿用各自的入口，新场景共用桥接代码。
 
@@ -94,7 +100,7 @@
 2. 在干净的检出目录运行 `npm run test:styles`，构建并轮换播放页样式。记录无法加载、切换后残留和控制台报错的舞台 ID。文件检查通过只能说明入口齐全。
 3. 复查具体效果时，固定歌词样本、播放位置、渲染模式和窗口大小。依次检查首帧、暂停、向前跳转和切回普通歌词。记录实际显示的舞台及回退原因，避免把回退画面算作目标舞台通过。
 
-## 市场新增舞台
+## 市场新增舞台（早期记录）
 
 2026-12-27 在 Windows x64 上对照[市场歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)、[在线目录](https://folium-compound.cielaniska.top/catalog.json)和[固定快照](https://github.com/chthollyphile/folium-compound/tree/3794907edc69f1de89b5b55a4b5b13bdf600fc9d)核对模组 ID。该快照的分类中有 102 项，首轮移植前轻音已接入 39 项。首批加入 12 个社区舞台和 2 个轻音原创样式，此次又合入 44 个舞台。原测试数据见文末。[新增清单](../../third-party/folia/mods/market.json)记录版本、来源和下载包的 SHA-256，摘要对应上游压缩包。构建使用本地文件，无需安装市场或启动上游应用。
 
@@ -135,6 +141,8 @@
 [目录检查](../../third-party/folia/inventory.mjs)同时用于渲染器和源码归档。清单外目录不能进入构建。归档包含上述 44 项，发行前仍需复核原场景和素材的分发范围。发布安装包时在同一发布页提供同版本的 `LightMusic-Next-source.zip`，保留构建脚本、上游代码、补丁、声明与许可。在应用归档内检查 `out/folia/licenses/folium/` 下的版本清单、变更说明及各模组许可。具体条款见 [AGPL-3.0 第 5、6 节](https://www.gnu.org/licenses/agpl-3.0.html)和 [MIT](https://opensource.org/license/mit)。
 
 ## 如何复测
+
+构建后依次运行 `node tests/e2e/folium-market.mjs --updated`（28 项升级和 2 项独立舞台）、[工具回归](../../tests/e2e/folium-extensions.mjs) `node tests/e2e/folium-extensions.mjs` 和 `node tests/e2e/studio.mjs --all`。执行 `npm test -- tests/unit/folium-extensions.test.ts` 核对来源、参数和边界行为。以下保留此前各批次的复测方式。
 
 1. 执行 `npm run build`。在同一工作区按顺序运行下列桌面检查，避免在测试期间替换构建产物。
 2. 执行 `node tests/e2e/folium-market.mjs --shots`。可在命令后追加模组 ID，例如 `moonfall kotonoha`。脚本用独立临时资料，播放合成 WAV 和中英文测试 LRC。每次从普通歌词重新进入目标样式，核对舞台 ID、定时歌词、播放时钟、实际绘制和外部请求，再回到普通歌词。截图及 JSON 报告放在 `.scratch/runs/folium-market/`。

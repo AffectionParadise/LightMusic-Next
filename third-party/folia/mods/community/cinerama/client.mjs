@@ -1,4 +1,4 @@
-import {compileCineramaProgram, findCineramaPlanAtTime} from './cineramaProgram.mjs';
+import { compileCineramaProgram, findCineramaPlanAtTime } from './cineramaProgram.mjs';
 import {
     CINERAMA_IDLE_ANIMATION_FRAME,
     resolveCineramaLinePhase,
@@ -12,9 +12,9 @@ import {
     resolveCineramaTransitionEnterFrame,
     resolveCineramaTransitionExitFrame,
 } from './cineramaTransition.mjs';
-import {createCineramaStage, resolveCineramaPalette} from './cineramaStage.mjs';
-import {buildCineramaLayer, cineramaOutgoingKeepsMoving, readBandStageMetrics} from './cineramaRender.mjs';
-import {isCineramaRibbonRelayPair} from './cineramaTreatment.mjs';
+import { createCineramaStage, resolveCineramaPalette } from './cineramaStage.mjs';
+import { buildCineramaLayer, cineramaOutgoingKeepsMoving, readBandStageMetrics } from './cineramaRender.mjs';
+import { isCineramaRibbonRelayPair } from './cineramaTreatment.mjs';
 import {
     cineramaLayoutWeights,
     cineramaStructureSignature,
@@ -22,7 +22,7 @@ import {
     cineramaStyleWeights,
     resolveCineramaOptions,
 } from './cineramaOptions.mjs';
-import {CINERAMA_SETTINGS_SCHEMA} from './cineramaSettingsSchema.mjs';
+import { CINERAMA_SETTINGS_SCHEMA } from './cineramaSettingsSchema.mjs';
 
 // mods/cinerama/client.mjs
 // 巨幕（Cinerama）歌词动画。构建一次舞台屏面，之后每行换一个内容层，由当前时间驱动。
@@ -45,7 +45,7 @@ import {CINERAMA_SETTINGS_SCHEMA} from './cineramaSettingsSchema.mjs';
  * `null` / `''` 一律当成「没给」：`Number(null) === 0` 是有限值，会被钳进合法旋钮值，
  * 表现成「样式权重归零」「条数掉到 3」这类静默错值（见 cineramaOptions.resolveCineramaOptions）。
  */
-const resolveKnobs = (ctx, {viewportAspect = null, stageMetrics = null} = {}) => {
+const resolveKnobs = (ctx, { viewportAspect = null, stageMetrics = null } = {}) => {
     const live = {};
     if (viewportAspect !== null) live.viewportAspect = viewportAspect;
     if (stageMetrics) live.stageMetrics = stageMetrics;
@@ -169,14 +169,14 @@ const mountCinerama = (element, ctx) => {
      * 当前层根节点该显示哪一帧。形态只有转场那一套，所以这里只是把「行窗口的相位」
      * 翻成转场的 enter / exit 帧；恒等帧按定义不带任何形态。
      */
-    const resolveLayerFrame = ({plan, relayIn}, phase, progress) => {
+    const resolveLayerFrame = ({ plan, relayIn }, phase, progress) => {
         /*
          * 'pre'（时间早于本行起点）当前**不可达**——`findCineramaPlanAtTime` 只在
          * `time >= plan.startTime` 时返回这一行，而 `plan.startTime === window.startTime`。
          * 仍显式按「还没出现」处理：将来若给行加 lead-in（窗口起点早于行起点），
          * 落进恒等帧就是整屏满不透明地提前出现。
          */
-        if (phase === 'pre') return {...CINERAMA_IDLE_ANIMATION_FRAME, opacity: 0};
+        if (phase === 'pre') return { ...CINERAMA_IDLE_ANIMATION_FRAME, opacity: 0 };
         if (phase === 'exit') return resolveCineramaTransitionExitFrame(plan.transition, progress, plan.seed);
         if (phase !== 'enter') return CINERAMA_IDLE_ANIMATION_FRAME;
         // 接力（relayIn）的入场由丝带自己演，根包络必须保持恒等。
@@ -201,10 +201,7 @@ const mountCinerama = (element, ctx) => {
             'padding:0 8%', `color:${palette.screenText}`, 'font-size:clamp(20px, 11vh, 236px)',
         ].join(';');
         root.textContent = plan.line?.fullText ?? '';
-        return {
-            root, update: () => {
-            }
-        };
+        return { root, update: () => {} };
     };
 
     /*
@@ -281,10 +278,10 @@ const mountCinerama = (element, ctx) => {
                 nextPlan,
             }
             : null;
-        const relay = relayEnter || relayExit ? {enter: relayEnter, exit: relayExit} : null;
+        const relay = relayEnter || relayExit ? { enter: relayEnter, exit: relayExit } : null;
         try {
             // 层内 update 每帧都要读旋钮：走本帧快照，别再去量一次 clientWidth。
-            layer = buildCineramaLayer({plan, palette, options, getOptions: optionsForFrame, relay});
+            layer = buildCineramaLayer({ plan, palette, options, getOptions: optionsForFrame, relay });
         } catch (error) {
             console.warn('[cinerama] layer build failed, falling back to plain line', error);
             layer = buildFallbackLayer(plan);
@@ -455,10 +452,10 @@ const mountCinerama = (element, ctx) => {
          */
         const next = program.plans[current.plan.index + 1];
         const adjacent = isCineramaTransitionAdjacent(current.plan, next);
-        const {phase, progress} = resolveCineramaLinePhase(
+        const { phase, progress } = resolveCineramaLinePhase(
             current.plan.window,
             timeSec,
-            {exit: adjacent ? 0 : 0.22},
+            { exit: adjacent ? 0 : 0.22 },
         );
         applyFrame(current.set, resolveLayerFrame(current, phase, progress));
 
@@ -470,7 +467,7 @@ const mountCinerama = (element, ctx) => {
          *     免得屏沿那圈字比内容晚消失。
          */
         const bandEnterWindow = current.plan.prevPlan
-        && Boolean(outgoing) && outgoing.plan === current.plan.prevPlan
+            && Boolean(outgoing) && outgoing.plan === current.plan.prevPlan
             ? resolveCineramaTransitionDuration(current.plan.prevPlan, current.plan)
             : 0;
         let bandPresence = 1;
@@ -552,11 +549,18 @@ const mountCinerama = (element, ctx) => {
         };
     }
 
-    paint(ctx.currentTime.get());
-    const offTime = ctx.currentTime.on('change', paint);
+    paint(ctx.lyricTime.get());
+    const offTime = ctx.onLyricTime(paint);
+    /*
+     * 主题 / 背景 / 旋钮的检测都在 paintFrame 里，而暂停时歌词时钟不走、onLyricTime 不触发。
+     * 这些变化宿主只发 onChange（契约里写明暂停时也会发），所以这里也要重画一帧，
+     * 否则画面会停在旧配色 / 旧布局，直到恢复播放才更新。
+     */
+    const offChanges = ctx.onChange(() => paint(ctx.lyricTime.get()));
 
     return () => {
         offTime();
+        offChanges();
         disposeLayers();
         stage.dispose();
     };
@@ -565,7 +569,7 @@ const mountCinerama = (element, ctx) => {
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'cinerama-screen',
-        label: {'zh-CN': '巨幕', en: 'Cinerama'},
+        label: { 'zh-CN': '巨幕', en: 'Cinerama' },
         order: 430,
         settings: CINERAMA_SETTINGS_SCHEMA,
         mount: (container, ctx) => mountCinerama(container, ctx),

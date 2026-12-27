@@ -88,27 +88,27 @@ Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics 
 
 ### LIZI 样式
 
-- [001](mods/lizi/lizi-001-particles/) **粒子歌词** · Particle Lyrics · v1.0.0<br>流动的粒子随歌词聚成字形<br>Flowing particles gather into glyphs
-- [002](mods/lizi/lizi-002-starfield/) **星际歌词** · Starfield · v1.0.0<br>镜头穿过星海，依次掠过各行歌词<br>The camera flies past lyric lines in a starfield
-- [010](mods/lizi/lizi-010-embers/) **余烬** · Embers · v1.0.1<br>火星在唱到的词组中聚拢并点亮字形<br>Embers gather and light up as each phrase is sung
-- [031](mods/lizi/lizi-031-cube/) **CSS 立方体** · CSS Cube · v1.0.0<br>粒子字形铺在旋转的立方体表面<br>Particle glyphs sit on the faces of a rotating cube
-- [067](mods/lizi/lizi-067-etch/) **电蚀刻痕** · Arc Etch · v1.0.1<br>电弧在字形上刻出发光轨迹并溅出火花<br>An electric arc etches glowing letters and throws sparks
-- [083](mods/lizi/lizi-083-frost/) **霜花结晶** · Frost · v1.0.1<br>六角霜晶沿字形生长<br>Hexagonal frost crystals grow along each glyph
-- [099](mods/lizi/lizi-099-bioluma/) **生物荧光** · Bioluminescence · v1.0.1<br>发光字形像海水中的荧光素一样扩散<br>Luminous glyphs diffuse like bioluminescence in water
-- [510](mods/lizi/lizi-510-blockwall/) **积木字墙** · Block Wall · v1.0.1<br>立体积木拼出歌词字墙<br>Three-dimensional blocks assemble into lyric walls
-- [542](mods/lizi/lizi-542-thunderhead/) **雷暴云砧** · Thunderhead · v1.0.0<br>立体歌词穿过雷暴云与闪电场景<br>Spatial lyrics appear amid storm clouds and lightning
-- [552](mods/lizi/lizi-552-rainpavilion/) **烟雨江南** · Rain Pavilion · v1.0.0<br>歌词悬在雨中河道上，并倒映在水面<br>Lyrics hang over a rainy canal and reflect in the water
-- [559](mods/lizi/lizi-559-highway/) **落日公路** · Sunset Highway · v1.0.0<br>镀铬体素字随镜头掠过落日公路<br>Chrome voxel lyrics pass along a sunset highway
-- [561](mods/lizi/lizi-561-popart/) **波普网点** · Halftone Pop · v1.0.0<br>波普网点、彩色分镜与立体字块<br>Pop-art halftones, colorful cuts, and 3D glyphs
-- [563](mods/lizi/lizi-563-arcade/) **体素街机** · Voxel Arcade · v1.0.0<br>霓虹街机场景中的体素歌词<br>Voxel lyrics in a neon arcade scene
-- [582](mods/lizi/lizi-582-tunnel/) **隧道远光** · Tunnel Headlight · v1.0.0<br>车灯照亮隧道中逐字靠近的体素文字<br>Headlights reveal voxel lyrics approaching through a tunnel
-- [604](mods/lizi/lizi-604-noir/) **黑色电影** · Noir Blinds · v1.0.0<br>百叶窗光影与烟雾中的立体金属字<br>Solid metal lyrics in smoky light cast through blinds
-- [614](mods/lizi/lizi-614-portal/) **非欧传送门** · Portal Rooms · v1.0.0<br>镜头穿过传送门，在房间之间切换立体歌词<br>The camera crosses portals between rooms of 3D lyrics
-- [617](mods/lizi/lizi-617-underwater/) **水底教室** · Underwater Classroom · v1.0.0<br>水下教室的黑板上浮现粉笔字块与水纹光影<br>Chalk-like glyphs emerge on a blackboard under rippling light
-- [621](mods/lizi/lizi-621-overpass/) **末日高架** · Apocalyptic Overpass · v1.0.0<br>实体歌词立在断裂的高架桥面<br>Solid lyrics stand on a broken overpass
-- [628](mods/lizi/lizi-628-paperflash/) **纸页快闪** · Paper Flash · v1.2.1<br>报纸版面轮换，当前词在正文排版中凸显<br>Newspaper pages cycle with the current word emphasized in the body text
-- [629](mods/lizi/lizi-629-motionpath/) **运动路径** · Motion Path · v1.0.1<br>立体字形沿曲线移动，运动中的字留下拖影<br>Spatial glyphs follow curved paths and leave trails
-- [631](mods/lizi/lizi-631-startrack/) **星轨跟拍** · Stellar Tracking · v1.0.1<br>镜头追随星空中的立体歌词，星层呈现视差<br>A tracking camera follows spatial lyrics against layered stars
+- [001](mods/lizi/lizi-001-particles/) **粒子歌词** · Particle Lyrics · v1.0.1<br>流动的粒子随歌词聚成字形<br>Flowing particles gather into glyphs
+- [002](mods/lizi/lizi-002-starfield/) **星际歌词** · Starfield · v1.0.1<br>镜头穿过星海，依次掠过各行歌词<br>The camera flies past lyric lines in a starfield
+- [010](mods/lizi/lizi-010-embers/) **余烬** · Embers · v1.0.2<br>火星在唱到的词组中聚拢并点亮字形<br>Embers gather and light up as each phrase is sung
+- [031](mods/lizi/lizi-031-cube/) **CSS 立方体** · CSS Cube · v1.0.1<br>粒子字形铺在旋转的立方体表面<br>Particle glyphs sit on the faces of a rotating cube
+- [067](mods/lizi/lizi-067-etch/) **电蚀刻痕** · Arc Etch · v1.0.2<br>电弧在字形上刻出发光轨迹并溅出火花<br>An electric arc etches glowing letters and throws sparks
+- [083](mods/lizi/lizi-083-frost/) **霜花结晶** · Frost · v1.0.2<br>六角霜晶沿字形生长<br>Hexagonal frost crystals grow along each glyph
+- [099](mods/lizi/lizi-099-bioluma/) **生物荧光** · Bioluminescence · v1.0.2<br>发光字形像海水中的荧光素一样扩散<br>Luminous glyphs diffuse like bioluminescence in water
+- [510](mods/lizi/lizi-510-blockwall/) **积木字墙** · Block Wall · v1.0.2<br>立体积木拼出歌词字墙<br>Three-dimensional blocks assemble into lyric walls
+- [542](mods/lizi/lizi-542-thunderhead/) **雷暴云砧** · Thunderhead · v1.0.1<br>立体歌词穿过雷暴云与闪电场景<br>Spatial lyrics appear amid storm clouds and lightning
+- [552](mods/lizi/lizi-552-rainpavilion/) **烟雨江南** · Rain Pavilion · v1.0.1<br>歌词悬在雨中河道上，并倒映在水面<br>Lyrics hang over a rainy canal and reflect in the water
+- [559](mods/lizi/lizi-559-highway/) **落日公路** · Sunset Highway · v1.0.2<br>镀铬体素字随镜头掠过落日公路<br>Chrome voxel lyrics pass along a sunset highway
+- [561](mods/lizi/lizi-561-popart/) **波普网点** · Halftone Pop · v1.0.1<br>波普网点、彩色分镜与立体字块<br>Pop-art halftones, colorful cuts, and 3D glyphs
+- [563](mods/lizi/lizi-563-arcade/) **体素街机** · Voxel Arcade · v1.0.2<br>霓虹街机场景中的体素歌词<br>Voxel lyrics in a neon arcade scene
+- [582](mods/lizi/lizi-582-tunnel/) **隧道远光** · Tunnel Headlight · v1.0.1<br>车灯照亮隧道中逐字靠近的体素文字<br>Headlights reveal voxel lyrics approaching through a tunnel
+- [604](mods/lizi/lizi-604-noir/) **黑色电影** · Noir Blinds · v1.0.1<br>百叶窗光影与烟雾中的立体金属字<br>Solid metal lyrics in smoky light cast through blinds
+- [614](mods/lizi/lizi-614-portal/) **非欧传送门** · Portal Rooms · v1.0.1<br>镜头穿过传送门，在房间之间切换立体歌词<br>The camera crosses portals between rooms of 3D lyrics
+- [617](mods/lizi/lizi-617-underwater/) **水底教室** · Underwater Classroom · v1.0.1<br>水下教室的黑板上浮现粉笔字块与水纹光影<br>Chalk-like glyphs emerge on a blackboard under rippling light
+- [621](mods/lizi/lizi-621-overpass/) **末日高架** · Apocalyptic Overpass · v1.0.1<br>实体歌词立在断裂的高架桥面<br>Solid lyrics stand on a broken overpass
+- [628](mods/lizi/lizi-628-paperflash/) **纸页快闪** · Paper Flash · v1.2.2<br>报纸版面轮换，当前词在正文排版中凸显<br>Newspaper pages cycle with the current word emphasized in the body text
+- [629](mods/lizi/lizi-629-motionpath/) **运动路径** · Motion Path · v1.0.2<br>立体字形沿曲线移动，运动中的字留下拖影<br>Spatial glyphs follow curved paths and leave trails
+- [631](mods/lizi/lizi-631-startrack/) **星轨跟拍** · Stellar Tracking · v1.0.2<br>镜头追随星空中的立体歌词，星层呈现视差<br>A tracking camera follows spatial lyrics against layered stars
 
 <details>
 <summary>新增的 43 个场景和版本 / Additional scenes and versions</summary>
@@ -176,19 +176,19 @@ LIZI 场景的预览和原始说明见模组仓库。 [lizi-mods](https://github
 | **代码编辑器**<br>Go Code<br>v1.2.4 | [Go Code Lyrics contributors](https://github.com/Sayge1/Go-code-lyrics)<br>[AGPL-3.0](mods/community/go-code-lyrics/LICENSE) |
 | **立体掉落**<br>3D Drop<br>v2.5.3 | [baiyangmuzz](https://github.com/baiyangmuzz/miside-drop)<br>[MIT](mods/community/miside-drop/LICENSE) |
 | **动感波光**<br>Wave Light<br>v1.6.0 | [pomepii](https://github.com/Zhangyx0824/folia-mod-wave-light)<br>[MIT](mods/community/wave-light/LICENSE) |
-| **字潮**<br>Word Tide<br>v1.5.0 | [furry-maimai-fork](https://github.com/furry-maimai-fork/zichao)<br>[AGPL-3.0](mods/community/zichao/LICENSE) |
-| **巨幕**<br>Cinerama<br>v1.0.0 | [tumuyan](https://cnb.cool/ai-zoomer/fork-from/folia)<br>[AGPL-3.0](mods/community/cinerama/LICENSE) |
+| **字潮**<br>Word Tide<br>v1.5.1 | [furry-maimai-fork](https://github.com/furry-maimai-fork/zichao)<br>[AGPL-3.0](mods/community/zichao/LICENSE) |
+| **巨幕**<br>Cinerama<br>v1.0.1 | [tumuyan](https://cnb.cool/ai-zoomer/fork-from/folia)<br>[AGPL-3.0](mods/community/cinerama/LICENSE) |
 | **已发送**<br>Delivered<br>v1.0.0 | [LIZI](https://github.com/woshi32s/folia-mod-lizi-imessage-504)<br>[MIT](mods/community/lizi-imessage-504/LICENSE) |
-| **房间**<br>Room<br>v1.0.0 | [furry-maimai-fork](https://github.com/furry-maimai-fork/room)<br>[AGPL-3.0](mods/community/room/LICENSE) |
+| **房间**<br>Room<br>v1.0.1 | [furry-maimai-fork](https://github.com/furry-maimai-fork/room)<br>[AGPL-3.0](mods/community/room/LICENSE) |
 | **提示词**<br>Prompt<br>v1.0.12 | [baixiao](https://github.com/baixiao0919/folia-visualizer-mods)<br>[MIT](mods/community/visualizer-prompt/LICENSE) |
-| **文字 PV**<br>Kinetic Text<br>v1.1.10 | [baixiao](https://github.com/baixiao0919/folia-visualizer-mods)<br>[MIT](mods/community/visualizer-kinetic/LICENSE) |
-| **文闪**<br>Wenflash<br>v2.0.1 | [furry-maimai-fork](https://github.com/furry-maimai-fork/wenflash)<br>[AGPL-3.0](mods/community/wenflash/LICENSE) |
+| **文字 PV**<br>Kinetic Text<br>v1.1.12 | [baixiao](https://github.com/baixiao0919/folia-visualizer-mods)<br>[MIT](mods/community/visualizer-kinetic/LICENSE) |
+| **文闪**<br>Wenflash<br>v2.0.3 | [furry-maimai-fork](https://github.com/furry-maimai-fork/wenflash)<br>[AGPL-3.0](mods/community/wenflash/LICENSE) |
 | **星潮·银河**<br>Stardrift<br>v1.39.0 | [w0w1w2](https://github.com/w0w1w2/stardrift)<br>[MIT](mods/community/stardrift/LICENSE) |
-| **活字印刷**<br>Letterpress<br>v1.1.8 | [furry-maimai-fork](https://github.com/furry-maimai-fork/letterpress)<br>[AGPL-3.0](mods/community/letterpress/LICENSE) |
+| **活字印刷**<br>Letterpress<br>v1.1.9 | [furry-maimai-fork](https://github.com/furry-maimai-fork/letterpress)<br>[AGPL-3.0](mods/community/letterpress/LICENSE) |
 | **甜甜歌词**<br>Sweet Lyrics<br>v2.4.0 | [WJK](https://github.com/zgp2686/sweet-lyrics)<br>[MIT](mods/community/sweet-lyrics/LICENSE) |
 | **花笺**<br>Huajian<br>v1.2.0 | [wittyfunn](https://github.com/wittyfunn/folia-huajian)<br>[MIT](mods/community/huajian/LICENSE) |
 | **黑胶唱片**<br>Vinyl Disc<br>v1.8.0 | [pomepii](https://github.com/Zhangyx0824/folia-mod-vinyl-disc)<br>[MIT](mods/community/vinyl-disc/LICENSE) |
-| **跳一跳**<br>Hopscotch<br>v1.2.0 | [tumuyan](https://cnb.cool/ai-zoomer/fork-from/folia)<br>[AGPL-3.0](mods/community/visualizer-jump/LICENSE) |
+| **跳一跳**<br>Hopscotch<br>v1.3.0 | [tumuyan](https://cnb.cool/ai-zoomer/fork-from/folia)<br>[AGPL-3.0](mods/community/visualizer-jump/LICENSE) |
 
 另有 [12 个社区舞台](../../docs/reports/folium-market.md#社区舞台)与[失真频道 / Signal](mods/community/signal-channel/)。失真频道的[引擎许可](mods/community/signal-channel/LICENSE)和[美术资源说明](mods/community/signal-channel/vendor/NOTICE.md)分开保留。模型与贴图的分发权限待确认。
 
@@ -218,6 +218,14 @@ LightMusic 按需注册该模组，使用播放器 Web Audio 频谱的低频分�
 并在构建时补充暂停拖动进度后的歌词重绘。
 MIT 许可证随 `app.asar` 打包到 `out/folia/licenses/iron-time.txt`。
 [IronTime 模组页面](https://folium-compound.cielaniska.top/?c=visualizer#mod-iron-time) · [固定版本源码](https://github.com/voidkio/iron-time/tree/9e9fa6c57e9c) · [随附源码与许可](mods/iron-time/)
+
+## 市场扩展
+
+- 在 **歌词选项 → 歌词样式** 选择「流动字幕 · 简单配置版」或「流动字幕 · 完全自定义」。前者自动组合构图，后者可指定构图、海报和进场。两者均由[轻音排版引擎](../../src/folia/motion/motionStage.mjs)绘制，参考市场功能说明。原作、移植者和仅限 Folia 的条款见[上游声明](mods/extensions/lyrics-motion-custom/UPSTREAM-LICENSE.txt)。轻音不包含原模组代码。
+- 在同一列表打开「商籁」参数，使用 K3Panel 调节相机、逐字、视差和转场。恢复默认会将倍率还原为 1。
+- 开启「切歌时随机切换 Folia 样式」，在「智能歌词样式切换」选择每曲随机、随机池＋、固定随机或 BPM 导演。前三项共用所选范围。选择普通歌词时暂停切换。固定当前样式优先于自动规则。BPM 导演读取校正值、歌曲标签或已允许的分析结果，不单独请求音频。
+- 在 **设置 → 动画与性能** 中可独立开启歌词画布 SSAA 和 MSAA。两者默认关闭。组合使用时超采样预算为 830 万像素，单独使用时约 3318 万像素。超出预算优先保留多重采样，实际支持取决于设备和画布类型。
+- [扩展记录](mods/extensions/sources.json)和[回归报告](../../docs/reports/folium-market.md)列出各项来源和实现方式。原有 21 个 LIZI 客户端的来源、摘要与授权范围见[更新清单](mods/lizi-sources.json)。
 
 ## LIZI
 

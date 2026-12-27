@@ -3,7 +3,7 @@
 // mods/zichao/cards.mjs
 // 字潮的开场/收场标题卡与间奏状态（Muci components/titleCard.json、pause.json 的简化版）。
 
-import {cssColor, mixColor, withLightness, saturate} from './expr.mjs';
+import { cssColor, mixColor, withLightness, saturate } from './expr.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 const clamp01 = (value) => clamp(value, 0, 1);
@@ -15,17 +15,17 @@ const smoothstep = (edge0, edge1, value) => {
 };
 const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
 
-const white = {lightness: 1, chroma: 0, hue: null, alpha: 1};
+const white = { lightness: 1, chroma: 0, hue: null, alpha: 1 };
 
 /** 开场/收场标题：歌名、细线、歌手（Muci 的 titleCard 布局）。 */
 export const drawTitleCard = (ctx, options) => {
-    const {bag, theme, settings, stageW, stageH, stageMin, song, time, track, clock} = options;
+    const { bag, theme, settings, stageW, stageH, stageMin, song, time, track, clock } = options;
     const titleOut = bag.get('titleOut') ?? 0;
     if (titleOut >= 0.98) return;
     const titleGo = bag.get('titleGo') ?? 1;
     if (!titleGo && titleOut <= 0.001) return;
     const title = String(track?.title || song?.title || '');
-    globalThis.__zcTitle = {title, titleSize: bag.get('titleSize'), titleY: bag.get('titleY'), titleOut};
+    globalThis.__zcTitle = { title, titleSize: bag.get('titleSize'), titleY: bag.get('titleY'), titleOut };
     if (!title) return;
     const titleSize = bag.get('titleSize') ?? stageMin * 0.1;
     const titleY = bag.get('titleY') ?? stageH * 0.42;
@@ -60,7 +60,7 @@ export const drawTitleCard = (ctx, options) => {
         const artistSize = stageMin * 0.026;
         ctx.globalAlpha = clamp01(opacity * 0.72);
         ctx.font = `500 ${artistSize.toFixed(2)}px ${theme.fontStack}`;
-        ctx.fillStyle = cssColor({...mixColor(theme.accent, white, 0.8), alpha: 0.72});
+        ctx.fillStyle = cssColor({ ...mixColor(theme.accent, white, 0.8), alpha: 0.72 });
         ctx.fillText(artist, stageW / 2, artistY - titleOut * stageH * 0.3);
     }
     ctx.restore();
@@ -68,7 +68,7 @@ export const drawTitleCard = (ctx, options) => {
 
 /** 间奏：三颗呼吸的点（Muci 的 gap kind 0）或一段胶囊频谱。 */
 export const drawPause = (ctx, options) => {
-    const {bag, theme, stageW, stageH, stageMin, time, audio, settings} = options;
+    const { bag, theme, stageW, stageH, stageMin, time, audio, settings } = options;
     const gap = bag.scope.state?.gap;
     if (!gap || gap.on !== 1) return;
     if (bag.get('endCard')) return;

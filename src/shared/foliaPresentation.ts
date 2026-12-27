@@ -1,4 +1,5 @@
 import catalog from './catalog.json'
+import { validDirector, type StyleDirector } from './foliaDirector'
 import { validFoliaFonts, type FoliaFonts } from './foliaFonts'
 import { readablePair, songPair } from '../core/foliaPair'
 import type { FoliaPair } from './foliaAi'
@@ -33,7 +34,14 @@ const displayBase = {
   icons: true
 }
 
-export type FoliaDisplay = typeof displayBase & { fonts?: FoliaFonts; pair?: FoliaPair; headerBlur?: boolean }
+export type FoliaSampling = { ssaa: boolean; msaa: boolean }
+export type FoliaDisplay = typeof displayBase & {
+  fonts?: FoliaFonts
+  pair?: FoliaPair
+  headerBlur?: boolean
+  director?: StyleDirector
+  sampling?: FoliaSampling
+}
 export const foliaDisplayDefaults: FoliaDisplay = displayBase
 export function visualValue(value: unknown): value is string | boolean | number {
   return typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 100000) ||
@@ -59,13 +67,18 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
   const fonts = Object.hasOwn(data, 'fonts')
   const paired = Object.hasOwn(data, 'pair')
   const header = Object.hasOwn(data, 'headerBlur')
+  const director = Object.hasOwn(data, 'director')
+  const sampling = Object.hasOwn(data, 'sampling')
+  if (director && !validDirector(data.director)) return false
+  if (sampling && (!data.sampling || Object.keys(data.sampling).length !== 2 ||
+    typeof data.sampling.ssaa !== 'boolean' || typeof data.sampling.msaa !== 'boolean')) return false
   if (header && typeof data.headerBlur !== 'boolean') return false
   if (paired) {
     const pair = songPair(data.pair)
     if (!pair || !readablePair(pair) || JSON.stringify(pair) !== JSON.stringify(data.pair)) return false
   }
   if ((fonts && !validFoliaFonts(data.fonts)) ||
-    Object.keys(data).length !== keys.length + Number(fonts) + Number(paired) + Number(header) || !keys.every(key =>
+    Object.keys(data).length !== keys.length + Number(fonts) + Number(paired) + Number(header) + Number(director) + Number(sampling) || !keys.every(key =>
     Object.hasOwn(data, key) && typeof data[key] === typeof foliaDisplayDefaults[key])) return false
   return validBackgrounds(data.backgrounds) && Array.isArray(data.pool) && data.pool.length <= stageModes.length &&
     new Set(data.pool).size === data.pool.length && data.pool.every(id => stageModes.includes(id)) &&

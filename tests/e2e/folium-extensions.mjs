@@ -1,0 +1,166 @@
+import '../helpers/test-output.mjs'
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { guideWave } from '../helpers/guide-wave.mjs'
+
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-tools-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const options = { args: [resolve('.'), '--mute-audio'], env }
+const ids = ['a','b','c','d','e'].map(c => c.repeat(64))
+const duration = 75
+const wave = guideWave(duration)
+const pool = ['classic', 'sonnet', 'mod:lyrics-motion-picker:picker', 'mod:lyrics-motion-custom:custom']
+const data = Object.fromEntries(ids.map((id, index) => {
+  const path = join(profile.path, id + '.wav')
+  writeFileSync(path, wave)
+  writeFileSync(join(profile.path, id + '.lrc'), '[00:00.00]LightMusic ' + index + '\n[00:05.00]秋日回声\n[00:10.00]海面微光\n[00:30.00]Copper sky')
+  return [id, { id, path, title: 'LightMusic ' + index, artist: 'Test', format: 'WAV', duration,
+    bpm: [72, 100, 125, 160, 83][index], qualityChecked: true }]
+}))
+writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
+  version: 1, data, lists: [{ id: 'local', kind: 'local', title: 'Test', ids }],
+  prefs: { autoCheckUpdates: false, onlineLyrics: false, autoResume: false, hotSearch: false,
+    suggest: false, output: 'browser', followSystemMotion: false, followOS: false, style: 'classic' }
+}))
+const app = await electron.launch(options)
+const page = await app.firstWindow()
+const errors = []
+page.on('pageerror', e => errors.push(e.message))
+page.setDefaultTimeout(12000)
+const state = () => page.evaluate(() => window.light.initial())
+const prefs = async () => (await state()).prefs
+const send = cmd => page.evaluate(c => window.light.send(c), cmd)
+const patch = async value => send({ type: 'settings', patch: value })
+const style = async () => (await prefs()).style
+const play = async index => {
+  await send({ type: 'play', ids: [ids[index]] })
+  await page.waitForFunction(async id => {
+    const s = await window.light.initial()
+    return s.queue.find(item => item.key === s.current)?.id === id && s.playing
+  }, ids[index])
+  return style()
+}
+const button = name => page.getByRole('button', { name, exact: true }).first()
+const display = async change => patch({ foliaDisplay: { ...(await prefs()).foliaDisplay, ...change } })
+const director = async change => display({ director: { ...(await prefs()).foliaDisplay.director, ...change } })
+try {
+  await page.waitForSelector('main')
+  await play(0)
+  await button('歌词选项').click()
+  await page.getByRole('menuitem', { name: '歌词样式' }).click()
+  const panel = page.locator('.folia-director')
+  await panel.locator('button[aria-expanded]').first().click()
+  const select = async (name, key) => {
+    await panel.locator('.segment-setting').getByText(name, { exact: true }).click()
+    await page.waitForFunction(async value => (await window.light.initial()).prefs.foliaDisplay.director?.strategy === value, key)
+  }
+  await select('BPM 导演', 'bpm')
+  await panel.locator('.folia-bpm-rule').first().getByText('拆分').click()
+  await page.waitForFunction(() => document.querySelectorAll('.folia-bpm-rule').length === 5)
+  await panel.locator('.folia-bpm-rule').first().getByText('合并').click()
+  await page.waitForFunction(() => document.querySelectorAll('.folia-bpm-rule').length === 4)
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await select('固定随机', 'fixed')
+  await panel.getByText('为本曲固定当前样式').click()
+  await panel.getByText('取消本曲固定').waitFor()
+  assert.deepEqual((await prefs()).foliaDisplay.director.pins, [[ids[0], 'classic']])
+  await panel.getByText('取消本曲固定').click()
+  await panel.getByText('为本曲固定当前样式').waitFor()
+  await select('随机池＋', 'bag')
+  await page.locator('[data-edit=sonnet]').click()
+  const sheet = page.frameLocator('.fx-parameters iframe[data-ready]')
+  await sheet.getByText('商籁深度精调（K3Panel）', { exact: true }).waitFor()
+  const camera = sheet.getByText('相机幅度', { exact: true })
+  await camera.waitFor()
+  const card = camera.locator('xpath=ancestor::*[.//input[@type="range"]][1]')
+  const control = card.locator('input[type=range]').first()
+  assert.equal(await control.inputValue(), '1')
+  await control.press('ArrowRight')
+  await button('仅保存').click()
+  await page.locator('.styles').waitFor()
+  assert.ok((await prefs()).foliaProfiles.sonnet.section.cameraScale > 1)
+  console.log('PASS k3panel · slider saved')
+  await page.keyboard.press('Escape')
+  await page.locator('.styles').waitFor({ state: 'hidden' })
+  await button('设置').click()
+  await button('动画与性能').click()
+  for (const [key, text] of [['foliaSSAA', '文字和贴图'], ['foliaMSAA', 'WebGL']]) {
+    const row = page.locator('[data-pref="' + key + '"]')
+    await row.locator('.setting-info').click()
+    await row.locator('.setting-description[aria-hidden=false]').waitFor()
+    assert.ok((await row.locator('.setting-description').innerText()).includes(text))
+    const input = row.locator('input[type=checkbox]')
+    assert.ok(!(await input.isChecked()))
+    await input.click()
+    await page.waitForFunction(async name => (await window.light.initial()).prefs.foliaDisplay.sampling?.[name], key.slice(5).toLowerCase())
+    await input.click()
+    await page.waitForFunction(async name => (await window.light.initial()).prefs.foliaDisplay.sampling?.[name] === false, key.slice(5).toLowerCase())
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('.pref-grid').waitFor({ state: 'hidden' })
+  await display({ pool })
+  await patch({ foliaRandom: true })
+  const round = []
+  for (let i = 1; i <= 4; i++) round.push(await play(i))
+  assert.deepEqual(round.sort(), [...pool].sort())
+  console.log('PASS random-pool-plus · four unique styles')
+  await director({ strategy: 'fixed' })
+  const first = await play(0)
+  await play(1)
+  assert.equal(await play(0), first)
+  assert.ok((await prefs()).foliaDisplay.director.memory.some(([key, mode]) => key === ids[0] && mode === first))
+  console.log('PASS lyric-style-switcher · pin, unpin and remember')
+  await director({ strategy: 'bpm' })
+  assert.equal(await play(1), 'classic')
+  assert.equal(await play(2), 'sonnet')
+  assert.equal(await play(3), 'tempera')
+  await director({ corrections: [[ids[4], 124]] })
+  assert.equal(await play(4), 'sonnet')
+  console.log('PASS bpm-style-director · split, merge, tempo and correction')
+  await patch({ foliaRandom: false, style: pool[2] })
+  await button('打开播放页').click()
+  const frame = page.frameLocator('main > iframe.folia')
+  const canvas = frame.locator('canvas[data-motion=picker]')
+  await canvas.waitFor()
+  const session = (await state()).session
+  for (const [ssaa, msaa] of [[true,false],[false,true],[true,true],[false,false]]) {
+    const previous = await canvas.elementHandle()
+    await display({ sampling: { ssaa, msaa } })
+    await frame.locator(ssaa || msaa ? 'html[data-ssaa]' : 'html:not([data-ssaa])').waitFor({ state: 'attached' })
+    await previous.waitForElementState('hidden')
+    await canvas.waitFor()
+    const info = await canvas.evaluate(el => {
+      const gl = document.createElement('canvas').getContext('webgl2', { antialias: false })
+      const antialias = gl?.getContextAttributes()?.antialias
+      gl?.getExtension('WEBGL_lose_context')?.loseContext()
+      return { ssaa: document.documentElement.dataset.ssaa, msaa: document.documentElement.dataset.msaa,
+        antialias, ratio: el.width / el.clientWidth }
+    })
+    if (info.ssaa === 'on') assert.ok(info.ratio >= 1.99)
+    if (msaa && info.antialias !== undefined) assert.equal(info.msaa, info.antialias ? 'on' : 'unavailable')
+    if (!ssaa && !msaa) assert.equal(info.ssaa, undefined)
+    assert.equal((await state()).session, session)
+    console.log('PASS antialias-ssaa-msaa', ssaa, msaa, info)
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await app.close()
+}
+const restarted = await electron.launch(options)
+try {
+  const w = await restarted.firstWindow()
+  await w.waitForSelector('main')
+  const p = (await w.evaluate(() => window.light.initial())).prefs
+  assert.ok(p.foliaProfiles.sonnet.section.cameraScale > 1)
+  assert.equal(p.foliaDisplay.director.strategy, 'bpm')
+  assert.equal(p.foliaDisplay.director.memory.length, 2)
+  assert.deepEqual(p.foliaDisplay.director.corrections, [[ids[4], 124]])
+  assert.deepEqual(p.foliaDisplay.sampling, { ssaa: false, msaa: false })
+  console.log('PASS independent extensions after restart')
+} finally {
+  await restarted.close()
+}

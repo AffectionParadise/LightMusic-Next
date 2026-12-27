@@ -1,4 +1,4 @@
-import {chooseCineramaWithoutRepeat, cineramaHash01, hashCineramaSeed} from './cineramaRandom.mjs';
+import { chooseCineramaWithoutRepeat, cineramaHash01, hashCineramaSeed } from './cineramaRandom.mjs';
 import {
     CINERAMA_MARQUEE_EDGE_COLOR_VALUES,
     CINERAMA_MARQUEE_EDGE_DEFAULT,
@@ -15,13 +15,13 @@ import {
     resolveCineramaBandPct,
     resolveCineramaOptions,
 } from './cineramaOptions.mjs';
-import {isCineramaTransitionAdjacent, resolveCineramaRelayDuration} from './cineramaTransition.mjs';
+import { isCineramaTransitionAdjacent, resolveCineramaRelayDuration } from './cineramaTransition.mjs';
 import {
     resolveCineramaRevealWindow,
     resolveCineramaSegmentSpans,
     segmentCineramaWords,
 } from './cineramaSplit.mjs';
-import {resolveCineramaLayout} from './cineramaLayout.mjs';
+import { resolveCineramaLayout } from './cineramaLayout.mjs';
 
 // mods/cinerama/cineramaTreatment.mjs
 // 视觉处理层：一行歌词以哪种「大屏语汇」上屏，以及上面叠什么。纯数据——只解算参数，不碰 DOM。
@@ -39,7 +39,7 @@ import {resolveCineramaLayout} from './cineramaLayout.mjs';
 // 可抽取的样式（样式没有 `auto` 这一档了：每句按权重抽，见 pickCineramaStyleKind）。
 // 清单与顺序来自解算层的权重表（cineramaOptions.CINERAMA_STYLE_WEIGHT_FIELDS），
 // 这里只是转出一份，避免「加了一种样式却漏改这里」。
-export {CINERAMA_STYLE_KINDS};
+export { CINERAMA_STYLE_KINDS };
 
 /*
  * 丝带角度档位：正负各半、档间至少 9°，实录里胶带角度彼此明显不同。
@@ -115,14 +115,14 @@ const HERO_SPREAD_TRACK_EM = 0.15;
  * 「摊开」的 1.495 是**横向**的同口径预算（见 HERO_SPREAD_TRACK_EM），纵向它只到 1.3。
  */
 // 恒等运动：填色的块一律用它，也是池子里 still 那一档（位移 0、缩放 1、字距恒定）。
-const HERO_STILL_MOTION = {scaleFrom: 1, scaleTo: 1, xFrom: 0, yFrom: 0, trackFrom: 0, trackTo: 0};
+const HERO_STILL_MOTION = { scaleFrom: 1, scaleTo: 1, xFrom: 0, yFrom: 0, trackFrom: 0, trackTo: 0 };
 
 const HERO_MOTION_POOL = [
-    {weight: 4, ...HERO_STILL_MOTION},
-    {weight: 2, scaleFrom: 0.93, scaleTo: 1.5, xFrom: -1.5, yFrom: 0},
-    {weight: 2, scaleFrom: 1.5, scaleTo: 0.93, xFrom: 1.5, yFrom: 0},
-    {weight: 2, scaleFrom: 1, scaleTo: 1, xFrom: -2.2, yFrom: 0},
-    {weight: 1, scaleFrom: 1, scaleTo: 1, xFrom: 0, yFrom: -2.6},
+    { weight: 4, ...HERO_STILL_MOTION },
+    { weight: 2, scaleFrom: 0.93, scaleTo: 1.5, xFrom: -1.5, yFrom: 0 },
+    { weight: 2, scaleFrom: 1.5, scaleTo: 0.93, xFrom: 1.5, yFrom: 0 },
+    { weight: 2, scaleFrom: 1, scaleTo: 1, xFrom: -2.2, yFrom: 0 },
+    { weight: 1, scaleFrom: 1, scaleTo: 1, xFrom: 0, yFrom: -2.6 },
     {
         weight: 2,
         scaleFrom: 1,
@@ -199,7 +199,7 @@ const RIBBON_MIN_VISIBLE_VH = 3;
  * 读出来是「几条不同的东西」而不是同一卷胶带——所以压到 3.4~4.6（最粗/最细 ≈ 1.35）。
  */
 const RIBBON_VH_SCALE = 1.8;
-const RIBBON_THICKNESS_VH = {min: 3.4 * RIBBON_VH_SCALE, max: 4.6 * RIBBON_VH_SCALE};
+const RIBBON_THICKNESS_VH = { min: 3.4 * RIBBON_VH_SCALE, max: 4.6 * RIBBON_VH_SCALE };
 /*
  * 字号 = 厚度 × 这个比例（**不再独立抽**）。
  * 两个量各抽各的时候，最坏情况字号比厚度还大——字直接顶到胶带的两条边（甚至被渲染层
@@ -267,7 +267,7 @@ const shuffleWith = (list, seed, salt) => {
  * 比较必须在**倍率作用后**做（倍率可能把两个不同档位挤到同一个钳位 ±60° 上）；
  * 被排除的档不消耗小角名额。`shallowBudget` 允许调用方按「整叠名额 − 继承已占」给。
  */
-const pickRibbonAngles = (count, seed, {angleScale = 1, excludeAngles = [], shallowBudget = null} = {}) => {
+const pickRibbonAngles = (count, seed, { angleScale = 1, excludeAngles = [], shallowBudget = null } = {}) => {
     const pool = shuffleWith(RIBBON_ANGLE_POOL, seed, 211);
     const isExcluded = (raw) => {
         const scaled = clamp(raw * angleScale, -RIBBON_ANGLE_LIMIT, RIBBON_ANGLE_LIMIT);
@@ -388,7 +388,7 @@ export const CINERAMA_TUNING = {
          * 所以它和池子权重是**同一个式子的两个未知数**（`cap = (1 − cap) × 2/13`），
          * 改一个另一个必须跟着改，否则那四条「相等/一半/二倍」立刻不成立。
          */
-        fillChance: {from: 1, to: 5, cap: 2 / 15},
+        fillChance: { from: 1, to: 5, cap: 2 / 15 },
         /*
          * 字距（`letter-spacing`，em）。
          *   - `baseTrackEm` 是**每块都带**的字距，渲染层写进 CSS、解算层拿它估当量宽度；
@@ -781,7 +781,7 @@ export const CINERAMA_TUNING = {
      * 前 `firstFrames` 帧每帧试，之后每 `idleEvery` 帧试一次。放进 TUNING 而不是
      * 渲染层的局部常量，与其余几何/时序常量同一处可调。
      */
-    relayout: {firstFrames: 30, idleEvery: 30},
+    relayout: { firstFrames: 30, idleEvery: 30 },
 };
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -810,7 +810,7 @@ const smoothstep01 = (value) => {
 };
 
 export const heroFillChance = (count, tuning = CINERAMA_TUNING.hero, gain = 1) => {
-    const {from, to, cap} = tuning.fillChance;
+    const { from, to, cap } = tuning.fillChance;
     const scaled = cap * clamp(Number(gain) || 0, 0, 1);
     if (!(to > from)) return count >= to ? scaled : 0;
     return scaled * smoothstep01((count - from) / (to - from));
@@ -877,7 +877,7 @@ export const pickCineramaStyleKind = (plan, previous, weights = null) => {
     const table = weights ?? cineramaStyleWeights();
     const pool = CINERAMA_STYLE_KINDS
         .filter((kind) => supportsCineramaStyle(kind, plan))
-        .map((kind) => ({kind, weight: clamp(Number(table?.[kind]), 0, 1) || 0}))
+        .map((kind) => ({ kind, weight: clamp(Number(table?.[kind]), 0, 1) || 0 }))
         .filter((entry) => entry.weight > 0);
     if (pool.length === 0) return 'small-type';
     const seed = plan?.seed ?? 0;
@@ -950,13 +950,13 @@ const pickMarqueeSource = (plan, salt, titleChance) => {
  *   量不到屏宽或一份长度时用它。
  */
 export const resolveCineramaBandPeriodSec = ({
-                                                 screensPerSec = 0,
-                                                 unitPx = 0,
-                                                 boxPx = 0,
-                                                 horizontal = true,
-                                                 viewportWidthPx = 0,
-                                                 fallbackPeriodSec = 0,
-                                             } = {}) => {
+    screensPerSec = 0,
+    unitPx = 0,
+    boxPx = 0,
+    horizontal = true,
+    viewportWidthPx = 0,
+    fallbackPeriodSec = 0,
+} = {}) => {
     /*
      * 屏宽：横向带子直接拿盒宽（它就是整屏宽）；四边环不能量成「盒子有多宽」——
      * 环绕一圈，分到每边的长度只是周长的一部分，所以屏宽必须由调用方按字高折算
@@ -1104,8 +1104,8 @@ export const resolveCineramaMarquee = (mode, plan, style, options = resolveCiner
 
     const topText = resolveBandText(plan, source === 'line+translation' ? 'line' : source);
     const bottomText = (source === 'line+translation'
-            ? resolveBandText(plan, 'translation')
-            : resolveBandText(plan, source === 'title' ? 'title' : 'translation'))
+        ? resolveBandText(plan, 'translation')
+        : resolveBandText(plan, source === 'title' ? 'title' : 'translation'))
         || topText;
     /*
      * 下带什么时候转 180°：**只在上下两条带跑同一份文本的时候**。
@@ -1146,8 +1146,8 @@ export const resolveCineramaMarquee = (mode, plan, style, options = resolveCiner
         // 双带：上下两条整宽字带。同一份文本时下带转 180°（读向相反，凑成绕屏一周）；
         // 文本不同时不翻字，只让行程反向（`reverse`），对开观感照旧。
         bands: [
-            {slot: 'top', text: topText, rotate: 0, reverse: false},
-            {slot: 'bottom', text: bottomText, rotate: mirror ? 180 : 0, reverse: !mirror},
+            { slot: 'top', text: topText, rotate: 0, reverse: false },
+            { slot: 'bottom', text: bottomText, rotate: mirror ? 180 : 0, reverse: !mirror },
         ],
     };
 };
@@ -1265,19 +1265,19 @@ const estimateChunkWidthEm = (text) => Array.from(text ?? '').reduce(
  * 没有带（斜切丝带不与带组合，或面板把带关掉）时全是 0，一切照旧。
  */
 export const resolveCineramaBandInset = (marquee, options) => {
-    const none = {top: 0, bottom: 0, left: 0, right: 0};
+    const none = { top: 0, bottom: 0, left: 0, right: 0 };
     if (!marquee) return none;
     /*
      * 让开的是「带厚 × (1 + 余量)」，不是刚好一个带厚：带上的字自己带一圈同色辉光，
      * 贴着内沿排的正文会被它糊住（见 TUNING.marquee.safeClearanceRatio）。
      */
     const pct = (resolveCineramaBandPct(options) / 100) * (1 + CINERAMA_TUNING.marquee.safeClearanceRatio);
-    if (marquee.kind !== 'marquee-frame') return {...none, top: pct, bottom: pct};
+    if (marquee.kind !== 'marquee-frame') return { ...none, top: pct, bottom: pct };
     const aspect = Number.isFinite(options?.viewportAspect) && options.viewportAspect > 0.2
         ? options.viewportAspect
         : 16 / 9;
     const side = pct / aspect;
-    return {top: pct, bottom: pct, left: side, right: side};
+    return { top: pct, bottom: pct, left: side, right: side };
 };
 
 /*
@@ -1355,7 +1355,7 @@ const packHeroChunks = (words, maxPerChunk, chance, fit, seed) => {
             && fit(words.slice(cursor, cursor + take + 1).join(''))
             // 同一句、同一块的续接掷点固定：seek 与重建拿到的是同一套块。
             && cineramaHash01(seed, chunkIndex, 300 + take) < chance
-            ) {
+        ) {
             take += 1;
         }
         // 词尾空白先留着：块数封顶时还要把相邻两块拼起来，这里就 trim 掉的话
@@ -1536,7 +1536,7 @@ export const ribbonTextsOf = (plan) => {
  * 抖动也从 ±8 放到 ±10。真正的「至少留多少在屏内」在 buildRibbonStrip 按各自的厚度再钳一次。
  */
 const spreadRibbonTops = (count, seed) => shuffleWith(
-    Array.from({length: count}, (_, index) => -6 + (104 * index) / Math.max(1, count - 1)),
+    Array.from({ length: count }, (_, index) => -6 + (104 * index) / Math.max(1, count - 1)),
     seed,
     223,
 ).map((top, index) => top + (cineramaHash01(seed, index, 227) - 0.5) * 20);
@@ -1606,7 +1606,7 @@ const resolveRibbonStrips = (plan, seed, options) => {
     // 所以这里钳到 ±60°——再大就转成竖排甚至倒排，不再是「斜切胶带」。
     const angleScale = clamp(options.ribbonAngle, 0.4, 1.4);
     // 角度由 pickRibbonAngles 抽（正负交替 + 小角限量），不是「洗完牌取前 count 个」。
-    const angles = pickRibbonAngles(count, seed, {angleScale})
+    const angles = pickRibbonAngles(count, seed, { angleScale })
         .map((angle) => clamp(angle * angleScale, -RIBBON_ANGLE_LIMIT, RIBBON_ANGLE_LIMIT));
     const tops = spreadRibbonTops(count, seed);
     const texts = ribbonTextsOf(plan);
@@ -1643,8 +1643,8 @@ const ribbonRelayStayFlags = (count, relaySeed) => {
     // 于是往一个空数组上写 `flags[undefined]`——不崩，但纯属脏副作用。
     if (!(count > 0)) return [];
     const stayCount = clamp(Math.round(count * RIBBON_RELAY_STAY_RATIO), 1, Math.max(1, count - 1));
-    const order = shuffleWith(Array.from({length: count}, (_, index) => index), relaySeed, 307);
-    const flags = Array.from({length: count}, () => false);
+    const order = shuffleWith(Array.from({ length: count }, (_, index) => index), relaySeed, 307);
+    const flags = Array.from({ length: count }, () => false);
     for (let index = 0; index < stayCount; index += 1) flags[order[index]] = true;
     return flags;
 };
@@ -1692,7 +1692,7 @@ export const markRibbonRelayExitStrips = (strips, relaySeed) => {
  * 匀速了，所以钳位必须是这块盘面的共同刻度。取的是全盘最小值（最先被钳住的那条说了算），
  * 再由 ribbonDriftClampWithFloor 整叠抬到同一高度。
  */
-export const resolveRibbonDriftClampPx = (strips, {width, height, enterWindowSec = 0} = {}) => {
+export const resolveRibbonDriftClampPx = (strips, { width, height, enterWindowSec = 0 } = {}) => {
     const fallback = CINERAMA_TUNING.ribbon.driftClampPx;
     const list = (strips ?? []).filter((strip) => strip?.driftDir);
     if (!(width > 0) || !(height > 0) || list.length === 0) return fallback;
@@ -1808,12 +1808,12 @@ export const resolveRibbonRelayStrips = (plan, prevPlan, options) => {
         shallowBudget: Math.max(
             0,
             Math.max(1, Math.floor(count * RIBBON_SHALLOW_RATIO))
-            - inheritedAngles.filter((angle) => Math.abs(angle) < RIBBON_SHALLOW_ANGLE).length,
+                - inheritedAngles.filter((angle) => Math.abs(angle) < RIBBON_SHALLOW_ANGLE).length,
         ),
     });
     // 极端配置下（高倍率把档位挤到钳位 + 排除档占满）可能一条都抽不出来：
     // 放弃排除再抽一次，宁可同角也不要空档。
-    if (freshAngles.length === 0) freshAngles = pickRibbonAngles(newCount, relaySeed, {angleScale});
+    if (freshAngles.length === 0) freshAngles = pickRibbonAngles(newCount, relaySeed, { angleScale });
     const angles = freshAngles
         .map((angle) => clamp(angle * angleScale, -RIBBON_ANGLE_LIMIT, RIBBON_ANGLE_LIMIT));
     const tops = spreadRibbonTops(Math.max(1, newCount), relaySeed);
@@ -1844,7 +1844,7 @@ export const resolveRibbonRelayStrips = (plan, prevPlan, options) => {
         [...inherited, ...fresh],
         plan,
         options,
-        {enterWindowSec, tailSec: CINERAMA_TUNING.ribbon.travelTailSec},
+        { enterWindowSec, tailSec: CINERAMA_TUNING.ribbon.travelTailSec },
     );
     return strips.map((strip, index) => {
         const text = texts[index % texts.length];
@@ -1870,14 +1870,14 @@ export const resolveRibbonRelayStrips = (plan, prevPlan, options) => {
  * 解算，渲染层量到真实屏高再按比例缩放（strip.driftClampPx 是名义像素）。
  * 名义屏高取 1000 而不是别的：像素与「屏高千分之一」在这个刻度上是一回事。
  */
-const normalizeRibbonDriftClamp = (strips, plan, options, {tailSec = 0} = {}) => {
+const normalizeRibbonDriftClamp = (strips, plan, options, { tailSec = 0 } = {}) => {
     const aspect = Number.isFinite(options?.viewportAspect) && options.viewportAspect > 0.2
         ? options.viewportAspect
         : 16 / 9;
-    const bounds = {width: 1000 * aspect, height: 1000};
+    const bounds = { width: 1000 * aspect, height: 1000 };
     const span = Math.max(0, (plan?.window?.endTime ?? 0) - (plan?.window?.startTime ?? 0));
     const reference = ribbonDriftClampWithFloor(strips, span + tailSec, bounds);
-    return (strips ?? []).map((strip) => ({...strip, driftClampPx: reference}));
+    return (strips ?? []).map((strip) => ({ ...strip, driftClampPx: reference }));
 };
 
 /*
@@ -1895,7 +1895,7 @@ const resolveRibbonStripsFor = (plan, options) => {
         resolveRibbonStrips(plan, plan?.seed ?? 0, options),
         plan,
         options,
-        {tailSec: CINERAMA_TUNING.ribbon.travelTailSec},
+        { tailSec: CINERAMA_TUNING.ribbon.travelTailSec },
     );
 };
 
@@ -2023,7 +2023,7 @@ export const resolveCineramaStyle = (kind, plan, options = resolveCineramaOption
 
     if (kind === 'ribbon-collage') {
         // 接力在这里生效：有合格的上一行时，本行 = 继承 + 贴新（见 resolveRibbonStripsFor）。
-        return {kind, strips: resolveRibbonStripsFor(plan, options)};
+        return { kind, strips: resolveRibbonStripsFor(plan, options) };
     }
 
     /*

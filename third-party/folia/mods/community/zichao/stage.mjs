@@ -4,14 +4,14 @@
 // 字潮的挂载点：把 Muci 那份 skin（layout.js + director.js + manifest 的 let 公式）跑起来，
 // 用自己的 canvas 渲染层画歌词、镜头和后处理。
 
-import {SKIN} from './skin.mjs';
-import {directorHost, nextLine, nextInterlude, placeSlots} from './director.mjs';
-import {ExpressionRuntime, LetBag, cssColor, parseColor, mixColor, makeColor} from './expr.mjs';
-import {LyricsPost} from './post.mjs';
-import {drawSlot, drawBacking, weightCss} from './slots.mjs';
-import {drawDecor, drawComets, drawAccents} from './stageArt.mjs';
-import {drawTitleCard, drawPause} from './cards.mjs';
-import {LUTS} from './lutdata.mjs';
+import { SKIN } from './skin.mjs';
+import { directorHost, nextLine, nextInterlude, placeSlots } from './director.mjs';
+import { ExpressionRuntime, LetBag, cssColor, parseColor, mixColor, makeColor } from './expr.mjs';
+import { LyricsPost } from './post.mjs';
+import { drawSlot, drawBacking, weightCss } from './slots.mjs';
+import { drawDecor, drawComets, drawAccents } from './stageArt.mjs';
+import { drawTitleCard, drawPause } from './cards.mjs';
+import { LUTS } from './lutdata.mjs';
 
 const LUT_FILES = {
     'luts/F-8840-LOG.cube': 'F-8840-LOG.cube',
@@ -37,7 +37,7 @@ const getLut = (file, size) => {
     if (lutCache.has(key)) return lutCache.get(key);
     const raw = LUTS[file];
     if (!raw) return null;
-    const data = {size: raw.size, bytes: decodeLut(raw.data)};
+    const data = { size: raw.size, bytes: decodeLut(raw.data) };
     lutCache.set(key, data);
     return data;
 };
@@ -64,7 +64,7 @@ const DEBUG = typeof location !== 'undefined' ? new URLSearchParams(location.sea
 
 export const mountZichao = async (container, ctx, folium) => {
 
-    const settings = () => ({...DEFAULT_PARAMS, ...(ctx.getSettings() || {})});
+    const settings = () => ({ ...DEFAULT_PARAMS, ...(ctx.getSettings() || {}) });
 
     // 字体跟随宿主：用 Folia 当前主题的字体栈（用户自己选的那套）。
     const fontPreset = () => {
@@ -129,7 +129,7 @@ export const mountZichao = async (container, ctx, folium) => {
     const measureCtx = measureCanvas.getContext('2d');
     const measureFont = (size, weight) => {
         const preset = fontPreset();
-        return `${weightCss({__fontWeight: weight}, true)} ${size.toFixed(3)}px ${preset.stack}`;
+        return `${weightCss({ __fontWeight: weight }, true)} ${size.toFixed(3)}px ${preset.stack}`;
     };
     const measureText = (value, size, weight) => {
         if (!value || !(size > 0)) return 0;
@@ -156,7 +156,7 @@ export const mountZichao = async (container, ctx, folium) => {
         return rows * size * 1.25;
     };
 
-    const runtime = new ExpressionRuntime({measureText, textHeight});
+    const runtime = new ExpressionRuntime({ measureText, textHeight });
     runtime.tokens = SKIN.scenes?.fullscreen?.motion?.tokens || {};
 
     // layout.mjs 沿用 Muci 的全局 host 契约（测量与断词）。
@@ -175,58 +175,37 @@ export const mountZichao = async (container, ctx, folium) => {
     directorHost.lineHeight = (font, weight, size) => size * 1.0;
 
     // ---------------- 状态 ----------------
-    const emptyCamNext = () => ({
-        k: 1,
-        x: 0,
-        y: 0,
-        ay: 0,
-        zoom: 1,
-        roll: 0,
-        spin: 0,
-        curve: 'camLine',
-        at: 100000,
-        scrollX: 0,
-        scrollY: 0
-    });
-    const emptyCap = () => ({text: '', size: 40, wrap: 600, w: 0, h: 0, y: 0, start: 0});
+    const emptyCamNext = () => ({ k: 1, x: 0, y: 0, ay: 0, zoom: 1, roll: 0, spin: 0, curve: 'camLine', at: 100000, scrollX: 0, scrollY: 0 });
+    const emptyCap = () => ({ text: '', size: 40, wrap: 600, w: 0, h: 0, y: 0, start: 0 });
     const emptyLine = () => ({
         index: -2, track: '', text: '', translation: '', spread: 0, t0: 0, dur: 4, out: 0.45, k: 1,
         font: {}, family: -1, prevFamily: -1, size: [0, 0], box: [0, 0], items: [], n: 0, partner: -1,
         voice: 0, lane: 0, shot: -1, leave: null, nm: 0, nb: 0, backs: [{}, {}],
-        hero: -1, heroItem: null, heroBox: {x: 0, y: 0, w: 0, h: 0}, heroTime: [0, 0],
-        accent: {on: 0, start: -100000, dur: 1, kind: -1, flash: 0, focusAt: null, focusSeed: 0, sinceFocus: 4},
-        entry: {bounce: 0.2, time: 0.9, min: 0.45},
-        cam: {x: 0, y: 0, ay: 0, lift: 0, zoom: 1, curve: 'camLine', head: 0, roll: 0, spin: 0, scrollX: 0, scrollY: 0},
+        hero: -1, heroItem: null, heroBox: { x: 0, y: 0, w: 0, h: 0 }, heroTime: [0, 0],
+        accent: { on: 0, start: -100000, dur: 1, kind: -1, flash: 0, focusAt: null, focusSeed: 0, sinceFocus: 4 },
+        entry: { bounce: 0.2, time: 0.9, min: 0.45 },
+        cam: { x: 0, y: 0, ay: 0, lift: 0, zoom: 1, curve: 'camLine', head: 0, roll: 0, spin: 0, scrollX: 0, scrollY: 0 },
         camNext: emptyCamNext(), cap: emptyCap(),
-        comet: {count: 0, angle: 90, sweep: 1, word: -1}, ornament: -1,
+        comet: { count: 0, angle: 90, sweep: 1, word: -1 }, ornament: -1,
         run: 1, handoff: null, handoffAt: -100,
-        ghost: {x: 0, y: 0, scale: 0, text: ''},
+        ghost: { x: 0, y: 0, scale: 0, text: '' },
         fade: 0.4, upcoming: null, live: 0,
     });
     const normalizeLine = (record) => {
         if (!record || typeof record !== 'object') return emptyLine();
         if (!record.camNext) record.camNext = emptyCamNext();
         if (!record.cap) record.cap = emptyCap();
-        record.accent = {
-            on: 0,
-            start: -100000,
-            dur: 1,
-            kind: -1,
-            flash: 0,
-            focusAt: null,
-            focusSeed: 0,
-            sinceFocus: 4, ...(record.accent || {})
-        };
-        if (!record.comet) record.comet = {count: 0, angle: 90, sweep: 1, word: -1};
-        if (!record.ghost) record.ghost = {x: 0, y: 0, scale: 0, text: ''};
+        record.accent = { on: 0, start: -100000, dur: 1, kind: -1, flash: 0, focusAt: null, focusSeed: 0, sinceFocus: 4, ...(record.accent || {}) };
+        if (!record.comet) record.comet = { count: 0, angle: 90, sweep: 1, word: -1 };
+        if (!record.ghost) record.ghost = { x: 0, y: 0, scale: 0, text: '' };
         if (!Array.isArray(record.backs)) record.backs = [{}, {}];
         return record;
     };
     const state = {
         line: emptyLine(),
         slots: [],
-        word: {x: 0, y: 0, w: 0, h: 0},
-        gap: {on: 0, t0: -100000, count: 0, kind: 0, dots: 3},
+        word: { x: 0, y: 0, w: 0, h: 0 },
+        gap: { on: 0, t0: -100000, count: 0, kind: 0, dots: 3 },
         stageHidden: 0,
         lyricsDone: 0,
         infoScroll: 0,
@@ -235,7 +214,7 @@ export const mountZichao = async (container, ctx, folium) => {
         infoCloseHover: 0,
         infoScrollX: 0,
         infoZoom: 1,
-        grab: {on: 0, x: 0, y: 0},
+        grab: { on: 0, x: 0, y: 0 },
     };
 
     let width = 2;
@@ -248,7 +227,7 @@ export const mountZichao = async (container, ctx, folium) => {
     let disposed = false;
     let lastLatchSignature = '';
     let lastLineIndex = -2;
-    let lyricDoc = {current: null, next: null, previous: null, upcoming: [], currentIndex: -1};
+    let lyricDoc = { current: null, next: null, previous: null, upcoming: [], currentIndex: -1 };
     let lastThemeKey = '';
     let lastLutKey = '';
     let lastUniforms = null;
@@ -270,17 +249,13 @@ export const mountZichao = async (container, ctx, folium) => {
             start: word.startTime,
             end: word.endTime,
         }));
-        if (!words.length) words.push({text: line.fullText || '', start: line.startTime || 0, end: line.endTime || 0});
+        if (!words.length) words.push({ text: line.fullText || '', start: line.startTime || 0, end: line.endTime || 0 });
         const background = Array.isArray(line.backgroundVocals) && line.backgroundVocals.length
             ? {
                 text: line.backgroundVocals[0].text,
                 start: line.backgroundVocals[0].startTime,
                 end: line.backgroundVocals[0].endTime,
-                words: (line.backgroundVocals[0].words || []).map((word) => ({
-                    text: word.text,
-                    start: word.startTime,
-                    end: word.endTime
-                })),
+                words: (line.backgroundVocals[0].words || []).map((word) => ({ text: word.text, start: word.startTime, end: word.endTime })),
             }
             : null;
         return {
@@ -308,7 +283,7 @@ export const mountZichao = async (container, ctx, folium) => {
         const next = mapLine(lines[currentIndex + 1] || null);
         const previous = mapLine(lines[currentIndex - 1] || null);
         const upcoming = [mapLine(lines[currentIndex + 2] || null), mapLine(lines[currentIndex + 3] || null)];
-        lyricDoc = {current, next, previous, upcoming, currentIndex, clockLyrics};
+        lyricDoc = { current, next, previous, upcoming, currentIndex, clockLyrics };
         return clockLyrics;
     };
 
@@ -329,7 +304,7 @@ export const mountZichao = async (container, ctx, folium) => {
 
     const computeStage = () => {
         const params = settings();
-        const viewport = {width, height, min: Math.min(width, height), max: Math.max(width, height)};
+        const viewport = { width, height, min: Math.min(width, height), max: Math.max(width, height) };
         const aspect = params.cinema ? cinemAspect(params.cinemaAspect) : 0;
         const targetW = aspect > 0 ? Math.min(width, height * aspect) : width;
         const targetH = aspect > 0 ? Math.min(height, width / aspect) : height;
@@ -337,21 +312,16 @@ export const mountZichao = async (container, ctx, folium) => {
         stageH = Math.max(2, targetH);
         stageMin = Math.min(stageW, stageH);
         stageMax = Math.max(stageW, stageH);
-        return {params, viewport};
+        return { params, viewport };
     };
 
     const cinemAspect = (value) => {
         switch (value) {
-            case 'academy':
-                return 1.37;
-            case 'imax':
-                return 1.43;
-            case 'flat':
-                return 1.85;
-            case 'scope':
-                return 2.39;
-            default:
-                return 0;
+            case 'academy': return 1.37;
+            case 'imax': return 1.43;
+            case 'flat': return 1.85;
+            case 'scope': return 2.39;
+            default: return 0;
         }
     };
 
@@ -376,7 +346,7 @@ export const mountZichao = async (container, ctx, folium) => {
         context.transform(1, shearY, shearX, 1, 0, 0);
         context.scale(zoom, zoom);
         context.translate(-cx, -cy);
-        return {zoom, roll, tiltX, tiltY};
+        return { zoom, roll, tiltX, tiltY };
     };
 
     const drawDust = (time, dt, theme) => {
@@ -400,13 +370,10 @@ export const mountZichao = async (container, ctx, folium) => {
             });
         }
         dust.length = Math.min(dust.length, count);
-        const accent = cssColor(mixColor(theme.accent, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.8), 0.6);
+        const accent = cssColor(mixColor(theme.accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.8), 0.6);
         for (const mote of dust) {
             mote.y -= mote.speed * dt;
-            if (mote.y < -0.02) {
-                mote.y = 1.02;
-                mote.x = Math.random();
-            }
+            if (mote.y < -0.02) { mote.y = 1.02; mote.x = Math.random(); }
             const twinkle = 0.6 + 0.4 * Math.sin(time * 1.3 + mote.phase);
             dustCtx.globalAlpha = mote.alpha * twinkle;
             dustCtx.fillStyle = accent;
@@ -452,13 +419,13 @@ export const mountZichao = async (container, ctx, folium) => {
     const makeBag = (line, scopeKey) => {
         const theme = themeFor();
         const params = settings();
-        const viewport = {width, height, min: Math.min(width, height), max: Math.max(width, height)};
+        const viewport = { width, height, min: Math.min(width, height), max: Math.max(width, height) };
         const scope = {
             params,
             theme,
             viewport,
             host: {
-                layout: {window: {height}},
+                layout: { window: { height } },
                 lyricsVisible: true,
                 queueVisible: false,
                 detailVisible: false,
@@ -473,11 +440,7 @@ export const mountZichao = async (container, ctx, folium) => {
                 previous: lyricDoc.previous,
                 upcoming: lyricDoc.upcoming,
                 currentIndex: lyricDoc.currentIndex,
-                lines: (ctx.lines || []).map((item) => ({
-                    start: item.startTime,
-                    end: item.endTime,
-                    text: item.fullText
-                })),
+                lines: (ctx.lines || []).map((item) => ({ start: item.startTime, end: item.endTime, text: item.fullText })),
                 available: true,
                 lineCount: (ctx.lines || []).length,
                 isInterlude: lyricDoc.currentIndex < 0,
@@ -495,24 +458,20 @@ export const mountZichao = async (container, ctx, folium) => {
                 album: (ctx.song && ctx.song.album) || '',
                 duration: ctx.getDuration() || 0,
             },
-            clock: {
-                lyrics: lyricDoc.clockLyrics,
-                remaining: Math.max(0, (ctx.getDuration() || 0) - lyricDoc.clockLyrics),
-                seekOffset: 0
-            },
-            motion: {speed: 1},
+            clock: { lyrics: lyricDoc.clockLyrics, remaining: Math.max(0, (ctx.getDuration() || 0) - lyricDoc.clockLyrics), seekOffset: 0 },
+            motion: { speed: 1 },
             time: lyricDoc.clockLyrics,
             state,
-            props: {line: line || {}, group: 0},
+            props: { line: line || {}, group: 0 },
             item: {},
-            glyph: {index: 0, count: 1, fontSize: 0},
+            glyph: { index: 0, count: 1, fontSize: 0 },
             index: 0,
             ...runtime.helpers,
         };
         const bag = new LetBag(runtime, SKIN.let, scope, scopeKey);
         scope.let = bag.proxy;
         bag.scope = scope;
-        return {bag, scope, theme};
+        return { bag, scope, theme };
     };
 
     let frameCount = 0;
@@ -534,7 +493,7 @@ export const mountZichao = async (container, ctx, folium) => {
         const params = settings();
         const display = ctx.getDisplay();
         const theme = themeFor();
-        runtime.viewport = {width, height, min: Math.min(width, height), max: Math.max(width, height)};
+        runtime.viewport = { width, height, min: Math.min(width, height), max: Math.max(width, height) };
 
         // 换行：像 Muci 的 latch 一样调一次 director。
         const current = lyricDoc.current;
@@ -587,13 +546,13 @@ export const mountZichao = async (container, ctx, folium) => {
             input.params.entry = tempoK < 0.5 ? mixValue(2, 1.4, 2 * tempoK) : mixValue(1.4, 0.8, 2 * tempoK - 1);
             input.params.entryMin = tempoK < 0.5 ? mixValue(0.95, 0.65, 2 * tempoK) : mixValue(0.65, 0.35, 2 * tempoK - 1);
             state.line = normalizeLine(nextLine(state.line, input) ?? state.line);
-            state.slots = placeSlots({slots: state.slots, line: state.line}) ?? state.slots;
+            state.slots = placeSlots({ slots: state.slots, line: state.line }) ?? state.slots;
             state.slots = (state.slots || []).map((slot) => (slot && slot.items ? normalizeLine(slot) : slot));
         }
 
         const lineClock = clockLyrics;
         const wordIndex = wordIndexFor(current, lineClock);
-        state.word = state.line.items?.[wordIndex] ?? {x: 0, y: 0, w: 0, h: 0};
+        state.word = state.line.items?.[wordIndex] ?? { x: 0, y: 0, w: 0, h: 0 };
 
         const inGap = inGapFor(current, lyricDoc.next, lineClock);
         state.gap = nextInterlude(state.gap, {
@@ -631,13 +590,10 @@ export const mountZichao = async (container, ctx, folium) => {
         // 电影模式：按 Muci 的步进帧率抽帧（画布保留上一帧，不重画）。
         const cinemaStyle = params.cinema === true ? String(params.cinemaStyle || 'none') : 'none';
         const stepFps = cinemaStyle === 'detached' ? 6 : (cinemaStyle === 'linger' ? 15 : (cinemaStyle === 'classic' ? 24 : 0));
-        if (stepFps > 0 && now < nextPaintAt) {
-            applyBars();
-            return;
-        }
+        if (stepFps > 0 && now < nextPaintAt) { applyBars(); return; }
         if (stepFps > 0) nextPaintAt = now + 1000 / stepFps;
 
-        const drawn = {glowRadii: []};
+        const drawn = { glowRadii: [] };
         if (!hidden) {
             textCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             applyCameraTransform(textCtx, globalBag);
@@ -649,7 +605,7 @@ export const mountZichao = async (container, ctx, folium) => {
                 makeIndexBag: (line, index) => {
                     const entry = makeBag(line, `idx${index}`);
                     entry.scope.index = index;
-                    return {get: (key) => entry.bag.get(key)};
+                    return { get: (key) => entry.bag.get(key) };
                 },
             });
             for (let index = 0; index < slots.length && !onlyDecor; index += 1) {
@@ -677,11 +633,7 @@ export const mountZichao = async (container, ctx, folium) => {
                     state,
                     clock: lineClock,
                     theme: bags[index].theme,
-                    settings: {
-                        ...params,
-                        __fontWeight: bags[index].theme ? fontPreset().weight : 'heavy',
-                        __fontStack: fontPreset().stack
-                    },
+                    settings: { ...params, __fontWeight: bags[index].theme ? fontPreset().weight : 'heavy', __fontStack: fontPreset().stack },
                     stageW,
                     stageH,
                     camX,
@@ -763,13 +715,7 @@ export const mountZichao = async (container, ctx, folium) => {
         if (!DEBUG.includes('noPost')) post.render(textCanvas, glowCanvas, uniforms);
         if (DEBUG.includes('perf')) {
             const now = performance.now();
-            globalThis.__zcPerf = {
-                bags: perfBags,
-                draw: perfDraw,
-                post: now - perfBeforePost,
-                backdrop: globalThis.__zcPerf ? globalThis.__zcPerf.backdrop : 0,
-                total: now - perfStart
-            };
+            globalThis.__zcPerf = { bags: perfBags, draw: perfDraw, post: now - perfBeforePost, backdrop: globalThis.__zcPerf ? globalThis.__zcPerf.backdrop : 0, total: now - perfStart };
         }
 
         applyBars();
@@ -781,9 +727,7 @@ export const mountZichao = async (container, ctx, folium) => {
     const disposers = [];
     disposers.push(ctx.onResize(() => resize()));
     disposers.push(ctx.onFrame((timestamp) => frame(timestamp)));
-    disposers.push(ctx.onChange(() => {
-        applyBars();
-    }));
+    disposers.push(ctx.onChange(() => { applyBars(); }));
     applyBars();
 
     // 调试口（只读）：看当前行、slot、镜头和画布状态。
@@ -792,12 +736,8 @@ export const mountZichao = async (container, ctx, folium) => {
         runtime,
         textCanvas,
         glowCanvas,
-        get uniforms() {
-            return lastUniforms;
-        },
-        get lyric() {
-            return lyricDoc;
-        },
+        get uniforms() { return lastUniforms; },
+        get lyric() { return lyricDoc; },
         snapshot() {
             const line = state.line || {};
             return {
@@ -806,14 +746,10 @@ export const mountZichao = async (container, ctx, folium) => {
                 lineIndex: line.index,
                 items: (line.items || []).length,
                 nm: line.nm,
-                slots: (state.slots || []).map((slot) => (slot ? {
-                    index: slot.index,
-                    items: (slot.items || []).length,
-                    t: slot.text
-                } : null)),
+                slots: (state.slots || []).map((slot) => (slot ? { index: slot.index, items: (slot.items || []).length, t: slot.text } : null)),
                 cap: line.cap,
-                cam: {x: line.cam?.x, y: line.cam?.y, zoom: line.cam?.zoom},
-                stage: {width, height, stageW, stageH},
+                cam: { x: line.cam?.x, y: line.cam?.y, zoom: line.cam?.zoom },
+                stage: { width, height, stageW, stageH },
                 font: fontPreset().stack,
                 glow: glowCanvas.width + 'x' + glowCanvas.height,
                 text: textCanvas.width + 'x' + textCanvas.height,
@@ -828,10 +764,7 @@ export const mountZichao = async (container, ctx, folium) => {
     return () => {
         disposed = true;
         for (const dispose of disposers) {
-            try {
-                dispose();
-            } catch { /* 已结束 */
-            }
+            try { dispose(); } catch { /* 已结束 */ }
         }
         root.remove();
     };

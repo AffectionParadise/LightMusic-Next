@@ -1,5 +1,5 @@
-import {cineramaHash01} from './cineramaRandom.mjs';
-import {CINERAMA_LAYOUT_KIND_ORDER, CINERAMA_LAYOUT_WEIGHT_GROUPS} from './cineramaOptions.mjs';
+import { cineramaHash01 } from './cineramaRandom.mjs';
+import { CINERAMA_LAYOUT_KIND_ORDER, CINERAMA_LAYOUT_WEIGHT_GROUPS } from './cineramaOptions.mjs';
 
 // mods/cinerama/cineramaLayout.mjs
 // 排版层：决定整行落在巨幕安全区的哪里、多大、多疏。渲染端只把这张表翻译成
@@ -111,7 +111,7 @@ export const pickCineramaLayoutKind = (seed, previous, weights = null) => {
         return Number.isFinite(given) ? Math.min(1, Math.max(0, given)) : 0;
     };
     const pool = CINERAMA_LAYOUT_KINDS
-        .map((kind) => ({kind, weight: weightOf(kind)}))
+        .map((kind) => ({ kind, weight: weightOf(kind) }))
         .filter((entry) => entry.weight > 0);
     if (pool.length === 0) return 'center-stage';
 

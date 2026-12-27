@@ -1,4 +1,4 @@
-import {cineramaHash01} from './cineramaRandom.mjs';
+import { cineramaHash01 } from './cineramaRandom.mjs';
 import {
     CINERAMA_TUNING,
     markRibbonRelayExitStrips,
@@ -8,15 +8,15 @@ import {
     resolveCineramaStyleKind,
     ribbonRelaySeed,
 } from './cineramaTreatment.mjs';
-import {resolveCineramaUnitProgress} from './cineramaAnimation.mjs';
-import {resolveCineramaLayout} from './cineramaLayout.mjs';
+import { resolveCineramaUnitProgress } from './cineramaAnimation.mjs';
+import { resolveCineramaLayout } from './cineramaLayout.mjs';
 import {
     ribbonBoxLength,
     ribbonExitDistance,
     ribbonOverflowPct,
     resolveRibbonDriftClampPx,
 } from './cineramaTreatment.mjs';
-import {resolveCineramaOptions} from './cineramaOptions.mjs';
+import { resolveCineramaOptions } from './cineramaOptions.mjs';
 
 // mods/cinerama/cineramaRender.mjs
 // 唯一碰 DOM 的模块：构建一层内容并每帧驱动它自己的内部运动。
@@ -36,7 +36,7 @@ import {resolveCineramaOptions} from './cineramaOptions.mjs';
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // 量不到任何东西时的空快照：兜底周期接管（它与解算层的缺省值接得上）。
-const EMPTY_METRICS = Object.freeze({rootFontPx: 0, viewportWidthPx: 0, viewportHeightPx: 0, boxWidthPx: 0});
+const EMPTY_METRICS = Object.freeze({ rootFontPx: 0, viewportWidthPx: 0, viewportHeightPx: 0, boxWidthPx: 0 });
 
 /*
  * 根字号（px）。宽高是**屏体的百分比**（带高 / 带内字号都是 cqh / cqw），
@@ -121,12 +121,7 @@ const divideBySpeed = (period, marqueeSpeed) => {
  * `marqueeSpeed` 那条面板旋钮是**每秒走几屏**的倍率，乘在 `screensPerSec` 上——
  * 也就是「拖带速」缩放的是屏上速度，与文本长度无关。
  */
-const resolvePeriod = (marquee, {
-    marqueeSpeed,
-    unitPx,
-    horizontal = true,
-    metrics = null
-}) => resolveCineramaBandPeriodSec({
+const resolvePeriod = (marquee, { marqueeSpeed, unitPx, horizontal = true, metrics = null }) => resolveCineramaBandPeriodSec({
     screensPerSec: marquee.screensPerSec * marqueeSpeed,
     unitPx,
     horizontal,
@@ -227,10 +222,10 @@ export const resolveCineramaRelayStripFrame = (
     strip,
     relay,
     time,
-    {exitPx = 1600, enterPx = 1600} = {},
+    { exitPx = 1600, enterPx = 1600 } = {},
 ) => ({
     opacity: relayStripOpacity(strip, relay, time),
-    axialPx: relayAxialOffset(strip, relay, time, {exitPx, enterPx}),
+    axialPx: relayAxialOffset(strip, relay, time, { exitPx, enterPx }),
     swingDeg: relaySwingDeg(strip, relay, time),
 });
 
@@ -245,11 +240,11 @@ export const resolveCineramaRelayStripFrame = (
 export const resolveCineramaRibbonDriftFrame = (
     strip,
     time,
-    {driftOrigin = 0, vel = 0, clampPx = 0} = {},
+    { driftOrigin = 0, vel = 0, clampPx = 0 } = {},
 ) => {
     const limit = Math.max(0, clampPx);
     const raw = (strip?.driftDir ?? 1) * vel * Math.max(0, time - driftOrigin);
-    return {clampPx: limit, drift: clamp(raw, -limit, limit)};
+    return { clampPx: limit, drift: clamp(raw, -limit, limit) };
 };
 
 const createDiv = (cssText) => {
@@ -441,7 +436,7 @@ const bandSkinOf = (palette, fontCq, glowGain = 1) => [
     `text-shadow:${bandTextShadowOf(palette, fontCq, glowGain)}`,
 ];
 
-const repeatText = (text, count) => Array.from({length: Math.max(1, count)}, () => text).join('　');
+const repeatText = (text, count) => Array.from({ length: Math.max(1, count) }, () => text).join('　');
 
 /*
  * 文字样式三档倍率（面板「文字样式」组）：字号 / 字距 / 行距。
@@ -476,7 +471,7 @@ const scaleEm = (value, gain) => {
  * 现在换成「一个居中的文本块 + 文本自己的折行」：折行发生在文本层，
  * 行距完全由 `line-height` 决定，整块再按排版轴垂直落位（上 / 中 / 下）。
  */
-const buildSmallType = ({plan, style, palette, set, readOptions}) => {
+const buildSmallType = ({ plan, style, palette, set, readOptions }) => {
     const layout = resolveCineramaLayout(plan.layout);
     const smallType = CINERAMA_TUNING.smallType;
     /*
@@ -566,9 +561,9 @@ const buildSmallType = ({plan, style, palette, set, readOptions}) => {
     return {
         root: host,
         update: (time) => {
-            const {unitStagger} = readOptions();
+            const { unitStagger } = readOptions();
             spans.forEach((span, index) => {
-                const progress = resolveCineramaUnitProgress(plan.units[index], time, {enter: 0.3 * unitStagger});
+                const progress = resolveCineramaUnitProgress(plan.units[index], time, { enter: 0.3 * unitStagger });
                 const jitter = cineramaHash01(plan.seed, index, 7);
                 set(span, 'opacity', progress.toFixed(3));
                 set(span, 'transform', `translate3d(0, ${((1 - progress) * (8 + jitter * 10)).toFixed(2)}%, 0) scale(${(0.94 + 0.06 * progress).toFixed(3)})`);
@@ -594,7 +589,7 @@ const buildSmallType = ({plan, style, palette, set, readOptions}) => {
  * 所有层的盒子都收紧到字身（`left/top:50%` + 静态 `translate(-50%,-50%)`），
  * 蒙版量的是**字**而不是整屏——否则字只占屏宽中间一段，两头会有大半程空扫。
  */
-const buildHero = ({plan, style, palette, set, readOptions}) => {
+const buildHero = ({ plan, style, palette, set, readOptions }) => {
     const host = createDiv([
         'position:absolute', 'inset:0', 'overflow:hidden', ...skinOf(palette),
     ].join(';'));
@@ -654,35 +649,27 @@ const buildHero = ({plan, style, palette, set, readOptions}) => {
         const fill = createDiv(layerStyle(chunk.fill
             ? [...skinOf(palette), 'text-shadow:none']
             : skinOf(palette)));
-        [glow, outline, fill].filter(Boolean).forEach((layer) => {
-            layer.textContent = chunk.text;
-        });
+        [glow, outline, fill].filter(Boolean).forEach((layer) => { layer.textContent = chunk.text; });
         element.append(...[glow, outline, fill].filter(Boolean));
         host.append(element);
-        return {element, glow, outline, fill, chunk};
+        return { element, glow, outline, fill, chunk };
     });
 
     return {
         root: host,
         update: (time) => {
-            const {unitStagger} = readOptions();
+            const { unitStagger } = readOptions();
             const enter = 0.18 * unitStagger;
             const exit = 0.12 * unitStagger;
-            chunks.forEach(({element, outline, fill, chunk}) => {
+            chunks.forEach(({ element, outline, fill, chunk }) => {
                 if (time < chunk.startTime || time > chunk.endTime) {
                     set(element, 'opacity', '0');
                     return;
                 }
                 // 窗口给到 enter 的两倍：resolveCineramaUnitProgress 内部会把时长钳到窗口的一半，
                 // 传一倍时长等于把闪入压到 enter/2，读起来是硬切而不是闪现。
-                const fadeIn = resolveCineramaUnitProgress({
-                    startTime: chunk.startTime,
-                    endTime: chunk.startTime + enter * 2
-                }, time, {enter});
-                const fadeOut = resolveCineramaUnitProgress({
-                    startTime: chunk.endTime - exit * 2,
-                    endTime: chunk.endTime
-                }, time, {enter: exit});
+                const fadeIn = resolveCineramaUnitProgress({ startTime: chunk.startTime, endTime: chunk.startTime + enter * 2 }, time, { enter });
+                const fadeOut = resolveCineramaUnitProgress({ startTime: chunk.endTime - exit * 2, endTime: chunk.endTime }, time, { enter: exit });
                 const visible = fadeIn * (1 - fadeOut);
                 set(element, 'opacity', visible.toFixed(3));
                 /*
@@ -697,7 +684,7 @@ const buildHero = ({plan, style, palette, set, readOptions}) => {
                  */
                 const span = Math.max(0.001, chunk.endTime - chunk.startTime);
                 const u = Math.min(1, Math.max(0, (time - chunk.startTime) / span));
-                const {motion} = chunk;
+                const { motion } = chunk;
                 const amount = Math.min(1, span / CINERAMA_TUNING.hero.motionRefSec);
                 const driftX = motion ? motion.xFrom * (1 - u) * amount : 0;
                 const driftY = motion ? motion.yFrom * (1 - u) * amount : 0;
@@ -813,7 +800,7 @@ const roundedRectPath = (width, height, inset, radius) => {
  * 环长/份数，字绕一圈回到原位，任何地方都没有接缝。内容比环**多铺一份**：
  * startOffset 在 [-一份, 0) 之间回绕时，可见窗口两端始终有字。
  */
-const buildMarqueeRing = ({marquee, palette, readOptions}) => {
+const buildMarqueeRing = ({ marquee, palette, readOptions }) => {
     // 周期要的环境量取自**调用方的按帧快照**，这里不再自己读布局。
     const stageMetrics = () => readOptions()?.stageMetrics ?? EMPTY_METRICS;
     const pct = marquee.bandPct;
@@ -924,7 +911,7 @@ const buildMarqueeRing = ({marquee, palette, readOptions}) => {
      * 而速度归一要用像素算「一份占屏宽多少」（见 cineramaTreatment 的
      * resolveCineramaBandPeriodSec）。
      */
-    const state = {ready: false, wrapPct: 25, unitPx: 0};
+    const state = { ready: false, wrapPct: 25, unitPx: 0 };
     /*
      * 环长（px），由 `layout()` 每帧刷新。它是四边档算「一份占屏宽多少」的屏长：
      * 环没有「盒子宽」这一说，绕一圈的周长就是它在屏上的长度。
@@ -987,7 +974,7 @@ const buildMarqueeRing = ({marquee, palette, readOptions}) => {
     return {
         root: host,
         update: (time) => {
-            const {marqueeSpeed} = readOptions();
+            const { marqueeSpeed } = readOptions();
             relayout.nextFrame();
             if (!state.ready) {
                 if (relayout.allowed()) layout();
@@ -1070,7 +1057,7 @@ const bandFontDeclarations = (bandFontCq) => {
  * 过 `color-mix` 让浏览器做 alpha 化——主题色是任意格式的 CSS 字符串，
  * 模组侧算不出可靠的透明色。
  */
-const bandTintDeclarations = ({fill, fillColor, palette, target}) => {
+const bandTintDeclarations = ({ fill, fillColor, palette, target }) => {
     if (fill !== 'tint') return [];
     const tune = CINERAMA_TUNING.marquee.edge;
     const color = pickBandColor(palette, fillColor);
@@ -1152,8 +1139,8 @@ const resolveBandEdgeColor = (palette, edgeColor, tier) => {
  * 与丝带那条规则同源（见 ribbonSkin：亮主题用投影、暗主题用外发光），换的是层次的表达
  * 方式，**不是颜色**：槽色由色轴压暗到 `tune.darkMix` 合成，所以两个主题下色轴都生效。
  */
-const bandEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq, inward}) => {
-    if (!edge || edge === 'none') return {layers: [], drift: null};
+const bandEdgeDeclarations = ({ edge, edgeColor, edgeSides, glow, palette, bandCq, inward }) => {
+    if (!edge || edge === 'none') return { layers: [], drift: null };
     const tune = CINERAMA_TUNING.marquee.edge;
     const color = resolveBandEdgeColor(palette, edgeColor, edge);
     const strength = clamp(Number(glow) || 0, 0, 1.5);
@@ -1174,7 +1161,7 @@ const bandEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
         const lines = [hairline(towardCenter)];
         // 「双侧」时再补一条贴着屏幕边缘的：同一道 1px，方向取反（靠符号挪到另一条边上）。
         if (both) lines.push(hairline(towardScreenEdge));
-        return {layers: [`box-shadow:${lines.join(', ')}`], drift: null};
+        return { layers: [`box-shadow:${lines.join(', ')}`], drift: null };
     }
 
     // 辉光档不画 1px 实线（那与 solid 档语义重合），边沿靠亮芯定住。
@@ -1232,7 +1219,7 @@ const bandEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
                     ring(true, tune.spillRatio, edgeInk(tune.grooveSpillAlpha * response)),
                 ]
                 : [];
-            return {border, screenEdge};
+            return { border, screenEdge };
         }
         /*
          * 暗色主题：亮芯（吃色轴）+ 中间层 + 外层，读作一根**两面发光的灯管**
@@ -1259,7 +1246,7 @@ const bandEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
                 ring(true, tune.midRatio, edgeInk(tune.wideAlpha * response)),
             ]
             : [];
-        return {border, screenEdge};
+        return { border, screenEdge };
     };
     const cqHalo = halo('cqh');
     /*
@@ -1301,8 +1288,8 @@ const bandEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
  * 返回**声明数组的数组**：每一组对应一个盒子（`ring` = frameFill 自己、`inner` 那一半、
  * `outer` = 外沿），由 buildMarqueeRing 装到各自的节点上。
  */
-const ringEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq}) => {
-    const empty = {ring: [], innerHalo: [], outerHalo: []};
+const ringEdgeDeclarations = ({ edge, edgeColor, edgeSides, glow, palette, bandCq }) => {
+    const empty = { ring: [], innerHalo: [], outerHalo: [] };
     if (!edge || edge === 'none') return empty;
     const tune = CINERAMA_TUNING.marquee.edge;
     const color = resolveBandEdgeColor(palette, edgeColor, edge);
@@ -1323,7 +1310,7 @@ const ringEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
         // 内沿一道 1px：`inset 0 0 0 1px` 画在 padding box 的边界上，也就是内沿自己。
         const ring = [`box-shadow:inset 0 0 0 1px ${mixed(color, tune.solidAlpha)}`];
         const outerHalo = both ? [`box-shadow:inset 0 0 0 1px ${mixed(color, tune.solidAlpha)}`] : [];
-        return {ring, innerHalo: [], outerHalo};
+        return { ring, innerHalo: [], outerHalo };
     }
 
     const ring = [];
@@ -1356,7 +1343,7 @@ const ringEdgeDeclarations = ({edge, edgeColor, edgeSides, glow, palette, bandCq
         innerHalo.push(`box-shadow:0 0 ${toBand}${unit} ${ink(tune.wideAlpha * response)}`);
         if (both) outerHalo.push(`box-shadow:${core}, ${outerToBand}, ${toEdgeLayer}`);
     });
-    return {ring, innerHalo, outerHalo};
+    return { ring, innerHalo, outerHalo };
 };
 
 /*
@@ -1393,7 +1380,7 @@ const repeatBandText = (text, count) => `${repeatText(text, count)}　`;
  * （见 buildMarqueeBands.update）；尺寸变化与字体就绪另外翻标记重铺。
  */
 const fillBandText = (box, inner, band) => {
-    const {repeatMin, repeatMax, widthSafety} = CINERAMA_TUNING.marquee;
+    const { repeatMin, repeatMax, widthSafety } = CINERAMA_TUNING.marquee;
     const limit = box.clientWidth || 0;
     if (!(limit > 0)) return 0;
     // 量两份解出一份：每份都以分隔符收尾，两整份的宽度正好是一份的两倍。
@@ -1441,7 +1428,7 @@ export const measureBandGlyph = (inner) => {
         if (!rect || !(rect.height > 0)) return null;
         // `top` 相对**行盒**（调用方要用它把行盒摆到墨的位置上），不是视口。
         const origin = inner.getBoundingClientRect();
-        return {top: rect.top - origin.top, height: rect.height};
+        return { top: rect.top - origin.top, height: rect.height };
     } catch {
         // 桩环境 / 分离节点上 `setStart` 会抛，按「量不出来」处理。
         return null;
@@ -1489,7 +1476,7 @@ export const bandMinHeightOf = (inkHeight) => {
     return ink / (1 - 2 * CINERAMA_TUNING.marquee.edge.edgeClearanceRatio);
 };
 
-const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
+const buildMarqueeBands = ({ marquee, palette, set, readOptions }) => {
     // 周期要的环境量取自**调用方的按帧快照**，这里不再自己读布局。
     const stageMetrics = () => readOptions()?.stageMetrics ?? EMPTY_METRICS;
     const pct = marquee.bandPct;
@@ -1722,7 +1709,7 @@ const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
             return true;
         };
         // 份数在建层时量不到（节点还没进 DOM）：第一帧能测长的时候补足。
-        return {box, inner, band, cycle: marquee.repeat, unitPx: 0, filled: false, haloNode, drifting, alignInner};
+        return { box, inner, band, cycle: marquee.repeat, unitPx: 0, filled: false, haloNode, drifting, alignInner };
     });
 
     /*
@@ -1731,18 +1718,14 @@ const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
      * 份数变了百分比跟着变，绕过的永远是一份（与丝带那条「周期只用来算份数」同一个理由）。
      */
     const observer = new ResizeObserver(() => {
-        bands.forEach((entry) => {
-            entry.filled = false;
-        });
+        bands.forEach((entry) => { entry.filled = false; });
     });
     observer.observe(host);
     // 层已销毁就跳过（回调无法取消，闭包持有整组 band 与它们的节点）。
     let dead = false;
     document.fonts?.ready?.then(() => {
         if (dead) return;
-        bands.forEach((entry) => {
-            entry.filled = false;
-        });
+        bands.forEach((entry) => { entry.filled = false; });
     });
 
     const phase = createPhaseAccumulator();
@@ -1751,7 +1734,7 @@ const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
     return {
         root: host,
         update: (time) => {
-            const {marqueeSpeed} = readOptions();
+            const { marqueeSpeed } = readOptions();
             relayout.nextFrame();
             const canMeasure = relayout.allowed();
             /*
@@ -1772,7 +1755,7 @@ const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
              */
             const shift = period > 0 ? phase(time, 1 / period) : 0;
             bands.forEach((entry) => {
-                const {box, inner, band} = entry;
+                const { box, inner, band } = entry;
                 /*
                  * 第一帧 / 重铺那一帧要量两样东西：行盒该有多大（`alignInner`）与内容要铺几份
                  * （`fillBandText`）。两样都必须**只在能测到尺寸的那一帧量**——量尺寸会触发
@@ -1866,8 +1849,8 @@ const buildMarqueeBands = ({marquee, palette, set, readOptions}) => {
  *
  * 返回一份的实测宽度（px）：它只用来算「铺几份」，不参与位移。
  */
-const fillRibbonText = (inner, text, {limit = 0} = {}) => {
-    const {repeatMin, repeatMax, widthSafety} = CINERAMA_TUNING.ribbon;
+const fillRibbonText = (inner, text, { limit = 0 } = {}) => {
+    const { repeatMin, repeatMax, widthSafety } = CINERAMA_TUNING.ribbon;
     const measure = () => (typeof inner.scrollWidth === 'number' ? inner.scrollWidth : 0);
     /*
      * 一份的**周期** = 字宽 + 它后面那个间隔（`repeatText` 用全角空格把各份串起来）。
@@ -1880,14 +1863,14 @@ const fillRibbonText = (inner, text, {limit = 0} = {}) => {
     if (!(singlePx > 0)) {
         // 量不到宽度（离屏 / 还没布局）：退回兜底份数，下一帧再量（见 buildRibbon.update）。
         inner.textContent = repeatText(text, repeatMin);
-        return {copies: repeatMin, unitPx: 0};
+        return { copies: repeatMin, unitPx: 0 };
     }
     inner.textContent = repeatText(text, 2);
     const gapPx = Math.max(0, measure() - 2 * singlePx);
     const unitPx = singlePx + gapPx;
     const copies = clamp(Math.ceil((limit * widthSafety) / unitPx) + 1, repeatMin, repeatMax);
     inner.textContent = repeatText(text, copies);
-    return {copies, unitPx};
+    return { copies, unitPx };
 };
 
 /*
@@ -1941,9 +1924,9 @@ const ribbonSkin = (palette) => {
  * 实底胶带不做淡入，也不沿自身轴向滑——轴向滑会把末端拽进屏幕；
  * 入场滑入已移除（为保证方向/速度恒定），角度与位置在解算层已经错开（离散角不重复 + 乱序大抖动）。
  */
-const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
+const buildRibbon = ({ plan, style, palette, set, readOptions, relay }) => {
     const host = createDiv('position:absolute;inset:0;overflow:hidden;');
-    const {textPxPerSec, travelSlackSec, travelTailSec} = CINERAMA_TUNING.ribbon;
+    const { textPxPerSec, travelSlackSec, travelTailSec } = CINERAMA_TUNING.ribbon;
     const skin = ribbonSkin(palette);
 
     /*
@@ -1989,12 +1972,12 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
         const shading = createDiv([
             'position:absolute', 'inset:0', 'pointer-events:none',
             `background:linear-gradient(${strip.shadeAngle.toFixed(1)}deg, `
-            + `rgba(255,255,255,0) ${shadeStart.toFixed(1)}%, `
-            + `rgba(255,255,255,${lightAlpha.toFixed(3)}) ${(shadeStart + shadeSpan * 0.5).toFixed(1)}%, `
-            + `rgba(255,255,255,0) ${(shadeStart + shadeSpan).toFixed(1)}%, `
-            + `rgba(0,0,0,0) ${(shadeStart + shadeSpan + 12).toFixed(1)}%, `
-            + `rgba(0,0,0,${darkAlpha.toFixed(3)}) ${Math.min(96, shadeStart + shadeSpan * 1.5 + 12).toFixed(1)}%, `
-            + 'rgba(0,0,0,0) 100%)',
+                + `rgba(255,255,255,0) ${shadeStart.toFixed(1)}%, `
+                + `rgba(255,255,255,${lightAlpha.toFixed(3)}) ${(shadeStart + shadeSpan * 0.5).toFixed(1)}%, `
+                + `rgba(255,255,255,0) ${(shadeStart + shadeSpan).toFixed(1)}%, `
+                + `rgba(0,0,0,0) ${(shadeStart + shadeSpan + 12).toFixed(1)}%, `
+                + `rgba(0,0,0,${darkAlpha.toFixed(3)}) ${Math.min(96, shadeStart + shadeSpan * 1.5 + 12).toFixed(1)}%, `
+                + 'rgba(0,0,0,0) 100%)',
         ].join(';'));
 
         const inner = createDiv([
@@ -2051,9 +2034,7 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
      */
     const relayout = createRelayoutGate(host);
     const observer = new ResizeObserver(() => {
-        strips.forEach((entry) => {
-            entry.filled = false;
-        });
+        strips.forEach((entry) => { entry.filled = false; });
     });
     observer.observe(host);
 
@@ -2068,9 +2049,7 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
     let dead = false;
     document.fonts?.ready?.then(() => {
         if (dead) return;
-        strips.forEach((entry) => {
-            entry.filled = false;
-        });
+        strips.forEach((entry) => { entry.filled = false; });
     });
 
     /*
@@ -2078,7 +2057,7 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
      * 见 ribbonBoxLength），据此重写盒子的左右溢出量，并把文字补到越过它。
      */
     const layout = (entry) => {
-        const {outer, inner, strip} = entry;
+        const { outer, inner, strip } = entry;
         const width = host.clientWidth || 0;
         const height = host.clientHeight || 0;
         if (!(width > 0) || !(height > 0)) return false;
@@ -2120,7 +2099,7 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
          * 免得哪天把尾巴调得比 travelSlackSec 还长就把内容走光了。
          */
         const travelPx = entry.pxPerSec * (span + Math.max(travelSlackSec, travelTailSec));
-        const {copies, unitPx} = fillRibbonText(inner, strip.text, {limit: need + travelPx});
+        const { copies, unitPx } = fillRibbonText(inner, strip.text, { limit: need + travelPx });
         if (!(unitPx > 0)) return false;
         /*
          * 盒子的长度取「内容在最坏相位下仍然盖得住」的那一段：
@@ -2172,11 +2151,11 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
     return {
         root: host,
         update: (time) => {
-            const {ribbonDrift} = readOptions();
+            const { ribbonDrift } = readOptions();
             relayout.nextFrame();
             const canMeasure = relayout.allowed();
             strips.forEach((entry) => {
-                const {outer, inner, strip} = entry;
+                const { outer, inner, strip } = entry;
                 /*
                  * 铺满只做一次（量宽度会触发同步布局，逐帧量会把整屏拖成掉帧），
                  * 但**量不到就下一帧再试**：建层那一刻节点还没进 DOM（clientWidth 为 0），
@@ -2204,17 +2183,17 @@ const buildRibbon = ({plan, style, palette, set, readOptions, relay}) => {
                  * 位移与它的钳位一起走一个出口（见 resolveCineramaRibbonDriftFrame），
                  * 单测与真机读的是同一个函数。
                  */
-                const {clampPx, drift} = resolveCineramaRibbonDriftFrame(strip, time, {
+                const { clampPx, drift } = resolveCineramaRibbonDriftFrame(strip, time, {
                     driftOrigin,
                     vel,
                     clampPx: clampPxFor(strip),
                 });
                 // 接力编排：轴向的撕走/贴新偏移 + 撕走的小甩角 + 让位隐藏（无接力时全为 0/1）。
-                const {opacity, axialPx: axial, swingDeg: swing} = resolveCineramaRelayStripFrame(
+                const { opacity, axialPx: axial, swingDeg: swing } = resolveCineramaRelayStripFrame(
                     strip,
                     relay,
                     time,
-                    {exitPx: entry.exitDistPx, enterPx: entry.enterDistPx},
+                    { exitPx: entry.exitDistPx, enterPx: entry.enterDistPx },
                 );
                 set(outer, 'opacity', opacity.toFixed(3));
                 /*
@@ -2249,20 +2228,17 @@ const CINERAMA_STYLE_BUILDERS = {
     'ribbon-collage': buildRibbon,
 };
 
-const buildStyleLayer = ({kind, plan, style, palette, set, readOptions, relay}) => {
+const buildStyleLayer = ({ kind, plan, style, palette, set, readOptions, relay }) => {
     /*
      * 斜切丝带**一条带都没有**就整层不画：空行（既无原文也无译文）排不出内容，
      * 而它又是「只留丝带权重」时唯一能抽到的样式——那种情况下屏上该是干净的屏体，
      * 不是几条空胶带（`ribbonTextsOf` 返回空数组，解算层因此给出空 strips）。
      */
     if (kind === 'ribbon-collage' && !(style?.strips?.length > 0)) {
-        return {
-            root: createDiv('position:absolute;inset:0;'), update: () => {
-            }, kind
-        };
+        return { root: createDiv('position:absolute;inset:0;'), update: () => {}, kind };
     }
     const build = CINERAMA_STYLE_BUILDERS[kind] ?? buildSmallType;
-    return build({plan, style, palette, set, readOptions, relay});
+    return build({ plan, style, palette, set, readOptions, relay });
 };
 
 /*
@@ -2293,7 +2269,7 @@ export const cineramaOutgoingKeepsMoving = (layer) => layer?.kind === 'ribbon-co
  *
  * 组合顺序：样式（正片）→ 叠加的跑马灯带。
  */
-export const buildCineramaLayer = ({plan, palette, options, getOptions, relay = null}) => {
+export const buildCineramaLayer = ({ plan, palette, options, getOptions, relay = null }) => {
     const set = createStyleWriter();
     const readOptions = getOptions ?? (() => options ?? resolveCineramaOptions());
     const resolved = options ?? readOptions();
@@ -2330,14 +2306,14 @@ export const buildCineramaLayer = ({plan, palette, options, getOptions, relay = 
      */
     const envelope = createDiv('position:absolute;inset:0;');
 
-    const main = buildStyleLayer({kind, plan, style, palette, set, readOptions, relay});
+    const main = buildStyleLayer({ kind, plan, style, palette, set, readOptions, relay });
     envelope.append(main.root);
 
     // 四边走 SVG textPath 环（自带 ResizeObserver，随层销毁），双带保持整条字带平移。
     const bands = marquee
         ? (marquee.kind === 'marquee-frame'
-            ? buildMarqueeRing({marquee, palette, readOptions})
-            : buildMarqueeBands({marquee, palette, set, readOptions}))
+            ? buildMarqueeRing({ marquee, palette, readOptions })
+            : buildMarqueeBands({ marquee, palette, set, readOptions }))
         : null;
     root.append(envelope);
     if (bands) root.append(bands.root);

@@ -125,10 +125,10 @@ const mixColor = (a, b, amount) => {
 const oklchToLab = (color) => {
     const hue = color.hue == null ? 0 : color.hue * Math.PI * 2;
     const chroma = color.hue == null ? 0 : color.chroma;
-    return {l: color.lightness, a: Math.cos(hue) * chroma, b: Math.sin(hue) * chroma};
+    return { l: color.lightness, a: Math.cos(hue) * chroma, b: Math.sin(hue) * chroma };
 };
 
-const adjustColor = (color, {lightness = 0, chromaScale = 1, hueDegrees = 0}) => makeColor(
+const adjustColor = (color, { lightness = 0, chromaScale = 1, hueDegrees = 0 }) => makeColor(
     clamp01(color.lightness + lightness),
     Math.max(0, color.chroma * chromaScale),
     color.hue == null ? null : color.hue + hueDegrees / 360,
@@ -137,9 +137,9 @@ const adjustColor = (color, {lightness = 0, chromaScale = 1, hueDegrees = 0}) =>
 
 export const withLightness = (color, lightness) => makeColor(lightness, color.chroma, color.hue, color.alpha);
 
-export const saturate = (color, scale) => adjustColor(color, {chromaScale: Math.max(0, scale)});
+export const saturate = (color, scale) => adjustColor(color, { chromaScale: Math.max(0, scale) });
 
-export {makeColor, parseColor, mixColor, adjustColor};
+export { makeColor, parseColor, mixColor, adjustColor };
 
 // ---------------------------------------------------------------- 弹簧
 
@@ -235,14 +235,8 @@ const valueNoise = (value) => {
 };
 
 const EASINGS = {
-    easeIn: (t) => {
-        const x = clamp01(t);
-        return x * x * x;
-    },
-    easeOut: (t) => {
-        const x = 1 - clamp01(t);
-        return 1 - x * x * x;
-    },
+    easeIn: (t) => { const x = clamp01(t); return x * x * x; },
+    easeOut: (t) => { const x = 1 - clamp01(t); return 1 - x * x * x; },
     easeInOut: (t) => {
         const x = clamp01(t);
         return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -301,10 +295,10 @@ export class ExpressionRuntime {
         return ExpressionRuntime.counter;
     }
 
-    constructor({measureText, textHeight, fonts}) {
+    constructor({ measureText, textHeight, fonts }) {
         this.measureText = measureText;
         this.textHeight = textHeight;
-        this.fonts = fonts || {latin: '', cjk: ''};
+        this.fonts = fonts || { latin: '', cjk: '' };
         this.follows = new Map();
         this.shared = new Map();
         this.dt = 1 / 60;
@@ -314,9 +308,7 @@ export class ExpressionRuntime {
         this.scripts = null;
         this.tokens = {};
         this.compileCache = new Map();
-        this.startFrame = () => {
-            this.frame += 1;
-        };
+        this.startFrame = () => { this.frame += 1; };
         this.helpers = this.buildHelpers();
     }
 
@@ -343,7 +335,7 @@ export class ExpressionRuntime {
             return `__follow(${sites.length - 1}, `;
         });
         const fn = new Function('__s', `with (__s) { return (${body}); }`);
-        const compiled = {fn, sites, source};
+        const compiled = { fn, sites, source };
         if (key) this.compileCache.set(key, compiled);
         return compiled;
     }
@@ -384,12 +376,12 @@ export class ExpressionRuntime {
 
         const followSpec = (curve, ease) => {
             if (curve && typeof curve === 'object' && !Array.isArray(curve)) {
-                if (typeof curve.duration === 'number') return {duration: curve.duration, bounce: finite(curve.bounce)};
-                if (typeof curve.token === 'string') return runtime.tokens[curve.token] || {duration: 1, bounce: 0};
-                return {duration: 1, bounce: 0};
+                if (typeof curve.duration === 'number') return { duration: curve.duration, bounce: finite(curve.bounce) };
+                if (typeof curve.token === 'string') return runtime.tokens[curve.token] || { duration: 1, bounce: 0 };
+                return { duration: 1, bounce: 0 };
             }
-            if (typeof curve === 'string') return runtime.tokens[curve] || {duration: 1, bounce: 0};
-            return {duration: 1, bounce: 0};
+            if (typeof curve === 'string') return runtime.tokens[curve] || { duration: 1, bounce: 0 };
+            return { duration: 1, bounce: 0 };
         };
 
         const helpers = {
@@ -468,19 +460,13 @@ export class ExpressionRuntime {
             rgba: (r, g, b, a) => colorFromRGB(r, g, b, a == null ? 1 : a),
             oklch: (l, c, h, a) => makeColor(l, c, (number(h) / 360), a == null ? 1 : a),
             hex: (value) => color(text(value)),
-            alpha: (value, a) => {
-                const c = color(value);
-                return {...c, alpha: clamp01(number(a))};
-            },
-            opacity: (value, a) => {
-                const c = color(value);
-                return {...c, alpha: clamp01(c.alpha * number(a))};
-            },
-            lighten: (value, delta) => adjustColor(color(value), {lightness: number(delta)}),
-            darken: (value, delta) => adjustColor(color(value), {lightness: -number(delta)}),
-            saturate: (value, scale) => adjustColor(color(value), {chromaScale: Math.max(0, number(scale))}),
-            desaturate: (value, amount) => adjustColor(color(value), {chromaScale: Math.max(0, 1 - number(amount))}),
-            rotateHue: (value, degrees) => adjustColor(color(value), {hueDegrees: number(degrees)}),
+            alpha: (value, a) => { const c = color(value); return { ...c, alpha: clamp01(number(a)) }; },
+            opacity: (value, a) => { const c = color(value); return { ...c, alpha: clamp01(c.alpha * number(a)) }; },
+            lighten: (value, delta) => adjustColor(color(value), { lightness: number(delta) }),
+            darken: (value, delta) => adjustColor(color(value), { lightness: -number(delta) }),
+            saturate: (value, scale) => adjustColor(color(value), { chromaScale: Math.max(0, number(scale)) }),
+            desaturate: (value, amount) => adjustColor(color(value), { chromaScale: Math.max(0, 1 - number(amount)) }),
+            rotateHue: (value, degrees) => adjustColor(color(value), { hueDegrees: number(degrees) }),
             withLightness: (value, lightness) => {
                 const c = color(value);
                 return makeColor(lightness, c.chroma, c.hue, c.alpha);
@@ -544,33 +530,22 @@ export class ExpressionRuntime {
             argmax: (list) => {
                 if (!Array.isArray(list) || !list.length) return -1;
                 let best = 0;
-                list.forEach((item, index) => {
-                    if (number(item) > number(list[best])) best = index;
-                });
+                list.forEach((item, index) => { if (number(item) > number(list[best])) best = index; });
                 return best;
             },
             argmin: (list) => {
                 if (!Array.isArray(list) || !list.length) return -1;
                 let best = 0;
-                list.forEach((item, index) => {
-                    if (number(item) < number(list[best])) best = index;
-                });
+                list.forEach((item, index) => { if (number(item) < number(list[best])) best = index; });
                 return best;
             },
             cumsum: (list) => {
                 let total = 0;
-                return (Array.isArray(list) ? list : []).map((item) => {
-                    total += number(item);
-                    return total;
-                });
+                return (Array.isArray(list) ? list : []).map((item) => { total += number(item); return total; });
             },
             offsets: (list, gap) => {
                 let total = 0;
-                return (Array.isArray(list) ? list : []).map((item) => {
-                    const at = total;
-                    total += number(item) + (gap == null ? 0 : number(gap));
-                    return at;
-                });
+                return (Array.isArray(list) ? list : []).map((item) => { const at = total; total += number(item) + (gap == null ? 0 : number(gap)); return at; });
             },
             addEach: (list, value) => (Array.isArray(list) ? list.map((item, index) => number(item) + (Array.isArray(value) ? number(value[index]) : number(value))) : []),
             mulEach: (list, value) => (Array.isArray(list) ? list.map((item, index) => number(item) * (Array.isArray(value) ? number(value[index]) : number(value))) : []),
@@ -603,7 +578,7 @@ export class ExpressionRuntime {
                 const key = `${runtime.scopeKey}|${runtime.exprId}|${site}`;
                 let state = runtime.follows.get(key);
                 if (!state) {
-                    state = {value: number(target), velocity: 0};
+                    state = { value: number(target), velocity: 0 };
                     runtime.follows.set(key, state);
                     return state.value;
                 }
@@ -614,7 +589,7 @@ export class ExpressionRuntime {
                 const key = `shared|${text(name)}`;
                 let state = runtime.shared.get(key);
                 if (!state) {
-                    state = {value: number(target), velocity: 0};
+                    state = { value: number(target), velocity: 0 };
                     runtime.shared.set(key, state);
                     return state.value;
                 }

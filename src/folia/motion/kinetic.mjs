@@ -28,7 +28,7 @@ function timedWords(line, lyrics) {
   }))
 }
 
-function compose(pen, line, lyrics, theme, width, size, layout) {
+export function compose(pen, line, lyrics, theme, width, size, layout) {
   const rows = [{ width: 0, words: [] }]
   const words = []
   const ranges = lyrics.buildWordColorRanges(line.fullText, theme.wordColors)
@@ -77,7 +77,7 @@ function compose(pen, line, lyrics, theme, width, size, layout) {
 
 // The camera slides into each word and holds during sustained notes. A seek
 // can jump directly to its target without replaying any earlier keyframes.
-function focus(words, time, moving) {
+export function focus(words, time, moving, smoothing = 0.18) {
   let low = 0
   let high = words.length
   while (low < high) {
@@ -87,7 +87,7 @@ function focus(words, time, moving) {
   }
   const current = words[Math.max(0, low - 1)]
   const previous = words[low - 2] ?? current
-  const span = Math.min(0.18, (current.end - current.start) * 0.6)
+  const span = Math.min(smoothing, (current.end - current.start) * 0.6)
   const t = moving ? ease(fraction(time, current.start, current.start + span)) : 1
   const mix = (key) => previous[key] + (current[key] - previous[key]) * t
   return { current, previous, t, x: mix('x'), width: mix('width'), row: mix('row') }

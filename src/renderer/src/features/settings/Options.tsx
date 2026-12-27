@@ -794,7 +794,7 @@ export function Options({
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               {shuffleStyles}
-              <FoliaPool prefs={p} en={en} set={set} />
+              <FoliaPool prefs={p} en={en} set={set} song={privateSong ? undefined : t} />
               <div className="row style-tools">
                 <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
                   <Icon name="styleControls" size={15} />

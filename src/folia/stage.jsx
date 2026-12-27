@@ -17,6 +17,7 @@ import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { setEmbeddedRate } from './embeddedFrames'
+import { stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
@@ -28,6 +29,8 @@ import { stageBeatEffects } from './beatEffects'
 import { songHandoff } from './songHandoff'
 import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
+import { tuningsRegistry } from '@/mods/folium/registries/tunings'
+import activateK3 from '../../third-party/folia/mods/extensions/k3panel/client.mjs'
 import '@/index.css'
 
 // Registered effects can use their own declared storage. There is
@@ -77,7 +80,21 @@ async function register(mode, id, load, allowed) {
   return { default: Renderer }
 }
 const stages = new Map([...modules].map(([mode, args]) => [mode, lazy(() => register(mode, ...args))]))
+// K3Panel 1.0.1 calls this field params. Folia 0.8.6 names it settings.
+// The isolated stage exposes only the numeric tunings registry to this plug-in.
+let sonnetScope
+function registerK3() {
+  activateK3({ registries: { tunings: { register(def) {
+    const { id } = tuningsRegistry.register('k3panel', { ...def, settings: def.params })
+    sonnetScope = 'tuning:' + id
+  } } } })
+}
 function hydrate(mode, profile) {
+  if (mode === 'sonnet') {
+    if (!sonnetScope) registerK3()
+    hydrateFoliumParamsForExport({ [sonnetScope]: profile.section || {} })
+    return
+  }
   hydrateFoliumParamsForExport({
     ['visualizer:' + mode.slice(4)]: profile.params || {},
     ['section:' + mode]: profile.section || {}
@@ -244,6 +261,7 @@ function Stage({ port }) {
           quantize,
           renderScale,
           antialias,
+          sampling,
           ...props
         } = data.config
         relay = !!relayActivity
@@ -252,7 +270,8 @@ function Stage({ port }) {
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setEmbeddedRate(frameLimit, still || props.paused)
         setGlowBlurQuantized(!!quantize)
-        props.quality = { scale: renderScale ?? 1, antialias: antialias ?? 'auto' }
+        props.samplingKey = stageSampling(sampling, renderScale)
+        props.quality = { scale: renderScale ?? 1, antialias: sampling?.msaa ? 'on' : antialias ?? 'auto' }
         const requested = props.mode
         if (requested !== currentMode) {
           currentMode = requested
@@ -271,7 +290,7 @@ function Stage({ port }) {
           const custom = props.background?.[bg.mode]?.tuning
           if (custom) props.background[bg.mode] = { tuning: bg.storage.read(custom) }
         }
-        if (mode.startsWith('mod:')) hydrate(mode, profile)
+        if (mode.startsWith('mod:') || mode === 'sonnet') hydrate(mode, profile)
         const adapter = getVisualizerTuning(mode)
         if (adapter?.storage)
           props.visualizerTunings = {
@@ -348,7 +367,7 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, mixSession, ...visualProps } = settings
+  const { quality, requested, mixSession, samplingKey, ...visualProps } = settings
   const Visualizer = stages.get(settings.mode) || Renderer
   const marker = (mode) => mode === settings.mode ? (
     <>
@@ -358,7 +377,7 @@ function Stage({ port }) {
   ) : <ActiveMode mode={mode} />
   return (
     <LyricRenderQualityGlobalContext.Provider value={quality}>
-      <StageErrorBoundary port={port} mode={requested}>
+      <StageErrorBoundary key={samplingKey} port={port} mode={requested}>
         <Suspense fallback={null}>
           <Visualizer
             stageMarker={marker}

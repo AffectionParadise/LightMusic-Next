@@ -65,7 +65,7 @@ export const resolveShiftAnchor = (options = {}) => {
     if (prevEnd === null || lineStart === null || lineStart <= prevEnd) return null;
     // 窗口就是整段空档：唱完那一刻起跳、下一行开口那一刻落地。
     // 跳跃感（滞空占这一跳几成）由 jumpTimeline 按秒给，不靠缩窗口。
-    return {anchor: prevEnd, window: lineStart - prevEnd};
+    return { anchor: prevEnd, window: lineStart - prevEnd };
 };
 
 /**
@@ -121,7 +121,7 @@ export const accumulateRowRoad = (options = {}) => {
         });
         // 去掉多算的那个 gap，拐点就落在最后一块外沿 + 半个 gap 处。
         const length = lens.length > 0 ? cursor - gap + gap / 2 : 0;
-        road.push({index, along: rowAxis(index), direction: rowDirection(index), lens, offsets, length, x, y});
+        road.push({ index, along: rowAxis(index), direction: rowDirection(index), lens, offsets, length, x, y });
         if (rowAxis(index) === 'y') y += length;
         else x += length;
         if (lens.length > 0) {
@@ -148,7 +148,7 @@ export const rowBlockCenter = (row, unitIndex) => {
     const x = Number(row?.x) || 0;
     const y = Number(row?.y) || 0;
     const middle = Number(row?.offsets?.[unitIndex]) || 0;
-    return row?.along === 'x' ? {x: x + middle, y} : {x, y: y + middle};
+    return row?.along === 'x' ? { x: x + middle, y } : { x, y: y + middle };
 };
 
 /**
@@ -164,7 +164,7 @@ export const rowBlockCenter = (row, unitIndex) => {
 export const resolveBoardRows = (options = {}) => {
     const windows = Array.isArray(options.windows) ? options.windows : [];
     const time = Number.isFinite(options.time) ? options.time : 0;
-    if (windows.length === 0) return {rowIndex: -1, phase: 0};
+    if (windows.length === 0) return { rowIndex: -1, phase: 0 };
 
     /*
      * 「这一行什么时候唱完」看 `afterEnd`（收尾窗的起头），不是 `writeEnd`：
@@ -189,6 +189,6 @@ export const resolveBoardRows = (options = {}) => {
      * 宁可当这一行已经接手了——相位停在 0 会让小人在上一行最后一根上一直站着，唱不了新词。
      */
     const windowed = Number.isFinite(prevEnd) && Number.isFinite(lineStart) && lineStart > prevEnd;
-    const phase = windowed ? resolveShiftPhase({prevEnd, lineStart, time}) : 1;
-    return {rowIndex, phase};
+    const phase = windowed ? resolveShiftPhase({ prevEnd, lineStart, time }) : 1;
+    return { rowIndex, phase };
 };

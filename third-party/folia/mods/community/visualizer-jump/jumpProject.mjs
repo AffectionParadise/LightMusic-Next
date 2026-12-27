@@ -32,9 +32,9 @@ export const createProjection = (options = {}) => {
     const half = cell / 2;
     // 竖直方向：世界里的 1 格在屏幕上抬这么多（√2 来自 45° 方位下的对角缩短）。
     const lift = (cell / Math.SQRT2) * cos;
-    const axisX = {x: -half, y: -half * sin};
-    const axisY = {x: half, y: -half * sin};
-    const axisZ = {x: 0, y: -lift};
+    const axisX = { x: -half, y: -half * sin };
+    const axisY = { x: half, y: -half * sin };
+    const axisZ = { x: 0, y: -lift };
     const axisOf = (name) => (name === 'x' ? axisX : axisY);
     return {
         pitch,
@@ -66,8 +66,8 @@ const boundsOf = (points) => {
         maxX = Math.max(maxX, point.x);
         maxY = Math.max(maxY, point.y);
     });
-    if (!Number.isFinite(minX)) return {x: 0, y: 0, width: 1, height: 1};
-    return {x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY)};
+    if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 1, height: 1 };
+    return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
 };
 
 /**
@@ -101,15 +101,15 @@ export const boxFaces = (projection, options = {}) => {
      * 竖直面上的「下」：从柱顶到柱底。世界里 +Z 是往上、屏幕 y 向下为正，
      * 所以「下」是 `axisZ` 的反向——它的 y 为正，字才从上往下排。
      */
-    const down = {x: -projection.axisZ.x, y: -projection.axisZ.y};
+    const down = { x: -projection.axisZ.x, y: -projection.axisZ.y };
 
     const at = (u, w, z) => {
-        const point = along === 'x' ? {x: u, y: w} : {x: w, y: u};
+        const point = along === 'x' ? { x: u, y: w } : { x: w, y: u };
         return projection.project(point.x, point.y, z);
     };
     // 原点取「沿路居中 × 块厚居中」：柱子摆在哪里是 client 的事，这里只管面相对自己。
     const center = at(len / 2, depth / 2, 0);
-    const rel = (point) => ({x: point.x - center.x, y: point.y - center.y});
+    const rel = (point) => ({ x: point.x - center.x, y: point.y - center.y });
     const quad = (...corners) => corners.map(([u, w, z]) => rel(at(u, w, z)));
 
     const top = quad([0, 0, height], [len, 0, height], [len, depth, height], [0, depth, height]);
@@ -135,10 +135,10 @@ export const boxFaces = (projection, options = {}) => {
 
     return {
         bbox: boundsOf([...top, ...front, ...side]),
-        faces: {top, front, side},
+        faces: { top, front, side },
         frames: {
             // 顶面：字沿路读，「下」朝向镜头（从远的横向边到近的横向边）。
-            top: frame([0, depth, height], axisAlong, {x: -axisCross.x, y: -axisCross.y}, len, depth),
+            top: frame([0, depth, height], axisAlong, { x: -axisCross.x, y: -axisCross.y }, len, depth),
             // 正面（长条面）：字沿路读，「下」是柱顶到柱底。
             front: frame([0, 0, height], axisAlong, down, len, height),
             /*
@@ -147,7 +147,7 @@ export const boxFaces = (projection, options = {}) => {
              * 这样 origin + uSpan·u 正好落在这一面的另一个上角上，字盒才真的在这面墙里。
              * 顺带也把「下」定对了——`v` 一翻，字就整个转 180°，正方格里看不出来。
              */
-            side: frame([0, depth, height], {x: -axisCross.x, y: -axisCross.y}, down, depth, height),
+            side: frame([0, depth, height], { x: -axisCross.x, y: -axisCross.y }, down, depth, height),
             /*
              * 悬浮：不贴任何面，屏幕正立。`origin` 取柱顶中心；
              * 房间按这块顶面在**屏幕上**的横向占宽给（换算成「一格 = cell 像素」的格数）。
@@ -157,8 +157,8 @@ export const boxFaces = (projection, options = {}) => {
              */
             above: frame(
                 [len / 2, depth / 2, height],
-                {x: projection.cell, y: 0},
-                {x: 0, y: projection.cell},
+                { x: projection.cell, y: 0 },
+                { x: 0, y: projection.cell },
                 (len * Math.hypot(axisAlong.x, axisAlong.y)) / projection.cell,
                 depth,
             ),
@@ -205,9 +205,9 @@ export const cylinderFaces = (projection, options = {}) => {
         ].join(' ');
     };
     return {
-        bbox: {x: -rx, y: cy - ry, width: 2 * rx, height: lift + 2 * ry},
-        disc: {cx: 0, cy, rx, ry},
-        halves: {left: half(-1), right: half(1)},
+        bbox: { x: -rx, y: cy - ry, width: 2 * rx, height: lift + 2 * ry },
+        disc: { cx: 0, cy, rx, ry },
+        halves: { left: half(-1), right: half(1) },
     };
 };
 
@@ -239,11 +239,11 @@ export const resolveTypeBox = (room, options = {}) => {
      * 另一个比例（屏幕上就是「字被压扁」）。
      */
     const base = roomW / aspect <= roomH
-        ? {width: roomW, height: roomW / aspect}
-        : {width: roomH * aspect, height: roomH};
-    const want = {width: base.width * scale, height: base.height * scale};
+        ? { width: roomW, height: roomW / aspect }
+        : { width: roomH * aspect, height: roomH };
+    const want = { width: base.width * scale, height: base.height * scale };
     const fit = Math.min(1, roomW / want.width, roomH / want.height);
-    const glyph = {width: want.width * fit, height: want.height * fit};
+    const glyph = { width: want.width * fit, height: want.height * fit };
     return {
         width: glyph.width * cell,
         height: glyph.height * cell,
@@ -265,8 +265,8 @@ export const resolveTypeBox = (room, options = {}) => {
  */
 export const faceMirrored = (projection, frame) => {
     const cell = Math.max(1e-6, Number(projection?.cell) || 1);
-    const u = frame?.u ?? {x: 0, y: 0};
-    const v = frame?.v ?? {x: 0, y: 0};
+    const u = frame?.u ?? { x: 0, y: 0 };
+    const v = frame?.v ?? { x: 0, y: 0 };
     return (u.x / cell) * (v.y / cell) - (u.y / cell) * (v.x / cell) < 0;
 };
 
@@ -284,8 +284,8 @@ export const fitBoxIntoFace = (projection, box, options = {}) => {
     const frame = box?.frames?.[named] ?? box?.frames?.top;
     const quad = box?.faces?.[named] ?? box?.faces?.top;
     const boxOfType = resolveTypeBox(
-        {width: frame?.uSpan, height: frame?.vSpan},
-        {cell: projection?.cell, aspect: options.aspect, fill: options.fill, scale: options.scale},
+        { width: frame?.uSpan, height: frame?.vSpan },
+        { cell: projection?.cell, aspect: options.aspect, fill: options.fill, scale: options.scale },
     );
     const cell = Math.max(1e-6, Number(projection?.cell) || 1);
     /*
@@ -294,8 +294,8 @@ export const fitBoxIntoFace = (projection, box, options = {}) => {
      */
     const mirrored = faceMirrored(projection, frame);
     const sign = mirrored ? -1 : 1;
-    const u = {x: (sign * frame.u.x) / cell, y: (sign * frame.u.y) / cell};
-    const v = {x: frame.v.x / cell, y: frame.v.y / cell};
+    const u = { x: (sign * frame.u.x) / cell, y: (sign * frame.u.y) / cell };
+    const v = { x: frame.v.x / cell, y: frame.v.y / cell };
     const center = {
         x: quad.reduce((sum, point) => sum + point.x, 0) / Math.max(1, quad.length),
         y: quad.reduce((sum, point) => sum + point.y, 0) / Math.max(1, quad.length),
@@ -320,8 +320,8 @@ export const fitBoxAbove = (projection, box, options = {}) => {
     const cell = Math.max(1e-6, Number(projection?.cell) || 1);
     const frame = box?.frames?.above;
     const boxOfType = resolveTypeBox(
-        {width: frame?.uSpan, height: frame?.vSpan},
-        {cell, aspect: options.aspect, fill: options.fill, scale: options.scale},
+        { width: frame?.uSpan, height: frame?.vSpan },
+        { cell, aspect: options.aspect, fill: options.fill, scale: options.scale },
     );
     const quad = Array.isArray(options.quad) ? options.quad : null;
     const center = quad && quad.length > 0
@@ -329,7 +329,7 @@ export const fitBoxAbove = (projection, box, options = {}) => {
             x: quad.reduce((sum, point) => sum + point.x, 0) / quad.length,
             y: quad.reduce((sum, point) => sum + point.y, 0) / quad.length,
         }
-        : {x: frame?.origin?.x ?? 0, y: frame?.origin?.y ?? 0};
+        : { x: frame?.origin?.x ?? 0, y: frame?.origin?.y ?? 0 };
     return {
         ...boxOfType,
         transform: `translate3d(${(center.x - boxOfType.width / 2).toFixed(2)}px, ${(center.y - boxOfType.height * 1.25).toFixed(2)}px, 0)`,
@@ -349,7 +349,7 @@ export const placeText = (projection, box, options = {}) => {
     const fill = Number(options.fill) || 0.78;
     const scale = Number(options.scale) || 1;
     if (!named || named === 'above') {
-        return fitBoxAbove(projection, box, {aspect, fill, scale, quad: box?.faces?.top});
+        return fitBoxAbove(projection, box, { aspect, fill, scale, quad: box?.faces?.top });
     }
-    return fitBoxIntoFace(projection, box, {frame: named, aspect, fill, scale});
+    return fitBoxIntoFace(projection, box, { frame: named, aspect, fill, scale });
 };

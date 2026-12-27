@@ -95,3 +95,12 @@ The renderer archive includes their authors, versions, sources and licenses unde
 `market.json`, `MARKET-NOTICE.md` and the respective module directories. The matching source release includes
 the build scripts, corresponding sources and modifications. Redistribution with LightMusic remains unconfirmed for the additional LIZI scenes and Signal Channel artwork.
 Their code licenses and asset credits are recorded separately in the renderer notices.
+
+## Folium extensions
+
+The build credits the updated LIZI clients, K3Panel and the host adaptations
+of Random Pool+, BPM Style Director, SSAA/MSAA, Lyric Style Switcher and the
+two Lyrics Motion variants in
+[the market notices](../../third-party/folia/mods/MARKET-NOTICE.md).
+The Lyrics Motion variants and Lyric Style Switcher use independent LightMusic
+implementations. The separate terms for the original Folia mod are preserved for attribution.

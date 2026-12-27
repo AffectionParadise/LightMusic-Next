@@ -51,3 +51,32 @@ LightMusic has not been confirmed. The licenseScope field identifies the code co
 The LightMusic-Next-source.zip accompanying the same release contains the renderer, build scripts,
 module sources, vendor build instructions, and license files. See third-party/folia/ and src/folia/.
 https://github.com/AffectionParadise/LightMusic-Next
+
+## Market updates and host integrations · 2026-12-27
+
+See folium/lizi-sources.json and folium/sources.json for the 21 updated LIZI
+clients and seven community stages. Upstream licenses and credits remain
+in force. The scope of the LIZI bridge license does not change. LightMusic
+handles absent timing on uncoloured glyphs in CSS Cube, and uses the
+display client of Kinetic Text without its editor or file export process.
+
+The reference versions, commit IDs and original package digests are in
+folium/extensions.json. These identify the reviewed packages. They are not
+hashes of the compiled LightMusic modules.
+
+- K3Panel by Folia Mod Samples matches Folia's AGPL source after mapping the
+  params field to settings. The host supplies the built-in Sonnet tuning registry.
+- Random Pool+ by hy123-2 (MIT, copyright Doubao), BPM Style Director by
+  LingShiQwQ (MIT) and SSAA/MSAA by ACUNGER (MIT) are adapted to the host
+  queue, beat analysis, theme controls and isolated graphics documents.
+  See random-pool-plus/LICENSE, bpm-style-director/LICENSE and
+  antialias-ssaa-msaa/LICENSE under folium/.
+- Lyric Style Switcher by Huaq520 is a feature reference. LightMusic's
+  independent implementation uses local track IDs and its shared queue.
+- Lyrics Motion, originally Kinetic Lyrics by Il-Kikkinu, adapted for Folia
+  by NaLuna. Original work https://steamcommunity.com/sharedfiles/filedetails/?id=3837239839
+  and Folia project https://github.com/NalunaDev/Folia-Lyrics-Motion .
+  The upstream Folia-only terms are reproduced as an attribution notice
+  in folium/lyrics-motion/UPSTREAM-LICENSE.txt. Both LightMusic variants
+  are independent implementations. Neither the upstream clients nor
+  their graphics are bundled.

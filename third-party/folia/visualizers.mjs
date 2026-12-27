@@ -48,14 +48,42 @@ notices.set('iron-time.txt', await readFile(join(iron, 'LICENSE')));
 await register(iron, 'iron-time', 'iron-time', 'iron-time.txt');
 notices.set('lizi-mods.txt', await readFile(join(lizi, 'LICENSE')));
 notices.set('lizi-three.txt', await readFile(join(lizi, 'THREE-LICENSE.txt')));
-for (const id of legacyLizi)
-    await register(join(lizi, id), id, 'stage', 'lizi-mods.txt');
+const liziSources = await readFile(join(mods, 'lizi-sources.json'));
+notices.set('folium/lizi-sources.json', liziSources);
+const original = JSON.parse(liziSources);
+for (const id of legacyLizi) {
+    const item = original[id];
+    if (!item?.version || item.distribution !== 'unconfirmed' || item.licenseScope !== 'bridge')
+        throw Error('Missing LIZI source or redistribution status: ' + id);
+    await register(join(lizi, id), id, 'stage', 'lizi-mods.txt', item.version);
+}
 for (const id of reviewLizi)
     await register(join(lizi, id), id, 'stage', 'lizi-mods.txt', market[id].version);
 for (const file of ['lizi-514-heavy-type/CANNON-LICENSE.txt', 'lizi-664-deep-specimen/assets/664-credits.json'])
     notices.set('folium/' + file, await readFile(join(lizi, file)));
 
 notices.set('lightmusic.txt', await readFile(new URL('../../LICENSE', import.meta.url)));
+const extensions = join(mods, 'extensions');
+const extensionSources = await readFile(join(extensions, 'sources.json'));
+const records = JSON.parse(extensionSources);
+notices.set('folium/extensions.json', extensionSources);
+export const tools = new Map();
+for (const [id, record] of Object.entries(records)) {
+    if (!/^[a-z0-9-]+$/.test(id) || !record.version || clients.has(id))
+        throw Error('Invalid Folium extension: ' + id);
+    if (record.license === 'MIT')
+        notices.set('folium/' + id + '/LICENSE', await readFile(join(extensions, id, 'LICENSE')));
+    if (id.startsWith('lyrics-motion-')) {
+        const stage = record.role;
+        if (id !== 'lyrics-motion-' + stage || !['picker', 'custom'].includes(stage)) throw Error(id);
+        const entry = fileURLToPath(new URL('../../src/folia/motion/' + stage + '.mjs', import.meta.url));
+        clients.set(id, {entry, stage, version: record.version, license: 'lightmusic.txt'});
+    } else {
+        tools.set(id, record);
+    }
+}
+notices.set('folium/lyrics-motion/UPSTREAM-LICENSE.txt',
+    await readFile(join(extensions, 'lyrics-motion-custom/UPSTREAM-LICENSE.txt')));
 for (const stage of ['flow', 'poster']) {
     const id = 'lightmusic-' + stage;
     const entry = fileURLToPath(new URL('../../src/folia/motion/' + stage + '.mjs', import.meta.url));

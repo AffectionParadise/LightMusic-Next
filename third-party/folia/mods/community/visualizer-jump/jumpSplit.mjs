@@ -115,7 +115,7 @@ export const splitJumpChunks = (segments, options = {}) => {
     const push = (text) => {
         if (!text) return;
         if (!chunks.length) {
-            chunks.push({text});
+            chunks.push({ text });
             return;
         }
         // 标点总是黏到前一块，除非前一块已经贴着标点了（连续标点属于同一块）。
@@ -123,7 +123,7 @@ export const splitJumpChunks = (segments, options = {}) => {
             chunks[chunks.length - 1].text += text;
             return;
         }
-        chunks.push({text});
+        chunks.push({ text });
     };
 
     /*

@@ -3,7 +3,7 @@
 //
 // 为什么要有这一层：柱顶写的是这一行**正在唱**的字，一屏三行各写各的；译文却是
 // 「现在唱到哪一句」的注解，摆在柱子群里会被四面八方的字挤没。所以它单独浮在画面正中，
-// 一次只露**一句**，这一句唱完再换下一句（换句时淡淡地落定，见 jumpTimeline
+// 一次只露**一句**：这一句开口那一刻淡进来，下一句开口再换掉（见 jumpTimeline
 // 的 resolveTranslationStart / resolveTranslationReveal）。
 //
 // 三件事：
@@ -25,7 +25,8 @@
 
 // 量字宽用的那块画布在 jumpMeasure：柱顶那一层也要量（块长与字盒都由字宽反推），
 // 两层共用一块，卸载时也只清一处。
-import {clearMeasureContext, getMeasureContext} from './jumpMeasure.mjs';
+import { clearMeasureContext, getMeasureContext } from './jumpMeasure.mjs';
+import { PITCH_MAX, PITCH_MIN, REFERENCE_PITCH } from './jumpFrame.mjs';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -205,8 +206,8 @@ export const measureTranslationInk = (options = {}) => {
     };
     const first = textOf(rows[0]);
     const last = textOf(rows[rows.length - 1]);
-    if (!first) return {top: 0, bottom: 0};
-    return {top: blankOf(first), bottom: last ? blankOf(last) : 0};
+    if (!first) return { top: 0, bottom: 0 };
+    return { top: blankOf(first), bottom: last ? blankOf(last) : 0 };
 };
 
 /** 丢掉量字宽用的那块画布（测试与卸载时用：它只是一张 1×1 的离屏画布，开销可以忽略）。 */
@@ -299,15 +300,12 @@ export const resolveTranslationPerspective = (value) => (
 );
 
 /**
- * 透视的参照俯角（度）：面板上「俯角」的默认值。
- *
- * 变形量在这里正好是 1 —— 也就是没有「变形量」这个概念时的那一版画面。于是拖俯角
- * 只会在「比它更像正面」与「比它更像贴在地上的地砖」之间移动，默认观感不变。
+ * 透视的参照俯角就是取景那一个（`REFERENCE_PITCH`）：变形量在那里正好是 1 ——
+ * 也就是没有「变形量」这个概念时的那一版画面。于是拖俯角只会在「比它更像正面」
+ * 与「比它更像贴在地上的地砖」之间移动，默认观感不变。两处各写一个 34 的话，
+ * 改默认俯角时译文会自己留在一个旧拐点上。
  */
-export const TRANSLATION_TILT_PITCH = 34;
-
-/** 变形量的上限：俯角压到面板最低那一档（18°）时约 1.57，再往下的余地留一点。 */
-const MAX_TILT_AMOUNT = 2.5;
+const TILT_PITCH = REFERENCE_PITCH;
 
 /**
  * 俯角 → **变形量**（1 = 参照俯角那一档）。
@@ -319,19 +317,23 @@ const MAX_TILT_AMOUNT = 2.5;
  *   - 俯角**变小**（更接近平视）→ 变形量变大：压得更扁、歪得更厉害，真像躺在远处地上。
  *
  * 以前这个量写死成 1：两种透视档位各有一套固定形状，拖俯角滑杆时译文纹丝不动。
+ *
+ * 值域由俯角的定义域给：两头都被面板自己那段范围卡住，这里不再另设上限——
+ * 那种常数在面板范围之内永远碰不到，改了范围又悄悄生效。
  */
 export const resolveTranslationTiltAmount = (pitch) => {
-    const value = clamp(Number(pitch) || TRANSLATION_TILT_PITCH, 1, 89);
+    // 俯角的定义域就是面板那一段（`PITCH_MIN`–`PITCH_MAX`）：越界按两端算，两处不各写一份数。
+    const value = clamp(Number(pitch) || TILT_PITCH, PITCH_MIN, PITCH_MAX);
     const rad = (value * Math.PI) / 180;
-    const reference = (TRANSLATION_TILT_PITCH * Math.PI) / 180;
+    const reference = (TILT_PITCH * Math.PI) / 180;
     // 两个都是「离平视还有多远」：平视（θ→0）时最大，头顶（θ→90°）时归零。
     const reach = 1 - Math.sin(rad);
     const base = Math.max(1e-6, 1 - Math.sin(reference));
-    return clamp(reach / base, 0, MAX_TILT_AMOUNT);
+    return reach / base;
 };
 
 /** 参照俯角下纵向压扁的深度：旧版那个 `1 − cosθ`，变形量 1 时压扁就压这么多。 */
-const SQUASH_AT_REFERENCE = 1 - Math.cos((TRANSLATION_TILT_PITCH * Math.PI) / 180);
+const SQUASH_AT_REFERENCE = 1 - Math.cos((TILT_PITCH * Math.PI) / 180);
 
 /** 参照俯角下「近大远小」的深浅：旧版给 `depth` 的那一份（`0.42 + 0.9`）。 */
 const DEPTH_GAIN_AT_REFERENCE = 1.32;
@@ -354,7 +356,7 @@ const LEAN_AT_REFERENCE = 0.18;
  * 角度按「块高的一半」算，所以整块字的重心仍在原处：压扁是朝中心收的，不是整块往下掉。
  */
 export const translationTilt = (options = {}) => {
-    const pitch = clamp(Number(options.pitch) || TRANSLATION_TILT_PITCH, 1, 89);
+    const pitch = clamp(Number(options.pitch) || TILT_PITCH, PITCH_MIN, PITCH_MAX);
     const strength = clamp(Number(options.strength ?? 1), 0, 1);
     /*
      * 三个深度都写成「参照那一档的数 × 变形量」：
@@ -448,6 +450,21 @@ export const TRANSLATION_BAND_SHARE = 0.8;
 export const TRANSLATION_OFFSET_LIMIT = 0.8;
 
 /**
+ * 译文与整套舞台谁压着谁（见 jumpSettings 的 `translationLayer`）：
+ *   `behind` **压在柱子之下**：柱子、小人、轨迹从这块字前面经过，它是印在画面背景上的一层注解；
+ *   `above`  **浮在柱子之上**：整片台阶都挡不住它，一行字任何时候都读得出来。
+ *
+ * 两档只差在绘制顺序上（见 jumpStage.setTranslationLayer）：几何、字号、透明度一概不变。
+ * 下面那一档要的是「柱子真的走在字前面」的画面感，上面那一档要的是「注解永远读得出来」。
+ */
+export const TRANSLATION_LAYERS = ['behind', 'above'];
+
+/** 旋钮值 → 两档之一（认不出来时按「压在柱子下面」，那是这个特效一直以来的层序）。 */
+export const resolveTranslationLayer = (value) => (
+    TRANSLATION_LAYERS.includes(value) ? value : 'behind'
+);
+
+/**
  * 整块译文摆在哪：横向屏幕正中，纵向由**对齐方式 + 偏移**给。
  *
  * 两件事各管一件：
@@ -496,40 +513,20 @@ export const resolveTranslationAnchor = (options = {}) => {
 };
 
 /**
- * 逐字的密排层用哪几行：在「逐字」与「按字号折行」之间取**少的**那个。
+ * 逐字那一档的行：把**按字号折好的那几行**拆成一个个字格。
  *
- * 逐字那套是给「一个字一个字从地上亮起来」用的：把这一句的字按字号量成一行行、
- * 每个字一格（见 jumpStage 的 paintTranslation），行数与「按字号折行」一致时，
- * 两种画法看上去是同一块字。取少的那个只是保底——长台词不会因为逐字层排得宽
- * 就把整块字撑出画面。
+ * 以前这里是拿 `room` 逐字重量一遍：`room` 是整串量出来的宽（见 client 的
+ * translationGlyphRowsOf），而这里是一个字一个字累加的——两套基准差着字距与浮点尾数
+ * （实测 1.5e-5 px）。一句刚好把整行排满时，最后一个字就被挤到下一行，再被行数上限剪掉，
+ * 屏幕上就是「译文末尾缺一个字」（Issue #66）。断点只该有一份：折行交给
+ * `wrapTranslationRows`（按字号与 room 折），这里只负责切开——字格只是给逐字透视
+ * 一个能落矩阵的地方。
+ *
+ * 返回的每一行是**字数组**（每个字一格），空行不占位。
  */
-export const resolveGlyphRows = (text, sizePx, room, fontFamily, fontWeight, maxRows) => {
-    const perRow = Array.from(typeof text === 'string' ? text.replace(/\s+/gu, ' ').trim() : '');
-    if (perRow.length === 0) return [];
-    const lineWidth = Math.max(1, Number(room) || 1);
-    const limit = Math.max(1, Math.round(Number(maxRows) || 3));
-    const context = getMeasureContext();
-    const rows = [];
-    // 逐字那一档要的是**字格**：每个字自己一格（透视逐字生效），所以这一层返回的是字数组。
-    let row = [];
-    let rowWidth = 0;
-    perRow.forEach((char) => {
-        const width = context
-            ? (context.font = `${fontWeight} ${sizePx}px ${fontFamily}`, context.measureText(char).width)
-            : sizePx;
-        if (row.length > 0 && rowWidth + width > lineWidth) {
-            rows.push(row);
-            row = [];
-            rowWidth = 0;
-        }
-        /*
-         * 标点不落在一行的头上（它黏在前一个字上）：这一行还放得下就先塞进去，
-         * 下一行才不会从逗号、句号开始。
-         */
-        if (/\s/u.test(char) && row.length === 0) return;
-        row.push(char);
-        rowWidth += width;
-    });
-    if (row.length > 0) rows.push(row);
-    return rows.slice(0, Math.max(1, limit));
+export const toGlyphRows = (rows) => {
+    const list = Array.isArray(rows) ? rows : [];
+    return list
+        .map((row) => Array.from(typeof row === 'string' ? row : String(row ?? '')))
+        .filter((row) => row.length > 0);
 };

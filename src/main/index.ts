@@ -336,7 +336,8 @@ import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
 import { adapterReader, gpuStartup } from './preferences/graphics'
 import { defaultProfile } from './preferences/profile'
 import catalog from '../shared/catalog.json'
-import { nextFoliaStyle } from '../shared/folia'
+import { StyleDirector } from './playback/styleDirector'
+import { estimateTempo } from '../shared/foliaDirector'
 
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
 const appTitle = 'LightMusic'
@@ -830,7 +831,11 @@ const mixInstaller = new MixInstaller(profile, (status) => {
   if (!exiting) broadcast('state', s)
 }, fetch, hasNative())
 const stemSource = new StemSource(root, cache, () => mixInstaller.dir)
+const styleDirector = new StyleDirector()
 const foliaScan = new FoliaScanController(root, cache, () => mixInstaller.dir, () => {
+  const scan = s.foliaScan
+  if (scan?.session === s.session && scan.data?.beatTimes.length && s.prefs.foliaDisplay.director?.strategy === 'bpm')
+    styleDirector.measured(s.prefs, s.session, estimateTempo(scan.data.beatTimes))
   if (!exiting) broadcast('state', s)
 }, {
   key: track => s.lxPlayback?.used ? '' : audioCache.key(track, playbackPrefs(playbackLevel), true),
@@ -2104,8 +2109,8 @@ function select(key: string, play = true, time = 0, options: {
   if (repeat) s.handoff = undefined
   else clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
-  if (t && !t.video && key !== s.current && s.prefs.foliaRandom)
-    s.prefs.style = nextFoliaStyle(s.prefs.style, Math.random, s.prefs.foliaDisplay.pool)
+  if (t && !t.video && key !== s.current)
+    styleDirector.begin(s.prefs, t, s.session + 1, privateMode(s) || !!s.privateTrack)
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
     lib.deviceEffects.afterTrackReset(s.prefs)
@@ -3141,6 +3146,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const { diskCache, memoryReplay } = s.prefs
         update(s.prefs, c.patch)
+        if ('style' in c.patch || 'foliaRandom' in c.patch || 'foliaDisplay' in c.patch) styleDirector.cancel()
         if (Object.keys(c.patch).some(key => key.startsWith('foliaAi'))) restoreFoliaConnection()
         if ('language' in c.patch || 'languageSystem' in c.patch) systemLanguage()
         if ('miniClickThrough' in c.patch || 'miniSkipTaskbar' in c.patch) applyMiniInteraction()
@@ -4285,8 +4291,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return tools.correct(c)
       case 'albumMeasurement':
         return tools.albumMeasurement({...c,ids:c.members})
-      case 'measurement':
-        return tools.measurement(c)
+      case 'measurement': {
+        const result = tools.measurement(c)
+        if (s.session === c.session && s.tools?.notes.measurement?.bpm === c.bpm)
+          styleDirector.measured(s.prefs, c.session, c.bpm)
+        return result
+      }
       case 'playbackTools':
         if(c.action==='beginPractice'){
           if(c.session===s.session&&!s.playing&&!s.error&&!s.deferred&&!s.stopping&&c.value!=null&&Math.abs(c.value-s.time)<.2)toggle()

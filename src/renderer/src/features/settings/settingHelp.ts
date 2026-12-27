@@ -9,6 +9,8 @@ export type SettingKey =
   | 'islandLyricOnly'
   | 'cacheLocation'
   | 'readingMode'
+  | 'foliaSSAA'
+  | 'foliaMSAA'
   | 'effectPreset'
   | 'eqPreset'
   | 'wallpaperMode'
@@ -1590,13 +1592,21 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Separate words with commas. The first 16 distinct words of up to 24 characters use five colours in order.'
   ],
   foliaProfiles: ['分别预览和调整每种歌词效果。恢复默认只影响选中的效果。','Preview and tune each lyric effect independently. Reset only affects this effect.'],
+  foliaSSAA: [
+    '在歌词舞台内将低于两倍的画布采样提高到两倍，改善文字和贴图边缘。若超出像素预算则保留原比例。关闭后恢复原画质。',
+    'Raise lyric canvas sampling to 2× for smoother text and textures. The native ratio is kept over budget and restored when disabled.'
+  ],
+  foliaMSAA: [
+    '请求 WebGL 平滑几何图形边缘。是否可用取决于设备。与超采样同时开启会增加显存开销，切换时只重建歌词舞台。',
+    'Request smoother WebGL geometry where supported. Combining this with supersampling uses more graphics memory. Only the lyric stage reloads.'
+  ],
   foliaDisplay: [
     '背景按当前样式的支持范围显示。自定义副轨最多三行。切歌随机仅从选中的动效中抽取，恢复默认后使用全部动效。',
     'Backgrounds depend on the style. Choose up to three subtitle rows. Shuffle uses the selected effects. Reset to include all effects.'
   ],
   foliaRandom: [
-    '使用 Folia 时，每次切歌会换一种效果。选择普通歌词可暂停随机切换，保留各效果的参数。',
-    'Pick a different Folia effect on each track change. Standard lyrics suspend shuffle. Each effect keeps its own settings.'
+    '使用 Folia 时，切歌按「智能歌词样式切换」中的策略选取效果。单曲固定优先，普通歌词暂停切换。',
+    'Use the style switching strategy on track changes. Pinned styles take priority. Standard lyrics suspend switching.'
   ],
   foliaAutoHide: [
     '播放时停止操作片刻，底栏、左上角歌词状态和右下角播放选项会收起。可另选保留播放和切歌键。移动指针、按键或暂停即可恢复显示。',

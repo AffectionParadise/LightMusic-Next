@@ -13,10 +13,12 @@
 // 这一层只建节点、写样式，不做几何判断：面的顶点、位置与时刻都由上层算好传进来。
 //
 // 另外还有一层**屏幕正中那块译文**（`paintTranslation`）：它不是柱子，不跟镜头走，
-// 位置只跟容器尺寸与旋钮有关。行数与字号由上层（jumpTranslation）算好，这一层做三件事：
+// 位置只跟容器尺寸与旋钮有关。行数与字号由上层（jumpTranslation）算好，这一层做四件事：
 //   1. 把这一句铺成几行（可选「逐字密排」：每个字自己一格，镜头俯角那档的透视于是逐字生效）；
-//   2. 换句时淡淡地落定（不透明度由时间算出来，见 jumpTimeline.resolveTranslationReveal）；
-//   3. 「垫一层底」时按这块字的包围盒铺一圈柔和的暗/亮底，柱子从字缝里透出来但字读得清。
+//   2. 这一句开口时淡淡地落定（不透明度由时间算出来，见 jumpTimeline.resolveTranslationReveal）；
+//   3. 逐字那一档给每个字一份自己的透视矩阵（换句时才写，逐帧写太贵）；
+//   4. 把它挂在画布的前面或后面（`setTranslationLayer`）——层序就是这一次挂的先后，
+//      译文在柱子之下还是之上，说的就是它是服务于注解还是服务于可读性。
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -42,9 +44,7 @@ const createPillarNode = () => {
     const left = document.createElementNS(SVG_NS, 'path');
     const right = document.createElementNS(SVG_NS, 'path');
     [front, side, top, disc, left, right].forEach((face) => face.setAttribute('stroke-linejoin', 'round'));
-    [disc, left, right].forEach((face) => {
-        face.style.display = 'none';
-    });
+    [disc, left, right].forEach((face) => { face.style.display = 'none'; });
     // 侧面在后、正面压过它、顶面最后：三者只在棱上相接，顺序只影响描边压线。
     // 圆柱两半在前、顶面椭圆压在它们上面（柱身的两条竖棱被椭圆盖住，才像一根圆的）。
     svg.append(side, front, top, left, right, disc);
@@ -66,7 +66,7 @@ const createPillarNode = () => {
     ].join(';');
 
     node.append(svg, label);
-    return {node, svg, front, side, top, disc, left, right, label};
+    return { node, svg, front, side, top, disc, left, right, label };
 };
 
 const clamp01 = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -107,9 +107,9 @@ const resolveFaceOpacity = (mix, own) => {
 const splitAlpha = (color) => {
     const text = typeof color === 'string' ? color.trim() : '';
     const match = /^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/.exec(text);
-    if (!match) return {color: text, alpha: 1};
+    if (!match) return { color: text, alpha: 1 };
     const alpha = clamp01(Number(match[4]));
-    return {color: `rgb(${match[1]}, ${match[2]}, ${match[3]})`, alpha};
+    return { color: `rgb(${match[1]}, ${match[2]}, ${match[3]})`, alpha };
 };
 const px = (value) => `${value.toFixed(2)}px`;
 
@@ -181,7 +181,7 @@ const createTranslationLayer = () => {
         'transform-style:flat', 'will-change:transform',
     ].join(';');
     node.append(body);
-    return {node, body, state: {key: null, look: null, transform: null, alpha: null, shown: false}};
+    return { node, body, state: { key: null, look: null, transform: null, alpha: null, shown: false } };
 };
 
 /**
@@ -197,9 +197,9 @@ const writeTranslationRows = (translation, rows, layout) => {
     const lineCount = Math.max(1, rows.length);
     // 空行不占位：逐字那一档若是被行数上限截掉几行，剩下的行之间才不留空档。
     const nodes = rows
-        .map((row, rowIndex) => ({row, rowIndex}))
-        .filter(({row}) => (Array.isArray(row) ? row.length > 0 : Boolean(row)))
-        .map(({row, rowIndex}) => {
+        .map((row, rowIndex) => ({ row, rowIndex }))
+        .filter(({ row }) => (Array.isArray(row) ? row.length > 0 : Boolean(row)))
+        .map(({ row, rowIndex }) => {
             const line = document.createElement('div');
             line.style.cssText = 'display:block;white-space:nowrap;';
             /*
@@ -280,13 +280,38 @@ export const createJumpStage = (container) => {
      * 里面的节点都在一个居中的「块」里（`translation.body`），透视与缩放大权交给那一层
      * 的 `transform`——换句只是换字，矩阵可以原地改。
      *
-     * 它挂在 `canvas` **之前**，于是柱子、小人、轨迹都压在它上面：译文是浮在画面中部的注解，
-     * 柱子从它前面经过，而不是被它盖住。远景那几根柱子先画、近景后画，整片台阶于是像一页
-     * 摊开的字墙立在译文前面。
+     * 谁压着谁由层序给（`setTranslationLayer`）：默认挂在 `canvas` **之前**，于是柱子、小人、
+     * 轨迹都压在它上面——译文是浮在画面中部的注解，柱子从它前面经过，而不是被它盖住。
+     * 远景那几根柱子先画、近景后画，整片台阶于是像一页摊开的字墙立在译文前面。
+     * 旋钮翻到「浮在柱子之上」时它挂到 `canvas` 之后，柱子不再能把这几个字吃掉一截。
      */
     const translation = createTranslationLayer();
     root.append(translation.node, canvas);
     container.append(root);
+
+    /**
+     * 译文与整套舞台谁压着谁（见 jumpTranslation 的 TRANSLATION_LAYERS）。
+     *
+     * 这里不用 `z-index`：两个兄弟本来就在同一个层叠上下文里，`z-index` 排得出层序
+     * （`contain: layout paint style` 与 `canvas` 的合成层都不妨碍这一点），但那要多养一对
+     * 数字——`z-index` 得跟 DOM 手动同步，翻档时还要保证没人动过。而这两个节点的先后
+     * 本身就是答案：**后画的压在先画的上面**，`append` 一下 DOM 顺序就是层序，闭包里
+     * 记一个字符串就够。
+     *
+     * `append` 一个已在树上的节点等于把它挪到最后一位，所以每次只动一个节点就够了：
+     * 翻到「之上」就把译文挪到画布之后，翻回「之下」就把画布挪到译文之后。
+     * 档位没变时一个节点都不碰——重挂会让兄弟链上那一批样式重新算一遍。
+     *
+     * 这一处的开销只是那一次 `append`：层级不进任何排版缓存的键，`client.repaint`
+     * 也把它从「旋钮变了就整表作废」的判据里排掉了（见那里的注释）。
+     */
+    let translationLayer = 'behind';
+    const setTranslationLayer = (layer) => {
+        const next = layer === 'above' ? 'above' : 'behind';
+        if (next === translationLayer) return;
+        translationLayer = next;
+        root.append(next === 'above' ? translation.node : canvas);
+    };
 
     const pillars = [];
     /** 现在画不画柱顶那块字（宿主的 `getDisplay().showText`）；见 `setTextVisible`。 */
@@ -314,7 +339,7 @@ export const createJumpStage = (container) => {
 
     /**
      * 只留下这批柱子，按给定顺序重排：后 append 的盖住先 append 的。
-     * 顺序即绘制顺序（画家算法），不用 z-index——它会被 `contain` / `isolate` 切断。
+     * 顺序即绘制顺序（画家算法）：要画的就是这份列表本身，不再另养一套 z-index 等它同步。
      */
     const arrange = (entries) => {
         const ordered = Array.isArray(entries) ? entries.filter(Boolean) : [];
@@ -371,10 +396,10 @@ export const createJumpStage = (container) => {
      * （见 `label.opacity`），侧面也不能跟着正面的浓度走（见下面的 `paintFace`）。
      */
     const paintPillar = (entry, options) => {
-        const {base, box, cylinder, colors, opacity, faceAlpha, sideAlpha, edgeAlpha, rowFade, label} = options;
+        const { base, box, cylinder, colors, opacity, faceAlpha, sideAlpha, edgeAlpha, rowFade, label } = options;
         // 方料与圆柱共用这一根壳：两套几何自带同一个 `bbox`，画哪一套由 `cylinder` 说。
         const shape = cylinder ?? box;
-        const bbox = shape?.bbox ?? {x: 0, y: 0, width: 1, height: 1};
+        const bbox = shape?.bbox ?? { x: 0, y: 0, width: 1, height: 1 };
         const state = entry.state ?? (entry.state = {});
 
         /*
@@ -395,9 +420,7 @@ export const createJumpStage = (container) => {
             entry.svg.style.width = px(bbox.width);
             entry.svg.style.height = px(bbox.height);
 
-            const show = (node, on) => {
-                node.style.display = on ? '' : 'none';
-            };
+            const show = (node, on) => { node.style.display = on ? '' : 'none'; };
             const writePoints = (node, points) => {
                 node.setAttribute('points', points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' '));
             };
@@ -557,8 +580,8 @@ export const createJumpStage = (container) => {
         const skin = [
             'background-color:currentColor',
             'background-image:'
-            + 'radial-gradient(circle at 32% 22%, rgba(255,255,255,0.5), rgba(255,255,255,0) 62%),'
-            + 'linear-gradient(rgba(6,10,22,0) 52%, rgba(6,10,22,0.2))',
+                + 'radial-gradient(circle at 32% 22%, rgba(255,255,255,0.5), rgba(255,255,255,0) 62%),'
+                + 'linear-gradient(rgba(6,10,22,0) 52%, rgba(6,10,22,0.2))',
         ].join(';');
         const head = part(`left:0.14em;top:0;width:0.34em;height:0.34em;border-radius:50%;${gloss}`);
         /*
@@ -571,7 +594,7 @@ export const createJumpStage = (container) => {
         ].join(';'));
         node.append(body, head);
         scene.append(shadow, node);
-        return {node, shadow};
+        return { node, shadow };
     };
 
     /**
@@ -593,7 +616,7 @@ export const createJumpStage = (container) => {
             }
             return;
         }
-        const {feet, ground, height, color, squash, groundSquash} = options;
+        const { feet, ground, height, color, squash, groundSquash } = options;
         const size = Math.max(6, height);
         // 离地多高（0…1，站着是 0）：只用来缩影子。
         const air = clamp01((ground.y - feet.y) / Math.max(1, size * 0.55));
@@ -675,7 +698,7 @@ export const createJumpStage = (container) => {
                 ? 'position:absolute;left:0;top:0;display:none;box-sizing:border-box;border-radius:50%;border-style:solid;'
                 : 'position:absolute;left:0;top:0;display:none;border-radius:50%;';
             trail.append(node);
-            slot = {node, shown: false, styles: Object.create(null)};
+            slot = { node, shown: false, styles: Object.create(null) };
             pool[index] = slot;
         }
         return slot;
@@ -913,6 +936,7 @@ export const createJumpStage = (container) => {
         drawImpact,
         paintTranslation,
         setTextVisible,
+        setTranslationLayer,
         dispose: () => {
             root.remove();
             pillars.length = 0;

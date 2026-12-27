@@ -1,9 +1,8 @@
-import {chooseCineramaWithoutRepeat} from './cineramaRandom.mjs';
+import { chooseCineramaWithoutRepeat } from './cineramaRandom.mjs';
 
 // mods/cinerama/cineramaSplit.mjs
-// 切分层（scaffold）：把一行歌词拆成可编排的 display units。
-// 现阶段渲染仍整行直出，units 只进编译结果、不进 DOM；后续逐段动画接进来后，
-// 渲染端消费同一份 units 即可，不需要再动 program。
+// 切分层：把一行歌词拆成可编排的 display units。
+// units 进编译结果，渲染层按它逐段落位（见 cineramaRender 的 buildSmallType）。
 
 export const CINERAMA_SPLIT_KINDS = ['whole', 'word', 'clause', 'grapheme', 'half'];
 
@@ -22,12 +21,12 @@ export const resolveCineramaLineWindow = (line) => {
     const hinted = line?.renderHints?.renderEndTime;
     const fallback = Number.isFinite(line?.endTime) ? line.endTime : startTime;
     const endTime = Number.isFinite(hinted) && hinted > startTime ? hinted : fallback;
-    return {startTime, endTime: Math.max(startTime + 0.001, endTime)};
+    return { startTime, endTime: Math.max(startTime + 0.001, endTime) };
 };
 
 const segmentGraphemes = (text) => {
     if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-        const segmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+        const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
         return Array.from(segmenter.segment(text), (item) => item.segment);
     }
     return Array.from(text);
@@ -73,7 +72,7 @@ export const segmentCineramaWords = (line) => {
 
 const segmentWords = (text) => {
     if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-        const segmenter = new Intl.Segmenter(undefined, {granularity: 'word'});
+        const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
         return Array.from(segmenter.segment(text), (item) => item.segment);
     }
     return text.split(/(\s+)/u).filter(Boolean);
@@ -108,14 +107,8 @@ const splitBalanced = (text, count) => {
         const target = Math.round((text.length * step) / count);
         let best = -1;
         for (let offset = 0; offset <= 6; offset += 1) {
-            if (isBreak(text[target + offset])) {
-                best = target + offset;
-                break;
-            }
-            if (isBreak(text[target - offset])) {
-                best = target - offset;
-                break;
-            }
+            if (isBreak(text[target + offset])) { best = target + offset; break; }
+            if (isBreak(text[target - offset])) { best = target - offset; break; }
         }
         const cut = best > 0 ? best + 1 : target;
         if (cut > (cuts.at(-1) ?? 0) && cut < text.length) cuts.push(cut);
@@ -191,7 +184,7 @@ export const resolveCineramaRevealWindow = (line, window) => {
     const sung = lastWordEnd !== null ? lastWordEnd : authored;
     // 下限：词时序本身是合成的（词内等分），坏数据不该把一整行挤成一瞬。
     const end = Math.min(window.endTime, Math.max(sung, start + span * REVEAL_FLOOR_RATIO));
-    return {startTime: start, endTime: Math.max(end, start + 0.001)};
+    return { startTime: start, endTime: Math.max(end, start + 0.001) };
 };
 
 const findGraphemeSequence = (source, target, fromIndex) => {
@@ -279,7 +272,7 @@ export const buildCineramaGraphemeTimeline = (line, window) => {
     });
     for (let index = 0; index < graphemes.length; index += 1) {
         if (!timeline[index]) {
-            timeline[index] = {char: graphemes[index], startTime: lastEnd, endTime: lastEnd};
+            timeline[index] = { char: graphemes[index], startTime: lastEnd, endTime: lastEnd };
         }
     }
     /*
@@ -300,7 +293,7 @@ export const buildCineramaGraphemeTimeline = (line, window) => {
             return entry;
         }
         const at = Math.max(reveal.startTime, previousEnd);
-        return {...entry, startTime: at, endTime: at};
+        return { ...entry, startTime: at, endTime: at };
     });
     let previousStart = window.startTime;
     return retimed.map((entry) => {
@@ -377,10 +370,10 @@ export const resolveCineramaSegmentSpans = (parts, line, window = resolveCineram
             // 这一段一个字符都没有（空段）：补一个零长窗口，别让段与时刻错位。
             const timing = timeline[Math.min(cursor, graphemes.length - 1)];
             const at = timing?.startTime ?? 0;
-            spans.push({startTime: at, endTime: at});
+            spans.push({ startTime: at, endTime: at });
             continue;
         }
-        spans.push({startTime: start, endTime: Math.max(end, start)});
+        spans.push({ startTime: start, endTime: Math.max(end, start) });
     }
     return spans;
 };

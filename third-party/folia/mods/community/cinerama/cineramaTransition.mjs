@@ -1,4 +1,4 @@
-import {chooseCineramaWithoutRepeat, cineramaHash01} from './cineramaRandom.mjs';
+import { chooseCineramaWithoutRepeat, cineramaHash01 } from './cineramaRandom.mjs';
 
 // mods/cinerama/cineramaTransition.mjs
 // 转场层：行的**入场与退场形态**都在这一层，是唯一一套帧。
@@ -107,7 +107,7 @@ export const resolveCineramaTransitionFrame = (kind, amount, seed = 0) => {
     let frame;
     if (kind === 'fast-blur') {
         // 失焦退场：先虚掉再消失（sonnet 的 fast-blur 同一条思路）。
-        frame = {opacity: 1 - away * 0.82, x: 0, y: 0, scale: 1, blur: away * 14, clip: null};
+        frame = { opacity: 1 - away * 0.82, x: 0, y: 0, scale: 1, blur: away * 14, clip: null };
     } else if (kind === 'press-glitch') {
         // 套版闪断：阶梯抖动 + 后段硬切，沿用印前故障的语汇——不再是平滑淡出。
         const step = Math.floor(away * 6);
@@ -122,13 +122,13 @@ export const resolveCineramaTransitionFrame = (kind, amount, seed = 0) => {
         };
     } else if (kind === 'pull-back') {
         // 推拉退场：整屏往后退一点再淡掉（sonnet 的 camera-pull）。
-        frame = {opacity: 1 - away * 0.72, x: 0, y: 0, scale: 1 - away * 0.08, blur: 0, clip: null};
+        frame = { opacity: 1 - away * 0.72, x: 0, y: 0, scale: 1 - away * 0.08, blur: 0, clip: null };
     } else if (kind === 'wipe-out') {
         // 擦除退场：从下沿往上抹掉，像整屏换帧。
-        frame = {opacity: 1, x: 0, y: 0, scale: 1, blur: 0, clip: `inset(0 0 ${(away * 100).toFixed(2)}% 0)`};
+        frame = { opacity: 1, x: 0, y: 0, scale: 1, blur: 0, clip: `inset(0 0 ${(away * 100).toFixed(2)}% 0)` };
     } else {
         // dissolve（默认）：交叉溶解——最通用的一档，屏幕内容直接换代。
-        frame = {opacity: presence, x: 0, y: 0, scale: 1 - away * 0.03, blur: 0, clip: null};
+        frame = { opacity: presence, x: 0, y: 0, scale: 1 - away * 0.03, blur: 0, clip: null };
     }
 
     /*
@@ -138,7 +138,7 @@ export const resolveCineramaTransitionFrame = (kind, amount, seed = 0) => {
      * 而不是退干净。擦除那档靠 clip 隐藏，乘这一刀也一样成立。
      */
     const tail = 1 - clamp01((away - 0.85) / 0.15);
-    return {...frame, opacity: frame.opacity * tail};
+    return { ...frame, opacity: frame.opacity * tail };
 };
 
 /*

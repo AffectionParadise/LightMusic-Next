@@ -3,8 +3,8 @@
 // mods/zichao/stageArt.mjs
 // 字潮画面里的装饰：背景残影、环形/几何线稿、彗星轨迹、重音光环。
 
-import {ORNAMENTS, FLOATER_PATHS} from './decorData.mjs';
-import {cssColor, mixColor, withLightness, saturate} from './expr.mjs';
+import { ORNAMENTS, FLOATER_PATHS } from './decorData.mjs';
+import { cssColor, mixColor, withLightness, saturate } from './expr.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 const clamp01 = (value) => clamp(value, 0, 1);
@@ -44,18 +44,18 @@ const parsePath = (points) => {
             }
             if (out.length && out[out.length - 1].pendingX !== undefined) {
                 const x = out[out.length - 1].pendingX;
-                out[out.length - 1] = {x, y: value};
+                out[out.length - 1] = { x, y: value };
             } else {
-                out.push({x: value, pendingX: value});
+                out.push({ x: value, pendingX: value });
             }
         } else if (mode === 'Z') {
             break;
         }
     }
-    return out.map(({x, y}) => ({x, y: y ?? 0}));
+    return out.map(({ x, y }) => ({ x, y: y ?? 0 }));
 };
 
-const drawPathShape = (ctx, points, {x, y, size, rotation, stroke, lineWidth, alpha, trim = 1}) => {
+const drawPathShape = (ctx, points, { x, y, size, rotation, stroke, lineWidth, alpha, trim = 1 }) => {
     const all = parsePath(points);
     if (all.length < 2) return;
     const parsed = trim < 0.999 ? all.slice(0, Math.max(2, Math.ceil(all.length * clamp01(trim)))) : all;
@@ -81,25 +81,10 @@ const drawPathShape = (ctx, points, {x, y, size, rotation, stroke, lineWidth, al
 
 /** decor：残影大字 + 几何线稿（Muci components/decor.json）。 */
 export const drawDecor = (ctx, options) => {
-    const {
-        runtime,
-        bags,
-        state,
-        clock,
-        stageW,
-        stageH,
-        stageMin,
-        stageMax,
-        camX,
-        camY,
-        theme,
-        settings,
-        time,
-        makeIndexBag
-    } = options;
+    const { runtime, bags, state, clock, stageW, stageH, stageMin, stageMax, camX, camY, theme, settings, time, makeIndexBag } = options;
     for (const entry of bags) {
         if (!entry) continue;
-        const {bag} = entry;
+        const { bag } = entry;
         if (!bag.get('dLine')) continue;
         const line = bag.scope.props.line;
         if (!line || !(line.index >= 0)) continue;
@@ -119,13 +104,7 @@ export const drawDecor = (ctx, options) => {
         const ghost = line.ghost || {};
         if (ghost.scale > 0 && ghost.text && !(typeof location !== 'undefined' && (new URLSearchParams(location.search).get('debug') || '').includes('noGhost'))) {
             const debugList = (globalThis.__zcDecor = globalThis.__zcDecor || []);
-            if (debugList.length < 40) debugList.push({
-                slot: line.index,
-                text: String(ghost.text),
-                size: Math.min(stageMin * 0.62, 100 * unit * ghost.scale),
-                x: dX + unit * ghost.x,
-                y: dY + unit * ghost.y
-            });
+            if (debugList.length < 40) debugList.push({ slot: line.index, text: String(ghost.text), size: Math.min(stageMin * 0.62, 100 * unit * ghost.scale), x: dX + unit * ghost.x, y: dY + unit * ghost.y });
             const fontSize = Math.min(stageMin * 0.62, 100 * unit * ghost.scale);
             const blurRadius = Math.max(0, stageMin * 0.012 * (1 - smoothstep(0, 0.9, dAge)));
             ctx.save();
@@ -135,7 +114,7 @@ export const drawDecor = (ctx, options) => {
             ctx.textBaseline = 'middle';
             // 只留阴影、不画字身：阴影就是那层大残影。
             ctx.fillStyle = 'rgba(0,0,0,0)';
-            ctx.shadowColor = cssColor(mixColor(theme.accent, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.7));
+            ctx.shadowColor = cssColor(mixColor(theme.accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.7));
             ctx.shadowBlur = blurRadius * 2;
             ctx.fillText(String(ghost.text), dX + unit * ghost.x, dY + unit * ghost.y);
             ctx.restore();
@@ -231,7 +210,7 @@ const hash01 = (value) => {
     return Number(x % 1000000n) / 1000000;
 };
 
-const cometArc = (ctx, {centerX, centerY, rx, ry, progress, angle, sweep, trail, width, color, alpha}) => {
+const cometArc = (ctx, { centerX, centerY, rx, ry, progress, angle, sweep, trail, width, color, alpha }) => {
     if (!(progress > 0) || rx < 1 || ry < 1) return;
     const start = (angle * Math.PI) / 180;
     const total = (sweep * Math.PI) / 180;
@@ -273,11 +252,11 @@ const cometArc = (ctx, {centerX, centerY, rx, ry, progress, angle, sweep, trail,
 
 /** comet：hero / 整句 / 某个词周围的弧线（Muci components/comet.json）。 */
 export const drawComets = (ctx, options) => {
-    const {runtime, bags, state, clock, stageW, stageH, stageMin, camX, camY, theme, settings} = options;
+    const { runtime, bags, state, clock, stageW, stageH, stageMin, camX, camY, theme, settings } = options;
     if (settings.comets === false) return;
     for (const entry of bags) {
         if (!entry) continue;
-        const {bag} = entry;
+        const { bag } = entry;
         const line = bag.scope.props.line;
         if (!line || !(line.index >= 0)) continue;
         if (!bag.get('slotShown')) continue;
@@ -286,7 +265,7 @@ export const drawComets = (ctx, options) => {
         const slotDY = bag.get('slotDY') ?? 0;
         const x0 = stageW / 2 + unit * (line.cam?.x ?? 0) - camX + slotDX;
         const y0 = stageH / 2 + unit * (line.cam?.y ?? 0) - camY + slotDY;
-        const comet = line.comet || {count: 0};
+        const comet = line.comet || { count: 0 };
         const sizeK = Number(settings.cometSize) || 1;
         const color = cssColor(withLightness(saturate(theme.accent, 1.5), 0.8));
         const blend = clamp01(bag.get('dFade') ?? 1);
@@ -317,7 +296,7 @@ export const drawComets = (ctx, options) => {
                 sweep: -(comet.sweep ?? 1) * (150 + 90 * hash01((line.index ?? 0) * 2.1 + 0.6)),
                 trail: 0.12,
                 width: Math.max(1.3, stageMin * 0.001 * sizeK),
-                color: cssColor(mixColor(theme.accent, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.85)),
+                color: cssColor(mixColor(theme.accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.85)),
                 alpha: blend * 0.9,
             });
         }
@@ -361,10 +340,10 @@ export const drawComets = (ctx, options) => {
 
 /** accents：重音时的冲击波/光盘（Muci components/burst.json + accents.json）。 */
 export const drawAccents = (ctx, options) => {
-    const {runtime, bags, state, clock, stageW, stageH, stageMin, camX, camY, theme, settings} = options;
+    const { runtime, bags, state, clock, stageW, stageH, stageMin, camX, camY, theme, settings } = options;
     for (const entry of bags) {
         if (!entry) continue;
-        const {bag} = entry;
+        const { bag } = entry;
         const line = bag.scope.props.line;
         if (!line || !(line.index >= 0)) continue;
         const accent = line.accent || {};
@@ -380,7 +359,7 @@ export const drawAccents = (ctx, options) => {
         const t = clamp01(age / span);
         const show = clamp01(bag.get('dShow') ?? 1);
         const accentColor = cssColor(withLightness(saturate(theme.accent, 1.5), 0.64));
-        const whiteish = cssColor(mixColor(theme.accent, {lightness: 1, chroma: 0, hue: null, alpha: 1}, 0.9));
+        const whiteish = cssColor(mixColor(theme.accent, { lightness: 1, chroma: 0, hue: null, alpha: 1 }, 0.9));
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         if (accent.kind === 4) {

@@ -1,4 +1,4 @@
-import {defineConfig, type Plugin} from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 /**
  * 模组不能碰宿主页面的 localStorage：把 Zilux2 引擎源码里的 `localStorage` 全部换成
@@ -17,11 +17,11 @@ const wenflashSandboxPlugin = (): Plugin => {
         transform(code, id) {
             const file = id.replace(/\\/g, '/');
             if (file.includes('/node_modules/')) {
-                return stripTranscoders(code) === code ? null : {code: stripTranscoders(code), map: null};
+                return stripTranscoders(code) === code ? null : { code: stripTranscoders(code), map: null };
             }
             if (!file.includes('/src/')) return null;
             const next = stripTranscoders(code).replace(/\blocalStorage\b/g, 'globalThis.__wenflashLocalStorage');
-            return next === code ? null : {code: next, map: null};
+            return next === code ? null : { code: next, map: null };
         },
     };
 };
@@ -43,7 +43,7 @@ export default defineConfig({
         sourcemap: false,
         assetsInlineLimit: 0,
         rollupOptions: {
-            output: {inlineDynamicImports: true},
+            output: { inlineDynamicImports: true },
         },
     },
 });

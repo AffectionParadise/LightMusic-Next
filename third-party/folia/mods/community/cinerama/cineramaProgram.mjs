@@ -1,12 +1,12 @@
-import {hashCineramaSeed} from './cineramaRandom.mjs';
+import { hashCineramaSeed } from './cineramaRandom.mjs';
 import {
     buildCineramaUnits,
     pickCineramaSplitKind,
     resolveCineramaLineWindow,
 } from './cineramaSplit.mjs';
-import {pickCineramaLayoutKind} from './cineramaLayout.mjs';
-import {pickCineramaTransitionKind} from './cineramaTransition.mjs';
-import {pickCineramaStyleKind} from './cineramaTreatment.mjs';
+import { pickCineramaLayoutKind } from './cineramaLayout.mjs';
+import { pickCineramaTransitionKind } from './cineramaTransition.mjs';
+import { pickCineramaStyleKind } from './cineramaTreatment.mjs';
 
 // mods/cinerama/cineramaProgram.mjs
 // Compiles the lyric list into a seek-stable show plan: every line gets a
@@ -35,7 +35,7 @@ import {pickCineramaStyleKind} from './cineramaTreatment.mjs';
  *   两者缺席时各自回落到缺省权重。
  */
 export const compileCineramaProgram = (lines, seed = 'cinerama', meta = {}) => {
-    const {title = null, styleWeights = null, layoutWeights = null} = meta ?? {};
+    const { title = null, styleWeights = null, layoutWeights = null } = meta ?? {};
     const resolvedSeed = String(seed);
     let previousSplit = null;
     let previousLayout = null;
@@ -92,7 +92,7 @@ export const compileCineramaProgram = (lines, seed = 'cinerama', meta = {}) => {
         const style = pickCineramaStyleKind(base, previousStyle, styleWeights);
         previousStyle = style;
 
-        return {...base, style};
+        return { ...base, style };
     });
 
     /*
@@ -104,7 +104,7 @@ export const compileCineramaProgram = (lines, seed = 'cinerama', meta = {}) => {
         plan.prevPlan = plans[index - 1] ?? null;
     });
 
-    return {version: 1, seed: resolvedSeed, plans};
+    return { version: 1, seed: resolvedSeed, plans };
 };
 
 export const findCineramaPlanAtTime = (program, time) => {
