@@ -204,7 +204,7 @@ ${marker}
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
             code = code.replaceAll('\r\n', '\n')
             const graphics = JSON.stringify(join(entry, 'graphics.ts').replaceAll('\\', '/'))
-            const prepare = 'import { prepareScene, prepareUniforms, browsingScenes } from ' + graphics + ';\n'
+            const prepare = 'import { prepareScene, prepareUniforms, browsingScenes, coldMachi, markMachiDrawn } from ' + graphics + ';\n'
             const patched = id.endsWith('/VisualizerDiorama.tsx')
               ? code.replace('<Canvas\n', `<Canvas
                     onCreated={({ gl }) => {
@@ -236,7 +236,7 @@ ${marker}
                 throw Error('Machi frame loop changed')
               return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling, shaderBatches } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
-                .replace(warm, `if (this.holding && this.degrade === 7) {
+                .replace(warm, `if (this.holding && this.degrade === 7 && coldMachi(this.stageId)) {
             const camera = this.camera.camera;
             const visible: THREE.Object3D[] = [];
             this.scene.traverseVisible(object => {
@@ -270,6 +270,7 @@ ${marker}
         ${ratio}`)
                 .replace(start, `
         this.pacer.submitted(this.renderer.getContext(), performance.now());
+        if (this.degrade === 7 && !this.renderer.getContext().isContextLost()) markMachiDrawn(this.stageId);
         this.pacer.startWarmup(this.degrade);
         ${start}`)
                 .replace(cleanup, `retireContext(this.renderer.getContext(), {

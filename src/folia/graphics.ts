@@ -19,9 +19,22 @@ export const needsWebGL2 = new Set([
 // must be retried immediately, and losing a live canvas invalidates success.
 let validUntil = 0
 let listening = false
+// Scene ids are from Machi's built-in catalogue. Remember only the last
+// one that drew, so warm entries don't pay a polling delay for every group.
+let drawnMachi: string | undefined
+export function coldMachi(scene: string) {
+  return drawnMachi !== scene
+}
+export function markMachiDrawn(scene: string) {
+  drawnMachi = scene
+}
+
 function verified() {
   if (!listening) {
-    document.addEventListener('webglcontextlost', () => { validUntil = 0 }, true)
+    document.addEventListener('webglcontextlost', () => {
+      validUntil = 0
+      drawnMachi = undefined
+    }, true)
     listening = true
   }
   validUntil = performance.now() + 10000
@@ -39,6 +52,7 @@ export function prepareScene(renderer: StageRenderer, mode: 'machi' | 'diorama')
   const gl = renderer.getContext()
   if ('dataset' in gl.canvas) gl.canvas.dataset.foliaScene = mode
   if (gl.isContextLost()) {
+    drawnMachi = undefined
     validUntil = 0
     return
   }
