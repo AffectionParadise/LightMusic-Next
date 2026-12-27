@@ -591,6 +591,68 @@ try {
       previous = current.time
       return { gpu: Math.round(gpu / 1024), heap: Math.round(heap.usedSize / 1048576), live, frames }
     }
+    // Dedicated test-branch diagnostics. Discard trace events in memory;
+    // retain only aggregate allocator totals for the Electron GPU helper.
+    const budget = []
+    const inspect = async (mode) => {
+      const id = await app.evaluate(({ app }) => app.getAppMetrics().find(p => p.type === 'GPU')?.pid)
+      const cdp = await page.context().newCDPSession(page)
+      const usage = {}
+      let started = false
+      try {
+        cdp.on('Tracing.dataCollected', ({ value }) => {
+          for (const entry of value) {
+            if (entry.pid !== id || !entry.args?.dumps?.allocators) continue
+            for (const [key, node] of Object.entries(entry.args.dumps.allocators)) {
+              if (!/^(?:gpu|malloc|partition_alloc|skia|v8|shared_memory|discardable|blink_gc)(?:\/|$)/.test(key)) continue
+              const group = key.split('/')[0]
+              const size = parseInt(node.attrs?.size?.value, 16) || 0
+              if (size) usage[group] = (usage[group] || 0) + size
+            }
+          }
+        })
+        await cdp.send('Tracing.start', { categories: '-*,disabled-by-default-memory-infra', transferMode: 'ReportEvents' })
+        started = true
+        await cdp.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' })
+        const done = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve))
+        await cdp.send('Tracing.end')
+        started = false
+        await Promise.race([done, page.waitForTimeout(2000)])
+      } catch { usage.unsupported = -1048576 }
+      finally {
+        if (started) await cdp.send('Tracing.end').catch(() => {})
+        await cdp.detach()
+      }
+      const details = await host.evaluate(() => window.inspectGL())
+      budget.push([mode, Object.fromEntries(Object.entries(usage).map(([k,v])=>[k,Math.round(v / 104857.6)/10])), ...details])
+    }
+    await host.evaluate(() => {
+      const shaders = new Set()
+      const gl = WebGL2RenderingContext.prototype
+      const raw = gl.shaderSource
+      let total = 0
+      gl.shaderSource = function (shader, text) {
+        shaders.add(text)
+        total++
+        return raw.call(this, shader, text)
+      }
+      const stalls = []
+      for (const name of ['getExtension','getParameter','getProgramParameter','getProgramInfoLog','texImage2D','texSubImage2D','drawArrays','drawElements','flush','clientWaitSync']) {
+        const method = gl[name]
+        gl[name] = function (...args) {
+          const start = performance.now()
+          const value = method.apply(this, args)
+          const time = Math.round(performance.now() - start)
+          if (time >= 25) stalls.push([time, name, ['getExtension','getParameter'].includes(name) ? args[0] : null])
+          return value
+        }
+      }
+      window.inspectGL = () => {
+        const data = [total, shaders.size, stalls.splice(0).sort((a,b)=>b[0]-a[0]).slice(0,3)]
+        total = 0
+        return data
+      }
+    })
     const group = [flower, 'diorama', 'machi', 'metaphor']
     const points = []
     report.releaseProfile = points
@@ -607,9 +669,11 @@ try {
       }
       const point = await checkpoint()
       points.push({ mode, ...point })
+      await inspect(mode)
       if (mode !== 'idle') assert.ok(point.frames > 0, mode + ' did not draw during release profile')
       save()
     }
+    console.log('::notice title=Budget::' + JSON.stringify(budget))
     console.log('::notice title=Release profile::' + JSON.stringify(points))
     assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
     // Separately hold the scene to verify drawing beyond the startup period.
