@@ -12,7 +12,11 @@ export function playbackGain(p: Prefs, track?: Track, notes?: PlaybackNotes) {
   if (!p.effectsOn || !p.replay) return { db: 0, source: 'off' }
   if (p.smartGain && measured && Number.isFinite(measured.lufs) && Number.isFinite(measured.peak))
     return { db: Math.min(0, targetGain(measured, p.smartTarget)), source: 'measured' }
-  const albumTag = !p.smartGain && p.albumGain && Number.isFinite(track?.albumGain)
+  const albumTag = Number.isFinite(track?.albumGain) &&
+    (p.smartGain ? !Number.isFinite(track?.replayGain) : p.albumGain)
+  if(p.smartGain && !albumTag && !Number.isFinite(track?.replayGain) && album &&
+    Number.isFinite(album.lufs) && Number.isFinite(album.peak))
+    return { db: Math.min(0, targetGain(album,p.smartTarget)), source:'albumAnalysis' }
   if (!albumTag && !Number.isFinite(track?.replayGain)) return { db: 0, source: 'missing' }
   const db = tagGain(track, albumTag)
   return { db: p.smartGain ? Math.min(0, db) : db, source: albumTag ? 'album' : 'track' }

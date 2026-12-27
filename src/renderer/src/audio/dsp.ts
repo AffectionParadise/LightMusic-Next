@@ -8,6 +8,7 @@ import processURL from './signal.js?url&no-inline'
 import { viperPlan } from './viper'
 import { impulseNode } from './impulseNode'
 import { cinemaRoom } from './cinemaRoom'
+import { gainMeter } from './gainMeter'
 import { deviceCorrection } from './ddcLibrary'
 type PlaybackEvent = 'started' | 'ended' | 'failed' | 'waiting' | 'retry'
 export const engine = {
@@ -62,6 +63,7 @@ export function setupSound(
   let signal: AudioWorkletNode | undefined,
     config: Record<string, unknown> = {}
   let padding = 0
+  let gainRevision=0, gainTrack:string|undefined
   function refreshLatency() {
     engine.lookahead = (128 + padding) / ctx.sampleRate
     engine.latency = ctx.baseLatency + engine.lookahead
@@ -71,6 +73,7 @@ export function setupSound(
     if (ctx.state === 'closed') return
     const failed = signal
     signal = undefined
+    gainMeter.publish()
     // Restore the original route first, even if installation stopped halfway.
     limit.connect(analysis)
     if (failed) {
@@ -103,6 +106,11 @@ export function setupSound(
         processorOptions: { lookahead: true }
       })
       signal = next
+      next.port.onmessage=({data})=>{
+        if(signal===next && data?.type==='liveGain' && data.revision===gainRevision &&
+          Number.isFinite(data.db) && data.db<=0 && data.db>=-24 && Number.isFinite(data.seconds))
+          gainMeter.publish({db:data.db,seconds:data.seconds})
+      }
       onProcessorFailure(next, () => {
         if (signal === next) bypass('failed')
       })
@@ -128,6 +136,13 @@ export function setupSound(
     room.configure(p.effectsOn && !p.mono && running && !!p.foliaDisplay.cinema?.spatial,reset || !running)
     ddc.configure(p)
     const fx = p.effectsOn ? p : sound
+    const {db,source}=playbackGain(p,t,notes)
+    const liveTarget=t && source==='missing' && p.smartGain ? p.smartTarget : undefined
+    if(reset || t?.id!==gainTrack || config.liveTarget!==liveTarget){
+      gainTrack=t?.id
+      ++gainRevision
+      gainMeter.publish()
+    }
     current = fx
     if (signal && engine.state === 'active') impulse.configure(fx, reset)
     const { pitch, stereo, karaoke, taps, fir, limiter } = fx
@@ -135,6 +150,7 @@ export function setupSound(
     padding = viper?.padding ?? 0
     if (signal && engine.state === 'active') refreshLatency()
     config = {
+      gainRevision,liveTarget,
       pitch: fx.tape ? 0 : pitch,
       stereo,
       karaoke,
@@ -164,7 +180,6 @@ export function setupSound(
       glide(ctx, f.Q, Math.max(0.01, fx.centers[i] / fx.widths[i]))
       glide(ctx, f.gain, fx.parametric ? fx.peaks[i] : 0)
     })
-    const { db } = playbackGain(p, t, notes)
     gain.gain.setTargetAtTime(10 ** (db / 20), ctx.currentTime, 0.01)
     glide(ctx, comp.threshold, fx.threshold)
     if (engine.state !== 'active') comp.ratio.value = fx.compress ? fx.ratio : 1
@@ -179,11 +194,15 @@ export function setupSound(
       post({ type: 'mixGuard', active })
     },
     close: () => {
+      ++gainRevision
+      gainMeter.publish()
       room.close()
       ddc.close()
       space.close()
     },
     flush: () => {
+      config.gainRevision=++gainRevision
+      gainMeter.publish()
       room.flush()
       space.flush()
       listening.flush()

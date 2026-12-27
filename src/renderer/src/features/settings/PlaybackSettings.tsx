@@ -2,6 +2,7 @@ import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { mixEvents } from '../../audio/mixEvents'
+import { gainMeter } from '../../audio/gainMeter'
 import { AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
 import { active, type State, type Prefs } from '../../../../shared/model'
 import { mixPlan, playbackGain } from '../../../../core/playbackControl'
@@ -590,11 +591,18 @@ function AutoMixPanel({
 }
 
 function GainStatus({ s, en }: Pick<Controls, 's' | 'en'>) {
-  const { db, source } = playbackGain(s.prefs, active(s), s.tools?.notes)
+  const base = playbackGain(s.prefs, active(s), s.tools?.notes)
+  const estimate = useSyncExternalStore(gainMeter.subscribe,gainMeter.get)
+  const smart = base.source==='missing' && s.prefs.smartGain && active(s)
+  const db = smart && estimate ? estimate.db : base.db
+  const source = smart ? estimate ? 'live' : 'pending' : base.source
   const labels: Record<string, string[]> = {
     albumTarget: ['专辑手动目标', 'Custom album target'],
     trackTarget: ['本曲手动目标', 'Custom track target'],
     measured: ['本曲响度分析', 'Measured loudness'],
+    albumAnalysis: ['专辑响度分析','Measured album'],
+    pending: ['暂无读数，保持原音量','No reading yet, original level'],
+    live: ['实时估计 · 有效 ' + estimate?.seconds + ' 秒','Live estimate · ' + estimate?.seconds + ' s of audio'],
     track: ['单曲标签', 'Track tag'],
     album: ['专辑标签', 'Album tag'],
     missing: ['暂无可用增益数据，保持原音量', 'No gain data, original level'],
@@ -725,8 +733,8 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
             {p.replay && p.smartGain && (
               <p>
                 {cn(
-                  '优先使用「播放工具 → 播放偏好」中的本曲响度分析，其次读取单曲增益标签。只降低过响的曲目。',
-                  'Uses analysis from Playback tools, then the track gain tag. Only attenuates loud tracks.'
+                  '优先使用本曲分析，其次读取单曲和专辑增益标签，再参考专辑分析。都没有时按有效播放时间分段估计，跳转后重新计算。只降低过响的曲目。',
+                  'Uses track analysis, track or album tags, then album analysis. Otherwise estimates during playback and restarts on seek. Only turns loud tracks down.'
                 )}
               </p>
             )}
