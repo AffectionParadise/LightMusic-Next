@@ -1,6 +1,8 @@
 # 运行架构与数据流
 
-[文档中心](../README.md) · [目录导航](../project-layout.md) · [交互设计](interaction.md) · [Java 对照与实测](java-runtime.md) · [历史实现记录](runtime-history.md)
+[文档中心](../README.md) · [源码地图](../project-layout.md)
+
+本文沿界面、预加载、主进程和服务追踪数据。若问题只涉及操作反馈，先读[交互设计](interaction.md)。核对迁移范围时，用[Java 对照与实测](java-runtime.md)确认差异，[历史实现记录](runtime-history.md)保留当时的版本背景。
 
 从一次双击播放追踪系统。列表提供曲目和队列上下文，主进程决定播放哪一项并准备媒体，主窗口解码和输出，其他窗口跟随同一条时钟。排查问题先定位哪一步没有发生。
 
@@ -58,11 +60,22 @@ flowchart TB
 
 [报告页](../../src/renderer/src/features/annual/AnnualReport.tsx)在播放期间定期刷新。[曲目足迹](../../src/renderer/src/features/annual/ListeningInsights.tsx)复用同一份报告。主进程按区间预先计算每个日期所属的分段，遍历曲目时按段去重。首次记录读取该曲目所有保留时段的最小值。在榜单或趋势图选择明细时，历史页按实际计入报告的日期与署名筛选。[沉浸回顾](../../src/renderer/src/features/annual/AnnualStory.tsx)保留打开时的一份统计。章节进度由 CSS 动画驱动，切到后台时暂停，减少动效时手动切换。离场章节暂时保留以完成过渡，期间不接受键盘或指针输入。关闭对话框时移除可见性和动效偏好监听，焦点回到入口。
 
-[扩展统计](../../src/core/listeningInsights.ts)复用报告查询的逐曲扫描，按日期去重，分别保留时长和天数前十、三组足迹的例曲和 28 个星期时段格。所选报告先在[播放历史](../../src/core/playHistory.ts)中限定明细和时段，足迹仅比较选择内是否有更早记录。[星期分布](../../src/renderer/src/features/annual/WeekdayDistribution.tsx)查看明细时同时限定原范围、选区、星期和时段，查代表曲时再限定曲目编号。页面只接受最近一次请求的结果，返回时按曲目编号或格子恢复焦点。这些派生值不写入曲库。详见[统计口径与边界](../planning/listening-insights.md#首版统计口径)和[验收记录](../reports/annual.md)。
+[扩展统计](../../src/core/listeningInsights.ts)复用报告查询的逐曲扫描，按日期去重，分别保留时长和天数前十、三组足迹的例曲和 28 个星期时段格。派生值不写入曲库。
 
-[报告对比与排行](../../src/renderer/src/features/annual/ReportPatterns.tsx)使用主进程返回的两期完整日、听歌日中位时长、曲目交并集、七日再现、跨月榜和代表曲。展开[播放明细统计](../../src/renderer/src/features/annual/PlaybackBreakdown.tsx)时，`listening-report` 才带上 `details = true`。[明细聚合](../../src/core/listeningDetails.ts)和历史时间轴共用分段规则，先按全部保留记录分段，再累计符合日期与选区的时长。完整报告逐曲逐时段核对覆盖，选区在生成临时汇总时同时聚合。页面遇到不一致会[重读一次](../../src/renderer/src/features/annual/readReport.ts)，仍有差异则保留汇总并提供重试。详见[P1 数据约定](../planning/listening-insights.md#p1-返回值与失败处理)。
+- 从[播放历史](../../src/core/playHistory.ts)生成报告时，先限定明细和时段。计算足迹只比较选区内更早的记录。
+- 从[星期分布](../../src/renderer/src/features/annual/WeekdayDistribution.tsx)打开明细时，保留原范围、选区、星期和时段。查代表曲时再限定曲目编号。
+- 页面只接受最近一次请求的结果。返回时按曲目编号或格子恢复焦点。核对[统计边界](../planning/listening-insights.md#首版统计口径)和[验收记录](../reports/annual.md)时应使用相同的选区。
 
-[曲库分布](../../src/renderer/src/features/annual/LibraryBreakdown.tsx)和播放明细统计复用[展开控件与时长条](../../src/renderer/src/features/annual/ReportPanel.tsx)。前者单独传入 `library = true`，仅在查询时由[曲库聚合](../../src/core/listeningLibrary.ts)按曲目编号读取当前标签和收藏。后者在计算可查时长时按不同事件键统计再次开播，只用完整计入的已结束音频计算覆盖和短听。手动听完状态不改变实测覆盖。明细过期后，曲库分布仍能使用汇总。详见[P2 口径与兼容](../planning/listening-insights.md#p2-返回值与旧资料)。
+[报告对比与排行](../../src/renderer/src/features/annual/ReportPatterns.tsx)使用主进程返回的两期完整日、听歌日中位时长、曲目交并集、七日再现、跨月榜和代表曲。仅当用户展开[播放明细统计](../../src/renderer/src/features/annual/PlaybackBreakdown.tsx)时，`listening-report` 才携带 `details = true`。
+
+[明细聚合](../../src/core/listeningDetails.ts)与历史时间轴共用分段规则，先按全部保留记录分段，再累计符合日期与选区的时长。完整报告逐曲逐时段核对覆盖，选区在生成临时汇总时同步聚合。
+
+页面发现不一致时会[重读一次](../../src/renderer/src/features/annual/readReport.ts)。仍有差异则保留汇总并提供重试，详见 [P1 数据约定](../planning/listening-insights.md#p1-返回值与失败处理)。
+
+[曲库分布](../../src/renderer/src/features/annual/LibraryBreakdown.tsx)和播放明细统计复用[展开控件与时长条](../../src/renderer/src/features/annual/ReportPanel.tsx)，数据来源各自独立。
+
+- 曲库分布单独传入 `library = true`。查询时，[曲库聚合](../../src/core/listeningLibrary.ts)按曲目编号读取当前标签和收藏。明细过期后仍可使用汇总。
+- 播放明细按不同事件键统计再次开播，只用完整计入的已结束音频计算覆盖和短听。手动听完状态不改变实测覆盖。详见 [P2 口径与兼容](../planning/listening-insights.md#p2-返回值与旧资料)。
 
 [海报绘制](../../src/renderer/src/features/annual/annualArt.ts)使用本地画布。隐藏署名时只绘制替代指标。保存时直接编码预览画布，主进程检查发送者、PNG 文件头、尺寸与大小，再打开保存对话框。海报选项保留到关闭本次回顾。详见[统计口径与清理方式](../guides/annual.md)。
 

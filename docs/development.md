@@ -1,6 +1,10 @@
 # 开发、验证与发布
 
-[文档中心](README.md) · [目录导航](project-layout.md) · [架构](architecture/architecture.md) · [平台差异](architecture/platforms.md) · [更新与回滚](updating.md)
+[文档中心](README.md) · [源码地图](project-layout.md)
+
+第一次运行先[安装依赖](#首次启动)，再选择[热更新或快照调试](#热更新与快照调试)。
+
+要改动某个功能，先读[调用路径](architecture/architecture.md)，确认状态由哪个进程维护。涉及系统能力时核对[平台差异](architecture/platforms.md)，准备发行时另看[更新与回滚](updating.md)。
 
 ## 本地提交与发布
 
@@ -35,12 +39,10 @@ npm run dev
 
 ### 热更新与快照调试
 
-| 方式 | 命令 | VS Code「运行和调试」 | 用途 |
-| --- | --- | --- | --- |
-| 快照 | `npm run dev:snapshot` | LightMusic（快照），渲染端口 9323 | 保持正在试听的版本，修改工作区后重新启动快照才加载新代码 |
-| 热更新 | `npm run dev` | LightMusic（热更新），渲染端口 9322 | 调样式或联调，代码变化可能刷新页面或重启主进程 |
+- **保持当前试听版本**　运行 `npm run dev:snapshot`，或在 VS Code 选择「LightMusic（快照）」。渲染端口为 `9323`，资料目录是 `.scratch/vscode-snapshot-profile`。修改工作区后重新启动快照才加载新代码。
+- **边改边看**　运行 `npm run dev`，或选择「LightMusic（热更新）」。渲染端口为 `9322`，资料目录是 `.scratch/vscode-profile`。代码变化可能刷新页面或重启主进程。
 
-两个 [VS Code 配置](../.vscode/launch.json)分别使用 `.scratch/vscode-snapshot-profile` 和 `.scratch/vscode-profile`。按 F5 前检查选中的复合配置。端口用于本机调试，避免对外开放。[快照启动器](../scripts/debug-snapshot.mjs)把构建结果放在独立目录，部分依赖仍从项目解析。运行时保留 `node_modules` 和当前快照目录。
+按 F5 前检查选中的 [VS Code 配置](../.vscode/launch.json)。上述独立资料目录用于 VS Code 调试，端口仅供本机使用。[快照启动器](../scripts/debug-snapshot.mjs)把构建结果放在独立目录，部分依赖仍从项目解析。运行时保留 `node_modules` 和当前快照目录。
 
 Windows 上，如果另一个进程正占用默认快照资料，启动器会在调试控制台提示并改用 `.scratch/vscode-snapshot-fallback`。备用目录单独保存曲库、设置和登录状态，与原目录互不合并。原实例退出后，停止调试并重新按 F5 即可用回原资料。如果两个目录都被占用，先结束已有调试或等待后台测试退出。不要手动删除锁文件。自动化测试应为每个实例分配独立的 `LIGHTMUSIC_PROFILE`，也要避免把 Electron 的 `userData` 指向调试资料。
 
@@ -152,4 +154,9 @@ node tests/live/resolver-parity.mjs
 3. 在干净的输出目录执行 `node scripts/source.mjs` 生成 `dist/LightMusic-Next-source.zip` 和摘要。Windows 使用 tar.exe，其他系统需要 zip。解压后检查 README、所引图片、脚本、上游源码与许可证是否齐全。
 4. 正式发布前同步版本、标签和 [release.md](release.md) 的首行标题。按[中文发布说明](updating.md#中文发布说明)准备升级提示和摘要，运行 `npm run release:notes` 逐条核对本次提交。工作流核对六个平台与架构组合、源码包和摘要。按[签名及回退流程](updating.md)核验清单、取包、重启和失败恢复。已发布说明和清单不随普通文字润色改写。
 
-[发布工作流](../.github/workflows/release.yml) · [持续集成检查](../scripts/ci-check.mjs) · [平台验收](architecture/platforms.md) · [历史验证记录](reports/verification.md)
+| 核对时机 | 查看内容 |
+| --- | --- |
+| 提交前 | [持续集成检查](../scripts/ci-check.mjs)中的任务和运行条件 |
+| 打包前 | [发布工作流](../.github/workflows/release.yml)中的系统、架构和产物 |
+| 安装后 | [平台验收](architecture/platforms.md)要求的实机操作和结果 |
+| 排查回归 | 从[历史验证记录](reports/verification.md)找到可比较的环境和样本 |

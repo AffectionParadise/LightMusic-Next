@@ -1,23 +1,50 @@
 # 从功能找到源码
 
-[文档中心](README.md) · [开发与构建](development.md) · [运行架构](architecture/architecture.md) · [交互规范](architecture/interaction.md)
+[文档中心](README.md) · [开发与构建](development.md)
 
-在包含 [package.json](../package.json) 的项目根目录执行命令。修改功能时，先确认哪一层持有状态，再沿调用方向定位界面、命令和服务。
+在包含 [package.json](../package.json) 的根目录运行命令。先找到负责改变状态的模块，再检查调用它的界面和测试。[运行架构](architecture/architecture.md)说明请求跨进程的路径，控件与窗口的行为约定见[交互规范](architecture/interaction.md)。
+
+例如，修改「下一首」时，先在队列逻辑里确认下一首是谁。若顺序正确但没有出声，再检查播放会话和音频输出。
 
 ## 目录职责
 
-| 需求 | 从这里开始 | 相邻边界 |
-| --- | --- | --- |
-| 启动、窗口、托盘和系统行为 | [主进程入口](../src/main/index.ts) · [窗口](../src/main/windows/) | [系统能力](../src/main/system.ts)和[集成](../src/main/integrations/) |
-| 新增命令或设置 | [共享模型](../src/shared/model.ts) → [预加载桥](../src/preload/index.ts) → [命令检查](../src/main/commands.ts) | [设置校验](../src/main/preferences/)和[设置页](../src/renderer/src/features/settings/)要同步更新 |
-| 扫描、导入或保存歌单 | [扫描器](../src/services/scan.ts) · [曲库写入](../src/main/library/) | [旧版读取](../src/core/legacy.ts) · [字段转换](../src/core/behavior.ts) |
-| 听歌报告 | [进度累计与排行](../src/core/listening.ts) · [报告与海报](../src/renderer/src/features/annual/) | [统计边界用例](../tests/unit/listening.test.ts) · [时间范围用例](../tests/unit/listeningRange.test.ts) · [桌面回归](../tests/e2e/annual.mjs) |
-| 搜索、推荐或新增来源 | [来源目录](../src/services/sources/) · [搜索](../src/services/search/) · [内容目录](../src/services/catalogue/) | [在线服务](../src/services/online.ts)与[接入约定](architecture/source-modules.md) |
-| 播放、设备与下载 | [播放会话](../src/main/playback/) · [媒体服务](../src/services/media/) · [下载管理](../src/main/downloads/) | [音频图](../src/renderer/src/audio/)和[队列计算](../src/core/queue.ts) |
-| 歌词与字幕 | [取词](../src/services/lyrics/) · [时轴](../src/core/lyrics.ts) · [歌词界面](../src/renderer/src/features/lyrics/) | [Folia 舞台](../src/folia/)与[上游源码](../third-party/folia/) |
-| 改页面、列表或控件 | [应用外壳](../src/renderer/src/App.tsx) · [按功能分组的界面](../src/renderer/src/features/) | [通用控件](../src/renderer/src/ui/) · [纯计算逻辑](../src/core/) · [共享约定](../src/shared/) |
-| 资源、许可与更新 | [资源目录](../resources/) · [归属说明](credits.md) | [更新器](../src/main/updater.ts) · [校验逻辑](../resources/update.cjs) |
-| 构建、回归与发布 | [脚本](../scripts/) · [测试](../tests/) · [发布工作流](../.github/workflows/release.yml) | [主进程、预加载与渲染构建配置](../electron.vite.config.ts) |
+### 窗口、界面与设置
+
+| 修改目标 | 从哪里开始 |
+| --- | --- |
+| 启动、托盘与窗口 | 从[主进程入口](../src/main/index.ts)找到生命周期事件，再查[窗口模块](../src/main/windows/)中的尺寸、显隐和恢复逻辑 |
+| 系统或外部应用 | 区分[操作系统能力](../src/main/system.ts)与[外部服务集成](../src/main/integrations/) |
+| 页面与路由 | [应用外壳](../src/renderer/src/App.tsx)挂载[功能页面](../src/renderer/src/features/) |
+| 通用交互 | 先复用[通用控件](../src/renderer/src/ui/)，将可独立测试的规则放在[核心模块](../src/core/) |
+| 新增命令 | 从[共享契约](../src/shared/)确定输入和返回值，主进程执行前做[命令检查](../src/main/commands.ts) |
+| 页面调用 | 对照[预加载桥](../src/preload/index.ts)与[设置页](../src/renderer/src/features/settings/)，检查允许的操作和回显 |
+| 持久化偏好 | 在[共享模型](../src/shared/model.ts)定义字段，同步更新[设置校验](../src/main/preferences/)和旧配置的默认行为 |
+
+### 曲库、媒体与歌词
+
+| 修改目标 | 从哪里开始 |
+| --- | --- |
+| 扫描文件 | [扫描器](../src/services/scan.ts)负责读取，主进程负责[曲库写入](../src/main/library/) |
+| 导入旧数据 | [旧版读取](../src/core/legacy.ts)处理输入格式，再核对[字段转换](../src/core/behavior.ts) |
+| 新增音源 | 先读[接入约定](architecture/source-modules.md)，适配器放入[音源目录](../src/services/sources/) |
+| 搜索与推荐 | [搜索](../src/services/search/)和[内容目录](../src/services/catalogue/)各自维护请求与分页 |
+| 在线播放 | 从[在线服务](../src/services/online.ts)追到[媒体服务](../src/services/media/)，核对资源身份和实际取流结果 |
+| 曲目切换 | [队列计算](../src/core/queue.ts)决定顺序，[播放会话](../src/main/playback/)负责交接与恢复 |
+| 输出与保存 | 声音问题先查[音频图](../src/renderer/src/audio/)，文件落盘问题查[下载管理](../src/main/downloads/) |
+| 逐字时间错误 | 检查[取词](../src/services/lyrics/)返回的文本和[时间轴](../src/core/lyrics.ts)解析出的起止点 |
+| 歌词显示异常 | 先比较[普通歌词](../src/renderer/src/features/lyrics/)与 [Folia 舞台](../src/folia/)，再确认舞台资源是否一致 |
+| 改动内置模组 | 查看[上游源码](../third-party/folia/)和[资源归属](credits.md)，核对许可与构建产物 |
+
+### 统计、测试与交付
+
+| 修改目标 | 从哪里开始 |
+| --- | --- |
+| 收听时长或排行 | 对照[统计逻辑](../src/core/listening.ts)和[统计边界用例](../tests/unit/listening.test.ts) |
+| 日期区间 | 先确认[时间范围用例](../tests/unit/listeningRange.test.ts)，再核对[报告与海报](../src/renderer/src/features/annual/)的显示 |
+| 桌面交互 | 在[测试目录](../tests/)按功能找用例，例如[听歌报告回归](../tests/e2e/annual.mjs) |
+| 图标、主题与构建 | [资源目录](../resources/)保存输入，[脚本](../scripts/)负责生成和检查 |
+| 安装包缺文件 | 检查[三进程构建配置](../electron.vite.config.ts)与[发布工作流](../.github/workflows/release.yml)分别收集了哪些文件 |
+| 更新失败 | 从[更新器](../src/main/updater.ts)定位失败阶段，再查[校验逻辑](../resources/update.cjs) |
 
 ## 主要依赖
 
@@ -28,14 +55,16 @@
 
 ## 本地工作目录与版本库
 
-| 路径 | 内容 | 操作前确认 |
-| --- | --- | --- |
-| `.scratch/build`、`.scratch/cache`、`.scratch/tools` | 字幕引擎中间件、Folia 与 NuGet 缓存、可选 SDK | 离线构建可能复用这些文件 |
-| `.scratch/debug-snapshots`、`.scratch/*profile*` | 调试快照和独立资料 | 运行中的快照由启动器管理。保留需要的曲库与设置 |
-| `.scratch/runs` | 回归结果、临时截图和样本 | 脱敏、复核后再选入[报告](reports/)和[截图](screenshots/) |
-| `out`、`dist` | 编译输出、解包应用与发行件 | 清理前备份发行包和便携版资料，先执行 `npm run clean:preview` |
+清理前先运行 `npm run clean:preview`，确认哪些文件可以重新生成。
 
-[文档中心](README.md)组织指南与设计说明，[报告目录](reports/)按验证对象组织证据。新增随源码发布的资料时同步检查[归档清单](../scripts/source.mjs)。发布说明和更新清单的路径受[签名流程](updating.md)约束。
+- **构建依赖**　`.scratch/build`、`.scratch/cache` 和 `.scratch/tools` 存放字幕引擎构建中间文件、Folia 与 NuGet 缓存及可选 SDK。离线构建可能还需要这些文件。
+- **调试实例**　`.scratch/debug-snapshots` 由启动器管理。检查 `.scratch/*profile*` 下的独立资料，保留需要的曲库与设置。
+- **测试记录**　`.scratch/runs` 存放回归结果、临时截图和样本。脱敏、复核后再选入[报告](reports/)和[截图](screenshots/)。
+- **发行文件**　`out` 和 `dist` 存放编译输出、解包应用和发行件。清理前备份发行包和便携版资料。
+
+[文档中心](README.md)按任务组织指南和方案，[报告目录](reports/)按验证对象保存证据。
+
+新增随源码发布的资料时，核对[归档清单](../scripts/source.mjs)并运行 `node scripts/check-docs.mjs`。发布说明和更新清单的路径受[签名流程](updating.md)约束。
 
 ## Java 对照仓库
 
