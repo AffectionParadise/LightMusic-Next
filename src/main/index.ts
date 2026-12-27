@@ -151,6 +151,7 @@ import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
+import { importCopies } from './library/importCopies'
 import { PlaylistSync } from './library/playlistSync'
 import { exchangePlaylist } from './library/playlistFile'
 import { EntityArtwork } from './library/entityArtwork'
@@ -2424,10 +2425,10 @@ async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcom
   if (!paths.length) return { kind: 'cancelled' }
   const list = s.lists.find((l) => l.id === listId)
   if (!list) return { kind: 'listMissing' }
-  const tracks = (await scan(paths, s.prefs, cache, scanOptions(lib)))
+  const scanned = (await scan(paths, s.prefs, cache, scanOptions(lib)))
     .filter(t=>listId!=='local'||!lib.excludedMusic.has(t.id))
   if (!s.lists.includes(list)) return { kind: 'listMissing' }
-  if (!tracks.length && paths.length === 1) {
+  if (!scanned.length && paths.length === 1) {
     try {
       await fs.promises.access(paths[0], fs.constants.R_OK)
     } catch {
@@ -2435,8 +2436,12 @@ async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcom
     }
     if (!s.lists.includes(list)) return { kind: 'listMissing' }
   }
+  const data=lib.data
+  const tracks=await importCopies(data,scanned,s.prefs.language==='en',ask)
+  if (!tracks || data!==lib.data) return { kind:'cancelled' }
+  if (!s.lists.includes(list)) return {kind:'listMissing'}
   const result = importOutcome(tracks, list.ids)
-  lib.add(tracks)
+  lib.add(tracks.filter(t=>data[t.id]!==t))
   if (list.id === 'liked') {
     const before=s.favoriteNotice?.id
     await favorites.setTracks(tracks.map(t=>t.id), true)
