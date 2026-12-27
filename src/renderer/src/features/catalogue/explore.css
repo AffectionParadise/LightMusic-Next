@@ -507,6 +507,16 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   box-shadow: 0 5px 12px #0002;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
 }
+/* Keep the count inside the portrait's lower arc and clear of the play button. */
+.tile-art:is([data-entity-kind='artist'], [data-entity-kind='user']) > .cover-stats {
+  border-radius: 0;
+  justify-content: center;
+  padding: 32px 14% max(22px, 10%);
+
+  .tile:has(> .tile-play) & {
+    padding-inline-end: max(14%, 44px);
+  }
+}
 /* Dialogs restore focus to their trigger. Only the current input method
    should lift a card or reveal its transient actions. */
 :where(html:not([data-list-keys])) .tile:hover,
@@ -574,13 +584,13 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   color: var(--accent);
 }
 @container (min-width: 655px) {
-  .featured-grid {
-    /* Three featured cards share a row above 4, 5 or 6 regular cards. */
+  .collection-grid {
+    /* One grid for 4, 5 or 6 standard cards and the optional trio of featured cards. */
     --cards-per-row: 4;
     grid-template-columns: repeat(calc(3 * var(--cards-per-row)), minmax(0, 1fr));
     column-gap: 16px;
   }
-  .featured-grid .tile {
+  .collection-grid .tile {
     grid-column: span 3;
   }
   .featured-grid .chart-feature {
@@ -677,12 +687,12 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 @container (min-width: 875px) {
-  .featured-grid {
+  .collection-grid {
     --cards-per-row: 5;
   }
 }
 @container (min-width: 1140px) {
-  .featured-grid {
+  .collection-grid {
     --cards-per-row: 6;
   }
 }
@@ -691,7 +701,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   .chart-feature > button:first-child > svg {
     display: none;
   }
-  .featured-grid {
+  .collection-grid {
     /* Keep the centre free to open the card, even at high zoom. */
     grid-template-columns: repeat(auto-fill, minmax(clamp(30%, 130px, 100%), 1fr));
     gap: 18px 13px;

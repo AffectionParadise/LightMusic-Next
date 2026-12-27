@@ -441,10 +441,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.catalogue-scroll[data-lookup] .tiles {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
-  gap: 16px;
-}
 .lookup-external {
   pointer-events: none;
   position: absolute;
@@ -498,6 +494,10 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   right: 8px;
   z-index: 1;
   padding: 4px;
+}
+.search-page [data-lookup] .tile-art:is([data-entity-kind='artist'], [data-entity-kind='user']) .lookup-external {
+  bottom: 50%;
+  translate: 0 50%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -713,10 +713,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   .lookup-retry {
     font-size: 12px;
     padding: 0 6px;
-  }
-  .catalogue-scroll[data-lookup] .tiles {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 134px), 1fr));
-    gap: 12px;
   }
 }
 @keyframes lookup-in {

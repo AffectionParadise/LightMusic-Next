@@ -1265,12 +1265,12 @@ function Station({
     (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
   const featureRank = result?.kind === 'rank' ||
     (result?.source === 'KG' && result.kind === 'kgChartsId' && result.term === 'recommended')
-  const feature = !filter && cards.length >= (featureRank ? 3 : 6) && (
-    featureRank || (
-      isRecommendation(result?.kind ?? '') &&
-      cards.slice(0, 6).every((item) => ['playlist', 'album', 'radio'].includes(item.kind))
-    )
-  )
+  const collectionKinds = ['playlist', 'album', 'radio']
+  const collectionFeed = isRecommendation(result?.kind ?? '') && cards.length > 0 &&
+    cards.slice(0, 6).every((item) => collectionKinds.includes(item.kind))
+  const feature = !filter && cards.length >= (featureRank ? 3 : 6) && (featureRank || collectionFeed)
+  // Keep ordinary rows aligned even when filtering removes the featured trio.
+  const collectionGrid = feature || collectionFeed || (result?.ended && collectionKinds.includes(result.kind))
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
   const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
@@ -1939,7 +1939,7 @@ function Station({
             ))}
           </div>
         )}
-        <div className={'tiles' + (feature ? ' featured-grid' : '')}>
+        <div className={'tiles' + (collectionGrid ? ' collection-grid' : '') + (feature ? ' featured-grid' : '')}>
           {result?.kind !== 'qqCreditsId' && result?.kind !== 'qqMomentsId' && result?.notes?.filter(matches).map((tag) => (
             <button
               className="pill"
