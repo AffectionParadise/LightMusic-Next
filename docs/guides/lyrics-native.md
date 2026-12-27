@@ -6,9 +6,20 @@
 
 ## 参考来源
 
+**展开下方任一录屏即可观看完整画面。** 三段均为无声循环预览，在本页播放，无需安装软件或启动服务。想暂停、逐帧查看或保存到本地，请看[兼容播放与真机复测](#兼容播放与真机复测)。
+
 三份录屏来自 [amll-dev 的公开讨论 #593](https://github.com/amll-dev/applemusic-like-lyrics/issues/593)。原测按视频时间戳逐帧分析。录屏没有标明系统和应用的确切构建号，两份 iPhone 录屏展示的曲目也不同。
 
 ### iPhone 逐字
+
+<details>
+<summary>展开观看 · 逐字高亮与长音上浮 · 7.6 秒</summary>
+
+<img src="clips/words.webp" width="288" alt="逐字动画中主唱长音逐渐点亮并上浮">
+
+[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/words.mp4)
+
+</details>
 
 1290 × 2796，448 帧，HEVC，7.629 秒 · [打开录屏](https://github.com/user-attachments/assets/cde9f157-0df2-4c3b-8896-100118e8d9a4) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5326541084)
 
@@ -16,11 +27,29 @@
 
 ### iPhone 行同步
 
+<details>
+<summary>展开观看 · 阅读位置与跟随 · 15 秒</summary>
+
+<img src="clips/line.webp" width="288" alt="行同步歌词从阅读位置回到当前播放行">
+
+[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/line.mp4)
+
+</details>
+
 1290 × 2796，900 帧，AVC，15 秒 · [打开录屏](https://github.com/user-attachments/assets/57128634-f97a-4d7e-b22e-eed59046187e) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956438)
 
 8.750 秒与 9.933 秒同一位置的阅读态、自动跟随态，用于估计失焦半径。带译文，未拿它推断逐字速度。
 
 ### Android 中文对唱
+
+<details>
+<summary>展开观看 · 中文对唱与左右交接 · 12.9 秒</summary>
+
+<img src="clips/duet.webp" width="288" alt="中文对唱时左右两侧歌词交替点亮">
+
+[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/duet.mp4)
+
+</details>
 
 1080 × 2280，763 帧，AVC，12.934 秒 · [打开录屏](https://github.com/user-attachments/assets/71e67d2b-1b06-4ce8-8f1c-55dfbba900e9) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956364)
 
@@ -28,7 +57,7 @@
 
 ### 录屏打不开时
 
-Firefox 无法解码逐字录屏，或 WebKit 拖动后回退时，可直接使用[兼容播放与真机复测](#兼容播放与真机复测)里的独立验证页观察歌词。
+如果浏览器无法解码 HEVC，请展开上方的无声预览。需要原声时请打开原评论。若 GitHub 播放器拖动后退回旧位置，先暂停，直接点目标位置，等画面稳定后再播放。需要反复前后对照时，改用[逐帧查看器](lyrics-watch.html)。
 
 先打开对应的原评论，展开附件。如果播放器空白，先用 **iPhone 行同步** 或 **Android 中文对唱** 确认 AVC 能否播放。只有逐字录屏失败时，可用支持 HEVC 的浏览器打开同一评论。本轮 Windows 测试中，Edge 能解码三份视频。无法播放时仍可查看[逐帧测量表](../reports/data/lyrics-native-frames.csv)。
 
@@ -60,7 +89,11 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 
 ### 兼容播放与真机复测
 
-**看画面时优先选 H.264 兼容副本。** 这三份样片仅含画面，用于观察效果和拖动进度。逐帧测量仍以原片为准。验证页不会抓取附件，仓库和源码包不附第三方录屏。单独拿到源码时，可选择本机已有的视频。
+**只看效果**时，展开[参考来源](#参考来源)中的任一录屏。预览为每秒 15 帧的 WebP，保留完整时段。若需更流畅的画面，可打开同一折叠区里的 H.264 MP4。部分浏览器会直接保存视频，打开已保存的文件即可观看。三段兼容画面均来自上方的原评论，仅保留视频，未修改原附件。精确的帧时间以原片为准。
+
+**需要反复拖动或离线观看**时，打开[逐帧查看器](lyrics-watch.html)的 GitHub 文件页，点击下载原始文件的按钮，再用浏览器打开保存的 HTML。首次使用从本仓库读取画面。点击 **保存离线版**，会把三段预览和控件一起保存为一个 HTML 文件，之后可断网观看。
+
+查看器按预览帧定位。快速来回拖动时只绘制最后选中的帧，旧画面解码完成后不会覆盖新的落点。可以按左右方向键逐帧查看，切换录屏时停止上一段。
 
 | 验证页栏目 | 文件名 | 画面对照点 |
 | --- | --- | --- |
@@ -69,9 +102,13 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 | 逐字动画 | `words.mp4` | 0.91–4.19 秒的长音上浮 |
 | 声画校准 | `sync.mp4` | 每秒切到绿色时的合成短音 |
 
-**打开验证页**
+可运行 `node --test tests/integration/lyrics-watch.mjs` 检查三段画面的时长和轨道。已准备对应 Playwright 浏览器时，运行 `node tests/integration/lyrics-watch.mjs --browser=webkit` 复测离线保存和连续回拖，也可改用 `edge` 或 `firefox`。
 
-1. 解压独立验证包，在包内运行 `node serve.mjs`。从项目根目录运行时用 `node scripts/lyrics-preview.mjs --clips=./clips`，把路径指向上表中的样片目录。打开终端显示的临时地址。GitHub 上的[验证页源码](lyrics-preview.html)需要在本地运行。
+**可选的播放器诊断**
+
+只有需要测试浏览器视频解码、HTTP 范围请求或设备声画延迟时，才用下面的验证页。源码包的 `docs/guides/clips` 目录包含三段 MP4。合成校准片仅在独立验证包中提供。
+
+1. 解压独立验证包，在包内运行 `node serve.mjs`。从项目根目录运行时用 `node scripts/lyrics-preview.mjs`。若要测试包含校准片的目录，追加 `--clips=样片目录`。打开终端显示的临时地址。GitHub 上的[验证页源码](lyrics-preview.html)需要在本地运行。
 2. 手机和电脑连接同一可信局域网。停止服务，在原命令末尾加上 `--host=192.168.1.23` 再启动。请把示例地址换成电脑的局域网 IPv4 地址。在手机浏览器中打开终端新显示的完整地址。默认仅本机可访问。请勿公开临时地址，用完按 Ctrl+C 关闭。
 3. 每栏点 **完整播放与定位**，保持页面在前台。确认播至片尾后，再手动连续向前、向后拖动，松手后检查时间和画面是否回退。片尾回拖时应保持暂停，点播放后从落点继续。
 4. 点 **打开原评论**，展开对应的 GitHub 附件。用原生控件从头播完，依次拖到 50%、10%、90%，对比拖动前后的歌词和人声。返回验证页填写结果。没有声音或无法判断时如实选择，切换栏目会保留记录，刷新前请 **导出记录**。
@@ -79,6 +116,8 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 校准片可单独点 **开声**，用同一输出设备比较连续播放与拖动后的短音和颜色切换。导出的 JSON 将本地播放、手动定位、原评论观察和校准片结果分开保存，不含文件名、音视频或访问地址。
 
 **Windows 复测记录 · 2026-12-27**
+
+重现 WebKit 原生控件问题时，按滑块两端的实际位置标定坐标，在原评论的本机页面副本里对三段画面分别测试三组编码。27 次单向拖动和 27 次单击的落点都在目标的 2 个百分点内。27 次快速反向拖动中有 3 次偏差超过 4 个百分点。一次行同步测试中，松手时媒体时间约为 1.29 秒，后续 `seeked` 事件却报告约 7.45 秒。缩短关键帧间隔仍能复现。因此文档保留原生入口，并提供独立逐帧查看器。
 
 - Firefox 162 对逐字原视频轨的类型探测返回 `probably`，实际用 HTTP 和 `blob:` 均报解码错误 3。兼容片采用 H.264 与 4:2:0 色度采样，关键帧间隔设为 20 帧，MP4 索引前置。Firefox 与 Edge 159 在 GitHub 原评论页面加载本地替换的兼容片，三份均播至片尾，分别完成 9 次拖动。
 - Windows WebKit 27.2 直接打开本机文件或选择文件时均出现错误 4。改用支持字节范围请求的[本机预览服务](../../scripts/lyrics-preview.mjs)后可以播放。在本机复现 GitHub 页面布局和原生控件时，行同步兼容片曾从 90% 的目标落到约 62%。换编码不能保证解决定位回退。
