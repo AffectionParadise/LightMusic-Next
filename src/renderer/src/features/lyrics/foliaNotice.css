@@ -76,6 +76,23 @@
   height: 30px;
   color: var(--muted);
 }
+@media (max-height: 360px) {
+  .toast.folia-notice {
+    inset-block-start: calc(var(--header-height) + 4px);
+    padding-block: 5px;
+    gap: 8px;
+  }
+  .folia-notice-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .folia-notice-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 7px;
+  }
+}
 .folia-notice .btn:is(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-visible) {
   color: var(--fg);
 }

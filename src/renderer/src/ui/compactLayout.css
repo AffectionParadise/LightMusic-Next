@@ -115,9 +115,93 @@
     padding-inline: 0;
   }
 }
+/* Only the spare space below the controls can shrink when the bar is
+   lifted. Keep the square artwork and the controls on the same edges. */
+main.full:not([data-immersive]) .playpage > .album {
+  max-height: 100%;
+  & .album-meta {
+    flex: none;
+  }
+  & .bar-anchor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  & .bar-slot,
+  & .bars {
+    flex: none;
+    margin-bottom: 0;
+  }
+  & .bar-anchor::after {
+    content: '';
+    flex: 0 1 var(--bar-lift, 0px);
+  }
+}
+@media (max-height: 680px) {
+  main.full:not([data-immersive]) .playpage:not(.stack, .cinema) {
+    padding-bottom: 0;
+    & .album {
+      gap: 4px;
+      margin-block-end: 0;
+      align-self: center;
+    }
+    & .album .song {
+      line-height: 1.32;
+    }
+  }
+}
+@media (max-height: 610px) {
+  main.full:not([data-immersive]) .playpage .album {
+    --controls-width: clamp(186px, 100vh - 300px, 90%);
+    & .cover {
+      margin-bottom: 2px;
+    }
+  }
+}
+@media (max-height: 490px) {
+  main.full:not([data-immersive]) .album .song strong {
+    -webkit-line-clamp: 1;
+  }
+  main.full:not([data-immersive]) .album .bars {
+    height: clamp(24px, 100vh - 436px, 36px);
+  }
+}
+@container album-controls (width < 264px) {
+  .sidecontrols.playback-bar .progress {
+    gap: 4px;
+    & :is(small, .time) {
+      min-width: 0;
+      flex: none;
+    }
+  }
+}
 /* Artwork extends under the title bar. Reserve the space below it for
    the spectrum, metadata and all three rows of playback controls. */
+main.full[data-immersive] {
+  --side-height: 158px;
+}
+main.full[data-immersive] .album {
+  padding-block-start: var(--header-height);
+}
+@media (max-height: 610px) {
+  main.full[data-immersive] {
+    --side-height: 140px;
+  }
+}
+main.full[data-immersive] .album .bar-slot {
+  margin-bottom: 0;
+  flex: 0 1 calc(var(--side-height) + var(--bar-lift, 0px));
+  min-height: var(--side-height);
+}
+main.full[data-immersive] .sidecontrols {
+  max-height: var(--side-height);
+}
 @media (max-height: 360px) {
+  @media (width > 640px) {
+    main.full[data-immersive] > header .collapse {
+      top: 50%;
+    }
+  }
   main.full[data-immersive] {
     --side-pad: clamp(1px, (100vh - var(--header-height) - 200px) / 5, 7px);
     --side-gap: min(3px, var(--side-pad));
@@ -125,7 +209,7 @@
     --side-height: calc(120px + 2 * (var(--side-pad) + var(--side-gap)));
   }
   main.full[data-immersive] .album {
-    padding-block: var(--header-height) clamp(4px, var(--side-pad), 6px);
+    padding-bottom: clamp(4px, var(--side-pad), 6px);
   }
   main.full[data-immersive] .album .bars {
     margin-bottom: calc(var(--side-pad) + 1px);
@@ -133,15 +217,7 @@
   main.full[data-immersive] .album-meta {
     margin-bottom: calc(var(--side-pad) - 1px);
   }
-  /* Only the requested lift may shrink. The observed slot includes the
-     remaining lift, but the actual buttons end above that empty space. */
-  main.full[data-immersive] .album .bar-slot {
-    margin-bottom: 0;
-    flex: 0 1 calc(var(--side-height) + var(--bar-lift, 0px));
-    min-height: var(--side-height);
-  }
   main.full[data-immersive] .sidecontrols {
-    max-height: var(--side-height);
     gap: var(--side-gap);
     padding-block: var(--side-pad);
   }
@@ -283,10 +359,10 @@
   }
 }
 @media (max-width: 455px) {
-  .playback-bar:not(.sidecontrols) .dock-card .song {
+  main:not(:has(> .playpage.stack)) .playback-bar:not(.sidecontrols) .dock-card .song {
     display: none;
   }
-  .playback-bar:not(.sidecontrols) .dock-card .openSong {
+  main:not(:has(> .playpage.stack)) .playback-bar:not(.sidecontrols) .dock-card .openSong {
     flex: none;
   }
   .playback-bar:not(.sidecontrols) .dock-card .now-actions {
@@ -295,4 +371,87 @@
   .playback-bar:not(.sidecontrols) .right {
     gap: 0;
   }
+}
+/* The short player has a real text column, even with the optional pair of
+   seek buttons. The grip occupies the gap before the first row. */
+main.full .playback-bar:not(.sidecontrols) .playback-grip {
+  inset-block-start: -9px;
+}
+.playback-bar[data-mode='compact'] .compact-tools {
+  bottom: calc(100% + 12px);
+}
+/* The compact shelf shares the labelled actions from the stage menu.
+   Use the icon-only presentation of the normal playback bar here. */
+.compact-tools .btn > span:not(.control-icon) {
+  display: none;
+}
+/* A timed stage may draw the current line at its bottom edge. Keep that
+   edge clear of the grip, also while the transport fades in and out. */
+@media (max-height: 445px) {
+  main.visual-page > .folia[data-content='timed'] {
+    height: calc(100% - var(--bar-space) - 10px);
+    mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+  }
+}
+@media (max-width: 843px) {
+  main.full:has(> .playpage.stack) .playback-bar[data-mode='full'] .center:has(> :nth-child(7)) {
+    gap: clamp(3px, (100% - 235px) / 6, 18px);
+  }
+}
+@media (max-width: 843px) and (max-height: 445px) {
+  main.full:has(> .playpage.stack) .playback-bar[data-mode='full'] {
+    grid-template-rows: 40px 34px 20px;
+  }
+}
+@media (max-width: 500px) {
+  main.full:has(> .playpage.stack) .playback-bar[data-mode='full'] {
+    & .openSong {
+      gap: 4px;
+    }
+    & .right,
+    & .bar-tools {
+      gap: 0;
+    }
+    & .bar-tools::before {
+      content: none;
+    }
+    & :is(.right, .dock-card) .btn {
+      width: 27px;
+    }
+  }
+}
+/* Leave the timestamp hit area intact. On a narrow reader spend the
+   remaining width on the lyric, before allowing another line to wrap. */
+@media (max-width: 455px) {
+  main.full .playpage.stack:has(> .words) {
+    padding-inline: 0;
+  }
+  .playpage.stack .words .lyric-scroll {
+    padding-inline-end: 7px;
+  }
+  .playpage.stack .words .line {
+    padding-inline: 4px;
+  }
+}
+@container (max-height: 155px) {
+  .playpage .words .line-body p {
+    margin-block-start: .08em;
+    line-height: 1.32;
+  }
+}
+@container (max-height: 110px) {
+  .playpage .words .line:has(.line-body p) {
+    line-height: 1.2;
+    & .line-body p {
+      margin-block-start: 0;
+      line-height: 1.2;
+    }
+  }
+}
+.playpage .no-lyrics {
+  align-content: safe center;
+  overflow-y: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  gap: clamp(6px, 100vh - 296px, 16px);
 }

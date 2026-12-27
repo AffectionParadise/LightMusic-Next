@@ -204,7 +204,12 @@ export function PlaybackBar({
     bar.dataset.mode = mode
     bar.classList.toggle('sidecontrols', mode === 'sidebar')
     const position = () => {
-      const inset = Math.min(visibleLift,Math.max(0,Math.floor(root.clientHeight/2)))
+      const height = root.clientHeight
+      // Leave room for the title bar, short stage notice, expanded tools,
+      // their gap and the bottom inset even when the shelf is collapsed.
+      const stageSpace = 40 + 48 + 48 + 12 + 16
+      const available = mode === 'compact' ? Math.max(0, height - bar.offsetHeight - stageSpace) : height
+      const inset = Math.min(visibleLift, available, Math.floor(height / 2))
       root.style.setProperty('--bar-lift',inset+'px')
       if (slot && mode === 'sidebar') {
         const rect = slot.getBoundingClientRect()

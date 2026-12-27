@@ -36,6 +36,11 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   } else {
     row.removeAttribute('data-overflow-cue')
     last.removeAttribute('data-overflow-cue')
+    // Protect the whole cue from the fade if its translation can fit.
+    if (start === end && height <= 220 && start.nextElementSibling) {
+      const group = band(start.parentElement!, list)
+      if (group.bottom - group.top <= height - 4) tail = group
+    }
   }
   // Do not sacrifice the current phrase to an upcoming duet that cannot
   // fit even without fading. Once it starts the new voice takes precedence.

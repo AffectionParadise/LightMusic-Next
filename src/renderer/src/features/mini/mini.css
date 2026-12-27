@@ -229,26 +229,61 @@
   .mini-strip .heart-button {
     display: none;
   }
+  /* Use the height above the timeline twice. Keep the title and lyric
+     beside the cover, even while the volume editor replaces them. */
+  .mini-strip {
+    --tools: 4;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(var(--tools), 32px);
+    grid-template-rows: 34px 27px;
+    gap: 0;
+    padding-block: 3px 24px;
+    align-items: center;
+    justify-items: center;
+  }
+  .mini-strip .mini-art {
+    grid-area: 1 / 1 / 3;
+    margin-inline-end: 13px;
+  }
+  .mini-strip .grow {
+    grid-area: 1 / 2 / 3;
+    min-width: 0;
+    justify-self: stretch;
+    margin-inline-end: 8px;
+  }
+  .mini-strip:has(.sleep-badge) {
+    grid-template-columns: auto minmax(0, 1fr) auto repeat(var(--tools), 32px);
+  }
+  .mini-strip .sleep-badge {
+    grid-area: 1 / 3 / 3;
+  }
+  .mini-strip .mini-transport {
+    grid-area: 1 / 3 / 2 / -1;
+    margin: 0;
+  }
+  .mini-strip .sleep-badge + .mini-transport {
+    grid-column-start: 4;
+  }
+  .mini-strip .mini-transport ~ .btn {
+    grid-row: 2;
+    height: 27px;
+  }
+  .mini-strip .mini-transport .btn.play {
+    width: 34px;
+    height: 34px;
+  }
 }
 @container mini-player (max-width: 425px) {
   .mini-strip {
+    --tools: 3;
     padding-inline: 9px;
-    gap: 3px;
   }
   .mini-strip .cover {
     width: 40px;
     height: 40px;
   }
-  .mini-strip .mini-art {
-    margin-right: 7px;
-  }
   .mini-transport {
     gap: 3px;
-    margin-inline: 3px;
-  }
-  .mini-transport .btn.play {
-    width: 34px;
-    height: 34px;
   }
   .mini-strip .btn {
     width: 28px;
@@ -257,9 +292,6 @@
   .mini .mini-strip .btn:not(.play) .control-icon {
     width: 16px;
     height: 16px;
-  }
-  .mini-strip .grow {
-    margin-right: 3px;
   }
   .mini-strip .mini-expand {
     display: none;

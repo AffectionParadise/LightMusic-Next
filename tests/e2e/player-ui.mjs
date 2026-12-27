@@ -424,7 +424,12 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   await info.locator('h3').waitFor()
   await frame('track-info-small')
   assert.equal(await info.locator('h3').textContent(), longTitle)
-  assert.ok(await info.locator('h3').evaluate((el) => el.scrollWidth > el.clientWidth))
+  assert.ok(await info.locator('h3').evaluate((el) => {
+    const line = parseFloat(getComputedStyle(el).lineHeight)
+    return el.clientHeight >= 2 * line - 1 && el.scrollWidth <= el.clientWidth + 1 &&
+      el.scrollHeight <= el.clientHeight + 1 && el.getBoundingClientRect().bottom <=
+      el.parentElement.querySelector('.info-time').getBoundingClientRect().top
+  }), 'the entire song title should wrap above the timeline')
   assert.ok(await info.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await info.locator('summary').click()
   await info.getByText('Web Audio', { exact: true }).waitFor()

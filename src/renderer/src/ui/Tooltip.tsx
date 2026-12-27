@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef } from 'react'
 import { hintRegion, parseHintRegions, type Region } from '../../../shared/hintRegions'
 import { numberDraftForm, validationHint } from './ValidatedForm'
 import './tooltip.css'
@@ -8,6 +8,25 @@ type Trigger = HTMLElement | SVGElement
 /** Give icon buttons a permanent accessible name, even while the hint is closed. */
 export function iconHint(label: string) {
   return { 'aria-label': label, 'data-tip': label }
+}
+
+/** Give clipped text a keyboard stop and the same hint as pointer hover.
+ * A title can appear in several differently sized places at once. */
+export function useOverflowHint(text: string) {
+  return useCallback((label: HTMLElement | null) => {
+    if (!label) return
+    const observer = new ResizeObserver(() => {
+      if (text && (label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1)) {
+        label.dataset.tip = text
+        label.tabIndex = 0
+      } else {
+        delete label.dataset.tip
+        label.removeAttribute('tabindex')
+      }
+    })
+    observer.observe(label)
+    return () => observer.disconnect()
+  }, [text])
 }
 
 const bounded = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max))

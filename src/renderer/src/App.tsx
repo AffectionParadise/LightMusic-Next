@@ -34,7 +34,7 @@ import {
 import { fontFamily, lyricFamily } from '../../shared/fonts'
 import { useInsertionEffect, useEffect, useMemo, useState, useRef, type CSSProperties } from 'react'
 import { Icon, PlaybackToggleIcon } from './ui/Controls'
-import { iconHint } from './ui/Tooltip'
+import { iconHint, useOverflowHint } from './ui/Tooltip'
 import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
@@ -187,7 +187,8 @@ export function App() {
     [biliDetails, setBiliDetails] = useState<BiliDetailsRequest>(),
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
-    [narrow, stack] = useState(innerWidth < 844)
+    [narrow, stack] = useState(innerWidth < 844),
+    [shortPlayer, setShortPlayer] = useState(innerHeight < 446)
   useStyleTempo(s,role === 'main')
   useFoliaScan(role === 'main' && s.foliaScan?.session === s.session ? s.foliaScan?.job : undefined)
   const toastRef = useToastAnchor(toast)
@@ -238,6 +239,7 @@ export function App() {
   }, [p.uiFont, p.lyricFont, en])
   const motion = useMotion(p)
   const [full, expand] = usePlaybackPage(t?.id, motion.overlays || p.powerSave)
+  const songHint = useOverflowHint(t?.title ?? '')
   const videoPip = useVideoPip(role === 'main' && t?.video ? s.session : undefined, () => {
     expand(true)
     send({ type: 'main' })
@@ -297,7 +299,9 @@ export function App() {
   const immersiveLayout = musicPage && p.immersiveCover
   const switchable = immersiveLayout && narrow
   const immersive = immersiveLayout && !(narrow && showLyrics)
-  const sidebar = musicPage && (!narrow || immersive)
+  // The square cover, metadata and controls share a column. Immersive
+  // artwork sits behind the controls and does not need that height.
+  const sidebar = musicPage && ((!narrow && !shortPlayer) || immersive)
   const cn = (a: string, b: string) => (en ? b : a)
   useEffect(() => {
     if (!full || t?.video) setBrowse(false)
@@ -431,7 +435,10 @@ export function App() {
   }
   const set = (patch: Partial<Prefs>) => send({ type: 'settings', patch })
   useEffect(() => {
-    const resize = () => stack((v) => innerWidth < (v ? 868 : 844))
+    const resize = () => {
+      stack((v) => innerWidth < (v ? 868 : 844))
+      setShortPlayer(innerHeight < 446)
+    }
     window.addEventListener('resize', resize)
     const stopClose = api.onCloseRequest((tray) => {
       const modal = document.querySelector<HTMLDialogElement>('dialog:is(.decision, .color-picker, .command-palette)[open]')
@@ -994,7 +1001,7 @@ export function App() {
     const byline = t ? credits : cn('选择一首歌曲', 'Select a track')
     return (
       <div className="song">
-        <strong>{t?.title || 'LightMusic'}</strong>
+        <strong ref={songHint}>{t?.title || 'LightMusic'}</strong>
         {role === 'mini' ? <MiniByline s={s}>{byline}</MiniByline> : <span>{byline}</span>}
       </div>
     )

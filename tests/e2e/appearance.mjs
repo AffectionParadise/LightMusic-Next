@@ -91,7 +91,8 @@ if (timerTest) timerTone(3520)
 withCover(second, 'autumn')
 const covers = process.argv.includes('--cover-picker')
 const paths = [track + '.wav', second + '.wav']
-const immersive = process.argv.includes('--immersive')
+const compactPlayer = process.argv.includes('--compact-player')
+const immersive = process.argv.includes('--immersive') || compactPlayer
 const island = process.argv.includes('--island')
 const smtc = island && process.platform === 'win32' && process.argv.includes('--smtc')
   ? 'LightMusic-SMTC-' + randomUUID() : undefined
@@ -127,7 +128,7 @@ if (sectionTest) {
     '  TRACK 05 AUDIO', '    TITLE "尾奏"', '    INDEX 01 00:52:00'
   ].join('\n'))
 }
-const lyricTest = process.argv.includes('--lyrics')
+const lyricTest = process.argv.includes('--lyrics') || compactPlayer
 if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
 if (island) {
   writeFileSync(track + '.trans.lrc', '[00:04]Cloud shadows fall across the water\n[00:18]Here we meet')
@@ -163,6 +164,7 @@ if (smtc) {
 }
 delete env.ELECTRON_RUN_AS_NODE
 const scale =
+  compactPlayer ||
   sectionTest ||
   covers ||
   island ||
@@ -267,6 +269,9 @@ try {
     await playChorusSample({app, w, read, send, snap, earlyTest})
   } else if (sectionTest) {
     await testSongSections({ app, w, click, snap, send, read })
+  } else if (compactPlayer) {
+    const { testCompactPlayer } = await import('./compact-player.mjs')
+    await testCompactPlayer({ app, w, click, shots, send, read, scale })
   } else if (immersive) {
     await testImmersiveCover({ app, w, click, snap, shots, send, read })
   } else if (island) {

@@ -174,7 +174,7 @@ it('keeps only the requested strip visible at every edge on a secondary display'
   }
 })
 
-it('limits queue height by row preference, actual tracks and work area', () => {
+it('fits the window, lyrics and queue drawers in the available work area', () => {
   const area = { x: 0, y: 0, width: 1000, height: 900 }
   const base = miniBounds(area, area, { ...miniDefaults, miniEdge: 'bottom' })
   for (const rows of [3, 5, 8]) {
@@ -186,6 +186,8 @@ it('limits queue height by row preference, actual tracks and work area', () => {
   expect(miniFrame(area, base, 'queue', 0, 8).rect.height).toBe(88 + 176)
   expect(miniFrame(area, base, 'queue', 1, 8).rect.height).toBe(88 + 52 + 44 + 44)
   expect(miniFrame(area, base, 'queue', 2, 8).rect.height).toBe(88 + 52 + 44 + 88)
+  expect(miniFrame(area, base, 'window', 0).rect.height).toBe(88 + 292)
+  expect(miniFrame(area, base, 'lyrics', 0).rect.height).toBe(88 + 240)
   expect(miniFrame({ ...area, height: 320 }, { ...base, y: 0 }, 'queue', 20, 8).rect.height).toBe(320)
 })
 
@@ -439,10 +441,11 @@ it('keeps a drawer moving through synchronous, rounded native resize events', ()
     expect(rect.height).toBe(88 + 180)
     if (process.platform === 'win32') {
       // Reverse a second grow before the renderer has acknowledged it.
+      const expanded = miniFrame({ x: 0, y: 0, width: 1280, height: 720 }, { ...rect, height: 88 }, 'window', 0)
       player.panel('window')
-      expect(rect.height).toBe(88 + 244)
+      expect(rect.height).toBe(expanded.rect.height)
       player.panel(null)
-      expect(rect.height).toBe(88 + 244)
+      expect(rect.height).toBe(expanded.rect.height)
       const heightCount = heights.length
       win.webContents.ipc.emit('mini-frame', { senderFrame: undefined }, 2)
       vi.advanceTimersByTime(80)
