@@ -21,25 +21,29 @@
 
 按固定提交阅读源码，避免分支变动影响结论。本文只比较桌面音乐播放链。模型部署、用户操作见[使用指南](../guides/automix.md)，[同输入 PCM 对照](../reports/automix.md#同输入混音核心对照)使用三方混音核心离线渲染，另测了 LightMusic 的实际解码与交接。范围不含三款完整客户端的声卡回录或盲听。
 
-| 项目 | 核对版本 | 主要入口 |
-| --- | --- | --- |
-| LightMusic-Next | 本仓库当前版本，分轨和调度自 `e774c29` 引入 | [任务协调](../../src/main/playback/autoMix.ts) · [规划器](../../src/core/autoMix.ts) · [混音器](../../src/renderer/src/audio/smartBlend.ts) |
-| Folia | [`main@20381e2`](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/README.md) | [模式分派](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionStrategy.ts) · [过渡方案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionPlanner.ts) · [会话](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/automixSession.ts) |
-| HyPlayer | [`feat/nightday@7992419`](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/AutoMixPlanner.cs) | [候选评分](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/MixScore.cs) · [过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs) · [混音引擎](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/AutoMixEngine.cs) |
+- **LightMusic-Next**
+  - 核对版本 本仓库当前版本，分轨和调度自 `e774c29` 引入
+  - 主要入口 [任务协调](../../src/main/playback/autoMix.ts) · [规划器](../../src/core/autoMix.ts) · [混音器](../../src/renderer/src/audio/smartBlend.ts)
+- **Folia**
+  - 核对版本 [`main@20381e2`](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/README.md)
+  - 主要入口 [模式分派](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionStrategy.ts) · [过渡方案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionPlanner.ts) · [会话](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/automixSession.ts)
+- **HyPlayer**
+  - 核对版本 [`feat/nightday@7992419`](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/AutoMixPlanner.cs)
+  - 主要入口 [候选评分](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/MixScore.cs) · [过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs) · [混音引擎](https://github.com/HyPlayer/HyPlayer/blob/799241990da1160a860e393a5a9ffaea42f91d1b/HyPlayer/Features/Playback/AutoMix/AutoMixEngine.cs)
 
 本项目原先参考 [HyPlayer Nightday 的 `4705590`](https://github.com/HyPlayer/HyPlayer/tree/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback)。在上述两个 HyPlayer 提交间，`Features/Playback` 下的 `Analysis`、`AutoMix` 和 `Transitions` 三个目录没有差异。Folia 取自本次核对的主线，项目内的 [Folia 歌词渲染器](../../third-party/folia/README.md)另有固定版本。LightMusic 的混音不调用该渲染器。
 
 ## 三种实现如何处理同一次交接
 
-| 决策点 | Folia | HyPlayer Nightday | LightMusic |
-| --- | --- | --- | --- |
-| 何时可以开始规划 | 任一侧有曲目档案、已有有效速度，或 A 有歌词时间轴，即可尝试智能规划 | 从曲目分析、节拍、段落及人声信息生成候选，保留普通淡化 | 两侧都取得特征才规划。内置结果先用，模型和歌词可以稍后补充 |
-| 如何选择接法 | 根据起音、尾音、速度关系和调性选择四种风格，再按乐句、小节或拍量化 | 七种模板映射到四种执行技术。保留接受、拒绝和选择理由 | 七种计划类型。先检查可行性和人声冲突，再选最高分，同分取较长者。记录淘汰原因和最多三种通过筛选的方案 |
-| 如何处理人声 | 有可用分轨时可直接控制鼓、贝斯、其他和人声的增益与退出时机 | 歌词、中频活动和可选 MDX-Net 提供人声位置，指导规划和交接 | 歌词与可选 MDX-Net 更新活动曲线。默认混合两首原曲，可选 HTDemucs 四声部分离与实时估算回退 |
-| 如何改变速度 | 媒体元素路径调整 A，B 保留原速 | 可用预解码 PCM 和保调伸缩器执行 B 变速、回速或双路滑变 | 由 Chromium 保调。B 先匹配 A，可保持两路速度比同步滑变，也可在重叠后单独恢复 B |
-| 如何对齐实际播放 | 拟合媒体时钟，按 AudioContext 时间调度曲线与分轨窗口 | 比对播放采样与预解码片段的波形，用渲染帧和播放帧协调接入、交还 | 局部拟合拍点。以 AudioContext 为基准拟合媒体时间，预调度增益、滤波和声部进度，限速纠正 B |
-| 谁先切换曲目 | 进入准备状态时提前推进队列并暂缓自动起播，随后按计划开始混合 | 混音引擎报告中点后，控制器请求提交新曲 | 到达扣除 B 片头静音后的可听中点才请求推进，主进程复核队列，渲染进程交换播放器角色 |
-| 分析结果如何复用 | 曲目档案持久化，分轨另有窗口缓存 | 内存复用分析任务，并在本地缓存目录保存曲目分析 | 进程内复用特征，完整媒体缓存和模型文件另行管理 |
+| 决策点 | Folia |
+| --- | --- |
+| 何时可以开始规划 | 任一侧有曲目档案、已有有效速度，或 A 有歌词时间轴，即可尝试智能规划<br>**HyPlayer Nightday**　从曲目分析、节拍、段落及人声信息生成候选，保留普通淡化<br>**LightMusic**　两侧都取得特征才规划。内置结果先用，模型和歌词可以稍后补充 |
+| 如何选择接法 | 根据起音、尾音、速度关系和调性选择四种风格，再按乐句、小节或拍量化<br>**HyPlayer Nightday**　七种模板映射到四种执行技术。保留接受、拒绝和选择理由<br>**LightMusic**　七种计划类型。先检查可行性和人声冲突，再选最高分，同分取较长者。记录淘汰原因和最多三种通过筛选的方案 |
+| 如何处理人声 | 有可用分轨时可直接控制鼓、贝斯、其他和人声的增益与退出时机<br>**HyPlayer Nightday**　歌词、中频活动和可选 MDX-Net 提供人声位置，指导规划和交接<br>**LightMusic**　歌词与可选 MDX-Net 更新活动曲线。默认混合两首原曲，可选 HTDemucs 四声部分离与实时估算回退 |
+| 如何改变速度 | 媒体元素路径调整 A，B 保留原速<br>**HyPlayer Nightday**　可用预解码 PCM 和保调伸缩器执行 B 变速、回速或双路滑变<br>**LightMusic**　由 Chromium 保调。B 先匹配 A，可保持两路速度比同步滑变，也可在重叠后单独恢复 B |
+| 如何对齐实际播放 | 拟合媒体时钟，按 AudioContext 时间调度曲线与分轨窗口<br>**HyPlayer Nightday**　比对播放采样与预解码片段的波形，用渲染帧和播放帧协调接入、交还<br>**LightMusic**　局部拟合拍点。以 AudioContext 为基准拟合媒体时间，预调度增益、滤波和声部进度，限速纠正 B |
+| 谁先切换曲目 | 进入准备状态时提前推进队列并暂缓自动起播，随后按计划开始混合<br>**HyPlayer Nightday**　混音引擎报告中点后，控制器请求提交新曲<br>**LightMusic**　到达扣除 B 片头静音后的可听中点才请求推进，主进程复核队列，渲染进程交换播放器角色 |
+| 分析结果如何复用 | 曲目档案持久化，分轨另有窗口缓存<br>**HyPlayer Nightday**　内存复用分析任务，并在本地缓存目录保存曲目分析<br>**LightMusic**　进程内复用特征，完整媒体缓存和模型文件另行管理 |
 
 ### Folia 的关键取舍
 
@@ -76,13 +80,13 @@
 
 [AutoMix.sync、input 与 observe](../../src/main/playback/autoMix.ts)以会话号和下一项的队列键区分播放任务。曲目标识、媒体缓存键、本地文件时长、输出交接状态和影响声音的设置也参与任务标识。同一首歌在队列中可出现多次，单凭歌曲 ID 无法判断某次异步分析能否用于当前交接。
 
-| 检查 | 实际约束 | 不满足时 |
-| --- | --- | --- |
-| 播放状态 | 已选智能混音，首次启动分析时正在播放，有 A、B 和下一项键，未停止、延迟或报错 | 暂停时保留同一在线组合的在途分析，其他情况取消并清空 |
-| 媒体与速度 | 两首不同 ID 的普通音频，或单曲循环中指向同一队列项的同一录音。常速，无磁带变速、练习区间、定点停止等冲突。视频、缺失项、喜马拉雅直播、M3U8、独立播放和已使用 LX 解析的路径会被拦截 | 记录 `unsupported`，由原播放路径决定如何切换 |
-| [完整解码](../../src/main/playback/chorusAnalysis.ts) | 录音 12–900 秒。在线 A 或 B 时长为 0 时允许从完整音频测量。收到 A 的首个有效时长时保持原响应监听，按实际播放时长复核解码结果。已知时长与解码时长差不能超过 2 秒 | 不把不完整或错配的样本用于规划 |
-| 本地或缓存文件 | 读取普通文件，上限 128 MiB。在线受限、禁止下载或 M3U8 条目不走在线分析取样 | 等待其他合规输入或放弃本次分析 |
-| 在线播放响应 | 当前播放或下一曲预读会话，长度已知。内存输入合计预算为 64 MiB，普通衔接每首限一半。单曲循环只收取一份完整录音，复用首尾特征。200 响应须收齐全部字节，206 须从 0 覆盖到最后一个字节 | 跳过碎片，仍可等待已有完整缓存。分析过程不会另发整曲下载请求 |
+| 检查 | 实际约束 |
+| --- | --- |
+| 播放状态 | 已选智能混音，首次启动分析时正在播放，有 A、B 和下一项键，未停止、延迟或报错<br>**不满足时**　暂停时保留同一在线组合的在途分析，其他情况取消并清空 |
+| 媒体与速度 | 两首不同 ID 的普通音频，或单曲循环中指向同一队列项的同一录音。常速，无磁带变速、练习区间、定点停止等冲突。视频、缺失项、喜马拉雅直播、M3U8、独立播放和已使用 LX 解析的路径会被拦截<br>**不满足时**　记录 `unsupported`，由原播放路径决定如何切换 |
+| [完整解码](../../src/main/playback/chorusAnalysis.ts) | 录音 12–900 秒。在线 A 或 B 时长为 0 时允许从完整音频测量。收到 A 的首个有效时长时保持原响应监听，按实际播放时长复核解码结果。已知时长与解码时长差不能超过 2 秒<br>**不满足时**　不把不完整或错配的样本用于规划 |
+| 本地或缓存文件 | 读取普通文件，上限 128 MiB。在线受限、禁止下载或 M3U8 条目不走在线分析取样<br>**不满足时**　等待其他合规输入或放弃本次分析 |
+| 在线播放响应 | 当前播放或下一曲预读会话，长度已知。内存输入合计预算为 64 MiB，普通衔接每首限一半。单曲循环只收取一份完整录音，复用首尾特征。200 响应须收齐全部字节，206 须从 0 覆盖到最后一个字节<br>**不满足时**　跳过碎片，仍可等待已有完整缓存。分析过程不会另发整曲下载请求 |
 
 在线播放与预读分别绑定当前会话号及 `next-` 会话号。启用账号会话时，分析和播放都跳过游客缓存。[预读队列](../../src/main/playback/mediaBuffer.ts)与分析共用有上限的内存。单曲循环写磁盘缓存时，符合内存分析条件的响应会逐块写盘并交给分析，即使解码器暂时停读也能收齐。取消或截断的响应不会成为完整缓存。换源后按实际录音和请求音质复用仍有效的降档版本，手动选音质和自动提质仍重新探测。
 
@@ -115,15 +119,15 @@ Windows 下分析、格式转换和 WASAPI 输出进程均脱离控制台启动�
 
 [planAutoMix](../../src/core/autoMix.ts)先检查两曲的可听时长和电平。任一侧可听段不足 8 秒或全局电平低于 −65 dB 时，不生成计划。再检查专辑连续播放。其余候选的时长上限取用户上限、A 时长的 45%、B 时长的 45% 三者中的最小值，自然风格还要再限制到 10 秒。
 
-| `kind` | 进入条件或候选长度 | 主要听感与执行方式 |
-| --- | --- | --- |
-| `gapless` | 开启同专辑连续播放、专辑匹配、A 尾静音与 B 头静音**合计**小于 0.4 秒 | 直接返回零重叠计划，交给无缝路径。HyPlayer 对两端分别检查 0.4 秒 |
-| `beat` | 尝试 16、8、4、3、2、1 小节，按每小节 4 拍计算 | 两路保持节奏关系，可在交接点附近交换低频 |
-| `bars` | 与 `beat` 使用同组整小节候选，要求低频交接开启 | 高通滤波逐步交替，可加拍点延迟 |
-| `beats` | 8、4、2 拍，要求低频交接开启 | 在可用窗口较短时尝试滤波过渡 |
-| `playOut` | 根据 A 的有效尾部、B 的静音长度尝试不同的重叠长度 | 允许很短的自然收尾，不要求匹配速度 |
-| `reverb` | 启用尾音效果时加入候选，A 末端有较长静音时加分 | 让经过高通的 A 尾音进入混响 |
-| `crossfade` | 以上述时长限制为界，围绕 A 文件末端保留录音 | 规划器能选择的完整收尾方案，与没有可执行计划时的普通淡化回退分开统计 |
+| `kind` | 进入条件或候选长度 |
+| --- | --- |
+| `gapless` | 开启同专辑连续播放、专辑匹配、A 尾静音与 B 头静音**合计**小于 0.4 秒<br>**主要听感与执行方式**　直接返回零重叠计划，交给无缝路径。HyPlayer 对两端分别检查 0.4 秒 |
+| `beat` | 尝试 16、8、4、3、2、1 小节，按每小节 4 拍计算<br>**主要听感与执行方式**　两路保持节奏关系，可在交接点附近交换低频 |
+| `bars` | 与 `beat` 使用同组整小节候选，要求低频交接开启<br>**主要听感与执行方式**　高通滤波逐步交替，可加拍点延迟 |
+| `beats` | 8、4、2 拍，要求低频交接开启<br>**主要听感与执行方式**　在可用窗口较短时尝试滤波过渡 |
+| `playOut` | 根据 A 的有效尾部、B 的静音长度尝试不同的重叠长度<br>**主要听感与执行方式**　允许很短的自然收尾，不要求匹配速度 |
+| `reverb` | 启用尾音效果时加入候选，A 末端有较长静音时加分<br>**主要听感与执行方式**　让经过高通的 A 尾音进入混响 |
+| `crossfade` | 以上述时长限制为界，围绕 A 文件末端保留录音<br>**主要听感与执行方式**　规划器能选择的完整收尾方案，与没有可执行计划时的普通淡化回退分开统计 |
 
 **速度匹配。** 两端都要求速度稳定、置信度至少 0.55、各有至少 8 个小节位置。将 B 的 BPM 分别乘以 0.5、1、2，选取让 `r = BPM_A / (BPM_B × 倍率)` 最接近 1 的值。禁用伸缩时只容许约 0.8% 的原始偏差，实际比率取 1。默认保留前奏时可以向前移动 A 的混出位置，容纳 B 第一条小节线前的弱起。
 
@@ -194,11 +198,17 @@ A 从 `exit` 起已走过 `(seconds + lead) / 2` 时，[混音器](../../src/ren
 
 使用[规划器单元测试](../../tests/unit/autoMix.test.ts)中的 `features` 构造两首各 60 秒的合成特征。令 A 为 120 BPM、−16 dB，B 为 58 BPM、−30 dB。两端置信度均为 1，调性相同，没有歌词、静音、段落标记和模型拍点。保留测试夹具每 2 秒一条的小节网格，将 `mixMax` 设为 16。这个样本用于隔离速度比、增益和候选选择，未模拟真实的 58 BPM 波形。
 
-| 只改变一项设置 | 实际返回类型 | A 混出点 | B 进入点 | 计划重叠 | 速度比 |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 保持默认 6% 变速上限 | `beat` | 44 s | 0 s | 16 s | 1.03448 |
-| 变速上限收紧到 2% | `playOut` | 52 s | 0 s | 8 s | 1 |
-| 关闭保调伸缩 | `playOut` | 52 s | 0 s | 8 s | 1 |
+| 只改变一项设置 | 实际返回类型 | A 混出点 |
+| --- | --- | ---: |
+| 保持默认 6% 变速上限 | `beat` | 44 s |
+| 变速上限收紧到 2% | `playOut` | 52 s |
+| 关闭保调伸缩 | `playOut` | 52 s |
+
+| 只改变一项设置 | B 进入点 | 计划重叠 | 速度比 |
+| --- | ---: | ---: | ---: |
+| 保持默认 6% 变速上限 | 0 s | 16 s | 1.03448 |
+| 变速上限收紧到 2% | 0 s | 8 s | 1 |
+| 关闭保调伸缩 | 0 s | 8 s | 1 |
 
 B 的 58 BPM 按双倍节奏映射到 116 BPM，`120 / 116 ≈ 1.03448`。约 3.45% 的偏差落在 6% 内，超过 2%。两曲电平相差 14 dB，实际只补偿 6 dB，得到 `gain ≈ 1.99526`、`release = 9.5`。在第一行方案的中点，`mixFrame` 给出 A、B 速度约 0.98319、1.01710，目标增益约 0.70711、1.41086。增益是混音节点的乘数，实际输出还取决于输入波形、平滑和限幅。
 

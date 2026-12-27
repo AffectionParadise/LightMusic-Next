@@ -4,11 +4,18 @@
 
 按平台和处理器分别选包。请在系统信息中确认设备架构，然后从[正式发行页](https://github.com/AffectionParadise/LightMusic-Next/releases/latest)下载对应包与同名 `.sha256`。升级前先退出旧版并备份个人数据。
 
-| 平台 | x64 | ARM64 | 启动与数据目录 |
-| --- | --- | --- | --- |
-| Windows | `win-x64.exe` | `win-arm64.exe` | 在向导中选择仅为我或所有用户。资料在 `%APPDATA%\LightMusic-Next`。首次从便携版迁移请先[备份](../guides/backup.md)。 |
-| macOS | `mac-x64.pkg` | `mac-arm64.pkg` | Intel 选 x64，Apple Silicon 选 ARM64。打开 PKG，将应用安装到 `~/Applications` 或 `/Applications`。资料在 `~/Library/Application Support/LightMusic-Next`。 |
-| Linux | `linux-x64.run` | `linux-arm64.run` | 用 `sh 文件名.run` 启动安装，选择个人或系统范围。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。 |
+- **Windows**
+  - x64 `win-x64.exe`
+  - ARM64 `win-arm64.exe`
+  - 启动与数据目录 在向导中选择仅为我或所有用户。资料在 `%APPDATA%\LightMusic-Next`。首次从便携版迁移请先[备份](../guides/backup.md)。
+- **macOS**
+  - x64 `mac-x64.pkg`
+  - ARM64 `mac-arm64.pkg`
+  - 启动与数据目录 Intel 选 x64，Apple Silicon 选 ARM64。打开 PKG，将应用安装到 `~/Applications` 或 `/Applications`。资料在 `~/Library/Application Support/LightMusic-Next`。
+- **Linux**
+  - x64 `linux-x64.run`
+  - ARM64 `linux-arm64.run`
+  - 启动与数据目录 用 `sh 文件名.run` 启动安装，选择个人或系统范围。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。
 
 表中列出文件名末尾的系统与架构，发行包统一使用 `LightMusic-Next-` 前缀。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
 

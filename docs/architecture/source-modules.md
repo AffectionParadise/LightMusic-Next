@@ -4,15 +4,15 @@
 
 ## 目录和职责
 
-| 文件 | 负责的内容 |
-| --- | --- |
-| [shared/sources.ts](../../src/shared/sources.ts) | 保留源代码、名称和旧版数字编号。只把已安装音源的清单提供给界面和设置 |
-| [manifest.ts](../../src/services/sources/kg/manifest.ts) | 纯数据，声明搜索分组、目录页类型、展示顺序、播放、视频、歌词及可选热榜编号 |
-| [index.ts](../../src/services/sources/kg/index.ts) | 将该平台支持的实现按 [SourceAdapter](../../src/services/sources/contract.ts) 组合成一个适配器 |
-| search.ts、browse.ts、hints.ts | 平台搜索、字段转换、目录、热词和联想。各平台按能力提供文件 |
-| lyrics.ts、playback.ts | 原生歌词、地址解析、音质和可用性判断。论坛模块共用嵌入媒体及歌词处理 |
-| [registry.ts](../../src/services/sources/registry.ts) | 主进程通过 Vite 收集入口，检查声明与实现的播放、歌词能力是否一致 |
-| [mediaPolicy.ts](../../src/services/media/mediaPolicy.ts) | 集中处理媒体主机和路径、访问限制、试听拒绝及同档备用地址 |
+**负责的内容**
+
+- **[shared/sources.ts](../../src/shared/sources.ts)** 保留源代码、名称和旧版数字编号。只把已安装音源的清单提供给界面和设置
+- **[manifest.ts](../../src/services/sources/kg/manifest.ts)** 纯数据，声明搜索分组、目录页类型、展示顺序、播放、视频、歌词及可选热榜编号
+- **[index.ts](../../src/services/sources/kg/index.ts)** 将该平台支持的实现按 [SourceAdapter](../../src/services/sources/contract.ts) 组合成一个适配器
+- **search.ts、browse.ts、hints.ts** 平台搜索、字段转换、目录、热词和联想。各平台按能力提供文件
+- **lyrics.ts、playback.ts** 原生歌词、地址解析、音质和可用性判断。论坛模块共用嵌入媒体及歌词处理
+- **[registry.ts](../../src/services/sources/registry.ts)** 主进程通过 Vite 收集入口，检查声明与实现的播放、歌词能力是否一致
+- **[mediaPolicy.ts](../../src/services/media/mediaPolicy.ts)** 集中处理媒体主机和路径、访问限制、试听拒绝及同档备用地址
 
 ## 歌曲片段时间
 

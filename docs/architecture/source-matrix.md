@@ -4,29 +4,29 @@
 
 下表按[稳定来源编号](../../src/shared/sources.ts)排列，依据默认构建的 `manifest.ts` 和解析入口。**支持某个入口只表示可以发起该操作。** 登录状态、服务器返回、所选版本和网络会影响结果。可裁剪构建会隐藏未安装的模块。
 
-「歌曲」指按歌名检索，「节目」指节目搜索，「搜词」指按歌词正文搜索。「取词」是给已知曲目请求歌词。MV 栏包含从推荐或关联编号进入的播放能力。— 表示没有声明该项专用能力。
+「歌曲」指按歌名检索，「节目」指节目搜索，「搜词」指按歌词正文搜索。「取词」是给已知曲目请求歌词。MV 包含从推荐或关联编号进入的播放能力。每行只列出该音源声明的专用入口，另附可供浏览的内容示例。
 
-| 代码与来源 | 歌曲 | 节目 | 搜词 | 取词 | MV | 浏览起点举例 |
-| --- | --- | --- | --- | --- | --- | --- |
-| [NC 网易云](../../src/services/sources/nc/manifest.ts) | ✓ | ✓ | ✓ | ✓ | ✓ | 榜单、歌单、歌手、电台、用户、相关视频 |
-| [KG 酷狗](../../src/services/sources/kg/manifest.ts) | ✓ | — | ✓ | ✓ | ✓ | 飙升、新歌、新碟、分类歌单 |
-| [QQ QQ 音乐](../../src/services/sources/qq/manifest.ts) | ✓ | — | ✓ | ✓ | ✓ | 歌单、专辑、歌手、新电台、相关视频 |
-| [KW 酷我](../../src/services/sources/kw/manifest.ts) | ✓ | — | — | ✓ | ✓ | 榜单、歌单、歌手、MV |
-| [MG 咪咕](../../src/services/sources/mg/manifest.ts) | ✓ | — | ✓ | ✓ | — | 新歌、新碟、歌手、电台 |
-| [XM 喜马拉雅](../../src/services/sources/xm/manifest.ts) | — | ✓ | — | — | — | 电台、主播和节目 |
-| [QI 千千音乐](../../src/services/sources/qi/manifest.ts) | ✓ | — | — | ✓ | ✓ | 新碟、歌手、榜单、推荐 MV |
-| [ME 猫耳](../../src/services/sources/me/manifest.ts) | — | ✓ | — | — | — | 广播剧、节目、声优和社团 |
-| [HK 好看视频](../../src/services/sources/hk/manifest.ts) | — | — | — | — | ✓ | 视频搜索、推荐、用户 |
-| [DB 豆瓣](../../src/services/sources/db/manifest.ts) | — | — | — | — | — | 专辑、歌手、电台与用户资料 |
-| [DT 堆糖](../../src/services/sources/dt/manifest.ts) | — | — | — | — | — | 图册、图册 ID 与用户 |
-| [BI 哔哩哔哩](../../src/services/sources/bi/manifest.ts) | — | — | — | ✓ | ✓ | [音乐榜、音频歌单、公开收藏夹、分集、UP 主与合集](../reports/bilibili-api-audit.md#接入与复测) |
-| [HF HiFiTi](../../src/services/sources/hf/manifest.ts) | ✓ | — | — | ✓ | — | 帖子、新歌、热歌 |
-| [GG 咕咕音乐](../../src/services/sources/gg/manifest.ts) | ✓ | — | — | ✓ | — | 帖子、新歌、热歌 |
-| [FS 5sing](../../src/services/sources/fs/manifest.ts) | ✓ | — | — | — | ✓ | 歌单、用户、新歌、MV |
-| [YY 音悦台](../../src/services/sources/yy/manifest.ts) | — | — | — | — | ✓ | MV 搜索 |
-| [FA 发姐](../../src/services/sources/fa/manifest.ts) | — | — | — | ✓ | ✓ | 热门歌曲和 MV |
-| [LZ 李志](../../src/services/sources/lz/manifest.ts) | — | — | — | ✓ | ✓ | 专辑、专辑编号和 MV |
-| [QS 汽水音乐](../../src/services/sources/qs/manifest.ts) | ✓ | — | — | ✓ | — | 榜单、歌单、专辑和歌手 |
+| 代码与来源 | 支持的入口与浏览起点 |
+| --- | --- |
+| [NC 网易云](../../src/services/sources/nc/manifest.ts) | 歌曲、节目、搜词、取词、MV<br>**浏览**　榜单、歌单、歌手、电台、用户、相关视频 |
+| [KG 酷狗](../../src/services/sources/kg/manifest.ts) | 歌曲、搜词、取词、MV<br>**浏览**　飙升、新歌、新碟、分类歌单 |
+| [QQ QQ 音乐](../../src/services/sources/qq/manifest.ts) | 歌曲、搜词、取词、MV<br>**浏览**　歌单、专辑、歌手、新电台、相关视频 |
+| [KW 酷我](../../src/services/sources/kw/manifest.ts) | 歌曲、取词、MV<br>**浏览**　榜单、歌单、歌手、MV |
+| [MG 咪咕](../../src/services/sources/mg/manifest.ts) | 歌曲、搜词、取词<br>**浏览**　新歌、新碟、歌手、电台 |
+| [XM 喜马拉雅](../../src/services/sources/xm/manifest.ts) | 节目<br>**浏览**　电台、主播和节目 |
+| [QI 千千音乐](../../src/services/sources/qi/manifest.ts) | 歌曲、取词、MV<br>**浏览**　新碟、歌手、榜单、推荐 MV |
+| [ME 猫耳](../../src/services/sources/me/manifest.ts) | 节目<br>**浏览**　广播剧、节目、声优和社团 |
+| [HK 好看视频](../../src/services/sources/hk/manifest.ts) | MV<br>**浏览**　视频搜索、推荐、用户 |
+| [DB 豆瓣](../../src/services/sources/db/manifest.ts) | 无专用入口<br>**浏览**　专辑、歌手、电台与用户资料 |
+| [DT 堆糖](../../src/services/sources/dt/manifest.ts) | 无专用入口<br>**浏览**　图册、图册 ID 与用户 |
+| [BI 哔哩哔哩](../../src/services/sources/bi/manifest.ts) | 取词、MV<br>**浏览**　[音乐榜、音频歌单、公开收藏夹、分集、UP 主与合集](../reports/bilibili-api-audit.md#接入与复测) |
+| [HF HiFiTi](../../src/services/sources/hf/manifest.ts) | 歌曲、取词<br>**浏览**　帖子、新歌、热歌 |
+| [GG 咕咕音乐](../../src/services/sources/gg/manifest.ts) | 歌曲、取词<br>**浏览**　帖子、新歌、热歌 |
+| [FS 5sing](../../src/services/sources/fs/manifest.ts) | 歌曲、MV<br>**浏览**　歌单、用户、新歌、MV |
+| [YY 音悦台](../../src/services/sources/yy/manifest.ts) | MV<br>**浏览**　MV 搜索 |
+| [FA 发姐](../../src/services/sources/fa/manifest.ts) | 取词、MV<br>**浏览**　热门歌曲和 MV |
+| [LZ 李志](../../src/services/sources/lz/manifest.ts) | 取词、MV<br>**浏览**　专辑、专辑编号和 MV |
+| [QS 汽水音乐](../../src/services/sources/qs/manifest.ts) | 歌曲、取词<br>**浏览**　榜单、歌单、专辑和歌手 |
 
 ## 为什么同一站的入口不同
 

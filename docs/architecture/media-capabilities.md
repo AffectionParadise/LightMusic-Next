@@ -49,11 +49,11 @@
 
 ### 设备策略与平台约束
 
-| 环境 | 适合优先验证的场景 | 无能力时的处理 |
-| --- | --- | --- |
-| Windows x64、ARM64 | WASAPI 共享与独占、USB DAC 忙、默认通信设备变化、蓝牙重新枚举。两种架构独立核对原生库 | 显示实际后端和失败原因。私密模式下保持暂停，其他场景按用户选项切换 |
-| macOS Intel、Apple Silicon | Core Audio 默认输出变化、耳机、AirPlay 延迟、睡眠恢复、菜单栏及媒体键 | 先保证系统默认设备可用，单独探测定向输出与权限 |
-| Linux x64、ARM64 | PipeWire、PulseAudio 兼容层、无托盘桌面、MPRIS、Wayland 全屏 | 无通知区域时保留可找回的窗口，媒体键与桌面快捷键去重 |
+| 环境 | 适合优先验证的场景 |
+| --- | --- |
+| Windows x64、ARM64 | WASAPI 共享与独占、USB DAC 忙、默认通信设备变化、蓝牙重新枚举。两种架构独立核对原生库<br>**无能力时的处理**　显示实际后端和失败原因。私密模式下保持暂停，其他场景按用户选项切换 |
+| macOS Intel、Apple Silicon | Core Audio 默认输出变化、耳机、AirPlay 延迟、睡眠恢复、菜单栏及媒体键<br>**无能力时的处理**　先保证系统默认设备可用，单独探测定向输出与权限 |
+| Linux x64、ARM64 | PipeWire、PulseAudio 兼容层、无托盘桌面、MPRIS、Wayland 全屏<br>**无能力时的处理**　无通知区域时保留可找回的窗口，媒体键与桌面快捷键去重 |
 
 优先探测能力，再展示选项。Web 端参考[输出设备选择接口](https://developer.mozilla.org/en-US/docs/Web/API/Audio_Output_Devices_API)及[媒体会话事件](https://developer.mozilla.org/en-US/docs/Web/API/MediaSession/setActionHandler)。每个打包目标仍需验证实际运行时和权限模型。
 

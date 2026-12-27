@@ -39,12 +39,12 @@ QQ 音乐的本人主页有时只提供非数字用户标识。仅在本人核�
 
 [来源账号声明](../../src/shared/sourceAccounts.ts)定义允许的栏目。[账户管理器](../../src/main/integrations/sourceAccounts.ts)在读取前确认本人和会话版本。前端只能请求当前来源声明的栏目，打开歌单需要本会话签发的条目键。封面由内部句柄提供。业务数据、帐号 ID 和响应结构按来源解析，不把上游签名地址或令牌作为列表字段传给界面。
 
-| 来源 | 本次扩充与修复 | 业务边界和上游依据 |
-| --- | --- | --- |
-| 网易云音乐 | 历史日推先取日期，再逐日取曲目。关注歌手新歌和新 MV 分别记录时间游标。另接入推荐电台、推荐 MV、收藏专栏和收到的评论 | [日推日期](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/history_recommend_songs.js)、[新歌](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/artist_new_song.js)、[评论收件列表](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/msg_comments.js)。收到的评论与本人发出的评论分开。新栏目只读，不自动标记已读或做反馈 |
-| QQ 音乐 | 新歌推荐通过 `get_new_song_info` 读取最新频道，好友通过 `GetFriendList` 使用从零开始的页号。收藏视频有可信 VID 时可作为媒体项打开 | [推荐模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/recommend.py)、[用户模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py)。新歌是频道推荐。个性化内容仍从猜你喜欢、雷达和首页获取。喜欢歌曲沿用官网确认并回读 |
-| 酷狗音乐 | 独立好友列表。收藏和赞过的视频只在明确给出有效 MV 哈希时升级为媒体项。避免统计值为零时误丢非空好友或粉丝数组 | [好友接口](https://github.com/MakcRe/KuGouMusicApi/blob/ea838d367cd13650920448e4777c52fabbbc72f3/module/user_friends.js)使用关系服务。按本人核对响应，保留关注、粉丝、日推、私人 FM 和云盘原有入口 |
-| 汽水音乐 | 从本人歌单的类型标记识别喜欢列表，复用歌单明细游标。混合收藏按明确类型处理歌曲、歌单、专辑和歌手。扫码业务错误结束轮询并提示 | [PC 歌单](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-playlists.js)、[混合收藏](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-collection-mixed.js)、[类型标记参考](https://github.com/XCQ0607/lxserver/blob/7d41097cadb86afb20a52a6867531067d8423085/src/server/discover/qishuiClient.ts)。喜欢类型来自兼容实现，真实 PC 账号尚未验证。未启用全量双向同步 |
+| 来源 | 本次扩充与修复 |
+| --- | --- |
+| 网易云音乐 | 历史日推先取日期，再逐日取曲目。关注歌手新歌和新 MV 分别记录时间游标。另接入推荐电台、推荐 MV、收藏专栏和收到的评论<br>**业务边界和上游依据**　[日推日期](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/history_recommend_songs.js)、[新歌](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/artist_new_song.js)、[评论收件列表](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/msg_comments.js)。收到的评论与本人发出的评论分开。新栏目只读，不自动标记已读或做反馈 |
+| QQ 音乐 | 新歌推荐通过 `get_new_song_info` 读取最新频道，好友通过 `GetFriendList` 使用从零开始的页号。收藏视频有可信 VID 时可作为媒体项打开<br>**业务边界和上游依据**　[推荐模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/recommend.py)、[用户模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py)。新歌是频道推荐。个性化内容仍从猜你喜欢、雷达和首页获取。喜欢歌曲沿用官网确认并回读 |
+| 酷狗音乐 | 独立好友列表。收藏和赞过的视频只在明确给出有效 MV 哈希时升级为媒体项。避免统计值为零时误丢非空好友或粉丝数组<br>**业务边界和上游依据**　[好友接口](https://github.com/MakcRe/KuGouMusicApi/blob/ea838d367cd13650920448e4777c52fabbbc72f3/module/user_friends.js)使用关系服务。按本人核对响应，保留关注、粉丝、日推、私人 FM 和云盘原有入口 |
+| 汽水音乐 | 从本人歌单的类型标记识别喜欢列表，复用歌单明细游标。混合收藏按明确类型处理歌曲、歌单、专辑和歌手。扫码业务错误结束轮询并提示<br>**业务边界和上游依据**　[PC 歌单](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-playlists.js)、[混合收藏](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-collection-mixed.js)、[类型标记参考](https://github.com/XCQ0607/lxserver/blob/7d41097cadb86afb20a52a6867531067d8423085/src/server/discover/qishuiClient.ts)。喜欢类型来自兼容实现，真实 PC 账号尚未验证。未启用全量双向同步 |
 
 网易云最近声音的实际响应将节目放在 `data.list[].data.pubDJProgramData`。先用[节目适配器](../../src/services/sources/nc/program.ts)检查节目和音频编号及付费标记，缺少可靠编号时保留节目名、电台和封面。不能用音频编号推断付费节目已授权。推荐 MV、收藏视频进入原有媒体请求流程，播放和下载分别核权。
 
@@ -84,14 +84,14 @@ QQ 音乐的本人主页有时只提供非数字用户标识。仅在本人核�
 
 使用可信的 **HTTPS** 基地址，保留反向代理前缀。地址不接受内嵌凭证、查询串或片段，不跟随重定向。每次只连接一台服务器。原来单独的 Navidrome 快速导入入口继续使用其独立设置。新入口使用[统一协议表](../../src/shared/home.ts)、[连接管理](../../src/main/library/homeLibrary.ts)及[服务端请求与文件发布](../../src/services/library/homeServer.ts)。
 
-| 选择项 | 凭证与地址 | 请求与能力 |
-| --- | --- | --- |
-| Jellyfin | 本人访问令牌，填服务根地址 | `Users/Me`、`Items`，支持搜索、分页、获权下载和本人会话遥控。参见 [Jellyfin 下载接口](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/LibraryController.cs) |
-| Emby | 用户访问令牌，通常填带 `/emby/` 的 API 基地址。可填本人用户 ID | 未填 ID 时请求 `Users/Me`，填写后通过[用户详情](https://dev.emby.media/reference/RestAPI/UserService/getUsersById.html)核对响应 ID。使用[账号曲库](https://dev.emby.media/reference/RestAPI/ItemsService/getUsersByUseridItems.html)、[文件下载](https://dev.emby.media/reference/RestAPI/LibraryService/getItemsByIdDownload.html)及会话接口。遵守用户策略与单项下载限制 |
-| Plex | Plex Media Server 基地址和本人令牌，勿填网页播放器地址 | [PMS 接口](https://developer.plex.tv/pms/)列出音乐分区，按 `type=10` 读取曲目，跨分区翻页。只接受同一服务器指定格式的单文件部件路径，使用 `download=1` 请求原文件。遇到 403 停止 |
-| Subsonic / Navidrome | 服务根地址、用户名、密码或服务专用密码 | 按 [Subsonic REST](https://www.subsonic.org/pages/api.jsp)每次请求使用新盐值。先以 1.16.1 探测，只有服务版本过低的错误码 30 才回退至 1.13.0。不会降级成明文密码参数 |
-| OpenSubsonic · API Key | 本人用户名和服务器签发的 API Key | 按[密钥扩展](https://opensubsonic.github.io/docs/extensions/apikeyauth/)单独认证。用户名仅用于查询本人下载角色。密钥作为查询参数发送，应关闭代理和服务端查询串日志并可随时撤销密钥 |
-| WebDAV | 指向音乐文件夹的 HTTPS 地址、用户名和应用密码 | 按 [WebDAV](https://www.rfc-editor.org/rfc/rfc4918) 使用 `PROPFIND Depth: 1` 读取直接子项。进入子目录后按文件名筛选当前层，用 GET 读取文件，不遍历整个服务器、不写入远端 |
+| 选择项 | 凭证与地址 |
+| --- | --- |
+| Jellyfin | 本人访问令牌，填服务根地址<br>**请求与能力**　`Users/Me`、`Items`，支持搜索、分页、获权下载和本人会话遥控。参见 [Jellyfin 下载接口](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/LibraryController.cs) |
+| Emby | 用户访问令牌，通常填带 `/emby/` 的 API 基地址。可填本人用户 ID<br>**请求与能力**　未填 ID 时请求 `Users/Me`，填写后通过[用户详情](https://dev.emby.media/reference/RestAPI/UserService/getUsersById.html)核对响应 ID。使用[账号曲库](https://dev.emby.media/reference/RestAPI/ItemsService/getUsersByUseridItems.html)、[文件下载](https://dev.emby.media/reference/RestAPI/LibraryService/getItemsByIdDownload.html)及会话接口。遵守用户策略与单项下载限制 |
+| Plex | Plex Media Server 基地址和本人令牌，勿填网页播放器地址<br>**请求与能力**　[PMS 接口](https://developer.plex.tv/pms/)列出音乐分区，按 `type=10` 读取曲目，跨分区翻页。只接受同一服务器指定格式的单文件部件路径，使用 `download=1` 请求原文件。遇到 403 停止 |
+| Subsonic / Navidrome | 服务根地址、用户名、密码或服务专用密码<br>**请求与能力**　按 [Subsonic REST](https://www.subsonic.org/pages/api.jsp)每次请求使用新盐值。先以 1.16.1 探测，只有服务版本过低的错误码 30 才回退至 1.13.0。不会降级成明文密码参数 |
+| OpenSubsonic · API Key | 本人用户名和服务器签发的 API Key<br>**请求与能力**　按[密钥扩展](https://opensubsonic.github.io/docs/extensions/apikeyauth/)单独认证。用户名仅用于查询本人下载角色。密钥作为查询参数发送，应关闭代理和服务端查询串日志并可随时撤销密钥 |
+| WebDAV | 指向音乐文件夹的 HTTPS 地址、用户名和应用密码<br>**请求与能力**　按 [WebDAV](https://www.rfc-editor.org/rfc/rfc4918) 使用 `PROPFIND Depth: 1` 读取直接子项。进入子目录后按文件名筛选当前层，用 GET 读取文件，不遍历整个服务器、不写入远端 |
 
 Subsonic 两种模式均通过 [search3](https://opensubsonic.github.io/docs/endpoints/search3/) 搜索歌曲。仅在 [getUser](https://opensubsonic.github.io/docs/endpoints/getuser/) 返回同一用户并明确给出下载角色时开放 [download](https://opensubsonic.github.io/docs/endpoints/download/)。未提供用户查询的实现仍可浏览。旧服务器如不支持空搜索，请输入实际关键词。
 

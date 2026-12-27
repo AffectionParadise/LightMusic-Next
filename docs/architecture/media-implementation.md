@@ -6,17 +6,17 @@
 
 ## 常用操作
 
-| 目的 | 入口 | 行为与限制 |
-| --- | --- | --- |
-| 练习片段 | 歌曲三点菜单 → 播放工具 → 循环与书签 | 先设 A 再设 B，间隔至少 0.3 秒。选 BPM 和每小节拍数可视化倒数，从 A 点或当前位置起播，倒数适配播放速度。关闭面板取消倒数。可按当前定时歌词循环，按书签跳转。启用循环时停用曲间混音。保调由原有磁带模式控制 |
-| 听整轨、长节目 | 播放工具 → 章节、播放偏好 | 同名 CUE、媒体标签章节，手动导入 CUE、OGM、WebVTT、Matroska 章节 XML 和 FFmetadata。支持前间隙、章节跳转、整章循环、本章结束暂停和分钟定时 |
-| 续听 | 播放工具 → 播放偏好 | 单独记忆至少 10 分钟节目的位置。前 3 秒和最后 5 秒从头播放。约每 5 秒安排一次资料保存。书签、单曲速度、校准参数留在本机，不写回媒体 |
-| 查找本地同曲或相似音乐 | 歌曲三点菜单 → 播放工具 → 相似曲目 | 用标题、歌手、专辑、曲风、已有 BPM 与调性标签及测得的综合响度计算相关性。最近 30 项降低排序权重。点击候选插入下一首，不合并文件。本地分析可以补充缺失的速度和调性提示，不改写文件标签 |
-| 音量与波形 | 播放工具 → 播放偏好 → 分析响度与波形 | 适用于可解码的本地单、双声道音频，0.4 秒到 15 分钟，最大 128 MiB。点击波形跳转。目标值可选 −14、−16、−18、−23 LUFS 或跟随全局，可取消任务及删除测量 |
-| 系统媒体面板 | 播放工具 → 播放偏好 → 隐藏系统媒体信息 | 清除 Media Session 曲目信息并保留可用媒体控制。应用窗口标题、系统进程名和外部监听器是另外的通道 |
-| 外接盘或已挂载的共享目录 | 曲库 → 检查本地文件 | 新扫描文件或在线检查时记录大小、首中尾各至多 16 KiB 抽样及卷设备号与文件号摘要。离线只作标记。选择新目录后仅列出唯一候选，核对路径并确认后更新歌单、队列、历史、书签与读音。每次最多 20 项，不移动文件。旧曲库需先在文件可用时扫描一次 |
-| 家庭媒体库 | 主菜单 → 家庭媒体库 | [多协议音乐库](account-media.md)浏览与保存，Jellyfin 和 Emby 本人会话遥控，以及独立进度文件的冲突预览 |
-| 公开播客 | 主菜单 → 播客订阅 | 输入无用户名、密码、查询参数和片段的公开 HTTPS RSS / Atom 地址，点选可刷新，点单集保存后在「本地音乐」播放。只读公开 IPv4 站点，每次最多 300 集，单集上限 1 GiB。可中止，取消订阅保留节目 |
+| 目的 | 入口 |
+| --- | --- |
+| 练习片段 | 歌曲三点菜单 → 播放工具 → 循环与书签<br>**行为与限制**　先设 A 再设 B，间隔至少 0.3 秒。选 BPM 和每小节拍数可视化倒数，从 A 点或当前位置起播，倒数适配播放速度。关闭面板取消倒数。可按当前定时歌词循环，按书签跳转。启用循环时停用曲间混音。保调由原有磁带模式控制 |
+| 听整轨、长节目 | 播放工具 → 章节、播放偏好<br>**行为与限制**　同名 CUE、媒体标签章节，手动导入 CUE、OGM、WebVTT、Matroska 章节 XML 和 FFmetadata。支持前间隙、章节跳转、整章循环、本章结束暂停和分钟定时 |
+| 续听 | 播放工具 → 播放偏好<br>**行为与限制**　单独记忆至少 10 分钟节目的位置。前 3 秒和最后 5 秒从头播放。约每 5 秒安排一次资料保存。书签、单曲速度、校准参数留在本机，不写回媒体 |
+| 查找本地同曲或相似音乐 | 歌曲三点菜单 → 播放工具 → 相似曲目<br>**行为与限制**　用标题、歌手、专辑、曲风、已有 BPM 与调性标签及测得的综合响度计算相关性。最近 30 项降低排序权重。点击候选插入下一首，不合并文件。本地分析可以补充缺失的速度和调性提示，不改写文件标签 |
+| 音量与波形 | 播放工具 → 播放偏好 → 分析响度与波形<br>**行为与限制**　适用于可解码的本地单、双声道音频，0.4 秒到 15 分钟，最大 128 MiB。点击波形跳转。目标值可选 −14、−16、−18、−23 LUFS 或跟随全局，可取消任务及删除测量 |
+| 系统媒体面板 | 播放工具 → 播放偏好 → 隐藏系统媒体信息<br>**行为与限制**　清除 Media Session 曲目信息并保留可用媒体控制。应用窗口标题、系统进程名和外部监听器是另外的通道 |
+| 外接盘或已挂载的共享目录 | 曲库 → 检查本地文件<br>**行为与限制**　新扫描文件或在线检查时记录大小、首中尾各至多 16 KiB 抽样及卷设备号与文件号摘要。离线只作标记。选择新目录后仅列出唯一候选，核对路径并确认后更新歌单、队列、历史、书签与读音。每次最多 20 项，不移动文件。旧曲库需先在文件可用时扫描一次 |
+| 家庭媒体库 | 主菜单 → 家庭媒体库<br>**行为与限制**　[多协议音乐库](account-media.md)浏览与保存，Jellyfin 和 Emby 本人会话遥控，以及独立进度文件的冲突预览 |
+| 公开播客 | 主菜单 → 播客订阅<br>**行为与限制**　输入无用户名、密码、查询参数和片段的公开 HTTPS RSS / Atom 地址，点选可刷新，点单集保存后在「本地音乐」播放。只读公开 IPv4 站点，每次最多 300 集，单集上限 1 GiB。可中止，取消订阅保留节目 |
 
 播客订阅清单在配置目录的 `subscriptions.json`，下载目录是 `podcasts`。只订阅公开内容，不要输入含私密路径的地址。订阅清单不会保存临时播放地址。订阅按需刷新。自动清理默认关闭。勾选后，应用启动时检查已播完满 7 天的单集，将符合条件的文件移入系统回收站。只处理新下载时有 SHA-256 记录且内容未变的文件，跳过收藏、其他歌单、队列、下载队列、手动导入、旧版本下载、链接和异常文件。不支持回收站时保留原件。
 
@@ -92,11 +92,15 @@
 - 也可在「转录模型」中按需下载 tiny（界面估计 78 MB）或 small（488 MB），完成后选择模型。下载模型仍需可用的 FFmpeg 和 whisper-cli。要释放空间，可在此移除已安装的模型。
 - [模型管理器](../../src/services/lyrics/speechModels.ts)将文件保存在资料目录的 `speech-models/` 下并校验 SHA-256。校验失败时先确认磁盘空间和网络，再重新下载。
 
-| 功能 | 本机配置 | 输出 |
-| --- | --- | --- |
-| 离线转录 | `LIGHTMUSIC_FFMPEG`、`LIGHTMUSIC_WHISPER` 指向 [whisper-cli](https://github.com/ggml-org/whisper.cpp/blob/master/examples/cli/cli.cpp)、`LIGHTMUSIC_WHISPER_MODEL` 指向本地模型文件 | 最多两小时的本地文件。临时转为 16 kHz WAV，优先读取完整 JSON，必要时回退 SRT |
-| 位图识别 | `LIGHTMUSIC_TESSERACT` 指向 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html)，`LIGHTMUSIC_OCR_LANG` 可设 `chi_sim+eng`，默认 `eng` | 识别主轨 PNG，按原时间码添加文字轨。需已安装对应语言包 |
-| 人声和伴奏 | `LIGHTMUSIC_FFMPEG`、`LIGHTMUSIC_DEMUCS` 指向 [Demucs](https://github.com/facebookresearch/demucs)，`LIGHTMUSIC_DEMUCS_MODELS` 指向已准备好 htdemucs 的本地模型仓库 | 最多十五分钟。选择输出父目录后在新子目录保存人声、伴奏两个估计 WAV，不替换原文件 |
+- **离线转录**
+  - 本机配置 `LIGHTMUSIC_FFMPEG`、`LIGHTMUSIC_WHISPER` 指向 [whisper-cli](https://github.com/ggml-org/whisper.cpp/blob/master/examples/cli/cli.cpp)、`LIGHTMUSIC_WHISPER_MODEL` 指向本地模型文件
+  - 输出 最多两小时的本地文件。临时转为 16 kHz WAV，优先读取完整 JSON，必要时回退 SRT
+- **位图识别**
+  - 本机配置 `LIGHTMUSIC_TESSERACT` 指向 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html)，`LIGHTMUSIC_OCR_LANG` 可设 `chi_sim+eng`，默认 `eng`
+  - 输出 识别主轨 PNG，按原时间码添加文字轨。需已安装对应语言包
+- **人声和伴奏**
+  - 本机配置 `LIGHTMUSIC_FFMPEG`、`LIGHTMUSIC_DEMUCS` 指向 [Demucs](https://github.com/facebookresearch/demucs)，`LIGHTMUSIC_DEMUCS_MODELS` 指向已准备好 htdemucs 的本地模型仓库
+  - 输出 最多十五分钟。选择输出父目录后在新子目录保存人声、伴奏两个估计 WAV，不替换原文件
 
 FFmpeg 用于解码已选择的本地媒体，限制输入协议和封装。外部进程在本机执行，使用前需自行核对程序和模型来源。测试使用替身检查输入参数、取消与结果处理，未验证真实推理。转录面板可主动下载 [Tiny](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-tiny.bin) 或 [Small](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.bin) 多语言模型，下载和使用前核对 SHA-256，按曲目选择模型。移除会先确认并移入回收站，仅适用于应用管理的模型。也可继续使用本地环境变量模型。
 
@@ -108,17 +112,17 @@ FFmpeg 用于解码已选择的本地媒体，限制输入协议和封装。外�
 
 开发环境需要 Node.js 26、npm、[.NET 10 SDK](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish) 及可用的 NuGet 源。可将 `CAPTIONS_NUGET_SOURCE` 指向离线包目录。执行 `npm run build:captions` 构建当前系统架构的自包含引擎，再执行 `npm run build`。三个平台的分发命令均包含引擎构建和样本检查。普通用户使用打包版无需另装 .NET。
 
-| 检查 | 命令 |
-| --- | --- |
-| 类型、静态检查与单元测试 | `npm run typecheck`、`npm run lint`、`npm test` |
-| 重建并回读格式语料 | `npm run test:caption-corpus` |
-| 受控模拟权限拒绝、自动换源、Jellyfin 浏览和遥控 | `node tests/e2e/access-switch.mjs` |
-| 离线媒体界面、下载时长、设备离线和重新上线 | `node tests/e2e/media-dialogs.mjs` |
-| 两份临时曲库间的进度、书签、冲突和续播 | `node tests/e2e/home-progress.mjs` |
-| 公开 RSS / Atom 订阅和刷新 | `node tests/e2e/podcast-live.mjs --feeds-only coffee python npr awo mike librivox`。去掉 `--feeds-only` 会从每个指定源下载并静音播放一集，流量取决于当时的节目大小 |
-| 单集下载恢复与重启续播 | `node tests/e2e/podcast-live.mjs --recovery coffee word`。在隔离资料中先中断一次真实音频响应，再取消一次写入，随后完整下载。核对重复请求、临时文件、入库数量、暂停和重启后的位置。只中断测试进程的响应流，不修改系统网络设置 |
-| 真实播放器中的双轨、ASS 移动与样式导出、编辑撤销、循环和 HLS | `node tests/e2e/features.mjs` |
-| 波形、响度、系统信息、章节和文件重连 | `node tests/e2e/appearance.mjs --media-tools` |
+**命令**
+
+- **类型、静态检查与单元测试** `npm run typecheck`、`npm run lint`、`npm test`
+- **重建并回读格式语料** `npm run test:caption-corpus`
+- **受控模拟权限拒绝、自动换源、Jellyfin 浏览和遥控** `node tests/e2e/access-switch.mjs`
+- **离线媒体界面、下载时长、设备离线和重新上线** `node tests/e2e/media-dialogs.mjs`
+- **两份临时曲库间的进度、书签、冲突和续播** `node tests/e2e/home-progress.mjs`
+- **公开 RSS / Atom 订阅和刷新** `node tests/e2e/podcast-live.mjs --feeds-only coffee python npr awo mike librivox`。去掉 `--feeds-only` 会从每个指定源下载并静音播放一集，流量取决于当时的节目大小
+- **单集下载恢复与重启续播** `node tests/e2e/podcast-live.mjs --recovery coffee word`。在隔离资料中先中断一次真实音频响应，再取消一次写入，随后完整下载。核对重复请求、临时文件、入库数量、暂停和重启后的位置。只中断测试进程的响应流，不修改系统网络设置
+- **真实播放器中的双轨、ASS 移动与样式导出、编辑撤销、循环和 HLS** `node tests/e2e/features.mjs`
+- **波形、响度、系统信息、章节和文件重连** `node tests/e2e/appearance.mjs --media-tools`
 
 ### 2026-12-17 本地验证
 

@@ -16,26 +16,71 @@
 
 先检查 Java 的 `PlaybackPreferences`、`MediaNetworkSettings`、`BehaviorConfig` 和对应设置页，再追踪 `MainFrame.considerNextTrack`、`TrackPreloader`、`GstMediaSession`、`NetworkSource`、`JapaneseRomanizerHelper` 的实际调用。Electron 通过 [behavior.ts](../../src/core/behavior.ts) 读取 Java 备份，经过 [preferences.ts](../../src/main/preferences/preferences.ts) 校验写入。当前用户配置保存在自己的曲库中，可通过 LMD 导入恢复兼容偏好。歌曲列表 JSON 不负责恢复全部偏好。
 
-| Java 配置 | Electron 配置 | 新用户默认值 | 可选值与行为 |
-| --- | --- | --- | --- |
-| playbackPreferences.transition | transition | normal | normal、gapless、crossfade，按 Java 枚举名映射 |
-| playbackPreferences.fadeSeconds | crossfadeSeconds | 5 秒 | 1 至 12 秒。按实际播放时间计算 |
-| Electron 扩展 | crossfadeCurve | power | 等功率或等增益。切换曲线从下次交叉淡化生效 |
-| playbackPreferences.fadeStop | fadeStop | 关 | 只影响主动停止歌曲 |
-| playbackPreferences.preload | preload | 开 | 普通模式提前缓冲下一首，在线音频只在曲尾窗口内开始预读，结束时确认播放顺序后接入。无缝和交叉淡化自行预备下一曲 |
-| playbackPreferences.smoothPause | smoothPause | 关 | 系统共享输出下平滑暂停和继续 |
-| playbackPreferences.keepEffects | keepEffects | 开 | 切歌时保留音效设置 |
-| playbackPreferences.rememberPosition | savePosition | 开 | 退出后保留歌曲进度，可与自动播放分开配置 |
-| playbackPreferences.autoResume | autoResume | 关 | 关闭时恢复曲目和歌词，保持暂停 |
-| mediaNetwork.retries | connectionRetries | 2 | 0 至 5 次 |
-| mediaNetwork.timeout | mediaTimeout | 15 秒 | 3 至 120 秒，直连媒体计时至首个响应 |
-| mediaNetwork.bufferMiB | bufferMiB | 4 MiB | 每个直连媒体响应 1 至 64 MiB |
-| mediaNetwork.bufferSeconds | bufferSeconds | 0 | 0 至 30 秒 |
-| mediaNetwork.diskCache | diskCache | 关 | 临时缓存直连音频。主动导入 Java 配置时遵循其明确保存的开关 |
-| behavior.pageSize | pageSize | 50 条 | 10 至 50 条，界面每次调整 5 条 |
-| behavior.comments | commentPageSize | 30 条 | 10 至 50 条，只计算顶层评论 |
-| lyricType、音源读音 | romaji | 关 | 手动启用或从旧版罗马音选项迁移。与译文和繁体独立 |
-| Electron 扩展 | readingDictionary、readings | 空 | 本机词典和针对歌曲 ID 的读音模式、整行修正。仅存于本机曲库 |
+- Java 配置 **playbackPreferences.transition**
+  - Electron 配置 transition
+  - 新用户默认值 normal
+  - 可选值与行为 normal、gapless、crossfade，按 Java 枚举名映射
+- Java 配置 **playbackPreferences.fadeSeconds**
+  - Electron 配置 crossfadeSeconds
+  - 新用户默认值 5 秒
+  - 可选值与行为 1 至 12 秒。按实际播放时间计算
+- Java 配置 **Electron 扩展**
+  - Electron 配置 crossfadeCurve
+  - 新用户默认值 power
+  - 可选值与行为 等功率或等增益。切换曲线从下次交叉淡化生效
+- Java 配置 **playbackPreferences.fadeStop**
+  - Electron 配置 fadeStop · 新用户默认值 关
+  - 可选值与行为 只影响主动停止歌曲
+- Java 配置 **playbackPreferences.preload**
+  - Electron 配置 preload · 新用户默认值 开
+  - 可选值与行为 普通模式提前缓冲下一首，在线音频只在曲尾窗口内开始预读，结束时确认播放顺序后接入。无缝和交叉淡化自行预备下一曲
+- Java 配置 **playbackPreferences.smoothPause**
+  - Electron 配置 smoothPause
+  - 新用户默认值 关
+  - 可选值与行为 系统共享输出下平滑暂停和继续
+- Java 配置 **playbackPreferences.keepEffects**
+  - Electron 配置 keepEffects
+  - 新用户默认值 开 · 可选值与行为 切歌时保留音效设置
+- Java 配置 **playbackPreferences.rememberPosition**
+  - Electron 配置 savePosition
+  - 新用户默认值 开
+  - 可选值与行为 退出后保留歌曲进度，可与自动播放分开配置
+- Java 配置 **playbackPreferences.autoResume**
+  - Electron 配置 autoResume
+  - 新用户默认值 关
+  - 可选值与行为 关闭时恢复曲目和歌词，保持暂停
+- Java 配置 **mediaNetwork.retries**
+  - Electron 配置 connectionRetries
+  - 新用户默认值 2 · 可选值与行为 0 至 5 次
+- Java 配置 **mediaNetwork.timeout**
+  - Electron 配置 mediaTimeout
+  - 新用户默认值 15 秒
+  - 可选值与行为 3 至 120 秒，直连媒体计时至首个响应
+- Java 配置 **mediaNetwork.bufferMiB**
+  - Electron 配置 bufferMiB
+  - 新用户默认值 4 MiB
+  - 可选值与行为 每个直连媒体响应 1 至 64 MiB
+- Java 配置 **mediaNetwork.bufferSeconds**
+  - Electron 配置 bufferSeconds
+  - 新用户默认值 0 · 可选值与行为 0 至 30 秒
+- Java 配置 **mediaNetwork.diskCache**
+  - Electron 配置 diskCache
+  - 新用户默认值 关
+  - 可选值与行为 临时缓存直连音频。主动导入 Java 配置时遵循其明确保存的开关
+- Java 配置 **behavior.pageSize**
+  - Electron 配置 pageSize · 新用户默认值 50 条
+  - 可选值与行为 10 至 50 条，界面每次调整 5 条
+- Java 配置 **behavior.comments**
+  - Electron 配置 commentPageSize
+  - 新用户默认值 30 条
+  - 可选值与行为 10 至 50 条，只计算顶层评论
+- Java 配置 **lyricType、音源读音**
+  - Electron 配置 romaji · 新用户默认值 关
+  - 可选值与行为 手动启用或从旧版罗马音选项迁移。与译文和繁体独立
+- Java 配置 **Electron 扩展**
+  - Electron 配置 readingDictionary、readings
+  - 新用户默认值 空
+  - 可选值与行为 本机词典和针对歌曲 ID 的读音模式、整行修正。仅存于本机曲库
 
 Java 新配置默认关闭预加载和进度记忆，开启平滑暂停和磁盘缓存。Electron 保留现有的进度记忆与预加载默认值，平滑暂停与临时磁盘缓存由用户开启。导入压缩配置时，明确保存的兼容值优先。
 
@@ -105,33 +150,33 @@ Java 的 `MainFrame` 在独占输出启用交叉淡化时改用共享端点。El
 
 ### 功能回归
 
-| 核查项目 | 方法 | 观测结果 |
-| --- | --- | --- |
-| Java 配置 | 注入 CROSSFADE 和 GAPLESS，测试越界值和 LMD 压缩回读。另用本机 Java 版 PlaybackConfig、BehaviorConfig 实际读取 Electron 导出文件，再写回 Electron 解码器 | 衔接、停止淡出、预读双参数、缓存开关和两组条数往返一致，越界输入没有覆盖原值。当前代理地址没有写入备份 |
-| 无缝衔接 | 连续播放两个 5 秒的 WAV 信号，分别为 440 Hz、880 Hz。每 512 个采样点检查一次两个频率的能量 | 一次复测中，第二段首次和第一段最后一次超过各自峰值 15% 的时刻落在同一检测块。交界附近两者同时低于各自峰值 2% 的块数为 0。歌词和历史都切换到第二首 |
-| 交叉淡化 | 设置 1 秒，保留同一检测点和阈值 | 最后一次复测中，有 75 个检测块的两个信号均超过各自峰值 15%，对应约 0.83 秒。这个值只覆盖两段都超过阈值的部分。另测变速和短曲时长限制 |
-| 停止与取消 | 预备第二首后改为单曲停止，再拖到第一首末尾。另一次主动执行停止并记录音量 | 没有误切到第二首。主动停止时测到多个中间音量值，最终暂停且当前曲目已卸载，两项队列仍在 |
-| 网络预读 | 每块 64 KiB，读取方暂不消费。分别设置 1 MiB 和 3 MiB | 分别拉取 16 和 48 块。8 MiB、20 秒的媒体指定预读 5 秒时容量为 2 MiB。只有 128 kbps 码率时，2 秒对应 32,000 字节 |
-| 磁盘缓存 | 本地 HTTP 服务提供 2 MiB 载荷和 206 响应。另通过 Electron 媒体协议访问模拟音源 | 字节区间 1100 至 2300 逐字节一致。取消的响应没有命中。协议测试的首次 1 MiB 请求和随后 2 KiB 范围请求只访问一次上游。关闭开关后统计归零，再次访问才请求上游 |
-| 统一分页 | 真实界面滚动，固定搜索结果 37 首，评论接口先返回 25 条再按游标返回 13 条 | 搜索依次为 15、30、37 首。歌手卡片为 15、30 张。评论为 10、20、30、38 条，包括第 25 条边界，全部作者顺序一致 |
-| 在线暂停启动 | 李志曲目 487，关闭启动自动播放，恢复上次进度 0.55 秒，进入播放页 | 显示 30 行 JSON 歌词，播放器保持暂停、音频连接仍延后，资源记录中没有媒体请求。真实站点后续可用性取决于服务状态 |
-| 本地暂停启动 | 九行中日韩英混合 LRC，侧载一行读音，检查页面文字和本地保存结果 | 已有读音保留，「東京」分音为 `to o kyo o`，「明日」分音为 `a shi ta`，分别用词典与本曲修正改为 `tokyo`、`asu`。中文、英文和韩语行跳过。切到含「東京」的中文歌时未套用词典 |
-| 设置与相邻功能 | 实际操作开关、分段控件、滑动条、全局搜索，检查最小尺寸与退出后曲库文件 | 两种语言布局通过。修改后的缓冲、衔接时长和批次大小已写盘。歌词时间轴、桌面歌词、同曲手动换源、恢复原源与自动升级均通过回归 |
+| 核查项目 | 方法 |
+| --- | --- |
+| Java 配置 | 注入 CROSSFADE 和 GAPLESS，测试越界值和 LMD 压缩回读。另用本机 Java 版 PlaybackConfig、BehaviorConfig 实际读取 Electron 导出文件，再写回 Electron 解码器<br>**观测结果**　衔接、停止淡出、预读双参数、缓存开关和两组条数往返一致，越界输入没有覆盖原值。当前代理地址没有写入备份 |
+| 无缝衔接 | 连续播放两个 5 秒的 WAV 信号，分别为 440 Hz、880 Hz。每 512 个采样点检查一次两个频率的能量<br>**观测结果**　一次复测中，第二段首次和第一段最后一次超过各自峰值 15% 的时刻落在同一检测块。交界附近两者同时低于各自峰值 2% 的块数为 0。歌词和历史都切换到第二首 |
+| 交叉淡化 | 设置 1 秒，保留同一检测点和阈值<br>**观测结果**　最后一次复测中，有 75 个检测块的两个信号均超过各自峰值 15%，对应约 0.83 秒。这个值只覆盖两段都超过阈值的部分。另测变速和短曲时长限制 |
+| 停止与取消 | 预备第二首后改为单曲停止，再拖到第一首末尾。另一次主动执行停止并记录音量<br>**观测结果**　没有误切到第二首。主动停止时测到多个中间音量值，最终暂停且当前曲目已卸载，两项队列仍在 |
+| 网络预读 | 每块 64 KiB，读取方暂不消费。分别设置 1 MiB 和 3 MiB<br>**观测结果**　分别拉取 16 和 48 块。8 MiB、20 秒的媒体指定预读 5 秒时容量为 2 MiB。只有 128 kbps 码率时，2 秒对应 32,000 字节 |
+| 磁盘缓存 | 本地 HTTP 服务提供 2 MiB 载荷和 206 响应。另通过 Electron 媒体协议访问模拟音源<br>**观测结果**　字节区间 1100 至 2300 逐字节一致。取消的响应没有命中。协议测试的首次 1 MiB 请求和随后 2 KiB 范围请求只访问一次上游。关闭开关后统计归零，再次访问才请求上游 |
+| 统一分页 | 真实界面滚动，固定搜索结果 37 首，评论接口先返回 25 条再按游标返回 13 条<br>**观测结果**　搜索依次为 15、30、37 首。歌手卡片为 15、30 张。评论为 10、20、30、38 条，包括第 25 条边界，全部作者顺序一致 |
+| 在线暂停启动 | 李志曲目 487，关闭启动自动播放，恢复上次进度 0.55 秒，进入播放页<br>**观测结果**　显示 30 行 JSON 歌词，播放器保持暂停、音频连接仍延后，资源记录中没有媒体请求。真实站点后续可用性取决于服务状态 |
+| 本地暂停启动 | 九行中日韩英混合 LRC，侧载一行读音，检查页面文字和本地保存结果<br>**观测结果**　已有读音保留，「東京」分音为 `to o kyo o`，「明日」分音为 `a shi ta`，分别用词典与本曲修正改为 `tokyo`、`asu`。中文、英文和韩语行跳过。切到含「東京」的中文歌时未套用词典 |
+| 设置与相邻功能 | 实际操作开关、分段控件、滑动条、全局搜索，检查最小尺寸与退出后曲库文件<br>**观测结果**　两种语言布局通过。修改后的缓冲、衔接时长和批次大小已写盘。歌词时间轴、桌面歌词、同曲手动换源、恢复原源与自动升级均通过回归 |
 
 ## 如何复验
 
 在已安装项目依赖的 Windows 开发环境中执行。在线项需要能访问实际服务，彼此独立。运行离线测试不会请求李志歌词。
 
-| 命令 | 检查范围 |
-| --- | --- |
-| `npm run typecheck`、`npm run lint`、`npm test` | 类型、代码规范、全量自动化测试。新增用例见 [player-runtime.test.ts](../../tests/unit/player-runtime.test.ts) |
-| `npm run test:legacy` | [Java 双向读写](../../tests/reference/legacy-reader.mjs)。需本地 JDK 及 Java 工程已构建的 `LightMusic-Java/target/classes` 和 `runtime-lib` |
-| `npm run test:behavior` | 启动恢复、窗口切换、视频返回音频、HLS 和偏好保存 |
-| `npm run test:output-transitions` | Windows 本机依次验证系统共享、WASAPI 共享和独占。需要项目内的 GStreamer 和可用的独占设备，会短暂请求设备使用权。脚本见 [output-transitions.mjs](../../tests/e2e/output-transitions.mjs) |
-| `npm run test:transitions` | 构建后启动真实 Electron，执行 [transition-ui.mjs](../../tests/e2e/transition-ui.mjs) 的本地歌词、音频分析、缓存和分页测试 |
-| `node tests/e2e/transition-ui.mjs --live` | 使用上一步构建的程序，单独检查在线暂停启动 |
-| `npm run test:settings` | 中英文设置布局、键盘和鼠标操作、全局搜索、关闭窗口及推荐菜单 |
-| `npm run test:lyrics`、`node tests/e2e/source-chooser.mjs` | 歌词时间轴与显示、同曲换源、恢复和取消 |
+**检查范围**
+
+- **`npm run typecheck`、`npm run lint`、`npm test`** 类型、代码规范、全量自动化测试。新增用例见 [player-runtime.test.ts](../../tests/unit/player-runtime.test.ts)
+- **`npm run test:legacy`** [Java 双向读写](../../tests/reference/legacy-reader.mjs)。需本地 JDK 及 Java 工程已构建的 `LightMusic-Java/target/classes` 和 `runtime-lib`
+- **`npm run test:behavior`** 启动恢复、窗口切换、视频返回音频、HLS 和偏好保存
+- **`npm run test:output-transitions`** Windows 本机依次验证系统共享、WASAPI 共享和独占。需要项目内的 GStreamer 和可用的独占设备，会短暂请求设备使用权。脚本见 [output-transitions.mjs](../../tests/e2e/output-transitions.mjs)
+- **`npm run test:transitions`** 构建后启动真实 Electron，执行 [transition-ui.mjs](../../tests/e2e/transition-ui.mjs) 的本地歌词、音频分析、缓存和分页测试
+- **`node tests/e2e/transition-ui.mjs --live`** 使用上一步构建的程序，单独检查在线暂停启动
+- **`npm run test:settings`** 中英文设置布局、键盘和鼠标操作、全局搜索、关闭窗口及推荐菜单
+- **`npm run test:lyrics`、`node tests/e2e/source-chooser.mjs`** 歌词时间轴与显示、同曲换源、恢复和取消
 
 ## 其余差异与建议
 
