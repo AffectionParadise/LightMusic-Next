@@ -735,8 +735,9 @@ export function Lyrics({
   send,
   set,
   preview,
+  initialGap,
   studio = false
-}: Shared & { time: number; total: number; preview: boolean; studio?: boolean }) {
+}: Shared & { time: number; total: number; preview: boolean; studio?: boolean; initialGap?: number }) {
   const lines = useReadingLines(state)
   const s = useMemo(() => ({ ...state, lines }), [state, lines])
   const regular = s.prefs.style === 'normal'
@@ -1008,6 +1009,20 @@ export function Lyrics({
     s.lines,
     s.session
   ])
+  // Open the reader on the exact occurrence chosen in Folia. Repeated text
+  // cannot identify a row and a reading-only jump must not seek the player.
+  useLayoutEffect(() => {
+    const list = ref.current
+    if (initialGap === undefined || !list || !synced) return
+    let index = 0
+    for (const row of list.querySelectorAll<HTMLElement>('[data-unplaced]')) {
+      if (!row.textContent?.trim() || index++ !== initialGap) continue
+      setReading(true)
+      row.dataset.syncMatch = ''
+      row.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return () => { delete row.dataset.syncMatch }
+    }
+  }, [initialGap, synced, s.session])
   if (s.lyricGraphic)
     return <LyricClock.Provider value={clock}>
       <ClockedGraphic key={s.lyricGraphic} revision={s.lyricGraphic} session={s.session} />

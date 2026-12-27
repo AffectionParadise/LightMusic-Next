@@ -9,6 +9,7 @@ import { scan } from './playback/media'
 import type { Library } from './library/library'
 import type { Local, TagPatch, State } from '../shared/model'
 import { parseLyric, type Line } from '../core/lyrics'
+import { placeLyric } from '../core/lyricSync'
 function tagFiles(lib: Library, ids: string[]) {
   return [...new Set(ids)].flatMap((id) => {
     const t = lib.data[id]
@@ -90,12 +91,25 @@ export function lyricGraphic() {
 export function lyricText() {
   return sourceText
 }
+export function placeCurrentLyric(s: State, refresh: () => void, revision: number, index: number, ms: number) {
+  if (s.lyricRevision !== revision || s.loadingLyrics) return false
+  const updated = placeLyric(raw, index, ms, s.duration, s.prefs.offset)
+  if (!updated) return false
+  raw = updated
+  s.lyricRevision = revision + 1
+  renderedScript = undefined
+  displayLyrics(s, refresh)
+  return true
+}
 export function displayLyrics(
   s: State,
   refresh: () => void,
   source?: Partial<import('../services/lyrics/lyricFormats').LyricsData>
 ) {
   if (source) {
+    s.lyricRevision = (s.lyricRevision ?? 0) + 1
+    // Keep the review selection across corrections, never across source replacements.
+    s.lyricDocument = s.lyricRevision
     renderedScript = undefined
     s.loadingLyrics = false
     s.lyricFormat = source.format

@@ -548,6 +548,13 @@ export const commandSchema = z.union([
     revision: z.number().int().positive()
   }),
   z.object({ type: z.literal('lyricText'), session: z.number().int() }),
+  z.strictObject({
+    type: z.literal('placeLyric'),
+    session: z.number().int().nonnegative(),
+    revision: z.number().int().positive(),
+    index: z.number().int().nonnegative().max(49999),
+    ms: z.number().int().nonnegative().max(5999999999)
+  }),
   z.object({ type: z.literal('uiZoom'), direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }),
   z.strictObject({
     type: z.literal('volumeStep'),

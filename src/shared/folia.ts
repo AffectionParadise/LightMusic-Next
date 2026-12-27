@@ -19,7 +19,7 @@ export function foliaContent(lines: Line[]) {
   let timed = false
   let reading = false
   for (const line of lines) {
-    if (line.before?.length || line.after?.length) reading = true
+    if (line.before?.some(text => text.trim()) || line.after?.some(text => text.trim())) reading = true
     if (line.kind === 'instrumental' || !line.text.trim()) continue
     if (line.time >= 0 && Number.isFinite(line.time)) timed = true
     else reading = true

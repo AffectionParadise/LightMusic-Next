@@ -86,7 +86,7 @@ import { miniInteraction, syncMiniWindow, windowPin } from './windows/preference
 import { dockItems, nativeWayland, shortcutPortal } from './windows/desktopCapabilities'
 import { registerSystemMedia, systemMediaStartup } from './integrations/systemMediaControls'
 import { Failures } from '../core/failures'
-import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
+import { readTags, editTags, displayLyrics, lyricText, lyricGraphic, placeCurrentLyric } from './work'
 import { outputPreference } from '../shared/output'
 import { validV4aExport, exportV4a } from '../shared/v4aExport'
 import { saveV4aFolder } from './preferences/v4aFolder'
@@ -3122,6 +3122,13 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return c.session === s.session && c.revision === s.lyricGraphic ? lyricGraphic() : ''
       case 'lyricText':
         return c.session === s.session && s.lines.length ? lyricText() : ''
+      case 'placeLyric':
+        if (c.session !== s.session || !active(s) || !s.lines.length ||
+          !placeCurrentLyric(s, refresh, c.revision, c.index, c.ms)) return ''
+        lyricRequest?.abort()
+        manualLyricSession = s.session
+        refresh()
+        return 'ok'
       case 'seek': {
         // During ordinary playback the decoder's seeked event immediately
         // ticks all readers. Sending a full state too rebuilds both lyric

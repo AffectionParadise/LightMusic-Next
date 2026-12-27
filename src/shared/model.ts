@@ -605,6 +605,8 @@ export type State = {
   lastMigration?: { revision: number; list?: string; target?: string }
   playing: boolean
   lines: Line[]
+  lyricDocument?: number
+  lyricRevision?: number
   time: number
   duration: number
   error: string
@@ -879,6 +881,7 @@ export type Command =
   | { type: 'exportReadings'; dictionary: string }
   | { type: 'lyricGraphic'; session: number; revision: number }
   | { type: 'lyricText'; session: number }
+  | { type: 'placeLyric'; session: number; revision: number; index: number; ms: number }
   | { type: 'create'; name: string; fromQueue?: boolean; pending?: boolean }
   | {
       type:
