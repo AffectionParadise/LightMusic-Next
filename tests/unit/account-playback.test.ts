@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
+import { publicInfo } from '../../src/main/library/library'
 import { remoteTrack } from '../../src/services/media/remote'
 import { chooseQueue } from '../../src/core/queue'
 import type { Entity, Local } from '../../src/shared/model'
@@ -49,8 +50,9 @@ async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[])
   const accept = vi.fn(async (_tracks: Local[], _play: boolean, _index?: number) => write)
   const manager = new SourceAccounts({
     installed: (s) => s === 'NC',
+    describe: publicInfo,
     provider: () => ({
-      feeds: ['playlists', 'likes', 'recent', 'fm', 'daily', 'cloud'],
+      feeds: ['playlists', 'likes', 'recent', 'fm', 'daily', 'cloud', 'videos'],
       self: async () => ({ id: '10', name: 'Example' }),
       feed
     }),
@@ -74,6 +76,27 @@ async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[])
   const play = (keys: string[], index = 0) => act({ op: 'play', keys, key: keys[index] })
   return { act, accept, write, page, play, resources }
 }
+
+it('resolves a video uploader without playing and queues the selected video only on play', async () => {
+  const clips = ['a', 'b'].map((id) => {
+    const [song] = remoteTrack('NC', id.repeat(32), 'Clip ' + id, 'Creator', 'MV', 30, true)
+    song.remote!.videoType = 1
+    song.remote!.credits = [{ name: 'Creator', id: id === 'a' ? '211' : '312' }]
+    return { song }
+  })
+  const { act, accept, page, play } = await fixture(async () => ({ items: clips, more: false }))
+  const rows = (await page('videos')).page!.items
+  const key = rows[1].key
+  expect(rows[1]).toMatchObject({ entity: 'userId', video: true, subtitle: 'Creator' })
+  expect((await act({ op: 'link', key, target: 'entity' })).destination)
+    .toEqual({ kind: 'userId', term: '312', name: 'Creator' })
+  expect((await act({ op: 'link', key, target: 'artist' })).error).toBe('unsupported')
+  expect(accept).not.toHaveBeenCalled()
+  expect((await play(rows.map(row => row.key), 1)).error).toBeUndefined()
+  expect(accept).toHaveBeenCalledExactlyOnceWith(clips.map(row => row.song), true, 1)
+  await act({ op: 'disconnect' })
+  expect((await act({ op: 'link', key, target: 'entity' })).error).toBe('changed')
+})
 
 it('plays the clicked occurrence in the ordered playlist and streams the remaining pages once', async () => {
   const { page, play, accept, write, resources } = await fixture(async (_c, _u, feed, n) => ({

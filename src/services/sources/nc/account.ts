@@ -1,5 +1,6 @@
 import { renderSVG } from 'uqr'
 import { accountCard, cardDate, cardText } from '../../integrations/accountCards'
+import { accountId } from '../../integrations/websiteAccount'
 import {
   accountAvatar,
   cardImage,
@@ -101,11 +102,21 @@ function cards(
     })
     if (kind === 'radios' || detail === 'radioId') card.plays = entityPlays('NC', 'radio', row)
     if (clip || mv) {
+      // A clip's creator.userId identifies the uploader. MV credits are artist IDs.
+      const creators = clip ? row.creator ?? row.creators : undefined
+      const creator = obj(Array.isArray(creators) && creators.length === 1 ? creators[0] : creators)
+      const author = cardText(creator.userName, creator.nickname)
+      const profile = author && accountId(creator.userId)
       const song = metadata(
-        remoteTrack('NC', id, title, card.subtitle, 'MV', Number(row.durationms ?? row.duration) / 1000, true),
+        remoteTrack('NC', id, title, author || card.subtitle, 'MV', Number(row.durationms ?? row.duration) / 1000, true),
         card.image,
-        { videoType: clip ? 1 : 0, playCount: card.plays ?? playCount(row.playTime), credits: credits(row.artists) }
+        {
+          videoType: clip ? 1 : 0,
+          playCount: card.plays ?? playCount(row.playTime),
+          credits: clip ? undefined : credits(row.artists)
+        }
       )[0]
+      if (song?.remote && song.artist && profile) song.remote.credits = [{ id: profile, name: song.artist }]
       if (song) return [{
         song, playedAt: card.playedAt,
         ...(target && { target: { ...target, kind: 'videos' as const }, subscription: true })

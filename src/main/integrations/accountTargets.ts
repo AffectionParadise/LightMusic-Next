@@ -53,6 +53,14 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     // Episode release and credit IDs identify the station and host, not an album and artist.
     if (item.song.source !== source || item.song.remote?.programId) return destinations
     const { releaseId, credits } = sourceFields(item.song)
+    // Only these video credits identify uploaders. Never point a combined
+    // byline at its first contributor or route an uploader to an artist page.
+    if (item.song.video && (source === 'BI' || source === 'HK' ||
+      (source === 'NC' && item.song.remote?.videoType === 1))) {
+      const author = credits?.length === 1 ? credits[0] : undefined
+      if (author && author.name === item.song.artist) target('entity', 'userId', author.id, author.name)
+      return destinations
+    }
     target('album', 'albumId', releaseId, item.song.album)
     // Don't present one performer's page as the destination of a combined credit.
     if (credits?.length === 1) target('artist', 'artistId', credits[0].id, credits[0].name)

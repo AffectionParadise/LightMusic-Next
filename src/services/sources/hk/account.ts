@@ -41,11 +41,15 @@ export function haokanVideos(raw: unknown) {
     const title = cardText(row.title)
     if (!id || !title || seen.has(id)) return []
     seen.add(id)
+    const author = cardText(row.source_name, row.author)
+    const profile = typeof row.mthid === 'string' ? row.mthid : accountId(row.mthid)
     return metadata(
-      remoteTrack('HK', id, title, cardText(row.source_name, row.author), 'MV', row.duration, true),
+      remoteTrack('HK', id, title, author, 'MV', row.duration, true),
       row.poster_big || row.poster_pc || row.poster_small,
       { isPay: row.is_pay_column }
     ).map((song) => {
+      if (song.remote && song.artist && profile && validUserId('HK', profile))
+        song.remote.credits = [{ id: profile, name: song.artist }]
       song.noDownload = true
       if (onFlag(row.is_pay_column)) song.restricted = true
       return { song }

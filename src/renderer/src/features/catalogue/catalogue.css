@@ -131,8 +131,10 @@
   opacity: 1;
   pointer-events: auto;
 }
-:where(html:not([data-list-keys])) .video-card:hover .video-launch,
-:where(html[data-list-keys]) .video-card:has(:focus-visible) .video-launch {
+:where(html:not([data-list-keys])) .video-card:not(.account-item):hover .video-launch,
+:where(html[data-list-keys]) .video-card:not(.account-item):has(:focus-visible) .video-launch,
+:where(html:not([data-list-keys])) .account-item .video-poster:hover .video-launch,
+:where(html[data-list-keys]) .account-item .video-poster:focus-visible .video-launch {
   opacity: 1;
 }
 :where(html:not([data-list-keys])) .video-poster:hover img,

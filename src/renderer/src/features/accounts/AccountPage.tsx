@@ -5,6 +5,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { Choice, Layer } from '../../ui/Popups'
 import { selectedTextIn } from '../../ui/textSelection'
 import { VideoPoster } from '../catalogue/VideoPoster'
+import { AccountVideoCaption } from './AccountVideoCaption'
 import { TrackHeading } from '../tracks/TrackRow'
 import { mediaTitle } from '../tracks/mediaTitle'
 import { Comments } from '../comments/Comments'
@@ -152,7 +153,7 @@ export function AccountPage({
   const [recording, inspect] = useState<PersonalItem>()
   const [discussion, discuss] = useState<Track>()
   const recordOrigin = useRef<{ top: number; focus: string } | undefined>(undefined)
-  const publicOrigin = useRef<{ top: number; focus?: string } | undefined>(undefined)
+  const publicOrigin = useRef<{ top: number; focus?: string; part?: HTMLElement } | undefined>(undefined)
   const [recheck, requireCheck] = useState(false)
   const anchor = useRef<{ top: number; focus?: string }>(undefined)
   const previewTop = useRef(0)
@@ -217,11 +218,14 @@ export function AccountPage({
       (r) => r.dataset.item === origin.focus
     )
     const fallback = view.current?.querySelector<HTMLElement>('.account-recording button') ?? backButton()
-    const target = el?.matches('.tile') ? el.querySelector('button') : el
+    const target = origin.part?.isConnected && !origin.part.matches(':disabled') && el?.contains(origin.part)
+      ? origin.part : el?.matches('.tile') ? el.querySelector('button') : el
     ;(target ?? fallback)?.focus({ preventScroll: true })
   }, [covered])
   function goTo(page: Omit<CatalogueRequest, 'id'>, focus?: string) {
-    publicOrigin.current = { top: view.current?.scrollTop ?? 0, focus }
+    const active = document.activeElement === document.body ? returnTo.current : document.activeElement
+    publicOrigin.current = { top: view.current?.scrollTop ?? 0, focus,
+      part: active instanceof HTMLElement ? active : undefined }
     const art =
       !page.coverOrigin &&
       focus &&
@@ -275,7 +279,8 @@ export function AccountPage({
       const row = Array.from(el.querySelectorAll<HTMLElement>('[data-item]')).find(
         (row) => row.dataset.item === mark.focus
       )
-      const target = row?.matches('.tile') ? row.querySelector('button') : row
+      const target = row?.querySelector<HTMLButtonElement>('.account-video-title:enabled') ??
+        (row?.matches('.tile') ? row.querySelector('button') : row)
       target?.focus({ preventScroll: true })
     }
   }, [data, plan, recording])
@@ -308,7 +313,8 @@ export function AccountPage({
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
     const id = append ? request.current : ++request.current
     const focused = document.activeElement
-    if (!append && focused instanceof HTMLElement && heading.current?.parentElement?.contains(focused))
+    if (!append && focused instanceof HTMLElement && (
+      focused.matches('.account-item.video-card button') || heading.current?.parentElement?.contains(focused)))
       returnTo.current = focused
     wait(running.current)
     block(false)
@@ -1231,7 +1237,7 @@ export function AccountPage({
                 const target = e.target
                 if (
                   !(target instanceof HTMLButtonElement) ||
-                  !target.matches('.tile > button:first-child, .video-poster')
+                  !target.matches('.tile > button:first-child, .video-poster, .account-video-title, .account-video-author')
                 )
                   return
                 if (!['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key))
@@ -1241,7 +1247,9 @@ export function AccountPage({
                     ':scope > .tile > button:first-child:enabled, :scope > .video-card > .video-poster:enabled'
                   )
                 )
-                const position = buttons.indexOf(target)
+                const caption = target.closest('.account-video-caption')
+                const poster = caption?.parentElement?.querySelector<HTMLButtonElement>('.video-poster')
+                const position = buttons.indexOf(poster ?? target)
                 if (position < 0) return
                 e.preventDefault()
                 e.stopPropagation()
@@ -1259,7 +1267,11 @@ export function AccountPage({
                             : e.key === 'ArrowRight'
                               ? 1
                               : -1)
-                const button = buttons[Math.max(0, Math.min(buttons.length - 1, next))]
+                const destination = buttons[Math.max(0, Math.min(buttons.length - 1, next))]
+                const part = target.matches('.account-video-title') ? '.account-video-title' : '.account-video-author'
+                const button = caption
+                  ? destination.parentElement?.querySelector<HTMLButtonElement>(part + ':enabled') ?? destination
+                  : destination
                 button.focus({ preventScroll: true })
                 button.scrollIntoView({ block: 'nearest' })
               }}
@@ -1306,6 +1318,8 @@ export function AccountPage({
                       )
                     return
                   }
+                  // A video can also expose its uploader. Only its byline opens that profile.
+                  if (song && item.video) return playFrom(item)
                   if (tile && !item.entity)
                     covers.capture(
                       view.current?.querySelector<HTMLElement>(
@@ -1347,7 +1361,7 @@ export function AccountPage({
                     a.name + ' · ' + item.title
                   )
                 const canSubscribe = item.subscription !== undefined && !recheck
-                const profile = item.entity === 'userId'
+                const profile = !song && item.entity === 'userId'
                 const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : item.profileFavorite
                 const canFavoriteResource = (!!item.resourceKey || profile) && !adding
                 // Keep account profile IDs private until an explicit action. The row key
@@ -1619,11 +1633,11 @@ export function AccountPage({
                         if (song) chooseSong(index, e.shiftKey, e.ctrlKey || e.metaKey)
                         else select(item.key)
                         e.currentTarget.focus({ preventScroll: true })
-                        if (list || item.entity || countFeed) open()
+                        if (!video && (list || item.entity || countFeed)) open()
                       }
                     }}
                     onDoubleClick={(e) => {
-                      if (song && isRowContent(e) && !selectedTextIn(e)) open()
+                      if (song && !video && isRowContent(e) && !selectedTextIn(e)) open()
                     }}
                     onKeyDown={(e) => {
                       if (busy || !actionable || e.nativeEvent.isComposing || e.repeat) return
@@ -1672,22 +1686,17 @@ export function AccountPage({
                           plays={showPlays ? item.plays : undefined}
                           open={open}
                         />
-                        <div className="song grow">
-                          <strong data-tip={rowTitle}>{rowTitle}</strong>
-                          <span data-tip={item.subtitle}>{item.subtitle || sourceName(source)}</span>
-                        </div>
+                        <AccountVideoCaption
+                          item={item}
+                          title={rowTitle}
+                          fallback={sourceName(source)}
+                          en={en}
+                          busy={busy}
+                          inspect={() => see(item)}
+                          link={(target, artistIndex) => link(item, target, artistIndex)}
+                        />
                         <div className="video-actions">
                           {moreButton}
-                          <button
-                            className="btn"
-                            type="button"
-                            disabled={busy}
-                            aria-label={inspectName}
-                            data-tip={inspectName}
-                            onClick={() => see(item)}
-                          >
-                            <Icon name="videoInfo" />
-                          </button>
                         </div>
                       </>
                     ) : song ? (

@@ -354,6 +354,42 @@
 .account-items.video-grid .cover-stats small {
   color: inherit;
 }
+.account-video-caption .account-video-title {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+}
+.account-video-caption :is(.account-video-title, .account-video-author) {
+  display: block;
+  user-select: text;
+  text-align: start;
+  border-radius: 3px;
+  text-underline-offset: 0.18em;
+}
+.account-video-caption .account-video-byline {
+  color: var(--muted);
+  overflow: visible;
+}
+.video-card.resource-song .account-video-caption :is(.account-video-byline, .credit-label, .credit-divider) {
+  cursor: text;
+}
+.account-video-caption .account-video-byline .credit-label {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+}
+.account-video-caption button:focus-visible {
+  outline-offset: 1px;
+}
+:where(html:not([data-list-keys])) .account-video-caption button:enabled:hover,
+:where(html[data-list-keys]) .account-video-caption button:enabled:focus-visible {
+  color: var(--control-focus);
+  text-decoration: underline;
+}
 .account-items.tiles .tile > button:first-child:focus-visible {
   border-radius: 12px;
   outline-offset: 2px;

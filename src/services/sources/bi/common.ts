@@ -32,7 +32,8 @@ export function video(t: Row, part?: Row, popular = false) {
   if (!bvid) return []
   const owner = obj(t.owner || t.upper)
   const author = clean(t.author || owner.name || t.uname)
-  const mid = numberId(t.mid || owner.mid || t.upMid)
+  const uploader = t.mid || owner.mid || t.upMid
+  const mid = typeof uploader === 'string' || Number.isSafeInteger(uploader) ? numberId(uploader) : ''
   const cid = numberId(part?.cid)
   const page = numberId(part?.page)
   if (part && (!page || !cid || page.length > 5 || cid.length > 23)) return []

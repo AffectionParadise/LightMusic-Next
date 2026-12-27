@@ -259,7 +259,7 @@ try {
   console.log('Search link, part, comments, episodes, restrictions and focus')
 
   await page.locator('.account-nav[data-source="BI"]').press('Enter')
-  const trigger = button(page.locator('[data-item="clip"]'), '视频详情')
+  const trigger = button(page.locator('[data-item="clip"]'), '视频详情 · 分集')
   await trigger.press('Enter')
   await heading('第一集')
   await layout()
