@@ -8,16 +8,16 @@
 
 遇到歌词能打开却缺译文、逐字时间不对或同名文件未被选中的情况，可以查看[按入口排查的格式缺口和临时处理方法](../reports/lyric-format-audit.md)与[逐例回读表](../reports/data/lyric-formats.md)。
 
-| 场景 | 可选文件 | 处理范围 |
-| --- | --- | --- |
-| 歌曲旁的歌词、手动加载歌词 | `.ttml .amll .lqe .yrc .qrc .krc .lrcx .mrc .lys .alrc .eslrc .spl .lyl .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt` | 优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
-| 卡拉 OK 与乐谱歌词 | `.mid .midi .kar .txt .jsonl .cho .chordpro .chopro .musicxml .mxl .mei .ly .abc .cdg .zip` | 读取常见歌词事件、音节或谱面文字。CD+G 与单份 CDG 压缩包按音频时钟绘制图形 |
-| 遗留歌词文件 | `.lml` | 兼容旧文件的只读后备入口 |
-| 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言 | 双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |
-| 扩展引擎 | 检索表中的 101 个后缀均可选择，另有 SUP、IDX + SUB、MKV、MP4 等 | 自动判断内容，位图转为定时 PNG。后缀可选不保证每种内容可读，详见[逐格式实测表](../parity/caption-compatibility.md) |
-| 音频内嵌歌词 | 由标签读取器返回的歌词 | 比较内嵌与同名歌词的时间精度，同一档优先同名文件。都不可用时可选择联网匹配 |
-| 其他同名歌词 | `.lrcn .lrc2 .elyr .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj` | 可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
-| 手动选择的工程与歌本 | [PK2 与 RLF](../reports/lyric-projects.md)、[其他工程、乐谱、投影文件和歌库](../reports/lyric-import-verification.md) | 通过播放页歌词菜单的「打开歌词文件」加载。没有时间的歌本仅显示文字。多曲歌库需与当前曲名唯一匹配 |
+| 场景 | 可选文件 |
+| --- | --- |
+| 歌曲旁的歌词、手动加载歌词 | `.ttml .amll .lqe .yrc .qrc .krc .lrcx .mrc .lys .alrc .eslrc .spl .lyl .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt`<br>**处理范围**　优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
+| 卡拉 OK 与乐谱歌词 | `.mid .midi .kar .txt .jsonl .cho .chordpro .chopro .musicxml .mxl .mei .ly .abc .cdg .zip`<br>**处理范围**　读取常见歌词事件、音节或谱面文字。CD+G 与单份 CDG 压缩包按音频时钟绘制图形 |
+| 遗留歌词文件 | `.lml`<br>**处理范围**　兼容旧文件的只读后备入口 |
+| 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言<br>**处理范围**　双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |
+| 扩展引擎 | 检索表中的 101 个后缀均可选择，另有 SUP、IDX + SUB、MKV、MP4 等<br>**处理范围**　自动判断内容，位图转为定时 PNG。后缀可选不保证每种内容可读，详见[逐格式实测表](../parity/caption-compatibility.md) |
+| 音频内嵌歌词 | 由标签读取器返回的歌词<br>**处理范围**　比较内嵌与同名歌词的时间精度，同一档优先同名文件。都不可用时可选择联网匹配 |
+| 其他同名歌词 | `.lrcn .lrc2 .elyr .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj`<br>**处理范围**　可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
+| 手动选择的工程与歌本 | [PK2 与 RLF](../reports/lyric-projects.md)、[其他工程、乐谱、投影文件和歌库](../reports/lyric-import-verification.md)<br>**处理范围**　通过播放页歌词菜单的「打开歌词文件」加载。没有时间的歌本仅显示文字。多曲歌库需与当前曲名唯一匹配 |
 
 把 `曲名.lrc2` 或 `曲名.elyr` 放在歌曲旁可自动匹配。RhythmicaLyrics 的带检查标记时间标签、SSP 和 CROW 歌词卡可按 TXT 打开。工程文件请手动选择，已测范围为 PowerKaraoke 的 PK2 第 11 版字符表和 RhythmicaLyrics 6.4 的 RLF 存储布局。仅读歌词和标注，不执行脚本。若工程版本不兼容，可改选原软件导出的定时文本。
 
@@ -39,51 +39,65 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 
 在播放页歌词菜单选择「打开歌词文件」。原工程与导出文件的可用内容不同，详见[逐项复测](../reports/rhythmica-projects.md)。
 
-| 来源 | 选择文件 | 能看到什么 |
-| --- | --- | --- |
-| EnCore! | 明文 ELYR | 按音节同步，两种斜线均可标记新行。受保护的 Lyric 与 PRO+ 工程不适用 |
-| PowerKaraoke | 选择导出的带时间 TXT 或 LRC | TXT 用空格或制表符分隔时间与歌词，行尾用字面量 `\n`。全整数时间列按毫秒处理，秒数请带小数点。只有起点时不推算最后一个词的终点 |
-| JoyHack Rec | 2.x TXT | 按每秒 60 帧读取词时及全局校正。完全未打时的行只显示文字 |
-| RhythmicaLyrics | RLF、日文 LRC、RLDATA XML、带读音的 JSON 或 HTML | 保留注音和词间停顿。支持带独立括号时间的重叠和声。HTML 仅显示文字和读音 |
+| 来源 | 选择文件 |
+| --- | --- |
+| EnCore! | 明文 ELYR<br>**能看到什么**　按音节同步，两种斜线均可标记新行。受保护的 Lyric 与 PRO+ 工程不适用 |
+| PowerKaraoke | 选择导出的带时间 TXT 或 LRC<br>**能看到什么**　TXT 用空格或制表符分隔时间与歌词，行尾用字面量 `\n`。全整数时间列按毫秒处理，秒数请带小数点。只有起点时不推算最后一个词的终点 |
+| JoyHack Rec | 2.x TXT<br>**能看到什么**　按每秒 60 帧读取词时及全局校正。完全未打时的行只显示文字 |
+| RhythmicaLyrics | RLF、日文 LRC、RLDATA XML、带读音的 JSON 或 HTML<br>**能看到什么**　保留注音和词间停顿。支持带独立括号时间的重叠和声。HTML 仅显示文字和读音 |
 
 ## 收到文件时的快速判断
 
-| 看到的特征 | 优先检查 | 常见误判 |
-| --- | --- | --- |
-| `[01:23.45]` 后接文字 | LRC，有内联时间时再看增强方言 | `[123][145]` 可能是 MPL2，数值单位不同 |
-| `00:00:01,000 --> 00:00:03,000` | SRT，通常带编号和空行 | 箭头在 WebVTT 也出现，继续检查文件头和小数点 |
-| `WEBVTT`、`[Script Info]`、`<SAMI>` | 依次为 WebVTT、SSA/ASS、SAMI | 扩展名被改为 TXT 后仍应按结构判断 |
-| `<tt>`、`<transcript>`、`<timedtext>`、`<BDN>` | 依次核验命名空间、版本、时间单位和是否引用图片 | XML 只描述语法，不决定是哪类字幕 |
-| `.sub` | 先看是否有配对 IDX，再看有无帧号、时间或二进制包 | VobSub、MicroDVD、SubViewer 可共用后缀 |
-| `.stl` | 读取文件头和可打印文本比例 | EBU 二进制、Spruce 文本、DVD Studio Pro 脚本和三维网格文件相互不同 |
-| `.sup .cap .scc .txt .xml .json` | 向提供者确认导出工具、帧率、字符集和配套资源 | 直接改名可能使时间、颜色、说话人或字体信息消失 |
-| 无独立文件 | 检查媒体轨、音频标签、流清单与画面本身 | 画面中已烧录的内容没有可直接抽出的独立文字轨 |
+- 看到的特征 **`[01:23.45]` 后接文字**
+  - 优先检查 LRC，有内联时间时再看增强方言
+  - 常见误判 `[123][145]` 可能是 MPL2，数值单位不同
+- 看到的特征 **`00:00:01,000 --> 00:00:03,000`**
+  - 优先检查 SRT，通常带编号和空行
+  - 常见误判 箭头在 WebVTT 也出现，继续检查文件头和小数点
+- 看到的特征 **`WEBVTT`、`[Script Info]`、`<SAMI>`**
+  - 优先检查 依次为 WebVTT、SSA/ASS、SAMI
+  - 常见误判 扩展名被改为 TXT 后仍应按结构判断
+- 看到的特征 **`<tt>`、`<transcript>`、`<timedtext>`、`<BDN>`**
+  - 优先检查 依次核验命名空间、版本、时间单位和是否引用图片
+  - 常见误判 XML 只描述语法，不决定是哪类字幕
+- 看到的特征 **`.sub`**
+  - 优先检查 先看是否有配对 IDX，再看有无帧号、时间或二进制包
+  - 常见误判 VobSub、MicroDVD、SubViewer 可共用后缀
+- 看到的特征 **`.stl`**
+  - 优先检查 读取文件头和可打印文本比例
+  - 常见误判 EBU 二进制、Spruce 文本、DVD Studio Pro 脚本和三维网格文件相互不同
+- 看到的特征 **`.sup .cap .scc .txt .xml .json`**
+  - 优先检查 向提供者确认导出工具、帧率、字符集和配套资源
+  - 常见误判 直接改名可能使时间、颜色、说话人或字体信息消失
+- 看到的特征 **无独立文件**
+  - 优先检查 检查媒体轨、音频标签、流清单与画面本身
+  - 常见误判 画面中已烧录的内容没有可直接抽出的独立文字轨
 
 ## 一、歌曲、逐字歌词与卡拉 OK
 
-| 家族及名称 | 常见文件或字段 | 时间和表现 |
-| --- | --- | --- |
-| 纯文本、分段歌单、和弦歌词 | TXT、UTF-8 文本、ChordPro `.cho .chopro .chordpro` | 行、段落、和弦位置为主。无固定播放时刻，需另外对齐录音 |
-| 普通 LRC、LRC v1、重复时间标签 | `.lrc` | 行起点、歌名等元数据和总偏移。空行、同一行多个时间、秒的小数位需要保留 |
-| Enhanced LRC、ELRC、ESLyric 等扩展 | `.lrc .elrc` | 在一行中插入词或音节时标，需确认时标指向前一词的结束还是下一词的开始 |
-| 多语 LRC、独立翻译与音译 | `.trans.lrc .roma.lrc` 等命名约定 | 同时刻多行或多个文件，需按语言和时间对齐，不能仅按行号压合 |
-| 网易云 YRC、YRC 的译文或读音伴随字段、历史 K 歌词 | `.yrc`、YRC/KLYRIC、JSON | 行、词的起点与时长，平台响应可能同时含普通 LRC 和多条副轨 |
-| QQ 音乐 QRC | `.qrc`、LyricContent、XML | 歌词文本后可带词组时间信息。文件封装和接口返回值有差异 |
-| 酷狗 KRC | `.krc`、krc1 | 行内相对起点、持续时间和附加语言数据。已解出的文本与封装文件应分别识别 |
-| 酷我 LRCX、平台歌词列表 | `.lrcx`、lrclist、JSON | 包含文本与时间，部分客户端使用响应封装 |
-| 咪咕 MRC 及相关文本 | `.mrc`、平台响应 | 逐字数据可能以文本或编码后的载荷出现，导入前按版本核验 |
-| AMLL | `.amll .json .ttml` | [歌词行数组、翻译、音译、和声和对唱](lyrics-and-sources.md#amll-与-lyricify) |
-| LRC A2、EsLyric、SPL | `.alrc .eslrc .spl` | 行内时间标记 |
-| Lyricify Lines、Quick Export | `.lyl .lqe` | 逐行歌词或带多轨的快速导出 |
-| Lyricify Syllable、LYS | `.lys` | 音节位置、时长和声部标记，转为单轨时会丢失人声关系 |
-| KSC、TRC | `.ksc .trc` | KSC 以行区间、文字组和时长列表组织，TRC 可附逐字时长。组合字符不能按字节切分 |
-| Apple Music 歌词、AMLL 生态 TTML | `.ttml .xml` | 行、词、音节、演唱者、背景人声、翻译和音译。某些扩展只在特定应用间互通 |
-| 应用自定义 JSON 歌词 | JSON、JSONL、LX 字段、平台原始响应 | 时间可为浮点秒、整数毫秒或文本。保存原字段名、服务及版本 |
-| ASS / SSA 卡拉 OK 特效 | `.ass .ssa` | 卡拉 OK 标签可表示按音节着色和持续时间，变形、裁剪、矢量描绘需要相应渲染器 |
-| MIDI 歌词、KAR | `.mid .midi .kar` | 歌词或文本事件按音乐节拍定位，转绝对时间必须应用速度变化和时间基准 |
-| CD+G、MP3+G、压缩歌包 | `.cdg` 搭配音频，常见同名 MP3 或 ZIP | 图形指令随音频播放，保留配套文件。彩色描字无法直接作为可搜索文本 |
-| UltraStar、Vocaluxe 等歌唱游戏谱面 | `.txt` 加音频、视频 | 节拍、音高、时长、歌词与对唱分部，移除音高会失去演唱评分依据 |
-| MusicXML、MEI、LilyPond、ABC | `.musicxml .mxl .mei .ly .abc` | 文字绑定音符或乐句。反复记号、多段歌词、延音和实际录音速度都影响对齐 |
+| 家族及名称 | 常见文件或字段 |
+| --- | --- |
+| 纯文本、分段歌单、和弦歌词 | TXT、UTF-8 文本、ChordPro `.cho .chopro .chordpro`<br>**时间和表现**　行、段落、和弦位置为主。无固定播放时刻，需另外对齐录音 |
+| 普通 LRC、LRC v1、重复时间标签 | `.lrc`<br>**时间和表现**　行起点、歌名等元数据和总偏移。空行、同一行多个时间、秒的小数位需要保留 |
+| Enhanced LRC、ELRC、ESLyric 等扩展 | `.lrc .elrc`<br>**时间和表现**　在一行中插入词或音节时标，需确认时标指向前一词的结束还是下一词的开始 |
+| 多语 LRC、独立翻译与音译 | `.trans.lrc .roma.lrc` 等命名约定<br>**时间和表现**　同时刻多行或多个文件，需按语言和时间对齐，不能仅按行号压合 |
+| 网易云 YRC、YRC 的译文或读音伴随字段、历史 K 歌词 | `.yrc`、YRC/KLYRIC、JSON<br>**时间和表现**　行、词的起点与时长，平台响应可能同时含普通 LRC 和多条副轨 |
+| QQ 音乐 QRC | `.qrc`、LyricContent、XML<br>**时间和表现**　歌词文本后可带词组时间信息。文件封装和接口返回值有差异 |
+| 酷狗 KRC | `.krc`、krc1<br>**时间和表现**　行内相对起点、持续时间和附加语言数据。已解出的文本与封装文件应分别识别 |
+| 酷我 LRCX、平台歌词列表 | `.lrcx`、lrclist、JSON<br>**时间和表现**　包含文本与时间，部分客户端使用响应封装 |
+| 咪咕 MRC 及相关文本 | `.mrc`、平台响应<br>**时间和表现**　逐字数据可能以文本或编码后的载荷出现，导入前按版本核验 |
+| AMLL | `.amll .json .ttml`<br>**时间和表现**　[歌词行数组、翻译、音译、和声和对唱](lyrics-and-sources.md#amll-与-lyricify) |
+| LRC A2、EsLyric、SPL | `.alrc .eslrc .spl`<br>**时间和表现**　行内时间标记 |
+| Lyricify Lines、Quick Export | `.lyl .lqe`<br>**时间和表现**　逐行歌词或带多轨的快速导出 |
+| Lyricify Syllable、LYS | `.lys`<br>**时间和表现**　音节位置、时长和声部标记，转为单轨时会丢失人声关系 |
+| KSC、TRC | `.ksc .trc`<br>**时间和表现**　KSC 以行区间、文字组和时长列表组织，TRC 可附逐字时长。组合字符不能按字节切分 |
+| Apple Music 歌词、AMLL 生态 TTML | `.ttml .xml`<br>**时间和表现**　行、词、音节、演唱者、背景人声、翻译和音译。某些扩展只在特定应用间互通 |
+| 应用自定义 JSON 歌词 | JSON、JSONL、LX 字段、平台原始响应<br>**时间和表现**　时间可为浮点秒、整数毫秒或文本。保存原字段名、服务及版本 |
+| ASS / SSA 卡拉 OK 特效 | `.ass .ssa`<br>**时间和表现**　卡拉 OK 标签可表示按音节着色和持续时间，变形、裁剪、矢量描绘需要相应渲染器 |
+| MIDI 歌词、KAR | `.mid .midi .kar`<br>**时间和表现**　歌词或文本事件按音乐节拍定位，转绝对时间必须应用速度变化和时间基准 |
+| CD+G、MP3+G、压缩歌包 | `.cdg` 搭配音频，常见同名 MP3 或 ZIP<br>**时间和表现**　图形指令随音频播放，保留配套文件。彩色描字无法直接作为可搜索文本 |
+| UltraStar、Vocaluxe 等歌唱游戏谱面 | `.txt` 加音频、视频<br>**时间和表现**　节拍、音高、时长、歌词与对唱分部，移除音高会失去演唱评分依据 |
+| MusicXML、MEI、LilyPond、ABC | `.musicxml .mxl .mei .ly .abc`<br>**时间和表现**　文字绑定音符或乐句。反复记号、多段歌词、延音和实际录音速度都影响对齐 |
 
 厂商字段以样本及公开实现为线索。下列材料分别用于核对交付要求、实现方式和示例文件，逆向观察不代表正式规范。
 
@@ -96,33 +110,43 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 
 ## 二、嵌入音频的歌词与同步文字
 
-| 标签或存储方式 | 常见宿主 | 应保留的区别 |
-| --- | --- | --- |
-| ID3v2 USLT、SYLT，旧版本 ULT、SLT | MP3、带 ID3 块的音频 | 非同步与同步分开。同步帧还需读时间单位、语言、内容类型和描述 |
-| Lyrics3 v1、Lyrics3 v2 | 历史 MP3 文件尾部 | 可能含时间标签，并可与 ID3 共存。读写前检查标签边界 |
-| Vorbis Comment、FLAC 标签、OpusTags | FLAC、Ogg Vorbis、Opus | LYRICS、UNSYNCEDLYRICS、SYNCEDLYRICS 等命名受工具约定影响，值可能是纯文本或 LRC |
-| MP4 / iTunes 元数据 | M4A、MP4 的 ©lyr 或自定义字段 | 文本元数据和独立定时字幕轨应分别列出 |
-| APEv2、ASF / Windows Media | APE、WavPack、WMA 等 | 常见 Lyrics、WM/Lyrics 等，需保留实际键名、文字编码和语言 |
-| 音频或视频容器中的独立文字轨 | MKV、MKA、MP4、MOV | 可切换的轨道和随文件附着的标签要分开扫描 |
+- 标签或存储方式 **ID3v2 USLT、SYLT，旧版本 ULT、SLT**
+  - 常见宿主 MP3、带 ID3 块的音频
+  - 应保留的区别 非同步与同步分开。同步帧还需读时间单位、语言、内容类型和描述
+- 标签或存储方式 **Lyrics3 v1、Lyrics3 v2**
+  - 常见宿主 历史 MP3 文件尾部
+  - 应保留的区别 可能含时间标签，并可与 ID3 共存。读写前检查标签边界
+- 标签或存储方式 **Vorbis Comment、FLAC 标签、OpusTags**
+  - 常见宿主 FLAC、Ogg Vorbis、Opus
+  - 应保留的区别 LYRICS、UNSYNCEDLYRICS、SYNCEDLYRICS 等命名受工具约定影响，值可能是纯文本或 LRC
+- 标签或存储方式 **MP4 / iTunes 元数据**
+  - 常见宿主 M4A、MP4 的 ©lyr 或自定义字段
+  - 应保留的区别 文本元数据和独立定时字幕轨应分别列出
+- 标签或存储方式 **APEv2、ASF / Windows Media**
+  - 常见宿主 APE、WavPack、WMA 等
+  - 应保留的区别 常见 Lyrics、WM/Lyrics 等，需保留实际键名、文字编码和语言
+- 标签或存储方式 **音频或视频容器中的独立文字轨**
+  - 常见宿主 MKV、MKA、MP4、MOV
+  - 应保留的区别 可切换的轨道和随文件附着的标签要分开扫描
 
 参见 [ID3v2.4 帧定义](https://github.com/id3/ID3v2.4/blob/master/id3v2.4.0-frames.txt)、[getID3 的 Lyrics3 解析实现](https://github.com/JamesHeinrich/getID3/blob/master/getid3/module.tag.lyrics3.php)及[跨格式歌词标签整理](https://github.com/Zeugma440/atldotnet/wiki/Focus-on-lyrics-metadata)。
 
 ## 三、通用字幕、网络平台与历史桌面格式
 
-| 家族 | 常用标识 | 关键差异 |
-| --- | --- | --- |
-| SubRip、Unicode SubRip | SRT、WSRT | 起止时间加文本。少量样式标签由播放器选择性解释 |
-| WebVTT | VTT、WEBVTT | 语音标签、注释、区域、对齐、行内时间、样式。亦可承载章节和元数据 |
-| SubStation Alpha、Advanced SubStation Alpha | SSA v4、ASS v4+、v4++ | 样式、层级、边距、定位、覆盖指令和字体。跨引擎不要假定像素一致 |
-| SAMI、SAMI Modern、SAMI YouTube、AVDicPlayer | SMI、SAMI | SYNC 时刻和分语言类名，结束时刻可能需由下一条或空白事件推导 |
-| MicroDVD、MPL、MPL2、MPSub | SUB、TXT、MPSUB | 帧号、十分之一秒或相对时间等多种约定，先判语法再换算 |
-| SubViewer 1.0、2.0、SubViewer 方言 | SUB、SBV | 文字与成对时间，换行标记和头部元数据因实现而异 |
-| YouTube SBV、SubViewer、在线定时文本 | SBV、XML、SRV1/2/3、JSON3 | 上传文件、接口响应与播放器内部格式分别管理。内部格式可能随服务变化 |
-| RealText、QuickTime Text、SMIL | RT、QT、TXT、SMI、SMIL | 媒体或片段可通过外部资源关联，时间容器可能顺序或并行 |
-| JACOsub、AQTitle、PJS、VPlayer、SubViewer、SubStation 旧方言 | JSS、AQT、PJS、TXT、SUB | 旧播放器脚本、帧号、时间表达式和转义规则不同 |
-| TMPlayer、MPlayer2、DVDSubtitle、SubSonic、SubCreator、SonicDVD、PowerDivX、DKS、LRC、PhoenixSub | TXT、SUB、DKS、LRC 等 | 旧式文本行、区间或帧时标。不同程序可能使用完全相同后缀 |
-| USF、XSub、OGM 文本 | USF/XML、DivX 位图、Ogg/OGM 轨 | XML 样式文本、图形与容器内事件需要不同解码路径 |
-| 平台转录和直播 | TED、Captionate、Audacity Labels、带时间的 CSV / TSV / JSON | 平台可能保存说话人、置信度和增量修正。直播临时结果需要按事件标识更新 |
+| 家族 | 常用标识 |
+| --- | --- |
+| SubRip、Unicode SubRip | SRT、WSRT<br>**关键差异**　起止时间加文本。少量样式标签由播放器选择性解释 |
+| WebVTT | VTT、WEBVTT<br>**关键差异**　语音标签、注释、区域、对齐、行内时间、样式。亦可承载章节和元数据 |
+| SubStation Alpha、Advanced SubStation Alpha | SSA v4、ASS v4+、v4++<br>**关键差异**　样式、层级、边距、定位、覆盖指令和字体。跨引擎不要假定像素一致 |
+| SAMI、SAMI Modern、SAMI YouTube、AVDicPlayer | SMI、SAMI<br>**关键差异**　SYNC 时刻和分语言类名，结束时刻可能需由下一条或空白事件推导 |
+| MicroDVD、MPL、MPL2、MPSub | SUB、TXT、MPSUB<br>**关键差异**　帧号、十分之一秒或相对时间等多种约定，先判语法再换算 |
+| SubViewer 1.0、2.0、SubViewer 方言 | SUB、SBV<br>**关键差异**　文字与成对时间，换行标记和头部元数据因实现而异 |
+| YouTube SBV、SubViewer、在线定时文本 | SBV、XML、SRV1/2/3、JSON3<br>**关键差异**　上传文件、接口响应与播放器内部格式分别管理。内部格式可能随服务变化 |
+| RealText、QuickTime Text、SMIL | RT、QT、TXT、SMI、SMIL<br>**关键差异**　媒体或片段可通过外部资源关联，时间容器可能顺序或并行 |
+| JACOsub、AQTitle、PJS、VPlayer、SubViewer、SubStation 旧方言 | JSS、AQT、PJS、TXT、SUB<br>**关键差异**　旧播放器脚本、帧号、时间表达式和转义规则不同 |
+| TMPlayer、MPlayer2、DVDSubtitle、SubSonic、SubCreator、SonicDVD、PowerDivX、DKS、LRC、PhoenixSub | TXT、SUB、DKS、LRC 等<br>**关键差异**　旧式文本行、区间或帧时标。不同程序可能使用完全相同后缀 |
+| USF、XSub、OGM 文本 | USF/XML、DivX 位图、Ogg/OGM 轨<br>**关键差异**　XML 样式文本、图形与容器内事件需要不同解码路径 |
+| 平台转录和直播 | TED、Captionate、Audacity Labels、带时间的 CSV / TSV / JSON<br>**关键差异**　平台可能保存说话人、置信度和增量修正。直播临时结果需要按事件标识更新 |
 
 - **文件格式**　核对[美国国会图书馆 SubRip 资料](https://www.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml)与 [WebVTT](https://www.w3.org/TR/webvtt/)。
 - **渲染与解复用**　参考 [libass](https://github.com/libass/libass) 和 [FFmpeg 格式手册](https://ffmpeg.org/ffmpeg-formats.html)。
@@ -130,23 +154,23 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 
 ## 四、TTML、广播、影院与专业制播
 
-| 制作或分发家族 | 形式 | 工程要点 |
-| --- | --- | --- |
-| W3C TTML1、TTML2、早期 DFXP / Timed Text 草案 | TTML、DFXP、XML | 命名空间、继承样式、区域、相对时间、帧率、tickRate 和时间基准都影响渲染 |
-| IMSC 1、1.1、1.2 | TTML 的文字、图像等配置 | 确认具体版本和配置。图像配置要求保留图片及定位，文字配置另有布局约束 |
-| EBU-TT Part 1、EBU-TT-D、EBU-TT Live | XML、TTML、直播文档序列 | 制作交换、分发和直播有不同约束。直播要处理序列、替换和时钟 |
-| SMPTE-TT、SMPTE ST 2052 系列 | TTML 扩展 | 广播字幕迁移时可能有图像或兼容载荷，转换应记录未支持的扩展 |
-| iTunes Timed Text、平台 TTML 交付配置 | ITT、TTML、DFXP、XML | iTunes 视频交付和 Apple Music 逐字歌词用途不同。片头时码、强制显示与语言要按交付要求检查 |
-| 电影 DCP Interop、SMPTE DCP Timed Text | CineCanvas / DCSubtitle XML、MXF、字体及图像资源 | 以卷、剪辑速率和包内资源定位。单独取出一份 XML 可能无法复原完整字幕 |
-| EBU STL | 二进制 STL | 全局头、文本块、字符集、时码与显示控制。与后缀相同的光盘制作脚本区分 |
-| CEA/EIA-608、CEA-708 | 模拟行 21 数据、数字字幕包、视频内嵌数据 | 区分频道与服务。滚动、弹出、窗口和控制码依赖历史状态，随机跳转需要重新建立状态 |
-| Scenarist Closed Captions、MacCaption | SCC、MCC | 字幕数据和时码交换。区分实际帧率与丢帧时码编号，保留频道和非显示命令 |
-| 广播 VANC、字幕分发包、原始字幕流 | CDP、SMPTE ST 334、CCD、BIN、RCWT 等 | 数据包和采集封装需结合视频制式与时间来源处理 |
-| ATSC 3.0 字幕 | A/343 约束的定时文本 | 信息服务与分发包关联，需要检查分段边界和可访问性标识 |
-| 欧洲及其他地区图文电视 | Teletext、DVB Teletext、OP-47、TTI 等 | 页码、子页、国家字符表、颜色、隐藏文字和字幕页标识 |
-| DVB Subtitling | DVB 传输流中的图形字幕 | 页面、区域、颜色表和对象共同决定最终画面，独立片段可能缺少前置状态 |
-| 日本数字广播、巴西等地区的相关制式 | ARIB STD-B24、ISDB 系列、ABNT NBR 15606 相关字幕规范 | 文字集、外字、竖排、注音和定位需按地区实现，不能仅当普通 UTF-8 解码 |
-| 历史专业字幕机 | PAC、FPC、Cavena 890、Cheetah、CAP、CHK、SPT、TSB4、EZTitles、Ayato、Ultech | 多为工具专有文件，读取前核对版本、国家字表、帧率和二进制标识。详见[具名与二进制条目](subtitle-format-index.md) |
+| 制作或分发家族 | 形式 |
+| --- | --- |
+| W3C TTML1、TTML2、早期 DFXP / Timed Text 草案 | TTML、DFXP、XML<br>**工程要点**　命名空间、继承样式、区域、相对时间、帧率、tickRate 和时间基准都影响渲染 |
+| IMSC 1、1.1、1.2 | TTML 的文字、图像等配置<br>**工程要点**　确认具体版本和配置。图像配置要求保留图片及定位，文字配置另有布局约束 |
+| EBU-TT Part 1、EBU-TT-D、EBU-TT Live | XML、TTML、直播文档序列<br>**工程要点**　制作交换、分发和直播有不同约束。直播要处理序列、替换和时钟 |
+| SMPTE-TT、SMPTE ST 2052 系列 | TTML 扩展<br>**工程要点**　广播字幕迁移时可能有图像或兼容载荷，转换应记录未支持的扩展 |
+| iTunes Timed Text、平台 TTML 交付配置 | ITT、TTML、DFXP、XML<br>**工程要点**　iTunes 视频交付和 Apple Music 逐字歌词用途不同。片头时码、强制显示与语言要按交付要求检查 |
+| 电影 DCP Interop、SMPTE DCP Timed Text | CineCanvas / DCSubtitle XML、MXF、字体及图像资源<br>**工程要点**　以卷、剪辑速率和包内资源定位。单独取出一份 XML 可能无法复原完整字幕 |
+| EBU STL | 二进制 STL<br>**工程要点**　全局头、文本块、字符集、时码与显示控制。与后缀相同的光盘制作脚本区分 |
+| CEA/EIA-608、CEA-708 | 模拟行 21 数据、数字字幕包、视频内嵌数据<br>**工程要点**　区分频道与服务。滚动、弹出、窗口和控制码依赖历史状态，随机跳转需要重新建立状态 |
+| Scenarist Closed Captions、MacCaption | SCC、MCC<br>**工程要点**　字幕数据和时码交换。区分实际帧率与丢帧时码编号，保留频道和非显示命令 |
+| 广播 VANC、字幕分发包、原始字幕流 | CDP、SMPTE ST 334、CCD、BIN、RCWT 等<br>**工程要点**　数据包和采集封装需结合视频制式与时间来源处理 |
+| ATSC 3.0 字幕 | A/343 约束的定时文本<br>**工程要点**　信息服务与分发包关联，需要检查分段边界和可访问性标识 |
+| 欧洲及其他地区图文电视 | Teletext、DVB Teletext、OP-47、TTI 等<br>**工程要点**　页码、子页、国家字符表、颜色、隐藏文字和字幕页标识 |
+| DVB Subtitling | DVB 传输流中的图形字幕<br>**工程要点**　页面、区域、颜色表和对象共同决定最终画面，独立片段可能缺少前置状态 |
+| 日本数字广播、巴西等地区的相关制式 | ARIB STD-B24、ISDB 系列、ABNT NBR 15606 相关字幕规范<br>**工程要点**　文字集、外字、竖排、注音和定位需按地区实现，不能仅当普通 UTF-8 解码 |
+| 历史专业字幕机 | PAC、FPC、Cavena 890、Cheetah、CAP、CHK、SPT、TSB4、EZTitles、Ayato、Ultech<br>**工程要点**　多为工具专有文件，读取前核对版本、国家字表、帧率和二进制标识。详见[具名与二进制条目](subtitle-format-index.md) |
 
 | 规范类别 | 参考材料 |
 | --- | --- |
@@ -157,28 +181,38 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 
 ## 五、光盘、图形字幕与后期制作
 
-| 家族 | 常见文件 | 需要一起保存 |
-| --- | --- | --- |
-| DVD-Video SPU、VobSub | VOB、IFO、SUB + IDX | 字幕包、索引、调色板、语言、强制显示和时间偏移。SUB 文件单独存在时可能无法完整还原 |
-| Blu-ray PGS、HD-DVD 图形字幕 | SUP、M2TS 中的图形轨 | 图像对象、调色板、窗口、画布尺寸与显示事件。SUP 需识别实际载荷 |
-| BDN XML、Scenarist 图形脚本、DVD Author | XML、SST、SON、SPU、PNG、BMP、TIFF | 图像序列、引用路径、帧率、画布坐标与时间清单 |
-| Spruce、DVD Studio Pro、Adobe Encore、Sonic DVD Producer、DOST | STL、TXT、DOST 等 | 文本方言、分隔符、行号、帧时间、换行和调色板。检查制式与首帧时码 |
-| Final Cut Pro 7、Final Cut Pro X、Premiere、After Effects | XML、FCPXML、CSV、TXT 等 | 时间线速率、片段起点、标题模板和时间变换。标题对象可能没有字幕语义 |
-| DaVinci Resolve、Avid、剪辑标记交换 | EDL、CSV、STL、标记文本 | 区分源素材时间和成片时间，单点标记可能没有结束时间 |
-| 画内硬字幕 | 已合成的视频像素 | 只能从画面检测、OCR 或人工重录。应保留原视频以及待复核的识别结果 |
+| 家族 | 常见文件 |
+| --- | --- |
+| DVD-Video SPU、VobSub | VOB、IFO、SUB + IDX<br>**需要一起保存**　字幕包、索引、调色板、语言、强制显示和时间偏移。SUB 文件单独存在时可能无法完整还原 |
+| Blu-ray PGS、HD-DVD 图形字幕 | SUP、M2TS 中的图形轨<br>**需要一起保存**　图像对象、调色板、窗口、画布尺寸与显示事件。SUP 需识别实际载荷 |
+| BDN XML、Scenarist 图形脚本、DVD Author | XML、SST、SON、SPU、PNG、BMP、TIFF<br>**需要一起保存**　图像序列、引用路径、帧率、画布坐标与时间清单 |
+| Spruce、DVD Studio Pro、Adobe Encore、Sonic DVD Producer、DOST | STL、TXT、DOST 等<br>**需要一起保存**　文本方言、分隔符、行号、帧时间、换行和调色板。检查制式与首帧时码 |
+| Final Cut Pro 7、Final Cut Pro X、Premiere、After Effects | XML、FCPXML、CSV、TXT 等<br>**需要一起保存**　时间线速率、片段起点、标题模板和时间变换。标题对象可能没有字幕语义 |
+| DaVinci Resolve、Avid、剪辑标记交换 | EDL、CSV、STL、标记文本<br>**需要一起保存**　区分源素材时间和成片时间，单点标记可能没有结束时间 |
+| 画内硬字幕 | 已合成的视频像素<br>**需要一起保存**　只能从画面检测、OCR 或人工重录。应保留原视频以及待复核的识别结果 |
 
 参考 [VobSub 文件说明](https://www.loc.gov/preservation/digital/formats/fdd/fdd000571.shtml)与 [Matroska 字幕封装说明](https://www.matroska.org/technical/subtitles.html)。具体工具的文本变体可在[扩展名索引](subtitle-format-index.md)按名称对照。
 
 ## 六、嵌入轨、流媒体和实时传输
 
-| 环境 | 常见轨道、样本项或信令 | 解复用后仍需处理 |
-| --- | --- | --- |
-| MP4、MOV、3GP、分片 MP4 | tx3g、旧 QuickTime text、wvtt、stpp、c608、c708 | 样本时长、轨道时间基准、样式描述、初始化段与编辑列表。stpp 仍需识别具体 XML 配置 |
-| Matroska、WebM | S_TEXT/UTF8、S_TEXT/ASS、S_TEXT/SSA、S_TEXT/WEBVTT、S_VOBSUB、S_HDMV/PGS、S_DVBSUB | 先确认容器子集允许的编码，提取轨道私有数据、附件字体、语言及默认/强制标识 |
-| MPEG-TS、广播录制 | DVB、图文电视、内嵌 608/708、PGS 等 | 识别服务、PID、节目切换、时间戳回绕与不连续点 |
-| HLS | M3U8 中的 SUBTITLES、CLOSED-CAPTIONS，WebVTT 分段、视频内字幕 | 依据清单选择语言，应用时间映射。跨段延续的同一句要避免重复 |
-| MPEG-DASH、CMAF | MPD、初始化段、分片中的 TTML / WebVTT 等 | 时间线、片段偏移、表示切换与多周期拼接。不要将 MPD 当字幕正文读取 |
-| 实时会议、ASR 与直播推送 | 平台事件、WebSocket JSON、增量转录或 TTML 序列 | 分离暂定与最终文本。处理修订、乱序和断线重放，保留说话人标识 |
+- **MP4、MOV、3GP、分片 MP4**
+  - 常见轨道、样本项或信令 tx3g、旧 QuickTime text、wvtt、stpp、c608、c708
+  - 解复用后仍需处理 样本时长、轨道时间基准、样式描述、初始化段与编辑列表。stpp 仍需识别具体 XML 配置
+- **Matroska、WebM**
+  - 常见轨道、样本项或信令 S_TEXT/UTF8、S_TEXT/ASS、S_TEXT/SSA、S_TEXT/WEBVTT、S_VOBSUB、S_HDMV/PGS、S_DVBSUB
+  - 解复用后仍需处理 先确认容器子集允许的编码，提取轨道私有数据、附件字体、语言及默认/强制标识
+- **MPEG-TS、广播录制**
+  - 常见轨道、样本项或信令 DVB、图文电视、内嵌 608/708、PGS 等
+  - 解复用后仍需处理 识别服务、PID、节目切换、时间戳回绕与不连续点
+- **HLS**
+  - 常见轨道、样本项或信令 M3U8 中的 SUBTITLES、CLOSED-CAPTIONS，WebVTT 分段、视频内字幕
+  - 解复用后仍需处理 依据清单选择语言，应用时间映射。跨段延续的同一句要避免重复
+- **MPEG-DASH、CMAF**
+  - 常见轨道、样本项或信令 MPD、初始化段、分片中的 TTML / WebVTT 等
+  - 解复用后仍需处理 时间线、片段偏移、表示切换与多周期拼接。不要将 MPD 当字幕正文读取
+- **实时会议、ASR 与直播推送**
+  - 常见轨道、样本项或信令 平台事件、WebSocket JSON、增量转录或 TTML 序列
+  - 解复用后仍需处理 分离暂定与最终文本。处理修订、乱序和断线重放，保留说话人标识
 
 可核对 [Matroska 编码映射](https://www.matroska.org/technical/codec_specs.html)及 [HLS 字幕与媒体清单](https://www.rfc-editor.org/rfc/rfc8216.html)。MKV、MP4、TS 说明媒体装在哪，HLS 和 DASH 说明如何分发，解码能力由实际轨道决定。
 

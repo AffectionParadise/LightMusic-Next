@@ -32,12 +32,12 @@
 
 内置算法无需额外下载。对于下表中的 ONNX 模型，开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
 
-| 选项 | 文件及来源 | 用途 |
-| --- | --- | --- |
-| Beat This! | [beat_this.onnx 和 mel-filterbank.bin](https://huggingface.co/musetric/beat-this-onnx/tree/main) | 辅助节拍和小节线识别 |
-| S-KEY | [skey.onnx](https://huggingface.co/aaatmy/skey-onnx/tree/main) | 调性匹配 |
-| MDX-Net | [UVR-MDX-NET-Voc_FT.onnx](https://huggingface.co/Blane187/all_public_uvr_models/tree/main) | 估算交接附近的人声活动，CPU、内存消耗最高 |
-| HTDemucs | [htdemucs-wgsl.bin](https://github.com/chthollyphile/folia-major/releases/tag/models-v1) | WebGPU 四分轨。内置站点均从 Folia 的 GitHub 发布资产获取，支持接受分段请求的自定义 HTTPS 镜像及整包响应 |
+| 选项 | 文件及来源 |
+| --- | --- |
+| Beat This! | [beat_this.onnx 和 mel-filterbank.bin](https://huggingface.co/musetric/beat-this-onnx/tree/main)<br>**用途**　辅助节拍和小节线识别 |
+| S-KEY | [skey.onnx](https://huggingface.co/aaatmy/skey-onnx/tree/main)<br>**用途**　调性匹配 |
+| MDX-Net | [UVR-MDX-NET-Voc_FT.onnx](https://huggingface.co/Blane187/all_public_uvr_models/tree/main)<br>**用途**　估算交接附近的人声活动，CPU、内存消耗最高 |
+| HTDemucs | [htdemucs-wgsl.bin](https://github.com/chthollyphile/folia-major/releases/tag/models-v1)<br>**用途**　WebGPU 四分轨。内置站点均从 Folia 的 GitHub 发布资产获取，支持接受分段请求的自定义 HTTPS 镜像及整包响应 |
 
 HTDemucs 自定义镜像需提供路径 `/HUAI4236/folia-models/resolve/main/htdemucs-wgsl.bin`。下载中断时在当前任务内尝试续传。取消会清理临时文件，重新下载将从头开始。
 
@@ -86,30 +86,30 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 3. [队列协调](../../src/main/playback/autoMix.ts)按会话和下一队列项隔离任务。[实际播放](../../src/renderer/src/audio/smartBlend.ts)使用同一对解码器，经过低频交接、响度补偿、软限幅和既有音效链送至系统共享或 WASAPI。接管时复用正在发声的播放器，避免重新解码。
 4. 运行 `npm run build` 后执行下表命令。基础样本为脚本生成的节拍和正弦波，模拟网络使用隔离响应。真实音源测试需要显式运行。它们能验证衔接时序和输出，无法代替不同音乐类型的主观试听。
 
-| 命令 | 验证点 |
-| --- | --- |
-| `npm test -- tests/unit/autoMix.test.ts` | 速度、调性、保护规则、模型频谱与偏好 |
-| `node tests/e2e/output-transitions.mjs browser mix --stems` | 检查双路分轨、提前排程与峰值保护。追加 `--pcm-mix` 可强制两路转码，首参数也可选 `shared` 或 `exclusive` |
-| `node tests/e2e/output-transitions.mjs browser mix` | 双频 PCM、进度、拖动、专辑无缝、变速回退 |
-| `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 本地曲目接在线曲目，关闭磁盘缓存 |
-| `node tests/e2e/output-transitions.mjs browser mix --online-pair` | 连续在线曲目，检查两路 PCM 重叠。附加 `--no-replay --unknown-current --unknown-duration --pause-preload` 验证无缓存、无标称时长、暂停与恢复。单独附加 `--fail-preload` 验证预读失败时当前曲目继续播放 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --switch-current --long --disk` | 使用首尾频率不同的合成音和模拟响应，验证 QQ 自动换源后两种衔接各连续循环两轮，再手动切歌。将 `--switch-current` 改为 `--qq` 验证直连，改为 `--manual` 验证手动换源。去掉 `--disk` 并附加 `--no-replay` 验证无缓存 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --lossless` | 在本机 HTTP 服务上验证约 185 秒、超过 32 MiB 的双声道 FLAC。可将 `--lossless` 换成 `--mp3=320 --long` 或 `--aac=192 --continuous`。后者不拖动进度条，两种衔接各自然循环四轮。平台接口均为模拟响应 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --aac=128 --downgrade --disk` | 首选 320 kbps，换源后实际收到低码率 AAC。核对两路声音重叠、旧播放器退出，以及缓存有效期内未重复读取整曲 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --disk` | 测试音末尾静音 3 秒。检查交叉淡化是否提前开始、两路有效信号是否重叠，以及智能混音是否仍独立选点。将 `--qq --disk` 换成 `--mp3=320 --unknown-current --no-replay` 检查无缓存、时长晚到时的首轮衔接 |
-| `node tests/e2e/output-transitions.mjs exclusive mix --repeat --qq --long --quiet-outro --miss-plan --disk` | Windows 独占输出，使用本机 HTTP 测试音，主动拖过智能混音起点。检查回退淡化的双频重叠、旧解码器退出、PCM 会话连续且未重开设备。换成 `shared` 可检查共享输出。进入设备前静音，独占期间其他应用可能暂时无法使用该设备 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --no-replay --retry-preload` | 模拟 QQ 目录和本机 HTTP 音频，每种衔接的首次预读返回一次 503。关闭回放缓存后，检查两轮循环只多读一次，淡化和对拍都能接续。服务端指定等待时间时不立即重试 |
-| `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --long --quiet-outro --no-replay` | 模拟换源后立即拖到距曲尾 55 秒处，检查备用播放器能及时提供新版本的完整分析输入，下一轮复用结果 |
-| `node tests/e2e/output-transitions.mjs browser mix --online-pair --switch-preload` | 模拟下一首取流失败、切换自动换源开关、排除同名不同歌手、核对实际音源、缓存和连续三首交接 |
-| `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
-| `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
-| `node tests/e2e/automix-neural.mjs` | 检查分轨选项、窄窗、中英文及无效文件。指定 `LIGHTMUSIC_TEST_MIX_DIR` 后还检查权重导入、取消与模拟移除 |
-| `node tests/integration/automix-neural.mjs A.wav B.wav C.wav --matrix` | 先构建并将 `LIGHTMUSIC_TEST_MIX_DIR` 指向含 Beat This!、配套滤波器和 HTDemucs 的目录。选三段适合重叠的实曲，逐对验证两路滤波器。缺少分轨或不适用时测试会失败。省略 `--matrix` 仅跑系统共享直解，完整矩阵会短时独占声卡 |
-| `node tests/integration/automix-stem-quality.mjs <目录> 12` | 用独立分轨验证模型和实时处理器。设定同一个模型目录，提供偶数首、每首约 6.8 秒的本地素材。要求 WebGPU，读取规则见[测试报告](../reports/automix.md) |
-| `node tests/integration/automix-models.mjs <模型目录>` | 使用预先准备的四个文件验证实际模型推理与分阶段结果 |
-| `node tests/integration/automix-models.mjs <模型目录> 1` | 指定 DXGI 编号。用 `99 cpu` 替换编号可检查无效设备回退 |
-| `node tests/e2e/output-transitions.mjs browser mix --network-fixture --unknown-duration --late-deck` | 缺少时长的下一曲，额外延迟 210 毫秒启动 |
-| `node tests/live/automix.mjs NC KW KG QQ --matrix --replay` | 显式联网获取临时样本，计算组合并在 Electron 中按来源抽样回放。省略音源代码会尝试已接入的歌曲和节目源 |
+**验证点**
+
+- **`npm test -- tests/unit/autoMix.test.ts`** 速度、调性、保护规则、模型频谱与偏好
+- **`node tests/e2e/output-transitions.mjs browser mix --stems`** 检查双路分轨、提前排程与峰值保护。追加 `--pcm-mix` 可强制两路转码，首参数也可选 `shared` 或 `exclusive`
+- **`node tests/e2e/output-transitions.mjs browser mix`** 双频 PCM、进度、拖动、专辑无缝、变速回退
+- **`node tests/e2e/output-transitions.mjs browser mix --network-fixture`** 本地曲目接在线曲目，关闭磁盘缓存
+- **`node tests/e2e/output-transitions.mjs browser mix --online-pair`** 连续在线曲目，检查两路 PCM 重叠。附加 `--no-replay --unknown-current --unknown-duration --pause-preload` 验证无缓存、无标称时长、暂停与恢复。单独附加 `--fail-preload` 验证预读失败时当前曲目继续播放
+- `node tests/e2e/output-transitions.mjs browser mix --repeat --switch-current --long --disk` 使用首尾频率不同的合成音和模拟响应，验证 QQ 自动换源后两种衔接各连续循环两轮，再手动切歌。将 `--switch-current` 改为 `--qq` 验证直连，改为 `--manual` 验证手动换源。去掉 `--disk` 并附加 `--no-replay` 验证无缓存
+- **`node tests/e2e/output-transitions.mjs browser mix --repeat --qq --lossless`** 在本机 HTTP 服务上验证约 185 秒、超过 32 MiB 的双声道 FLAC。可将 `--lossless` 换成 `--mp3=320 --long` 或 `--aac=192 --continuous`。后者不拖动进度条，两种衔接各自然循环四轮。平台接口均为模拟响应
+- `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --aac=128 --downgrade --disk` 首选 320 kbps，换源后实际收到低码率 AAC。核对两路声音重叠、旧播放器退出，以及缓存有效期内未重复读取整曲
+- `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --disk` 测试音末尾静音 3 秒。检查交叉淡化是否提前开始、两路有效信号是否重叠，以及智能混音是否仍独立选点。将 `--qq --disk` 换成 `--mp3=320 --unknown-current --no-replay` 检查无缓存、时长晚到时的首轮衔接
+- `node tests/e2e/output-transitions.mjs exclusive mix --repeat --qq --long --quiet-outro --miss-plan --disk` Windows 独占输出，使用本机 HTTP 测试音，主动拖过智能混音起点。检查回退淡化的双频重叠、旧解码器退出、PCM 会话连续且未重开设备。换成 `shared` 可检查共享输出。进入设备前静音，独占期间其他应用可能暂时无法使用该设备
+- `node tests/e2e/output-transitions.mjs browser mix --repeat --qq --long --quiet-outro --no-replay --retry-preload` 模拟 QQ 目录和本机 HTTP 音频，每种衔接的首次预读返回一次 503。关闭回放缓存后，检查两轮循环只多读一次，淡化和对拍都能接续。服务端指定等待时间时不立即重试
+- `node tests/e2e/output-transitions.mjs browser mix --repeat --manual --long --quiet-outro --no-replay` 模拟换源后立即拖到距曲尾 55 秒处，检查备用播放器能及时提供新版本的完整分析输入，下一轮复用结果
+- **`node tests/e2e/output-transitions.mjs browser mix --online-pair --switch-preload`** 模拟下一首取流失败、切换自动换源开关、排除同名不同歌手、核对实际音源、缓存和连续三首交接
+- `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音
+- **`node tests/e2e/playback-controls.mjs`** 中英文设置、选项联动、窄窗口与旧模式
+- **`node tests/e2e/automix-neural.mjs`** 检查分轨选项、窄窗、中英文及无效文件。指定 `LIGHTMUSIC_TEST_MIX_DIR` 后还检查权重导入、取消与模拟移除
+- **`node tests/integration/automix-neural.mjs A.wav B.wav C.wav --matrix`** 先构建并将 `LIGHTMUSIC_TEST_MIX_DIR` 指向含 Beat This!、配套滤波器和 HTDemucs 的目录。选三段适合重叠的实曲，逐对验证两路滤波器。缺少分轨或不适用时测试会失败。省略 `--matrix` 仅跑系统共享直解，完整矩阵会短时独占声卡
+- **`node tests/integration/automix-stem-quality.mjs <目录> 12`** 用独立分轨验证模型和实时处理器。设定同一个模型目录，提供偶数首、每首约 6.8 秒的本地素材。要求 WebGPU，读取规则见[测试报告](../reports/automix.md)
+- **`node tests/integration/automix-models.mjs <模型目录>`** 使用预先准备的四个文件验证实际模型推理与分阶段结果
+- **`node tests/integration/automix-models.mjs <模型目录> 1`** 指定 DXGI 编号。用 `99 cpu` 替换编号可检查无效设备回退
+- `node tests/e2e/output-transitions.mjs browser mix --network-fixture --unknown-duration --late-deck` 缺少时长的下一曲，额外延迟 210 毫秒启动
+- **`node tests/live/automix.mjs NC KW KG QQ --matrix --replay`** 显式联网获取临时样本，计算组合并在 Electron 中按来源抽样回放。省略音源代码会尝试已接入的歌曲和节目源
 
 [实测脚本](../../tests/live/automix.mjs)可通过 `LIGHTMUSIC_TEST_MIX_DIR` 指向已准备好的模型目录。未指定时只测内置分析。使用 `LIGHTMUSIC_TEST_BINARY` 指定 Windows 解包版可执行文件，`LIGHTMUSIC_TEST_PROVIDER` 可要求两侧均为指定后端，例如 `DirectML #0`。脚本会在退出时清理测试资料和缓存。线上曲库及可播放性会变化。
 

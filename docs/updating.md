@@ -53,15 +53,15 @@
 
 服务端返回 UTF-8 JSON，字段 payload 是原始清单字节的 Base64，signature 是对同一字节序列的 Ed25519 签名再编码为 Base64。清单内容须包含以下字段。
 
-| 字段 | 约束 |
-| --- | --- |
-| appId | org.lightmusic.desktop.electron |
-| kind | Windows 使用 `electron-nsis`，macOS 使用 `electron-pkg`，Linux 使用 `electron-run` |
-| platform、arch | win32、darwin 或 linux，x64 或 arm64，必须与当前进程一致 |
-| version | 三段数字版本，必须高于本地版本 |
-| file | 固定平台和架构文件名。Windows 使用 EXE，macOS 使用 PKG，Linux 使用 RUN |
-| size、sha256 | 实际字节数，低于 1 GiB，以及 64 位小写十六进制 SHA-256 |
-| notes | Markdown 或纯文本更新说明，最长 8000 字符 |
+**字段 · 约束**
+
+- **appId** org.lightmusic.desktop.electron
+- **kind** Windows 使用 `electron-nsis`，macOS 使用 `electron-pkg`，Linux 使用 `electron-run`
+- **platform、arch** win32、darwin 或 linux，x64 或 arm64，必须与当前进程一致
+- **version** 三段数字版本，必须高于本地版本
+- **file** 固定平台和架构文件名。Windows 使用 EXE，macOS 使用 PKG，Linux 使用 RUN
+- **size、sha256** 实际字节数，低于 1 GiB，以及 64 位小写十六进制 SHA-256
+- **notes** Markdown 或纯文本更新说明，最长 8000 字符
 
 可选签名字段 `channel` 缺失时按稳定版处理，测试通道只接受明确标记为 `preview` 的清单。`blocks` 为同目录分块索引原始字节的 SHA-256。索引只含按顺序排列的块长度和散列，最大 2 MiB。缺少此字段的旧清单仍可完整下载和续传。
 

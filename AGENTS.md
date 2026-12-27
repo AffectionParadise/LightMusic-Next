@@ -97,15 +97,15 @@
 
 使用 Node.js 26 与项目锁文件。在已安装依赖的工作区直接运行对应脚本。首次安装、字幕工具链和平台差异见[开发说明](docs/development.md)。命令从仓库根目录运行，以 [package.json](package.json) 为准。
 
-| 改动 | 合适的检查 |
-| --- | --- |
-| 纯逻辑、字段校验 | `npm test -- tests/unit/listening.test.ts` 是定向示例。新用例应能观察错误输入和边界行为 |
-| 跨层改动 | `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` |
-| 控件和弹层 | `npm run test:browser-ui` 检查导航、焦点、提示与内嵌参数面板。按变化选用 `npm run test:forms`、`npm run test:components`。独立窗口复用[运行时控件检查](tests/helpers/browser-ui.mjs)，在对应窗口的真实交互用例中断言 |
-| 密度与窗口尺寸 | 构建后运行 `node tests/e2e/viewport-layout.mjs`，用独立资料检查中英文导航与浮窗、空态按钮、滚动及输入焦点。缩放变化时记录实际视口，再复查改动入口的截图与过渡。见[窗口尺寸与界面复查](docs/reports/ui-viewport-review.md) |
-| 听歌报告 | 构建后运行 `node tests/e2e/annual.mjs`。合成样本验证排名，实际播放时钟验证累计 |
-| 来源增删或迁移 | `npm run test:source-modules`，再选用相关来源的离线或联网用例 |
-| 文档 | `node scripts/check-docs.mjs` 检查入口、链接和命令。再核对截图、菜单路径、版本范围和中英文含义 |
+**改动 · 合适的检查**
+
+- **纯逻辑、字段校验** `npm test -- tests/unit/listening.test.ts` 是定向示例。新用例应能观察错误输入和边界行为
+- **跨层改动** `npm run typecheck`、`npm run lint`、`npm test`、`npm run build`
+- **控件和弹层** `npm run test:browser-ui` 检查导航、焦点、提示与内嵌参数面板。按变化选用 `npm run test:forms`、`npm run test:components`。独立窗口复用[运行时控件检查](tests/helpers/browser-ui.mjs)，在对应窗口的真实交互用例中断言
+- **密度与窗口尺寸** 构建后运行 `node tests/e2e/viewport-layout.mjs`，用独立资料检查中英文导航与浮窗、空态按钮、滚动及输入焦点。缩放变化时记录实际视口，再复查改动入口的截图与过渡。见[窗口尺寸与界面复查](docs/reports/ui-viewport-review.md)
+- **听歌报告** 构建后运行 `node tests/e2e/annual.mjs`。合成样本验证排名，实际播放时钟验证累计
+- **来源增删或迁移** `npm run test:source-modules`，再选用相关来源的离线或联网用例
+- **文档** `node scripts/check-docs.mjs` 检查入口、链接和命令。再核对截图、菜单路径、版本范围和中英文含义
 
 共享 `out/` 的构建与桌面测试依次运行。测试结果按离线样本、联网抽样、真实设备和发行件区分。触及独占输出或外部服务时说明可能的影响。失败后保留最小复现与具体报错，修正后重跑对应路径。不得通过跳过断言、扩大超时或替换真实结果来消除失败。
 

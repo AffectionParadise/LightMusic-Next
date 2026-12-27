@@ -92,23 +92,23 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 
 ### 支持的文件
 
-| 扩展名 | 读取内容 |
-| --- | --- |
-| AMLL、JSON | AMLL 行数组、逐字时间、对唱与和声。AMLL 的 TTML 也可直接打开 |
-| ALRC、ESLRC、SPL | LRC A2、EsLyric 和 SPL。普通 LRC 中的方括号行内时间也会识别 |
-| LYL、LQE | Lyricify Lines 逐行时间和 Quick Export 音节、翻译与音译 |
-| LRC | 普通行时间、重复时间标签、偏移量及增强 LRC |
-| TTML | 常见绝对时间、逐字 span、结束时间、翻译和罗马音、按 `ttm:agent` 分侧的对唱、`x-bg` 和声。[样本和验收结果](../parity/lyrics-parity.md) |
-| YRC、QRC、KRC、LRCX、MRC | 对应平台的逐字文本或已支持的编码封装，详见下文 |
-| LYS、ELRC、KSC、TRC | 词起点和时长、绝对时间、KSC 字组和 TRC 逐字时长 |
-| WEBVTT、SBV、SMI、SAMI、DFXP | WebVTT 别名、SBV 和 SAMI 字幕、TTML 兼容的 DFXP |
-| PJS、MPL2 | `15,35,"Hello"` 和 `[15][35]Hello` 默认都在 1.5 至 3.5 秒显示。开启「PJS / 方括号按帧」并按 25 帧/秒重新导入后，同一条在 0.6 至 1.4 秒显示 |
-| SRT、VTT、ASS、SSA | 字幕起止时间、VTT 行内时标、ASS 卡拉 OK 计时。SRT 和 VTT 的后续文本行显示为副歌词 |
-| XML、JSON、TXT | TTML、QQ 歌词 XML、OpenLyrics 和 OpenSong 的歌词正文，网易云、LX、李志 `lines`、酷我 `lrclist`、LRCLIB、Spotify `lines`、Musixmatch `lyrics_body` 和 `subtitle_body` 等 JSON 字段，无时间轴文本 |
-| JSONL、CHO、CHOPRO、CHORDPRO | 逐行 JSON 时间与文字，和弦谱的歌词正文 |
-| MID、MIDI、KAR、歌唱谱 TXT | 标准 MIDI 0、1 类的歌词或文本事件，处理变速和 SMPTE 时基。歌唱谱识别常用 UltraStar、Vocaluxe 音节、节拍、间隔和分部，不做评分 |
-| MUSICXML、MXL、MEI、LY、ABC | MusicXML 按首个含词声部第一段的音符、速度和休止计算，MXL 读取单份压缩谱。MEI、LilyPond 和 ABC 提取常见歌词文字。复杂反复、不同录音的速度和完整谱面排版需要手动校对 |
-| CDG、ZIP | 播放页按音频时间绘制 [CD+G](https://jbum.com/cdg_revealed.html) 调色板、图块、异或和滚动。ZIP 需只含一份 CDG。音频须另行导入，图形没有可复制或注音的文字 |
+**扩展名 · 读取内容**
+
+- **AMLL、JSON** AMLL 行数组、逐字时间、对唱与和声。AMLL 的 TTML 也可直接打开
+- **ALRC、ESLRC、SPL** LRC A2、EsLyric 和 SPL。普通 LRC 中的方括号行内时间也会识别
+- **LYL、LQE** Lyricify Lines 逐行时间和 Quick Export 音节、翻译与音译
+- **LRC** 普通行时间、重复时间标签、偏移量及增强 LRC
+- **TTML** 常见绝对时间、逐字 span、结束时间、翻译和罗马音、按 `ttm:agent` 分侧的对唱、`x-bg` 和声。[样本和验收结果](../parity/lyrics-parity.md)
+- **YRC、QRC、KRC、LRCX、MRC** 对应平台的逐字文本或已支持的编码封装，详见下文
+- **LYS、ELRC、KSC、TRC** 词起点和时长、绝对时间、KSC 字组和 TRC 逐字时长
+- **WEBVTT、SBV、SMI、SAMI、DFXP** WebVTT 别名、SBV 和 SAMI 字幕、TTML 兼容的 DFXP
+- **PJS、MPL2** `15,35,"Hello"` 和 `[15][35]Hello` 默认都在 1.5 至 3.5 秒显示。开启「PJS / 方括号按帧」并按 25 帧/秒重新导入后，同一条在 0.6 至 1.4 秒显示
+- **SRT、VTT、ASS、SSA** 字幕起止时间、VTT 行内时标、ASS 卡拉 OK 计时。SRT 和 VTT 的后续文本行显示为副歌词
+- **XML、JSON、TXT** TTML、QQ 歌词 XML、OpenLyrics 和 OpenSong 的歌词正文，网易云、LX、李志 `lines`、酷我 `lrclist`、LRCLIB、Spotify `lines`、Musixmatch `lyrics_body` 和 `subtitle_body` 等 JSON 字段，无时间轴文本
+- **JSONL、CHO、CHOPRO、CHORDPRO** 逐行 JSON 时间与文字，和弦谱的歌词正文
+- **MID、MIDI、KAR、歌唱谱 TXT** 标准 MIDI 0、1 类的歌词或文本事件，处理变速和 SMPTE 时基。歌唱谱识别常用 UltraStar、Vocaluxe 音节、节拍、间隔和分部，不做评分
+- **MUSICXML、MXL、MEI、LY、ABC** MusicXML 按首个含词声部第一段的音符、速度和休止计算，MXL 读取单份压缩谱。MEI、LilyPond 和 ABC 提取常见歌词文字。复杂反复、不同录音的速度和完整谱面排版需要手动校对
+- **CDG、ZIP** 播放页按音频时间绘制 [CD+G](https://jbum.com/cdg_revealed.html) 调色板、图块、异或和滚动。ZIP 需只含一份 CDG。音频须另行导入，图形没有可复制或注音的文字
 
 - 文本和乐谱文件最多 4,000,000 字节，CDG 最多 12,000,000 字节，图形歌包最多 32,000,000 字节。文本支持 UTF-8、带字节序标记的 UTF-16 和 GB18030。独立译文和罗马音按各自的格式另存，例如 `雨季.trans.lrc` 和 `雨季.roma.yrc`，可分别携带逐字时间。文件已有翻译或罗马音时优先使用内置内容。
 - KRC 支持明文与 `krc1` 数据，LRCX 支持 `tp=content` 响应，MRC 支持明文和十六进制数据，QRC 支持明文、LyricContent XML、已支持的十六进制载荷及响应 XML。不同客户端的私有二进制封装可能无法解码。TTML 支持独立计时的和声、帧和时钟单位，不还原完整排版。

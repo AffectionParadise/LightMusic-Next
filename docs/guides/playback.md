@@ -46,26 +46,26 @@
 
 中英文界面都可以输入英文。常规宽度的面板在操作名称旁显示英文命令，窄窗口下仍可直接输入。大小写不限，可以带前导 `>`。例如 `> PLAY` 只开始播放，`pause` 只暂停，`toggle` 切换状态。完整名称优先匹配，也可输入下表中的常用短语。按回车前先查看选中的动作和参数。
 
-| 操作 | 可直接输入的命令 | 说明 |
-| --- | --- | --- |
-| 音量和速度 | `volume up`、`set volume 42`、`playback speed 1.25` | 音量增减以 5 个百分点为一步 |
-| 定位和练习 | `seek to 1:20`、`bookmark Chorus`、`bookmarks #1`、`chapters #2`、`chapter-loop` | 书签和章节从 1 开始编号，也可按名称筛选 |
-| 切歌 | `queue keep open`、`queue #2`、`shuffle queue`、`undo queue` | 「选歌后保留命令面板」默认关闭，也能在「设置 → 快捷键 → 启用方式」修改。开启后保留当前队列筛选和输入焦点 |
-| 衔接和定时 | `gapless`、`crossfade`、`sleep --tracks 3`、`sleep --finish 20`、`sleep --at 23:30` | 支持 1 至 99 首、到时播完当前曲目、当地时间定时。用 `--at-end` 可在指定时刻后播完当前曲目。用 `sleep --off` 取消 |
-| 推荐音效与均衡器 | `sound bass`、`sound-hall`、`eq-rock`、`eq-flat`、`presets #1` | 选择场景和均衡器会开启音效。平坦均衡器只调整均衡曲线，已保存的预设可按名称或序号选择 |
-| 响度与信号链路 | `replaygain track`、`replaygain album`、`replaygain auto`、`replaygain off`、`signal path` | 分别为单曲、优先专辑、智能平衡、关闭，以及查看引擎信息 |
-| 音质 | `quality`、`quality-lossless`、`quality-high` | 前者打开本次播放可用音质，后两者修改播放偏好。选择低于无损的偏好会一并关闭「优先无损」，实际档位取决于音源 |
-| 频谱 | `spectrum twin wave`、`spectrum-ground`、`spectrum-fast`、`spectrum-peak` | 可直接选择八种频谱样式，调整响应速度或切换峰值标记。选取样式会显示频谱 |
-| 音频输出 | `output-system`、`wasapi shared`、`wasapi exclusive`、`exclusive-toggle` | WASAPI 仅在支持原生输出的 Windows 上可用。切换输出可能会重新打开音频设备 |
-| 歌词来源 | `local-lyrics-first`、`online-lyrics-first` | 在已允许联网匹配时切换优先级。关闭联网匹配时仍仅读取本地歌词 |
-| 视频与字幕 | `video-fit`、`video-stats`、`pip`、`next-caption`、`caption-earlier`、`caption-reset` | 展开视频后可切换画面裁剪、查看统计、打开画中画。字幕每次提前或延后 0.1 秒 |
-| 稍后再听 | `jot`、`save for later`、`jot selection`、`scratchpad`、`play-later`、`unjot` | 首次保存时建立本地歌单。重复保存自动去重。移除当前曲目仅影响稍后再听，保留队列和文件 |
-| 歌曲笔记 | `note 第一段副歌`、`notes 副歌` | 在播放位置写入带时间的书签，输入关键词检索并回到该处。最多 160 字符，同一时间已有书签时会保留原内容 |
-| 指定歌单 | `open playlist 夜跑`、`play playlist #3`、`enqueue playlist 夜跑`、`play playlist next 夜跑` | 按歌单名或序号选择。依次为打开、替换播放队列、追加到队尾、插入当前曲目后 |
-| 当前列表 | `play results`、`enqueue results`、`insert-visible`、`remove-selected` | 前三项按当前列表已加载的筛选结果操作。移除所选项需确认，保留本地文件 |
-| 歌单排序 | `sort-filename`、`sort-modified`、`sort descending`、`sort-default`、`save-sort` | 在本地音乐或歌单页使用，先清除筛选。默认只改变显示顺序，保存排序需确认 |
-| 外观 | `visualizer sonnet`、`visualizer-next`、`theme night`、`theme-previous` | 按名称或序号选择样式与主题，或前后切换。自定义主题可按名称选择，已归档主题跳过 |
-| 搜索和设置 | `search-artist @NC 王菲`、`search albums The Wall`、`settings-output`、`keyboard shortcuts` | 按类别搜索，或直接进入音频输出和快捷键页面 |
+| 操作 | 可直接输入的命令 |
+| --- | --- |
+| 音量和速度 | `volume up`、`set volume 42`、`playback speed 1.25`<br>**说明**　音量增减以 5 个百分点为一步 |
+| 定位和练习 | `seek to 1:20`、`bookmark Chorus`、`bookmarks #1`、`chapters #2`、`chapter-loop`<br>**说明**　书签和章节从 1 开始编号，也可按名称筛选 |
+| 切歌 | `queue keep open`、`queue #2`、`shuffle queue`、`undo queue`<br>**说明**　「选歌后保留命令面板」默认关闭，也能在「设置 → 快捷键 → 启用方式」修改。开启后保留当前队列筛选和输入焦点 |
+| 衔接和定时 | `gapless`、`crossfade`、`sleep --tracks 3`、`sleep --finish 20`、`sleep --at 23:30`<br>**说明**　支持 1 至 99 首、到时播完当前曲目、当地时间定时。用 `--at-end` 可在指定时刻后播完当前曲目。用 `sleep --off` 取消 |
+| 推荐音效与均衡器 | `sound bass`、`sound-hall`、`eq-rock`、`eq-flat`、`presets #1`<br>**说明**　选择场景和均衡器会开启音效。平坦均衡器只调整均衡曲线，已保存的预设可按名称或序号选择 |
+| 响度与信号链路 | `replaygain track`、`replaygain album`、`replaygain auto`、`replaygain off`、`signal path`<br>**说明**　分别为单曲、优先专辑、智能平衡、关闭，以及查看引擎信息 |
+| 音质 | `quality`、`quality-lossless`、`quality-high`<br>**说明**　前者打开本次播放可用音质，后两者修改播放偏好。选择低于无损的偏好会一并关闭「优先无损」，实际档位取决于音源 |
+| 频谱 | `spectrum twin wave`、`spectrum-ground`、`spectrum-fast`、`spectrum-peak`<br>**说明**　可直接选择八种频谱样式，调整响应速度或切换峰值标记。选取样式会显示频谱 |
+| 音频输出 | `output-system`、`wasapi shared`、`wasapi exclusive`、`exclusive-toggle`<br>**说明**　WASAPI 仅在支持原生输出的 Windows 上可用。切换输出可能会重新打开音频设备 |
+| 歌词来源 | `local-lyrics-first`、`online-lyrics-first`<br>**说明**　在已允许联网匹配时切换优先级。关闭联网匹配时仍仅读取本地歌词 |
+| 视频与字幕 | `video-fit`、`video-stats`、`pip`、`next-caption`、`caption-earlier`、`caption-reset`<br>**说明**　展开视频后可切换画面裁剪、查看统计、打开画中画。字幕每次提前或延后 0.1 秒 |
+| 稍后再听 | `jot`、`save for later`、`jot selection`、`scratchpad`、`play-later`、`unjot`<br>**说明**　首次保存时建立本地歌单。重复保存自动去重。移除当前曲目仅影响稍后再听，保留队列和文件 |
+| 歌曲笔记 | `note 第一段副歌`、`notes 副歌`<br>**说明**　在播放位置写入带时间的书签，输入关键词检索并回到该处。最多 160 字符，同一时间已有书签时会保留原内容 |
+| 指定歌单 | `open playlist 夜跑`、`play playlist #3`、`enqueue playlist 夜跑`、`play playlist next 夜跑`<br>**说明**　按歌单名或序号选择。依次为打开、替换播放队列、追加到队尾、插入当前曲目后 |
+| 当前列表 | `play results`、`enqueue results`、`insert-visible`、`remove-selected`<br>**说明**　前三项按当前列表已加载的筛选结果操作。移除所选项需确认，保留本地文件 |
+| 歌单排序 | `sort-filename`、`sort-modified`、`sort descending`、`sort-default`、`save-sort`<br>**说明**　在本地音乐或歌单页使用，先清除筛选。默认只改变显示顺序，保存排序需确认 |
+| 外观 | `visualizer sonnet`、`visualizer-next`、`theme night`、`theme-previous`<br>**说明**　按名称或序号选择样式与主题，或前后切换。自定义主题可按名称选择，已归档主题跳过 |
+| 搜索和设置 | `search-artist @NC 王菲`、`search albums The Wall`、`settings-output`、`keyboard shortcuts`<br>**说明**　按类别搜索，或直接进入音频输出和快捷键页面 |
 
 保留原有在线搜索语法。例如 `playlist 夜跑` 搜索在线歌单，`open playlist 夜跑` 打开已保存的歌单。输入 `play playlist` 后加空格可查看可选歌单。
 

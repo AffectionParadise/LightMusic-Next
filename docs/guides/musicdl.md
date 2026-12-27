@@ -16,20 +16,44 @@
 
 对每条新增请求分别测试。下表的实播时间来自静音 Electron 播放器。首段验证为取到 HTTP 206 的 8,192 字节音频并检查音频特征。首段验证不代表完整下载。表中资料不含签名地址。
 
-| 来源 | 新增请求或调整 | 样本 | 实测 |
-| --- | --- | --- | --- |
-| 网易云 | `musicapi.haitangw.net/music/wy.php` | 城南花已开（钢琴版） | MP3，播放 2.00 秒 |
-| 网易云 | `metings.qjqq.cn/Song_V1` 表单 | 同上 | MP3 首段通过 |
-| 网易云 | `api.bileizhen.top/api/netease` | 同上 | MP3 首段通过 |
-| 网易云 | `api.qijieya.cn/meting/` | 同上 | MP3 首段通过 |
-| 网易云 | `metingapi.nanorocky.top/` | 同上 | MP3 首段通过 |
-| 网易云 | `api.byfuns.top/1/` 文本链接 | 同上 | MP3 首段通过，曾超时 |
-| QQ 音乐 | `api.xunhuisi.store/API/QQMusic/Song.php` | 城南花已开 | M4A，播放 2.26 秒 |
-| 酷我 | `musicapi.haitangw.net/music/kw.php` | Baptism | M4A，播放 2.13 秒 |
-| 酷我 | `music.nxinxz.com/kw.php` | Baptism | 320 kbps MP3 首段通过，另一个档位返回过短文件，已加入拦截测试 |
-| 酷狗 | `trackercdn.kugou.com/i/v2/`，录音哈希与备用地址 | 城南花已开 (钢琴版) | MP3，播放 2.05 秒 |
-| 5sing | `mobileapi.5sing.kugou.com/song/getSongUrl`，按作品类型、编号与音质选主备地址 | 轻音乐 | MP3，播放 2.02 秒 |
-| 千千音乐 | 已有 `music.91q.com/v1/song/tracklink` 增加签名参数 `rate` | 星河小夜曲 | 128、320、3000 三档均返回地址，128 档播放 2.21 秒 |
+- **网易云**
+  - 新增请求或调整 `musicapi.haitangw.net/music/wy.php`
+  - 样本 城南花已开（钢琴版） · 实测 MP3，播放 2.00 秒
+- **网易云**
+  - 新增请求或调整 `metings.qjqq.cn/Song_V1` 表单
+  - 样本 同上 · 实测 MP3 首段通过
+- **网易云**
+  - 新增请求或调整 `api.bileizhen.top/api/netease`
+  - 样本 同上 · 实测 MP3 首段通过
+- **网易云**
+  - 新增请求或调整 `api.qijieya.cn/meting/`
+  - 样本 同上 · 实测 MP3 首段通过
+- **网易云**
+  - 新增请求或调整 `metingapi.nanorocky.top/`
+  - 样本 同上 · 实测 MP3 首段通过
+- **网易云**
+  - 新增请求或调整 `api.byfuns.top/1/` 文本链接
+  - 样本 同上 · 实测 MP3 首段通过，曾超时
+- **QQ 音乐**
+  - 新增请求或调整 `api.xunhuisi.store/API/QQMusic/Song.php`
+  - 样本 城南花已开 · 实测 M4A，播放 2.26 秒
+- **酷我**
+  - 新增请求或调整 `musicapi.haitangw.net/music/kw.php`
+  - 样本 Baptism · 实测 M4A，播放 2.13 秒
+- **酷我**
+  - 新增请求或调整 `music.nxinxz.com/kw.php`
+  - 样本 Baptism
+  - 实测 320 kbps MP3 首段通过，另一个档位返回过短文件，已加入拦截测试
+- **酷狗**
+  - 新增请求或调整 `trackercdn.kugou.com/i/v2/`，录音哈希与备用地址
+  - 样本 城南花已开 (钢琴版) · 实测 MP3，播放 2.05 秒
+- **5sing**
+  - 新增请求或调整 `mobileapi.5sing.kugou.com/song/getSongUrl`，按作品类型、编号与音质选主备地址
+  - 样本 轻音乐 · 实测 MP3，播放 2.02 秒
+- **千千音乐**
+  - 新增请求或调整 已有 `music.91q.com/v1/song/tracklink` 增加签名参数 `rate`
+  - 样本 星河小夜曲
+  - 实测 128、320、3000 三档均返回地址，128 档播放 2.21 秒
 
 5sing 移动端的取链请求沿用固定 HTTP 主机，只发送公开作品编号和类型，禁用凭据与重定向。音频地址必须升级到 HTTPS 并通过域名检查。
 

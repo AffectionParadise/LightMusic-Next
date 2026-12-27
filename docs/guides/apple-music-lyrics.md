@@ -160,13 +160,21 @@ viewport  [原生 scrollTop、mask、手动阅读]
 
 把行距离定义成 `d = min(4, abs(rowIndex - activeIndex))`。先让当前句不带滤镜，再衰减邻句。顶部、底部淡出使用单独的容器蒙版。这样行靠近视口边缘时会逐渐消失，不必把字模糊到无法辨认。
 
-| 行距 d | 正文层透明度 | filter 半径 | F = 33.6 px 的半径 |
-| --- | ---: | --- | ---: |
-| 0 | 1.00 | none | 0 |
-| 1 | 0.66 | clamp(0.45px, 0.024em, 1.15px) | 0.806 px |
-| 2 | 0.49 | clamp(1px, 0.058em, 2.6px) | 1.949 px |
-| 3 | 0.40 | min(0.085em, 3.8px) | 2.856 px |
-| ≥4 | 0.34 | min(0.11em, 4.6px) | 3.696 px |
+| 行距 d | 正文层透明度 |
+| --- | ---: |
+| 0 | 1.00 |
+| 1 | 0.66 |
+| 2 | 0.49 |
+| 3 | 0.40 |
+| ≥4 | 0.34 |
+
+| 行距 d | filter 半径 | F = 33.6 px 的半径 |
+| --- | --- | ---: |
+| 0 | none | 0 |
+| 1 | clamp(0.45px, 0.024em, 1.15px) | 0.806 px |
+| 2 | clamp(1px, 0.058em, 2.6px) | 1.949 px |
+| 3 | min(0.085em, 3.8px) | 2.856 px |
+| ≥4 | min(0.11em, 4.6px) | 3.696 px |
 
 非活动行正文平移 +0.055em、缩放 0.94。当前行平移 −0.055em、缩放 1。两者相差约 3.70 px，叠加在整行滚动之外。悬停、键盘聚焦和时间戳聚焦都让相应行恢复清晰。阅读时取消行模糊和行变换，普通行透明度 0.78。减少动态时普通行透明度 0.56，当前行保持清楚。副行在活动和非活动时分别用 0.90 和 0.78，再乘父层透明度。
 
@@ -226,13 +234,21 @@ function progress(words: Word[], i: number, t: number) {
 
 JS 写入 `--progress: 50%` 这样的百分数。[CSS 背景位置](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/background-position) 的百分比按容器与背景图的尺寸差计算。设字框宽 W，进度 p 取 0–1，背景宽 2.5W，左边界是 −1.5W(1−p)。渐变上位置 g 在字框中的横坐标为 `x/W = 2.5g - 1.5(1-p)`。
 
-| p | 40% 已唱区终点 | 46% 亮边中心 | 60% 未唱区起点 |
-| --- | ---: | ---: | ---: |
-| 0 | −0.50W | −0.35W | 0 |
-| 0.25 | −0.125W | 0.025W | 0.375W |
-| 0.50 | 0.25W | 0.40W | 0.75W |
-| 0.75 | 0.625W | 0.775W | 1.125W |
-| 1 | 1.00W | 1.15W | 1.50W |
+| p | 40% 已唱区终点 |
+| --- | ---: |
+| 0 | −0.50W |
+| 0.25 | −0.125W |
+| 0.50 | 0.25W |
+| 0.75 | 0.625W |
+| 1 | 1.00W |
+
+| p | 46% 亮边中心 | 60% 未唱区起点 |
+| --- | ---: | ---: |
+| 0 | −0.35W | 0 |
+| 0.25 | 0.025W | 0.375W |
+| 0.50 | 0.40W | 0.75W |
+| 0.75 | 0.775W | 1.125W |
+| 1 | 1.15W | 1.50W |
 
 这解释了为什么 50% 的时间进度对应 40% 的亮边位置。首尾两端分别纯暗和纯亮，柔边宽度是字框的 50%。若一个时间片承载整个英文短语，光带就可能过宽。**扩展建议**可改成固定像素柔边，按词长将亮带宽度限制在 0.25–0.65em，并重新计算首尾越界距离。文本着色不受支持时退回实色，防止透明字完全消失。
 
@@ -274,12 +290,19 @@ function motion(t: number, D: number, real = true) {
 }
 ```
 
-| 真词时长 | 最深上浮 | 默认字号的位移幅度 | 峰值 glow 约值 |
-| --- | ---: | ---: | ---: |
-| 100 ms | 0.0500em | 1.68 px | 0.432 |
-| 250 ms | 0.0519em | 1.74 px | 0.462 |
-| 500 ms | 0.0782em | 2.63 px | 0.637 |
-| 1200 ms | 0.1330em | 4.47 px | 1.000 |
+| 真词时长 | 最深上浮 |
+| --- | ---: |
+| 100 ms | 0.0500em |
+| 250 ms | 0.0519em |
+| 500 ms | 0.0782em |
+| 1200 ms | 0.1330em |
+
+| 真词时长 | 默认字号的位移幅度 | 峰值 glow 约值 |
+| --- | ---: | ---: |
+| 100 ms | 1.68 px | 0.432 |
+| 250 ms | 1.74 px | 0.462 |
+| 500 ms | 2.63 px | 0.637 |
+| 1200 ms | 4.47 px | 1.000 |
 
 表中为独立词每毫秒采样的峰值，未叠加行首尾衰减。长音的最大位移不一定出现在时间中点。
 
@@ -361,9 +384,18 @@ function cascade(el: HTMLElement, target: number, delta: number) {
 
 这里用半隐式欧拉积分，先更新速度再更新位移。按 120 Hz 积分 108 步产生的轨迹经过时间缩放，在 820 ms 内播放。不要把 900 ms 的积分时间直接当成播放时长。向下跟随时，上一行、当前行、下两行的延迟依次为 0、42、84、126 ms，再往下依次为 168、170 ms。反向滚动时镜像排列。
 
-| 样本序号 | 0 | 12 | 24 | 36 | 48 | 60 | 72 | 84 | 96 | 108 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 剩余位移比例 | 1 | .59628 | .18733 | .01630 | −.01901 | −.01324 | −.00464 | −.00064 | .00034 | 0 |
+| 样本序号 | 剩余位移比例 |
+| --- | --- |
+| 0 | 1 |
+| 12 | .59628 |
+| 24 | .18733 |
+| 36 | .01630 |
+| 48 | −.01901 |
+| 60 | −.01324 |
+| 72 | −.00464 |
+| 84 | −.00064 |
+| 96 | .00034 |
+| 108 | 0 |
 
 最大反向超调约 1.927%，在第 50 个样本附近。移动 90 px 时，越过目标约 1.73 px。各行用 backwards 在延迟期保持起始补偿，用 add 继承上一句尚未释放的位移。避免同时启用 CSS 平滑滚动。
 
@@ -482,13 +514,29 @@ type Group = { id: string; lead: Part; backing: Part[] }
 
 取第 02 节样本，用户偏移为 0，B = 28 px，F = 33.6 px，关闭系统减少动态，等待布局和 CSS 过渡稳定后读取值。10.700 s 正好位于“山”的长音中点。下表位移只计算词层，不含父层整体上移及行弹簧。
 
-| 字 | 时间区间 s | 进度 | 纵向位移 em | 微模糊 px | glow | scale |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 风 | 9.000–9.300 | 100% | 0 | 0 | 0 | 1 |
-| 掠 | 9.300–9.600 | 100% | 0 | 0 | 0 | 1 |
-| 过 | 9.600–10.100 | 100% | −0.01768 | 0.6048 | 0 | 1 |
-| 山 | 10.100–11.300 | 50% | −0.11051 | 0 | 1 | 1.052 |
-| 海 | 11.300–12.100 | 0% | −0.02652 | 1.0416 | 0 | 1 |
+| 字 | 时间区间 s | 进度 |
+| --- | --- | ---: |
+| 风 | 9.000–9.300 | 100% |
+| 掠 | 9.300–9.600 | 100% |
+| 过 | 9.600–10.100 | 100% |
+| 山 | 10.100–11.300 | 50% |
+| 海 | 11.300–12.100 | 0% |
+
+| 字 | 纵向位移 em | 微模糊 px |
+| --- | ---: | ---: |
+| 风 | 0 | 0 |
+| 掠 | 0 | 0 |
+| 过 | −0.01768 | 0.6048 |
+| 山 | −0.11051 | 0 |
+| 海 | −0.02652 | 1.0416 |
+
+| 字 | glow | scale |
+| --- | ---: | ---: |
+| 风 | 0 | 1 |
+| 掠 | 0 | 1 |
+| 过 | 0 | 1 |
+| 山 | 1 | 1.052 |
+| 海 | 0 | 1 |
 
 独立数值断言建议容差为进度 0.001、位移 0.0001em、模糊 0.01px。视觉截图比较应另定容差。浏览器计算后的缩放、抗锯齿和字体差异会影响像素边界。
 
@@ -524,17 +572,17 @@ type Group = { id: string; lead: Part; backing: Part[] }
 
 以下路径相对于 LightMusic-Next。项目渲染器使用自己的动效和布局逻辑。可另参考开源 [Apple Music Like Lyrics](https://github.com/amll-dev/applemusic-like-lyrics) 的多格式和多声部设计，它与 Apple 官方客户端是不同实现。
 
-| 入口 | 关键职责 |
-| --- | --- |
-| [src/services/lyrics/localLyrics.ts](../../src/services/lyrics/localLyrics.ts) | 外部文件、TTML、字幕和行尾标记 |
-| [src/core/lyrics.ts](../../src/core/lyrics.ts) | parseLyric、currentLine、wordProgress、lyricWords、withInterludes |
-| [src/core/alignment.ts](../../src/core/alignment.ts) | 译文、发音与原文的配对 |
-| [src/core/motion.ts](../../src/core/motion.ts) | rowSpring、wordMotion、wordFocus |
-| [src/renderer/src/features/lyrics/lyrics.tsx](../../src/renderer/src/features/lyrics/lyrics.tsx) | LyricClock、TextLine、WaitingDots、滚动与输入事件 |
-| [src/renderer/src/style.css](../../src/renderer/src/style.css) | .lyric-scroll、.line-body、.word、.lyric-count |
-| [src/renderer/src/features/lyrics/DesktopLyrics.tsx](../../src/renderer/src/features/lyrics/DesktopLyrics.tsx) 和 [desktop.css](../../src/renderer/src/features/lyrics/desktop.css) | 桌面外推时钟、横向渐显、双语与高对比 |
-| [src/shared/model.ts](../../src/shared/model.ts) 和 [src/main/preferences/preferences.ts](../../src/main/preferences/preferences.ts) | 默认值与参数范围 |
-| [tests/unit/lyrics.test.ts](../../tests/unit/lyrics.test.ts) 和 [tests/e2e/lyrics-ui.mjs](../../tests/e2e/lyrics-ui.mjs) | 文件解析、定点进度、交互与回归 |
+**关键职责**
+
+- **[src/services/lyrics/localLyrics.ts](../../src/services/lyrics/localLyrics.ts)** 外部文件、TTML、字幕和行尾标记
+- **[src/core/lyrics.ts](../../src/core/lyrics.ts)** parseLyric、currentLine、wordProgress、lyricWords、withInterludes
+- **[src/core/alignment.ts](../../src/core/alignment.ts)** 译文、发音与原文的配对
+- **[src/core/motion.ts](../../src/core/motion.ts)** rowSpring、wordMotion、wordFocus
+- [src/renderer/src/features/lyrics/lyrics.tsx](../../src/renderer/src/features/lyrics/lyrics.tsx) LyricClock、TextLine、WaitingDots、滚动与输入事件
+- **[src/renderer/src/style.css](../../src/renderer/src/style.css)** .lyric-scroll、.line-body、.word、.lyric-count
+- [src/renderer/src/features/lyrics/DesktopLyrics.tsx](../../src/renderer/src/features/lyrics/DesktopLyrics.tsx) 和 [desktop.css](../../src/renderer/src/features/lyrics/desktop.css) 桌面外推时钟、横向渐显、双语与高对比
+- [src/shared/model.ts](../../src/shared/model.ts) 和 [src/main/preferences/preferences.ts](../../src/main/preferences/preferences.ts) 默认值与参数范围
+- [tests/unit/lyrics.test.ts](../../tests/unit/lyrics.test.ts) 和 [tests/e2e/lyrics-ui.mjs](../../tests/e2e/lyrics-ui.mjs) 文件解析、定点进度、交互与回归
 
 在已有依赖的项目根目录用 PowerShell 运行。界面测试使用独立配置和后台窗口。以下命令用于检查项目当前行为，未对 Apple 客户端进行自动化采样。
 

@@ -9,30 +9,52 @@
 
 ## 找到正在使用的资料
 
-| 环境 | 默认位置 |
-| --- | --- |
-| Windows 旧便携版 | `LightMusic.exe` 旁有 `portable.flag` 且目录可写时使用 `LightMusic Data` |
-| Windows 安装版、开发或便携回退 | `%APPDATA%\LightMusic-Next` |
-| macOS | `~/Library/Application Support/LightMusic-Next` |
-| Linux | `$XDG_CONFIG_HOME/LightMusic-Next`，未设置时通常为 `~/.config/LightMusic-Next` |
-| VS Code 快照 / 热更新 | 项目内 `.scratch/vscode-snapshot-profile` / `.scratch/vscode-profile` |
+**默认位置**
+
+- **Windows 旧便携版** `LightMusic.exe` 旁有 `portable.flag` 且目录可写时使用 `LightMusic Data`
+- **Windows 安装版、开发或便携回退** `%APPDATA%\LightMusic-Next`
+- **macOS** `~/Library/Application Support/LightMusic-Next`
+- **Linux** `$XDG_CONFIG_HOME/LightMusic-Next`，未设置时通常为 `~/.config/LightMusic-Next`
+- **VS Code 快照 / 热更新** 项目内 `.scratch/vscode-snapshot-profile` / `.scratch/vscode-profile`
 
 显式指定的 `LIGHTMUSIC_PROFILE` 优先。常规配置会在新目录还没有数据时复用有数据的旧 Electron 目录。参见[目录选择](../../src/main/index.ts)和[旧目录兼容逻辑](../../src/main/preferences/profile.ts)。如果存在多个目录，先在播放器核对最近一次更改，完全退出后用 `library.json` 的修改时间确认。不要将不同目录的 JSON 手工拼在一起。
 
-| 内容 | 文件或目录 | 迁移提示 |
-| --- | --- | --- |
-| 曲库和应用状态 | `library.json`、`library.json.bak` | 备份两份。后者用于写入或读取异常后的恢复 |
-| [按输出保存的音效](playback.md#设备切换与-v4a-导出) | `library.json` 的 `deviceEffects` | 默认关闭，首次绑定时开启。保留到手动解除绑定。包含设备标识、名称、音效参数和资源引用。更换电脑或重装驱动后可能需要重新绑定 |
-| [ViPER 卷积样本](playback.md#viper-风格) | 当前资料目录中的 IndexedDB | `library.json` 只保存引用。迁移时请保留原始 WAV / IRS 文件，若样本缺失可重新导入相同文件 |
-| [DDC 耳机校正](playback.md#ddc-耳机校正) | `ddc/` 中的 `ViPERDDC.db` 和个人 VDC 副本 | 选择与开关保存在 `library.json`，设备库和个人文件需单独复制。原版库也可在音效面板重新获取 |
-| 导入前快照 | `library.json.before-import` 和 `library.json.before-import.previous` | 轮换保存最近两次导入前的曲库与设置，首次导入只有一份。重要资料另行备份 |
-| 主题和字体 | `themes/`、`imported-fonts/` | 还要保留按路径引用的背景原图，系统字体需在新电脑安装 |
-| LX 脚本 | `lx-source.json` | 可能含有密钥。妥善保管原始脚本或用管理器导出备份 |
-| 播客和家庭库 | `subscriptions.json`、`podcasts/`、`home-account.bin` | 保留想离线收听的节目。账户凭据可能与当前系统账户绑定，换机后准备重新登录 |
-| 转录模型 | `speech-models/` | 保存主动下载的模型。可在[本地转录与分轨](../architecture/media-implementation.md#可选离线引擎)重新下载或移除 |
-| 媒体缓存 | `media-cache/`、`media-directory.json` | 自选父目录时使用其下的 `LightMusic Media Cache`。缓存可重建，旧机器的路径可能不再可用 |
-| 下载断点 | `transfer-resume/` | 保存部分传输与校验信息。只有重新验证通过才能续传 |
-| 已完成下载 | 默认在系统下载目录下的 `LightMusic`，也可单选 MV 目录 | 在设置里核对两个目标路径。文件通常在资料目录之外 |
+- **曲库和应用状态**
+  - 文件或目录 `library.json`、`library.json.bak`
+  - 迁移提示 备份两份。后者用于写入或读取异常后的恢复
+- **[按输出保存的音效](playback.md#设备切换与-v4a-导出)**
+  - 文件或目录 `library.json` 的 `deviceEffects`
+  - 迁移提示 默认关闭，首次绑定时开启。保留到手动解除绑定。包含设备标识、名称、音效参数和资源引用。更换电脑或重装驱动后可能需要重新绑定
+- **[ViPER 卷积样本](playback.md#viper-风格)**
+  - 文件或目录 当前资料目录中的 IndexedDB
+  - 迁移提示 `library.json` 只保存引用。迁移时请保留原始 WAV / IRS 文件，若样本缺失可重新导入相同文件
+- **[DDC 耳机校正](playback.md#ddc-耳机校正)**
+  - 文件或目录 `ddc/` 中的 `ViPERDDC.db` 和个人 VDC 副本
+  - 迁移提示 选择与开关保存在 `library.json`，设备库和个人文件需单独复制。原版库也可在音效面板重新获取
+- **导入前快照**
+  - 文件或目录 `library.json.before-import` 和 `library.json.before-import.previous`
+  - 迁移提示 轮换保存最近两次导入前的曲库与设置，首次导入只有一份。重要资料另行备份
+- **主题和字体**
+  - 文件或目录 `themes/`、`imported-fonts/`
+  - 迁移提示 还要保留按路径引用的背景原图，系统字体需在新电脑安装
+- **LX 脚本**
+  - 文件或目录 `lx-source.json`
+  - 迁移提示 可能含有密钥。妥善保管原始脚本或用管理器导出备份
+- **播客和家庭库**
+  - 文件或目录 `subscriptions.json`、`podcasts/`、`home-account.bin`
+  - 迁移提示 保留想离线收听的节目。账户凭据可能与当前系统账户绑定，换机后准备重新登录
+- **转录模型**
+  - 文件或目录 `speech-models/`
+  - 迁移提示 保存主动下载的模型。可在[本地转录与分轨](../architecture/media-implementation.md#可选离线引擎)重新下载或移除
+- **媒体缓存**
+  - 文件或目录 `media-cache/`、`media-directory.json`
+  - 迁移提示 自选父目录时使用其下的 `LightMusic Media Cache`。缓存可重建，旧机器的路径可能不再可用
+- **下载断点**
+  - 文件或目录 `transfer-resume/`
+  - 迁移提示 保存部分传输与校验信息。只有重新验证通过才能续传
+- **已完成下载**
+  - 文件或目录 默认在系统下载目录下的 `LightMusic`，也可单选 MV 目录
+  - 迁移提示 在设置里核对两个目标路径。文件通常在资料目录之外
 
 ## 从 Java 版迁移
 
