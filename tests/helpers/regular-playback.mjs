@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 
 // Aggregate performance data only. No media, lyric text or source URLs leave the page.
 async function observe(w, seconds, together) {
+  const watch = process.argv.find(arg => arg.startsWith('--watch='))?.slice(8).split(',').map(Number) ?? []
+  assert.ok(watch.every(t => Number.isFinite(t) && t >= 0 && t < seconds))
   return w.evaluate(
-    async ({ seconds, together }) => {
+    async ({ seconds, together, watch }) => {
+      const windows = watch.map(at => ({ at, count: 0, peak: 0, over33: 0 }))
       const audio = document.querySelector('#audio-system').dataset
       const list = document.querySelector('.playpage .lyric-scroll')
       const preview = together && document.querySelector('.fx-screen .lyric-scroll')
@@ -93,6 +96,14 @@ async function observe(w, seconds, together) {
         const ms = now - before
         if (before) {
           frames.push(ms)
+          // Include the interval spanning the target even if the next
+          // decoder sample lands past the end of the window.
+          for (const window of windows) {
+            if (t < window.at - 0.3 || t - ms / 1000 > window.at + 0.3) continue
+            window.count++
+            window.peak = Math.max(window.peak, Math.round(ms * 10) / 10)
+            if (ms > 33.33) window.over33++
+          }
           if (ms > 33.33)
             slow.push([
               +t.toFixed(2),
@@ -145,6 +156,7 @@ async function observe(w, seconds, together) {
         wall: Math.round((performance.now() - start) / 1000),
         signals,
         samples: frames.length,
+        windows,
         covered,
         viewport,
         rows,
@@ -164,7 +176,7 @@ async function observe(w, seconds, together) {
         long: long.slice(0, 10)
       }
     },
-    { seconds, together }
+    { seconds, together, watch }
   )
 }
 
@@ -194,6 +206,7 @@ export async function wholeSong({ ids, w, app, play, send, seek, open, state }) 
     r.startTime < 1 && r.max > s.duration - 0.6 && r.wall >= s.duration - 1 && r.signals > s.duration
   )
   assert.ok(!r.wrong && (!together || r.pairs > 0))
+  for (const sample of r.windows) assert.ok(sample.count > 0, 'No frames near ' + sample.at)
 }
 
 // Trace only short interactions. Never persist traces (they can include
@@ -248,7 +261,7 @@ export async function traceActions(runner) {
 }
 
 export async function scenarios({ ids, w, app, state, play, send, seek, open, measure, click }) {
-  const { target } = await play(ids[0])
+  const { s, target, anchor } = await play(ids[0])
   assert.ok(target && ids.length >= 2)
   const near = target.startTime + 0.08
   const front = () =>
@@ -389,6 +402,71 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
   await report('rapid')
   const after = await front()
   assert.ok(Math.abs(after.time - near) < 1.5 && !after.seeking)
+  assert.deepEqual(after.row, after.draft)
+  // Reuse the live session just as the controls do. The original scenario
+  // above also exercises repeated state reads across the automation bridge.
+  const session = (await state()).session
+  await begin()
+  const burst = await w.evaluate(async ({ session, near }) => {
+    const list = document.querySelector('.playpage .lyric-scroll')
+    const times = [near - 20, near + 10, near - 20, near]
+    const accepted = []
+    const sent = []
+    const off = window.light.onSeek(event => accepted.push(event.time))
+    const start = performance.now()
+    try {
+      for (const time of times) {
+        sent.push(Math.round(performance.now() - start))
+        await window.light.send({ type: 'seek', time, session })
+        await new Promise(resolve => setTimeout(resolve, 90))
+      }
+      await window.light.send({ type: 'seek', time: near - 30, session: session + 1 })
+      await new Promise(resolve => setTimeout(resolve, 240))
+      return { times, accepted, sent, mounted: list.isConnected }
+    } finally {
+      off()
+    }
+  }, { session, near })
+  await report('burst')
+  console.log('burst dispatch ms', burst.sent)
+  assert.deepEqual(burst.accepted, burst.times)
+  assert.ok(burst.mounted)
+  const settled = await front()
+  assert.ok(Math.abs(settled.time - near) < 1.5 && !settled.seeking && !settled.springs)
+  assert.deepEqual(settled.row, settled.draft)
+  // A seek inside a newly focused phrase does not change the anchor.
+  // Exercise it before its entrance has time to finish naturally.
+  const cue = s.lines[anchor]
+  if (anchor > 0 && cue.time > 1 && near - cue.time > 0.35) {
+    await seek(cue.time - 0.45)
+    const result = await w.evaluate(async ({ session, near, anchor }) => {
+      const roots = ['.playpage', '.fx-screen'].map(prefix => document.querySelector(prefix + ' .lyric-scroll'))
+      const entering = () => roots.some(list => list.querySelector('.line[aria-current] .line-body')
+        ?.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running'))
+      const atCue = () => roots.every(el => el.querySelector('.line[aria-current]')?.dataset.index === String(anchor))
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+      const limit = performance.now() + 2500
+      while (!(atCue() && entering()) && performance.now() < limit) await frame()
+      if (!(atCue() && entering())) return 'missing entrance'
+      const seen = new Set()
+      const observer = new MutationObserver(records => {
+        for (const { target } of records) seen.add(target)
+      })
+      for (const root of roots) observer.observe(root, { attributeFilter: ['data-seeking'] })
+      try {
+        await window.light.send({ type: 'seek', time: near, session })
+        while ((seen.size < 2 || roots.some(el => el.hasAttribute('data-seeking'))) && performance.now() < limit)
+          await frame()
+        if (seen.size < 2 || roots.some(el => el.hasAttribute('data-seeking'))) return 'incomplete seek'
+        if (!atCue() || entering()) return 'stale focus'
+        return 'settled'
+      } finally {
+        observer.disconnect()
+      }
+    }, { session, near, anchor })
+    assert.equal(result, 'settled')
+    console.log('PASS same-line seek interrupted the focus transition')
+  }
   await w.evaluate(() => {
     let demo = false
     const label = document.querySelector('.fx-sample > span')

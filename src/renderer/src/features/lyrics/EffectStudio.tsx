@@ -229,12 +229,15 @@ export function EffectStudio(props: Props) {
   const motion = useMotion(p)
   const closing = useLayerClosing()
   const workspace = useRef<HTMLDivElement>(null)
+  // IPC snapshots clone settings even when panel and ink bounds are
+  // unchanged. Rebinding would uncover and repaint the entire reader.
   useLayoutEffect(() => {
     if (mode !== 'normal' || closing || !s.lines.length) return
     const dialog = workspace.current?.closest<HTMLElement>('.dialog')
     const list = document.querySelector<HTMLElement>('.playpage > .words[data-regular-reader] > .lyric-scroll')
     if (dialog && list) return watchReaderCover(dialog, list)
-  }, [mode, closing, s.session, s.lines.length, p.style, p.fontSize, p.regularLook, theme])
+  }, [mode, closing, s.session, s.lines.length, p.style, p.fontSize, p.corners, p.regularLook.column,
+    theme.id, theme.mode, theme.opacity])
   const [keywords, setKeywords] = useState(p.tuneKeywords)
   const [profile, update] = useState<EffectProfile>(() => ({
     ...(mode === 'normal' ? { tuning: regularSettings(p) } : p.foliaProfiles?.[mode]),

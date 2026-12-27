@@ -55,6 +55,8 @@ import type { Shared } from '../../App'
 // One media sample per frame, shared by leads, backing vocals and the cue.
 const LyricClock = createContext(0)
 const Appearance = createContext(regularDefaults)
+type VoiceMetrics = { font: string; tracking: string; width: number }
+const ReaderMetrics = createContext<Map<string, VoiceMetrics> | null>(null)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 // Canvas text measurement is synchronous. Reuse the same backing store for
@@ -129,20 +131,33 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
     : time
 }
 
+function settleFocus(list: HTMLDivElement) {
+  for (const animation of list.getAnimations({ subtree: true })) {
+    if (animation instanceof CSSTransition && animation.playState !== 'finished' &&
+      ['filter', 'opacity', 'transform', 'color'].includes(animation.transitionProperty) &&
+      animation.effect instanceof KeyframeEffect &&
+      animation.effect.target?.matches('.line, .line-body, .line-body p')) animation.finish()
+  }
+}
+
 type TextLineProps = { line: ReadingLine; reduce: boolean; typeface?: string } & (
-  | { desktopTime: number; end?: never; fontSize?: never }
-  | { end: number; desktopTime?: never; fontSize: number }
+  | { desktopTime: number; end?: never; fontSize?: never; voiceStyle?: never }
+  | { end: number; desktopTime?: never; fontSize: number; voiceStyle: string }
 )
 
-export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }: TextLineProps) {
+export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, voiceStyle }: TextLineProps) {
   const now = useContext(LyricClock)
   const look = useContext(Appearance)
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
   const text = useRef<HTMLSpanElement>(null)
-  const [font, setFont] = useState('')
-  const [tracking, setTracking] = useState('0px')
-  const [width, setWidth] = useState(Infinity)
+  // Seed a replacement voice with the last measurement for its
+  // column, weight and size. In particular, a held word can mount its glyphs
+  // directly instead of replacing the whole word on the next commit.
+  const metrics = useContext(ReaderMetrics)
+  const [{ font, tracking, width }, setMetrics] = useState<VoiceMetrics>(() =>
+    (voiceStyle && metrics?.get(voiceStyle)) || { font: '', tracking: '0px', width: Infinity }
+  )
   const timed = line.words.length > 0
   useLayoutEffect(() => {
     const span = text.current
@@ -150,9 +165,14 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     if (!box || !span) return
     const measure = () => {
       const css = getComputedStyle(span)
-      setFont(css.font)
-      setTracking(css.letterSpacing === 'normal' ? '0px' : css.letterSpacing)
-      if (!desktop && box.clientWidth > 0) setWidth(box.clientWidth)
+      const next = {
+        font: css.font,
+        tracking: css.letterSpacing === 'normal' ? '0px' : css.letterSpacing,
+        width: desktop ? Infinity : box.clientWidth || Infinity
+      }
+      if (voiceStyle && Number.isFinite(next.width)) metrics?.set(voiceStyle, next)
+      setMetrics(prev => prev.font === next.font && prev.tracking === next.tracking && prev.width === next.width
+        ? prev : next)
     }
     // While scrubbing the next frame often replaces this line. Measure
     // after normal layout, instead of forcing two synchronous passes.
@@ -160,7 +180,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [fontSize, desktop, timed, end, typeface, look.weight, look.tracking])
+  }, [fontSize, desktop, timed, end, typeface, look.weight, look.tracking, metrics, voiceStyle])
   const words = useMemo<PaintedWord[]>(() => {
     const context = measureContext(font, tracking)
     if (!context) return timed || end === undefined ? line.words : lyricWords(line, end)
@@ -528,13 +548,14 @@ const LyricRows = memo(function LyricRows({
       studio={studio}
       voices={frame.groups.has(i) ? frame.active : undefined}
       current={i === frame.anchor}
+      answering={i + 1 === frame.anchor && frame.groups.has(frame.anchor)}
       distance={timed ? depths[i] : undefined}
     />
   ))
 })
 
 const LyricRow = memo(function LyricRow({
-  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, distance
+  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance
 }: Pick<State, 'lines' | 'prefs' | 'session'> & {
   i: number
   total: number
@@ -545,6 +566,7 @@ const LyricRow = memo(function LyricRow({
   studio: boolean
   voices?: VocalFrame['active']
   current: boolean
+  answering: boolean
   distance?: number
 }) {
   const l: ReadingLine = lines[i]
@@ -577,6 +599,7 @@ const LyricRow = memo(function LyricRow({
           line={part}
           end={original ? end : part.words.at(-1)!.endTime}
           fontSize={p.fontSize * (bg ? 0.77 : 1) * (primary ? 1 : secondary)}
+          voiceStyle={`${bg}-${primary}-${side ?? 'full'}`}
           typeface={typeface}
           reduce={reduce}
         />
@@ -643,6 +666,7 @@ const LyricRow = memo(function LyricRow({
     <div
       data-index={i}
       data-singer={l.singer}
+      data-answering={l.singer && answering || undefined}
       data-wait={l.kind === 'instrumental' || undefined}
       aria-current={current || undefined}
       className={voices ? 'line now' : 'line'}
@@ -696,6 +720,7 @@ export function Lyrics({
     [regular, look, s.prefs.fontSize])
   const ref = useRef<HTMLDivElement>(null)
   const springs = useRef(new Set<Animation>())
+  const pendingFocus = useRef(false)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
   const touch = useRef(false)
@@ -752,6 +777,7 @@ export function Lyrics({
     // Use the mounted reader at seek time, never the one from registration.
     let marked: HTMLDivElement | null = null
     function clearSeek() {
+      pendingFocus.current = false
       if (marked) delete marked.dataset.seeking
       marked = null
     }
@@ -759,6 +785,8 @@ export function Lyrics({
       cancelAnimationFrame(resume)
       // Commit the new time once with no CSS interpolation from the old words.
       resume = requestAnimationFrame(() => {
+        // A jump within the same cue does not rerun the centering effect.
+        if (marked && pendingFocus.current) settleFocus(marked)
         resume = requestAnimationFrame(clearSeek)
       })
     }
@@ -766,7 +794,10 @@ export function Lyrics({
       cancelAnimationFrame(resume)
       clearSeek()
       marked = ref.current
-      if (marked) marked.dataset.seeking = 'true'
+      if (marked) {
+        marked.dataset.seeking = 'true'
+        pendingFocus.current = true
+      }
       cancel()
       reset()
     }
@@ -797,9 +828,13 @@ export function Lyrics({
     const offset = step ? Math.round((s.prefs.offset + step) * 1000) / 1000 : 0
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
+  const typeface = useLyricFont(s.prefs)
+  // A backing vocal and a translation can share a size but differ in
+  // weight and width. Cache only layout roles, never text or nodes.
+  const metrics = useMemo(() => new Map<string, VoiceMetrics>(),
+    [s.session, typeface, s.prefs.fontSize, look.secondary, look.weight, look.tracking, look.column])
   const previousList = useRef<{ element: HTMLDivElement; session: number }>(undefined)
   const previousLeads = useRef<number[]>([])
-  const typeface = useLyricFont(s.prefs)
   useLayoutEffect(() => {
     const el = ref.current
     const running = springs.current
@@ -833,13 +868,19 @@ export function Lyrics({
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
     // The media element can finish seeking before React receives the new
     // snapshot. Include that commit in the same no-transition style pass.
-    // A freshly mounted list has no preceding visual state to transition
-    // from. Toggling the flag would restyle every row twice on track load.
+    // A freshly mounted list has no preceding visual state to transition from.
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     center()
     const delta = el.scrollTop - previous
+    // Reading scrollTop above has already resolved the new styles. End
+    // only transitions actually started by this jump, avoiding a second
+    // style pass on every off-screen row just to toggle transition:none.
+    if (mark || el.dataset.seeking || (!preview && media.seeking)) {
+      settleFocus(el)
+      pendingFocus.current = false
+    }
     if (mark) delete el.dataset.seeking
     if (
       jump ||
@@ -1058,7 +1099,9 @@ export function Lyrics({
       >
         <LyricClock.Provider value={now}>
           <Appearance.Provider value={look}>
-            <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
+            <ReaderMetrics.Provider value={metrics}>
+              <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
+            </ReaderMetrics.Provider>
           </Appearance.Provider>
         </LyricClock.Provider>
       </div>

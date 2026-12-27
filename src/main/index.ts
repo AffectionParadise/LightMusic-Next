@@ -2398,6 +2398,7 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
   s.time = Math.min(s.duration, Math.max(0, time))
   if (!mePlayer) main.webContents.send('seek', { time: s.time, session })
   if (tools.sleep.plan.timer) refresh()
+  return true
 }
 
 let directoryLoad: AbortController | undefined
@@ -2995,9 +2996,19 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return c.session === s.session && c.revision === s.lyricGraphic ? lyricGraphic() : ''
       case 'lyricText':
         return c.session === s.session && s.lines.length ? lyricText() : ''
-      case 'seek':
-        seekInSession(main, c.session, c.time)
-        break
+      case 'seek': {
+        // During ordinary playback the decoder's seeked event immediately
+        // ticks all readers. Sending a full state too rebuilds both lyric
+        // trees and can arrive before the decoder confirms the new position.
+        // Paused windows and external players still need the state snapshot.
+        const clockOnly = s.playing && s.startedSession === s.session && !s.stopping && !s.deferred &&
+          !s.error && !s.handoff && !mePlayer && !active(s)?.video && !tools.sleep.plan.timer &&
+          s.prefs.output === 'browser' && s.prefs.transition === 'normal'
+        if (!seekInSession(main, c.session, c.time)) return ''
+        if (!clockOnly) break
+        lib.later('refresh')
+        return ''
+      }
       case 'effectProfile': {
         let raw: unknown
         try {
