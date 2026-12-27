@@ -113,6 +113,17 @@
 
 ### 控件状态
 
+判断文字按钮的样式时，先看点击后按钮本身是否还表示一个状态。用真实的 `aria-expanded`、`aria-pressed` 驱动[共享按钮样式](../../src/renderer/src/ui/actionButtons.css)，不要另存一份视觉状态。
+
+| 点击结果 | 按钮反馈 | 核对入口 |
+| --- | --- | --- |
+| 执行一次命令、跳转或打开独立对话框 | 保留操作底色。执行中、失败重试、结果数量变化和禁用均不加方向箭头 | 本曲换一个、全部参与、打开文件 |
+| 在原处展开或收起内容 | 使用中性底色和右侧下箭头。展开时箭头朝上、边框加深。当前值用 `.pill-value` 与标题分开 | 歌词选项 → 歌词样式 → 样式切换、选择随机范围 |
+| 弹出选单 | 复用 `MenuButton` 的菜单语义和开合状态。已有箭头只显示一个，Esc 关闭后焦点回到按钮 | 下载目录、选择音源 |
+| 打开或关闭持续模式、选中选项 | 纯文字按钮左侧从空圈变为勾选，名称不随状态反转，再点一次即可取消可切换的选项。已有图标、断字标记和状态卡片保留各自的反馈 | 固定当前样式、显示原文、仅看有记录、专注读谱 |
+
+同名操作也要看实际目标。例如视频详情的内嵌评论用展开状态，独立评论窗口保留对话框入口。窄窗先让展开按钮独占一行，再让执行按钮并排或换行。构建后运行 `node tests/e2e/folia-layout.mjs`、`node tests/e2e/folium-extensions.mjs`、`node tests/e2e/trending-columns.mjs` 和 `node tests/e2e/bili-details.mjs`，检查箭头方向、重复图标、键盘切换、取消固定、焦点归还和面板退出。
+
 普通文字操作复用 [actionButtons.css](../../src/renderer/src/ui/actionButtons.css) 中的 `.pill`，主操作配合 `.primary`。业务样式负责宽度、换行和紧凑布局。禁用时同时检查原生 `disabled` 和保留焦点的 `aria-disabled`，后者仍需在事件处理器中阻止操作。普通输入框、下拉框和数字步进框共用 [textFields.css](../../src/renderer/src/ui/textFields.css) 的底色、圆角和焦点色。带清空按钮或图标的搜索框只让外框绘制焦点环。
 
 参见[控件状态实测与复测命令](../reports/control-states.md)。在四种背景下组合 `--overlay-matrix --overlay-controls` 做指针、键盘和像素检查，组合 `--overlay-pages --control-states` 检查侧栏、播放页和封面墙。下面前三组命令也可附加 `--control-states` 检查已渲染控件。

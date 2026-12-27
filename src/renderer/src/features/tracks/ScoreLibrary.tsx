@@ -369,6 +369,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
             <button
               className="pill score-focus"
               aria-pressed={focusMode}
+              data-tip={focusMode ? cn('显示版本', 'Show editions') : undefined}
               onClick={() => {
                 if (focusMode) back()
                 else {
@@ -378,7 +379,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                 }
               }}
             >
-              {focusMode ? cn('显示版本', 'Show editions') : cn('专注读谱', 'Focus view')}
+              {cn('专注读谱', 'Focus view')}
             </button>
           )}
           <Btn

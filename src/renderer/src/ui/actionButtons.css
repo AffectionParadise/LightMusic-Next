@@ -25,7 +25,7 @@
   .smart-snapshot > button,
   .folder-path,
   .hub-action:where(:not(.strong, .quiet, .hub-entry *)),
-  .local-music .music-add:where(:not(.on)),
+  .local-music .music-add,
   .about-links button,
   .decision-actions > button:where(:not(:last-child)),
   .color-actions > button:where(:not(.color-confirm)),
@@ -63,11 +63,66 @@
     --action-stroke: color-mix(in srgb, var(--accent) 52%, transparent);
     color: var(--fg);
   }
-  &[aria-pressed='true'] {
+  /* A persistent control rests on the same surface as a field. A command
+     keeps its action tint. Never infer state from its label or :active. */
+  &:is([aria-expanded], [aria-pressed]) {
+    --action-tint: var(--field-bed);
+    --action-stroke: var(--field-edge);
+  }
+  &:is([aria-expanded='true'], [aria-pressed='true']) {
     --action-stroke: var(--accent);
     --action-tint: color-mix(in srgb, var(--accent) 24%, var(--action-bed));
     box-shadow: inset 0 0 0 1.5px var(--accent);
-    font-weight: 600;
+  }
+  /* Keep existing chevrons, including the icon-only compact triggers. */
+  &[aria-expanded]:where(:not(:has(> .lucide-chevron-down, > [data-icon='down'])))::after {
+    content: '';
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    background-color: currentColor;
+    mask: url('../../../../resources/icon/form/down.svg') center / contain no-repeat;
+    transition: rotate var(--disclosure-time) var(--ease-out);
+  }
+  &[aria-expanded='true']::after {
+    rotate: 180deg;
+  }
+  &[aria-haspopup='menu'] > :is(.lucide-chevron-down, [data-icon='down']):last-child {
+    transition: rotate var(--disclosure-time) var(--ease-out);
+  }
+  &[aria-haspopup='menu'][aria-expanded='true'] > :is(.lucide-chevron-down, [data-icon='down']):last-child {
+    rotate: 180deg;
+  }
+  & > .pill-value {
+    color: color-mix(in srgb, currentColor 78%, transparent);
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Text-only toggles reserve their mark in both states. Icons, multiline
+     status cards and the per-character split editor carry their own marks. */
+  &:where(:not(:has(> .control-icon, > svg), .choice-status *, .folia-boundaries *)) {
+    &[aria-pressed]::before {
+      content: '';
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+      box-sizing: border-box;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      scale: 0.75;
+      opacity: 0.7;
+      transition:
+        scale var(--disclosure-time) var(--ease-out),
+        opacity var(--disclosure-fade);
+    }
+    &[aria-pressed='true']::before {
+      border: 0;
+      border-radius: 0;
+      background-color: currentColor;
+      mask: url('../../../../resources/icon/action/apply.svg') center / contain no-repeat;
+      scale: 1;
+      opacity: 1;
+    }
   }
   &:enabled:active:not([aria-disabled='true']) {
     background-color: color-mix(in srgb, var(--base) 26%, var(--action-tint));
@@ -89,8 +144,17 @@
     &:disabled {
       border-color: GrayText;
     }
-    &[aria-pressed='true'] {
+    &:is([aria-pressed='true'], [aria-expanded='true']) {
       border-color: Highlight;
+    }
+    &[aria-expanded]::after,
+    &[aria-pressed='true']::before {
+      forced-color-adjust: none;
+      background-color: ButtonText;
+    }
+    &[aria-expanded]:disabled::after,
+    &[aria-pressed='true']:disabled::before {
+      background-color: GrayText;
     }
   }
 }

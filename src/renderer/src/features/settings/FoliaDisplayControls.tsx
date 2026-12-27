@@ -7,7 +7,7 @@ import { changeStageRow, cinemaDefaults, stageModes, type CinemaOptions, type Fo
 import { FoliaDirectorControls, strategyNames } from './FoliaDirectorControls'
 import type { Prefs, Track } from '../../../../shared/model'
 import { SegmentSetting } from '../../ui/Controls'
-import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Reveal } from '../../ui/Disclosure'
 import { ClearField, Slider } from '../../ui/Inputs'
 import './foliaDisplay.css'
 import { FoliaFaces } from './FoliaFaces'
@@ -37,8 +37,8 @@ export function FoliaPool({ prefs, en, set, song, tempo, send, session, expanded
       expand={embedded ? undefined : open => select(open ? 'strategy' : undefined)} tools={
       <div className="row folia-pool-actions">
         <button type="button" className="pill" onClick={() => select(editing ? (embedded ? 'strategy' : undefined) : 'pool')} aria-expanded={editing}>
-          <DisclosureLabel expanded={editing} more={en ? 'Choose shuffle pool' : '选择随机范围'} less={en ? 'Done' : '完成选择'} />
-          <span className="folia-pool-count">{pool.length} / {stageModes.length}</span>
+          {en ? 'Choose shuffle pool' : '选择随机范围'}
+          <span className="pill-value folia-pool-count"><span>{pool.length}</span> / <span>{stageModes.length}</span></span>
         </button>
         <button type="button" className="pill" disabled={!pool.length || pool.length === 1 && prefs.style === pool[0]}
           onClick={() => act('draw')}>

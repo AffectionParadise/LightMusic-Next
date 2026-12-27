@@ -3,7 +3,7 @@ import catalog from '../../../../shared/catalog.json'
 import { atTempo, directorDefaults, remember, songTempo, tempoDefaults, togglePin, type StyleDirector, type TempoState, type TempoSettings } from '../../../../shared/foliaDirector'
 import type { Prefs, Track } from '../../../../shared/model'
 import { SegmentSetting } from '../../ui/Controls'
-import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Reveal } from '../../ui/Disclosure'
 import { Slider, Spinner } from '../../ui/Inputs'
 
 type Props = {
@@ -85,8 +85,8 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
     <div className="folia-presentation folia-director">
       <div className="folia-shuffle-toolbar">
         {expand && <button type="button" className="pill" aria-expanded={open} onClick={() => expand(!open)}>
-          <DisclosureLabel expanded={open} more={t('样式切换', 'Style switching')} less={t('收起样式切换', 'Hide switching')} />
-          <span>{names[strategy]}</span>
+          {t('样式切换', 'Style switching')}
+          <span className="pill-value">{names[strategy]}</span>
         </button>}
         {tools}
       </div>
@@ -102,9 +102,10 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
           : t('每次切歌重新选择，已固定的歌曲保持原样。', 'Draw on each track change, except for pinned songs.')}</p>
         <div className="row folia-strategy-actions">
           <button type="button" className="pill" aria-pressed={!!pinned}
+            data-tip={pinned ? t('取消本曲固定', 'Unpin song') : undefined}
             disabled={!song || (!pinned && prefs.style === 'normal')}
             onClick={() => song && set(togglePin(prefs,song.id))}>
-            {pinned ? t('取消本曲固定', 'Unpin song') : t('为本曲固定当前样式', 'Pin style to song')}
+            {t('为本曲固定当前样式', 'Pin style to song')}
           </button>
           <button type="button" className="pill" disabled={!memory.length} onClick={() => patch({ memory: [] })}>
             {t('清除随机记忆', 'Clear draws')} · {memory.length}
@@ -126,8 +127,10 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
               onClick={() => bpm && updateTempo(bpm * n)}>{n === 2 ? '×2' : '÷2'}</button>)}
             <Spinner label={t('校正本曲 BPM', 'Adjust track BPM')} disabled={!song}
               min={30} max={360} value={Math.round(bpm ?? 120)} change={updateTempo} />
-            <button type="button" className="pill" disabled={!song} onClick={() => updateTempo(corrected ? undefined : Math.round(bpm ?? 120))}>
-              {corrected ? t('取消校正', 'Reset correction') : t('使用此值', 'Use value')}
+            <button type="button" className="pill" disabled={!song} aria-pressed={!!corrected}
+              data-tip={corrected ? t('取消校正', 'Reset correction') : t('使用此值', 'Use value')}
+              onClick={() => updateTempo(corrected ? undefined : Math.round(bpm ?? 120))}>
+              {t('使用校正值', 'Use correction')}
             </button>
           </div>
           <div className="row folia-strategy-actions">

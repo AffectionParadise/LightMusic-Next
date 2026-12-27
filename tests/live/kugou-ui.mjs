@@ -151,7 +151,8 @@ try {
       assert.equal(await chord.innerText(), originalChord)
       await dialog.getByRole('button', { name: '专注读谱' }).click()
       await select.waitFor({ state: 'hidden' })
-      await dialog.getByRole('button', { name: '显示版本' }).click()
+      await dialog.getByRole('button', { name: '专注读谱', pressed: true }).click()
+      await select.waitFor({ state: 'visible' })
       await excerpt.click()
       await dialog.getByRole('button', { name: '原谱排版' }).click()
     }

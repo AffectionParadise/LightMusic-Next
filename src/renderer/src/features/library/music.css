@@ -511,7 +511,8 @@
     padding: 0;
     width: 32px;
   }
-  .local-music .music-add span:not(.control-icon) {
+  .local-music .music-add span:not(.control-icon),
+  .local-music .music-add.btn[aria-expanded]::after {
     display: none;
   }
   .music-heading h1 {

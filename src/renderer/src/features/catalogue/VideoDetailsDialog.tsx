@@ -285,7 +285,7 @@ export function VideoDetailsDialog({
                     disabled={busy}
                     onClick={video.comments}
                     ref={commentTrigger}
-                    aria-pressed={video.commentsOpen}
+                    aria-expanded={video.commentsOpen}
                     aria-haspopup={video.commentsOpen === undefined ? 'dialog' : undefined}
                   >
                     <Icon name="comment" />

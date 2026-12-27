@@ -89,6 +89,8 @@ try {
     assert.ok(actual.fits)
     assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded))
     assert.equal(await toggle.getAttribute('aria-controls'), await grid.getAttribute('id'))
+    assert.equal(await toggle.locator('svg').count(), 1)
+    assert.equal(await toggle.evaluate(el => getComputedStyle(el, '::after').content), 'none')
   }
   await layout(2, false)
   const requests = await app.evaluate(() => globalThis.trendRequests)

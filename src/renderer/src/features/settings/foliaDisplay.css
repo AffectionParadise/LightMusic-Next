@@ -36,7 +36,13 @@
   overflow-wrap: anywhere;
 }
 .folia-director :is(.folia-shuffle-toolbar,.folia-strategy-actions) > * { min-width: 0; }
-.folia-pool-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.folia-pool-count {
+  display: inline-grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: .25em;
+  text-align: end;
+  white-space: nowrap;
+}
 .folia-director .folia-strategy {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -114,6 +120,8 @@
   .folia-bpm-actions { grid-area: auto; }
   .folia-shuffle-toolbar, .folia-pool-actions { width: 100%; }
   .folia-shuffle-toolbar > button, .folia-pool-actions > button { flex: 1 1 auto; }
+  .folia-shuffle-toolbar button[aria-expanded] { flex-basis: 100%; }
+  .folia-shuffle-toolbar .pill-value { margin-inline-start: auto; }
   .folia-strategy > .segment-setting > .segments { width: 100%; }
 }
 .folia-pool {

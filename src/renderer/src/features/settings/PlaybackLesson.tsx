@@ -75,11 +75,13 @@ export function PlaybackLesson({ en, open }: { en: boolean; open: boolean }) {
       </div>
       <div className="lesson-actions">
         <Segments label={t('关键帧', 'Keyframe')} items={['1','2','3']} value={frame} change={n => select(chapter * 3 + n)} />
-        <button type="button" className="pill" onClick={() => {
-          if (last) setAt(0)
-          play(!playing)
-        }}>{playing ? (frame === 2 ? t('取消自动前进','Cancel advance') : t('暂停演示','Pause demo')) :
-          last ? t('重新演示','Replay') : t('连续演示','Play demo')}</button>
+        <button type="button" className="pill" aria-pressed={playing}
+          data-tip={playing ? (frame === 2 ? t('取消自动前进','Cancel advance') : t('暂停演示','Pause demo')) :
+            last ? t('重新演示','Replay') : undefined}
+          onClick={() => {
+            if (last) setAt(0)
+            play(!playing)
+          }}>{t('连续演示','Play demo')}</button>
         <button type="button" className="pill" onClick={advance}>
           {last ? t('返回开头','Start over') : frame === 2 ? t('下一节','Next chapter') : t('下一步','Next step')}
         </button>

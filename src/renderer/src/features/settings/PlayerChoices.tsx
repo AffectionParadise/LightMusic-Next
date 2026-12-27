@@ -386,10 +386,11 @@ export function LyricRules({ s, set, en }: Props) {
           type="button"
           disabled={!p.lyricKeywords && !p.lyricPattern && !p.hideLyricCredits && !p.lyricRulesPaused}
           aria-pressed={p.lyricRulesPaused}
-          data-tip={en ? 'Toggle filtering without deleting the rules' : '暂停或恢复过滤，保留已保存的规则'}
+          data-tip={p.lyricRulesPaused ? (en ? 'Resume filtering' : '恢复过滤') :
+            (en ? 'Pause filtering without deleting the rules' : '暂停过滤，保留已保存的规则')}
           onClick={() => set({ lyricRulesPaused: !p.lyricRulesPaused })}
         >
-          {p.lyricRulesPaused ? (en ? 'Resume filtering' : '恢复过滤') : (en ? 'Show original' : '显示原文')}
+          {en ? 'Show original' : '显示原文'}
         </button>
       </div>
       <Reveal>

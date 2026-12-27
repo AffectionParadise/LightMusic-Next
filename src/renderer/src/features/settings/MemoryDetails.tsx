@@ -127,10 +127,10 @@ export function MemoryDetails({
                 type="button"
                 className="pill"
                 aria-pressed={usedOnly}
+                data-tip={usedOnly ? tr('显示全部', 'Show all') : undefined}
                 onClick={() => showUsed((v) => !v)}
               >
-                {usedOnly ? tr('显示全部', 'Show all') : tr('仅看有记录', 'With records')} ·{' '}
-                {usedOnly ? detail.sources.length : used.length}
+                {tr('仅看有记录', 'With records')} · {used.length}
               </button>
             </div>
             <p role="status">

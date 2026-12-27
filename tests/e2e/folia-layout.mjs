@@ -93,6 +93,14 @@ try {
   for (const en of [false,true]) for (const size of [sizes[0],sizes[6],sizes.at(-1)]) {
     await resize(size,en)
     await audit(panel,'pool '+en+' '+size)
+    const toolbar = await panel.locator('.folia-shuffle-toolbar button').evaluateAll(buttons =>
+      buttons.map(b => [b.offsetTop, b.offsetWidth, getComputedStyle(b, '::after').rotate]))
+    assert.equal(toolbar[0][2], 'none')
+    assert.equal(toolbar[1][2], '180deg')
+    if (size[0] === 690) {
+      assert.equal(toolbar[0][1], toolbar[1][1])
+      assert.equal(toolbar[2][0], toolbar[3][0])
+    }
     await audit(page.locator('.style-tools'),'filters '+en+' '+size)
     await panel.locator('.folia-pool label').last().click({trial:true})
     if(size[2]===2) await snap('narrow-pool-'+en,panel.locator('.folia-pool label').first())

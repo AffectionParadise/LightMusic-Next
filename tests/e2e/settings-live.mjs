@@ -476,7 +476,7 @@ async function rules() {
     await change(key, () => click('应用规则'), value)
   }
   await change('lyricRulesPaused', () => click('显示原文'), true)
-  await w.getByRole('button', { name: '恢复过滤', exact: true }).waitFor()
+  await w.getByRole('button', { name: '显示原文', exact: true, pressed: true }).waitFor()
 }
 initialValues.mini = { miniNext: true, miniEdge: 'left', islandLyricOnly: true }
 async function mini() {
