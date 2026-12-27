@@ -460,18 +460,10 @@
   .account-actions {
     gap: 3px;
   }
-  .account-toolbar {
-    flex-wrap: wrap;
-  }
 }
 @container (width<500px) {
   .account-content .account-toolbar .account-total {
     display: none;
-  }
-  .account-toolbar .account-actions {
-    max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: end;
   }
   .account-recording-overview {
     display: grid;

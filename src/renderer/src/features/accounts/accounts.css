@@ -253,6 +253,7 @@
 }
 .account-toolbar {
   min-height: 36px;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .account-toolbar :is(b, strong) {
@@ -268,6 +269,9 @@
 .account-actions {
   margin-left: auto;
   flex: none;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: end;
   gap: 6px;
 }
 .account-content .pill {
@@ -279,7 +283,15 @@
   padding: 0 13px;
   font-size: 13px;
 }
-.account-content :is(.account-heading, .account-actions, .account-entry) .btn {
+.account-actions .btn.pill {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.account-content :is(.account-heading, .account-actions, .account-entry) .btn:where(:not(.pill)) {
   width: 34px;
   height: 34px;
   flex: none;
@@ -749,9 +761,6 @@
   }
   .account-entry:has(.primary) .account-name {
     flex-basis: 100%;
-  }
-  .account-toolbar {
-    flex-wrap: wrap;
   }
   .account-content .pill {
     max-width: 100%;

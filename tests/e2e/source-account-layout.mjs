@@ -239,6 +239,10 @@ try {
           continuation: q.page === 2 ? 'next-3' : undefined
         }
       }
+      if (source === 'QQ' && feed === 'fm') {
+        const variants = [{ id: '10', name: '适合午后散步时收听的轻音乐与原声作品' }]
+        return { accounts, page: { items, more: false, variants, selectedVariant: q.variant } }
+      }
       return { accounts, page: { items, more: false } }
     })
   }, matrix)
@@ -367,6 +371,25 @@ try {
             throw error
           })
           await check(key + '@' + zoom)
+          if (key === 'QQ-fm-0') {
+            const mode = button(panel, '听歌模式')
+            const checkMode = async () => {
+              assert.ok(await mode.evaluate((node) => {
+                const range = document.createRange()
+                range.selectNodeContents(node)
+                const text = range.getBoundingClientRect()
+                const box = node.getBoundingClientRect()
+                return text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+                  text.top >= box.top - 1 && text.bottom <= box.bottom + 1
+              }), 'The radio mode label must fit inside its button')
+              await check('QQ radio mode @' + zoom)
+            }
+            await checkMode()
+            await tap(mode)
+            await tap(w.getByRole('menuitemradio', { name: /适合午后散步/ }))
+            await mode.filter({ hasText: '适合午后散步' }).waitFor()
+            await checkMode()
+          }
           if (key === 'NC-daily-0') {
             const credits = row('NC-daily-4').locator('.track-credits.artists')
             assert.equal(await credits.locator('.credit').count(), 1)

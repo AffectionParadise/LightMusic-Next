@@ -1102,7 +1102,9 @@ export function AccountPage({
                   )}
                   <div className="account-actions">
                     {!plan && route && data?.variants?.length ? (
-                      <MenuButton title={route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
+                      <MenuButton
+                        cls="pill"
+                        title={route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
                         disabled={busy || writing}
                         content={[{ id: '', name: route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
                           ...data.variants].map(v => (
