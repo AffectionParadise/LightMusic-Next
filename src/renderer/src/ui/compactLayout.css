@@ -199,6 +199,11 @@
     overflow-y: auto;
     scroll-padding-block: 4px;
   }
+  /* Search and recommendations share the same grid. A taller toolbar may
+     scroll in just one of them, including on the way back from a detail. */
+  main .library > .content:is(.search-page, .discover-page) {
+    scrollbar-gutter: stable;
+  }
   main .library > .content > :is(.scroll, .fav-empty):not(.search-start, .account-viewport) {
     flex: 1 0 min(100%, 128px);
   }

@@ -1066,7 +1066,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     padding: 4px 8px 0;
     border-radius: 14px;
     overflow-y: auto;
-    scrollbar-gutter: stable;
     scroll-padding-block: 4px;
   }
   .search-page > .search-start {
