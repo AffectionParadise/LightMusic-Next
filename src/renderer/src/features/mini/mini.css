@@ -327,6 +327,45 @@
 .mini-empty button {
   color: var(--accent);
 }
+.mini-queue-pane {
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr);
+  height: 100%;
+  min-height: 96px;
+}
+.mini-queue-find {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  padding: 0 12px 4px;
+  -webkit-app-region: no-drag;
+}
+.mini-queue-find .clear-field {
+  flex: 1;
+  min-width: 0;
+}
+.mini-queue-find small,
+.mini-queue-results p {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mini-queue-results {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+}
+.mini-queue-results > * {
+  grid-area: 1 / 1;
+}
+.mini-queue-results > .disclosure {
+  align-self: center;
+  text-align: center;
+  pointer-events: none;
+}
+.mini-queue-results p {
+  margin: 0;
+}
 .mini-list {
   height: 100%;
   overflow: auto;

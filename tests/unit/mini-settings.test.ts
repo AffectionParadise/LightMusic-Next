@@ -180,10 +180,12 @@ it('limits queue height by row preference, actual tracks and work area', () => {
   for (const rows of [3, 5, 8]) {
     const frame = miniFrame(area, base, 'queue', 10, rows)
     expect(frame.above).toBe(true)
-    expect(frame.rect.height).toBe(88 + 52 + 44 * rows)
+    expect(frame.rect.height).toBe(88 + 52 + 44 + 44 * rows)
     expect(frame.rect.y + frame.rect.height).toBe(900)
   }
-  expect(miniFrame(area, base, 'queue', 2, 8).rect.height).toBe(228)
+  expect(miniFrame(area, base, 'queue', 0, 8).rect.height).toBe(88 + 176)
+  expect(miniFrame(area, base, 'queue', 1, 8).rect.height).toBe(88 + 52 + 44 + 44)
+  expect(miniFrame(area, base, 'queue', 2, 8).rect.height).toBe(88 + 52 + 44 + 88)
   expect(miniFrame({ ...area, height: 320 }, { ...base, y: 0 }, 'queue', 20, 8).rect.height).toBe(320)
 })
 
@@ -374,7 +376,7 @@ it('uses the configured delay, reveals on hover and avoids adjacent screens or o
     expect(rect.y).toBe(0)
     cursor.y = 400
     player.panel('queue', 30)
-    expect(rect.height).toBe(88 + 52 + 7 * 44)
+    expect(rect.height).toBe(88 + 52 + 44 + 7 * 44)
     vi.advanceTimersByTime(1600)
     expect(rect.y).toBe(0)
     player.panel(null)

@@ -149,7 +149,8 @@ export function miniFrame(area: Rect, base: Rect, panel: MiniPanel | null, track
     down = area.y + area.height - base.y - base.height
   const above = up > down
   const height =
-    panel === 'queue' ? (tracks ? 52 + 44 * Math.min(tracks, rows) : 176) : panel ? panelHeights[panel] : 0
+    // Reserve a separate search row without taking a song out of the requested viewport.
+    panel === 'queue' ? (tracks ? 52 + 44 + 44 * Math.min(tracks, rows) : 176) : panel ? panelHeights[panel] : 0
   const extra = Math.max(0, Math.min(height, Math.max(up, down)))
   return { above, rect: { ...base, y: base.y - (above ? extra : 0), height: base.height + extra } }
 }

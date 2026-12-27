@@ -5,19 +5,23 @@ import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Music2, Power } from 'lucide-react'
 import { miniEdges, miniPanels, miniRadius, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
+import { queuePositions } from '../../../../core/queue'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
+import { compositionKey } from '../../../../shared/keys'
 import { CommentCount } from '../comments/CommentMenuItem'
 import { miniLayout } from './MiniLines'
+import { miniQueueOrder, miniQueueSearch } from './miniQueueSearch'
 import type { Shared } from '../../App'
 import { Icon, Segments } from '../../ui/Controls'
 import { api } from '../../audio/audio'
 import { Ambient } from '../../ui/Ambient'
-import { rangeStyle } from '../../ui/Inputs'
+import { ClearField, rangeStyle } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 
 type Props = Shared & {
@@ -32,26 +36,64 @@ type Props = Shared & {
 
 function MiniQueue({ s, send, en }: Shared) {
   const list = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLDivElement>(null)
+  const composing = useRef(false)
+  const [value, edit] = useState('')
+  const [query, filter] = useState('')
   const [top, scroll] = useState(0)
-  const [target, focusRow] = useState<number | null>(null)
-  const byKey = new Map(s.queue.map(e=>[e.key,e]))
-  const keys = new Set([s.current,...(s.queueView?.upcoming??[]),...byKey.keys()])
-  const queue = Array.from(keys,k=>byKey.get(k)!).filter(Boolean)
-  const index = queue.findIndex((entry) => entry.key === s.current)
-  const first = Math.max(0, Math.floor(top / 44) - 4)
+  type Target = { key: string; pin?: boolean }
+  const focused = useRef<Target | null>(null)
+  const [target, focusRow] = useState<Target | null>(null)
+  const order = useMemo(() => miniQueueOrder(s.queue, s.current, s.queueView?.upcoming),
+    [s.queue, s.current, s.queueView?.upcoming])
+  const search = useMemo(() => miniQueueSearch(order, s.tracks), [order, s.tracks])
+  const queue = useMemo(() => search(query), [search, query])
+  const numberWidth = Math.max(4, String(order.keys.length).length) + 'ch'
+  const first = Math.max(0, Math.min(queue.length - 1, Math.floor(top / 44)) - 4)
+  const focusSearch = () => field.current?.querySelector('input')?.focus({ preventScroll: true })
+  const change = (text: string) => {
+    edit(text)
+    if (!composing.current) filter(text)
+  }
+  function play(key: string) {
+    // The closing layer can reopen before unmounting. Do not carry a stale filter into it.
+    focused.current = null
+    change('')
+    send({ type: 'select', id: key })
+    send({ type: 'miniMenu', panel: null })
+  }
+  const previous = useRef({ current: s.current, query })
   useLayoutEffect(() => {
-    if (!list.current) return
-    list.current.scrollTop = Math.max(0, (index - Math.floor(s.prefs.miniQueueRows / 2)) * 44)
-    scroll(list.current.scrollTop)
-  }, [index, s.prefs.miniQueueRows])
+    const box = list.current
+    if (!box) return
+    const before = previous.current
+    previous.current = { current: s.current, query }
+    if (focused.current && (box.contains(document.activeElement) || document.activeElement === document.body)) {
+      // A priority change or a handoff can move the focused occurrence outside the virtual slice.
+      focusRow(focused.current)
+    } else if (before.query !== query || (before.current !== s.current && queue[0]?.key === s.current)) {
+      box.scrollTop = 0
+    }
+    scroll(box.scrollTop)
+  }, [queue, query, s.current])
   useLayoutEffect(() => {
-    if (target === null || !list.current) return
-    const button = list.current.querySelector<HTMLButtonElement>('[data-row="' + target + '"]')
-    if (!button) return
-    button.focus({ preventScroll: true })
-    button.scrollIntoView({ block: 'nearest' })
+    const box = list.current
+    if (!target || !box) return
+    const row = queuePositions(queue).get(target.key) ?? -1
+    const button = box.querySelector<HTMLButtonElement>('[data-row="' + row + '"]')
+    if (row >= 0 && !button) {
+      box.scrollTop = row * 44
+      scroll(box.scrollTop)
+      return
+    }
+    if (button) {
+      const pin = target.pin && button.closest('.mini-queue-row')?.querySelector<HTMLButtonElement>('.mini-pin')
+      const control = pin || button
+      control.focus({ preventScroll: true })
+      control.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    } else focusSearch()
     focusRow(null)
-  }, [target, first])
+  }, [target, first, queue])
   if (!s.queue.length)
     return (
       <div className="mini-empty">
@@ -60,12 +102,24 @@ function MiniQueue({ s, send, en }: Shared) {
         <button onClick={() => send({ type: 'main' })}><Icon name="mainWindow" size={15} cls="action-symbol" />{en ? 'Browse music' : '去主窗口选歌'}</button>
       </div>
     )
-  return (
+  const results = (
     <div
       className="mini-list"
       ref={list}
       onScroll={(e) => scroll(e.currentTarget.scrollTop)}
+      onFocusCapture={(e) => {
+        if (!e.target.matches('[data-entry],.mini-pin')) {
+          focused.current = null
+          return
+        }
+        const row = e.target.closest('.mini-queue-row')?.querySelector<HTMLButtonElement>('[data-entry]')
+        focused.current = row?.dataset.entry ? { key: row.dataset.entry, pin: e.target.matches('.mini-pin') } : null
+      }}
+      onBlurCapture={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) focused.current = null
+      }}
       onKeyDown={(e) => {
+        if (compositionKey(e.nativeEvent) || e.metaKey || e.ctrlKey || e.altKey) return
         const current = Number((e.target as HTMLElement).closest('button')?.dataset.row)
         if (!Number.isInteger(current)) return
         const next = (
@@ -77,12 +131,8 @@ function MiniQueue({ s, send, en }: Shared) {
         if (next === undefined) return
         e.preventDefault()
         e.stopPropagation()
-        const row = Math.max(0, Math.min(queue.length - 1, next))
-        if (row < first || row >= first + 16) {
-          e.currentTarget.scrollTop = row * 44
-          scroll(e.currentTarget.scrollTop)
-        }
-        focusRow(row)
+        if (next < 0) focusSearch()
+        else if (queue[next]) focusRow({ key: queue[next].key })
       }}
     >
       <div style={{ height: queue.length * 44, paddingTop: first * 44 }}>
@@ -96,12 +146,9 @@ function MiniQueue({ s, send, en }: Shared) {
               data-row={first + i}
               data-entry={entry.key}
               aria-current={current ? 'true' : undefined}
-              onClick={() => {
-                send({ type: 'select', id: entry.key })
-                send({ type: 'miniMenu', panel: null })
-              }}
+              onClick={() => play(entry.key)}
             >
-              <small>{current ? <AudioLines size={15} /> : first + i + 1}</small>
+              <small style={{ width: numberWidth }}>{current ? <AudioLines size={15} /> : (order.row(entry.key) ?? first + i) + 1}</small>
               <img
                 src={track?.cover || fallback}
                 alt=""
@@ -126,6 +173,58 @@ function MiniQueue({ s, send, en }: Shared) {
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+  const label = en ? 'Find in queue' : '查找队列'
+  return (
+    <div
+      className="mini-queue-pane"
+      onKeyDownCapture={(e) => {
+        if (compositionKey(e.nativeEvent) || composing.current) e.stopPropagation()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || compositionKey(e.nativeEvent) || !value) return
+        e.stopPropagation()
+        e.preventDefault()
+        change('')
+        focusSearch()
+      }}
+    >
+      <div className="mini-queue-find" ref={field}>
+        <ClearField
+          searchIcon="search"
+          aria-label={label}
+          placeholder={label}
+          value={value}
+          change={change}
+          clearLabel={en ? 'Clear search' : '清除查找'}
+          maxLength={256}
+          autoComplete="off"
+          onCompositionStart={() => { composing.current = true }}
+          onCompositionEnd={(e) => {
+            composing.current = false
+            change(e.currentTarget.value)
+          }}
+          onKeyDown={(e) => {
+            if (compositionKey(e.nativeEvent) || composing.current || e.ctrlKey || e.metaKey || e.altKey) return
+            if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return
+            e.preventDefault()
+            e.stopPropagation()
+            const entry = queue[e.key === 'ArrowUp' ? queue.length - 1 : 0]
+            if (!entry) return
+            if (e.key === 'Enter') {
+              if (query.trim() && !e.repeat) play(entry.key)
+            } else focusRow({ key: entry.key })
+          }}
+        />
+        <small role="status" aria-atomic="true">{queue.length} / {s.queue.length}</small>
+      </div>
+      <div className="mini-queue-results">
+        {results}
+        <Reveal mode="details">
+          {!queue.length && <p role="status">{en ? 'No matching tracks' : '没有匹配的歌曲'}</p>}
+        </Reveal>
       </div>
     </div>
   )
@@ -351,7 +450,17 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   }, [panel])
   useEffect(() => {
     const dismiss = (e: KeyboardEvent) => {
+      if (compositionKey(e)) return
+      const field = panel === 'queue' && page.current?.querySelector<HTMLInputElement>('.mini-queue-find input')
+      if (field && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        e.stopPropagation()
+        field.focus()
+        field.select()
+        return
+      }
       if (e.key !== 'Escape' || (!panel && !volume)) return
+      if (field && field.value && e.target instanceof Element && e.target.closest('.mini-queue-pane')) return
       if (e.target instanceof Element && e.target.closest('.exact-editor')) return
       e.preventDefault()
       e.stopPropagation()
