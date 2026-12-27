@@ -2,6 +2,11 @@
   container-type: inline-size;
   min-width: 0;
 }
+/* Off-screen shortcuts are measured lazily. Keep the visible row in place
+   as the rows above it replace their estimated heights. */
+.settings .pref-page[data-page='shortcuts'] {
+  overflow-anchor: auto;
+}
 .shortcut-editor > p {
   font-size: 0.9em;
   line-height: 1.6;
@@ -127,8 +132,9 @@
 }
 @container (max-width:400px) {
   .shortcut-entry {
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 7px;
+    contain-intrinsic-block-size: auto 64px;
   }
   .shortcut-entry .shortcut-field {
     display: grid;
@@ -141,5 +147,19 @@
   .shortcut-field input.hotkey {
     grid-column: 1/-1;
     width: 100%;
+    max-width: 100%;
+  }
+}
+@container (max-width: 310px) {
+  .shortcut-entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    contain-intrinsic-block-size: auto 102px;
+  }
+  .shortcut-entry .shortcut-field {
+    grid-column: 1 / -1;
+  }
+  .shortcut-entry .shortcut-global {
+    justify-self: start;
   }
 }

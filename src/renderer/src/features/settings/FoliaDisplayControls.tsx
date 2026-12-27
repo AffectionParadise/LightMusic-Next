@@ -104,7 +104,7 @@ function StageGroup({ name, en, summary, children }: {
   const title = sections[name][en ? 1 : 0]
   return (
     <div className="folia-group" data-group={name}>
-      <button type="button" className="folia-group-heading" data-pref="foliaDisplay"
+      <button type="button" className="folia-group-heading"
         data-setting-label={title} aria-label={title} aria-describedby={id + '-summary'}
         aria-controls={id} aria-expanded={open} onClick={() => expand(!open)}>
         <span>{title}</span>
@@ -160,7 +160,8 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
       change={value => patch({ rows: changeStageRow(d.rows, index, value) })} />
   )
   return (
-    <div className="folia-presentation folia-groups">
+    <div className="folia-presentation folia-groups" data-pref="foliaDisplay"
+      data-setting-label={t('Folia 舞台设置', 'Folia stage settings')}>
       <StageGroup name="strategy" en={en} summary={strategyNames(en)[strategy] + ' · ' + poolCount + ' / ' + stageModes.length}>
         <FoliaPool {...{ prefs, en, set, song, tempo, send, session }} expanded embedded />
       </StageGroup>

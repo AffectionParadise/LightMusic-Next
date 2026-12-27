@@ -201,7 +201,8 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         elements.find((el) => normalize(el.getAttribute('aria-label') || el.textContent || '') === key) ??
         elements.find((el) => normalize(el.textContent || '').includes(key))
       if (target?.matches('input,select')) target = target.closest('label') || target
-      target = target?.closest<HTMLElement>('[data-pref]') || target
+      // Several independently searchable headings may edit the same preference.
+      target = target?.closest<HTMLElement>('[data-setting-label], [data-pref]') || target
     }
     if (target) {
       const details = target.closest('details')
@@ -225,7 +226,16 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       // and the focused row, instead of pushing its lower edge out of view.
       const room = scroller.clientHeight - inset - row.offsetHeight
       const top = inset ? inset + Math.min(13, Math.max(0, room / 2)) : 5
-      return row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - top
+      const frame = scroller.getBoundingClientRect()
+      const start = row.getBoundingClientRect().top - frame.top + scroller.scrollTop - top
+      // A wrapped control can be below its label. Keep the focused option
+      // inside the pane even when the entire setting cannot fit.
+      const focus = document.activeElement
+      if (room < top && focus && target?.contains(focus)) {
+        const bottom = focus.getBoundingClientRect().bottom - frame.bottom + scroller.scrollTop
+        return Math.max(start, bottom + 4)
+      }
+      return start
     }
     stopJump()
     const max = scroller.scrollHeight - scroller.clientHeight
@@ -398,12 +408,13 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
               <button
                 key={i}
                 data-page={i}
+                aria-label={heading(i)}
                 aria-current={!searching && tab === i ? 'page' : undefined}
                 className={!searching && tab === i ? 'chosen' : ''}
                 onClick={() => go(i)}
               >
                 <ControlIcon name={settingsPages[i][0]} size={17} />
-                {heading(i)}
+                <span>{heading(i)}</span>
               </button>
             ]
           })}

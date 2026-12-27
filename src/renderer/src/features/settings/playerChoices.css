@@ -163,8 +163,7 @@ main:not(.reduce) .bar-preview :is(.preview-rail, .preview-actions, .preview-act
   background: var(--card-well);
   border-radius: var(--field-radius);
 }
-.choice-sample span,
-.timing-sample strong {
+.choice-sample span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -176,6 +175,8 @@ main:not(.reduce) .bar-preview :is(.preview-rail, .preview-actions, .preview-act
 }
 .timing-sample strong {
   font-size: 1.1em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .timing-sample small {
   color: var(--accent);

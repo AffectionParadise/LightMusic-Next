@@ -239,6 +239,7 @@ try {
   for (const pref of ['lyricAlign', 'fontSize', 'lyricReadingFirst', 'lyricHideOriginal', 'follow'])
     assert.equal(owners.has(pref), false, pref + ' belongs in the regular inspector')
   assert(!owners.has('effectsOn') && !owners.has('spectrum'))
+  await checkCompactSettings(app, w, ids, change)
   console.log(
     'PASS',
     ids.length,
@@ -250,4 +251,107 @@ try {
 } finally {
   await app.close()
   rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
+}
+
+// Use the real minimum window and a separate page zoom. Reuse the same data,
+// including dependent rows, as the settings index and deep-link checks.
+async function checkCompactSettings(app, w, ids, change) {
+  const win = await app.browserWindow(w)
+  const scale = await w.evaluate(() => devicePixelRatio)
+  await win.evaluate((b) => b.webContents.setZoomFactor(2))
+  await w.waitForFunction((scale) => Math.abs(devicePixelRatio - scale * 2) < 0.02, scale)
+  const panel = w.locator('.settings .pref-page')
+  const search = w.locator('.settings .pref-search input')
+  const visit = async (id) => {
+    await w.locator('.pref-grid nav [data-page="' + id + '"]').click()
+    await w.locator('.pref-page[data-page="' + id + '"][data-ready]').waitFor()
+  }
+  for (const language of ['zh', 'en']) {
+    await change({ language, transition: 'crossfade' })
+    await w.getByRole('navigation', { name: language === 'zh' ? '设置分类' : 'Settings categories' }).waitFor()
+    for (const id of ids) {
+      await visit(id)
+      const issues = await panel.evaluate((page) => {
+        const errors = []
+        const content = page.closest('.pref-content')
+        const nav = page.closest('.pref-grid').querySelector('nav [aria-current="page"]')
+        if (nav.getAttribute('aria-label') !== content.querySelector('h3').textContent) errors.push('category name')
+        if (page.clientHeight < 46 || page.scrollWidth > page.clientWidth + 1) errors.push('page bounds')
+        for (const item of content.querySelectorAll('.pref-page-heading, h4, .setting-line, .segment-setting button, .cx-actions')) {
+          if (item.offsetWidth && item.scrollWidth > item.clientWidth + 1) errors.push(item.className || item.tagName)
+        }
+        for (const line of page.querySelectorAll('.setting-line')) {
+          const title = line.querySelector(':scope > label > span, :scope > .segment-setting > span')
+          const info = line.querySelector(':scope > .setting-info')
+          if (!title?.offsetWidth || !info?.offsetWidth) continue
+          const a = title.getBoundingClientRect()
+          const b = info.getBoundingClientRect()
+          const key = line.parentElement.dataset.pref
+          if (a.right > b.left + 1 || a.top >= b.bottom || a.bottom <= b.top) errors.push(key + ' help')
+          const toggle = line.querySelector('input[type="checkbox"]')
+          if (toggle && toggle.getBoundingClientRect().left < b.right) errors.push(key + ' switch')
+          const track = line.querySelector('input[type="range"]')
+          if (track && track.clientWidth < 80) errors.push(key + ' slider')
+        }
+        return errors
+      })
+      assert.deepEqual(issues, [], language + ' ' + id)
+    }
+  }
+  await visit('shortcuts')
+  const field = panel.locator('.shortcut-field').first()
+  await field.scrollIntoViewIfNeeded()
+  assert(await field.evaluate((el) => {
+    const name = el.querySelector('span').getBoundingClientRect()
+    const input = el.querySelector('input').getBoundingClientRect()
+    return name.width > 80 && input.top >= name.bottom && input.right <= el.getBoundingClientRect().right + 1
+  }), 'shortcut name and editor must fit before the global toggle')
+  const last = panel.locator('.shortcut-entry input.hotkey').last()
+  assert(await last.evaluate(async (el) => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
+    // Allow the preceding content-visibility rows to acquire their actual heights.
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    const box = el.getBoundingClientRect()
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el
+  }), 'the last shortcut must stay clickable after lazy layout')
+
+  const focused = async (selector) => {
+    const target = panel.locator(selector)
+    await target.waitFor()
+    assert(await target.evaluate((node) => {
+      const frame = node.closest('.pref-page').getBoundingClientRect()
+      const r = node.getBoundingClientRect()
+      return node === document.activeElement && r.top >= frame.top - 1 && r.bottom <= frame.bottom + 1 &&
+        node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+    }), selector + ' must be focused, fully visible and clickable')
+    return target
+  }
+  const jump = async (label, selector) => {
+    await w.keyboard.press('Control+f')
+    assert(await search.evaluate((el) => el === document.activeElement))
+    await search.fill(label)
+    await w.locator('.pref-results').getByText(label, { exact: true }).first().waitFor()
+    await search.press('Enter')
+    return focused(selector)
+  }
+  const track = await jump('Results per batch', '[data-pref="pageSize"] input[type="range"]')
+  const initial = Number(await track.inputValue())
+  await track.press('ArrowLeft')
+  await w.waitForFunction((value) => document.querySelector('[data-pref="pageSize"] input').valueAsNumber === value, initial - 5)
+  const help = panel.locator('[data-pref="pageSize"] .setting-info')
+  await help.click()
+  const note = panel.locator('[data-pref="pageSize"] .setting-description')
+  await note.waitFor()
+  assert(await note.locator('p').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await help.press('Space')
+  await note.waitFor({ state: 'hidden' })
+  const source = await jump('Default search source', '[data-pref="defaultSource"] select')
+  assert(await source.evaluate((el) => el.clientWidth >= el.closest('.setting-line').clientWidth - 4))
+  await source.selectOption('KG')
+  await w.waitForFunction(() => document.querySelector('[data-pref="defaultSource"] select').value === 'KG')
+  await jump('Track transition', '[data-pref="transition"] button[data-value="crossfade"]')
+  for (const [key, value] of [['Home', 'normal'], ['ArrowRight', 'gapless'], ['ArrowRight', 'crossfade']]) {
+    await w.keyboard.press(key)
+    await focused('[data-pref="transition"] button[data-value="' + value + '"][aria-pressed="true"]')
+  }
 }

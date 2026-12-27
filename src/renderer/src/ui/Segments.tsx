@@ -14,7 +14,8 @@ export function moveSegment(e: KeyboardEvent<HTMLDivElement>) {
   const n = buttons.length
   const step = e.key === 'ArrowRight' ? 1 : -1
   const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (index + n + step) % n
-  buttons[next].focus({ preventScroll: true })
+  // A wrapped group may have its next row below the visible part of a short pane.
+  buttons[next].focus({ preventScroll: buttons[next].offsetTop === buttons[index].offsetTop })
   buttons[next].click()
 }
 
