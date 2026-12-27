@@ -2,7 +2,8 @@
 // Print every attempt as NDJSON, including rejected ones. Never filter by speed.
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { observeBuilds } from '../helpers/observe-builds.mjs'
@@ -15,7 +16,7 @@ assert.notEqual(roots.base, roots.candidate)
 const names = Object.keys(roots)
 const kinds = ['scale', 'save', 'memory', 'diagnostic', 'retained']
 const actions = requested.length ? requested : kinds
-const extra = ['repeat', 'clock', 'heap']
+const extra = ['repeat', 'clock', 'heap', 'heap-pair']
 assert.ok(actions.every(k => kinds.includes(k) || extra.includes(k)))
 const exec = promisify(execFile)
 
@@ -27,18 +28,35 @@ async function sample(observer, kind, index, version, attempt = 1) {
   if (kind === 'diagnostic') args.push('--network-diagnostic')
   if (extra.includes(kind)) args.push('--repeat-playback')
   if (kind === 'clock') args.push('--clock-gated')
-  if (kind === 'heap') args.push('--heap-diagnostic')
+  const heap = kind === 'heap' || kind === 'heap-pair'
+  if (heap) args.push('--heap-diagnostic')
   await observer.quiet()
+  // A collision invalidates the whole process. Ask only our own fixture to
+  // exit at the next sample, leaving unrelated processes and profiles alone.
+  const run = heap ? mkdtempDisposableSync(resolve(tmpdir(), 'lm-perf-guard-')) : null
+  const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  delete env.LIGHTMUSIC_PERF_BUILD_MARKER
+  if (run) env.LIGHTMUSIC_PERF_BUILD_MARKER = resolve(run.path, 'build')
   const start = Date.now()
+  const stop = run && observer.onNextBuild(() => writeFileSync(env.LIGHTMUSIC_PERF_BUILD_MARKER, ''))
   const { stdout } = await exec(process.execPath, [resolve('tests/e2e/' + file + '.mjs'), ...args], {
-    cwd: roots[version], windowsHide: true, timeout: 340000,
-    env: { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+    cwd: roots[version], windowsHide: true, timeout: 340000, env
   }).catch(async error => {
     const guard = await observer.review(start, Date.now())
     console.log(JSON.stringify({ kind, index, version, attempt, failed: true, guard }))
     throw error
+  }).finally(() => {
+    stop?.()
+    run?.remove()
   })
   const end = Date.now()
+  const interrupted = stdout.match(/^INTERRUPTED (.+)$/m)
+  if (interrupted) {
+    const guard = await observer.review(start, end)
+    assert.ok(heap && !guard.ok && guard.builds > 0, 'Unexpected cancellation')
+    console.log(JSON.stringify({ kind, index, version, attempt, interrupted: true, last: JSON.parse(interrupted[1]), guard }))
+    return false
+  }
   assert.match(stdout, /PASS /)
   const rows = stdout.trim().split(/\r?\n/).filter(line => line.startsWith('{')).map(line => JSON.parse(line))
   const ms = scale ? JSON.parse(stdout.split(' ms ')[1]) : undefined
@@ -78,7 +96,7 @@ for (const kind of actions) {
   const observer = observeBuilds()
   try {
     for (let i = 1; i <= (kind === 'scale' ? 20 : 1); i++) {
-      const candidateOnly = kind === 'diagnostic' || extra.includes(kind)
+      const candidateOnly = kind === 'diagnostic' || (extra.includes(kind) && kind !== 'heap-pair')
       const pending = candidateOnly ? ['candidate'] : i % 2 ? names.slice() : names.slice().reverse()
       const attempts = { base: 0, candidate: 0 }
       while (pending.length) {

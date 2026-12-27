@@ -17,12 +17,15 @@ export function nativeCycle(ids, env, options) {
     "import './fixture.mjs'",
     'import ' + JSON.stringify(pathToFileURL(resolve('out/main/index.js')).href),
     "import { app, BrowserWindow } from 'electron'",
-    "import { appendFileSync } from 'node:fs'",
+    "import { appendFileSync, existsSync } from 'node:fs'",
     "import { setTimeout as delay } from 'node:timers/promises'",
     'const record = row => appendFileSync(' + JSON.stringify(file) + ', JSON.stringify(row) + "\\n")',
-    'void (' + measure.toString() + ')({ app, BrowserWindow, delay, record }, ' +
+    'const interrupt = process.env.LIGHTMUSIC_PERF_BUILD_MARKER',
+    'const interrupted = Symbol()',
+    'const checkBuild = () => { if (interrupt && existsSync(interrupt)) throw interrupted }',
+    'void (' + measure.toString() + ')({ app, BrowserWindow, delay, record, checkBuild }, ' +
       JSON.stringify(ids) + ', ' + JSON.stringify(options) + ').then(() => record({ ok: true }), ' +
-      'e => record({ ok: false, step: e.message })).finally(() => app.quit())'
+      'e => record(e === interrupted ? { interrupted: true } : { ok: false, step: e.message })).finally(() => app.quit())'
   ].join('\n'))
   // Keep the real decoder and Web Audio clock independent of other tests
   // acquiring the Windows endpoint. Never substitute a simulated playhead.
@@ -33,12 +36,16 @@ export function nativeCycle(ids, env, options) {
   })
   const rows = readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line))
   const status = rows.pop()
+  if (status.interrupted) {
+    console.log('INTERRUPTED ' + JSON.stringify(rows.at(-1) ?? null))
+    return
+  }
   assert.ok(status.ok, status.step)
   for (const row of rows) console.log(JSON.stringify(row))
   console.log('PASS native memory cycle')
 }
 
-async function measure({ app, BrowserWindow, delay, record }, ids, { diagnostic, repeat, clockGated, heapProbe }) {
+async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, { diagnostic, repeat, clockGated, heapProbe }) {
   await app.whenReady()
   async function until(name, check, limit = 8000) {
     const deadline = Date.now() + limit
@@ -76,6 +83,7 @@ async function measure({ app, BrowserWindow, delay, record }, ids, { diagnostic,
       memory.privateBytes == null ? null : Math.round(memory.privateBytes / 1024)
     ])
     record({ stage, n, windows, memory, heap, time: Date.now() })
+    checkBuild()
     return windows
   }
   const rest = async (stage, seconds) => {

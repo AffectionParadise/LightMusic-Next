@@ -11,13 +11,18 @@ export function observeBuilds() {
     '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./build-guard.ps1', import.meta.url))
   ], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] })
   const records = []
-  let last = Date.now(), error
+  let last = Date.now(), error, onBuild
   monitor.once('error', cause => { error = cause })
   createInterface({ input: monitor.stdout }).on('line', line => {
     const [time, builds, tests] = line.split(',').map(Number)
     if (![time, builds, tests].every(Number.isFinite)) return
     last = time
     records.push({ time, builds, tests })
+    if (builds && onBuild) {
+      const stop = onBuild
+      onBuild = undefined
+      stop()
+    }
   })
   async function poll() {
     await delay(200)
@@ -25,6 +30,10 @@ export function observeBuilds() {
     assert.ok(monitor.exitCode == null && Date.now() - last < 12000, 'Build monitor stopped')
   }
   return {
+    onNextBuild(callback) {
+      onBuild = callback
+      return () => { onBuild = undefined }
+    },
     async quiet() {
       while (records.length < 3 || records.slice(-3).some(row => row.builds) || Date.now() - last >= 1800)
         await poll()
