@@ -87,8 +87,10 @@ export function projectArtwork() {
 }
 
 export async function verifySheet(w, out, name, icons, background, foreground, signatures) {
-  // Mount at most one page of SVG masks. Keep the signature map across pages and libraries.
-  const pageSize = 8 * 12
+  // Capture at most a 12-row 1x surface worth of physical pixels per page.
+  // The inventory and signature map still span all pages and libraries.
+  const rowsPerPage = await w.evaluate(() => Math.max(1, Math.floor(12 / Math.max(1, devicePixelRatio ** 2))))
+  const pageSize = 8 * rowsPerPage
   const rows = []
   for (let start = 0; start < icons.length; start += pageSize) {
     const sample = await w.evaluate(
