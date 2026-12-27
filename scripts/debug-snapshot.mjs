@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
 import {
   closeSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -102,6 +105,42 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
   }
 }
 
+// A transient artwork worker can exit as js-debug is attaching to it,
+// leaving Page.waitForDebugger pending on the main page. Inspect targets
+// without attaching, and wait for two quiet samples after App requested state.
+async function rendererQuiet(dir, port, signal) {
+  const host = '127.0.0.1:' + port
+  const version = await fetch('http://' + host + '/json/version', { signal, redirect: 'error' })
+  if (!version.ok) return false
+  const { webSocketDebuggerUrl } = await version.json()
+  if (!webSocketDebuggerUrl?.startsWith('ws://' + host + '/devtools/browser/')) return false
+  const socket = new WebSocket(webSocketDebuggerUrl)
+  try {
+    await once(socket, 'open', { signal })
+    const reply = once(socket, 'message', { signal })
+    socket.send(JSON.stringify({ id: 1, method: 'Target.getTargets' }))
+    const [event] = await reply
+    const targets = JSON.parse(event.data).result?.targetInfos
+    const url = pathToFileURL(join(dir, 'out/renderer/index.html')).href + '#main'
+    return Array.isArray(targets) && targets.some((t) => t.type === 'page' && t.url === url) &&
+      !targets.some((t) => t.type === 'worker' && (!t.url || /\/(stillArtwork|palette)\.worker[.-]/.test(t.url)))
+  } finally {
+    socket.close()
+  }
+}
+
+export async function waitForRenderer(dir, port, signal) {
+  let quiet = false
+  while (!signal.aborted) {
+    const ready = existsSync(join(dir, '.lightmusic-renderer-ready')) &&
+      await rendererQuiet(dir, port, AbortSignal.any([signal, AbortSignal.timeout(1200)])).catch(() => false)
+    if (quiet && ready && !signal.aborted) return true
+    quiet = ready
+    await delay(150, undefined, { signal }).catch(() => {})
+  }
+  return false
+}
+
 if (import.meta.main) {
   await withSnapshot(async (dir, env) => {
     console.log('LightMusic 调试快照', dir)
@@ -113,6 +152,12 @@ if (import.meta.main) {
         console.warn('无法记录快照进程', err.message)
       }
     }
+    const renderer = new AbortController()
+    const port = Number(process.argv.find((arg) => arg.startsWith('--remote-debugging-port='))?.split('=')[1])
+    if (env.LIGHTMUSIC_DEBUG_RENDERER === '1' && Number.isInteger(port) && port > 0 && port < 65536)
+      void waitForRenderer(dir, port, renderer.signal).then((ready) => {
+        if (ready && !renderer.signal.aborted) console.log('LightMusic snapshot renderer ready', port)
+      })
     const stop = () => child.kill()
     process.on('SIGINT', stop)
     process.on('SIGTERM', stop)
@@ -120,6 +165,7 @@ if (import.meta.main) {
       const [code, signal] = await once(child, 'exit')
       process.exitCode = code ?? (signal ? 1 : 0)
     } finally {
+      renderer.abort()
       process.off('SIGINT', stop)
       process.off('SIGTERM', stop)
     }

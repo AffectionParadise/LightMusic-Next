@@ -354,6 +354,7 @@ if (app.isPackaged) {
 }
 const icon = nativeImage.createFromPath(join(root, 'logo.png'))
 const dir = dirname(fileURLToPath(import.meta.url))
+const debugSnapshot = !app.isPackaged && process.env.LIGHTMUSIC_DEBUG_RENDERER === '1'
 const portable = join(dirname(process.execPath), 'LightMusic Data')
 let profile = defaultProfile(app.getPath('appData'))
 if (
@@ -1486,6 +1487,19 @@ function trayCommand(action: TrayAction, value?: number) {
 }
 function nativeTrayMenu() {
   return systemTrayMenu(traySnapshot, trayCommand)
+}
+function createTray() {
+  try {
+    const trayIcon =
+      process.platform === 'win32'
+        ? join(root, 'logo.ico')
+        : icon.resize({ width: process.platform === 'darwin' ? 18 : 32, quality: 'best' })
+    tray = new Tray(trayIcon)
+    if (process.platform !== 'win32') tray.on('click', bring)
+    tray.on('double-click', bring)
+  } catch {
+    tray = undefined
+  }
 }
 function trayActions() {
   if (!tray) return
@@ -4737,10 +4751,23 @@ function connect() {
   ipcMain.handle('captions', (e, revision) =>
     trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []
   )
-  ipcMain.on('queue-resync',e=>{
-    if(!trusted(e))return
-    const w=BrowserWindow.fromWebContents(e.sender)
-    if(w){queueSenders.delete(w);e.sender.send('state',stateFor(w))}
+  let snapshotPending = debugSnapshot
+  ipcMain.on('queue-resync', (e) => {
+    if (!trusted(e)) return
+    const w = BrowserWindow.fromWebContents(e.sender)
+    if (!w) return
+    queueSenders.delete(w)
+    e.sender.send('state', stateFor(w))
+    // App is dynamically imported after the document has loaded. Wait for
+    // its first state request before letting VS Code attach to the page.
+    if (snapshotPending && w === windows.get('main')) {
+      snapshotPending = false
+      try {
+        fs.writeFileSync(join(app.getAppPath(), '.lightmusic-renderer-ready'), '')
+      } catch (error) {
+        console.warn('无法通知调试器连接主窗口', error)
+      }
+    }
   })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
   // The dialog belongs to the main frame. Closing it must never close its host.
@@ -5787,6 +5814,12 @@ else {
         s.dark = nativeTheme.shouldUseDarkColors
         refresh()
       })
+      // Keep the first renderer out of the tray setup breakpoint. If startup
+      // is paused after window creation, Chromium can stay on about:blank.
+      if (debugSnapshot) {
+        createTray()
+        trayActions()
+      }
       show('main')
       if (s.mediaBackend === 'starting') {
         nativeMedia = registerSystemMedia(() => s, action => void command(action), status => {
@@ -5802,19 +5835,9 @@ else {
       } else s.smtcSaveFailed = !mediaStartup.sync(s.prefs.nativeSmtc)
       sourceAccounts.restore()
       material()
-      try {
-        const trayIcon =
-          process.platform === 'win32'
-            ? join(root, 'logo.ico')
-            : icon.resize({ width: process.platform === 'darwin' ? 18 : 32, quality: 'best' })
-        tray = new Tray(trayIcon)
-        if (process.platform !== 'win32') tray.on('click', bring)
-        tray.on('double-click', bring)
-      } catch {
-        tray = undefined
-      }
+      if (!debugSnapshot) createTray()
       desktopSettings.start()
-      trayActions()
+      if (!debugSnapshot) trayActions()
       if (s.desktop) show('desktop')
       if (s.mini) show('mini')
       scheduleUpdateReminder()
