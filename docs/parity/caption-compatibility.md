@@ -24,74 +24,249 @@
 
 各列互斥。单元格是生成器的类名。同一后缀可以有多种方言。
 
-| 后缀 | 原配置通过 | 帧率设置 | 从起点推算 | 从终点倒推 |
-| --- | --- | --- | --- | --- |
-| `.aqt` | `AQTitle` | — | — | — |
-| `.asc` | `CheetahCaptionAsc`、`UnknownSubtitle30` | — | — | — |
-| `.ass` | `AdvancedSubStationAlpha` | — | — | — |
-| `.ats` | `IssXml` | — | — | — |
-| `.bcc` | `Bilibili` | — | — | — |
-| `.c` | `UnknownSubtitle20` | — | — | — |
-| `.cac` | `CaptionAssistant` | — | — | — |
-| `.cap` | `LambdaCap` | — | — | — |
-| `.caption` | `PListCaption` | — | — | — |
-| `.cip` | `UnknownSubtitle16` | — | — | — |
-| `.crk` | `CaraokeXml` | — | — | — |
-| `.csv` | `AdobePremiereMarkersCsv`、`Csv2`、`Csv3`、`Csv4`、`Csv5`、`CsvDaVinci`、`CsvExcel`、`CsvNuendo`、`Csv`、`EdiusMarkerList2Frames`、`EdiusMarkerList2Ms`、`EdiusMarkerList3Frames`、`EdiusMarkerList3Ms` | — | — | — |
-| `.ctm` | `UnknownSubtitle90` | — | — | — |
-| `.detx` | `Cappella` | — | — | — |
-| `.dfxp` | `DfxpBasic`、`NetflixTimedText`、`TimedText200604Ooyala` | — | — | — |
-| `.dtc` | `Drtic` | — | — | — |
-| `.dv` | `DvSubtitle` | — | — | — |
-| `.edl` | `DaVinciResolveMarkerEdl`、`Edl` | — | — | — |
-| `.eztxml` | `EZTSubtitlesProject` | — | — | — |
-| `.fcpxml` | `FinalCutProXCM`、`FinalCutProXXml`、`FinalCutProXml110`、`FinalCutProXml111`、`FinalCutProXml112`、`FinalCutProXml113`、`FinalCutProXml114`、`FinalCutProXml13`、`FinalCutProXml14Text`、`FinalCutProXml14`、`FinalCutProXml15`、`FinalCutProXml16`、`FinalCutProXml17`、`FinalCutProXml18`、`FinalCutProXml19`、`FinalCutProXmlCaptions`、`FinalCutProXmlGap`、`FinalCutProXmlName` | — | — | — |
-| `.ffmeta` | — | — | `FfmpegMetadataChapters` | — |
-| `.flc` | — | — | `NciTimedRollUpCaptions` | — |
-| `.g608` | `Grid608` | — | — | — |
-| `.gst` | `Gremots` | — | — | — |
-| `.html` | `KanopyHtml`、`SmilTimesheetData`、`UnknownSubtitle105`、`UnknownSubtitle9` | — | — | — |
-| `.imscr` | `TimedTextImscRosetta` | — | — | — |
-| `.imtpro` | `MediaTransData` | — | — | — |
-| `.inqscr` | `InqScribe` | — | — | — |
-| `.itt` | `ItunesTimedText` | — | — | — |
-| `.json` | `AwsTranscribeJson`、`GooglePlayJson`、`HollyStarJson`、`JsonAeneas`、`JsonTed`、`JsonType10`、`JsonType12`、`JsonType13`、`JsonType14`、`JsonType16`、`JsonType17`、`JsonType18`、`JsonType19`、`JsonType20`、`JsonType21`、`JsonType22`、`JsonType23`、`JsonType24`、`JsonType2`、`JsonType3`、`JsonType4`、`JsonType5`、`JsonType7`、`JsonType8`、`JsonType8b`、`JsonType9`、`Json`、`PodcastIndexer`、`SubUrbia`、`TwentyThreeJsonEmbedWebSrt`、`TwentyThreeJsonEmbed`、`TwentyThreeJson`、`VideoIndexerJson`、`WistiaJson` | — | `JsonType11`、`JsonType15`、`JsonType6` | — |
-| `.jss` | `JacoSub` | — | — | — |
-| `.lrc` | `Lrc3DigitsMs`、`Lrc` | — | `LrcNoEndTime` | — |
-| `.mvt` | `MagicVideoTitler` | — | — | — |
-| `.pjs` | `PhoenixSubtitle` | — | — | — |
-| `.psl` | `ProjectionSubtitleList` | — | — | — |
-| `.pst` | — | — | `UnknownSubtitle46` | — |
-| `.rt` | `RealTime` | — | — | — |
-| `.rtf` | `ImageLogicAutocaption`、`Rtf1`、`Rtf2`、`UnknownSubtitle101`、`UnknownSubtitle21`、`UnknownSubtitle23`、`UnknownSubtitle24`、`UnknownSubtitle37`、`UnknownSubtitle39`、`UnknownSubtitle45`、`UnknownSubtitle55`、`UnknownSubtitle58`、`UnknownSubtitle83` | — | `UnknownSubtitle98`、`UnknownSubtitle99` | `F4Rtf` |
-| `.sbv` | `YouTubeSbv` | — | — | — |
-| `.sif` | `SwiftInterchange2` | — | — | — |
-| `.smi` | `SamiAvDicPlayer`、`SamiModern`、`SamiYouTube`、`Sami` | — | — | — |
-| `.spc` | `Spc` | — | — | — |
-| `.srt` | `SubRip` | — | — | — |
-| `.ssa` | `SubStationAlpha` | — | — | — |
-| `.stl` | `DvdStudioProSpaceOneSemicolon`、`DvdStudioProSpaceOne`、`DvdStudioProSpace`、`DvdStudioPro`、`SpruceWithSpace`、`Spruce` | — | — | — |
-| `.stp` | `BelleNuitSubtitler` | — | — | — |
-| `.sub` | `DvdSubtitle`、`MicroDvd`、`SoftNiSub`、`SoftNicolonSub`、`SonyDVDArchitectExplicitDuration`、`SonyDVDArchitectTabs`、`SonyDVDArchitectWithLineNumbers`、`SonyDVDArchitect`、`SubViewer20`、`UnknownSubtitle25`、`UnknownSubtitle4` | — | `SubViewer10`、`UnknownSubtitle11` | — |
-| `.subtitle` | `TmpegEncText` | — | — | — |
-| `.tek` | `SmartTitler` | — | — | — |
-| `.titl` | `UnknownSubtitle6` | — | — | — |
-| `.tmx` | `Tmx14` | — | — | — |
-| `.trs` | `TranscriberXml` | — | — | — |
-| `.tsv` | `Tsv1`、`Tsv2` | — | — | — |
-| `.tts` | `TurboTitler` | — | — | — |
-| `.ttxt` | `CcExtractorTimedTranscript`、`GpacTtxt` | — | — | — |
-| `.txt` | `AdobeEncoreLineTabNewLine`、`AdobeEncoreLineTabs`、`AdobeEncoreTabs`、`AdobeEncoreWithLineNumbersNtsc`、`AdobeEncoreWithLineNumbers`、`AdobeEncore`、`AudacityLabels`、`AvidCaptionDropFrame`、`AvidCaption`、`AvidDvd`、`DigiBeta`、`DvdSubtitleSystem`、`ElrPrint`、`FabSubtitler`、`Footage`、`MPlayer2`、`MacSub`、`MidwayInscriberCGX`、`Pe2`、`PinnacleImpression`、`QubeMasterImport`、`QuickTimeText`、`RxMarker`、`Scenarist`、`SonicDvdProducer`、`SonyDVDArchitectLineAndDuration`、`SonyDVDArchitectLineDurationLength`、`Speechmatics`、`StructuredTitles`、`SwiftTextLineNOAndDur`、`SwiftTextLineNumber`、`SwiftText`、`TitleExchangePro`、`Titra`、`UleadSubtitleFormat`、`UnknownSubtitle107`、`UnknownSubtitle10`、`UnknownSubtitle12`、`UnknownSubtitle17`、`UnknownSubtitle18`、`UnknownSubtitle22`、`UnknownSubtitle26`、`UnknownSubtitle29`、`UnknownSubtitle2`、`UnknownSubtitle31`、`UnknownSubtitle32`、`UnknownSubtitle35`、`UnknownSubtitle36`、`UnknownSubtitle38`、`UnknownSubtitle3`、`UnknownSubtitle41`、`UnknownSubtitle42`、`UnknownSubtitle44`、`UnknownSubtitle48`、`UnknownSubtitle49`、`UnknownSubtitle50`、`UnknownSubtitle51`、`UnknownSubtitle52`、`UnknownSubtitle54`、`UnknownSubtitle56`、`UnknownSubtitle57`、`UnknownSubtitle62`、`UnknownSubtitle63`、`UnknownSubtitle64`、`UnknownSubtitle66`、`UnknownSubtitle68`、`UnknownSubtitle69`、`UnknownSubtitle73`、`UnknownSubtitle75`、`UnknownSubtitle77`、`UnknownSubtitle79`、`UnknownSubtitle7`、`UnknownSubtitle80`、`UnknownSubtitle81`、`UnknownSubtitle84`、`UnknownSubtitle87`、`UnknownSubtitle93`、`UnknownSubtitle95`、`UnknownSubtitle96`、`WhisperRaw2`、`WhisperRaw` | `UnknownSubtitle70` | `AvidLocationMarkers`、`NVivoTranscript`、`OgmChapters`、`Oresme`、`OtterAi`、`TMPlayer`、`UnknownSubtitle102`、`UnknownSubtitle103`、`UnknownSubtitle104`、`UnknownSubtitle106`、`UnknownSubtitle1`、`UnknownSubtitle27`、`UnknownSubtitle33`、`UnknownSubtitle34`、`UnknownSubtitle40`、`UnknownSubtitle47`、`UnknownSubtitle53`、`UnknownSubtitle59`、`UnknownSubtitle60`、`UnknownSubtitle61`、`UnknownSubtitle65`、`UnknownSubtitle72`、`UnknownSubtitle74`、`UnknownSubtitle85`、`UnknownSubtitle86`、`UnknownSubtitle88`、`UnknownSubtitle89`、`UnknownSubtitle8`、`UnknownSubtitle94`、`UnknownSubtitle97`、`YouTubeChapters`、`YouTubeTranscriptOneLine`、`YouTubeTranscript` | `F4Text` |
-| `.usf` | `UniversalSubtitleFormat` | — | — | — |
-| `.utx` | `Utx` | `UtxFrames` | — | — |
-| `.vid` | `UnknownSubtitle100` | — | — | — |
-| `.vtt` | `WebVTTFileWithLineNumber`、`WebVTT` | — | — | — |
-| `.xif` | `Xif` | — | — | — |
-| `.xml` | `AbcIViewer`、`AdobeAfterEffectsFTME`、`BdnXml`、`CaptionateMs`、`Captionate`、`DCinemaInterop`、`DCinemaSmpte2007`、`DCinemaSmpte2010`、`DCinemaSmpte2014`、`ESubXf`、`EbuTtD`、`EbuTt`、`Edius4Frames`、`Edius4Ms`、`Eeg708`、`FLVCoreCuePoints`、`FilmEditXml`、`FinalCutProTest2Xml`、`FinalCutProTestXml`、`FinalCutProXml`、`FlashXml`、`MsOfficeWorkbook`、`NetflixImsc11Japanese`、`NinsightXml`、`NkhCuePoints`、`OresmeDocXDocument`、`RhozetHarmonic`、`SmpteTt2052`、`SubtitleEditorProject`、`TimeXml2`、`TimeXml`、`TimedText10`、`TimedText200604CData`、`TimedText200604`、`TimedTextImsc11`、`TimedTextNoNs`、`TimedText`、`UTSubtitleXml`、`UnknownSubtitle13`、`UnknownSubtitle14`、`UnknownSubtitle15`、`UnknownSubtitle19`、`UnknownSubtitle28`、`UnknownSubtitle5`、`UnknownSubtitle76`、`UnknownSubtitle78`、`UnknownSubtitle91`、`UnknownSubtitle92`、`VocapiaSplit`、`YouTubeAnnotations` | — | `MatroskaChaptersXml`、`OpenDvt`、`UnknownSubtitle43`、`UnknownSubtitle67` | `F4Xml` |
-| `.xmp` | `Xmp` | — | — | — |
-| `.xsubtitle` | `TmpegEncAW5`、`TmpegEncXml` | — | — | — |
-| `.ytt` | `YouTubeTimedText` | — | — | — |
-| `.zeg` | `ZeroG` | — | — | — |
+- 后缀 **`.aqt`**
+  - 原配置通过 `AQTitle` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.asc`**
+  - 原配置通过 `CheetahCaptionAsc`、`UnknownSubtitle30`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.ass`**
+  - 原配置通过 `AdvancedSubStationAlpha`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.ats`**
+  - 原配置通过 `IssXml` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.bcc`**
+  - 原配置通过 `Bilibili` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.c`**
+  - 原配置通过 `UnknownSubtitle20`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.cac`**
+  - 原配置通过 `CaptionAssistant`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.cap`**
+  - 原配置通过 `LambdaCap` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.caption`**
+  - 原配置通过 `PListCaption` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.cip`**
+  - 原配置通过 `UnknownSubtitle16`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.crk`**
+  - 原配置通过 `CaraokeXml` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.csv`**
+  - 原配置通过 `AdobePremiereMarkersCsv`、`Csv2`、`Csv3`、`Csv4`、`Csv5`、`CsvDaVinci`、`CsvExcel`、`CsvNuendo`、`Csv`、`EdiusMarkerList2Frames`、`EdiusMarkerList2Ms`、`EdiusMarkerList3Frames`、`EdiusMarkerList3Ms`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.ctm`**
+  - 原配置通过 `UnknownSubtitle90`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.detx`**
+  - 原配置通过 `Cappella` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.dfxp`**
+  - 原配置通过 `DfxpBasic`、`NetflixTimedText`、`TimedText200604Ooyala`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.dtc`**
+  - 原配置通过 `Drtic` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.dv`**
+  - 原配置通过 `DvSubtitle` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.edl`**
+  - 原配置通过 `DaVinciResolveMarkerEdl`、`Edl`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.eztxml`**
+  - 原配置通过 `EZTSubtitlesProject`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.fcpxml`**
+  - 原配置通过 `FinalCutProXCM`、`FinalCutProXXml`、`FinalCutProXml110`、`FinalCutProXml111`、`FinalCutProXml112`、`FinalCutProXml113`、`FinalCutProXml114`、`FinalCutProXml13`、`FinalCutProXml14Text`、`FinalCutProXml14`、`FinalCutProXml15`、`FinalCutProXml16`、`FinalCutProXml17`、`FinalCutProXml18`、`FinalCutProXml19`、`FinalCutProXmlCaptions`、`FinalCutProXmlGap`、`FinalCutProXmlName`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.ffmeta`**
+  - 原配置通过 — · 帧率设置 —
+  - 从起点推算 `FfmpegMetadataChapters`
+  - 从终点倒推 —
+- 后缀 **`.flc`**
+  - 原配置通过 — · 帧率设置 —
+  - 从起点推算 `NciTimedRollUpCaptions`
+  - 从终点倒推 —
+- 后缀 **`.g608`**
+  - 原配置通过 `Grid608` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.gst`**
+  - 原配置通过 `Gremots` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.html`**
+  - 原配置通过 `KanopyHtml`、`SmilTimesheetData`、`UnknownSubtitle105`、`UnknownSubtitle9`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.imscr`**
+  - 原配置通过 `TimedTextImscRosetta`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.imtpro`**
+  - 原配置通过 `MediaTransData`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.inqscr`**
+  - 原配置通过 `InqScribe` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.itt`**
+  - 原配置通过 `ItunesTimedText`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.json`**
+  - 原配置通过 `AwsTranscribeJson`、`GooglePlayJson`、`HollyStarJson`、`JsonAeneas`、`JsonTed`、`JsonType10`、`JsonType12`、`JsonType13`、`JsonType14`、`JsonType16`、`JsonType17`、`JsonType18`、`JsonType19`、`JsonType20`、`JsonType21`、`JsonType22`、`JsonType23`、`JsonType24`、`JsonType2`、`JsonType3`、`JsonType4`、`JsonType5`、`JsonType7`、`JsonType8`、`JsonType8b`、`JsonType9`、`Json`、`PodcastIndexer`、`SubUrbia`、`TwentyThreeJsonEmbedWebSrt`、`TwentyThreeJsonEmbed`、`TwentyThreeJson`、`VideoIndexerJson`、`WistiaJson`
+  - 帧率设置 —
+  - 从起点推算 `JsonType11`、`JsonType15`、`JsonType6`
+  - 从终点倒推 —
+- 后缀 **`.jss`**
+  - 原配置通过 `JacoSub` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.lrc`**
+  - 原配置通过 `Lrc3DigitsMs`、`Lrc`
+  - 帧率设置 — · 从起点推算 `LrcNoEndTime`
+  - 从终点倒推 —
+- 后缀 **`.mvt`**
+  - 原配置通过 `MagicVideoTitler`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.pjs`**
+  - 原配置通过 `PhoenixSubtitle`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.psl`**
+  - 原配置通过 `ProjectionSubtitleList`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.pst`**
+  - 原配置通过 — · 帧率设置 —
+  - 从起点推算 `UnknownSubtitle46`
+  - 从终点倒推 —
+- 后缀 **`.rt`**
+  - 原配置通过 `RealTime` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.rtf`**
+  - 原配置通过 `ImageLogicAutocaption`、`Rtf1`、`Rtf2`、`UnknownSubtitle101`、`UnknownSubtitle21`、`UnknownSubtitle23`、`UnknownSubtitle24`、`UnknownSubtitle37`、`UnknownSubtitle39`、`UnknownSubtitle45`、`UnknownSubtitle55`、`UnknownSubtitle58`、`UnknownSubtitle83`
+  - 帧率设置 —
+  - 从起点推算 `UnknownSubtitle98`、`UnknownSubtitle99`
+  - 从终点倒推 `F4Rtf`
+- 后缀 **`.sbv`**
+  - 原配置通过 `YouTubeSbv` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.sif`**
+  - 原配置通过 `SwiftInterchange2`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.smi`**
+  - 原配置通过 `SamiAvDicPlayer`、`SamiModern`、`SamiYouTube`、`Sami`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.spc`**
+  - 原配置通过 `Spc` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.srt`**
+  - 原配置通过 `SubRip` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.ssa`**
+  - 原配置通过 `SubStationAlpha`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.stl`**
+  - 原配置通过 `DvdStudioProSpaceOneSemicolon`、`DvdStudioProSpaceOne`、`DvdStudioProSpace`、`DvdStudioPro`、`SpruceWithSpace`、`Spruce`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.stp`**
+  - 原配置通过 `BelleNuitSubtitler`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.sub`**
+  - 原配置通过 `DvdSubtitle`、`MicroDvd`、`SoftNiSub`、`SoftNicolonSub`、`SonyDVDArchitectExplicitDuration`、`SonyDVDArchitectTabs`、`SonyDVDArchitectWithLineNumbers`、`SonyDVDArchitect`、`SubViewer20`、`UnknownSubtitle25`、`UnknownSubtitle4`
+  - 帧率设置 —
+  - 从起点推算 `SubViewer10`、`UnknownSubtitle11`
+  - 从终点倒推 —
+- 后缀 **`.subtitle`**
+  - 原配置通过 `TmpegEncText` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.tek`**
+  - 原配置通过 `SmartTitler` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.titl`**
+  - 原配置通过 `UnknownSubtitle6`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.tmx`**
+  - 原配置通过 `Tmx14` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.trs`**
+  - 原配置通过 `TranscriberXml`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.tsv`**
+  - 原配置通过 `Tsv1`、`Tsv2` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.tts`**
+  - 原配置通过 `TurboTitler` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.ttxt`**
+  - 原配置通过 `CcExtractorTimedTranscript`、`GpacTtxt`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.txt`**
+  - 原配置通过 `AdobeEncoreLineTabNewLine`、`AdobeEncoreLineTabs`、`AdobeEncoreTabs`、`AdobeEncoreWithLineNumbersNtsc`、`AdobeEncoreWithLineNumbers`、`AdobeEncore`、`AudacityLabels`、`AvidCaptionDropFrame`、`AvidCaption`、`AvidDvd`、`DigiBeta`、`DvdSubtitleSystem`、`ElrPrint`、`FabSubtitler`、`Footage`、`MPlayer2`、`MacSub`、`MidwayInscriberCGX`、`Pe2`、`PinnacleImpression`、`QubeMasterImport`、`QuickTimeText`、`RxMarker`、`Scenarist`、`SonicDvdProducer`、`SonyDVDArchitectLineAndDuration`、`SonyDVDArchitectLineDurationLength`、`Speechmatics`、`StructuredTitles`、`SwiftTextLineNOAndDur`、`SwiftTextLineNumber`、`SwiftText`、`TitleExchangePro`、`Titra`、`UleadSubtitleFormat`、`UnknownSubtitle107`、`UnknownSubtitle10`、`UnknownSubtitle12`、`UnknownSubtitle17`、`UnknownSubtitle18`、`UnknownSubtitle22`、`UnknownSubtitle26`、`UnknownSubtitle29`、`UnknownSubtitle2`、`UnknownSubtitle31`、`UnknownSubtitle32`、`UnknownSubtitle35`、`UnknownSubtitle36`、`UnknownSubtitle38`、`UnknownSubtitle3`、`UnknownSubtitle41`、`UnknownSubtitle42`、`UnknownSubtitle44`、`UnknownSubtitle48`、`UnknownSubtitle49`、`UnknownSubtitle50`、`UnknownSubtitle51`、`UnknownSubtitle52`、`UnknownSubtitle54`、`UnknownSubtitle56`、`UnknownSubtitle57`、`UnknownSubtitle62`、`UnknownSubtitle63`、`UnknownSubtitle64`、`UnknownSubtitle66`、`UnknownSubtitle68`、`UnknownSubtitle69`、`UnknownSubtitle73`、`UnknownSubtitle75`、`UnknownSubtitle77`、`UnknownSubtitle79`、`UnknownSubtitle7`、`UnknownSubtitle80`、`UnknownSubtitle81`、`UnknownSubtitle84`、`UnknownSubtitle87`、`UnknownSubtitle93`、`UnknownSubtitle95`、`UnknownSubtitle96`、`WhisperRaw2`、`WhisperRaw`
+  - 帧率设置 `UnknownSubtitle70`
+  - 从起点推算 `AvidLocationMarkers`、`NVivoTranscript`、`OgmChapters`、`Oresme`、`OtterAi`、`TMPlayer`、`UnknownSubtitle102`、`UnknownSubtitle103`、`UnknownSubtitle104`、`UnknownSubtitle106`、`UnknownSubtitle1`、`UnknownSubtitle27`、`UnknownSubtitle33`、`UnknownSubtitle34`、`UnknownSubtitle40`、`UnknownSubtitle47`、`UnknownSubtitle53`、`UnknownSubtitle59`、`UnknownSubtitle60`、`UnknownSubtitle61`、`UnknownSubtitle65`、`UnknownSubtitle72`、`UnknownSubtitle74`、`UnknownSubtitle85`、`UnknownSubtitle86`、`UnknownSubtitle88`、`UnknownSubtitle89`、`UnknownSubtitle8`、`UnknownSubtitle94`、`UnknownSubtitle97`、`YouTubeChapters`、`YouTubeTranscriptOneLine`、`YouTubeTranscript`
+  - 从终点倒推 `F4Text`
+- 后缀 **`.usf`**
+  - 原配置通过 `UniversalSubtitleFormat`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.utx`**
+  - 原配置通过 `Utx` · 帧率设置 `UtxFrames`
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.vid`**
+  - 原配置通过 `UnknownSubtitle100`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.vtt`**
+  - 原配置通过 `WebVTTFileWithLineNumber`、`WebVTT`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.xif`**
+  - 原配置通过 `Xif` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.xml`**
+  - 原配置通过 `AbcIViewer`、`AdobeAfterEffectsFTME`、`BdnXml`、`CaptionateMs`、`Captionate`、`DCinemaInterop`、`DCinemaSmpte2007`、`DCinemaSmpte2010`、`DCinemaSmpte2014`、`ESubXf`、`EbuTtD`、`EbuTt`、`Edius4Frames`、`Edius4Ms`、`Eeg708`、`FLVCoreCuePoints`、`FilmEditXml`、`FinalCutProTest2Xml`、`FinalCutProTestXml`、`FinalCutProXml`、`FlashXml`、`MsOfficeWorkbook`、`NetflixImsc11Japanese`、`NinsightXml`、`NkhCuePoints`、`OresmeDocXDocument`、`RhozetHarmonic`、`SmpteTt2052`、`SubtitleEditorProject`、`TimeXml2`、`TimeXml`、`TimedText10`、`TimedText200604CData`、`TimedText200604`、`TimedTextImsc11`、`TimedTextNoNs`、`TimedText`、`UTSubtitleXml`、`UnknownSubtitle13`、`UnknownSubtitle14`、`UnknownSubtitle15`、`UnknownSubtitle19`、`UnknownSubtitle28`、`UnknownSubtitle5`、`UnknownSubtitle76`、`UnknownSubtitle78`、`UnknownSubtitle91`、`UnknownSubtitle92`、`VocapiaSplit`、`YouTubeAnnotations`
+  - 帧率设置 —
+  - 从起点推算 `MatroskaChaptersXml`、`OpenDvt`、`UnknownSubtitle43`、`UnknownSubtitle67`
+  - 从终点倒推 `F4Xml`
+- 后缀 **`.xmp`**
+  - 原配置通过 `Xmp` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
+- 后缀 **`.xsubtitle`**
+  - 原配置通过 `TmpegEncAW5`、`TmpegEncXml`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.ytt`**
+  - 原配置通过 `YouTubeTimedText`
+  - 帧率设置 — · 从起点推算 —
+  - 从终点倒推 —
+- 后缀 **`.zeg`**
+  - 原配置通过 `ZeroG` · 帧率设置 —
+  - 从起点推算 — · 从终点倒推 —
 
 ## 未生成可比较纯文本样本的写入器
 
@@ -103,13 +278,21 @@
 
 这五种编码格式没有可搜索的原始句子，因此另建两句不等长样本，分别通过视频字幕入口和本地歌曲歌词入口读取。首句为 3.00 至 6.30 秒，次句为 7.60 至 9.10 秒。视频轨检查正文和每个时间点，容差仍为 55 毫秒。歌词检查两条正文。结果不计入前面的 349 份。
 
-| 封装 | 生成帧率 | 视频时间和正文 | 歌词正文 |
-| --- | ---: | --- | --- |
-| EBU STL 二进制 | 25 | 通过 | 通过 |
-| DVB Teletext | 25 | 通过 | 通过 |
-| MacCaption MCC | 30000/1001 | 通过 | 通过 |
-| Scenarist SCC | 30000/1001 | 通过 | 通过 |
-| Scenarist SCC 丢帧时间码 | 30000/1001 | 通过 | 通过 |
+| 封装 | 生成帧率 |
+| --- | ---: |
+| EBU STL 二进制 | 25 |
+| DVB Teletext | 25 |
+| MacCaption MCC | 30000/1001 |
+| Scenarist SCC | 30000/1001 |
+| Scenarist SCC 丢帧时间码 | 30000/1001 |
+
+| 封装 | 视频时间和正文 | 歌词正文 |
+| --- | --- | --- |
+| EBU STL 二进制 | 通过 | 通过 |
+| DVB Teletext | 通过 | 通过 |
+| MacCaption MCC | 通过 | 通过 |
+| Scenarist SCC | 通过 | 通过 |
+| Scenarist SCC 丢帧时间码 | 通过 | 通过 |
 
 丢帧 SCC 原先可能被通用转录稿读取器误识别为六行十六进制控制码。现在 SCC、MCC、DVB Teletext 和具有二进制头的 EBU STL 先走专用解码。仅测试了文件中的离线字幕，未测试实时广播输入。
 

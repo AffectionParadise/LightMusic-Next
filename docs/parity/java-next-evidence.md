@@ -14,14 +14,14 @@
 
 以 Java 菜单动作、可见窗口、设置提交和数据写入作为行为依据。注释、只定义未分发的服务、仅存在的类名不直接认定为已上线功能。Next 一侧优先按界面操作追到 IPC 和处理器，再区分本地测试、已有网络报告和仍需实机验证的能力。覆盖范围是用户任务和界面，未穷举上游服务的每个字段和响应、每个像素或所有组合。
 
-| 本轮检查 | 实际记录 | 边界 |
-| --- | --- | --- |
-| 播放、布局与重启 | `node tests/e2e/app.mjs --layout` 通过。检查 440/880 Hz、歌词、8 类频谱画布、方形封面、窄窗切换、14 个偏好分组、壁纸、Folia、兼容转码、定位、切歌、变调、FIR、标签、备份和重启进度 | 使用临时 WAV、歌词与隔离配置。测试以静音参数运行，检查应用内部数据 |
-| 设置项与歌词 | `node tests/e2e/settings-parity-ui.mjs` 通过。脚本输出 190 个控件、未变化项为空。检查排序、模板、音效旁路、缓存、五类明暗模式、三种取色、假名、翻译、罗马音、桌面歌词、取消和重启 | 设置状态及所列行为，未涵盖所有硬件或每一参数组合 |
-| 窄窗动画 | 复用 app 用例的临时数据和布局流程，增加 DOM 矩形采样。进度组初次测量左缘 −4.97，约 300 ms 后为 29，再等 900 ms 保持 29 | 附加采样为本轮诊断，未修改自动化套件。建议按 U01 加入持续测试 |
-| 迁移样本 | 用 Node 内置压缩和 Vite SSR 加载实际 decode，观察下列合成配置 | 直接解码无磁盘写入。实际合并、选项校验、回滚还需完整集成测试 |
-| 源能力集合 | 读取 Java SourceSupported 数组，去掉 ALL，与 Next 运行时 sourcesFor、songChannels 及 programOnly 对照，结果见逐行表 | 声明和分发，不以源总数代替可用性 |
-| 代码与素材 | Java 使用固定提交和仓库播放截图，Next 使用当日工作树及当日已有开发构建 | 工作树含未提交改动。未重建 Java 运行环境、未对用户数据执行迁移、未运行六平台发布流程 |
+| 本轮检查 | 实际记录 |
+| --- | --- |
+| 播放、布局与重启 | `node tests/e2e/app.mjs --layout` 通过。检查 440/880 Hz、歌词、8 类频谱画布、方形封面、窄窗切换、14 个偏好分组、壁纸、Folia、兼容转码、定位、切歌、变调、FIR、标签、备份和重启进度<br>**边界**　使用临时 WAV、歌词与隔离配置。测试以静音参数运行，检查应用内部数据 |
+| 设置项与歌词 | `node tests/e2e/settings-parity-ui.mjs` 通过。脚本输出 190 个控件、未变化项为空。检查排序、模板、音效旁路、缓存、五类明暗模式、三种取色、假名、翻译、罗马音、桌面歌词、取消和重启<br>**边界**　设置状态及所列行为，未涵盖所有硬件或每一参数组合 |
+| 窄窗动画 | 复用 app 用例的临时数据和布局流程，增加 DOM 矩形采样。进度组初次测量左缘 −4.97，约 300 ms 后为 29，再等 900 ms 保持 29<br>**边界**　附加采样为本轮诊断，未修改自动化套件。建议按 U01 加入持续测试 |
+| 迁移样本 | 用 Node 内置压缩和 Vite SSR 加载实际 decode，观察下列合成配置<br>**边界**　直接解码无磁盘写入。实际合并、选项校验、回滚还需完整集成测试 |
+| 源能力集合 | 读取 Java SourceSupported 数组，去掉 ALL，与 Next 运行时 sourcesFor、songChannels 及 programOnly 对照，结果见逐行表<br>**边界**　声明和分发，不以源总数代替可用性 |
+| 代码与素材 | Java 使用固定提交和仓库播放截图，Next 使用当日工作树及当日已有开发构建<br>**边界**　工作树含未提交改动。未重建 Java 运行环境、未对用户数据执行迁移、未运行六平台发布流程 |
 
 ## 可以直接复核的发现
 
@@ -146,11 +146,11 @@ try {
 | Next | [mediaBuffer.ts](../../src/main/playback/mediaBuffer.ts)<br>[hlsBuffer.ts](../../src/core/hlsBuffer.ts)<br>[wasapi.ts](../../src/services/media/wasapi.ts) |
 | 测试 | [audio-route.mjs](../../tests/e2e/audio-route.mjs)<br>[public-streams.mjs](../../tests/e2e/public-streams.mjs) |
 
-| 音效与诊断 | 源码与回归入口 |
-| --- | --- |
-| Java | [AudioEffectsDialog](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/AudioEffectsDialog.java)<br>[EqualizerGraph](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/effects/EqualizerGraph.java)<br>[PlaybackDiagnosticsView](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/PlaybackDiagnosticsView.java) |
-| Next | [SoundStudio.tsx](../../src/renderer/src/features/effects/SoundStudio.tsx)<br>[Equalizer.tsx](../../src/renderer/src/features/effects/Equalizer.tsx)<br>[EngineReport.tsx](../../src/renderer/src/features/settings/EngineReport.tsx) |
-| 测试 | [sound-controls-ui.mjs](../../tests/e2e/sound-controls-ui.mjs) |
+**音效与诊断 · 源码与回归入口**
+
+- **Java** [AudioEffectsDialog](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/AudioEffectsDialog.java)<br>[EqualizerGraph](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/effects/EqualizerGraph.java)<br>[PlaybackDiagnosticsView](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/PlaybackDiagnosticsView.java)
+- **Next** [SoundStudio.tsx](../../src/renderer/src/features/effects/SoundStudio.tsx)<br>[Equalizer.tsx](../../src/renderer/src/features/effects/Equalizer.tsx)<br>[EngineReport.tsx](../../src/renderer/src/features/settings/EngineReport.tsx)
+- **测试** [sound-controls-ui.mjs](../../tests/e2e/sound-controls-ui.mjs)
 
 | 播放栏、队列和选歌 | 源码与回归入口 |
 | --- | --- |
@@ -169,11 +169,11 @@ try {
 | Next | [spectrum.ts](../../src/core/spectrum.ts)<br>[Spectrum.tsx](../../src/renderer/src/features/spectrum/Spectrum.tsx)<br>[javaBackground.ts](../../src/core/javaBackground.ts)<br>[Ambient.tsx](../../src/renderer/src/ui/Ambient.tsx) |
 | 测试 | [spectrum-ui.mjs](../../tests/e2e/spectrum-ui.mjs)<br>[background-ui.mjs](../../tests/e2e/background-ui.mjs) |
 
-| 歌词解析和标注 | 源码与回归入口 |
-| --- | --- |
-| Java | [LyricParser](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/LyricParser.java)<br>[JapaneseRomanizerHelper](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/JapaneseRomanizerHelper.java) |
-| Next | [lyrics.ts](../../src/core/lyrics.ts)<br>[songLyrics.ts](../../src/services/lyrics/songLyrics.ts)<br>[language.ts](../../src/services/language.ts)<br>[japanese.ts](../../src/core/japanese.ts) |
-| 测试 | [lyrics-ui.mjs](../../tests/e2e/lyrics-ui.mjs)<br>[lyric-vocals-ui.mjs](../../tests/e2e/lyric-vocals-ui.mjs) |
+**歌词解析和标注 · 源码与回归入口**
+
+- **Java** [LyricParser](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/LyricParser.java)<br>[JapaneseRomanizerHelper](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/JapaneseRomanizerHelper.java)
+- **Next** [lyrics.ts](../../src/core/lyrics.ts)<br>[songLyrics.ts](../../src/services/lyrics/songLyrics.ts)<br>[language.ts](../../src/services/language.ts)<br>[japanese.ts](../../src/core/japanese.ts)
+- **测试** [lyrics-ui.mjs](../../tests/e2e/lyrics-ui.mjs)<br>[lyric-vocals-ui.mjs](../../tests/e2e/lyric-vocals-ui.mjs)
 
 | 歌词画面与样式 | 源码与回归入口 |
 | --- | --- |
@@ -264,41 +264,101 @@ try {
 
 按用途归组，类名取源文件名。点目录可查看同组子目录。根目录两项单独列出，组件按控件类型继续展开。
 
-| 目录 | 数量 | 类名 |
-| --- | ---: | --- |
-| [ui](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui) | 2 | `UIPreProcessor`、`UiAppearance` |
-| [ui/action](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/action) | 1 | `UiCommand` |
-| [ui/background](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/background) | 18 | `BackgroundCache`、`BackgroundEffectConstants`、`BackgroundEffectDialog`、`BackgroundManager`、`BackgroundPreset`、`BackgroundProfiles`、`BackgroundScene`、`BackgroundSettings`、`BackgroundSnapshot`、`BackgroundSource`、`BackgroundStyle`、`BackgroundTransition`、`AudioReactive`、`BackgroundAnimator`、`BackgroundFilter`、`BackgroundFilters`、`Artwork`、`BackgroundRenderer` |
-| [ui/catalog](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/catalog) | 37 | `ArtistChooser`、`CatalogText`、`KeywordRequests`、`MusicHallPage`、`MvCompSourceType`、`PageControls`、`PlaylistIdSlot`、`RecommendationPage`、`SearchController`、`SearchHistories`、`SearchToolBar`、`DetailActions`、`DetailArtwork`、`DetailContent`、`DirectResourceView`、`ResourceBrowser`、`ResourceDetails`、`ResourceHistory`、`ResourceOrderControl`、`ResourcePage`、`TrackPageModel`、`MusicMenu`、`CommentListModel`、`ItemRecommendListRenderer`、`MusicListRenderer`、`NetAlbumListRenderer`、`NetArtistListRenderer`、`NetCommentListRenderer`、`NetMusicListRenderer`、`NetMvListRenderer`、`NetPlaylistListRenderer`、`NetRadioListRenderer`、`NetRankListRenderer`、`NetSheetListRenderer`、`NetUserListRenderer`、`TrackArtwork`、`TrackBadges` |
-| [ui/core](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/core) | 11 | `IconSizes`、`PopupPlacement`、`SwingUtil`、`ComponentChangeFadingAnimation`、`CoverMotion`、`ComponentChangeHandler`、`HDDimension`、`BackgroundBorderLayout`、`HDFlowLayout`、`KeywordFlowLayout`、`HDInsetsUIResource` |
-| [ui/download](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/download) | 4 | `DownloadColumnLayout`、`DownloadList`、`DownloadListRenderer`、`DownloadToolBar` |
-| [ui/library](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/library) | 13 | `AddToFavoritesDialog`、`CatalogListRenderer`、`CreateLocalPlaylistDialog`、`EditInfoDialog`、`EditLocalPlaylistDialog`、`LibraryBulkAction`、`LibraryPathCheck`、`LibrarySortMenu`、`LocalPlaylistComboBoxUI`、`LocalPlaylistListRenderer`、`ManageCatalogDialog`、`MetadataEditor`、`ModelList` |
-| [ui/lyrics](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/lyrics) | 27 | `DesktopLyricDialog`、`DesktopLyricGlow`、`DesktopLyricLine`、`DesktopLyricOptions`、`DesktopLyricPlacement`、`DesktopLyricPreview`、`DesktopLyricToolbar`、`DesktopLyricView`、`HighlightLyric`、`LyricAlignment`、`LyricFrameClock`、`LyricList`、`LyricListRenderer`、`LyricListStyle`、`LyricListUI`、`LyricNavigation`、`LyricProgress`、`LyricRowMotion`、`LyricStylePicker`、`LyricTextLayout`、`LyricWordMotion`、`LyricWordPainter`、`FoliaArchive`、`FoliaLyricPanel`、`FoliaLyrics`、`FoliaObsSource`、`FoliaTimeline` |
-| [ui/playback](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback) | 39 | `AbstractMiniDialog`、`AlbumCoverLabel`、`AudioDetailsDialog`、`AudioEffectsDialog`、`EffectsLayout`、`FailedTrackSkip`、`FloatingPlaybackBar`、`MediaDetailsDialog`、`MiniDialog`、`MiniDock`、`MiniPlacement`、`PlayModeMenu`、`PlaybackActionsPanel`、`PlaybackBarLayout`、`PlaybackCover`、`PlaybackDiagnosticsView`、`PlaybackMetadata`、`PlaybackPage`、`PlaybackProgress`、`PlaybackQueuePanel`、`PlaybackSidebar`、`PlaybackTransportLayout`、`QueueSelection`、`QueueToolBar`、`SpectrumPainter`、`SpectrumPanel`、`SpectrumPopup`、`SpeedDialog`、`TimeSliderUI`、`EqualizerGraph`、`SubtitleTrack`、`VideoCanvas`、`VideoController`、`VideoDetailsDialog`、`VideoDialog`、`VideoFrames`、`VideoQueue`、`VideoRequest`、`VideoScreen` |
-| [ui/settings](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/settings) | 20 | `CacheDetailsCard`、`DownloadSettingsPage`、`EngineSettingsPage`、`LibraryBackupCard`、`OutputSettingsPage`、`PlaybackSettingsPage`、`PreferenceSettings`、`SettingControlColumn`、`SettingDialog`、`SettingExplanation`、`SettingHeading`、`SettingRowLayout`、`SettingRows`、`SettingsAnchors`、`SettingsCard`、`SettingsDraft`、`SettingsPage`、`SettingsSearch`、`ShortcutSettings`、`StorageSettingsPage` |
-| [ui/shell](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell) | 22 | `AboutDialog`、`CenterPaneType`、`CloseWindowOptions`、`CollectionTabIndex`、`DonateDialog`、`GuideDialog`、`InformationDialog`、`MainFrame`、`Navigator`、`PersonalMusicTabIndex`、`RecommendTabIndex`、`ShortcutBindings`、`TabIndex`、`TrayMenu`、`UiErrors`、`UiStallMonitor`、`UpdateDialog`、`WindowSize`、`WindowState`、`ChangePaneButton`、`ChangePaneButtonMouseAdapter`、`ChangePaneButtonUI` |
-| [ui/theme](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/theme) | 21 | `Colors`、`Theme`、`ThemeAware`、`ThemeColors`、`ThemeDefinition`、`ThemeIcon`、`ThemeManager`、`ThemeMode`、`ThemeTransition`、`BackgroundReadability`、`AlbumColorExtractor`、`ColorContrast`、`ColorSelection`、`OklabColor`、`ColorChooserDialog`、`CustomThemeDialog`、`ManageCustomThemeDialog`、`ThemeListRenderer`、`ThemePreviewPanel`、`ThemeRepository`、`ThemeSerializer` |
-| [ui/typography](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/typography) | 2 | `Fonts`、`SwingText` |
-| [ui/widget/base](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/base) | 6 | `ExtendedOpacitySupported`、`OpacityTransition`、`PopupHost`、`SlidingSelection`、`TextSelectionTheme`、`VerticalEdgeFade` |
-| [ui/widget/border](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/border) | 2 | `HDEmptyBorder`、`InputFocusOutline` |
-| [ui/widget/box](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/box) | 1 | `CustomBox` |
-| [ui/widget/button](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/button) | 9 | `ClearTextButton`、`CustomButton`、`CustomToggleButton`、`DialogButton`、`NavigationButton`、`TabButton`、`BaseButton`、`CustomButtonMouseAdapter`、`TabButtonMouseAdapter` |
-| [ui/widget/checkbox](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/checkbox) | 2 | `AnimatedCheckBoxIcon`、`CustomCheckBox` |
-| [ui/widget/combobox](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/combobox) | 12 | `ComboPopupTrigger`、`CustomComboBox`、`LocalizedComboBoxModel`、`ComboPopupController`、`ComboPopupCoordinator`、`ComboPopupAnimation`、`CustomComboPopup`、`LocalPlaylistComboBoxRenderer`、`StringComboBoxRenderer`、`CustomComboBoxRenderer`、`StringComboBoxUI`、`CustomComboBoxUI` |
-| [ui/widget/dialog](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/dialog) | 9 | `ConfirmDialog`、`ConfirmDialogOptions`、`ImageViewDialog`、`PresetDialog`、`TipDialog`、`AbstractShadowDialog`、`AbstractTitledDialog`、`BaseDialog`、`DialogHost` |
-| [ui/widget/label](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/label) | 3 | `CustomLabel`、`PreviewIcon`、`SplitLabel` |
-| [ui/widget/list](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/list) | 16 | `CustomList`、`ListAction`、`ListHeader`、`ListLayoutMetrics`、`ListLoading`、`ListMotion`、`MusicColumnLayout`、`RendererConstants`、`ChoosableListItem`、`CoverListCellRenderer`、`CustomListCellRenderer`、`ListArtworkCache`、`ListCellView`、`ListText`、`StableCellHeightProvider`、`ListItemTransferHandler` |
-| [ui/widget/menu](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/menu) | 10 | `CustomCheckBoxMenuItem`、`CustomMenuItem`、`CustomPopupMenu`、`CustomRadioButtonMenuItem`、`CustomSeparator`、`CustomSubMenu`、`MenuCoordinator`、`CustomMenuItemUI`、`CustomPopupMenuUI`、`MenuSurface` |
-| [ui/widget/panel](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/panel) | 8 | `CustomPanel`、`FrostedSurface`、`GlobalPanel`、`KeywordsPanel`、`RoundedCard`、`SegmentedControl`、`WindowSurface`、`BasePanel` |
-| [ui/widget/popup](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/popup) | 1 | `PopupMotion` |
-| [ui/widget/popupfactory](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/popupfactory) | 1 | `CustomPopupFactory` |
-| [ui/widget/scrollpane](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/scrollpane) | 6 | `CustomScrollPane`、`ScrollMotion`、`ScrollPaneBarActiveAdapter`、`CustomScrollBar`、`CustomScrollBarUI`、`CustomViewport` |
-| [ui/widget/slider](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/slider) | 6 | `CustomSlider`、`ColorSliderUI`、`FocuslessSliderUI`、`MuteSliderUI`、`TrackSliderUI`、`VerticalSliderUI` |
-| [ui/widget/spinner](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/spinner) | 1 | `CustomSpinner` |
-| [ui/widget/tabbedpane](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/tabbedpane) | 2 | `CustomTabbedPane`、`CustomTabbedPaneUI` |
-| [ui/widget/textarea](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/textarea) | 1 | `CustomTextArea` |
-| [ui/widget/textfield](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/textfield) | 3 | `CustomTextField`、`LimitedDocumentFilter`、`TextFieldHintListener` |
-| [ui/widget/toolbar](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/toolbar) | 3 | `CustomToolBar`、`ResponsiveToolBar`、`WrappingToolBar` |
-| [ui/widget/tooltip](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/tooltip) | 1 | `CustomToolTip` |
+- [ui](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui)
+  - 数量 2
+  - 类名 `UIPreProcessor`、`UiAppearance`
+- [ui/action](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/action)
+  - 数量 1 · 类名 `UiCommand`
+- [ui/background](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/background)
+  - 数量 18
+  - 类名 `BackgroundCache`、`BackgroundEffectConstants`、`BackgroundEffectDialog`、`BackgroundManager`、`BackgroundPreset`、`BackgroundProfiles`、`BackgroundScene`、`BackgroundSettings`、`BackgroundSnapshot`、`BackgroundSource`、`BackgroundStyle`、`BackgroundTransition`、`AudioReactive`、`BackgroundAnimator`、`BackgroundFilter`、`BackgroundFilters`、`Artwork`、`BackgroundRenderer`
+- [ui/catalog](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/catalog)
+  - 数量 37
+  - 类名 `ArtistChooser`、`CatalogText`、`KeywordRequests`、`MusicHallPage`、`MvCompSourceType`、`PageControls`、`PlaylistIdSlot`、`RecommendationPage`、`SearchController`、`SearchHistories`、`SearchToolBar`、`DetailActions`、`DetailArtwork`、`DetailContent`、`DirectResourceView`、`ResourceBrowser`、`ResourceDetails`、`ResourceHistory`、`ResourceOrderControl`、`ResourcePage`、`TrackPageModel`、`MusicMenu`、`CommentListModel`、`ItemRecommendListRenderer`、`MusicListRenderer`、`NetAlbumListRenderer`、`NetArtistListRenderer`、`NetCommentListRenderer`、`NetMusicListRenderer`、`NetMvListRenderer`、`NetPlaylistListRenderer`、`NetRadioListRenderer`、`NetRankListRenderer`、`NetSheetListRenderer`、`NetUserListRenderer`、`TrackArtwork`、`TrackBadges`
+- [ui/core](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/core)
+  - 数量 11
+  - 类名 `IconSizes`、`PopupPlacement`、`SwingUtil`、`ComponentChangeFadingAnimation`、`CoverMotion`、`ComponentChangeHandler`、`HDDimension`、`BackgroundBorderLayout`、`HDFlowLayout`、`KeywordFlowLayout`、`HDInsetsUIResource`
+- [ui/download](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/download)
+  - 数量 4
+  - 类名 `DownloadColumnLayout`、`DownloadList`、`DownloadListRenderer`、`DownloadToolBar`
+- [ui/library](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/library)
+  - 数量 13
+  - 类名 `AddToFavoritesDialog`、`CatalogListRenderer`、`CreateLocalPlaylistDialog`、`EditInfoDialog`、`EditLocalPlaylistDialog`、`LibraryBulkAction`、`LibraryPathCheck`、`LibrarySortMenu`、`LocalPlaylistComboBoxUI`、`LocalPlaylistListRenderer`、`ManageCatalogDialog`、`MetadataEditor`、`ModelList`
+- [ui/lyrics](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/lyrics)
+  - 数量 27
+  - 类名 `DesktopLyricDialog`、`DesktopLyricGlow`、`DesktopLyricLine`、`DesktopLyricOptions`、`DesktopLyricPlacement`、`DesktopLyricPreview`、`DesktopLyricToolbar`、`DesktopLyricView`、`HighlightLyric`、`LyricAlignment`、`LyricFrameClock`、`LyricList`、`LyricListRenderer`、`LyricListStyle`、`LyricListUI`、`LyricNavigation`、`LyricProgress`、`LyricRowMotion`、`LyricStylePicker`、`LyricTextLayout`、`LyricWordMotion`、`LyricWordPainter`、`FoliaArchive`、`FoliaLyricPanel`、`FoliaLyrics`、`FoliaObsSource`、`FoliaTimeline`
+- [ui/playback](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback)
+  - 数量 39
+  - 类名 `AbstractMiniDialog`、`AlbumCoverLabel`、`AudioDetailsDialog`、`AudioEffectsDialog`、`EffectsLayout`、`FailedTrackSkip`、`FloatingPlaybackBar`、`MediaDetailsDialog`、`MiniDialog`、`MiniDock`、`MiniPlacement`、`PlayModeMenu`、`PlaybackActionsPanel`、`PlaybackBarLayout`、`PlaybackCover`、`PlaybackDiagnosticsView`、`PlaybackMetadata`、`PlaybackPage`、`PlaybackProgress`、`PlaybackQueuePanel`、`PlaybackSidebar`、`PlaybackTransportLayout`、`QueueSelection`、`QueueToolBar`、`SpectrumPainter`、`SpectrumPanel`、`SpectrumPopup`、`SpeedDialog`、`TimeSliderUI`、`EqualizerGraph`、`SubtitleTrack`、`VideoCanvas`、`VideoController`、`VideoDetailsDialog`、`VideoDialog`、`VideoFrames`、`VideoQueue`、`VideoRequest`、`VideoScreen`
+- [ui/settings](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/settings)
+  - 数量 20
+  - 类名 `CacheDetailsCard`、`DownloadSettingsPage`、`EngineSettingsPage`、`LibraryBackupCard`、`OutputSettingsPage`、`PlaybackSettingsPage`、`PreferenceSettings`、`SettingControlColumn`、`SettingDialog`、`SettingExplanation`、`SettingHeading`、`SettingRowLayout`、`SettingRows`、`SettingsAnchors`、`SettingsCard`、`SettingsDraft`、`SettingsPage`、`SettingsSearch`、`ShortcutSettings`、`StorageSettingsPage`
+- [ui/shell](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell)
+  - 数量 22
+  - 类名 `AboutDialog`、`CenterPaneType`、`CloseWindowOptions`、`CollectionTabIndex`、`DonateDialog`、`GuideDialog`、`InformationDialog`、`MainFrame`、`Navigator`、`PersonalMusicTabIndex`、`RecommendTabIndex`、`ShortcutBindings`、`TabIndex`、`TrayMenu`、`UiErrors`、`UiStallMonitor`、`UpdateDialog`、`WindowSize`、`WindowState`、`ChangePaneButton`、`ChangePaneButtonMouseAdapter`、`ChangePaneButtonUI`
+- [ui/theme](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/theme)
+  - 数量 21
+  - 类名 `Colors`、`Theme`、`ThemeAware`、`ThemeColors`、`ThemeDefinition`、`ThemeIcon`、`ThemeManager`、`ThemeMode`、`ThemeTransition`、`BackgroundReadability`、`AlbumColorExtractor`、`ColorContrast`、`ColorSelection`、`OklabColor`、`ColorChooserDialog`、`CustomThemeDialog`、`ManageCustomThemeDialog`、`ThemeListRenderer`、`ThemePreviewPanel`、`ThemeRepository`、`ThemeSerializer`
+- [ui/typography](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/typography)
+  - 数量 2
+  - 类名 `Fonts`、`SwingText`
+- [ui/widget/base](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/base)
+  - 数量 6
+  - 类名 `ExtendedOpacitySupported`、`OpacityTransition`、`PopupHost`、`SlidingSelection`、`TextSelectionTheme`、`VerticalEdgeFade`
+- [ui/widget/border](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/border)
+  - 数量 2
+  - 类名 `HDEmptyBorder`、`InputFocusOutline`
+- [ui/widget/box](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/box)
+  - 数量 1 · 类名 `CustomBox`
+- [ui/widget/button](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/button)
+  - 数量 9
+  - 类名 `ClearTextButton`、`CustomButton`、`CustomToggleButton`、`DialogButton`、`NavigationButton`、`TabButton`、`BaseButton`、`CustomButtonMouseAdapter`、`TabButtonMouseAdapter`
+- [ui/widget/checkbox](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/checkbox)
+  - 数量 2
+  - 类名 `AnimatedCheckBoxIcon`、`CustomCheckBox`
+- [ui/widget/combobox](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/combobox)
+  - 数量 12
+  - 类名 `ComboPopupTrigger`、`CustomComboBox`、`LocalizedComboBoxModel`、`ComboPopupController`、`ComboPopupCoordinator`、`ComboPopupAnimation`、`CustomComboPopup`、`LocalPlaylistComboBoxRenderer`、`StringComboBoxRenderer`、`CustomComboBoxRenderer`、`StringComboBoxUI`、`CustomComboBoxUI`
+- [ui/widget/dialog](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/dialog)
+  - 数量 9
+  - 类名 `ConfirmDialog`、`ConfirmDialogOptions`、`ImageViewDialog`、`PresetDialog`、`TipDialog`、`AbstractShadowDialog`、`AbstractTitledDialog`、`BaseDialog`、`DialogHost`
+- [ui/widget/label](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/label)
+  - 数量 3
+  - 类名 `CustomLabel`、`PreviewIcon`、`SplitLabel`
+- [ui/widget/list](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/list)
+  - 数量 16
+  - 类名 `CustomList`、`ListAction`、`ListHeader`、`ListLayoutMetrics`、`ListLoading`、`ListMotion`、`MusicColumnLayout`、`RendererConstants`、`ChoosableListItem`、`CoverListCellRenderer`、`CustomListCellRenderer`、`ListArtworkCache`、`ListCellView`、`ListText`、`StableCellHeightProvider`、`ListItemTransferHandler`
+- [ui/widget/menu](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/menu)
+  - 数量 10
+  - 类名 `CustomCheckBoxMenuItem`、`CustomMenuItem`、`CustomPopupMenu`、`CustomRadioButtonMenuItem`、`CustomSeparator`、`CustomSubMenu`、`MenuCoordinator`、`CustomMenuItemUI`、`CustomPopupMenuUI`、`MenuSurface`
+- [ui/widget/panel](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/panel)
+  - 数量 8
+  - 类名 `CustomPanel`、`FrostedSurface`、`GlobalPanel`、`KeywordsPanel`、`RoundedCard`、`SegmentedControl`、`WindowSurface`、`BasePanel`
+- [ui/widget/popup](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/popup)
+  - 数量 1 · 类名 `PopupMotion`
+- [ui/widget/popupfactory](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/popupfactory)
+  - 数量 1
+  - 类名 `CustomPopupFactory`
+- [ui/widget/scrollpane](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/scrollpane)
+  - 数量 6
+  - 类名 `CustomScrollPane`、`ScrollMotion`、`ScrollPaneBarActiveAdapter`、`CustomScrollBar`、`CustomScrollBarUI`、`CustomViewport`
+- [ui/widget/slider](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/slider)
+  - 数量 6
+  - 类名 `CustomSlider`、`ColorSliderUI`、`FocuslessSliderUI`、`MuteSliderUI`、`TrackSliderUI`、`VerticalSliderUI`
+- [ui/widget/spinner](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/spinner)
+  - 数量 1 · 类名 `CustomSpinner`
+- [ui/widget/tabbedpane](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/tabbedpane)
+  - 数量 2
+  - 类名 `CustomTabbedPane`、`CustomTabbedPaneUI`
+- [ui/widget/textarea](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/textarea)
+  - 数量 1 · 类名 `CustomTextArea`
+- [ui/widget/textfield](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/textfield)
+  - 数量 3
+  - 类名 `CustomTextField`、`LimitedDocumentFilter`、`TextFieldHintListener`
+- [ui/widget/toolbar](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/toolbar)
+  - 数量 3
+  - 类名 `CustomToolBar`、`ResponsiveToolBar`、`WrappingToolBar`
+- [ui/widget/tooltip](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/tooltip)
+  - 数量 1 · 类名 `CustomToolTip`
 
 </details>

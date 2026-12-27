@@ -17,11 +17,15 @@
 
 用 [MediaReference.java](../../tests/reference/MediaReference.java) 在独立工作目录直接调用旧仓库已编译的类，JDK 25。按序号归并并发结果，日志不包含媒体地址。Java 代码和用户配置均未改动。
 
-| 环节 | 原实现 | 同一批编号的结果 |
-| --- | --- | --- |
-| 分派 | [MusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/MusicUrlReq.java#L112) 分别调用两站解析器 | 喜马拉雅只传节目，猫耳另传请求音质 |
-| 喜马拉雅 | [XmMusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/impl/musicurl/XmMusicUrlReq.java#L23) 请求 `revision/play/v1/audio`，传 `ptype=1` 和 `id`，读取 `data.src` | 886263989、808625256、1026360152、446127266 均为 `empty`。旧样本的网页取链请求实测 HTTP 404。详情仍可读取 |
-| 猫耳 | [MeMusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/impl/musicurl/MeMusicUrlReq.java#L36) 从 `sound/getsound` 的 `info.sound` 取地址。标准档优先 `soundurl_128`，其他档优先 `soundurl`，首选不可用时检查另一条。HLS 检查开头 16 KiB，识别受保护清单 | 标准档 3326856、984899、1032953 全部抛出 `InvalidResourceException`。未发现 Java 另有可播放这三条的明文接口 |
+- **分派**
+  - 原实现 [MusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/MusicUrlReq.java#L112) 分别调用两站解析器
+  - 同一批编号的结果 喜马拉雅只传节目，猫耳另传请求音质
+- **喜马拉雅**
+  - 原实现 [XmMusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/impl/musicurl/XmMusicUrlReq.java#L23) 请求 `revision/play/v1/audio`，传 `ptype=1` 和 `id`，读取 `data.src`
+  - 同一批编号的结果 886263989、808625256、1026360152、446127266 均为 `empty`。旧样本的网页取链请求实测 HTTP 404。详情仍可读取
+- **猫耳**
+  - 原实现 [MeMusicUrlReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/impl/musicurl/MeMusicUrlReq.java#L36) 从 `sound/getsound` 的 `info.sound` 取地址。标准档优先 `soundurl_128`，其他档优先 `soundurl`，首选不可用时检查另一条。HLS 检查开头 16 KiB，识别受保护清单
+  - 同一批编号的结果 标准档 3326856、984899、1032953 全部抛出 `InvalidResourceException`。未发现 Java 另有可播放这三条的明文接口
 
 ## 喜马拉雅实测
 
@@ -32,10 +36,10 @@
 3. 从同一公开订阅按每批 30 条顺序或反向读取，后续批次沿用订阅来源。网页第二页实测返回业务码 401，要求登录。已取得的公开列表独立分页。临时媒体地址保存在内存，不随历史导出。
 4. 用原生播放路径、临时曲库和静音输出核验。关闭自动换源、自动提质、预载、磁盘缓存和外部解析。每个读数要求会话一致、播放时钟前进且峰值大于零。下表给出一次采样，数值因缓冲时序有少量波动。
 
-| 专辑及节目 | 公开列表 | 原站实际解码 | 初播、拖到 37 秒、暂停续播时钟（秒） | 对应峰值 |
-| --- | --- | --- | --- | --- |
-| 96978008 · [01、国清寺求子](https://www.ximalaya.com/sound/886263989) | 共 66 期，前两批各 30 期 | 777 秒，M4A 约 65 kbps | 1.025 → 37.360 → 38.059 | 94、94、94 |
-| 84674973 · [海上仙山](https://www.ximalaya.com/sound/808625256) | 共 53 期，前两批 30、23 期 | 437 秒，MP3 约 192 kbps | 1.120 → 37.379 → 38.048 | 188、188、281 |
+| 专辑及节目 | 公开列表 |
+| --- | --- |
+| 96978008 · [01、国清寺求子](https://www.ximalaya.com/sound/886263989) | 共 66 期，前两批各 30 期<br>**原站实际解码**　777 秒，M4A 约 65 kbps<br>**初播、拖到 37 秒、暂停续播时钟（秒）**　1.025 → 37.360 → 38.059<br>**对应峰值**　94、94、94 |
+| 84674973 · [海上仙山](https://www.ximalaya.com/sound/808625256) | 共 53 期，前两批 30、23 期<br>**原站实际解码**　437 秒，MP3 约 192 kbps<br>**初播、拖到 37 秒、暂停续播时钟（秒）**　1.120 → 37.379 → 38.048<br>**对应峰值**　188、188、281 |
 
 另用空白曲库先从聚合节目入口粘贴单期链接 886263989，尚未打开任何电台时就得到 M4A 音频，采样时钟 0.900 秒、峰值 94。两条音频均返回 206。第二条的附件扩展名为 M4A，实测码流为 MP3，按数据识别。1026360152 详情要求付费，开启自动换源后仍提示授权。446127266 仅复核了旧站取链，不计入成功样本。专辑 291718 的 RSS 返回 204，没有可用订阅。关键词「音乐」请求在喜马拉雅返回风险限制，公开订阅无法代替全站搜索。
 
@@ -47,10 +51,10 @@
 
 [节目信息接口](https://www.missevan.com/sound/getsound?soundid=5883161)返回的 `info.sound` 中，时长为 192809 毫秒，`download` 为 0。下列地址包含有时效的签名，失效后需重新查询。应用只保存节目编号和来源。
 
-| 字段 | 本次观察 |
-| --- | --- |
-| `soundurl`、`soundurl_128` | 对应 64 和 128 两档 HLS 播放清单，路径均为 `/x/sound/hls.m3u8` |
-| `dash.audio[].base_url` | 对应 DASH 分段音轨，编码为 `mp4a.40.2`，按字节范围读取 |
+**字段 · 本次观察**
+
+- **`soundurl`、`soundurl_128`** 对应 64 和 128 两档 HLS 播放清单，路径均为 `/x/sound/hls.m3u8`
+- **`dash.audio[].base_url`** 对应 DASH 分段音轨，编码为 `mp4a.40.2`，按字节范围读取
 
 在 PowerShell 临时查看当前地址时，可执行以下命令。请勿将带签名的完整输出写入日志或提交到仓库。
 
@@ -99,13 +103,13 @@ $sound.dash.audio | Select-Object id, base_url
 
 [节目解析器](../../src/services/media/meAudio.ts) 对比同一节目两档地址，校验节目编号、权限和清单。对保护指令进行增量检查，遇到受保护清单立即结束传输。保留未加密清单大小上限、分段域名限制及音频容器检查。不读取密钥，不请求受保护音轨的片段。
 
-| 抽样类别 | 节目编号 | 各期去重后清单数 | 观察 |
-| --- | --- | --- | --- |
-| 音乐 | 3326856、984899、1032953 | 1、2、2 | SAMPLE-AES |
-| 朗读 | 144796、11326256、4010182 | 2、2、2 | SAMPLE-AES |
-| 钢琴曲 | 80180、224805、5911789 | 2、2、1 | SAMPLE-AES |
-| 白噪音 | 6733589、6733630、1310094 | 2、2、2 | SAMPLE-AES |
-| 有声书 | 13548539、11415699、1689161 | 2、2、1 | SAMPLE-AES |
+| 抽样类别 | 节目编号 |
+| --- | --- |
+| 音乐 | 3326856、984899、1032953<br>**各期去重后清单数**　1、2、2<br>**观察**　SAMPLE-AES |
+| 朗读 | 144796、11326256、4010182<br>**各期去重后清单数**　2、2、2<br>**观察**　SAMPLE-AES |
+| 钢琴曲 | 80180、224805、5911789<br>**各期去重后清单数**　2、2、1<br>**观察**　SAMPLE-AES |
+| 白噪音 | 6733589、6733630、1310094<br>**各期去重后清单数**　2、2、2<br>**观察**　SAMPLE-AES |
+| 有声书 | 13548539、11415699、1689161<br>**各期去重后清单数**　2、2、1<br>**观察**　SAMPLE-AES |
 
 - 本次共 15 条、27 份不同档位清单。11 条的 `download=1`，其余 4 条为 0。该字段不能证明能够解码或下载完整音频。984899 在 Electron 中显示受保护提示和原站入口，播放状态为停止，时钟为零。一次切换时仍读到上一节目的最后一个峰值，因此判定播放成功要同时核对播放状态、会话、时钟和峰值。实际点击通知按钮，用测试替身核对传给浏览器的原站链接与节目编号，未打开个人浏览器。8259033 明确要求授权，另列为付费样本。
 - 白噪音 1310094 时长约 8 小时。修复前两档均先触发 1 MiB 上限。修复后逐块检查跨块指令，带保护的长清单在读取开头时即停止。完整未加密清单仍做全量检查，拒绝中途切换密钥。
