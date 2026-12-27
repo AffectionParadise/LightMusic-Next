@@ -7,6 +7,8 @@ import { active, type State } from '../../shared/model'
 import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/connections'
 import { resolvePalette } from '../../core/palette'
 import { lyricFamily } from '../../shared/fonts'
+import { fontThemes } from '../../shared/foliaFonts'
+import { stagePresentation } from '../../shared/foliaPresentation'
 import { applyLyricSegments } from '../../core/lyricSegmentation'
 import type { Theme } from '../../core/theme'
 import type { LyricSegmentRow } from '../../shared/lyricSegmentation'
@@ -63,17 +65,34 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
   // OBS executes in a separate browser. Do not expose font file IDs, bytes or private URLs.
   const fontKey = p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont
   const family = fontKey.startsWith('file:') ? undefined : lyricFamily(p)
-  const fontFamilyStack = [...new Set([...(family ? [family] : []), 'Microsoft YaHei', 'Noto Sans CJK SC', 'sans-serif'])]
+  const display = p.foliaDisplay
+  const fonts = fontThemes(display.fonts)
+  const imported = p.foliaColor === 'original' ? undefined : display.pair?.[s.dark ? 'dark' : 'light']
+  const preferred = fonts.primary.fontFamilyStack ?? (family ? [family] : [])
+  const fontFamilyStack = [...new Set([...preferred, 'Microsoft YaHei', 'Noto Sans CJK SC', 'sans-serif'])]
+  const follow = c.secondary === 'stage'
+  const autoRoman = display.content==='romanization' || (display.content==='auto' && p.romaji && !p.translation)
+  const preferredRow = autoRoman ? 'romanization' : 'translation'
+  const presentation = stagePresentation(display, preferredRow, song.lines.some(line=>
+    autoRoman ? line.roman || line.providedRoman : line.sub))
+  const rowsToShow = (display.rows === 'auto' ? preferredRow : display.rows).split('+')
   const folia = c.layout === 'folia' && mode !== 'normal' && song.lines.some((l) => l.time >= 0)
-  const sub = (l: Line) => {
+  const sub = (l: Line, index: number) => {
     const reading = l.roman || l.providedRoman
+    if (follow) {
+      if (!display.subtitles) return
+      let next = index
+      const content = rowsToShow.map(row => row === 'current' ? l.text : row === 'next' ?
+        song.lines[++next]?.text : row === 'translation' ? l.sub : reading).filter(Boolean)
+      return content.join('\n') || (display.upcoming ? song.lines[index+1]?.text : undefined)
+    }
     return c.secondary === 'both' ? [reading, l.sub].filter(Boolean).join('\n') :
       c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? reading : undefined
   }
   const track = c.secondary === 'both' ? 'both' : c.secondary === 'roman' ? 'romanization' : 'translation'
   const timed = folia
     ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration, false, true,
-        c.secondary === 'translation' || c.secondary === 'roman' || c.secondary === 'both' ? c.secondary : 'none').lines
+        follow ? 'both' : c.secondary === 'translation' || c.secondary === 'roman' || c.secondary === 'both' ? c.secondary : 'none').lines
     : undefined
   return {
     title: song.title,
@@ -83,13 +102,16 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
     size: c.size,
     color: c.color,
     fontFamilyStack,
-    fontWeight: p.regularLook.weight,
+    fontWeight: fonts.primary.fontWeight ?? p.regularLook.weight,
+    subtitleFont: fonts.secondary,
+    subtitleScale: display.subtitleScale,
+    subtitleOpacity: display.subtitleOpacity,
     showSong: c.showSong,
     card: c.showSong && p.cardInObs && p.cardMode!=='off' ? {
       x:p.cardX,y:p.cardY,seconds:p.cardMode==='timed'?p.cardSeconds:0
     } : undefined,
     transparent: c.transparent,
-    lines: folia ? [] : song.lines.map((l) => ({ text: l.text, sub: sub(l) })),
+    lines: folia ? [] : song.lines.map((l,i) => ({ text: l.text, sub: sub(l,i) })),
     effect: folia
       ? {
           mode,
@@ -108,20 +130,25 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
           subtitleContentMode: track,
           hideTranslationSubtitle: c.secondary === 'off',
           subtitleOverlayLayout: (track === 'both' ? 'romanization+translation' : track) + '|only',
+          ...(follow && presentation),
+          subtitleTheme: fonts.secondary,
+          subtitleFontScale: display.subtitleScale,
+          subtitleOverlayOpacity: display.subtitleOpacity,
           theme: {
             name: 'LightMusic',
-            backgroundColor: palette?.background ?? '#101724',
-            primaryColor: palette?.colors.textPrimary ?? c.color,
-            secondaryColor: palette?.colors.lyricHighlight ?? c.color,
-            accentColor: palette?.colors.accent ?? '#82bdff',
+            backgroundColor: imported?.background ?? palette?.background ?? '#101724',
+            primaryColor: imported?.textPrimary ?? palette?.colors.textPrimary ?? c.color,
+            secondaryColor: imported?.lyricHighlight ?? palette?.colors.lyricHighlight ?? c.color,
+            accentColor: imported?.accent ?? palette?.colors.accent ?? '#82bdff',
             fontStyle: 'sans',
             fontFamily: fontFamilyStack[0],
             fontFamilyStack,
             fontWeight: p.regularLook.weight,
+            ...fonts.primary,
             animationIntensity: 'normal'
           },
           background: { transparent: true },
-          isDaylight: palette?.mode === 'LIGHT'
+          isDaylight: (imported?.mode ?? palette?.mode) === 'LIGHT'
         }
       : undefined
   }
@@ -134,7 +161,7 @@ export class Broadcast {
   status: Record<Endpoint, ServiceState> = { obs: 'off', stage: 'off', lyrics: 'off' }
   private clients = new Set<ServerResponse>()
   private tick?: ReturnType<typeof setInterval>
-  private previous?: { lines: Line[]; key: string; profile: unknown; pair?: Theme['folia']; rows?: LyricSegmentRow[] }
+  private previous?: { lines: Line[]; key: string; profile: unknown; display: State['prefs']['foliaDisplay']; pair?: Theme['folia']; rows?: LyricSegmentRow[] }
   private bins: number[] = []
   private lastSample = 0
   constructor(
@@ -220,8 +247,8 @@ export class Broadcast {
     }
     const changed =
       this.previous?.lines !== lines || this.previous.key !== key || this.previous.profile !== profile ||
-      this.previous.pair !== binding?.folia || this.previous.rows !== rows
-    this.previous = { lines, key, profile, pair: binding?.folia, rows }
+      this.previous.pair !== binding?.folia || this.previous.rows !== rows || this.previous.display !== s.prefs.foliaDisplay
+    this.previous = { lines, key, profile, pair: binding?.folia, rows, display: s.prefs.foliaDisplay }
     const config = changed ? stageConfig(song, o, s, binding, rows) : undefined
     if (config?.effect) config.effect.paused = paused
     const data =

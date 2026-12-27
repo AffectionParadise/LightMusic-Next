@@ -267,6 +267,10 @@ function Stage({ port }) {
         // parameter edits. Recheck when returning to the selected style.
         props.requested = requested
         const mode = props.mode = renderedMode
+        if (props.subtitleTheme) {
+          const { fontStyle, fontWeight, fontFamily, fontFamilyStack } = props.subtitleTheme
+          props.subtitleTheme = { ...props.theme, fontStyle, fontWeight, fontFamily, fontFamilyStack }
+        }
         for (const bg of getBackgroundTunings()) {
           const custom = props.background?.[bg.mode]?.tuning
           if (custom) props.background[bg.mode] = { tuning: bg.storage.read(custom) }

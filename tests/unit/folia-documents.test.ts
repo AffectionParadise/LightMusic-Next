@@ -69,6 +69,40 @@ it('stacks OBS subtitles and uses the chosen font without publishing imported fi
   expect(JSON.stringify(result)).not.toContain('a'.repeat(64))
 })
 
+it('follows all 39 supported Folia subtitle layouts, preserves the provided reading and applies separate faces', () => {
+  const state = empty()
+  state.prefs.style = 'classic'
+  const options = optionsWith(connectionDefaults,{secondary:'stage',layout:'folia'})!
+  const song = { title:'demo',artist:'',album:'',duration:5,lines:[
+    { text:'First',words:[],time:0,providedRoman:'reading',sub:'translation' },
+    { text:'Second',words:[],time:1 },{ text:'Third',words:[],time:2 }
+  ] }
+  const tails = ['next','translation','romanization']
+  const layouts = ['current','translation','romanization'].flatMap(first=>
+    [first, ...tails.flatMap(second=>[first+'+'+second,...tails.map(third=>[first,second,third].join('+'))])])
+  expect(layouts).toHaveLength(39)
+  for(const rows of layouts) for(const upcoming of [true,false]) {
+    state.prefs.foliaDisplay={...state.prefs.foliaDisplay,rows,upcoming,fonts:{
+      lyricsCustomFontFamily:'Face A',lyricsFontWeight:650,subtitleFontFamily:'Face B',
+      subtitleFontInheritsLyrics:false,subtitleFontWeight:430,subtitleFontStyle:'mono'
+    }}
+    expect(stageConfig(song,options,state).effect).toMatchObject({
+      subtitleOverlayLayout:rows+(upcoming?'':'|only'),
+      theme:{fontFamily:'Face A',fontWeight:650},subtitleTheme:{fontFamily:'Face B',fontWeight:430,fontStyle:'mono'}
+    })
+  }
+  state.prefs.foliaDisplay.rows='current+next+next'
+  const plain = {...options,layout:'pair' as const}
+  expect(stageConfig(song,plain,state).lines[0].sub).toBe('First\nSecond\nThird')
+  state.prefs.foliaDisplay.rows='romanization+translation'
+  expect(stageConfig(song,plain,state).lines[0].sub).toBe('reading\ntranslation')
+  expect(stageConfig(song,plain,state).lines[1].sub).toBeUndefined()
+  state.prefs.foliaDisplay.upcoming=true
+  expect(stageConfig(song,plain,state).lines[1].sub).toBe('Third')
+  state.prefs.foliaDisplay.subtitles=false
+  expect(stageConfig(song,plain,state).lines[0].sub).toBeUndefined()
+})
+
 it('validates editor command scope, sizes and session identity', () => {
   const cmd = { type: 'foliaEdit', action: 'read' }
   expect(commandSchema.safeParse(cmd).success).toBe(true)

@@ -1,4 +1,7 @@
 import catalog from './catalog.json'
+import { validFoliaFonts, type FoliaFonts } from './foliaFonts'
+import { readablePair, songPair } from '../core/foliaPair'
+import type { FoliaPair } from './foliaAi'
 
 export const stageModes = catalog.styles.map(({ id }) => id).filter(id => id !== 'normal')
 export const handwritingModes = ['nebbia', 'miro', 'classic', 'cadenza', 'partita', 'fume']
@@ -8,7 +11,7 @@ export const stageFollowers = ['next', 'translation', 'romanization']
 
 // An empty pool follows the installed catalogue, including future bundled effects.
 // A nonempty pool is an explicit selection and may contain just one effect.
-export const foliaDisplayDefaults = {
+const displayBase = {
   pool: [] as string[],
   backgrounds: {} as Record<string, Record<string, string | number | boolean>>,
   background: 'host',
@@ -30,7 +33,8 @@ export const foliaDisplayDefaults = {
   icons: true
 }
 
-export type FoliaDisplay = typeof foliaDisplayDefaults
+export type FoliaDisplay = typeof displayBase & { fonts?: FoliaFonts; pair?: FoliaPair; headerBlur?: boolean }
+export const foliaDisplayDefaults: FoliaDisplay = displayBase
 export function visualValue(value: unknown): value is string | boolean | number {
   return typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 100000) ||
     (typeof value === 'string' && /^(?:#[\da-f]{3,8}|[a-zA-Z0-9_-]{1,64})$/i.test(value))
@@ -52,7 +56,16 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const data = value as FoliaDisplay
   const keys = Object.keys(foliaDisplayDefaults) as (keyof FoliaDisplay)[]
-  if (Object.keys(data).length !== keys.length || !keys.every(key =>
+  const fonts = Object.hasOwn(data, 'fonts')
+  const paired = Object.hasOwn(data, 'pair')
+  const header = Object.hasOwn(data, 'headerBlur')
+  if (header && typeof data.headerBlur !== 'boolean') return false
+  if (paired) {
+    const pair = songPair(data.pair)
+    if (!pair || !readablePair(pair) || JSON.stringify(pair) !== JSON.stringify(data.pair)) return false
+  }
+  if ((fonts && !validFoliaFonts(data.fonts)) ||
+    Object.keys(data).length !== keys.length + Number(fonts) + Number(paired) + Number(header) || !keys.every(key =>
     Object.hasOwn(data, key) && typeof data[key] === typeof foliaDisplayDefaults[key])) return false
   return validBackgrounds(data.backgrounds) && Array.isArray(data.pool) && data.pool.length <= stageModes.length &&
     new Set(data.pool).size === data.pool.length && data.pool.every(id => stageModes.includes(id)) &&

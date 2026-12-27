@@ -710,6 +710,15 @@ main.full {
 .full header {
   gap: 5px;
 }
+main.full > header[data-player-blur] {
+  background-color: color-mix(in srgb, var(--base) 32%, transparent);
+  backdrop-filter: blur(14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.full:not(.reduce) > header {
+    transition: backdrop-filter var(--disclosure-time) var(--ease-out), background-color var(--disclosure-fade);
+  }
+}
 .full header .btn {
   width: 32px;
   height: 32px;

@@ -21,7 +21,7 @@ import './studio.css'
 
 const sample = parseLyric(
   '[00:00.00]LightMusic\n[00:04.00]夜空落下一颗星\n[00:08.00]Turn up the music\n[00:12.00]沿着节拍 慢慢靠近\n[00:16.00]Stay a little longer'
-)
+).map((line,i) => i===0 ? { ...line, sub: '轻音', providedRoman: 'Qing Yin' } : line)
 const regularSample = [
   ['青い空', 'Aoi sora', '蓝色的天空', 'Blue sky'],
   ['白い雲', 'Shiroi kumo', '白云', 'White clouds'],

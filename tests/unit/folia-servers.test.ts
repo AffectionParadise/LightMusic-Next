@@ -359,7 +359,10 @@ it('round trips compatible presentation fields without leaking credentials or ch
   p.style = 'nebbia'
   p.foliaDisplay = { ...p.foliaDisplay, pool: ['nebbia', 'tune'], background: 'monet',
     backgrounds: { monet: { backgroundBlurPx: 3 }, latent: { meshSpeed: 1 }, nomand: { asciiScale: 2 }, sora: { blank: true } },
-    rows: 'current+next', upcoming: false, harmony: false, content: 'translation' }
+    rows: 'current+next', upcoming: false, harmony: false, content: 'translation',
+    fonts:{lyricsFontStyle:'mono',lyricsFontWeight:510,lyricsFontFallbackFamilies:['Noto Serif'],
+      subtitleFontStyle:'serif',subtitleFontInheritsLyrics:false,subtitleFontWeight:680,subtitleFontFamily:'Face B'},
+    subtitleScale:1.25,subtitleOpacity:0.65,shapes:false,vignette:false,coverColor:true,icons:false,keywords:false }
   p.foliaProfiles = { nebbia: { beatEffects: { 'nebbia.test': { on: true, strength: 0.3, parts: { dot: 0.6 } } } } }
   const existing = { active: 'legacy', monetBackgroundTuning: { backgroundSource: 'remote-only' },
     smartBeat: { enabled: true, effects: { 'other.test': { on: false }, 'nebbia.test': { extra: true, parts: { hidden: 1 } } } } }

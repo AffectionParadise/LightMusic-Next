@@ -1192,7 +1192,8 @@ export function App() {
             note({ kind: 'error', message: cn('背景视频无法播放，已恢复原背景。可在背景设置中重新开启。', 'The video could not play. Turn it back on in Background settings to retry.') })
           }} />
       )}
-      <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}>
+      <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}
+        data-player-blur={full && p.foliaDisplay.headerBlur || undefined}>
         {controlsLeft && controls}
         {t && content && content !== 'timed' && <FoliaStatus {...shared} content={content} />}
         {switchable && (

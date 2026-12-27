@@ -7,6 +7,7 @@ import { SegmentSetting } from '../../ui/Controls'
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Slider } from '../../ui/Inputs'
 import './foliaDisplay.css'
+import { FoliaFaces } from './FoliaFaces'
 
 type Props = { prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void }
 
@@ -94,8 +95,20 @@ export function FoliaDisplayControls({ prefs, en, set }: Props) {
           {toggle('shapes', t('几何背景', 'Geometric shapes'))}
           {toggle('vignette', t('边缘暗角', 'Vignette'))}
         </>}</Reveal>
+        {toggle('headerBlur', t('模糊播放页标题栏背景','Blur the player title bar'))}
+        <Reveal>{d.pair && <button className="pill" type="button" onClick={()=>{
+          const next = {...d}
+          delete next.pair
+          set({ foliaDisplay: next })
+        }}>{t('移除分享码舞台配色','Remove imported stage colors')} · {d.pair[prefs.appearanceMode==='dark'?'dark':'light'].name}</button>}</Reveal>
         {toggle('keywords', t('主题关键词着色', 'Theme word colors'))}
         {toggle('icons', t('主题歌词图标', 'Theme lyric icons'))}
+        <FoliaFaces fonts={d.fonts ?? {}} en={en} save={fonts => {
+          const next = { ...d }
+          if (Object.keys(fonts).length) next.fonts = fonts
+          else delete next.fonts
+          set({ foliaDisplay: next })
+        }} />
         {toggle('harmony', t('显示和声', 'Show backing vocals'))}
         <Reveal>{d.harmony && toggle('harmonyShade', t('和声底色', 'Backing vocal background'))}</Reveal>
         {toggle('subtitles', t('显示底部字幕', 'Bottom subtitles'))}

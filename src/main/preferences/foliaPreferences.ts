@@ -1,4 +1,6 @@
 import type { Prefs } from '../../shared/model'
+import { foliaFontCodes, readFoliaFonts } from '../../shared/foliaFonts'
+import { songPair, readablePair } from '../../core/foliaPair'
 import catalog from '../../shared/catalog.json'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { validGraphics } from '../../shared/graphics'
@@ -8,8 +10,14 @@ import { appearanceTunings, nebbiaChoice, tuningCodes } from './foliaTuningCodes
 
 // Folia's appearanceCodec and settingsTransfer/settingDestinations at 770fe5c.
 // Only equivalent primitive preferences cross formats. Never treat a foreign
-// theme, mod, endpoint, font family, URL or localStorage key as an app setting.
+// theme, mod, endpoint, URL or localStorage key as an app setting.
 const shortFields = {
+  ...foliaFontCodes,
+  t: 'theme',
+  fp: 'foliumParams',
+  phb: 'playerHeaderBlur',
+  ubl: 'urlBackgroundList',
+  ubid: 'urlBackgroundSelectedId',
   vm: 'visualizerMode',
   vo: 'visualizerOpacity',
   lfn: 'lyricsFontScale',
@@ -45,10 +53,24 @@ const shortFields = {
   stp: 'stageTrackPillMode',
   stpt: 'stageTrackPillTimeoutSec',
   stph: 'stageTrackPillOnHome',
+  stpo: 'stageTrackPillInObs',
+  lwse: 'libraryWallStackEdges',
+  lwsc: 'libraryWallSeamClear',
+  lwss: 'libraryWallSeamStyle',
+  lwbl: 'libraryWallBackdropLyrics',
+  lwbb: 'libraryWallBackdropBlur',
+  lwsd: 'libraryWallSeamDirection',
+  lbco: 'latticeBadgeCurrentOnly',
   stpp: 'stageTrackPillPosition'
 } as const
 const visual = {
   staticMode: 'staticLyrics',
+  stageTrackPillInObs: 'cardInObs',
+  libraryWallStackEdges: 'wallStack',
+  libraryWallSeamClear: 'wallClear',
+  libraryWallBackdropLyrics: 'wallLyrics',
+  libraryWallBackdropBlur: 'wallBlur',
+  latticeBadgeCurrentOnly: 'wallBadge',
   showSubtitleTranslation: 'translation',
   randomVisualizerModePerSong: 'foliaRandom',
   followSystemTheme: 'followOS',
@@ -88,6 +110,16 @@ export function decodeFoliaCode(code: string) {
   if (!object(value)) throw Error('Invalid Folia settings')
   // Unknown short names cannot become a format marker or a file command.
   const fields = Object.entries(value).map(([k, v], i) => {
+    // Report unsupported URL fields as skipped without retaining any address.
+    if (k === 'ubl' || k === 'ubid') return [shortFields[k], null]
+    if (k === 't' && object(v)) {
+      const unpack = (face: unknown) => object(face) ? {
+        name: face.n || 'Folia', backgroundColor: face.bg, primaryColor: face.pc,
+        accentColor: face.ac, secondaryColor: face.sc, fontStyle: face.tfs,
+        animationIntensity: face.ai, wordColors: face.wc, lyricsIcons: face.li
+      } : undefined
+      return ['theme', { light: unpack(v.l), dark: unpack(v.d) }]
+    }
     if (Object.hasOwn(tuningCodes, k) && object(v)) {
       const { mode, fields } = tuningCodes[k]
       return [mode + 'Tuning', Object.fromEntries(Object.entries(v)
@@ -141,6 +173,15 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
       skipped--
     }
   }
+  if (typeof view.playerHeaderBlur === 'boolean') display({headerBlur:view.playerHeaderBlur})
+  const pair = songPair(view.theme)
+  if (pair && readablePair(pair)) display({ pair })
+  const fonts = readFoliaFonts(view)
+  const count = Object.keys(fonts).length
+  if (count) {
+    display({ fonts: { ...prefs.foliaDisplay.fonts, ...fonts } })
+    skipped -= count - 1
+  }
   const candidates = view.randomVisualizerModes
   if (Array.isArray(candidates) && candidates.length && candidates.length <= stageModes.length &&
     candidates.every(id => typeof id === 'string' && stageModes.includes(id)))
@@ -165,6 +206,13 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
   if (typeof layout === 'string') {
     const rows = layout.replace(/\|only$/, '')
     if (validStageRows(rows)) display({ rows, upcoming: !layout.endsWith('|only') })
+  }
+  for (const [field, key] of [['libraryWallSeamDirection', 'wallDirection'], ['libraryWallSeamStyle', 'wallStyle']] as const) {
+    const value = view[field]
+    if (typeof value === 'string' && validPlayerChoice(key, value)) {
+      settings[key] = value
+      skipped--
+    }
   }
   for (const [key, target] of Object.entries(visual)) {
     if (typeof view[key] === 'boolean') {
@@ -253,6 +301,26 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
       mapped = true
     }
     if (mapped) skipped--
+  }
+  if (object(view.foliumParams)) {
+    let used = false
+    for (const id of stageModes) {
+      if (!id.startsWith('mod:')) continue
+      for (const [scope, name] of [['visualizer:'+id.slice(4),'params'], ['section:'+id,'section']] as const) {
+        const values = view.foliumParams[scope]
+        if (!object(values)) continue
+        const fields = Object.entries(values).filter(([key,value]) =>
+          /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(key) && visualValue(value) &&
+          !/(?:key$|secret|passwor|url|path|file|token|endpoint|prototype|constructor|prefetch|network|^ai$|auth|cookie|sync|remote)/i.test(key))
+        if (!fields.length || fields.length > 64) continue
+        const current = settings.foliaProfiles ?? prefs.foliaProfiles
+        const profile = effectProfile(id, { ...current[id], [name]: { ...current[id]?.[name], ...Object.fromEntries(fields) } })
+        if (!profile) continue
+        settings.foliaProfiles = { ...current, [id]:profile }
+        used = true
+      }
+    }
+    if (used) skipped--
   }
   if (bundle && object(packet.settings)) {
     for (const [name, group] of Object.entries(packet.settings)) {

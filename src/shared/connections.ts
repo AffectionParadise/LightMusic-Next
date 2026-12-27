@@ -9,7 +9,7 @@ export const connectionDefaults = {
   keepMotion: false,
   layout: 'line' as 'line' | 'pair' | 'folia',
   alignment: 'center' as 'left' | 'center' | 'right',
-  secondary: 'translation' as 'translation' | 'roman' | 'both' | 'off',
+  secondary: 'translation' as 'translation' | 'roman' | 'both' | 'stage' | 'off',
   size: 54,
   color: '#ffffff',
   delay: 0,
@@ -118,7 +118,7 @@ export type ConnectionView = {
 const choices = {
   layout: ['line', 'pair', 'folia'],
   alignment: ['left', 'center', 'right'],
-  secondary: ['translation', 'roman', 'both', 'off'],
+  secondary: ['translation', 'roman', 'both', 'stage', 'off'],
   source: ['api', 'now', 'cap'],
   basis: ['timestamp', 'play_time']
 }

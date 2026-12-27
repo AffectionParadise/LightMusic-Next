@@ -7,6 +7,7 @@ import type { Theme } from '../../core/theme'
 import type { Local, Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { effectProfile } from '../../shared/effectProfiles'
+import { fontFields, readFoliaFonts } from '../../shared/foliaFonts'
 import { stageBackgrounds, stageModes, validFoliaDisplay, validStageRows, visualValue } from '../../shared/foliaPresentation'
 
 // Folia v0.8.6 src/services/sync/{syncTypes,syncArchive,syncFingerprint}.
@@ -41,6 +42,14 @@ export const themeRow = z.object({
   updatedAt: z.string().datetime({ offset: true })
 })
 export const visualSettings = z.object({
+  ...Object.fromEntries(fontFields.map(key => [key, z.unknown().optional()])),
+  subtitleFontScale: z.number().min(0.5).max(2).optional().catch(undefined),
+  subtitleOverlayOpacity: z.number().min(0).max(1).optional().catch(undefined),
+  aiThemeWordColorsEnabled: z.boolean().optional().catch(undefined),
+  aiThemeLyricsIconsEnabled: z.boolean().optional().catch(undefined),
+  useCoverColorBg: z.boolean().optional().catch(undefined),
+  disableVisualizerGeometricBackground: z.boolean().optional().catch(undefined),
+  disableVisualizerVignette: z.boolean().optional().catch(undefined),
   visualizerMode: z.string().max(128).optional(),
   lyricsFontScale: z.number().optional(),
   visualizerOpacity: z.number().optional(),
@@ -234,6 +243,14 @@ export function foliaVisualData(p: Prefs, existing: Record<string, unknown> = {}
     ...existing,
     ...Object.fromEntries(backgrounds),
     visualizerMode: p.style,
+    ...readFoliaFonts(d.fonts ?? {}),
+    subtitleFontScale: d.subtitleScale,
+    subtitleOverlayOpacity: d.subtitleOpacity,
+    aiThemeWordColorsEnabled: d.keywords,
+    aiThemeLyricsIconsEnabled: d.icons,
+    useCoverColorBg: d.coverColor,
+    disableVisualizerGeometricBackground: !d.shapes,
+    disableVisualizerVignette: !d.vignette,
     showSubtitleTranslation: p.translation,
     lyricsFontScale: profile?.scale ?? 1,
     visualizerOpacity: profile?.opacity ?? 1,
@@ -330,8 +347,17 @@ export function foliaVisual(p: Prefs, settings: z.infer<typeof bundle>['settings
   const backgrounds = { ...p.foliaDisplay.backgrounds }
   for (const [key, overrides] of Object.entries(backgroundTunings(d, false)))
     backgrounds[key] = { ...backgrounds[key], ...overrides }
+  const fonts = readFoliaFonts(d)
   const display = {
     ...p.foliaDisplay,
+    ...(Object.keys(fonts).length && { fonts: { ...p.foliaDisplay.fonts, ...fonts } }),
+    subtitleScale: d.subtitleFontScale ?? p.foliaDisplay.subtitleScale,
+    subtitleOpacity: d.subtitleOverlayOpacity ?? p.foliaDisplay.subtitleOpacity,
+    keywords: d.aiThemeWordColorsEnabled ?? p.foliaDisplay.keywords,
+    icons: d.aiThemeLyricsIconsEnabled ?? p.foliaDisplay.icons,
+    coverColor: d.useCoverColorBg ?? p.foliaDisplay.coverColor,
+    shapes: d.disableVisualizerGeometricBackground === undefined ? p.foliaDisplay.shapes : !d.disableVisualizerGeometricBackground,
+    vignette: d.disableVisualizerVignette === undefined ? p.foliaDisplay.vignette : !d.disableVisualizerVignette,
     backgrounds,
     ...(pool && (pool.length || !d.randomVisualizerModes?.length) && { pool }),
     ...(d.visualizerBackgroundMode && stageBackgrounds.includes(d.visualizerBackgroundMode) && { background: d.visualizerBackgroundMode }),

@@ -107,6 +107,15 @@
           fontWeight: c.fontWeight,
           fontSize: c.size + 'px'
         })
+        const subtitle = c.subtitleFont
+        const builtIn = { serif: 'serif', mono: 'monospace', sans: 'sans-serif' }
+        Object.assign(by('aside').style, {
+          fontFamily: subtitle ? [...(subtitle.fontFamilyStack ?? []).map(name=>JSON.stringify(name)),
+            builtIn[subtitle.fontStyle] ?? 'sans-serif'].join(', ') : '',
+          fontWeight: subtitle?.fontWeight ?? '',
+          fontSize: 0.63 * c.subtitleScale + 'em',
+          opacity: 0.76 * c.subtitleOpacity
+        })
         main.hidden = !!c.effect
         if (c.effect) {
           if (frame) frame.style.opacity = c.effect.profile?.opacity ?? 1

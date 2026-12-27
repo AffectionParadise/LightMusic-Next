@@ -6,6 +6,7 @@ import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
 import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
+import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSoftwareMix } from '../../lib/useSoftwareMix'
@@ -186,8 +187,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     [s.lines, p.lyricSegments, song?.id]
   )
   const lines = useMemo(
-    () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks).lines,
-    [placeholder, segmented, duration, translated, splitTracks]
+    () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks,
+      display.rows !== 'auto' || display.content !== 'auto' ? 'both' : undefined).lines,
+    [placeholder, segmented, duration, translated, splitTracks, display.rows, display.content]
   )
   // Folium uses the lyric array as part of its mount key. A structured clone
   // on every adjustment would recreate the preview and interrupt text entry.
@@ -196,9 +198,18 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   useEffect(() => {
     if (!port) return
     const original = p.foliaColor === 'original'
-    const detail = !original && theme.folia ? theme.folia[theme.mode === 'LIGHT' ? 'light' : 'dark'] : undefined
+    const side = theme.mode === 'LIGHT' ? 'light' : 'dark'
+    const imported = !original ? display.pair?.[side] : undefined
+    const detail = imported ?? (!original ? theme.folia?.[side] : undefined)
     const manual = p.style === 'tune' && p.tuneKeywordColors ? tuneColors(p.tuneKeywords) : []
     const track = roman ? 'romanization' : 'translation'
+    const fonts = fontThemes(display.fonts)
+    const presentation = stagePresentation(display, track, !!placeholder || lines.some((l) => !!l[track]))
+    // Folia interprets a transparent background as a transparent desktop.
+    // The host also uses it to skip a second background. In Miro that would
+    // inadvertently disable both the paper and the snow street.
+    if (p.style === 'miro' && !wallpaper && display.background === 'host' &&
+        !stageProfile?.tuning?.transparent) presentation.background.transparent = false
     port.postMessage({
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
@@ -228,20 +239,22 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
           name: 'LightMusic',
           wordColors: !display.keywords || (p.style === 'tune' && !p.tuneKeywordColors) ? undefined : manual.length ? manual : detail?.wordColors,
           lyricsIcons: display.icons ? detail?.lyricsIcons : undefined,
-          backgroundColor: original ? '#14141c' : theme.background,
-          primaryColor: original ? '#ffffff' : theme.colors.textPrimary,
-          secondaryColor: original ? '#ffffff' : theme.colors.textPrimary,
+          backgroundColor: original ? '#14141c' : imported?.background ?? theme.background,
+          primaryColor: original ? '#ffffff' : imported?.textPrimary ?? theme.colors.textPrimary,
+          secondaryColor: original ? '#ffffff' : imported?.lyricHighlight ?? theme.colors.textPrimary,
           accentColor: original
             ? '#88bbff'
             : p.foliaColor === 'cover' && coverColor
               ? coverColor
-              : theme.colors.accent,
+              : imported?.accent ?? theme.colors.accent,
           fontStyle: detail?.fontStyle ?? 'sans',
           fontFamily: lyricFamily(p) || 'Microsoft YaHei',
+          ...fonts.primary,
           animationIntensity: detail?.animationIntensity ?? 'normal'
         },
+        subtitleTheme: fonts.secondary,
         isDaylight: !original && theme.mode === 'LIGHT',
-        ...stagePresentation(display, track, !!placeholder || lines.some((l) => !!l[track])),
+        ...presentation,
         animateStyleSwitch,
         mixSession: overlap?.session,
         analysis: preview || studio ? undefined :

@@ -878,6 +878,7 @@ function Output({ m }: { m: Model }) {
         ['translation', tr('翻译', 'Translation')],
         ['roman', tr('罗马音', 'Romaji')],
         ['both', tr('两者', 'Both')],
+        ['stage', tr('跟随舞台', 'Follow stage')],
         ['off', tr('关闭', 'Off')]
       ], tr('可同时显示罗马音和译文，缺少的副轨自动略过。字体与字重沿用歌词设置，外部浏览器使用可用的本机字体。', 'Show romaji and translation together. Missing tracks are skipped. OBS follows lyric font and weight settings using available local fonts.'))}
       <Entry
