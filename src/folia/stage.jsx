@@ -18,7 +18,9 @@ import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { setEmbeddedRate } from './embeddedFrames'
 import { receiveInk } from './handwriting'
-import { stageAnalysis, setSnapshot } from './analysisSnapshot'
+import { setSnapshot } from './analysisSnapshot'
+import { modPlayback } from './modPlayback'
+import { createFoliumAudio } from '@/mods/folium/audio'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { stageBeatEffects } from './beatEffects'
@@ -39,9 +41,9 @@ async function register(mode, id, load) {
   const noop = () => {}
   await activate({
     env: { context: 'export' },
-    analysis: stageAnalysis,
+    ...modHost.service(mode),
+    audio: createFoliumAudio(() => activeMod === mode ? modAudio : silentAudio),
     log: console,
-    events: { on: () => noop },
     storage: {
       get: async (key) => values.get(key),
       set: async (key, value) => {
@@ -85,6 +87,8 @@ function hydrate(mode, profile) {
   })
 }
 const currentTime = motionValue(0)
+const modHost = modPlayback(() => currentTime.get())
+let activeMod
 const audioPower = motionValue(0)
 const audioBands = {
   bass: motionValue(0),
@@ -94,6 +98,8 @@ const audioBands = {
   treble: motionValue(0),
   spectrum: motionValue(new Uint8Array(0))
 }
+const modAudio = { audioPower, audioBands }
+const silentAudio = {}
 
 // Expose the committed renderer, not a requested mode still loading in Suspense.
 function ActiveMode({ mode }) {
@@ -274,6 +280,8 @@ function Stage({ port }) {
         analysis = still ? undefined : props.analysis
         delete props.analysis
         const { key, events } = setSnapshot(analysis)
+        activeMod = modules.has(mode) ? mode : undefined
+        modHost.update(activeMod ? props : undefined, analysis, { key, events })
         const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
         const shown = entry?.beatEffectOnScreen
         const { strengths, clockStrength, active } = stageBeatEffects(
@@ -324,6 +332,8 @@ function Stage({ port }) {
       clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
       setSnapshot()
+      activeMod = undefined
+      modHost.update()
       setBeatFxLiveEffects({})
       stopBeatFx()
       port.close()
