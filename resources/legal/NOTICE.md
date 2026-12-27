@@ -83,7 +83,7 @@ LIZI stages that include three.js r160 retain its MIT license in `out/folia/lice
 
 LightMusic adapted 16 [Folium Compound visualizers](https://folium-compound.cielaniska.top/?c=visualizer)
 on 2026-12-13 for embedded rendering, playback time updates and local assets.
-The renderer archive lists all 39 bundled mod stages and licenses in <code>out/folia/licenses/<wbr>folium/catalog.json</code>.
+The renderer archive lists all 39 bundled mod stages and licenses in <samp>out/folia/licenses/folium/catalog.json</samp>.
 For community additions, the source index is in `out/folia/licenses/folium/sources.json` and license files under
 `out/folia/licenses/folium/<mod-id>/`. The corresponding source includes the visualizers, notices and build adaptations
 in [third-party/folia](https://github.com/AffectionParadise/LightMusic/tree/master/third-party/folia).

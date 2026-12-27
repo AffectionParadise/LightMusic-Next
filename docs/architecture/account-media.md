@@ -46,7 +46,7 @@ QQ 音乐的本人主页有时只提供非数字用户标识。仅在本人核�
 | 酷狗音乐 | 独立好友列表。收藏和赞过的视频只在明确给出有效 MV 哈希时升级为媒体项。避免统计值为零时误丢非空好友或粉丝数组<br>**业务边界和上游依据**　[好友接口](https://github.com/MakcRe/KuGouMusicApi/blob/ea838d367cd13650920448e4777c52fabbbc72f3/module/user_friends.js)使用关系服务。按本人核对响应，保留关注、粉丝、日推、私人 FM 和云盘原有入口 |
 | 汽水音乐 | 从本人歌单的类型标记识别喜欢列表，复用歌单明细游标。混合收藏按明确类型处理歌曲、歌单、专辑和歌手。扫码业务错误结束轮询并提示<br>**业务边界和上游依据**　[PC 歌单](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-playlists.js)、[混合收藏](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/me-collection-mixed.js)、[类型标记参考](https://github.com/XCQ0607/lxserver/blob/7d41097cadb86afb20a52a6867531067d8423085/src/server/discover/qishuiClient.ts)。喜欢类型来自兼容实现，真实 PC 账号尚未验证。未启用全量双向同步 |
 
-网易云最近声音的实际响应将节目放在 <code>data.list[].data.<wbr>pubDJProgramData</code>。先用[节目适配器](../../src/services/sources/nc/program.ts)检查节目和音频编号及付费标记，缺少可靠编号时保留节目名、电台和封面。不能用音频编号推断付费节目已授权。推荐 MV、收藏视频进入原有媒体请求流程，播放和下载分别核权。
+网易云最近声音的实际响应将节目放在 <samp>data.list[].data.pubDJProgramData</samp>。先用[节目适配器](../../src/services/sources/nc/program.ts)检查节目和音频编号及付费标记，缺少可靠编号时保留节目名、电台和封面。不能用音频编号推断付费节目已授权。推荐 MV、收藏视频进入原有媒体请求流程，播放和下载分别核权。
 
 登录状态与业务权限分开处理。空列表、未登录、权限受限、结构不符和分页失效需要分别判断。翻页游标留在对应会话内，遇到重复、不合法或倒退方向错误的游标会停止续载。汽水扫码保留频率限制、未确认和拒绝的独立提示，其他明确的业务失败归为 `qrFailed`。网络错误和平台明确拒绝分开处理。
 

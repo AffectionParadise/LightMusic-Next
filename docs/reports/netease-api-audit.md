@@ -122,7 +122,7 @@
 
 ## 播放和下载的验证边界
 
-[当前音频解析](../../src/services/sources/nc/playback.ts)的原生播放与下载都请求 [`/song/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_url_v1.js) 对应的 `/api/song/enhance/player/url/v1`，再按用途检查。参考项目还列出 [`/song/download/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_download_url_v1.js) 对应的 <code>/api/song/enhance/<wbr>download/url/v1</code>。下表只比较轻音 EAPI 对 `level=standard` 的响应，未测试参考项目的 XEAPI 播放传输、登录态、第三方解析或媒体解码。
+[当前音频解析](../../src/services/sources/nc/playback.ts)的原生播放与下载都请求 [`/song/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_url_v1.js) 对应的 <samp>/api/song/enhance/player/url/v1</samp>，再按用途检查。参考项目还列出 [`/song/download/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_download_url_v1.js) 对应的 <samp>/api/song/enhance/download/url/v1</samp>。下表只比较轻音 EAPI 对 `level=standard` 的响应，未测试参考项目的 XEAPI 播放传输、登录态、第三方解析或媒体解码。
 
 | 歌曲 ID | 播放接口 |
 | --- | --- |

@@ -120,7 +120,7 @@ node tests/e2e/bilibili.mjs
 ### 用户搜索与作品列表
 
 - **用户搜索**
-  - 当前结果 [搜索请求](../../src/services/search/searchApi.ts)对用户仍选 `/x/web-interface/search/type`。项目入口搜“音乐”第 1 页返回 HTTP 412。相同关键词和页码经现有请求函数访问 <code>/x/web-interface/wbi/<wbr>search/type</code>，`search_type=bili_user` 返回 `code=0`，20 条均有 `mid`
+  - 当前结果 [搜索请求](../../src/services/search/searchApi.ts)对用户仍选 `/x/web-interface/search/type`。项目入口搜“音乐”第 1 页返回 HTTP 412。相同关键词和页码经现有请求函数访问 <samp>/x/web-interface/wbi/search/type</samp>，`search_type=bili_user` 返回 `code=0`，20 条均有 `mid`
   - 建议与验收 用户和视频统一用[现行分类搜索](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/search_request.md#L582-L632)，保留两套字段映射。用 `mid` 去重，核对第 2 页、关键词无结果和受限响应。一次成功不能证明所有请求都能恢复
 - **视频搜索和热门**
   - 当前结果 [浏览映射](../../src/services/sources/bi/browse.ts)只给用户分支传搜索页数。视频搜索独立抽样 20 项中有 18 个带 BV 号，项目另一次请求得到 19 条视频。热门 `/x/web-interface/popular` 返回 20 项、`no_more=false`
@@ -213,7 +213,7 @@ node tests/e2e/bilibili.mjs
 | 有 `mv_bvid` | 10 | 0 |
 | 有 `creation_bvid` | 20 | 17 |
 
-- 以 `music_id` 保存榜单条目的身份，展示 <code>music_title/singer/album/<wbr>rank/heat</code>。MA 号不兼容现有数字 AU 号。正式 MV 与相关创作分开显示，`can_listen` 不能单独证明轻音已获完整媒体或下载资格。
+- 以 `music_id` 保存榜单条目的身份，展示 <samp>music_title/singer/album/rank/heat</samp>。MA 号不兼容现有数字 AU 号。正式 MV 与相关创作分开显示，`can_listen` 不能单独证明轻音已获完整媒体或下载资格。
 - [榜单详情](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/rank.md#L349-L358)里的 `all_fid/listen_fid` 是原始编号。按文档用原始编号的十进制文本拼接 `fav_mid` 末两位，再校验返回的完整编号和创建者。热榜 459 直接传原始编号也返回成功，但创建者不符。使用完整编号后，创建者匹配，计数 29，首屏 20 个视频。不能按榜单 20 首批量覆盖为 29 个视频。
 
 ### 修复分区推荐

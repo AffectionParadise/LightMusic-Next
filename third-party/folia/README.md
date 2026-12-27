@@ -6,7 +6,7 @@
 
 ## 歌词渲染器
 
-本目录附带 [Folia v0.8.6 完整源码快照](folia-v0.8.6.tar.gz)，对应提交 `770fe5c925249bd1ae43b91cf067cfd819c777ed`。
+本目录附带 [Folia v0.8.6 完整源码快照](folia-v0.8.6.tar.gz)，对应提交 <samp>770fe5c925249bd1ae43b91cf067cfd819c777ed</samp>。
 Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可证位于源码包和应用资源目录中。
 [Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed) · [随包许可证](../../resources/folia/LICENSE)
 
@@ -48,7 +48,7 @@ The stage uses Folia's bass-onset fallback for beat animation. The local bitmap 
 - **52Hz 和内置动画** · [Folia 快照](folia-v0.8.6.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
 
 [visualizers.mjs](visualizers.mjs) 统一校验模组 ID、入口、版本和许可证，将 39 个模组的舞台、版本与许可路径写入
-`out/folia/licenses/folium/catalog.json`。[build-renderer.mjs](build-renderer.mjs) 按清单生成懒加载入口。
+<samp>out/folia/licenses/folium/catalog.json</samp>。[build-renderer.mjs](build-renderer.mjs) 按清单生成懒加载入口。
 新增模组时，同步更新 `src/shared/catalog.json` 的样式清单与中英文名称，并运行 `npm run test:styles`。
 
 ## 歌词样式一览

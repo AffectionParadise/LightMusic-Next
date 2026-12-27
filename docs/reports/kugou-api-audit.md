@@ -74,7 +74,7 @@
   - 已核对的接口和结果 已接 `/v1/search/` 下的 `album`、`author`、`special`。搜“海阔天空”各返回 30 行，首行分别带 `songcount`、`AudioCount`、`song_count`。歌单还有 `gid` 和 `specialid`
   - 接入时要注意 当前只向 [tiles](../../src/services/catalogue/catalogue.ts) 映射主标识、名称、副标题和图。可利用第五项 `trackCount`，并保留歌单的全局 ID 和数字 ID。专辑 `sorttype=1,searchsong=1` 有结果，排序准确性待验
 - 用途 **歌手详情**
-  - 已核对的接口和结果 [`/artist/info`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_info.js) → `/mobiles/api/v3/singer/info`。`6539` 携带 `with_listener_index=1,with_long_intro=1` 返回月、年听众和长简介。`/artist/audios/new` 实际为 <code>/openapi/kmr/v2/<wbr>audio_group/author</code>，`sort=1` 取热门，`2` 取最新
+  - 已核对的接口和结果 [`/artist/info`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_info.js) → `/mobiles/api/v3/singer/info`。`6539` 携带 `with_listener_index=1,with_long_intro=1` 返回月、年听众和长简介。`/artist/audios/new` 实际为 <samp>/openapi/kmr/v2/audio_group/author</samp>，`sort=1` 取热门，`2` 取最新
   - 接入时要注意 [现有资料](../../src/services/catalogue/artistInfo.ts)主用 `/kmr/v3/author`，有粉丝及作品数。听众与粉丝分开，富文本清理后再展示。`authors[].base` 需要先展开，现有 `kugouAuthors` 只读扁平对象
 - 用途 **MV 搜索和分类**
   - 已核对的接口和结果 [`/search?type=mv`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/search.js) → `/v1/search/mv`。搜“海阔天空”返回 30 行，都有 `MixSongID`、`MvHash` 和 `Pic`，其中 3 行指向 `32155307`，7 行标官方，4 行标 UGC。当前 MV 搜索映射的 30 行均无歌手 ID

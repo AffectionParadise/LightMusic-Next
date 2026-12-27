@@ -250,7 +250,7 @@
 - **03** 同上<br>用例与结果 `DvbTeletext.dvbttx`，25 fps
 - **04** 同上<br>用例与结果 `MacCaption10.mcc`，30000/1001 fps
 - **05** 同上<br>用例与结果 `ScenaristClosedCaptions.scc`，30000/1001 fps
-- **06** 同上<br>用例与结果 <code>ScenaristClosed<wbr>CaptionsDropFrame.scc</code>，30000/1001 fps
+- **06** 同上<br>用例与结果 <samp>ScenaristClosedCaptionsDropFrame.scc</samp>，30000/1001 fps
 - **07** 同上<br>用例与结果 `CaptionsInc.cin`，25 fps
 - **08** 同上<br>用例与结果 `Ultech130.ult`，25 fps
 - **09** 同上<br>用例与结果 `Ultech130.uld`，25 fps
