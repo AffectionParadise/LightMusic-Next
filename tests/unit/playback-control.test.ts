@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { defaults, empty, type Track } from '../../src/shared/model'
 import { mixPlan, playbackGain } from '../../src/core/playbackControl'
 import { Order, entries } from '../../src/core/queue'
-import { playbackEnvironment } from '../../src/main/playback/playbackEnvironment'
+import { captureStatus, playbackEnvironment } from '../../src/main/playback/playbackEnvironment'
 import { update } from '../../src/main/preferences/preferences'
 import { resetTrackEffects } from '../../src/shared/effects'
 
@@ -105,12 +105,37 @@ function playback() {
   return { env, block, s, read, toggle }
 }
 
+it('excludes our exact executable without excluding another Electron capture', () => {
+  const user = 'HKEY_CURRENT_USER\\mic\\NonPackaged\\C:#App#Electron.exe\n LastUsedTimeStop REG_QWORD 0x0\n'
+  expect(captureStatus(user,'c:\\app\\electron.exe')).toBe(false)
+  expect(captureStatus(user+user.replace('App','Call'),'C:\\APP\\electron.exe')).toBe(true)
+  expect(captureStatus('unavailable','c:\\app.exe')).toBeUndefined()
+})
+
+it('ignores transient capture and requires consecutive confirmed samples', async () => {
+  const {env,read,toggle} = playback()
+  read.mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(undefined)
+  env.sync()
+  await vi.advanceTimersByTimeAsync(8001)
+  expect(toggle).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(toggle).toHaveBeenCalledTimes(1)
+  toggle()
+  read.mockResolvedValueOnce(false)
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(toggle).toHaveBeenCalledTimes(2)
+  env.close()
+})
+
 it('holds one display lock and resumes only after two confirmed idle samples', async () => {
   const { env, block, s, read } = playback()
   env.sync()
   env.sync()
   expect(block.start).toHaveBeenCalledTimes(1)
   await vi.advanceTimersByTimeAsync(1)
+  expect(s.playing).toBe(true)
+  await vi.advanceTimersByTimeAsync(2000)
   expect(s.playing).toBe(false)
   expect(block.stop).toHaveBeenCalledWith(0)
   read.mockResolvedValueOnce(undefined).mockResolvedValue(false)
@@ -126,7 +151,8 @@ it('holds one display lock and resumes only after two confirmed idle samples', a
 it('honors manual resume and ignores late capture results from an old session', async () => {
   const { env, s, read, toggle } = playback()
   env.sync()
-  await vi.advanceTimersByTimeAsync(1)
+  await vi.advanceTimersByTimeAsync(2001)
+  expect(s.playing).toBe(false)
   toggle()
   await vi.advanceTimersByTimeAsync(2000)
   expect(s.playing).toBe(true)

@@ -63,6 +63,7 @@ export class QueueEdits {
   private undo: History[] = []
   private redo: History[] = []
   private revision = 0
+  private drag?: { queue: Entry[]; session: number; time: number; keys: string[]; version: number }
   private last?: Entry[]
   private plan?: QueuePlan
   private slots: Record<string, QueueSnapshot> = Object.create(null)
@@ -76,6 +77,7 @@ export class QueueEdits {
     return { queue: s.queue, current: s.current, time: s.time, plan: this.order.plan }
   }
   reset(s: State, saved?: QueueSave, keepSlots = false) {
+    this.drag = undefined
     this.undo = []
     this.redo = []
     this.failed.clear()
@@ -175,11 +177,13 @@ export class QueueEdits {
     }
   }
   remember(s: State, label: string, snapshot = this.snapshot(s)) {
+    this.drag = undefined
     this.push(this.undo, { ...snapshot, label })
     this.redo = []
     this.changed = true
   }
   invalidate() {
+    this.drag = undefined
     this.undo = []
     this.redo = []
     this.changed = true
@@ -219,6 +223,7 @@ export class QueueEdits {
     if (version !== undefined && version !== this.revision) return stale
     const order = this.order
     if (action === 'undo' || action === 'redo') {
+      this.drag = undefined
       const undo = action === 'undo'
       const history = undo ? this.undo : this.redo
       const prior = history.at(-1)
@@ -332,7 +337,27 @@ export class QueueEdits {
         )
         if (result.every((v, i) => v === q[i])) return ''
         s.queue = result
-        break
+        // Only adjacent, versioned moves of the same occurrences share history.
+        // Publish every intermediate layout so concurrent views can reject stale drops.
+        const last = this.drag
+        const time = performance.now()
+        if (version !== undefined && last && last.version === version && last.queue === q &&
+            last.session === s.session && same(last.keys,keys) && time - last.time < 1200) {
+          const original = this.undo.at(-1)
+          if (original && original.queue.length === result.length &&
+              original.queue.every((item,j) => item === result[j])) {
+            this.undo.pop()
+            this.drag = undefined
+          } else {
+            this.drag = { ...last, queue: result, time, version: version + 1 }
+          }
+          this.changed = true
+          return ''
+        }
+        this.remember(s, action, before)
+        if (version !== undefined)
+          this.drag = { queue:result, keys:[...keys], session:s.session, time, version:version + 1 }
+        return ''
       }
       case 'reverse':
         if (q.length < 2) return ''
