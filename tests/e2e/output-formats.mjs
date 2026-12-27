@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { scenes } from '../../src/shared/listening.ts'
+import { negotiatedPcm, streamFormat } from '../../src/shared/streamFormat.ts'
 const sampleRates = [44100, 48000, 88200, 96000, 192000]
 const depths = ['auto', 'S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE']
 
@@ -67,6 +68,11 @@ export async function verifyFormats({ app, w, send, read, initial, id, results, 
       assert.equal(state.prefs.autoRate, false)
       const actual = state.outputInfo.match(/^WASAPI · (\d+) Hz · (\w+)$/)
       assert.ok(actual, state.outputInfo)
+      const pcmCaps = negotiatedPcm(state.outputInfo)
+      assert.equal(pcmCaps?.rate, Number(actual[1]))
+      assert.equal(pcmCaps.bits, Number(actual[2].match(/\d+/)[0]))
+      assert.equal(pcmCaps.container, actual[2] === 'S24_32LE' ? 32 : pcmCaps.bits)
+      assert.match(streamFormat(state, {format:'WAV'}, true), /^PCM · /)
       const exact = Number(actual[1]) === rate && (depth === 'auto' || actual[2] === depth)
       const count = await openings()
       await settings({ ...scenes[results.length % 2 ? 5 : 11].patch })

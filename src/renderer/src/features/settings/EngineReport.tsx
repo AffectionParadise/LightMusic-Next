@@ -21,6 +21,7 @@ import { SettingExplanation } from './SettingExplanation'
 import { engine } from '../../audio/dsp'
 import { stageFailed } from '../../audio/listeningNode'
 import type { State } from '../../../../shared/model'
+import { streamFormat } from '../../../../shared/streamFormat'
 import type { OutputReopen } from '../../../../shared/output'
 import { channels } from '../../../../shared/sources'
 import './engine-report.css'
@@ -274,7 +275,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
     run
   } = diagnostics(s, en, metrics)
   const outputDetail =
-    s.outputInfo ||
+    [s.outputInfo, streamFormat(s, t, en)].filter(Boolean).join(' · ') ||
     (s.outputFallback || p.output === 'browser'
       ? cn('硬件格式未知', 'Hardware format unknown')
       : cn('尚未协商', 'Not negotiated'))

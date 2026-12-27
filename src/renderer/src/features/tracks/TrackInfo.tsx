@@ -4,6 +4,7 @@ import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
 import { mediaTitle } from './mediaTitle'
+import { streamFormat } from '../../../../shared/streamFormat'
 import { settingHelp } from '../settings/settingHelp'
 import { ChevronDown, Headphones } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
@@ -24,6 +25,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   if (!t) return <p>{cn('当前没有播放的曲目', 'No track selected')}</p>
   const total = s.duration || t.duration
+  const stream = streamFormat(s, s.actualRecording || t, en)
   const title = mediaTitle(t.title, en, t.video)
   const origin = t.source
   const source = s.embeddedSource || s.actualSource || origin
@@ -172,7 +174,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           {s.outputInfo && (
             <div className="info-long">
               <dt>{cn('协商流格式', 'Negotiated stream')}</dt>
-              <dd>{s.outputInfo}</dd>
+              <dd>{[s.outputInfo, stream].filter(Boolean).join(' · ')}</dd>
             </div>
           )}
           <div>
