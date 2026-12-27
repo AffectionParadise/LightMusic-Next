@@ -24,7 +24,8 @@ const decode = [
   'video/x-raw,format=RGBA', '!', 'filesink', 'location=sample.rgba'
 ]
 
-async function run(runtime: Runtime, cwd: string, args: string[], signal: AbortSignal) {
+export async function runMovieEncoder(runtime: Runtime, cwd: string, args: string[], signal: AbortSignal,
+  progressFile = 'encoded.mov') {
   signal.throwIfAborted()
   const { gstCommand, env } = mediaRuntime(runtime.root, runtime.cache)
   if (!gstCommand) throw Error('encoder')
@@ -34,7 +35,7 @@ async function run(runtime: Runtime, cwd: string, args: string[], signal: AbortS
   let size = 0, running = true
   const timeout = setTimeout(stop, 60000)
   const progress = setInterval(async () => {
-    const next = await stat(join(cwd, 'encoded.mov')).catch(() => undefined)
+    const next = await stat(join(cwd, progressFile)).catch(() => undefined)
     if (running && next && next.size > size && child.exitCode === null && !signal.aborted) {
       size = next.size
       timeout.refresh()
@@ -69,7 +70,7 @@ export async function proResJob(output: string, runtime: Runtime, audio: boolean
     cancel: () => clean(directory),
     async finish(signal: AbortSignal, current: () => boolean) {
       try {
-        await run(runtime,directory,audio ? [...pipeline,...sound] : pipeline,signal)
+        await runMovieEncoder(runtime,directory,audio ? [...pipeline,...sound] : pipeline,signal)
         if ((await stat(encoded)).size < 128) throw Error('encoder')
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
@@ -97,8 +98,8 @@ export async function testProRes(runtime: Runtime) {
     }
     await movie.append(0,strip,0)
     await movie.finish(signal)
-    await run(runtime,directory,pipeline,signal)
-    await run(runtime,directory,decode,signal)
+    await runMovieEncoder(runtime,directory,pipeline,signal)
+    await runMovieEncoder(runtime,directory,decode,signal)
     const file = await open(join(directory,'sample.rgba'),'r')
     try {
       const pixels = Buffer.alloc(width*4)

@@ -1630,17 +1630,20 @@ export function SegmentSetting({
   title,
   value,
   options,
+  compact,
   disabled,
   change
 }: {
   title: string
   value: string
   options: string[][]
+  /** Three short options that can still share a row in a narrow container. */
+  compact?: boolean
   disabled?: (value: string) => boolean
   change: (value: string) => void
 }) {
   return (
-    <div className="segment-setting">
+    <div className="segment-setting" data-compact={compact || undefined}>
       <span>{title}</span>
       <Segments
         label={title}

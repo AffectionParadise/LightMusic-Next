@@ -4567,9 +4567,12 @@ function connect() {
     const session = s.session
     const track = lib.data[active(s)?.id ?? '']
     return movieExport.handle(request, session, async (codec) => {
+      const extension = codec === 'vp9' ? 'webm' : 'mov'
+      const name = codec === 'vp9' ? 'WebM · VP9 Alpha'
+        : codec === 'prores' ? 'ProRes 4444 · RGBA' : 'QuickTime Animation · RGBA'
       const choice = await dialog.showSaveDialog(windows.get('main')!, {
-        defaultPath: ((track?.title || 'LightMusic').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100).trim() || 'LightMusic') + '-lyrics.mov',
-        filters: [{ name: codec === 'prores' ? 'ProRes 4444 · RGBA' : 'QuickTime Animation · RGBA', extensions: ['mov'] }]
+        defaultPath: ((track?.title || 'LightMusic').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100).trim() || 'LightMusic') + '-lyrics.' + extension,
+        filters: [{ name, extensions: [extension] }]
       })
       return choice.canceled ? undefined : choice.filePath
     }, {

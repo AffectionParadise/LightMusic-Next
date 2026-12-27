@@ -133,3 +133,11 @@
     text-wrap: balance;
   }
 }
+
+/* Only opt in for short labels. Measure the actual content inside the
+   preferences card and retain the stacked layout at smaller widths. */
+@container (min-width: 204px) {
+  .segment-setting[data-compact] > .segments:has(> button:nth-child(3):last-child) {
+    --segment-columns: 3;
+  }
+}

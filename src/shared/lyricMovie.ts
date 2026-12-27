@@ -22,6 +22,7 @@ export function movieTimeline(duration: number, lines: Line[], offset: number) {
 // Legacy requests carry the bottom 40%. New requests copy only the strip containing text.
 export const lyricBand = (height: number) => Math.ceil(height * 0.4)
 export type MovieAudio = 'none' | 'track' | 'file'
+export type MovieCodec = 'qtrle' | 'prores' | 'vp9'
 export type MovieRequest =
   | {
       type: 'start'
@@ -29,12 +30,12 @@ export type MovieRequest =
       format: MovieFormat
       session: number
       audio?: MovieAudio
-      codec?: 'qtrle' | 'prores'
+      codec?: MovieCodec
       start?: number
     }
   | { type: 'append'; token: string; index: number; rgba: Uint8Array; top?: number; repeat?: number }
   | { type: 'audio'; token: string; session: number }
-  | { type: 'probe' | 'probeProRes' | 'cancel' | 'finish'; token: string }
+  | { type: 'probe' | 'probeProRes' | 'probeVp9' | 'cancel' | 'finish'; token: string }
 export type MovieStatus =
   | 'ok'
   | 'error'

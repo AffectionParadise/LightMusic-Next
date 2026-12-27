@@ -6,6 +6,7 @@ import {
   movieSeconds,
   movieTimeline,
   type MovieAudio,
+  type MovieCodec,
   type MovieStatus
 } from '../../../../shared/lyricMovie'
 import { PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
@@ -51,8 +52,9 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   const [available, setAvailable] = useState<MovieStatus>()
   const [mode, select] = useState<Choice>('whole')
   const [audio, sound] = useState<MovieAudio>('none')
-  const [codec, encode] = useState<'qtrle' | 'prores'>('qtrle')
+  const [codec, encode] = useState<MovieCodec>('qtrle')
   const [proRes, setProRes] = useState<boolean>()
+  const [vp9, setVp9] = useState<boolean>()
   const [check, retry] = useState(0)
   const region = useRef<HTMLDivElement>(null)
   const [fps, rate] = useState(24)
@@ -114,6 +116,12 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       void window.light.lyricMovie({ type: 'probeProRes', token: crypto.randomUUID() })
         .then(result => { if (mounted) setProRes(result === 'ok') })
         .catch(() => { if (mounted) setProRes(false) })
+        .then(async () => {
+          if (!mounted) return
+          const result = await window.light.lyricMovie({ type: 'probeVp9', token: crypto.randomUUID() })
+          if (mounted) setVp9(result === 'ok')
+        })
+        .catch(() => { if (mounted) setVp9(false) })
     })
     if (region.current) observer.observe(region.current)
     return () => {
@@ -266,7 +274,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       '无法解码所选音频，请更换文件或选择无声。',
       'Cannot decode audio. Choose another file or export without sound.'
     ),
-    encoder: tr('ProRes 编码失败，可改用 QTRLE 重试。', 'ProRes encoding failed. Try QTRLE.'),
+    encoder: tr('透明编码失败，可改用 QTRLE 重试。', 'Alpha encoding failed. Try QTRLE.'),
     space: tr('保存位置空间不足，请更换目录。', 'Not enough storage. Choose another folder.'),
     changed: tr('歌曲已切换，请重新导出。', 'Track changed. Start a new export.'),
     error: tr('导出失败，请检查文件名与保存权限。', 'Export failed. Check the file name and write access.')
@@ -277,7 +285,8 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       : task.stage === 'cancel'
         ? tr('正在取消…', 'Cancelling…')
         : task.stage === 'finish'
-          ? codec === 'prores' ? tr('正在编码 ProRes 4444…', 'Encoding ProRes 4444…') : tr('正在封装…', 'Finalizing…')
+          ? codec === 'vp9' ? tr('正在编码透明 WebM…', 'Encoding WebM with alpha…')
+            : codec === 'prores' ? tr('正在编码 ProRes 4444…', 'Encoding ProRes 4444…') : tr('正在封装…', 'Finalizing…')
           : Math.floor(progress * 100) + '% · ' + task.done + ' / ' + frames
     : undefined
   const summary = audio === 'none' ? tr('无声', 'Silent') : tr('立体声 · 48 kHz', 'Stereo · 48 kHz')
@@ -330,7 +339,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             </div>
             <div className="movie-meta">
               <div className="movie-tags">
-                <span>MOV</span>
+                <span>{codec === 'vp9' ? 'WebM' : 'MOV'}</span>
                 <span>{tr('透明背景', 'Alpha')}</span>
               </div>
               <strong>{track?.title}</strong>
@@ -350,25 +359,36 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
           <fieldset disabled={busy}>
             <SegmentSetting
               title={tr('透明编码', 'Alpha codec')}
-              options={[['qtrle', 'QTRLE'], ['prores', 'ProRes 4444']]}
+              compact
+              options={[['qtrle', 'QTRLE'], ['prores', 'ProRes 4444'], ['vp9', 'VP9']]}
               value={codec}
-              disabled={id => id === 'prores' && !proRes}
+              disabled={id => (id === 'prores' && !proRes) || (id === 'vp9' && !vp9)}
               change={id => {
-                encode(id === 'prores' ? 'prores' : 'qtrle')
+                encode(id === 'vp9' || id === 'prores' ? id : 'qtrle')
                 report(undefined)
               }}
             />
             <p className="movie-note">
-              {proRes === undefined ? tr('正在检测 ProRes 透明通道…', 'Checking ProRes alpha…')
-                : !proRes ? tr('本机未通过 ProRes 透明度检测，仍可使用 QTRLE。', 'ProRes alpha check failed. QTRLE is available.')
+              {codec === 'vp9' ? tr(
+                  '透明 WebM，合并音频时转为 Opus。请为两路临时视频预留空间。部分剪辑软件会忽略透明度。',
+                  'WebM with alpha and optional Opus audio. Allow room for two temporary videos. Some editors ignore transparency.')
                 : codec === 'prores'
                   ? tr('适用于剪辑。导出期间会在保存目录临时保留两份视频，请预留空间。', 'For editing. Allow space for both the temporary and final movies in the destination folder.')
                   : tr('无损 QuickTime 动画，保留透明通道。', 'Lossless QuickTime Animation with alpha.')}
             </p>
-            <Reveal>{proRes === false && <button type="button" className="pill" onClick={() => {
-              setProRes(undefined)
-              retry(i => i + 1)
-            }}>{tr('重新检测 ProRes', 'Check ProRes again')}</button>}</Reveal>
+            <Reveal>{(!proRes || !vp9) && <div className="movie-probe">
+              <p className="movie-note" role="status">
+                {proRes === undefined || vp9 === undefined
+                  ? tr('正在检测透明通道…', 'Checking alpha support…')
+                  : [!proRes && 'ProRes', !vp9 && 'VP9'].filter(Boolean).join(' / ') +
+                    tr(' 未通过透明度检测。', ' failed the alpha check.')}
+              </p>
+              <Reveal>{proRes !== undefined && vp9 !== undefined && <button type="button" className="pill" onClick={() => {
+                if (!proRes) setProRes(undefined)
+                if (!vp9) setVp9(undefined)
+                retry(i => i + 1)
+              }}>{tr('重新检测', 'Check again')}</button>}</Reveal>
+            </div>}</Reveal>
             <SegmentSetting
               title={tr('导出范围', 'Range')}
               value={mode}
@@ -464,12 +484,14 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             />
             <SegmentSetting
               title={tr('帧率', 'Frame rate')}
+              compact
               value={String(fps)}
               change={(v) => rate(Number(v))}
               options={movieRates.map((v) => [String(v), v + ' FPS'])}
             />
             <SegmentSetting
               title={tr('字幕位置', 'Position')}
+              compact
               value={placement}
               change={(v) => place(v as CaptionPosition)}
               options={[
@@ -495,13 +517,14 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
                   ? tr('范围超过 6 小时，请分段导出。', 'Select up to six hours per export.')
                   : anchor === undefined
                     ? tr('请更换时间范围', 'Choose another range')
+                    : codec === 'vp9' ? tr('WebM · 透明背景', 'WebM · Alpha')
                     : codec === 'prores' ? tr('ProRes 4444 · 透明背景', 'ProRes 4444 · Alpha')
                     : tr('无损透明编码 · 文件可能较大', 'Lossless alpha · Large files'))}
             </span>
             {busy ? (
               <button
                 className="pill"
-                disabled={(task.stage === 'finish' && codec !== 'prores') || task.stage === 'cancel'}
+                disabled={(task.stage === 'finish' && codec === 'qtrle') || task.stage === 'cancel'}
                 onClick={cancel}
               >
                 {tr('取消导出', 'Cancel export')}

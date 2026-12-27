@@ -8,6 +8,7 @@ import { MovieExport } from '../../src/main/playback/movieExport'
 import { movieTrack, usableAudio } from '../../src/main/playback/movieAudio'
 import { mediaRuntime } from '../../src/main/playback/mediaRuntime'
 import { rgbaFrame } from '../../src/services/media/alphaMovie'
+import { muxAlphaWebm } from '../../src/services/media/alphaWebm'
 import { movieTimeline } from '../../src/shared/lyricMovie'
 import type { Local } from '../../src/shared/model'
 import { useMovieDecoder } from '../helpers/movieDecoder'
@@ -71,12 +72,98 @@ describe('Alpha video with local PCM', () => {
     const job = new MovieExport()
     const pick = vi.fn()
     const token = randomUUID()
-    for (const codec of ['vp9','prores ! filesink',null,42,{}])
+    for (const codec of ['vp8','vp9 ! filesink','prores ! filesink',null,42,{}])
       expect(await job.handle({...start,token,codec},12,pick)).toBe('error')
     expect(await job.handle({type:'probeProRes',token,output:'x'},12,pick)).toBe('error')
     expect(await job.handle({type:'probeProRes',token},12,pick)).toBe('unavailable')
     expect(await job.handle({...start,token,codec:'prores'},12,pick)).toBe('encoder')
+    expect(await job.handle({type:'probeVp9',token,output:'x'},12,pick)).toBe('error')
+    expect(await job.handle({type:'probeVp9',token},12,pick)).toBe('unavailable')
+    expect(await job.handle({...start,token,codec:'vp9'},12,pick)).toBe('encoder')
     expect(pick).not.toHaveBeenCalled()
+  })
+  it.runIf(process.platform === 'win32')('verifies VP9, the output extension, exact audio length and cancellation', async () => {
+    const {run, ctx, cache, track, pick, clean} = setup()
+    const file = join(cache, 'result.webm')
+    try {
+      prepareDecoder(cache)
+      writeFileSync(track, sample())
+      const params = { ...start, codec: 'vp9', format: { ...format, frames: 5 } }
+      expect(await run({type:'probeVp9'})).toBe('ok')
+      expect(await run(params)).toBe('error')
+      pick.mockResolvedValue(file)
+      writeFileSync(file, 'keep')
+      const strip = new Uint8Array(720 * 4 * 6).fill(128)
+      const frame = {type:'append', index:0, rgba:strip, top:200, repeat:5}
+      for (const op of ['cancel','changed','ok']) {
+        ctx.current = () => true
+        expect(await run(params)).toBe('ok')
+        expect(await run(frame)).toBe('ok')
+        ctx.current = () => op !== 'changed'
+        expect(await run({type:op === 'cancel' ? op : 'finish'})).toBe(op)
+        if (op !== 'ok') expect(readFileSync(file,'utf8')).toBe('keep')
+        expect(readdirSync(cache).some(n => n.startsWith('.lightmusic-'))).toBe(false)
+      }
+      const {gstCommand,env} = mediaRuntime(root, cache)
+      const decoded = spawnSync(gstCommand!, ['-q','filesrc','location=result.webm','!','matroskademux','name=d',
+        'd.audio_0','!','queue','!','opusdec','!','filesink','location=decoded.pcm',
+        'd.video_0','!','queue','!','vp9dec','!','filesink','location=decoded.i420'],
+        {env,cwd:cache,windowsHide:true,timeout:10000})
+      expect(decoded.status,decoded.stderr?.toString().slice(-180)).toBe(0)
+      expect(readFileSync(join(cache,'decoded.i420'))).toHaveLength(720 * 1280 * 1.5 * 5)
+      expect(readFileSync(join(cache,'decoded.pcm'))).toHaveLength(5 * (48000 / 30) * 4)
+    } finally {
+      await clean()
+    }
+  })
+  it('rejects gaps, missing planes, mismatched keys, trailing frames and invalid rates before publishing', async () => {
+    const {cache, clean} = setup()
+    const format = {width:1280,height:720,frames:2,fps:24}
+    const ivf = Buffer.alloc(58)
+    ivf.write('DKIF')
+    ivf.writeUInt16LE(32,6)
+    ivf.write('VP90',8)
+    ivf.writeUInt16LE(1280,12)
+    ivf.writeUInt16LE(720,14)
+    ivf.writeUInt32LE(24,16)
+    ivf.writeUInt32LE(1,20)
+    ivf.writeUInt32LE(2,24)
+    ivf.writeUInt32LE(1,32)
+    ivf[44] = 0x82
+    ivf.writeUInt32LE(1,45)
+    ivf.writeUInt32LE(1,49)
+    ivf[57] = 0x86
+    try {
+      const signal = new AbortController().signal
+      const cases = [ivf.subarray(0,55), Buffer.from(ivf), Buffer.from(ivf), Buffer.from(ivf), Buffer.concat([ivf,ivf])]
+      cases[1][49] = 2
+      cases[2][57] = 0x82
+      cases[3][16] = 25
+      for (const alpha of cases) {
+        const dir = mkdtempSync(join(cache, 'case-'))
+        writeFileSync(join(dir,'color.ivf'),ivf)
+        writeFileSync(join(dir,'alpha.ivf'),alpha)
+        await expect(muxAlphaWebm(dir, format, false, signal)).rejects.toThrow('encoder')
+      }
+    } finally {
+      await clean()
+    }
+  })
+  it.runIf(process.platform === 'win32')('exports a silent 60 FPS WebM without adding a silent audio track', async () => {
+    const {run, cache, pick, clean} = setup()
+    try {
+      prepareDecoder(cache)
+      const file = join(cache,'silent.webm')
+      pick.mockResolvedValue(file)
+      expect(await run({...start,audio:'none',codec:'vp9',format:{...format,frames:6,fps:60}})).toBe('ok')
+      expect(await run({type:'append',index:0,rgba:new Uint8Array(720*4).fill(255),top:100,repeat:6})).toBe('ok')
+      expect(await run({type:'finish'})).toBe('ok')
+      const webm = readFileSync(file)
+      expect(webm.includes('V_VP9')).toBe(true)
+      expect(webm.includes('A_OPUS')).toBe(false)
+    } finally {
+      await clean()
+    }
   })
   it('distinguishes a known recording from a caption-only timeline and preserves the offset sign', () => {
     const words = [{ text: '雪', startTime: 20, endTime: 21.75 }]

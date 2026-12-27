@@ -1,5 +1,6 @@
 import { extname, resolve } from 'node:path'
-import { lyricBand, movieSeconds, type MovieRequest, type MovieStatus } from '../../shared/lyricMovie'
+import { lyricBand, movieSeconds, type MovieCodec, type MovieRequest, type MovieStatus } from '../../shared/lyricMovie'
+import { testVp9, vp9Movie } from './vp9'
 import { AlphaMovie, testAlphaEncoder, validFormat } from '../../services/media/alphaMovie'
 import { proResJob, testProRes } from './proRes'
 import { canDecodeAudio, moviePcm, usableAudio } from './movieAudio'
@@ -8,7 +9,7 @@ type Job = {
   token: string
   session: number
   controller: AbortController
-  movie?: AlphaMovie
+  movie?: AlphaMovie | Awaited<ReturnType<typeof vp9Movie>>
   proRes?: Awaited<ReturnType<typeof proResJob>>
   pending?: Promise<void>
   timer?: ReturnType<typeof setTimeout>
@@ -30,7 +31,7 @@ function valid(value: unknown): value is MovieRequest {
   if (r.type === 'start') {
     if (
       !only('format', 'session', 'audio', 'start', 'codec') ||
-      (r.codec !== undefined && r.codec !== 'qtrle' && r.codec !== 'prores') ||
+      (r.codec !== undefined && r.codec !== 'qtrle' && r.codec !== 'prores' && r.codec !== 'vp9') ||
       !Number.isSafeInteger(r.session) ||
       !validFormat(r.format)
     )
@@ -54,14 +55,15 @@ function valid(value: unknown): value is MovieRequest {
       r.rgba instanceof Uint8Array &&
       r.rgba.length <= 1920 * lyricBand(1080) * 4
     )
-  return only() && (r.type === 'cancel' || r.type === 'finish' || r.type === 'probe' || r.type === 'probeProRes')
+  return only() && (r.type === 'cancel' || r.type === 'finish' || r.type === 'probe' ||
+    r.type === 'probeProRes' || r.type === 'probeVp9')
 }
 export class MovieExport {
   private active?: Job
-  private probe?: Promise<boolean>
-  private canEncode(runtime: AudioContext) {
-    return this.probe ??= testProRes(runtime).then(ok => {
-      if (!ok) this.probe = undefined
+  private probes: Partial<Record<'prores' | 'vp9', Promise<boolean>>> = {}
+  private canEncode(runtime: AudioContext, codec: 'prores' | 'vp9') {
+    return this.probes[codec] ??= (codec === 'prores' ? testProRes(runtime) : testVp9(runtime)).then(ok => {
+      if (!ok) delete this.probes[codec]
       return ok
     })
   }
@@ -84,14 +86,17 @@ export class MovieExport {
   async handle(
     value: unknown,
     session: number,
-    pick: (codec: 'qtrle' | 'prores') => Promise<string | undefined>,
+    pick: (codec: MovieCodec) => Promise<string | undefined>,
     audio?: AudioContext
   ): Promise<MovieStatus> {
     if (!valid(value)) return 'error'
     const { token } = value
     try {
       if (value.type === 'probe') return testAlphaEncoder() ? 'ok' : 'error'
-      if (value.type === 'probeProRes') return audio && await this.canEncode(audio) ? 'ok' : 'unavailable'
+      if (value.type === 'probeProRes' || value.type === 'probeVp9') {
+        const codec = value.type === 'probeProRes' ? 'prores' : 'vp9'
+        return audio && await this.canEncode(audio, codec) ? 'ok' : 'unavailable'
+      }
       if (value.type === 'audio') {
         if (!audio || session !== value.session || !canDecodeAudio(audio.root, audio.cache))
           return 'unavailable'
@@ -102,7 +107,8 @@ export class MovieExport {
         const job: Job = { token, session, controller: new AbortController() }
         this.active = job
         const { signal } = job.controller
-        if (value.codec === 'prores' && (!audio || !await this.canEncode(audio))) throw Error('encoder')
+        if (value.codec && value.codec !== 'qtrle' && (!audio || !await this.canEncode(audio, value.codec)))
+          throw Error('encoder')
         if (signal.aborted) return 'cancel'
         const merge = value.audio === 'track' || value.audio === 'file'
         if (merge && (!audio || !canDecodeAudio(audio.root, audio.cache))) throw Error('decode')
@@ -126,12 +132,15 @@ export class MovieExport {
           return 'cancel'
         }
         if (audio && !audio.current()) throw Error('changed')
-        if (extname(output).toLowerCase() !== '.mov' || (source && resolve(source) === resolve(output)))
+        const ext = value.codec === 'vp9' ? '.webm' : '.mov'
+        if (extname(output).toLowerCase() !== ext || (source && resolve(source) === resolve(output)))
           throw Error('output')
         job.pending = (async () => {
           if (value.codec === 'prores' && audio) job.proRes = await proResJob(output, audio, merge)
           signal.throwIfAborted()
-          const movie = (job.movie = await AlphaMovie.create(job.proRes?.path ?? output, value.format))
+          const movie = (job.movie = value.codec === 'vp9' && audio
+            ? await vp9Movie(output, audio, value.format, merge, () => audio.current())
+            : await AlphaMovie.create(job.proRes?.path ?? output, value.format))
           signal.throwIfAborted()
           if (merge && source && audio)
             await movie.audio(moviePcm(source, value.start ?? 0, audio.root, audio.cache, signal), signal)

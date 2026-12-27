@@ -212,6 +212,80 @@ try {
   assert.ok(readFileSync(join(dir,edit)).equals(clip))
   assert.ok(!readdirSync(dir).some(name=>name.startsWith('.lightmusic-movie-')))
   console.log('PASS cancel during ProRes transcode and keep previous MOV')
+  await click('VP9')
+  assert.equal(await panel.locator('.movie-tags span').first().textContent(), 'WebM')
+  await shot('movie-webm')
+  await destination('lyrics.webm')
+  await click('导出透明视频')
+  await status.filter({hasText:/已保存|失败|短于|解码|已取消/}).waitFor()
+  assert.equal(await status.textContent(), '已保存')
+  const webm = readFileSync(join(dir,'lyrics.webm'))
+  run([
+    'filesrc','location=lyrics.webm','!','matroskademux','name=d',
+    'd.audio_0','!','queue','!','opusdec','!','filesink','location=opus.raw',
+    'd.video_0','!','queue','!','vp9dec','!','videoscale','!',
+    'video/x-raw,width=160,height=90,format=I420','!','filesink','location=webm.i420'
+  ])
+  assert.equal(statSync(join(dir,'webm.i420')).size, 240 * 160 * 90 * 1.5)
+  const opus = readFileSync(join(dir,'opus.raw'))
+  assert.equal(opus.length, 48000 * 4 * 10)
+  assert.ok(opus.subarray(48000,96000).some(b => b > 0))
+  // The independent Chromium decoder must reconstruct transparency after both
+  // forward and backwards seeks. Never send a local path into the renderer.
+  const proof = await app.evaluate(async ({BrowserWindow}, bytes) => {
+    const w = new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}})
+    try {
+      await w.loadURL('about:blank')
+      return await w.webContents.executeJavaScript(`(async () => {
+        const v = document.createElement('video')
+        v.muted = true
+        const c = document.createElement('canvas')
+        const ctx = c.getContext('2d',{willReadFrequently:true})
+        const wait = event => new Promise((resolve,reject) => {
+          const timer = setTimeout(() => reject(new Error(event)),5000)
+          v['on'+event] = () => {clearTimeout(timer); resolve()}
+          v.onerror = () => {clearTimeout(timer); reject(new Error('decode'))}
+        })
+        const ready = wait('loadeddata')
+        v.src = 'data:video/webm;base64,${bytes}'
+        await ready
+        c.width = v.videoWidth
+        c.height = v.videoHeight
+        const checks = []
+        for (const t of [7.2,1.1,4.1,7.2]) {
+          const seek = wait('seeked')
+          v.currentTime = t
+          await seek
+          ctx.clearRect(0,0,c.width,c.height)
+          ctx.drawImage(v,0,0)
+          const data = ctx.getImageData(0,0,c.width,c.height).data
+          let partial = 0, solid = 0, weight = 0
+          for (let p=3;p<data.length;p+=4) {
+            if (data[p] > 0 && data[p] < 255) partial++
+            if (data[p] >= 245) solid++
+            weight += data[p]
+          }
+          checks.push([data[3],partial,solid,weight])
+        }
+        return [v.duration,c.width,c.height,checks]
+      })()`)
+    } finally {
+      w.destroy()
+    }
+  }, webm.toString('base64'))
+  assert.deepEqual(proof.slice(0,3),[10,1280,720])
+  const checks = proof[3]
+  assert.deepEqual(checks[0],checks[3])
+  assert.notEqual(checks[0][3],checks[1][3])
+  assert.ok(checks.every(([clear,partial,solid])=>clear===0 && partial>0 && solid>0), JSON.stringify(checks))
+  console.log('PASS WebM VP9, 240 frames, 480000 stereo Opus samples and Chromium alpha after seeks', checks)
+  await click('导出透明视频')
+  await status.filter({hasText:'正在编码透明 WebM'}).waitFor()
+  await click('取消导出')
+  await status.filter({hasText:'已取消'}).waitFor()
+  assert.ok(readFileSync(join(dir,'lyrics.webm')).equals(webm))
+  assert.ok(!readdirSync(dir).some(name => name.startsWith('.lightmusic-vp9-')))
+  console.log('PASS cancelled VP9 and kept existing WebM')
   await click('QTRLE')
   await click('整首歌曲')
   await click('竖屏 9∶16')
@@ -276,14 +350,33 @@ try {
     for(const zoom of [1,1.25,1.5,1.75,2]){
       await win.evaluate((w,k)=>w.webContents.setZoomFactor(k),zoom)
       await page.waitForTimeout(280)
-      await click('ProRes 4444')
-      const problems = await panel.evaluate(root=>[root,...root.querySelectorAll(
-        '.segment-setting, .segments, button, .movie-actions, .movie-meta, .movie-note'
-      )].filter(n=>n.clientWidth && !n.closest('[inert]') &&
-        (n.scrollWidth>n.clientWidth+1 || n.tagName==='BUTTON' && n.scrollHeight>n.clientHeight+2)
-      ).map(n=>[n.className,n.textContent.slice(0,18),n.clientWidth,n.scrollWidth]))
-      assert.deepEqual(problems,[],(en?'en':'zh')+' '+zoom+' '+JSON.stringify(problems.slice(0,3)))
-      await click('QTRLE')
+      for (const codec of ['ProRes 4444','VP9','QTRLE']) {
+        await click(codec)
+        const button = panel.getByRole('button',{name:codec,exact:true})
+        await button.evaluate(el=>el.closest('.segment-setting').scrollIntoView({block:'center',behavior:'instant'}))
+        const problems = await panel.evaluate(root=>[root,...root.querySelectorAll(
+          '.segment-setting, .segments, button, .movie-actions, .movie-meta, .movie-note'
+        )].filter(n=>n.clientWidth && !n.closest('[inert]') &&
+          (n.scrollWidth>n.clientWidth+1 || n.tagName==='BUTTON' && n.scrollHeight>n.clientHeight+2)
+        ).map(n=>[n.className,n.textContent.slice(0,18),n.clientWidth,n.scrollWidth]))
+        assert.deepEqual(problems,[],(en?'en':'zh')+' '+zoom+' '+codec+' '+JSON.stringify(problems.slice(0,3)))
+        const visible = await button.evaluate(el => {
+          const row = el.closest('.segment-setting')
+          const items = [...row.querySelectorAll('button')]
+          const hit = items.every(item => {
+            const r = item.getBoundingClientRect()
+            return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 &&
+              item.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          })
+          const y = items.map(item=>item.getBoundingClientRect().y)
+          return { hit, rows: new Set(y).size, selected:el.getAttribute('aria-pressed') }
+        })
+        assert.deepEqual(visible,{hit:true,rows:1,selected:'true'},(en?'en':'zh')+' '+zoom+' '+codec)
+        if (codec==='VP9' && zoom===2 && process.env.LIGHTMUSIC_SHOTS) {
+          const png = await win.evaluate(async win => (await win.capturePage()).toPNG().toString('base64'))
+          writeFileSync(join(process.env.LIGHTMUSIC_SHOTS,en ? 'movie-vp9-en.png' : 'movie-vp9-zh.png'), Buffer.from(png,'base64'))
+        }
+      }
     }
   }
   assert.deepEqual(errors,[])
