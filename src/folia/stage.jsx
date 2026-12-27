@@ -162,7 +162,12 @@ function Stage({ port }) {
   const [index, setIndex] = useState(-1)
   useEffect(() => {
     let relay = false, lastActivity = -Infinity
-    const wake = () => {
+    let watchPointer = true
+    const wake = (event) => {
+      if (watchPointer && event.type !== 'keydown') {
+        watchPointer = false
+        port.postMessage({ stagePointer: performance.timeOrigin + event.timeStamp })
+      }
       if (!relay || performance.now() - lastActivity < 120) return
       lastActivity = performance.now()
       port.postMessage({ activity: true })
@@ -212,6 +217,10 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
+      if (data.watchPointer) {
+        watchPointer = true
+        return
+      }
       if (data.strokes || typeof data.strokeMode === 'boolean') return receiveInk(port, data)
       if (data.config) {
         const {

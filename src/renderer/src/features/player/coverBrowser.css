@@ -152,8 +152,9 @@
   max-width: 41%;
   min-width: 0;
 }
-.wall-collection:hover,
-.wall-collection:has(> select:open, > select:focus-visible) {
+:where(html:not([data-list-keys])) .wall-collection:hover,
+:where(html[data-list-keys]) .wall-collection:has(> select:focus-visible),
+.wall-collection:has(> select:open) {
   opacity: 1;
   background: var(--hover);
 }

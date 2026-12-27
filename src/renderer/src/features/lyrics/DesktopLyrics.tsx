@@ -323,9 +323,13 @@ export function DesktopLyrics({
     clearTimeout(hover.current)
     if (!editing && !p.lock) hover.current = window.setTimeout(() => show(true), 100)
   }
+  function reveal() {
+    clearTimeout(hover.current)
+    show(true)
+  }
   function leave() {
     clearTimeout(hover.current)
-    if (!dragging && !root.current?.querySelector(':focus-visible'))
+    if (!dragging && !root.current?.matches('[data-list-keys] :has(:focus-visible)'))
       hover.current = window.setTimeout(dismiss, 340)
   }
   return (
@@ -344,10 +348,8 @@ export function DesktopLyrics({
       style={{ ...style, '--reading-height': deskHeight(p) + 'px' } as CSSProperties}
       onPointerEnter={enter}
       onPointerLeave={leave}
-      onFocusCapture={() => {
-        clearTimeout(hover.current)
-        show(true)
-      }}
+      onKeyDownCapture={reveal}
+      onFocusCapture={reveal}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover')) leave()
       }}

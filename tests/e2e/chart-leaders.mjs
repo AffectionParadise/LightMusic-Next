@@ -1,8 +1,10 @@
+import { watchHover } from '../helpers/hover-return.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _electron as electron } from 'playwright'
+import { pathToFileURL } from 'node:url'
 import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import { recommendationTab } from './recommendation-tab.mjs'
 
@@ -14,8 +16,11 @@ if (shots) mkdirSync(shots, { recursive: true })
 const scale = process.env.LIGHTMUSIC_TEST_SCALE || '1'
 let app
 try {
+  const startup = join(profile.path, 'startup.mjs')
+  const modules = ['tests/helpers/directory-audio.mjs', 'out/main/index.js']
+  writeFileSync(startup, modules.map(file => 'import ' + JSON.stringify(pathToFileURL(resolve(file)).href)).join('\n'))
   app = await electron.launch({
-    args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale],
+    args: [startup, '--mute-audio', '--force-device-scale-factor=' + scale],
     env
   })
   const w = await app.firstWindow()
@@ -282,6 +287,13 @@ try {
   assert.deepEqual(await ranks(list), ['1', '2', '3'])
   assert.deepEqual(await queue(), [])
   await snapshot('top3')
+  const play = list.first().locator('.leader-play')
+  const playExit = await watchHover(play, { part: '.leader-art .control-icon', properties: ['opacity'] })
+  await play.press('ArrowDown')
+  await list.nth(1).locator('.leader-play:focus-visible').waitFor()
+  await playExit({ stationary: true })
+  await w.keyboard.press('ArrowUp')
+  await playExit()
   await w.keyboard.press('ArrowDown')
   await w.keyboard.press('End')
   assert.ok(
@@ -393,6 +405,24 @@ try {
   console.log(
     'PASS NetEase, focus return, menu, retry, gaps, late replies, full chart, EN and 5 zoom levels'
   )
+  // Use the generated local test tone with the duration of the chart entry.
+  const track = await w.evaluate(async () =>
+    Object.values((await window.light.initial()).tracks).find((t) => t.title === '长夏的回声')
+  )
+  await app.evaluate((_, track) => {
+    globalThis.directoryAudio.durations.set(track.id, track.duration)
+  }, track)
+  await entry.click()
+  await play.click()
+  await list.first().locator('.playing-mark').waitFor()
+  await w.waitForFunction(async () => {
+    const s = await window.light.initial()
+    return s.playing && s.time > 0.2
+  })
+  const markExit = await watchHover(play, { part: '.playing-mark', properties: ['opacity'] })
+  await play.press('Enter')
+  await markExit()
+  await close()
   await select('BI')
   await recommendationTab(w, '榜单')
   await trigger(0).waitFor()

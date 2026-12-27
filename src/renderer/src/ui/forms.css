@@ -201,12 +201,12 @@ main select:disabled {
   opacity: 0.48;
   cursor: default;
 }
-main select:enabled:hover {
+:where(html:not([data-list-keys])) main select:enabled:hover {
   border-color: var(--field-hot-edge);
   background-color: var(--field-hot);
   transition-duration: var(--field-in);
 }
-main select:enabled:is(:active, :focus-visible, :open) {
+main select:enabled:is(:active, :where([data-list-keys]) :focus-visible, :open) {
   border-color: var(--accent);
   background-color: var(--selected);
 }
@@ -216,8 +216,8 @@ main select:enabled:focus-visible {
 }
 /* Transparent pickers cover a separate visible control. Mark only that
    surface, and only when the select itself has keyboard focus. */
-.lookup-more:has(> select:focus-visible) > span,
-:is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
+:where(html[data-list-keys]) .lookup-more:has(> select:focus-visible) > span,
+:where(html[data-list-keys]) :is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
   box-shadow: inset 0 -2px var(--control-focus, var(--accent));
   @media (forced-colors: active) {
     outline: 2px solid Highlight;

@@ -1,3 +1,4 @@
+import { watchHover, dismissMenu } from '../helpers/hover-return.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
@@ -266,6 +267,11 @@ try {
   await w.locator('.music-chips').waitFor()
   assert.ok(await w.getByRole('button', { name: '移除筛选 · 音质 · 无损' }).isVisible())
   await click('清除筛选')
+  const add = w.locator('.music-toolbar-group').getByRole('button', { name: '添加音乐', exact: true })
+  const addExit = await watchHover(add)
+  await add.click()
+  await dismissMenu(w)
+  await addExit()
   await click('添加音乐')
   await w.getByRole('menuitem', { name: '管理音乐目录' }).locator('[data-icon=librarySettings]').waitFor()
   await w.getByRole('menuitem', { name: '添加文件夹' }).click()
@@ -321,10 +327,12 @@ try {
     assert.equal(visible, '0')
   }
   assert.equal(await playAlbum.evaluate((el) => getComputedStyle(el).pointerEvents), 'none')
+  const folderExit = await watchHover(folder.locator('..'), { part: '.tile-play', properties: ['opacity', 'pointerEvents'] })
   await folder.click({ button: 'right' })
   await w.getByRole('menuitem', { name: '打开所在位置' }).waitFor()
   await w.keyboard.press('Escape')
   assert.ok(await folder.evaluate((el) => el === document.activeElement))
+  await folderExit()
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await send({ type: 'settings', patch: { reduce: false } })
   const illustrated = w.locator('.music-card').filter({ hasText: '风与海' })

@@ -22,12 +22,12 @@
   height: 15px;
   color: var(--muted);
 }
-.color-trigger:enabled:hover {
+:where(html:not([data-list-keys])) .color-trigger:enabled:hover {
   box-shadow: var(--field-hot-stroke);
   background: var(--field-hot);
   color: var(--fg);
 }
-.color-trigger:enabled:is(:active, :focus-visible, [aria-expanded=true]) {
+.color-trigger:enabled:is(:active, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   box-shadow: var(--field-ring);
   background: var(--selected);
 }

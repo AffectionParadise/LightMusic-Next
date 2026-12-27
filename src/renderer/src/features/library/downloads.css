@@ -942,7 +942,8 @@
 .dl-section[data-state='done'] {
   color: var(--dl-ok);
 }
-.download-center[data-multi='false'] .job:not(:hover, :where([data-list-keys]) :focus-within) .dl-check:not(:has(:focus-visible)) {
+:where(html:not([data-list-keys])) .download-center[data-multi='false'] .job:not(:hover) .dl-check,
+:where(html[data-list-keys]) .download-center[data-multi='false'] .job:not(:focus-within) .dl-check {
   opacity: 0;
 }
 .dl-check {

@@ -544,9 +544,9 @@ main:has(> .popup-layer > .backdrop) {
   right: 0;
   bottom: 100%;
 }
-.volume input:hover + output,
+:where(html:not([data-stage-pointer])) .volume input:hover + output,
 .volume input:active + output,
-.volume input:focus-visible + output {
+:where(html[data-list-keys]) .volume input:focus-visible + output {
   display: block;
 }
 .mini .grow {
@@ -591,8 +591,13 @@ main:has(> .popup-layer > .backdrop) {
     width: 95px;
     max-width: none;
     height: 27px;
+    /* Keep the focused range in the tab order while pointer input fades
+       the popup. The next arrow key must still adjust this same range. */
+    &:focus-visible {
+      display: block;
+    }
   }
-  .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, input:focus-visible)) input[type='range'] {
+  .playback-bar:not(.sidecontrols) .right .volume:is(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active)) input[type='range'] {
     display: block;
     opacity: 1;
     pointer-events: auto;

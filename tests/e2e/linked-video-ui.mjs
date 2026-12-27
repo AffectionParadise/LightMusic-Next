@@ -1,3 +1,4 @@
+import { watchHover, dismissMenu } from '../helpers/hover-return.mjs'
 import { _electron as electron } from 'playwright'
 import { completedDownload } from './completed-download.mjs'
 import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs'
@@ -61,7 +62,7 @@ try {
           })
         }
         if (u.host === 'music.163.com' && u.pathname.endsWith('/song/enhance/play/mv/url'))
-          return json({ data: { id: 8765, url: 'https://vod.126.net/scene.mp4' } })
+          return json({ data: { id: 8765, canDownload: true, url: 'https://vod.126.net/scene.mp4' } })
         if (u.host === 'music.163.com' && u.pathname.endsWith('/playlist/detail'))
           return json({
             playlist: {
@@ -125,6 +126,22 @@ try {
   await row.locator('.bound-mv [data-icon=mvLink]').waitFor()
   const hit = await mv.boundingBox()
   assert.ok(hit.width >= 40 && hit.height >= 23.9)
+  const mvExit = await watchHover(mv, { part: '.mv-badge', properties: ['backgroundColor', 'boxShadow'] })
+  await mv.press('Tab')
+  await mvExit({ stationary: true })
+  await mv.click({ button: 'right' })
+  await dismissMenu(w)
+  await mvExit()
+  const number = row.locator('.number')
+  const numberExit = await watchHover(number, { part: '.hoverPlay', properties: ['opacity', 'scale'] })
+  await number.click({ button: 'right' })
+  await dismissMenu(w)
+  await numberExit()
+  const tools = row.locator('.track-actions .favorite')
+  const toolsExit = await watchHover(tools)
+  await tools.click({ button: 'right' })
+  await dismissMenu(w)
+  await toolsExit()
   for (const key of ['ArrowDown', 'Shift+F10']) {
     await mv.press(key)
     await menu.waitFor()
@@ -145,6 +162,10 @@ try {
   await q.press('Enter')
   await see('晚风')
   await w.locator('.profile-tabs [data-icon=playlistListeners]').first().waitFor()
+  const listeners = w.locator('.profile-tabs button').filter({ hasText: '收藏者' }).first()
+  const listenersExit = await watchHover(listeners)
+  await listeners.press('Tab')
+  await listenersExit({ stationary: true })
   await tab('收藏者')
   await see('收听者小云')
   await w.getByRole('button', { name: '相似歌单', exact: true }).click()
@@ -153,8 +174,14 @@ try {
   await see('收听者小云')
   await tab('歌曲')
   await see('晚风')
+  await listenersExit()
   await w.locator('.resource-song').first().hover()
-  await w.locator('.resource-song').first().locator('.resource-more').click()
+  const more = w.locator('.resource-song').first().locator('.resource-more')
+  const moreExit = await watchHover(more)
+  await more.click()
+  await dismissMenu(w)
+  await moreExit()
+  await more.click()
   await w.getByRole('menuitem', { name: '下载歌曲 MV', exact: true }).waitFor()
   await w.keyboard.press('Escape')
   const read = () => w.evaluate(() => window.light.initial())

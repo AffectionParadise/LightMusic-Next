@@ -1,3 +1,4 @@
+import { watchHover, dismissMenu } from '../helpers/hover-return.mjs'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
@@ -381,6 +382,20 @@ try {
   await w.waitForTimeout(550)
   await shot('downloads-list')
   const artwork = w.locator('.dl-track button.dl-art').first()
+  const coverExit = await watchHover(artwork, { part: '.dl-play', properties: ['opacity'] })
+  await artwork.click({ button: 'right' })
+  await dismissMenu(w)
+  await coverExit()
+  const job = w.locator('.job').filter({ has: artwork.page().locator('.dl-track button.dl-art') }).first()
+  const checkboxExit = await watchHover(job, { part: '.dl-check', properties: ['opacity'] })
+  await job.locator('.job-name').click({ button: 'right' })
+  await dismissMenu(w)
+  await checkboxExit()
+  const checkbox = job.locator('.dl-check input')
+  await checkbox.press('Shift+F10')
+  await dismissMenu(w)
+  assert.ok(await checkbox.evaluate(el => el.matches(':focus-visible')))
+  await checkboxExit()
   await artwork.hover()
   await artwork.locator('.dl-play [data-icon="playSolid"]').waitFor()
   await artwork.evaluate(async (el) => {

@@ -413,8 +413,7 @@
   bottom: auto;
   translate: -50% -5px;
 }
-.desktop.editing .desk-tools,
-.desktop .desk-tools:has(:focus-visible) {
+.desktop.editing .desk-tools {
   opacity: 1;
   translate: -50% 0;
   pointer-events: auto;

@@ -88,14 +88,41 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [port, p.style])
   const relayActivity = !wallpaper && !studio && (p.foliaAutoHide || p.cursorMode === 'idle')
   useEffect(() => {
-    if (!port || !relayActivity) return
-    const wake = (e: MessageEvent) => {
-      if (e.data?.activity === true) window.dispatchEvent(new Event('folia-activity'))
+    if (!port || wallpaper) return
+    // Dismissing a modal exposes the frame under a stationary cursor. Wait
+    // for a real pointer event there before retiring the keyboard highlight.
+    let pending = false
+    let lastHost = 0
+    const root = document.documentElement
+    function watchPointer(event?: Event) {
+      if (event) lastHost = performance.timeOrigin + event.timeStamp
+      if (event?.type !== 'keydown') root.removeAttribute('data-stage-pointer')
+      if (pending) return
+      pending = true
+      port?.postMessage({ watchPointer: true })
     }
+    const wake = (e: MessageEvent) => {
+      if (e.data?.activity === true && relayActivity) window.dispatchEvent(new Event('folia-activity'))
+      if (typeof e.data?.stagePointer === 'number') {
+        pending = false
+        // A delayed response from the other renderer must not override a
+        // newer key press or a quick return to the controls.
+        if (e.data.stagePointer < lastHost) return watchPointer()
+        root.setAttribute('data-stage-pointer', '')
+        window.dispatchEvent(new Event('folia-pointer'))
+      }
+    }
+    const events = ['pointermove', 'pointerdown', 'keydown']
+    for (const type of events) window.addEventListener(type, watchPointer, true)
+    watchPointer()
     port.addEventListener('message', wake)
     port.start()
-    return () => port.removeEventListener('message', wake)
-  }, [port, relayActivity])
+    return () => {
+      for (const type of events) window.removeEventListener(type, watchPointer, true)
+      root.removeAttribute('data-stage-pointer')
+      port.removeEventListener('message', wake)
+    }
+  }, [port, relayActivity, wallpaper])
   const { lyrics: still, fps } = useMotion(p)
   // Chromium's software compositor and MNN share the same CPU. Bound the stage
   // only for the active mixer, never the audio clock or the saved visual profile.

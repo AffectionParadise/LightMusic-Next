@@ -1,3 +1,4 @@
+import { watchHover } from '../helpers/hover-return.mjs'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import '../helpers/test-output.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
@@ -88,6 +89,11 @@ try {
   assert.equal(await w.locator('.playlist-tags span').count(), 2)
   assert(!(await w.locator('.playlist-description').innerText()).includes('bad'))
   await w.emulateMedia({ reducedMotion: 'no-preference' })
+  const expand = w.locator('.playlist-description button[aria-expanded]')
+  const descriptionExit = await watchHover(expand)
+  await expand.click()
+  await expand.press('Enter')
+  await descriptionExit()
   await checkDisclosure(w.locator('.playlist-description'), 'button[aria-expanded]', 'p')
   await clickGlyph(w, btn('展开简介'), 'svg')
   await btn('收起简介').waitFor()

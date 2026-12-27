@@ -640,6 +640,7 @@ function connect(tip: HTMLDivElement) {
   document.addEventListener('invalid', invalid, { signal, capture: true })
   document.addEventListener('input', editing, { signal, capture: true })
   document.documentElement.addEventListener('pointerleave', () => hide(), { signal })
+  window.addEventListener('folia-pointer', () => hide(), { signal })
   for (const event of [
     'pointerdown',
     'pointercancel',

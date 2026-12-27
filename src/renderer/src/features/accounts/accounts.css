@@ -619,7 +619,7 @@
 .sync-explanation p {
   margin: 4px 0;
 }
-.account-items[data-feed='counts'] .account-entry {
+:where(.account-items[data-feed='counts']) .account-entry {
   padding: 14px 16px;
   background: var(--account-fill);
   border: 1px solid var(--account-outline);

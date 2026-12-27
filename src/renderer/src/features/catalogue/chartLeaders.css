@@ -339,14 +339,14 @@
   z-index: 1;
 }
 .leader-art .control-icon,
-.leader-play:is(:hover, :where([data-list-keys]) :focus-visible) .playing-mark {
+.leader-play:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .playing-mark {
   opacity: 0;
 }
-.leader-play:is(:hover, :where([data-list-keys]) :focus-visible) .control-icon,
+.leader-play:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .control-icon,
 .leaders-list [data-failed] .leader-art .control-icon {
   opacity: 1;
 }
-.leader-play:is(:hover, :where([data-list-keys]) :focus-visible) img,
+.leader-play:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) img,
 .leaders-list [aria-current] .leader-play img {
   opacity: 0.46;
 }
@@ -476,16 +476,16 @@
   main:not(.reduce, .still-feedback) :is(.leader-art, .leader-art > *, .chart-preview-link .control-icon) {
     transition: opacity 150ms ease-out, scale 240ms var(--ease-out), translate 220ms var(--ease-out);
   }
-  .leader-play:is(:hover, :where([data-list-keys]) :focus-visible) .leader-art img {
+  .leader-play:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .leader-art img {
     scale: 1.1;
   }
   .leader-play:active .leader-art {
     scale: 0.93;
   }
-  .chart-preview-link:is(:hover, :where([data-list-keys]) :focus-visible) .control-icon {
+  .chart-preview-link:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .control-icon {
     translate: 0 -1px;
   }
-  .leader-play:not(:hover, :where([data-list-keys]) :focus-visible) .leader-art .control-icon {
+  .leader-play:not(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .leader-art .control-icon {
     scale: 0.84;
   }
   main:not(.reduce, .still-feedback) .leaders-list li {

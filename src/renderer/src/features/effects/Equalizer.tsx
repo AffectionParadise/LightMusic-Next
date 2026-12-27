@@ -366,7 +366,26 @@ export function Equalizer({
   display
 }: EqualizerProps & { bins?: number[]; spectrum: boolean; display: (v: boolean) => void }) {
   const { reduce } = useMotion(p)
+  const root = useRef<HTMLDivElement>(null)
   const [active, mark] = useState(-1)
+  useEffect(() => {
+    if (active < 0) return
+    // Keys and focus restoration can highlight a band the pointer never
+    // entered. On pointer input follow the actual band, including captured drags.
+    const controller = new AbortController()
+    function follow(event: Event) {
+      const target = event.target
+      const band =
+        target instanceof Element && root.current?.contains(target) ? target.closest('[data-band]') : null
+      const next = band ? Number(band.getAttribute('data-band')) : -1
+      if (next !== active) mark(next)
+    }
+    for (const event of ['pointermove', 'pointerdown', 'wheel'])
+      window.addEventListener(event, follow, { capture: true, signal: controller.signal })
+    document.documentElement.addEventListener('pointerleave', follow, { signal: controller.signal })
+    window.addEventListener('blur', follow, { signal: controller.signal })
+    return () => controller.abort()
+  }, [active])
   const cn = (a: string, b: string) => (en ? b : a)
   const columns = {
     centers: cn('中心频率', 'Center') + ' · Hz',
@@ -378,7 +397,7 @@ export function Equalizer({
       [key]: p[key].map((v, j) => (i === j ? n : v))
     })
   return (
-    <div className="equalizer">
+    <div className="equalizer" ref={root}>
       <SettingExplanation
         pref="parametric"
         title={cn('均衡器模式', 'Equalizer mode')}
@@ -437,7 +456,7 @@ export function Equalizer({
             <SettingExplanation pref="eq" title={cn('频段增益', 'Band gain')} en={en} />
             <div className="eq">
               {p.eq.map((gain, i) => (
-                <div key={i} className={active === i ? 'hot' : ''}>
+                <div key={i} data-band={i} className={active === i ? 'hot' : ''}>
                   <Slider
                     label={frequencies[i] + 'Hz'}
                     unit=" dB"
@@ -465,6 +484,7 @@ export function Equalizer({
             {p.centers.map((_, i) => (
               <div
                 className="param-grid"
+                data-band={i}
                 key={i}
                 onPointerEnter={() => mark(i)}
                 onPointerLeave={() => mark(-1)}

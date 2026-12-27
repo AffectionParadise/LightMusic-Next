@@ -156,7 +156,9 @@ footer,
   width: 34px;
   height: 34px;
 }
-:where(html:not([data-list-keys])) .btn:hover:not(:disabled, [aria-disabled='true']),
+/* A sandboxed stage can receive the move directly while Chromium leaves
+   the host's native :hover on the previous control. */
+:where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']),
 .nav:enabled:hover,
 .context button:enabled:hover,
 :where(html:not([data-list-keys])) .link:enabled:hover {
@@ -171,7 +173,7 @@ footer,
   mask: center / contain no-repeat;
   transition: scale 140ms ease-out;
 }
-:where(html:not([data-list-keys])) .btn:hover:not(:disabled, [aria-disabled='true']) .control-icon {
+:where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']) .control-icon {
   scale: 1.06;
 }
 .btn:active:not(:disabled, [aria-disabled='true']) .control-icon {
@@ -361,7 +363,7 @@ header .brand {
 .collapse[data-moving] {
   color: inherit;
 }
-.collapse:enabled:is(:hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active) {
+.collapse:enabled:is(:where(html:not([data-stage-pointer])) :hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active) {
   --collapse-paint: 150ms var(--ease-out);
   --collapse-disc: color-mix(in srgb, var(--collapse-surface) var(--collapse-fill, 78%), transparent);
   --collapse-rim: color-mix(in srgb, currentColor var(--collapse-edge, 32%), transparent);
@@ -386,7 +388,7 @@ main:not(.reduce, .still-feedback) .collapse:enabled:active .control-icon {
 }
 @media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
   main[data-immersive] .collapse::before,
-  .collapse:enabled:is(:hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active)::before {
+  .collapse:enabled:is(:where(html:not([data-stage-pointer])) :hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active)::before {
     background-color: var(--collapse-surface);
   }
 }
@@ -1004,7 +1006,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   filter: none;
   cursor: text;
 }
-.line:has([data-unplaced]:is(:hover, :focus-visible)) .stamp {
+.line:has([data-unplaced]:is(:hover, :where([data-list-keys]) :focus-visible)) .stamp {
   visibility: hidden;
 }
 .lyric-unsynced {
@@ -1141,8 +1143,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   pointer-events: none;
 }
 .line:hover .stamp,
-:where(html[data-list-keys]) .line:has(:focus-visible) .stamp,
-.stamp:focus-visible {
+:where(html[data-list-keys]) .line:has(:focus-visible) .stamp {
   opacity: 1;
 }
 .line[data-wait] {

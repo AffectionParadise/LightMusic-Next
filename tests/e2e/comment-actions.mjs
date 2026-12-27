@@ -1,3 +1,4 @@
+import { watchHover } from '../helpers/hover-return.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -182,6 +183,7 @@ async function check(source, qrOnly = false) {
     const reply = first.locator('.comment-reply')
     const editor = first.locator('.comment-composer')
     const inline = editor.locator('textarea')
+    const replyExit = await watchHover(reply, { label: source + ' inline reply' })
     await reply.click()
     await inline.waitFor()
     assert.ok(await inline.evaluate(el => el === document.activeElement))
@@ -190,6 +192,7 @@ async function check(source, qrOnly = false) {
     await inline.press('Escape')
     assert.ok(await reply.evaluate(el => el === document.activeElement))
     assert.ok(await panel.isVisible())
+    await replyExit()
     await second.locator('.comment-reply').click()
     assert.equal(await second.locator('textarea').inputValue(), '')
     await second.locator('textarea').fill('第二条')
@@ -221,11 +224,13 @@ async function check(source, qrOnly = false) {
     if (source !== 'NC') return
     await first.locator('summary').click()
     await first.getByText('我也很喜欢').waitFor()
+    const voteExit = await watchHover(vote)
     await app.evaluate(() => { globalThis.failWrite = true })
     await vote.click()
     await first.getByText('无法验证平台响应，请稍后重试').waitFor()
     assert.equal(await vote.getAttribute('aria-pressed'), 'true')
     assert.equal(await vote.innerText(), '351')
+    await voteExit()
     assert.ok(await first.getByText('我也很喜欢').isVisible())
     await first.locator('summary').click()
     await second.locator('.comment-reply').click()

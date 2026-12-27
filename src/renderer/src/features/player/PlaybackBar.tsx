@@ -52,7 +52,7 @@ export function PlaybackBar({
       timer = window.setTimeout(() => {
         // Esc restores focus to the separate Folia launcher. It remains visible
         // while idle and must not pin the transport open after the pointer moves.
-        if (bar.matches(':hover, :has(:focus-visible, .exact-editor, :active)') ||
+        if (bar.matches('html:not([data-stage-pointer]) :hover, [data-list-keys] :has(:focus-visible), :has(.exact-editor, :active)') ||
             document.querySelector('.popup-menu, .exact-editor, button:active, input:active, input:focus-visible, textarea:focus-visible')) return
         if (fade) bar.dataset.idle = ''
         if (cursor === 'idle' || (cursor === 'bar' && fade)) root.dataset.idleCursor = ''

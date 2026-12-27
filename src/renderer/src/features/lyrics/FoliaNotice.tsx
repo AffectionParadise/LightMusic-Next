@@ -34,7 +34,12 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
     countdown.current = timer
     if (card.current?.matches(':hover, :focus-within')) timer.pause()
     timer.onfinish = () => show(undefined)
+    const resume = () => {
+      if (!card.current?.matches(':focus-within') && timer.playState === 'paused') timer.play()
+    }
+    window.addEventListener('folia-pointer', resume)
     return () => {
+      window.removeEventListener('folia-pointer', resume)
       timer.onfinish = null
       countdown.current = null
       // The shared Layer retains the card while it fades out.
@@ -63,7 +68,7 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
             countdown.current?.pause()
           }}
           onBlur={(e) => {
-            if (!e.currentTarget.matches(':hover')) countdown.current?.play()
+            if (!e.currentTarget.matches('html:not([data-stage-pointer]) :hover')) countdown.current?.play()
           }}
           onKeyDown={(e) => {
             if (e.key !== 'Escape' || e.nativeEvent.isComposing) return

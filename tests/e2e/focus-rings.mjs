@@ -35,11 +35,21 @@ try {
   const win = await app.browserWindow(w)
   const more = w.locator('.lookup-more select')
   const ring = (el) =>
-    el.evaluate((e) => {
+    el.evaluate(async (e) => {
+      await new Promise(requestAnimationFrame)
+      await Promise.allSettled(e.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished))
       const css = getComputedStyle(e)
-      return { outline: css.outlineStyle, shadow: css.boxShadow, radius: parseFloat(css.borderRadius) }
+      return {
+        outline: css.outlineStyle,
+        shadow: css.boxShadow,
+        radius: parseFloat(css.borderRadius),
+        background: css.backgroundColor,
+        opacity: css.opacity
+      }
     })
   const checkPicker = async (select, label, surface) => {
+    await w.mouse.move(4, 4)
+    const idle = await ring(surface)
     // Dismissing with the mouse must not leave a ring on either surface.
     await select.click()
     await w.waitForSelector('select:open')
@@ -53,6 +63,7 @@ try {
     await w.waitForSelector('select:open', { state: 'detached' })
     await w.mouse.move(4, 4)
     assert(await select.evaluate((e) => document.activeElement === e))
+    assert.deepEqual(await ring(surface), idle, 'Picker retained a fill or focus line after Escape and pointer exit')
     assert.equal((await ring(label)).outline, 'none')
     await w.keyboard.press('Tab')
     await w.keyboard.press('Shift+Tab')

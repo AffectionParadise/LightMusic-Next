@@ -1,3 +1,4 @@
+import { watchHover } from '../helpers/hover-return.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -408,12 +409,19 @@ try {
   assert.equal(await open('BV1234567891'), true)
   await heading('续集 BV1234567891')
   await app.evaluate(() => globalThis.releaseDetails())
+  const cover = modal.locator('.bili-window-cover-wrap')
+  const coverExit = await watchHover(cover, { part: '.bili-window-cover', properties: ['scale', 'filter'] })
+  await cover.click()
+  await dismissed()
+  assert.equal(await open('BV1234567891'), true)
+  await heading('续集 BV1234567891')
+  await coverExit()
   await button(modal, 'Play now').click()
   await dismissed()
   const commands = await app.evaluate(() => globalThis.commands)
   assert.deepEqual(
     commands.map((c) => c.type),
-    ['insert', 'append', 'queueDownloads', 'play']
+    ['insert', 'append', 'queueDownloads', 'play', 'play']
   )
   assert.deepEqual(
     commands.slice(0, 3).map((c) => c.ids),
@@ -421,6 +429,7 @@ try {
   )
   assert.equal(commands[0].ids.length, 1)
   assert.notEqual(commands[3].ids[0], commands[0].ids[0])
+  assert.deepEqual(commands[3].ids, commands[4].ids)
   assert.deepEqual(errors, [])
   console.log('Verified action targets and cancellation of a stale episode command')
 } finally {

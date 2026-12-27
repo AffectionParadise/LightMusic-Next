@@ -1,3 +1,4 @@
+import { watchHover, dismissMenu } from '../helpers/hover-return.mjs'
 import { _electron as electron } from 'playwright'
 import { dragAndCopy } from '../helpers/select-text.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
@@ -329,6 +330,11 @@ try {
   await times.first().hover()
   await w.getByRole('tooltip').filter({ hasText: exact }).waitFor()
   await w.emulateMedia({ reducedMotion: 'no-preference' })
+  const disclosure = panel.locator('summary').first()
+  const disclosureExit = await watchHover(disclosure)
+  await disclosure.click()
+  await disclosure.press('Enter')
+  await disclosureExit()
   await checkDisclosure(panel.locator('details').first(), 'summary')
   await panel.locator('summary').first().click()
   await panel.getByText(/观众在跟着唱/).waitFor()
@@ -358,6 +364,7 @@ try {
   const list = panel.locator('.body')
   const top = await list.evaluate((el) => el.scrollTop)
   const src = await primary.locator('img').getAttribute('src')
+  const avatarExit = await watchHover(primary)
   await primary.click({ button: 'right' })
   await w.getByRole('menuitem', { name: '查看用户', exact: true }).waitFor()
   await w.getByRole('menuitem', { name: '查看头像', exact: true }).click()
@@ -388,6 +395,7 @@ try {
   assert.ok(await panel.isVisible())
   assert.ok(await primary.evaluate((el) => el === document.activeElement))
   assert.equal(await list.evaluate((el) => el.scrollTop), top)
+  await avatarExit()
   const reply = avatar('夏至')
   assert.equal(await app.evaluate(() => !!globalThis.replyHd), false)
   await reply.press('Enter')
@@ -458,6 +466,11 @@ try {
     await w.getByRole('menuitem', { name: '歌曲评论' }).click()
     if (name === '夏至') await panel.locator('summary').first().click()
     if (name === '晚风吹过海面') await panel.locator('button.comment-avatar:enabled').first().waitFor()
+    const author = panel.getByRole('button', { name, exact: true })
+    const authorExit = await watchHover(author, { properties: ['color', 'textDecorationLine'] })
+    await author.click({ button: 'right' })
+    await dismissMenu(w)
+    await authorExit()
     await click(name, panel)
     if (name === '晚风吹过海面')
       await w.waitForFunction(() => document.getAnimations().some((a) =>

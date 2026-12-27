@@ -12,7 +12,7 @@ export function useInputModality() {
     let picker: HTMLSelectElement | null = null
     const highlight = createPickerHighlight()
     let keys = false
-    function pointer(e?: PointerEvent | WheelEvent) {
+    function pointer(e?: Event) {
       if (keys) {
         keys = false
         document.documentElement.removeAttribute('data-list-keys')
@@ -43,6 +43,10 @@ export function useInputModality() {
     window.addEventListener('pointercancel', highlight.clear, true)
     window.addEventListener('pointerdown', pointer, true)
     window.addEventListener('pointermove', pointer, true)
+    // A direct exit from a compact window or a move inside the sandboxed
+    // Folia frame does not send a pointermove to this document.
+    document.documentElement.addEventListener('pointerleave', pointer)
+    window.addEventListener('folia-pointer', pointer)
     window.addEventListener('wheel', pointer, true)
     return () => {
       stopTextareas()
@@ -52,6 +56,8 @@ export function useInputModality() {
       window.removeEventListener('pointercancel', highlight.clear, true)
       window.removeEventListener('pointerdown', pointer, true)
       window.removeEventListener('pointermove', pointer, true)
+      document.documentElement.removeEventListener('pointerleave', pointer)
+      window.removeEventListener('folia-pointer', pointer)
       window.removeEventListener('wheel', pointer, true)
     }
   }, [])

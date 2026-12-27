@@ -34,11 +34,6 @@
 .toast.folia-notice:lang(en) {
   width: 342px;
 }
-/* A direct jump into the sandbox can leave the host's :hover stuck. Keep
-   the first move off the card in the host, then let the stage take over. */
-main:has(> .popup-layer > .folia-notice:hover) > .folia {
-  pointer-events: none;
-}
 .folia-notice-mark {
   position: relative;
   display: grid;
@@ -81,7 +76,7 @@ main:has(> .popup-layer > .folia-notice:hover) > .folia {
   height: 30px;
   color: var(--muted);
 }
-.folia-notice .btn:is(:hover, :where([data-list-keys]) :focus-visible) {
+.folia-notice .btn:is(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-visible) {
   color: var(--fg);
 }
 :is(.still-overlays, .still-feedback, .reduce) .folia-notice-ring {

@@ -173,8 +173,8 @@
 .volume output:has(.exact-value) {
   padding: 4px 6px;
 }
-.volume:is(:where([data-list-keys]) :focus-within, :has(.exact-editor, :active, input:focus-visible)) output:has(.exact-value),
-.volume:hover output:has(.exact-value) {
+.volume:is(:where([data-list-keys]) :focus-within, :has(.exact-editor, :active)) output:has(.exact-value),
+:where(html:not([data-stage-pointer])) .volume:hover output:has(.exact-value) {
   pointer-events: auto;
   display: flex;
   opacity: 1;
