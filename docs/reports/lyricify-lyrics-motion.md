@@ -41,16 +41,30 @@
 
 以下是[官方仓库的带注释配置样例](https://github.com/WXRIW/Lyricify-App/blob/main/docs/Lyricify%204/settings.json#L7-L83)中的值，仅用于定位开关和解释差异。它们不能代表所有版本、设备和用户的当前设置。
 
-| 界面或范围 | 样例字段 | 解读 |
-| --- | --- | --- |
-| 全局歌词 `lyrics` | `is_enable_multi_line = true` | 允许多行高亮，仍要有重叠的演唱时间 |
-| 普通主界面 `window_main` | `is_playing_line_zooming_animation_enabled = true`，在 `lyrics_mobile_mode` 中为 `false` | 同一窗口切到竖向布局，播放行缩放动画可以不同 |
-| Apple Music 歌词 | `pulling = true`、`pulling_new = true`、`pulling_delay = 2.5` | 分别控制拖动效果、新拖动算法和拖动延迟。样例没有给延迟标单位 |
-| 同上 | `animation_speed = 1.0`、`blur_lyrics = true`、`blur_level = 0.6` | 速率不能直接换算成一次滚动的秒数，模糊等级也不能直接填成像素半径 |
-| 同上 | `is_karaoke = true`、`disable_cjk_karaoke = false`、`karaoke_style_enable_animation = true` | 检查逐字模式、是否排除中日韩文字和逐字动画。还要确认歌词有真实的字词时间 |
-| 同上 | `karaoke_style_float = true`、`karaoke_style_float_height = -1.0`、`karaoke_style_progress_width = "NaN"` | 注释中上浮高度和过渡宽度分别回退到 `2.0` 和 `25`。宽度描述明暗交界的范围，不能据此推算动画时长 |
-| 同上 | `playing_zoom_override`、`unplaying_opacity_override` 均为 `"NaN"` | 样例没有给出固定缩放倍数或透明度。注释说明开启卡拉 OK 后，未播放行透明度覆盖值不生效 |
-| 独立全屏 `lyricify_fullscreen` | `blur_lyrics = false` | 可与 Apple Music 歌词页使用不同的模糊设置 |
+- 界面或范围 **全局歌词 `lyrics`**
+  - 样例字段 `is_enable_multi_line = true`
+  - 解读 允许多行高亮，仍要有重叠的演唱时间
+- 界面或范围 **普通主界面 `window_main`**
+  - 样例字段 `is_playing_line_zooming_animation_enabled = true`，在 `lyrics_mobile_mode` 中为 `false`
+  - 解读 同一窗口切到竖向布局，播放行缩放动画可以不同
+- 界面或范围 **Apple Music 歌词**
+  - 样例字段 `pulling = true`、`pulling_new = true`、`pulling_delay = 2.5`
+  - 解读 分别控制拖动效果、新拖动算法和拖动延迟。样例没有给延迟标单位
+- 界面或范围 **同上**
+  - 样例字段 `animation_speed = 1.0`、`blur_lyrics = true`、`blur_level = 0.6`
+  - 解读 速率不能直接换算成一次滚动的秒数，模糊等级也不能直接填成像素半径
+- 界面或范围 **同上**
+  - 样例字段 `is_karaoke = true`、`disable_cjk_karaoke = false`、`karaoke_style_enable_animation = true`
+  - 解读 检查逐字模式、是否排除中日韩文字和逐字动画。还要确认歌词有真实的字词时间
+- 界面或范围 **同上**
+  - 样例字段 `karaoke_style_float = true`、`karaoke_style_float_height = -1.0`、`karaoke_style_progress_width = "NaN"`
+  - 解读 注释中上浮高度和过渡宽度分别回退到 `2.0` 和 `25`。宽度描述明暗交界的范围，不能据此推算动画时长
+- 界面或范围 **同上**
+  - 样例字段 `playing_zoom_override`、`unplaying_opacity_override` 均为 `"NaN"`
+  - 解读 样例没有给出固定缩放倍数或透明度。注释说明开启卡拉 OK 后，未播放行透明度覆盖值不生效
+- 界面或范围 **独立全屏 `lyricify_fullscreen`**
+  - 样例字段 `blur_lyrics = false`
+  - 解读 可与 Apple Music 歌词页使用不同的模糊设置
 
 表中 Apple Music 歌词的字段位于 `apple_music_lyrics`。其中 `background_dynamic_frame_rate` 只描述动态背景的帧率，无法用来推算歌词滚动帧率。
 

@@ -32,70 +32,70 @@
 
 ## 其他同步歌词和谱面
 
-| 输入 | 验证范围 |
-| --- | --- |
-| VividLyrics `.vl`、JamBand `.jb`、Karaoke Lyrics Editor `.kleproj` | 分别构造 VL2 文本块与同步区、音符与 ENDFILE、编辑器新旧两种歌词键。四例均得到 1.000～1.500 秒。 |
-| Vocal Rhythm、Rock Band、FoFiX | 同名 TXT 选定 MIDI 吉他轨，数量不符时报错。人声与 HARM 轨按音符起止读，另测文本事件、舞台提示和延音。 |
-| Nomad Karaoke TOML、clj-karaoke JSON 和 EDN | 百分之一秒加偏移及帧内毫秒偏移都得到 1.000 秒。同步点数量不符、EDN 求值表达式拒读。 |
-| Spicy Lyrics、DALI | 仅核对音节对象和行级标注的纯 JSON 子集，测试以秒为单位，结果 1.000～1.500 秒。未把内部结构认作稳定交换标准，不载入 Python 对象。 |
-| [RhythmicaLyrics 文本导出](https://suwa.pupu.jp/Howto/RhythmicaLyrics/manual/doc/function/saveas.html) | 自制 txt2ass 的括号注音、春日带时间的注音、含表情控制符的时间标签文本。保留正文和注音位置，不执行脚本。假名没有单独的高亮轨。 |
-| EMK | 构造 SFDS 目录和三份独立压缩数据，和 NCN 同样得到 1.000～1.500 秒的泰文组合字。 |
-| [Windows Media 同步属性](https://learn.microsoft.com/en-us/windows/win32/api/mfidl/ns-mfidl-asf_flat_synchronised_lyrics) | 构造 ASF 文件头和二进制 `WM/Lyrics_Synchronised`，经过 music-metadata 后取回 1.000、1.500 秒两个词。仅测毫秒文本，无实际音频流。 |
-| Guitar Pro | [alphaTab 公开测试谱](https://github.com/CoderLine/alphaTab/tree/7e56b9ff5a/packages/alphatab/test-data)的 GP5、GP7、GP8 分别读到 29、6、4 个有时长的音节。GP4 在空白谱的歌词槽写入两个自制词。GPX 把 GP7 的 GPIF 重封为 BCFS，逐个对比六个音节。无词模板拒读。未验证复杂反复与实际演出顺序，拍上文字可能包含演奏提示。 |
-| Humdrum `.krn .hum`、NoteWorthy `.nwctxt` | 自制固定节奏列、单谱表的休止后音符均为 1.000～1.500 秒。NWC 无法一一对齐时留文字，不还原复杂谱面。 |
+**输入 · 验证范围**
+
+- **VividLyrics `.vl`、JamBand `.jb`、Karaoke Lyrics Editor `.kleproj`** 分别构造 VL2 文本块与同步区、音符与 ENDFILE、编辑器新旧两种歌词键。四例均得到 1.000～1.500 秒。
+- **Vocal Rhythm、Rock Band、FoFiX** 同名 TXT 选定 MIDI 吉他轨，数量不符时报错。人声与 HARM 轨按音符起止读，另测文本事件、舞台提示和延音。
+- **Nomad Karaoke TOML、clj-karaoke JSON 和 EDN** 百分之一秒加偏移及帧内毫秒偏移都得到 1.000 秒。同步点数量不符、EDN 求值表达式拒读。
+- **Spicy Lyrics、DALI** 仅核对音节对象和行级标注的纯 JSON 子集，测试以秒为单位，结果 1.000～1.500 秒。未把内部结构认作稳定交换标准，不载入 Python 对象。
+- **[RhythmicaLyrics 文本导出](https://suwa.pupu.jp/Howto/RhythmicaLyrics/manual/doc/function/saveas.html)** 自制 txt2ass 的括号注音、春日带时间的注音、含表情控制符的时间标签文本。保留正文和注音位置，不执行脚本。假名没有单独的高亮轨。
+- **EMK** 构造 SFDS 目录和三份独立压缩数据，和 NCN 同样得到 1.000～1.500 秒的泰文组合字。
+- **[Windows Media 同步属性](https://learn.microsoft.com/en-us/windows/win32/api/mfidl/ns-mfidl-asf_flat_synchronised_lyrics)** 构造 ASF 文件头和二进制 `WM/Lyrics_Synchronised`，经过 music-metadata 后取回 1.000、1.500 秒两个词。仅测毫秒文本，无实际音频流。
+- **Guitar Pro** [alphaTab 公开测试谱](https://github.com/CoderLine/alphaTab/tree/7e56b9ff5a/packages/alphatab/test-data)的 GP5、GP7、GP8 分别读到 29、6、4 个有时长的音节。GP4 在空白谱的歌词槽写入两个自制词。GPX 把 GP7 的 GPIF 重封为 BCFS，逐个对比六个音节。无词模板拒读。未验证复杂反复与实际演出顺序，拍上文字可能包含演奏提示。
+- **Humdrum `.krn .hum`、NoteWorthy `.nwctxt`** 自制固定节奏列、单谱表的休止后音符均为 1.000～1.500 秒。NWC 无法一一对齐时留文字，不还原复杂谱面。
 
 ## 歌声工程
 
 以下每项都用[工程样本](../../tests/unit/lyric-imports.test.ts)调用本地解码和播放器解析函数，逐个断言正文「海」、开始 1.000 秒、词尾 1.500 秒。按[原调查](lyric-format-landscape.md)的 25 个读取器分组。ACE Studio 另测模板，因此有 26 个正向输入。这里只确认构造样本中的结构，未收集到每个软件的原生工程。
 
-| 工程 | 实际输入与覆盖字段 |
-| --- | --- |
-| ACE 移动版 | `.ace` 明文音符的开始、结束和正文 |
-| ACE Studio | `.acep` 压缩 JSON、`.acet` 的 ACEP2 头与压缩 CBOR |
-| AISingers | `.aisp` 头与数据两部分，叠加片段和音符位置 |
-| CeVIO | `.ccst` 单轨 XML 的速度、Clock、Duration |
-| DiffSinger | `.ds` 带正文的两个连音音符合成一词 |
-| DiffScope | `.dspx` 片段起点与内部裁剪位置 |
-| OpenSVIP | `.json` 歌声轨与速度表，另有上表的双词用例 |
-| MUTA | `.mtp` 二进制速度、起始小节与唱词记录 |
-| 袅袅 | `.nn` 版本 19 的字、读音和时值 |
-| Pocket Singer | `.ps_project` 无保护的 config.json，按字素索引合并延音 |
-| 旧版 X Studio | `.svip` 受限数据记录读取，不实例化工程对象 |
-| 网易云音乐·X Studio | `.svip3` protobuf 歌声轨和片段 |
-| TuneLab | `.tlp` JSON，另测变速跨越长音后结束于 1.750 秒，以及带读音的延音 |
-| TuneLab 新版 | `.tlpx` CBOR 的轨道和片段 |
-| VoiSona Mobile | `.tsmsln` 移动版嵌套声部 |
-| VoiSona | `.tssprj` 单独的工程数据 |
-| VOX Factory | `.vfp` 包内 project.json，片段偏移及音符名称 |
-| Vogen | `.vog` 包内 chart.json 的速度和音符 |
-| VOCALOID | `.vprx` 包内 Project/sequence.json 的速度、片段和实际歌词 |
-| VocalShifter | `.vshp` 含文字标签的时间区间，仅能确定标签内容 |
-| VocalSharp | `.vspx` XML 的分辨率与 Note |
-| VOICEVOX | `.vvproj` song 对象的歌唱轨 |
-| VX-β | `.vxf` 音符和按索引关联的歌词事件 |
-| Cadencii | `.xvsq` 音符和 LyricHandle 的 Phrase |
-| Yuan77 | `.y77` 歌词与音符长度 |
+**工程 · 实际输入与覆盖字段**
+
+- **ACE 移动版** `.ace` 明文音符的开始、结束和正文
+- **ACE Studio** `.acep` 压缩 JSON、`.acet` 的 ACEP2 头与压缩 CBOR
+- **AISingers** `.aisp` 头与数据两部分，叠加片段和音符位置
+- **CeVIO** `.ccst` 单轨 XML 的速度、Clock、Duration
+- **DiffSinger** `.ds` 带正文的两个连音音符合成一词
+- **DiffScope** `.dspx` 片段起点与内部裁剪位置
+- **OpenSVIP** `.json` 歌声轨与速度表，另有上表的双词用例
+- **MUTA** `.mtp` 二进制速度、起始小节与唱词记录
+- **袅袅** `.nn` 版本 19 的字、读音和时值
+- **Pocket Singer** `.ps_project` 无保护的 config.json，按字素索引合并延音
+- **旧版 X Studio** `.svip` 受限数据记录读取，不实例化工程对象
+- **网易云音乐·X Studio** `.svip3` protobuf 歌声轨和片段
+- **TuneLab** `.tlp` JSON，另测变速跨越长音后结束于 1.750 秒，以及带读音的延音
+- **TuneLab 新版** `.tlpx` CBOR 的轨道和片段
+- **VoiSona Mobile** `.tsmsln` 移动版嵌套声部
+- **VoiSona** `.tssprj` 单独的工程数据
+- **VOX Factory** `.vfp` 包内 project.json，片段偏移及音符名称
+- **Vogen** `.vog` 包内 chart.json 的速度和音符
+- **VOCALOID** `.vprx` 包内 Project/sequence.json 的速度、片段和实际歌词
+- **VocalShifter** `.vshp` 含文字标签的时间区间，仅能确定标签内容
+- **VocalSharp** `.vspx` XML 的分辨率与 Note
+- **VOICEVOX** `.vvproj` song 对象的歌唱轨
+- **VX-β** `.vxf` 音符和按索引关联的歌词事件
+- **Cadencii** `.xvsq` 音符和 LyricHandle 的 Phrase
+- **Yuan77** `.y77` 歌词与音符长度
 
 ## 歌本、投影与数据库
 
 [OpenLP 公共样本库](https://gitlab.com/openlp/openlp/-/tree/master/tests/resources/songs)的测试文件仅保存在临时目录。下表的「匹配」指与对应 JSON 的 verses 顺序拼接后，忽略大小写并仅保留字母和数字，逐字比较通过。只列行数的项目确认提取出非空正文，没有同文件的逐字金标准。歌本无时钟时不生成虚构时间。
 
-| 文件 | 验证结果 |
-| --- | --- |
-| OnSong、SongPro 开放文本、LaTeX Songs | 自制 `.onsong .songpro .tex`，过滤元信息、和弦与结构标记。另测 LaTeX 多曲选曲，不执行 TeX。 |
-| CCLI / SongSelect | 自制 USR、BIN 核对换行。公开 TXT 8 行匹配，BIN 8 行。 |
-| DreamBeam、EasySlides、Foilpresenter | 自制 XML、FOIL 校验正文元素。公开 EasySlides 18 行，另测多曲按标题筛选。 |
-| LyriX、Singing the Faith、SongPro 投影导出 | 公开 TXT 分别读取 20、4、24 行。后两份匹配。 |
-| PowerPraise、PowerSong、两种 SNG | 公开 PPL 24 行、PresentationManager 20 行匹配。SongBeamer 20 行。自制 PowerSong 的 TITLE 和 PART 分离。 |
-| Songs of Fellowship | 自制 RTF 过滤样式和元信息，核对两行。只验证单曲文本，未验证整本复杂排版。 |
-| ProPresenter | 公开 PRO4、PRO5、PRO6 各 28 行匹配。PRO7 依[社区结构](https://github.com/greyshirtguy/ProPresenter7-Proto)构造嵌套 RTF，单独识别二进制 `.pro`，保留 ChordPro。 |
-| EasyWorship 演示稿 | 公开 EWS 和 EWSX 各取出 36 行。旧 EWS 仅接受单份可识别的 RTF。 |
-| SongShow Plus、SundayPlus、Datasoul | 公开 SBSONG、PTF、SONG 分别为 20、16、16 行，均匹配。 |
-| VideoPsalm、Words of Worship | 公开 JSON 36 行，WSG 9 行，WOW-SONG 24 行匹配。 |
-| OpenLP、LiveWorship | 公开 SQLite 24 行匹配。公开 XML 转储按两个曲名分别得到 16 和 20 行。 |
-| EasyWorship 歌库 | 公开 Paradox Songs.DB 与 Songs.MB 配对，按曲名得到 16、16、36 行。另构造新版 SQLite Songs.db 与 SongWords.db，验证歌曲关联。 |
-| MediaShout、OPS Pro、WorshipCenter Pro | 用 Jackcess 4.0.7 分别生成三个无密码 Access 2000 文件，验证 Verses 排序、Lyrics 版本选择、`__SONGDATA` 换行。三个实际 MDB 均只返回预期的两行。未验证供应商原库。 |
-| Worship Assistant、ZionWorx | 公开 CSV 分别 24 和 17 行，均匹配。另测找不到曲名时拒绝拼接其他曲目。 |
+**验证结果**
+
+- **OnSong、SongPro 开放文本、LaTeX Songs** 自制 `.onsong .songpro .tex`，过滤元信息、和弦与结构标记。另测 LaTeX 多曲选曲，不执行 TeX。
+- **CCLI / SongSelect** 自制 USR、BIN 核对换行。公开 TXT 8 行匹配，BIN 8 行。
+- **DreamBeam、EasySlides、Foilpresenter** 自制 XML、FOIL 校验正文元素。公开 EasySlides 18 行，另测多曲按标题筛选。
+- **LyriX、Singing the Faith、SongPro 投影导出** 公开 TXT 分别读取 20、4、24 行。后两份匹配。
+- **PowerPraise、PowerSong、两种 SNG** 公开 PPL 24 行、PresentationManager 20 行匹配。SongBeamer 20 行。自制 PowerSong 的 TITLE 和 PART 分离。
+- **Songs of Fellowship** 自制 RTF 过滤样式和元信息，核对两行。只验证单曲文本，未验证整本复杂排版。
+- **ProPresenter** 公开 PRO4、PRO5、PRO6 各 28 行匹配。PRO7 依[社区结构](https://github.com/greyshirtguy/ProPresenter7-Proto)构造嵌套 RTF，单独识别二进制 `.pro`，保留 ChordPro。
+- **EasyWorship 演示稿** 公开 EWS 和 EWSX 各取出 36 行。旧 EWS 仅接受单份可识别的 RTF。
+- **SongShow Plus、SundayPlus、Datasoul** 公开 SBSONG、PTF、SONG 分别为 20、16、16 行，均匹配。
+- **VideoPsalm、Words of Worship** 公开 JSON 36 行，WSG 9 行，WOW-SONG 24 行匹配。
+- **OpenLP、LiveWorship** 公开 SQLite 24 行匹配。公开 XML 转储按两个曲名分别得到 16 和 20 行。
+- **EasyWorship 歌库** 公开 Paradox Songs.DB 与 Songs.MB 配对，按曲名得到 16、16、36 行。另构造新版 SQLite Songs.db 与 SongWords.db，验证歌曲关联。
+- **MediaShout、OPS Pro、WorshipCenter Pro** 用 Jackcess 4.0.7 分别生成三个无密码 Access 2000 文件，验证 Verses 排序、Lyrics 版本选择、`__SONGDATA` 换行。三个实际 MDB 均只返回预期的两行。未验证供应商原库。
+- **Worship Assistant、ZionWorx** 公开 CSV 分别 24 和 17 行，均匹配。另测找不到曲名时拒绝拼接其他曲目。
 
 ## 复测与边界
 

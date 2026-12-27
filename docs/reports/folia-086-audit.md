@@ -63,12 +63,12 @@
 
 两版上游智能动感初始均关闭。对照条件是选择实时或缓存分析、有可用数据、非静态、场景上屏、未单独关闭该效果。用第 1 秒的拍点和一次强度 1 的底鼓、两个人声电平样本模拟输入。随包版用于核对的 23 份源码与归档内容逐字节一致。
 
-| 核查对象 | 上游默认读值 | 轻音现有逻辑 |
-| --- | --- | --- |
-| 水族箱 `jelly`、`weed`、`bubble`、`spot` | 各 1 | 各 0 |
-| 雨景 `rain`、`bump` | 各 1 | 各 0 |
-| 模拟同一次鼓点，检查雨量和触发次数 | 1、1 | 0、0 |
-| 已退役的 `pendolo.gearBeats` 和 `latent.pulse` | 各 0 | 有拍点时各写入 1 |
+| 核查对象 | 上游默认读值 |
+| --- | --- |
+| 水族箱 `jelly`、`weed`、`bubble`、`spot` | 各 1<br>**轻音现有逻辑**　各 0 |
+| 雨景 `rain`、`bump` | 各 1<br>**轻音现有逻辑**　各 0 |
+| 模拟同一次鼓点，检查雨量和触发次数 | 1、1<br>**轻音现有逻辑**　0、0 |
+| 已退役的 `pendolo.gearBeats` 和 `latent.pulse` | 各 0<br>**轻音现有逻辑**　有拍点时各写入 1 |
 
 [轻音适配](../../src/folia/stage.jsx#L265)为 15 个主键写入数值，缺少部件键和退役过滤。对照[上游默认值](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/beatFx/beatFxLive.ts#L127)及[雾笺部件读取](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/nebbia/createNebbiaRuntime.ts#L266)。无拍点时也要单测，只有鼓点和人声时雨景回退雨量 1，未读取人声。
 

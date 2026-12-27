@@ -27,14 +27,24 @@
 
 ## 第一批建议修复
 
-| 缺口 | 可观察的失败 | 修复与验收重点 |
-| --- | --- | --- |
-| LRCLIB 与 Lyricsfile | `syncedLyrics`、`plainLyrics` 已能读。若同时有更精确的 `lyricsfile` 字段，仍只读出逐行。`.lyricsfile.yaml` 没有入口 | 按 [Lyricsfile 1.0 草案](https://github.com/tranxuanthang/lyricsfile/blob/main/SPECIFICATION.md)保留 `start_ms/end_ms`、词和重叠行。不要把所有 YAML 自动当歌词 |
-| QQ、酷狗、汽水接口外层 | QQ 的 `lyric/trans/roma` 编码原文冒充歌词，酷狗 `content`、汽水 `lyric.content` 拒读。网易云顶层 `yrc/ytlrc/yromalrc` 及嵌套 `data.yrc` 通过 | 对照 [QQ](../../src/services/sources/qq/lyrics.ts)、[酷狗](../../src/services/sources/kg/lyrics.ts)、[汽水](../../src/services/sources/qs/lyrics.ts)的现有字段提取逻辑。只在匹配结构后解包，复用大小、文本质量与错误页检查。禁止跟随文件内的远端链接 |
-| Spotify 与 Musixmatch | Spotify 逐行和无同步、Musixmatch 的 `lyrics_body`、`subtitle_body` 与消息外层样本通过。`richsync_body` 和独立 RichSync 数组不保真，Spotify 音节级计时仍待原始样本 | [Lyricify 解析范围](https://github.com/WXRIW/Lyricify-Lyrics-Helper)、[Spotify 公开结构样本](https://gist.github.com/roderickvd/ad84e5cd28cc5d036307090a7c4624ae)、[RichSync 字段示例](https://github.com/sydlexius/canticle/issues/613)。前者用毫秒，后者行首和词偏移按秒。仅查离线数据结构，未登录服务 |
-| 同后缀异构 | 酷我 LRCX 通过。[LyricsX](https://github.com/ddddxxx/LyricsKit#lrcx-file) 的 `[tr:en]`、`[tt]`、`[fu]`、`[ro]` 被当作额外正文。[wshowlyrics](https://github.com/wshowlyrics/wshowlyrics) 多方括号词首及花括号注音也有差异 | 先识别附件标记，再区分酷我、EsLyric 和重复行首。用两次重复演唱、日语注音和两种译文交叉验收 |
-| 歌词行尾 | [QRC、YRC](https://github.com/Lyricify/Lyricify-Docs/blob/main/src/content/docs/lyrics/guide.md)、KRC、MRC 的 `[1000,1500]` 行在 2 秒唱完最后一个字，显式行尾 2.5 秒丢失 | [平台归一化](../../src/services/lyrics/lyricFormats.ts)与 [YRC 转换](../../src/core/neteaseLyrics.ts)要独立保留行尾、词尾和下一行起点，尤其是间奏与叠唱 |
-| 转码与时间识别 | UTF-8、带 BOM 的 UTF-16 双端序、GB18030 通过。无 BOM UTF-16LE、带 BOM UTF-32LE 拒读。Big5、Shift_JIS、EUC-KR、Windows-1251/1252 样本保留时标却出现乱码 | 比较[视频字幕编码入口](../../src/services/lyrics/captionFile.ts)。用户显式选择编码优先。短文本无法可靠判断编码时保留预览与重选机会 |
+- 缺口 **LRCLIB 与 Lyricsfile**
+  - 可观察的失败 `syncedLyrics`、`plainLyrics` 已能读。若同时有更精确的 `lyricsfile` 字段，仍只读出逐行。`.lyricsfile.yaml` 没有入口
+  - 修复与验收重点 按 [Lyricsfile 1.0 草案](https://github.com/tranxuanthang/lyricsfile/blob/main/SPECIFICATION.md)保留 `start_ms/end_ms`、词和重叠行。不要把所有 YAML 自动当歌词
+- 缺口 **QQ、酷狗、汽水接口外层**
+  - 可观察的失败 QQ 的 `lyric/trans/roma` 编码原文冒充歌词，酷狗 `content`、汽水 `lyric.content` 拒读。网易云顶层 `yrc/ytlrc/yromalrc` 及嵌套 `data.yrc` 通过
+  - 修复与验收重点 对照 [QQ](../../src/services/sources/qq/lyrics.ts)、[酷狗](../../src/services/sources/kg/lyrics.ts)、[汽水](../../src/services/sources/qs/lyrics.ts)的现有字段提取逻辑。只在匹配结构后解包，复用大小、文本质量与错误页检查。禁止跟随文件内的远端链接
+- 缺口 **Spotify 与 Musixmatch**
+  - 可观察的失败 Spotify 逐行和无同步、Musixmatch 的 `lyrics_body`、`subtitle_body` 与消息外层样本通过。`richsync_body` 和独立 RichSync 数组不保真，Spotify 音节级计时仍待原始样本
+  - 修复与验收重点 [Lyricify 解析范围](https://github.com/WXRIW/Lyricify-Lyrics-Helper)、[Spotify 公开结构样本](https://gist.github.com/roderickvd/ad84e5cd28cc5d036307090a7c4624ae)、[RichSync 字段示例](https://github.com/sydlexius/canticle/issues/613)。前者用毫秒，后者行首和词偏移按秒。仅查离线数据结构，未登录服务
+- 缺口 **同后缀异构**
+  - 可观察的失败 酷我 LRCX 通过。[LyricsX](https://github.com/ddddxxx/LyricsKit#lrcx-file) 的 `[tr:en]`、`[tt]`、`[fu]`、`[ro]` 被当作额外正文。[wshowlyrics](https://github.com/wshowlyrics/wshowlyrics) 多方括号词首及花括号注音也有差异
+  - 修复与验收重点 先识别附件标记，再区分酷我、EsLyric 和重复行首。用两次重复演唱、日语注音和两种译文交叉验收
+- 缺口 **歌词行尾**
+  - 可观察的失败 [QRC、YRC](https://github.com/Lyricify/Lyricify-Docs/blob/main/src/content/docs/lyrics/guide.md)、KRC、MRC 的 `[1000,1500]` 行在 2 秒唱完最后一个字，显式行尾 2.5 秒丢失
+  - 修复与验收重点 [平台归一化](../../src/services/lyrics/lyricFormats.ts)与 [YRC 转换](../../src/core/neteaseLyrics.ts)要独立保留行尾、词尾和下一行起点，尤其是间奏与叠唱
+- 缺口 **转码与时间识别**
+  - 可观察的失败 UTF-8、带 BOM 的 UTF-16 双端序、GB18030 通过。无 BOM UTF-16LE、带 BOM UTF-32LE 拒读。Big5、Shift_JIS、EUC-KR、Windows-1251/1252 样本保留时标却出现乱码
+  - 修复与验收重点 比较[视频字幕编码入口](../../src/services/lyrics/captionFile.ts)。用户显式选择编码优先。短文本无法可靠判断编码时保留预览与重选机会
 
 ### 现在就能用的处理办法
 
@@ -44,16 +54,16 @@
 
 ## 已能读取的格式还缺什么
 
-| 家族 | 已核对 | 仍需适配或明确选择 |
-| --- | --- | --- |
-| LRC 及扩展 | 普通、重复行首、增强词首、角标词尾、EsLyric、LRC A2、SPL、超过 59 分钟、波斯文零宽不连字通过 | 小时行首、逗号小数、文件末尾偏移、冒号后空格的偏移有偏差。[AirLyrics](https://github.com/AirLyrics/AirLyrics/blob/main/docs/LYRICS_FORMAT.md) 的斜线和同刻双行没有转成独立译轨。相同时间也可能是合唱 |
-| KRC、QRC 与 KSC | KRC 语言轨、QRC 单层 XML、普通 KSC 和 TRC 文件通过 | KRC 置于 `.lrc` 丢语言轨。多个 `LyricContent` 只取首个，需凭轨道信息选择。KSC 的组合重音字符按码点切分后丢词时。无文件名 TRC 和 KSC 会混入标记 |
-| Lyricify 与 AMLL | LYL、LYS、LQE、AMLL 双后缀、对唱和背景人声通过 | [AMLL TTML](https://github.com/amll-dev/amll-ttml-db/blob/main/instructions/ttml-specification-en.md) 同句多个翻译只保留一份。日语假名 ruby 通过，拼音 ruby 未保留。缺少按语言选主副轨的模型 |
-| TTML 时钟 | 绝对音节、帧和 tick 通过 | [TTML2](https://www.w3.org/TR/ttml2/) 父容器起点 5 秒、子段起点 1 秒应落在 6 秒，当前只取 1 秒。顺序容器 `seq`、父段相对音节也不保真。非 `tt:` 前缀在文件入口可回退，无后缀路径失败。不能全局改成相对时钟，否则会破坏音乐 TTML |
-| 网络字幕和转写 | BCC、[Podcast 分段](https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/examples/transcripts/transcripts.md)、秒或毫秒数组、JSONL 单条可从文件读取 | 相同数据无后缀时失败或当作文本。YouTube SRV3、JSON3 的片段偏移和 Whisper 句内词时丢失，WhisperX 仅 `word_segments` 拒读 |
-| 视频歌词 | SRT 双行译文、WebVTT 行内时标、ASS 的 `\k` 与 `\kf`、SSA、SAMI、SBV 基本样本通过 | SRT 同一种语言的第二行也会被移到译轨。WebVTT 的 `rt` 读音混入原词。ASS 的 `\kt` 独立起点丢失。这里检查的是文字转换，未评价视频的 ASS 图形渲染 |
-| 乐谱和歌唱游戏 | UltraStar 歌词、P2、G 音符，SMF 0/1、KAR、MusicXML partwise、单主谱 MXL、ABC、MEI、LilyPond、单 CDG 识别通过 | [MusicXML timewise](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/score-timewise/) 拒读，多段歌词仅取第一段。[MXL](https://www.w3.org/2021/06/musicxml40/tutorial/compressed-mxl-files/) 额外 XML 触发拒读。SMF 2 独立序列及 [SingStar XML](https://github.com/performous/performous/wiki/SingStar-XML-format) 拒读。`.rmi` 无入口。多 CDG 包保持拒绝，直到能明确选择配套文件 |
-| 和弦及投影歌本 | `.cho .chopro .chordpro` 读出无时间正文 | [ChordPro](https://www.chordpro.org/chordpro/chordpro-introduction/) 常用别名 `.crd .chord .pro` 无入口，改成 `.txt` 会保留控制符。[OpenLyrics](https://github.com/openlyrics/openlyrics/blob/master/docs/source/dataformat.rst) 和 [OpenSong](https://opensong.org/development/file-formats/) XML 已读出最小样本正文。分节、反复顺序和语言仍待专门验证 |
+| 家族 | 已核对 |
+| --- | --- |
+| LRC 及扩展 | 普通、重复行首、增强词首、角标词尾、EsLyric、LRC A2、SPL、超过 59 分钟、波斯文零宽不连字通过<br>**仍需适配或明确选择**　小时行首、逗号小数、文件末尾偏移、冒号后空格的偏移有偏差。[AirLyrics](https://github.com/AirLyrics/AirLyrics/blob/main/docs/LYRICS_FORMAT.md) 的斜线和同刻双行没有转成独立译轨。相同时间也可能是合唱 |
+| KRC、QRC 与 KSC | KRC 语言轨、QRC 单层 XML、普通 KSC 和 TRC 文件通过<br>**仍需适配或明确选择**　KRC 置于 `.lrc` 丢语言轨。多个 `LyricContent` 只取首个，需凭轨道信息选择。KSC 的组合重音字符按码点切分后丢词时。无文件名 TRC 和 KSC 会混入标记 |
+| Lyricify 与 AMLL | LYL、LYS、LQE、AMLL 双后缀、对唱和背景人声通过<br>**仍需适配或明确选择**　[AMLL TTML](https://github.com/amll-dev/amll-ttml-db/blob/main/instructions/ttml-specification-en.md) 同句多个翻译只保留一份。日语假名 ruby 通过，拼音 ruby 未保留。缺少按语言选主副轨的模型 |
+| TTML 时钟 | 绝对音节、帧和 tick 通过<br>**仍需适配或明确选择**　[TTML2](https://www.w3.org/TR/ttml2/) 父容器起点 5 秒、子段起点 1 秒应落在 6 秒，当前只取 1 秒。顺序容器 `seq`、父段相对音节也不保真。非 `tt:` 前缀在文件入口可回退，无后缀路径失败。不能全局改成相对时钟，否则会破坏音乐 TTML |
+| 网络字幕和转写 | BCC、[Podcast 分段](https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/examples/transcripts/transcripts.md)、秒或毫秒数组、JSONL 单条可从文件读取<br>**仍需适配或明确选择**　相同数据无后缀时失败或当作文本。YouTube SRV3、JSON3 的片段偏移和 Whisper 句内词时丢失，WhisperX 仅 `word_segments` 拒读 |
+| 视频歌词 | SRT 双行译文、WebVTT 行内时标、ASS 的 `\k` 与 `\kf`、SSA、SAMI、SBV 基本样本通过<br>**仍需适配或明确选择**　SRT 同一种语言的第二行也会被移到译轨。WebVTT 的 `rt` 读音混入原词。ASS 的 `\kt` 独立起点丢失。这里检查的是文字转换，未评价视频的 ASS 图形渲染 |
+| 乐谱和歌唱游戏 | UltraStar 歌词、P2、G 音符，SMF 0/1、KAR、MusicXML partwise、单主谱 MXL、ABC、MEI、LilyPond、单 CDG 识别通过<br>**仍需适配或明确选择**　[MusicXML timewise](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/score-timewise/) 拒读，多段歌词仅取第一段。[MXL](https://www.w3.org/2021/06/musicxml40/tutorial/compressed-mxl-files/) 额外 XML 触发拒读。SMF 2 独立序列及 [SingStar XML](https://github.com/performous/performous/wiki/SingStar-XML-format) 拒读。`.rmi` 无入口。多 CDG 包保持拒绝，直到能明确选择配套文件 |
+| 和弦及投影歌本 | `.cho .chopro .chordpro` 读出无时间正文<br>**仍需适配或明确选择**　[ChordPro](https://www.chordpro.org/chordpro/chordpro-introduction/) 常用别名 `.crd .chord .pro` 无入口，改成 `.txt` 会保留控制符。[OpenLyrics](https://github.com/openlyrics/openlyrics/blob/master/docs/source/dataformat.rst) 和 [OpenSong](https://opensong.org/development/file-formats/) XML 已读出最小样本正文。分节、反复顺序和语言仍待专门验证 |
 
 ### 内嵌歌词
 
@@ -100,13 +110,13 @@
 
 下列条目来自公开文档、实现和项目入口核对。没有真实文件的条目不计入实测。优先收集制作者可分享的最短导出文件、软件版本、编码、对应一句的正确起止点及声部。保留同一内容的普通 LRC 或纯文本作对照。
 
-| 类别 | 仍需样本 | 先核对什么 |
-| --- | --- | --- |
-| 旧播放器 | [Happy Lyrics](https://zhangliangming.github.io/) 的 `.hrc` 和 `.lrcwy` | HRC 已按明文记法验证无选择入口，仍缺原生文件。LRCWY 要区分接口导出中的普通、动态与翻译轨 |
-| 客户端变体 | [Soda JSON](https://github.com/HChenX/SuperLyric/releases)、[酷我 KDTX](https://github.com/2979208016/AstraGalaxy)、不同客户端导出的 QRC、KRC、LRCX、MRC | 名称只作线索。确认是否为独立语法、现有格式别名或应用专用封装。仅用公开明文、受支持的导出或已获授权的样本 |
-| 卡拉 OK 工程 | [Karaoke Builder Studio KBP](https://github.com/ItMightBeKaraoke/kbputils)、[KaraFun KFN](https://github.com/mazsibazsi/kfn-rs)、[Karaoke Mugen](https://github.com/karamoe/karaokebase) 的 `.kara.json` | 先区分含词工程和引用独立 ASS 的清单。只测试本地配套资源，图形高亮另计 |
-| 歌声合成与乐谱工程 | [UtaFormatix 格式清单](https://github.com/sdercolin/utaformatix3)的 VSQ、VSQX、VPR、UST、[USTX](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)、CCS、SVP、S5P、DV、PPSF、TSSLN、UFData，以及 [MSCX、MSCZ](https://github.com/shoogle/mscore-utils) | 从速度图和音符位置还原字音。不能凭 `.mid`、`.dv` 或 `.xml` 已可选就判定支持对应工程 |
-| 内嵌与配套 | OpusTags、Ogg/Vorbis、APEv2、ASF、MP4 自定义字段、多语言 ID3、容器独立文字轨、外置语言标记及设备导出编码 | 分别确认媒体扫描后缀、标签是否进入通用字段、轨道选择、语言和时间基准。视频可选轨与歌曲可显示歌词分别验收 |
+| 类别 | 仍需样本 |
+| --- | --- |
+| 旧播放器 | [Happy Lyrics](https://zhangliangming.github.io/) 的 `.hrc` 和 `.lrcwy`<br>**先核对什么**　HRC 已按明文记法验证无选择入口，仍缺原生文件。LRCWY 要区分接口导出中的普通、动态与翻译轨 |
+| 客户端变体 | [Soda JSON](https://github.com/HChenX/SuperLyric/releases)、[酷我 KDTX](https://github.com/2979208016/AstraGalaxy)、不同客户端导出的 QRC、KRC、LRCX、MRC<br>**先核对什么**　名称只作线索。确认是否为独立语法、现有格式别名或应用专用封装。仅用公开明文、受支持的导出或已获授权的样本 |
+| 卡拉 OK 工程 | [Karaoke Builder Studio KBP](https://github.com/ItMightBeKaraoke/kbputils)、[KaraFun KFN](https://github.com/mazsibazsi/kfn-rs)、[Karaoke Mugen](https://github.com/karamoe/karaokebase) 的 `.kara.json`<br>**先核对什么**　先区分含词工程和引用独立 ASS 的清单。只测试本地配套资源，图形高亮另计 |
+| 歌声合成与乐谱工程 | [UtaFormatix 格式清单](https://github.com/sdercolin/utaformatix3)的 VSQ、VSQX、VPR、UST、[USTX](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)、CCS、SVP、S5P、DV、PPSF、TSSLN、UFData，以及 [MSCX、MSCZ](https://github.com/shoogle/mscore-utils)<br>**先核对什么**　从速度图和音符位置还原字音。不能凭 `.mid`、`.dv` 或 `.xml` 已可选就判定支持对应工程 |
+| 内嵌与配套 | OpusTags、Ogg/Vorbis、APEv2、ASF、MP4 自定义字段、多语言 ID3、容器独立文字轨、外置语言标记及设备导出编码<br>**先核对什么**　分别确认媒体扫描后缀、标签是否进入通用字段、轨道选择、语言和时间基准。视频可选轨与歌曲可显示歌词分别验收 |
 
 ## 复测步骤
 
@@ -125,15 +135,25 @@ node tests/live/lyric-formats-live.mjs
 
 2026-12-20，Windows，Node.js 26.15.0。上文与[原表](data/lyric-formats.md)保留排查时的条件。本节和[修复后逐例表](data/lyric-formats-fixed.md)记录后续结果。使用原来的[文件及标签样本](../../tests/fixtures/lyric-format-cases.mjs)，未修改输入或期望。文件三列有重叠，不能将三列相加作为格式种数。
 
-| 入口 | 先前通过 | 修复后通过 | 验证范围 |
-| --- | ---: | ---: | --- |
-| 手动选择 | 99/159 | 159/159 | 含旧 LML 只读导入和应拒绝的反例 |
-| 同名关联 | 109/172 | 172/172 | 按实际候选顺序读取，包含语言和读音副轨 |
-| 无后缀 | 50/79 | 79/79 | 按内容判断平台外层、时标和格式 |
-| 音频标签 | 12/23 | 23/23 | 最小媒体文件经 music-metadata、扫描器和本地播放取词。保留通用字段条目数，缺项从原始标签及有界文件头尾补读 |
-| 歌曲入口导入字幕 | 237/349 | 295/349 | 首次读取核对五句正文及起止时间，容差 55 毫秒 |
-| 指定参数重试 | 未测 | 54/54 | 2 份指定 24 fps，Phoenix PJS 指定 25 fps 并按帧。48 份从开始时间补 2.5 秒，3 份 F4 从结束时间倒推 2.5 秒 |
-| 广播字幕 | 5/5 | 5/5 | 歌曲入口比对两句正文，独立字幕测试另查时间 |
+| 入口 | 先前通过 |
+| --- | ---: |
+| 手动选择 | 99/159 |
+| 同名关联 | 109/172 |
+| 无后缀 | 50/79 |
+| 音频标签 | 12/23 |
+| 歌曲入口导入字幕 | 237/349 |
+| 指定参数重试 | 未测 |
+| 广播字幕 | 5/5 |
+
+| 入口 | 修复后通过 | 验证范围 |
+| --- | ---: | --- |
+| 手动选择 | 159/159 | 含旧 LML 只读导入和应拒绝的反例 |
+| 同名关联 | 172/172 | 按实际候选顺序读取，包含语言和读音副轨 |
+| 无后缀 | 79/79 | 按内容判断平台外层、时标和格式 |
+| 音频标签 | 23/23 | 最小媒体文件经 music-metadata、扫描器和本地播放取词。保留通用字段条目数，缺项从原始标签及有界文件头尾补读 |
+| 歌曲入口导入字幕 | 295/349 | 首次读取核对五句正文及起止时间，容差 55 毫秒 |
+| 指定参数重试 | 54/54 | 2 份指定 24 fps，Phoenix PJS 指定 25 fps 并按帧。48 份从开始时间补 2.5 秒，3 份 F4 从结束时间倒推 2.5 秒 |
+| 广播字幕 | 5/5 | 歌曲入口比对两句正文，独立字幕测试另查时间 |
 
 五种错标封装的 `corrupt` 反例仍全部拒收。通用字幕生成器没有产出文件的 31 项仍单列，不能计作已测。固定时长是本语料的已知条件，不能推定其他文件也使用 2.5 秒。打开真实文件的操作和恢复方法见[本地歌词说明](../guides/lyrics-and-sources.md#本地歌曲怎么选歌词)。
 
