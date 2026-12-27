@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { deskPanel, deskTools } from '../../src/core/desktop.ts'
 
 export async function testComponents({ app, w, send, read, snap, click }) {
   const $ = (s) => w.locator(s)
@@ -98,12 +99,24 @@ export async function testComponents({ app, w, send, read, snap, click }) {
       .find((win) => win.webContents.getURL().endsWith('#desktop'))
       .setContentSize(320, 136)
   )
-  await desk.mouse.move(155, 80)
+  // Native resizing emits pointerout while the toolbar strip is being
+  // restored. Enter the reading area once the complete frame is present.
+  const waitForStrip = height => desk.waitForFunction((strip) => {
+    const reading = document.querySelector('.desk-reading')
+    return innerWidth === 320 && innerHeight === reading.offsetHeight + strip
+  }, height)
+  const enterToolbar = async () => {
+    await waitForStrip(deskTools)
+    await desk.locator('.desk-reading').hover()
+    await desk.locator('.desktop.editing').waitFor()
+  }
+  await enterToolbar()
   await desk.locator('[data-tip*="放大字号"]').click()
   await wait(async () => (await window.light.initial()).prefs.deskSize === 34)
   await desk.locator('[data-tip*="恢复默认字号"]').click()
   await desk.locator('[data-tip*="显示选项"]').click()
-  await desk.waitForTimeout(260)
+  await waitForStrip(deskPanel)
+  await desk.locator('.desk-choices').hover()
   await snap('desktop-options', desk)
   await desk.getByText('靠左', { exact: true }).click()
   await desk.getByText('高对比', { exact: true }).click()
@@ -117,6 +130,7 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   )
   await desk.keyboard.press('Escape')
   await desk.locator('.desk-choices').waitFor({ state: 'hidden' })
+  await enterToolbar()
   await desk.locator('[data-tip="关闭"]').click()
   await wait(async () => !(await window.light.initial()).desktop)
   console.log('PASS sliding selection, desktop preview, reduced motion and lyrics window')
