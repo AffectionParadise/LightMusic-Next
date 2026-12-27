@@ -606,7 +606,7 @@ export function AccountPage({
   }
   useLayoutEffect(() => {
     if (recording) {
-      const target = view.current?.querySelector<HTMLElement>('.account-recording button')
+      const target = backButton() ?? view.current?.querySelector<HTMLElement>('.account-recording button')
       target?.focus({ preventScroll: true })
       if (target?.closest('.account-viewport')) target.scrollIntoView({ block: 'nearest' })
     }
@@ -1034,14 +1034,24 @@ export function AccountPage({
           />
         )}
         {recording?.kind === 'song' && (
-          <RecordingPanel
-            item={recording}
-            en={en}
-            busy={busy}
-            run={act}
-            link={(target, index) => link(recording, target, index)}
-            play={() => playFrom(recording)}
-          />
+          <>
+            <div className="account-tools">
+              <div className="account-toolbar">
+                <div className="account-list-title">
+                  <ResultBack back={previous} en={en} />
+                  <b>{headingText}</b>
+                </div>
+              </div>
+            </div>
+            <RecordingPanel
+              item={recording}
+              en={en}
+              busy={busy}
+              run={act}
+              link={(target, index) => link(recording, target, index)}
+              play={() => playFrom(recording)}
+            />
+          </>
         )}
         {!recording && (
           <>
