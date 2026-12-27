@@ -143,7 +143,7 @@ export function miniFrameInterval(hz: number) {
 export function miniHeightStep(scale: number) {
   return [1, 2, 3, 4].find((n) => Number.isInteger(n * scale)) ?? 1
 }
-const panelHeights = { playback: 212, window: 292, lyrics: 238, tools: 180 }
+const panelHeights = { playback: 212, window: 292, lyrics: 240, tools: 180 }
 export function miniFrame(area: Rect, base: Rect, panel: MiniPanel | null, tracks: number, rows = 5) {
   const up = base.y - area.y,
     down = area.y + area.height - base.y - base.height
