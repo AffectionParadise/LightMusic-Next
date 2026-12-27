@@ -1,4 +1,4 @@
-import type { Track } from '../shared/model'
+import type { List, Track } from '../shared/model'
 import { songIds } from './favorites'
 import { moveRows } from './queueView'
 export const sorts = [
@@ -42,6 +42,7 @@ export type ListEdit = {
   id: string
   snapshot: string[]
   action: 'clear' | 'reverse' | 'dedupe' | 'remove' | 'move' | 'sort'
+  source?: string
   positions?: number[]
   target?: number
 }
@@ -58,6 +59,17 @@ export function editList(
     ids.some((id, i) => id !== snapshot[i] || !Object.hasOwn(tracks, id))
   )
     return
+  // Source views reorder visible slots only. Removal uses original indices.
+  if (edit.source !== undefined) {
+    if (edit.id !== 'scratchpad' || !edit.source || !['move', 'sort'].includes(edit.action)) return
+    const inSource = (id: string) => (tracks[id].source || 'local') === edit.source
+    const subset = ids.filter(inSource)
+    if (!subset.length) return
+    const updated = editRows(subset, edit, tracks, sort, desc)
+    if (!updated || updated.length !== subset.length) return
+    let i = 0
+    return ids.map(id => inSource(id) ? updated[i++] : id)
+  }
   // Favorites share one persisted ID list, but the song tab only edits audio.
   if (edit.id === 'liked') {
     const songs = songIds(ids,tracks)
@@ -105,4 +117,31 @@ function editRows(
 export function appendUnique(ids: string[], extra: string[]) {
   const have = new Set(ids)
   return ids.concat([...new Set(extra)].filter((id) => !have.has(id)))
+}
+
+export function replaceListIds(list: List, ids: string[]) {
+  list.ids = ids
+  if (list.id !== 'scratchpad' || !list.jotted) return
+  const keep = new Set(ids)
+  list.jotted = Object.fromEntries(Object.entries(list.jotted).filter(([id]) => keep.has(id)))
+}
+
+export const scratchpadLimit = 1000
+export function jotTracks(lists: List[], ids: string[], en: boolean, origin?: string, at = Date.now()) {
+  const current = lists.find(list => list.id === 'scratchpad')
+  const list: List = current ?? {
+    id: 'scratchpad', kind: 'local', title: en ? 'Listen later' : '稍后再听', ids: []
+  }
+  const known = new Set(list.ids)
+  const pending = [...new Set(ids)].filter(id => !known.has(id))
+  const added = pending.slice(0, Math.max(0, scratchpadLimit - list.ids.length))
+  const duplicate = ids.length - pending.length
+  const rejected = pending.length - added.length
+  if (added.length) {
+    if (!current) lists.push(list)
+    replaceListIds(list, list.ids.concat(added))
+    const context = origin?.trim().slice(0, 180) || undefined
+    list.jotted = { ...list.jotted, ...Object.fromEntries(added.map(id => [id, { at, origin: context }])) }
+  }
+  return { added: added.length, duplicate, rejected }
 }

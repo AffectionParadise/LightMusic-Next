@@ -31,7 +31,7 @@ import { useItemMenu } from '../../ui/useItemMenu'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
-import { homeNames, homeProtocols, needsUsername, supportsRemote, remoteKeys, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
+import { homeNames, homeProtocols, needsUsername, supportsRemote, remoteKeys, previewPageSize, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
 import { timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 
@@ -91,6 +91,10 @@ export function HomePanel({ s, en, open, send }: Shared) {
   useBrowsePosition(tracks, tab === 0 && h?.items.length ? 'home.' + host + '.' + viewId(h.query) : '')
   const task = useMediaTask(en, h?.busy)
   if (!h) return null
+  const page = h.previewPage ?? 0
+  const total = h.previewTotal ?? h.preview?.length ?? 0
+  const mergeLabel = h.importReport?.folia
+    ? cn('合并笔记', 'Merge notes') : cn('采用进度并合并书签', 'Apply and merge')
   const act = (
     action: HomeCommand['action'],
     opts: Omit<HomeCommand, 'type' | 'action'> = {},
@@ -538,18 +542,36 @@ export function HomePanel({ s, en, open, send }: Shared) {
               <b>{cn('预览导入', 'Preview import')}</b>
               <span>
                 {cn(
-                  '轻音进度或 Folia 笔记（JSON，最多 4 MiB）。按唯一文件指纹、完整路径或同一音源编号匹配。',
-                  'LightMusic progress or Folia notes (JSON, up to 4 MiB). Match by unique fingerprint, full path or provider ID.'
+                  '轻音进度、Folia 时刻或音乐笔记 v1/v2。JSON 最多 4 MiB、20,000 首。仅合并能在曲库中唯一匹配的歌曲。',
+                  'LightMusic progress, Folia moments or music-notes v1/v2. JSON up to 4 MiB and 20,000 songs. Only unique library matches can be merged.'
                 )}
               </span>
             </button>
           </div>
+          <div className="hub-bar">
+            <p className="hub-copy">{cn(
+              'Folia 文件含曲名、来源编号或文件夹名、文件名及书签，不含播放进度。无法匹配的歌曲会跳过。',
+              'Folia files include titles, provider IDs or folder and file names, and bookmarks. Progress and unsupported songs are omitted.'
+            )}</p>
+            <button className="hub-action" disabled={task.busy} onClick={() => void act('exportFolia')}>
+              {cn('导出 Folia 时刻', 'Export Folia moments')}
+            </button>
+          </div>
+          {h.exportedNotes && <p className="hub-help" role="status">
+            {cn('已导出歌曲', 'Songs exported')} · {h.exportedNotes.count}
+            {' · '}{cn('跳过', 'Skipped')} · {h.exportedNotes.skipped}
+          </p>}
           {h.preview && (
             <>
               <div className="hub-bar">
                 <b className="hub-copy">
-                  {cn('待合并', 'Pending')} · {h.preview.length}
+                  {cn('待合并', 'Pending')} · {total}
                 </b>
+                {h.importReport?.folia && total > 1 && (
+                  <button className="hub-action" disabled={task.busy} onClick={() => void act('mergeNotes')}>
+                    {cn('合并全部笔记', 'Merge all notes')} · {total}
+                  </button>
+                )}
                 <button
                   className="hub-action quiet"
                   disabled={task.busy}
@@ -560,7 +582,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 </button>
               </div>
               {h.importReport?.folia && <p className="hub-help">
-                {cn('Folia 时间点按秒导入。标签与无时间的评论放在开头，长评论分段，保留播放进度。每批最多 1,000 首。', 'Folia timestamps use seconds. Tags and untimed comments start at zero. Long comments are split. Progress stays unchanged. Up to 1,000 tracks per batch.')}
+                {cn('保留标签、普通评论和精确秒数，不改变进度。每首最多 32 个标签和 1,000 条评论。', 'Tags, untimed comments and exact seconds are kept. Progress stays unchanged. Up to 32 tags and 1,000 comments per song.')}
               </p>}
               {!!h.importReport?.unmatched && <div className="hub-copy">
                 <b>{cn('未匹配或有歧义', 'Unmatched or ambiguous')} · {h.importReport.unmatched}</b>
@@ -572,21 +594,34 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {!h.preview.length && (
                 <MediaEmpty icon={CheckCheck} title={cn('没有待合并的差异', 'No pending changes')} />
               )}
+              {total > previewPageSize && (
+                <div className="hub-bar">
+                  <button className="hub-action quiet" disabled={task.busy || !page}
+                    onClick={() => void act('previewPage', { page: page - 1 })}>{cn('上一页', 'Previous page')}</button>
+                  <span role="status">{page + 1} / {Math.ceil(total / previewPageSize)}</span>
+                  <button className="hub-action quiet" disabled={task.busy || (page + 1) * previewPageSize >= total}
+                    onClick={() => void act('previewPage', { page: page + 1 })}>{cn('下一页', 'Next page')}</button>
+                </div>
+              )}
               {h.preview.map((item) => (
                 <div className="hub-entry" key={item.key} {...menu.bind('progress:' + item.key)}>
                   {menu.render('progress:' + item.key, item.title, () => (
                     <button role="menuitem" disabled={task.busy} onClick={() => void act('merge', { value: item.key })}>
                       <GitMerge />
-                      {cn('采用进度并合并书签', 'Apply and merge')}
+                      {mergeLabel}
                     </button>
                   ))}
                   <div className="hub-copy">
                     <b>{item.title}</b>
                     <p>
-                      {cn('进度', 'Progress')} {stamp(item.current)} <ArrowRight size={14} />{' '}
-                      {stamp(item.position)}
-                      {' · '}
-                      {cn('书签', 'Bookmarks')} {item.localMarks} <ArrowRight size={14} /> {item.marks}
+                      {h.importReport?.folia ? <>
+                        {cn('标签', 'Tags')} +{item.tags} · {cn('评论', 'Comments')} +{item.comments}
+                      </> : <>
+                        {cn('进度', 'Progress')} {stamp(item.current)} <ArrowRight size={14} />{' '}
+                        {stamp(item.position)}
+                        {' · '}
+                        {cn('书签', 'Bookmarks')} {item.localMarks} <ArrowRight size={14} /> {item.marks}
+                      </>}
                     </p>
                   </div>
                   <button
@@ -595,7 +630,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                     onClick={() => void act('merge', { value: item.key })}
                   >
                     <GitMerge />
-                    {cn('采用进度并合并书签', 'Apply and merge')}
+                    {mergeLabel}
                   </button>
                 </div>
               ))}

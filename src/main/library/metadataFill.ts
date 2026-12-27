@@ -13,6 +13,27 @@ import { publicInfo, type Library } from './library'
 
 type Search = (query: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
 type Fields = Pick<Prefs, (typeof matchFields)[number]>
+type Candidate = {
+  track: Local
+  reference: NonNullable<ReturnType<typeof matchReference>>
+  source: string
+  artist: string
+  duration: number
+  fields: LocalMatch
+}
+const normalized = (input: string) => input.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
+
+// Never relax the automatic match threshold. Only a credit discrepancy with
+// otherwise exact evidence is worth a separate, explicit decision.
+function reviewCandidate(t: Local, ref: Candidate['reference'], hit: Local, source: string, prefs: Fields): Candidate | undefined {
+  if (hit.video || hit.source !== source || !ref.album.trim() || !knownArtist(hit.artist) ||
+      !cleanText(hit.artist) || normalized(hit.artist) === normalized(ref.artist) ||
+      normalized(hit.title) !== normalized(ref.title) || normalized(hit.album) !== normalized(ref.album) ||
+      !(hit.duration > 0) || Math.abs(hit.duration - ref.duration) > 1) return
+  const fields = additions(t, hit, prefs)
+  if (!Object.keys(fields).length) return
+  return { track: t, reference: ref, source, artist: hit.artist, duration: hit.duration, fields }
+}
 
 export function matchReference(t: Local) {
   if (!t.path || t.video || t.missing || !t.duration || t.source || t.remote) return
@@ -64,6 +85,8 @@ export class MetadataFill {
   progress: MatchProgress = { state: 'idle', total: 0, done: 0, updated: 0, failed: 0 }
   private task?: AbortController
   private confirming = false
+  private readonly pending = new Map<string, Candidate>()
+  private reviewing?: AbortController
   private totals?: {
     ids: string[]
     length: number
@@ -117,10 +140,62 @@ export class MetadataFill {
   }
   stop() {
     this.invalidate()
+    this.reviewing?.abort()
+    this.pending.clear()
+    delete this.progress.pendingReview
     this.task?.abort()
     this.task = undefined
     delete this.progress.resumeAt
     if (this.progress.state === 'running') this.progress.state = 'stopped'
+  }
+  async review() {
+    if (this.task || this.confirming || !this.pending.size) return ''
+    const s = this.lib.s
+    const tr = (zh: string, en: string) => s.prefs.language === 'en' ? en : zh
+    const abort = this.reviewing = new AbortController()
+    this.confirming = true
+    let accepted = 0, stale = 0
+    const labels = { title: tr('歌名', 'Title'), artist: tr('歌手', 'Artist'), album: tr('专辑', 'Album'), cover: tr('封面', 'Cover') }
+    try {
+      for (const [id, candidate] of this.pending) {
+        const { track, reference, artist, duration, source, fields } = candidate
+        const keys = Object.keys(fields) as (keyof LocalMatch)[]
+        const valid = () => this.lib.data[id] === track &&
+          s.lists.find(l => l.id === 'local')?.ids.includes(id) &&
+          JSON.stringify(matchReference(track)) === JSON.stringify(reference) &&
+          keys.every(k => !track.localMatch?.[k] && !(k === 'title' ? track.tagTitle : track[k]))
+        const answer = valid() ? await ask({
+          kind: 'settings',
+          title: tr('歌手不同，是否补全？', 'Different artist. Apply this match?'),
+          description: tr('仅补全缺失项，保留文件和原始标签。', 'Only fill these missing fields. Files and original tags stay unchanged.') +
+            ' ' + keys.map(k => labels[k]).join(' · '),
+          items: [
+            { title: reference.title, detail: reference.artist + ' · ' + reference.album + ' · ' + reference.duration + ' s', badge: tr('本地', 'Local') },
+            { title: reference.title, detail: artist + ' · ' + reference.album + ' · ' + duration + ' s', badge: source === 'NC' ? tr('网易云', 'NetEase') : tr('QQ 音乐', 'QQ Music') }
+          ],
+          confirm: tr('采用', 'Apply'), alternate: tr('跳过此首', 'Skip track'), cancel: tr('稍后复核', 'Review later')
+        }, abort.signal) : undefined
+        if (abort.signal.aborted || answer === 'cancel') break
+        this.pending.delete(id)
+        if (answer === 'alternate') continue
+        if (answer !== 'confirm' || !valid()) {
+          stale++
+          continue
+        }
+        track.localMatch = { ...track.localMatch, ...fields }
+        s.tracks[id] = publicInfo(track)
+        trackChanged(s, id)
+        this.progress.updated++
+        accepted++
+      }
+    } finally {
+      this.progress.pendingReview = this.pending.size
+      this.confirming = false
+      this.reviewing = undefined
+      this.invalidate()
+      this.refresh()
+    }
+    return tr('已采用 ', 'Applied ') + accepted + (stale ? tr(' · 曲目已变化，跳过 ', ' · Changed tracks skipped ') + stale : '')
   }
   async matchOne(t: Local, signal: AbortSignal, current: () => boolean): Promise<MatchStatus> {
     const ref = matchReference(t)
@@ -213,6 +288,7 @@ export class MetadataFill {
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
       })
       if (ok !== 'confirm' || (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k]))) return ''
+      this.pending.clear()
       if (restore) {
         const current = new Set(s.lists.find((list) => list.id === 'local')?.ids)
         let n = 0
@@ -262,6 +338,7 @@ export class MetadataFill {
         try {
           const query = ref.title + ' ' + ref.artist
           let responded = false
+          let near: Candidate | undefined
           for (const source of ['QQ', 'NC']) {
             const deadline = AbortSignal.any([signal, AbortSignal.timeout(5500)])
             const results = await this.search(query, source, 1, deadline).catch(() => null)
@@ -269,7 +346,15 @@ export class MetadataFill {
             if (!results || deadline.aborted) continue
             responded = true
             const match = rankSources(ref, results)[0]
-            if (!match || match.score < 6) continue
+            if (!match || match.score < 6) {
+              for (const hit of results) {
+                const candidate = reviewCandidate(t, ref, hit, source, prefs)
+                if (candidate && (!near || Math.abs(candidate.duration - ref.duration) < Math.abs(near.duration - ref.duration)))
+                  near = candidate
+              }
+              continue
+            }
+            near = undefined
             const next = additions(t, match.t, prefs)
             if (!Object.keys(next).length) continue
             t.localMatch = { ...t.localMatch, ...next }
@@ -278,6 +363,7 @@ export class MetadataFill {
             progress.updated++
             break
           }
+          if (near && current()) this.pending.set(t.id, near)
           if (!responded && !signal.aborted) progress.failed++
         } catch {
           if (!signal.aborted) progress.failed++
@@ -305,6 +391,7 @@ export class MetadataFill {
     }
     if (!signal.aborted) {
       this.invalidate()
+      progress.pendingReview = this.pending.size
       progress.state = 'done'
       this.task = undefined
       this.refresh()

@@ -511,6 +511,20 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
             </div>
           )}
         </Reveal>
+        <Reveal>
+          {!running && !!job?.pendingReview && (
+            <div className="library-match">
+              <p>{tr(
+                '歌名、专辑和时长相符，但歌手不同。请逐首确认。未确认的结果会在下一次补全或退出时清除。',
+                'Title, album and duration match, but the artist differs. Review each match. Pending matches expire on the next lookup or exit.'
+              )}</p>
+              <button type="button" className="pill" disabled={!!busy}
+                onClick={() => void run('fill', { type: 'librarySettings', action: 'review' })}>
+                {tr('复核候选', 'Review matches')} · {job.pendingReview}
+              </button>
+            </div>
+          )}
+        </Reveal>
         <SettingExplanation
           pref="restoreLocal"
           title={restore}

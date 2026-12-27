@@ -54,7 +54,7 @@ export function scratchpadCommands(ctx: PaletteContext) {
       en: 'Save for later',
       aliases: '速记簿 暂存',
       disabled: first || (saved ? tr('已添加', 'Already saved') : undefined),
-      run: () => send({ type: 'jot', ids: [t.id] })
+      run: () => send({ type: 'jot', ids: [t.id], origin: tr('正在播放', 'Now playing') })
     },
     unjot: {
       id: 'unjot',

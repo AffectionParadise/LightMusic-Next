@@ -23,7 +23,7 @@ import { setDesktopSearchTransport } from '../services/search/searchApi'
 import { preferredAudio, streamTier, deliveredLevel, type AudioLevel, type SourceProbe } from '../shared/quality'
 import { inspectSourceQuality } from '../core/sourceQuality'
 import { belowPreference, chooseRendition } from '../core/playbackChoice'
-import { editList, appendUnique } from '../core/lists'
+import { editList, appendUnique, jotTracks, replaceListIds, scratchpadLimit } from '../core/lists'
 import {
   app,
   nativeTheme,
@@ -146,6 +146,7 @@ import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
+import { exchangePlaylist } from './library/playlistFile'
 import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
 import { favoriteIds, songIds, trackKey } from '../core/favorites'
@@ -366,7 +367,7 @@ let nativeMedia: ReturnType<typeof registerSystemMedia> | undefined
 const location = cacheLocation(profile)
 const cache = location.info().active
 const podcasts = new Podcasts(profile, () => s.prefs)
-const home=new HomeLibrary(profile)
+const home=new HomeLibrary(profile, () => lib.save())
 const audioCache = new AudioCache(cache)
 let cleaningStorage = false
 function cacheProtection() {
@@ -2764,7 +2765,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     const updated = editList(list.ids, c, s.tracks, sort, desc)
     if (!s.lists.includes(list) || !updated || s.prefs.sort !== sort || s.prefs.desc !== desc)
       return en ? 'Playlist changed. Try again.' : '列表已变化，请重试'
-    list.ids = updated
+    replaceListIds(list, updated)
     if (c.action === 'reverse' || c.action === 'sort') {
       s.prefs.sort = ''
       s.prefs.desc = false
@@ -2854,20 +2855,20 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       return favorites.setTracks(ids,c.value)
     } else if (c.type === 'remove') {
       if (list?.id==='liked') return favorites.setTracks(ids,false)
-      if (list) list.ids = list.ids.filter((x) => !ids.includes(x))
+      if (list) replaceListIds(list, list.ids.filter((x) => !ids.includes(x)))
       if (c.list === 'history') {
         lib.historyBook.remove('hide',ids)
       }
-    } else if (c.type === 'jot' && ids.length) {
-      // Find by stable identity so a user's own similarly named playlist stays independent.
-      const saved = s.lists.find((l) => l.id === 'scratchpad')
-      if (saved) saved.ids = appendUnique(saved.ids, ids)
-      else s.lists.push({
-        id: 'scratchpad',
-        title: s.prefs.language === 'en' ? 'Listen later' : '稍后再听',
-        ids: [...new Set(ids)],
-        kind: 'local'
-      })
+    } else if ((c.type === 'jot' || (c.type === 'addTo' && list?.id === 'scratchpad')) && ids.length) {
+      const en = s.prefs.language === 'en'
+      const { added, duplicate, rejected } = jotTracks(s.lists, ids, en, c.origin)
+      if (added) refresh()
+      if (!duplicate && !rejected) return ''
+      return [
+        en ? 'Added to Listen later · ' + added : '稍后再听新增 ' + added + ' 首',
+        duplicate && (en ? 'Duplicates · ' + duplicate : '重复 ' + duplicate + ' 首'),
+        rejected && (en ? 'Limit ' + scratchpadLimit + ', skipped ' + rejected : '已达 ' + scratchpadLimit + ' 首上限，未加入 ' + rejected + ' 首')
+      ].filter(Boolean).join(' · ')
     } else if (c.type === 'addTo' && list) {
       if(list.id==='liked') return favorites.setTracks(ids,true)
       list.ids = appendUnique(list.ids, ids)
@@ -3337,6 +3338,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if(!file?.path||!s.lists.find(l=>l.id==='local')?.ids.includes(c.id))return '[]'
         return JSON.stringify(file.chapters?.slice(0,5000).map(({label,time})=>({label,time}))??[])
       }
+      case 'playlistFile':
+        return exchangePlaylist(c, main, lib, favorites, refresh)
       case 'musicSnapshot': {
         const en=s.prefs.language==='en'
         const members=new Set(s.lists.find(l=>l.id==='local')?.ids)

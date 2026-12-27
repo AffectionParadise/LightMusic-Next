@@ -5,9 +5,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { HomeCommand, HomeView, HomeAudio, HomeProtocol } from '../../shared/home'
+import { previewPageSize } from '../../shared/home'
 import type { Local } from '../../shared/model'
 import { HomeServer } from '../../services/library/homeServer'
-import { exportNotes, compareNotes } from '../../services/library/notesExchange'
+import { exportNotes, exportFoliaNotes, compareNotes, notesSizeLimit } from '../../services/library/notesExchange'
 
 async function readBounded(file: string, limit: number) {
   const info = await lstat(file)
@@ -20,7 +21,7 @@ export class HomeLibrary {
   private controller?: AbortController
   private pending?: ReturnType<typeof compareNotes>
   view: HomeView
-  constructor(private profile: string) {
+  constructor(private profile: string, private persist?: () => void) {
     this.file = join(profile, 'home-account.bin')
     this.view = {
       saved: existsSync(this.file),
@@ -34,6 +35,33 @@ export class HomeLibrary {
   }
   cancel() {
     this.controller?.abort()
+  }
+  private previewPage(page = 0) {
+    if (!this.pending) return
+    const size = this.pending.size
+    const current = Math.max(0, Math.min(page, Math.ceil(size / previewPageSize) - 1))
+    this.view.previewTotal = size
+    this.view.previewPage = current
+    const rows: NonNullable<HomeView['preview']> = []
+    let index = 0
+    for (const [key, { item, marks, position }] of this.pending) {
+      if (index++ < current * previewPageSize) continue
+      const existing = item.playbackNotes?.marks ?? []
+      const tags = marks.filter(m => m.moment?.kind === 'tag').length - existing.filter(m => m.moment?.kind === 'tag').length
+      rows.push({
+        key, title: item.title, marks: marks.length, position, localMarks: existing.length,
+        current: item.playbackNotes?.position, tags, comments: marks.length - existing.length - tags
+      })
+      if (rows.length === previewPageSize) break
+    }
+    this.view.preview = rows
+  }
+  private dismissPreview() {
+    this.pending = undefined
+    this.view.preview = undefined
+    this.view.previewPage = undefined
+    this.view.previewTotal = undefined
+    this.view.importReport = undefined
   }
   private disconnect() {
     this.server = undefined
@@ -103,13 +131,20 @@ export class HomeLibrary {
         this.view.host = next.host
         this.view.protocol = protocol
         Object.assign(this.view, page)
-      } else if (action === 'export') {
+      } else if (action === 'export' || action === 'exportFolia') {
+        this.view.exportedNotes = undefined
+        const folia = action === 'exportFolia'
         const { filePath } = await dialog.showSaveDialog(win, {
-          defaultPath: 'LightMusic-progress.json',
-          filters: [{ name: 'Progress', extensions: ['json'] }]
+          defaultPath: folia ? 'LightMusic.folia-notes.json' : 'LightMusic-progress.json',
+          filters: [{ name: folia ? 'Folia' : 'Progress', extensions: ['json'] }]
         })
-        if (filePath)
-          await writeFile(filePath, exportNotes(Object.values(data)), { flag: 'wx', mode: 0o600 })
+        if (!filePath || signal.aborted) return ''
+        const library = Object.values(data)
+        const result = folia ? exportFoliaNotes(library) : undefined
+        if (result && !result.count)
+          return cn('没有可导出的 Folia 笔记，跳过 ', 'No compatible Folia notes. Skipped ') + result.skipped
+        await writeFile(filePath, result?.data ?? exportNotes(library), { flag: 'wx', mode: 0o600 })
+        if (result) this.view.exportedNotes = { count: result.count, skipped: result.skipped }
       } else if (action === 'preview') {
         const file = (
           await dialog.showOpenDialog(win, {
@@ -117,38 +152,57 @@ export class HomeLibrary {
             filters: [{ name: 'Progress', extensions: ['json'] }]
           })
         ).filePaths[0]
-        if (!file) return ''
+        if (!file || signal.aborted) return ''
+        this.dismissPreview()
+        this.view.exportedNotes = undefined
         const report = { folia: false, names: [], unmatched: 0, skipped: 0 }
-        this.pending = compareNotes(
-          (await readBounded(file, 4194304)).toString('utf8'),
-          Object.values(data),
-          report
-        )
+        const content = await readBounded(file, notesSizeLimit)
+        signal.throwIfAborted()
+        this.pending = compareNotes(content.toString('utf8'), Object.values(data), report)
         this.view.importReport = report
-        this.view.preview = Array.from(this.pending, ([key, { item, marks, position }]) => ({
-          key,
-          title: item.title,
-          marks: marks.length,
-          position,
-          localMarks: item.playbackNotes?.marks.length || 0,
-          current: item.playbackNotes?.position
-        }))
+        this.previewPage()
+      } else if (action === 'previewPage') {
+        this.previewPage(c.page)
       } else if (action === 'dismiss') {
-        this.pending = undefined
-        this.view.preview = undefined
-        this.view.importReport = undefined
-      } else if (action === 'merge') {
-        const p = this.pending?.get(value)
-        if (!p) return ''
-        const n = p.item.playbackNotes
-        if (data[p.item.id] !== p.item || p.before !== JSON.stringify([n?.position, n?.marks]))
-          return cn('本地进度已变，请重新预览', 'Progress changed. Preview again.')
-        const previous = n?.position
-        Object.assign((p.item.playbackNotes ??= { marks: [] }), { position: p.position, marks: p.marks })
-        this.pending!.delete(value)
-        this.view.preview = this.view.preview?.filter((r) => r.key !== value)
-        // Keep a paused track from writing its old playhead over the imported position on stop.
-        if (p.position != null && p.position !== previous) applyPosition(p.item.id, p.position)
+        this.dismissPreview()
+      } else if (action === 'merge' || action === 'mergeNotes') {
+        const pending = this.pending
+        if (!pending || (action === 'mergeNotes' && !this.view.importReport?.folia)) return ''
+        const keys = action === 'mergeNotes' ? [...pending.keys()] : [value]
+        if (!keys.length) return ''
+        const folia = this.view.importReport?.folia
+        const selection = []
+        // Validate the complete selection before touching the first bookmark.
+        for (const key of keys) {
+          const p = pending.get(key)
+          if (!p) return ''
+          const n = p.item.playbackNotes
+          if (data[p.item.id] !== p.item || p.before !== JSON.stringify([folia ? undefined : n?.position, n?.marks]))
+            return cn('本地进度已变，请重新预览', 'Progress changed. Preview again.')
+          selection.push({ key, p, notes: n, marks: n?.marks, position: n?.position })
+        }
+        for (const { p } of selection) {
+          const notes = (p.item.playbackNotes ??= { marks: [] })
+          notes.marks = p.marks
+          if (!folia && p.position != null) notes.position = p.position
+        }
+        try {
+          this.persist?.()
+        } catch {
+          for (const { p, notes, marks, position } of selection) {
+            if (notes) {
+              notes.marks = marks!
+              if (position == null) delete notes.position
+              else notes.position = position
+            } else delete p.item.playbackNotes
+          }
+          return cn('笔记保存失败，本次合并已撤销。', 'Notes could not be saved. Merge rolled back.')
+        }
+        for (const { key, p, position } of selection) {
+          pending.delete(key)
+          if (!folia && p.position != null && p.position !== position) applyPosition(p.item.id, p.position)
+        }
+        this.previewPage(this.view.previewPage)
       } else {
         const server = this.server
         if (!server) throw Error()
@@ -175,10 +229,12 @@ export class HomeLibrary {
         return cn('该设备已离线或不再允许遥控，请刷新设备', 'This device is offline or no longer controllable. Refresh devices.')
       if (err instanceof Error && err.message === 'vault')
         return cn('系统密钥库不可用，请取消记住连接', 'Secure storage unavailable. Turn off Remember.')
-      if (['preview', 'export'].includes(action))
+      if (err instanceof Error && err.message === 'Too many bookmarks')
+        return cn('文件超出 4 MiB 或 20,000 首上限，未写入。', 'Over 4 MiB or 20,000 songs. Nothing was written.')
+      if (['preview', 'export', 'exportFolia'].includes(action))
         return cn(
-          '请检查进度文件，另存时请选择新文件名',
-          'Check the progress file and choose a new name on export.'
+          '请检查 JSON 格式、4 MiB 和 20,000 首上限。另存时请选择新文件名。',
+          'Check the JSON format and limits of 4 MiB and 20,000 songs. Export to a new filename.'
         )
       return cn(
         '请检查媒体库类型、地址、证书、凭证和操作权限',

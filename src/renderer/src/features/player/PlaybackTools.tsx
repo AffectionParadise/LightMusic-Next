@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Captions, FilePenLine } from 'lucide-react'
 import { Icon, Segments } from '../../ui/Controls'
 import { active, type State } from '../../../../shared/model'
-import { indexCaptions, type SubtitleRow, type ToolCommand } from '../../../../shared/playbackTools'
+import { indexCaptions, markSelector, markText, type SubtitleRow, type ToolCommand } from '../../../../shared/playbackTools'
 import { SpinnerField } from '../../ui/Inputs'
 import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
 import { helpTip } from '../settings/settingHelp'
@@ -276,7 +276,7 @@ export function PlaybackToolsPanel({
   ]
   const marks = tab === 'study' ? n.marks : tools.chapters
   const query = filter.trim().toLowerCase()
-  const filtered = query ? marks.filter((x) => x.label.toLowerCase().includes(query)) : marks
+  const filtered = query ? marks.filter((x) => markText(x).toLowerCase().includes(query)) : marks
   const cueTitle = cn('字幕秒数', 'Cue seconds')
   const validCue = target !== '' && +target >= 0 && +target <= 604800
   const scale = anchor && time > anchor.media + 0.5 ? (+target - anchor.caption) / (time - anchor.media) : 0
@@ -517,10 +517,11 @@ export function PlaybackToolsPanel({
               </Reveal>
               <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
-                <div className="media-mark" key={x.time + ':' + x.label}>
-                  <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time)}>
+                <div className="media-mark" key={x.time + ':' + markSelector(x)}>
+                  <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time) + ' · ' + markText(x)}>
                     <Icon name="cueSeek" />
-                    {fmt(x.time)} <b>{x.label}</b>
+                    {x.moment?.kind === 'tag' ? cn('标签', 'Tag') :
+                      x.moment?.kind === 'untimed' ? cn('评论', 'Comment') : fmt(x.time)} <b>{markText(x)}</b>
                   </button>
                   {tab === 'chapters' && x.pregap != null && (
                     <button onClick={() => seek(x.pregap!)}><ActionStepBack size={15} aria-hidden="true" className="action-symbol" />{cn('前间隙', 'Pregap')}</button>
@@ -541,7 +542,7 @@ export function PlaybackToolsPanel({
                   {tab === 'study' && (
                     <button
                       aria-label={cn('删除书签', 'Remove bookmark')}
-                      onClick={() => cmd('unmark', x.time, x.label)}
+                      onClick={() => cmd('unmark', x.time, markSelector(x))}
                     >
                       <Icon name="bookmarkDelete" />
                     </button>

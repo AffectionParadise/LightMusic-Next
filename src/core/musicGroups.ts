@@ -11,6 +11,8 @@ export type MusicGroup = {
   year?: number
 }
 const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+const normalized = (s: string) => s.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
+const groupKey = (id: string) => 'group:' + id
 export function performers(t: Track) {
   const names = t.artists?.length ? t.artists : [t.artist]
   return [
@@ -23,11 +25,12 @@ export function performers(t: Track) {
   ]
 }
 export function releaseKey(t: Track) {
+  if (t.libraryGroup?.album) return groupKey(t.libraryGroup.album.id)
   // Untagged music belongs to its own folder. Never merge unrelated "unknown" albums.
   return t.album
     ? JSON.stringify([
-        t.album.trim().toLowerCase(),
-        (t.albumArtist || t.artist || t.folderId || '').trim().toLowerCase(),
+        normalized(t.album),
+        normalized(t.albumArtist || t.artist || t.folderId || ''),
         t.year || 0
       ])
     : 'folder:' + (t.folderId || t.id)
@@ -50,15 +53,23 @@ export function musicGroups(rows: MusicRow[], view: BrowseView, en = false) {
     if (view === 'albums') {
       if (!last || !t.album || !sameRelease(last, t)) lastKey = releaseKey(t)
       last = t
+      const album = t.libraryGroup?.album
       put(
         lastKey,
-        t.album || t.folder?.split('/').at(-1) || (en ? 'Unknown album' : '未知专辑'),
-        t.album ? t.albumArtist || t.artist : en ? 'Untagged album' : '缺少专辑标签'
+        album?.name || t.album || t.folder?.split('/').at(-1) || (en ? 'Unknown album' : '未知专辑'),
+        album ? (en ? 'Custom group' : '自定义分组') : t.album ? t.albumArtist || t.artist : en ? 'Untagged album' : '缺少专辑标签'
       )
     } else if (view === 'artists') {
       const people = performers(t)
-      if (!people.length) put('', en ? 'Unknown artist' : '未知歌手')
-      else for (const artist of people) put(artist.toLowerCase(), artist)
+      const custom = t.libraryGroup?.artist
+      if (custom) put(groupKey(custom.id), custom.name, t.artist || (en ? 'Custom group' : '自定义分组'))
+      else if (!people.length) put('', en ? 'Unknown artist' : '未知歌手')
+      const seen = new Set<string>()
+      for (const artist of custom ? people.slice(1) : people) {
+        const key = normalized(artist)
+        if (!seen.has(key)) put(key, artist)
+        seen.add(key)
+      }
     } else if (view === 'folders') {
       const parts = t.folder?.split('/') ?? []
       const name = parts.pop() || (en ? 'Other' : '其他')
@@ -91,6 +102,8 @@ export function groupOrder(rows: MusicRow[], view: BrowseView) {
   return rows
 }
 function sameRelease(a: Track, b: Track) {
+  if (a.libraryGroup?.album || b.libraryGroup?.album)
+    return a.libraryGroup?.album?.id === b.libraryGroup?.album?.id
   return a.album === b.album && a.year === b.year &&
     (a.albumArtist || a.artist || a.folderId) === (b.albumArtist || b.artist || b.folderId)
 }
@@ -100,14 +113,17 @@ export function musicCounts(rows: MusicRow[]) {
   let previous: Track | undefined
   const parsed = new Set<string>()
   for (const { t } of rows) {
-    if (t.album && (!previous || !sameRelease(previous, t)))
+    if ((t.album || t.libraryGroup?.album) && (!previous || !sameRelease(previous, t)))
       albums.add(releaseKey(t))
     previous = t
-    if (!t.artists?.length) {
+    const custom = t.libraryGroup?.artist
+    if (custom) artists.add(groupKey(custom.id))
+    else if (!t.artists?.length) {
       if (parsed.has(t.artist)) continue
       if (parsed.size < 8192) parsed.add(t.artist)
     }
-    for (const artist of performers(t)) artists.add(artist.toLowerCase())
+    const names = performers(t)
+    for (const artist of custom ? names.slice(1) : names) artists.add(normalized(artist))
   }
   return { albums: albums.size, artists: artists.size }
 }

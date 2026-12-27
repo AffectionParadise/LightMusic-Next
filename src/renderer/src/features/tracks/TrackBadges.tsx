@@ -131,6 +131,9 @@ export function TrackBadges({
   return (
     <span className="track-badges">
       <SourceBadge source={track.source} en={en} />
+      {track.source === 'Folia' && <span className="missing-mark" data-tip={en
+        ? 'No verified provider or server for this version. Metadata only.'
+        : '此版本没有可核验的音源或服务器，仅保留曲目信息。'}>{en ? 'Unavailable' : '暂不可播'}</span>}
       <QualityBadge track={track} quality={quality} en={en} />
       {format && <Mark group="format" name={format} label={format} />}
       {track.missing && <span className="missing-mark">{en ? 'Missing' : '文件丢失'}</span>}

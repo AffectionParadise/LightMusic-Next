@@ -11,6 +11,8 @@ import type { HistoryIndex, HistoryFilter } from '../../../../core/historyView'
 import type { Menu } from './HistoryPage'
 import { labels, type FilterChange } from './HistoryFilters'
 import { clock } from './HistoryDetail'
+import { savedCredits, type VisitCredit } from '../../../../shared/trackCredits'
+import { CreditChoices } from '../tracks/TrackLinks'
 
 export function PlaylistDialog({
   rows,
@@ -194,7 +196,7 @@ export function HistoryMenu({
   invert: () => void
   library: (id: string) => void
   lookup: (term: string) => void
-  details: (kind: 'artist' | 'album', row: Row) => void
+  details: VisitCredit
   available: (e: Row) => boolean
 }) {
   const t = (a: string, b: string) => (en ? b : a),
@@ -343,7 +345,7 @@ export function HistoryMenu({
           >
             {all ? t('取消收藏', 'Remove favorite') : t('收藏', 'Favorite')}
           </Choice>
-          <Choice icon="saveLater" click={() => send({ type: 'jot', ids: unique })}>
+          <Choice icon="saveLater" click={() => send({ type: 'jot', ids: unique, origin: t('播放历史', 'History') })}>
             {t('稍后再听', 'Listen later')}
           </Choice>
           <Submenu label={t('添加到歌单', 'Add to playlist')} icon="addToPlaylist">
@@ -397,28 +399,10 @@ export function HistoryMenu({
                     {t('这位艺术家的历史', 'Artist history')}
                   </Choice>
                 )}
-                {e.album && (
-                  <Choice
-                    icon="albumSearch"
-                    click={() => {
-                      close()
-                      details('album', e)
-                    }}
-                  >
-                    {t('查看专辑', 'View album')}
-                  </Choice>
-                )}
-                {e.artist && (
-                  <Choice
-                    icon="artistSearch"
-                    click={() => {
-                      close()
-                      details('artist', e)
-                    }}
-                  >
-                    {t('查看艺术家', 'View artist')}
-                  </Choice>
-                )}
+                <CreditChoices track={savedCredits(e, track)} en={en} navigate={target => {
+                  close()
+                  details(target)
+                }} />
                 {e.list && s.lists.some((x) => x.id === e.list) && (
                   <Choice icon="playlistFolder" click={() => library(e.list!)}>
                     {t('回到来源歌单', 'Go to source playlist')}

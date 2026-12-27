@@ -17,7 +17,21 @@ import { editIgnore } from './editIgnore'
 import { MetadataFill } from './metadataFill'
 import type { Library } from './library'
 
-type Monitor = { dirty?:Set<string>; state: WatchState; watcher?: FSWatcher; timer?: NodeJS.Timeout }
+type ScanBatch = { timer?: NodeJS.Timeout; started?: number }
+type Monitor = ScanBatch & { dirty?:Set<string>; state: WatchState; watcher?: FSWatcher }
+
+// Debounce small copies, but never let a stream of watcher events postpone
+// the first scan forever. Each root owns its own monotonic deadline.
+export function scheduleFolderScan(batch: ScanBatch, enqueue: () => void) {
+  const now = performance.now()
+  batch.started ??= now
+  clearTimeout(batch.timer)
+  batch.timer = setTimeout(() => {
+    batch.started = undefined
+    batch.timer = undefined
+    enqueue()
+  }, Math.max(0, Math.min(1000, 20000 - (now - batch.started))))
+}
 export class LocalLibrary {
   readonly fill: MetadataFill
   private monitors = new Map<string, Monitor>()
@@ -107,12 +121,11 @@ export class LocalLibrary {
     }
   }
   private schedule(id: string, monitor: Monitor) {
-    clearTimeout(monitor.timer)
-    monitor.timer = setTimeout(() => {
+    scheduleFolderScan(monitor, () => {
       if (this.monitors.get(id) !== monitor) return
       this.queued.add(id)
       void this.drain()
-    }, 1000)
+    })
   }
   private async drain() {
     if (this.active || this.closed) return
@@ -191,6 +204,7 @@ export class LocalLibrary {
     const en = lib.s.prefs.language === 'en'
     const tr = (a: string, b: string) => (en ? b : a)
     if (c.type === 'librarySettings') {
+      if (c.action === 'review') return this.fill.review()
       if (c.action === 'status') return JSON.stringify(this.report())
       if (c.action === 'retry') this.sync()
       else if (c.action === 'stop') {

@@ -16,6 +16,7 @@ import { active, type State, type Local } from '../../shared/model'
 import {
   chapterBoundary,
   freshTools,
+  markSelector,
   resumePosition,
   type ToolCommand,
   type CaptionCorrection,
@@ -434,17 +435,17 @@ export class PlaybackTools {
       case 'mark':
         if (c.action === 'note') {
           if (!c.label?.trim()) return cn('请输入笔记内容', 'Enter a note')
-          if (n.marks.some((m) => Math.abs(m.time - point) <= 0.1))
+          if (n.marks.some((m) => !m.moment && Math.abs(m.time - point) <= 0.1))
             return cn('此处已有书签，请选择其他时间', 'Bookmark already exists here')
         }
-        if (n.marks.length >= 500) return cn('书签已满', 'Bookmark limit reached')
+        if (n.marks.filter(m => m.moment?.kind !== 'tag').length >= 1000) return cn('书签已满', 'Bookmark limit reached')
         n.marks = [
-          ...n.marks.filter((m) => Math.abs(m.time - point) > 0.1),
+          ...n.marks.filter((m) => m.moment || Math.abs(m.time - point) > 0.1),
           { time: point, label: c.label?.trim() || cn('书签 ', 'Bookmark ') + (n.marks.length + 1) }
         ].sort((a, b) => a.time - b.time)
         break
       case 'unmark':
-        n.marks = n.marks.filter((m) => m.time !== v || (c.label != null && c.label !== m.label))
+        n.marks = n.marks.filter((m) => m.time !== v || (c.label != null ? c.label !== markSelector(m) : !!m.moment))
         break
       case 'a':
         tools.a = point

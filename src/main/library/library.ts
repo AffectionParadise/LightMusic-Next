@@ -93,7 +93,7 @@ function directoryOf(file: string) {
 // Only copy public tags. Paths, provider records and raw playback notes must
 // never cross the renderer boundary, including on the fast local path.
 const localTags = [
-  'filename', 'albumArtist', 'artists', 'trackNo', 'trackTotal', 'discNo', 'discTotal',
+  'filename', 'albumArtist', 'artists', 'trackNo', 'trackTotal', 'discNo', 'discTotal', 'libraryGroup',
   'composer', 'rating', 'addedAt', 'folderRoot', 'year', 'version', 'lyricKind', 'tagTitle',
   'bytes', 'created', 'modified', 'accessed', 'cover', 'missing', 'video', 'albumGain',
   'trackPeak', 'albumPeak', 'bpm', 'genre', 'replayGain', 'sampleRate', 'bitrate',
@@ -129,7 +129,7 @@ export function publicInfo(t: Local): Track {
     title,
     filename: t.filename,
     ...(t.path ? {
-      albumArtist:t.albumArtist,artists:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,
+      albumArtist:t.albumArtist,artists:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,libraryGroup:t.libraryGroup,
       discNo:t.discNo,discTotal:t.discTotal,composer:t.composer,rating:t.rating,addedAt:t.addedAt,
       folder:t.folder||dir?.name,folderId:t.folderId||dir?.id,folderRoot:t.folderRoot,
       coverSource:t.cover?t.coverSource:matched?.cover?'online' as const:undefined
@@ -402,6 +402,12 @@ export class Library {
       const old = this.data[t.id]
       if (t.path) {
         if(old?.path===t.path){
+          // User grouping is independent of file metadata, but must not follow
+          // an unrelated recording that replaced the file at the same path.
+          if (old.libraryGroup && (old.fingerprint?.sample && t.fingerprint?.sample
+            ? old.fingerprint.sample === t.fingerprint.sample
+            : old.bytes === t.bytes && old.modified === t.modified))
+            t.libraryGroup ??= old.libraryGroup
           t.addedAt=old.addedAt
           if(old.folderId===t.folderId && old.folder && !t.folder?.includes('/')){
             t.folder=old.folder

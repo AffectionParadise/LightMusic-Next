@@ -24,8 +24,11 @@ export const homeActions = [
   'remote',
   'cancel',
   'export',
+  'exportFolia',
   'preview',
+  'previewPage',
   'merge',
+  'mergeNotes',
   'dismiss'
 ] as const
 export const remoteKeys = ['PreviousTrack', 'PlayPause', 'NextTrack', 'Stop'] as const
@@ -55,6 +58,9 @@ export type HomeView = {
   more: boolean
   sessions: { device: string; id: string; title: string }[]
   importReport?: ImportNotesReport
+  previewPage?: number
+  previewTotal?: number
+  exportedNotes?: { count: number; skipped: number }
   preview?: {
     key: string
     title: string
@@ -62,6 +68,9 @@ export type HomeView = {
     marks: number
     current?: number
     localMarks: number
+    tags?: number
+    comments?: number
   }[]
 }
+export const previewPageSize = 50
 export type ImportNotesReport = { folia: boolean; names: string[]; unmatched: number; skipped: number }

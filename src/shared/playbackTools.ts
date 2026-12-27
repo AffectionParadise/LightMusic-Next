@@ -1,5 +1,19 @@
 import type { SleepOptions, SleepPlan, SleepResult } from '../core/sleepClock'
-export type Mark = { time: number; label: string; pregap?: number }
+// A Folia comment may have no time, a real zero time, or a time but no text.
+// Keep one addressable bookmark per comment, even when the label is abbreviated.
+export type Moment = {
+  kind: 'tag' | 'untimed' | 'comment' | 'pin'
+  id: string
+  text?: string
+  order?: number
+  createdAt?: number
+  updatedAt?: number
+  editedAt?: number
+  addedAt?: number
+}
+export type Mark = { time: number; label: string; pregap?: number; moment?: Moment }
+export const markText = (m: Mark) => m.moment?.text ?? m.label
+export const markSelector = (m: Mark) => m.moment ? '\0' + m.moment.id : m.label
 export type PlaybackNotes = {
   marks: Mark[]
   measurement?: { lufs: number; peak: number; wave: number[]; bpm?: number; musicalKey?: string }

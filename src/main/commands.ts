@@ -127,17 +127,24 @@ export const queueEditSchema = z.object({
   name: z.string().trim().max(48).optional()
 }).strict()
 export const commandSchema = z.union([
+  z.object({ type: z.literal('playlistFile'), action: z.literal('import') }).strict(),
+  z.object({ type: z.literal('playlistFile'), action: z.literal('export'), list: id.min(1) }).strict(),
   z.object({type:z.literal('islandPosition'),action:z.enum(islandSettings)}).strict(),
   z.object({type:z.literal('musicSnapshot'),action:z.enum(['playlist','export']),name:z.string().trim().min(1).max(100),items:z.array(id.min(1)).min(1).max(200000)}).strict(),
   z.object({type:z.literal('musicChapters'),id}).strict(),
   z.object({type:z.literal('musicCare'), action:z.enum(['compare','cancel','ignored'])}).strict(),
+  z.object({
+    type: z.literal('musicCare'), action: z.literal('group'), by: z.enum(['artist', 'album']),
+    items: z.array(id.min(1)).min(1).max(20000), target: z.string().uuid().optional(),
+    name: z.string().trim().min(1).max(100).regex(/^[^\p{Cc}]+$/u).optional()
+  }).strict(),
   z.object({type:z.literal('musicCare'), action:z.enum(['ignore','unignore']),items:z.array(id).min(1).max(20000)}).strict(),
   z.object({type:z.literal('musicCare'),action:z.enum(['fill','restore']),items:z.array(id).min(1).max(20000),fields:z.array(z.enum(['title','artist','album','cover'])).min(1).max(4)}).strict(),
   z.object({type:z.literal('musicImport'),action:z.literal('start'),options:z.object({
     recursive:z.boolean(),minimum:z.number().int().min(0).max(3600),audioOnly:z.boolean(),register:z.boolean(),watch:z.boolean()
   }).strict().refine(v=>!v.watch||v.register)}).strict(),
   z.object({type:z.literal('musicImport'),action:z.enum(['pause','resume','cancel','status','dismiss'])}).strict(),
-  z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry','review'])}).strict(),
   z.object({type:z.literal('catalogFile'),id:catalogId,action:z.literal('choose')}).strict(),
   z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.literal('read')}).strict(),
   z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.enum(['preview','save','remove']),text:z.string().max(ruleLimit),version:z.string().regex(/^(?:new|[0-9a-f]{64})$/)}).strict(),
@@ -275,6 +282,7 @@ export const commandSchema = z.union([
     id,
     snapshot: z.array(id).max(200000),
     action: z.enum(['clear', 'reverse', 'dedupe', 'remove', 'move', 'sort']),
+    source: z.string().min(1).max(64).optional(),
     positions: z.array(z.number().int().nonnegative()).max(200000).optional(),
     target: z.number().int().nonnegative().optional()
   }),

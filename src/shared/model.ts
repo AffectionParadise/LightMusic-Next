@@ -41,6 +41,7 @@ export type CatalogueTrack = Track & { lyricHit?: LyricHit; chart?: ChartPositio
 export type Track = {
   folder?: string
   folderId?: string
+  libraryGroup?: import('./localLibrary').LibraryGrouping
   folderRoot?: string
   addedAt?: number
   artists?: string[]
@@ -106,6 +107,7 @@ export type Track = {
   channels?: number
 }
 export type Local = Track & {
+  foliaRef?: { providerId?: string; mediaId: string; variant?: string }
   localMatch?: import('./localLibrary').LocalMatch
   fingerprint?: {sample:string;volume?:string}
   episodeReceipt?:{sha256:string;finished?:number}
@@ -120,7 +122,14 @@ export type Local = Track & {
   translation?: string
 }
 // Keep the legacy bucket for Java backup round trips. All playlists have the same capabilities.
-export type List = { id: string; title: string; ids: string[]; kind: 'local' | 'collection' }
+export type List = {
+  id: string
+  title: string
+  ids: string[]
+  kind: 'local' | 'collection'
+  /** Only for new scratchpad additions. Older lists have no recorded times. */
+  jotted?: Record<string, { at: number; origin?: string }>
+}
 export type DownloadBatch = {
   revision: number
   sequence: number
@@ -670,6 +679,8 @@ export type Command =
   | import('./localLibrary').LocalCommand
   | import('./localLibrary').MusicCareCommand
   | {type:'musicSnapshot';action:'playlist'|'export';name:string;items:string[]}
+  | { type: 'playlistFile'; action: 'import' }
+  | { type: 'playlistFile'; action: 'export'; list: string }
   | {type:'musicChapters';id:string}
   | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
   | import('./home').HomeCommand

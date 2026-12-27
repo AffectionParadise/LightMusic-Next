@@ -57,7 +57,7 @@ import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
-import { canAttemptPlayback as canPlay } from '../../../../shared/sources'
+import { canAttemptPlayback as canPlay, channels } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { Discover } from '../catalogue/Discover'
@@ -219,6 +219,26 @@ export function Library({
   if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Icon name="users" />])
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
+  const [laterView, setLaterView] = useState('')
+  const sources = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (list?.id === 'scratchpad') for (const id of list.ids) {
+      const key = s.tracks[id]?.source || 'local'
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [list, s.tracks])
+  const laterSource = sources.has(laterView) ? laterView : ''
+  const sourceName = (key: string) => !key ? cn('全部来源', 'All sources') :
+    key === 'local' ? cn('本地音乐', 'Local music') :
+      Object.hasOwn(channels, key) ? channels[key as keyof typeof channels] : key
+  const listHeading = laterSource ? title + ' · ' + sourceName(laterSource) : title
+  function jotHint(id: string) {
+    const note = list?.id === 'scratchpad' ? list.jotted?.[id] : undefined
+    if (!note || !Number.isFinite(note.at)) return
+    return [cn('加入时间', 'Added'), new Date(note.at).toLocaleString(en ? 'en' : 'zh-CN'),
+      typeof note.origin === 'string' && note.origin].filter(Boolean).join(' · ')
+  }
   const queueApi=useRef<ListControls>(null)
   const queue = page === 'queue',
     online = page === 'search',
@@ -241,21 +261,49 @@ export function Library({
       change(id)
     }
   }
+  function playlistFiles(id: string, count: number) {
+    return <>
+      <Choice icon="playlistFileImport" click={() => send({ type: 'playlistFile', action: 'import' })}>
+        {cn('导入歌单文件', 'Import playlist file')}
+      </Choice>
+      <Choice icon="playlistFileExport" disabled={!count}
+        click={() => send({ type: 'playlistFile', action: 'export', list: id })}>
+        {cn('导出完整歌单', 'Export entire playlist')}
+      </Choice>
+    </>
+  }
   function playlistActions(nested = false) {
     return (
       <>
+        {!!sources.size && (
+          <Submenu icon="listFilter" label={cn('按来源查看', 'View by source')}>
+            {([['', list!.ids.length], ...sources] as [string, number][]).map(([key, count]) =>
+              <Choice key={key} icon="listFilter" active={laterSource === key} click={() => {
+                setLaterView(key)
+                pickKeys([])
+                context(null)
+                anchor.current = 0
+                scroll.current?.scrollTo(0, 0)
+              }}>
+                {sourceName(key)} · {count}
+              </Choice>
+            )}
+          </Submenu>
+        )}
         {!nested && list && (
           <DownloadAll en={en} send={send} name={title || list.title}
-            getIds={() => list.ids} enabled={() => list.ids.some(id => !!s.tracks[id]?.source)} />
+            getIds={() => laterSource ? tracks.map(({ t }) => t.id) : list.ids}
+            enabled={() => laterSource ? tracks.some(({ t }) => !!t.source) : list.ids.some(id => !!s.tracks[id]?.source)} />
         )}
+        {!nested && list && playlistFiles(list.id, list.ids.length)}
         <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
           {cn('保存当前排序', 'Save current order')}
         </Choice>
-        <Choice icon="reverse" disabled={scoped} click={() => editList('reverse')}>
+        <Choice icon="reverse" disabled={scoped || !!laterSource} click={() => editList('reverse')}>
           {cn('倒序', 'Reverse')}
         </Choice>
         <hr />
-        <Choice icon="deduplicate" disabled={scoped} click={() => editList('dedupe')}>
+        <Choice icon="deduplicate" disabled={scoped || !!laterSource} click={() => editList('dedupe')}>
           {cn('移除重复项', 'Remove duplicates')}
         </Choice>
         <Choice
@@ -273,7 +321,7 @@ export function Library({
           {cn('选中失效文件', 'Select missing files')}
         </Choice>
         <hr />
-        <Choice icon="playlistEmpty" danger disabled={scoped} click={() => editList('clear')}>
+        <Choice icon="playlistEmpty" danger disabled={scoped || !!laterSource} click={() => editList('clear')}>
           {cn('清空歌单', 'Clear playlist')}
         </Choice>
       </>
@@ -325,6 +373,7 @@ export function Library({
               </Choice>
             </>
           )}
+          {group && playlistFiles(id, group.ids.length)}
           {(id === 'local' || playlist) && (
             <>
               <hr />
@@ -486,8 +535,9 @@ export function Library({
     if (local || fav.on) return []
     const values = online ? results : (list?.ids ?? []).map(id => s.tracks[id])
       .filter(t => t && (page !== 'liked' || !t.video))
-    return values.map((t, i) => ({t, i}))
-  }, [local, fav.on, online, results, list, s.tracks, page])
+    const rows = values.map((t, i) => ({t, i}))
+    return laterSource ? rows.filter(({ t }) => (t.source || 'local') === laterSource) : rows
+  }, [local, fav.on, online, results, list, s.tracks, page, laterSource])
   const manual=useMemo(()=>fav.on?fav.sort==='manual'&&!fav.rows.some(r=>r.pinned):!p.sort,[fav.on,fav.rows,fav.sort,p.sort])
   const tracks = useMemo(() => {
     if(fav.on)return saved?[]:fav.rows.map(row=>({t:row.track!,i:row.position}))
@@ -1057,7 +1107,8 @@ export function Library({
     allLiked = ids.length > 0 && ids.every((id) => liked.has(id))
   const editList = (action: ListEdit['action'], positions?: number[], target?: number) => {
     if (!list) return
-    send({ type: 'listEdit', id: list.id, action, snapshot: list.ids, positions, target })
+    send({ type: 'listEdit', id: list.id, action, snapshot: list.ids, positions, target,
+      source: laterSource && (action === 'move' || action === 'sort') ? laterSource : undefined })
     choose([])
     context(null)
   }
@@ -1113,7 +1164,7 @@ export function Library({
       append: () => action('append'),
       insert: () => action('insert'),
       like: () => action('like'),
-      jot: () => send({ type: 'jot', ids }),
+      jot: () => send({ type: 'jot', ids, origin: title?.slice(0, 180) }),
       playlist: list?.title,
       filtered: scoped,
       saveSort: () => fav.on ? (!scoped && send({type:'favoriteOrder',items:tracks.map(r=>r.t.id),snapshot:list!.ids})) : editList('sort'),
@@ -1319,7 +1370,7 @@ export function Library({
         </section>
       )}
       {queue?<section ref={covered ? undefined : content} hidden={covered} className="content qb-content">
-        <QueueBoard onJot={ids=>send({type:'jot',ids})} api={queueApi} s={s} en={en} send={send} open={open}
+        <QueueBoard onJot={ids=>send({type:'jot',ids,origin:cn('播放队列','Play queue')})} api={queueApi} s={s} en={en} send={send} open={open}
           initial={pageRequest?.page==='queue'?pageRequest.queueContext:undefined}
           locate={pageRequest?.page==='queue'&&pageRequest.kind==='locate'}
           comments={setComments}
@@ -1485,7 +1536,7 @@ export function Library({
             {!online && (
               <div className="row heading" {...(canEditList && headingMenu.bind(page))}>
                 {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), () => playlistActions(), 'library-actions')}
-                {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? title : undefined}>{title}</h1>}
+                {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? listHeading : undefined}>{listHeading}</h1>}
                 {!local && <span className="count">
                   {page === 'liked'
                     ? fav.all.length + cn(' 项',' items')
@@ -1796,6 +1847,7 @@ export function Library({
                               data-extra
                               data-plays={showPlays || undefined}
                               data-track={t.title}
+                              data-tip={jotHint(t.id)}
                               data-favorite-key={fav.on?trackKey(t.id):undefined}
                               data-row={i}
                               data-guide-track={i === highlighted || undefined}
@@ -1817,14 +1869,17 @@ export function Library({
                                   (!!list && !p.sort) && !scoped &&
                                   !(e.target as Element).closest('.trackTitle strong, .bound-mv, .credit, span[data-tip]')
                               }}
-                              onDragStart={(e) =>
+                              onDragStart={(e) => {
+                                if (list?.id === 'scratchpad') e.dataTransfer.setData('application/x-lightmusic-scratchpad', JSON.stringify([laterSource, t.id]))
                                 e.dataTransfer.setData('application/x-lightmusic-row', String(i))
-                              }
+                              }}
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={(e) => {
                                 if (scoped || !list || !manual) return
                                 const from = e.dataTransfer.getData('application/x-lightmusic-row')
                                 if (!/^\d+$/.test(from) || +from >= tracks.length) return
+                                if (list.id === 'scratchpad' &&
+                                  e.dataTransfer.getData('application/x-lightmusic-scratchpad') !== JSON.stringify([laterSource, tracks[+from].t.id])) return
                                 e.stopPropagation()
                                 e.preventDefault()
                                 const positions = selected.includes(+from) ? selected : [+from]
