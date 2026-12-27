@@ -135,11 +135,12 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   // only for the active mixer, never the audio clock or the saved visual profile.
   const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
   const song = active(s)
+  const autoTheme=p.foliaAiAutoTheme && p.songThemeMode!=='custom'
   const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
     !p.historyPrivate && s.playing && !song?.video && !s.loadingLyrics && p.foliaAiEnabled &&
-    p.foliaAiDailyLimit > 0 && (p.foliaAiAutoSegmentation || p.foliaAiAutoTheme)
+    p.foliaAiDailyLimit > 0 && (p.foliaAiAutoSegmentation || autoTheme)
   const lyricKey = useMemo(() => automatic ? lyricSegmentEntries(s.lines).map(row => row.key).join('|') : '', [automatic, s.lines])
-  const titleOnly = automatic && p.foliaAiAutoTheme && !lyricKey && song && !p.songThemes[song.id]
+  const titleOnly = automatic && autoTheme && !lyricKey && song && !p.songThemes[song.id]
     ? instrumentalThemeTitle(song, s) : ''
   useEffect(() => {
     if (!automatic || !song?.id || (!lyricKey && !titleOnly)) return
@@ -149,7 +150,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const timer = window.setTimeout(async () => {
       for (const task of ['segmentation', 'theme'] as const) {
         if (!live) break
-        if (task === 'segmentation' ? !lyricKey || !p.foliaAiAutoSegmentation : !p.foliaAiAutoTheme) continue
+        if (task === 'segmentation' ? !lyricKey || !p.foliaAiAutoSegmentation : !autoTheme) continue
         await window.light.send({ type: 'foliaAiGenerate', auto: true, session: s.session, task, track, jobId }).catch(() => undefined)
       }
     }, 2500)
@@ -158,7 +159,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       window.clearTimeout(timer)
       void window.light.send({ type: 'foliaAiCancel', jobId }).catch(() => undefined)
     }
-  }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, p.foliaAiAutoTheme,
+  }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, autoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
   const animateStyleSwitch = !preview && !studio && !reduce && !feedback && !still && !p.powerSave

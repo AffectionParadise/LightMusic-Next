@@ -153,6 +153,8 @@ try {
   await transfer.getByText(/请检查轻音/).waitFor()
   await userCode.press('Escape')
   assert.equal(await userCode.inputValue(), '')
+  await send({type:'settings',patch:{songThemeMode:'custom'}})
+  assert.equal((await prefs()).songThemeMode,'custom')
   const incoming =
     'folia-theme://' +
     Buffer.from(JSON.stringify({ sst: !(await prefs()).translation, stp: 'always', stpo:true, lwss:'hatch',
@@ -167,7 +169,10 @@ try {
   await appearance.getByText('信息缝材质').waitFor()
   const linked = appearance.locator('.transfer-linked label')
   await appearance.getByText(/自动生成会同时开启跟随歌曲/).waitFor()
+  const warning=appearance.getByText(/应用后将取消固定主题/)
+  await warning.waitFor()
   await linked.click()
+  await warning.waitFor({state:'detached'})
   await appearance.getByText('保留当前值',{exact:true}).waitFor()
   await linked.click()
   await transfer.getByRole('button', { name: '取消全选' }).click()
@@ -178,6 +183,7 @@ try {
   assert.equal((await prefs()).cardMode, 'off')
   assert.equal((await prefs()).cardInObs, false)
   const mode = (await prefs()).songThemeMode
+  assert.equal(mode,'custom')
   await userCode.fill(incoming)
   await userCode.press('Enter')
   await linked.click()

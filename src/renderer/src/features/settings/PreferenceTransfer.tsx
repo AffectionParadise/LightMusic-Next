@@ -98,6 +98,7 @@ const transferNames: Record<string, [string, string]> = {
 }
 function displayValue(key: string, value: string, tr: Tr) {
   if (key === 'songThemeMode') {
+    if (value === 'custom') return tr('固定当前主题','Keep current theme fixed')
     if (value === 'auto') return tr('跟随歌曲，自动从封面配色', 'Follow song and generate from cover')
     if (value === 'manual') return tr('仅跟随已有配色', 'Follow existing colors only')
     if (value === 'off') return tr('不跟随，不自动配色', 'No switching or generation')
@@ -223,6 +224,7 @@ function GroupPicker({
                       toggle={value => setKeepMode(!value)} />
                     <span>{tr('应用切歌配色联动', 'Apply linked song colors')}</span>
                   </label>}
+                  <Reveal>{theme.from==='custom'&&checked&&!keepMode&&<small>{tr('应用后将取消固定主题，原有歌曲绑定会保留。','Applying this stops using a fixed theme. Existing song bindings will be kept.')}</small>}</Reveal>
                   <small>{!checked || keepMode
                     ? tr('保留当前的切歌配色策略。', 'Keep the current song color settings.')
                     : theme.to === 'auto'

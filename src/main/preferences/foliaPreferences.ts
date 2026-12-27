@@ -161,11 +161,13 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
   const switching = view.songThemeAutoSwitchEnabled
   const generating = view.songThemeAutoGenerateEnabled
   if (typeof switching === 'boolean') {
-    settings.songThemeMode = switching ? (prefs.songThemeMode === 'off' ? 'manual' : prefs.songThemeMode) : 'off'
+    settings.songThemeMode = switching ? (prefs.songThemeMode === 'auto' ? 'auto' : 'manual') :
+      prefs.songThemeMode==='custom'?'custom':'off'
     skipped--
   }
   if (generating === false) {
-    settings.songThemeMode = (settings.songThemeMode ?? prefs.songThemeMode) === 'off' ? 'off' : 'manual'
+    const resolved=settings.songThemeMode ?? prefs.songThemeMode
+    settings.songThemeMode = resolved==='auto'?'manual':resolved
     skipped--
   } else if (generating === true && view.themeGenerationSource === 'cover') {
     settings.songThemeMode = 'auto'

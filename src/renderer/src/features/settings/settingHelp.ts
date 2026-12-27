@@ -1204,7 +1204,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   cardOnHome:['在曲库和浏览列表时显示。','Show over the library.'],
   cardInPlayer:['在音乐播放页显示。','Show over the music player.'],
   cardInObs:['将卡片显示在已启用曲目信息的 OBS 浏览器源中。','Show the card in OBS when track information is enabled.'],
-  songThemeMode:['自动模式在本机提取封面主色，手动绑定优先。最多保留 256 首。','Generate from local cover colors. Manual bindings take priority. Stores up to 256 tracks.'],
+  songThemeMode:['固定主题时，切歌不会套用已绑定的颜色、封面强调色或自动生成新主题。关闭时保留独立的封面取色偏好。自动生成优先用已有绑定，最多保留 256 首。','Fixed keeps the chosen theme and suspends bindings, cover accents and automatic theme creation. Off still allows cover accents. Generate uses existing bindings first. Up to 256 tracks are stored.'],
   songThemes:['仅记住本曲的主题编号或封面主色。移除关联会恢复基础配色。','Store the theme ID or cover color for this track. Remove to restore the base theme.'],
   lyricSegments:['保存当前歌曲的歌词分词边界，只影响本曲的歌词舞台与逐字视图。','Store lyric segmentation boundaries for the current track. Only its lyric stage and word view are affected.'],
   foliaAiEndpoint:['使用 HTTPS 地址，本机回环地址也可使用 HTTP。不要在地址中填写账号、密钥或查询参数。','Use HTTPS, or HTTP on a loopback address. Keep credentials and query parameters out of the URL.'],

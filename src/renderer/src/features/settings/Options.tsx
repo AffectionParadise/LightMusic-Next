@@ -1384,8 +1384,8 @@ export function Options({
                     title:cn('歌曲主题','Song themes'),
                     keywords:'单曲 封面 配色 绑定 关联 song theme',
                     body:<>
-                      {segmented('songThemeMode',cn('切歌自动配色','Theme on track change'),[['off',cn('关闭','Off')],['manual',cn('仅绑定','Bound only')],['auto',cn('自动生成','Generate')]])}
-                      <Reveal>{p.songThemeMode!=='off'&&<SettingExplanation pref="songThemes" en={en} title={cn('主题关联','Theme bindings')}>
+                      {segmented('songThemeMode',cn('切歌自动配色','Theme on track change'),[['off',cn('关闭','Off')],['custom',cn('固定主题','Fixed')],['manual',cn('仅绑定','Bound only')],['auto',cn('自动生成','Generate')]])}
+                      <Reveal>{!['off','custom'].includes(p.songThemeMode)&&<SettingExplanation pref="songThemes" en={en} title={cn('主题关联','Theme bindings')}>
                         <div className="choice-studio">
                           <small>{privateSong?cn('隐私播放期间暂停关联','Bindings paused in private playback'):t?.title||cn('暂无歌曲','No track')} · {Object.keys(p.songThemes).length} / 256</small>
                           <div className="choice-head">

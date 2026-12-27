@@ -4263,9 +4263,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiGenerate': {
         try {
+          if(c.auto&&c.task==='theme'&&s.prefs.songThemeMode==='custom')
+            throw new FoliaAiError('stale','已固定当前主题')
           const reply = await generateFoliaDraft(s, c)
           if (c.auto && reply.theme) {
-            if (s.prefs.songThemes[c.track] || !s.playing || !s.prefs.foliaAiAutoTheme)
+            if (s.prefs.songThemes[c.track] || !s.playing || !s.prefs.foliaAiAutoTheme || s.prefs.songThemeMode==='custom')
               throw new FoliaAiError('stale', '自动主题已取消')
             const raw = await command({ type: 'saveSongTheme', track: c.track, session: c.session, pair: reply.pair,
               theme: { name: reply.theme.name, mode: reply.theme.mode, background: reply.theme.background,

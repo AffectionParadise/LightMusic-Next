@@ -207,6 +207,28 @@ it('accepts a readable day and night pair and offline Folium values, omitting UR
   expect(()=>foliaPreferences(decode({ubl:['https://invalid.example/'],ubid:1}),empty().prefs)).toThrow()
 })
 
+it('models all four reachable priority states in preview, skip and application',()=>{
+  for(const current of ['off','manual','auto','custom']){
+    for(const follow of [undefined,true,false]){
+      for(const generate of [undefined,true,false]){
+        const prefs=empty().prefs
+        update(prefs,{songThemeMode:current})
+        expect(prefs.songThemeMode).toBe(current)
+        const data={stas:follow,stag:generate,tgs:generate?'cover':undefined,stpo:true}
+        const plan=transferPlan(decodeDisplay('folia-theme://'+Buffer.from(JSON.stringify(data)).toString('base64')),prefs)
+        const patch=selectedPatch(plan,plan.preview.token,portableIds,prefs)
+        const skipped=selectedPatch(plan,plan.preview.token,portableIds,prefs,true)
+        const fixed=current==='custom'&&follow!==true&&generate!==true
+        const linked=follow??(current==='manual'||current==='auto')
+        const expected=generate?'auto':fixed?'custom':!linked?'off':
+          generate===false||current!=='auto'?'manual':'auto'
+        expect(patch.songThemeMode??current).toBe(expected)
+        expect(skipped).toEqual({cardInObs:true})
+      }
+    }
+  }
+})
+
 it('preserves the linked switching and generation mode as one choice without suppressing other settings', () => {
   const prefs = empty().prefs
   const json = decodeDisplay('folia-theme://' + Buffer.from(

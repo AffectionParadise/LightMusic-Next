@@ -20,7 +20,7 @@ export function overlapTarget(s: State, animated: boolean) {
   if (!current || current.video || !next || next.id === current.id || next.id !== s.next ||
       next.video || next.missing || next.restricted || Object.hasOwn(Object.prototype, next.id) ||
       s.queue.find(item => item.key === s.nextKey)?.id !== next.id) return
-  const binding = p.songThemeMode === 'off' ? '' : p.songThemes[next.id]
+  const binding = ['off','custom'].includes(p.songThemeMode) ? '' : p.songThemes[next.id]
   const themes: Theme[] = [...catalog.themes, ...s.themes]
   const assigned = binding && binding !== '-' && !s.themeArchive.includes(binding)
     ? themes.find(item => item.id === binding) : undefined

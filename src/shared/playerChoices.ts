@@ -210,7 +210,7 @@ export function validPlayerChoice(key: string, value: unknown) {
     case 'wallShortcutKey':
       return /^[A-Z]$/.test(String(value))
     case 'songThemeMode':
-      return ['off', 'manual', 'auto'].includes(String(value))
+      return ['off', 'manual', 'auto', 'custom'].includes(String(value))
     case 'songThemes':
       return validBindings(value)
     case 'lyricSegments':

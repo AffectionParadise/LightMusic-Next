@@ -239,7 +239,7 @@ export class Broadcast {
     if (sample && (sample.session!==s.session || !s.obsCoverRequested || sample.cover!==active(s)?.cover ||
       privateMode(s) || s.privateTrack)) this.sampled = undefined
     const accent = id ? this.sampled?.color : undefined
-    const bound = id && s.prefs.songThemeMode !== 'off' ? s.prefs.songThemes[id] : undefined
+    const bound = id && !['off','custom'].includes(s.prefs.songThemeMode) ? s.prefs.songThemes[id] : undefined
     const binding = bound && !s.themeArchive.includes(bound) ? s.themes.find(theme => theme.id === bound) : undefined
     const rows = id ? s.prefs.lyricSegments?.[id] : undefined
     const key = JSON.stringify([

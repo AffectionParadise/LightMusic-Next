@@ -308,7 +308,8 @@ export function App() {
     if (!full || !narrow || !p.immersiveCover) setShowLyrics(false)
   }, [full, narrow, p.immersiveCover])
   const bindable = !!t && !t.video && !privateMode(s) && !s.privateTrack && !Object.hasOwn(Object.prototype,t.id)
-  const binding = bindable && p.songThemeMode!=='off' ? p.songThemes[t.id] : ''
+  const fixedTheme=p.songThemeMode==='custom'
+  const binding = bindable && !fixedTheme && p.songThemeMode!=='off' ? p.songThemes[t.id] : ''
   const generated = binding?.startsWith('#') ? binding : ''
   const assigned = binding && !generated && binding!=='-' && [...catalog.themes,...s.themes].find(theme=>theme.id===binding)
   const generate = bindable && p.songThemeMode==='auto' && !binding && !!t.cover
@@ -320,7 +321,7 @@ export function App() {
   useEffect(()=>{
     if (sampleForObs && sampled) api.obsSample(s.session,sampled)
   },[sampleForObs,sampled,s.session])
-  const tint = assigned ? '' : generated || (p.coverAccent || generate ? sampled : '')
+  const tint = assigned || fixedTheme ? '' : generated || (p.coverAccent || generate ? sampled : '')
   useEffect(()=>{
     if(role!=='main'||!generate||!sampled||!t)return
     const songThemes=bindSongTheme(p.songThemes,t.id,sampled)
@@ -335,13 +336,13 @@ export function App() {
     (p.appearanceMode === 'auto' || (p.appearanceMode === 'theme' && selectedTheme.mode === 'AUTO'))
   const automatic = useAutoLight(
     auto
-      ? (p.coverAccent && !p.blendCover && t?.cover) ||
+      ? (!fixedTheme && p.coverAccent && !p.blendCover && t?.cover) ||
           (selectedTheme.image && 'light://theme/' + selectedTheme.image)
       : ''
   )
   const theme = useMemo(
     () => (preview ? selectedTheme : resolvePalette(selectedTheme,
-      assigned ? {...p,coverAccent:false} : generated || generate ? {...p,coverAccent:true,blendCover:false} : p,
+      assigned || fixedTheme ? {...p,coverAccent:false} : generated || generate ? {...p,coverAccent:true,blendCover:false} : p,
       s.dark, tint, automatic)),
     [
       preview,
@@ -351,7 +352,7 @@ export function App() {
       p.blendCover,
       p.coverAccent,
       s.dark,
-      tint, assigned, generated, generate,
+      tint, assigned, generated, generate, fixedTheme,
       automatic
     ]
   )

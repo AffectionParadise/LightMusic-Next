@@ -313,7 +313,7 @@ export async function syncThemeLibrary(
     return (
       tr('已绑定 ' + bound + ' 首。', 'Bound ' + bound + ' tracks.') +
       (patch.style ? ' · ' + patch.style : '') +
-      (bound && s.prefs.songThemeMode === 'off'
+      (bound && ['off','custom'].includes(s.prefs.songThemeMode)
         ? tr(' 启用「切歌自动配色」后生效。', ' Enable “Theme on track change” to use these colors.')
         : '')
     )
