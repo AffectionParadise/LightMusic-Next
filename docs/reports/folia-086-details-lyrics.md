@@ -1,0 +1,281 @@
+# Folia 0.8.6 · 歌词编辑、舞台与背景
+
+[返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F001 开始，核对歌词文件往返、扩展能力、内置样式与背景。 下列判断沿用总表的核对时间和优先级。
+
+## 歌词编辑、舞台和扩展
+
+- **F001** 歌词文件 · **FIA 作为完整歌词导入** （缺口 P1）
+  - 上游与轻音 [LyricFileDialog.tsx:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/panelTab/LyricFileDialog.tsx#L16) · [lyricFiles.ts:2](../../src/shared/lyricFiles.ts#L2)
+  - 具体差异 普通导入与同名歌词候选未列 .fia。轻音分词面板要求已有相同行，不能把独立 FIA 文件用作首份歌词。
+  - 建议验收 空歌词歌曲直接选择含逐字、附轨、和声的 FIA，复查重启回读。
+- **F002** 歌词文件 · **FIA 元信息和分词往返** （部分 P1）
+  - 上游与轻音 [foliaLyricDocument.ts:53](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/foliaLyricDocument.ts#L53) · [foliaProject.ts:14](../../src/core/foliaProject.ts#L14)
+  - 具体差异 轻音按版本 1 读写分词，要求原文和毫秒匹配。导出 song 为空对象，导入只还原 wordSegments，不能当作完整歌词备份。
+  - 建议验收 带歌名、歌手、时长、无分词行和多声部的样本跨端往返，核对字段。
+- **F003** 歌词文件 · **洛雪 AWLRC 容器** （缺口 P1）
+  - 上游与轻音 [awlrcContainer.ts:54](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/awlrcContainer.ts#L54) · [lrcAttachments.ts:47](../../src/services/lyrics/lrcAttachments.ts#L47)
+  - 具体差异 上游识别 LRC 内嵌的 [awlrc] 四轨容器，解码原文、逐字、译文和罗马音。轻音有时间标签与附轨解析，源码未见容器拆解入口。
+  - 建议验收 用纯容器、部分轨损坏、外层 LRC 共存三例核对四轨和回退。
+- **F004** 歌词文件 · **AMLL 数据库按编号与曲名查词** （缺口 P2）
+  - 上游与轻音 [amllDbProvider.ts:80](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/providers/amllDbProvider.ts#L80) · [decodeLyrics.ts:674](../../src/services/lyrics/decodeLyrics.ts#L674)
+  - 具体差异 轻音能解码 AMLL 文件，公开样本脚本也会读数据库，但生产路径未见同等数据库检索、候选或分源缓存。
+  - 建议验收 分别输入有效编号和同名多版本，核对候选身份、超时及无结果。
+- **F005** 歌词文件 · **本地加在线歌词批量归档** （缺口 P2）
+  - 上游与轻音 [types.ts:57](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/lyricExport/types.ts#L57) · [extendedCommands.ts:621](../../src/renderer/src/features/commands/extendedCommands.ts#L621)
+  - 具体差异 轻音有单曲字幕另存与下载配词，未见将已有本地及在线缓存离线打包为 FIA 与增强 LRC、按库目录还原和列出跳过原因的命令。
+  - 建议验收 选两个来源，关闭联网补元数据，夹入无词、重名及损坏记录，检查压缩包和取消行为。
+- **F006** FIA 编辑 · **独立文件和参考音频** （缺口 P2）
+  - 上游与轻音 [FiaEditor.tsx:63](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/fiaEditor/FiaEditor.tsx#L63) · [foliaProject.ts:8](../../src/main/integrations/foliaProject.ts#L8)
+  - 具体差异 上游文件工具允许载入外部音频配合局部时钟校对并另存。轻音分词工程绑定当前歌曲和播放会话。
+  - 建议验收 主播放器暂停时打开外部工程并试听参考音频，检查退出后原进度和资源释放。
+- **F007** FIA 编辑 · **逐词多行时间轴和缩放锚点** （缺口 P1）
+  - 上游与轻音 [Timeline.tsx:64](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/fiaEditor/Timeline.tsx#L64) · [FoliaSegmentation.tsx:182](../../src/renderer/src/features/lyrics/FoliaSegmentation.tsx#L182)
+  - 具体差异 上游行与词共用可缩放时间坐标，拖动预览和选中项独立。轻音分词只改边界，另有逐句字幕校对，缺少同一画布上的逐词拖轴。
+  - 建议验收 跨行拖动首尾词并缩放，验证时间不倒置、缩放锚点稳定。
+- **F008** FIA 编辑 · **逐词毫秒输入与临时时间** （缺口 P1）
+  - 上游与轻音 [FiaEditor.tsx:218](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/fiaEditor/FiaEditor.tsx#L218) · [foliaProject.ts:11](../../src/core/foliaProject.ts#L11)
+  - 具体差异 上游可选行或词输入起止毫秒，纯逐行文本可生成临时手柄。轻音工程导出保留原有词时间，没有等价的手工打轴入口。
+  - 建议验收 对仅逐行的两句调整一句，导出后未改行仍无伪造词时间。
+- **F009** FIA 编辑 · **原文、译轨联动和历史回退** （部分 P2）
+  - 上游与轻音 [FiaEditor.tsx:231](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/fiaEditor/FiaEditor.tsx#L231) · [CaptionEditor.tsx:94](../../src/renderer/src/features/lyrics/CaptionEditor.tsx#L94)
+  - 具体差异 轻音有主副字幕校对与撤销。未见在 FIA 草稿内一起修改词、行、翻译，自动重建受影响的词界并重做的完整流程。
+  - 建议验收 改原文长度和副轨，连按撤销、重做，核对其他行及其时间不变。
+- **F010** FIA 编辑 · **单句循环与临时试用** （部分 P2）
+  - 上游与轻音 [FiaEditor.tsx:139](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/fiaEditor/FiaEditor.tsx#L139) · [FoliaSegmentation.tsx:391](../../src/renderer/src/features/lyrics/FoliaSegmentation.tsx#L391)
+  - 具体差异 轻音有练习循环和保存分词。上游编辑器可锁定当前行循环，拖轴时维持选区，并依宿主提供暂用或应用出口。
+  - 建议验收 循环第一句期间预览第二句再取消，核对原循环、保存状态和播放进度。
+- **F011** 歌词分词 · **本机词法建议和编辑词界** （替代 P2）
+  - 上游与轻音 [engines.ts:28](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/icuFolia/engines.ts#L28) · [lyricSegmentation.ts:52](../../src/core/lyricSegmentation.ts#L52)
+  - 具体差异 轻音分词面板使用 Intl.Segmenter 做本机建议并校验字素边界。上游还加载 Jieba、BudouX 等词法资源，舞台编译带词典不等于编辑器使用相同引擎。
+  - 建议验收 用中日混排、专有名词和组合字符比对词界，保证原文字素和已有时间不变。
+- **F012** 舞台样式 · **米偌的纸面、波纹与手写时间** （缺口 P1）
+  - 上游与轻音 [VisualizerMiro.tsx:50](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/miro/VisualizerMiro.tsx#L50) · [catalog.json:406](../../src/shared/catalog.json#L406)
+  - 具体差异 上游米偌按词时间、字宽与笔画布局纸面歌词。轻音内置样式和模组目录未登记 miro，雾笺不能覆盖这一版式。
+  - 建议验收 逐行与逐字输入各切换一次米偌，核对横向手写与前后行交接。
+- **F013** 舞台样式 · **米偌雪夜和透明背景互斥** （缺口 P2）
+  - 上游与轻音 [tuning.ts:43](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/miro/tuning.ts#L43) · [catalog.json:443](../../src/shared/catalog.json#L443)
+  - 具体差异 上游雪夜会关闭透明背景，支持关键词与主题色混合。轻音已有透明舞台和主题配色，缺少米偌独立参数。
+  - 建议验收 在雪夜、透明、纸面之间切换，保存再重开并核对主题色 0% 与 100%。
+- **F014** 舞台样式 · **米偌译文主写和原文回退** （缺口 P2）
+  - 上游与轻音 [en.ts:4177](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/i18n/locales/en.ts#L4177) · [Folia.tsx:233](../../src/renderer/src/features/lyrics/Folia.tsx#L233)
+  - 具体差异 上游允许副译文成为手写主体，未译行回退原文。轻音的副轨选择不会改变主写目标。
+  - 建议验收 混用有译、无译和双语行，交换主副，核对词时和副轨内容。
+- **F015** 舞台样式 · **Still 无背景静止模式** （替代 P3）
+  - 上游与轻音 [VisualizerStill.tsx:7](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/still/VisualizerStill.tsx#L7) · [catalog.json:408](../../src/shared/catalog.json#L408)
+  - 具体差异 上游 Still 在同一舞台外壳中显示静态歌词，停用背景渲染。轻音有原生普通歌词和减少动效，未保留单独的 still 样式。
+  - 建议验收 分开检查无背景、无动态及普通滚动三种行为，确认是否要保留独立入口。
+- **F016** 笔画渲染 · **雾笺直接手写模式** （部分 P1）
+  - 上游与轻音 [tuning.ts:83](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/nebbia/tuning.ts#L83) · [folia.mjs:226](../../scripts/folia.mjs#L226)
+  - 具体差异 轻音已接雾笺笔顺推理。上游 directWrite 只在渲染时覆盖出现、消退和玻璃组合，关闭后恢复原参数，内置旧版无此开关。
+  - 建议验收 先设非默认玻璃和出入场，开关直接手写，验证原组合仍在。
+- **F017** 笔画渲染 · **Classic 手写开关** （缺口 P2）
+  - 上游与轻音 [tuning.ts:43](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/classic/tuning.ts#L43) · [Folia.tsx:87](../../src/renderer/src/features/lyrics/Folia.tsx#L87)
+  - 具体差异 上游 Classic 独立读写 handwriting。轻音登记 Classic，但手写端口只在 nebbia 建立。
+  - 建议验收 分别验证模型已加载、无字形与关闭手写时的显示及重启保存。
+- **F018** 笔画渲染 · **Cadenza 手写开关** （缺口 P2）
+  - 上游与轻音 [CadenzaSettingsPanel.tsx:22](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/cadenza/CadenzaSettingsPanel.tsx#L22) · [Inspector.jsx:153](../../src/folia/Inspector.jsx#L153)
+  - 具体差异 上游 Cadenza 参数面板提供手写分支。轻音的笔顺控件仅挂入雾笺面板。
+  - 建议验收 在 Cadenza 预览和播放分别启用手写，验证时间、还原及取消。
+- **F019** 笔画渲染 · **Fume 手写开关** （缺口 P2）
+  - 上游与轻音 [tuning.ts:69](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/fume/tuning.ts#L69) · [catalog.json:468](../../src/shared/catalog.json#L468)
+  - 具体差异 轻音具备 Fume 旧版效果，未引入上游新增的手写参数与配套绘制。
+  - 建议验收 启用和停用手写并切歌，检查无笔画时保留可读字形。
+- **F020** 舞台切换 · **随机池选择与本曲重抽** （部分 P1）
+  - 上游与轻音 [useRandomPool.ts:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/random/useRandomPool.ts#L48) · [folia.ts:7](../../src/shared/folia.ts#L7)
+  - 具体差异 上游允许显式选择随机池、至少留一项和本曲重新抽取。轻音从全部非普通样式排除当前项后随机，收藏不会决定候选。
+  - 建议验收 建立两项池，连续切歌与重抽，验证不会跑入池外且不能移除末项。
+- **F021** 舞台切换 · **混音交接期间的封面、主题和种子** （部分 P2）
+  - 上游与轻音 [VisualizerRenderer.tsx:51](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/VisualizerRenderer.tsx#L51) · [Folia.tsx:210](../../src/renderer/src/features/lyrics/Folia.tsx#L210)
+  - 具体差异 上游可用 songHandoff 令背景跟随混音进度。轻音宿主发送当前歌曲封面与种子，未发送带进度的双曲舞台交接对象。
+  - 建议验收 两张反差封面交叉淡化，记录入场、中途、完成、取消时舞台背景是否重复跳变。
+- **F022** 舞台切换 · **新样式首帧与旧画面保留** （待核验）
+  - 上游与轻音 [VisualizerStyleTransition.tsx:52](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/styleTransition/VisualizerStyleTransition.tsx#L52) · [stage.jsx:282](../../src/folia/stage.jsx#L282)
+  - 具体差异 两端都存在等待新样式的机制。轻音保留旧画面并有加载故障处理，不能单凭代码断定首帧超时和背景联动与上游一致。
+  - 建议验收 延迟首帧、快速往返切换及加载失败三种情况逐帧比对。
+- **F023** 歌词叠层 · **和声数据与单独底色** （部分 P1）
+  - 上游与轻音 [VisualizerRenderer.tsx:99](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/VisualizerRenderer.tsx#L99) · [lyrics.ts:271](../../src/core/lyrics.ts#L271)
+  - 具体差异 轻音普通歌词可渲染 backing，但传给 Folia 和分词工程的 timeline 未带该数组。上游有专用和声叠层及底色开关。
+  - 建议验收 同一段多声部 TTML 切换普通与动效，核对和声文本、独立时间、底色与导出。
+- **F024** 歌词叠层 · **多行副轨自由编排及缺行预告** （部分 P2）
+  - 上游与轻音 [subtitleOverlayLayout.ts:84](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/subtitleOverlayLayout.ts#L84) · [Folia.tsx:234](../../src/renderer/src/features/lyrics/Folia.tsx#L234)
+  - 具体差异 上游可配置显示行数、原文、下一行、译文、罗马音及缺行时预告。轻音将选中的副轨拼成固定布局，未见等价逐行编排入口。
+  - 建议验收 设置多行译文、罗马音及下一句，去掉部分译文后核对预告开关。
+- **F025** 歌词装饰 · **关键词配色与歌词图标独立开关** （部分 P2）
+  - 上游与轻音 [useThemeSettingsStore.ts:87](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/stores/useThemeSettingsStore.ts#L87) · [Folia.tsx:205](../../src/renderer/src/features/lyrics/Folia.tsx#L205)
+  - 具体差异 上游拆分两项并兼容原总开关。轻音传入两类主题数据，调谐可单独调整关键词，未见跨样式独立开关及旧设置迁移。
+  - 建议验收 同一主题交叉开关四种组合，核对明暗、切歌和重启。
+- **F026** 歌词智能 · **纯音乐标题触发自动主题** （部分 P2）
+  - 上游与轻音 [songThemeAutoGeneration.ts:22](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/songThemeAutoGeneration.ts#L22) · [Folia.tsx:134](../../src/renderer/src/features/lyrics/Folia.tsx#L134)
+  - 具体差异 上游纯音乐可依标题提供提示词。轻音自动主题和分词共用 lyricKey 前置条件，没有可分词行会一起提前返回。手动主题另有入口。
+  - 建议验收 明确开启自动主题，用标注纯音乐和仍在加载歌词的两首歌对照，核对隐私限制。
+- **F027** 歌词智能 · **按舞台需要启动自动分词** （已覆盖）
+  - 上游与轻音 [useAutoLyricSegmentation.ts:39](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/hooks/useAutoLyricSegmentation.ts#L39) · [foliaAiInput.ts:5](../../src/core/foliaAiInput.ts#L5)
+  - 具体差异 上游按注册项判断，轻音明确列出八种使用分词的舞台，当前名单与上游八项相符。以后加样式须同步判定。
+  - 建议验收 切到不消费分词的效果，确认无远程请求并核对已有手工记录优先。
+- **F028** 歌词智能 · **分批结果校验及失败行处理** （替代）
+  - 上游与轻音 [lyricSegmentationAi.ts:79](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/lyricSegmentationAi.ts#L79) · [foliaAiGeneration.ts:143](../../src/main/integrations/foliaAiGeneration.ts#L143)
+  - 具体差异 两端分批处理模型结果。轻音按原文字素和行位校验，匹配行需在编辑器确认，避免错误行自动覆盖。
+  - 建议验收 构造重复行、漏标点和一行错误，核对人工确认前不落盘。
+- **F029** 主题设计 · **手动提示词和双主题 JSON** （已覆盖）
+  - 上游与轻音 [aiThemeTransfer.tsx:30](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/theme-park/aiThemeTransfer.tsx#L30) · [FoliaThemePanel.tsx:174](../../src/renderer/src/features/lyrics/FoliaThemePanel.tsx#L174)
+  - 具体差异 轻音已有提示词复制、单色及明暗配对导入、绑定当前曲和可选全局应用。字段兼容仍要按具体文件核对。
+  - 建议验收 粘贴单套与双套主题，切换系统外观并验证错误稿不覆盖原主题。
+- **F030** 舞台样式 · **雾笺入场与淡出快捷轮换** （部分 P3）
+  - 上游与轻音 [entry.tsx:22](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/nebbia/entry.tsx#L22) · [EffectStudio.tsx:431](../../src/renderer/src/features/lyrics/EffectStudio.tsx#L431)
+  - 具体差异 上游在播放页为雾笺提供常用入场与退出组合轮换。轻音可在参数面板调整，未见对应播放页两项即时轮换。
+  - 建议验收 播放时切换雾笺组合，再保存自定义组合，检查状态和还原。
+- **F031** 模组生态 · **市场、压缩包安装与更新** （边界）
+  - 上游与轻音 [modActions.ts:23](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/market/modActions.ts#L23) · [visualizers.mjs:15](../../third-party/folia/visualizers.mjs#L15)
+  - 具体差异 轻音构建时固定模组来源和入口，界面不提供上游市场发现、安装、升级及卸载完整流程。属于分发与信任范围差异。
+  - 建议验收 核对官方、社区、离线包各自的来源和授权，不把内置样式选择算作用户安装。
+- **F032** 模组生态 · **变更后的重新授权** （边界）
+  - 上游与轻音 [README.md:198](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/README.md#L198) · [stage.jsx:29](../../src/folia/stage.jsx#L29)
+  - 具体差异 上游支持经确认的可信扩展代码。轻音只开放固定舞台沙箱，未包含用户模组变更确认和 Node 扩展宿主。
+  - 建议验收 核对未知包不能直接运行，固定舞台无法接触文件系统或应用凭据。
+- **F033** 模组生态 · **模组存储用量与清理** （部分 P3）
+  - 上游与轻音 [ModStorageUsage.tsx:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/manager/ModStorageUsage.tsx#L33) · [stage.jsx:45](../../src/folia/stage.jsx#L45)
+  - 具体差异 轻音为注册时的 storage 分配内存 Map，效果偏好另存。缺少上游独立数据、缓存用量和管理视图。
+  - 建议验收 重启区分模组数据和样式偏好，检查清理范围不会波及其他效果。
+- **F034** 模组生态 · **参数卡片和受限字段** （部分）
+  - 上游与轻音 [FoliumSettingsCard.tsx:20](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/params/FoliumSettingsCard.tsx#L20) · [stage.jsx:58](../../src/folia/stage.jsx#L58)
+  - 具体差异 已有 Folium 参数表单。轻音离线舞台过滤密钥项并限制花笺的 AI 和预取，宿主内置 AI 不能等同于模组私有服务。
+  - 建议验收 检查普通滑杆重启回读，密钥、远程预取项不应被误启用。
+- **F035** 模组接口 · **命令、事件和快捷键扩展** （边界）
+  - 上游与轻音 [commands.ts:25](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/registries/commands.ts#L25) · [stage.jsx:55](../../src/folia/stage.jsx#L55)
+  - 具体差异 轻音给模组的事件订阅及命令注册返回空操作，原生命令面板已有功能不会自动供 Folium 调用。
+  - 建议验收 逐项盘点需要命令或切歌通知的模组，缺少能力时明确提示。
+- **F036** 模组接口 · **背景和舞台独立图层** （缺口 P3）
+  - 上游与轻音 [backgrounds.tsx:139](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/registries/backgrounds.tsx#L139) · [stage.jsx:53](../../src/folia/stage.jsx#L53)
+  - 具体差异 上游可独立挂载模组背景及舞台图层，轻音只有当前可视化注册与设置，未见独立背景注册通道。
+  - 建议验收 让相同歌词样式切换两个背景，检查背景卸载、交接和透明合成。
+- **F037** 模组接口 · **进度条图层和自定义按钮** （缺口 P3）
+  - 上游与轻音 [progress.tsx:43](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/registries/progress.tsx#L43) · [stage.jsx:53](../../src/folia/stage.jsx#L53)
+  - 具体差异 上游有进度条按钮及标记层注册。轻音自带进度控件未对固定舞台开放同等接口。
+  - 建议验收 验证标记随播放时长更新，点击标记不会误触拖动进度。
+- **F038** 模组接口 · **首页与播放器侧栏扩展** （边界）
+  - 上游与轻音 [playerPanelTabs.tsx:25](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/registries/playerPanelTabs.tsx#L25) · [stage.jsx:53](../../src/folia/stage.jsx#L53)
+  - 具体差异 上游有首页与侧栏页签注册和挂载生命周期，轻音舞台宿主未开放附加页面。
+  - 建议验收 区分原生页签与模组页签，核对切换后焦点恢复和卸载清理。
+- **F039** 模组接口 · **模组音源交付歌词给宿主解析** （边界）
+  - 上游与轻音 [lyricsSource.ts:13](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/lyricsSource.ts#L13) · [stage.jsx:75](../../src/folia/stage.jsx#L75)
+  - 具体差异 上游把模组提交的原始文本交给统一歌词解析器。轻音向舞台提供歌词工具，未开放 Folium 音源及解析工作线程服务。
+  - 建议验收 同一 LRC 走本地导入和模组歌词通道，核对来源、错误和时钟。
+- **F040** Folium 2.5 · **按歌曲读取已存拍点、鼓点和人声** （部分 P2）
+  - 上游与轻音 [service.ts:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/analysis/service.ts#L48) · [analysisSnapshot.ts:48](../../src/folia/analysisSnapshot.ts#L48)
+  - 具体差异 上游主窗口可指定歌曲并异步获取已存分析。轻音提供当前会话同步副本，参数和返回结构不完全兼容。
+  - 建议验收 传入另一首歌的引用，核对不误把当前曲快照标为指定曲，并确认切歌后旧数据失效。
+- **F041** Folium 2.5 · **根级实时频段与频谱读取** （部分 P3）
+  - 上游与轻音 [api.md:173](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folium/api.md#L173) · [stage.jsx:40](../../src/folia/stage.jsx#L40)
+  - 具体差异 轻音给效果提供实时音频驱动，同时以 export 上下文激活模组。未见上游主窗口任意模组可用的根级 audio 接口。
+  - 建议验收 在没有挂载可视化的情况下读取频谱，区分无数据、暂停和导出环境。
+- **F042** Folium 2.5 · **场景列表、切换及变更事件** （缺口 P3）
+  - 上游与轻音 [api.md:802](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folium/api.md#L802) · [stage.jsx:43](../../src/folia/stage.jsx#L43)
+  - 具体差异 上游支持列举、读取及授权切换场景，并合并同一任务的变更通知。轻音的调谐场景限样式内部使用，未见跨模组统一场景服务。
+  - 建议验收 同一任务连续切换场景，核对事件合并、权限拒绝和原场景回退。
+
+## 内置样式与背景
+
+- **F043** 视觉版本 · **心象 cadenza** （部分 P2）
+  - 上游与轻音 [VisualizerCadenza.tsx:450](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/cadenza/VisualizerCadenza.tsx#L450) · [Inspector.jsx:153](../../src/folia/Inspector.jsx#L153)
+  - 具体差异 新增 1、修改 5。上游手写开关默认关，文字可见且非静态时给汉字和假名叠加 SVG 遮罩，光晕改走外层滤镜，恢复默认也会关掉手写。轻音已有心象，笔顺入口仍绑定雾笺。
+  - 建议验收 用含假名、汉字和拉丁文的词切换手写，查重置、暂停及无逐字时间时的分配。
+- **F044** 视觉版本 · **群唱 cappella** （已覆盖）
+  - 上游与轻音 [entry.tsx:40](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/cappella/entry.tsx#L40) · [build-renderer.mjs:292](../../third-party/folia/build-renderer.mjs#L292)
+  - 具体差异 模式目录 42 份原文相同。轻音接入消息气泡与自定义图包，并对气泡度量、底色对比及逐字显现做本地修订，显现和测量都使用拆分后的字素。
+  - 建议验收 导入图包，检查组合字符及表情后的字是否显示完整，再切换浅色背景。
+- **F045** 视觉版本 · **回环 claddagh** （已覆盖）
+  - 上游与轻音 [settingsPanels.tsx:898](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/settingsPanels.tsx#L898) · [catalog.json:478](../../src/shared/catalog.json#L478)
+  - 具体差异 模式目录 7 份原文相同。轻音登记回环并经 Inspector 挂载原设置面板，轴线显隐仍由 showAxisLine 控制。此项核对面板与绘制入口。
+  - 建议验收 在回环参数面板切换轴线，切换模式后确认保存值。
+- **F046** 视觉版本 · **流光 classic** （部分 P2）
+  - 上游与轻音 [Visualizer.tsx:99](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/classic/Visualizer.tsx#L99) · [build-renderer.mjs:309](../../third-party/folia/build-renderer.mjs#L309)
+  - 具体差异 修改 2。上游新增默认关闭的 handwriting，非静态时让 GlowWord 按字素时间绘制笔顺及光晕。轻音已有暂停或定位后按当前进度初始化词状态的补丁，未接入新的手写层。
+  - 建议验收 在词中间暂停后切入，比较正常、手写、无模型、静态四种显示。
+- **F047** 视觉版本 · **镜台 diorama** （已覆盖）
+  - 上游与轻音 [entry.tsx:41](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/diorama/entry.tsx#L41) · [graphics.ts:32](../../src/folia/graphics.ts#L32)
+  - 具体差异 模式目录 32 份原文相同。轻音保留镜台和参数面板，WebGL2 不可用时退回云阶，另有 Three 上下文释放适配。降级画面不能视作镜台。
+  - 建议验收 在 WebGL2 可用和不可用环境分别核对实际渲染模式、关键词着色与水面涟漪。
+- **F048** 视觉版本 · **米偌 miro** （缺口 P1）
+  - 上游与轻音 [entry.tsx:54](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/miro/entry.tsx#L54) · [folia.mjs:22](../../scripts/folia.mjs#L22)
+  - 具体差异 6 份全部新增，轻音内置目录没有 miro。纸面波纹随音量变化，支持雪夜、主译互换、透明、关键词着色和主题混色。雪夜与透明互斥。另需区分实时音量上限 255 与模拟预览上限 1。
+  - 建议验收 核对纸面和雪夜的三种快捷开关、混色 0 至 1、短句留白与间奏清屏，并比较预览和播放的波幅。
+- **F049** 视觉版本 · **雾笺 nebbia** （部分 P1）
+  - 上游与轻音 [types.ts:193](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/nebbia/types.ts#L193) · [folia.mjs:248](../../scripts/folia.mjs#L248)
+  - 具体差异 新增 7、修改 29。轻音已有雾窗笔顺、雨窗和玻璃融雪，笔画晚到会清字形缓存并重建。上游另有直接书写、主题明暗街景、独立雪夜街道、积雪融化强度 1 和光照 0.55、按字体笔宽绘制及局部替换晚到字形。
+  - 建议验收 区分玻璃融雪和窗外雪夜，切换直接书写确认原组合恢复，延迟字形返回时检查已写行是否改时。
+- **F050** 视觉版本 · **浮名 fume** （部分 P2）
+  - 上游与轻音 [fumeCanvasText.ts:107](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/fume/fumeCanvasText.ts#L107) · [Inspector.jsx:153](../../src/folia/Inspector.jsx#L153)
+  - 具体差异 新增 2、修改 6。上游新增默认关闭的 Canvas 手写，按字和字重获取笔画，等待状态下含模型字的文本块另行处理。轻音已有浮名，未见把雾笺的笔顺服务接到浮名画布。
+  - 建议验收 切换手写和印章，用不同字重、迟到的模型结果及静态模式检查逐字绘制与缓存。
+- **F051** 视觉版本 · **花火 hanabi** （已覆盖）
+  - 上游与轻音 [entry.tsx:53](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/hanabi/entry.tsx#L53) · [catalog.json:433](../../src/shared/catalog.json#L433)
+  - 具体差异 模式目录 44 份原文相同。轻音有花火渲染入口，画框和拼贴参数沿用随包实现。随拍开花与推镜两项独立强度另见智能动感对照。
+  - 建议验收 在同一时间点比较画框开关、拼贴强度和静态模式。
+- **F052** 视觉版本 · **绘光 lumiere** （已覆盖）
+  - 上游与轻音 [entry.tsx:35](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/lumiere/entry.tsx#L35) · [build-renderer.mjs:409](../../third-party/folia/build-renderer.mjs#L409)
+  - 具体差异 模式目录 63 份原文相同。轻音把透明背景标识传到舞台灯光渲染器，透明时暗场图层按原透明度的 0.6 倍绘制。
+  - 建议验收 切换明暗主题和拖尾开关，在图片背景检查暗场及文字对比度。
+- **F053** 视觉版本 · **町景 machi** （已覆盖）
+  - 上游与轻音 [entry.tsx:89](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/machi/entry.tsx#L89) · [folia.mjs:163](../../scripts/folia.mjs#L163)
+  - 具体差异 模式目录 74 份原文相同。轻音保留町景渲染与参数面板，当前工作树另补场景帧调度、暂停和定位时清理、上下文释放以及自定义镜头选项过渡。
+  - 建议验收 连续切换町景和镜台，暂停、定位、切换自定义镜头，核对场景释放和恢复。
+- **F054** 视觉版本 · **隐喻 metaphor** （已覆盖）
+  - 上游与轻音 [LICENSE.md:3](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/metaphor/LICENSE.md#L3) · [folia.mjs:144](../../scripts/folia.mjs#L144)
+  - 具体差异 原 15 份文件相同，仅新增该模式的双许可说明。未发现该目录的图形或参数增量。轻音已有隐喻及 Three 上下文释放适配。许可说明应单独核对。
+  - 建议验收 比较翻转与转场设置，升级打包时核对新增的模式许可说明。
+- **F055** 视觉版本 · **莫奈 monet** （部分 P1）
+  - 上游与轻音 [monetPortraitLoader.ts:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/monet/monetPortraitLoader.ts#L48) · [build-renderer.mjs:297](../../third-party/folia/build-renderer.mjs#L297)
+  - 具体差异 新增 1、修改 4。随包已有离屏解码和保留旧图，轻音还补了窄窗封面。上游新增解码拒绝后的加载事件兜底、普通地址 300 和 1000 毫秒重试、取消清理，只有不同的新封面跟随混音进度。
+  - 建议验收 模拟解码拒绝后加载成功、网络失败再恢复、快速连切和取消混音，检查旧图与自定义图，确认 blob 和 data 地址不重试。
+- **F056** 视觉版本 · **云阶 partita** （部分 P2）
+  - 上游与轻音 [PartitaChunk.tsx:205](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/partita/PartitaChunk.tsx#L205) · [build-renderer.mjs:328](../../third-party/folia/build-renderer.mjs#L328)
+  - 具体差异 修改 4。上游新增默认关闭的手写开关，笔画源经布局和分组送到每个 GlowWord。轻音已修正分组和单词在暂停或定位后挂载的初态，尚无这条笔画传递。
+  - 建议验收 在跨组长句中间拖动，比较手写、普通、导引线和静态显示，确认分组不回到等待态。
+- **F057** 视觉版本 · **时计 pendolo** （已覆盖）
+  - 上游与轻音 [PendoloSettingsPanel.tsx:213](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/pendolo/PendoloSettingsPanel.tsx#L213) · [folia.mjs:320](../../scripts/folia.mjs#L320)
+  - 具体差异 模式目录 23 份原文相同。轻音接入表盘封面和齿轮装饰，另以共享过渡包裹面板视图切换。装饰选项与已退役的齿轮随拍不同，后者另见智能动感。
+  - 建议验收 切换表盘封面与装饰，往返面板子视图，检查焦点和切歌后的歌词轨道。
+- **F058** 视觉版本 · **商籁 sonnet** （已覆盖）
+  - 上游与轻音 [entry.tsx:67](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/sonnet/entry.tsx#L67) · [build-renderer.mjs:348](../../third-party/folia/build-renderer.mjs#L348)
+  - 具体差异 模式目录 60 份原文相同。轻音保留商籁及后处理设置，透明背景时跳过封面替换分支以露出播放器背景。
+  - 建议验收 用两首不同封面的本地样本切换，观察透明背景、后处理与切歌。
+- **F059** 视觉版本 · **静止 still** （替代 P2）
+  - 上游与轻音 [VisualizerStill.tsx:52](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/still/VisualizerStill.tsx#L52) · [Folia.tsx:197](../../src/renderer/src/features/lyrics/Folia.tsx#L197)
+  - 具体差异 模式目录 2 份原文相同。随包有独立无背景的上、中、下三行静止渲染器，轻音样式目录未登记 still，现有减少动效给当前样式传 staticMode，布局仍由当前样式决定。
+  - 建议验收 对比减少动效和独立三行视图，核对首尾行、译文、无时间轴以及空背景。
+- **F060** 视觉版本 · **凝彩 tempera** （已覆盖）
+  - 上游与轻音 [entry.tsx:53](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/tempera/entry.tsx#L53) · [build-renderer.mjs:360](../../third-party/folia/build-renderer.mjs#L360)
+  - 具体差异 模式目录 58 份原文相同。轻音对透明合成另行调整纸张底色、底层色块、暗角与片尾遮罩，同时保留后处理和角标入口。
+  - 建议验收 在深浅图片背景打开色块和片尾，检查遮挡、角标和反色效果。
+- **F061** 视觉版本 · **倾诉 tilt** （已覆盖）
+  - 上游与轻音 [settingsPanels.tsx:608](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/settingsPanels.tsx#L608) · [catalog.json:473](../../src/shared/catalog.json#L473)
+  - 具体差异 模式目录 3 份原文相同。轻音登记倾诉，原设置面板包含配色方案，模式参数保留倾斜概率。此项仅核对渲染和面板接入。
+  - 建议验收 在参数面板切换四种配色，把倾斜概率分别设为 0 和 1，保存并重开。
+- **F062** 视觉版本 · **调谐 tune** （已覆盖）
+  - 上游与轻音 [entry.tsx:46](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/tune/entry.tsx#L46) · [Inspector.jsx:262](../../src/folia/Inspector.jsx#L262)
+  - 具体差异 模式目录 24 份原文相同。轻音接入角色和场景的参数读取，关键词着色打开时另提供着色词语输入。未据此认定上游逐项快捷按钮均已复刻。
+  - 建议验收 切换角色和自动场景，在关键词着色开启与关闭时比较词语输入及实际色彩。
+- **F063** 视觉版本 · **通用背景 common** （替代 P2）
+  - 上游与轻音 [entry.tsx:82](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/common/entry.tsx#L82) · [Folia.tsx:238](../../src/renderer/src/features/lyrics/Folia.tsx#L238)
+  - 具体差异 背景目录共 46 份原文相同。上游通用背景有封面取色、暗角等选项，轻音主舞台传透明背景并交给宿主主题合成。宿主强调色取自封面与完整背景面板范围不同。
+  - 建议验收 比较取色开关、暗角、深浅主题与播放器背景在切歌时的表现。
+- **F064** 视觉版本 · **隐现背景 latent** （缺口 P2）
+  - 上游与轻音 [entry.tsx:59](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/latent/entry.tsx#L59) · [Folia.tsx:238](../../src/renderer/src/features/lyrics/Folia.tsx#L238)
+  - 具体差异 该目录未变。上游对封面颜色、音频频段和混合进度作动态渲染。轻音主舞台固定透明，随包背景渲染器直接返回空，不展示这层。已退役的潮汐脉动另计。
+  - 建议验收 验证背景独立选择、静态、暂停与两首歌封面颜色的交接。
+- **F065** 视觉版本 · **莫奈背景 monet** （缺口 P2）
+  - 上游与轻音 [entry.tsx:40](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/monet/entry.tsx#L40) · [Folia.tsx:238](../../src/renderer/src/features/lyrics/Folia.tsx#L238)
+  - 具体差异 该目录未变。上游背景从封面或用户上传图取材，可单独调参。轻音莫奈歌词模式中的肖像上传不能证明独立莫奈背景已接入，主舞台仅传透明配置。
+  - 建议验收 在其他歌词样式下单独选择莫奈背景，测试自定义图优先级、清除和封面交接。
+- **F066** 视觉版本 · **漫游背景 nomand** （缺口 P2）
+  - 上游与轻音 [entry.tsx:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/nomand/entry.tsx#L48) · [Folia.tsx:238](../../src/renderer/src/features/lyrics/Folia.tsx#L238)
+  - 具体差异 该目录未变。上游按主题色对封面或自定义图进行网点抖动处理，有独立调参层。轻音主舞台没有传入 nomand 配置。
+  - 建议验收 切换封面、自定义图和无图，检查网点风格以及暂停与静态行为。
+- **F067** 视觉版本 · **星空背景 sora（空）** （缺口 P2）
+  - 上游与轻音 [entry.tsx:32](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/sora/entry.tsx#L32) · [Folia.tsx:238](../../src/renderer/src/features/lyrics/Folia.tsx#L238)
+  - 具体差异 该目录未变。上游星空背景可独立选择并设置留白，接收主题、暂停和混合进度。轻音主舞台未传入这套背景配置。
+  - 建议验收 在多种歌词样式下核对星空、留白、暂停、混合转场和静态模式。
+- **F068** 视觉版本 · **嵌入背景 url** （边界 P3）
+  - 上游与轻音 [entry.tsx:32](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/backgrounds/url/entry.tsx#L32) · [folia.mjs:274](../../scripts/folia.mjs#L274)
+  - 具体差异 该目录未变。上游网页背景带网址列表、当前项和增删改操作。轻音对随包组件改写无障碍标签，但主舞台没有传列表和选中项，透明模式亦不绘制。
+  - 建议验收 如需引入，先在隔离样本页检查地址权限、导航、音频和关闭后的资源释放。

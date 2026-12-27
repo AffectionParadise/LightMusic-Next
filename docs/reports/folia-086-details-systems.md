@@ -1,0 +1,308 @@
+# Folia 0.8.6 · 同步、兼容与部署
+
+[返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F204 开始，核对家庭服务器、文件交换、直播和桌面诊断。 下列判断沿用总表的核对时间和优先级。
+
+## 家庭服务器与同步
+
+- **F204** Navidrome · **服务能力发现与连接摘要** （部分 P2）
+  - 上游与轻音 [navidromeService.ts:305](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/navidromeService.ts#L305) · [homeServer.ts:186](../../src/services/library/homeServer.ts#L186)
+  - 具体差异 上游汇总版本、OpenSubsonic 扩展、用户和媒体文件夹。轻音家庭库已做连通性和下载权限检查，未见同等服务档案与扩展摘要。
+  - 建议验收 模拟传统 Subsonic、支持扩展和部分能力不可用的服务，核对版本提示及浏览权限。
+- **F205** Navidrome · **同一服务的分类型搜索和分页** （部分 P2）
+  - 上游与轻音 [useSearchNavigationStore.ts:314](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/stores/useSearchNavigationStore.ts#L314) · [homeServer.ts:268](../../src/services/library/homeServer.ts#L268)
+  - 具体差异 上游分别查询歌曲和专辑，还可在歌单中筛选。轻音独立连接显示前 24 首，家庭库支持每页 40 首，两处搜索都未请求专辑结果。
+  - 建议验收 让同一关键词同时命中歌曲、专辑、歌单及超过一页歌曲，逐类核对翻页与去重。
+- **F206** Navidrome · **无需导入本地的直接播放** （缺口 P1）
+  - 上游与轻音 [songAudioSource.ts:97](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/playback/source/songAudioSource.ts#L97) · [accounts.ts:279](../../src/main/integrations/accounts.ts#L279)
+  - 具体差异 上游把服务器曲目作为流媒体播放。轻音的专用连接和家庭库走获准下载再导入，不能据此认定具备只允许播放时的在线播放。
+  - 建议验收 在只允许播放的测试库检查点播、拖动、切歌和断线恢复，下载动作保持禁用。
+- **F207** Navidrome · **曲库首页与最近专辑分区** （缺口 P2）
+  - 上游与轻音 [navidromeHomeModel.ts:123](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/core/home/navidrome/navidromeHomeModel.ts#L123) · [Connections.tsx:471](../../src/renderer/src/features/settings/Connections.tsx#L471)
+  - 具体差异 上游有服务器专属首页，可分看最近添加、最近播放和专辑。轻音连接面板显示搜索到的歌曲，未见同等服务端分区。
+  - 建议验收 准备最近添加和最近播放顺序相反的专辑，检查两区顺序与重新进入后的刷新。
+- **F208** Navidrome · **专辑、歌手详情和服务端封面** （缺口 P2）
+  - 上游与轻音 [navidromeCollectionTracks.service.ts:62](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/core/collection/resource/navidromeCollectionTracks.service.ts#L62) · [accounts.ts:86](../../src/main/integrations/accounts.ts#L86)
+  - 具体差异 上游按实体编号读取专辑、歌手及封面。轻音独立连接将专辑和歌手作为曲目文本，无法据此导航到服务端实体。
+  - 建议验收 以同名专辑和多歌手样本检查详情归属、封面缺失及返回后滚动位置。
+- **F209** Navidrome · **随机歌曲与服务器星标集合** （缺口 P2）
+  - 上游与轻音 [navidromeHomeLibrary.service.ts:100](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/core/home/navidrome/navidromeHomeLibrary.service.ts#L100) · [accounts.ts:69](../../src/main/integrations/accounts.ts#L69)
+  - 具体差异 上游可独立读取随机曲目及本人星标并组装为集合，轻音当前按歌曲搜索。本地收藏无法体现其他设备的新星标。
+  - 建议验收 模拟空星标、换账号和两组随机结果，核对来源、数量与切换后的清理。
+- **F210** Navidrome · **从歌曲操作写入服务器星标** （缺口 P2）
+  - 上游与轻音 [AddToPlaylistHost.tsx:315](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/AddToPlaylistHost.tsx#L315) · [Connections.tsx:481](../../src/renderer/src/features/settings/Connections.tsx#L481)
+  - 具体差异 上游可从歌曲操作将星标写回服务器。轻音服务器曲目行提供导入本地，未见远程星标写回。
+  - 建议验收 用模拟服务检查写入成功、无权修改和请求失败，核对服务器状态与本地收藏分离。
+- **F211** Navidrome · **远程歌单管理与增删曲目** （缺口 P2）
+  - 上游与轻音 [createLibraryMutationPort.ts:130](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/app/createLibraryMutationPort.ts#L130) · [accounts.ts:275](../../src/main/integrations/accounts.ts#L275)
+  - 具体差异 上游支持在服务器新建、改名、删除歌单并修改成员。轻音专用连接只浏览和导入歌曲，缺少相应远程动作。
+  - 建议验收 用测试歌单核对所有者和只读权限、重复曲目索引、失败回退及删除确认。
+- **F212** Navidrome · **结构化歌词与文本回退** （缺口 P1）
+  - 上游与轻音 [appNavidromeLyrics.ts:75](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appNavidromeLyrics.ts#L75) · [accounts.ts:286](../../src/main/integrations/accounts.ts#L286)
+  - 具体差异 上游先按服务器歌曲编号选择结构化歌词，必要时按歌手和歌名取纯文本。轻音导入音频时未见同步读取这两类服务器歌词。
+  - 建议验收 模拟多语种逐行歌词、只有纯文本和两者皆空，检查时间轴与本地歌词优先级。
+- **F213** 跨端同步 · **启动时同步主题并保留本地视觉选项** （缺口 P2）
+  - 上游与轻音 [syncCoordinator.ts:50](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncCoordinator.ts#L50) · [Connections.tsx:987](../../src/renderer/src/features/settings/Connections.tsx#L987)
+  - 具体差异 上游在配置有效时启动主题同步，启动阶段不推拉视觉设置。轻音同步服务器入口按用户选择手动传输单曲配色。
+  - 建议验收 在明确启用自动同步的测试配置下，检查重启、离线和未启用状态，视觉设置均不自动变更。
+- **F214** 跨端同步 · **主题库差异分桶和无变化跳过** （缺口 P2）
+  - 上游与轻音 [syncRepository.ts:382](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncRepository.ts#L382) · [accounts.ts:211](../../src/main/integrations/accounts.ts#L211)
+  - 具体差异 上游比较本地和服务器分桶摘要，只收发存在差异的主题，未变化时跳过扫描。轻音主题会话只提供按歌曲取回和上传。
+  - 建议验收 用两端相同、仅一条变化和一端为空的模拟库，核对实际变更数、传输范围与重试。
+- **F215** 跨端同步 · **按更新时间解决双端配色冲突** （部分 P2）
+  - 上游与轻音 [syncRepository.ts:414](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncRepository.ts#L414) · [foliaArchive.ts:203](../../src/main/integrations/foliaArchive.ts#L203)
+  - 具体差异 上游对照两端记录的新旧。轻音能在导入数据内筛选同曲较新记录，也能手动确认覆盖，但未实行全库双端版本比较。
+  - 建议验收 模拟本地较新、远程较新、时间相同和预览期间换曲，检查冲突提示及保留结果。
+- **F216** 跨端同步 · **视觉设置的手动方向与新旧判定** （替代）
+  - 上游与轻音 [syncCoordinator.ts:122](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncCoordinator.ts#L122) · [accounts.ts:290](../../src/main/integrations/accounts.ts#L290)
+  - 具体差异 上游手动同步时先按更新时间决定是否读取远程配置，再推送当前配置。轻音分别提供确认后的上传、下载，由用户选择方向。
+  - 建议验收 核对远程更新、取消上传和下载前修改本地设置，明确展示方向及覆盖范围。
+- **F217** 主题协议 · **跨端视觉快照的字段范围** （部分 P2）
+  - 上游与轻音 [settingsSnapshot.ts:56](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/settingsSnapshot.ts#L56) · [accounts.ts:137](../../src/main/integrations/accounts.ts#L137)
+  - 具体差异 上游快照包含随机样式、字幕布局、字体回退和各舞台细调参数等。轻音读写样式、字号缩放、不透明度及翻译开关，在线上传保留远端其他数据。
+  - 建议验收 用含额外舞台参数的样本验证在线更新不抹掉未知字段，并列明离线导出未包含的选项。
+- **F218** 主题协议 · **在线音源与服务器曲目的配色匹配** （部分 P1）
+  - 上游与轻音 [syncFingerprint.ts:81](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncFingerprint.ts#L81) · [foliaArchive.ts:57](../../src/main/integrations/foliaArchive.ts#L57)
+  - 具体差异 上游在线歌曲按来源和媒体编号构造标识，可另试元数据，服务器曲目也有独立来源。轻音仅识别网易云编号和满足条件的本地曲目标识，其他在线来源会跳过。
+  - 建议验收 用 QQ、酷狗、网易云、Navidrome 和同名本地曲目交叉导入，检查未匹配项和误绑定。
+- **F219** 主题协议 · **明暗配色之外的装饰与字体** （部分 P2）
+  - 上游与轻音 [themeSanitizer.ts:140](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/themeSanitizer.ts#L140) · [foliaArchive.ts:78](../../src/main/integrations/foliaArchive.ts#L78)
+  - 具体差异 上游主题清洗保留字体风格、动效强度及关键词着色等。轻音可收发明暗配色，但有意省略歌词片段与装饰，导出使用固定字体和强度。
+  - 建议验收 用带装饰和差异明暗配色的主题往返，检查颜色一致，明确展示省略项并保持默认隐私策略。
+- **F220** 主题协议 · **生成来源与修改时间的保真** （部分 P2）
+  - 上游与轻音 [syncSchema.ts:133](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncSchema.ts#L133) · [foliaArchive.ts:86](../../src/main/integrations/foliaArchive.ts#L86)
+  - 具体差异 上游区分自动生成、回退、编辑等来源并保留更新时间。轻音生成导出记录时标记为手动并写入当前时间，重新导出可能改变其他设备对新旧的判断。
+  - 建议验收 把未编辑的旧主题连续导出两次，核对原始来源、修改时间和新版本保护。
+- **F221** 备份存储 · **版本 1 同步库文件结构** （已覆盖）
+  - 上游与轻音 [syncArchive.ts:28](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncArchive.ts#L28) · [foliaArchive.ts:115](../../src/main/integrations/foliaArchive.ts#L115)
+  - 具体差异 两边均识别版本 1 的 ZIP 元信息、主题数组和可选设置文件。轻音也读取 JSON 同步包，结构兼容不代表全部主题字段都能往返。
+  - 建议验收 以兼容字段制作含设置、不含设置两份 ZIP 和一份 JSON，核对读写及非法目录拒绝。
+- **F222** 备份存储 · **完整导出时合并远程和本地主题** （部分 P2）
+  - 上游与轻音 [syncCoordinator.ts:155](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncCoordinator.ts#L155) · [syncThemeLibrary.ts:64](../../src/main/integrations/syncThemeLibrary.ts#L64)
+  - 具体差异 上游导出前列举远端主题并与本地合并。轻音从本机可生成记录的绑定构建 ZIP，未下载到本机的远端主题不会随之备份。
+  - 建议验收 安排仅本地、仅远端、两边同曲三组主题，列出导出数量、去重结果及离线时遗漏范围。
+- **F223** 备份存储 · **无本地曲目时保留待匹配主题** （缺口 P2）
+  - 上游与轻音 [syncRepository.ts:487](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncRepository.ts#L487) · [foliaArchive.ts:201](../../src/main/integrations/foliaArchive.ts#L201)
+  - 具体差异 上游将有效主题逐条存入本地缓存与登记表。轻音只导入能唯一定位本地曲目的记录，歌曲尚未入库或存在多个候选时会跳过。
+  - 建议验收 先在空曲库恢复备份再添加歌曲，检查待匹配数量、歧义提示和后续绑定是否可追溯。
+- **F224** 备份存储 · **整库恢复后按需回传服务器** （缺口 P2）
+  - 上游与轻音 [syncRepository.ts:500](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sync/syncRepository.ts#L500) · [syncThemeLibrary.ts:141](../../src/main/integrations/syncThemeLibrary.ts#L141)
+  - 具体差异 上游具备将设置和分批主题恢复到同步服务器的路径。轻音从文件导入到本机，远程上传只发送当前歌曲。
+  - 建议验收 测试用户明确选择回传后的批次进度、中途失败和再次提交，取消时保持服务器不变。
+- **F225** 备份存储 · **自托管同步服务与状态页** （边界 P3）
+  - 上游与轻音 [app.ts:326](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sync-server/src/app.ts#L326) · [Connections.tsx:391](../../src/renderer/src/features/settings/Connections.tsx#L391)
+  - 具体差异 上游另行发行支持 Node 与 SQLite 或 Workers 与 D1 的同步服务，提供状态和主题清单等接口。轻音已是兼容部分协议的客户端，未同包发行该服务。
+  - 建议验收 用独立测试服务核对连接、状态读取及不支持的能力提示，分开评估客户端兼容与部署维护成本。
+
+## 文件交换、直播与兼容性
+
+- **F226** 歌单交换 · **混合来源的便携歌单** （缺口 P1）
+  - 上游与轻音 [folia-playlist-file.md:37](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L37) · [index.ts:3359](../../src/main/index.ts#L3359)
+  - 具体差异 上游 JSON 可在同一歌单保留平台曲目、家庭服务器曲目和本地文件线索。轻音此导出只收本机库中的文件，未见 Folia JSON 读写。
+  - 建议验收 混合三种来源导出后在空资料中预览，逐项说明能否识别、播放和找回。
+- **F227** 歌单交换 · **格式预选与丢失提示** （部分 P2）
+  - 上游与轻音 [folia-playlist-file.md:96](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L96) · [index.ts:3370](../../src/main/index.ts#L3370)
+  - 具体差异 轻音可输出带时长的 UTF-8 M3U8。未见按条目构成预选格式并预告非文件项目数量。
+  - 建议验收 纯本地、纯线上、混合三组检查默认格式与跳过计数。
+- **F228** 歌单交换 · **相对路径重定位与歧义处理** （缺口 P1）
+  - 上游与轻音 [folia-playlist-file.md:45](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L45) · [foliaNotes.ts:96](../../src/services/library/foliaNotes.ts#L96)
+  - 具体差异 上游分级匹配路径、去顶层目录的路径、带大小或时长证据的文件名。轻音有笔记路径核对，缺歌单重定位。
+  - 建议验收 换根、同名多份、原地换文件、只改目录名，分别核对歧义提示。
+- **F229** 歌单交换 · **云端变体、停用来源与不可播条目** （缺口 P2）
+  - 上游与轻音 [folia-playlist-file.md:41](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L41) · [foliaNotes.ts:19](../../src/services/library/foliaNotes.ts#L19)
+  - 具体差异 上游保留曲目快照和来源标识，未启用的音源仍可入表。轻音的笔记匹配有独立白名单，不承担歌单快照恢复。
+  - 建议验收 禁用一个来源后导入，核对曲序、版本标识、不可播提示和重新启用后的状态。
+- **F230** 歌单交换 · **同名冲突、合并及喜欢列表** （缺口 P2）
+  - 上游与轻音 [folia-playlist-file.md:100](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L100) · [index.ts:3361](../../src/main/index.ts#L3361)
+  - 具体差异 上游可新建或去重并入同名列表，合入项有独立归属。轻音此处只按筛选结果创建本地歌单。
+  - 建议验收 导入同一份文件两次，区分新建、并入、取消和喜欢列表。
+- **F231** 歌单交换 · **白名单与可携带信息** （边界）
+  - 上游与轻音 [folia-playlist-file.md:57](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L57) · [foliaNotes.ts:7](../../src/services/library/foliaNotes.ts#L7)
+  - 具体差异 上游会筛去会话数据和临时地址。轻音笔记入口只取匹配所需信息。后续互通应分开处理可携带元数据、凭据和许可。
+  - 建议验收 用虚构字段验导出内容与拒绝记录，确保不会自动请求外部地址。
+- **F232** 时刻笔记 · **标签、评论和时间元数据** （部分 P1）
+  - 上游与轻音 [song-notes-file.md:11](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/song-notes-file.md#L11) · [foliaNotes.ts:109](../../src/services/library/foliaNotes.ts#L109)
+  - 具体差异 轻音把标签转成零秒的井号书签，评论转成时间和文字。标签顺序、建立及修改时间、无时间评论与零秒评论的区别无法完整回写。
+  - 建议验收 同一首加入标签、零秒评论、无时间评论，转回后逐字段核对。
+- **F233** 时刻笔记 · **跨来源匹配和缺失项目** （部分 P2）
+  - 上游与轻音 [song-notes-file.md:46](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/song-notes-file.md#L46) · [foliaNotes.ts:39](../../src/services/library/foliaNotes.ts#L39)
+  - 具体差异 轻音只匹配库中唯一有效对象，映射网易云、QQ、酷我、酷狗、咪咕等指定标识，跳过未匹配歌曲。上游可为新的在线记录保留快照。
+  - 建议验收 准备未入库歌曲、来源冲突、大小不符和正常记录，核对未匹配计数。
+- **F234** 时刻笔记 · **重复判断与导入容量** （部分 P1）
+  - 上游与轻音 [song-notes-file.md:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/song-notes-file.md#L48) · [notesExchange.ts:54](../../src/services/library/notesExchange.ts#L54)
+  - 具体差异 上游区分同文不同时刻，每曲最多 32 标签和 1000 评论。轻音入口限 4 MiB，时间差小于 50 ms 的同文书签合并，每曲限 500 个，结果到 1000 首就停止。
+  - 建议验收 用相隔 40 ms 和 60 ms 的同文评论及跨上限记录验证计数和提示。
+- **F235** 时刻笔记 · **旧音乐笔记文件及库内迁移** （缺口 P2）
+  - 上游与轻音 [song-notes-file.md:58](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/song-notes-file.md#L58) · [notesExchange.ts:56](../../src/services/library/notesExchange.ts#L56)
+  - 具体差异 上游能迁移 music-notes 两版和已有模组库，区分正文、书签、排序。轻音识别本地进度文件与 Folia 时刻 v1。
+  - 建议验收 各准备一份旧文件，核对长正文拆分、标签次序和重复导入。
+- **F236** 时刻笔记 · **双向交换与同步范围** （部分 P2）
+  - 上游与轻音 [song-notes-file.md:81](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/song-notes-file.md#L81) · [notesExchange.ts:29](../../src/services/library/notesExchange.ts#L29)
+  - 具体差异 轻音导出 LightMusic-Progress-1，无法直接交回上游作为时刻文件。上游时刻本身也未纳入主题服务器同步。
+  - 建议验收 离线导入并再导出，检查格式标识和上游能否重新识别。
+- **F237** 外部舞台 · **歌词、时钟、状态和清空** （已覆盖）
+  - 上游与轻音 [stageApi.cjs:2081](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L2081) · [stream.ts:276](../../src/main/integrations/stream.ts#L276)
+  - 具体差异 轻音有健康检查、简要状态、写歌词、校时和清空。外部数据作用于直播与歌词输出，清空返回本机曲目。
+  - 建议验收 先送标题后送歌词，暂停、定位、清空，检查本机队列和播放位置不变。
+- **F238** 外部舞台 · **仅标题先到及乱序保护** （已覆盖）
+  - 上游与轻音 [stageApi.cjs:1498](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L1498) · [stage.ts:107](../../src/main/integrations/stage.ts#L107)
+  - 具体差异 未给歌词时允许先送标题。请求版本用于阻止旧解析结果覆盖新歌曲。
+  - 建议验收 交错发送两首曲目信息与延迟歌词，确认最终标题和正文同属一首。
+- **F239** 外部舞台 · **上传封面与会话媒体** （边界）
+  - 上游与轻音 [stageApi.cjs:2215](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L2215) · [stream.ts:281](../../src/main/integrations/stream.ts#L281)
+  - 具体差异 上游有带媒体的独立会话和封面处理。轻音只接收有大小限制的文本与时钟，不提供本机音频或封面分发。
+  - 建议验收 验证未授权访问失败、未知路径拒绝和超限错误，保留本机隔离。
+- **F240** 外部舞台 · **读取播放状态、时间及队列** （缺口 P3）
+  - 上游与轻音 [stageApi.cjs:2066](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L2066) · [stream.ts:276](../../src/main/integrations/stream.ts#L276)
+  - 具体差异 轻音返回启用和有无歌词等简要值，缺播放器状态、队列详情和独立读取时钟的接口。
+  - 建议验收 模拟同一首的定位、暂停与切歌，核对读取状态的曲目标识。
+- **F241** 外部舞台 · **播放器事件订阅** （缺口 P3）
+  - 上游与轻音 [stageApi.cjs:707](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L707) · [stream.ts:303](../../src/main/integrations/stream.ts#L303)
+  - 具体差异 上游有播放器 WebSocket。轻音的事件流服务于 OBS 叠加页，未暴露通用播放器订阅。
+  - 建议验收 断开重连并连续切歌，检查客户端首帧和状态顺序。
+- **F242** 外部舞台 · **搜索、选播、控制及改队列** （边界）
+  - 上游与轻音 [stageApi.cjs:2249](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/stageApi.cjs#L2249) · [stream.ts:281](../../src/main/integrations/stream.ts#L281)
+  - 具体差异 上游可操控播放器，轻音的外部舞台不授予操作本机播放和写队列的权限。扩展前应与只读输出分开评估。
+  - 建议验收 核对只读连接不能改变队列或触发播放。
+- **F243** 歌词接口 · **只读快照与和声数据** （已覆盖）
+  - 上游与轻音 [lyricApi.cjs:53](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/lyricApi.cjs#L53) · [stream.ts:34](../../src/main/integrations/stream.ts#L34)
+  - 具体差异 轻音提供本机只读快照，含逐字、译文、音译与已有和声，空歌词返回 null。这里的和声输出独立于舞台时间轴。
+  - 建议验收 给一行两条和声，分开验证接口和画面，复测关闭逐字与译文。
+- **F244** 歌词接口 · **试听片段在整曲的起点** （部分 P1）
+  - 上游与轻音 [lyricApi.cjs:50](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/lyricApi.cjs#L50) · [stream.ts:50](../../src/main/integrations/stream.ts#L50)
+  - 具体差异 轻音快照把 clipStartMs 固定为零。若调用方用片段时钟而歌词沿用整曲时间，不能从此字段还原起点。实际错位还取决于上游是否已重定位。
+  - 建议验收 合成 30 秒起播的片段，叠加 250 ms 手动偏移，确认只换算一次。
+- **F245** OBS · **独立主题与封面回落** （部分 P2）
+  - 上游与轻音 [ObsWebSourceApp.tsx:150](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/obs/ObsWebSourceApp.tsx#L150) · [stream.ts:60](../../src/main/integrations/stream.ts#L60)
+  - 具体差异 上游可为直播逐曲生成主题、使用内嵌主题或取封面色。轻音可跟随已绑定的主题和手选颜色，未见相同的独立优先链。
+  - 建议验收 无主题、无封面、明暗切换、切歌时观察主题是否串曲。
+- **F246** OBS · **通过 CSS 带入图片、人物和表情** （缺口 P2）
+  - 上游与轻音 [obsCustomCss.ts:36](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/obs/obsCustomCss.ts#L36) · [stream.ts:102](../../src/main/integrations/stream.ts#L102)
+  - 具体差异 上游能打包背景、头像和 Cappella 资源并处理动态图片降级。轻音直播效果参数未见等价资源交换入口。
+  - 建议验收 使用静图、透明头像及超大动图，核对预览、降级计数和重连。
+- **F247** OBS · **副轨组合与字体覆盖** （部分 P2）
+  - 上游与轻音 [ObsWebSourceApp.tsx:222](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/obs/ObsWebSourceApp.tsx#L222) · [stream.ts:69](../../src/main/integrations/stream.ts#L69)
+  - 具体差异 轻音可选译文、音译或关闭，效果载荷保留一个选定副轨，主题字体取固定值。上游可带字重、自定义字体及回退序列。
+  - 建议验收 中日文混排并切换副轨、字重与缺失字体，核对直播端实际排版。
+- **F248** OBS · **浏览器源内的播放时钟** （待核验 P2）
+  - 上游与轻音 [ObsWebSourceApp.tsx:177](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/obs/ObsWebSourceApp.tsx#L177) · [stream.ts:263](../../src/main/integrations/stream.ts#L263)
+  - 具体差异 上游逐帧用外部时钟找行。轻音主进程定期发状态，动效页还会自行渲染，不能仅凭发送间隔推算最终帧率。
+  - 建议验收 按相同输入录制快进、短暂停顿、断线重连和后台恢复，逐帧比对。
+- **F249** 透明视频 · **格式选择与编码器能力** （部分 P2）
+  - 上游与轻音 [AlphaExportFfmpegGroup.tsx:21](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/videoExport/AlphaExportFfmpegGroup.tsx#L21) · [movieExport.ts:115](../../src/main/playback/movieExport.ts#L115)
+  - 具体差异 轻音具备透明 MOV 导出，当前封装路径限 MOV。上游可按可用编码器选 ProRes、VP9、QTRLE。
+  - 建议验收 分别检查透明边缘、带音频同步、剪辑软件读取和取消清理。
+- **F250** 透明视频 · **编码工具检测与恢复** （替代）
+  - 上游与轻音 [AlphaExportFfmpegGroup.tsx:30](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/videoExport/AlphaExportFfmpegGroup.tsx#L30) · [alphaMovie.ts:216](../../src/services/media/alphaMovie.ts#L216)
+  - 具体差异 轻音使用自身写帧与封装流程。上游有自动寻找、手选可执行文件、功能检测和恢复搜索。
+  - 建议验收 无外部工具时验证内置导出和错误提示。
+- **F251** 透明视频 · **输出尺寸和帧率** （替代）
+  - 上游与轻音 [useAlphaVideoExport.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/hooks/useAlphaVideoExport.ts#L16) · [lyricMovie.ts:4](../../src/shared/lyricMovie.ts#L4)
+  - 具体差异 上游该导出钩子使用 30 fps。轻音有横竖屏四种分辨率和 24、30、60 fps，保留现有选择。
+  - 建议验收 选横竖屏各一档，核对实际帧数、逐帧时间和尾句。
+- **F252** 外观互通 · **分享码识别的字段** （部分 P1）
+  - 上游与轻音 [appearanceCodec.ts:600](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L600) · [foliaPreferences.ts:9](../../src/main/preferences/foliaPreferences.ts#L9)
+  - 具体差异 上游压缩器写出 75 种顶层键，轻音解码表只识别其中 10 种。已有选项可手动设置不代表可从分享码还原。
+  - 建议验收 逐键编码，再用轻音解码，比较 75 行字段表。
+- **F253** 外观互通 · **未知样式与附属值的联动** （部分 P1）
+  - 上游与轻音 [appearanceCodec.ts:610](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L610) · [foliaPreferences.ts:98](../../src/main/preferences/foliaPreferences.ts#L98)
+  - 具体差异 样式必须已登记，才会处理该模式的比例和透明度。随机开关和随机候选池分开编码，轻音仅保留开关。
+  - 建议验收 相同六字段分别选 classic 和 miro，比较跳过的 1 项与 4 项。
+- **F254** 外观互通 · **预览派生改动与关联选择** （部分 P2）
+  - 上游与轻音 [appearanceImportPlan.ts:553](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceImportPlan.ts#L553) · [portable.ts:178](../../src/main/preferences/portable.ts#L178)
+  - 具体差异 上游预览自动生成、跟随和偏好开关之间的连带变化。轻音可分组选取并检查预览是否过期，但未映射这组开关。
+  - 建议验收 分别从开或关状态导入冲突偏好，核对预览与最终值一致。
+- **F255** 外观互通 · **模组参数、外链、字体和主题载荷** （边界）
+  - 上游与轻音 [appearanceCodec.ts:663](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L663) · [foliaPreferences.ts:6](../../src/main/preferences/foliaPreferences.ts#L6)
+  - 具体差异 轻音有意限定可导入字段。外部字体、背景网址、扩展参数和整套主题涉及不同信任与资源边界。
+  - 建议验收 用不依赖网络的样本检查未识别字段不会触发资源加载或写入任意配置。
+- **F256** 封面细节 · **艺术家与歌单的缺图占位** （替代 P3）
+  - 上游与轻音 [coverPlaceholders.ts:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/coverPlaceholders.ts#L8) · [Cover.tsx:86](../../src/renderer/src/ui/Cover.tsx#L86)
+  - 具体差异 上游按实体和名称生成取色及首字占位，轻音共享封面组件用统一品牌图兜底。
+  - 建议验收 并排查看同名、无名、表情开头和多词名称，核对缺图时能否区分。
+- **F257** 登录体验 · **按音源与账号名检索** （缺口 P2）
+  - 上游与轻音 [loginView.ts:15](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/login/window/loginView.ts#L15) · [SourceAccounts.tsx:95](../../src/renderer/src/features/settings/SourceAccounts.tsx#L95)
+  - 具体差异 上游支持按短名、显示名及当前账号名筛选。轻音主登录列表按账号类型拆分，未见相同检索框。
+  - 建议验收 多个账号时分别按别名、用户昵称及空白过滤，检查无结果反馈。
+- **F258** 登录体验 · **扫码、确认、读取与复核步骤** （部分 P2）
+  - 上游与轻音 [loginView.ts:141](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/login/window/loginView.ts#L141) · [SourceAccounts.tsx:259](../../src/renderer/src/features/settings/SourceAccounts.tsx#L259)
+  - 具体差异 轻音有授权阶段、官网入口、重新扫码与过期提示。上游按浏览器或扫码路径展示不同步骤，并可单独显示最终检查。
+  - 建议验收 核对扫码中断、扫码已完成但身份未到、无昵称和账号失效四种状态。
+- **F259** 笔画渲染 · **字体、字重与模型切换** （部分 P2）
+  - 上游与轻音 [fontStrokesKey.ts:37](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/fontStrokes/fontStrokesKey.ts#L37) · [handwriting.ts:26](../../src/folia/handwriting.ts#L26)
+  - 具体差异 轻音用字、字体和字重请求笔画。上游将字体栈、规范化字重与模型版本纳入缓存规则，且可跨多样式使用。
+  - 建议验收 同一字更换字体栈、字重、模型，检查旧字形失效和普通文本回退。
+
+## 桌面、诊断与部署
+
+- **F260** 桌面窗口 · **主窗口点击穿透与局部解锁** （缺口 P2）
+  - 上游与轻音 [AppShell.tsx:243](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/AppShell.tsx#L243) · [preferenceEffects.ts:11](../../src/main/windows/preferenceEffects.ts#L11)
+  - 具体差异 Folia 保留主窗口解锁热区及邻近媒体键，托盘能解除穿透。轻音有迷你窗口和桌面歌词锁定，未见主窗口同类模式。
+  - 建议验收 主窗口开启穿透后检查边缘热区、切歌、缩放和托盘救援，避免失去控制。
+- **F261** 桌面窗口 · **主窗口置顶与独立隐藏任务栏图标** （部分 P2）
+  - 上游与轻音 [main.cjs:3543](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/main.cjs#L3543) · [preferenceEffects.ts:7](../../src/main/windows/preferenceEffects.ts#L7)
+  - 具体差异 Folia 托盘可单独置顶主窗口、隐藏任务栏图标，并在原生 Wayland 标明置顶不可用。轻音按窗口角色设置，置顶选项给桌面歌词和迷你窗口，隐藏图标也用于迷你窗口。
+  - 建议验收 分别在主窗口和迷你模式操作，比较 Windows、原生 Wayland 与 XWayland 的控件状态和实际层级。
+- **F262** 系统集成 · **macOS Dock 播放菜单** （缺口 P2）
+  - 上游与轻音 [macDockMenu.cjs:4](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/macDockMenu.cjs#L4) · [index.ts:5433](../../src/main/index.ts#L5433)
+  - 具体差异 上游 Dock 右键能看曲名、切歌、播放暂停及切换循环。轻音为 Dock 设置图标，另有系统托盘入口，未见绑定 Dock 播放菜单。
+  - 建议验收 在 macOS 隐藏主窗，右键 Dock，切歌与切换循环后检查菜单是否更新。
+- **F263** 系统集成 · **Wayland 全局快捷键门户** （部分 P2）
+  - 上游与轻音 [main.cjs:244](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/main.cjs#L244) · [commandShortcuts.ts:12](../../src/main/windows/commandShortcuts.ts#L12)
+  - 具体差异 Folia 按原生 Wayland 后端显式启用 GlobalShortcutsPortal，并由桌面配置绑定。轻音会追踪实际收到的回调，未找到相同的启动开关，能否生效还取决于运行时和桌面。
+  - 建议验收 在两种 Linux 后端分别绑定、切至后台和取消绑定，核查系统授权、实际触发与失败提示。
+- **F264** 系统集成 · **Windows 录制 Alt+Space** （缺口 P3）
+  - 上游与轻音 [KeyCapture.tsx:105](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/kit/KeyCapture.tsx#L105) · [keys.ts:80](../../src/shared/keys.ts#L80)
+  - 具体差异 Folia 仅在当前窗口录键时抑制系统菜单，并按空格释放补录。轻音可自定义组合键，允许键列表未包含空格，不能绑定该组合。
+  - 建议验收 录制并取消 Alt+Space，再离开编辑器，确认正常窗口仍能唤起系统菜单。
+- **F265** 渲染性能 · **隐藏、失焦和后台节流** （已覆盖）
+  - 上游与轻音 [backgroundThrottling.cjs:2](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/backgroundThrottling.cjs#L2) · [index.ts:472](../../src/main/index.ts#L472)
+  - 具体差异 两边均能选择后台节流，并为需要继续绘制的场景保留例外。轻音特别考虑画中画、迷你模式和音乐岛播放。
+  - 建议验收 依次测试仅失焦、最小化、收起托盘和迷你播放，核查时钟、恢复后的进度和动画。
+- **F266** 渲染性能 · **Windows 偏好显卡与实际显卡** （部分 P2）
+  - 上游与轻音 [GpuPreferenceRow.tsx:54](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/graphics/GpuPreferenceRow.tsx#L54) · [GraphicsSettings.tsx:331](../../src/renderer/src/features/settings/GraphicsSettings.tsx#L331)
+  - 具体差异 两边均有下次启动显卡偏好。Folia 回读活动显卡名称及命令行覆盖来源，轻音主要提示启动选择和待重启状态，难判断系统最终分配。
+  - 建议验收 在双显卡设备上让系统首选与应用偏好不同，重启后分别核对请求值与实际适配器名称。
+- **F267** 渲染性能 · **Linux Vulkan 按后端启用** （边界 P3）
+  - 上游与轻音 [linuxVulkan.cjs:2](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/linuxVulkan.cjs#L2) · [graphics.ts:15](../../src/main/preferences/graphics.ts#L15)
+  - 具体差异 上游只在 X11 接受 Vulkan 环境开关，在原生 Wayland 避开该选项。轻音显卡选择针对 Windows，未见对应 Linux 开关。这属于运行环境差异。
+  - 建议验收 在 X11 与 Wayland 分别验证默认图形后端、GPU 可用性和软件回退，记录驱动信息。
+- **F268** 性能诊断 · **歌词性能检测的隔离与应用建议** （替代 P3）
+  - 上游与轻音 [perfCheck.cjs:4](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/perfCheck.cjs#L4) · [StageCheck.tsx:183](../../src/renderer/src/features/settings/StageCheck.tsx#L183)
+  - 具体差异 Folia 在独立渲染窗口测试。轻音在设置内用沙箱框架运行同类分档样例，已有帧率、分析负载、进程内存及应用建议，独立程度有差异。
+  - 建议验收 播放中启动并取消检测，再完整检测并应用推荐，对照播放连续性、画质设置及测试资源释放。
+- **F269** 性能诊断 · **峰值与均值的统计区间** （部分 P3）
+  - 上游与轻音 [memoryMonitor.cjs:2](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/debug/memoryMonitor.cjs#L2) · [MemoryChart.tsx:65](../../src/renderer/src/features/settings/MemoryChart.tsx#L65)
+  - 具体差异 Folia 保留整个监控会话的峰值、低值和均值。轻音对传入的近期采样点计算统计量，较早的峰值移出最近 300 次后不再计入曲线统计。
+  - 建议验收 首批制造一个明显内存峰值，继续采样超过 300 次，分别核对整段与窗口统计。
+- **F270** 故障诊断 · **独立于运行日志的本地崩溃报告** （缺口 P2）
+  - 上游与轻音 [crashLog.cjs:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/debug/crashLog.cjs#L8) · [recordings.ts:136](../../src/main/diagnostics/recordings.ts#L136)
+  - 具体差异 Folia 异常时单独落盘并提示位置，保留最近 20 份，主进程禁用自动上传。轻音有渲染退出记录及资源清理，未见同等独立报告和定位入口。
+  - 建议验收 在隔离资料和模拟故障条件下关闭运行日志，核查报告位置、敏感字段、保留上限和下次启动提示。
+- **F271** 版本更新 · **稳定、预览和滚动通道** （替代）
+  - 上游与轻音 [updateChannels.cjs:4](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/updateChannels.cjs#L4) · [updateFeed.ts:22](../../src/main/updateFeed.ts#L22)
+  - 具体差异 Folia 打包区分 Realeco、Limo、Cielo 和关闭更新的 Internal。轻音提供稳定和预览，预览会同时比较稳定清单，缺预览时按稳定结果处理。
+  - 建议验收 覆盖预览较新、稳定较新、预览缺失及关闭自动检查，核对提示与实际选择。
+- **F272** 版本更新 · **元数据获取失败时的镜像降级** （边界 P3）
+  - 上游与轻音 [updateCheckMirrors.cjs:4](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/updateCheckMirrors.cjs#L4) · [update.cjs:146](../../resources/update.cjs#L146)
+  - 具体差异 Folia 允许通过公共代理查询新版本，安装文件仍由原站提供。轻音从配置地址获取并验证签名清单，未见相同代理发现机制。是否引入第三方取决于发行策略。
+  - 建议验收 模拟清单站不可达、版本提示过期及签名失败，确认用户能重试且未验证发行包不能安装。
+- **F273** 版本更新 · **增量失败回退与进度提示** （替代）
+  - 上游与轻音 [updateDownloadPhase.cjs:2](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/updateDownloadPhase.cjs#L2) · [updater.ts:287](../../src/main/updater.ts#L287)
+  - 具体差异 Folia 通过下载总量推断差分及完整下载阶段。轻音直接读取传输模式，区分增量、续传、完整下载和回退，已有相同用户反馈。
+  - 建议验收 用测试发行件引入缺失分块、中断续传和完整回退，核对阶段、进度与最终校验。
+- **F274** 版本更新 · **独立且轮转的升级诊断日志** （部分 P2）
+  - 上游与轻音 [updateLog.cjs:5](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/updateLog.cjs#L5) · [update.cjs:456](../../resources/update.cjs#L456)
+  - 具体差异 Folia 即使开发日志关闭也会保存检查和下载原因，清除网址查询串并在 256 KiB 后轮转。轻音有安装失败文件及过程提示，未见涵盖检查和回退的同类日志。
+  - 建议验收 禁用开发日志，模拟清单超时、增量转完整和安装失败，重启后检查可追溯范围及隐私字段。
+- **F275** 平台分发 · **macOS 与 Linux 安装形态** （边界）
+  - 上游与轻音 [package.json:263](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/package.json#L263) · [README.md:49](../../README.md)
+  - 具体差异 Folia 提供 macOS DMG、ZIP 及 Linux tar.gz、DEB、RPM 的构建目标。轻音提供 macOS PKG 与 Linux RUN，涉及安装、卸载及更新渠道选择。
+  - 建议验收 分别在目标架构验证用户级安装、桌面入口、覆盖升级、卸载及资料保留。
+- **F276** Web 部署 · **可安装 PWA 与离线启动** （边界）
+  - 上游与轻音 [vite.config.ts:192](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/vite.config.ts#L192) · [electron.vite.config.ts:6](../../electron.vite.config.ts#L6)
+  - 具体差异 Folia 配有独立显示清单和自动更新的 Service Worker，图标和像素字体按需缓存并排除动态配置。轻音主应用为 Electron 桌面构建，未见完整播放器的同等 PWA 目标。
+  - 建议验收 若规划 Web 版，验证首次安装、离线重开、动态配置更新和已用图标字体恢复。
+- **F277** Web 部署 · **浏览器版托管与容器化** （边界）
+  - 上游与轻音 [compose.yaml:4](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/deploy/docker/compose.yaml#L4) · [package.json:75](../../package.json#L75)
+  - 具体差异 Folia 有浏览器前端容器和网关配置，另有 Vercel 与 Cloudflare 部署入口。轻音面向本机桌面发行，未见同等整套 Web 播放器构建与部署入口。
+  - 建议验收 若规划部署，分别验证静态资源路径、页面刷新、容器升级和浏览器无桌面桥接时的功能提示。

@@ -1,0 +1,269 @@
+# Folia 0.8.6 · 音源、账号与播放
+
+[返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F139 开始，核对音源能力、个人数据、播放分析和输出。 下列判断沿用总表的核对时间和优先级。
+
+## 音源与个人功能
+
+- **F139** 音源发行 · **网易云的发布和维护方式** （替代）
+  - 上游与轻音 [README.md:155](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/README.md#L155) · [index.ts:14](../../src/services/sources/nc/index.ts#L14)
+  - 具体差异 Folia 桌面和 Web 改由社区模组提供网易云。轻音原生注册网易云目录和账号，桌面使用无需额外安装。
+  - 建议验收 全新资料启动，核对网易云搜索、账号和推荐入口。
+- **F140** 音源发行 · **Apple Music 桌面伴随程序与电台** （边界 P3）
+  - 上游与轻音 [README.md:86](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/appleMusic/README.md#L86) · [sources.ts:1](../../src/shared/sources.ts#L1)
+  - 具体差异 上游在 macOS、Windows 依赖桌面伴随程序，支持个人电台和地区直播。轻音无 Apple Music 账号音源，歌词兼容不提供这项能力。
+  - 建议验收 先确认平台授权与可分发组件，再分开核对个人电台的续播及直播禁用拖动。
+- **F141** 音源发行 · **波点音乐账号及私人 FM** （缺口 P2）
+  - 上游与轻音 [bodianProvider.ts:157](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/bodian/client/bodianProvider.ts#L157) · [sources.ts:1](../../src/shared/sources.ts#L1)
+  - 具体差异 上游有独立波点音乐桌面音源和私人 FM。轻音未登记波点，现有其他音源的 FM 无法读取其推荐。
+  - 建议验收 在有官方支持的环境核对本人收藏、私人 FM 空态和切换账号后的刷新。
+- **F142** 音源发行 · **飞牛音乐原生家庭曲库** （缺口 P2）
+  - 上游与轻音 [README.md:15](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/fnmusic/README.md#L15) · [Connections.tsx:1151](../../src/renderer/src/features/settings/Connections.tsx#L1151)
+  - 具体差异 上游可直连飞牛音乐，读取曲库、歌词、红心并维护歌单。轻音的六类自建服务未含飞牛原生接口。上游也未声明飞牛推荐。
+  - 建议验收 使用测试曲库核对分页、歌词、歌单读写和离线错误，区分通用文件访问和飞牛账号数据。
+- **F143** 音源发行 · **Spotify 个人电台及 Daily Mix** （缺口 P3）
+  - 上游与轻音 [spotifyRecommendations.ts:17](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/spotify/client/spotifyRecommendations.ts#L17) · [sources.ts:1](../../src/shared/sources.ts#L1)
+  - 具体差异 上游将第一张 Daily Mix 作为日推，其余混音保留为歌单，并用已喜欢或听过的歌曲启动电台。轻音无对应账号源。
+  - 建议验收 先核对授权范围，再测没有 Daily Mix、多个混音和无电台种子三种状态。
+- **F144** 音源发行 · **YouTube Music 歌曲电台** （缺口 P3）
+  - 上游与轻音 [ytmRecommendations.ts:10](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/ytm/client/ytmRecommendations.ts#L10) · [sources.ts:1](../../src/shared/sources.ts#L1)
+  - 具体差异 上游按用户喜欢或播放过的歌曲启动电台，未提供独立每日推荐。轻音无该平台账号或个性化电台。
+  - 建议验收 核对无历史、换账号、种子重复时的电台队列，避免显示无数据的日推。
+- **F145** 洛雪 · **脚本库与独立目录的区别** （部分 P2）
+  - 上游与轻音 [README.md:3](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/lxmusic/README.md#L3) · [LxSourceSettings.tsx:174](../../src/renderer/src/features/settings/LxSourceSettings.tsx#L174)
+  - 具体差异 轻音能导入、启用和切换 LX 脚本，失败回退内置解析。上游另有独立的 LX 搜索、歌单及榜单，歌曲归属 LX。
+  - 建议验收 分别核对未配置、启用和禁用时的目录入口、歌曲来源标识及原平台可用性。
+- **F146** 洛雪 · **按平台标识精确换源** （部分 P2）
+  - 上游与轻音 [lxCounterparts.ts:12](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/lxmusic/client/lxCounterparts.ts#L12) · [lx.ts:13](../../src/services/integrations/lx.ts#L13)
+  - 具体差异 轻音已有网易云、QQ、酷狗等五个平台的脚本键映射。上游为前三者另提供按原生歌曲标识批量查找对应曲目的契约，限定当前脚本支持的平台。
+  - 建议验收 用标识有效、缺失、同名不同版和未启用平台四组输入检查逐项结果及原曲保留。
+- **F147** 跨源 · **转存歌单后从出处增量刷新** （缺口 P2）
+  - 上游与轻音 [foliaPlaylist.contract.ts:68](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/core/foliaPlaylist/foliaPlaylist.contract.ts#L68) · [AccountPanels.tsx:180](../../src/renderer/src/features/accounts/AccountPanels.tsx#L180)
+  - 具体差异 上游保留来源歌单和目标音源，刷新只增不删。轻音账号同步处理的是喜欢的歌曲，未见任意转存歌单按原来源增量刷新。
+  - 建议验收 转存后在来源增删歌曲并在本地加歌，刷新两次应去重、保留本地条目并报告未匹配项。
+- **F148** 跨源 · **本地元数据按已启用音源依次补全** （部分 P2）
+  - 上游与轻音 [README.md:225](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/README.md#L225) · [metadataFill.ts:154](../../src/main/library/metadataFill.ts#L154)
+  - 具体差异 轻音已有本地信息补全和还原，自动补全调用网易云匹配。上游支持按已启用源顺序继续找候选，手动播放换源不能替代标签补全。
+  - 建议验收 以首选源无匹配、次选源命中的测试曲核对候选、应用字段、撤销及还原。
+- **F149** QQ 推荐 · **私人 FM 与猜你喜欢分台** （部分 P1）
+  - 上游与轻音 [qqGuessYouLike.ts:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqGuessYouLike.ts#L8) · [account.ts:495](../../src/services/sources/qq/account.ts#L495)
+  - 具体差异 轻音把固定电台 99 放在私人 FM 栏。上游将 99 标为猜你喜欢，独立于默认私人 FM，两个入口的推荐含义不同。
+  - 建议验收 先比对两台的业务标识和返回类型，分开入口，只有 99 可用时明确显示猜你喜欢。
+- **F150** QQ 推荐 · **猜你喜欢的情绪、场景、曲风及语种** （缺口 P2）
+  - 上游与轻音 [qqGuessYouLike.ts:19](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqGuessYouLike.ts#L19) · [account.ts:493](../../src/services/sources/qq/account.ts#L493)
+  - 具体差异 上游可在电台内切换模式，模式目录不可用时回默认，换台后重置。轻音该分支只取固定电台的一批歌曲。
+  - 建议验收 选择模式后切台再返回，模拟目录为空和选中模式无结果，核对回退提示与续播。
+- **F151** QQ 推荐 · **每日 30 首与历史日期** （缺口 P1）
+  - 上游与轻音 [qqRecommendations.ts:85](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqRecommendations.ts#L85) · [account.ts:249](../../src/services/sources/qq/account.ts#L249)
+  - 具体差异 轻音已接入雷达、首页推荐歌单和新歌，账号栏目未见每日歌曲及按日期回看的历史日推。上游历史日期可不连续。
+  - 建议验收 核对当天少于 30 首、历史中断、无历史三类样本，禁止用普通推荐填充。
+- **F152** QQ 推荐 · **音乐偏好读取与保存** （缺口 P2）
+  - 上游与轻音 [qqRecommendations.ts:193](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqRecommendations.ts#L193) · [account.ts:252](../../src/services/sources/qq/account.ts#L252)
+  - 具体差异 上游在探索、私人 FM 和日推共用同一份偏好，可读取和保存。轻音能读不喜欢的歌、歌手、风格，未见熟悉度与音乐情绪偏好编辑。
+  - 建议验收 用模拟账号从三个入口读取同一配置，核对取消、保存失败和重新读取结果。
+- **F153** QQ 推荐 · **推荐曲目的不喜欢反馈** （缺口 P2）
+  - 上游与轻音 [qqRecommendations.ts:120](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqRecommendations.ts#L120) · [account.ts:425](../../src/services/sources/qq/account.ts#L425)
+  - 具体差异 轻音可查询既有不喜欢列表，QQ 适配未实现推荐曲目的 dislike 动作。上游将该动作独立于取消喜欢。
+  - 建议验收 用模拟响应核对拒绝、已提交但未确认及成功后的移除，避免误取消红心。
+- **F154** QQ 账号 · **本人周榜与年榜** （缺口 P2）
+  - 上游与轻音 [qqListeningRank.ts:7](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqListeningRank.ts#L7) · [account.ts:249](../../src/services/sources/qq/account.ts#L249)
+  - 具体差异 上游提供本人本周和年度听歌排行，明确 QQ 年榜并非历史总榜。轻音 QQ 账号未列这两项，本机统计无法还原跨设备播放次数。
+  - 建议验收 选择跨年和未结束的一周，核对范围标签、本人播放次数及换账号后清空。
+- **F155** QQ 账号 · **微云音乐网盘分页** （缺口 P2）
+  - 上游与轻音 [qqLists.ts:123](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqLists.ts#L123) · [account.ts:249](../../src/services/sources/qq/account.ts#L249)
+  - 具体差异 上游按原始文件位置翻页，仅向曲目页交付可用项。轻音通用账号模型有云盘，QQ 未声明此栏目。
+  - 建议验收 模拟空网盘、整页不可播放和下一页可播放，核验总数、游标及文件权限。
+- **F156** QQ 账号 · **云端喜欢与同步确认** （替代）
+  - 上游与轻音 [qqMutations.ts:106](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqMutations.ts#L106) · [AccountPanels.tsx:180](../../src/renderer/src/features/accounts/AccountPanels.tsx#L180)
+  - 具体差异 上游提供模组内红心动作。轻音提供预览、分批拉取和逐首前往官网操作，返回后核对实际喜欢状态，具备可用替代流程。
+  - 建议验收 模拟关闭官网未操作、已确认、切换本人三种情况，核对同步计数与本地红心。
+- **F157** QQ 账号 · **新建云端歌单和增删歌曲** （缺口 P2）
+  - 上游与轻音 [qqMutations.ts:147](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqMutations.ts#L147) · [sourceAccounts.ts:316](../../src/main/integrations/sourceAccounts.ts#L316)
+  - 具体差异 上游提供建单和修改自建歌单曲目。轻音可读取 QQ 自建歌单，账号动作未包含新建，QQ 未接入歌单成员修改。
+  - 建议验收 用模拟账号区分本人和他人歌单，验证同名、重复添加、移除失败与列表刷新。
+- **F158** QQ 账号 · **收藏或取消收藏歌单与专辑** （缺口 P2）
+  - 上游与轻音 [qqMutations.ts:118](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/qq/core/qqMutations.ts#L118) · [account.ts:262](../../src/services/sources/qq/account.ts#L262)
+  - 具体差异 轻音账号可查看 QQ 已收藏的歌单和专辑，未见该源实现订阅开关。上游同时区分可收藏歌单和不可收藏的榜单、电台。
+  - 建议验收 分别以歌单、专辑、榜单、电台检查动作可见性、失败回退和再次打开状态。
+- **F159** 酷狗推荐 · **每日歌曲与历史推荐列表** （部分 P2）
+  - 上游与轻音 [kugouProvider.ts:1854](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/kugou/core/kugouProvider.ts#L1854) · [feeds.ts:169](../../src/services/sources/kg/feeds.ts#L169)
+  - 具体差异 轻音已能取日推与历史，按页号逐个读取历史组。上游另向界面提供历史条目和日期清单，能直接选择指定日期。
+  - 建议验收 构造多个不连续日期，核对指定日跳转、组名、空态和末页。
+- **F160** 酷狗推荐 · **六类个人推荐歌单卡** （部分 P2）
+  - 上游与轻音 [kugouProvider.ts:362](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/kugou/core/kugouProvider.ts#L362) · [feeds.ts:156](../../src/services/sources/kg/feeds.ts#L156)
+  - 具体差异 上游分别提供 VIP 专属、私人专属、小众宝藏、相似听众、概念新推及潮流尝鲜卡。轻音提供日推与风格推荐，未见按六类卡片独立读取。
+  - 建议验收 模拟其中一张失败、一张为空，其他卡片仍能打开和翻页，访问限制可见。
+- **F161** 酷狗推荐 · **私人 FM 负反馈及替换曲** （部分 P2）
+  - 上游与轻音 [kugouProvider.ts:1878](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/kugou/core/kugouProvider.ts#L1878) · [feeds.ts:130](../../src/services/sources/kg/feeds.ts#L130)
+  - 具体差异 轻音可取酷狗私人 FM，账号适配未提供不喜欢动作。上游还接收反馈后的替换歌曲。
+  - 建议验收 模拟成功返回替换曲、成功无替换、失败三种结果，队列不得重复插入或误删。
+- **F162** 酷狗账号 · **云盘、周榜及累计排行读取** （已覆盖）
+  - 上游与轻音 [kugouProvider.ts:1681](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/kugou/core/kugouProvider.ts#L1681) · [feeds.ts:229](../../src/services/sources/kg/feeds.ts#L229)
+  - 具体差异 两边都支持云盘和本人两档排行。轻音按账号取周榜或累计榜并保留有效次数，另有独立云盘分支。
+  - 建议验收 复核空榜、跨页计数、云盘空态及切换账号隔离。
+- **F163** 酷狗账号 · **红心以外的收藏和歌单编辑** （部分 P2）
+  - 上游与轻音 [kugouProvider.ts:1973](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/sources/kugou/core/kugouProvider.ts#L1973) · [account.ts:143](../../src/services/sources/kg/account.ts#L143)
+  - 具体差异 轻音已有酷狗喜欢、取消喜欢和收藏同步，未见 member、subscribe 能力。上游另有自建歌单增删曲目及歌单、专辑收藏动作。
+  - 建议验收 用模拟账号区分红心、本人普通歌单、他人歌单和专辑，逐一核对权限、操作结果及失败回退。
+
+## 播放、分析与输出
+
+- **F164** 原生输出 · **按曲切换 mpv 与 Web 引擎** （缺口 P2）
+  - 上游与轻音 [hifiEligibility.ts:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEligibility.ts#L33) · [audio.ts:595](../../src/renderer/src/audio/audio.ts#L595)
+  - 具体差异 Folia 可把本地曲目送入独立 mpv。轻音的原生路线接收渲染端 PCM，解码与 Web Audio 处理链仍在前面。
+  - 建议验收 在本地、线上和受限曲间切换，逐首核对实际引擎、解码位置和时钟。
+- **F165** 原生输出 · **独立播放器运行时管理** （缺口 P3）
+  - 上游与轻音 [options.ts:22](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/hifi/options.ts#L22) · [wasapi.ts:62](../../src/services/media/wasapi.ts#L62)
+  - 具体差异 上游有 mpv 运行时安装及手选路径。轻音使用 GStreamer 输出插件，未见可选择的 mpv 运行时。
+  - 建议验收 验证运行时缺失、版本不符、用户取消和退回标准输出。
+- **F166** 原生输出 · **Navidrome 单独开启 HiFi** （缺口 P2）
+  - 上游与轻音 [hifiEligibility.ts:37](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEligibility.ts#L37) · [accounts.ts:69](../../src/main/integrations/accounts.ts#L69)
+  - 具体差异 轻音已有 Navidrome 搜索与账户，未见专属的原生解码开关。不能将可访问曲库直接视为已经接入这条路线。
+  - 建议验收 测试本地、Navidrome 和普通在线曲目交替时的流路径和临时授权失效。
+- **F167** 原生输出 · **Windows 及 macOS 独占选择** （部分 P2）
+  - 上游与轻音 [options.ts:28](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/hifi/options.ts#L28) · [index.ts:5428](../../src/main/index.ts#L5428)
+  - 具体差异 Folia 的 mpv 在非 Linux 桌面提供独占选项。轻音提供 Windows WASAPI 共享与独占，未见 macOS 独占实现。
+  - 建议验收 分别在 Windows 和 macOS 测试独占失败、设备占用、拔出及恢复。
+- **F168** 原生输出 · **Windows DSD 经 DoP 输出** （缺口 P2）
+  - 上游与轻音 [mpvArgs.cjs:105](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/hifi/mpvArgs.cjs#L105) · [wasapi.ts:38](../../src/services/media/wasapi.ts#L38)
+  - 具体差异 上游可请求 DSD 透传，底层还要验证运行时和设备。轻音 WASAPI 管道入口为双声道 F32LE，DSF 或 DFF 音质标签不能证明原始 DSD 直通。
+  - 建议验收 在兼容 DAC 上分别验证 PCM 和 DoP，核对设备指示，不用音质标签判定。
+- **F169** 原生输出 · **软件音量独立旁路** （缺口 P2）
+  - 上游与轻音 [signalPath.ts:250](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/signalPath.ts#L250) · [audio.ts:841](../../src/renderer/src/audio/audio.ts#L841)
+  - 具体差异 Folia 区分软件增益与设备音量参与信号链的情况。轻音仍在播放器端应用音量，未见 HiFi 路线专属固定增益选项。
+  - 建议验收 在隔离输出中切换增益旁路，验证静音、音量恢复、防突增与路径显示。
+- **F170** 原生输出 · **Linux PipeWire 实际链路探测** （缺口 P3）
+  - 上游与轻音 [pipewireProbe.cjs:17](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/hifi/pipewireProbe.cjs#L17) · [EngineReport.tsx:274](../../src/renderer/src/features/settings/EngineReport.tsx#L274)
+  - 具体差异 Folia 区分 PipeWire 节点与连接。轻音有输出详情和重开原因，未看到 Linux 系统混音链的同类探测。
+  - 建议验收 核对输出节点、服务采样率与设备变更，无法探测时显示未知。
+- **F171** 原生输出 · **区分 DSD 打包和普通 PCM 的链路信息** （部分 P3）
+  - 上游与轻音 [signalPath.ts:102](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/signalPath.ts#L102) · [wasapi.ts:186](../../src/services/media/wasapi.ts#L186)
+  - 具体差异 轻音能读回 PCM 协商的格式和采样率，未见上游基于输入 DSD 速率、封装和输出状态判断 DoP 的逻辑。
+  - 建议验收 用 DSD 转 PCM、DoP 和普通高采样 PCM 对照检查，模糊状态留空。
+- **F172** 原生输出 · **连续故障后本会话回退** （替代）
+  - 上游与轻音 [hifiEngine.ts:78](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEngine.ts#L78) · [index.ts:778](../../src/main/index.ts#L778)
+  - 具体差异 Folia 在 mpv 反复失败后本会话停用该路线。轻音用输出回退标记、格式协商和手动重试处理 WASAPI 失败，触发条件不同。
+  - 建议验收 连续使端点不可用，确认回退可见、不循环重开且可主动重试。
+- **F173** 原生输出 · **原生引擎内部预装下一曲** （替代）
+  - 上游与轻音 [hifiGapless.ts:76](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiGapless.ts#L76) · [audioHandoff.ts:359](../../src/renderer/src/audio/audioHandoff.ts#L359)
+  - 具体差异 Folia 由 mpv 预载下一曲并核对前后曲目标识。轻音由音频交接逻辑安排无缝或交叠，路径和精度需分别评估。
+  - 建议验收 测试相邻曲接缝，并在预读后移动队列、切换输出与取消预读。
+- **F174** 原生输出 · **Linux HiFi 专属 MPRIS 桥** （部分 P3）
+  - 上游与轻音 [mprisService.cjs:149](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/hifi/mpris/mprisService.cjs#L149) · [systemMedia.ts:29](../../src/renderer/src/audio/systemMedia.ts#L29)
+  - 具体差异 轻音使用浏览器 Media Session，另有 Windows SMTC。未见独立 HiFi 的 Linux D-Bus 服务。上游该服务也不支持位置跳转。
+  - 建议验收 在 Linux 两种播放路线下核对平台面板、重复会话、媒体键与能力声明。
+- **F175** 响度 · **多来源响度择优** （部分 P2）
+  - 上游与轻音 [balanceRules.ts:92](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/volumeBalance/balanceRules.ts#L92) · [playbackControl.ts:13](../../src/core/playbackControl.ts#L13)
+  - 具体差异 Folia 比较全曲、播放记录、分析档案、标签、片头、平台、实时和典型值。轻音选择实测 LUFS 与峰值或曲目、专辑标签，缺失时保留原值。
+  - 建议验收 构造标签冲突、仅片头、仅播放记录和无读数样本，核对选值来源及回退。
+- **F176** 响度 · **正增益留峰值余量** （边界）
+  - 上游与轻音 [balanceRules.ts:80](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/volumeBalance/balanceRules.ts#L80) · [playbackControl.ts:14](../../src/core/playbackControl.ts#L14)
+  - 具体差异 Folia 对可用低响度读数允许限幅提升。轻音智能增益以零为上限，只衰减，普通 ReplayGain 另行处理。
+  - 建议验收 对极静与峰值接近上限的合成样本测量，保留原有只衰减策略作为独立选项。
+- **F177** 响度 · **播放中按时段修正增益** （缺口 P2）
+  - 上游与轻音 [balanceRules.ts:142](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/volumeBalance/balanceRules.ts#L142) · [playbackControl.ts:6](../../src/core/playbackControl.ts#L6)
+  - 具体差异 Folia 有早期、后期调整窗口和不同斜坡，轻音选值函数未体现同一首歌按累计有效听音时间改估增益的策略。
+  - 建议验收 用静音片头接强副歌，测试首段、30 秒后和跳转后的增益变化。
+- **F178** 创意音效 · **高低通、空间与宽度** （替代）
+  - 上游与轻音 [audioEffects.ts:42](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/audioEffects.ts#L42) · [effects.ts:36](../../src/shared/effects.ts#L36)
+  - 具体差异 轻音有高低通、立体声、混响和听音场景。参数范围、信号处理顺序与 Folia 不保证一致。
+  - 建议验收 用扫频和左右声道测试校验中性值、极值和总开关旁路。
+- **F179** 创意音效 · **独立驱动与量化失真** （缺口 P3）
+  - 上游与轻音 [effectChain.ts:60](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/audioEffects/effectChain.ts#L60) · [signal.js:751](../../src/renderer/src/audio/signal.js#L751)
+  - 具体差异 Folia 分开控制 drive 和 crush。轻音有激励、谐波等增强处理，未见同等的驱动及位深压碎组合。
+  - 建议验收 用合成正弦扫过参数，测中性旁路、谐波与量化阶梯。
+- **F180** 创意音效 · **磁带抖晃与可调底噪** （缺口 P3）
+  - 上游与轻音 [effectChain.ts:69](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/audioEffects/effectChain.ts#L69) · [dsp.ts:134](../../src/renderer/src/audio/dsp.ts#L134)
+  - 具体差异 轻音 tape 开关涉及变速时的音高行为。未见上游 wow 周期调制和独立 noise 噪声支路。
+  - 建议验收 用恒频和静音片段核对抖晃幅度、噪声、暂停与关闭后的残音。
+- **F181** 创意音效 · **动态推进联动压缩** （替代）
+  - 上游与轻音 [effectChain.ts:80](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/audioEffects/effectChain.ts#L80) · [listening.ts:143](../../src/shared/listening.ts#L143)
+  - 具体差异 两边都有动态推进。Folia 联动压缩门限、比率、拐点和补偿增益，轻音将推进传给听音场景，另有独立压缩参数。
+  - 建议验收 等响对比瞬态和持续音，核对总开关与其他压缩器叠加。
+- **F182** 分轨调音 · **长曲实时调音边界** （部分 P2）
+  - 上游与轻音 [stemMixerTask.ts:28](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/stemMixer/stemMixerTask.ts#L28) · [stemMixer.ts:15](../../src/core/stemMixer.ts#L15)
+  - 具体差异 Folia 调音任务上限 20 分钟。轻音入口对本地曲目要求时长在 12 到 480 秒内，8 至 20 分钟曲目不进入实时调音。
+  - 建议验收 测试 11、12、480、481、1200 和 1201 秒合成曲目，记录内存峰值与拒绝说明。
+- **F183** 分轨调音 · **模型、路线与倍速条件** （边界）
+  - 上游与轻音 [stemMixerAvailability.ts:21](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/stemMixer/stemMixerAvailability.ts#L21) · [stemMixer.ts:18](../../src/core/stemMixer.ts#L18)
+  - 具体差异 Folia 检查 GPU 可用性、自动混音、HiFi 与外部播放。轻音另限标准输出、普通切歌和原速，且排除受限媒体、隐私会话及线上来源。
+  - 建议验收 切换倍速、过渡、输出及模型状态，逐项核对禁用原因和退出后的音量恢复。
+- **F184** 分轨调音 · **四路重混及还原** （已覆盖）
+  - 上游与轻音 [stemMixerTask.ts:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/stemMixer/stemMixerTask.ts#L8) · [stemMixer.ts:54](../../src/core/stemMixer.ts#L54)
+  - 具体差异 上游以原声减去其他分离轨取得残余。轻音同样有四路混合、残差保真和原声、伴奏、人声预设。
+  - 建议验收 四路单位增益与输入相减检查残差，再核对独听和拖动衔接。
+- **F185** 系统联动 · **Navidrome 播放上报** （缺口 P2）
+  - 上游与轻音 [useNavidromeScrobbleReporter.ts:41](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/hooks/useNavidromeScrobbleReporter.ts#L41) · [accounts.ts:69](../../src/main/integrations/accounts.ts#L69)
+  - 具体差异 上游有正在听和达到门槛后的 scrobble 上报。轻音有 Navidrome 账号和搜索，未见对应播放上报调用。
+  - 建议验收 仅用模拟服务验证开播、暂停、拖动、阈值、重复事件及关闭同步后不外发。
+- **F186** 系统联动 · **Discord 暂停状态和远端封面** （部分 P3）
+  - 上游与轻音 [discordPresence.cjs:72](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/discordPresence.cjs#L72) · [presence.ts:31](../../src/main/integrations/presence.ts#L31)
+  - 具体差异 Folia 可在活动中区分播放、暂停并展示合规封面地址。轻音对暂停使用闲置状态，目前侧重文本、起始时间与可选歌手专辑。
+  - 建议验收 用模拟 IPC 检查暂停、恢复、隐私模式与无封面场景，禁止暴露本地路径。
+- **F187** 系统联动 · **Windows 任务栏缩略图按钮重建** （已覆盖）
+  - 上游与轻音 [windowsThumbar.cjs:71](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/windowsThumbar.cjs#L71) · [taskbarPlayback.ts:142](../../src/main/windows/taskbarPlayback.ts#L142)
+  - 具体差异 两边都有缩略图播放按钮及重建处理。轻音还监听任务栏创建消息。
+  - 建议验收 隐藏后恢复、重启任务栏、切换曲目，再确认按钮状态和目标。
+- **F188** 播放队列 · **下一首和尾部追加** （已覆盖）
+  - 上游与轻音 [PlaybackPage.tsx:224](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlaybackPage.tsx#L224) · [queue.ts:82](../../src/core/queue.ts#L82)
+  - 具体差异 Folia 可选 append 和 next。轻音同样提供两种位置，另有插入与已有记录定位处理。
+  - 建议验收 在含重复项目的队列中分别执行两种操作，核对当前项、下首与尾部位置。
+- **F189** 播放队列 · **随机播放整轮不重复** （替代）
+  - 上游与轻音 [shuffleRound.ts:41](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/playback/shuffle/shuffleRound.ts#L41) · [queue.ts:323](../../src/core/queue.ts#L323)
+  - 具体差异 上游按歌曲键计算队列指纹。轻音使用队列项键保留本轮剩余顺序和下一轮首项，重复歌曲语义需对照。
+  - 建议验收 同一录音重复入队，轮内移除和追加，再测试跨轮与重启。
+- **F190** 播放队列 · **暂停淡出中途反向** （已覆盖）
+  - 上游与轻音 [playbackFade.ts:63](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/playbackFade.ts#L63) · [audio.ts:789](../../src/renderer/src/audio/audio.ts#L789)
+  - 具体差异 两边均用独立增益控制暂停和继续。轻音在切换时从当前增益接续，设备回退条件另行处理。
+  - 建议验收 连续快速暂停和恢复，并在淡出期间换歌，检查增益和播放会话。
+- **F191** 混音过渡 · **换鼓前的加速滚奏和反向尾音** （缺口 P2）
+  - 上游与轻音 [automixSession.ts:523](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/automix/automixSession.ts#L523) · [autoMix.ts:457](../../src/core/autoMix.ts#L457)
+  - 具体差异 Folia 在具备分轨时可选表演式过渡，按 expansionGesture 合成滚奏、上扬与反向尾音。轻音已有变速、低频交换与分轨混合，未见这段采样级预合成。
+  - 建议验收 两首自制节拍测试低高强度、短间隔回退、临时跳转及关停残音。
+- **F192** 混音过渡 · **过渡期间变速并还原** （替代）
+  - 上游与轻音 [tempoBend.ts:17](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/automix/tempoBend.ts#L17) · [audioHandoff.ts:444](../../src/renderer/src/audio/audioHandoff.ts#L444)
+  - 具体差异 Folia 调整媒体元素播放速率，轻音按混音计划修正第二路速率并保留原有音高策略。
+  - 建议验收 为节奏相近和相差较大的两曲核对落拍，并在切歌后确认速率复位。
+- **F193** 混音过渡 · **圆环与信息卡分别开关** （已覆盖）
+  - 上游与轻音 [PlaybackPage.tsx:190](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlaybackPage.tsx#L190) · [transitionCue.ts:46](../../src/renderer/src/audio/transitionCue.ts#L46)
+  - 具体差异 轻音已有圆环和歌曲卡独立开关，显示还受过渡模式和实际交接状态影响。
+  - 建议验收 组合测试四种开关，手动切换、跳过交接和缩窗后观察卡片清除。
+- **F194** 智能动感 · **关闭、只读缓存和实时分析** （部分 P2）
+  - 上游与轻音 [useBeatFxTrack.ts:29](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/hooks/useBeatFxTrack.ts#L29) · [foliaScan.ts:15](../../src/main/playback/foliaScan.ts#L15)
+  - 具体差异 Folia 的 cached 模式只读已存结果并停止运行中分轨。轻音按整曲分析开关、混音与模型状态判断，不具备同一套三挡控制。
+  - 建议验收 预置有分析和无分析两首曲目，只读缓存时验证无新推理、无模型加载。
+- **F195** 智能动感 · **每种动感效果独立强度** （部分 P1）
+  - 上游与轻音 [smartBeatSettings.ts:79](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/beatFx/smartBeatSettings.ts#L79) · [stage.jsx:270](../../src/folia/stage.jsx#L270)
+  - 具体差异 上游可按动效 ID 设置开关和强度。轻音舞台依鼓点或拍点筛选后统一赋值 1，通用样式参数不等于逐效果强度。
+  - 建议验收 给同一舞台的两项效果分别设为关闭和增强，重启、换曲后检查状态。
+- **F196** 智能动感 · **雾笺水族箱四项与雨景两项强度传递** （缺口 P1）
+  - 上游与轻音 [createNebbiaRuntime.ts:273](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/nebbia/createNebbiaRuntime.ts#L273) · [stage.jsx:273](../../src/folia/stage.jsx#L273)
+  - 具体差异 智能动感开启且相应场景可见时，上游 jelly、weed、bubble、spot、rain、bump 默认均为 1。隔离验证随包 0.8.4，轻音有拍点时只写主键，六项均读 0。仅有鼓点和人声时疏雨轻车未启用，回退雨量 1 且不读人声。0.8.6 新增雪景两项也需接线。
+  - 建议验收 分别输入完整分析、仅拍点、仅鼓点和人声，核对各部件强度及雨量、颠簸，再逐帧比较水族箱和雨窗。
+- **F197** 智能动感 · **时计齿轮与隐现背景退役效果的屏蔽** （缺口 P1）
+  - 上游与轻音 [entry.tsx:57](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/pendolo/entry.tsx#L57) · [stage.jsx:271](../../src/folia/stage.jsx#L271)
+  - 具体差异 两版上游均跳过 retired 的 pendolo.gearBeats、latent.pulse，读值 0。隔离验证轻音非静态且有拍点时两键均为 1。时计齿轮还依赖鼓点驱动的 active，画面待验。轻音主舞台指定透明背景，隐现键多写不代表背景可见。
+  - 建议验收 时计分别输入拍点、拍点加鼓点，确认两退役键缺席，仿真鼓面仍工作，再检查暂停和静态模式。
+- **F198** 智能动感 · **鼓点、人声与拍点供给** （部分 P2）
+  - 上游与轻音 [beatFxSource.ts:123](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/beatFx/beatFxSource.ts#L123) · [foliaScan.ts:16](../../src/main/playback/foliaScan.ts#L16)
+  - 具体差异 上游有读取在线可用表示及缓存的分支。轻音整曲扫描限定本地合格文件，可把拍点、重拍、鼓点及人声快照送入舞台，混音片段路径另计。
+  - 建议验收 区分本地整曲、已缓存在线片段、无下载权限和切歌，核对覆盖区间及清除。
+- **F199** 智能动感 · **动效和调音台共享分轨运行** （待核验 P2）
+  - 上游与轻音 [trackStemRun.ts:85](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/analysis/trackStemRun.ts#L85) · [liveMixer.ts:200](../../src/renderer/src/audio/liveMixer.ts#L200)
+  - 具体差异 上游以曲目标识和申请方管理共享运行。轻音调音台单独请求窗口，整曲分析另有任务，尚未证实能共享同一次推理。
+  - 建议验收 同时打开调音台与智能动感，统计同一采样窗口实际推理次数，关闭一路后核对另一方。
+- **F200** 创意音效 · **三维房间声学与座位联动** （部分 P3）
+  - 上游与轻音 [sceneSound.ts:141](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/sceneSound/sceneSound.ts#L141) · [listening.ts:28](../../src/shared/listening.ts#L28)
+  - 具体差异 Folia 根据房间网格、材质、扬声器与视点请求声场响应。轻音有 15 个座位、听音场景及脉冲处理，未见依据场景几何生成同等响应。
+  - 建议验收 切换座位与房间材质，比较脉冲响应和缓存命中，缺少计算能力时验证退路。
+- **F201** 系统联动 · **麦克风占用防误触与自进程排除** （部分 P2）
+  - 上游与轻音 [voiceInputPause.cjs:40](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/voiceInputPause.cjs#L40) · [playbackEnvironment.ts:21](../../src/main/playback/playbackEnvironment.ts#L21)
+  - 具体差异 Folia 可排除自身进程并对开始、结束取连续确认样本。轻音按系统注册表当前占用值判断，保留用户手动恢复优先，未见同样的去抖及排除。
+  - 建议验收 测试自身短暂采集、第三方持续通话、瞬时退出和手动恢复后不再打断。
+- **F202** 系统联动 · **播放时阻止显示器休眠** （已覆盖）
+  - 上游与轻音 [displaySleepBlocker.cjs:17](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/displaySleepBlocker.cjs#L17) · [playbackEnvironment.ts:56](../../src/main/playback/playbackEnvironment.ts#L56)
+  - 具体差异 两边都有 Electron 显示器防休眠控制。轻音在播放环境中维护与释放锁。
+  - 建议验收 播放、暂停、停止和关闭选项后核对系统锁是否按时释放。
+- **F203** 系统联动 · **重建主窗口时接管原播放会话** （部分 P3）
+  - 上游与轻音 [useElectronWindowPlaybackHandoff.ts:36](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/playback/restore/useElectronWindowPlaybackHandoff.ts#L36) · [index.ts:5623](../../src/main/index.ts#L5623)
+  - 具体差异 Folia 在重建窗口时可接管仍在运行的独立路线。轻音已有启动时按歌曲、位置和偏好恢复，未证实能跨渲染窗口接管独立的原生解码会话。
+  - 建议验收 播放中重建窗口，分别观察时间连续性、是否重开设备及是否出现双重音频。

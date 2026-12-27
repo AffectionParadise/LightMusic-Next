@@ -1,0 +1,434 @@
+# Folia 0.8.6 · 桌面、开发与分享码
+
+[返回Folia 0.8.6 设置与分享码对照](folia-086-settings.md)。核对桌面、遥控与导出、图形、模组、开发者选项和分享码字段。
+
+## 桌面
+
+- **S022** 界面缩放 · [`uiZoom`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L20)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:1](../../src/shared/desktop.ts#L1)
+  - 差异说明 桌面缩放与最小化选项已存在，缩放档位和平台支持按轻音定义。
+- **S023** 缩放挡位 · [`uiZoomStep`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L21)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:1](../../src/shared/desktop.ts#L1)
+  - 差异说明 桌面缩放与最小化选项已存在，缩放档位和平台支持按轻音定义。
+- **S024** 最小化到托盘 · [`minimizeToTray`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L22)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:1](../../src/shared/desktop.ts#L1)
+  - 差异说明 桌面缩放与最小化选项已存在，缩放档位和平台支持按轻音定义。
+- **S025** 关闭窗口时隐藏到托盘 · [`closeToTray`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L23)
+  - 对应 已覆盖
+  - 轻音入口 [settingsDefaults.ts:55](../../src/shared/settingsDefaults.ts#L55)
+  - 差异说明 支持关闭行为选择。
+- **S026** 隐藏任务栏图标 · [`hideTaskbarIcon`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L24)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:8](../../src/shared/desktop.ts#L8)
+  - 差异说明 可配置任务栏、标题按钮方向、全屏与原生窗口按钮，有平台条件。
+- **S027** 窗口按钮位置 · [`titlebarSide`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L25)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:8](../../src/shared/desktop.ts#L8)
+  - 差异说明 可配置任务栏、标题按钮方向、全屏与原生窗口按钮，有平台条件。
+- **S028** 隐藏全屏按钮 · [`hideFullscreenButton`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L26)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:8](../../src/shared/desktop.ts#L8)
+  - 差异说明 可配置任务栏、标题按钮方向、全屏与原生窗口按钮，有平台条件。
+- **S029** 使用 macOS 原生全屏按钮 · [`useNativeMacFullscreenButton`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L27)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:8](../../src/shared/desktop.ts#L8)
+  - 差异说明 可配置任务栏、标题按钮方向、全屏与原生窗口按钮，有平台条件。
+- **S030** 使用 macOS 原生红绿灯 · [`useNativeMacTrafficLights`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L28)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:8](../../src/shared/desktop.ts#L8)
+  - 差异说明 可配置任务栏、标题按钮方向、全屏与原生窗口按钮，有平台条件。
+- **S031** 壁纸模式 · [`wallpaperMode`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L29)
+  - 对应 部分
+  - 轻音入口 [desktop.ts:14](../../src/shared/desktop.ts#L14)
+  - 差异说明 有壁纸显示、屏幕和 Dock 偏好，实际交互和窗口输入能力有差异。
+- **S032** 壁纸显示器 · [`wallpaperDisplay`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L31)
+  - 对应 部分
+  - 轻音入口 [desktop.ts:14](../../src/shared/desktop.ts#L14)
+  - 差异说明 有壁纸显示、屏幕和 Dock 偏好，实际交互和窗口输入能力有差异。
+- **S033** 自动隐藏 Dock 栏 · [`wallpaperMacAutohideDock`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L32)
+  - 对应 部分
+  - 轻音入口 [desktop.ts:14](../../src/shared/desktop.ts#L14)
+  - 差异说明 有壁纸显示、屏幕和 Dock 偏好，实际交互和窗口输入能力有差异。
+- **S178** 由 Folia 自己登记系统媒体控制 · [`nativeSmtc`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/desktop/SystemMediaControlsGroup.tsx#L28)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:3](../../src/shared/desktop.ts#L3)
+  - 差异说明 Windows 原生 SMTC 和封面尺寸均有入口。
+- **S179** 封面尺寸 · [`nativeSmtcCoverSize`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/desktop/SystemMediaControlsGroup.tsx#L29)
+  - 对应 已覆盖
+  - 轻音入口 [desktop.ts:3](../../src/shared/desktop.ts#L3)
+  - 差异说明 Windows 原生 SMTC 和封面尺寸均有入口。
+
+## 遥控与导出
+
+- **S150** 打开妙控窗 · [`remoteControlOpen`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L20)
+  - 对应 替代
+  - 轻音入口 [model.ts:162](../../src/shared/model.ts#L162)
+  - 差异说明 以迷你窗承接小窗播放，导出与主窗调整另有入口。
+- **S151** 隐藏妙控窗任务栏图标 · [`hideRemoteControlTaskbarIcon`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L21)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:5](../../src/shared/windowOptions.ts#L5)
+  - 差异说明 有小窗隐藏任务栏选项。
+- **S152** 隐藏妙控窗顶部悬浮栏 · [`hideRemoteControlTitlebar`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L22)
+  - 对应 待核验
+  - 轻音入口 [MiniSettings.tsx:259](../../src/renderer/src/features/settings/MiniSettings.tsx#L259)
+  - 差异说明 需核对隐藏顶栏后按钮唤回和触屏交互。
+- **S153** 妙控窗点击穿透 · [`remoteControlClickThrough`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L23)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:3](../../src/shared/windowOptions.ts#L3)
+  - 差异说明 小窗有穿透、封面展开与文字衬底。
+- **S154** 展开封面 · [`remoteControlExpandCover`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L24)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:3](../../src/shared/windowOptions.ts#L3)
+  - 差异说明 小窗有穿透、封面展开与文字衬底。
+- **S155** 文字黑底 · [`remoteControlTextShade`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L25)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:3](../../src/shared/windowOptions.ts#L3)
+  - 差异说明 小窗有穿透、封面展开与文字衬底。
+- **S156** 歌词对数 · [`remoteLyricPairs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L26)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:6](../../src/shared/windowOptions.ts#L6)
+  - 差异说明 两句各配主副行，可选正文、译文或音译。
+- **S157** 第一行（当前句） · [`remoteLyricRow1`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L27)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:6](../../src/shared/windowOptions.ts#L6)
+  - 差异说明 两句各配主副行，可选正文、译文或音译。
+- **S158** 第二行（当前句下方） · [`remoteLyricRow2`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L28)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:6](../../src/shared/windowOptions.ts#L6)
+  - 差异说明 两句各配主副行，可选正文、译文或音译。
+- **S159** 第三行（下一句） · [`remoteLyricRow3`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L29)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:6](../../src/shared/windowOptions.ts#L6)
+  - 差异说明 两句各配主副行，可选正文、译文或音译。
+- **S160** 第四行（下一句下方） · [`remoteLyricRow4`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L30)
+  - 对应 已覆盖
+  - 轻音入口 [windowOptions.ts:6](../../src/shared/windowOptions.ts#L6)
+  - 差异说明 两句各配主副行，可选正文、译文或音译。
+- **S234** ffmpeg · [`alphaExportFfmpeg`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/videoExport/AlphaExportFfmpegGroup.tsx#L16)
+  - 对应 替代
+  - 轻音入口 [alphaMovie.ts:216](../../src/services/media/alphaMovie.ts#L216)
+  - 差异说明 使用自身编码与封装路径，未见用户指定完整 FFmpeg 的相同流程。
+- **S235** 透明格式 · [`alphaExportFormats`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/videoExport/AlphaExportFfmpegGroup.tsx#L17)
+  - 对应 部分
+  - 轻音入口 [movieExport.ts:115](../../src/main/playback/movieExport.ts#L115)
+  - 差异说明 有透明 MOV，缺上游的多容器导出选择。
+
+## 图形
+
+- **S048** 性能检测 · [`perfCheck`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L42)
+  - 对应 替代
+  - 轻音入口 [StageCheck.tsx:1](../../src/renderer/src/features/settings/StageCheck.tsx#L1)
+  - 差异说明 轻音自有舞台对比流程，指标与上游不宜直接比较。
+- **S049** 静态模式 · [`enableStaticMode`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L43)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:3](../../src/shared/graphics.ts#L3)
+  - 差异说明 有静态歌词和首页停动设置。
+- **S050** 关闭主页动态背景 · [`disableHomeDynamicBackground`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L44)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:3](../../src/shared/graphics.ts#L3)
+  - 差异说明 有静态歌词和首页停动设置。
+- **S051** 开启播放页原生毛玻璃背景 · [`enablePlayerPageNativeBlur`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L45)
+  - 对应 已覆盖
+  - 轻音入口 [settingsDefaults.ts:53](../../src/shared/settingsDefaults.ts#L53)
+  - 差异说明 可单设播放页材质，原生模糊受系统能力影响。
+- **S052** 实验性动画帧率限制 · [`visualizerFrameRate`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L46)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:12](../../src/shared/graphics.ts#L12)
+  - 差异说明 帧率、画布、抗锯齿和节流均有设置，范围按渲染后端。
+- **S053** 限制档位 · [`visualizerFrameRateValue`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L47)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:12](../../src/shared/graphics.ts#L12)
+  - 差异说明 帧率、画布、抗锯齿和节流均有设置，范围按渲染后端。
+- **S054** 歌词画布分辨率 · [`lyricRenderScale`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L48)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:12](../../src/shared/graphics.ts#L12)
+  - 差异说明 帧率、画布、抗锯齿和节流均有设置，范围按渲染后端。
+- **S055** 歌词画布抗锯齿 · [`lyricAntialias`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L49)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:12](../../src/shared/graphics.ts#L12)
+  - 差异说明 帧率、画布、抗锯齿和节流均有设置，范围按渲染后端。
+- **S056** 后台节流 · [`backgroundThrottling`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L50)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:12](../../src/shared/graphics.ts#L12)
+  - 差异说明 帧率、画布、抗锯齿和节流均有设置，范围按渲染后端。
+- **S057** 修复 Linux 歌词动画卡死 · [`glowBlurQuantize`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L51)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:15](../../src/shared/graphics.ts#L15)
+  - 差异说明 有发光量化兼容开关，Linux 显卡实际表现需另测。
+- **S058** 渲染显卡 · [`gpuPreference`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L52)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:15](../../src/shared/graphics.ts#L15)
+  - 差异说明 可选择 GPU 偏好及跟随系统的动画策略，实际分配另核。
+- **S059** 跟随系统设置 · [`reduceMotionFollowSystem`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L53)
+  - 对应 已覆盖
+  - 轻音入口 [graphics.ts:15](../../src/shared/graphics.ts#L15)
+  - 差异说明 可选择 GPU 偏好及跟随系统的动画策略，实际分配另核。
+- **S060** 队列拼贴 · [`reduceMotionLattice`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L58)
+  - 对应 部分
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 有列表减动，未见 Lattice 拼贴墙专用动效分支。
+- **S061** 混音过渡 · [`reduceMotionTransitionOverlay`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L59)
+  - 对应 替代
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
+- **S062** 歌单展开转场 · [`reduceMotionCollectionMorph`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L60)
+  - 对应 替代
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
+- **S063** Monet 背景漂移 · [`reduceMotionMonetBackground`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L61)
+  - 对应 替代
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
+- **S064** 界面微动效 · [`reduceMotionUiMicroMotion`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L62)
+  - 对应 替代
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
+- **S065** 设置页平滑滚动 · [`reduceMotionSettingsScroll`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L63)
+  - 对应 替代
+  - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
+  - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
+
+## 模组
+
+| 编号 | 原选项与定义 |
+| --- | --- |
+| S096 | 模组系统 · [`enableModSystem`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/ModsPage.tsx#L18)<br>**对应**　边界<br>**轻音入口**　[visualizers.mjs:23](../../third-party/folia/visualizers.mjs#L23)<br>**差异说明**　随包审核和构建，未开放运行时下载、安装、切换或授权市场。 |
+| S097 | 社区模组 · [`enableCommunityMods`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/ModsPage.tsx#L19)<br>**对应**　边界<br>**轻音入口**　[visualizers.mjs:23](../../third-party/folia/visualizers.mjs#L23)<br>**差异说明**　随包审核和构建，未开放运行时下载、安装、切换或授权市场。 |
+| S098 | 模组市场 · [`modMarket`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/ModsPage.tsx#L20)<br>**对应**　边界<br>**轻音入口**　[visualizers.mjs:23](../../third-party/folia/visualizers.mjs#L23)<br>**差异说明**　随包审核和构建，未开放运行时下载、安装、切换或授权市场。 |
+
+## 开发者
+
+- **S034** 运行日志 · [`consoleLogCapture`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DeveloperPage.tsx#L25)
+  - 对应 已覆盖
+  - 轻音入口 [Options.tsx:2302](../../src/renderer/src/features/settings/Options.tsx#L2302)
+  - 差异说明 运行日志采集和写文件，另有写入模式。
+- **S035** 写入本地文件 · [`debugLogsToFile`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DeveloperPage.tsx#L26)
+  - 对应 已覆盖
+  - 轻音入口 [Options.tsx:2302](../../src/renderer/src/features/settings/Options.tsx#L2302)
+  - 差异说明 运行日志采集和写文件，另有写入模式。
+- **S036** 内存监控 · [`memoryMonitor`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DeveloperPage.tsx#L27)
+  - 对应 已覆盖
+  - 轻音入口 [Options.tsx:2313](../../src/renderer/src/features/settings/Options.tsx#L2313)
+  - 差异说明 CPU 与内存监控可设间隔，按轻音进程分类。
+- **S037** 采样间隔 · [`memoryMonitorInterval`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DeveloperPage.tsx#L28)
+  - 对应 已覆盖
+  - 轻音入口 [Options.tsx:2313](../../src/renderer/src/features/settings/Options.tsx#L2313)
+  - 差异说明 CPU 与内存监控可设间隔，按轻音进程分类。
+
+## 分享码字段
+
+按 [compressConfig](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L600) 写入的顶层键逐个比对[轻音解码表](../../src/main/preferences/foliaPreferences.ts#L9)。75 个键中识别 10 个，另外 65 个按未知字段处理。该范围仅指 `folia-theme://`，独立的设置文件、同步库和单曲主题有各自导入路径。识别后还需通过[取值校验](../../src/main/preferences/foliaPreferences.ts#L66)。未映射并不意味着轻音没有该功能，尤其要保留模组、字体与网址的导入限制。
+
+- 键与上游定义 [`t`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L603)
+  - 逻辑字段 `theme` · 轻音处理 未映射
+- 键与上游定义 [`vm`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L608)
+  - 逻辑字段 `visualizerMode`
+  - 轻音处理 已登记样式，排除 normal
+- 键与上游定义 [`rvms`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L609)
+  - 逻辑字段 `randomVisualizerModePerSong`
+  - 轻音处理 随机总开关，不含候选范围
+- 键与上游定义 [`rvm`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L610)
+  - 逻辑字段 `randomVisualizerModes`
+  - 轻音处理 未映射
+- 键与上游定义 [`vbm`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L611)
+  - 逻辑字段 `visualizerBackgroundMode`
+  - 轻音处理 未映射
+- 键与上游定义 [`bo`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L612)
+  - 逻辑字段 `backgroundOpacity`
+  - 轻音处理 未映射
+- 键与上游定义 [`ccb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L613)
+  - 逻辑字段 `useCoverColorBg`
+  - 轻音处理 未映射
+- 键与上游定义 [`dvgb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L614)
+  - 逻辑字段 `disableVisualizerGeometricBackground`
+  - 轻音处理 未映射
+- 键与上游定义 [`dvv`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L615)
+  - 逻辑字段 `disableVisualizerVignette`
+  - 轻音处理 未映射
+- 键与上游定义 [`stm`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L616)
+  - 逻辑字段 `staticMode` · 轻音处理 未映射
+- 键与上游定义 [`vo`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L617)
+  - 逻辑字段 `visualizerOpacity`
+  - 轻音处理 需已登记样式，0.1 至 1
+- 键与上游定义 [`lrq`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L619)
+  - 逻辑字段 `lyricRenderQuality`
+  - 轻音处理 未映射
+- 键与上游定义 [`hpts`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L620)
+  - 逻辑字段 `hidePlayerTranslationSubtitle`
+  - 轻音处理 未映射
+- 键与上游定义 [`sst`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L621)
+  - 逻辑字段 `showSubtitleTranslation`
+  - 轻音处理 译文开关
+- 键与上游定义 [`scm`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L622)
+  - 逻辑字段 `subtitleContentMode`
+  - 轻音处理 未映射
+- 键与上游定义 [`sovl`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L623)
+  - 逻辑字段 `subtitleOverlayLayout`
+  - 轻音处理 未映射
+- 键与上游定义 [`sob`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L624)
+  - 逻辑字段 `subtitleOverlayBackground`
+  - 轻音处理 未映射
+- 键与上游定义 [`sulb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L625)
+  - 逻辑字段 `subtitleUpcomingLyricsBlur`
+  - 轻音处理 未映射
+- 键与上游定义 [`soo`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L626)
+  - 逻辑字段 `subtitleOverlayOpacity`
+  - 轻音处理 未映射
+- 键与上游定义 [`shs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L627)
+  - 逻辑字段 `showHarmonySubtitle`
+  - 轻音处理 未映射
+- 键与上游定义 [`hsb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L628)
+  - 逻辑字段 `harmonySubtitleBackground`
+  - 轻音处理 未映射
+- 键与上游定义 [`lfs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L629)
+  - 逻辑字段 `lyricsFontStyle`
+  - 轻音处理 未映射
+- 键与上游定义 [`lfn`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L630)
+  - 逻辑字段 `lyricsFontScale`
+  - 轻音处理 需已登记样式，0.5 至 2
+- 键与上游定义 [`lfw`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L631)
+  - 逻辑字段 `lyricsFontWeight`
+  - 轻音处理 未映射
+- 键与上游定义 [`lff`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L632)
+  - 逻辑字段 `lyricsFontFallbackFamilies`
+  - 轻音处理 未映射
+- 键与上游定义 [`lcf`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L633)
+  - 逻辑字段 `lyricsCustomFontFamily`
+  - 轻音处理 未映射
+- 键与上游定义 [`sfi`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L634)
+  - 逻辑字段 `subtitleFontInheritsLyrics`
+  - 轻音处理 未映射
+- 键与上游定义 [`sfsz`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L635)
+  - 逻辑字段 `subtitleFontScale`
+  - 轻音处理 未映射
+- 键与上游定义 [`sfs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L636)
+  - 逻辑字段 `subtitleFontStyle`
+  - 轻音处理 未映射
+- 键与上游定义 [`sfw`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L637)
+  - 逻辑字段 `subtitleFontWeight`
+  - 轻音处理 未映射
+- 键与上游定义 [`sff`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L638)
+  - 逻辑字段 `subtitleFontFamily`
+  - 轻音处理 未映射
+- 键与上游定义 [`sfff`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L639)
+  - 逻辑字段 `subtitleFontFallbackFamilies`
+  - 轻音处理 未映射
+- 键与上游定义 [`vt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L641)
+  - 逻辑字段 `visualizerTunings`
+  - 轻音处理 未映射
+- 键与上游定义 [`ct`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L644)
+  - 逻辑字段 `classicTuning` · 轻音处理 未映射
+- 键与上游定义 [`cat`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L645)
+  - 逻辑字段 `cadenzaTuning` · 轻音处理 未映射
+- 键与上游定义 [`pt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L646)
+  - 逻辑字段 `partitaTuning` · 轻音处理 未映射
+- 键与上游定义 [`ft`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L647)
+  - 逻辑字段 `fumeTuning` · 轻音处理 未映射
+- 键与上游定义 [`clt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L648)
+  - 逻辑字段 `claddaghTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`cpt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L649)
+  - 逻辑字段 `cappellaTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`tt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L650)
+  - 逻辑字段 `tiltTuning` · 轻音处理 未映射
+- 键与上游定义 [`dot`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L651)
+  - 逻辑字段 `dioramaTuning` · 轻音处理 未映射
+- 键与上游定义 [`mbt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L652)
+  - 逻辑字段 `monetBackgroundTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`nbt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L653)
+  - 逻辑字段 `nomandBackgroundTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`lbt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L654)
+  - 逻辑字段 `latentBackgroundTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`sbt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L655)
+  - 逻辑字段 `soraBackgroundTuning`
+  - 轻音处理 未映射
+- 键与上游定义 [`mt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L656)
+  - 逻辑字段 `monetTuning` · 轻音处理 未映射
+- 键与上游定义 [`pdt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L657)
+  - 逻辑字段 `pendoloTuning` · 轻音处理 未映射
+- 键与上游定义 [`snt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L658)
+  - 逻辑字段 `sonnetTuning` · 轻音处理 未映射
+- 键与上游定义 [`smb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L659)
+  - 逻辑字段 `smartBeat` · 轻音处理 未映射
+- 键与上游定义 [`tmp`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L660)
+  - 逻辑字段 `temperaTuning` · 轻音处理 未映射
+- 键与上游定义 [`lmt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L661)
+  - 逻辑字段 `lumiereTuning` · 轻音处理 未映射
+- 键与上游定义 [`fp`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L663)
+  - 逻辑字段 `foliumParams` · 轻音处理 未映射
+- 键与上游定义 [`ubl`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L664)
+  - 逻辑字段 `urlBackgroundList`
+  - 轻音处理 未映射
+- 键与上游定义 [`ubid`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L665)
+  - 逻辑字段 `urlBackgroundSelectedId`
+  - 轻音处理 未映射
+- 键与上游定义 [`stas`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L666)
+  - 逻辑字段 `songThemeAutoSwitchEnabled`
+  - 轻音处理 未映射
+- 键与上游定义 [`stag`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L667)
+  - 逻辑字段 `songThemeAutoGenerateEnabled`
+  - 轻音处理 未映射
+- 键与上游定义 [`tgs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L668)
+  - 逻辑字段 `themeGenerationSource`
+  - 轻音处理 未映射
+- 键与上游定义 [`fst`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L669)
+  - 逻辑字段 `followSystemTheme`
+  - 轻音处理 跟随系统主题
+- 键与上游定义 [`atd`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L671)
+  - 逻辑字段 `aiThemeDecorationsEnabled`
+  - 轻音处理 未映射
+- 键与上游定义 [`atwc`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L672)
+  - 逻辑字段 `aiThemeWordColorsEnabled`
+  - 轻音处理 未映射
+- 键与上游定义 [`atli`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L673)
+  - 逻辑字段 `aiThemeLyricsIconsEnabled`
+  - 轻音处理 未映射
+- 键与上游定义 [`stp`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L674)
+  - 逻辑字段 `stageTrackPillMode`
+  - 轻音处理 曲目卡片显示策略
+- 键与上游定义 [`stpt`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L675)
+  - 逻辑字段 `stageTrackPillTimeoutSec`
+  - 轻音处理 经校验的卡片时长
+- 键与上游定义 [`stph`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L676)
+  - 逻辑字段 `stageTrackPillOnHome`
+  - 轻音处理 首页曲目卡片
+- 键与上游定义 [`stpo`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L677)
+  - 逻辑字段 `stageTrackPillInObs`
+  - 轻音处理 未映射
+- 键与上游定义 [`stpp`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L678)
+  - 逻辑字段 `stageTrackPillPosition`
+  - 轻音处理 0 至 1 的相对坐标转整数百分比
+- 键与上游定义 [`lwse`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L679)
+  - 逻辑字段 `libraryWallStackEdges`
+  - 轻音处理 未映射
+- 键与上游定义 [`lwsc`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L680)
+  - 逻辑字段 `libraryWallSeamClear`
+  - 轻音处理 未映射
+- 键与上游定义 [`lwss`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L681)
+  - 逻辑字段 `libraryWallSeamStyle`
+  - 轻音处理 未映射
+- 键与上游定义 [`lwbl`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L682)
+  - 逻辑字段 `libraryWallBackdropLyrics`
+  - 轻音处理 未映射
+- 键与上游定义 [`lwbb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L683)
+  - 逻辑字段 `libraryWallBackdropBlur`
+  - 轻音处理 未映射
+- 键与上游定义 [`lwsd`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L684)
+  - 逻辑字段 `libraryWallSeamDirection`
+  - 轻音处理 未映射
+- 键与上游定义 [`lbco`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L685)
+  - 逻辑字段 `latticeBadgeCurrentOnly`
+  - 轻音处理 未映射
+- 键与上游定义 [`phb`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L686)
+  - 逻辑字段 `playerHeaderBlur`
+  - 轻音处理 未映射
+- 键与上游定义 [`sphs`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L687)
+  - 逻辑字段 `scratchpadHandleStyle`
+  - 轻音处理 未映射

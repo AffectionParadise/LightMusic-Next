@@ -1,0 +1,289 @@
+# Folia 0.8.6 · 页面交互与曲库
+
+[返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F069 开始，核对窗口行为、查找歌曲与历史记录。 下列判断沿用总表的核对时间和优先级。
+
+## 页面、窗口与交互
+
+- **F069** 首页 · **曲库呈现套件** （缺口 P2）
+  - 上游与轻音 [HomePage.tsx:114](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L114) · [CoverBrowser.tsx:159](../../src/renderer/src/features/player/CoverBrowser.tsx#L159)
+  - 具体差异 Folia 可切换网格与 Bravais，轻音封面选歌按队列或歌单构造，未见跨首页、集合、歌手页切换整套布局的入口。
+  - 建议验收 在专辑详情切换呈现方式并返回，核对筛选和选中位置。
+- **F070** 首页 · **终端式全键盘曲库** （边界）
+  - 上游与轻音 [entry.ts:12](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/tui/entry.ts#L12) · [CommandPalette.tsx:77](../../src/renderer/src/features/commands/CommandPalette.tsx#L77)
+  - 具体差异 TUI 受开发模式和额外环境开关限制，不能计作正式发行版必备缺口。轻音已有键盘命令面板。
+  - 建议验收 对照生产构建可选套件，不将开发演示计入正式选项。
+- **F071** 首页 · **首页卡片外观与位置记忆** （部分 P2）
+  - 上游与轻音 [HomePage.tsx:151](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L151) · [CoverBrowser.tsx:175](../../src/renderer/src/features/player/CoverBrowser.tsx#L175)
+  - 具体差异 上游首页在适用套件下提供纯图与卡片样式及位置记忆。轻音封面墙初始化光标依赖当前歌曲，和曲库列表的浏览记忆分开。
+  - 建议验收 离开封面墙再返回，核对未播放时选中的卡片及滚动位置。
+- **F072** 首页 · **卡片边缘淡出与缩放** （已覆盖）
+  - 上游与轻音 [HomePage.tsx:194](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L194) · [CoverBrowser.tsx:325](../../src/renderer/src/features/player/CoverBrowser.tsx#L325)
+  - 具体差异 轻音封面墙已按离中心的距离计算缩放与透明度，并保留当前项和光标项的清晰度。作用范围限封面选歌。
+  - 建议验收 在两种极值下将光标移到边缘并切歌。
+- **F073** 首页 · **显示本地与在线入口** （替代）
+  - 上游与轻音 [HomePage.tsx:130](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L130) · [model.ts:224](../../src/shared/model.ts#L224)
+  - 具体差异 上游按首页页签区分本地、歌单、电台、探索与专辑。轻音按侧栏能力分别启用推荐、榜单、歌单、专辑和电台等。
+  - 建议验收 隐藏入口后重启，再检查命令入口与返回目标。
+- **F074** 首页 · **稍后再听浮签** （替代）
+  - 上游与轻音 [HomePage.tsx:218](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L218) · [ScratchHandle.tsx:69](../../src/renderer/src/features/library/ScratchHandle.tsx#L69)
+  - 具体差异 上游提供浮签样式与位置。轻音能移动浮签、加入当前或选中歌曲并回到稍后再听列表。
+  - 建议验收 拖动、取消、重启并核对位置与多选数量。
+- **F075** 布拉维墙 · **墙体构图与留窗比例** （缺口 P3）
+  - 上游与轻音 [BravaisWallGroup.tsx:103](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/BravaisWallGroup.tsx#L103) · [CoverBrowser.tsx:185](../../src/renderer/src/features/player/CoverBrowser.tsx#L185)
+  - 具体差异 上游能切换墙体外观并在适用样式调整每块留窗数。轻音根据宽度计算列数与间距，未见对应的分块留窗。
+  - 建议验收 对照小样本与大曲库的空位比例和点击区域。
+- **F076** 布拉维墙 · **有限首页、宽信息缝与叠边** （缺口 P3）
+  - 上游与轻音 [BravaisWallGroup.tsx:125](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/BravaisWallGroup.tsx#L125) · [CoverBrowser.tsx:189](../../src/renderer/src/features/player/CoverBrowser.tsx#L189)
+  - 具体差异 上游独立设置首页边界、宽缝、堆叠边缘与集合倾斜。轻音是有限虚拟行布局，未提供这组构图切换。
+  - 建议验收 切换边界和倾斜后检查首尾可达、卡片命中与滚动。
+- **F077** 布拉维墙 · **信息条三级开合与原地重开** （缺口 P2）
+  - 上游与轻音 [entry.ts:154](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/bravais/entry.ts#L154) · [CoverBrowser.tsx:256](../../src/renderer/src/features/player/CoverBrowser.tsx#L256)
+  - 具体差异 上游可展开信息条、收为书脊、折至屏边并就地重新展开，轻音封面浏览器无同类嵌入式条带。
+  - 建议验收 平移后重新定位信息条，检查原卡片焦点与返回。
+- **F078** 布拉维墙 · **信息缝转列表或目录树** （缺口 P2）
+  - 上游与轻音 [entry.ts:179](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/bravais/entry.ts#L179) · [CoverBrowser.tsx:160](../../src/renderer/src/features/player/CoverBrowser.tsx#L160)
+  - 具体差异 上游能在墙内扩大信息缝看歌曲列表或本地目录树并批选。轻音选歌墙的集合选择和曲库操作是不同视图。
+  - 建议验收 从文件夹进入墙内批量选择，再返回同一层。
+- **F079** 布拉维墙 · **信息缝方向与装饰** （缺口 P3）
+  - 上游与轻音 [BravaisWallGroup.tsx:137](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/BravaisWallGroup.tsx#L137) · [CoverBrowser.tsx:318](../../src/renderer/src/features/player/CoverBrowser.tsx#L318)
+  - 具体差异 上游有方向、透明及外观选择，轻音按行铺排，不具备可配置的信息缝。
+  - 建议验收 横竖比切换后观察文字朝向与操作区。
+- **F080** 布拉维墙 · **歌词底景与模糊** （缺口 P3）
+  - 上游与轻音 [BravaisWallGroup.tsx:164](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/BravaisWallGroup.tsx#L164) · [CoverBrowser.tsx:584](../../src/renderer/src/features/player/CoverBrowser.tsx#L584)
+  - 具体差异 上游墙后可单独启用歌词并调节模糊。轻音可在封面信息区显示两行歌词，未见曲库墙专属歌词底层。
+  - 建议验收 歌词开关、无歌词、减少动效时核对卡片对比度。
+- **F081** 封面选歌 · **海报与电台形态** （缺口 P2）
+  - 上游与轻音 [PlayerPage.tsx:214](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L214) · [CoverBrowser.tsx:189](../../src/renderer/src/features/player/CoverBrowser.tsx#L189)
+  - 具体差异 上游的电台墙可隐藏待播曲目，轻音封面墙按队列或列表展示，未见墙内隐藏未来曲目的电台模式。
+  - 建议验收 按随机队列播放，检查未曝光歌曲是否仍出现在墙内。
+- **F082** 封面选歌 · **暗角、海报着色与徽标** （部分 P3）
+  - 上游与轻音 [PlayerPage.tsx:234](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L234) · [CoverBrowser.tsx:335](../../src/renderer/src/features/player/CoverBrowser.tsx#L335)
+  - 具体差异 轻音已有边缘明暗与当前项标志，未见墙体暗角、自选海报着色和强度、仅当前曲徽标这组独立控制。
+  - 建议验收 用浅色封面对比暗角、染色和当前项标记。
+- **F083** 封面选歌 · **点歌后切换视图** （已覆盖）
+  - 上游与轻音 [PlayerPage.tsx:203](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L203) · [App.tsx:269](../../src/renderer/src/App.tsx#L269)
+  - 具体差异 轻音支持停留、播放页、封面选歌三种点歌后目标，按会话及目标歌曲检查后再进入。
+  - 建议验收 点歌后快速切歌，检查原目标不会覆盖后续选择。
+- **F084** 封面选歌 · **切歌跟随与手动打断** （已覆盖）
+  - 上游与轻音 [PlayerPage.tsx:231](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L231) · [CoverBrowser.tsx:203](../../src/renderer/src/features/player/CoverBrowser.tsx#L203)
+  - 具体差异 轻音已接入自动定位当前封面，滚轮与按下可打断，当前演示范围是封面选歌。
+  - 建议验收 自动移动途中滚动并再次切歌。
+- **F085** 封面选歌 · **队列岛与原地拖排** （部分 P2）
+  - 上游与轻音 [WallToolsQueueIsland.tsx:140](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/wall/WallToolsQueueIsland.tsx#L140) · [Queue.tsx:197](../../src/renderer/src/features/player/Queue.tsx#L197)
+  - 具体差异 上游墙上配套队列岛、查找与拖排。轻音在通用队列里提供筛选与拖动，封面墙自身不承载这套浮动列表。
+  - 建议验收 在封面墙修改队列顺序后核对当前项、选择及滚动锚点。
+- **F086** 封面选歌 · **跨卡片双击保护** （待核验 P2）
+  - 上游与轻音 [PolaroidCard.tsx:201](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/grid/shared/PolaroidCard.tsx#L201) · [Library.tsx:1871](../../src/renderer/src/features/library/Library.tsx#L1871)
+  - 具体差异 上游要求两击命中同一张卡的键。轻音的播放列表行会排除行内控件，所查双击处理未见比较首击键。封面墙本身是单击入口，尚不能确认存在误播。
+  - 建议验收 在实际双击播放列表测试首击后重排、虚拟行复用与次击落到另一项。
+- **F087** 封面选歌 · **手势打开筛选或命令** （已覆盖）
+  - 上游与轻音 [InteractionPage.tsx:114](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/InteractionPage.tsx#L114) · [CoverBrowser.tsx:477](../../src/renderer/src/features/player/CoverBrowser.tsx#L477)
+  - 具体差异 轻音可用滑动显示筛选或命令面板，配有横向距离、纵向偏差和指针身份检查。
+  - 建议验收 触控横滑和斜向滚动交替，检查未误播。
+- **F088** 封面选歌 · **封面共享元素过渡** （部分 P3）
+  - 上游与轻音 [useGridMorphPlan.ts:12](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/grid/transitions/useGridMorphPlan.ts#L12) · [useCoverFlight.ts:113](../../src/renderer/src/features/player/useCoverFlight.ts#L113)
+  - 具体差异 上游网格将形变计划绑定集合导航深度。轻音有当前封面飞行动效，但未见完整的集合网格多卡片进退编排。
+  - 建议验收 连续进入两个集合后反向返回，逐帧核对原图位置与旧层释放。
+- **F089** 播放器 · **控件槽位与悬停工具池** （部分 P2）
+  - 上游与轻音 [playerControlSlots.ts:25](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/types/playerControlSlots.ts#L25) · [PlayerChoices.tsx:55](../../src/renderer/src/features/settings/PlayerChoices.tsx#L55)
+  - 具体差异 上游两个槽位和浮岛共享 15 种动作。轻音有六种可编排工具及悬停分隔，睡眠、标记时刻、加歌单等未进入同一可选池。
+  - 建议验收 把喜欢和定时放入常驻区，检查重复排除、窄屏收拢与键盘操作。
+- **F090** 播放器 · **高频命令转快捷入口** （缺口 P3）
+  - 上游与轻音 [slotSuggestionCandidateTracker.ts:23](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/floating-player/slotSuggestionCandidateTracker.ts#L23) · [CommandPalette.tsx:191](../../src/renderer/src/features/commands/CommandPalette.tsx#L191)
+  - 具体差异 上游仅从用户主动打开的命令面板保留候选，收起后可建议加入槽位。轻音有最近、置顶和频次排序，未见联动到底栏的建议。
+  - 建议验收 多次手选命令和外部触发命令分别核对提示、忽略与去重。
+- **F091** 播放器 · **拖动胶囊定位与边界预览** （部分 P2）
+  - 上游与轻音 [PlayerBottomBarPositioner.tsx:45](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/floating-player/PlayerBottomBarPositioner.tsx#L45) · [Options.tsx:1053](../../src/renderer/src/features/settings/Options.tsx#L1053)
+  - 具体差异 上游提供虚线可拖区域、半屏上限与提交取消。轻音可在设置上移 0 至 96 像素，未见播放器内同等直接操纵。
+  - 建议验收 小窗拖至边界再取消，检查歌词区域与焦点恢复。
+- **F092** 播放器 · **闲时隐藏与常驻控制** （已覆盖）
+  - 上游与轻音 [PlayerPage.tsx:267](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L267) · [App.tsx:1614](../../src/renderer/src/App.tsx#L1614)
+  - 具体差异 轻音将光标模式、常驻切歌、隐藏工具和进度传入底栏。未逐项核对触发延迟。
+  - 建议验收 鼠标静止、键盘聚焦、打开弹层和暂停时分别观察。
+- **F093** 播放器 · **曲目卡片定时与拖放** （已覆盖）
+  - 上游与轻音 [PlayerPage.tsx:320](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L320) · [SongCard.tsx:34](../../src/renderer/src/features/player/SongCard.tsx#L34)
+  - 具体差异 轻音支持定时显示与拖动定位，悬停或聚焦期间暂停消失计时。未据此判断其他标题栏开关。
+  - 建议验收 拖动保存后切歌，悬停超过时限并移开。
+- **F094** 播放器 · **紧凑胶囊双状态** （部分 P3）
+  - 上游与轻音 [CompactCapsuleViews.tsx:211](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/floating-player/compact/CompactCapsuleViews.tsx#L211) · [PlaybackBar.tsx:35](../../src/renderer/src/features/player/PlaybackBar.tsx#L35)
+  - 具体差异 上游有收起和展开两套胶囊内容。轻音提供紧凑模式、闲置隐藏和悬停工具，布局与展开层级不同。
+  - 建议验收 窄窗用指针和键盘依次展开、切歌、收起并检查可用区域。
+- **F095** 场景 · **影厅空间放映** （缺口 P2）
+  - 上游与轻音 [entry.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/scenes/cinema/entry.ts#L16) · [Appearance.tsx:425](../../src/renderer/src/features/settings/Appearance.tsx#L425)
+  - 具体差异 上游测试性影厅场景把歌词和背景投至三维银幕，支持视点与空间扬声器。轻音有分场景背景预览，未见相同的三维容器。
+  - 建议验收 切换视点、拖动视角并核对歌词遮挡和空间化开关。
+- **F096** 场景 · **影厅灯光与暂停幕布** （缺口 P3）
+  - 上游与轻音 [entry.ts:29](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/scenes/cinema/entry.ts#L29) · [appearance.ts:4](../../src/shared/appearance.ts#L4)
+  - 具体差异 影厅另有灯光、暂停幕布和三档渲染分辨率。轻音通用图形档位没有这组场景内联动。
+  - 建议验收 快速暂停和恢复，检查幕布动画中断、灯光状态和低配降级。
+- **F097** 主题 · **主题编辑实时播放样例** （部分 P2）
+  - 上游与轻音 [ThemeParkPreview.tsx:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/theme-park/ThemeParkPreview.tsx#L33) · [ThemeEditor.tsx:13](../../src/renderer/src/features/settings/ThemeEditor.tsx#L13)
+  - 具体差异 上游主题预览结合播放时钟、动效样例、曲目卡和进度线。轻音主题编辑提供示例文本、波形与色块，另有动效预览。
+  - 建议验收 编辑配色时比较播放和暂停下的当前字、背景及曲目卡对比度。
+- **F098** 主题 · **远程视频背景链接** （边界）
+  - 上游与轻音 [PlayerPage.tsx:385](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlayerPage.tsx#L385) · [VideoBackdropSettings.tsx:43](../../src/renderer/src/features/settings/VideoBackdropSettings.tsx#L43)
+  - 具体差异 上游提供视频 URL。轻音通过本地选择器载入静音视频并控制透明度与画幅，远端直链涉及来源、隐私和网络策略。
+  - 建议验收 本地视频移走后确认能恢复，若支持网络需验证来源和退出后停止请求。
+- **F099** 桌面 · **Windows 系统卡片封面尺寸** （已覆盖）
+  - 上游与轻音 [SystemMediaControlsGroup.tsx:81](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/desktop/SystemMediaControlsGroup.tsx#L81) · [DesktopSettings.tsx:359](../../src/renderer/src/features/settings/DesktopSettings.tsx#L359)
+  - 具体差异 轻音有原生媒体开关、重启与故障状态，以及隐藏、300、512、1024 和原图选项。
+  - 建议验收 在 Windows 切换尺寸并启用隐私模式，核对系统卡片。
+- **F100** 桌面 · **壁纸层中文输入与选区透传** （边界）
+  - 上游与轻音 [useWallpaperTextInput.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/wallpaper-text-input/useWallpaperTextInput.ts#L16) · [desktopSettings.ts:322](../../src/main/windows/desktopSettings.ts#L322)
+  - 具体差异 上游交互式壁纸在输入框上另开聚焦窗口同步选区、文字、确认与取消。轻音壁纸窗口显式忽略鼠标且不可聚焦，无此输入入口。
+  - 建议验收 先确定是否需要交互式桌面，确保默认不抢桌面图标及键盘输入。
+- **F101** 小窗 · **封面扩展、文字底衬和双组歌词** （已覆盖）
+  - 上游与轻音 [RemotePage.tsx:124](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L124) · [MiniLines.tsx:8](../../src/renderer/src/features/mini/MiniLines.tsx#L8)
+  - 具体差异 轻音有闲时扩封、文字衬底，按当前和下一行生成主副歌词。具体语言组合需按歌曲验证。
+  - 建议验收 检查缺译文、假名、末句与无下一句时的布局。
+- **F102** 小窗 · **遥控队列内搜索** （缺口 P2）
+  - 上游与轻音 [RemoteQueue.tsx:14](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/remote/RemoteQueue.tsx#L14) · [MiniPlayer.tsx:33](../../src/renderer/src/features/mini/MiniPlayer.tsx#L33)
+  - 具体差异 上游遥控窗口队列内有查找。轻音迷你队列支持虚拟行、键盘跳转及优先播放，过滤只在主队列可见。
+  - 建议验收 不回主窗口，在千首队列查找同名歌、播放再清空搜索。
+- **F103** 小窗 · **远程显隐、尺寸与导出控制** （部分 P3）
+  - 上游与轻音 [RemoteSheet.tsx:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/remote/RemoteSheet.tsx#L16) · [MiniPlayer.tsx:338](../../src/renderer/src/features/mini/MiniPlayer.tsx#L338)
+  - 具体差异 上游遥控页可调主窗尺寸、操作视频导出，保留播放键。轻音小窗有窗口和播放工具，未见小窗内的完整导出页。
+  - 建议验收 小窗更改输出尺寸并观察主窗口及导出状态，不误触播放。
+- **F104** 小窗 · **模组注入遥控按钮** （边界）
+  - 上游与轻音 [RemoteSheet.tsx:18](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/remote/RemoteSheet.tsx#L18) · [MiniPlayer.tsx:338](../../src/renderer/src/features/mini/MiniPlayer.tsx#L338)
+  - 具体差异 上游仅在有模组注册动作时出现扩展页。轻音小窗为内建菜单，外部动作需另核宿主授权与隔离。
+  - 建议验收 装卸提供动作的模组，核对失效动作与权限回收。
+- **F105** 小窗 · **手动切歌方向与过渡时钟** （待核验 P3）
+  - 上游与轻音 [useRemoteTrackHandoff.ts:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/remote/useRemoteTrackHandoff.ts#L8) · [MiniPlayer.tsx:416](../../src/renderer/src/features/mini/MiniPlayer.tsx#L416)
+  - 具体差异 上游区分自然过渡与手动前后切换，短期保留方向意图。轻音迷你页同步当前曲和歌词，尚需逐帧判断旧新两面显示时序。
+  - 建议验收 自动淡入、连按前后首、回拖分别对照封面和首句出现时刻。
+- **F106** 引导 · **首启选择曲库套件** （部分 P3）
+  - 上游与轻音 [LibrarySuiteOnboardingOptions.tsx:44](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/playback-entry-view/LibrarySuiteOnboardingOptions.tsx#L44) · [QuickStart.tsx:69](../../src/renderer/src/features/library/QuickStart.tsx#L69)
+  - 具体差异 上游首启提供曲库外观选择。轻音快速上手侧重导入、快捷键及实际操作，未提供套件选择。
+  - 建议验收 清空临时资料后核对首启选择、跳过与重开。
+- **F107** 引导 · **Ponder 操作演示** （缺口 P2）
+  - 上游与轻音 [PonderStage.tsx:321](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/ponder/PonderStage.tsx#L321) · [SectionTips.tsx:132](../../src/renderer/src/features/settings/SectionTips.tsx#L132)
+  - 具体差异 上游有演示角色、聚焦框与字幕的交互教学舞台，轻音设置说明以可展开短文呈现。
+  - 建议验收 让新用户在演示里学习控制或筛选，核对退出后真实设置未改变。
+- **F108** 引导 · **章节时间轴与关键帧回看** （缺口 P3）
+  - 上游与轻音 [PonderChapterTimeline.tsx:8](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/ponder/PonderChapterTimeline.tsx#L8) · [SectionTips.tsx:112](../../src/renderer/src/features/settings/SectionTips.tsx#L112)
+  - 具体差异 上游可按章节、关键帧回看，结束时提示下一节并可取消自动前进。轻音有已读、触控和重置，无演示时间轴。
+  - 建议验收 跳节、回看片段和取消自动推进，复测减少动效。
+- **F109** 引导 · **首屏加载遮罩** （替代）
+  - 上游与轻音 [AppSplashGate.tsx:9](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/AppSplashGate.tsx#L9) · [index.ts:1242](../../src/main/index.ts#L1242)
+  - 具体差异 上游首帧挂载后撤掉启动遮罩。轻音通过主进程等待窗口实际就绪，目标相近，冷启动视觉节拍未实测。
+  - 建议验收 慢启动、从托盘启动及透明材质下逐帧检查白屏。
+- **F110** 设置 · **窄窗设置导航** （替代）
+  - 上游与轻音 [SettingsModal.tsx:1240](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/SettingsModal.tsx#L1240) · [settings.css:610](../../src/renderer/src/features/settings/settings.css#L610)
+  - 具体差异 上游按 768 CSS 像素切换侧栏与紧凑导航。轻音经多级断点收拢设置内容，不能按断点数字判缺失。
+  - 建议验收 在两侧临界宽度输入搜索，切换分组，确认焦点和滚动位置。
+- **F111** 设置 · **界面语言覆盖** （部分 P3）
+  - 上游与轻音 [config.ts:5](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/i18n/config.ts#L5) · [Options.tsx:2117](../../src/renderer/src/features/settings/Options.tsx#L2117)
+  - 具体差异 上游含繁体中文、印度尼西亚语和越南语，轻音有跟随系统、简体中文与英语。歌词文字转换独立。
+  - 建议验收 切换这些系统语言，核对设置、弹层、主窗和小窗的回退。
+- **F112** 关于 · **贡献者名册与头像定位** （部分 P3）
+  - 上游与轻音 [ContributorWall.tsx:67](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorWall.tsx#L67) · [Appearance.tsx:678](../../src/renderer/src/features/settings/Appearance.tsx#L678)
+  - 具体差异 上游可从名册定位头像并按减少动效决定移动路径。轻音提供第三方致谢与项目链接，未见项目头像墙。
+  - 建议验收 用同名和缺头像数据测试定位，保留减少动效下的直接跳转。
+- **F113** 关于 · **贡献者找人互动** （缺口 P3）
+  - 上游与轻音 [ContributorsPage.tsx:89](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorsPage.tsx#L89) · [Appearance.tsx:619](../../src/renderer/src/features/settings/Appearance.tsx#L619)
+  - 具体差异 上游用随机顺序给出目标，命中头像点亮星标并可重玩。轻音致谢页没有同类互动。
+  - 建议验收 用项目自行维护的名单核对同名、重试、重开与空名册。
+- **F114** 弹层 · **嵌套弹层与键盘焦点边界** （替代）
+  - 上游与轻音 [ContributorsWindow.tsx:21](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorsWindow.tsx#L21) · [Popups.tsx:274](../../src/renderer/src/ui/Popups.tsx#L274)
+  - 具体差异 上游贡献者页把 Escape 与 Tab 留给上层面板，屏蔽播放器快捷键。轻音用统一弹层边界和关闭后焦点归还机制，无需为单页再实现一套。
+  - 建议验收 打开两层弹窗，按 Tab、播放键、Esc，逐层检查焦点与播放状态。
+
+## 曲库、搜索与历史
+
+- **F115** 本地扫描 · **持续写入时的最长等待** （部分 P2）
+  - 上游与轻音 [localLibraryAutoScan.ts:26](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localLibraryAutoScan.ts#L26) · [localLibrary.ts:110](../../src/main/library/localLibrary.ts#L110)
+  - 具体差异 Folia 每个根目录静默 1.5 秒或累计 20 秒就发起扫描。轻音按根重置 1 秒定时器，持续文件事件可能推迟首次更新。
+  - 建议验收 连续 30 秒每半秒复制一首，记录首次出现时间及最终数量。
+- **F116** 本地扫描 · **子目录忽略与恢复** （已覆盖）
+  - 上游与轻音 [localLibraryFolderIgnore.ts:21](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localLibraryFolderIgnore.ts#L21) · [LocalLibrarySettings.tsx:285](../../src/renderer/src/features/settings/LocalLibrarySettings.tsx#L285)
+  - 具体差异 两边都能在应用内排除具体子目录。轻音设有已忽略目录管理，磁盘规则另行编辑。
+  - 建议验收 分别排除并恢复两个根下的同名子目录，重启复查。
+- **F117** 本地扫描 · **规则写入前的影响预览** （替代）
+  - 上游与轻音 [localLibraryIgnoreFiles.ts:10](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localLibraryIgnoreFiles.ts#L10) · [editIgnore.ts:43](../../src/main/library/editIgnore.ts#L43)
+  - 具体差异 上游修改 .foliaignore 后重扫。轻音可只影响后续扫描或立即移出新增忽略项，写入前复核受影响曲目，保留文件和其他歌单。
+  - 建议验收 预览后外部改写规则，再测仅保存及保存并移出两种选择。
+- **F118** 本地扫描 · **元数据版本变更后的重读** （待核验 P2）
+  - 上游与轻音 [localSongMetadata.ts:27](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/localSongMetadata.ts#L27) · [localLibrary.ts:149](../../src/main/library/localLibrary.ts#L149)
+  - 具体差异 上游根据元数据版本判断旧快照可信度。轻音普通增量路径会比较文件大小和修改时间，需核实解析器升级能否使未变文件失效。
+  - 建议验收 以旧版本标签缓存启动，保持文件大小和修改时间，比较自动与手动重扫结果。
+- **F119** 实体归属 · **同名艺人与别名消歧** （缺口 P1）
+  - 上游与轻音 [localLibraryResolver.ts:48](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/localLibraryResolver.ts#L48) · [musicGroups.ts:61](../../src/core/musicGroups.ts#L61)
+  - 具体差异 Folia 引入别名、重定向、已有实体和待复核归属。轻音按表演者名称聚组，同名异人难以分开，艺名变更也会分散。
+  - 建议验收 导入两位同名艺人与其中一人的别名，检查可否独立指定并保留归属。
+- **F120** 实体归属 · **合辑与同名专辑** （部分 P1）
+  - 上游与轻音 [localLibraryImportAssignment.ts:111](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/localLibraryImportAssignment.ts#L111) · [musicGroups.ts:25](../../src/core/musicGroups.ts#L25)
+  - 具体差异 上游参考目录上下文、既有归属和艺人交集。轻音以专辑名、专辑艺人或曲目艺人及年份组合分组，缺专辑名则按目录，缺专辑艺人的合辑可能拆散。
+  - 建议验收 比较同目录多歌手合辑、跨目录同名专辑、原版与再版的组数。
+- **F121** 实体归属 · **持久合并、拆分、移动和改名** （缺口 P1）
+  - 上游与轻音 [localLibraryEntityMutations.ts:15](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localLibraryEntityMutations.ts#L15) · [musicGroups.ts:35](../../src/core/musicGroups.ts#L35)
+  - 具体差异 Folia 能合并实体、将部分成员移至新旧实体及单独改显示名。轻音分组由曲目重新计算，未见独立于标签的实体编辑链。
+  - 建议验收 不改音频标签，将一个组拆分、改名后合回，再重扫并重启。
+- **F122** 实体归属 · **合作者分隔与规范化** （替代 P2）
+  - 上游与轻音 [localLibraryNames.ts:15](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/localLibraryNames.ts#L15) · [musicGroups.ts:14](../../src/core/musicGroups.ts#L14)
+  - 具体差异 Folia 先做 NFKC 再按分号或斜杠切分并去重。轻音优先读多艺人数组，支持顿号、feat. 和带空格的斜杠等，能保留 AC/DC，但无空格合唱可能归成一人。
+  - 建议验收 逐个检查 A/B、A／B、A、B、AC/DC、A feat. B 和全半角重复名。
+- **F123** 实体归属 · **无封面单曲借用专辑封面** （待核验 P2）
+  - 上游与轻音 [useLocalAlbumCoverSync.ts:14](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/playback/useLocalAlbumCoverSync.ts#L14) · [musicGroups.ts:47](../../src/core/musicGroups.ts#L47)
+  - 具体差异 上游会同步专辑封面到当前播放和队列。轻音聚合组可取成员封面，尚需确认仅其他曲目有内嵌图时，组图能否反向更新播放项。
+  - 建议验收 同专辑仅一首有内嵌图且目录无图，播放另一首，在播放中替换组图并检查队列。
+- **F124** 资料匹配 · **字段来源与保护** （部分 P2）
+  - 上游与轻音 [localSongFieldPlan.ts:11](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/localSongFieldPlan.ts#L11) · [metadataFill.ts:49](../../src/main/library/metadataFill.ts#L49)
+  - 具体差异 上游按字段区分人工、导入、线上、文件名和空值。轻音有缺失补全和还原，需区分文件名兜底与真实标签，确认重扫后手工选择仍优先。
+  - 建议验收 给无标题文件补全后人工纠正艺人，再从文件读入新标签，核对各字段。
+- **F125** 资料匹配 · **同一次匹配分别选资料、封面和歌词** （部分 P1）
+  - 上游与轻音 [localSongMatchSelectionService.ts:13](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localSongMatchSelectionService.ts#L13) · [metadataFill.ts:125](../../src/main/library/metadataFill.ts#L125)
+  - 具体差异 Folia 允许三路各选保留、线上或对应的本地来源。轻音支持资料补全及单独的取词路径，未见一次确认内组合三个来源的契约。
+  - 建议验收 选导入资料、网络封面和内嵌歌词，再只换歌词，检查其他两项不变。
+- **F126** 资料匹配 · **批量中的近似候选二次复核** （缺口 P1）
+  - 上游与轻音 [localSongMetadataMatchService.ts:205](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localSongMetadataMatchService.ts#L205) · [metadataFill.ts:272](../../src/main/library/metadataFill.ts#L272)
+  - 具体差异 上游将仅因歌手未通过严格判定的候选单列，待用户确认再写。轻音批次会略过首选得分低于 6 的结果，未见这类候选统一复核入口。
+  - 建议验收 混入艺名变化、同名不同人和真无结果三类歌曲，确认可逐首接受或拒绝临界项。
+- **F127** 资料匹配 · **搜索和封面任务调度** （替代 P2）
+  - 上游与轻音 [localSongMetadataMatchService.ts:25](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localSongMetadataMatchService.ts#L25) · [metadataFill.ts:296](../../src/main/library/metadataFill.ts#L296)
+  - 具体差异 上游使用两路搜索及独立封面下载。轻音按序推进，连续三次失败暂停 30 秒，空结果单独处理。
+  - 建议验收 模拟慢封面、空结果和连续断网，记录吞吐、暂停提示与取消后的写入。
+- **F128** 资料匹配 · **批次速度的采样窗口** （部分 P3）
+  - 上游与轻音 [localMetadataFillRate.ts:7](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localMetadataFillRate.ts#L7) · [metadataFill.ts:289](../../src/main/library/metadataFill.ts#L289)
+  - 具体差异 Folia 在至少 10 秒且完成 3 首后按近 60 秒估算。轻音约 1 秒后计算累计平均，长批次减速时反馈较慢。
+  - 建议验收 先快速处理 1 分钟再限速 1 分钟，对照每分钟完成数与界面读数。
+- **F129** 资料匹配 · **版本意图识别** （已覆盖）
+  - 上游与轻音 [matchScore.ts:125](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/lyrics/matchScore.ts#L125) · [match.ts:5](../../src/core/match.ts#L5)
+  - 具体差异 两边都解析标题中的版本标记，区分现场、伴奏、翻唱等。规则和分值需分别比对，不能据此推断两端候选排名相同。
+  - 建议验收 混排原版、现场、伴奏、翻唱及 TV 版，分别查看资料和歌词首选结果。
+- **F130** 曲库搜索 · **一次查询展示曲目、专辑和歌单** （部分 P2）
+  - 上游与轻音 [localSearchCollections.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/search/localSearchCollections.ts#L16) · [localMusic.ts:31](../../src/core/localMusic.ts#L31)
+  - 具体差异 上游搜索的本地来源复用首页专辑、聚合歌单和自定义封面，能按专辑歌手搜专辑。轻音已按多字段过滤曲目，并另有分组浏览，未见同一结果区汇总这些实体。
+  - 建议验收 用同时命中歌单名、专辑歌手和文件名的词查询，分别进详情并返回。
+- **F131** 速记簿 · **跨来源暂存、去重与留存** （替代）
+  - 上游与轻音 [useScratchpadStore.ts:10](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/stores/useScratchpadStore.ts#L10) · [index.ts:2880](../../src/main/index.ts#L2880)
+  - 具体差异 上游有本机独立速记簿。轻音用固定标识 scratchpad 的稍后再听本地歌单收集曲目，按 ID 去重，添加不替换播放队列。
+  - 建议验收 先建同名普通歌单，跨来源连续添加重复项，重启检查顺序与队列。
+- **F132** 速记簿 · **分来源重排且保留其他组槽位** （缺口 P2）
+  - 上游与轻音 [useScratchpadStore.ts:14](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/stores/useScratchpadStore.ts#L14) · [index.ts:2881](../../src/main/index.ts#L2881)
+  - 具体差异 上游按来源展示并局部换位。轻音稍后再听保存一列曲目 ID，未见保留其他来源位置的组内重排。
+  - 建议验收 按甲一、乙一、甲二、乙二收集，仅交换甲组并查看乙组位置。
+- **F133** 速记簿 · **加入时间、收集上下文与满额反馈** （缺口 P3）
+  - 上游与轻音 [useScratchpadStore.ts:19](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/stores/useScratchpadStore.ts#L19) · [index.ts:2882](../../src/main/index.ts#L2882)
+  - 具体差异 Folia 可记录每项加入时间与采集页面，在 1000 首时拒收并区分重复与拒收。轻音该列表只追加 ID，无法从列表还原这些信息。
+  - 建议验收 分别从搜索和专辑加入，再测重复、超过 1000 首和保存失败的反馈。
+- **F134** 播放队列 · **连续拖排合并及过期草稿处理** （部分 P2）
+  - 上游与轻音 [useQueueOrderDraft.ts:9](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/scratchpad/useQueueOrderDraft.ts#L9) · [index.ts:2893](../../src/main/index.ts#L2893)
+  - 具体差异 上游先本地预览，停手后合并提交，队列增删时抛弃草稿。轻音主进程校验键集合及长度并可撤销，同一集合被另一处改序时仍需核查冲突策略。
+  - 建议验收 连续拖动时从另一窗口增删或换序，再快速点歌及关闭面板，检查最终顺序。
+- **F135** 播放历史 · **按来源和账号隔离近听与删除** （缺口 P1）
+  - 上游与轻音 [useScratchpadHistory.ts:24](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/scratchpad/useScratchpadHistory.ts#L24) · [playHistory.ts:264](../../src/core/playHistory.ts#L264)
+  - 具体差异 Folia 组合当前各账号、本地及停用来源留存的记录，按范围删除。轻音本机事件留有来源和列表，未见按平台账号分区的近听集合，需区别于账号页云端历史。
+  - 建议验收 同平台换两个测试账号，检查本机记录可见范围、单项删除及停用来源后的显示。
+- **F136** 听歌统计 · **近听与反复收听分开计算** （替代 P2）
+  - 上游与轻音 [recentPlays.ts:15](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/home/explore/recentPlays.ts#L15) · [playHistory.ts:287](../../src/core/playHistory.ts#L287)
+  - 具体差异 上游区分响过几秒和听过一半，以近 7 天和 30 天窗口驱动探索。轻音保留按次事件、时长及覆盖区间，另有统计报告，两者对短暂跳过的排名含义不同。
+  - 建议验收 播放数秒、听过一半、重复同一片段，比较最近列表、有效次数和统计时长。
+- **F137** 收藏 · **红心按来源收藏能力决定归属** （替代 P2）
+  - 上游与轻音 [foliaHeart.ts:7](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/foliaHeart.ts#L7) · [index.ts:2870](../../src/main/index.ts#L2870)
+  - 具体差异 Folia 按音源能力选择本地喜欢或账号红心，未注册时置灰。轻音通用喜欢命令落入本地 Favorites，账号页另有云端收藏入口，操作范围需清楚表达。
+  - 建议验收 在无账号能力、可收藏、退出登录和停用来源时分别核对提示、状态及实际写入范围。
+- **F138** 收藏 · **重复导入的收藏身份** （部分 P2）
+  - 上游与轻音 [localSongDuplicates.ts:29](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/foliaPlaylist/localSongDuplicates.ts#L29) · [musicImport.ts:59](../../src/main/library/musicImport.ts#L59)
+  - 具体差异 Folia 按去重后的根名、相对路径、大小及修改时间找主记录，读写红心一致。轻音入口按真实路径去重，目录副本未必共用收藏身份。
+  - 建议验收 用原目录、链接和带 (2) 后缀的副本分别导入，检查重复提示及红心，防止误并独立副本。
