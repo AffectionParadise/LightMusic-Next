@@ -77,7 +77,7 @@ try {
           mvId: count === 1 ? undefined : '123',
           credits: Array.from({ length: count }, (_, i) => ({
             id: String(100 + i),
-            name: '合作歌手 ' + i
+            name: count === 1 ? 'I' : '合作歌手 ' + i
           })),
           duration: 246,
           format: 'NC'
@@ -215,6 +215,8 @@ try {
             const boxes = []
             for (const cell of cells) {
               const box = cell.getBoundingClientRect()
+              if (cell.matches('.artists > button.credit:only-child') && box.width < 24)
+                errors.push([width, 'single artist hit area', box.width])
               if (box.width < 12 || box.left < rect.left - 1 || box.right > rect.right + 1 ||
                   box.top < rect.top - 1 || box.bottom > rect.bottom + 1 ||
                   boxes.some((b) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 &&

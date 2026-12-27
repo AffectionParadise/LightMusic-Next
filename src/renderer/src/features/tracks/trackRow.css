@@ -116,6 +116,10 @@
 .track-line .bound-mv:active .mv-badge {
   transform: scale(0.94);
 }
+/* A single initial or punctuation mark still needs a usable artist link. */
+.track-line .track-credits.artists:has(> button.credit:only-child) {
+  grid-template-columns: minmax(min(24px, 100%), max-content);
+}
 .track-line .track-credits:not(.artists) :is(.credit, .credit-label) {
   display: block;
   max-width: 100%;
