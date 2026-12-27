@@ -7,6 +7,29 @@ import { supplement } from '../../catalogue/songFields'
 import { clean, kugouAuthors, obj, remoteTrack, rowsOf } from '../../media/remote'
 import { mvBinding } from '../../media/mvBinding'
 
+export async function videoDetails(ids: string[], signal: AbortSignal) {
+  const { appid, clientver, clienttime, mid, uuid, key } = kgClient()
+  const d = await kgCatalogue(
+    '/v1/video',
+    AbortSignal.any([signal, AbortSignal.timeout(2400)]),
+    {},
+    {
+      appid,
+      clientver,
+      clienttime,
+      mid,
+      uuid,
+      dfid: '-',
+      token: '',
+      key,
+      show_resolution: 1,
+      data: ids.map((video_id) => ({ video_id }))
+    },
+    'kmr.service.kugou.com'
+  )
+  return rowsOf(d.list)
+}
+
 export function numeric(value: unknown) {
   const id = String(value ?? '')
   return /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id)) ? id : ''

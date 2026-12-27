@@ -11,7 +11,7 @@ import {
   type Results
 } from '../../catalogue/catalogue'
 import { clean, obj, remoteTrack, rowsOf, kugouAuthors } from '../../media/remote'
-import { audioDetails, fileHash, numeric, recording, temporary } from './records'
+import { audioDetails, fileHash, numeric, recording, temporary, videoDetails } from './records'
 import { collectionId } from '../../catalogue/kgCollections'
 import { scoreCatalogue } from './scoreCatalogue'
 import { downloadTiers } from './availability'
@@ -132,29 +132,6 @@ async function videos(term: string, page: number, signal: AbortSignal) {
     d.total,
     rows.length
   )
-}
-
-async function videoDetails(ids: string[], signal: AbortSignal) {
-  const { appid, clientver, clienttime, mid, uuid, key } = kgClient()
-  const d = await kgCatalogue(
-    '/v1/video',
-    AbortSignal.any([signal, AbortSignal.timeout(2400)]),
-    {},
-    {
-      appid,
-      clientver,
-      clienttime,
-      mid,
-      uuid,
-      dfid: '-',
-      token: '',
-      key,
-      show_resolution: 1,
-      data: ids.map((video_id) => ({ video_id }))
-    },
-    'kmr.service.kugou.com'
-  )
-  return rowsOf(d.list)
 }
 
 async function linkedVideos(mix: string, signal: AbortSignal) {

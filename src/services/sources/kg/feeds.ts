@@ -1,18 +1,20 @@
-import { accountCard } from '../../integrations/accountCards'
+import { accountCard, cardText } from '../../integrations/accountCards'
 import type { PersonalFeed } from '../../../shared/sourceAccounts'
+import type { Local } from '../../../shared/model'
 import {
   recentTracks,
+  cardImage,
   type AccountClient,
   type AccountItem,
   type ProviderAccount
 } from '../../integrations/sourceAccount'
 import { kugouSession } from '../../integrations/kgSession'
 import { kgParamKey } from '../../catalogue/kgCatalogue'
-import { metadata } from '../../catalogue/catalogue'
+import { metadata, type Row } from '../../catalogue/catalogue'
 import { obj, rowsOf, remoteTrack, kugouAuthors } from '../../media/remote'
 import { authorized, gateway, seal, seconds, request } from './api'
 import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
-import { numeric, tiers } from './records'
+import { fileHash, numeric, tiers, videoDetails } from './records'
 import { cloud } from './cloud'
 import { decode } from './search'
 export const feeds: PersonalFeed[] = [
@@ -67,6 +69,61 @@ function recommendations(rows: unknown) {
   const items = decode({ data: { lists } }).map((song) => ({ song }))
   return { items, missing: rows.length - items.length, more: false }
 }
+async function savedVideos(rows: Row[], signal: AbortSignal, liked: boolean) {
+  const missing = new Map<string, Local[]>()
+  const items = rows.flatMap<AccountItem>((raw) => {
+    const nested = obj(raw.video_info)
+    const row = { ...raw, ...obj(raw.base), ...nested, ...obj(nested.base) }
+    const title = cardText(
+      row.videoname, row.video_name, row.video_title, row.mv_name, row.title, row.name, row.filename, row.file_name
+    )
+    if (!title) return []
+    const card = accountCard(row, { video: true })
+    const image = cardImage(row.hdpic, row.video_cover, row.img, row.cover, row.pic).image || card.image
+    // Likes can omit mvhash and supply the same MKV identifiers as artist videos.
+    const rendition = liked ? fileHash(row.mkv_sd_hash) || fileHash(row.mkv_qhd_hash) : ''
+    const hash = (fileHash(row.mvhash) || fileHash(row.mv_hash) || rendition).toLowerCase()
+    if (!hash) return [{ ...card, title, image }]
+    const credits = kugouAuthors(rowsOf(row.authors ?? row.singers).map(author => author.base ?? author))
+    const track = remoteTrack('KG', hash, title, credits.length ? credits : card.subtitle, 'MV',
+      Number(row.duration ?? row.timelength) / 1000, true)
+    const id = numeric(row.videoid) || numeric(row.video_id) || numeric(row.mvid) || numeric(row.mv_id) ||
+      (liked && numeric(row.id))
+    return metadata(track, image, { hash, playCount: card.plays, credits }).map((song) => {
+      if (id && (!credits.some(author => author.id) || !song.duration)) {
+        const group = missing.get(id) ?? []
+        group.push(song)
+        missing.set(id, group)
+      }
+      return { song }
+    })
+  })
+  // A single optional public lookup per page. Match by both video and recording,
+  // without sending the account session or granting playback to read-only rows.
+  if (missing.size) {
+    const details = await videoDetails([...missing.keys()].slice(0, 30), signal).catch(() => [])
+    signal.throwIfAborted()
+    for (const detail of details) {
+      const group = missing.get(numeric(detail.video_id))
+      if (!group || Number(detail.is_publish) !== 1 || Number(detail.deleted) !== 0) continue
+      const authors = kugouAuthors(detail.authors)
+      const artist = authors.map(a => a.name).join(' / ')
+      const duration = Number(detail.timelength) / 1000
+      const hashes = [detail.mkv_sd_hash, detail.mkv_qhd_hash, detail.mvhash].map((h) => fileHash(h).toLowerCase())
+      for (const song of group) {
+        const remote = song.remote
+        if (!remote || !hashes.includes(String(remote.hash))) continue
+        if (!song.duration && Number.isFinite(duration) && duration > 0) song.duration = remote.duration = duration
+        if (artist && (!song.artist || artist === song.artist) && !rowsOf(remote.credits).some(a => a.id)) {
+          song.artist = remote.artist = artist
+          remote.credits = authors
+        }
+      }
+    }
+  }
+  return items
+}
+
 async function songs(client: AccountClient, ids: string[], more: boolean) {
   const items = (await resolve(client, ids)).map((song) => ({ song }))
   return { items, missing: ids.length - items.length, more }
@@ -313,6 +370,10 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
   if (!Array.isArray(raw)) throw Error('invalid')
   const rows = rowsOf(raw)
   const more = !social && rows.length > 0 && total > page * size
+  if (feed === 'videos' || feed === 'likedVideos') {
+    const items = await savedVideos(rows, client.signal, feed === 'likedVideos')
+    return { items, missing: raw.length - items.length, more }
+  }
   if (feed === 'purchases')
     return songs(
       client,
@@ -325,28 +386,17 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       r.nickname ??
       r.nick_name ??
       r.title ??
-      r.video_name ??
-      r.videoname ??
       r.file_name ??
       r.filename ??
       r.listname ??
       r.album_name ??
       obj(r.album_info).album_name
-    if ((feed === 'videos' || feed === 'likedVideos') && typeof title === 'string' && title.trim()) {
-      const hash = String(r.mvhash ?? r.mv_hash ?? '').toLowerCase()
-      if (/^[a-f0-9]{32}$/.test(hash)) {
-        const card = accountCard(r, { video: true })
-        const track = remoteTrack('KG', hash, title, card.subtitle, 'MV', Number(r.duration) / 1000, true)
-        return metadata(track, r.img ?? r.cover ?? r.pic ?? card.image, { hash, playCount: card.plays })
-          .map((song) => ({ song }))
-      }
-    }
     const album = feed === 'purchasedAlbums' && numeric(r.album_id ?? obj(r.album_info).album_id)
     return typeof title === 'string' && title
       ? [
           {
             title,
-            ...accountCard({ ...obj(r.album_info), ...r }, { people: social, video: feed === 'videos' || feed === 'likedVideos' }),
+            ...accountCard({ ...obj(r.album_info), ...r }, { people: social }),
             ...(album ? { entity: { kind: 'albumId' as const, id: album } } : {})
           }
         ]

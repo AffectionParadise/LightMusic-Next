@@ -21,6 +21,7 @@ import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
 import { ncCommentPrefixes } from '../../../shared/comments'
 import { entityPlays, playCount, providerPlays } from '../../../shared/playCount'
+import { picture } from '../../../shared/picture'
 
 const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 function call(
@@ -53,18 +54,24 @@ function recommendedMvs(raw: unknown): FeedResult {
   if (!Array.isArray(raw)) throw Error('invalid')
   const items = rowsOf(raw).flatMap((row) => {
     const id = row.mvId ?? row.id
-    if (!valid(id)) return []
+    if ((typeof id !== 'string' && !Number.isSafeInteger(id)) || !valid(id)) return []
+    // Followed artists' releases use flat MV and artist fields.
+    const artists = credits(row.artists)
+    const artistId = accountId(row.artistId)
+    const artistName = cardText(row.artistName)
+    if (!artists.length && artistId && artistName && !Array.isArray(row.artists))
+      artists.push({ id: artistId, name: artistName })
     const tracks = remoteTrack(
       'NC',
       id,
-      row.name ?? row.title,
-      row.artists ?? row.artistName,
+      row.name ?? row.title ?? row.mvName,
+      row.artists ?? artistName,
       'MV',
       Number(row.duration) / 1000,
       true
     )
-    return metadata(tracks, row.picUrl ?? row.cover, {
-      credits: credits(row.artists), videoType: 0, playCount: providerPlays(row, true)
+    return metadata(tracks, picture(row.picUrl) || picture(row.cover) || picture(row.mvCoverUrl), {
+      credits: artists, videoType: 0, playCount: providerPlays(row, true)
     }).map(
       (song) => ({ song })
     )
@@ -91,9 +98,16 @@ function cards(
     const video = kind === 'videos' || detail === 'video'
     const id = video ? (row.vid ?? row.mvId ?? row.id) : row.id
     const scalar = typeof id === 'string' || Number.isSafeInteger(id)
+    // History names the resource type outside data. Accept that type only
+    // when the outer and inner identifiers agree, never as a subscription.
+    const history = detail === 'video' && scalar && row.id === id &&
+      (typeof row.resourceId === 'string' || Number.isSafeInteger(row.resourceId)) &&
+      String(row.resourceId) === String(id)
+    const mlog = history && row.resourceType === 'MLOG' && typeof id === 'string' && /^[\w-]{1,110}$/.test(id)
     const clip = video && row.type === 1 && typeof id === 'string' && /^[a-f0-9]{32}$/i.test(id)
     const mv = video && scalar && valid(id) && (row.type === 0 ||
-      (row.type == null && row.mvId != null && String(row.mvId) === String(id)))
+      (row.type == null && ((history && row.resourceType === 'MV') ||
+        (row.mvId != null && String(row.mvId) === String(id)))))
     const target = kind && scalar && (video ? clip || mv : valid(id))
       ? { kind, id: String(id), ...(clip && { clip: true }) } : undefined
     const card = accountCard(row, {
@@ -101,9 +115,9 @@ function cards(
       tracks: kind === 'albums' || detail === 'albumId' ? row.size : undefined
     })
     if (kind === 'radios' || detail === 'radioId') card.plays = entityPlays('NC', 'radio', row)
-    if (clip || mv) {
+    if (clip || mv || mlog) {
       // A clip's creator.userId identifies the uploader. MV credits are artist IDs.
-      const creators = clip ? row.creator ?? row.creators : undefined
+      const creators = clip || mlog ? row.creator ?? row.creators : undefined
       const creator = obj(Array.isArray(creators) && creators.length === 1 ? creators[0] : creators)
       const author = cardText(creator.userName, creator.nickname)
       const profile = author && accountId(creator.userId)
@@ -111,9 +125,10 @@ function cards(
         remoteTrack('NC', id, title, author || card.subtitle, 'MV', Number(row.durationms ?? row.duration) / 1000, true),
         card.image,
         {
-          videoType: clip ? 1 : 0,
+          videoType: mlog ? 2 : clip ? 1 : 0,
+          ...(mlog && { mlogId: id }),
           playCount: card.plays ?? playCount(row.playTime),
-          credits: clip ? undefined : credits(row.artists)
+          credits: clip || mlog ? undefined : credits(row.artists)
         }
       )[0]
       if (song?.remote && song.artist && profile) song.remote.credits = [{ id: profile, name: song.artist }]
@@ -458,7 +473,10 @@ export const account: ProviderAccount = {
           return cards(programs, {}, 0, false, undefined, 'program')
         }
         return cards(
-          rowsOf(data.list).map((row) => ({ ...obj(row.data), playedAt: row.playTime })),
+          rowsOf(data.list).map((row) => ({
+            ...obj(row.data), playedAt: row.playTime,
+            ...(feed === 'recentVideos' && { resourceType: row.resourceType, resourceId: row.resourceId })
+          })),
           {},
           0,
           feed === 'recentPlaylists',

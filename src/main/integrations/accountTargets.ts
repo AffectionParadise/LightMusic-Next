@@ -55,8 +55,9 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     const { releaseId, credits } = sourceFields(item.song)
     // Only these video credits identify uploaders. Never point a combined
     // byline at its first contributor or route an uploader to an artist page.
-    if (item.song.video && (source === 'BI' || source === 'HK' ||
-      (source === 'NC' && item.song.remote?.videoType === 1))) {
+    const videoType = item.song.remote?.videoType
+    const uploader = source === 'BI' || source === 'HK' || (source === 'NC' && (videoType === 1 || videoType === 2))
+    if (item.song.video && uploader) {
       const author = credits?.length === 1 ? credits[0] : undefined
       if (author && author.name === item.song.artist) target('entity', 'userId', author.id, author.name)
       return destinations
