@@ -442,6 +442,19 @@ try {
       ]), samples.filter((s) => s.intervals[index].frames > 0).length]
     })
     report.directions = directions
+    // Keep the original draw criterion. Identify the exact rounds so a
+    // cold miss cannot disappear in the hour-long aggregate.
+    const missing = {}
+    for (const mode of [flower, 'diorama', 'machi']) {
+      const visits = samples.flatMap((s) => modes.flatMap((name, i) =>
+        name === mode && !s.intervals[i].frames ? [[s.round, i + 1, s.switches[i], s.intervals[i].gap]] : []
+      ))
+      missing[mode] = visits
+    }
+    report.missing = missing
+    console.log('::notice title=Missing::' + JSON.stringify(Object.fromEntries(
+      Object.entries(missing).map(([mode, rows]) => [mode, { count: rows.length, first: rows.slice(0, 10) }])
+    )))
     console.log('::notice title=Directions::' + JSON.stringify(directions))
     report.timing = {}
     for (const mode of [flower, 'diorama', 'partita']) {

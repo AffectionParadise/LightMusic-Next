@@ -49,7 +49,7 @@ type Props = {
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const [frameRevision, setFrameRevision] = useState(0)
-  const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
+  const [stageState, setStageState] = useState<'loading' | 'recovering' | 'error' | { mode: string }>('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
   const activePort = useRef<MessagePort | undefined>(undefined)
   const watchdog = useRef<number | undefined>(undefined)
@@ -221,12 +221,16 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       [bins.buffer]
     )
   }, [port, clock, s.session, stageTime, p.style, p.speed, paused, still, previewDuration])
+  // Two distinct requests can both render Partita when WebGL2 is unavailable.
+  // Match the acknowledgement to the requested style, not the fallback canvas.
+  const readyMode = typeof stageState === 'object' && stageState.mode === p.style ? stageState.mode : undefined
   return (
     <iframe
       ref={stageFrame}
       className="folia"
       data-content={studio ? undefined : kind}
-      data-stage-state={stageState}
+      data-stage-state={typeof stageState === 'string' ? stageState : readyMode ? 'ready' : 'loading'}
+      data-stage-mode={readyMode}
       style={{ opacity: profile?.opacity ?? 1 }}
       key={frameRevision}
       src={`light://folia/index.html?frame=${frameRevision}`}
@@ -258,7 +262,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             requestedMode.current = data.mode
             recoveryAttempts.current = 0
             window.clearTimeout(watchdog.current)
-            setStageState('ready')
+            setStageState({ mode: data.mode })
           } else if (data?.stageStatus === 'error') {
             retryStage(port1, data.reason || 'unknown')
           }
