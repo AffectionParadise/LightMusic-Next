@@ -4,7 +4,11 @@ import { textFormat } from '../../services/lyrics/sourceLyrics'
 import { decodeLyrics } from '../../services/lyrics/decodeLyrics'
 import type { ConnectionOptions, ServiceState } from '../../shared/connections'
 
-export type StageSong = { title: string; artist: string; album: string; duration: number; lines: Line[] }
+export type StageSong = {
+  title: string; artist: string; album: string; duration: number; lines: Line[]
+  clipStartMs?: number
+  offset?: number
+}
 type Data = Record<string, unknown>
 function record(v: unknown): Data {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Data) : {}
@@ -19,7 +23,7 @@ const blank = (): StageSong => ({ title: '', artist: '', album: '', lines: [], d
 // Stage accepts in-memory text only. Do not pass arbitrary format hints
 // through to the archive, score or binary caption readers.
 const stageFormats = new Set([
-  'lrc', 'qrc', 'yrc', 'vtt', 'ttml', 'amll', 'json', 'alrc', 'eslrc', 'elrc', 'spl', 'lys', 'lyl', 'lqe'
+  'lrc', 'awlrc', 'fia', 'qrc', 'yrc', 'vtt', 'ttml', 'amll', 'json', 'alrc', 'eslrc', 'elrc', 'spl', 'lys', 'lyl', 'lqe'
 ])
 async function lines(raw: unknown, sub: unknown, hint: unknown) {
   const lyric = text(raw, 524288)
@@ -103,6 +107,11 @@ export class StageInput {
       this.clock(Number(d.positionMs) / 1000, d.paused === undefined ? this.paused : d.paused === true)
       return
     }
+    const { clipStartMs, offset } = d
+    if (clipStartMs !== undefined && (typeof clipStartMs !== 'number' ||
+      !Number.isSafeInteger(clipStartMs) || clipStartMs < 0 || clipStartMs > 604800000)) throw Error()
+    if (offset !== undefined && (typeof offset !== 'number' ||
+      !Number.isSafeInteger(offset) || Math.abs(offset) > 604800000)) throw Error()
     const source = record(d.lyricSource)
     const title = text(d.title)
     const raw = source.lrcContent ?? source.textContent ?? d.lyricsText
@@ -121,6 +130,8 @@ export class StageInput {
       artist: text(d.artist),
       album: text(d.album),
       duration: seconds(Number(d.durationMs) / 1000),
+      ...(clipStartMs !== undefined && { clipStartMs }),
+      ...(offset !== undefined && { offset }),
       lines: parsed
     }
     this.clock(Number(d.positionMs ?? 0) / 1000, d.paused === true)

@@ -5,10 +5,11 @@ import { extname, join } from 'node:path'
 import { active, type State } from '../../shared/model'
 import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/connections'
 import { resolvePalette } from '../../core/palette'
+import { lyricFamily } from '../../shared/fonts'
 import { applyLyricSegments } from '../../core/lyricSegmentation'
 import type { Theme } from '../../core/theme'
 import type { LyricSegmentRow } from '../../shared/lyricSegmentation'
-import { currentLine, lineEnd, timeline, type Line } from '../../core/lyrics'
+import { currentLine, lineEnd, timeline, vocalTracks, type Line } from '../../core/lyrics'
 import { StageInput, type StageSong } from './stage'
 import page from './overlay.html?raw'
 
@@ -37,17 +38,14 @@ export function lyricSnapshot(song: StageSong, offset: number, config: Connectio
     text: line.text,
     startTime: line.time,
     endTime: Math.max(line.time, line.endTime ?? line.words.at(-1)?.endTime ?? end),
-    words: config.words
-      ? line.words.map(({ text, startTime, endTime }) => ({ text, startTime, endTime }))
-      : [],
-    translation: config.translations ? line.sub : undefined,
-    romanization: config.translations ? line.roman : undefined
+    words: config.words ? line.words : [],
+    ...vocalTracks(line, config.translations, config.translations, false, config.words)
   })
   return {
     title: song.title,
     artist: song.artist,
     offset: Math.round(-offset * 1000) || 0,
-    clipStartMs: 0,
+    clipStartMs: song.clipStartMs ?? 0,
     wordByWord: config.words && song.lines.some((l) => l.words.length),
     lines: song.lines.map((line, index) => {
       const end = lineEnd(song.lines, index, song.duration, 0)
@@ -60,16 +58,21 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
   const palette = binding?.folia && s.prefs.foliaColor !== 'original' ? resolvePalette(binding, s.prefs, s.dark) : undefined
   const p = s.prefs
   const mode = p.style
+  // OBS executes in a separate browser. Do not expose font file IDs, bytes or private URLs.
+  const fontKey = p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont
+  const family = fontKey.startsWith('file:') ? undefined : lyricFamily(p)
+  const fontFamilyStack = [...new Set([...(family ? [family] : []), 'Microsoft YaHei', 'Noto Sans CJK SC', 'sans-serif'])]
   const folia = c.layout === 'folia' && mode !== 'normal' && song.lines.some((l) => l.time >= 0)
-  const sub = (l: Line) =>
-    c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? l.roman : undefined
-  const track = c.secondary === 'roman' ? 'romanization' : 'translation'
-  const timed = folia ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration, false, true).lines : undefined
-  if (timed)
-    for (const [i, l] of song.lines.filter((l) => l.time >= 0).entries()) {
-      timed[i].translation = c.secondary === 'translation' ? sub(l) : undefined
-      timed[i].romanization = c.secondary === 'roman' ? sub(l) : undefined
-    }
+  const sub = (l: Line) => {
+    const reading = l.roman || l.providedRoman
+    return c.secondary === 'both' ? [reading, l.sub].filter(Boolean).join('\n') :
+      c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? reading : undefined
+  }
+  const track = c.secondary === 'both' ? 'both' : c.secondary === 'roman' ? 'romanization' : 'translation'
+  const timed = folia
+    ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration, false, true,
+        c.secondary === 'translation' || c.secondary === 'roman' || c.secondary === 'both' ? c.secondary : 'none').lines
+    : undefined
   return {
     title: song.title,
     artist: song.artist,
@@ -77,6 +80,8 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
     alignment: c.alignment,
     size: c.size,
     color: c.color,
+    fontFamilyStack,
+    fontWeight: p.regularLook.weight,
     showSong: c.showSong,
     card: c.showSong && p.cardInObs && p.cardMode!=='off' ? {
       x:p.cardX,y:p.cardY,seconds:p.cardMode==='timed'?p.cardSeconds:0
@@ -99,7 +104,8 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
           lines: timed,
           paused: false,
           subtitleContentMode: track,
-          subtitleOverlayLayout: track + '|only',
+          hideTranslationSubtitle: c.secondary === 'off',
+          subtitleOverlayLayout: (track === 'both' ? 'romanization+translation' : track) + '|only',
           theme: {
             name: 'LightMusic',
             backgroundColor: palette?.background ?? '#101724',
@@ -107,7 +113,9 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
             secondaryColor: palette?.colors.lyricHighlight ?? c.color,
             accentColor: palette?.colors.accent ?? '#82bdff',
             fontStyle: 'sans',
-            fontFamily: 'Microsoft YaHei',
+            fontFamily: fontFamilyStack[0],
+            fontFamilyStack,
+            fontWeight: p.regularLook.weight,
             animationIntensity: 'normal'
           },
           background: { transparent: true },
@@ -147,9 +155,10 @@ export class Broadcast {
     if (external)
       return {
         song: external,
-        position: this.stage.position,
+        // The player reports a position inside the clip. Lyric times are absolute.
+        position: this.stage.position + (external.clipStartMs ?? 0) / 1000,
         paused: this.stage.paused,
-        offset: 0,
+        offset: -(external.offset ?? 0) / 1000,
         speed: 1
       }
     const t = active(s)
@@ -189,6 +198,7 @@ export class Broadcast {
       tuneCharacter,
       tuneScene,
       tuneKeywordColors,
+      s.prefs.lyricFont, s.prefs.uiFont, s.prefs.regularLook.weight,
       s.prefs.cardMode,s.prefs.cardX,s.prefs.cardY,s.prefs.cardInObs,s.prefs.cardSeconds,
       paused
     ])

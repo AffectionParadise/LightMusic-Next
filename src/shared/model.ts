@@ -733,6 +733,13 @@ export type Command =
   | { type: 'foliaAiTest' | 'foliaAiModels'; jobId?: string; probe?: import('./foliaAi').FoliaAiProbe }
   | { type: 'foliaAiClearKey' }
   | { type: 'foliaProject'; track: string; session: number; draft?: string }
+  | { type: 'foliaEdit'; action: 'read' }
+  | { type: 'offlineLyrics'; action: 'scan' | 'find'; keyword: string }
+  | { type: 'offlineLyrics'; action: 'cancel' | 'clear' }
+  | { type: 'offlineLyrics'; action: 'select'; key: string }
+  | { type: 'offlineLyrics'; action: 'archive'; scope: 'local' | 'queue' }
+  | { type: 'foliaEdit'; action: 'write'; document: string }
+  | { type: 'foliaEdit'; action: 'preview'; document: string; track: string; session: number }
   | { type: 'saveLyricSegments'; track: string; session: number; rows: import('./lyricSegmentation').LyricSegmentRow[] }
   | { type: 'foliaAiCancel'; jobId: string }
   | { type: 'foliaAiGenerate'; task: import('./foliaAi').FoliaAiTask; track: string; jobId?: string; session: number; auto?: boolean }

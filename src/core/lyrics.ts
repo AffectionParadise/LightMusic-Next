@@ -1,7 +1,21 @@
 import { attachQrcKana } from './qrcKana'
 import { lyricRow } from './lyricText'
 import { align } from './alignment'
-export type Word = { text: string; startTime: number; endTime: number }
+type TimedText = { text: string; startTime: number; endTime: number }
+export type Syllable = TimedText & { ruby?: TimedText[]; endsWithSpace?: boolean; obscene?: boolean; emptyBeat?: number }
+export type Word = TimedText & { syllables?: Syllable[] }
+export type AlternateText = { role: string; language?: string; text: string; syllables?: Syllable[] }
+export type LyricDocumentMeta = {
+  song?: { key?: string; title?: string; artist?: string; album?: string; durationMs?: number }
+  source?: 'local' | 'imported' | 'online' | 'embedded' | 'navidrome'
+  offsetMs?: number
+  lyrics?: {
+    title?: string
+    artist?: string
+    sourceChorusRanges?: { startTime: number; endTime: number }[]
+    ttml?: { timingMode?: 'Word' | 'Line'; agents?: Record<string, { id: string; name?: string; type?: string }> }
+  }
+}
 export type Furigana = { start: number; end: number; reading: string }
 export type Line = {
   wordSegments?: string[]
@@ -15,9 +29,19 @@ export type Line = {
   kana?: string
   roman?: string
   providedRoman?: string
+  providedRomanWords?: Word[]
   romanWords?: Word[]
+  alternateTexts?: AlternateText[]
+  estimatedWordTiming?: boolean
+  songPart?: string
+  blockIndex?: number
+  isChorus?: boolean
+  chorusOrigin?: 'source' | 'text'
+  // Only the first source line carries the file header. It is never a playback offset.
+  documentMeta?: LyricDocumentMeta
   id?: string
   agent?: string
+  singer?: 'male' | 'female' | 'both'
   side?: 'start' | 'end'
   backing?: Line[]
   // Reading-only text adjacent to a timed line. Never included in the seek index.
@@ -269,27 +293,69 @@ function kanaSubtitle(line: Line) {
   return text + line.text.slice(from)
 }
 
-export function timeline(lines: Line[], duration: number, translate = true, romanization = false) {
+type TrackChoice = 'translation' | 'roman' | 'both' | 'none' | 'document'
+
+// Transport the real secondary clocks separately from the legacy combined display subtitle.
+export function vocalTracks(line: Line, translate: boolean, roman: boolean, document = false, clocks = true) {
+  const reading = line.roman ?? (document ? line.providedRoman : undefined)
+  const alternates = (line.alternateTexts ?? []).filter(({ role }) =>
+    role === 'translation' ? translate : role === 'romanization' ? roman : document
+  )
+  function add(role: string, text?: string, syllables?: Word[]) {
+    if (!text || !syllables?.length || alternates.some(a => a.role === role && a.text === text)) return
+    alternates.push({ role, text, syllables })
+  }
+  if (translate) add('translation', line.sub, line.subWords)
+  if (roman) add('romanization', reading, line.romanWords ?? line.providedRomanWords)
   return {
-    isWordByWord: lines.some((l) => l.words.length > 0),
+    translation: translate ? line.sub : undefined,
+    romanization: roman ? reading : undefined,
+    ...(line.agent && { agentId: line.agent }),
+    ...(alternates.length && { alternateTexts: clocks ? alternates : alternates.map(({ role, language, text }) => ({ role, language, text })) })
+  }
+}
+
+function vocalEnd(line: Line, next: number) {
+  const last = line.words.reduce((t, w) => Math.max(t, w.endTime), line.endTime ?? line.time)
+  return last > line.time ? last : next > line.time ? next : line.time + 0.1
+}
+
+export function timeline(lines: Line[], duration: number, translate = true, romanization = false, choice?: TrackChoice) {
+  const document = choice === 'document'
+  const tracks = (line: Line) => vocalTracks(
+    (choice === 'both' || choice === 'roman') && !line.roman && line.providedRoman
+      ? { ...line, roman: line.providedRoman } : line,
+    !choice ? translate : document || choice === 'translation' || choice === 'both',
+    !choice || document || choice === 'roman' || choice === 'both', document)
+  return {
+    isWordByWord: lines.some((l) => !l.estimatedWordTiming && l.words.length > 0),
     lines: lines
       .filter((l) => l.time >= 0)
       .map((l, i, a) => {
         const startTime = l.time,
-          last = l.words.reduce((t, w) => Math.max(t, w.endTime), l.endTime ?? startTime),
-          next = a[i + 1]?.time ?? duration,
-          endTime = last > startTime ? last : next > startTime ? next : startTime + 0.1
+          endTime = vocalEnd(l, a[i + 1]?.time ?? duration)
+        const secondary = tracks(l)
+        const backgroundVocals = l.backing?.map(v => ({
+          text: v.text, startTime: v.time, endTime: vocalEnd(v, endTime), words: v.words, ...tracks(v)
+        }))
         return {
-          id: String(i),
+          id: l.id ?? String(i),
           startTime,
           endTime,
           fullText: l.text,
+          ...secondary,
+          ...(l.songPart && { songPart: l.songPart }),
+          ...(l.blockIndex !== undefined && { blockIndex: l.blockIndex }),
+          ...(l.isChorus !== undefined && { isChorus: l.isChorus }),
+          ...(l.chorusOrigin && { chorusOrigin: l.chorusOrigin }),
+          ...(backgroundVocals?.length && { backgroundVocals }),
+          ...((l.estimatedWordTiming || (!document && !l.words.length)) && { estimatedWordTiming: true }),
           ...(l.wordSegments && { wordSegments: l.wordSegments }),
-          translation:
+          translation: choice ? secondary.translation :
             [kanaSubtitle(l), !romanization && l.roman, translate && l.sub].filter(Boolean).join('\n') ||
             undefined,
-          romanization: romanization ? l.roman : undefined,
-          words: l.words.length
+          romanization: choice || romanization ? secondary.romanization : undefined,
+          words: document || l.words.length
             ? l.words
             : Array.from(wordSegments.segment(l.text), ({ segment, index }) => ({
                 text: segment,

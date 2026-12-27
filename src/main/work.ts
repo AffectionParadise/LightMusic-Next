@@ -108,6 +108,7 @@ export function displayLyrics(
       kana: undefined,
       romanWords: romaji ? l.romanWords : undefined,
       providedRoman: !romaji ? l.roman : undefined,
+      providedRomanWords: !romaji ? l.romanWords : undefined,
       roman: romaji
         ? l.roman?.trim()
           ? l.roman

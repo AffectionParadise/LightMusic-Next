@@ -20,3 +20,119 @@
 .folia-segmentation-message { color: var(--accent); }
 .folia-segmentation-actions { margin-top: 14px; }
 @media (max-width: 680px) { .folia-segmentation-grid { grid-template-columns: 1fr; } .folia-segmentation-list { max-height: 220px; } .folia-segmentation-import { align-items: stretch; flex-direction: column; } }
+.fia-work {
+  container-type: inline-size;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-fill);
+}
+.fia-tools, .fia-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fia-offline {
+  margin-top: 8px;
+}
+.fia-tools .clear-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.fia-results {
+  display: grid;
+  max-height: 12rem;
+  overflow: auto;
+  gap: 5px;
+  padding: 4px;
+}
+.fia-offline .pill {
+  height: auto;
+  min-height: 32px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fia-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fia-work p {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}
+.fia-fields {
+  align-items: end;
+}
+.fia-fields > :not(button) {
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.fia-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.fia-fields input {
+  min-width: 0;
+  max-width: 100%;
+}
+.fia-strip {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.fia-lane {
+  display: grid;
+  gap: 3px;
+  padding: 4px 0;
+}
+.fia-lane > div {
+  position: relative;
+  height: 27px;
+}
+.fia-span {
+  position: absolute;
+  height: 100%;
+  min-width: 0;
+  padding: 0 3px;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-fill);
+  color: var(--fg);
+  font-size: 13px;
+  text-align: left;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  transition: background-color var(--disclosure-fade) var(--ease-out);
+}
+.fia-span[aria-pressed=true], .fia-span:hover, .fia-tools [aria-pressed=true] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--card-fill));
+}
+.fia-span[aria-pressed=true] {
+  font-weight: 700;
+  border-bottom-width: 3px;
+}
+.fia-span:active, .fia-span:focus-visible {
+  z-index: 1;
+}
+.fia-cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}

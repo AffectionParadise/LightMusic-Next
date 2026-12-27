@@ -409,6 +409,13 @@ export const commandSchema = z.union([
   z.strictObject({ type: z.enum(['foliaAiTest', 'foliaAiModels']), jobId: z.string().min(1).max(96).optional(), probe: aiProbe.optional() }),
   z.strictObject({ type: z.literal('foliaAiClearKey') }),
   z.strictObject({ type: z.literal('foliaProject'), track: id, session: z.number().int().nonnegative(), draft: z.string().max(524288).optional() }),
+  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('read') }),
+  z.strictObject({ type: z.literal('offlineLyrics'), action: z.enum(['scan', 'find']), keyword: z.string().max(256) }),
+  z.strictObject({ type: z.literal('offlineLyrics'), action: z.enum(['cancel', 'clear']) }),
+  z.strictObject({ type: z.literal('offlineLyrics'), action: z.literal('select'), key: z.uuid() }),
+  z.strictObject({ type: z.literal('offlineLyrics'), action: z.literal('archive'), scope: z.enum(['local', 'queue']) }),
+  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('write'), document: z.string().min(1).max(2097152) }),
+  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('preview'), document: z.string().min(1).max(2097152), track: id, session: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('saveLyricSegments'), track: id, session: z.number().int().nonnegative(), rows: segmentRows }),
   z.object({ type: z.literal('foliaAiCancel'), jobId: z.string().min(1).max(96) }).strict(),
   z.object({

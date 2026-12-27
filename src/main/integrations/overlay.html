@@ -35,6 +35,9 @@
         margin-top: 0.34em;
         opacity: 0.76;
       }
+      aside {
+        white-space: pre-line;
+      }
       footer {
         font-size: 0.8em;
         opacity: 0.55;
@@ -100,6 +103,8 @@
           background: c.transparent ? 'transparent' : '#101724',
           textAlign: c.alignment,
           color: c.color,
+          fontFamily: c.fontFamilyStack.map(name => name === 'sans-serif' ? name : JSON.stringify(name)).join(', '),
+          fontWeight: c.fontWeight,
           fontSize: c.size + 'px'
         })
         main.hidden = !!c.effect

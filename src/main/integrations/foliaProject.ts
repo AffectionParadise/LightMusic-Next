@@ -1,9 +1,91 @@
 import { dialog, type BrowserWindow } from 'electron'
 import { open, writeFile } from 'node:fs/promises'
-import type { State, Command } from '../../shared/model'
-import { foliaProject, foliaProjectLimit, projectParts } from '../../core/foliaProject'
+import { active, type State, type Local, type Command } from '../../shared/model'
+import { privateMode } from '../../shared/playHistory'
+import { LocalAmllIndex, lyricArchive } from '../../services/lyrics/offlineLibrary'
+import { foliaProject, foliaProjectLimit, projectParts, serializeFia } from '../../core/foliaProject'
+import { foliaDocument } from '../../services/lyrics/foliaDocument'
+import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import { parseSegmentationJson } from '../../core/lyricSegmentation'
 import { requireSong, entries } from './foliaAiGeneration'
+
+const filters = [{ name: 'Folia', extensions: ['fia'] }]
+const database = new LocalAmllIndex()
+let job: AbortController | undefined
+
+export async function offlineLyrics(main: BrowserWindow, s: State, c: Extract<Command, { type: 'offlineLyrics' }>,
+  data: Record<string, Local>, cached: (track: Local) => LyricsData | undefined) {
+  if (c.action === 'cancel' || c.action === 'clear') {
+    job?.abort()
+    if (c.action === 'clear') database.clear()
+    return ''
+  }
+  if (job) throw Error('Busy')
+  const task = job = new AbortController()
+  const signal = task.signal
+  try {
+    if (c.action === 'archive') {
+      if (privateMode(s) || s.privateTrack) throw Error('Private session')
+      const ids = c.scope === 'local' ? s.lists.find(list => list.id === 'local')?.ids ?? [] : s.queue.map(item => item.id)
+      const tracks = [...new Set(ids)].map(id => data[id]).filter(t => t && (c.scope !== 'local' || t.path))
+      if (!tracks.length) return JSON.stringify({ empty: true })
+      if (tracks.length > 5000) return JSON.stringify({ tooMany: true })
+      const pick = await dialog.showSaveDialog(main, {
+        defaultPath: 'LightMusic-Lyrics.zip', filters: [{ name: 'ZIP', extensions: ['zip'] }]
+      })
+      if (pick.canceled || !pick.filePath || signal.aborted) return ''
+      if (!/\.zip$/i.test(pick.filePath)) throw Error('Invalid file type')
+      const { count, skipped, bytes } = await lyricArchive(tracks, cached, signal)
+      if (signal.aborted || privateMode(s) || s.privateTrack) return ''
+      await writeFile(pick.filePath, bytes, { mode: 0o600 })
+      return JSON.stringify({ ok: true, count, skipped })
+    }
+    if (c.action === 'select') {
+      const lines = await database.select(c.key)
+      return signal.aborted ? '' : JSON.stringify({ ok: true, lines })
+    }
+    if (c.action === 'scan' || c.action === 'find') {
+      if (c.action === 'scan') {
+        const pick = await dialog.showOpenDialog(main, { properties: ['openDirectory'] })
+        if (pick.canceled || !pick.filePaths[0] || signal.aborted) return ''
+        await database.scan(pick.filePaths[0], signal)
+      }
+      const song = active(s)
+      return JSON.stringify({ ok: true, ...database.find(c.keyword, song && data[song.id]) })
+    }
+    return ''
+  } catch (error) {
+    if (signal.aborted) return ''
+    throw error
+  } finally {
+    if (job === task) job = undefined
+  }
+}
+
+export async function editFoliaProject(
+  main: BrowserWindow, s: State, c: Extract<Command, { type: 'foliaEdit' }>, preview: (data: LyricsData) => void
+) {
+  if (c.action === 'read') {
+    const text = await pickProject(main)
+    if (!text) return ''
+    const { voices } = foliaDocument(text)
+    return JSON.stringify({ ok: true, lines: voices })
+  }
+  if (Buffer.byteLength(c.document) > foliaProjectLimit) throw Error('Invalid size')
+  const data = foliaDocument(c.document)
+  if (c.action === 'preview') {
+    requireSong(s, c.track, c.session)
+    preview(data)
+  } else {
+    // Re-serialize projected fields only. The renderer cannot choose a path or write arbitrary bytes.
+    const text = serializeFia(data.voices!, 0)
+    const save = await dialog.showSaveDialog(main, { defaultPath: 'LightMusic.fia', filters })
+    if (save.canceled || !save.filePath) return ''
+    if (!/\.fia$/i.test(save.filePath)) throw Error('Invalid file type')
+    await writeFile(save.filePath, text, { mode: 0o600 })
+  }
+  return JSON.stringify({ ok: true })
+}
 
 export async function transferFoliaProject(main: BrowserWindow, s: State, c: Extract<Command, { type: 'foliaProject' }>) {
   const current = () => {
@@ -11,10 +93,13 @@ export async function transferFoliaProject(main: BrowserWindow, s: State, c: Ext
     return entries(s)
   }
   const original = current()
-  const filters = [{ name: 'Folia', extensions: ['fia'] }]
   if (c.draft !== undefined) {
     const lines = parseSegmentationJson(c.draft, original.map(({ line }) => line.text))
-    const text = foliaProject(original, lines, s.tracks[c.track].duration || 0)
+    const { title, artist, album, duration } = s.tracks[c.track]
+    const text = foliaProject(original, lines, duration || 0, {
+      song: { title, artist, album },
+      offsetMs: s.prefs.offset ? Math.round(-s.prefs.offset * 1000) : undefined
+    })
     const save = await dialog.showSaveDialog(main, { defaultPath: 'LightMusic.fia', filters })
     if (save.canceled || !save.filePath) return ''
     const latest = current()
@@ -23,6 +108,11 @@ export async function transferFoliaProject(main: BrowserWindow, s: State, c: Ext
     await writeFile(save.filePath, text, { mode: 0o600 })
     return JSON.stringify({ ok: true })
   }
+  const text = await pickProject(main)
+  return text ? JSON.stringify({ ok: true, lines: projectParts(text, current()) }) : ''
+}
+
+async function pickProject(main: BrowserWindow) {
   const pick = await dialog.showOpenDialog(main, { properties: ['openFile'], filters })
   if (pick.canceled || !pick.filePaths[0]) return ''
   if (!/\.fia$/i.test(pick.filePaths[0])) throw Error('Invalid project')
@@ -32,7 +122,7 @@ export async function transferFoliaProject(main: BrowserWindow, s: State, c: Ext
     if (!stat.isFile() || stat.size > foliaProjectLimit) throw Error('Invalid size')
     const data = Buffer.alloc(stat.size)
     if ((await file.read(data)).bytesRead !== data.length) throw Error('Incomplete')
-    return JSON.stringify({ ok: true, lines: projectParts(data.toString('utf8'), current()) })
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
   } finally {
     await file.close()
   }

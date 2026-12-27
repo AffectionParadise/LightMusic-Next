@@ -1472,7 +1472,7 @@ export function App() {
             song={dockCard} audio={<>{volume}{quality}</>}
             playback={<>{modesBtn}{speeds}{effects}{queue}</>}
             lyrics={<>{lyricOptions}{browseCovers}</>}
-            segmentation={t && s.lines.some((line) => line.time >= 0 && line.text.trim()) ? (
+            segmentation={t && !privateMode(s) && !s.privateTrack ? (
               <button className="btn folia-segmentation-launch" onClick={() => open('foliaSegmentation')}>
                 <Icon name="lyricsView" /><span>{cn('调整分词', 'Adjust segmentation')}</span>
               </button>
@@ -1486,7 +1486,7 @@ export function App() {
         ) : panel === 'foliaReading' ? (
           <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
         ) : panel === 'foliaSegmentation' ? (
-          <FoliaSegmentation key={s.session} s={s} en={en} send={send} close={() => open('')} />
+          <FoliaSegmentation s={s} en={en} send={send} close={() => open('')} />
         ) : panel === 'foliaTheme' && t ? (
           <FoliaThemePanel
             key={s.session}

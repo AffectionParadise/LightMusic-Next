@@ -18,6 +18,8 @@ import { powerKaraoke, rhythmica } from './legacyKaraoke'
 import { emk } from './karaokeTracks'
 import { jsonImport, lyricsNext } from './richImports'
 import { lrc2 } from './lrc2'
+import { foliaDocument } from './foliaDocument'
+import { awlrcTracks } from './awlrc'
 import { decodeSongText as decode } from './lyricEncoding'
 import {
   songbook,
@@ -588,6 +590,12 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (['mid', 'midi', 'kar', 'rmi', 'vsq'].includes(ext)) return midiLyrics(buf)
   if (ext === 'hrc' && buf[0] === 0x78) buf = inflateSync(buf, { maxOutputLength: limit })
   let raw = decode(buf).replace(/\r\n?/g, '\n').trim()
+  if (ext === 'fia' || (raw.startsWith('{') && /"format"\s*:\s*"folia-lyricdata"/.test(raw)))
+    return foliaDocument(raw)
+  if (['lrc', 'awlrc', 'txt', 'lrcx'].includes(ext)) {
+    const container = awlrcTracks(raw, lyricTextTrack)
+    if (container) return container
+  }
   if (
     ext === 'lrc2' ||
     ((ext === 'lrc' || ext === 'txt') &&
@@ -741,6 +749,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       return { ...parsed, sourceText: raw }
     }
     case 'lrc':
+    case 'awlrc':
     case 'yrc':
       if (/^\[language:/im.test(raw) && /^\[\d+,\d+\].*<\d+,-?\d+,\d+>/m.test(raw))
         return kugouLyrics(Buffer.from(raw).toString('base64'))

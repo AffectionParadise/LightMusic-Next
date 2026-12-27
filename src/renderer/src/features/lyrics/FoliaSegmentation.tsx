@@ -5,6 +5,8 @@ import { FoliaExchange, FoliaExchangeRow } from './FoliaExchange'
 import { recoverSegmentRows } from '../../../../core/foliaProject'
 import { foliaPrompt } from '../../../../core/foliaAiInput'
 import { Reveal } from '../../ui/Disclosure'
+import { privateMode } from '../../../../shared/playHistory'
+import { FoliaTimeline } from './FoliaTimeline'
 import { active } from '../../../../shared/model'
 import {
   lyricSegmentEntries,
@@ -50,7 +52,7 @@ export function FoliaSegmentation({ s, en, close }: Props) {
   const current = entries[selected]
   const partsFor = (entry: (typeof entries)[number]) => {
     const row = existingRows.get(entry.key)
-    return draft[entry.key] ?? (row && partsFromCuts(entry.line.text, row.cuts)) ?? localSegmentParts(entry.line.text)
+    return draft[entry.key] ?? (row && partsFromCuts(entry.line.text, row.cuts)) ?? entry.line.wordSegments ?? localSegmentParts(entry.line.text)
   }
   const currentParts = current ? partsFor(current) : []
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -177,6 +179,12 @@ export function FoliaSegmentation({ s, en, close }: Props) {
             <Icon name="close" size={16} />{cn('关闭', 'Close')}
           </button>
         </div>
+          <FoliaTimeline en={en} current={track && !track.video && !s.privateTrack && !privateMode(s) ? {
+            id: track.id, session: s.session, duration: track.duration || 0,
+            song: { title: track.title, artist: track.artist, album: track.album },
+            lines: !entries.length ? undefined : () => entries.map(entry => draft[entry.key] || existingRows.has(entry.key)
+              ? { ...entry.line, wordSegments: partsFor(entry) } : entry.line)
+          } : undefined} />
         {!track || !entries.length ? (
           <div className="folia-segmentation-empty" role="status">
             {cn('当前歌曲没有可调整的同步歌词。', 'The current track has no timed lyrics to adjust.')}

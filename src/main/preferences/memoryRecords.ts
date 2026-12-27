@@ -18,6 +18,11 @@ export class MemoryRecords {
     const now = Date.now()
     for (const [k, v] of this.lyrics) if (v.expires <= now) this.lyrics.delete(k)
   }
+  cachedLyrics(track: Local) {
+    this.expire()
+    if (!track.source || !track.remote || track.path || track.restricted || track.noDownload || track.video) return
+    return this.lyrics.get(JSON.stringify([track.source, track.id]))?.data
+  }
   async lyric(
     track: Local,
     signal: AbortSignal,

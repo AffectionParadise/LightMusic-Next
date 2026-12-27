@@ -70,7 +70,7 @@ import { readStrokes } from './playback/strokeFiles'
 import { StemSource } from './playback/stemSource'
 import { hasNative } from './playback/foliaNative'
 import { FoliaScanController } from './playback/foliaScan'
-import { transferFoliaProject } from './integrations/foliaProject'
+import { editFoliaProject, transferFoliaProject, offlineLyrics } from './integrations/foliaProject'
 import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
@@ -478,16 +478,17 @@ let query: AbortController | undefined,
   catalogueQuery: AbortController | undefined,
   creditQuery: AbortController | undefined,
   videoQuery: AbortController | undefined
+function useTemporaryLyrics(data: Parameters<typeof displayLyrics>[2]) {
+  lyricRequest?.abort()
+  manualLyricSession = s.session
+  s.lyricLookup = s.lyricProvider = undefined
+  displayLyrics(s, refresh, data)
+}
 const tools = new PlaybackTools(
   () => s,
   refresh,
   () => lib.later(),
-  data => {
-    lyricRequest?.abort()
-    manualLyricSession = s.session
-    s.lyricLookup = s.lyricProvider = undefined
-    displayLyrics(s,refresh,data)
-  },
+  useTemporaryLyrics,
   ()=>lib.data,
   profile,
   () => { if (!exiting) app.quit() }
@@ -4074,6 +4075,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaAiCancel':
         return JSON.stringify({ ok: cancelFoliaAi(c.jobId) })
+      case 'offlineLyrics':
+        return offlineLyrics(main, s, c, lib.data, track =>
+          s.prefs.lyricMemory && !privateMode(s) && !s.privateTrack && track.source && !listener(track.source)
+            ? memoryRecords.cachedLyrics(track) : undefined)
+      case 'foliaEdit':
+        return editFoliaProject(main, s, c, useTemporaryLyrics)
       case 'foliaProject':
         try {
           return await transferFoliaProject(main, s, c)

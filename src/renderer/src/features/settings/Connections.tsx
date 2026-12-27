@@ -765,8 +765,9 @@ function Output({ m }: { m: Model }) {
       {options('secondary', tr('副歌词', 'Secondary line'), [
         ['translation', tr('翻译', 'Translation')],
         ['roman', tr('罗马音', 'Romaji')],
+        ['both', tr('两者', 'Both')],
         ['off', tr('关闭', 'Off')]
-      ], tr('选择随原文显示的译文或罗马音。缺少对应内容时只显示原文。', 'Show a translation or romaji with the lyrics when available. Otherwise only the original is shown.'))}
+      ], tr('可同时显示罗马音和译文，缺少的副轨自动略过。字体与字重沿用歌词设置，外部浏览器使用可用的本机字体。', 'Show romaji and translation together. Missing tracks are skipped. OBS follows lyric font and weight settings using available local fonts.'))}
       <Entry
         label={tr('文字颜色', 'Text color')}
         help={tr(
