@@ -88,6 +88,9 @@ export class Connections {
   get keepMotion() {
     return this.options.keepMotion && this.stream.count > 0
   }
+  accent(session:number,color:string) {
+    this.stream.accent(session,color)
+  }
   sample(bins: number[]) {
     this.accounts.tick(this.state())
     this.stream.sample(bins)
@@ -95,6 +98,7 @@ export class Connections {
   private apply(next: ConnectionOptions, rotate?: 'obs' | 'stage') {
     const old = this.options
     this.options = next
+    this.state().obsCoverRequested = (next.obs && next.layout==='folia' && next.obsPalette==='cover') || undefined
     for (const id of endpoints) {
       const port = (id + 'Port') as 'stagePort' | 'obsPort' | 'lyricsPort'
       const inputChanged =

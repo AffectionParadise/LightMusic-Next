@@ -289,7 +289,8 @@ try {
   assert.equal((await upload).notice, 'synced')
   assert.equal(settings.data.followSystemTheme, true)
   assert.equal(settings.data.lyricsFontScale, 1.16)
-  await config({ layout: 'folia' })
+  await config({ layout: 'folia', obsPalette:'custom', obsAccent:'#553311', obsBackground:'#012345', transparent:false })
+  await wait(()=>obs.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgb(1, 35, 69)'))
   const stage = obs.frameLocator('iframe').locator('#stage')
   await obs.locator('iframe[aria-label="Folia"]:not([title])').waitFor({ state: 'attached' })
   await stage.locator(':scope > *').first().waitFor({ state: 'attached' })
@@ -302,6 +303,12 @@ try {
   console.log(
     'PASS Navidrome authentication and audio import, visual settings transfer and live Folia stage'
   )
+  await config({ obsPalette:'cover', transparent:true })
+  await wait(()=>page.evaluate(async()=>(await window.light.initial()).obsCoverRequested===true))
+  await wait(()=>obs.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgba(0, 0, 0, 0)'))
+  await config({ obsPalette:'follow' })
+  await wait(()=>page.evaluate(async()=>!(await window.light.initial()).obsCoverRequested))
+  console.log('PASS OBS custom stage background, transparency, cover request and reset')
   const original = read().keys
   await send({ type: 'rotate', target: 'obs' })
   await ready('obs')

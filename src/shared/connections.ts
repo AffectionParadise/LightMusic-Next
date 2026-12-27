@@ -12,6 +12,9 @@ export const connectionDefaults = {
   secondary: 'translation' as 'translation' | 'roman' | 'both' | 'stage' | 'off',
   size: 54,
   color: '#ffffff',
+  obsPalette: 'follow' as 'follow' | 'custom' | 'cover',
+  obsAccent: '#82bdff',
+  obsBackground: '#101724',
   delay: 0,
   lyrics: false,
   lyricsPort: 32109,
@@ -118,6 +121,7 @@ export type ConnectionView = {
   notice?: string
 }
 const choices = {
+  obsPalette: ['follow','custom','cover'],
   layout: ['line', 'pair', 'folia'],
   alignment: ['left', 'center', 'right'],
   secondary: ['translation', 'roman', 'both', 'stage', 'off'],
@@ -133,7 +137,7 @@ export function optionsWith(base: ConnectionOptions, input: unknown): Connection
       const [low, high] = key === 'size' ? [18, 144] : key === 'delay' ? [-5000, 5000] : [1024, 65535]
       if (!Number.isInteger(value) || value < low || value > high) return
     } else if (typeof value === 'string') {
-      if (key === 'color') {
+      if (key === 'color' || key === 'obsAccent' || key === 'obsBackground') {
         if (!/^#[0-9a-f]{6}$/i.test(value)) return
       } else if (key === 'player') {
         if (!/^[a-zA-Z0-9_-]{0,64}$/.test(value)) return

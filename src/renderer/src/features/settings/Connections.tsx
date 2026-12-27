@@ -881,6 +881,19 @@ function Output({ m }: { m: Model }) {
         ['stage', tr('跟随舞台', 'Follow stage')],
         ['off', tr('关闭', 'Off')]
       ], tr('可同时显示罗马音和译文，缺少的副轨自动略过。字体与字重沿用歌词设置，外部浏览器使用可用的本机字体。', 'Show romaji and translation together. Missing tracks are skipped. OBS follows lyric font and weight settings using available local fonts.'))}
+      <Reveal>{folia && <div>
+        {options('obsPalette',tr('舞台配色','Stage palette'),[
+          ['follow',tr('跟随播放页','Follow player')],['custom',tr('独立','Custom')],['cover',tr('封面取色','Cover')]
+        ],tr('封面取色只传递颜色。没有可用封面时使用下方强调色。','Cover mode shares only a color. Missing covers use the accent below.'))}
+        <Reveal>{c.obsPalette!=='follow' && <div>
+          {(['obsAccent','obsBackground'] as const).map(field=>{
+            const name=field==='obsAccent'?tr('舞台强调色','Stage accent'):tr('舞台背景色','Stage background')
+            return <Entry key={field} label={name} help={tr('仅影响 OBS 的 Folia 配色。','Only affects the Folia palette in OBS.')}>
+              <ColorButton field={field} title={name} en={m.en} value={c[field]} change={value=>change({[field]:value})}/>
+            </Entry>
+          })}
+        </div>}</Reveal>
+      </div>}</Reveal>
       <Entry
         label={tr('文字颜色', 'Text color')}
         help={tr(

@@ -4603,9 +4603,17 @@ function connect() {
     if (!trusted(event, true)) throw Error('Invalid sender')
     return sourceAccounts.handle(action)
   })
-  ipcMain.handle('integration', (event, action: unknown) => {
+  ipcMain.on('obs-sample',(event,session:unknown,color:unknown)=>{
+    if (trusted(event,true) && s.obsCoverRequested && session===s.session &&
+        typeof color==='string' && color.length===7 && /^#[0-9a-f]{6}$/i.test(color))
+      connections.accent(s.session,color)
+  })
+  ipcMain.handle('integration', async (event, action: unknown) => {
     if (!trusted(event, true)) throw Error('Invalid sender')
-    return connections.run(action)
+    const before = s.obsCoverRequested
+    const result = await connections.run(action)
+    if (s.obsCoverRequested!==before) refresh()
+    return result
   })
   ipcMain.on('shortcut-capture',(e,value:unknown)=>{
     if (process.platform !== 'win32' || !trusted(e,true) || typeof value !== 'boolean') return

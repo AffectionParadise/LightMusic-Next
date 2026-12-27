@@ -128,7 +128,7 @@ export const preferencePages = keys(pageGroups) as [PreferencePage, ...Preferenc
 
 const integrations: Group<ConnectionOptions>[] = [
   { zh: '直播叠加层', en: 'OBS overlay', keys: ['obs', 'obsPort', 'transparent', 'showSong', 'hidePaused',
-    'keepMotion', 'layout', 'alignment', 'secondary', 'size', 'color', 'delay'] },
+    'keepMotion', 'layout', 'alignment', 'secondary', 'size', 'color', 'obsPalette', 'obsAccent', 'obsBackground', 'delay'] },
   { zh: '歌词服务与舞台', en: 'Lyric service and stage', keys: ['lyrics', 'lyricsPort', 'translations', 'words',
     'stage', 'stagePort', 'stagePlayerRead', 'source', 'capPort', 'nowPort', 'player', 'basis', 'sticky'] },
   { zh: 'Discord 动态', en: 'Discord presence', keys: ['discord', 'appId', 'shareArtist', 'shareAlbum', 'sharePaused', 'shareCover', 'showTime'] }

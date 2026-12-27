@@ -587,6 +587,7 @@ export type State = {
   historyAccountRevision?: number
   privateSession?: boolean
   privateTrack?: boolean
+  obsCoverRequested?: boolean
   queue: Entry[]
   current: string
   prefs: Prefs
@@ -917,6 +918,7 @@ export type Bridge = {
   neteaseInfo: (id: string) => Promise<import('./netease').NetEaseInfo>
   neteaseMatch: (id: string, choices?: import('./netease').MatchSelection) => Promise<import('./netease').MatchStatus>
   cancelNetEase: (id: string) => void
+  obsSample: (session:number, color:string)=>void
   integration: (action: import('./connections').ConnectionAction) => Promise<import('./connections').ConnectionView>
   recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>
   developerInfo: () => Promise<DeveloperInfo>

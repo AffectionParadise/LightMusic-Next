@@ -3,6 +3,7 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { extname, join } from 'node:path'
+import { privateMode } from '../../shared/playHistory'
 import { active, type State } from '../../shared/model'
 import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/connections'
 import { resolvePalette } from '../../core/palette'
@@ -58,7 +59,10 @@ export function lyricSnapshot(song: StageSong, offset: number, config: Connectio
   }
 }
 
-export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, binding?: Theme, rows?: LyricSegmentRow[]) {
+export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, binding?: Theme, rows?: LyricSegmentRow[], cover?:string) {
+  const separate = c.obsPalette === 'custom' || c.obsPalette === 'cover'
+  const accent = c.obsPalette==='cover' && !privateMode(s) && !s.privateTrack && cover && /^#[0-9a-f]{6}$/i.test(cover)
+    ? cover : c.obsAccent
   const palette = binding?.folia && s.prefs.foliaColor !== 'original' ? resolvePalette(binding, s.prefs, s.dark) : undefined
   const p = s.prefs
   const mode = p.style
@@ -111,6 +115,7 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
       x:p.cardX,y:p.cardY,seconds:p.cardMode==='timed'?p.cardSeconds:0
     } : undefined,
     transparent: c.transparent,
+    backdrop: folia && separate ? c.obsBackground : undefined,
     lines: folia ? [] : song.lines.map((l,i) => ({ text: l.text, sub: sub(l,i) })),
     effect: folia
       ? {
@@ -136,10 +141,10 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
           subtitleOverlayOpacity: display.subtitleOpacity,
           theme: {
             name: 'LightMusic',
-            backgroundColor: imported?.background ?? palette?.background ?? '#101724',
-            primaryColor: imported?.textPrimary ?? palette?.colors.textPrimary ?? c.color,
-            secondaryColor: imported?.lyricHighlight ?? palette?.colors.lyricHighlight ?? c.color,
-            accentColor: imported?.accent ?? palette?.colors.accent ?? '#82bdff',
+            backgroundColor: separate ? c.obsBackground : imported?.background ?? palette?.background ?? '#101724',
+            primaryColor: separate ? c.color : imported?.textPrimary ?? palette?.colors.textPrimary ?? c.color,
+            secondaryColor: separate ? accent : imported?.lyricHighlight ?? palette?.colors.lyricHighlight ?? c.color,
+            accentColor: separate ? accent : imported?.accent ?? palette?.colors.accent ?? '#82bdff',
             fontStyle: 'sans',
             fontFamily: fontFamilyStack[0],
             fontFamilyStack,
@@ -148,7 +153,9 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
             animationIntensity: 'normal'
           },
           background: { transparent: true },
-          isDaylight: (imported?.mode ?? palette?.mode) === 'LIGHT'
+          isDaylight: separate ? (parseInt(c.obsBackground.slice(1,3),16)*299 +
+            parseInt(c.obsBackground.slice(3,5),16)*587 + parseInt(c.obsBackground.slice(5),16)*114 >= 150000)
+            : (imported?.mode ?? palette?.mode) === 'LIGHT'
         }
       : undefined
   }
@@ -164,6 +171,14 @@ export class Broadcast {
   private previous?: { lines: Line[]; key: string; profile: unknown; display: State['prefs']['foliaDisplay']; pair?: Theme['folia']; rows?: LyricSegmentRow[] }
   private bins: number[] = []
   private lastSample = 0
+  private sampled?: {session:number; cover:string; color:string}
+  accent(session:number,color:string) {
+    const s = this.state()
+    const cover = active(s)?.cover
+    if (s.session===session && cover && !privateMode(s) && !s.privateTrack && s.obsCoverRequested &&
+        /^#[0-9a-f]{6}$/i.test(color))
+      this.sampled={session,cover,color}
+  }
   constructor(
     private state: () => State,
     private options: () => ConnectionOptions,
@@ -214,11 +229,15 @@ export class Broadcast {
     const { title, artist, album, duration, lines } = song
     const { style, foliaProfiles, language, tuneCharacter, tuneScene, tuneKeywordColors } = s.prefs
     const id = !this.stage.song && o.layout === 'folia' ? active(s)?.id : undefined
+    const sample = this.sampled
+    if (sample && (sample.session!==s.session || !s.obsCoverRequested || sample.cover!==active(s)?.cover ||
+      privateMode(s) || s.privateTrack)) this.sampled = undefined
+    const accent = id ? this.sampled?.color : undefined
     const bound = id && s.prefs.songThemeMode !== 'off' ? s.prefs.songThemes[id] : undefined
     const binding = bound && !s.themeArchive.includes(bound) ? s.themes.find(theme => theme.id === bound) : undefined
     const rows = id ? s.prefs.lyricSegments?.[id] : undefined
     const key = JSON.stringify([
-      bound, s.dark, s.prefs.followOS, s.prefs.appearanceMode, s.prefs.foliaColor,
+      bound, accent, s.dark, s.prefs.followOS, s.prefs.appearanceMode, s.prefs.foliaColor,
       title,
       artist,
       album,
@@ -249,7 +268,7 @@ export class Broadcast {
       this.previous?.lines !== lines || this.previous.key !== key || this.previous.profile !== profile ||
       this.previous.pair !== binding?.folia || this.previous.rows !== rows || this.previous.display !== s.prefs.foliaDisplay
     this.previous = { lines, key, profile, pair: binding?.folia, rows, display: s.prefs.foliaDisplay }
-    const config = changed ? stageConfig(song, o, s, binding, rows) : undefined
+    const config = changed ? stageConfig(song, o, s, binding, rows, accent) : undefined
     if (config?.effect) config.effect.paused = paused
     const data =
       'data: ' +

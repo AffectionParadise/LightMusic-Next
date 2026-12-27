@@ -50,6 +50,24 @@ it('keeps an external clip start separate from the manual offset and applies eac
   expect(broadcast.current.position).toBe(0)
 })
 
+it('keeps independent OBS colors separate from playback and uses only safe current cover samples',()=>{
+  const state = empty()
+  state.prefs.style='sonnet'
+  const song = { title:'Sample',artist:'',album:'',duration:2,lines:[{time:0,text:'A',words:[]}] }
+  const options=optionsWith(connectionDefaults,{layout:'folia',obsPalette:'cover',obsAccent:'#123456',obsBackground:'#fedcba'})!
+  const effect=(value?:string)=>stageConfig(song,options,state,undefined,undefined,value).effect
+  expect(effect('#194874')?.theme).toMatchObject({accentColor:'#194874',backgroundColor:'#fedcba'})
+  expect(effect()?.theme.accentColor).toBe('#123456')
+  expect(effect('light://art/example')?.theme.accentColor).toBe('#123456')
+  state.privateSession=true
+  expect(effect('#194874')?.theme.accentColor).toBe('#123456')
+  state.privateSession=false
+  options.obsPalette='custom'
+  expect(effect('#194874')?.theme.accentColor).toBe('#123456')
+  expect(optionsWith(options,{obsBackground:'url(a)'})).toBeUndefined()
+  expect(optionsWith(options,{obsPalette:'unknown'})).toBeUndefined()
+})
+
 it('stacks OBS subtitles and uses the chosen font without publishing imported file IDs', () => {
   const options = optionsWith(connectionDefaults, { secondary: 'both' })!
   const state = empty()

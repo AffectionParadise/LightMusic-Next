@@ -306,10 +306,14 @@ export function App() {
   const generated = binding?.startsWith('#') ? binding : ''
   const assigned = binding && !generated && binding!=='-' && [...catalog.themes,...s.themes].find(theme=>theme.id===binding)
   const generate = bindable && p.songThemeMode==='auto' && !binding && !!t.cover
+  const sampleForObs = role==='main' && bindable && !!s.obsCoverRequested
   const sampled = useCover(
     t,
-    generate || immersive || p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover'
+    sampleForObs || generate || immersive || p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover'
   )
+  useEffect(()=>{
+    if (sampleForObs && sampled) api.obsSample(s.session,sampled)
+  },[sampleForObs,sampled,s.session])
   const tint = assigned ? '' : generated || (p.coverAccent || generate ? sampled : '')
   useEffect(()=>{
     if(role!=='main'||!generate||!sampled||!t)return

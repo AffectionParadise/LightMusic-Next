@@ -100,7 +100,7 @@
         }
         by('header').textContent = c.card ? '' : label
         Object.assign(document.body.style, {
-          background: c.transparent ? 'transparent' : '#101724',
+          background: c.transparent ? 'transparent' : c.backdrop ?? '#101724',
           textAlign: c.alignment,
           color: c.color,
           fontFamily: c.fontFamilyStack.map(name => name === 'sans-serif' ? name : JSON.stringify(name)).join(', '),

@@ -193,6 +193,7 @@ const bridge: Bridge = {
   deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),
   ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
   sourceAccount: (request) => ipcRenderer.invoke('source-account', request),
+  obsSample: (session,color)=>ipcRenderer.send('obs-sample',session,color),
   integration: (action) => ipcRenderer.invoke('integration', action),
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
