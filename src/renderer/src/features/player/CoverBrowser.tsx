@@ -28,7 +28,7 @@ import './coverBrowser.css'
 import './wallLayout.css'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
-import { wallIndexOf, wallLayout, type WallPosition } from './wallLayout'
+import { wallLayout, wallNearestRow, type WallPosition } from './wallLayout'
 
 type CoverAction = { x: number; y: number; origin?: HTMLElement; track: Track; entry?: string; play: () => void }
 function CoverMenu({
@@ -161,7 +161,7 @@ function useWallTracks(s: Shared['s'], collection: string, query: string) {
       return terms.every((term) => text.includes(term))
     })
   }, [all, query, s.tracks])
-  return { all, items }
+  return { all, items, limited: hideNext }
 }
 
 const Wall = memo(function Wall({
@@ -175,6 +175,7 @@ const Wall = memo(function Wall({
   query,
   all,
   items,
+  limited,
   context
 }: Pick<Shared, 's' | 'en' | 'send'> & {
   locate: number
@@ -191,8 +192,8 @@ const Wall = memo(function Wall({
   const lattice = p.wallSuite === 'radio' || p.wallSuite === 'poster'
   const captions = p.wallSuite === 'radio' || (p.wallSuite === 'grid' && p.wallCard)
   const current = active(s)?.id
-  const now = items.findIndex((t) => (collection ? t.id === current : t.key === s.current))
-  const [cursor, focus] = useState(Math.max(now, 0))
+  const now = useMemo(() => items.findIndex(t => collection ? t.id === current : t.key === s.current),
+    [items, collection, current, s.current])
   useLayoutEffect(() => {
     const el = viewport.current!
     const frame = el.closest<HTMLElement>('.cover-browser')
@@ -214,7 +215,8 @@ const Wall = memo(function Wall({
   // Row pitch includes the caption. Horizontal positions and cover flights
   // always use the square artwork, including while title cards are enabled.
   const sideTitle = captions && height < font * 8 + gap * 2
-  const caption = captions && !sideTitle ? Math.ceil(font * 1.55) + 6 : 0
+  const captionHeight = height < font * 8 + gap * 2 ? 0 : Math.ceil(font * 1.55) + 6
+  const caption = captions ? captionHeight : 0
   const available = Math.max(62, height - gap - caption)
   const cell = Math.min(160, Math.max(102, width / 10.9), available)
   const columns = sideTitle ? Math.max(1, Math.floor((width - gap) / (font * 11))) :
@@ -242,25 +244,21 @@ const Wall = memo(function Wall({
     grid.measure()
   }, [grid, stride])
   useLayoutEffect(() => {
-    focus(Math.max(now, 0))
-  }, [now, query, items.length, locate])
-  useLayoutEffect(() => {
     if (locate) viewport.current?.scrollIntoView({ block: 'nearest' })
   }, [locate])
-  const reduce = useMotion(s.prefs).collections
-  const interrupt = useCoverFollow(
-    viewport,
-    width,
-    height,
-    columns,
-    stride,
-    gap,
-    offset * columns + Math.max(0,layout.slot(now)),
-    query,
-    reduce,
-    locate,
-    s.prefs.wallFollow
-  )
+  const { cursor, focus, interrupt } = useCoverFollow(viewport, {
+    width, height, columns, stride, gap, layout, offset, period, now, current: s.current, items,
+    query, limited, collection, positions, reduce: useMotion(p).collections, locate, follow: p.wallFollow
+  })
+  const primaryRow = (row: number) => wallNearestRow(row,
+    ((grid.scrollOffset ?? 0) + height / 2) / stride - .5, loop ? period : 0)
+  const visibleRows = grid.getVirtualItems()
+  const cursorRow = primaryRow(layout.row(cursor))
+  // Wheel scrolling may recycle the keyboard target. Resume from the first
+  // complete visible row instead of activating a song hundreds of rows away.
+  const firstRow = Math.ceil((grid.scrollOffset ?? 0) / stride) % Math.max(1, period)
+  const navigation = visibleRows.some(row => row.index === cursorRow)
+    ? cursor : Math.min(items.length - 1, layout.before(firstRow * columns))
   useLayoutEffect(() => {
     const el = viewport.current
     if (!offset || !el) return
@@ -274,36 +272,6 @@ const Wall = memo(function Wall({
     el.addEventListener('scroll', center)
     return () => el.removeEventListener('scroll', center)
   }, [offset,period,stride])
-  // Restore after the first measured layout, before painting. Keep the
-  // keyboard cursor separate from the first visible row and from playback.
-  const initialized = useRef(false)
-  useLayoutEffect(() => {
-    if (!width || initialized.current) return
-    initialized.current = true
-    const saved = !query && positions?.get(collection)
-    const el = viewport.current
-    if (!el || !saved) return
-    const selected = wallIndexOf(items, saved.cursor, collection)
-    if (selected < 0) return
-    const first = wallIndexOf(items, saved.top, collection)
-    focus(selected)
-    el.scrollTop = (offset + (first < 0 ? layout.row(selected) : layout.row(first)+saved.fraction))*stride
-  }, [width, positions, query, collection, items, layout, stride, offset])
-  const snapshot = useRef<(() => void) | undefined>(undefined)
-  useLayoutEffect(() => {
-    const el = viewport.current
-    snapshot.current = undefined
-    if (!positions || !el || !width || query || !items[cursor]) return
-    snapshot.current = () => {
-      const offset = Math.max(0, el.scrollTop / stride) % Math.max(1, period)
-      const top = items[layout.before(Math.floor(offset) * columns)] ?? items[cursor]
-      const identify = ({ id, key }: { id: string; key: string }) => ({ id, key })
-      positions.delete(collection)
-      positions.set(collection, { cursor: identify(items[cursor]), top: identify(top), fraction: offset % 1 })
-      if (positions.size > 32) positions.delete(positions.keys().next().value!)
-    }
-  }, [positions, width, query, collection, cursor, items, layout, columns, stride, period])
-  useLayoutEffect(() => () => snapshot.current?.(), [])
   function choose(i: number) {
     if (!items[i]) return
     if (i === now) {
@@ -353,32 +321,32 @@ const Wall = memo(function Wall({
       role="listbox"
       tabIndex={0}
       aria-label={en ? 'Choose by cover' : '按封面选歌'}
-      aria-activedescendant={items[cursor] ? 'cover-choice-' + cursor : undefined}
+      aria-activedescendant={items[navigation] ? 'cover-choice-' + navigation : undefined}
       onKeyDown={(e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || !items.length) return
         if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
           e.preventDefault()
           e.stopPropagation()
           const rect = viewport.current?.querySelector('[data-cursor="true"]')?.getBoundingClientRect()
-          if (rect) menuAt(cursor, rect.x + rect.width / 2, rect.y + rect.height / 2)
+          if (rect) menuAt(navigation, rect.x + rect.width / 2, rect.y + rect.height / 2)
           return
         }
         const keys: Record<string, number> = {
-          ArrowLeft: cursor - 1,
-          ArrowRight: cursor + 1,
-          ArrowUp: layout.vertical(cursor, -1),
-          ArrowDown: layout.vertical(cursor, 1),
+          ArrowLeft: navigation - 1,
+          ArrowRight: navigation + 1,
+          ArrowUp: layout.vertical(navigation, -1),
+          ArrowDown: layout.vertical(navigation, 1),
           Home: 0,
           End: items.length - 1
         }
         if (e.key === 'Enter' || e.key === ' ') {
-          if (!e.repeat) choose(cursor)
+          if (!e.repeat) choose(navigation)
         } else if (Object.hasOwn(keys, e.key)) {
           interrupt()
           const i = loop ? (keys[e.key] + items.length) % items.length : Math.max(0, Math.min(items.length - 1, keys[e.key]))
           focus(i)
           e.currentTarget.scrollIntoView({ block: 'nearest' })
-          grid.scrollToIndex(offset + layout.row(i), { align: 'auto' })
+          grid.scrollToIndex(primaryRow(layout.row(i)), { align: 'auto' })
         } else return
         e.preventDefault()
         e.stopPropagation()
@@ -403,12 +371,14 @@ const Wall = memo(function Wall({
           height: rows * stride + gap * 2,
           '--tile-width': size + 'px',
           '--tile-height': stride - gap - caption + 'px',
+          '--grid-caption': (p.wallCard ? captionHeight : 0) + 'px',
+          '--wall-anchor': (grid.scrollOffset ?? 0) / Math.max(1, rows * stride + gap * 2 - height) * rows,
           '--caption-size': caption + 'px'
         } as CSSProperties}
       >
-        {grid.getVirtualItems().map((row) => {
+        {visibleRows.map((row) => {
           const logical = row.index % period
-          const mirror = row.index !== offset + logical
+          const mirror = row.index !== primaryRow(logical)
           const start = layout.before(logical * columns)
           const group = items.slice(start, layout.before((logical + 1) * columns))
           const left =
@@ -430,7 +400,7 @@ const Wall = memo(function Wall({
                 const center=(grid.scrollRect?.height??0)/2
                 const distance=Math.min(1,Math.hypot((cell+.5-columns/2)/columns*2,
                   ((row.index+.5)*stride-(grid.scrollOffset??0)-center)/Math.max(1,center)))
-                const edge=i===now||i===cursor?0:distance*distance
+                const edge=i===now||i===navigation?0:distance*distance
                 const title = [track.title, trackByline(track)].filter(Boolean).join(' · ')
                 return (
                   <button
@@ -453,7 +423,7 @@ const Wall = memo(function Wall({
                     data-tip={title}
                     aria-posinset={i + 1}
                     aria-setsize={items.length}
-                    data-cursor={!mirror && i === cursor}
+                    data-cursor={!mirror && i === navigation}
                     data-entry={collection ? undefined : t.key}
                     data-recording={track.id}
                     aria-haspopup="menu"
@@ -694,7 +664,6 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
             </button>}</Reveal>
         </div>
         <WallChoice illustrated en={en} value={p.wallSuite} change={wallSuite => {
-          choose(wallSuite === 'radio' ? '' : id)
           setFold(0)
           send({ type: 'settings', patch: { wallSuite } })
         }} />

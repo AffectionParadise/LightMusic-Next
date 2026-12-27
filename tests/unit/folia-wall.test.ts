@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { wallIndexOf, wallLayout, wallDirectory, wallScrollAfterResize } from '../../src/renderer/src/features/player/wallLayout'
+import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
 
 it('keeps both ends and intermediate positions reversible when toggling captions', () => {
@@ -19,6 +19,20 @@ it('fits a whole row at high zoom and only follows playback if it was in view', 
   expect(wallScrollAfterResize(grid, poster, 0)).toBe(0)
   const small = { columns: 2, stride: 73, height: 83, end: 3441 }
   expect(wallScrollAfterResize(grid, small, 320) % small.stride).toBe(0)
+})
+
+it('keeps a deep recording in view across staggered gaps and recycled rows', () => {
+  const grid = { columns: 11, stride: 112, height: 396, end: 6576, layout: wallLayout(0, 11) }
+  const layout = wallLayout(3, 7)
+  const period = layout.row(674) + 1
+  const loop = { columns: 7, stride: 89, height: 500, end: period * 89 * 7 - 500, layout, offset: 3 * period, period }
+  const top = wallScrollAfterResize(grid, loop, 26.25 * grid.stride, 2)
+  expect(top).toBeCloseTo((loop.offset + layout.row(286) + .25) * loop.stride)
+  const back = wallScrollAfterResize(loop, grid, top + period * loop.stride, 2)
+  expect(back / grid.stride).toBeCloseTo(Math.floor(layout.before(layout.row(286) * 7) / 11) + .25)
+  expect(wallNearestRow(2, period - 1, period)).toBe(period + 2)
+  expect(wallNearestRow(2, period - 1, 0)).toBe(2)
+  expect(wallScrollAfterResize(grid, loop, 0, 0)).toBe(loop.offset * loop.stride)
 })
 
 it('drills into a scan root with both child folders and songs without joining namesakes', () => {

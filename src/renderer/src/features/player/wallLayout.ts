@@ -1,4 +1,4 @@
-type WallEntry = { id: string; key: string }
+export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
 
 // Only a scan root gives us a trustworthy common ancestor. Legacy records
@@ -14,23 +14,42 @@ export function wallDirectory(t: { folder?: string; folderRoot?: string; folderI
   const folder = at.slice(0,path.length + 1)
   return { folder, key: JSON.stringify(folder), label: labels[path.length] }
 }
-export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number }
+export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number; bottom?: boolean }
 
-type WallView = { columns: number; stride: number; height: number; end: number }
+type WallView = {
+  columns: number; stride: number; height: number; end: number
+  layout?: ReturnType<typeof wallLayout>; offset?: number; period?: number
+}
+
+// A loop has several physical copies but only one accessible occurrence.
+export function wallNearestRow(row: number, center: number, period: number) {
+  return period ? row + Math.round((center - row) / period) * period : row
+}
 
 // When the rows grow or shrink, both ends of the scroll range must map
 // exactly. With a different column count follow the first visible item.
-export function wallScrollAfterResize(old: WallView, next: WallView, top: number, playing?: number) {
+export function wallScrollAfterResize(old: WallView, next: WallView, top: number, playing?: number, first?: number) {
   const row = top / old.stride
-  let target = old.columns === next.columns && old.end > 0
-    ? top * next.end / old.end
-    : (Math.floor(Math.floor(row) * old.columns / next.columns) + row % 1) * next.stride
+  const logical = old.offset && old.period ? Math.floor(row) % old.period : Math.floor(row)
+  const slot = logical * old.columns
+  const index = first ?? old.layout?.before(slot) ?? slot
+  const nextRow = next.layout?.row(index) ?? Math.floor(index / next.columns)
+  const sameGrid = old.columns === next.columns && old.layout === next.layout
+  let target = (nextRow + (next.offset ?? 0) + row % 1) * next.stride
+  if (!old.offset && !next.offset && old.end > 0 && first === undefined) {
+    if (old.end - top < 1) target = next.end
+    else if (sameGrid) target = top * next.end / old.end
+  }
   // A shallow wall can otherwise land between two incomplete rows.
   if (next.height < 2 * next.stride) target = Math.round(target / next.stride) * next.stride
-  if (playing !== undefined) {
-    const center = (Math.floor(playing / old.columns) + 0.5) * old.stride
+  if (playing !== undefined && playing >= 0) {
+    const active = old.layout?.row(playing) ?? Math.floor(playing / old.columns)
+    const center = (wallNearestRow(active, row + old.height / (2 * old.stride) - .5,
+      old.offset ? old.period ?? 0 : 0) + .5) * old.stride
     if (center >= top && center <= top + old.height) {
-      const start = Math.floor(playing / next.columns) * next.stride
+      const dest = next.layout?.row(playing) ?? Math.floor(playing / next.columns)
+      const start = wallNearestRow(dest, target / next.stride + next.height / (2 * next.stride) - .5,
+        next.offset ? next.period ?? 0 : 0) * next.stride
       // If the selection would be clipped, start on a complete row. A
       // minimal pixel shift can leave an orphaned caption along the top.
       const rows = Math.max(1, Math.floor(next.height / next.stride))

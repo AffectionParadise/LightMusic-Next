@@ -37,6 +37,7 @@ const overlays = [
   '.dialog:not(:has(> .ambient))',
   'dialog[open]',
   '.queue-panel',
+  '.wall-drawer',
   '.popup-menu',
   '.photo-view',
   '.follow',

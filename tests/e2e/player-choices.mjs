@@ -13,8 +13,19 @@ let app, w
 const errors = []
 const read = () => w.evaluate(() => window.light.initial())
 const set = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
-const pref = (key, value) =>
-  w.waitForFunction(async ([k, v]) => (await window.light.initial()).prefs[k] === v, [key, value])
+// Playwright may treat the Promise returned by an async page predicate
+// as truthy before the preference or the sampled cover color is available.
+async function waitForState(ready) {
+  const start = Date.now()
+  let state = await read()
+  while (!ready(state)) {
+    assert.ok(Date.now() - start < 8500, 'Timed out waiting for ' + ready)
+    await w.waitForTimeout(35)
+    state = await read()
+  }
+  return state
+}
+const pref = (key, value) => waitForState(s => s.prefs[key] === value)
 const shot = async (name, region) => {
   if (!process.env.LIGHTMUSIC_SHOTS) return
   await region.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -97,11 +108,7 @@ try {
   const tab = (key) => w.locator('.pref-grid nav [data-page=' + key + ']').click()
   const lyrics = w.locator('.pref-page[data-page=lyrics]')
   const appearance = w.locator('.pref-page[data-page=appearance]')
-  const waitForLine = (text) =>
-    w.waitForFunction(
-      async (text) => (await window.light.initial()).lines.some((l) => l.text === text),
-      text
-    )
+  const waitForLine = text => waitForState(s => s.lines.some(l => l.text === text))
   const original = await read()
   assert.equal(original.prefs.filteredQueue, true)
   assert.equal(original.prefs.crossLyrics, 'off')
@@ -236,28 +243,19 @@ try {
   await set({ songThemeMode: 'manual' })
   await tab('themes')
   await button('绑定手选主题').click()
-  await w.waitForFunction(async (id) => {
-    const { prefs } = await window.light.initial()
-    return prefs.songThemes[id] === prefs.theme
-  }, ids[0])
+  await waitForState(({prefs}) => prefs.songThemes[ids[0]] === prefs.theme)
   await button('取消本曲关联').click()
-  await w.waitForFunction(
-    async (id) => !Object.hasOwn((await window.light.initial()).prefs.songThemes, id),
-    ids[0]
-  )
+  await waitForState(s => !Object.hasOwn(s.prefs.songThemes, ids[0]))
   await w.keyboard.press('Escape')
   await set({ songThemeMode: 'auto' })
-  await w.waitForFunction(
-    async (id) => /^#[0-9a-f]{6}$/i.test((await window.light.initial()).prefs.songThemes[id]),
-    ids[0]
-  )
-  const generated = (await read()).prefs.songThemes[ids[0]]
+  const sampled = await waitForState(s => /^#[0-9a-f]{6}$/i.test(s.prefs.songThemes[ids[0]]))
+  const generated = sampled.prefs.songThemes[ids[0]]
   await button('设置').click()
   await tab('themes')
   await button('取消本曲关联').click()
-  await w.waitForFunction(async id=>(await window.light.initial()).prefs.songThemes[id]==='-',ids[0])
+  await waitForState(s => s.prefs.songThemes[ids[0]] === '-')
   await button('恢复自动配色').click()
-  await w.waitForFunction(async ([id, color])=>(await window.light.initial()).prefs.songThemes[id]===color,[ids[0], generated])
+  await waitForState(s => s.prefs.songThemes[ids[0]] === generated)
   await w.keyboard.press('Escape')
   console.log('PASS page guides, manual theme binding, removal and actual cover sampling')
   await w.locator('.playback-bar[data-custom]').waitFor()
@@ -312,13 +310,7 @@ try {
   await rows.nth(1).waitFor()
   await rows.nth(1).dblclick()
   const position = (count, index) =>
-    w.waitForFunction(
-      async ([n, i]) => {
-        const s = await window.light.initial()
-        return s.queue.length === n && s.queue[i]?.key === s.current
-      },
-      [count, index]
-    )
+    waitForState(s => s.queue.length === count && s.queue[index]?.key === s.current)
   await position(2, 1)
   await set({
     filteredQueue: false,
@@ -371,6 +363,11 @@ try {
   const scope = browser.locator('.wall-collection select')
   const grid = browser.locator('.cover-wall')
   const cursor = n => browser.locator('#cover-choice-'+n+'[data-cursor=true]').waitFor()
+  const layout = async (name, key) => {
+    await button(name, browser.locator('.wall-choice')).click()
+    await pref('wallSuite', key)
+    await w.locator('.cover-browser[data-suite="'+key+'"]').waitFor()
+  }
   const activeKey = (await read()).current
   const cards = button('显示歌名卡片', browser)
   const verifyCards = async visible => {
@@ -408,9 +405,37 @@ try {
   await cursor(118)
   const remembered = await grid.evaluate(el=>el.scrollTop)
   assert(remembered > 100)
+  const searchWall = browser.locator('.wall-search input')
+  await searchWall.fill('not-in-this-collection')
+  await grid.locator('.wall-empty').waitFor()
+  await searchWall.press('Escape')
+  await cursor(118)
+  assert(Math.abs(remembered - await grid.evaluate(el => el.scrollTop)) < 2)
+  for (const [name, suite] of [['布拉维','bravais'], ['海报','poster'], ['电台','radio'], ['网格','grid']]) {
+    await layout(name, suite)
+    assert.equal(await scope.inputValue(), 'wall-scroll')
+    await cursor(118)
+  }
+  assert(Math.abs(remembered - await grid.evaluate(el => el.scrollTop)) < 2)
   await cards.click()
   await verifyCards(false)
   await cursor(118)
+  // Radio always renders titles. Its row pitch must not seed a grid caption
+  // transition on deep rows when returning to a picture-only grid.
+  await layout('电台', 'radio')
+  await layout('网格', 'grid')
+  assert(await grid.evaluate(async el => {
+    for (let i = 0; i < 12; i++) {
+      await new Promise(requestAnimationFrame)
+      const box = el.getBoundingClientRect()
+      const any = [...el.querySelectorAll('.wall-picture')].some(tile => {
+        const r = tile.getBoundingClientRect()
+        return r.bottom > box.top && r.top < box.bottom
+      })
+      if (!any) return false
+    }
+    return true
+  }), 'Radio to grid must keep artwork visible on every frame')
   await cards.click()
   await verifyCards(true)
   await cursor(118)
@@ -454,11 +479,6 @@ try {
   await scope.selectOption('')
   await cursor(2)
   console.log('PASS independent queue and collection cursors, 120-card scroll restore, opt-out and playback unchanged')
-  const layout = async (name, key) => {
-    await button(name, browser.locator('.wall-choice')).click()
-    await pref('wallSuite', key)
-    await w.locator('.cover-browser[data-suite="'+key+'"]').waitFor()
-  }
   const index = button('索引', browser)
   const drawer = browser.locator('.wall-drawer')
   await set({wallLook:'partial',wallWindows:6,wallStack:true,wallDirection:'vertical',wallStyle:'hatch',wallLyrics:true,wallBlur:true})
@@ -513,6 +533,18 @@ try {
     assert.ok(Math.abs(actual.zoom-zoom)<.01)
     assert.ok(actual.content.every((n,i)=>Math.abs(n-sample.viewport[i]*zoom)<4))
     assert.deepEqual(sample.clipped,[])
+    if (zoom === 2) {
+      await index.click()
+      await drawer.locator('input:focus').waitFor()
+      for (const name of ['歌曲', '目录', '队列']) {
+        await button(name, drawer).click()
+        await drawer.getByRole('button', { name, exact: true, pressed: true }).waitFor()
+      }
+      assert(await drawer.locator('.wall-entries').evaluate(el => el.clientHeight >= 52))
+      await w.keyboard.press('Escape')
+      await drawer.waitFor({ state: 'detached' })
+      assert(await index.evaluate(el => el === document.activeElement))
+    }
     if (zoom===2 && process.env.LIGHTMUSIC_SHOTS) {
       const image=await win.evaluate(async b=>(await b.webContents.capturePage()).toPNG().toString('base64'))
       writeFileSync(join(process.env.LIGHTMUSIC_SHOTS,'wall-tiny.png'),Buffer.from(image,'base64'))
@@ -594,7 +626,10 @@ try {
   await drawer.locator('input').fill('Amber')
   await w.waitForFunction(()=>document.querySelectorAll('.wall-entry').length===2)
   assert.equal(await drawer.locator('[draggable=true]').count(),0)
-  await drawer.locator('input').fill('')
+  await drawer.locator('.queue-board .qb-now').waitFor()
+  await button('定位当前曲目', drawer).click()
+  assert.equal(await drawer.locator('input').inputValue(), '')
+  assert.equal(await drawer.locator('.wall-entry[aria-current=true]').getAttribute('data-key'), activeKey)
   const entries = drawer.locator('.wall-entry')
   await entries.nth(3).waitFor()
   // Wait on the actual order of the draggable rows. A queue snapshot can
@@ -614,6 +649,7 @@ try {
   assert(moved > version)
   await entries.nth(1).dragTo(entries.nth(0),{targetPosition:{x:20,y:5}})
   assert(await verifyOrder(before) > moved)
+  assert.equal(await drawer.locator('[data-placement]').count(), 0)
   assert.deepEqual((await read()).queue.map(row=>row.key),before)
   await button('目录',drawer).click()
   await entries.first().click()

@@ -38,7 +38,7 @@ import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { type MenuAnchor, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
+import { QueueNow } from './QueueNow'
 import './queue.css'
 
 type Tab = 'plan' | 'all' | 'played'
@@ -677,28 +677,13 @@ export function QueueBoard({
         )}
       </div>
       {now && (
-        <div className="qb-now">
-          <img
-            src={now.cover || fallback}
-            alt=""
-            onError={(e) => {
-              e.currentTarget.onerror = null
-              if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
-            }}
-          />
-          <div className="grow">
-            <small>
-              <Icon name={s.error ? 'queueFailed' : s.playing ? 'queueFlow' : 'queuePaused'} size={14} cls="qb-wave" />{' '}
-              {s.error ? cn('播放失败', 'Playback failed') : !s.playing ? cn('已暂停', 'Paused') : strategy}
-            </small>
-            <strong data-tip={now.title}>{now.title}</strong>
-            <span className="credit-line">
-              <TrackLinks track={now} en={en} compact navigate={details} />
-              {next && tab !== 'plan' && (
-                <span>{now.artist || now.album ? ' · ' : ''}{cn('下一首 ', 'Next ')}{next.title}</span>
-              )}
-            </span>
-          </div>
+        <QueueNow track={now} en={en} playing={s.playing} failed={!!s.error} strategy={strategy}
+          credit={<>
+            <TrackLinks track={now} en={en} compact navigate={details} />
+            {next && tab !== 'plan' && (
+              <span>{now.artist || now.album ? ' · ' : ''}{cn('下一首 ', 'Next ')}{next.title}</span>
+            )}
+          </>}>
           {single && !stop && !loop && !video && (
             <button className="pill qb-once" onClick={() => edit('once')} aria-pressed={!!view?.once}>
               <Icon name={view?.once ? 'cancelOnce' : 'queueOnce'} size={15} />
@@ -728,7 +713,7 @@ export function QueueBoard({
           >
             <Icon name="locatePlaying" />
           </button>
-        </div>
+        </QueueNow>
       )}
       <ActionSwitch selected={naming} className="queue-top">
         {naming ? (

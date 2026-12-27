@@ -47,7 +47,7 @@ main:has(.editing-theme) .color-picker,
 [data-dialog-blend] {
   --dialog-frame: -webkit-cross-fade(var(--dialog-previous), var(--dialog-art), var(--dialog-reveal));
 }
-:where(.dialog, dialog, .queue-panel, .popup-menu, .menu-exit, .hist-detail,
+:where(.dialog, dialog, .queue-panel, .wall-drawer, .popup-menu, .menu-exit, .hist-detail,
   .lookup-tips, .lookup-recent, .mini-drawer, .tray-menu, .desk-tools, .photo-view, .toast) {
   --muted: color-mix(in srgb, var(--fg) 82%, transparent);
   --accent: var(--overlay-accent);

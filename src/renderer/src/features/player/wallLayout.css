@@ -7,7 +7,7 @@
   gap: 8px 16px;
   padding: 9px clamp(12px, 1.6vw, 32px);
 }
-.wall-tools .btn, .wall-index .btn {
+.wall-tools .btn, .wall-index .wall-parent, .wall-index .wall-insert {
   inline-size: auto;
   border-radius: 10px;
   padding-inline: 10px;
@@ -27,7 +27,7 @@
   background: var(--selected);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.wall-tools .segments, .wall-index .segments, .guide-wall .segments {
+.wall-tools .segments, .guide-wall .segments {
   max-inline-size: 100%;
 }
 @media (max-width: 1060px) {
@@ -162,11 +162,14 @@
   inherits: true;
   initial-value: 0px;
 }
-.wall-surface { --wall-space: var(--caption-size); overflow: clip; }
+/* Radio always has a title. Its height must never seed the grid toggle:
+   animating that difference on a deep row can move the whole wall offscreen. */
+.wall-surface { --wall-space: var(--grid-caption); overflow: clip; }
 :where([data-suite="grid"]) .wall-surface:where([data-side-title="false"]) {
   transition: --wall-space var(--disclosure-time) var(--ease-out);
 }
-.wall-row {
+.wall-row { height: calc(var(--tile-height) + var(--caption-size)); }
+[data-suite="grid"] .wall-row {
   height: calc(var(--tile-height) + var(--wall-space));
   translate: 0 calc((var(--wall-row) - var(--wall-anchor, 0)) * (var(--wall-space) - var(--caption-size)));
 }
@@ -268,15 +271,16 @@
 .wall-scrim > div { background: rgb(0 0 0 / .24); }
 .wall-scrim, .wall-drawer { grid-area: 2 / 1; }
 .wall-drawer {
-  container: wall-index / size;
+  container: queue-shell wall-index / size;
   position: absolute;
   z-index: 5;
-  inset: 0 0 0 auto;
-  width: min(368px,100%);
-  border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 30px #0002;
+  inset: 0 12px 0 auto;
+  width: min(460px, 100% - 24px);
+  border-radius: 17px;
+  background: var(--dialog-background);
+  color: var(--fg);
+  border: 1px solid var(--panel-edge, var(--line));
+  box-shadow: 0 9px 34px #040a1f36, 0 2px 7px #040a1f16;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -288,25 +292,17 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
 }
 .wall-index {
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  padding: 14px 12px 8px;
 }
 .wall-index > * { flex: none; }
-.wall-index .clear-field, .wall-index .clear-field input { width: 100%; max-width: 100%; min-width: 0; }
-.wall-index-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline-start: 5px;
-}
-.wall-index-head strong { font-size: 1.12em; }
-.wall-index-head .btn { margin-inline-start: auto; padding: 0; width: 32px; height: 32px; }
-.wall-index .segments { width: 100%; }
+.wall-index .queue-bar .clear-field { grid-column: 1 / -1; width: 100%; }
 .wall-index .wall-parent { justify-content: flex-start; max-width: 100%; }
-.wall-index .wall-insert { width: 100%; }
-.wall-index > .disclosure small { color: var(--muted); }
+.wall-index .wall-insert { width: 100%; margin-block-start: 6px; }
+.wall-index .wall-sort-note small {
+  display: block;
+  padding: 8px 8px 3px;
+  color: var(--muted);
+}
 .wall-index .wall-entries {
   min-height: 104px;
   flex: 1;
@@ -327,7 +323,7 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   text-align: start;
 }
 .wall-entry > small {
-  min-width: 2ch;
+  min-width: 3ch;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -364,7 +360,8 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.wall-entry[data-landing="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.wall-entry .wall-time { flex: none; }
+.wall-entry .cover, .wall-entry > svg, .wall-mark { flex-shrink: 0; }
 .wall-entry[draggable="true"] { cursor: grab; }
 
 @container wall (aspect-ratio > 10/11) {
@@ -396,12 +393,24 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   .wall-scrim, .wall-drawer { grid-area: 1 / 1 / 3 / 2; }
   .cover-browser:has(.wall-drawer:not([inert])) .wall-tools { interactivity: inert; }
 }
-@container wall-index (height < 360px) {
-  .wall-index { padding: 6px; gap: 4px; }
-  .wall-index-head { position: absolute; inset: 6px 6px auto auto; }
-  .wall-index-head > :not(button) { display: none; }
-  .wall-index .segments { width: calc(100% - 40px); }
+@container wall-index (width < 340px) {
+  .wall-entry .wall-time { display: none; }
+}
+@container wall-index (height < 430px) {
+  .wall-index { padding: 6px; }
   .wall-index .wall-entries { min-height: 60px; }
+  .wall-index .wall-sort-note { display: none; }
+}
+@container wall-index (height < 355px) {
+  .wall-index .qb-now { display: none; }
+}
+@container wall-index (height < 265px) {
+  .wall-index .queue-heading { position: absolute; inset: 6px 6px auto auto; z-index: 1; padding: 0; }
+  .wall-index .queue-heading > :not(button) { display: none; }
+  /* Reserve the close button's column once. PageTabs measures its own
+     natural width, including choices temporarily folded under More. */
+  .wall-index .queue-bar { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
+  .wall-index .queue-bar .qb-tabs { grid-column: 1; width: 100%; }
 }
 .reduce .wall-stage *, .still-lists .wall-stage * { transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {

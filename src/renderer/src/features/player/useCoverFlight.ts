@@ -1,88 +1,164 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { wallScrollAfterResize } from './wallLayout'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type wallLayout } from './wallLayout'
 
-// Rows have fixed heights. Follow the live scroll position, including any
-// unfinished travel to the previous selection, and yield to manual navigation.
-export function useCoverFollow(
-  viewport: RefObject<HTMLDivElement | null>,
-  width: number,
-  height: number,
-  columns: number,
-  stride: number,
-  gap: number,
-  now: number,
-  query: string,
-  reduce: boolean,
-  locate: number,
-  follow=true
-) {
+type WallView = {
+  columns: number; stride: number; height: number; offset: number; period: number
+  layout: ReturnType<typeof wallLayout>
+}
+type FollowOptions = WallView & {
+  width: number; gap: number; now: number; current: string
+  collection: string; query: string; limited: boolean
+  items: WallEntry[]; positions?: Map<string, WallPosition>
+  follow: boolean; reduce: boolean; locate: number
+}
+
+function bookmark(items: FollowOptions['items'], cursor: number, view: WallView & {end: number}, y: number) {
+  if (!items[cursor]) return
+  const row = y / view.stride % Math.max(1, view.period)
+  const first = view.layout.before(Math.floor(row) * view.columns)
+  return { cursor: items[cursor], top: items[first] ?? items[cursor], fraction: row % 1,
+    bottom: !view.offset && view.end > 0 && view.end - y < 1 }
+}
+
+// Keep the original row until the user scrolls. Rounding the first item into
+// each successive grid loses a few songs every time the column count changes.
+export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
+  width, height, columns, stride, gap, layout, offset, period, now, current, items,
+  query, limited, collection, positions, reduce, locate, follow
+}: FollowOptions) {
+  const [cursor, focus] = useState(Math.max(now, 0))
   const previous = useRef<{
-    width: number
-    height: number
-    end: number
-    columns: number
-    stride: number
-    query: string
-    now: number
-    locate: number
+    view: WallView & {end: number}; current: string; items: FollowOptions['items']
+    query: string; limited: boolean; locate: number
   } | null>(null)
+  const origin = useRef<{ view: WallView & { end: number }; top: number } | null>(null)
+  const resume = useRef(new Map<boolean, WallPosition & { origin: typeof origin.current }>())
+  const last = useRef(0)
   const frame = useRef(0)
-  const lastScroll = useRef(0)
-  useLayoutEffect(() => {
-    const el = viewport.current!
-    const remember = () => { lastScroll.current = el.scrollTop }
-    el.addEventListener('scroll', remember)
-    return () => el.removeEventListener('scroll', remember)
-  }, [viewport])
+  const selection = useRef(cursor)
+  useLayoutEffect(() => { selection.current = cursor }, [cursor])
   function interrupt() {
     cancelAnimationFrame(frame.current)
     if (viewport.current) delete viewport.current.dataset.following
   }
   useLayoutEffect(() => {
+    const el = viewport.current!
+    const remember = () => {
+      const view = previous.current?.view
+      if (view && Math.abs(el.scrollTop - last.current) > .5) {
+        last.current = el.scrollTop
+        origin.current = { view, top: el.scrollTop }
+      }
+    }
+    el.addEventListener('scroll', remember)
+    return () => {
+      el.removeEventListener('scroll', remember)
+      interrupt()
+    }
+  }, [viewport])
+
+  useLayoutEffect(() => {
     const el = viewport.current
     if (!el || !width) return
     const old = previous.current
-    const next = { width, height, end: el.scrollHeight - el.clientHeight, columns, stride, query, now, locate }
-    previous.current = next
-    // Keep the user's visible row across resizes, even far from the playing track.
-    if (old && old.query === query && old.now === now && old.locate === locate) {
-      if (old.stride !== stride || old.columns !== columns || old.height !== height) {
-        // Shrinking the spacer can clamp scrollTop before the layout effect.
-        const start = lastScroll.current > next.end ? lastScroll.current : el.scrollTop
-        el.scrollTop = wallScrollAfterResize(old, next, start, follow ? now : undefined)
-        lastScroll.current = el.scrollTop
-        if (old.stride !== stride && old.columns === columns)
-          el.style.setProperty('--wall-anchor', String((start - el.scrollTop) / (old.stride - stride)))
+    const view = { columns, stride, height, offset, period, layout, end: Math.max(0, el.scrollHeight - el.clientHeight) }
+    previous.current = { view, current, items, query, limited, locate }
+    const changed = old && old.current !== current
+    const locating = old && old.locate !== locate
+    const scope = old && (old.query !== query || old.limited !== limited)
+    const resizing = old && (old.view.layout !== layout || old.view.height !== height ||
+      old.view.stride !== stride || old.view.offset !== offset)
+    const moving = old && old.items !== items && !scope &&
+      (old.items.length !== items.length || old.items.some((item, i) =>
+        item.key !== items[i].key || item.id !== items[i].id))
+    const traveling = el.dataset.following !== undefined
+    if (old && !resizing && !scope && !changed && !locating && !moving && !(traveling && (reduce || !follow))) return
+    interrupt()
+    // A filter or a radio cutoff may shrink the spacer to zero before this
+    // effect runs. Use the last observed offset, never the clamped scrollTop.
+    if (scope && !old.query) {
+      const base = origin.current
+      const saved = bookmark(old.items, selection.current, base?.view ?? old.view, base?.top ?? last.current)
+      if (saved) resume.current.set(old.limited, { ...saved, origin: base })
+    }
+    if (locating || (changed && follow)) resume.current.clear()
+    const local = !query && scope && resume.current.get(limited)
+    const saved = local || (!query && !old && positions?.get(collection))
+    const restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
+    const seek = locating || (changed && follow && now >= 0)
+    const place = (top: number, preserve = false) => {
+      el.scrollTop = top
+      last.current = el.scrollTop
+      if (!preserve) origin.current = { view, top: last.current }
+    }
+    if (!old || scope || (changed && now >= 0) || locating || moving) {
+      const kept = old && moving && !changed && old.items[selection.current]
+      const index = kept ? wallIndexOf(items, kept, collection) : -1
+      focus(restored >= 0 ? restored : !locating && index >= 0 ? index : Math.max(now, 0))
+    }
+    if (saved && restored >= 0) {
+      const first = wallIndexOf(items, saved.top, collection)
+      if (local && local.origin && first >= 0) {
+        const base = local.origin
+        const row = Math.floor(base.top / base.view.stride) % base.view.period
+        if (base.view.layout.before(row * base.view.columns) === first && base.view.period === base.view.layout.row(items.length - 1) + 1) {
+          origin.current = base
+          place(wallScrollAfterResize(base.view, view, base.top, follow ? now : undefined), true)
+          return
+        }
       }
+      place(saved.bottom && !offset ? view.end :
+        (offset + (first < 0 ? layout.row(restored) : layout.row(first) + saved.fraction)) * stride)
       return
     }
-    if (!follow && old && old.locate===locate && old.query===query) return
-    const center = gap + Math.floor(now / columns) * stride + (stride - gap) / 2
-    const end = Math.max(0, Math.min(center - el.clientHeight / 2, el.scrollHeight - el.clientHeight))
-    if (!old || old.width !== width || old.query !== query || reduce) {
-      el.scrollTop = end
+    if (old && !scope && !seek && !(traveling && follow)) {
+      if (!moving && !resizing) return
+      const base = origin.current ?? { view: old.view, top: last.current }
+      const entry = moving && bookmark(old.items, selection.current, old.view, last.current)
+      const first = entry ? wallIndexOf(items, entry.top, collection) : -1
+      const y = moving ? wallScrollAfterResize(old.view, view, last.current, undefined, first < 0 ? undefined : first)
+        : wallScrollAfterResize(base.view, view, base.top, follow ? now : undefined)
+      place(y, !moving)
       return
     }
-    if (now < 0) return
+    const row = offset + layout.row(Math.max(0, now))
+    const dest = offset && old && !scope && !resizing
+      ? wallNearestRow(row, (el.scrollTop + height / 2) / stride - .5, period) : row
+    const center = gap + dest * stride + (stride - gap) / 2
+    const end = Math.max(0, Math.min(center - el.clientHeight / 2, view.end))
+    if (!old || scope || resizing || reduce || now < 0) {
+      place(end)
+      return
+    }
     const start = el.scrollTop
     const delta = end - start
-    if (Math.abs(delta) < 1) return
+    if (Math.abs(delta) < 1) return place(end)
     const duration = Math.min(410, 230 + Math.abs(delta) * 0.28)
     const time = performance.now()
     el.dataset.following = String(end)
-    let last = start
+    let expected = start
     const move = (stamp: number) => {
-      if (Math.abs(el.scrollTop - last) > 1) return interrupt()
+      if (Math.abs(el.scrollTop - expected) > 1) return interrupt()
       const t = Math.max(0, Math.min(1, (stamp - time) / duration))
-      el.scrollTop = start + delta * (1 - (1 - t) ** 3)
-      last = el.scrollTop
+      place(start + delta * (1 - (1 - t) ** 3))
+      expected = last.current
       if (t < 1) frame.current = requestAnimationFrame(move)
       else delete el.dataset.following
     }
     frame.current = requestAnimationFrame(move)
-    return interrupt
-  }, [viewport, width, height, columns, stride, gap, now, query, reduce, locate, follow])
-  return interrupt
+  }, [viewport, width, height, columns, stride, gap, layout, offset, period, now, current, items,
+    query, limited, collection, positions, reduce, locate, follow])
+
+  useLayoutEffect(() => () => {
+    const state = previous.current
+    if (!positions || !state || state.query) return
+    const saved = bookmark(state.items, selection.current, state.view, last.current)
+    if (!saved) return
+    positions.delete(collection)
+    positions.set(collection, saved)
+    if (positions.size > 32) positions.delete(positions.keys().next().value!)
+  }, [positions, collection])
+  return { cursor, focus, interrupt }
 }
 
 // The queue can contain the same recording more than once. Track the queue
@@ -124,7 +200,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
       attempts = 0
     const run = () => {
       const clip = wall.getBoundingClientRect()
-      const tiles = Array.from(wall.querySelectorAll<HTMLElement>('.wall-tile'))
+      const tiles = Array.from(wall.querySelectorAll<HTMLElement>('.wall-tile[id]'))
       const target = tiles.find((el) => el.getAttribute('aria-selected') === 'true')
       const source = tiles.find((el) =>
         el.dataset.entry ? el.dataset.entry === old.entry : el.dataset.recording === old.id
