@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { available, convert } from '../../src/services/lyrics/captionEngine'
+import { convert } from '../../src/services/lyrics/captionEngine'
 import { renderScript } from '../../src/services/lyrics/ass'
 
 // Minimal self-contained Matroska file with a real CodecPrivate and a block.
@@ -21,7 +21,7 @@ function element(tag: string, ...parts: (Buffer | string | number)[]) {
     buf
   ])
 }
-it.runIf(available())('preserves timed ASS movement and layout in an embedded text track', async () => {
+it('preserves timed ASS movement and layout in an embedded text track', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lm-embedded-'))
   try {
     const file = join(dir, 'styled.mkv')

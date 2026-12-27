@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | 运行客户端 | 对应平台与架构的发行件 | [安装指南](architecture/platforms.md) |
 | 修改界面或主进程 | Git、Node.js 26、npm | 热更新或快照 |
-| 修改字幕引擎、生成发行件 | 另备 .NET 10 SDK 和可用的 NuGet 包源 | [字幕构建](../scripts/build-captions.mjs) |
+| 运行全量单测、修改字幕引擎、生成发行件 | 另备 .NET 10 SDK 和可用的 NuGet 包源 | [字幕构建](../scripts/build-captions.mjs) |
 | 对照 Java 数据或在线结果 | 另备 Java 参考仓库、JDK 25 与 Maven | [Java 对照](#准备-java-对照环境) |
 | 维护正式更新 | 发布工作流、对应签名环境及其权限 | [发布者操作](updating.md#发布者操作) |
 
@@ -91,6 +91,14 @@ npm run lint
 npm test
 npm run build
 ```
+
+### 全量单测的输入
+
+首次运行 `npm test` 时，[测试准备脚本](../scripts/check-caption-formats.mjs)会先构建字幕引擎，再用 [libse 写入器](../scripts/caption-fixtures/Program.cs)生成合成字幕，随后启动测试。引擎与语料保存在当前检出的 `.scratch/` 中。只有选中字幕引擎相关测试时才检查引擎，只有选中语料测试时才重新生成样本。工具链缺失会直接报错，可按[字幕引擎设置](#修改资源与字幕引擎)指定 SDK 和离线包源。单独运行其他测试，例如 `npm test -- tests/unit/listening.test.ts`，不依赖 .NET。
+
+推荐标签和音效导出使用独立提取的基准，干净检出无需另装 Java、Android 或驱动。两份基准分别来自 [LightMusic Java](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700) 的标签、音源映射和加载顺序，以及 [ViPER4Android FX](https://github.com/vipersaudio/viper4android_fx/tree/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/res) 的专家面板字段与选项值。
+
+要对照原件，设置 `LIGHTMUSIC_JAVA_ROOT` 指向 Java 仓库，`LIGHTMUSIC_V4A_RES` 指向上述版本的 `android_4.x-5.x/res`，运行 `node tests/integration/with-references.mjs`。该入口要求两份原件都存在，逐项比较实际行为与原件，并核对仓库基准。仅在有意更新参考版本时运行 [`node tests/reference/unit-fixtures.ts`](../tests/reference/unit-fixtures.ts) 重新提取，复核 [Java 标签](../tests/fixtures/java-tags.json)和 [Android 选项](../tests/fixtures/v4a-panels.json)的差异。
 
 ### 文档改动
 

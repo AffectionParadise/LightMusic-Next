@@ -10,10 +10,7 @@ import { javaRoot } from '../../scripts/java-root.mjs'
 
 const java = javaRoot()
 const panels = process.env.LIGHTMUSIC_V4A_RES
-const engine = process.platform === 'win32' ? 'Captions.exe' : 'Captions'
 const inputs = [
-  ['npm run build:captions', join('.scratch/build/media-engine', engine)],
-  ['npm run test:caption-corpus', '.scratch/runs/format-corpus/index.json'],
   ['LIGHTMUSIC_JAVA_ROOT', join(java, 'src/main/java/net/doge/catalog/tag/TagModule.java')],
   ...['values/arrays.xml', 'xml/headset_preferences_l2.xml', 'xml/speaker_preferences_l2.xml'].map(
     (file) => ['LIGHTMUSIC_V4A_RES / ' + file, panels && join(panels, file)]
@@ -40,7 +37,7 @@ execFileSync(
   {
     stdio: 'inherit',
     windowsHide: true,
-    env: { ...process.env, LIGHTMUSIC_CAPTION_CORPUS: '1', LIGHTMUSIC_JAVA_ROOT: java }
+    env: { ...process.env, LIGHTMUSIC_JAVA_ROOT: java }
   }
 )
 const results = JSON.parse(readFileSync(report, 'utf8'))

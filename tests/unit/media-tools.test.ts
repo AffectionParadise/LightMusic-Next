@@ -11,7 +11,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { extraText, midiLyrics } from '../../src/services/lyrics/extraText'
-import { available, convert } from '../../src/services/lyrics/captionEngine'
+import { convert } from '../../src/services/lyrics/captionEngine'
 import { captionFile, matchingCaptions } from '../../src/services/lyrics/captionFile'
 import { decodeLyrics, readLyrics, sidecar } from '../../src/services/lyrics/localLyrics'
 import { cueChapters } from '../../src/services/media/chapters'
@@ -361,7 +361,7 @@ it('loads timed lyrics, ASS and multiple adjacent languages as video cues', asyn
     await rm(dir, { recursive: true, force: true })
   }
 })
-it.skipIf(!available())(
+it(
   'runs the independent libse engine and handles time and frame files',
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'libse-'))
@@ -408,7 +408,7 @@ function pgsFrame() {
   segment(3000, 128, [])
   return Buffer.concat(parts)
 }
-it.skipIf(!available())(
+it(
   'renders binary PGS objects as timed PNGs',
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bitmap-'))

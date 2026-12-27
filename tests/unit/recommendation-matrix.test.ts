@@ -1,5 +1,7 @@
 import { javaRoot } from '../../scripts/java-root.mjs'
-import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { javaTags, kinds } from '../reference/unit-fixtures'
+import reference from '../fixtures/java-tags.json'
 import { join } from 'node:path'
 import { it, expect, vi, afterEach } from 'vitest'
 import * as feeds from '../../src/services/catalogue/tagFeeds'
@@ -16,18 +18,6 @@ import { presetTags, type TagParams } from '../../src/shared/recommendations'
 import { sourcesFor, type BrowseKind } from '../../src/shared/catalogue'
 
 const java = join(javaRoot(), 'src/main')
-const kinds: Record<string, BrowseKind> = {
-  rec_playlist: 'recommended',
-  hot_playlist: 'hot',
-  hot_song: 'hotSongs',
-  new_song: 'new',
-  new_album: 'newAlbum',
-  artist: 'singers',
-  radio: 'hotRadio',
-  program: 'program',
-  mv: 'mvTop'
-}
-const read = (file: string) => readFileSync(file, 'utf8')
 const signal = () => new AbortController().signal
 afterEach(() => {
   vi.restoreAllMocks()
@@ -35,69 +25,33 @@ afterEach(() => {
   clearTagCache()
 })
 
-// Optional reference checkout. This never ships in the app or requires a JVM.
-it.runIf(existsSync(java))(
-  'matches every Java label, including empty defaults, whitespace and every registered tag loader',
-  () => {
-    const defs = read(java + '/java/net/doge/catalog/tag/TagModule.java')
-    const sources = new Map(
-      [...defs.matchAll(/([A-Z_0-9]+)\(Tags\.(\w+), NetResourceSource\.(\w+)\)/g)].map(
-        ([, module, key, source]) => [key.toLowerCase() + '.' + module, source]
-      )
-    )
-    const dir = java + '/java/net/doge/sdk/service'
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
-      (s) => s.includes('tag') && s.endsWith('TagReq.java')
-    )
-    let terms = 0,
-      bindings = 0,
-      defaults = 0,
-      registrations = 0
-    for (const [key, kind] of Object.entries(kinds)) {
-      const labels: Record<string, TagParams> = JSON.parse(
-        read(java + '/resources/catalog/tags/' + key + '.json')
-      )
-      for (const [name, values] of Object.entries(labels)) {
-        const sites = new Set<string>()
-        for (const [module, value] of Object.entries(values)) {
-          const source = sources.get(key + '.' + module)!
-          expect(sourcesFor(kind), module).toContain(source)
-          expect(presetTags(source, kind)[name]?.[module], [key, source, name, module].join('/')).toBe(
-            value
-          )
-          sites.add(source)
-          if (name) bindings++
-          else defaults++
-        }
-        if (name) terms += sites.size
+it('matches every Java label, including empty defaults, whitespace and every registered tag loader', () => {
+  const local = process.env.LIGHTMUSIC_JAVA_ROOT || existsSync(java)
+  const tags: ReturnType<typeof javaTags> = local ? javaTags(java) : reference
+  const terms = new Set<string>()
+  let bindings = 0,
+    defaults = 0,
+    registrations = 0
+  for (const [key, kind] of Object.entries(kinds)) {
+    const { modules, registered } = tags[key]
+    for (const [module, { source, labels }] of Object.entries(modules)) {
+      expect(sourcesFor(kind), module).toContain(source)
+      for (const [name, value] of Object.entries(labels)) {
+        expect(presetTags(source, kind)[name]?.[module], [key, source, name, module].join('/')).toBe(value)
+        if (name) {
+          terms.add(JSON.stringify([key, name, source]))
+          bindings++
+        } else defaults++
       }
-      const registered: string[] = []
-      for (const f of files.filter((f) => !f.includes('impl'))) {
-        const call = read(join(dir, f)).replace(/\/\/.*$/gm, '')
-        if (call.match(/TagLoader\.load\(Tags\.(\w+)/)?.[1].toLowerCase() !== key) continue
-        for (const [, cl, fn] of call.matchAll(/(\w+TagReq)\.getInstance\(\)::(\w+)/g)) {
-          const code = read(
-            join(
-              dir,
-              files.find((s) => s.endsWith(cl + '.java'))!
-            )
-          )
-          const part = code
-            .slice(code.indexOf('void ' + fn + '('))
-            .split(/\n\s*(?:public|private|protected) [^\n]*\(/)[0]
-          registered.push(part.match(/TagModule\.(\w+)/)![1])
-          registrations++
-        }
-      }
-      expect(
-        loaders[kind].map(([module]) => module),
-        kind
-      ).toEqual(registered)
     }
-    expect({ terms, bindings, registrations }).toEqual({ terms: 719, bindings: 742, registrations: 47 })
-    console.log('Java defaults', defaults)
+    expect(loaders[kind].map(([module]) => module), kind).toEqual(registered)
+    registrations += registered.length
   }
-)
+  expect({ terms: terms.size, bindings, defaults, registrations }).toEqual({
+    terms: 719, bindings: 742, defaults: 41, registrations: 47
+  })
+  if (local) expect(tags).toEqual(reference)
+})
 
 it('shares a dynamic feed, preserves the last good table on errors and retries explicitly', async () => {
   const read = vi

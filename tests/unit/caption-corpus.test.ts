@@ -6,8 +6,7 @@ import { readLyrics } from '../../src/services/lyrics/localLyrics'
 import { available } from '../../src/services/lyrics/captionEngine'
 import { subtitleExtensions } from '../../src/shared/lyricFiles'
 const root = resolve('.scratch/runs/format-corpus')
-const run = process.env.LIGHTMUSIC_CAPTION_CORPUS === '1'
-it.runIf(run)(
+it(
   'reports both detected and mismatched caption families from the local corpus',
   async () => {
     expect(available() && existsSync(join(root, 'index.json'))).toBe(true)
@@ -99,7 +98,7 @@ it.runIf(run)(
   },
   240000
 )
-it.runIf(run).each([
+it.each([
   ['broadcast/Ebu.stl', 25],
   ['broadcast/DvbTeletext.dvbttx', 25],
   ['broadcast/MacCaption10.mcc', 30000 / 1001],

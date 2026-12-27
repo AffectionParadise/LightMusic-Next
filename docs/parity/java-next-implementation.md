@@ -133,13 +133,12 @@ HK、DB、DT、YY 参见[逐站能力边界](java-next-sources.md)。[歌曲关�
 
 ## 复测入口与发布前清单
 
-在 Next 根目录执行。先构建，再单独运行涉及同一音频设备的测试。命令示例为 PowerShell。默认单测跳过 6 个字幕语料用例，本机已存在语料和字幕引擎，启用后全部执行。
+在 Next 根目录执行。先构建，再单独运行涉及同一音频设备的测试。命令示例为 PowerShell。当前全量单测会自动准备字幕引擎和语料，运行前按[开发说明](../development.md#全量单测的输入)准备 .NET 10 SDK 与 NuGet 包源。
 
 ```powershell
 npm run typecheck
 npm run lint
 npm run build
-$env:LIGHTMUSIC_CAPTION_CORPUS = '1'
 npm test
 node tests/e2e/java-migration.mjs
 node tests/e2e/startup-buffer.mjs

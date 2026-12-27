@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { expertPanels } from '../reference/unit-fixtures'
+import reference from '../fixtures/v4a-panels.json'
 import { DOMParser } from '@xmldom/xmldom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { readV4aProfile } from '../../src/renderer/src/audio/v4aProfile'
@@ -213,43 +213,30 @@ it('rejects ambiguous file names, extra options and personal correction referenc
   expect(readV4aProfile(out.text).ddc).toBe(false)
 })
 
-// Optional original Android resources. Keep them out of source distributions.
-const resources = process.env.LIGHTMUSIC_V4A_RES
-it.runIf(resources)('checks emitted keys and selectable values against both original expert panels', () => {
+it('checks emitted keys and selectable values against both original expert panels', () => {
+  const resources = process.env.LIGHTMUSIC_V4A_RES
+  const panels: ReturnType<typeof expertPanels> = resources ? expertPanels(resources) : reference
   const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml')
-  const load = (path: string) => parse(readFileSync(join(resources!, path), 'utf8'))
-  const choices = new Map(
-    Array.from(
-      load('values/arrays.xml').getElementsByTagName('string-array'),
-      (node) =>
-        [
-          node.getAttribute('name'),
-          Array.from(node.getElementsByTagName('item'), (item) => item.textContent)
-        ] as const
-    )
-  )
   const edge = (index: number) =>
     Object.fromEntries(Object.entries(viperLimits).map(([key, values]) => [key, values[index]]))
   const samples = [...viperProfiles.map(({ values }) => values), edge(0), edge(1)]
   for (const target of v4aTargets) {
-    const panel = load('xml/' + (target === 'speaker' ? 'speaker' : 'headset') + '_preferences_l2.xml')
-    const fields = new Map(
-      Array.from(
-        panel.getElementsByTagName('*'),
-        (node) => [node.getAttribute('android:key'), node] as const
-      )
-    )
+    const fields = target === 'speaker' ? panels.speaker : panels.headset
+    // The Android global driver switch is not a per-route setting.
+    const expected = Object.keys(fields).filter((key) => key !== 'viper4android.global.forceenable.enable')
     for (const sample of samples) {
       const { text } = exportV4a({ ...defaults, ...sample }, { target, name: 'Studio', format: 'xml' })
       const xml = parse(text)
+      const keys: string[] = []
       for (const node of Array.from(xml.getElementsByTagName('*'))) {
         if (node.tagName === 'map') continue
-        const key = node.getAttribute('name')
-        const entry = fields.get(key)
-        expect(entry, String(key)).toBeDefined()
-        const steps = entry?.getAttribute('android:entryValues')?.split('/')[1]
-        if (steps) expect(choices.get(steps), String(key)).toContain(node.textContent)
+        const key = node.getAttribute('name') ?? ''
+        keys.push(key)
+        const steps = fields[key]
+        if (steps) expect(panels.choices[steps], key).toContain(node.textContent)
       }
+      expect(keys.sort(), target).toEqual(expected.toSorted())
     }
   }
+  if (resources) expect(panels).toEqual(reference)
 })
