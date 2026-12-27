@@ -9,7 +9,7 @@ type Query = Extract<Command, { type: 'offlineLyrics' }>
 type Result = {
   ok?: boolean
   indexed: number
-  matches: { key: string; title: string; artist: string; album: string; exact: boolean }[]
+  matches: { key: string; title: string; artist: string; album: string; exact: boolean; identity?: string }[]
   count: number
   partial?: boolean
   skipped: number
@@ -55,8 +55,8 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
         {cn('本机 AMLL 查找与离线归档', 'Local AMLL search and offline archives')}
       </button>
       <Reveal>{expanded && <div className="fia-editor">
-        <p>{cn('选择本机 TTML 目录。留空按当前歌曲编号和曲名查找，关闭分词窗口后清除索引。',
-          'Choose a local TTML folder. Leave the query blank to match the current ID or title. Closing this panel clears the index.')}</p>
+        <p>{cn('选择本机 TTML 目录。留空匹配当前歌曲，输入 QQ:88 或 NC:88 精确匹配来源及编号。关闭窗口后清除索引。',
+          'Choose a local TTML folder. Leave blank to match the current song or use QQ:88 or NC:88 for an exact ID. Closing the panel clears the index.')}</p>
         <div className="fia-tools">
           <ClearField value={keyword} change={change} maxLength={256} clearLabel={cn('清除搜索', 'Clear search')}
             searchIcon="search" aria-label={cn('查找 AMLL 歌词', 'Find AMLL lyrics')}
@@ -78,7 +78,7 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
           <div className="fia-results">
             {result.matches.map(item => <button key={item.key} className="pill" disabled={disabled || busy}
               onClick={() => void request({ type: 'offlineLyrics', action: 'select', key: item.key })}>
-              {[item.exact && cn('编号匹配', 'ID match'), item.title, item.artist, item.album].filter(Boolean).join(' · ')}
+              {[item.exact && cn('编号匹配', 'ID match'), item.identity, item.title, item.artist, item.album].filter(Boolean).join(' · ')}
             </button>)}
           </div>
         </>}</Reveal>

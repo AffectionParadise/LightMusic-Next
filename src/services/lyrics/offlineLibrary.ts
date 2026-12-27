@@ -106,15 +106,21 @@ export class LocalAmllIndex {
   }
   find(keyword: string, track?: Local) {
     const ids = amllIds(track)
-    const terms = fold(keyword || track?.title || '').split(/\s+/).filter(Boolean)
+    const query = keyword.trim()
+    const byId = /^(qq|nc|ncm)\s*[:：]\s*([a-z0-9]{1,48})$/i.exec(query)
+    const required = byId && (/^qq$/i.test(byId[1]) ? 'QQ:' : 'NC:') + byId[2]
+    const terms = fold(query || track?.title || '').split(/\s+/).filter(Boolean)
     const matches = []
     for (const [key, item] of this.records) {
       const { title, artist, album } = item
-      const exact = !keyword.trim() && ids.some(id => item.ids.includes(id))
+      const known = item.ids.filter(id => /^(?:QQ|NC):[a-z0-9]{1,48}$/i.test(id))
+      const matched = required ? known.find(id => id === required) : query
+        ? known.find(id => id.slice(3) === query) : ids.find(id => known.includes(id))
+      const exact = !!matched
       const value = fold([title, artist, album, ...item.ids].join(' '))
-      if (exact || terms.every(term => value.includes(term))) {
+      if (exact || (!required && terms.every(term => value.includes(term)))) {
         const score = exact ? 2 : track?.artist && fold(artist) === fold(track.artist) ? 1 : 0
-        matches.push({ key, title, artist, album, exact, score })
+        matches.push({ key, title, artist, album, exact, score, identity: matched ?? known[0] })
       }
     }
     return {
@@ -169,8 +175,16 @@ async function embedded(track: Local) {
 }
 
 // This is intentionally offline: a cache miss must never initiate a provider request.
+function libraryFolder(track: Local) {
+  if (!track.path || !track.folderRoot || !track.folder) return ''
+  // Only use the scan's display hierarchy. Do not derive folders from an absolute path.
+  const parts = track.folder.split('/')
+  if (parts.length > 16 || parts.some(p => !p.trim() || /^(?:\.|\.\.)$/.test(p.trim()) || /[\\:\p{Cc}]/u.test(p))) return ''
+  const name = parts.map(component).join('/')
+  return name.length > 380 ? '' : name + '/'
+}
 export async function lyricArchive(
-  tracks: Local[], cached: (track: Local) => LyricsData | undefined, signal: AbortSignal
+  tracks: Local[], cached: (track: Local) => LyricsData | undefined, signal: AbortSignal, folders = false
 ) {
   const files: Record<string, Uint8Array> = Object.create(null)
   const used = new Set<string>()
@@ -180,7 +194,8 @@ export async function lyricArchive(
   for (const track of tracks) {
     signal.throwIfAborted()
     const source = track.path ? 'local' : component(track.source || 'unknown')
-    const base = source + '/' + component([track.artist, track.title].filter(Boolean).join(' - '))
+    const folder = folders ? libraryFolder(track) : ''
+    const base = source + '/' + folder + component([track.artist, track.title].filter(Boolean).join(' - '))
     const key = fold(base)
     let name = base, n = serial.get(key) ?? 1
     while (used.has(fold(name))) name = base + ' (' + (++n) + ')'

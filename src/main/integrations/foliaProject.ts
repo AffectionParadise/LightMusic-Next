@@ -2,6 +2,7 @@ import { dialog, type BrowserWindow } from 'electron'
 import { open, writeFile } from 'node:fs/promises'
 import { active, type State, type Local, type Command } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
+import { ask } from '../decision'
 import { LocalAmllIndex, lyricArchive } from '../../services/lyrics/offlineLibrary'
 import { foliaProject, foliaProjectLimit, projectParts, serializeFia } from '../../core/foliaProject'
 import { foliaDocument } from '../../services/lyrics/foliaDocument'
@@ -30,12 +31,27 @@ export async function offlineLyrics(main: BrowserWindow, s: State, c: Extract<Co
       const tracks = [...new Set(ids)].map(id => data[id]).filter(t => t && (c.scope !== 'local' || t.path))
       if (!tracks.length) return JSON.stringify({ empty: true })
       if (tracks.length > 5000) return JSON.stringify({ tooMany: true })
+      let folders = false
+      if (tracks.some(t => t.path && t.folderRoot && t.folder)) {
+        const en = s.prefs.language === 'en'
+        const answer = await ask({
+          kind: 'settings',
+          title: en ? 'Organize the lyric archive' : '选择歌词归档方式',
+          description: en
+            ? 'Group by source, or include scanned library folder names. Folder names can reveal personal information. Absolute paths and audio are excluded.'
+            : '按来源分组，或同时保留扫描时的相对目录。目录名可能包含个人信息。两种方式均不写入绝对路径和音频。',
+          confirm: en ? 'By source' : '仅按来源',
+          alternate: en ? 'Keep folders' : '保留相对目录'
+        })
+        if (signal.aborted || (answer !== 'confirm' && answer !== 'alternate')) return ''
+        folders = answer === 'alternate'
+      }
       const pick = await dialog.showSaveDialog(main, {
         defaultPath: 'LightMusic-Lyrics.zip', filters: [{ name: 'ZIP', extensions: ['zip'] }]
       })
       if (pick.canceled || !pick.filePath || signal.aborted) return ''
       if (!/\.zip$/i.test(pick.filePath)) throw Error('Invalid file type')
-      const { count, skipped, bytes } = await lyricArchive(tracks, cached, signal)
+      const { count, skipped, bytes } = await lyricArchive(tracks, cached, signal, folders)
       if (signal.aborted || privateMode(s) || s.privateTrack) return ''
       await writeFile(pick.filePath, bytes, { mode: 0o600 })
       return JSON.stringify({ ok: true, count, skipped })

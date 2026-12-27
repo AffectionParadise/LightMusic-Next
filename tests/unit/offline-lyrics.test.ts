@@ -32,6 +32,14 @@ it('indexes a selected AMLL folder, distinguishes providers, and rejects replace
     expect(db.find('', { ...online, source: 'NC' }).matches.some(item => item.exact)).toBe(false)
     expect(db.find('Fixture Test').matches).toHaveLength(1)
     expect(db.find('missing').count).toBe(0)
+    await writeFile(join(root,'nc.ttml'),xml('88','Test').replace('qqMusicId','ncmMusicId'))
+    await writeFile(join(root,'similar.ttml'),xml('880','Example'))
+    const next = new LocalAmllIndex()
+    await next.scan(root, signal())
+    expect(next.find('88').matches.filter(item=>item.exact)).toHaveLength(2)
+    expect(next.find('qq:88').matches.map(item=>item.identity)).toEqual(['QQ:88'])
+    expect(next.find('NCM：88').matches.map(item=>item.identity)).toEqual(['NC:88'])
+    expect(next.find('qq:8').count).toBe(0)
     expect(JSON.stringify(results)).not.toContain(root)
     const key = results.matches[0].key
     expect((await db.select(key))[0]).toMatchObject({ text: 'A', words: [{ text: 'A', startTime: 1.11 }] })
@@ -64,6 +72,15 @@ it('exports sidecars and cache hits offline, records skipped entries, avoids nam
       'QQ/Test - Fixture.roma.lrc', 'manifest.json'
     ]))
     const report = Buffer.from(archive['manifest.json']).toString()
+    const nested = { ...file, folderRoot:'opaque', folder:'Recordings/Session' }
+    const tree = await lyricArchive([nested,nested,{...nested,folder:'../invalid'},online],cached,signal(),true)
+    const entries = unzipSync(tree.bytes)
+    expect(Object.keys(entries)).toEqual(expect.arrayContaining([
+      'local/Recordings/Session/Test - Fixture.fia','local/Recordings/Session/Test - Fixture (2).lrc',
+      'local/Test - Fixture.fia','QQ/Test - Fixture.fia'
+    ]))
+    expect(Buffer.from(entries['manifest.json']).toString()).not.toMatch(/opaque|invalid|\.\./)
+    expect(Object.keys(unzipSync((await lyricArchive([nested],cached,signal())).bytes)).join()).not.toContain('Session')
     expect(report).not.toContain(root)
     expect(report).toContain('unavailable')
     expect(report).toContain('not-cached')
