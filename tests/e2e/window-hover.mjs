@@ -253,8 +253,9 @@ async function desktop() {
     await overReading()
   })
   await check('desktop options', async () => {
-    await page.mouse.move(160, 78)
     for (let i = 0; i < 3; i++) {
+      // Collapsing the menu can move the native strip away from the pointer.
+      await overReading()
       await menu.click()
       await page.locator('.desk-choices').waitFor()
       if (i === 1) await blurAndRestore(page)
@@ -272,14 +273,66 @@ async function desktop() {
       () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '1'
     )
   })
+  await check('desktop exit before Escape', async () => {
+    for (const inside of [false, true]) {
+      await overReading()
+      await menu.click()
+      await page.locator('.desk-choices').waitFor()
+      if (inside) await page.locator('.desk-choice button').first().focus()
+      await exit(page)
+      await page.keyboard.press('Escape')
+      await page.locator('.desk-choices').waitFor({ state: 'hidden' })
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0'
+      )
+    }
+    // A fresh keyboard interaction owns focus even with the pointer still outside.
+    await menu.press('Enter')
+    await page.locator('.desk-choices').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('.desk-choices').waitFor({ state: 'hidden' })
+    // Stay outside for the full dismissal grace period and fade.
+    await page.waitForTimeout(600)
+    assert.equal(await prop(page.locator('.desk-tools'), 'opacity'), '1')
+    assert.ok(await menu.evaluate((node) => node.matches(':focus-visible')))
+  })
   await send({ type: 'desktop' })
 }
 async function mini() {
   const page = await open(() => send({ type: 'mini' }), '.mini-strip', 'mini')
+  // The strip mounts before the native slide ends. A real pointer can
+  // leave its target as the window moves, even after locator.hover().
+  const main = await app.browserWindow(w)
+  await main.evaluate(async (win) => {
+    if (!win.isVisible()) return
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Mini window did not take over')), 4500)
+      win.once('hide', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
+  })
+  const miniWindow = await app.browserWindow(page)
+  const position = await miniWindow.evaluate((win) => {
+    if (!win.isVisible()) throw Error('Mini player is not visible')
+    return win.getContentBounds()
+  })
+  // The hide event precedes the final move and opacity IPC. Wait until the
+  // renderer has painted at the same screen position as its native window.
+  await page.waitForFunction(
+    ({ x, y }) => Math.abs(screenX - x) <= 1 && Math.abs(screenY - y) <= 1 &&
+      getComputedStyle(document.documentElement).opacity === '1',
+    position
+  )
   const strip = page.locator('.mini-strip')
   const drawer = page.locator('.mini-drawer')
   const time = page.locator('.progress .time')
-  await check('mini time keyboard transfer', () => keyboardTakeover(time, time, 'color', 'Shift+Tab'))
+  await check('mini time keyboard transfer', async () => {
+    // Cross the strip before the time label, so the native boundary exit
+    // from the last animated move is observed separately from the hover.
+    await keyboardTakeover(time, time, 'color', 'Shift+Tab', () => strip.hover())
+  })
   const launcher = page.locator('.mini-launcher:has([data-icon=miniTools])')
   await exit(page)
   const rest = await prop(launcher, 'backgroundColor')

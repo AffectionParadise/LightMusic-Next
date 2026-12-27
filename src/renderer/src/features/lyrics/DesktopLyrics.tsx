@@ -339,13 +339,14 @@ export function DesktopLyrics({
     clearTimeout(hover.current)
     show(true)
   }
-  function leave() {
+  function leave(respectFocus = true) {
     clearTimeout(hover.current)
     if (dragging) return
     // On a direct exit, React receives pointerout before the document's
     // pointerleave clears keyboard mode. Check again after the grace period.
     hover.current = window.setTimeout(() => {
-      if (!document.hasFocus() || !root.current?.matches('[data-list-keys] :has(:focus-visible)')) dismiss()
+      if (!respectFocus || !document.hasFocus() || !root.current?.matches('[data-list-keys] :has(:focus-visible)'))
+        dismiss()
     }, 340)
   }
   return (
@@ -368,9 +369,17 @@ export function DesktopLyrics({
         if (resumeOnMove.current) enter()
         else if (editing) clearTimeout(hover.current)
       }}
-      onPointerLeave={leave}
-      onKeyDownCapture={reveal}
-      onFocusCapture={reveal}
+      onPointerLeave={() => leave()}
+      onKeyDownCapture={(e) => {
+        // Expanding the native region can move the pointer outside before Escape.
+        // Closing that menu must not cancel the pending exit or pin its launcher.
+        if (e.key === 'Escape' && options && resumeOnMove.current) leave(false)
+        else reveal()
+      }}
+      onFocusCapture={(e) => {
+        // Restoring the launcher from a menu item is an internal focus move.
+        if (!e.currentTarget.contains(e.relatedTarget)) reveal()
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover')) leave()
       }}
