@@ -333,15 +333,50 @@
         margin: 12px 0;
         min-height: 46px;
       }
-      .actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
+
+      #files {
+        display: grid;
         align-items: center;
-      }
-      .actions button,
-      #clear {
+        text-align: center;
+        grid-template-columns: auto repeat(2, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        margin-top: 16px;
+        padding-top: 14px;
+        gap: 8px;
         font-size: 14px;
+      }
+      #files button {
+        padding: 6px 2px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #files button::after {
+        content: '↓';
+        color: var(--accent);
+        font-size: 16px;
+      }
+      #files span,
+      #clear,
+      #toFiles {
+        font-size: 14px;
+        color: var(--sub);
+      }
+      #quick,
+      #compact {
+        background: var(--wash);
+        border-color: transparent;
+        color: var(--accent);
+      }
+      #cancel {
+        margin-top: 10px;
+      }
+      #toFiles {
+        padding: 6px 10px;
       }
       #clear {
         border: none;
@@ -397,7 +432,7 @@
           </svg>
           LightMusic</strong
         >
-        <button id="save">保存离线版</button>
+        <button id="toFiles" aria-controls="files">保存到本地 ↓</button>
       </header>
       <nav aria-label="选择录屏">
         <button aria-pressed="true">逐字动画</button>
@@ -431,12 +466,16 @@
             ><button aria-pressed="false">标准</button>
           </div>
           <p id="state" role="status"></p>
-          <div class="actions">
-            <button id="retry" hidden>重新加载</button><button id="video">下载 MP4</button
-            ><button id="cancel" hidden>取消保存</button>
+
+          <button id="retry" hidden>重新加载</button>
+          <p>拖动进度条，或暂停后用左右方向键逐帧查看。画面经过抽样，精确计时请以原片为准。</p>
+          <div id="files" role="group" aria-label="保存到本地">
+            <span></span><strong>下载 MP4</strong><strong>保存离线版</strong> <span>轻量</span
+            ><button id="quick"></button><button id="compact"></button> <span>标准</span
+            ><button id="video"></button><button id="save"></button>
           </div>
           <p id="saving" role="status"></p>
-          <p>拖动进度条，或暂停后用左右方向键逐帧查看。画面经过抽样，精确计时请以原片为准。</p>
+          <button id="cancel" hidden>取消保存</button>
           <p id="network"></p>
           <button id="clear" hidden>清除录屏缓存</button>
         </div>
@@ -477,23 +516,30 @@
 
       let current, template
       function decode64(data) {
-        return Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+        if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data)
+        const str = atob(data),
+          bytes = new Uint8Array(str.length)
+        for (let i = 0; i < bytes.length; i++) bytes[i] = str.charCodeAt(i)
+        return bytes
       }
 
       const manifest = {
         'words.webp': [739832, '9eca5f615c1f575fb68792d13419b4d9d8dd1b2c029e4e435d7e9bfc5015f867'],
         'words-lite.webp': [289148, '99a92f1d9e258f3774ef19514003c5be9503dc317e338f12fdb19f3e3ae2b58a'],
+        'words-lite.mp4': [287376, '3e40a4841c8cde206eedd13f33443f66fa586c5be86bc0ab4ade221cb3d06324'],
         'words.mp4': [1841809, '8bc05d22c8be0ebd289f96b06176e37afd3537692c74d7fcedf475eae81198c4'],
         'line.webp': [2434418, '352eb26e0eca1df996f78792f8e1ae3f9510d11414b59b3d4bf2c227b0370ef1'],
         'line-lite.webp': [895050, '35b8e699ca6938daa91b71af00fd932cd2778db0106308ed71da736ce2849d67'],
+        'line-lite.mp4': [665409, '7894b49281ca1e3907c8c7c41106c0db96d8f5e550bc9583da77609cc5c780eb'],
         'line.mp4': [4251421, '42ebbe1b7b4c55e0775a31b32172a1a2ebdb5966e25b84f80bbde689575b3663'],
         'duet.webp': [1774412, 'cb025c880c7c3905e4ae64ee2a17cc0b474f2075e14a7fd11629218025107d8f'],
         'duet-lite.webp': [621338, '55bdcc0810c18de62c760eb2e2ec77064ec67963614da4dc80f7e7aedc8c767d'],
+        'duet-lite.mp4': [505740, '950bae3bc5f69fb8a3ce90830625b342c166a338f8e4f7d197d5891ac16eab47'],
         'duet.mp4': [2822042, 'c548b1ca1e60abd3e0b5b3d7984a8f2a1ccb99d97809313cd6b1b74d517229c2']
       }
       const site = 'https://affectionparadise.github.io/LightMusic-Next/'
       const source =
-        'https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/acffc8dff89bf2918e3d4f9a0680ac2fb9d22b6c/docs/guides/'
+        'https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/b3672386eed0b4545d7d28cd12964fef9ff11c5a/docs/guides/'
       const onDisk = location.protocol === 'file:'
       const hosted = location.href.startsWith(site)
       const cacheName = 'lightmusic-next-lyrics-media-v1'
@@ -538,14 +584,29 @@
         if (!database) {
           database = new Promise((resolve, reject) => {
             const req = indexedDB.open(cacheName, 1)
-            const timer = setTimeout(() => reject(Error('storage timeout')), 1100)
+            let expired = false
+            const timer = setTimeout(() => {
+              expired = true
+              database = null
+              reject(Error('storage timeout'))
+            }, 1100)
             req.onupgradeneeded = () => req.result.createObjectStore('files')
             req.onsuccess = () => {
               clearTimeout(timer)
-              resolve(req.result)
+              const db = req.result
+              if (expired) return db.close()
+              db.onversionchange = () => {
+                db.close()
+                database = null
+              }
+              db.onclose = () => {
+                database = null
+              }
+              resolve(db)
             }
             req.onerror = () => {
               clearTimeout(timer)
+              if (!expired) database = null
               reject(req.error)
             }
           })
@@ -560,12 +621,52 @@
             })
         )
       }
-      async function lookup(file) {
+
+      // A prefix can only resume the matching revision. It never counts as a playable file.
+      const partial = (file) => 'partial:' + file
+      async function checkpoint(job) {
+        if (
+          !persistent ||
+          job.discard ||
+          !job.used ||
+          job.used === job.buf.length ||
+          job.used === job.saved
+        )
+          return
+        const { file, used } = job
+        job.saved = used
+        const entry = { hash: manifest[file][1], at: Date.now(), prefix: job.buf.slice(0, used) }
+        await storage((store) => store.put(entry, partial(file)), true).catch(() => {
+          job.saved = 0
+        })
+      }
+      window.addEventListener('pagehide', () => {
+        for (const job of jobs.values()) if (job.pending) checkpoint(job)
+      })
+      async function lookup(job) {
+        const { file } = job
         try {
           const hit = await storage((s) => s.get(file))
-          if (!hit) return
-          if (await valid(file, hit)) return hit
-          await storage((s) => s.delete(file), true)
+          if (hit) {
+            if (await valid(file, hit)) return hit
+            await storage((s) => s.delete(file), true)
+          }
+          const entry = await storage((s) => s.get(partial(file)))
+          if (!entry) return
+          const { prefix, hash, at } = entry
+          if (
+            hash !== manifest[file][1] ||
+            !(prefix instanceof Uint8Array) ||
+            !prefix.length ||
+            prefix.length >= job.buf.length ||
+            !Number.isFinite(at) ||
+            Date.now() - at > 86400000
+          ) {
+            await storage((s) => s.delete(partial(file)), true)
+          } else if (prefix.length > job.used && !job.discard) {
+            job.buf.set(prefix)
+            job.saved = job.used = prefix.length
+          }
         } catch {
           /* Storage can be disabled. Continue in memory. */
         }
@@ -575,7 +676,10 @@
         if (jobs.get(light)?.data) return true
         const keys = await storage((s) => s.getAllKeys()).catch(() => [])
         if (keys.includes(standard)) return false
-        return keys.includes(light) || slow
+        if (keys.includes(light)) return true
+        if (jobs.get(standard)?.pending || jobs.get(standard)?.used || keys.includes(partial(standard)))
+          return false
+        return slow || !!jobs.get(light)?.pending || keys.includes(partial(light))
       }
 
       function report(job, message) {
@@ -585,6 +689,22 @@
       // Remember a very slow origin for this page only. Resume on Pages, where Content-Range is readable.
       let preferMirror = false
       const rates = [0, 0]
+
+      function waitForNetwork(job, signal) {
+        if (signal.aborted) throw aborted()
+        if (navigator.onLine !== false) return
+        report(job, '等待恢复联网…')
+        return new Promise((resolve, reject) => {
+          const finish = () => {
+            window.removeEventListener('online', finish)
+            signal.removeEventListener('abort', finish)
+            if (signal.aborted) reject(aborted())
+            else resolve()
+          }
+          signal.addEventListener('abort', finish, { once: true })
+          window.addEventListener('online', finish, { once: true })
+        })
+      }
       async function transfer(job) {
         const {
           file,
@@ -594,10 +714,17 @@
         const roots = onDisk ? [site, source] : hosted ? ['./', source] : ['./']
         let host = hosted && preferMirror && !job.used ? 1 : 0
         for (let attempt = 0; attempt < 4; attempt++) {
+          await waitForNetwork(job, signal)
           if (signal.aborted) throw aborted()
           const request = new AbortController()
           const stop = () => request.abort()
           signal.addEventListener('abort', stop, { once: true })
+          let interrupted = false
+          const disconnect = () => {
+            interrupted = true
+            stop()
+          }
+          window.addEventListener('offline', disconnect, { once: true })
           let timer,
             wait = 0,
             permanent = false
@@ -608,6 +735,8 @@
           // Reset on actual payload progress. A slow, healthy transfer may take several minutes.
           const began = performance.now(),
             offset = job.used
+          job.started = began
+          job.offset = offset
           try {
             reset()
             const response = await fetch(roots[host] + 'clips/' + file, {
@@ -619,29 +748,39 @@
             })
             const { status, headers } = response
             if (status !== 200 && status !== 206) {
-              if (status === 416 && job.used) job.used = 0
-              else permanent = status < 500 && ![408, 425, 429].includes(status)
+              if (status === 416 && job.used) {
+                job.used = 0
+                job.saved = 0
+              } else permanent = status < 500 && ![408, 425, 429].includes(status)
               wait = retryDelay(headers.get('Retry-After'))
               throw Error('HTTP ' + status)
             }
             // Some mirrors ignore Range. A full response replaces the prefix, never appends to it.
-            if (status === 200) job.used = 0
-            else if (
+            if (status === 200) {
+              job.used = job.offset = 0
+              job.saved = 0
+            } else if (
               headers.get('Content-Range') !==
               'bytes ' + job.used + '-' + (buf.length - 1) + '/' + buf.length
             ) {
-              job.used = 0
               throw Error('range')
             }
             if (/text\/|json/i.test(headers.get('Content-Type') || '')) throw Error('type')
             const append = (chunk) => {
-              if (signal.aborted) throw aborted()
+              if (request.signal.aborted) throw aborted()
               if (job.used + chunk.length > buf.length) {
-                job.used = 0
+                job.used = job.saved = 0
                 throw Error('size')
               }
               buf.set(chunk, job.used)
               job.used += chunk.length
+              if (
+                job.used - (job.saved || 0) >= 262144 &&
+                performance.now() - (job.checkpointAt || began) > 1500
+              ) {
+                job.checkpointAt = performance.now()
+                checkpoint(job)
+              }
               reset()
               const pct = Math.min(99, Math.floor((100 * job.used) / buf.length))
               if (job.percent !== pct) {
@@ -659,7 +798,8 @@
             } else append(new Uint8Array(await response.arrayBuffer()))
             if (job.used !== buf.length) throw Error('truncated')
             if (!(await valid(file, buf))) {
-              job.used = 0
+              job.used = job.saved = 0
+              await storage((s) => s.delete(partial(file)), true).catch(() => {})
               throw Error('verification')
             }
             if (hosted && offset === 0) {
@@ -671,8 +811,14 @@
             return buf
           } catch (error) {
             stop()
+            if (job.used === buf.length) job.used = job.saved = 0
             if (signal.aborted) throw aborted()
-            if (job.used === buf.length) job.used = 0
+            await checkpoint(job)
+            if (interrupted || navigator.onLine === false) {
+              host = 0
+              attempt--
+              continue
+            }
             if (hosted && host === 1) {
               preferMirror = false
               rates[1] = 0
@@ -692,21 +838,34 @@
             clearTimeout(timer)
 
             signal.removeEventListener('abort', stop)
+            window.removeEventListener('offline', disconnect)
           }
           await sleep(Math.max(wait, 400 * 2 ** attempt + Math.random() * 180), signal)
         }
       }
       async function load(job) {
         const { file } = job
-        const hit = await lookup(file)
+
+        const hit = await lookup(job)
         if (job.controller.signal.aborted) throw aborted()
         if (hit) return hit
-        const data = await transfer(job)
-        await storage((s) => s.put(data, file), true).catch(() => {})
+        if (job.debounce && job.listeners.size === 1) await sleep(80, job.controller.signal)
+        let data
+        try {
+          data = await transfer(job)
+        } catch (e) {
+          await checkpoint(job)
+          throw e
+        }
+        if (!job.discard)
+          await storage((s) => {
+            s.delete(partial(file))
+            return s.put(data, file)
+          }, true).catch(() => {})
         return data
       }
       // A tab, a video download and an offline export can share a transfer. Only the last owner cancels it.
-      async function bytes(file, signal, notify) {
+      async function bytes(file, signal, notify, preview = false, debounce = false) {
         if (signal.aborted) throw aborted()
         const id = file.split('.')[0]
         if (bundle[id]) return decode64(bundle[id])
@@ -715,15 +874,18 @@
           job = { file, buf: new Uint8Array(manifest[file][0]), used: 0, listeners: new Set() }
           jobs.set(file, job)
         }
+        clearTimeout(job.retire)
         if (job.data) return job.data
         if (job.pending && job.controller.signal.aborted) {
           await job.pending.catch(() => {})
-          return bytes(file, signal, notify)
+          return bytes(file, signal, notify, preview, debounce)
         }
         if (!job.pending) {
+          job.debounce = debounce
           job.controller = new AbortController()
           job.message = '正在连接…'
           job.percent = -1
+          job.started = 0
           job.pending = load(job)
             .then((data) => {
               job.data = data
@@ -732,6 +894,7 @@
             })
             .finally(() => {
               job.pending = null
+              if (job.discard || (!job.data && !job.used)) jobs.delete(file)
             })
         }
         return new Promise((resolve, reject) => {
@@ -741,7 +904,14 @@
           }
           const cancel = () => {
             release()
-            if (!job.listeners.size && job.pending) job.controller.abort()
+            if (!job.listeners.size && job.pending) {
+              // Briefly keep the original request when a scrub through the tabs returns to this clip.
+              if (preview && job.started && signal.reason !== 'slow')
+                job.retire = setTimeout(() => {
+                  if (!job.listeners.size && job.pending) job.controller.abort()
+                }, 220)
+              else job.controller.abort()
+            }
             reject(aborted())
           }
           job.listeners.add(notify)
@@ -832,6 +1002,7 @@
         return image
       }
       function base64(buf) {
+        if (buf.toBase64) return buf.toBase64()
         let chars = ''
         for (let i = 0; i < buf.length; i += 16384)
           chars += String.fromCharCode(...buf.subarray(i, i + 16384))
@@ -873,8 +1044,13 @@
         }
       }
 
-      function select(s, i) {
+      // A change of sampling rate must never quantize the user's original position a second time.
+      const positions = videos.map(() => 0)
+      function select(s, i, remember = true) {
+        if (s !== current || !s.frames) return
         s.index = Math.max(0, Math.min(i, s.frames.length - 1))
+        if (remember)
+          positions[s.i] = s.index === s.frames.length - 1 ? s.duration : s.frames[s.index].start
         slider.value = s.index
         slider.style.setProperty('--pct', (100 * s.index) / (s.frames.length - 1) + '%')
         const position = (s.frames[s.index].start / 1000).toFixed(3)
@@ -905,10 +1081,17 @@
       }
 
       const qualities = [...document.querySelectorAll('#quality button')]
-      const local = videos.every(([name]) => !!bundle[name])
+      const bundledLite = videos.every(([name]) => !!bundle[name + '-lite'])
+      const local = bundledLite || videos.every(([name]) => !!bundle[name])
       const posters = JSON.parse($('posters').textContent)
+      // Navigation timing can identify a slow first visit before starting a second representation.
+      const nav = performance.getEntriesByType('navigation')[0]
+      const bodyMs = nav?.responseEnd - nav?.responseStart
       let quality = 0,
-        slow = !!navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '')
+        slow =
+          (nav?.encodedBodySize > 0 && bodyMs > 350 && (nav.encodedBodySize * 1000) / bodyMs < 196608) ||
+          !!navigator.connection?.saveData ||
+          /2g/.test(navigator.connection?.effectiveType || '')
       function changeQuality(index) {
         if (quality === index) return
         quality = index
@@ -929,7 +1112,9 @@
       async function openClip(i, override) {
         const last = current
         if (last) {
-          last.controller.abort()
+          if (last.pointer !== undefined && slider.hasPointerCapture(last.pointer))
+            slider.releasePointerCapture(last.pointer)
+          last.controller.abort(override === true ? 'slow' : undefined)
           pause(last)
         }
         const [id, title, note, comment] = videos[i]
@@ -943,7 +1128,7 @@
           shown: -1,
           ahead: new Map(),
           controller: new AbortController(),
-          position: last?.i === i ? (last.frames?.[last.index].start ?? last.position) : 0
+          position: positions[i]
         })
         tabs.forEach((tab, j) => tab.setAttribute('aria-pressed', String(i === j)))
         $('original').href =
@@ -953,52 +1138,78 @@
         $('caption').textContent = '无声预览'
         $('state').textContent = '正在载入画面…'
         $('retry').hidden = true
-        $('time').textContent = '0.000'
+
         $('count').textContent = ''
-        $('duration').textContent = ''
-        $('video').textContent = '下载 MP4 · ' + (manifest[id + '.mp4'][0] / 1048576).toFixed(1) + ' MiB'
-        slider.value = 0
-        slider.style.setProperty('--pct', '0%')
-        ctx.clearRect(0, 0, canvas.width, canvas.height)
-        if (posters[id]) {
-          $('poster').src = 'data:image/webp;base64,' + posters[id]
-          $('poster').hidden = false
+        showSizes(id)
+        if (last?.i !== i) {
+          $('time').textContent = (s.position / 1000).toFixed(3)
+          $('duration').textContent = ''
+          slider.value = 0
+          slider.style.setProperty('--pct', '0%')
+          ctx.clearRect(0, 0, canvas.width, canvas.height)
+          if (posters[id]) {
+            $('poster').src = 'data:image/webp;base64,' + posters[id]
+            $('poster').hidden = false
+          }
         }
         ready(false)
-        const lite = !local && (override ?? (auto ? await cachedQuality(standard, light) : quality === 1))
+        const lite =
+          bundledLite ||
+          (!local && (override ?? (auto ? await cachedQuality(standard, light) : quality === 1)))
         if (current !== s) return
         const file = lite ? light : standard
         $('caption').textContent = lite ? '无声 · 轻量 · 每秒 10 帧' : '无声 · 标准 · 每秒 15 帧'
         let timer
         const allowSwitch = auto && override === undefined
-        // Choose once, before playback. Do not change frame rate underneath the playhead.
-        if (allowSwitch && !lite) {
-          timer = setTimeout(() => {
-            const job = jobs.get(file)
-            if (
-              s === current &&
-              !s.frames &&
-              job &&
-              !job.data &&
-              job.used < job.buf.length * 0.45 &&
-              !job.message.startsWith('重试')
-            ) {
-              slow = true
-              if (hosted && job.used < 131072) {
-                rates[0] = job.used / 2.4
-                preferMirror = true
-              }
-              openClip(i, true)
-            }
-          }, 2400)
-        }
+
         try {
-          const raw = await bytes(file, s.controller.signal, (text) => {
-            if (s === current) {
-              $('count').textContent = text
-              $('state').textContent = (lite ? '正在载入轻量画面' : '正在载入标准画面') + ' · ' + text
+          // Ignore transient choices without delaying a warm hit or a shared download.
+          const debounce = !!last && override === undefined && !jobs.get(file)?.used
+          if (allowSwitch && !lite) {
+            const sample = () => {
+              const job = jobs.get(file)
+              if (
+                current !== s ||
+                s.frames ||
+                job?.data ||
+                !job?.pending ||
+                job.discard ||
+                navigator.onLine === false
+              )
+                return
+              if (
+                !job.started ||
+                job.message.startsWith('重试') ||
+                job.message.startsWith('续传') ||
+                job.listeners.size > 1
+              )
+                return
+              const elapsed = performance.now() - job.started
+              const bytesPerMs = (job.used - job.offset) / Math.max(1, elapsed)
+              // Give a slow handshake more time than a measured slow body.
+              if (elapsed < (job.used > job.offset ? 500 : 1250)) {
+                timer = setTimeout(sample, 160)
+                return
+              }
+              if (job.used < job.buf.length * 0.45 && bytesPerMs * 3200 < job.buf.length - job.used) {
+                slow = true
+                openClip(i, true)
+              }
             }
-          })
+            timer = setTimeout(sample, 660)
+          }
+          const raw = await bytes(
+            file,
+            s.controller.signal,
+            (text) => {
+              if (s === current) {
+                $('count').textContent = text
+                $('state').textContent = (lite ? '正在载入轻量画面' : '正在载入标准画面') + ' · ' + text
+              }
+            },
+            true,
+            debounce
+          )
           if (s !== current) return
           Object.assign(s, indexFrames(raw))
           slider.max = s.frames.length - 1
@@ -1009,13 +1220,13 @@
             lite && auto
               ? '已选轻量画面。可切换到标准画质逐帧对照。'
               : '整段已就绪，播放和拖动无需等待网络。'
-          select(
-            s,
-            Math.max(
-              0,
-              s.frames.findLastIndex((frame) => frame.start <= (s.position || 0))
-            )
-          )
+
+          let closest = 0
+          for (let j = 1; j < s.frames.length; j++) {
+            if (Math.abs(s.frames[j].start - s.position) < Math.abs(s.frames[closest].start - s.position))
+              closest = j
+          }
+          select(s, closest, false)
           ready(true)
         } catch {
           if (s !== current) return
@@ -1054,6 +1265,7 @@
       }
       slider.onpointerup = slider.onlostpointercapture = slider.onpointercancel = finish
       slider.oninput = () => {
+        if (slider.disabled) return
         pause(current)
         select(current, Number(slider.value))
       }
@@ -1079,52 +1291,98 @@
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 60000)
       }
-      let saving
-      async function saveFile(video) {
+
+      const saveButtons = [...$('files').querySelectorAll('button')]
+      function formatSize(size) {
+        return size < 1048576 ? Math.ceil(size / 1024) + ' KiB' : (size / 1048576).toFixed(1) + ' MiB'
+      }
+      function showSizes(id) {
+        if (local) return
+        for (const lite of [true, false]) {
+          const video = $(lite ? 'quick' : 'video'),
+            offline = $(lite ? 'compact' : 'save')
+          const suffix = lite ? '-lite' : ''
+          const size = manifest[id + suffix + '.mp4'][0]
+          const total = videos.reduce(
+            (n, [name]) => n + 4 * Math.ceil(manifest[name + suffix + '.webp'][0] / 3),
+            templateBytes
+          )
+          const type = lite ? '轻量' : '标准'
+          video.textContent = formatSize(size)
+          video.setAttribute(
+            'aria-label',
+            '下载' + tabs[current.i].textContent + '的' + type + ' MP4，' + video.textContent
+          )
+          offline.textContent = formatSize(total)
+          offline.setAttribute('aria-label', '保存三段' + type + '离线版，约 ' + offline.textContent)
+        }
+      }
+      let saving, templateBytes
+      async function exportClips(suffix, task, label) {
+        // Each HTML embeds only its requested representation. Load remaining clips at most two at a time.
+        const all = {}
+        const queue = videos.map(([id]) => id + suffix)
+        const totals = new Map(queue.map((name) => [name, 0]))
+        const size = queue.reduce((n, name) => n + manifest[name + '.webp'][0], 0)
+        const progress = (name, text, used) => {
+          totals.set(name, used)
+          const pct = Math.floor((100 * [...totals.values()].reduce((a, b) => a + b)) / size)
+          $('saving').textContent =
+            label + ' · ' + pct + '%' + (/重试|续传|等待/.test(text) ? ' · ' + text : '')
+        }
+        async function worker() {
+          while (queue.length) {
+            const name = queue.shift()
+            const data = await bytes(name + '.webp', task.signal, (text, used) =>
+              progress(name, text, used)
+            )
+            if (task.signal.aborted) throw aborted()
+            indexFrames(data)
+            all[name] = base64(data)
+            progress(name, '', data.length)
+          }
+        }
+        await Promise.all([worker(), worker()])
+        const slot = $('clips').outerHTML
+        return template.replace(slot, slot.replace('{}', JSON.stringify(all)))
+      }
+      async function saveFile(video, lite) {
         if (saving) return
         const task = (saving = new AbortController())
-        const id = videos[current.i][0]
-        const title = tabs[current.i].textContent
+        const suffix = lite ? '-lite' : ''
+        const id = videos[current.i][0] + suffix
+        const label =
+          (video ? tabs[current.i].textContent : '三段') +
+          ' · ' +
+          (lite ? '轻量' : '标准') +
+          (video ? ' MP4' : '离线版')
         const status = $('saving')
-        $('video').disabled = $('save').disabled = true
+        for (const btn of saveButtons) btn.disabled = true
+        status.textContent = label + ' · 正在准备…'
         $('cancel').hidden = false
         try {
           if (video) {
             const buf = await bytes(
               id + '.mp4',
               task.signal,
-              (text) => (status.textContent = title + ' · ' + text)
+              (text) => (status.textContent = label + ' · ' + text)
             )
             if (!task.signal.aborted) downloadFile(buf, 'video/mp4', 'LightMusic-' + id + '.mp4')
           } else {
-            const all = {}
-            for (const [name] of videos) {
-              const index = Object.keys(all).length + 1
-              const buf = await bytes(
-                name + '.webp',
-                task.signal,
-                (text) => (status.textContent = '离线版 ' + index + '/3 · ' + text)
-              )
-              indexFrames(buf)
-              all[name] = base64(buf)
-            }
-            const content = template.replace(
-              $('clips').outerHTML,
-              $('clips').outerHTML.replace('{}', JSON.stringify(all))
-            )
+            const content = await exportClips(suffix, task, label)
             if (!task.signal.aborted)
-              downloadFile(content, 'text/html;charset=utf-8', 'LightMusic-Lyrics.html')
+              downloadFile(content, 'text/html;charset=utf-8', 'LightMusic-Lyrics' + suffix + '.html')
           }
-          status.textContent = task.signal.aborted
-            ? '已取消保存。'
-            : (video ? title + ' MP4' : '三段离线版') + '已校验，请查看浏览器下载。'
+          status.textContent = task.signal.aborted ? '已取消保存。' : label + '已校验，请查看浏览器下载。'
         } catch {
-          status.textContent = task.signal.aborted
+          const cancelled = task.signal.aborted
+          task.abort()
+          status.textContent = cancelled
             ? '已取消保存。'
             : '保存未完成。请重试，当前页面会保留已接收的部分。'
         } finally {
           saving = null
-          $('video').disabled = $('save').disabled = false
+          for (const btn of saveButtons) btn.disabled = false
           $('cancel').hidden = true
         }
       }
@@ -1134,9 +1392,17 @@
           navigator.serviceWorker.register('./lyrics-watch-sw.js', { scope: './' }).catch(() => {})
         }
         template = '<!doctype html>\n' + document.documentElement.outerHTML
-        $('quality').hidden = $('video').hidden = $('save').hidden = local
-        $('save').onclick = () => saveFile(false)
-        $('video').onclick = () => saveFile(true)
+
+        templateBytes = new Blob([template]).size
+        $('quality').hidden = $('files').hidden = $('toFiles').hidden = local
+        $('toFiles').onclick = () => {
+          $('files').scrollIntoView({ block: 'center' })
+          $('quick').focus({ preventScroll: true })
+        }
+        $('save').onclick = () => saveFile(false, false)
+        $('compact').onclick = () => saveFile(false, true)
+        $('video').onclick = () => saveFile(true, false)
+        $('quick').onclick = () => saveFile(true, true)
         $('cancel').onclick = () => saving?.abort()
         $('retry').onclick = () => openClip(current.i)
         window.addEventListener('online', () => {
@@ -1145,12 +1411,15 @@
         window.addEventListener('hashchange', fromHash)
         $('network').textContent = local
           ? '三段无声画面均已保存在本文件中，可离线播放。'
-          : '自动模式会根据加载速度选择画质。离线版包含三段标准画面，不含音频。'
+          : 'MP4 仅保存当前录屏。离线版包含三段无声画面和逐帧控件。网速较慢时推荐轻量版。'
         $('clear').hidden = local || !persistent
         $('clear').onclick = async () => {
           try {
+            for (const [key, job] of jobs) {
+              if (job.pending) job.discard = true
+              else jobs.delete(key)
+            }
             await storage((s) => s.clear(), true)
-            for (const [key, job] of jobs) if (!job.pending) jobs.delete(key)
             $('state').textContent = '已清除录屏缓存。当前画面仍可播放。'
           } catch {
             $('state').textContent = '浏览器限制了缓存访问。可在浏览器设置中清除本站数据。'
