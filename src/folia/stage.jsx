@@ -169,6 +169,10 @@ function StageReady({ port, mode, rendered }) {
     let cancelled = false
     let frame = 0
     let attempts = 0
+    // Shader compilation runs on the driver's clock. Counting display frames
+    // here would allow a 240 Hz screen just 750 ms. Leave room for recovery
+    // before the parent's five-second watchdog.
+    const drawDeadline = performance.now() + 4200
     const check = () => {
       if (cancelled) return
       const root = document.getElementById('stage')
@@ -182,6 +186,12 @@ function StageReady({ port, mode, rendered }) {
       if (!stylesReady) {
         if (attempts++ < 180) frame = requestAnimationFrame(check)
         else port.postMessage({ stageStatus: 'error', reason: 'stylesheet', mode })
+        return
+      }
+      const preparing = root?.querySelector('[data-folia-initializing]:not([inert] *)')
+      if (preparing) {
+        if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
+        else port.postMessage({ stageStatus: 'error', reason: 'renderer', mode })
         return
       }
       if (!root?.childElementCount) {

@@ -15,6 +15,7 @@ import {
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { adaptVisualizerStartup } from '../src/folia/visualizerStartup.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const vendor = join(root, 'third-party/folia')
@@ -78,6 +79,7 @@ async function compile(work, outDir) {
     },
     css: { postcss: { plugins: [tailwind({ base: src })] } },
     plugins: [
+      { name: 'lightmusic-visualizer-startup', enforce: 'pre', transform: adaptVisualizerStartup },
       visualizers(),
       icuFoliaDataPlugin(),
       {
