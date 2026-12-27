@@ -262,12 +262,29 @@ try {
     window.glFrames = 0
     let drawn = false
     if (measure) {
+      // A late draw from an outgoing canvas may count towards glFrames.
+      // Separately time a connected Three canvas owned by the requested
+      // style. Do not wait for it or change the sampling window.
+      const born = new WeakMap()
+      window.beginVisit = (mode) => {
+        window.visit = { mode, start: performance.now(), contexts: 0, probes: 0 }
+      }
       const gl = WebGL2RenderingContext.prototype
       for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
         const draw = gl[method]
         gl[method] = function (...args) {
           drawn = true
-          return draw.apply(this, args)
+          const value = draw.apply(this, args)
+          const v = window.visit
+          if (v && v.first == null && this.canvas.dataset?.foliaScene === v.mode && this.canvas.isConnected) {
+            const created = born.get(this)
+            if (created && created.at >= v.start && !this.isContextLost()) {
+              v.open = Math.round(created.at - v.start)
+              v.create = created.ms
+              v.first = Math.round(performance.now() - v.start)
+            }
+          }
+          return value
         }
       }
       // Record only weak refs. A strong handle here would itself retain
@@ -276,8 +293,15 @@ try {
       const seen = new WeakSet()
       let contexts = []
       HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        const webgl = kind.startsWith('webgl')
+        const at = webgl ? performance.now() : 0
         const gl = original.call(this, kind, ...args)
-        if (kind.startsWith('webgl') && gl && !seen.has(gl)) {
+        if (webgl && gl && !seen.has(gl)) {
+          born.set(gl, { at, ms: Math.round(performance.now() - at) })
+          if (window.visit) {
+            window.visit.contexts++
+            if (this.width === 1 && this.height === 1) window.visit.probes++
+          }
           seen.add(gl)
           contexts.push(new WeakRef(gl))
         }
@@ -302,47 +326,6 @@ try {
     requestAnimationFrame(frame)
   }, trio)
   await observeStage()
-  await host.evaluate(()=>{
-    const now=()=>Math.round(performance.now()-window.base)
-    window.records=[]
-    let id=0,last=0
-    const contexts=new WeakMap()
-    const ops=['compileShader','linkProgram','getProgramParameter','getProgramInfoLog','getShaderInfoLog','getUniformLocation','getActiveUniform','texImage2D','texSubImage2D','readPixels','getExtension','getShaderPrecisionFormat','getParameter','getContextAttributes','clientWaitSync','flush','deleteProgram','deleteBuffer','deleteFramebuffer','deleteTexture','renderbufferStorageMultisample','blitFramebuffer','drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','finish','bufferData','clear','getError']
-    const extSeen=new WeakSet()
-    const log=(...parts)=>window.records.push(parts)
-    function time(t){if (last && t-last>80)log('gap',now(),Math.round(t-last));last=t;requestAnimationFrame(time)}
-    requestAnimationFrame(time)
-    const get=HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext=function(kind,...args){
-      const start=now(),gl=get.call(this,kind,...args),stop=now()
-      if(kind.startsWith('webgl')&&gl&&!contexts.has(gl)){
-         const meta={id:++id,seen:false}
-         contexts.set(gl,meta)
-         log('new',meta.id,start,stop-start,this.width,this.height,kind)
-         this.addEventListener('webglcontextlost',()=>log('lost',meta.id,now()))
-      }
-      return gl
-    }
-    for(const op of ops){
-      const source=WebGL2RenderingContext.prototype
-      const orig=source[op]
-      source[op]=function(...args){
-        const meta=contexts.get(this),t0=now(),v=orig.apply(this,args),dt=now()-t0
-        if(dt>=8) log(op,meta?.id,t0,dt)
-        if(op.startsWith('draw') && meta && !meta.seen){meta.seen=true;log('draw',meta.id,t0,this.canvas.width,this.canvas.height,document.getElementById('stage')?.dataset.mode)}
-        if(op==='getExtension'&&args[0]==='WEBGL_lose_context'&&v&&!extSeen.has(v)){
-          extSeen.add(v)
-          const lose=v.loseContext.bind(v)
-          v.loseContext=()=>{const start=now();lose();log('lose',meta?.id,start,now()-start)}
-        }
-        return v
-      }
-    }
-    if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
-      new PerformanceObserver(items=>{for(const e of items.getEntries())if(e.duration>80)log('task',Math.round(e.startTime-window.base),Math.round(e.duration),e.scripts.map(s=>[s.sourceURL.split('/').at(-1),s.invoker,Math.round(s.executionStart-window.base),Math.round(s.duration)]).sort((a,b)=>b[3]-a[3]).slice(0,3))}).observe({type:'long-animation-frame'})
-    }
-  })
-  const traces = []
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -362,7 +345,7 @@ try {
     const intervals = []
     const gaps = []
     for (const mode of modes) {
-      if (mode === 'machi') await host.evaluate(() => { window.base = performance.now(); window.records = [] })
+      if (trio) await host.evaluate((mode) => window.beginVisit(mode), mode)
       const started = performance.now()
       let ms
       try {
@@ -390,16 +373,19 @@ try {
         )
       if (mode === 'diorama')
         await host.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' })))
-      if (switches.length === 8) traces.push(await host.evaluate(() => window.records.filter(([method]) => !['lost','task'].includes(method)).slice(0,25)))
       if (trio) {
         const interval = await host.evaluate(() => {
           const frames = window.glFrames
           window.glFrames = 0
-          return { frames, gaps: window.frameGaps.splice(0) }
+          const { first, open, create, contexts, probes } = window.visit ?? {}
+          window.visit = null
+          return { frames, gaps: window.frameGaps.splice(0), first, open, create, contexts, probes }
         })
         gaps.push(...interval.gaps)
         intervals.push({
           frames: interval.frames,
+          first: interval.first, open: interval.open, create: interval.create,
+          contexts: interval.contexts, probes: interval.probes,
           gap: Math.round(Math.max(0, ...interval.gaps)),
           over100: interval.gaps.filter((time) => time > 100).length
         })
@@ -499,6 +485,24 @@ try {
       Object.entries(missing).map(([mode, rows]) => [mode, { count: rows.length, first: rows.slice(0, 10) }])
     )))
     console.log('::notice title=Directions::' + JSON.stringify(directions))
+    const arrivals = {}
+    for (const [index, mode] of modes.entries()) {
+      if (mode !== 'machi' && mode !== 'diorama') continue
+      const visits = samples.map((s) => s.intervals[index])
+      const times = (name) => {
+        const v = visits.map((entry) => entry[name]).filter(Number.isFinite)
+        return v.length ? [percentile(v, 0.95), Math.max(...v)] : []
+      }
+      arrivals[index + 1] = {
+        open: times('open'), create: times('create'), first: times('first'),
+        draws: visits.filter((v) => v.first != null).length,
+        missed: visits.flatMap((v, i) => v.first == null ? [samples[i].round] : []).slice(0, 10)
+      }
+    }
+    const growth = samples.filter((s) => s.beforeGC != null).map((s) => [s.round, s.gpuProcessMB])
+    const count = (key) => samples.flatMap((s) => s.intervals).reduce((n, v) => n + (v[key] ?? 0), 0)
+    report.graphics = { arrivals, growth, contexts: count('contexts'), probes: count('probes') }
+    console.log('::notice title=Graphics::' + JSON.stringify(report.graphics))
     report.timing = {}
     for (const mode of [flower, 'diorama', 'partita']) {
       const all = samples.flatMap((s) => modes.flatMap((name, i) => name === mode
@@ -547,7 +551,25 @@ try {
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')
   assert.ok(last.keys <= samples[0].keys, 'retained keyboard listeners')
   assert.ok(last.documents <= warm.documents + 2, 'retained stage documents')
-  console.log('::notice title=Trace::' + JSON.stringify(traces.slice(0,5)))
+  if (trio && !releaseProfile) {
+    // The timed endpoint and all its assertions above stand on their own.
+    // Is memory still resident when the last scene has been idle for 15s?
+    sampling = false
+    clearTimeout(poll)
+    await page.waitForTimeout(15000)
+    const current = await state()
+    assert.equal(current.session, session)
+    assert.ok(current.playing && current.time > previous, 'playback stopped during idle sample')
+    const gpu = await app.evaluate(({ app }) => app.getAppMetrics()
+      .filter((row) => row.type === 'GPU')
+      .reduce((total, row) => total + row.memory.workingSetSize, 0))
+    const live = await host.evaluate(() => window.liveContexts())
+    report.settled = { gpu: Math.round(gpu / 1024), live }
+    console.log('::notice title=Settled::' + JSON.stringify(report.settled))
+    assert.equal(live, 0)
+    assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
+    assert.deepEqual(report.issues, [])
+  }
   if (releaseProfile) {
     // Keep these measurements outside the timed run. Sample only on
     // Partita after the last mounted scene had time to drop its probe.
@@ -615,6 +637,10 @@ try {
     for (const name of [flower, 'diorama']) {
       const timing = report.timing[name]
       assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
+    }
+    for (const [index, entry] of Object.entries(report.graphics.arrivals)) {
+      if (modes[Number(index) - 1] === 'diorama')
+        assert.ok(entry.draws >= round * 0.95, 'missing Diorama draws at step ' + index)
     }
   }
 } catch (error) {

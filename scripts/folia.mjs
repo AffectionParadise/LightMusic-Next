@@ -159,11 +159,27 @@ ${marker}
             }
             return 'import { huajianResources, cachedSegments } from ' + module + ';\n' + code
           }
+          if (id.endsWith('/diorama/dioramaTextRaster.ts')) {
+            // Each glyph, glow and neighbour line owns a separate canvas.
+            // Texture.dispose frees the GL upload only. Discard its backing
+            // store when this raster is retired, not at the next JS GC.
+            const create = 'const texture = new THREE.CanvasTexture(canvas);'
+            if (code.split(create).length !== 2) throw Error('Diorama texture ownership changed')
+            return code.replace(create, create + `
+    texture.addEventListener('dispose', () => { canvas.width = 0; });`)
+          }
           if (/\/(machi\/createMachiRuntime|metaphor\/createMetaphorRuntime|diorama\/VisualizerDiorama)\.tsx?$/.test(id)) {
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
             code = code.replaceAll('\r\n', '\n')
+            const graphics = JSON.stringify(join(entry, 'graphics.ts').replaceAll('\\', '/'))
+            const prepare = 'import { prepareScene } from ' + graphics + ';\n'
             const patched = id.endsWith('/VisualizerDiorama.tsx')
-              ? code.replace('<Canvas\n', '<Canvas\n                    onCreated={({ gl }) => { gl.forceContextLoss = () => retireContext(gl.getContext()); }}\n')
+              ? code.replace('<Canvas\n', `<Canvas
+                    onCreated={({ gl }) => {
+                        prepareScene(gl, 'diorama');
+                        gl.forceContextLoss = () => retireContext(gl.getContext());
+                    }}
+`)
               : code.replace('this.renderer.forceContextLoss();', 'retireContext(this.renderer.getContext());')
             if (patched === code) throw Error('Folia Three disposal changed: ' + id)
             if (id.endsWith('/createMachiRuntime.ts')) {
@@ -179,12 +195,14 @@ ${marker}
               const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, 'private readonly frame =']
               if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
-              return 'import { retireContext, ScenePacer, virtualMachiStart } from ' + module + ';\n' + patched
+              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
                 .replace(initial, '')
                 .replace(ratio, `
+        prepareScene(this.renderer, 'machi');
         if (virtualMachiStart(this.renderer.getContext(), options)) this.degrade = 7;
         ${initial}
+        this.renderQuality = initialMachiQuality(this.renderQuality, this.degrade);
         ${ratio}`)
                 .replace(start, `
         this.pacer.submitted(this.renderer.getContext(), performance.now());
@@ -207,10 +225,11 @@ ${marker}
             this.applyQuality();
         }
         ${render}
-        this.pacer.submitted(gl, now);`)
+        this.pacer.submitted(gl, performance.now());`)
                 .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
             }
-            return 'import { retireContext } from ' + module + ';\n' + patched
+            const imports = id.endsWith('/VisualizerDiorama.tsx') ? prepare : ''
+            return imports + 'import { retireContext } from ' + module + ';\n' + patched
           }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
             const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))

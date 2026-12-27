@@ -19,18 +19,45 @@ export const needsWebGL2 = new Set([
 // must be retried immediately, and losing a live canvas invalidates success.
 let validUntil = 0
 let listening = false
-export function stageMode(mode: string) {
-  if (!needsWebGL2.has(mode)) return mode
-  if (performance.now() < validUntil) return mode
+function verified() {
   if (!listening) {
     document.addEventListener('webglcontextlost', () => { validUntil = 0 }, true)
     listening = true
   }
+  validUntil = performance.now() + 10000
+}
+
+// A working Three renderer already proves WebGL2 is available. Remember
+// just its timestamp, never the renderer, its canvas or its GPU resources.
+type StageRenderer = {
+  getContext(): WebGL2RenderingContext
+  extensions: { has(name: string): boolean }
+  capabilities: { getMaxAnisotropy(): number }
+}
+
+export function prepareScene(renderer: StageRenderer, mode: 'machi' | 'diorama') {
+  const gl = renderer.getContext()
+  if ('dataset' in gl.canvas) gl.canvas.dataset.foliaScene = mode
+  if (gl.isContextLost()) {
+    validUntil = 0
+    return
+  }
+  verified()
+  // Three caches both lookups per renderer. Ask before compiling programs
+  // or uploading textures so these synchronous queries don't queue behind
+  // the first render, particularly on virtual Metal.
+  renderer.extensions.has('KHR_parallel_shader_compile')
+  renderer.capabilities.getMaxAnisotropy()
+}
+
+export function stageMode(mode: string) {
+  if (!needsWebGL2.has(mode)) return mode
+  if (performance.now() < validUntil) return mode
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const gl = canvas.getContext('webgl2')
   if (!gl || gl.isContextLost()) return 'partita'
   gl.getExtension('WEBGL_lose_context')?.loseContext()
-  validUntil = performance.now() + 10000
+  verified()
   return mode
 }

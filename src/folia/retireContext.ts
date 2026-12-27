@@ -7,30 +7,42 @@ type RetiringScene = {
 }
 
 export function retireContext(gl: WebGL2RenderingContext, scene?: RetiringScene) {
+  drain(gl, performance.now() + 5000, scene)
+}
+
+// The first fence covers rendering only. Disposing Machi's shadow maps,
+// framebuffers, programs and textures submits another batch of GL commands.
+// Don't synchronously tear down the context over that batch. The second
+// wait owns no scene references and shares the original deadline.
+function drain(gl: WebGL2RenderingContext, deadline: number, scene?: RetiringScene) {
   if (gl.isContextLost()) {
     scene?.dispose()
     return
   }
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   gl.flush()
-  const deadline = performance.now() + 5000
   const finish = () => {
     if (gl.isContextLost()) {
       scene?.dispose()
       return
     }
-    const status = fence ? gl.clientWaitSync(fence, 0, 0) : gl.ALREADY_SIGNALED
+    const status = fence ? gl.clientWaitSync(fence, 0, 0) : gl.WAIT_FAILED
     const pending = status === gl.TIMEOUT_EXPIRED || scene?.programs.some((program) => !program.isReady())
     if (pending && performance.now() < deadline) {
       setTimeout(finish, 64)
       return
     }
     if (fence) gl.deleteSync(fence)
-    scene?.dispose()
-    // Release application references even on timeout but don't force a
-    // synchronous context loss if the driver didn't confirm completion.
-    if (pending || status === gl.WAIT_FAILED || gl.isContextLost()) return
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    const safe = !pending && status !== gl.WAIT_FAILED && performance.now() < deadline
+    if (scene) {
+      try {
+        scene.dispose()
+      } finally {
+        if (safe) drain(gl, deadline)
+      }
+    } else if (safe && !gl.isContextLost()) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
   }
   setTimeout(finish, 64)
 }
@@ -84,6 +96,15 @@ export function virtualMachiStart(gl: WebGL2RenderingContext, options: {
   if (!ext) return false
   const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
   return typeof renderer === 'string' && /paravirtual|virtualbox|vmware|virgl/i.test(renderer)
+}
+
+// Only used at creation. Don't allocate shadow targets or compile a
+// second, mirrored scene on a virtual adapter until the initial picture
+// has settled. applyQuality() restores both from the live tuning.
+export function initialMachiQuality<T extends { shadowMapSize: number; reflectionScale: number }>(
+  quality: T, warmup: number
+) {
+  return warmup ? { ...quality, shadowMapSize: 0, reflectionScale: 0 } : quality
 }
 
 // Keep a slow GPU from accumulating a queue of obsolete Machi scenes.
