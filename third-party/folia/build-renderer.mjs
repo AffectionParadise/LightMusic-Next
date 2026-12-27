@@ -76,8 +76,8 @@ export default function visualizerPlugin() {
         },
         load(id) {
             if (id === '\0folia-mods') {
-                const entries = Array.from(clients, ([key, {stage}]) =>
-                    `['mod:${key}:${stage}', ['${key}', () => import('lightmusic:${key}')]]`);
+                const entries = Array.from(clients, ([key, {stage, data}]) =>
+                    `['mod:${key}:${stage}', ['${key}', () => import('lightmusic:${key}'), ${!!data}]]`);
                 return 'export default new Map([' + entries.join(',') + '])';
             }
         },

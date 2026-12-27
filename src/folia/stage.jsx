@@ -20,6 +20,7 @@ import { setEmbeddedRate } from './embeddedFrames'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
+import { modStorage } from './modStorage'
 import { createFoliumAudio } from '@/mods/folium/audio'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
@@ -29,31 +30,26 @@ import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
 
-// Expose just the stage registration and per-session preferences. There is
+// Registered effects can use their own declared storage. There is
 // no main-process bridge, provider API or filesystem in this document.
 const sections = new Map()
-async function register(mode, id, load) {
+const stores = new Map()
+async function register(mode, id, load, allowed) {
   const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
     load(),
     import('@/mods/folium/registries/visualizers'),
     import('@/mods/folium/sharedHelpers')
   ])
-  const values = new Map()
+  const store = modStorage(id, allowed)
+  if (allowed) stores.set(mode, store)
   const noop = () => {}
   await activate({
     env: { context: 'export' },
     ...modHost.service(mode),
     audio: createFoliumAudio(() => activeMod === mode ? modAudio : silentAudio),
     log: console,
-    storage: {
-      get: async (key) => values.get(key),
-      set: async (key, value) => {
-        values.set(key, value)
-      },
-      delete: async (key) => {
-        values.delete(key)
-      }
-    },
+    storage: store.data.api,
+    cache: store.cache.api,
     registries: {
       visualizers: { register: (def) => visualizersRegistry.register(id, def) },
       commands: { register: () => noop },
@@ -430,7 +426,7 @@ function connect(event) {
         hydrate(mode, profile)
         if (modules.has(mode)) await register(mode, ...modules.get(mode))
         const { Inspector } = await import('./Inspector.jsx')
-        root.render(<Inspector {...data} port={port} section={sections.get(mode)} hydrate={hydrate} />)
+        root.render(<Inspector {...data} port={port} store={stores.get(mode)} section={sections.get(mode)} hydrate={hydrate} />)
       } catch (e) {
         console.error(e)
         port.postMessage({ failed: true })

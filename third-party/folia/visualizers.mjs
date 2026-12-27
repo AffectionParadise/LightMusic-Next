@@ -17,7 +17,8 @@ async function register(root, id, stage, license, version) {
     if (clients.has(id) || mod.id !== id || !stage || !mod.version || mod.client !== 'client.mjs'
         || (version && mod.version !== version)) throw new Error('Invalid Folium manifest: ' + id);
     if (!notices.has(license)) throw new Error('Missing license: ' + id);
-    clients.set(id, {entry: join(root, mod.client), stage, version: mod.version, license});
+    clients.set(id, {entry: join(root, mod.client), stage, version: mod.version, license,
+        data: mod.permissions?.includes('filesystem.data') === true});
 }
 
 // 社区模组按来源清单加载，不扫描无关目录。

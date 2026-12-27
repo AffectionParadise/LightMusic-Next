@@ -17,6 +17,7 @@ import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
 import { BeatControls } from './BeatControls'
 import { StrokeControl } from './StrokeControl'
+import { StorageControl } from './StorageControl'
 import { handwritingModes } from '../shared/foliaPresentation'
 import { RegularControls } from './RegularControls'
 import './inspector.css'
@@ -41,7 +42,7 @@ export class Inspector extends React.Component {
   }
 }
 
-function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners,
+function Controls({ mode, profile, port, theme, isDaylight, section, store, language, keywords, reduce, corners,
   stillFeedback, stillOverlays, hydrate, tracks }) {
   useInputModality()
   const viewport = useRef(null)
@@ -292,7 +293,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
             </label>
           )}
         </Reveal>
-        {!entry.renderSettingsPanel && !section && (
+        {store && <Group bare def={{ id: 'lm-mod-storage', titleKey: 'options.lyricRenderSection' }}>
+          <StorageControl en={en} store={store.data} />
+          <StorageControl en={en} store={store.cache} cache />
+          <p className="lm-ink-help">{en ? 'Clearing is immediate. Style preferences are kept.' : '确认后立即清除，仅影响此模组。保留样式偏好。'}</p>
+        </Group>}
+        {!entry.renderSettingsPanel && !section && !store && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
         </>}
