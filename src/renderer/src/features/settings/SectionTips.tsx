@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Reveal } from '../../ui/Disclosure'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import './sectionTips.css'
 import { PlaybackLesson } from './PlaybackLesson'
 const tips: Record<string, string[]> = {
@@ -128,7 +128,11 @@ export function SectionTips({
           }
         }}
       >
-        {open ? (en ? 'Close guide' : '收起说明') : en ? 'How to use this page' : '本页使用提示'}
+        <DisclosureLabel
+          expanded={open}
+          more={en ? 'How to use this page' : '本页使用提示'}
+          less={en ? 'Close guide' : '收起说明'}
+        />
       </button>
       <Reveal>{open && <div>
         <p>{tips[page][Number(en)]}</p>

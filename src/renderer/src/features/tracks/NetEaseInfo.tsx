@@ -1,4 +1,5 @@
 import { Icon } from '../../ui/Controls'
+import { Disclosure } from '../../ui/Disclosure'
 import { MenuButton } from '../../ui/Popups'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState } from 'react'
@@ -143,7 +144,7 @@ export function NetEasePanel({ track, en, send }: Props) {
         <span>{cn('来源标注', 'Provider data')}</span>
         <ChevronDown />
       </summary>
-      {open && (
+      <Disclosure>{open && (
         <>
           {status && <p role="status">{status === 'loading' && <BusyIcon />}{labels[status]}</p>}
           {!!visible.length && (
@@ -201,7 +202,7 @@ export function NetEasePanel({ track, en, send }: Props) {
             </button>
           )}
         </>
-      )}
+      )}</Disclosure>
     </details>
   )
 }

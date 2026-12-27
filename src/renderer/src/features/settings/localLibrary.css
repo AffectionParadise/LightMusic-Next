@@ -101,7 +101,7 @@
   margin-right: auto;
 }
 .library-rules-button svg:last-child {
-  transition: transform 0.2s ease;
+  transition: transform var(--disclosure-time) var(--ease-out);
 }
 .library-rules-button[aria-expanded='true'] svg:last-child {
   transform: rotate(180deg);

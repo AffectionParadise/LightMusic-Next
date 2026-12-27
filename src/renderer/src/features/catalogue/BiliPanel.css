@@ -31,12 +31,6 @@
 .bili-info dt {
   font-size: 12px;
 }
-.bili-info summary {
-  cursor: pointer;
-}
-.bili-info details[open] summary {
-  margin-bottom: 10px;
-}
 .bili-metrics,
 .bili-tags,
 .bili-actions,

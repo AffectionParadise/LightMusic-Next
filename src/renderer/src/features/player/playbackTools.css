@@ -67,8 +67,12 @@
   font-weight: 620;
   line-height: 24px;
 }
-.playback-tools summary {
-  cursor: pointer;
+.playback-tools details.tool-section {
+  --summary-inset: 12px;
+  padding: 4px;
+}
+.playback-tools details.tool-section::details-content {
+  padding-inline: var(--summary-inset);
 }
 .playback-tools p {
   color: var(--muted);
@@ -240,6 +244,9 @@
   .playback-tools .tool-section,
   .playback-tools .caption-edit {
     padding: 10px 12px;
+  }
+  .playback-tools details.tool-section {
+    --summary-inset: 8px;
   }
 }
 @media (max-width: 740px), (max-height: 560px) {

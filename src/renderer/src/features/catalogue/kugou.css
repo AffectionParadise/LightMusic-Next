@@ -65,19 +65,19 @@
   display: none;
 }
 
-.kg-extras summary {
-  cursor: pointer;
-}
-
-.kg-extras details[open] {
+/* Reserve the row before opening. Changing width mid-toggle moved the
+   trigger away from the search field and rewrapped the closing text. */
+.kg-extras > details,
+.kg-extras > [role='status']:has(> details) {
   width: 100%;
+  min-width: 0;
 }
 
 .kg-extras p,
 .kg-history {
   max-height: 10em;
   overflow: auto;
-  margin: 6px 0;
+  margin: 0;
 }
 
 .kg-history > div {

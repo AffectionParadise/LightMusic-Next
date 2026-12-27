@@ -269,8 +269,6 @@
   margin-bottom: 10px;
 }
 .dev-processes summary {
-  cursor: pointer;
-  padding: 7px 0;
   font-weight: 600;
   font-size: 13px;
 }

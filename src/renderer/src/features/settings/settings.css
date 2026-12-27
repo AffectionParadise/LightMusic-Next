@@ -243,10 +243,11 @@
   border-radius: 14px;
   background: var(--card-fill);
 }
+.reading-fields {
+  padding-block-start: var(--summary-gap);
+}
 .reading-fields summary {
   color: var(--accent);
-  cursor: pointer;
-  padding: 10px 0;
 }
 .reading-guide,
 .reading-meta,
@@ -308,7 +309,7 @@
   color: var(--danger);
 }
 .reading-save {
-  padding-block-start: 10px;
+  padding-block-start: 8px;
 }
 .reading-save button {
   margin-inline-start: auto;

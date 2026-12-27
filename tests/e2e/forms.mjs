@@ -130,16 +130,25 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   await recommendationTab(w, '免费听书')
   const summary = panel.locator('summary')
   const arrow = () => summary.evaluate((el) => getComputedStyle(el, '::before').rotate)
+  const position = () => summary.evaluate((el) => {
+    const row = el.parentElement.getBoundingClientRect()
+    const group = el.closest('.kg-extras').getBoundingClientRect()
+    return [row.left - group.left, row.top - group.top, row.width]
+  })
   for (const en of [false, true]) {
     await set({ language: en ? 'en' : 'zh', theme: en ? 'day' : 'default', reduce: true })
+    const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
+    await field.waitFor()
     // Submitting the first search replaces the trend with a new, closed introduction.
     assert.equal(await arrow(), '-45deg')
+    const before = await position()
     await summary.press('Enter')
     await panel.locator(en ? 'details p' : 'meter').first().waitFor()
+    const after = await position()
+    assert(after.every((n, i) => Math.abs(n - before[i]) < 1), JSON.stringify({ before, after }))
     assert.ok(await summary.evaluate((el) =>
       getComputedStyle(el).listStyleType === 'none' && getComputedStyle(el, '::before').content !== 'none'
     ))
-    const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
     await checkRoundedField(panel.locator('.filter'), '11px')
     await shot(en ? 'books-en' : 'books-zh')
     assert.equal(await arrow(), '45deg')

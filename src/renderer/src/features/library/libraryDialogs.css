@@ -274,7 +274,7 @@
   justify-content: space-between;
   gap: 9px;
   flex-wrap: wrap;
-  margin: 9px 0 0;
+  margin: 0;
 }
 .guide-keys dl div {
   display: flex;
@@ -338,9 +338,6 @@
   }
   .guide-keys {
     padding-top: 7px;
-  }
-  .guide-keys dl {
-    margin-top: 6px;
   }
 }
 @media (max-width: 590px) {

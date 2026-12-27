@@ -88,7 +88,32 @@ try {
   await setting('romaji').locator('input').uncheck()
   await nav.nth(2).click()
   const picture = w.locator('details.picture-settings').first()
-  await checkDisclosure(picture, 'summary')
+  const sizes = await checkDisclosure(picture, 'summary')
+  const heading = picture.locator('summary')
+  await heading.focus()
+  await w.keyboard.press('Enter')
+  await picture.evaluate(async (el, { folded, full }) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    const timeout = performance.now() + 350
+    while (el.getBoundingClientRect().height <= folded + 1 && performance.now() < timeout)
+      await frame()
+    const height = el.getBoundingClientRect().height
+    if (height <= folded + 1 || height >= full)
+      throw Error('No animated disclosure on keyboard activation')
+    const trigger = el.querySelector('summary')
+    for (let i = 0; i < 3; i++) {
+      const before = el.getBoundingClientRect().height
+      trigger.click()
+      if (Math.abs(el.getBoundingClientRect().height - before) > 1)
+        throw Error('Disclosure jumped when reversed')
+      await frame()
+    }
+  }, sizes)
+  await w.waitForFunction((folded) => {
+    const el = document.querySelector('details.picture-settings')
+    return !el.open && Math.abs(el.getBoundingClientRect().height - folded) < 1
+  }, sizes.folded)
+  assert(await heading.evaluate((el) => el === document.activeElement))
   await w.emulateMedia({ reducedMotion: 'reduce' })
   assert(await picture.evaluate((el) => {
     const start = el.offsetHeight

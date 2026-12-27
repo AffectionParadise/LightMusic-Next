@@ -415,11 +415,12 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   padding-inline: 7px;
   border-radius: 7px;
 }
-.comment-expand:hover {
+:where(html:not([data-list-keys])) :is(.comment-expand, .reply-toggle):hover,
+:where([data-list-keys]) :is(.comment-expand, .reply-toggle):focus-visible {
   background: var(--hover);
 }
-.comment-panel summary:hover,
-.comment-expand:hover {
+:where(html:not([data-list-keys])) .comment-panel :is(summary, .comment-expand):hover,
+:where([data-list-keys]) .comment-panel :is(summary, .comment-expand):focus-visible {
   color: var(--fg);
 }
 .comment-panel summary svg:last-child,
@@ -427,37 +428,14 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   width: 14px;
   height: 14px;
 }
-/* The lazy reply tree owns the height transition. Keep the native slot
-   visible for its exit without animating the same height twice. */
-details.comment-thread::details-content {
-  block-size: auto;
-  opacity: 1;
-  transition: content-visibility var(--disclosure-time) allow-discrete;
+.comment-thread > p {
+  margin-block: 0;
+  overflow-wrap: anywhere;
 }
 .comment-panel .reply-toggle {
-  min-height: 30px;
-  max-width: 100%;
-  margin: 5px 0 0 -7px;
-  padding: 3px 7px;
-  gap: 6px;
-  border-radius: 9px;
+  margin: 5px 0 0;
   font-weight: 550;
   color: color-mix(in srgb, var(--accent) 80%, var(--fg));
-  transition: background-color 140ms ease, color 140ms ease;
-}
-.reply-toggle :is(svg, .control-icon) {
-  flex: none;
-}
-.reply-toggle:is(:hover, :where([data-list-keys]) :focus-visible) {
-  background: var(--hover);
-  color: var(--fg);
-}
-.reply-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.reply-toggle:active {
-  background: var(--selected);
 }
 .reply-count {
   min-width: 19px;
@@ -474,7 +452,7 @@ details.comment-thread::details-content {
   background: var(--card-fill);
   box-shadow: inset 0 0 0 1px var(--line), var(--card-shadow);
   padding-inline: 14px;
-  margin-top: 5px;
+  margin-block: var(--summary-gap);
   border-radius: 13px;
 }
 .comment-replies .comment-row {

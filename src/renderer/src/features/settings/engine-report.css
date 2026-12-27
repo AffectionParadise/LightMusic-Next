@@ -216,13 +216,10 @@
   user-select: text;
 }
 .engine-diagnostics summary {
-  width: fit-content;
-  cursor: pointer;
   color: var(--muted);
 }
 .engine-diagnostics textarea {
   height: 13em;
-  margin-top: 10px;
   font: 12px/1.6 Consolas, monospace;
 }
 @container (max-width:490px) {

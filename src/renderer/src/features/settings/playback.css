@@ -112,21 +112,21 @@
 }
 
 .mix-inventory,
-.mix-custom {
+.mix-custom::details-content {
   display: flex;
   gap: 8px 18px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 8px 0;
 }
-.mix-custom summary {
-  cursor: pointer;
+.mix-custom::details-content {
+  gap: 8px;
 }
 .mix-custom input {
+  min-width: 0;
   width: min(66%, 340px);
-  margin: 10px 8px 0 0;
 }
 .mix-inventory {
+  padding: 8px 0;
   opacity: 0.8;
   row-gap: 0;
 }

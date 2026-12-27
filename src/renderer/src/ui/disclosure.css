@@ -15,6 +15,22 @@
   }
 }
 
+/* Keep both gutters inside the animated slot. A closed row occupies only
+   its summary, even when the body starts with inline text or a form. */
+details,
+.setting-lesson,
+.folia-ai-connection {
+  --summary-inset: clamp(10px, 3%, 14px);
+  --summary-gap: 8px;
+  min-inline-size: 0;
+}
+details::details-content {
+  box-sizing: content-box;
+  padding-block: 0;
+}
+details[open]::details-content {
+  padding-block: var(--summary-gap);
+}
 details::details-content,
 .setting-description,
 .disclosure {
@@ -25,6 +41,7 @@ details::details-content,
   opacity: 0;
   transition:
     block-size var(--disclosure-time) var(--ease-out),
+    padding-block var(--disclosure-time) var(--ease-out),
     opacity var(--disclosure-fade) ease-out,
     content-visibility var(--disclosure-time) allow-discrete;
 }
@@ -33,6 +50,16 @@ details[open]::details-content,
 .disclosure:not([inert]) {
   block-size: auto;
   opacity: 1;
+}
+/* The native toggle event runs after the slot starts closing. Hiding it on
+   its own timer can freeze the later React transition before cleanup. Here
+   Disclosure owns the height, inert state and removal of the entire body. */
+details:is(.nc-details, :has(> .reply-toggle))::details-content {
+  content-visibility: visible;
+  padding-block: 0;
+  block-size: auto;
+  opacity: 1;
+  transition: none;
 }
 @starting-style {
   .disclosure:not([inert]) {
@@ -72,34 +99,80 @@ details[open]::details-content,
 .disclosure-label > :last-child[aria-hidden='true'] {
   translate: 0 55%;
 }
-details > summary {
+details > summary,
+.setting-lesson .link,
+.pref-card .folia-ai-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px var(--summary-inset);
+  border-radius: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   cursor: pointer;
   list-style: none;
+  user-select: none;
+  transition:
+    background-color var(--disclosure-fade) var(--ease-out),
+    color var(--disclosure-fade) var(--ease-out);
+}
+details > summary > :is(svg, .control-icon) {
+  flex: none;
+}
+/* Short inline actions should not take up a whole settings row. */
+:where(.comment-panel, .kg-extras, .caption-edit, .decision-lyrics) details,
+details:where(.engine-diagnostics) {
+  --summary-inset: 8px;
+  --summary-gap: 6px;
+}
+:where(.comment-panel, .kg-extras, .caption-edit, .decision-lyrics) details > summary,
+details:where(.engine-diagnostics) > summary {
+  width: fit-content;
+  min-block-size: 30px;
+  padding-block: 4px;
+  gap: 6px;
+}
+:is(details > summary, .setting-lesson .link, .pref-card .folia-ai-heading, .folia-group-heading) {
+  :where(html:not([data-list-keys])) &:hover,
+  :where([data-list-keys]) &:focus-visible {
+    background: var(--hover);
+  }
+  &:active {
+    background: color-mix(in srgb, var(--accent) 12%, var(--hover));
+  }
 }
 /* Keep the trailing chevron on rows that already provide one. */
-details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before {
+details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before,
+.setting-lesson .link::before {
   content: '';
   display: inline-block;
   flex: none;
   width: 0.43em;
   height: 0.43em;
-  margin: 0 0.8em 0.1em 0.2em;
+  margin-inline: 2px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
+  /* Keep the visible corner centred around the pivot in both states. */
+  transform: translate(-20%, -20%);
   rotate: -45deg;
-  transition: rotate var(--disclosure-time) var(--ease-out);
+  transition:
+    rotate var(--disclosure-time) var(--ease-out),
+    color var(--disclosure-fade) var(--ease-out);
 }
-details[open] > summary::before {
+details[open] > summary::before,
+.setting-lesson .link[aria-expanded='true']::before {
+  color: var(--accent);
   rotate: 45deg;
 }
 :is(.comment-expand, .trending-toggle, .playlist-description [aria-expanded], .lx-entry [aria-expanded]) svg,
-.comment-panel summary svg:last-child,
-.info-output summary svg:last-child {
+details > summary > svg.lucide-chevron-down {
   transition: rotate var(--disclosure-time) var(--ease-out);
 }
 :is(.comment-expand, .trending-toggle, .playlist-description button, .lx-entry button)[aria-expanded='true'] svg,
-.comment-panel details[open] > summary svg:last-child,
-.info-output[open] summary svg:last-child {
+details[open] > summary > svg.lucide-chevron-down {
   rotate: 180deg;
 }
 

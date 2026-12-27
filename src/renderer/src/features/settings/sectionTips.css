@@ -6,18 +6,20 @@
 }
 .setting-lesson .link {
   color: var(--accent);
-  padding: 6px 0;
+  --disclosure-label-wrap: normal;
+  border: 0;
 }
 .setting-lesson[data-touch] .link {
-  min-height: 44px;
-  padding: 8px 14px;
   background: var(--card-well);
   border-radius: var(--field-radius);
+}
+.setting-lesson > .reveal-block > div {
+  padding-block: var(--summary-gap);
 }
 .setting-lesson p {
   padding: 8px 14px;
   border-left: 2px solid var(--accent);
-  margin: 4px 0 0;
+  margin: 0;
   background: var(--card-well);
   border-radius: 0 var(--field-radius) var(--field-radius) 0;
 }

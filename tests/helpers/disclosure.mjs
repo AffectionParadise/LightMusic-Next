@@ -8,6 +8,33 @@ export async function checkDisclosure(root, trigger, target = '') {
       const box = () => (target ? el.querySelector(target) : el)
       const height = () => box()?.getBoundingClientRect().height ?? 0
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const measure = () => {
+        const heading = el.querySelector(trigger)
+        if (!heading.matches('summary')) return
+        const style = getComputedStyle(heading)
+        const rect = heading.getBoundingClientRect()
+        const left = parseFloat(style.paddingLeft)
+        const right = parseFloat(style.paddingRight)
+        if (left < 8 || left !== right || style.paddingTop !== style.paddingBottom ||
+            rect.height < 30 || heading.scrollWidth > heading.clientWidth + 1)
+          throw Error('Unbalanced or clipped summary: ' + [el.className, style.padding, rect.height])
+        if (el.open) {
+          const body = el.querySelector(':scope > .disclosure') || el
+          const visible = Array.from(body.children).filter(
+            (child) => child !== heading && child.getBoundingClientRect().height > 0
+          )
+          if (!visible.length) throw Error('Empty disclosure: ' + el.className)
+          const bounds = el.getBoundingClientRect()
+          const outer = getComputedStyle(el)
+          const top = visible[0].getBoundingClientRect().top - rect.bottom
+          const bottom = bounds.bottom - parseFloat(outer.borderBottomWidth) -
+            parseFloat(outer.paddingBottom) - visible.at(-1).getBoundingClientRect().bottom
+          if (top < 5 || Math.abs(top - bottom) > 1)
+            throw Error('Uneven disclosure spacing: ' + [el.className, top, bottom])
+        }
+        return rect.height
+      }
+      const foldedHeight = measure()
       const sample = async () => {
         const before = height()
         el.querySelector(trigger).click()
@@ -40,6 +67,8 @@ export async function checkDisclosure(root, trigger, target = '') {
         await Promise.allSettled(animations.map((a) => a.finished))
         await frame()
         const after = height()
+        if (foldedHeight && Math.abs(measure() - foldedHeight) > 1)
+          throw Error('Disclosure heading changed height')
         return [before, during, after]
       }
       return [await sample(), await sample()]
@@ -49,4 +78,5 @@ export async function checkDisclosure(root, trigger, target = '') {
   const [[short, opening, tall], [full, closing, folded]] = samples
   assert(short < opening && opening < tall && full > closing && closing > folded, JSON.stringify(samples))
   assert(Math.abs(short - folded) < 1 && Math.abs(tall - full) < 1, JSON.stringify(samples))
+  return { folded, full }
 }

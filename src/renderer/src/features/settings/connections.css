@@ -17,7 +17,7 @@
   display: grid;
   gap: 10px;
   min-width: 0;
-  padding-block: 12px 4px;
+  padding-block: 8px;
   overflow-wrap: anywhere;
 }
 .cx-art-body small { line-height: 1.55; color: var(--muted); }
@@ -139,14 +139,10 @@
   font-size: 13px;
 }
 .cx-body summary {
-  cursor: pointer;
   color: var(--accent);
 }
-.cx-body summary svg {
-  vertical-align: middle;
-  margin-right: 6px;
-}
 .cx-body ol {
+  margin-block: 0;
   padding-inline-start: 20px;
   line-height: 1.7;
   color: var(--muted);

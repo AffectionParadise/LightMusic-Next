@@ -1040,9 +1040,9 @@
 .hist-group[aria-expanded='true'] svg {
   rotate: 90deg;
 }
-.hist-day svg,
+.hist-day-toggle svg,
 .hist-group svg {
-  transition: rotate 0.24s;
+  transition: rotate var(--disclosure-time) var(--ease-out);
 }
 .hist-row {
   display: flex;

@@ -336,6 +336,7 @@ try {
   await disclosure.press('Enter')
   await disclosureExit()
   await checkDisclosure(panel.locator('details').first(), 'summary')
+  await panel.locator('details').first().locator(':scope > .disclosure').waitFor({ state: 'detached' })
   await panel.locator('summary').first().click()
   await panel.getByText(/观众在跟着唱/).waitFor()
   assert.equal(await panel.locator('.comment-replies time').first().innerText(), '6分钟前')

@@ -610,7 +610,7 @@
   max-width: 100%;
   min-height: 26px;
   gap: 6px;
-  padding: 0 6px 0 0;
+  padding: 3px 6px;
   border-radius: 6px;
   justify-content: flex-start;
   text-align: left;
@@ -710,6 +710,12 @@
 }
 .dl-group button:last-child {
   flex: none;
+}
+.dl-group > button[aria-expanded] > svg {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.dl-group > button[aria-expanded='true'] > svg {
+  rotate: 90deg;
 }
 .dl-group b {
   overflow: hidden;

@@ -159,12 +159,7 @@
 }
 .qs-start .guide-keys summary,
 .qs-player .guide-keys summary {
-  cursor: pointer;
   color: var(--guide-text);
-}
-.guide-keys summary svg {
-  vertical-align: middle;
-  margin: 0 4px;
 }
 .qs-hint,
 .qs-player {
@@ -339,7 +334,6 @@ main:has(> .qs-player) .library :is(aside, .content > .scroll) {
   padding-top: 9px;
 }
 .qs-player .guide-keys dl {
-  margin: 4px 0;
   gap: 4px 12px;
 }
 .qs-announcement {

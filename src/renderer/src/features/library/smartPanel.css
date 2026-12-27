@@ -144,17 +144,9 @@
   padding-top: 10px;
 }
 .smart-edit summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 14px;
-  min-height: 37px;
-  cursor: pointer;
-  list-style: none;
   color: var(--fg);
   font-weight: 600;
-  padding: 0 7px;
-  border-radius: 8px;
 }
 .smart-edit summary span {
   margin-left: auto;
@@ -164,12 +156,6 @@
 }
 .smart-edit summary svg:first-child {
   color: var(--control-focus);
-}
-.smart-edit details[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.smart-edit summary:hover {
-  background: var(--hover);
 }
 @media (max-width: 720px) {
   .music-smart {

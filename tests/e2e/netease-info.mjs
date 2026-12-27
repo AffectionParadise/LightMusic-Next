@@ -102,7 +102,16 @@ try {
     ))
     assert(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     assert.equal(await page.locator('.info-record').getByText('Example', { exact: true }).count(), 1)
-    if (en) {
+    if (!en) {
+      await page.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.locator('main:not(.reduce)').waitFor()
+      await summary.focus()
+      await page.keyboard.press('Space')
+      await box.locator('.disclosure[inert][aria-hidden="true"]').waitFor({ state: 'attached' })
+      await box.locator('.disclosure').waitFor({ state: 'detached' })
+      assert(await summary.evaluate((el) => el === document.activeElement && !el.parentElement.open))
+    } else {
       await alternate.click()
       await page.waitForFunction(async () => {
         const s = await window.light.initial()

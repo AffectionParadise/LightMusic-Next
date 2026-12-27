@@ -1308,7 +1308,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                         </>
                       ))}
                       <button aria-expanded={!collapsed} onClick={toggleGroup}>
-                        {collapsed ? <ChevronRight /> : <ChevronDown />}
+                        <ChevronRight aria-hidden />
                         <b>{j.batchName || cn('批量下载', 'Batch')}</b>
                         <span>
                           {members.filter((x) => group(x) === 'done').length} / {members.length}

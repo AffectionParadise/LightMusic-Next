@@ -2136,8 +2136,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   margin: 12px 0;
 }
 .picture-settings summary {
-  cursor: pointer;
-  padding: 5px 0;
   font-weight: 600;
 }
 main.system-material {

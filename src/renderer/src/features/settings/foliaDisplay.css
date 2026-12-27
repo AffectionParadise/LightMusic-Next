@@ -208,20 +208,13 @@
 }
 .folia-group-heading svg {
   color: var(--muted);
-  transition: rotate var(--disclosure-fade) var(--ease-out);
+  transition: rotate var(--disclosure-time) var(--ease-out);
 }
 .folia-group-heading[aria-expanded='true'] > :is(span:first-child, svg) {
   color: var(--accent);
 }
 .folia-group-heading[aria-expanded='true'] svg {
   rotate: 180deg;
-}
-:where(html:not([data-list-keys])) .folia-group-heading:hover,
-.folia-group-heading:focus-visible {
-  background: var(--hover);
-}
-.folia-group-heading:active {
-  background: color-mix(in srgb, var(--accent) 12%, var(--hover));
 }
 .folia-group-heading:focus-visible {
   outline-offset: -2px;
