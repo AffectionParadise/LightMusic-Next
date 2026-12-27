@@ -415,6 +415,8 @@ const entries = [
     'desktop-toolbar',
     'mini',
     'folia',
+    'folia-086-strategy',
+    'folia-086-mixer',
     'spectrum-player',
     'spectrum-settings',
     'themes',
