@@ -109,21 +109,26 @@ function displayValue(key: string, value: string, tr: Tr) {
 function GroupPicker({
   preview,
   selected,
+  keepMode,
+  setKeepMode,
   choose,
   busy,
   tr
 }: {
   preview?: TransferPreview
   selected: PortableGroup[]
+  keepMode: boolean
+  setKeepMode: (value: boolean) => void
   choose: (groups: PortableGroup[]) => void
   busy: boolean
   tr: Tr
 }) {
   const [expanded, expand] = useState<PortableGroup>()
   const groupIds = preview ? preview.groups.map((g) => g.id) : portableIds
-  const all = selected.length === groupIds.length
+  const all = selected.length === groupIds.length && !keepMode
   const groupName = (id: PortableGroup) => tr(portableGroups[id][0], portableGroups[id][1])
-  const count = preview?.groups.reduce((n, g) => n + (selected.includes(g.id) ? g.changes.length : 0), 0)
+  const count = preview?.groups.reduce((n, g) =>
+    n + (selected.includes(g.id) ? g.changes.filter(item => !keepMode || item.key !== 'songThemeMode').length : 0), 0)
   const label = preview ? tr('确认设置更改', 'Review changes') : tr('选择导出分组', 'Export groups')
   const toggleGroup = (id: PortableGroup, next: boolean) =>
     choose(groupIds.filter((k) => (k === id ? next : selected.includes(k))))
@@ -147,7 +152,7 @@ function GroupPicker({
             type="button"
             className="pill"
             disabled={busy}
-            onClick={() => choose(all ? [] : groupIds)}
+            onClick={() => { setKeepMode(false); choose(all ? [] : groupIds) }}
           >
             {all ? tr('取消全选', 'Clear selection') : tr('全选', 'Select all')}
           </button>
@@ -182,6 +187,8 @@ function GroupPicker({
             const checked = selected.includes(id)
             const changes = preview?.groups.find((g) => g.id === id)?.changes
             const show = expanded === id
+            const theme = preview?.source === 'folia' && changes?.find(item => item.key === 'songThemeMode')
+            const canKeep = theme && changes && changes.length > 1
             return (
               <div key={id} className="transfer-option" data-selected={checked} data-group={id}>
                 <div className="transfer-choice">
@@ -194,7 +201,7 @@ function GroupPicker({
                     />
                     <span>
                       <b>{groupName(id)}</b>
-                      <small>{changes ? name(changes.length) : tr(...groupExamples[id])}</small>
+                      <small>{changes ? name(changes.length - (canKeep && keepMode ? 1 : 0)) : tr(...groupExamples[id])}</small>
                     </span>
                   </label>
                   {changes && (
@@ -209,6 +216,21 @@ function GroupPicker({
                     </button>
                   )}
                 </div>
+                {theme && <div className="transfer-linked">
+                  {canKeep && <label>
+                    <ListCheckbox title={tr('应用切歌配色联动', 'Apply linked song colors')}
+                      checked={checked && !keepMode} disabled={busy || !checked}
+                      toggle={value => setKeepMode(!value)} />
+                    <span>{tr('应用切歌配色联动', 'Apply linked song colors')}</span>
+                  </label>}
+                  <small>{!checked || keepMode
+                    ? tr('保留当前的切歌配色策略。', 'Keep the current song color settings.')
+                    : theme.to === 'auto'
+                      ? tr('自动生成会同时开启跟随歌曲。已有绑定优先，没有绑定时从封面配色。', 'Generation also enables switching. Bound colors take priority, otherwise the cover supplies the colors.')
+                      : theme.to === 'manual'
+                        ? tr('优先使用歌曲绑定的配色，不自动生成。', 'Prefer bound colors without generating new ones.')
+                        : tr('停止跟随歌曲时也会关闭自动生成，保留原有绑定。', 'Turning off switching also stops generation. Existing bindings are kept.')}</small>
+                </div>}
                 {changes && (
                   <Reveal>
                     {show && (
@@ -224,7 +246,9 @@ function GroupPicker({
                               {transferNames[item.key] ? tr(...transferNames[item.key]) : item.key}
                             </strong>
                             <span>{displayValue(item.key, item.from, tr)}</span>
-                            <span>→ {displayValue(item.key, item.to, tr)}</span>
+                            <span>{item.key === 'songThemeMode' && theme && (keepMode || !checked)
+                              ? tr('保留当前值', 'Keep current setting')
+                              : '→ ' + displayValue(item.key, item.to, tr)}</span>
                           </div>
                         ))}
                       </div>
@@ -248,6 +272,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
   const [preview, show] = useState<TransferPreview>()
   const [exportGroups, chooseExport] = useState<PortableGroup[]>(portableIds)
   const [previewGroups, choosePreview] = useState<PortableGroup[]>([])
+  const [keepMode, setKeepMode] = useState(false)
   const selected = preview ? previewGroups : exportGroups
   const [shareNotice, markShare] = useState(false)
   const pasteButton = useRef<HTMLButtonElement>(null)
@@ -272,6 +297,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
   const [busy, mark] = useState(false)
   function clean() {
     show(undefined)
+    setKeepMode(false)
     choosePreview([])
     notify('')
   }
@@ -294,6 +320,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
       }
       if (result.preview) {
         show(result.preview)
+        setKeepMode(false)
         choosePreview(result.preview.groups.map((g) => g.id))
       }
       if (result.saved) {
@@ -439,6 +466,8 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
                 tr={tr}
                 preview={preview}
                 selected={selected}
+                keepMode={keepMode}
+                setKeepMode={setKeepMode}
                 choose={picker}
                 busy={busy}
               />
@@ -465,7 +494,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
                   onClick={() =>
                     void run(
                       preview
-                        ? { action: 'apply', token: preview.token, groups: selected }
+                        ? { action: 'apply', token: preview.token, groups: selected, keepSongMode: keepMode }
                         : { action: 'export', groups: selected }
                     )
                   }

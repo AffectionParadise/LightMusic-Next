@@ -143,6 +143,20 @@
   margin: 8px 10px 8px auto;
   align-self: center;
 }
+.transfer-linked {
+  display: grid;
+  gap: .35rem;
+  margin: 0 .75rem .65rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dialog .transfer-linked label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.transfer-linked small { color: var(--muted); }
 .transfer-changes {
   margin: 0 12px 10px;
   max-height: 240px;

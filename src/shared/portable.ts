@@ -14,7 +14,7 @@ export type TransferCommand = { type: 'transferPrefs' } & (
   | { action: 'export'; groups: PortableGroup[] }
   | { action: 'open' }
   | { action: 'paste'; code: string }
-  | { action: 'apply'; token: string; groups: PortableGroup[] }
+  | { action: 'apply'; token: string; groups: PortableGroup[]; keepSongMode?: boolean }
 )
 export type TransferPreview = {
   source?: 'folia'

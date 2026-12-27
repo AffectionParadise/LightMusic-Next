@@ -207,6 +207,21 @@ it('accepts a readable day and night pair and offline Folium values, omitting UR
   expect(()=>foliaPreferences(decode({ubl:['https://invalid.example/'],ubid:1}),empty().prefs)).toThrow()
 })
 
+it('preserves the linked switching and generation mode as one choice without suppressing other settings', () => {
+  const prefs = empty().prefs
+  const json = decodeDisplay('folia-theme://' + Buffer.from(
+    JSON.stringify({stas:false,stag:true,tgs:'cover',stpo:true})).toString('base64'))
+  const plan = transferPlan(json,prefs)
+  const {token} = plan.preview
+  expect(selectedPatch(plan,token,portableIds,prefs)).toMatchObject({songThemeMode:'auto',cardInObs:true})
+  expect(selectedPatch(plan,token,portableIds,prefs,true)).toEqual({cardInObs:true})
+  const edited = {...prefs, songThemeMode:'manual'}
+  expect(()=>selectedPatch(plan,token,portableIds,edited)).toThrow('Preferences changed')
+  expect(selectedPatch(plan,token,portableIds,edited,true)).toEqual({cardInObs:true})
+  expect(()=>selectedPatch(plan,token,portableIds,{...edited,cardInObs:true},true)).toThrow('Preferences changed')
+  expect(()=>selectedPatch(plan,'wrong',portableIds,prefs,true)).toThrow('Preview expired')
+})
+
 it('round trips the typed name and fallback fields and skips unsafe font values separately', () => {
   const result = foliaPreferences(decode({lfs:'mono',lfw:510,lff:['测试字体'],lcf:'Face A',
     sfi:false,sfs:'serif',sfw:420,sff:'Face B',sfff:['Face C','Face D']}), empty().prefs)

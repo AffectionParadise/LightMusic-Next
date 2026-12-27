@@ -28,7 +28,7 @@ export async function transferPreferences(
     }
     if (c.action === 'apply') {
       if (!last || last.expires < Date.now()) return reply({ error: true })
-      const patch = selectedPatch(last.plan, c.token, c.groups, prefs)
+      const patch = selectedPatch(last.plan, c.token, c.groups, prefs, c.keepSongMode)
       last = undefined
       if (!Object.keys(patch).length) return reply({})
       const error = await apply(patch)

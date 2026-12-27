@@ -178,12 +178,13 @@ export function transferPlan(json: string, prefs: Prefs): Plan {
   }
   return { preview, before, after }
 }
-export function selectedPatch(plan: Plan, token: string, selected: PortableGroup[], prefs: Prefs) {
+export function selectedPatch(plan: Plan, token: string, selected: PortableGroup[], prefs: Prefs, keepSongMode = false) {
   if (token !== plan.preview.token) throw Error('Preview expired')
   const patch: Partial<Prefs> = {}
   for (const group of plan.preview.groups) {
     if (!selected.includes(group.id)) continue
     for (const { key } of group.changes) {
+      if (keepSongMode && plan.preview.source === 'folia' && key === 'songThemeMode') continue
       const k = key as keyof Prefs
       if (!isDeepStrictEqual(prefs[k], plan.before[k])) throw Error('Preferences changed')
       Object.assign(patch, { [k]: plan.after[k] })

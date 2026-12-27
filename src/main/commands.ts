@@ -165,7 +165,7 @@ export const commandSchema = z.union([
   z.object({type:z.literal('transferPrefs'),action:z.literal('export'),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
   z.object({type:z.literal('transferPrefs'),action:z.literal('open')}).strict(),
   z.object({type:z.literal('transferPrefs'),action:z.literal('paste'),code:z.string().min(1).max(shareLimit)}).strict(),
-  z.object({type:z.literal('transferPrefs'),action:z.literal('apply'),token:z.string().uuid(),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
+  z.object({type:z.literal('transferPrefs'),action:z.literal('apply'),token:z.string().uuid(),keepSongMode:z.boolean().optional(),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
   z.object({type:z.literal('clearMemoryRecords'),kind:z.literal('source'),source:z.string().regex(/^[A-Z]{2,4}$/)}).strict(),
   z.object({type:z.literal('clearMemoryRecords'),kind:z.enum(['lyrics','playlists','mix'])}).strict(),
   z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
