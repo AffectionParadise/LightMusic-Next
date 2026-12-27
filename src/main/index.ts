@@ -58,6 +58,7 @@ import { acknowledge, checkUpdate, cancelUpdate, clearUpdateCache, scheduleStart
 import { projectUrl, readReminder } from '../shared/update'
 import { updateHistory, closeUpdateHistory } from './updateHistory'
 import { DeveloperRecorder } from './diagnostics/recordings'
+import { incident } from './diagnostics/localReports'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
@@ -81,6 +82,7 @@ import { miniPlacement, miniWheelVolume } from '../core/mini'
 import { stepVolume } from '../core/volume'
 import { interfaceLanguage, playbackSurface } from '../shared/windowOptions'
 import { miniInteraction, syncMiniWindow, windowPin } from './windows/preferenceEffects'
+import { dockItems, nativeWayland, shortcutPortal } from './windows/desktopCapabilities'
 import { registerSystemMedia, systemMediaStartup } from './integrations/systemMediaControls'
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
@@ -341,6 +343,10 @@ const appTitle = 'LightMusic'
 app.setName(appTitle)
 // Use the same identity as install-desktop.sh for desktop portal permissions.
 if (process.platform === 'linux') app.setDesktopName('org.lightmusic.desktop.electron.desktop')
+if (nativeWayland(process.platform, app.commandLine.getSwitchValue('ozone-platform'), process.env)) {
+  const features = shortcutPortal(app.commandLine.getSwitchValue('enable-features'), app.commandLine.getSwitchValue('disable-features'))
+  if (features) app.commandLine.appendSwitch('enable-features', features)
+}
 if (app.isPackaged) {
   process.title = appTitle
   if (process.platform === 'win32') app.setAppUserModelId('org.lightmusic.desktop.electron')
@@ -424,6 +430,15 @@ const fmRecorder = new FmRecorder(status => {
   }
 })
 const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.webContents)
+// A monitor observes a fatal exception without handling it or changing exit semantics.
+process.on('uncaughtExceptionMonitor', (_error, origin) => incident(profile, 'main', origin))
+app.on('render-process-gone', (_event, _web, details) => {
+  if (incident(profile, 'renderer', details.reason, details.exitCode)) recorder.refreshIncidents(profile)
+})
+app.on('child-process-gone', (_event, details) => {
+  if (incident(profile, details.type==='GPU'?'gpu':'utility', details.reason, details.exitCode))
+    recorder.refreshIncidents(profile)
+})
 let exiting = false,
   tray: Tray | undefined,
   lib: Library,
@@ -920,6 +935,7 @@ function runUpdate(main: BrowserWindow, automatic = false) {
 let timerBlocksNext = false
 function refresh() {
   costs?.count('refresh')
+  if (process.platform === 'darwin' && app.isReady() && !exiting) refreshDock()
   syncBackgroundKeys()
   environment.sync()
   if (!exiting) {
@@ -1345,6 +1361,21 @@ const visitCredit: VisitCredit = target => {
   bring()
   windows.get('main')?.webContents.send('track-credit', target)
 }
+let dockSignature = ''
+function refreshDock() {
+  if (!app.dock) return
+  const track = privateMode(s) || s.privateTrack ? undefined : active(s)
+  const state = {
+    name: track ? [track.title, track.artist].filter(Boolean).join(' · ') : '',
+    playing:s.playing, mode:s.prefs.mode, en:s.prefs.language==='en',
+    available: !!(s.queue.length || s.lists[0]?.ids.length)
+  }
+  const signature = JSON.stringify(state)
+  if (signature === dockSignature) return
+  const items = dockItems(state,action=>trayCommand(action),mode=>void command({type:'settings',patch:{mode}}))
+  app.dock.setMenu(Menu.buildFromTemplate(items))
+  dockSignature = signature
+}
 function traySnapshot(): TrayView {
   const stats=jobProgress(s.jobs)
   const { prefs: p } = s
@@ -1366,6 +1397,7 @@ function traySnapshot(): TrayView {
     uiFont: p.uiFont,
     locked: p.lock,
     miniLocked: s.mini && !!tray && !tray.isDestroyed() && p.miniClickThrough,
+    mainTop: s.windowing?.wayland ? undefined : p.mainTop,
     mini: s.mini,
     en: p.language === 'en',
     reduce: p.reduce,
@@ -1376,6 +1408,10 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if (action === 'mainTop') {
+    if (!s.windowing?.wayland) void command({type:'settings',patch:{mainTop:!s.prefs.mainTop}})
+    return
+  }
   if (action === 'credit') {
     const track = active(s)
     const target = track && value !== undefined && value >= 0 && creditAt(track, value)
@@ -3233,6 +3269,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         )
           desktopDock?.sync()
         setFloatingPin(windows.get('mini'), s.prefs.miniTop)
+        if ('mainTop' in c.patch) desktopSettings.sync()
         break
       }
       case 'undo':

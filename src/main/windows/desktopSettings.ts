@@ -1,4 +1,6 @@
 import { displayPartition, playerUI } from './displaySession'
+import { setFloatingPin } from './floatingLayers'
+import { nativeWayland } from './desktopCapabilities'
 import { app, BrowserWindow, screen, type Rectangle } from 'electron'
 import { active, empty, type State, type Prefs, type Clock } from '../../shared/model'
 import { graphicsDefaults } from '../../shared/graphics'
@@ -241,6 +243,9 @@ export class DesktopSettings {
     }
     this.syncCorners?.()
     const skip = tray && p.hideTaskbarIcon
+    const wayland = nativeWayland(process.platform,app.commandLine.getSwitchValue('ozone-platform'),process.env)
+    if (!wayland && !this.isFullscreen(w) && !backgroundTest && w.isAlwaysOnTop() !== p.mainTop)
+      setFloatingPin(w,p.mainTop)
     if (!mac && !backgroundTest && skip !== this.hiddenTaskbar) {
       w.setSkipTaskbar(skip)
       this.hiddenTaskbar = skip
@@ -268,6 +273,7 @@ export class DesktopSettings {
     const previous = JSON.stringify(s.windowing)
     s.windowing = {
       platform: process.platform,
+      wayland,
       fullscreen,
       zoom,
       tray,

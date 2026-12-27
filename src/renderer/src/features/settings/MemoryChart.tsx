@@ -1,7 +1,7 @@
 import { usePreviewExit } from '../../lib/Interactions'
 import { Icon } from '../../ui/Controls'
 import { useId, useState } from 'react'
-import type { Point, ProcessReading } from '../../../../shared/developer'
+import type { Point, ProcessReading, SampleSummary } from '../../../../shared/developer'
 
 const series = {
   working: ['工作集', 'Working set'],
@@ -23,8 +23,8 @@ const roles: Record<string, string> = {
 const clock = (at: number) => new Date(at).toTimeString().slice(0, 8)
 const number = (v: number | null) =>
   v == null ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 1 })
-type Props = { points: Point[]; processes: ProcessReading[]; en: boolean; clear: () => void }
-export function MemoryChart({ points, processes, en, clear }: Props) {
+type Props = { points: Point[]; summary?: SampleSummary; processes: ProcessReading[]; en: boolean; clear: () => void }
+export function MemoryChart({ points, summary, processes, en, clear }: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const [metric, pick] = useState<Key>('working')
   const [cursor, highlight] = useState<number>()
@@ -64,11 +64,12 @@ export function MemoryChart({ points, processes, en, clear }: Props) {
     runs.at(-1)!.push(x(p).toFixed(1) + ',' + y(p).toFixed(1))
     open = true
   }
+  const session = summary?.[metric]
   const stats = [
     [cursor == null ? cn('当前', 'Current') : clock(point.at), point[metric]],
-    [cn('峰值', 'Peak'), high],
-    [cn('最低', 'Low'), low],
-    [cn('平均', 'Average'), values.reduce((a, b) => a + b, 0) / values.length]
+    [cn('峰值', 'Peak'), session?.high ?? high],
+    [cn('最低', 'Low'), session?.low ?? low],
+    [cn('平均', 'Average'), session?.mean ?? values.reduce((a, b) => a + b, 0) / values.length]
   ] as const
   return (
     <div className="dev-monitor">
@@ -89,6 +90,7 @@ export function MemoryChart({ points, processes, en, clear }: Props) {
         </select>
         <small>
           {count} {cn('次采样', 'samples')}
+          {session && <> · {cn('全程统计','Session stats')} {session.count}</>}
         </small>
         <button onClick={clear}>
           <Icon name="memoryClear" size={14} />

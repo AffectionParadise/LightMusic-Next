@@ -19,6 +19,7 @@ export function systemTrayMenu(
   })
   const menu = Menu.buildFromTemplate([
     item('main', t('打开 LightMusic', 'Open LightMusic')),
+    { ...item('mainTop', t('主窗口置顶','Pin main window'), !!initial.mainTop), enabled:initial.mainTop !== undefined },
     { type: 'separator' },
     item('toggle', t('播放 / 暂停', 'Play / Pause')),
     item('previous', t('上一首', 'Previous')),
@@ -84,6 +85,8 @@ export function systemTrayMenu(
     action('toggle').enabled = view.available
     for (const id of ['like', 'previous', 'next'] as const) action(id).enabled = !!view.track
     action('like').checked = view.liked
+    action('mainTop').checked = !!view.mainTop
+    action('mainTop').enabled = view.mainTop !== undefined
     action('lock').checked = view.locked
     action('miniUnlock').visible = !!view.miniLocked
     action('wallpaperMode').enabled = view.wallpaperMode !== undefined

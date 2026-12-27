@@ -10,10 +10,13 @@ import {
   type ProcessReading,
   type RecordPage,
   type Recording,
+  type SampleMetric,
+  type SampleSummary,
   type RecordingPrefs
 } from '../../shared/developer'
 import type { State } from '../../shared/model'
 import { DebugFile } from './debugFiles'
+import { incidentCount } from './localReports'
 
 // Redact before deriving a module name, appending to memory, or writing a file.
 // Treat a sensitive line as a whole: splitting an authorization header or a
@@ -73,6 +76,8 @@ export class DeveloperRecorder {
   private readonly files: Record<Recording, DebugFile>
   private lines: LogLine[] = []
   private points: Point[] = []
+  private summary: SampleSummary = {}
+  private incidents = 0
   private processes: ProcessReading[] = []
   private lineId = 0
   private pointId = 0
@@ -92,6 +97,10 @@ export class DeveloperRecorder {
     private renderer: () => WebContents | undefined
   ) {
     this.files = { runtime: new DebugFile(root, 'runtime'), memory: new DebugFile(root, 'memory') }
+    this.incidents = incidentCount(root)
+  }
+  refreshIncidents(root: string) {
+    this.incidents = incidentCount(root)
   }
 
   sync(p: RecordingPrefs) {
@@ -207,6 +216,17 @@ export class DeveloperRecorder {
       if (this.epoch !== epoch) return
       this.processes = rows
       const point = memoryPoint(rows, heap, id, at)
+      for (const key of ['working','privateMB','renderer','heap','cpu','rendererFds','gpuFds'] satisfies SampleMetric[]) {
+        const value = point[key]
+        if (value === null || !Number.isFinite(value)) continue
+        const prev = this.summary[key]
+        this.summary[key] = prev ? {
+          count: prev.count+1,
+          high: Math.max(prev.high,value),
+          low: Math.min(prev.low,value),
+          mean: prev.mean + (value-prev.mean)/(prev.count+1)
+        } : { count:1,high:value,low:value,mean:value }
+      }
       this.points.push(point)
       if (this.points.length > sampleCapacity) this.points.shift()
       this.files.memory.add(JSON.stringify({ ...point, processes: rows }))
@@ -230,6 +250,7 @@ export class DeveloperRecorder {
     if (kind === 'runtime') this.lines = []
     else {
       this.points = []
+      this.summary = {}
       this.processes = []
       this.failed = false
     }
@@ -241,6 +262,7 @@ export class DeveloperRecorder {
       lines: logs ? this.lines.filter((v) => v.id > after) : [],
       points: logs ? [] : this.points.filter((v) => v.id > after),
       processes: logs ? [] : this.processes,
+      ...(logs ? { incidents:this.incidents } : { summary:{...this.summary} }),
       first: (logs ? this.lines : this.points)[0]?.id ?? 0,
       problem: !logs && this.failed ? 'sample' : file.problem,
       path: file.path,

@@ -63,6 +63,7 @@ function useRecording(kind: Recording) {
           next.first === prev.first &&
           next.problem === prev.problem &&
           next.skipped === prev.skipped &&
+          next.incidents === prev.incidents &&
           next.path === prev.path
         )
           return prev
@@ -159,6 +160,13 @@ function RecordingView({ kind, s, set, en, expanded }: View) {
         <span>{p[file] ? data.path : cn('仅在内存中保留', 'In memory only')}</span>
       </div>
       {folderError && <p role="alert">{cn('无法打开日志目录。', 'Could not open the log folder.')}</p>}
+      {kind === 'runtime' && <div className="dev-note">
+        {cn('此目录另存本机诊断。incidents 最多保留 20 份异常摘要，updates 保留两份各 256 KiB 的更新记录。即使关闭运行日志也会记录，不自动上传，可在目录中删除。',
+          'This folder also holds local diagnostics. incidents keeps up to 20 crash summaries and updates keeps two 256 KiB logs. These are independent of runtime logging. They are never uploaded automatically. Delete them in the folder.')}
+        <Reveal>{!!data.incidents && <span role="status">
+          {cn('启动或上次异常时的报告数','Reports at launch or last failure')} · {data.incidents}
+        </span>}</Reveal>
+      </div>}
     </div>
   )
   return (
@@ -187,7 +195,7 @@ function RecordingView({ kind, s, set, en, expanded }: View) {
       {runtime ? (
         <LogViewer lines={data.lines} clear={clear} en={en} />
       ) : (
-        <MemoryChart points={data.points} processes={data.processes} clear={clear} en={en} />
+        <MemoryChart points={data.points} summary={data.summary} processes={data.processes} clear={clear} en={en} />
       )}
       {expanded && controls}
     </div>

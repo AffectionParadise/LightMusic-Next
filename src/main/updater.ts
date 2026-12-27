@@ -1,4 +1,5 @@
 import { ask } from './decision'
+import { UpdateJournal } from './diagnostics/localReports'
 import { app, type BrowserWindow } from 'electron'
 import { join, dirname, basename } from 'node:path'
 import { createRequire } from 'node:module'
@@ -164,8 +165,12 @@ export async function checkUpdate(
     return
   }
   const task: UpdateTask = { manual: !startup, message: '', kind: 'loading' }
+  const journal = new UpdateJournal(profile)
+  journal.enter(startup ? 'auto' : 'manual')
   running = task
   function progress(message: string, kind: UpdateKind = 'loading', detail?: Detail) {
+    if (kind === 'success' || kind === 'info') journal.finish(detail?.interrupted ? 'cancelled' : kind)
+    if (kind === 'prompt') journal.enter('available')
     task.message = message
     task.kind = kind
     task.detail = detail
@@ -197,6 +202,7 @@ export async function checkUpdate(
     const api = updater(root)
     const current = app.getVersion()
     progress(t('正在检查更新…', 'Checking for updates…'))
+    journal.enter('manifest')
     const { m, envelope, config, missing } = await latest(api, stable, current, policy.channel)
     if (!m) {
       if (missing)
@@ -239,6 +245,7 @@ export async function checkUpdate(
     const record = join(profile, 'pending-update.json')
     let stage = ''
     if (existsSync(record)) {
+      journal.enter('cache')
       try {
         const saved = JSON.parse(readFileSync(record, 'utf8'))
         if (saved.envelope === envelope && /^\.lightmusic-[a-zA-Z0-9]{6}$/.test(saved.name)) {
@@ -249,7 +256,8 @@ export async function checkUpdate(
             stage = path
           }
         }
-      } catch {
+      } catch (error) {
+        journal.failure(error)
         /* Ignore an incomplete pending record. */
       }
     }
@@ -277,12 +285,15 @@ export async function checkUpdate(
       task.controller = controller
       const downloading = t('正在下载 ', 'Downloading ') + m.version
       progress(downloading + '…', 'loading', { percent: 0 })
+      journal.enter('download')
       stage = await api.download(
         dir,
         config,
         current,
         envelope,
         (percent, transfer) => {
+          journal.transfer(transfer.mode)
+          if (percent === 100) journal.enter('verify')
           if (percent === 100) return progress(t('正在校验更新 ', 'Verifying update ') + m.version + '…')
           const label =
             transfer.mode === 'delta'
@@ -320,7 +331,9 @@ export async function checkUpdate(
     if (install !== 'confirm') return later()
     if (policy.reminder.startsWith(versionKey)) policy.remember('')
     progress(t('正在准备安装…', 'Preparing installation…'))
+    journal.enter('install')
     await api.prepare(dir, stage, config, current, envelope)
+    journal.enter('restart')
     app.quit()
   } catch (e) {
     if (task.controller?.signal.aborted)
@@ -329,6 +342,7 @@ export async function checkUpdate(
         'info',
         { interrupted: true }
       )
+    journal.failure(e)
     progress(
       t('更新失败，当前安装未更改', 'Update failed. Installation unchanged') + ' · ' + failureReason(e, en),
       'error'

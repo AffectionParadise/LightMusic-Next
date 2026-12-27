@@ -23,6 +23,7 @@ export type TrayView = {
   desktop: boolean
   locked: boolean
   miniLocked?: boolean
+  mainTop?: boolean
   uiFont?: string
   en: boolean
   reduce: boolean
@@ -49,6 +50,7 @@ export const trayActions = [
   'like',
   'mini',
   'miniUnlock',
+  'mainTop',
   'island',
   'wallpaperMode',
   'desktop',

@@ -134,6 +134,30 @@ describe('developer recordings', () => {
     expect(readFileSync(writer.path, 'utf8')).toBe('ok\n')
     expect(writer.problem).toBe('')
   })
+  it('retains session extremes beyond 300 chart points and ignores missing metrics until clear', async () => {
+    vi.useFakeTimers()
+    const { recorder, app } = setup()
+    app.getAppMetrics.mockReturnValueOnce([{
+      type:'Browser',pid:42,cpu:{percentCPUUsage:0},memory:{workingSetSize:409600,privateBytes:2048}
+    } as Electron.ProcessMetric])
+    recorder.sync({...developerDefaults,memoryMonitor:true,memoryInterval:1})
+    await vi.advanceTimersByTimeAsync(310000)
+    const page=recorder.read('memory',0)
+    expect(page.points).toHaveLength(300)
+    expect(page.points.every(row=>row.working===100)).toBe(true)
+    expect(page.summary).toMatchObject({
+      working:{count:311,high:400,low:100},cpu:{low:0},privateMB:{count:1,mean:2}
+    })
+    expect(page.summary?.working?.mean).toBeCloseTo(31400/311)
+    expect(page.summary?.heap).toBeUndefined()
+    recorder.clear('memory')
+    expect(recorder.read('memory',0).summary).toEqual({})
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(recorder.read('memory',0).summary?.working).toEqual({high:100,low:100,count:1,mean:100})
+    recorder.sync(developerDefaults)
+    expect(recorder.read('memory',0).summary).toEqual({})
+    recorder.close()
+  })
   it('samples only while enabled, reschedules once and drops pending results on stop', async () => {
     vi.useFakeTimers()
     const { recorder, app } = setup()

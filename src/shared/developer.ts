@@ -40,7 +40,11 @@ export type Point = {
   rendererFds: number | null
   gpuFds: number | null
 }
+export type SampleMetric = Exclude<keyof Point, 'id' | 'at'>
+export type SampleSummary = Partial<Record<SampleMetric,{ count: number; high: number; low: number; mean: number }>>
 export type RecordPage = {
+  summary?: SampleSummary
+  incidents?: number
   lines: LogLine[]
   points: Point[]
   processes: ProcessReading[]

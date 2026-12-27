@@ -7,6 +7,7 @@ export const desktopDefaults = {
   minimizeToTray: false,
   mainCornerCompatibility: false,
   hideTaskbarIcon: false,
+  mainTop: false,
   titlebarSide: 'right',
   hideFullscreenButton: false,
   nativeMacTrafficLights: false,
@@ -38,6 +39,7 @@ type Rect = { x: number; y: number; width: number; height: number }
 export type DesktopDisplay = { id: number; label: string; bounds: Rect; scale: number; primary: boolean }
 export type Windowing = {
   platform: string
+  wayland?: boolean
   tray: boolean
   fullscreen: boolean
   zoom: number

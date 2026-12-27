@@ -298,6 +298,14 @@ export function desktopSections(props: Controls): SettingSection[] {
               </p>
             )}
           </Reveal>
+          <SettingRow pref="mainTop" title={cn('主窗口置顶','Pin main window')} en={en}>
+            <input type="checkbox" disabled={s.windowing?.wayland}
+              checked={!s.windowing?.wayland && s.prefs.mainTop}
+              onChange={e=>set({mainTop:e.target.checked})}/>
+          </SettingRow>
+          <Reveal>{s.windowing?.wayland && <p className="help">
+            {cn('原生 Wayland 下请使用窗口管理器的置顶操作。','Use the window manager to keep a window on top on native Wayland.')}
+          </p>}</Reveal>
           <SettingRow pref="minimizeToTray" title={cn('最小化到托盘', 'Minimize to tray')} en={en}>
             <input
               type="checkbox"
