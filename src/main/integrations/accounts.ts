@@ -13,6 +13,7 @@ import type { Account, AccountState, ConnectionAction, ImportedSong } from '../.
 import { navidrome } from './navidrome'
 import { NavidromeAudio } from './navidromeAudio'
 import { FoliaMirror } from './foliaMirror'
+import { FoliaStartup } from './foliaStartup'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { ask } from '../decision'
@@ -141,6 +142,8 @@ export class Accounts {
   stream(id: string, req: Request) {
     return this.audio.read(this.view.navidrome.server?.stream === false ? undefined : this.auth.navidrome, id, req)
   }
+  private startup: FoliaStartup
+  private started = false
   private mirror = new FoliaMirror()
   private trail: Pick<AccountState, 'items' | 'library'>[] = []
   private tasks: Partial<Record<Account, AbortController>> = {}
@@ -153,13 +156,14 @@ export class Accounts {
     private add: (path: string, item: ImportedSong) => Promise<void>,
     private listen?: (song: import('../../shared/model').Local) => Promise<void>
   ) {
+    this.startup = new FoliaStartup(join(profile, 'integration-sync-startup.bin'))
     this.view = { navidrome: this.empty('navidrome'), sync: this.empty('sync') }
   }
   private file(target: Account) {
     return join(this.profile, 'integration-' + target + '.bin')
   }
   private empty(k: Account) {
-    return { saved: existsSync(this.file(k)), busy: false }
+    return { saved: existsSync(this.file(k)), busy: false, ...(k === 'sync' && { startupThemes: this.startup.enabled }) }
   }
   private async save(target: Account, a: Auth) {
     await requireVault()
@@ -173,15 +177,29 @@ export class Accounts {
       await unlink(tmp).catch(() => {})
     }
   }
-  private async read(target: Account) {
+  private async read(target: Account, startup = false) {
     await requireVault()
     const file = this.file(target),
       info = await lstat(file)
     if (!info.isFile() || info.size > 32768) throw Error('vault')
-    const a = dict(JSON.parse((await safeStorage.decryptStringAsync(await readFile(file))).result))
+    const blob = await readFile(file)
+    if (startup) await this.startup.check(blob)
+    const a = dict(JSON.parse((await safeStorage.decryptStringAsync(blob)).result))
     if (typeof a.address !== 'string' || typeof a.secret !== 'string' || typeof a.username !== 'string')
       throw Error('vault')
-    return { address: serverAddress(a.address), secret: a.secret, username: a.username }
+    return { blob, auth: { address: serverAddress(a.address), secret: a.secret, username: a.username } }
+  }
+  async start() {
+    if (this.started) return
+    this.started = true
+    const { saved, startupThemes, host } = this.view.sync
+    if (!saved || !startupThemes || host || this.tasks.sync) return
+    try {
+      await this.run({ type: 'reconnect', target: 'sync' }, true)
+      await this.themeSession().refresh()
+    } catch {
+      this.view.sync.startupFailed = true
+    }
   }
   stop() {
     for (const controller of Object.values(this.tasks)) controller?.abort()
@@ -219,11 +237,16 @@ export class Accounts {
       if (!Array.isArray(themes) || themes.length > 1024) throw Error('badData')
       return themes as unknown[]
     })
-    const refresh = () => transaction(signal => this.mirror.refresh(async (resource, body) =>
-      json(await request('sync', auth, resource, signal, {}, body), 4 * 1024 * 1024)))
+    const refresh = async () => {
+      const rows = await transaction(signal => this.mirror.refresh(async (resource, body) =>
+        json(await request('sync', auth, resource, signal, {}, body), 4 * 1024 * 1024)))
+      this.view.sync.cachedThemes = rows.length
+      this.view.sync.startupFailed = false
+      return rows
+    }
     return { host: new URL(auth.address).host, post, refresh }
   }
-  async run(c: ConnectionAction) {
+  async run(c: ConnectionAction, startup = false) {
     const k =
       c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import' || c.type === 'listen'
         ? 'navidrome'
@@ -242,7 +265,19 @@ export class Accounts {
     const signal = AbortSignal.any([job.signal, AbortSignal.timeout(c.type === 'import' ? 300000 : 30000)])
     this.view[k].busy = true
     try {
+      if (c.type === 'startupThemes') {
+        if (c.enabled) {
+          if (!this.auth.sync || !this.view.sync.savedSession) throw Error('auth')
+          const { blob, auth } = await this.read('sync')
+          if (!isDeepStrictEqual(auth, this.auth.sync)) throw Error('auth')
+          await this.startup.grant(blob, signal)
+        } else await this.startup.revoke()
+        this.view.sync.startupThemes = c.enabled
+        this.view.sync.startupFailed = false
+        return
+      }
       if (c.type === 'disconnect' || c.type === 'forget') {
+        if (k === 'sync') await this.startup.revoke()
         if (c.type === 'forget' && this.view[k].saved) await unlink(this.file(k))
         delete this.auth[k]
         if (k === 'navidrome') this.audio.reset()
@@ -255,9 +290,11 @@ export class Accounts {
         const a =
           c.type === 'connect'
             ? { address: serverAddress(c.address), username: c.username?.trim() ?? '', secret: c.secret }
-            : await this.read(k)
+            : (await this.read(k, startup)).auth
         const state: Partial<AccountState> = {}
         if (k === 'sync') {
+          signal.throwIfAborted()
+          state.savedSession = c.type === 'connect' ? c.remember : true
           const check = dict(await json(await request(k, a, 'health', signal)))
           if (check.ok === false || check.error) throw Error('badData')
         } else {
@@ -269,6 +306,7 @@ export class Accounts {
             .profile(a.username).catch(() => undefined)
         }
         signal.throwIfAborted()
+        if (k === 'sync' && c.type === 'connect') await this.startup.revoke()
         if (c.type === 'connect' && c.remember) await this.save(k, a)
         signal.throwIfAborted()
         this.auth[k] = a

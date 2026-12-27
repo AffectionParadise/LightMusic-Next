@@ -472,10 +472,11 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
       id={id}
       title={title}
       icon={sync ? Cloud : LibraryBig}
-      enabled={!!a?.host || expanded}
+      enabled={!!a?.host || expanded || !!a?.startupThemes}
       toggle={(on) => {
         if (on) expand(true)
         else if (a?.host) void run({ type: 'disconnect', target: id })
+        else if (a?.startupThemes) void run({ type: 'startupThemes', target: 'sync', enabled: false })
         else {
           password('')
           expand(false)
@@ -484,8 +485,8 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
       detail={
         sync
           ? tr(
-              '手动同步歌词动效、缩放、不透明度和翻译显示。每次传输前确认。',
-              'Sync style, scale, opacity and translation. Confirm each transfer.'
+              '应用或上传视觉设置前需确认。记住连接后可选择在启动时预取主题。',
+              'Confirm before applying or uploading visual settings. Saved connections can preload themes at startup.'
             )
           : tr(
               '浏览服务器歌曲、专辑、歌手与歌单，导入允许下载的歌曲及可用歌词。',
@@ -596,6 +597,20 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
           </ValidatedForm>
         </>
       )}
+      {sync && <Reveal>{(a?.host || a?.startupThemes) && <>
+        <Entry label={tr('启动后预取主题', 'Preload themes at startup')}
+          help={a.savedSession || a.startupThemes
+            ? tr('启动后重连一次，仅读取服务器主题到内存。不会上传或自动应用。断开后清空并关闭预取。',
+              'Reconnect once at startup and read server themes into memory. No upload or automatic changes. Disconnect to clear and disable.')
+            : tr('需要先记住此连接。', 'Remember this connection first.')}>
+          <input type="checkbox" aria-label={tr('启动后预取主题', 'Preload themes at startup')}
+            checked={!!a.startupThemes} disabled={working || (!a.savedSession && !a.startupThemes)}
+            onChange={e => void run({ type: 'startupThemes', target: 'sync', enabled: e.target.checked })} />
+        </Entry>
+        <Reveal>{a.startupFailed
+          ? <small role="status">{tr('预取未完成，请手动重连或获取主题更新。', 'Preload incomplete. Reconnect or get theme updates manually.')}</small>
+          : a.cachedThemes !== undefined && <small role="status">{tr('当前连接已缓存主题 ', 'Themes cached for this connection · ') + a.cachedThemes}</small>}</Reveal>
+      </>}</Reveal>}
       {a?.saved && (
         <Button
           icon="forgetCredentials"

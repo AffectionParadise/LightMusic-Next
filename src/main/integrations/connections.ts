@@ -60,6 +60,7 @@ export class Connections {
     this.presence = new Presence(state, () => this.options)
   }
   start() {
+    void this.accounts.start()
     try {
       const saved = JSON.parse(readFileSync(this.file, 'utf8'))
       const options = optionsWith(connectionDefaults, saved.config)

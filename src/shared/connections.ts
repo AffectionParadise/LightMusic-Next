@@ -66,6 +66,7 @@ export type ConnectionAction =
   | ({ type: 'library' } & LibraryQuery)
   | { type: 'libraryBack' }
   | { type: 'pull' | 'push' }
+  | { type: 'startupThemes'; target: 'sync'; enabled: boolean }
 export type ServiceState = 'off' | 'starting' | 'active' | 'busy' | 'failed' | 'denied' | 'occupied'
 export type RemoteSong = { id: string; title: string; artist: string; album: string; duration: number }
 export type ImportedSong = RemoteSong & { lyric?: string; translation?: string }
@@ -78,6 +79,10 @@ export type AccountState = {
   canGoBack?: boolean
   server?: ServerInfo
   updated?: string
+  startupThemes?: boolean
+  savedSession?: boolean
+  cachedThemes?: number
+  startupFailed?: boolean
 }
 export type ConnectionView = {
   config: ConnectionOptions
@@ -142,6 +147,8 @@ export function validConnectionAction(value: unknown): value is ConnectionAction
         !Array.isArray(v.patch) &&
         Object.keys(v.patch).length <= Object.keys(connectionDefaults).length
       )
+    case 'startupThemes':
+      return v.target === 'sync' && typeof v.enabled === 'boolean' && Object.keys(v).length === 3
     case 'retry':
     case 'copy':
       return v.target === 'lyrics' || v.target === 'obs' || v.target === 'stage'
