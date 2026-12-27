@@ -354,6 +354,30 @@ async function run() {
   await open()
   await checkFindAll(panel)
   await button(panel, '全部').click()
+  // An edit in another view can keep the very same keys in a different
+  // order. A drop that started before that edit must not reapply the draft.
+  const entry = key => panel.locator('.queue-entry[data-key="' + key + '"]')
+  await entry(a).evaluate(el => {
+    const dataTransfer = new DataTransfer()
+    window.pendingQueueDrag = dataTransfer
+    el.dispatchEvent(new DragEvent('dragstart', { bubbles:true, cancelable:true, dataTransfer }))
+  })
+  await edit('reverse')
+  await wait(s=>s.queue[0]?.key===d, 'concurrent reverse')
+  await w.waitForFunction(key=>document.querySelector('.queue-panel .queue-entry')?.dataset.key === key,d)
+  await entry(b).evaluate(el => {
+    const {left,top} = el.getBoundingClientRect()
+    const dataTransfer = window.pendingQueueDrag
+    for (const type of ['dragover','drop','dragend'])
+      el.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,clientX:left+4,clientY:top+2,dataTransfer}))
+    delete window.pendingQueueDrag
+  })
+  await w.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  assert.deepEqual(await sequence(),[d,c,b,a],'outdated queue drag replaced a newer order')
+  await edit('undo')
+  await wait(s=>s.queue[0]?.key===a, 'undo concurrent reverse')
+  assert.deepEqual(await sequence(),[a,b,c,d])
+  console.log('PASS stale drag rejected after concurrent reorder, undo restores the exact queue')
   const search = panel.locator('.filter input')
   await search.fill('#1')
   assert.equal(await panel.locator('.filter small').innerText(), '1/1')

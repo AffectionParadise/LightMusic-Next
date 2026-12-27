@@ -196,6 +196,13 @@ export function QueueBoard({
     [name, text] = useState('')
   const [drop, over] = useState<{ key: string; after: boolean }>(),
     drag = useRef<string[]>([])
+  // The drop handler uses this render's queue revision. Retire a drag from
+  // the previous order before a recycled row can submit it as a fresh edit.
+  useLayoutEffect(() => {
+    if (!drag.current.length) return
+    drag.current = []
+    over(undefined)
+  }, [view?.version, tab, review, filter, query])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
   const { all, byKey, totals, subscribe, read, matchText } = rowsFor(s)
