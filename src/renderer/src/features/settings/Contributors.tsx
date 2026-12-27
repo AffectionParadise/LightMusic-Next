@@ -78,7 +78,7 @@ export function Contributors({en,reduce}:{en:boolean;reduce:boolean}){
               retry(!!target && target.id!==person.id)
               if(target?.id===person.id)count(n=>n+1)
             }}>
-            <span aria-hidden="true">{hit?<Star size={16} fill="currentColor"/>:Array.from(person.name)[0].toUpperCase()}</span>
+            <span aria-hidden="true">{hit?<Star size={16}/>:Array.from(person.name)[0].toUpperCase()}</span>
             <span>{person.name}<small>{person.work}</small></span>
           </button>
         })}
