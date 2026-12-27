@@ -2,7 +2,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowDoubleClick } from '../../ui/rowActions'
 import {
   Check,
   CircleAlert,
@@ -314,8 +314,9 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
                   fail('')
                 }
               }}
+              onClickCapture={(e) => captureRowClick(e, item.id)}
               onDoubleClick={(e) => {
-                if (isRowContent(e)) void apply(item.id)
+                if (isRowDoubleClick(e, item.id)) void apply(item.id)
               }}
             >
               <input

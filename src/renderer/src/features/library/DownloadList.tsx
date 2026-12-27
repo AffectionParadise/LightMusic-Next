@@ -2,7 +2,7 @@ import { sourceName } from '../../../../shared/catalogue'
 import { useJob, useJobs } from './downloadProgress'
 import { useAccounts } from '../accounts/session'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { downloadCredits, type VisitCredit } from '../../../../shared/trackCredits'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -524,8 +524,9 @@ function DownloadRow({
         const b = origin.getBoundingClientRect()
         openMenu({ x: b.left + 6, y: b.bottom, origin })
       }}
+      onClickCapture={(e) => captureRowClick(e, j.id)}
       onDoubleClick={(e) => {
-        if (playable && isRowContent(e)) play()
+        if (playable && isRowDoubleClick(e, j.id)) play()
       }}
     >
       <ListCheckbox

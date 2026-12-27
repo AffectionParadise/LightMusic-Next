@@ -1,7 +1,7 @@
 import type { ListControls } from '../../ui/listControls'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { timerLabel } from '../../../../core/sleepClock'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, listPrimary } from '../../ui/listKeys'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
@@ -926,8 +926,9 @@ export function QueueBoard({
                     pick(key, e.shiftKey, e.ctrlKey || e.metaKey)
                     list.current?.focus({ preventScroll: true })
                   }}
+                  onClickCapture={(e) => captureRowClick(e, key)}
                   onDoubleClick={(e) => {
-                    if (isRowContent(e)) send({ type: 'select', id: key })
+                    if (isRowDoubleClick(e, key)) send({ type: 'select', id: key })
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault()

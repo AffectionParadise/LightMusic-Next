@@ -43,7 +43,7 @@ import { askUser } from '../../ui/DecisionDialog'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
 import { AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
 import { useShortAccount } from './accountViewport'
@@ -1646,8 +1646,9 @@ export function AccountPage({
                         if (!video && (list || item.entity || countFeed)) open()
                       }
                     }}
+                    onClickCapture={(e) => captureRowClick(e, item.key)}
                     onDoubleClick={(e) => {
-                      if (song && !video && isRowContent(e) && !selectedTextIn(e)) open()
+                      if (song && !video && isRowDoubleClick(e, item.key) && !selectedTextIn(e)) open()
                     }}
                     onKeyDown={(e) => {
                       if (busy || !actionable || e.nativeEvent.isComposing || e.repeat) return

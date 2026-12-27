@@ -17,7 +17,7 @@ import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
@@ -1921,8 +1921,9 @@ export function Library({
                                   openTrackMenu(i, { x: r.left + 42, y: r.top + r.height / 2, origin: e.currentTarget })
                                 }
                               }}
+                              onClickCapture={(e) => captureRowClick(e, keys[i])}
                               onDoubleClick={(e) => {
-                                if (isRowContent(e)) play(i, true)
+                                if (isRowDoubleClick(e, keys[i])) play(i, true)
                               }}
                               onClick={(e) => {
                                 if (!isRowContent(e) || selectedTextIn(e)) return

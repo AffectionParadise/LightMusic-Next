@@ -28,7 +28,7 @@ import {
 import { completion, statusOf, type HistoryEvent as Row } from '../../../../shared/playHistory'
 import { HistorySelection } from '../../../../core/historySelection'
 import { ListCheckbox } from '../../ui/ListCheckbox'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { blockedShortcut } from '../../../../shared/keys'
 import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
@@ -518,8 +518,9 @@ export function HistoryList({
               ev.currentTarget.focus({ preventScroll: true })
               select(e, ev.shiftKey, ev.ctrlKey || ev.metaKey)
             }}
+            onClickCapture={(ev) => captureRowClick(ev, e.key)}
             onDoubleClick={(ev) => {
-              if (isRowContent(ev)) play(e)
+              if (isRowDoubleClick(ev, e.key)) play(e)
             }}
             onContextMenu={(ev) => {
               ev.preventDefault()

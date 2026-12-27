@@ -9,7 +9,7 @@ import { PageTabs } from '../../ui/PageTabs'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { TileButton } from './TileButton'
 import { selectedTextIn } from '../../ui/textSelection'
-import { isRowContent } from '../../ui/rowActions'
+import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, listPrimary, pickRows, rowDestination } from '../../ui/listKeys'
 import { FilterInput } from '../../ui/Inputs'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
@@ -2240,8 +2240,9 @@ function Station({
                 e.currentTarget.focus({ preventScroll: true })
                 selectRows(pickRows(selected, i, anchor, e.shiftKey, e.ctrlKey || e.metaKey))
               }}
+              onClickCapture={(e) => captureRowClick(e, t.id)}
               onDoubleClick={(e) => {
-                if (isRowContent(e)) play(i, true)
+                if (isRowDoubleClick(e, t.id)) play(i, true)
               }}
             >
               {!t.video ? (
