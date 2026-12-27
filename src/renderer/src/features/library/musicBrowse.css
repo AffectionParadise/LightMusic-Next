@@ -2,6 +2,44 @@
   content: '·';
   margin-right: 7px;
 }
+.local-matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(17rem,100%),1fr));
+  gap: .5rem;
+  margin: 0 5px .75rem;
+}
+.local-match {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .25rem;
+  padding: .25rem;
+  border-radius: var(--card-radius);
+  background: var(--card-fill);
+}
+.local-match > [data-local-match] {
+  display: grid;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: .35rem .5rem;
+  border-radius: inherit;
+  grid-template-columns: 2.5rem minmax(0,1fr);
+  gap: 0 .65rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.local-match > [data-local-match]:hover { background: var(--hover); }
+.local-match .music-art { grid-row: span 2; border-radius: .5rem; }
+.local-match .music-art > span { font-size: 1.25rem; }
+.local-match small { color: var(--muted); }
+.local-match strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.local-match > .btn { flex: none; }
+.local-music > .reveal-block:has(.local-matches) { flex: none; }
 .music-nav {
   display: flex;
   align-items: center;

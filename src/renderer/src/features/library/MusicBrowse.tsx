@@ -21,7 +21,7 @@ import { Btn } from '../../ui/Btn'
 import { MusicActions, MusicAdd, type MusicProps } from './MusicTools'
 import './musicBrowse.css'
 
-function Artwork({ group, round, detail = false }: { group: MusicGroup; round: boolean; detail?: boolean }) {
+export function Artwork({ group, round, detail = false }: { group: Pick<MusicGroup,'key'|'name'|'cover'>; round: boolean; detail?: boolean }) {
   const [failed, fail] = useState('')
   const hue = Array.from(group.name).reduce((sum, ch) => ((sum * 17) % 360) + ch.charCodeAt(0), 0) % 360
   return (
@@ -49,7 +49,7 @@ function Artwork({ group, round, detail = false }: { group: MusicGroup; round: b
 const viewIcons = { songs: Music2, albums: Disc3, artists: MicVocal, folders: Folder, genres: 'genreTags', recent: CalendarPlus } as const
 const names = ['单曲', '专辑', '歌手', '文件夹', '流派', '最近添加']
 const english = ['Songs', 'Albums', 'Artists', 'Folders', 'Genres', 'Recently added']
-type BrowseProps = MusicProps & { covers: ArtworkMotion }
+type BrowseProps = MusicProps & { covers: ArtworkMotion; backToMatches?: () => void }
 
 export function MusicNavigation(props: BrowseProps) {
   const { music: m, en, reset, send, covers } = props
@@ -124,8 +124,8 @@ export function MusicNavigation(props: BrowseProps) {
         {g && (
           <div className="music-release" ref={release}>
             <Btn
-              title={en ? 'Back to groups' : '返回分组'}
-              click={() => closeGroup(m.view)}
+              title={props.backToMatches ? en ? 'Back to results' : '返回搜索结果' : en ? 'Back to groups' : '返回分组'}
+              click={props.backToMatches ?? (() => closeGroup(m.view))}
             >
               <Icon name="back" />
             </Btn>

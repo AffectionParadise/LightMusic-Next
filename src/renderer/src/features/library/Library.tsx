@@ -10,6 +10,7 @@ import {SmartPanel} from './SmartPanel'
 import {MusicCarePanel} from './MusicCarePanel'
 import {cell,labelOf} from './musicLayout'
 import {MusicNavigation,MusicGrid} from './MusicBrowse'
+import {LocalMatches, type Origin} from './LocalMatches'
 import {MusicActions,MusicAdd,MusicChips,MusicPanels,MusicSummary} from './MusicTools'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
@@ -412,7 +413,11 @@ export function Library({
       )
     })
   }
+  const [origin,setOrigin] = useState<Origin>()
+  const [returned,setReturned] = useState<Origin>()
   function change(id: string, linked = false) {
+    setOrigin(undefined)
+    setReturned(undefined)
     // Re-selecting the active library is not a request to clear its filter or selection.
     personal.close()
     if (id === 'local' && page === id && !linked && !catalogue && !creditPage) return
@@ -524,6 +529,45 @@ export function Library({
   const local = page==='local'
   const music = useMusic(s,local,filter,liked)
   const content = useRef<HTMLElement>(null)
+  const inResult = origin && (origin.kind === 'playlist' ? page === origin.key
+    : local && music.view === 'albums' && music.current?.key === origin.key)
+  function openMatch(hit: Origin) {
+    if (hit.kind === 'playlist') change(hit.key)
+    else {
+      music.switchView('albums')
+      music.pick(hit.key)
+    }
+    setReturned(undefined)
+    setOrigin(hit)
+    find('')
+    choose([])
+    context(null)
+    scroll.current?.scrollTo(0,0)
+  }
+  function returnToMatches() {
+    if (!inResult || !origin) return
+    if (!local) change('local')
+    music.switchView('songs')
+    music.pick(undefined)
+    setOrigin(undefined)
+    setReturned(origin)
+    find(origin.query)
+    choose([])
+    context(null)
+  }
+  useLayoutEffect(()=>{
+    if (!inResult) {
+      if(origin)setOrigin(undefined)
+      return
+    }
+    content.current?.querySelector<HTMLButtonElement>('.music-release .btn,.heading > .result-back')?.focus()
+  },[origin,inResult])
+  useLayoutEffect(()=>{
+    if (!returned) return
+    const target = content.current?.querySelector<HTMLButtonElement>('[data-local-match="'+returned.kind+'"]')
+    ;(target ?? input.current)?.focus()
+    setReturned(undefined)
+  },[returned])
   // Routes share the outer section. Only the inner lists restore saved rows.
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0)
@@ -779,7 +823,9 @@ export function Library({
       const focusSearch = primary && e.key.toLowerCase() === 'f'
       // Scrolling can collapse the heading while its own query still has focus.
       const inQuery = focusSearch && e.target === input.current
-      if (e.key !== 'Escape' && (blockedShortcut(e) || (!inQuery && editingShortcut(e)))) return
+      const back = inResult && !menu && !chosen.length && !e.defaultPrevented && !e.isComposing &&
+        (e.altKey && e.key === 'ArrowLeft' || e.key === 'Escape' && !filter)
+      if (!back && e.key !== 'Escape' && (blockedShortcut(e) || (!inQuery && editingShortcut(e)))) return
       if (
         queue ||
         covered ||
@@ -789,6 +835,11 @@ export function Library({
         document.querySelector('.library-wrap[hidden]')
       )
         return
+      if (back && !showingDetail) {
+        e.preventDefault()
+        returnToMatches()
+        return
+      }
       if (focusSearch && !showingDetail && input.current) {
         e.preventDefault()
         if (online) condense(false)
@@ -829,7 +880,7 @@ export function Library({
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, covered, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing])
+  }, [tracks, chosen, menu, page, saved, showingDetail, covered, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing,inResult,origin,filter])
   const searchDefaults = useRef([p.defaultSource, p.rememberSources])
   useEffect(() => {
     if (searchDefaults.current[0] === p.defaultSource && searchDefaults.current[1] === p.rememberSources) return
@@ -1543,6 +1594,7 @@ export function Library({
             {!online && (
               <div className="row heading" {...(canEditList && headingMenu.bind(page))}>
                 {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), () => playlistActions(), 'library-actions')}
+                {inResult && !local && <ResultBack en={en} back={returnToMatches}/>}
                 {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? listHeading : undefined}>{listHeading}</h1>}
                 {!local && <span className="count">
                   {page === 'liked'
@@ -1637,7 +1689,9 @@ export function Library({
               <DownloadList open={open} s={s} en={en} send={send} searchInput={input} navigate={visitCredit} />
             ) : (
               <>
-                {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps} covers={covers}/>}<MusicChips {...musicProps}/></>}
+                {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps} covers={covers} backToMatches={inResult?returnToMatches:undefined}/>}<MusicChips {...musicProps}/>
+                  <LocalMatches {...musicProps} enter={openMatch} returned={returned}/>
+                </>}
                 {!online && <Reveal key={page} mode="block" className="track-toolbar">
                   {!fav.on && !music.browsing && !!(tracks.length || scoped) && (
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
