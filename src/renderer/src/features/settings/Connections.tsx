@@ -415,6 +415,8 @@ function ServerLibrary({ account, tr, working, run }: {
             {[song.artist, song.album].filter(Boolean).join(' · ')}
           </small>
         </div>
+        <Button icon="play" disabled={working || server?.stream === false}
+          click={() => run({ type: 'listen', value: song.id })}>{tr('播放', 'Play')}</Button>
         <Button icon="remoteImport" disabled={working || server?.download === false}
           click={() => run({ type: 'import', value: song.id })}>{tr('导入', 'Import')}</Button>
       </div>)}

@@ -11,6 +11,7 @@ import { foliaVisual, foliaVisualData, visualSettings } from './foliaArchive'
 import { isDeepStrictEqual } from 'node:util'
 import type { Account, AccountState, ConnectionAction, ImportedSong } from '../../shared/connections'
 import { navidrome } from './navidrome'
+import { NavidromeAudio } from './navidromeAudio'
 import { FoliaMirror } from './foliaMirror'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
@@ -136,6 +137,10 @@ async function syncVisual(
 }
 
 export class Accounts {
+  private readonly audio = new NavidromeAudio()
+  stream(id: string, req: Request) {
+    return this.audio.read(this.view.navidrome.server?.stream === false ? undefined : this.auth.navidrome, id, req)
+  }
   private mirror = new FoliaMirror()
   private trail: Pick<AccountState, 'items' | 'library'>[] = []
   private tasks: Partial<Record<Account, AbortController>> = {}
@@ -145,7 +150,8 @@ export class Accounts {
     private profile: string,
     private prefs: () => Prefs,
     private apply: (patch: Partial<Prefs>) => void,
-    private add: (path: string, item: ImportedSong) => Promise<void>
+    private add: (path: string, item: ImportedSong) => Promise<void>,
+    private listen?: (song: import('../../shared/model').Local) => Promise<void>
   ) {
     this.view = { navidrome: this.empty('navidrome'), sync: this.empty('sync') }
   }
@@ -219,7 +225,7 @@ export class Accounts {
   }
   async run(c: ConnectionAction) {
     const k =
-      c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import'
+      c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import' || c.type === 'listen'
         ? 'navidrome'
         : c.type === 'push' || c.type === 'pull'
           ? 'sync'
@@ -239,6 +245,7 @@ export class Accounts {
       if (c.type === 'disconnect' || c.type === 'forget') {
         if (c.type === 'forget' && this.view[k].saved) await unlink(this.file(k))
         delete this.auth[k]
+        if (k === 'navidrome') this.audio.reset()
         if (k === 'navidrome') this.trail = []
         else this.mirror = new FoliaMirror()
         this.view[k] = this.empty(k)
@@ -265,6 +272,7 @@ export class Accounts {
         if (c.type === 'connect' && c.remember) await this.save(k, a)
         signal.throwIfAborted()
         this.auth[k] = a
+        if (k === 'navidrome') this.audio.reset()
         if (k === 'navidrome') this.trail = []
         else this.mirror = new FoliaMirror()
         this.view[k] = { ...this.empty(k), host: new URL(a.address).host, ...state }
@@ -292,6 +300,13 @@ export class Accounts {
         else if (previous?.view !== view || previous.value !== value)
           this.trail.push({ library: previous, items: this.view[k].items })
         Object.assign(this.view[k], result, { canGoBack: !!this.trail.length })
+      }
+      if (c.type === 'listen') {
+        if (this.view[k].server?.stream === false || !this.listen) throw Error('auth')
+        const entry = this.view[k].items?.find(t => t.id === c.value)
+        if (!entry) throw Error('badData')
+        const song = this.audio.select(a, entry)
+        await this.listen(song)
       }
       if (c.type === 'import') {
         if (this.view[k].server?.download === false) throw Error('auth')

@@ -46,7 +46,8 @@ export class Connections {
     state: () => State,
     apply: (patch: Partial<Prefs>) => void,
     add: (path: string, item: ImportedSong) => Promise<void>,
-    private syncThrottling: () => void
+    private syncThrottling: () => void,
+    listen?: (song: import('../../shared/model').Local) => Promise<void>
   ) {
     this.file = join(profile, 'connections.json')
     this.stream = new Broadcast(
@@ -55,7 +56,7 @@ export class Connections {
       (key) => this.tokens[key],
       syncThrottling
     )
-    this.accounts = new Accounts(profile, () => state().prefs, apply, add)
+    this.accounts = new Accounts(profile, () => state().prefs, apply, add, listen)
     this.presence = new Presence(state, () => this.options)
   }
   start() {
@@ -193,6 +194,7 @@ export class Connections {
       throw Error('inactive')
     }
   }
+  streamSong(id: string, req: Request) { return this.accounts.stream(id, req) }
   themeSession(){return this.accounts.themeSession()}
   async run(action: unknown) {
     if (!validConnectionAction(action)) throw Error('Invalid integration request')

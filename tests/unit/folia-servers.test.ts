@@ -37,6 +37,76 @@ async function loopback(handler: RequestListener, run: (base: string, profile: s
 }
 
 const song = { title: 'Demo', id: 's1', artist: 'Host', duration: 2, album: 'Demo album' }
+
+it('serves approved rows through the current server without a download or a transferable stream URL', async () => {
+  let mode = 'audio'
+  let allowed = true
+  const ranges: string[] = []
+  const data = Buffer.from('RIFF0000WAVEfmt 12345678')
+  await loopback((req, res) => {
+    const url = new URL(req.url!, 'http://localhost')
+    const method = url.pathname.slice(6, -5)
+    if (method === 'stream') {
+      ranges.push(String(req.headers.range ?? ''))
+      if (url.searchParams.get('id') !== 's1' || !url.searchParams.get('t')) return res.writeHead(403).end()
+      if (mode === 'offline') return req.socket.destroy()
+      if (mode === 'error') return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
+      if (mode === 'redirect') return res.writeHead(302, { Location: '/forbidden' }).end()
+      if (mode === 'denied') return res.writeHead(403).end()
+      res.setHeader('Content-Type', 'audio/wav')
+      res.setHeader('Set-Cookie', 'ignored=private')
+      if (req.headers.range) {
+        res.setHeader('Content-Range', 'bytes ' + (mode === 'mismatch' ? 0 : 4) + '-7/' + data.length)
+        return res.writeHead(206).end(data.subarray(4, 8))
+      }
+      return res.end(data)
+    }
+    const reply = method === 'search3' ? { searchResult3: { song: [song] } } :
+      method === 'getUser' ? { user: { username: 'test', downloadRole: false, streamRole: allowed } } : {}
+    res.end(JSON.stringify({ 'subsonic-response': { status: 'ok', ...reply } }))
+  }, async (address, profile) => {
+    const add = vi.fn()
+    let track: Local | undefined
+    const accounts = new Accounts(profile, () => empty().prefs, vi.fn(), add, async t => { track = t })
+    const connect = () => accounts.run({
+      type: 'connect', target: 'navidrome', remember: false, username: 'test', secret: 'fixture', address
+    })
+    await connect()
+    const action = { type: 'listen' as const, value: song.id }
+    expect(validConnectionAction(action)).toBe(true)
+    expect(validConnectionAction({ ...action, address })).toBe(false)
+    expect(validConnectionAction({ ...action, value: '' })).toBe(false)
+    await expect(accounts.run({ ...action, value: 'other' })).rejects.toThrow('badData')
+    await accounts.run(action)
+    expect(track).toMatchObject({ noDownload: true, title: 'Demo', format: 'Navidrome' })
+    expect(JSON.stringify(track)).not.toMatch(/fixture|127\.0\.0\.1|s1"|"path"/)
+    const read = (range?: string) => accounts.stream(track!.id, new Request('https://example.invalid/', {
+      headers: range ? { Range: range } : {}
+    }))
+    expect((await read('bytes=4-7,10-11')).status).toBe(416)
+    const complete = await read()
+    expect(complete.headers.get('set-cookie')).toBeNull()
+    expect(complete.headers.get('cache-control')).toBe('no-store')
+    expect(Buffer.from(await complete.arrayBuffer())).toEqual(data)
+    const part = await read('bytes=4-7')
+    expect(part.status).toBe(206)
+    expect(Buffer.from(await part.arrayBuffer())).toEqual(data.subarray(4, 8))
+    expect(ranges).toEqual(['', 'bytes=4-7'])
+    for (mode of ['mismatch', 'error', 'redirect', 'offline']) expect((await read('bytes=4-7')).status).toBe(502)
+    mode = 'denied'
+    expect((await read()).status).toBe(403)
+    mode = 'audio'
+    expect((await read()).status).toBe(200)
+    await accounts.run({ type: 'disconnect', target: 'navidrome' })
+    expect((await read()).status).toBe(403)
+    await connect()
+    expect((await read()).status).toBe(403)
+    allowed = false
+    await connect()
+    await expect(accounts.run(action)).rejects.toThrow('auth')
+    expect(add).not.toHaveBeenCalled()
+  })
+})
 const line = { kind: 'main', synced: true, offset: -25, line: [{ start: 1250, value: 'Demo' }] }
 const translated = { kind: 'translation', line: [{ start: 1225, value: '测试' }] }
 

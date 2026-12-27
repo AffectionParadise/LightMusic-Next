@@ -473,7 +473,11 @@ const connections = new Connections(
     await addHomeRecording(path, entry, entry)
     refresh()
   },
-  syncThrottling
+  syncThrottling,
+  async song => {
+    lib.add([song])
+    await command({ type: 'play', ids: [song.id], index: 0 })
+  }
 )
 function syncThrottling() {
   const main = windows.get('main')?.webContents
@@ -5652,7 +5656,8 @@ else {
           return nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording)
         },
         source => sourceAccounts.startupCheck(source),
-        (id, signal) => directoryArt.recover(id, signal)
+        (id, signal) => directoryArt.recover(id, signal),
+        (id, req) => connections.streamSong(id, req)
       )
       const sourceAccounts = connect()
       connections.start()

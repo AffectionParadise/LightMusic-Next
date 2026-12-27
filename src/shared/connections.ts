@@ -62,7 +62,7 @@ export type ConnectionAction =
       remember: boolean
     }
   | { type: 'disconnect' | 'forget' | 'reconnect' | 'cancel'; target: Account }
-  | { type: 'browse' | 'import'; value: string }
+  | { type: 'browse' | 'import' | 'listen'; value: string }
   | ({ type: 'library' } & LibraryQuery)
   | { type: 'libraryBack' }
   | { type: 'pull' | 'push' }
@@ -164,6 +164,8 @@ export function validConnectionAction(value: unknown): value is ConnectionAction
     case 'browse':
     case 'import':
       return text(v.value, 255)
+    case 'listen':
+      return text(v.value, 255) && !!v.value && Object.keys(v).length === 2
     case 'library':
       return typeof v.view === 'string' && libraryViews.includes(v.view as LibraryView) &&
         text(v.value, 255) && typeof v.page === 'number' && Number.isInteger(v.page) && v.page >= 0 && v.page < 1000

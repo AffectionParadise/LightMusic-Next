@@ -127,7 +127,8 @@ export function setupProtocol(
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
   prepareNext?: (t: Local, session: string | null) => NextSource | undefined,
   startupCheck?: (source: string) => Promise<void> | undefined,
-  recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined
+  recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined,
+  serverAudio?: (id: string, req: Request) => Promise<Response>
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -336,6 +337,8 @@ export function setupProtocol(
           })
       }
       if (u.host === 'media' && t) {
+        if (t.remote?.navidrome && t.remote.streaming && !t.path && !t.source)
+          return serverAudio?.(id, req) ?? new Response(null, { status: 403 })
         if (t.path) file = t.path
         else {
           // Startup prebuffering must not choose a guest cache or resolver
