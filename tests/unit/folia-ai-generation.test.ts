@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { empty } from '../../src/shared/model'
-import { autoSegmentable, readableSongTheme, segmentBatches } from '../../src/core/foliaAiInput'
+import { autoSegmentable, instrumentalThemeTitle, readableSongTheme, segmentBatches } from '../../src/core/foliaAiInput'
 import { lyricSegmentEntries, segmentationRows } from '../../src/core/lyricSegmentation'
 import { generateFoliaTheme } from '../../src/core/foliaTheme'
 import { configureFoliaAi } from '../../src/main/integrations/foliaAi'
@@ -145,4 +145,78 @@ it('offers validated same-index lines for manual review and stops later requests
   expect(reply.partial?.[101]).toBeNull()
   expect(request).toHaveBeenCalledTimes(1)
   expect(s.prefs.lyricSegments).toEqual({})
+})
+
+let instrumentalSession = 100
+const themeCommand = (session: number) => ({ ...command, session, task: 'theme', auto: true } as const)
+function instrumental() {
+  const s = fixture(0)
+  s.session = ++instrumentalSession
+  s.loadingLyrics = false
+  s.prefs.foliaAiDailyLimit = 8
+  Object.assign(s.tracks.a, { genre: 'Instrumental', title: '测试曲', tagTitle: '测试曲',
+    filename: 'private.wav', artist: 'private artist', album: 'private album' })
+  return s
+}
+const colors = JSON.stringify({
+  name: 'Test', background: '#111111', textPrimary: '#eeeeee', accent: '#dd5522',
+  lyricHighlight: '#eeeeee', spectrum: '#999999', mode: 'DARK'
+})
+
+it('sends only the instrumental title once and never submits segmentation', async () => {
+  const s = instrumental()
+  const request = vi.fn(async (_task: string, _input: { title?: string }) => colors)
+  await expect(generateFoliaDraft(s, { ...command, session: s.session, auto: true }, request)).rejects.toMatchObject({ code: 'unavailable' })
+  expect(request).not.toHaveBeenCalled()
+  expect((await generateFoliaDraft(s, themeCommand(s.session), request)).theme?.name).toBe('Test')
+  expect(request.mock.calls[0].slice(0, 2)).toEqual(['theme', { title: '测试曲' }])
+  await expect(generateFoliaDraft(s, themeCommand(s.session), request)).rejects.toMatchObject({ code: 'busy' })
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('rejects missing lyrics, interval cues, file names and private or disabled automatic requests', async () => {
+  const request = vi.fn(async () => colors)
+  const changes: ((s: ReturnType<typeof instrumental>) => void)[] = [
+    s => { s.tracks.a.genre = undefined; s.tracks.a.title = '纯音乐' },
+    s => { s.tracks.a.genre = 'Instrumental break' },
+    s => { s.tracks.a.tagTitle = '' },
+    s => { s.tracks.a.title = 'File C:/sample' },
+    s => { s.tracks.a.title = '   ' },
+    s => { s.loadingLyrics = true },
+    s => { s.loadingLyrics = undefined },
+    s => { s.lyricGraphic = 1 },
+    s => { s.lines = [{ time: 12, text: '···', words: [], kind: 'instrumental' }] },
+    s => { s.lines = [{ time: -1, text: 'reading', words: [] }] },
+    s => { s.privateTrack = true },
+    s => { s.privateSession = true },
+    s => { s.prefs.historyPrivate = true },
+    s => { s.prefs.foliaAiEnabled = false },
+    s => { s.prefs.foliaAiAutoTheme = false },
+    s => { s.prefs.foliaAiDailyLimit = 0 },
+    s => { s.prefs.songThemes.a = JSON.parse(colors) },
+    s => { s.playing = false }
+  ]
+  for (const change of changes) {
+    const s = instrumental()
+    change(s)
+    await expect(generateFoliaDraft(s, themeCommand(s.session), request)).rejects.toBeDefined()
+  }
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('rechecks the whole-song marker and incoming lines after the request', async () => {
+  for (const genre of ['纯音乐', '純音樂', 'instrumental']) {
+    const s = instrumental()
+    s.tracks.a.genre = genre
+    expect(instrumentalThemeTitle(s.tracks.a, s)).toBe('测试曲')
+    const request = vi.fn(async () => {
+      if (genre === '纯音乐') s.tracks.a.genre = 'Other'
+      else if (genre === '純音樂') s.lines = [{ time: -1, text: 'text', words: [] }]
+      else s.privateSession = true
+      return colors
+    })
+    await expect(generateFoliaDraft(s, themeCommand(s.session), request)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(s.prefs.songThemes).toEqual({})
+  }
 })

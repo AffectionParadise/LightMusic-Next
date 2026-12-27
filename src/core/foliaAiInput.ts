@@ -1,6 +1,22 @@
 import { brightness } from './palette'
 import type { FoliaAiTheme } from '../shared/foliaAi'
 import type { LyricSegmentEntry } from './lyricSegmentation'
+import type { State, Track } from '../shared/model'
+
+// A missing sidecar, untimed text, or a synthetic interlude is not a whole-song
+// instrumental flag. Wait for the decoder to finish and use explicit tags only.
+export function instrumentalThemeTitle(
+  song: Track | undefined,
+  state: Pick<State, 'lines' | 'loadingLyrics' | 'lyricGraphic'>
+) {
+  if (!song || song.video || state.loadingLyrics !== false || state.lines.length || state.lyricGraphic ||
+      !/^(?:纯音乐|純音樂|instrumental)$/i.test(song.genre?.trim() ?? '')) return ''
+  // A local display title can be a filename. Do not send that fallback as a prompt.
+  if (song.filename && !song.tagTitle?.trim() && !song.matchedFields?.includes('title')) return ''
+  const title = song.title.trim()
+  if (!title || /[\\/\p{Cc}]|(?:file|data|blob|mailto):|[?&](?:token|key|signature)=/iu.test(title)) return ''
+  return title.slice(0, 256)
+}
 
 export const wordStyles = new Set([
   'classic',

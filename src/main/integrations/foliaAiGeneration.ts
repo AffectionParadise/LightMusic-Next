@@ -5,7 +5,7 @@ import { normalizeFoliaAiEndpoint, type FoliaAiReply } from '../../shared/foliaA
 import { privateMode } from '../../shared/playHistory'
 import { validLyricSegmentStore, type LyricSegmentRow } from '../../shared/lyricSegmentation'
 import { displayLines } from '../../core/lyricDisplay'
-import { autoSegmentable, readableSongTheme, segmentBatches, themeExcerpt } from '../../core/foliaAiInput'
+import { autoSegmentable, instrumentalThemeTitle, readableSongTheme, segmentBatches, themeExcerpt } from '../../core/foliaAiInput'
 import {
   lyricSegmentEntries,
   partsFromCuts,
@@ -85,6 +85,7 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
   if (!current.hasKey || !current.enabled || !s.prefs.foliaAiEndpoint)
     throw new FoliaAiError('notConfigured', '当前服务需要重新配置')
   const segment = c.task === 'segmentation'
+  const titleOnly = c.auto && !segment && !original.length ? instrumentalThemeTitle(song, s) : ''
   const check = () => {
     const track = requireSong(s, c.track, c.session)
     const now = status()
@@ -103,8 +104,10 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
     if (
       c.auto &&
       (!s.playing ||
+        s.loadingLyrics ||
         !now.dailyLimit ||
-        !original.length ||
+        (!original.length && (!titleOnly || instrumentalThemeTitle(track, s) !== titleOnly ||
+          !(s.prefs.foliaAiDailyLimit > 0) || now.provider !== s.prefs.foliaAiProvider)) ||
         (segment
           ? !now.autoSegmentation ||
             !s.prefs.foliaAiAutoSegmentation ||
@@ -116,7 +119,7 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
           : !now.autoTheme ||
             !s.prefs.foliaAiAutoTheme ||
             !!s.prefs.songThemes[c.track] ||
-            !themeExcerpt(original)))
+            (!titleOnly && !themeExcerpt(original))))
     )
       throw new FoliaAiError('unavailable', '当前歌曲不适合自动处理')
   }
@@ -161,7 +164,8 @@ export async function generateFoliaDraft(s: State, c: Generate, request = reques
   if (/^(?:[a-z]:[\\/]|[\\/]|[a-z]+:\/\/)/i.test(title.trim()))
     throw new FoliaAiError('unavailable', '曲名包含路径或地址')
   const result = foliaAiJson(
-    await request('theme', { title: title.slice(0, 256), lyric: themeExcerpt(original) }, fetch, c.jobId)
+    await request('theme', titleOnly ? { title: titleOnly } :
+      { title: title.slice(0, 256), lyric: themeExcerpt(original) }, fetch, c.jobId)
   )
   check()
   const lyrics = original.map(({ line }) => line.text)

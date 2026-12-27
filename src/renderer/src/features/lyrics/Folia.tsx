@@ -10,6 +10,7 @@ import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSoftwareMix } from '../../lib/useSoftwareMix'
 import { timeline } from '../../../../core/lyrics'
+import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
 import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
 import { active, type Clock, type Command, type State } from '../../../../shared/model'
@@ -131,18 +132,20 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
   const song = active(s)
   const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
-    !p.historyPrivate && s.playing && p.foliaAiEnabled &&
+    !p.historyPrivate && s.playing && !song?.video && !s.loadingLyrics && p.foliaAiEnabled &&
     p.foliaAiDailyLimit > 0 && (p.foliaAiAutoSegmentation || p.foliaAiAutoTheme)
   const lyricKey = useMemo(() => automatic ? lyricSegmentEntries(s.lines).map(row => row.key).join('|') : '', [automatic, s.lines])
+  const titleOnly = automatic && p.foliaAiAutoTheme && !lyricKey && song && !p.songThemes[song.id]
+    ? instrumentalThemeTitle(song, s) : ''
   useEffect(() => {
-    if (!automatic || !song?.id || !lyricKey) return
+    if (!automatic || !song?.id || (!lyricKey && !titleOnly)) return
     const track = song.id
     const jobId = crypto.randomUUID()
     let live = true
     const timer = window.setTimeout(async () => {
       for (const task of ['segmentation', 'theme'] as const) {
         if (!live) break
-        if (task === 'segmentation' ? !p.foliaAiAutoSegmentation : !p.foliaAiAutoTheme) continue
+        if (task === 'segmentation' ? !lyricKey || !p.foliaAiAutoSegmentation : !p.foliaAiAutoTheme) continue
         await window.light.send({ type: 'foliaAiGenerate', auto: true, session: s.session, task, track, jobId }).catch(() => undefined)
       }
     }, 2500)
@@ -151,7 +154,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       window.clearTimeout(timer)
       void window.light.send({ type: 'foliaAiCancel', jobId }).catch(() => undefined)
     }
-  }, [automatic, song?.id, lyricKey, s.session, p.style, p.foliaAiAutoSegmentation, p.foliaAiAutoTheme,
+  }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, p.foliaAiAutoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
   const animateStyleSwitch = !preview && !studio && !reduce && !feedback && !still && !p.powerSave
