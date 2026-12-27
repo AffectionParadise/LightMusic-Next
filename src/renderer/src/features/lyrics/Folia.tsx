@@ -1,4 +1,5 @@
 import { strokePort } from './handwriting'
+import { bindOverlap, overlapTarget } from './foliaOverlap'
 import { handwritingModes, stagePresentation } from '../../../../shared/foliaPresentation'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
@@ -153,6 +154,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [automatic, song?.id, lyricKey, s.session, p.style, p.foliaAiAutoSegmentation, p.foliaAiAutoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
+  const animateStyleSwitch = !preview && !studio && !reduce && !feedback && !still && !p.powerSave
+  const overlap = useMemo(() => overlapTarget(s, animateStyleSwitch && !wallpaper), [s, animateStyleSwitch, wallpaper])
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
   const { scale, tuning, params, section, beatEffects } = profile ?? {}
@@ -236,7 +239,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         },
         isDaylight: !original && theme.mode === 'LIGHT',
         ...stagePresentation(display, track, !!placeholder || lines.some((l) => !!l[track])),
-        animateStyleSwitch: !preview && !studio && !reduce && !feedback && !still && !p.powerSave,
+        animateStyleSwitch,
+        mixSession: overlap?.session,
         analysis: preview || studio ? undefined :
           p.foliaAnalysis && s.foliaScan?.session === s.session && s.foliaScan?.data ? s.foliaScan.data :
           p.foliaBeatPulse && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
@@ -248,6 +252,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     p.style,
     wallpaper,
     relayActivity,
+    animateStyleSwitch,
+    overlap?.session,
     still,
     fps,
     limitStage,
@@ -284,6 +290,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     s.autoMix?.session,
     s.autoMix?.analysis
   ])
+  useEffect(() => {
+    if (port && overlap) return bindOverlap(port, overlap)
+  }, [port, overlap])
   // Send an anchor immediately after a style change, even with a paused clock.
   useEffect(() => {
     if (!port) return

@@ -24,6 +24,7 @@ import { createFoliumAudio } from '@/mods/folium/audio'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { stageBeatEffects } from './beatEffects'
+import { songHandoff } from './songHandoff'
 import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
@@ -170,7 +171,9 @@ class StageErrorBoundary extends React.Component {
 function Stage({ port }) {
   const [settings, configure] = useState(null)
   const [index, setIndex] = useState(-1)
+  const [incoming, showIncoming] = useState(null)
   useEffect(() => {
+    const overlap = songHandoff(motionValue, showIncoming)
     let relay = false, lastActivity = -Infinity
     let watchPointer = true
     const wake = (event) => {
@@ -228,6 +231,7 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
+      if ('overlap' in data) return overlap.receive(data.overlap)
       if (data.watchPointer) {
         watchPointer = true
         return
@@ -283,6 +287,9 @@ function Stage({ port }) {
         activeMod = modules.has(mode) ? mode : undefined
         modHost.update(activeMod ? props : undefined, analysis, { key, events })
         const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
+        if (!entry?.followsSongHandoff || !props.animateStyleSwitch || still || props.paused || wallpaper)
+          props.mixSession = undefined
+        overlap.configure(props.mixSession)
         const shown = entry?.beatEffectOnScreen
         const { strengths, clockStrength, active } = stageBeatEffects(
           entry?.beatEffects, analysis, profile.beatEffects,
@@ -341,7 +348,7 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, ...visualProps } = settings
+  const { quality, requested, mixSession, ...visualProps } = settings
   const Visualizer = stages.get(settings.mode) || Renderer
   const marker = (mode) => mode === settings.mode ? (
     <>
@@ -357,6 +364,7 @@ function Stage({ port }) {
             stageMarker={marker}
             {...visualProps}
             {...assets}
+            songHandoff={incoming && incoming.session === mixSession ? incoming.song : null}
             currentTime={currentTime}
             currentLineIndex={index}
             audioPower={audioPower}

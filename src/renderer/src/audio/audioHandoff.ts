@@ -1,6 +1,7 @@
 import { neuralPrep } from './htdemucs/prepare'
 import type { MixDecision } from '../../../core/autoMix'
 import { mixEvents } from './mixEvents'
+import { visualOverlap } from './visualOverlap'
 import { mixPreroll } from './mixAutomation'
 import { makeDeck, smartBlend, prepareStems } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
@@ -37,7 +38,10 @@ export function audioHandoff(
     poll = 0,
     retire = 0
   let endCue: (() => void) | undefined
+  let picture: ReturnType<typeof visualOverlap.start> | undefined
   function release() {
+    picture?.end()
+    picture = undefined
     blend?.stop()
     blend = undefined
     endCue?.()
@@ -243,6 +247,8 @@ export function audioHandoff(
           const elapsed = () => (now.ended ? intent.seconds : now.currentTime - intent.exit)
           endCue = transitionCue(output, elapsed, intent.seconds, p, covers)
         }
+        const visual = visualOverlap.start(token.session, token.key, token.id, intent.seconds, intent.lead)
+        picture = visual
         blend = smartBlend(
           ctx,
           output,
@@ -256,6 +262,8 @@ export function audioHandoff(
             api.report(token.session, 'advance', token.key, next.currentTime)
           },
           () => {
+            visual.end()
+            if (picture === visual) picture = undefined
             blend = undefined
             if (prepared === token) {
               token.requested = false
@@ -266,7 +274,11 @@ export function audioHandoff(
             } else release()
           },
           protectMix,
-          neural.take(token.session, token.key, intent, p)
+          neural.take(token.session, token.key, intent, p),
+          (progress, incoming) => {
+            if (prepared === token && token.session === session() && playing()) visual.sample(progress, incoming)
+            else visual.end()
+          }
         )
         return
       }
@@ -338,6 +350,8 @@ export function audioHandoff(
       return
     if (blend?.active()) {
       blend.promote()
+      picture?.end(true)
+      picture = undefined
       decoder.reset()
       prepared = undefined
       const prior = live

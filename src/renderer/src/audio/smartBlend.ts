@@ -36,7 +36,8 @@ export function smartBlend(
   advance: () => void,
   done: (failed: boolean) => void,
   protect: (active: boolean) => void,
-  filters?: NeuralPair
+  filters?: NeuralPair,
+  observe?: (progress: number, incoming: number) => void
 ) {
   const bus = ctx.createGain(),
     limit = ctx.createWaveShaper()
@@ -259,6 +260,7 @@ export function smartBlend(
     correction += clamp(target - correction, -step, step)
     speed(after, clamp(f.b + correction, 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100))
     automation.schedule(now, elapsed, f.a)
+    if (!promoted) observe?.(t, incoming)
   }
   before.preservesPitch = after.preservesPitch = true
   after.playbackRate = plan.rate
