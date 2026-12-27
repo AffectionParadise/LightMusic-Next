@@ -162,6 +162,7 @@
 | 音乐岛 | [交互验收](reports/music-island.md) | [Windows 实测](reports/island-windows.md) |
 | 听歌报告 | [验收清单](planning/listening-insights.md#验收清单) | [统计与桌面验证](reports/annual.md) |
 | 歌词动画 | [原生录屏](guides/lyrics-native.md) | [逐项对照](reports/apple-music-lyrics-review.md) |
+| Folium 歌词样式 | [舞台与参数](../third-party/folia/README.md) | [移植与逐项核对](reports/folium-market.md) |
 | Folia AI | [移植方案](planning/folia-ai.md) | [设备验证](reports/folia-ai-port.md) |
 | 歌词与配色 | [歌词分词](planning/folia-ai.md#歌词分词) | [歌曲主题](planning/folia-ai.md#歌曲主题) |
 | 本地模型 | [音乐分析](planning/folia-ai.md#本地推理) | [分轨、笔顺与 MNN](planning/folia-ai.md#分轨调音台笔顺与原生推理) |

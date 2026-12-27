@@ -124,6 +124,7 @@ const entries = [
   'docs/reports/folia-player-review.md',
   'docs/reports/folia-storage-review.md',
   'docs/reports/folia-window-review.md',
+  'docs/reports/folium-market.md',
   'docs/reports/theme-lyrics-island-review.md',
   'docs/guides/donation.md',
   'docs/screenshots/settings-themes.png',
