@@ -559,5 +559,6 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('videoPip'), action: z.enum(['show', 'dismiss']), session: z.number().int().nonnegative() }).strict(),
   z.object({ type: z.literal('videoPip'), action: z.literal('format'), session: z.number().int().nonnegative(),
     aspect: z.number().positive().finite() }).strict(),
+  z.strictObject({ type: z.literal('pipewireProbe'), session: z.number().int().nonnegative() }),
   z.object({ type: z.literal('seek'), time: z.number(), session: z.number().int() })
 ])

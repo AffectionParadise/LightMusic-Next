@@ -863,6 +863,7 @@ export type Command =
   | { type: 'resetSettingsPage'; id: string; page: import('./settingsDefaults').PreferencePage }
   | { type: 'uiZoom'; direction: -1 | 0 | 1 }
   | { type: 'volumeStep'; direction: -1 | 1; miniWheel?: true }
+  | { type: 'pipewireProbe'; session: number }
   | { type: 'seek'; time: number; session: number }
   | { type: 'videoPip'; action: 'prepare'; id: string; session: number; aspect: number }
   | { type: 'videoPip'; action: 'show' | 'dismiss'; session: number }

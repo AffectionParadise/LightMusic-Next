@@ -58,6 +58,7 @@ import { acknowledge, checkUpdate, cancelUpdate, clearUpdateCache, scheduleStart
 import { projectUrl, readReminder } from '../shared/update'
 import { updateHistory, closeUpdateHistory } from './updateHistory'
 import { DeveloperRecorder } from './diagnostics/recordings'
+import { createPipewireProbe } from './playback/pipewire'
 import { incident } from './diagnostics/localReports'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
@@ -3631,6 +3632,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'backup':
         if (!(await lib.export())) return ''
         return s.prefs.language === 'en' ? 'Playlist backup saved.' : '已保存列表备份。'
+      case 'pipewireProbe': {
+        const current = () => c.session === s.session && s.playing && !s.stopping
+        const reading = current() ? await pipewire() : null
+        return JSON.stringify(reading && current() ? reading : { status: 'stale' })
+      }
       case 'streamMetrics':
         return JSON.stringify({ ...audioCache.metrics(), outputOpenings: sink.openings, outputReopens: sink.reopens })
       case 'chooseCacheFolder':
@@ -4551,6 +4557,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
 const shortcutCapture = new WeakSet<IpcMainEvent['sender']>()
+const pipewire = createPipewireProbe(process.platform, () => [process.pid, ...app.getAppMetrics().map(m => m.pid)])
 const stageProbe = new StageProbe(() => app.getAppMetrics())
 const movieExport = new MovieExport()
 function connect() {

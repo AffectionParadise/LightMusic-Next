@@ -1,3 +1,4 @@
+import { PipeWire } from './PipeWire'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { correctionFor } from '../../audio/ddcLibrary'
 import { Reveal } from '../../ui/Disclosure'
@@ -366,6 +367,9 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
         {cn('直连预读峰值 / 目标', 'Peak read-ahead / target')}
         <b>{prefetch}</b>
       </div>
+      {s.windowing?.platform === 'linux' && (
+        <PipeWire key={s.session + ':' + s.playing} en={en} session={s.session} playing={s.playing} />
+      )}
       <SettingExplanation
         pref="diagnostics"
         title={cn('如何看懂播放参数', 'Reading playback metrics')}
