@@ -13,6 +13,10 @@ try {
   const w = await app.firstWindow()
   await w.locator('main').waitFor()
   assert.equal(await app.evaluate(({ app }) => app.isPackaged), false)
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: {
+    languageSystem: false, language: 'zh', runtimeLogEnabled: false
+  } }))
+  assert.equal(await w.evaluate(async () => (await window.light.initial()).prefs.runtimeLogEnabled), false)
   const updates = join(logs, 'updates')
   mkdirSync(updates, { recursive: true })
   const before = ' '.repeat(256 * 1024)
@@ -56,4 +60,23 @@ try {
   console.log('PASS isolated blank renderer crash, bounded incident schema and main window still responding')
 } finally {
   await app.close()
+}
+
+const next = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+try {
+  const w = await next.firstWindow()
+  w.setDefaultTimeout(8000)
+  await w.locator('main').waitFor()
+  const snap = await w.evaluate(() => window.light.recording('runtime','read',0))
+  assert.equal(snap.incidents, 1)
+  await w.getByRole('button',{name:'设置',exact:true}).first().click()
+  await w.locator('.pref-grid nav [data-page="developer"]').click()
+  const runtime = w.locator('.pref-page [data-recording="runtime"]')
+  await runtime.getByText(/启动或上次异常时的报告数.*1/).waitFor()
+  assert.equal(await w.evaluate(async () => (await window.light.initial()).prefs.runtimeLogEnabled), false)
+  assert.ok(readFileSync(join(logs,'updates','current.jsonl'),'utf8').includes('"manual"'))
+  assert.ok(readFileSync(join(logs,'updates','previous.jsonl'),'utf8').length === 256 * 1024)
+  console.log('PASS restart, diagnostics count in Developer and two update journals with runtime log disabled')
+} finally {
+  await next.close()
 }
