@@ -208,6 +208,7 @@ import liveScene from '../../../../resources/icon/action/liveScene.svg?inline'
 import hifiScene from '../../../../resources/icon/action/hifiScene.svg?inline'
 import chinaScene from '../../../../resources/icon/action/chinaScene.svg?inline'
 import warmScene from '../../../../resources/icon/action/warmScene.svg?inline'
+import tapeTexture from '../../../../resources/icon/action/tapeTexture.svg?inline'
 import echoTaps from '../../../../resources/icon/action/echoTaps.svg?inline'
 import frequencyRange from '../../../../resources/icon/action/frequencyRange.svg?inline'
 import relatedItems from '../../../../resources/icon/action/relatedItems.svg?inline'
@@ -1320,6 +1321,7 @@ const art = {
   skipBack,
   stereoSpeakers,
   qualityCheck,
+  tapeTexture,
   echoTaps,
   frequencyRange,
   relatedItems,

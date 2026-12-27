@@ -216,6 +216,8 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
         p.mono && (en ? 'Mono' : '单声道'),
         advanced && !p.tape && p.pitch && (en ? 'Pitch' : '变调'),
         p.tape && (en ? 'Tape' : '磁带模式'),
+        advanced && (p.tapeDrive || p.tapeCrush) && (en ? 'Distortion' : '失真'),
+        advanced && (p.tapeWow || p.tapeNoise) && (en ? 'Wow & hiss' : '磁带抖晃与底噪'),
         advanced && p.karaoke && (en ? 'Karaoke' : '人声消除'),
         advanced && p.stereo && (en ? 'Stereo' : '立体声'),
         p.pan && (en ? 'Balance' : '平衡'),

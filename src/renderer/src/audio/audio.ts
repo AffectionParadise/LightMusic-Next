@@ -670,7 +670,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       openLive = undefined
       engine.attempt = retry = 0
     }
-    dsp.configure(p, track, changed && (!next || !!local),practice?.notes)
+    dsp.configure(p, track, changed && (!next || !!local),practice?.notes, !!playing && !s.stopping)
     localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
     if (changed) {
       if (!next) endStream(media)

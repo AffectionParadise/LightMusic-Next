@@ -120,7 +120,7 @@ export function setupSound(
       impulse.configure(current, false)
     })
     .catch(() => bypass('unavailable'))
-  function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes) {
+  function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes, running = true) {
     listening.configure(p, reset)
     ddc.configure(p)
     const fx = p.effectsOn ? p : sound
@@ -134,6 +134,11 @@ export function setupSound(
       pitch: fx.tape ? 0 : pitch,
       stereo,
       karaoke,
+      tapeDrive: fx.tapeDrive,
+      tapeCrush: fx.tapeCrush,
+      tapeWow: running ? fx.tapeWow : 0,
+      tapeNoise: running ? fx.tapeNoise : 0,
+      running,
       limiter,
       taps: fir ? taps : null,
       // Track and album corrections can apply even with the effects rack off.

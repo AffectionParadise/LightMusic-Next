@@ -219,6 +219,12 @@ try {
   await checkHoverContrast(w.locator('.studio-done'))
   await checkTabMotion('space', true)
   await set({ stereo: 30, room: 60, echo: 0.1, reverb: 8 })
+  for(const key of ['tapeDrive','tapeCrush','tapeWow','tapeNoise']) {
+    await w.locator('.studio-body [data-pref='+key+'] input[type=range]').press('ArrowRight')
+    await expectPrefs({[key]:1})
+  }
+  await click('重置失真与磁带')
+  await expectPrefs({tapeDrive:0,tapeCrush:0,tapeWow:0,tapeNoise:0})
   await shot('studio-space')
   await checkLayout(true)
   await click('重置混响')

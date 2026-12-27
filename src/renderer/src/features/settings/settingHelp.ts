@@ -950,6 +950,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '将左右声道合并，单耳听歌时也能听到两侧的内容。',
     'Mix both channels together so you can hear both sides with one earbud.'
   ],
+  tapeDrive: ['增强软削波产生的谐波，零为旁路。','Increase soft clipping harmonics. Zero bypasses the effect.'],
+  tapeCrush: ['逐步减少量化级数，零保留原始样本。','Reduce the number of amplitude steps. Zero keeps the original samples.'],
+  tapeWow: ['用左右声道同步的周期延迟模拟磁带抖晃，不改变曲目时长。','Modulate stereo delay together without changing track length.'],
+  tapeNoise: ['播放时混入低电平底噪，暂停或关闭后停止。','Add low-level hiss during playback. Stops on pause or bypass.'],
   karaoke: [
     '衰减左右声道共有的声音，常能减弱居中的人声，也可能削弱鼓和贝斯。',
     'Reduce sounds common to both channels. Centered vocals may fade along with some drums and bass.'

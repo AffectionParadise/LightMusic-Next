@@ -144,6 +144,13 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             {range('karaoke', tr('卡拉 OK · 中置消除', 'Karaoke · Center cancellation'), 0, 100, 1, '%', 0)}
 
           </Module>
+          <Module icon="tapeTexture" title={tr('失真与磁带', 'Distortion & tape')} en={en}
+            reset={reset('tapeDrive', 'tapeCrush', 'tapeWow', 'tapeNoise')}>
+            {range('tapeDrive', tr('驱动', 'Drive'), 0, 100, 1, '%', 0)}
+            {range('tapeCrush', tr('位深压碎', 'Bit crush'), 0, 100, 1, '%', 0)}
+            {range('tapeWow', tr('磁带抖晃', 'Wow'), 0, 100, 1, '%', 0)}
+            {range('tapeNoise', tr('磁带底噪', 'Tape hiss'), 0, 100, 1, '%', 0)}
+          </Module>
           <Channels {...shared} />
           <Module title={tr('听音位置', 'Listening position')} icon={Armchair} en={en} reset={() => set(seatDefaults)}>
             <SeatMap p={p} set={set} en={en} />

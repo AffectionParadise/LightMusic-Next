@@ -1169,6 +1169,73 @@ class ReferenceDelay {
 }
 
 // Waveform-synchronized overlap-add. Reference timing is opt-in.
+// Matched delay for both channels, independent hiss. The ring is large
+// enough for 6 ms at 192 kHz. No allocations or messages in the sample loop.
+class TapeTexture {
+  constructor() {
+    this.left = new Float32Array(2048)
+    this.right = new Float32Array(2048)
+    this.written = this.phase = 0
+    this.step = 2 * Math.PI * 0.62 / sampleRate
+    this.slew = 1 - Math.exp(-1 / (0.004 * sampleRate))
+    this.drive = this.crush = this.wow = this.noise = 0
+  }
+  configure(p) {
+    const unit = x => Math.min(1, Math.max(0, (x || 0) / 100))
+    this.d = 8 * unit(p.tapeDrive)
+    this.c = unit(p.tapeCrush)
+    this.w = unit(p.tapeWow)
+    this.h = 0.004 * unit(p.tapeNoise) ** 2
+    if (p.reset || p.running === false) {
+      this.written = this.phase = 0
+      this.drive = this.d
+      this.crush = this.c
+      this.wow = this.w
+      this.noise = this.h
+    }
+    this.active = !!(this.d || this.c || this.w || this.h || this.drive || this.crush || this.wow || this.noise)
+  }
+  glide(now, target) {
+    return Math.abs(target - now) < 0.0000001 ? target : now + (target - now) * this.slew
+  }
+  process(left,right) {
+    for (let i = 0; i < left.length; i++) {
+      this.drive = this.glide(this.drive,this.d)
+      this.crush = this.glide(this.crush,this.c)
+      this.wow = this.glide(this.wow,this.w)
+      this.noise = this.glide(this.noise,this.h)
+      let l = left[i], r = right[i]
+      if (this.wow) {
+        const pos = this.written++ & 2047
+        this.left[pos] = l
+        this.right[pos] = r
+        this.phase = (this.phase + this.step) % (2 * Math.PI)
+        const delay = Math.min(this.written - 1, sampleRate * 0.003 * this.wow * (1 + Math.sin(this.phase)))
+        const a = (pos - Math.floor(delay)) & 2047, b = (a - 1) & 2047, f = delay % 1
+        l = this.left[a] + f * (this.left[b] - this.left[a])
+        r = this.right[a] + f * (this.right[b] - this.right[a])
+      } else this.written = 0
+      if (this.drive) {
+        const scale = 1 + this.drive
+        l = l * scale / (1 + this.drive * Math.abs(l))
+        r = r * scale / (1 + this.drive * Math.abs(r))
+      }
+      if (this.crush) {
+        const steps = 2 ** Math.round(15 - 12 * this.crush)
+        l = Math.round(l * steps) / steps
+        r = Math.round(r * steps) / steps
+      }
+      if (this.noise) {
+        l += (Math.random() * 2 - 1) * this.noise
+        r += (Math.random() * 2 - 1) * this.noise
+      }
+      left[i] = l
+      right[i] = r
+    }
+    this.active = !!(this.d || this.c || this.w || this.h || this.drive || this.crush || this.wow || this.noise)
+  }
+}
+
 class Processor extends AudioWorkletProcessor {
   constructor(options) {
     super()
@@ -1194,6 +1261,7 @@ class Processor extends AudioWorkletProcessor {
     this.n = 0
     this.options = {}
     this.viper = new ViperStage()
+    this.tape = new TapeTexture()
     this.ddc = new DeviceCorrection()
     this.voicing = new DeviceCorrection()
     this.phones = new Headphones()
@@ -1218,6 +1286,7 @@ class Processor extends AudioWorkletProcessor {
       this.alignment.configure((data.viper?.padding ?? 0) - (data.viper?.phones?.lead ?? 0), data.reset)
       this.compressor.configure(data)
       this.morph.configure(data)
+      this.tape.configure(data)
       if (data.reset) {
         this.guard.reset()
         this.n = 0
@@ -1336,8 +1405,9 @@ class Processor extends AudioWorkletProcessor {
     if (this.phones.current || this.phones.left) this.phones.process(out[0], out[1])
     if (this.room.left || this.room.current?.plan) this.room.process(out[0], out[1])
     if (this.viper.enabled || this.viper.mix) this.viper.process(out[0], out[1])
+    if (this.tape.active) this.tape.process(out[0],out[1])
     this.alignment.process(out[0], out[1])
-    const active = this.mixing || this.viper.enabled || this.viper.mix || this.ddc.current || this.ddc.left ||
+    const active = this.mixing || this.tape.active || this.viper.enabled || this.viper.mix || this.ddc.current || this.ddc.left ||
       this.options.protect || this.options.taps || this.options.pitch || this.options.stereo || this.options.karaoke ||
       this.options.ratio > 1
     const ceiling = this.viper.enabled ? this.viper.params.ceiling : 1
