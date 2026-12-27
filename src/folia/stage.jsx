@@ -23,6 +23,7 @@ import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
+import { readObsCss } from '../shared/obsAssets'
 import { sceneHost } from './sceneHost'
 import { modStorage } from './modStorage'
 import { createFoliumAudio } from '@/mods/folium/audio'
@@ -118,6 +119,17 @@ function hydrate(mode, profile) {
 const currentTime = motionValue(0)
 const modHost = modPlayback(() => currentTime.get())
 const scenes = sceneHost()
+// Only a same-origin OBS browser source supplies these CSS properties.
+const streamImages=(()=>{
+  if(location.protocol!=='http:'||parent===window)return
+  try {
+    if(parent.location.origin===location.origin)return readObsCss(parent.getComputedStyle(parent.document.documentElement))
+  }catch{ /* Other embeddings keep their own assets. */ }
+})()
+if(streamImages?.background){
+  const stage=document.getElementById('stage')
+  stage.style.setProperty('background','center / cover no-repeat url("'+streamImages.background.url+'")','important')
+}
 let activeMod
 const audioPower = motionValue(0)
 const audioBands = {
@@ -445,6 +457,16 @@ function Stage({ port }) {
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
   const { quality, requested, selection, mixSession, samplingKey, ...visualProps } = settings
+  const streamProps={}
+  if(streamImages){
+    const {background,portrait,avatars,emojis}=streamImages
+    if(background)streamProps.background={...visualProps.background,customImage:background}
+    if(settings.mode==='monet'&&portrait)streamProps.monetPortraitImage=portrait
+    if(settings.mode==='cappella'){
+      if(avatars.length)streamProps.cappellaCustomAvatarImages=avatars
+      if(emojis.length)streamProps.cappellaCustomEmojiImages=emojis
+    }
+  }
   for (const key of ['sceneHost','cinema','calmScene','lowScene','frameLimit']) delete visualProps[key]
   const Visualizer = stages.get(settings.mode) || Renderer
   const marker = (mode) => mode === settings.mode ? (
@@ -461,6 +483,7 @@ function Stage({ port }) {
             stageMarker={marker}
             {...visualProps}
             {...assets}
+            {...streamProps}
             songHandoff={incoming && incoming.session === mixSession ? incoming.song : null}
             currentTime={currentTime}
             currentLineIndex={index}

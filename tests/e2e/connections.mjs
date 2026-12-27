@@ -179,6 +179,42 @@ try {
   await ready('obs')
   await page.locator('[data-connection=obs] .cx-url [data-icon=copyUrl]').waitFor()
   await page.locator('[data-connection=obs] .cx-url [data-icon=rotateToken]').waitFor()
+  const editor=page.locator('[data-connection=obs] .cx-art')
+  const assetsToggle=editor.getByRole('button',{name:'直播图片与表情'})
+  await assetsToggle.click()
+  const fake=await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.testCss=value}}})
+    const canvas=document.createElement('canvas')
+    canvas.width=16
+    canvas.height=16
+    canvas.getContext('2d').fillRect(0,0,16,16)
+    return canvas.toDataURL().split(',')[1]
+  })
+  const select=async(label,data)=>{
+    const picker=page.waitForEvent('filechooser')
+    await editor.getByRole('button',{name:label+' · 0'}).click()
+    await (await picker).setFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
+  }
+  await select('背景','AQID')
+  await editor.getByText(/图片无法读取/).waitFor()
+  for(const name of ['背景','人物','头像','表情']){
+    await select(name,fake)
+    await editor.getByRole('button',{name:name+' · 1'}).waitFor()
+  }
+  assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  await editor.getByRole('button',{name:'复制素材 CSS'}).click()
+  await editor.getByText(/已复制，请粘贴/).waitFor()
+  const css=await page.evaluate(()=>{
+    const css=window.testCss
+    delete window.testCss
+    Reflect.deleteProperty(navigator,'clipboard')
+    return css
+  })
+  assert.equal(css.match(/--folia-obs-/g)?.length,4)
+  assert.doesNotMatch(css,/fixture|blob:|https?:|file:/)
+  await editor.getByRole('button',{name:'清空选择'}).click()
+  assert.equal(await editor.getByRole('button',{name:'复制素材 CSS'}).isDisabled(),true)
+  await assetsToggle.click()
   await page.getByRole('button', { name: '当前与下一行', exact: true }).click()
   await wait(async () => (await status()).config.layout === 'pair')
   await shot('connections-obs')
@@ -289,11 +325,14 @@ try {
   assert.equal((await upload).notice, 'synced')
   assert.equal(settings.data.followSystemTheme, true)
   assert.equal(settings.data.lyricsFontScale, 1.16)
+  await obs.addStyleTag({content:css})
   await config({ layout: 'folia', obsPalette:'custom', obsAccent:'#553311', obsBackground:'#012345', transparent:false })
   await wait(()=>obs.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgb(1, 35, 69)'))
   const stage = obs.frameLocator('iframe').locator('#stage')
   await obs.locator('iframe[aria-label="Folia"]:not([title])').waitFor({ state: 'attached' })
   await stage.locator(':scope > *').first().waitFor({ state: 'attached' })
+  assert.ok(await stage.evaluate(el=>getComputedStyle(el).backgroundImage.includes('data:image/jpeg;base64,')))
+  console.log('PASS four OBS asset classes, invalid image retry, CSS, clear and browser-source background')
   await wait(
     async () =>
       await stage.evaluate(

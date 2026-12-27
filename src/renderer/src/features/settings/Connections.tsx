@@ -45,6 +45,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import './connections.css'
+import { ObsArtwork } from './ObsArtwork'
 
 type Group = 'obs' | 'lyrics' | 'stage' | 'discord' | Account
 type Tr = (zh: string, en: string) => string
@@ -937,6 +938,7 @@ function Output({ m }: { m: Model }) {
           'Suspend background throttling while connected. This uses more power.'
         )
       )}
+      <ObsArtwork tr={tr}/>
       <details>
         <summary>
           <SlidersHorizontal size={15} />

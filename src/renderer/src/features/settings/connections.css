@@ -9,6 +9,30 @@
   padding-top: 16px;
   margin-top: 6px;
 }
+.cx-art {
+  min-width: 0;
+  padding-block: 8px;
+}
+.cx-art-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-block: 12px 4px;
+  overflow-wrap: anywhere;
+}
+.cx-art-body small { line-height: 1.55; color: var(--muted); }
+.cx-art-body .cx-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.cx-art > button svg {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.cx-art > button[aria-expanded="true"] svg { rotate: 180deg; }
+.reduce .cx-art > button svg { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cx-art > button svg { transition: none; }
+}
 .cx-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
