@@ -1,0 +1,24 @@
+.dialog.cloud-playlist {
+  width: min(420px, 94vw);
+  max-height: 94vh;
+  gap: 10px;
+  padding: clamp(12px, 3vw, 22px);
+  overflow-wrap: anywhere;
+}
+.cloud-playlist > .row {
+  flex: none;
+}
+.cloud-playlist h2,
+.cloud-playlist p {
+  margin: 0;
+}
+.cloud-playlist .body {
+  display: grid;
+  gap: 8px;
+  padding: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.cloud-playlist .clear-field {
+  width: 100%;
+}

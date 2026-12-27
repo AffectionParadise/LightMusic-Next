@@ -92,6 +92,12 @@ export const accountSchema = z
         score: z.int().min(1).max(99)
       })).min(1).max(32).refine(rows => new Set(rows.map(row => row.key)).size === rows.length).optional()
     }),
+    z.strictObject({
+      ...base,
+      source: z.literal('QQ'),
+      op: z.literal('createPlaylist'),
+      name: z.string().min(1).max(40).refine(s => s === s.trim() && [...s].length <= 20 && !/\p{Cc}/u.test(s))
+    }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({
@@ -301,7 +307,8 @@ export class SourceAccounts {
         likes: !!(api?.likes && api.like),
         sync: !!(api?.likes && api.resolve && api.like),
         comments: !!api?.comment,
-        editPlaylists: !!api?.member,
+        editPlaylists: !!api?.member && (!api.canEditPlaylists || (!!entry?.user && api.canEditPlaylists(entry.user))),
+        ...(api?.createPlaylist && entry?.user && api.canEditPlaylists?.(entry.user) && { createPlaylist: true }),
         canRenew: !!api?.renew,
         sessionControls: !!(api?.renew && api.logout)
       }
@@ -520,6 +527,15 @@ export class SourceAccounts {
         })
         validate()
         return { preferences }
+      }
+      if (q.op === 'createPlaylist') {
+        if (source !== 'QQ' || !api.createPlaylist || !api.canEditPlaylists?.(user)) throw Error('unsupported')
+        await api.createPlaylist(client, user, q.name, () => {
+          validate()
+          submitted = true
+        })
+        validate()
+        return {}
       }
       let replacement:Local|undefined
       if(q.op==='dislike'&&api.fmFeedback){
@@ -765,6 +781,7 @@ export class SourceAccounts {
         const track = entry.items.get(q.key)
         if (
           !api.member ||
+          (api.canEditPlaylists && !api.canEditPlaylists(user)) ||
           !list ||
           !('playlist' in list) ||
           !list.editable ||

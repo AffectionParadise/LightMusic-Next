@@ -72,6 +72,7 @@ import { DownloadAll } from '../tracks/DownloadAll'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import type { Send } from '../../App'
 import { QQPreferences } from './QQPreferences'
+import { CloudPlaylist } from './CloudPlaylist'
 import { accountError, requestAccount, currentSession } from './session'
 import { emptyFeedMessage, feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
@@ -1150,6 +1151,10 @@ export function AccountPage({
                     </small>
                   )}
                   <div className="account-actions">
+                    {!plan && !adding && !detail && route?.feed === 'playlists' && source === 'QQ' && a.createPlaylist && (
+                      <CloudPlaylist key={revision} revision={revision} en={en} disabled={busy || writing}
+                        refresh={() => void run({ ...base, op: 'feed', feed: 'playlists', page: 1 })} />
+                    )}
                     {!plan && !adding && !detail && source === 'QQ' && route && ['fm', 'daily', 'radar'].includes(route.feed) && (
                       <QQPreferences key={revision} revision={revision} en={en} disabled={busy || writing} />
                     )}

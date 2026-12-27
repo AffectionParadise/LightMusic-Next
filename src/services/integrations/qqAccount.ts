@@ -15,6 +15,10 @@ export async function musicRpc(
   signal = client.signal
 ) {
   const writing = module === 'music.globalComment.CommentWriteServer' ||
+    (module === 'music.musicasset.PlaylistBaseWrite' && method === 'AddPlaylist') ||
+    (module === 'music.musicasset.PlaylistDetailWrite' && ['AddSonglist', 'DelSonglist'].includes(method)) ||
+    (module === 'music.musicasset.PlaylistFavWrite' && ['FavPlaylist', 'CancelFavPlaylist'].includes(method)) ||
+    (module === 'music.musicasset.AlbumFavWrite' && ['FavAlbum', 'CancelFavAlbum'].includes(method)) ||
     (module === 'music.recommend.UserProfileSettingSvr' && method === 'SetUserProfile') ||
     (module === 'music.feedback.FeedbackBlack' && method === 'AddDislike')
   const csrf = writing ? await client.csrf() : ''

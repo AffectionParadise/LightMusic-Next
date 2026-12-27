@@ -105,6 +105,7 @@ export type SourceAccount = {
   sync: boolean
   comments: boolean
   editPlaylists: boolean
+  createPlaylist?: boolean
   canRenew?: boolean
   sessionControls: boolean
 }
@@ -172,6 +173,7 @@ export type AccountRequest =
         | { op: 'link'; key: string; target: PersonalLink; artistIndex?: number }
         | { op: 'likeStatus'; key: string }
         | { op: 'musicPreferences'; changes?: MusicPreferenceChange[] }
+        | { op: 'createPlaylist'; name: string }
         | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
         | { op: 'trackLike'; song: string; value?: boolean }

@@ -118,6 +118,8 @@ export interface ProviderAccount {
   musicPreferences?(
     client: AccountClient, changes: MusicPreferenceChange[] | undefined, beforeWrite: () => void
   ): Promise<MusicPreferences>
+  canEditPlaylists?(user: Self): boolean
+  createPlaylist?(client: AccountClient, user: Self, name: string, beforeWrite: () => void): Promise<void>
   fmFeedback?: {
     accepts(song:Local):boolean
     submit(client:AccountClient,user:Self,song:Local):Promise<Local|undefined>

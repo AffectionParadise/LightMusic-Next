@@ -13,6 +13,8 @@ import {
 import { obj, json, responseBytes, rowsOf } from '../../media/remote'
 import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
+import { completeSubscriptions, subscribe, writableOwner } from './collections'
+import { owned, createPlaylist, changeMember } from './owned'
 import { musicPreferences } from './preferences'
 import { commentLocation, musicRpc, qqProfileKey } from '../../integrations/qqAccount'
 import { qqChallenge, verifyQQOwner } from './qr'
@@ -149,6 +151,7 @@ function playlistCard(row: Record<string, unknown>, playlist: string, title: str
 // The profile and home shelf may carry just a title and a playlist ID.
 // Use the same authenticated partition and bind every response before merging.
 const completeCards: NonNullable<ProviderAccount['completeCards']> = async (client, user, feed, items) => {
+  if (profiles.get(user)?.key) await completeSubscriptions(client, user, feed, items)
   if (!['playlists', 'collection', 'recommended', 'home'].includes(feed)) return
   const sparse = items.flatMap((item) => {
     if (!('playlist' in item) || !item.playlist || !qqNumber(item.playlist)) return []
@@ -248,6 +251,16 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
 export const account: ProviderAccount = {
   challenge: qqChallenge,
   musicPreferences,
+  subscribe,
+  canEditPlaylists: user => writableOwner(user) && !!profiles.get(user)?.key,
+  createPlaylist,
+  async member(client, user, list, song, add) {
+    const key = profiles.get(user)?.key
+    if (!key || !writableOwner(user)) throw Error('unsupported')
+    const track = await lookup(client, song)
+    if (track.type !== 0 || (track.mid !== song && String(track.id) !== song)) throw Error('unsupported')
+    await changeMember(client, user, key, list, Number(track.id), add)
+  },
   completeCards,
   feeds: [
     'fm',
@@ -523,12 +536,14 @@ export const account: ProviderAccount = {
           ).v_playlist
       if (!Array.isArray(raw)) throw Error('unavailable')
       const part = raw.slice(offset, offset + 30)
+      const editable = owner && writableOwner(user) ? owned(raw, user) : undefined
       const rows = profile?.created && raw === profile.created
         ? profile.created.slice(offset, offset + 30)
-        : rowsOf(part).map((row) => playlistCard(
-          row, String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? ''),
-          cardText(row.dirName, row.title, row.name, row.dissname) ?? ''
-        ))
+        : rowsOf(part).map((row) => ({
+          ...playlistCard(row, String(row.tid ?? row.disstid ?? row.dissid ?? row.id ?? ''),
+            cardText(row.dirName, row.title, row.name, row.dissname) ?? ''),
+          ...(qqNumber(row.tid) && editable?.has(Number(row.tid)) && { editable: true })
+        }))
       const items = rows.filter((row) => row.title && /^[1-9]\d+$/.test(row.playlist))
       const more = offset + 30 < raw.length
       const omitted =
@@ -566,6 +581,8 @@ export const account: ProviderAccount = {
                   ...image,
                   ...(!image.image && typeof albumMid === 'string' && /^[a-zA-Z0-9]{14}$/.test(albumMid) &&
                     cardImage(qqCover(albumMid))),
+                  ...(writableOwner(user) && typeof albumMid === 'string' && /^[a-zA-Z0-9]{14}$/.test(albumMid) &&
+                    { target: { kind: 'albums' as const, id: albumMid } }),
                   ...(mid ? { entity: { kind: 'albumId' as const, id: String(mid) } } : {})
                 }
               ]
