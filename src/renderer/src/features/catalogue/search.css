@@ -1041,7 +1041,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   .library .search-page .lookup-heading {
     margin-bottom: 6px;
   }
-  @container (min-width:420px) {
+  @container (min-width: 420px) or style(--search-room) {
     .search-page .lookup-chrome .lookup-heading {
       grid-column: 2;
       grid-row: 1;
@@ -1058,6 +1058,88 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     }
     .lookup-chrome .lookup-field .search-submit span {
       display: none;
+    }
+  }
+}
+@media (max-height: 460px), (max-width: 640px) and (max-height: 610px) {
+  .library .content.search-page {
+    padding: 4px 8px 0;
+    border-radius: 14px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 4px;
+  }
+  /* Let the header scroll away before reducing the list below two song rows. */
+  .search-page > .scroll {
+    flex: 1 0 min(100%, 128px);
+  }
+  .search-page > .search-start {
+    flex: none;
+    overflow: visible;
+  }
+  .search-page .lookup-chrome {
+    column-gap: 5px;
+  }
+  .library .search-page .lookup-heading {
+    --reveal-gap: 5px;
+    gap: 5px;
+    margin-inline: 0;
+  }
+  .search-page .lookup-heading .grow {
+    display: none;
+  }
+  .search-page .lookup-chrome .lookup-field {
+    gap: 4px;
+    padding-inline: 9px 4px;
+    margin-inline: 1px;
+  }
+  .lookup-field input {
+    text-overflow: ellipsis;
+  }
+  .lookup-chrome .lookup-tips {
+    top: calc(100% + 3px);
+    max-height: min(42vh, var(--search-room) - 52px);
+    padding: 3px;
+  }
+  .lookup-tips button {
+    padding: 6px;
+    gap: 6px;
+  }
+  .lookup-recent {
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--search-room) - 10px);
+    padding: 5px;
+  }
+  .lookup-recent .search-caption {
+    flex: none;
+    margin: 0;
+  }
+  @container (max-width: 320px) {
+    .lookup-tabs .lookup-return span {
+      display: none;
+    }
+  }
+  /* The closed picker keeps the source mark and chevron. Its menu retains
+     the full names, including account status. */
+  @container (width < 420px) {
+    .lookup-chrome .source-picker select.station {
+      width: 54px;
+      padding: 0 6px 0 30px;
+      gap: 0;
+      overflow: hidden;
+      color: transparent;
+    }
+    .lookup-chrome .source-picker select.station::picker-icon {
+      order: -1;
+      margin: 0;
+    }
+    .lookup-chrome .source-picker::before {
+      left: 8px;
+    }
+    .lookup-chrome .lookup-tips {
+      width: calc(100cqw - 4px);
     }
   }
 }

@@ -568,6 +568,82 @@ try {
     for (const prop of ['width', 'box-sizing', 'flex', 'min-width', 'padding-inline', 'max-width'])
       el.style.removeProperty(prop)
   })
+  // Use real window geometry here. A container-only resize misses the floating
+  // transport as well as the search header painting on top of its buttons.
+  const win = await app.browserWindow(w)
+  const findKey = process.platform === 'darwin' ? 'Meta+f' : 'Control+f'
+  await modes.selectOption('music')
+  await source.selectOption('NC')
+  await input.fill('晴天')
+  const checkDock = async () => {
+    await w.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const result = await section.evaluate((page) => {
+      const dock = document.querySelector('footer.playback-bar')
+      const top = document.querySelector('main > header').getBoundingClientRect().bottom
+      const bottom = dock.getBoundingClientRect().top
+      const misses = []
+      const check = (node, search) => {
+        const r = node.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        if ((search && (r.top < top - 1 || r.bottom > bottom + 1)) || !node.contains(hit))
+          misses.push([node.className, r.top, r.bottom, hit?.className])
+      }
+      for (const node of page.querySelectorAll(
+        '.lookup-field input, .search-submit, .source-picker select, .lookup-tabs button, .lookup-more select'
+      )) check(node, true)
+      check(dock.querySelector('.center .play'), false)
+      check(dock.querySelector('.queue-trigger'), false)
+      return { size: [innerWidth, innerHeight, devicePixelRatio], bottom, misses }
+    })
+    assert.deepEqual(result.misses, [], JSON.stringify(result))
+    return result.size
+  }
+  for (const [height, zoom, language, barLift] of [
+    [490, 1, 'zh', 0], [490, 1.25, 'en', 32], [490, 1.5, 'zh', 0],
+    [490, 1.75, 'en', 0], [928, 2, 'en', 96], [884, 2, 'zh', 96],
+    [490, 2, 'zh', 96], [490, 2, 'en', 0]
+  ]) {
+    await win.evaluate((b, h) => b.setContentSize(690, h), height)
+    await settings({ language, barLift, appearanceMode: language === 'en' ? 'light' : 'dark' })
+    // As in viewport-layout, stress zoom beyond the automatic fit limit.
+    await w.waitForTimeout(330)
+    await zoomTo(zoom)
+    const [width, actualHeight] = await checkDock()
+    assert.ok(Math.abs(width * zoom - 690) < 4 && Math.abs(actualHeight * zoom - height) < 4)
+  }
+  await input.click()
+  await section.locator('.search-submit').click()
+  await state.getByText('晴天', { exact: true }).waitFor()
+  await w.waitForFunction(() => {
+    const row = document.querySelector('.search-page .lookup-state').getBoundingClientRect()
+    return row.top >= document.querySelector('main > header').getBoundingClientRect().bottom &&
+      row.bottom <= document.querySelector('.playback-bar').getBoundingClientRect().top
+  })
+  await w.keyboard.type('A')
+  await checkDock()
+  await w.keyboard.press('Backspace')
+  const last = list.locator('.track.item').last()
+  await list.evaluate((el) => {
+    el.scrollIntoView({ block: 'end' })
+    el.scrollTop = el.scrollHeight
+  })
+  await last.locator('.search-row-more').click()
+  await w.getByRole('menu').first().waitFor()
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.matches('.search-row-more'))
+  await w.keyboard.press(findKey)
+  await checkDock()
+  // Repeating Find with the input still focused must bring it back into view.
+  await section.evaluate((page) => { page.scrollTop = page.scrollHeight })
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  await w.keyboard.press(findKey)
+  await checkDock()
+  assert.equal(await input.inputValue(), '晴天')
+  await section.locator('.lookup-tabs button[data-kind="artist"]').click()
+  await section.locator('.lookup-tabs button[data-kind="artist"][aria-pressed="true"]').waitFor()
+  await settings({ language: 'zh', barLift: 0 })
+  await zoomTo(1)
+  console.log('PASS short search, transport hit targets, menu return and repeated Find at 100–200%')
   await app.evaluate(({ ipcMain, BrowserWindow }) => {
     ipcMain.removeHandler('discover')
     ipcMain.handle('discover', (_, kind, term, page, source) => ({

@@ -130,6 +130,7 @@ export function SourcePicker({
       <select
         className="station"
         aria-label={label}
+        data-tip={value === 'ALL' ? (en ? 'All sources' : '全部音源') : channels[value as keyof typeof channels]}
         value={value}
         onChange={(e) => e.target.value === 'manage-account' ? actions?.settings() : onChange(e.target.value)}
       >
@@ -253,9 +254,9 @@ function SearchTypes({
     >
       <SlidingMark />
       {byId && (
-        <button className="lookup-return" onClick={restore}>
+        <button className="lookup-return" aria-label={en ? 'Back to search' : '返回搜索'} onClick={restore}>
           <ArrowLeft size={16} />
-          {en ? 'Back to search' : '返回搜索'}
+          <span>{en ? 'Back to search' : '返回搜索'}</span>
         </button>
       )}
       {visible.map((key) => (
@@ -469,8 +470,18 @@ export function SearchPanel({
     setProblem('')
     setEditing(false)
     setActive(-1)
-    input.current?.focus()
+    const field = input.current
+    field?.focus()
     submit(value)
+    // On the shortest screens the two search rows fill the entire pane.
+    // Reveal the response without waiting for the network or moving list focus.
+    requestAnimationFrame(() => {
+      if (!field || document.activeElement !== field) return
+      const page = field.closest('.search-page')
+      const response = page?.querySelector('.lookup-state, .search-feedback, .discoveryTitle')
+      if (page && response && response.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom)
+        response.scrollIntoView({ block: 'start' })
+    })
   }
   const openLink = () => {
     if (deep) {
@@ -667,6 +678,8 @@ export function SearchPanel({
               setEditing(true)
             }}
             onChange={(e) => {
+              // The previous submission may have scrolled the still-focused field away.
+              e.currentTarget.form?.scrollIntoView({ block: 'nearest' })
               setEditing(true)
               setActive(-1)
               setProblem('')

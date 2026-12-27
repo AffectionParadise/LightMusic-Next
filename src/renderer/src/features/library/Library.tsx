@@ -786,6 +786,8 @@ export function Library({
         if (online) condense(false)
         input.current.focus()
         input.current.select()
+        // Focusing an already active field won't scroll it back from the results.
+        if (online) input.current.form?.scrollIntoView({ block: 'nearest' })
         return
       }
       if (download || catalogSearch || music.browsing) return

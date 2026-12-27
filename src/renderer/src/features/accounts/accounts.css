@@ -803,24 +803,6 @@
     & .library {
       padding-block-start: 2px;
     }
-    & .playback-bar[data-mode='full']:not(.sidecontrols) {
-      inset-inline: 6px;
-      bottom: 5px;
-      grid-template-rows: 32px 34px 18px;
-      gap: 0 4px;
-      padding: 5px 9px 4px;
-    }
-    & .playback-bar .center .play {
-      width: 33px;
-      height: 33px;
-    }
-    & .playback-bar .openSong .cover {
-      width: 32px;
-      height: 32px;
-    }
-    & .playback-bar .dock-card {
-      gap: 4px;
-    }
   }
 }
 @media (max-width: 520px) {
@@ -862,10 +844,5 @@
 @media (max-width: 395px) {
   main:not(.full):has(.account-content:not([hidden])) > header .brand {
     display: none;
-  }
-}
-@media (min-width: 844px) and (max-height: 445px) {
-  main:not(.full):has(.account-content:not([hidden])) .playback-bar[data-mode='full']:not(.sidecontrols) {
-    grid-template-rows: 38px 19px;
   }
 }
