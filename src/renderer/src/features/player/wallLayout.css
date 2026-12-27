@@ -35,6 +35,9 @@
 }
 @media (max-height: 620px) {
   .cover-browser .wall-body { min-block-size: 190px; }
+  /* Reserve a full row below the hero's own 144px minimum. The outer
+     browser scrolls between the search controls and the focused row. */
+  .cover-browser:not([data-suite="bravais"]) .wall-body { min-block-size: calc(144px + min(100%, 144px)); }
 }
 .wall-stage .browse-hero {
   min-width: 0;

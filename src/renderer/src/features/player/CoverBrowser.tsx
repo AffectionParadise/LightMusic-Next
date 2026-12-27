@@ -185,10 +185,15 @@ const Wall = memo(function Wall({
   const [cursor, focus] = useState(Math.max(now, 0))
   useLayoutEffect(() => {
     const el = viewport.current!
+    const frame = el.closest<HTMLElement>('.cover-browser')
     const measure = () => {
+      // scrollIntoView(nearest) cannot expose both ends of a virtual viewport
+      // taller than its outer scroller. Size it to the unobscured area.
+      if (frame?.clientHeight) el.style.maxBlockSize = frame.clientHeight + 'px'
       if (el.clientWidth) resize({ width: el.clientWidth, height: el.clientHeight })
     }
     const observer = new ResizeObserver(measure)
+    if (frame) observer.observe(frame)
     observer.observe(el)
     measure()
     return () => observer.disconnect()
