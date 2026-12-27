@@ -157,6 +157,7 @@ try {
       ['reduceListMotion', '减少列表动画', 'Reduce list motion'],
       ['desktop', '显示桌面歌词', 'Show desktop lyrics'],
       ['material', '系统背景材质', 'Window material'],
+      ['glassTint', '材质通透度', 'Material transparency'],
       ['blur', '背景模糊', 'Backdrop blur'],
       ['shade', '背景遮罩', 'Backdrop shade'],
       ['streamCacheLimit', '单独限制在线音频容量', 'Separate online limit'],
@@ -173,6 +174,10 @@ try {
       const title = language === 'zh' ? zh : en
       await w.keyboard.press('Control+f')
       assert(await find.evaluate((el) => document.activeElement === el))
+      if (key === 'glassTint') {
+        await find.fill(language === 'zh' ? '材质底色浓度' : 'Material tint')
+        assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), [title])
+      }
       await find.fill(title)
       assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), [title])
       if (key === 'lyricAlign') await w.locator('.pref-results strong').click()
@@ -216,7 +221,7 @@ try {
   }
   for (const [tab, keys] of Object.entries({
     graphics: ['reduce', 'reduceListMotion', 'powerSave'],
-    themes: ['material', 'blur', 'shade'],
+    themes: ['material', 'glassTint', 'blur', 'shade'],
     appearance: ['showMotto', 'rememberWindow'],
     desktop: ['close'],
     lyrics: ['desktop', 'foliaProfiles'],

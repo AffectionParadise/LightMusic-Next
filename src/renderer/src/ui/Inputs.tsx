@@ -24,6 +24,9 @@ type SliderProps = {
   max: number
   step?: number
   neutral?: number
+  /** Double-click target for one-sided ranges whose default is not the fill origin. */
+  resetValue?: number
+  inputRef?: RefObject<HTMLInputElement | null>
   change: (n: number) => void
   vertical?: boolean
   /** Increasing physical values for equally spaced zero-based slider positions. */
@@ -40,6 +43,8 @@ export function Slider({
   value,
   step = 1,
   neutral,
+  resetValue,
+  inputRef,
   vertical,
   scale,
   change,
@@ -47,7 +52,7 @@ export function Slider({
   active
 }: SliderProps) {
   const { field, displayed } = useRangeField({
-    label, value, min, max, step, neutral, disabled, vertical, scale, unit, active, change
+    label, value, min, max, step, neutral, resetValue, inputRef, disabled, vertical, scale, unit, active, change
   })
   const setPhysicalValue = (amount: number) => {
     if (!scale) return change(amount)

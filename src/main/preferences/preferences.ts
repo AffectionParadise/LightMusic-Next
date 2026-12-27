@@ -12,7 +12,7 @@ import { windowPresets } from '../../core/layout'
 import { fontFamily } from '../../shared/fonts'
 import { videoLimits } from '../../shared/sources'
 import { miniEdges, miniLimits } from '../../core/mini'
-import { windowOptionValid } from '../../shared/windowOptions'
+import { maxGlassTint, windowOptionValid } from '../../shared/windowOptions'
 import { sorts } from '../../core/lists'
 import { endpointId } from '../../shared/output'
 import { depths } from '../../services/media/wasapi'
@@ -48,7 +48,7 @@ export function update(prefs: Prefs, data: unknown) {
     uiZoomStep: [50, 150],
     ...miniLimits,
     scratchPosition: [0, 100],
-    glassTint: [0, 800],
+    glassTint: [0, maxGlassTint],
     barGlass: [0, 2],
     mvQuality: [240, 2160],
     mvDownloadQuality: [240, 2160],

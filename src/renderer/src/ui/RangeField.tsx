@@ -23,6 +23,7 @@ type RangeProps = {
   max: number
   step?: number
   neutral?: number
+  resetValue?: number
   disabled?: boolean
   vertical?: boolean
   scale?: readonly number[]
@@ -38,7 +39,7 @@ type RangeProps = {
 // readouts, but share one hit area, capture, cancellation and keyboard model.
 export function useRangeField({
   label, labelledBy, describedBy, className = 'lm-slider', value, min, max, step = 1,
-  neutral, disabled, vertical, scale, unit = '', active, change, inputRef, format, snapDrag
+  neutral, resetValue = neutral, disabled, vertical, scale, unit = '', active, change, inputRef, format, snapDrag
 }: RangeProps) {
   const [draft, preview] = useState<number>()
   const drag = useRef<
@@ -138,7 +139,7 @@ export function useRangeField({
       onPointerCancel={() => finish(true)}
       onLostPointerCapture={() => finish(true)}
       onDoubleClick={() => {
-        if (neutral !== undefined) change(neutral)
+        if (resetValue !== undefined) change(resetValue)
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && drag.current) {

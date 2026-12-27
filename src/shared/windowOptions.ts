@@ -77,6 +77,23 @@ export function interfaceLanguage(languages: readonly string[]) {
   return 'en'
 }
 
+// Keep the stored tint in thousandths for Java imports and older profiles.
+// The slider describes how much of the native material shows through it.
+export const maxGlassTint = 1000
+
+export function materialTransparency(tint: number) {
+  return (maxGlassTint - tint) / 10
+}
+
+export function materialTint(transparency: number) {
+  return maxGlassTint - Math.round(transparency * 10)
+}
+
+export function materialOverlay(tint: number) {
+  // Retain one alpha step at full transparency for window hit testing.
+  return Math.max(100 / 255, tint / 10) + '%'
+}
+
 export function playbackSurface(
   setting: string,
   shown: boolean,

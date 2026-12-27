@@ -1365,7 +1365,9 @@ export function Options({
                               label,
                               aliases: '液态玻璃 磨砂 极光 渐变 纯色 liquid glass frosted aurora solid'
                             }
-                          : label
+                          : pref === 'glassTint'
+                            ? { pref, label, aliases: '材质底色浓度 通透程度 透明度 透明程度 material tint opacity' }
+                            : label
                       )
                     ],
                     keywords:

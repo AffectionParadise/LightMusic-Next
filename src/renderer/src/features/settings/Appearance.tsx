@@ -20,7 +20,7 @@ import {
   Layers
 } from 'lucide-react'
 import './about.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   barStyles,
   type BarStyle,
@@ -46,7 +46,8 @@ import { Slider, ClearField } from '../../ui/Inputs'
 import { sample } from '../../lib/artwork'
 import { brightness } from '../../../../core/palette'
 import type { Shared } from '../../App'
-import type { Track } from '../../../../shared/model'
+import { defaults, type Track } from '../../../../shared/model'
+import { materialTint, materialTransparency } from '../../../../shared/windowOptions'
 import type { Theme } from '../../../../core/theme'
 type Part = Pick<Shared, 's' | 'send' | 'set' | 'en'>
 export function useCover(track: Track | undefined, on: boolean) {
@@ -109,7 +110,7 @@ export function paletteFields(en: boolean) {
     appearanceMode: cn('明暗模式', 'Light & dark mode'),
     coverAccent: cn('配色来源', 'Color source'),
     material: cn('系统背景材质', 'Window material'),
-    glassTint: cn('材质底色浓度', 'Material tint'),
+    glassTint: cn('材质通透度', 'Material transparency'),
     barStyle: cn('播放底栏背景', 'Player bar background'),
     barGlass: cn('播放底栏遮罩', 'Player bar tint'),
     readable: cn('背景可读性保护', 'Background contrast protection'),
@@ -121,6 +122,12 @@ export function paletteFields(en: boolean) {
 export function PaletteSettings({ s, set, en }: Part) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const fields = paletteFields(en)
+  const transparency = useRef<HTMLInputElement>(null)
+  const materialHint = s.prefs.material !== 'none'
+    ? cn('向右透出更多材质，向左加深主题底色。', 'Slide right for more material or left for more theme color.')
+    : s.prefs.playerMaterial === 'acrylic'
+      ? cn('当前仅用于播放页的原生模糊。', 'Applies to native player blur only.')
+      : cn('可预先调节，开启系统材质或播放页原生模糊后生效。', 'Saved for when you enable a window material or native player blur.')
   const finishes: Record<BarStyle, string> = {
     frosted: cn('磨砂玻璃', 'Frosted'),
     liquid: cn('液态玻璃', 'Liquid glass'),
@@ -167,6 +174,44 @@ export function PaletteSettings({ s, set, en }: Part) {
           options={materialChoices(en, s.prefs.material)}
         />
       </SettingExplanation>
+      <SettingExplanation
+        pref="glassTint"
+        title={fields.glassTint}
+        en={en}
+        detail={
+          <div className="material-note">
+            <span className="material-sample" aria-hidden="true" data-tip={cn('底色叠加示意', 'Theme tint preview')} />
+            <small>
+              <span>{materialHint}</span>
+              <span>{cn('系统已限制透明效果，仍会保留你的设置。', 'System settings limit transparency. Your preference is saved.')}</span>
+            </small>
+            <button
+              type="button"
+              className="pill"
+              disabled={s.prefs.glassTint === defaults.glassTint}
+              onClick={() => {
+                transparency.current?.focus()
+                set({ glassTint: defaults.glassTint })
+              }}
+            >
+              <ActionIcon name="resetTint" size={16} />
+              {cn('恢复默认', 'Reset')}
+            </button>
+          </div>
+        }
+      >
+        <Slider
+          label={fields.glassTint}
+          min={0}
+          max={100}
+          step={0.1}
+          unit="%"
+          inputRef={transparency}
+          resetValue={materialTransparency(defaults.glassTint)}
+          value={materialTransparency(s.prefs.glassTint)}
+          change={(value) => set({ glassTint: materialTint(value) })}
+        />
+      </SettingExplanation>
       <Reveal>
         {s.prefs.material !== 'none' && !s.materialActive && s.playerSurface !== 'restart' &&
           !(s.prefs.playerMaterial === 'transparent' && s.windowing?.platform === 'win32') && (
@@ -192,37 +237,6 @@ export function PaletteSettings({ s, set, en }: Part) {
         {s.playerSurface === 'unavailable' && <p>{cn('当前系统不支持所选效果，已回退。', 'This effect is unavailable. The fallback background is in use.')}</p>}
         {s.windowing?.platform === 'win32' && s.prefs.playerMaterial === 'transparent' && s.prefs.material !== 'none' &&
           <p>{cn('Windows 透明窗口与系统材质互斥。启用后，曲库使用应用背景。', 'Transparent windows on Windows use the app background in the library.')}</p>}
-      </Reveal>
-      <Reveal>
-        {(s.prefs.material !== 'none' || s.prefs.playerMaterial === 'acrylic') && (
-          <>
-            <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
-              <Slider
-                label={fields.glassTint}
-                min={0}
-                max={80}
-                step={0.1}
-                unit="%"
-                neutral={12.5}
-                value={s.prefs.glassTint / 10}
-                change={(value) => set({ glassTint: Math.round(value * 10) })}
-              />
-            </SettingExplanation>
-            <div className="material-sample" data-tip={cn('主题底色叠加示意', 'Theme tint preview')} />
-            <div className="material-note">
-              <small>
-                {cn(
-                  '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
-                  'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
-                )}
-              </small>
-              <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
-                <ActionIcon name="resetTint" size={16} />
-                {cn('恢复默认', 'Reset')}
-              </button>
-            </div>
-          </>
-        )}
       </Reveal>
       <SettingExplanation
         pref="barStyle"

@@ -122,7 +122,7 @@ it('maps Java config, nested preferences and search histories independently', ()
     spectrumColor: 'gradient',
     foliaColor: 'cover'
   })
-  update(p, { glassTint: 900, barGlass: 1.5, desktopText: 'bad', foliaColor: 'other' })
+  update(p, { glassTint: 1001, barGlass: 1.5, desktopText: 'bad', foliaColor: 'other' })
   expect(p).toMatchObject({ desktopText: '#c0ffee', foliaColor: 'cover' })
   expect(p).toMatchObject({ glassTint: 335, barGlass: 2 })
   update(p, { barStyle: 'liquid' })

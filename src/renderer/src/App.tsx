@@ -66,6 +66,7 @@ import {
   type State,
   type Clock
 } from '../../shared/model'
+import { materialOverlay } from '../../shared/windowOptions'
 import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen } from '../../shared/keys'
 import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteKey } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
@@ -702,7 +703,7 @@ export function App() {
           : theme.colors.spectrum || theme.colors.accent,
     '--base': theme.background,
     '--art-color': immersive ? sampled || theme.colors.accent : undefined,
-    '--material-tint': Math.max(100 / 255, p.glassTint / 10) + '%',
+    '--material-tint': materialOverlay(p.glassTint),
     '--bar-strength': (p.barGlass - 1) * 18 + '%'
   } as CSSProperties
   function visitCredit(target: CreditTarget) {

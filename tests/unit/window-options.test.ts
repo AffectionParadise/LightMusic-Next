@@ -1,11 +1,36 @@
 import { expect, it } from 'vitest'
 import { defaults, miniDefaults } from '../../src/shared/model'
-import { interfaceLanguage, miniInteraction, miniRows, playbackSurface } from '../../src/shared/windowOptions'
+import {
+  interfaceLanguage, materialOverlay, materialTint, materialTransparency,
+  miniInteraction, miniRows, playbackSurface
+} from '../../src/shared/windowOptions'
 import { artworkDimensions, smtcCommand, smtcDisplay, systemArtworkURL } from '../../src/shared/mediaSession'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { pageReset } from '../../src/shared/settingsDefaults'
 import { stageModels, stageMemoryPeak } from '../../src/shared/stageMeasurement'
 import { moveSeat, seatResponse } from '../../src/shared/listening'
+
+it('preserves every stored tint while presenting transparency in tenths of a percent', () => {
+  const prefs = structuredClone(defaults)
+  restorePreferences(prefs, {})
+  expect(materialTransparency(prefs.glassTint)).toBe(87.5)
+  for (let tint = 0; tint <= 1000; tint++) {
+    expect(materialTint(materialTransparency(tint))).toBe(tint)
+  }
+  for (const [tint, percent] of [[335, 66.5], [800, 20], [900, 10], [1000, 0], [0, 100]]) {
+    restorePreferences(prefs, { glassTint: tint })
+    expect(materialTransparency(prefs.glassTint)).toBe(percent)
+  }
+  expect(materialOverlay(materialTint(100))).toBe(100 / 255 + '%')
+  expect(materialOverlay(materialTint(0))).toBe('100%')
+  expect(materialOverlay(materialTint(66.5))).toBe('33.5%')
+  update(prefs, { glassTint: materialTint(9.9) })
+  for (const glassTint of [-1, 1001, 0.1, NaN, Infinity, '800', null]) {
+    update(prefs, { glassTint })
+    expect(prefs.glassTint).toBe(901)
+  }
+  expect(pageReset('themes', { prefs, scenes: {} }).patch).toMatchObject({ glassTint: 125 })
+})
 
 it('keeps the old language, window and lyric behaviour and rejects invalid saved settings', () => {
   const prefs = structuredClone(defaults)

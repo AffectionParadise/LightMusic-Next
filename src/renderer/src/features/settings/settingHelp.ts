@@ -1559,12 +1559,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Choose what the close button does. Tray and mini modes keep playback available. Quit closes the app.'
   ],
   material: [
-    '使用系统提供的窗口背景效果。启用后会取代应用内背景，实际效果取决于系统支持。',
-    'Use a system window backdrop in place of the app background. Availability depends on the system.'
+    '启用后使用系统材质替代应用背景。可在下方调节通透度，模糊和背景细节由系统决定。',
+    'Replace the app background with a system material. Adjust transparency below. The system controls blur and background detail.'
   ],
   glassTint: [
-    '调整叠在系统材质上的主题底色。调高会减少透出的背景细节。',
-    'Adjust the theme tint over the system backdrop. A stronger tint shows less of the background.'
+    '0% 显示纯主题底色，100% 最大程度透出系统材质。主窗和播放页的原生模糊共用此设置，文字、按钮和透明播放页不受影响。',
+    '0% shows a solid theme color. 100% reveals as much of the system material as possible. This also applies to native player blur. Text, controls and the transparent player are unaffected.'
   ],
   barStyle: [
     '选择常规底栏和 Folia 紧凑底栏的背景。液态玻璃的折射、高光与阴影随背景变化。滑过相邻按钮时玻璃会短暂融合，按下时伸展，松开后回弹。弹窗沿用常规样式。进度和音量滑块会放大下方轨道。减少动效会关闭指针跟随和回弹，省电时仅保留柔化和静态高光。极光渐变跟随强调色，纯色完全遮住背景。封面下的侧栏控件保持透明。',
