@@ -442,6 +442,7 @@ const entries = [
   'docs/reports/data/folia-check.json',
   'docs/reports/data/performance.json',
   'docs/reports/data/performance-acceptance.json',
+  'docs/reports/data/performance-playback-heap.json',
   'docs/reports/data/timing.json',
   'docs/reports/data/timing-packaged.json',
   'docs/reports/data/provider-check.json',
