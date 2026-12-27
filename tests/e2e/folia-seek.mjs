@@ -69,7 +69,9 @@ try {
     () => window.outputContext && +document.querySelector('#audio-system').dataset.clock > 0.45
   )
   await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
-  await send({ type: 'settings', patch: { style: 'sonnet' } })
+  // This test reads the upcoming subtitle, which is optional and off by default.
+  const display = await w.evaluate(async () => (await window.light.initial()).prefs.foliaDisplay)
+  await send({ type: 'settings', patch: { style: 'sonnet', foliaDisplay: { ...display, upcoming: true } } })
   const stage = w.frameLocator('iframe.folia').locator('#stage')
   await stage.locator('canvas').first().waitFor()
   const { session } = await w.evaluate(() => window.light.initial())
