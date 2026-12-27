@@ -160,12 +160,32 @@ try {
     console.log('Stage target', report.target)
   }
   await attach('partita')
+  let previousStyle = 'partita'
   const ready = async (style, visualizerFps = 30) => {
     const start = performance.now()
-    await send({ type: 'settings', patch: { style, visualizerFps } })
-    await host.waitForFunction((mode) => document.getElementById('stage')?.dataset.mode === mode, style)
-    await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
-    return Math.round(performance.now() - start)
+    try {
+      await send({ type: 'settings', patch: { style, visualizerFps } })
+      await host.waitForFunction((mode) => document.getElementById('stage')?.dataset.mode === mode, style)
+      await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+      previousStyle = style
+      return Math.round(performance.now() - start)
+    } catch (error) {
+      // A stalled renderer may not answer. Preserve the original failure
+      // even when the diagnostic snapshot cannot be collected.
+      const failure = {
+        from: previousStyle, to: style, rounds: report.checkpoints.length,
+        phases: report.phases.length, ms: Math.round(performance.now() - start),
+        detached: host.isDetached(), issues: report.issues.slice(-3)
+      }
+      const snapshot = Promise.all([
+        host.evaluate(() => document.getElementById('stage')?.dataset.mode).catch(() => null),
+        page.evaluate(() => document.querySelector('main > iframe.folia')?.dataset.stageState).catch(() => null)
+      ])
+      const [mode, state] = await Promise.race([snapshot, new Promise(resolve => setTimeout(() => resolve([]), 700))])
+      report.lastFailure = { ...failure, mode, state }
+      console.log('::notice title=Switch failure::' + JSON.stringify(report.lastFailure))
+      throw error
+    }
   }
 
   // Count frames with actual WebGL2 draws separately from animation callbacks.
