@@ -123,6 +123,16 @@
   flex: none;
   opacity: 0.7;
 }
+/* The clear button keeps its hit area even while the input is empty. */
+@media (max-width: 390px) {
+  .wall-tools .wall-search {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .wall-tools .wall-search > svg {
+    display: none;
+  }
+}
 .wall-search input {
   min-width: 0;
   width: 100%;
