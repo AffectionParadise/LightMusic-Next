@@ -20,10 +20,13 @@ try{
   await app.evaluate(({ipcMain},codes)=>{
     ipcMain.removeHandler('source-account')
     globalThis.feedbackCount=0
-    const accounts=[{source:'KG',phase:'active',revision:1,name:'Guest',checked:Date.now(),feeds:['recommended','fm']}]
+    const accounts=[{source:'KG',phase:'active',revision:1,name:'Guest',checked:Date.now(),feeds:['recommended','fm','dailyHistory']}]
     const song=key=>({key,identity:key,title:'Sample '+key,subtitle:'Studio',duration:30,kind:'song'})
     ipcMain.handle('source-account',(_,q)=>{
       if(q.op==='feed'){
+        if(q.feed==='dailyHistory')return {accounts,page:{
+          items:[song(q.variant||'latest')],group:q.variant||'Recent',more:false,
+          selectedVariant:q.variant,variants:['2026-04-09','2026-01-07'].map(id=>({id,name:id}))}}
         if(q.feed==='fm')return {accounts,page:{items:[{...song('radio'),feedback:'fm'}],more:false}}
         return {accounts,page:{items:[song(q.variant||'base')],more:false,selectedVariant:q.variant,
           variants:codes.map(id=>({id,name:'分类 '+id}))}}
@@ -51,6 +54,15 @@ try{
       await panel.getByText('Sample '+code,{exact:true}).waitFor()
       assert.ok(await trigger.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
+    await choose(en?'Past daily mixes':'历史日推')
+    const dates=panel.getByRole('button',{name:en?'Choose date':'选择日期'})
+    await dates.click()
+    await w.locator('.popup-menu').getByText('2026-01-07',{exact:true}).click()
+    await panel.getByText('Sample 2026-01-07',{exact:true}).waitFor()
+    assert.ok(await dates.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await dates.click()
+    await w.locator('.popup-menu').getByText(en?'All dates':'全部日期',{exact:true}).click()
+    await panel.getByText('Sample latest',{exact:true}).waitFor()
     await choose(en?'Personal radio':'私人 FM')
     await panel.getByText('Sample radio',{exact:true}).waitFor()
     for(const confirm of [false,true]){
@@ -60,7 +72,7 @@ try{
       await panel.getByText('Sample '+(confirm?'new':'radio'),{exact:true}).waitFor()
     }
     assert.equal(await panel.getByText('Sample radio',{exact:true}).count(),0)
-    console.log('PASS',en?'en':'zh','six mix categories, radio feedback confirmation, cancel, replacement')
+    console.log('PASS',en?'en':'zh','six mix categories, history date and reset, radio feedback confirmation, cancel, replacement')
   }
   assert.equal(await app.evaluate(()=>globalThis.feedbackCount),2)
   assert.deepEqual(errors,[])

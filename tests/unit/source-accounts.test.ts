@@ -1467,6 +1467,30 @@ describe('Kugou QR identity', () => {
   const confirmed = ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture' })
   const mix=(id:number)=>({mixsongid:String(id),songname:'Mix '+id,singername:'Guest',
     hash:String(id).padStart(32,'e'),time_length:45})
+  it('resolves KG history from the current list, retaining provider dates and group labels',async()=>{
+    const lists=[
+      {date:'2026-04-09',history_name:'Recent'},
+      {date:'20260230',history_name:'Invalid'},
+      {date:20260107,history_name:'January'},
+      {date:'2026-01-07',history_name:'Again'}
+    ]
+    const c=client(challenge,confirmed,ok({nickname:'me'}),ok({lists}),ok({song_list:[mix(1)]}),
+      ok({lists}),ok({song_list:[]}),ok({lists}),ok({lists:[]}),ok({lists:[]}))
+    expect(await (await kg.challenge!(c)).check()).toBe('confirmed')
+    const user=(await kg.self(c))!
+    const root=await kg.feed(c,user,'dailyHistory',1)
+    expect(root.variants?.map(v=>v.id)).toEqual(['2026-04-09','2026-01-07'])
+    expect(root).toMatchObject({group:'Recent',more:true})
+    const past=await kg.feed(c,user,'dailyHistory',1,'2026-01-07')
+    expect(past).toMatchObject({items:[],group:'January',selectedVariant:'2026-01-07',more:false})
+    const [url]=c.fetch.mock.calls.at(-1) as unknown as [string,RequestInit]
+    const query=new URL(url).searchParams
+    expect(query.get('date')).toBe('20260107')
+    expect(query.get('history_name')).toBe('January')
+    await expect(kg.feed(c,user,'dailyHistory',2,'2026-01-07')).rejects.toThrow('changed')
+    await expect(kg.feed(c,user,'dailyHistory',1,'2026-01-07')).rejects.toThrow('changed')
+    expect(await kg.feed(c,user,'dailyHistory',1)).toEqual({items:[],more:false,variants:[]})
+  })
   it.each(['3006','3001','3004','3014','3101','3005'])('reads only the requested personal card %s',async variant=>{
     const c=client(challenge,confirmed,ok({nickname:'me'}),ok({song_list:[]}),
       ok({result:{items:Array.from({length:32},(_,i)=>mix(i+1))}}))

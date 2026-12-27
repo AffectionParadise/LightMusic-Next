@@ -230,10 +230,24 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       mode: 'list'
     })
     if (!Array.isArray(result.lists)) throw Error('invalid')
+    // A client-supplied date must resolve against this account's current list.
+    // Keep the original date string and provider-specific name for the request.
     const groups = rowsOf(result.lists)
-    const group = groups[page - 1]
-    if (!group) return { items: [], more: false }
-    if (!group.date || !group.history_name) throw Error('invalid')
+    const dates = new Map<string, (typeof groups)[number]>()
+    for (const row of groups.slice(0, 366)) {
+      if (typeof row.date !== 'string' && typeof row.date !== 'number') continue
+      const id = String(row.date).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(id)) continue
+      const date = new Date(id)
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== id) continue
+      if (!dates.has(id)) dates.set(id, row)
+    }
+    if (list && (page !== 1 || !dates.has(list))) throw Error('changed')
+    const variants = [...dates.keys()].map(id => ({ id, name: id }))
+    const group = list ? dates.get(list) : groups[page - 1]
+    if (!group) return { items: [], more: false, variants }
+    if (!group.date || typeof group.history_name !== 'string' || !group.history_name.trim() ||
+      group.history_name.length > 256 || String(group.date).length > 32) throw Error('invalid')
     const detail = await gateway(client, '/everyday/api/v1/get_history', dailyRouter, undefined, {
       platform: 'ios',
       mode: 'song',
@@ -242,8 +256,10 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
     })
     return {
       ...recommendations(detail.song_list ?? obj(rowsOf(detail.lists)[0]).song_list),
-      group: String(group.history_name).trim().slice(0, 80),
-      more: page < groups.length
+      group: group.history_name.trim().slice(0, 80),
+      selectedVariant: list,
+      variants,
+      more: !list && page < groups.length
     }
   }
   if (feed === 'playlists') {

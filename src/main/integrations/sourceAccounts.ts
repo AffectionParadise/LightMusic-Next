@@ -520,7 +520,7 @@ export class SourceAccounts {
           {source,revision:request.revision,op:'feed',feed:'fm',page:1}
         const selected = q.list && entry.items.get(q.list)
         // Providers must also match the requested selector against their own allowlist.
-        const allowed=source==='QQ'&&['dailyHistory','fm'].includes(q.feed)||source==='KG'&&q.feed==='recommended'
+        const allowed=source==='QQ'&&['dailyHistory','fm'].includes(q.feed)||source==='KG'&&['recommended','dailyHistory'].includes(q.feed)
         if (q.variant && (!allowed || q.page !== 1))
           throw Error('unsupported')
         const list = selected && 'playlist' in selected ? selected.playlist : q.variant
