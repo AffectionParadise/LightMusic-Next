@@ -280,7 +280,7 @@
 | 格式范围 | [格式调查](reports/lyric-format-landscape.md)与[缺口样本](reports/lyric-format-audit.md) |
 | 导入与回读 | [歌词导入](reports/lyric-import-verification.md)与[字幕语料](parity/caption-compatibility.md) |
 | 歌词工程 | [PK2、RLF、LRCv2](reports/lyric-projects.md)与[JoyHack、ELYR、PK3](reports/rhythmica-projects.md) |
-| Folia 0.8.6 | [移植结果与逐项验证](reports/folia-086-port.md)、[总评与复现结果](reports/folia-086-audit.md)、[功能与设计明细](reports/folia-086-details.md)和[设置与分享码](reports/folia-086-settings.md) |
+| Folia 0.8.6 | [第四轮入口与实测](reports/folia-086-round4.md)、[移植结果与逐项验证](reports/folia-086-port.md)、[总评与复现结果](reports/folia-086-audit.md)、[功能与设计明细](reports/folia-086-details.md)和[设置与分享码](reports/folia-086-settings.md) |
 | Folia 设置 | [差异清单](reports/folia-settings-gap.md)与[逐项验证](reports/folia-settings-checks.md) |
 | Folia 渲染 | [播放与歌词](reports/folia-player-review.md)和[窗口与舞台](reports/folia-window-review.md) |
 | 平台与数据 | [macOS 与 WebGL2](reports/folia-macos-gpu.md)和[存储迁移](reports/folia-storage-review.md) |

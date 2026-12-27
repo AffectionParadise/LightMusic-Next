@@ -2,6 +2,8 @@
 
 ## 音频分轨
 
+[第四轮移植记录](../../docs/reports/folia-086-round4.md)使用 Folia 0.8.6 的 [固定快照](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed)和 AGPL-3.0 许可。轻音的 [分轨处理器](../../src/renderer/src/audio/stemProcessor.js)参考该版本的 [滚奏设计](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/automix/expansionGesture.ts)，改为读取最近一拍的瞬态。[Linux 链路检查](../../src/main/playback/pipewire.ts)借鉴 [PipeWire 图遍历](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/electron/hifi/pipewireProbe.cjs)，按轻音进程匹配。进度条使用 [Folium 槽位语义](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/mods/folium/contract.ts#L969)，限随包编译的视图。[OBS 素材](../../src/shared/obsAssets.ts)与该版本的四个 CSS 变量兼容。
+
 [WebGPU 推理实现](../../src/renderer/src/audio/htdemucs/)另取自 Folia 贡献者的 [20381e2 版 HTDemucs](https://github.com/chthollyphile/folia-major/tree/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/analysis/htdemucsWgsl) 与同版本的 [gpuSlices.ts](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/analysis/gpuSlices.ts)，沿用 AGPL-3.0。保留 `runtime.ts`、`kernels.ts` 和 `gpuSlices.ts` 的推理与调度，调整相对导入，添加来源和许可证标头并清理行尾空格。LightMusic 独立完成窗口准备、推理任务、滤波器生成与播放接入。仓库不分发权重，运行时无需启动上游应用。
 
 ## 歌词渲染器

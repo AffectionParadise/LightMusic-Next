@@ -96,6 +96,8 @@ Images show several builds and themes. The listening report uses simulated data.
 
 ## User guide
 
+The [Folia integration notes (Chinese)](docs/reports/folia-086-round4.md) cover AMLL lookup, playlist refresh, QQ Music preferences, Kugou recommendations, cloud playlist editing, fixed themes, drum rolls and OBS artwork.
+
 Drop a local track into the window to import it. If you have a playlist URL, paste it into [Search](#search-and-save-online-playlists) and press Enter. Click the cover on the playback bar to open the lyrics.
 
 ### Import local music

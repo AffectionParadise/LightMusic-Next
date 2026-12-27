@@ -125,6 +125,7 @@ const entries = [
   'docs/reports/folia-macos-gpu.md',
   'docs/reports/folia-086-audit.md',
   'docs/reports/folia-086-port.md',
+  'docs/reports/folia-086-round4.md',
   'docs/reports/folia-086-details.md',
   'docs/reports/folia-086-details-lyrics.md',
   'docs/reports/folia-086-details-library.md',
