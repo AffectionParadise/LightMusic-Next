@@ -85,7 +85,10 @@ async function compile(work, outDir) {
         // Run after the offline plugin has inlined each bundled stage.
         transform(code, id) {
           const path = id.replaceAll('\\', '/')
-          if (!/\/mods\/(lizi\/lizi-[^/]+|community\/visualizer-(prompt|kinetic))\/client\.mjs$/.test(path))
+          if (
+            !/\/mods\/(lizi\/shared\/bridge|(lizi\/lizi-[^/]+|community\/visualizer-(prompt|kinetic))\/client)\.mjs$/.test(path) ||
+            code.includes('import { registerLiziStage }')
+          )
             return
           const adapter = JSON.stringify(join(entry, 'embeddedFrames.js').replaceAll('\\', '/'))
           const patched = code.replace(/frame\.srcdoc = ([\s\S]*?);(?=\r?\n)/, 'mountEmbedded(frame, $1);')
@@ -360,6 +363,7 @@ export function foliaCachePath() {
     join(vendor, 'mods'),
     join(vendor, 'build-renderer.mjs'),
     join(vendor, 'inventory.mjs'),
+    join(vendor, 'lizi-adapter.mjs'),
     join(root, 'LICENSE'),
     join(vendor, 'visualizers.mjs'),
     join(root, 'package-lock.json'),

@@ -65,7 +65,7 @@ try {
   assert.equal(new Set(ids).size, ids.length)
   assert.ok(ids.includes('miro') && ids.includes('still'))
   const screen = page.locator('.fx-screen')
-  assert.equal(expectedGL.size, needsWebGL2.size - 1 + 17)
+  assert.equal(expectedGL.size, needsWebGL2.size - 1 + 23)
   for (const id of expectedGL) assert.ok(ids.includes(id), id)
   const cases = fallback ? [...needsWebGL2, 'partita', 'mod:lizi-001-particles:stage'] : ids
   for (const id of cases) {

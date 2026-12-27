@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sourceFiles } from './source.mjs'
+import { isLiziStage } from '../third-party/folia/inventory.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => readFileSync(file, 'utf8')
@@ -27,7 +28,7 @@ const docs = [
   'resources/legal/NOTICE.md',
   'third-party/folia/README.md',
   'third-party/folia/mods/MARKET-NOTICE.md',
-  ...modules.flatMap(([name]) => markdownFiles(join(community, name))),
+  ...modules.flatMap(([name]) => markdownFiles(join(mods, isLiziStage(name) ? 'lizi' : 'community', name))),
   ...markdownFiles('docs')
 ]
 const packaged = new Set(sourceFiles())

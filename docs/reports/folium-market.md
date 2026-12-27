@@ -2,6 +2,78 @@
 
 在底栏打开 **歌词选项 → 歌词样式**，按中英文名称查找舞台。要查看当前版本提供的效果和可调参数，请从[歌词样式一览](../../third-party/folia/README.md#歌词样式一览)进入。市场条目可能是调节工具、预览或独立模组，是否随应用提供以当前版本的[模组目录](../../third-party/folia/README.md#模组目录)为准。
 
+## 市场接入核对
+
+2026-12-27 从[歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)的[在线目录](https://folium-compound.cielaniska.top/catalog.json)读取[快照 6002aeb0](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de)。用模组 ID 对照[渲染器注册表](../../third-party/folia/visualizers.mjs)，102 项中已接入 **95 项**，其中 67 项版本一致，28 项本地版本较旧。轻音独立实现的「流动排版」和「动感海报」不计入市场 ID。
+
+### 未接入的 7 项
+
+| 市场条目与 ID | 市场版本 | 作用 |
+| --- | --- | --- |
+| [K3Panel 商籁深度精调](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/official/k3panel)<br>`k3panel` | 1.0.1 | 调整商籁的相机、逐字运动和转场倍率。 |
+| [流动字幕 · 完全自定义](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/lyrics-motion-custom)<br>`lyrics-motion-custom` | 1.5.3 | 独立模组，支持逐词跟拍、自定义构图和运镜。 |
+| [流动字幕 · 简单配置版](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/lyrics-motion-picker)<br>`lyrics-motion-picker` | 1.5.3 | 独立模组，以预设简化运镜和排版配置。 |
+| [随机池＋](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/community/random-pool-plus)<br>`random-pool-plus` | 1.1.2 | 管理随机候选、洗牌和近期去重。轻音有自己的随机池。 |
+| [BPM 歌词样式导演](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/bpm-style-director)<br>`bpm-style-director` | 1.0.0 · 测试版 | 按 BPM 区间自动选择样式。 |
+| [智能歌词样式切换](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/lyric-style-switcher)<br>`lyric-style-switcher` | 1.2.1 · 测试版 | 控制随机切换和记忆策略。 |
+| [超采样与多重采样抗锯齿](https://github.com/chthollyphile/folium-compound/tree/6002aeb01c0a5693614f999d9eb35a2aa62351de/mods/beta/antialias-ssaa-msaa)<br>`antialias-ssaa-msaa` | 1.1.9 · 测试版 | 为画布提供超采样或多重采样。 |
+
+其中两款「流动字幕」是独立的歌词舞台，另外五项提供参数、切换或后处理能力。相似功能不代表已安装对应模组，也不表示配置可互通。原版「流动字幕」的[使用范围](https://github.com/NalunaDev/Folia-Lyrics-Motion/blob/bef813d21a2a2309e148eccadc010c2a9925c39c/LICENSE)见上游声明。
+
+### 已接入的版本差异
+
+沿用原有的 21 个 LIZI 场景和 7 个社区舞台版本。下表只比较版本，未替换这些实现。
+
+<details>
+<summary>查看本地与市场版本逐项对照</summary>
+
+| 舞台与 ID | 轻音 | 市场 |
+| --- | --- | --- |
+| LIZI 001 粒子歌词<br>`lizi-001-particles` | 1.0.0 | 1.0.1 |
+| LIZI 002 星际歌词<br>`lizi-002-starfield` | 1.0.0 | 1.0.1 |
+| LIZI 010 余烬<br>`lizi-010-embers` | 1.0.1 | 1.0.2 |
+| LIZI 031 CSS 立方体<br>`lizi-031-cube` | 1.0.0 | 1.0.1 |
+| LIZI 067 电蚀刻痕<br>`lizi-067-etch` | 1.0.1 | 1.0.2 |
+| LIZI 083 霜花结晶<br>`lizi-083-frost` | 1.0.1 | 1.0.2 |
+| LIZI 099 生物荧光<br>`lizi-099-bioluma` | 1.0.1 | 1.0.2 |
+| LIZI 510 积木字墙<br>`lizi-510-blockwall` | 1.0.1 | 1.0.2 |
+| LIZI 542 雷暴云砧<br>`lizi-542-thunderhead` | 1.0.0 | 1.0.1 |
+| LIZI 552 烟雨江南<br>`lizi-552-rainpavilion` | 1.0.0 | 1.0.1 |
+| LIZI 559 落日公路<br>`lizi-559-highway` | 1.0.0 | 1.0.2 |
+| LIZI 561 波普网点<br>`lizi-561-popart` | 1.0.0 | 1.0.1 |
+| LIZI 563 体素街机<br>`lizi-563-arcade` | 1.0.0 | 1.0.2 |
+| LIZI 582 隧道远光<br>`lizi-582-tunnel` | 1.0.0 | 1.0.1 |
+| LIZI 604 黑色电影<br>`lizi-604-noir` | 1.0.0 | 1.0.1 |
+| LIZI 614 非欧传送门<br>`lizi-614-portal` | 1.0.0 | 1.0.1 |
+| LIZI 617 水底教室<br>`lizi-617-underwater` | 1.0.0 | 1.0.1 |
+| LIZI 621 末日高架<br>`lizi-621-overpass` | 1.0.0 | 1.0.1 |
+| LIZI 628 纸页快闪<br>`lizi-628-paperflash` | 1.2.1 | 1.2.2 |
+| LIZI 629 运动路径<br>`lizi-629-motionpath` | 1.0.1 | 1.0.2 |
+| LIZI 631 星轨跟拍<br>`lizi-631-startrack` | 1.0.1 | 1.0.2 |
+| 字潮 Word Tide<br>`zichao` | 1.5.0 | 1.5.1 |
+| 巨幕歌词动画<br>`cinerama` | 1.0.0 | 1.0.1 |
+| 房间<br>`room` | 1.0.0 | 1.0.1 |
+| 文字PV<br>`visualizer-kinetic` | 1.1.10 | 1.1.12 |
+| 文闪<br>`wenflash` | 2.0.1 | 2.0.3 |
+| 活字印刷<br>`letterpress` | 1.1.8 | 1.1.9 |
+| 跳一跳歌词特效<br>`visualizer-jump` | 1.2.0 | 1.3.0 |
+
+</details>
+
+### 复核方法
+
+在仓库根目录运行 [`node scripts/audit-folium-market.mjs`](../../scripts/audit-folium-market.mjs)。默认只读取公开目录，可在命令后传入已保存的 `catalog.json` 路径离线复查。脚本报告缺项、版本差异、同版本的摘要差异和仅在本机注册的模组。
+
+同版本的 67 项中，65 项的本地原包 SHA-256 与在线目录一致，含本次合入的 44 项。52Hz 和 IronTime 没有同口径的本地原包摘要，仅比对 ID 与版本。没有下载原包重新计算摘要。版本、摘要与授权范围分别核对。
+
+## 此次合入的舞台
+
+在原有 14 项新增样式之外，合入 43 个 LIZI 场景和「失真频道」。在底栏的 **歌词选项 → 歌词样式** 中按名称选择。原有 21 个 LIZI 场景沿用各自的入口，新场景共用桥接代码。
+
+[市场清单](../../third-party/folia/mods/market.json)用 `distribution: unconfirmed` 标记这 44 项。许可范围分别指桥接代码和引擎代码。LIZI 原场景及「失真频道」模型、贴图随轻音分发的授权仍待确认。[随包说明](../../third-party/folia/mods/MARKET-NOTICE.md)保留署名、许可与素材出处。本次合入保留原有声明，补充授权仍未确认。下文保留原核查记录。
+
+2026-12-27 在 Windows x64 的原独立复核分支中运行 [Electron 舞台回归](../../tests/e2e/folium-market.mjs)，市场清单 58 项全部通过。逐项核对实际舞台 ID、播放时钟与从 24 秒回跳到 4 秒前后的重绘。新增 44 项的差异像素数为 208 至 15,267，统计口径同下文。另核对 43 个场景共用新版桥接，原有 21 个场景仍走原加载路径。测试覆盖本机合成样本，不代表取得了分发授权。
+
 ## 随包社区舞台核对
 
 对 `5ca6d336` 的干净源码快照逐项检查，[社区来源清单](../../third-party/folia/mods/community/sources.json)列出的 **16 个模组全部通过文件核对**。这一组只统计该清单内的项目。独立打包的 52Hz、IronTime 和 [LIZI](../../third-party/folia/README.md#lizi) 分开登记。
@@ -24,7 +96,7 @@
 
 ## 市场新增舞台
 
-2026-12-27 在 Windows x64 上对照[市场歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)、[在线目录](https://folium-compound.cielaniska.top/catalog.json)和[固定快照](https://github.com/chthollyphile/folium-compound/tree/3794907edc69f1de89b5b55a4b5b13bdf600fc9d)核对模组 ID。该快照的分类中有 102 项，轻音已经接入 39 项。当前清单包含 12 个社区舞台和 2 个轻音原创样式。早期测试过的其他 44 个舞台仅在文末保留历史记录。[新增清单](../../third-party/folia/mods/market.json)记录版本、来源和下载包的 SHA-256，摘要对应上游压缩包。构建使用本地文件，无需安装市场或启动上游应用。
+2026-12-27 在 Windows x64 上对照[市场歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)、[在线目录](https://folium-compound.cielaniska.top/catalog.json)和[固定快照](https://github.com/chthollyphile/folium-compound/tree/3794907edc69f1de89b5b55a4b5b13bdf600fc9d)核对模组 ID。该快照的分类中有 102 项，首轮移植前轻音已接入 39 项。首批加入 12 个社区舞台和 2 个轻音原创样式，此次又合入 44 个舞台。原测试数据见文末。[新增清单](../../third-party/folia/mods/market.json)记录版本、来源和下载包的 SHA-256，摘要对应上游压缩包。构建使用本地文件，无需安装市场或启动上游应用。
 
 从播放器底栏 **歌词选项 → 歌词样式** 输入当前清单中的中英文名称。点名称立即使用，点旁边的调节图标可先预览，再选「保存并使用」。恢复单个样式时，进入该样式的参数面板，选「恢复默认」并保存。旧资料的样式 ID 和参数保持不变。启用切歌随机且选择「全部参与」时，新舞台会进入候选池。
 
@@ -32,14 +104,16 @@
 
 - 「K3Panel 商籁深度精调」「随机池＋」「BPM 歌词样式导演」「智能歌词样式切换」「超采样与多重采样抗锯齿」是调节、切换或后处理工具，没有增加独立歌词舞台。
 - 「流动字幕」的简单配置版和完全自定义版有[单独的使用限制](https://github.com/NalunaDev/Folia-Lyrics-Motion)。没有复制这两个包的实现或素材。轻音独立设计了「流动排版」和「动感海报」，提供逐词跟随、下划线和镜头排版。两者均不能导入原模组的配置。
-- [现有 LIZI 舞台](../../third-party/folia/README.md#lizi)沿用原有 21 个目录。早期试验的另 43 个 LIZI 场景和「失真频道」均未列入本次清单。构建范围见[模组目录检查](../../third-party/folia/inventory.mjs)。
+- [现有 LIZI 舞台](../../third-party/folia/README.md#lizi)沿用原有 21 个目录。另 43 个 LIZI 场景和「失真频道」在合入后单列授权范围。构建范围见[模组目录检查](../../third-party/folia/inventory.mjs)。
 - 「像素旅途」「摘星」「月落星阶」「流麻闪粉」「糖果飞行」「话语」来自 [Zilux2](https://github.com/KaFuuChino2006/Zilux2) 的 Folium 移植。「换景」来自 Cloudy 律动。保留随包来源与许可，参数交给轻音的共享面板。
 - 「动字实验台」用本地 [Yura.js](https://github.com/tacyan/Yura.js) 渲染，保留 24 套方案及常用排版选项。沿用[上游注明的 MIT 许可](https://github.com/baixiao0919/folia-motionlab/blob/ddcc3e26757a43bc7560adc031843ec7f207ce5d/README.md)，未引入独立编辑器、导出或网络服务。「言叶」只使用歌词文件中的注音、罗马音和译文，无注音时显示原文。
 - 「科克托之梦」把四层噪声预计算成纹理，异步链接着色器时先显示同一舞台的二维版本。
 
 ### 分发核查
 
-2026-12-27 对照上述固定快照、模组包、上游仓库和轻音实际载入的文件。下表「纳入」指本批提交的范围。原包摘要用于辨认版本，不能证明取得了分发权。各项的作者、版本、许可证和改动日期见[随包声明](../../third-party/folia/mods/MARKET-NOTICE.md)及下文逐项记录。
+以下记录首批提交时的范围。「暂缓」表示当时未纳入，后续合入未改变原授权结论。
+
+2026-12-27 对照上述固定快照、模组包、上游仓库和轻音实际载入的文件。下表「纳入」指首批提交的范围。原包摘要用于辨认版本，不能证明取得了分发权。各项的作者、版本、许可证和改动日期见[随包声明](../../third-party/folia/mods/MARKET-NOTICE.md)及下文逐项记录。
 
 | 作品 | 核对依据与本批处理 |
 | --- | --- |
@@ -53,12 +127,12 @@
 
 - [移植者的授权说明](https://github.com/furry-maimai-fork/lizi-mods/tree/6d6768c384c896f60def621a6bf12f9421597772#许可)记录了保留署名后可以 Folia 模组形式公开并上架官方市场。桥接代码有 AGPL-3.0 声明。[市场条目示例](https://github.com/chthollyphile/folium-compound/blob/3794907edc69f1de89b5b55a4b5b13bdf600fc9d/mods/community/lizi-660-mirror-tide/README.md)也将场景和桥接来源分列。
 - [原作者 README](https://github.com/woshi32s/liziair/tree/66f66c0bc022713af347fe59a708557796c2cf43#开源协议)明确提到 AGPL-3.0 和桌面衍生程序，同时保留非营利测试及商业使用限制。[包元数据](https://github.com/woshi32s/liziair/blob/66f66c0bc022713af347fe59a708557796c2cf43/package.json)另标 MIT。[另一移植者的授权请求](https://github.com/woshi32s/liziair/issues/4)没有作者公开答复，[补充许可的拉取请求](https://github.com/woshi32s/liziair/pull/8)核查时未合并。
-- 对照 43 份市场 `stage.mjs` 和上游 `public/stages`，解出 HTML 并允许行尾差异后，24 份能与该版上游文件直接匹配，另 19 份需进一步追溯。当前证据不足以消除条款和版本疑问。本批未加入这 43 份场景、共享桥接及附属素材。既有 21 个场景维持原状，授权范围的疑问同样需要在后续发行前解决。另一个老模组 [504](../../third-party/folia/mods/community/lizi-imessage-504/LICENSE)由作者单独以 MIT 发布。
+- 对照 43 份市场 `stage.mjs` 和上游 `public/stages`，解出 HTML 并允许行尾差异后，24 份能与该版上游文件直接匹配，另 19 份需进一步追溯。当前证据不足以消除条款和版本疑问。首批未加入的 43 份场景、共享桥接及附属素材已在此次合入。既有 21 个场景维持原状，授权范围的疑问同样需要在后续发行前解决。另一个老模组 [504](../../third-party/folia/mods/community/lizi-imessage-504/LICENSE)由作者单独以 MIT 发布。
 - 重新评估时，需核实原作者对具体版本、离线修改、随轻音源码和桌面安装包分发的许可，以及下游接收者可否按 AGPL 再分发。第三方库、字体及图片另行核对，包括 664 的六幅图和 514 的物理引擎。确认后再调整清单、恢复测试，检查源码包及渲染器的许可目录。
 
 ### 构建与发行
 
-[目录检查](../../third-party/folia/inventory.mjs)同时用于渲染器和源码归档。待核目录应放在源码树之外。发布安装包时在同一发布页提供同版本的 `LightMusic-Next-source.zip`，保留构建脚本、上游代码、补丁、声明与许可。在应用归档内检查 `out/folia/licenses/folium/` 下的版本清单、变更说明及各模组许可。具体条款见 [AGPL-3.0 第 5、6 节](https://www.gnu.org/licenses/agpl-3.0.html)和 [MIT](https://opensource.org/license/mit)。
+[目录检查](../../third-party/folia/inventory.mjs)同时用于渲染器和源码归档。清单外目录不能进入构建。归档包含上述 44 项，发行前仍需复核原场景和素材的分发范围。发布安装包时在同一发布页提供同版本的 `LightMusic-Next-source.zip`，保留构建脚本、上游代码、补丁、声明与许可。在应用归档内检查 `out/folia/licenses/folium/` 下的版本清单、变更说明及各模组许可。具体条款见 [AGPL-3.0 第 5、6 节](https://www.gnu.org/licenses/agpl-3.0.html)和 [MIT](https://opensource.org/license/mit)。
 
 ## 如何复测
 
@@ -67,7 +141,7 @@
 3. 执行 `node tests/e2e/folium-market.mjs --presets --shots` 逐套切换动字实验台的方案，验证保存的方案 ID、生效的排版、双向跳转和实际画面变化。
 4. 执行 `node tests/e2e/studio.mjs --all` 逐项测试参数预览与保存，`node tests/e2e/folia-gpu.mjs --no-webgl` 模拟图形能力缺失。执行 `npm test -- tests/unit/folium-market.test.ts` 检查双语名称、注册入口、偏好恢复、参数导入导出和随机范围。
 
-在仅含本批改动的独立构建中，14 个新增舞台和动字实验台的 24 套预设全部通过，未检测到舞台发出的外部 HTTP 请求。连续轮换 73 个动效时均有渲染内容，参数面板的预览、修改、保存及重启恢复检查通过。模拟禁用 WebGL 时，15 个需要 WebGL2 的样式显示「云阶」和回退提示，另两个对照项正常，GPU 进程退出次数为零。
+在仅含首批改动的独立构建中，14 个新增舞台和动字实验台的 24 套预设全部通过，未检测到舞台发出的外部 HTTP 请求。连续轮换 73 个动效时均有渲染内容，参数面板的预览、修改、保存及重启恢复检查通过。模拟禁用 WebGL 时，15 个需要 WebGL2 的样式显示「云阶」和回退提示，另两个对照项正常，GPU 进程退出次数为零。
 
 首轮扩展回归通过动效轮换后，在队列快切检查等待 880 Hz 超时。设置巡检期间，18 秒的测试音可能在开启单曲循环之前播放完毕。现于首次检测到 880 Hz 时启用循环，并在动效轮换后核对曲目身份。保留原来的时限、频率、旧会话跳转和重启断言。
 
@@ -100,9 +174,9 @@
 ### 早期测试记录
 
 <details>
-<summary>查看原测试环境和未列入当前清单的 44 个舞台</summary>
+<summary>查看此次合入的 44 个舞台的早期测试记录</summary>
 
-以下数据来自清单调整前的本地构建。原测试覆盖了 43 个额外的 LIZI 场景及「失真频道」。这些条目只用于追溯既有结果，当前构建没有对应入口。LIZI 的来源与授权范围见[模组作者说明](https://github.com/furry-maimai-fork/lizi-mods#许可)。
+以下数据来自清单调整前的本地构建。原测试覆盖了 43 个额外的 LIZI 场景及「失真频道」。表中数值用于追溯原测试，当前版本可从「歌词样式」进入。LIZI 的来源与授权范围见[模组作者说明](https://github.com/furry-maimai-fork/lizi-mods#许可)。
 
 执行 `npm run test:styles` 重新构建后，在同一播放页连续切换 117 个动效，全部有渲染内容，错误数为 0，未记录到舞台对外发起 HTTP 请求。配套的队列、跳转和重启恢复检查通过。
 

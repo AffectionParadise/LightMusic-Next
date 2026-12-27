@@ -108,5 +108,445 @@
     "source": "LightMusic",
     "author": "LightMusic",
     "license": "AGPL-3.0"
+  },
+  "lizi-008-snow": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "60b1a2c193527fe42bb2d9f584a634ef9f0885cdb3b9ee2db74f1e2c8aadf5c3",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-027-code-rain": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "27fd9e8a1dbf8ac760e5950f0b0541f7cbec40efe92200e56888ecaf8964e42e",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-305-cobalt-grid": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "83cfc8ce02f76fff65ed8abd5f121933882c510b8e76d7877877f8d559791a0a",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-514-heavy-type": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "28d670e79bc19a87cb73b38c40038949d1f88f715bcd268073e1c5660d3b6a18",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-519-prism-euphoria": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "fed0e45b5f1655c894ffbd5686b614d25b9cc76348ad36df89b568887c4968dc",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-558-tape-memory": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "438acf28382f78fb4372b3b4d7c0daedb1275e53c0a70889cb5c4155f13449eb",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-564-darkroom": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "024e341f2b259b9cda7b2c0b26975359ae93569bad8a17b5af80d46c8f406cb0",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-568-chainsaw-sparks": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "2828fb8b08a5fdc0596b93ee83079fa7d12f2e90d55ae053d1caee8ffcb09f1e",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-570-bloodmoon-crows": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "0953b714ecb0efc6a8d94fd03b0b7baa4df0e976a7fb87f9229c4c5c19cf9a9c",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-581-spatial-glass": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "42bed3802046e4b7d7123a494244dc0b2eb62b390d2082ba427d7a5c6eac0d82",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-584-architectural-blueprint": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "e185ca95edd28a76868dcd05e260e8b5492407b2145d92fbdbbcdf97275d7760",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-618-last-metro": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "25dcec00f9cfceb2a0a3a6244c41c0d8a024d52e9bb3eeff08b4a038a5f56c5f",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-620-fireworks": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "98429c6ecabaaa13ffba5269898ef8685e258ed9c4821c97702286ce127230b3",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-660-mirror-tide": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "43810e096cb50a5aa935ff21ed4e33312297d4a4a22036648c6f4f16e76a9d92",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-663-spring-verse": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "2d806feab9ccdbd96ee13f44accf237601d13945345eefb08035c170aa52bd74",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-664-deep-specimen": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "093ea686f16e883c5bf73f57be83af1eb1e6ed0eff22ddad2839095415d28d73",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-665-color-gazette": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "877b53677e17933de60629e75dff25fbc81e36951ee558ac65e920c458214721",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-666-perler-beads": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "acbe05c746a061cfbf7f1219aa5c9e5081c5b7187b12fe81736caa7e5d9ea793",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-668-polarity-kinetics": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "64670aca3695655b6d7bd52a14c675ce6f99b7c3214ff00d99f8b2254ee50aba",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-669-sent-ios26": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "78ca6080aca60d7d8b5e13e00ac0f680db469b0c75407123d395f5e462c5d7de",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-671-four-seasons": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "d7a8251c63004f0fcf2ef5aa29084bb636eeb3dcf66dabb5e97e145be9b26ad3",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-672-bobo-pop": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "d70e5f704ab566a1b579fa704732db2f8631c561a4913777617a744a7bb366d7",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-674-neon-alley": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "1c1c254245fe53b14966881d730f1b684bc27731c8814e45d1e86db53431efc2",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-675-flipbook-theater": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "ef23acc8ee134c50dde295ae1a2d434002324ac80a7626e537620f6ac3777922",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-678-kinetic-mobile": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "91e75db521538e47045f4b14be1ffdbed5e8701831fb19ff60dab634d9921c6b",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-679-macro-cli-cinema": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "3855b12f492b1581fdf5394c15f6310dba401bea0139cadff48dc0181e6eeba6",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-680-fl-track-deck": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "063e9c8494f31705af1c642c0a788cad9a7636e179377cea52c67c82338553c7",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-681-kinetic-type": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "a9080f5eea850aeded2976a98ce545ff0b062d390e1b7669edac5496184ed333",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-683-convex-mirror": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "894a9947ff01b8892b6aae81fbdcdc9c07b008ac0208d26a9740d1794b3e3ead",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-685-swiss-collage": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "e3ae5c85d68eda0019725c51b25be18229887c3c55c55fd3186915fc82967228",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-686-slit-scan": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "70971e62d8b5a7d6f3833c68701f0d4114a19f9a366ad087bd68aa8b9943a392",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-690-dada-collage": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "cc707a99f11212091a3e584bc990435f69a2027a1902c5e08b6ce98554e21fa7",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-696-washi-poetry": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "29505ed6d2cf6bb6a465a9190bb2d8b7723a2780b9cb758dca8a885012467552",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-697-glitter-stack": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "0222346215be3609bf339d2450a6f8861263023d15772ec52c81ffb74e92cf4c",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-699-chrono-guillotine": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "33bca607975eaa84213e815814aaeef5a5338b055dd25898c4f9a42ed018c09e",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-700-zero-gravity": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "f39d689ec2638d2f2985ef4482698902443a844f6019b7be44c4fc79f06b3a04",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-701-daw-lens": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "fd2f0969629115790506368c11ea5156411e4cd33f20271187e6dc2ac205c52b",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-702-pixel-odyssey": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "82945c485eb1907fa25cec7c35d3d988ee944cfee2360e46c5f782aa3482e461",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-714-optical-diffraction": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "340f2f4276767e1152c0d82658d9273e779b66326fcd29ac8cc73a21cf1acaa2",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-715-handwriting": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "a7aaa7fc79671ec49245f280a118bb37a713f2c33571bd4d867dbe5aa68c6bb7",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-716-walking-line": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "db490c1d155a686604e475abd95b5321f89417a27f6c5ce4ebd32024017b272f",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-717-industrial-archive": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "84d3ab558f2799e3e1a97f8b520cea11d1d5e759d55eb56013eb8c8c6b8d465d",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "lizi-720-signal-tear": {
+    "stage": "stage",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/lizi-mods",
+    "sha256": "3ca5b634477b6676a2402a6c298487d52bcba9d1e301942e5a4d82821d38c565",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "bridge",
+    "distribution": "unconfirmed"
+  },
+  "signal-channel": {
+    "stage": "signal-channel",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "0d562e8a78755b767d00f9e9b1e31da14d900901f93adc08975e3696206e5169",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0",
+    "licenseScope": "engine",
+    "distribution": "unconfirmed"
   }
 }

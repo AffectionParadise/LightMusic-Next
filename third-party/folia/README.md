@@ -44,7 +44,7 @@ The stage uses Folia's bass-onset fallback for beat animation. The local bitmap 
 
 - **独立社区模组** · [mods/community/](mods/community/)<br>按 [sources.json](mods/community/sources.json) 和 [market.json](mods/market.json) 固定版本、舞台和来源，许可随模组保存
 - **IronTime** · [mods/iron-time/](mods/iron-time/)<br>独立入口与 MIT 许可
-- **LIZI 模组** · [mods/lizi/](mods/lizi/)<br>保留原有 21 个舞台，每个子目录有自己的清单和入口，来源见 [LIZI](#lizi)
+- **LIZI 模组** · [mods/lizi/](mods/lizi/)<br>保留原有 21 个舞台，另接入 43 个共用桥接的舞台，每个子目录有自己的清单和入口，来源见 [LIZI](#lizi)
 - **轻音原创动效** · [流动排版与动感海报](../../src/folia/motion/)<br>按播放器时钟逐词排版，直接使用轻音的歌词和主题
 - **52Hz 和内置动画** · [Folia 快照](folia-v0.8.6.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
 
@@ -110,13 +110,64 @@ Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics 
 - [629](mods/lizi/lizi-629-motionpath/) **运动路径** · Motion Path · v1.0.1<br>立体字形沿曲线移动，运动中的字留下拖影<br>Spatial glyphs follow curved paths and leave trails
 - [631](mods/lizi/lizi-631-startrack/) **星轨跟拍** · Stellar Tracking · v1.0.1<br>镜头追随星空中的立体歌词，星层呈现视差<br>A tracking camera follows spatial lyrics against layered stars
 
+<details>
+<summary>新增的 43 个场景和版本 / Additional scenes and versions</summary>
+
+| 编号 | 样式 / Style | 版本 |
+| --- | --- | --- |
+| [008](mods/lizi/lizi-008-snow/) | 静雪<br>Silent Snow | 1.0.0 |
+| [027](mods/lizi/lizi-027-code-rain/) | 代码雨<br>Code Rain | 1.0.0 |
+| [305](mods/lizi/lizi-305-cobalt-grid/) | 钴蓝网格<br>Cobalt Grid | 1.0.0 |
+| [514](mods/lizi/lizi-514-heavy-type/) | 重字<br>Weight of Words | 1.0.0 |
+| [519](mods/lizi/lizi-519-prism-euphoria/) | 琉璃幻境<br>Prism Euphoria | 1.0.0 |
+| [558](mods/lizi/lizi-558-tape-memory/) | 98磁带记忆<br>Tape Memory 98 | 1.0.0 |
+| [564](mods/lizi/lizi-564-darkroom/) | 暗房显影<br>Darkroom | 1.0.0 |
+| [568](mods/lizi/lizi-568-chainsaw-sparks/) | 重工电锯火花<br>Chainsaw Sparks | 1.0.0 |
+| [570](mods/lizi/lizi-570-bloodmoon-crows/) | 血月鸦群<br>Blood Moon Crows | 1.0.0 |
+| [581](mods/lizi/lizi-581-spatial-glass/) | 空间玻璃视窗<br>Spatial Glass | 1.0.0 |
+| [584](mods/lizi/lizi-584-architectural-blueprint/) | 建筑工程蓝图<br>Architectural Blueprint | 1.0.0 |
+| [618](mods/lizi/lizi-618-last-metro/) | 末班地铁<br>Last Metro | 1.0.0 |
+| [620](mods/lizi/lizi-620-fireworks/) | 烟花<br>Fireworks | 1.0.0 |
+| [660](mods/lizi/lizi-660-mirror-tide/) | 镜潮<br>Mirror Tide | 1.0.0 |
+| [663](mods/lizi/lizi-663-spring-verse/) | 弹簧诗行<br>Spring Verse | 1.0.0 |
+| [664](mods/lizi/lizi-664-deep-specimen/) | 深渊标本<br>Deep Specimen | 1.0.0 |
+| [665](mods/lizi/lizi-665-color-gazette/) | 彩色刊报<br>Color Gazette | 1.0.0 |
+| [666](mods/lizi/lizi-666-perler-beads/) | 拼豆工坊<br>Perler Beads | 1.0.0 |
+| [668](mods/lizi/lizi-668-polarity-kinetics/) | 极性排版<br>Polarity Kinetics | 1.0.0 |
+| [669](mods/lizi/lizi-669-sent-ios26/) | 已发送 · iOS 26<br>Sent · iOS 26 | 1.0.0 |
+| [671](mods/lizi/lizi-671-four-seasons/) | 四季林径<br>Four Seasons Trail | 1.0.0 |
+| [672](mods/lizi/lizi-672-bobo-pop/) | 啵啵白纸<br>Bobo Pop | 1.0.0 |
+| [674](mods/lizi/lizi-674-neon-alley/) | 霓虹雨巷<br>Neon Rain Alley | 1.0.0 |
+| [675](mods/lizi/lizi-675-flipbook-theater/) | 手翻书剧场<br>Flipbook Theater | 1.0.0 |
+| [678](mods/lizi/lizi-678-kinetic-mobile/) | 悬塑平衡术<br>Kinetic Mobile | 1.0.0 |
+| [679](mods/lizi/lizi-679-macro-cli-cinema/) | 微距终端影院<br>Macro CLI Cinema | 1.0.0 |
+| [680](mods/lizi/lizi-680-fl-track-deck/) | FL 音轨台<br>FL Track Deck | 1.0.0 |
+| [681](mods/lizi/lizi-681-kinetic-type/) | 动能排版<br>Kinetic Type | 1.0.0 |
+| [683](mods/lizi/lizi-683-convex-mirror/) | 凸镜剧场<br>Convex Mirror | 1.0.0 |
+| [685](mods/lizi/lizi-685-swiss-collage/) | 瑞士拼贴<br>Swiss Collage | 1.0.0 |
+| [686](mods/lizi/lizi-686-slit-scan/) | 光学狭缝<br>Slit Scan | 1.0.0 |
+| [690](mods/lizi/lizi-690-dada-collage/) | 达达剪贴<br>Dada Collage | 1.0.0 |
+| [696](mods/lizi/lizi-696-washi-poetry/) | 和纸诗镜<br>Washi Poetry | 1.0.0 |
+| [697](mods/lizi/lizi-697-glitter-stack/) | 流光表情堆<br>Glitter Stack | 1.0.0 |
+| [699](mods/lizi/lizi-699-chrono-guillotine/) | 断时巨刃<br>Chrono Guillotine | 1.0.0 |
+| [700](mods/lizi/lizi-700-zero-gravity/) | 失重建筑<br>Zero Gravity | 1.0.0 |
+| [701](mods/lizi/lizi-701-daw-lens/) | 声轨锁镜<br>DAW Tracker Lens | 1.0.0 |
+| [702](mods/lizi/lizi-702-pixel-odyssey/) | 像素奇旅<br>Pixel Odyssey | 1.0.0 |
+| [714](mods/lizi/lizi-714-optical-diffraction/) | 光栅字境<br>Optical Diffraction | 1.0.0 |
+| [715](mods/lizi/lizi-715-handwriting/) | 手写<br>Handwriting | 1.0.0 |
+| [716](mods/lizi/lizi-716-walking-line/) | 空间游走之线<br>Walking Line | 1.0.0 |
+| [717](mods/lizi/lizi-717-industrial-archive/) | 暗工业档案<br>Dark Industrial Archive | 1.0.0 |
+| [720](mods/lizi/lizi-720-signal-tear/) | 信号撕裂<br>Signal Tear | 1.0.0 |
+
+</details>
+
 LIZI 场景的预览和原始说明见模组仓库。 [lizi-mods](https://github.com/furry-maimai-fork/lizi-mods)
 
 <a id="community-visualizers"></a>
 
 ### 社区动画 / Community visualizers
 
-这 16 种动画来自 [Folium Compound 的歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)。
+下表的 16 种动画来自 [Folium Compound 的歌词动画分类](https://folium-compound.cielaniska.top/?c=visualizer)。
 [来源清单](mods/community/sources.json)记录了版本、提交、舞台 ID 和上游发布包的 SHA-256。
 下表的作者链接指向上游源代码，许可证链接指向本仓库保留的原文。
 
@@ -138,6 +189,8 @@ LIZI 场景的预览和原始说明见模组仓库。 [lizi-mods](https://github
 | **花笺**<br>Huajian<br>v1.2.0 | [wittyfunn](https://github.com/wittyfunn/folia-huajian)<br>[MIT](mods/community/huajian/LICENSE) |
 | **黑胶唱片**<br>Vinyl Disc<br>v1.8.0 | [pomepii](https://github.com/Zhangyx0824/folia-mod-vinyl-disc)<br>[MIT](mods/community/vinyl-disc/LICENSE) |
 | **跳一跳**<br>Hopscotch<br>v1.2.0 | [tumuyan](https://cnb.cool/ai-zoomer/fork-from/folia)<br>[AGPL-3.0](mods/community/visualizer-jump/LICENSE) |
+
+另有 [12 个社区舞台](../../docs/reports/folium-market.md#社区舞台)与[失真频道 / Signal](mods/community/signal-channel/)。失真频道的[引擎许可](mods/community/signal-channel/LICENSE)和[美术资源说明](mods/community/signal-channel/vendor/NOTICE.md)分开保留。模型与贴图的分发权限待确认。
 
 轻量播放环境只按需加载当前舞台，共用播放器的时间轴、暂停状态和子歌词。模组设置在内存中读取，
 不会运行社区商店、安装器或远程服务。K3Panel 和 Random Pool Plus 提供控制或选择功能，没有作为独立歌词样式列出。
@@ -174,7 +227,7 @@ Folia 构建会将各模组作为独立模块打入 `app.asar`，选中时才加
 构建时会等内嵌页面加载后再发送歌词，在画布有可用尺寸后再采样字形。粒子歌词在跳转播放位置时会按目标时间重建粒子和镜头。
 源码保留 furry-maimai-fork 的桥接代码版权与 woshi32s 的 LIZI 场景来源。桥接代码的 AGPL-3.0 许可与场景中 three.js r160 的
 MIT 许可分别随包保存在
-`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。本次未新增 LIZI 原场景，详见[分发核查与待确认范围](../../docs/reports/folium-market.md#lizi-原场景)。
+`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。此次合入的 43 个 LIZI 场景与「失真频道」在市场清单中以 `distribution: unconfirmed` 标记。详见[分发核查与待确认范围](../../docs/reports/folium-market.md#lizi-原场景)。
 [提取的模组文件](mods/lizi/) · [模组源码与上游授权说明](https://github.com/furry-maimai-fork/lizi-mods#许可) · [LIZI 原项目](https://github.com/woshi32s/liziair)
 
 ## 笔顺与原生推理源码

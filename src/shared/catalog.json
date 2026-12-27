@@ -710,6 +710,221 @@
       "en": "Cocteau Dreams"
     },
     {
+      "id": "mod:lizi-008-snow:stage",
+      "zh": "静雪",
+      "en": "Silent Snow"
+    },
+    {
+      "id": "mod:lizi-027-code-rain:stage",
+      "zh": "代码雨",
+      "en": "Code Rain"
+    },
+    {
+      "id": "mod:lizi-305-cobalt-grid:stage",
+      "zh": "钴蓝网格",
+      "en": "Cobalt Grid"
+    },
+    {
+      "id": "mod:lizi-514-heavy-type:stage",
+      "zh": "重字",
+      "en": "Weight of Words"
+    },
+    {
+      "id": "mod:lizi-519-prism-euphoria:stage",
+      "zh": "琉璃幻境",
+      "en": "Prism Euphoria"
+    },
+    {
+      "id": "mod:lizi-558-tape-memory:stage",
+      "zh": "98磁带记忆",
+      "en": "Tape Memory 98"
+    },
+    {
+      "id": "mod:lizi-564-darkroom:stage",
+      "zh": "暗房显影",
+      "en": "Darkroom"
+    },
+    {
+      "id": "mod:lizi-568-chainsaw-sparks:stage",
+      "zh": "重工电锯火花",
+      "en": "Chainsaw Sparks"
+    },
+    {
+      "id": "mod:lizi-570-bloodmoon-crows:stage",
+      "zh": "血月鸦群",
+      "en": "Blood Moon Crows"
+    },
+    {
+      "id": "mod:lizi-581-spatial-glass:stage",
+      "zh": "空间玻璃视窗",
+      "en": "Spatial Glass"
+    },
+    {
+      "id": "mod:lizi-584-architectural-blueprint:stage",
+      "zh": "建筑工程蓝图",
+      "en": "Architectural Blueprint"
+    },
+    {
+      "id": "mod:lizi-618-last-metro:stage",
+      "zh": "末班地铁",
+      "en": "Last Metro"
+    },
+    {
+      "id": "mod:lizi-620-fireworks:stage",
+      "zh": "烟花",
+      "en": "Fireworks"
+    },
+    {
+      "id": "mod:lizi-660-mirror-tide:stage",
+      "zh": "镜潮",
+      "en": "Mirror Tide"
+    },
+    {
+      "id": "mod:lizi-663-spring-verse:stage",
+      "zh": "弹簧诗行",
+      "en": "Spring Verse"
+    },
+    {
+      "id": "mod:lizi-664-deep-specimen:stage",
+      "zh": "深渊标本",
+      "en": "Deep Specimen"
+    },
+    {
+      "id": "mod:lizi-665-color-gazette:stage",
+      "zh": "彩色刊报",
+      "en": "Color Gazette"
+    },
+    {
+      "id": "mod:lizi-666-perler-beads:stage",
+      "zh": "拼豆工坊",
+      "en": "Perler Beads"
+    },
+    {
+      "id": "mod:lizi-668-polarity-kinetics:stage",
+      "zh": "极性排版",
+      "en": "Polarity Kinetics"
+    },
+    {
+      "id": "mod:lizi-669-sent-ios26:stage",
+      "zh": "已发送 · iOS 26",
+      "en": "Sent · iOS 26"
+    },
+    {
+      "id": "mod:lizi-671-four-seasons:stage",
+      "zh": "四季林径",
+      "en": "Four Seasons Trail"
+    },
+    {
+      "id": "mod:lizi-672-bobo-pop:stage",
+      "zh": "啵啵白纸",
+      "en": "Bobo Pop"
+    },
+    {
+      "id": "mod:lizi-674-neon-alley:stage",
+      "zh": "霓虹雨巷",
+      "en": "Neon Rain Alley"
+    },
+    {
+      "id": "mod:lizi-675-flipbook-theater:stage",
+      "zh": "手翻书剧场",
+      "en": "Flipbook Theater"
+    },
+    {
+      "id": "mod:lizi-678-kinetic-mobile:stage",
+      "zh": "悬塑平衡术",
+      "en": "Kinetic Mobile"
+    },
+    {
+      "id": "mod:lizi-679-macro-cli-cinema:stage",
+      "zh": "微距终端影院",
+      "en": "Macro CLI Cinema"
+    },
+    {
+      "id": "mod:lizi-680-fl-track-deck:stage",
+      "zh": "FL 音轨台",
+      "en": "FL Track Deck"
+    },
+    {
+      "id": "mod:lizi-681-kinetic-type:stage",
+      "zh": "动能排版",
+      "en": "Kinetic Type"
+    },
+    {
+      "id": "mod:lizi-683-convex-mirror:stage",
+      "zh": "凸镜剧场",
+      "en": "Convex Mirror"
+    },
+    {
+      "id": "mod:lizi-685-swiss-collage:stage",
+      "zh": "瑞士拼贴",
+      "en": "Swiss Collage"
+    },
+    {
+      "id": "mod:lizi-686-slit-scan:stage",
+      "zh": "光学狭缝",
+      "en": "Slit Scan"
+    },
+    {
+      "id": "mod:lizi-690-dada-collage:stage",
+      "zh": "达达剪贴",
+      "en": "Dada Collage"
+    },
+    {
+      "id": "mod:lizi-696-washi-poetry:stage",
+      "zh": "和纸诗镜",
+      "en": "Washi Poetry"
+    },
+    {
+      "id": "mod:lizi-697-glitter-stack:stage",
+      "zh": "流光表情堆",
+      "en": "Glitter Stack"
+    },
+    {
+      "id": "mod:lizi-699-chrono-guillotine:stage",
+      "zh": "断时巨刃",
+      "en": "Chrono Guillotine"
+    },
+    {
+      "id": "mod:lizi-700-zero-gravity:stage",
+      "zh": "失重建筑",
+      "en": "Zero Gravity"
+    },
+    {
+      "id": "mod:lizi-701-daw-lens:stage",
+      "zh": "声轨锁镜",
+      "en": "DAW Tracker Lens"
+    },
+    {
+      "id": "mod:lizi-702-pixel-odyssey:stage",
+      "zh": "像素奇旅",
+      "en": "Pixel Odyssey"
+    },
+    {
+      "id": "mod:lizi-714-optical-diffraction:stage",
+      "zh": "光栅字境",
+      "en": "Optical Diffraction"
+    },
+    {
+      "id": "mod:lizi-715-handwriting:stage",
+      "zh": "手写",
+      "en": "Handwriting"
+    },
+    {
+      "id": "mod:lizi-716-walking-line:stage",
+      "zh": "空间游走之线",
+      "en": "Walking Line"
+    },
+    {
+      "id": "mod:lizi-717-industrial-archive:stage",
+      "zh": "暗工业档案",
+      "en": "Dark Industrial Archive"
+    },
+    {
+      "id": "mod:lizi-720-signal-tear:stage",
+      "zh": "信号撕裂",
+      "en": "Signal Tear"
+    },
+    {
       "id": "mod:stellar-stub:reunion",
       "zh": "下一站，重逢",
       "en": "Next Stop: Reunion"
@@ -723,6 +938,11 @@
       "id": "mod:visualizer-motionlab:console",
       "zh": "动字实验台",
       "en": "Motion Lab"
+    },
+    {
+      "id": "mod:signal-channel:signal-channel",
+      "zh": "失真频道",
+      "en": "Signal"
     },
     {
       "id": "mod:huanjing:huanjing",

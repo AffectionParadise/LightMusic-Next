@@ -5,6 +5,20 @@ distributed under GNU AGPL v3. Each upstream component retains its own license a
 See market.json for authors, original archive digests, versions and repository URLs. Each community module's
 license is in its directory beside this notice. LightMusic's license is in ../lightmusic.txt in the renderer archive.
 
+## Unconfirmed redistribution scope · 2026-12-27
+
+The 44 entries marked "unconfirmed" in market.json were evaluated locally. Redistribution with
+LightMusic has not been confirmed. The licenseScope field identifies the code covered by each notice.
+
+- Original LIZI scenes by woshi32s (liziair). Folium ports and shared bridge by furry-maimai-fork
+  (lizi-mods, AGPL-3.0 bridge). LightMusic adapts the embedded clock, rendering, local assets and
+  transparent backgrounds at build time. The bridge license does not establish permission for the scenes.
+  See lizi-mods.txt, lizi-three.txt, lizi-514-heavy-type/CANNON-LICENSE.txt and
+  lizi-664-deep-specimen/assets/664-credits.json for the respective code and image credits.
+- Signal Channel by KaFuuChino2006 (Zilux2), ported by furry-maimai-fork. See the engine license,
+  vendor/NOTICE.md and vendor/LICENSE-THREE.txt under signal-channel. The provenance of the model
+  and textures remains unresolved. LightMusic removed two whitespace-only tabs in comments.
+
 ## GNU AGPL v3
 
 - Copyright (C) 2026 furry-maimai-fork. LightMusic adapted the Folium clients to its own clock, theme and

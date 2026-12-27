@@ -1,0 +1,50 @@
+{
+  "source": "Zilux2 v1.3.18 web/public/signal-v5 (Folia size-optimized GLB)",
+  "generatedAt": "2026-12-17T12:46:07.098Z",
+  "totalSourceBytes": 9204726,
+  "embeddedModuleBytes": 12274336,
+  "files": [
+    {
+      "name": "stage.bin",
+      "bytes": 6557344,
+      "sha256": "db18607a338b42008caa3701539959a404257c9bcec7b2e3df296970d2f4c5a3",
+      "embeddedBytes": 8743128
+    },
+    {
+      "name": "AvatarPlatform-D.png",
+      "bytes": 463602,
+      "sha256": "77a461b81e1cc3a260eef343e953a57b43e86e64f43dd36a764ed2b86c23235d",
+      "embeddedBytes": 618136
+    },
+    {
+      "name": "AvatarPlatform-M.png",
+      "bytes": 822636,
+      "sha256": "cd2875da118baf3ffe0794abe1f750819ee63de1ac71702a29e86f5efaacb470",
+      "embeddedBytes": 1096848
+    },
+    {
+      "name": "AvatarPlatform-N.png",
+      "bytes": 404934,
+      "sha256": "2703adbe0c518d8bd2efebf7f5b2aece4c857f8047b843f2d653df22c9959497",
+      "embeddedBytes": 539912
+    },
+    {
+      "name": "TV-D.png",
+      "bytes": 242339,
+      "sha256": "cb9601a5b84a31b8868363e2917ca46e18afbd83571033893f3da9a9de5424d8",
+      "embeddedBytes": 323120
+    },
+    {
+      "name": "TV-M.png",
+      "bytes": 241980,
+      "sha256": "ddeac6601aaf3bc563c693da2491bafd26651b0740c9f453182ab6bb232ae133",
+      "embeddedBytes": 322640
+    },
+    {
+      "name": "TV-N.png",
+      "bytes": 471891,
+      "sha256": "540eecef4e7adc142e4ca67363594e1aeae9fb940f070e666a51a25e3d40a41c",
+      "embeddedBytes": 629188
+    }
+  ]
+}
