@@ -474,12 +474,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   background: var(--hover);
   color: var(--fg);
 }
-.video-actions .search-row-more {
-  pointer-events: auto;
-  margin-left: auto;
-  background: #101321bc;
-  color: white;
-}
 .lookup-field .search-submit:enabled:not(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible),
 :where(html[data-list-keys]) .lookup-field .search-submit:enabled:not(:focus-visible) {
   color: color-mix(in srgb, var(--accent) 55%, var(--fg));
@@ -504,20 +498,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   right: 8px;
   z-index: 1;
   padding: 4px;
-}
-.lookup-video-source {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  max-width: calc(100% - 64px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: #101321bc;
-  color: white;
-  border-radius: 8px;
-  font-size: 12px;
-  padding: 5px 8px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

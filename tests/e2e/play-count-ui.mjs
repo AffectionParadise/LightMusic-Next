@@ -67,6 +67,27 @@ const size = async (width, height) => {
   await w.waitForFunction((width) => Math.abs(window.innerWidth - width) < 8, width)
 }
 const patch = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+const videoLayout = () =>
+  $('.video-card').first().evaluate((card) => {
+    const grid = getComputedStyle(card.parentElement)
+    const origin = card.getBoundingClientRect()
+    const box = (el) => {
+      const r = el.getBoundingClientRect()
+      return [r.x - origin.x, r.y - origin.y, r.width, r.height].map(Math.round)
+    }
+    const poster = card.querySelector('.video-poster')
+    return {
+      columns: grid.gridTemplateColumns,
+      gap: grid.gap,
+      radius: getComputedStyle(poster).borderRadius,
+      overlay: poster.textContent,
+      layout: [...card.querySelectorAll('.video-poster,.cover-stats,.song strong,.song > span')].map(box),
+      actions: [...card.querySelectorAll('.video-actions button')].map((button) => [
+        button.querySelector('[data-icon]').dataset.icon,
+        ...box(button)
+      ])
+    }
+  })
 const check = async (name, scope) => {
   await w.mouse.move(30, 30)
   const counts = $(scope + ' .play-count')
@@ -159,6 +180,7 @@ try {
         if (u.pathname.endsWith('/djradio/v2/get')) return ok({ data: { id: 800, name: '电台', playCount: 0 } })
         if (u.pathname === '/api/toplist/detail') return ok({ list: items })
         if (u.pathname === '/api/mv/first') return ok({ data: items })
+        if (u.pathname === '/eapi/cloudsearch/pc') return ok({ result: { mvs: items } })
         if (u.pathname.endsWith('/playlist/catalogue')) return ok({ sub: [{ name: '轻音乐' }] })
         if (u.pathname.endsWith('/playlist/list')) return ok({ playlists: items })
         if (u.pathname === '/api/v3/song/detail') return ok({ songs: items })
@@ -249,8 +271,10 @@ try {
   await click('返回')
   await category('新 MV')
   await check('video-small', '.video-poster')
+  const narrowVideos = await videoLayout()
   await size(1180, 760)
   await check('mv', '.video-poster')
+  const recommended = await videoLayout()
   const captions = $('.video-card .song').first()
   assert.equal(await captions.locator('strong').first().evaluate((el) => getComputedStyle(el).cursor), 'pointer')
   assert.ok(await captions.locator('span, .credit').evaluateAll((nodes) =>
@@ -295,6 +319,40 @@ try {
   })
   assert.deepEqual(cached, [71056456, 71056456, 40714001, 123456789])
   console.log('PASS KuGou search, detail, back, refresh, cached results and same-ID isolation')
+  await search.fill('')
+  await w.getByLabel('搜索类型', { exact: true }).selectOption('mv')
+  await w.getByLabel('搜索音源', { exact: true }).selectOption('NC')
+  await search.fill('晚风')
+  await search.press('Enter')
+  await check('mv-search', '.search-page .video-poster')
+  assert.deepEqual(await videoLayout(), recommended, 'MV cards in search and recommendations')
+  await size(690, 490)
+  await check('mv-search-small', '.search-page .video-poster')
+  assert.deepEqual(await videoLayout(), narrowVideos, 'MV cards in a narrow window')
+  await size(1180, 760)
+  const video = $('.search-page .video-card').first()
+  const more = video.locator('.resource-more')
+  assert.match(await video.locator('strong').getAttribute('data-tip'), /网易云/)
+  assert.equal(await more.evaluate((el) => getComputedStyle(el).opacity), '0')
+  await video.hover()
+  await w.waitForFunction(() =>
+    [...document.querySelectorAll('.video-card:first-child .video-actions button')].every(
+      (el) => getComputedStyle(el).opacity === '1'
+    )
+  )
+  if (shots) await w.screenshot({ path: join(shots, 'mv-search-hover.png') })
+  await more.click()
+  await video.locator('.resource-more[aria-expanded="true"]').waitFor()
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.matches('.video-actions .resource-more'))
+  await video.locator('.save-resource').click()
+  await video.locator('.save-resource[aria-pressed="true"]').waitFor()
+  await video.locator('.save-resource').click()
+  await video.locator('.save-resource[aria-pressed="false"]').waitFor()
+  const id = await video.getAttribute('data-result-id')
+  await video.getByRole('button', { name: '追加到队尾', exact: true }).click()
+  await w.waitForFunction(async (id) => (await window.light.initial()).queue.at(-1)?.id === id, id)
+  console.log('PASS shared MV layout, hover, menu focus, favorite and queue actions in search')
   assert.deepEqual(errors, [])
 } catch (e) {
   console.error(errors, (await $('body').innerText()).slice(0, 500))

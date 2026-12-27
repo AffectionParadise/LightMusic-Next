@@ -2164,6 +2164,9 @@ function Station({
             // A combined feed has one order even when several sources report their own top three.
             const original = resultPositions[i] ?? i
             const rowTitle = mediaTitle(t.title, en, t.video)
+            const videoSource = t.video && result?.ended
+              ? sourceName(t.source) + (t.catalogueMatch ? cn(' · 目录匹配', ' · Catalogue match') : '')
+              : ''
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
             // Only chart views have a podium. A recommendation's list index
             // changes when filtered and must not imply a ranking.
@@ -2265,64 +2268,60 @@ function Station({
                 </TrackCells>
               ) : (
                 <>
-                <VideoPoster
-                  title={rowTitle}
-                  cover={t.cover}
-                  en={en}
-                  external={!playable(t.id)}
-                  open={() => play(i)}
-                  plays={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays}
-                  seconds={t.duration}
-                >
-                  {result?.ended && (
-                    <span className="lookup-video-source">
-                      {sourceName(t.source)}
-                      {t.catalogueMatch && cn(' · 目录匹配', ' · Catalogue match')}
-                    </span>
-                  )}
-                </VideoPoster>
-              <div className="song grow">
-                <strong data-tip={rowTitle}>{favoriteMark(t)}{rowTitle}</strong>
-                <span>
-                  <TrackLinks
-                    page={result}
-                    track={t}
+                  <VideoPoster
+                    title={rowTitle}
+                    cover={t.cover}
                     en={en}
-                    navigate={(target) =>
-                      void load(target.kind, target.term, 1, target.name, true, target.source)
-                    }
+                    external={!playable(t.id)}
+                    open={() => play(i)}
+                    plays={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays}
+                    seconds={t.duration}
                   />
-                </span>
-              </div>
-              <div className="video-actions">
-                {!result?.ended && <>
-                <Btn
-                  cls="save-resource"
-                  pressed={favorites.has(t.id)}
-                  title={
-                    favorites.has(t.id) ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')
-                  }
-                  click={() => send({ type: 'like', ids: [t.id] })}
-                >
-                  <Icon name={favorites.has(t.id) ? 'favorited' : 'favorite'} />
-                </Btn>
-                {playable(t.id) && (
-                  <Btn
-                    title={queueNext ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
-                    click={() => send({ type: queueNext ? 'insert' : 'append', ids: [t.id] })}
-                  >
-                    <Icon name={queueNext ? 'playNext' : 'append'} />
-                  </Btn>
-                )}
-                </>}
-                <button className={(result?.ended ? 'search-row-more' : 'btn') + ' resource-more'}
-                  aria-label={result?.ended ? cn('更多操作 · ', 'More actions · ') + rowTitle : cn('更多操作', 'More actions')}
-                  data-tip={cn('更多操作', 'More actions')}
-                  {...menuTrigger(context?.index === i && context.anchor instanceof HTMLElement,
-                    (button) => rowMenu(i, button), () => showContext(undefined))}>
-                  <Icon name={result?.ended ? 'more' : 'entityActions'} size={18} />
-                </button>
-              </div>
+                  <div className="song grow">
+                    <strong data-tip={videoSource ? rowTitle + ' · ' + videoSource : rowTitle}>
+                      {favoriteMark(t)}{rowTitle}
+                    </strong>
+                    <span>
+                      <TrackLinks
+                        page={result}
+                        track={t}
+                        en={en}
+                        navigate={(target) =>
+                          void load(target.kind, target.term, 1, target.name, true, target.source)
+                        }
+                      />
+                      {videoSource && (result?.source !== t.source || t.catalogueMatch || !t.artist) && (
+                        (t.artist || t.credits?.length || (t.album && t.album !== 'MV') ? ' · ' : '') + videoSource
+                      )}
+                    </span>
+                  </div>
+                  <div className="video-actions">
+                    <Btn
+                      cls="save-resource"
+                      pressed={favorites.has(t.id)}
+                      title={favorites.has(t.id) ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')}
+                      click={() => send({ type: 'like', ids: [t.id] })}
+                    >
+                      <Icon name={favorites.has(t.id) ? 'favorited' : 'favorite'} />
+                    </Btn>
+                    {playable(t.id) && (
+                      <Btn
+                        title={queueNext ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
+                        click={() => send({ type: queueNext ? 'insert' : 'append', ids: [t.id] })}
+                      >
+                        <Icon name={queueNext ? 'playNext' : 'append'} />
+                      </Btn>
+                    )}
+                    <button
+                      className="btn resource-more"
+                      aria-label={result?.ended ? cn('更多操作 · ', 'More actions · ') + rowTitle : cn('更多操作', 'More actions')}
+                      data-tip={cn('更多操作', 'More actions')}
+                      {...menuTrigger(context?.index === i && context.anchor instanceof HTMLElement,
+                        (button) => rowMenu(i, button), () => showContext(undefined))}
+                    >
+                      <Icon name="entityActions" size={18} />
+                    </button>
+                  </div>
                 </>
               )}
             </div>

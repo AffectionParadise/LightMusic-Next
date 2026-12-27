@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
+import type { MouseEvent } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { duration } from '../../../../shared/model'
 import { tileCover } from '../../../../shared/picture'
@@ -14,7 +14,6 @@ export function VideoPoster({
   en,
   external,
   disabled,
-  children,
   open
 }: {
   title: string
@@ -24,7 +23,6 @@ export function VideoPoster({
   en: boolean
   external?: boolean
   disabled?: boolean
-  children?: ReactNode
   open: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   const action = external ? (en ? 'Open source page' : '在来源网站打开') : en ? 'Play' : '播放'
@@ -48,7 +46,6 @@ export function VideoPoster({
           if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
         }}
       />
-      {children}
       <span className="video-launch">
         {external ? <ExternalLink /> : <Icon name="playSolid" size={21} />}
       </span>
