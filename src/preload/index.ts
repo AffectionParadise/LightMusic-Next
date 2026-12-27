@@ -3,7 +3,18 @@ import type { Bridge, State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 
-// One-way layout data only. Keep the existing isolated bridge surface.
+// A WebView can lose focus independently of its BrowserWindow. Only
+// retire real pointer feedback. Keep keyboard navigation and selection.
+function exitHover(event: Event) {
+  if (event.isTrusted && document.documentElement?.matches(':hover:not([data-list-keys])'))
+    ipcRenderer.send('hover-exit')
+}
+window.addEventListener('blur', exitHover)
+window.addEventListener('pointercancel', exitHover, true)
+document.addEventListener('visibilitychange', (event) => {
+  if (document.hidden) exitHover(event)
+})
+
 ipcRenderer.on('hint-regions', (_, value: string) => {
   document.documentElement?.setAttribute('data-hint-regions', value)
 })

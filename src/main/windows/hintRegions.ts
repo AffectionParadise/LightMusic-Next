@@ -11,6 +11,18 @@ const refreshAll = () => {
 // Renderer-only clipping cannot distinguish a display seam from a gap
 // between offset monitors. Keep topology in main, relative edges in preload.
 export function attachHintRegions(win: BrowserWindow) {
+  // A covered WebView can miss the last mouseleave. Notify Chromium
+  // itself so both :hover and JS previews retire without changing focus,
+  // moving the system pointer or synthesizing a click.
+  const web = win.webContents
+  function leave() {
+    if (!win.isDestroyed() && !web.isDestroyed())
+      web.sendInputEvent({ type: 'mouseLeave', x: -1, y: -1 })
+  }
+  web.ipc.on('hover-exit', (event, ...args: unknown[]) => {
+    if (!args.length && event.sender === web && event.senderFrame === web.mainFrame) leave()
+  })
+  let bounds = win.getContentBounds()
   let displays = screen.getAllDisplays().map((d) => d.bounds)
   let previous: string | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -18,7 +30,15 @@ export function attachHintRegions(win: BrowserWindow) {
     if (timer) clearTimeout(timer)
     timer = undefined
     if (win.isDestroyed() || win.webContents.isDestroyed() || win.isMinimized()) return
-    const regions = visibleRegions(win.getContentBounds(), displays)
+    const next = win.getContentBounds()
+    if (bounds.x !== next.x || bounds.y !== next.y || bounds.width !== next.width || bounds.height !== next.height) {
+      bounds = next
+      // During native drags events can stop at a display seam. Use DIP
+      // coordinates throughout and don't interrupt a drag inside the window.
+      const { x, y } = screen.getCursorScreenPoint()
+      if (x < next.x || y < next.y || x >= next.x + next.width || y >= next.y + next.height) leave()
+    }
+    const regions = visibleRegions(next, displays)
     const value = regions ? JSON.stringify(regions) : ''
     if (value === previous) return
     previous = value

@@ -116,12 +116,50 @@ try {
         rect.right <= innerWidth * right && rect.top >= innerHeight * top && rect.bottom < innerHeight * bottom)
     })
     console.log('TOOLBAR', await w.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height]))
+    const toolbarHover = () => trigger.evaluate(el => el.matches(':hover'))
+    const active = () => trigger.evaluate(el => el === document.activeElement)
+    const checkExit = async (reason) => {
+      await hint.waitFor({ state: 'hidden' })
+      assert.equal(await toolbarHover(), false, reason + ' left Chromium hover active')
+      await trigger.hover({ position: { x: 12, y: 12 } })
+      assert.ok(await toolbarHover(), reason + ' blocked re-entry')
+    }
     await trigger.hover()
     await hint.waitFor()
     await interrupt()
+    // Don't move the pointer first. Doing so covers up a missing mouseleave.
+    await checkExit('blur')
+    await trigger.focus()
+    await interrupt()
+    assert.ok(await active(), 'lost the toolbar focus target')
+    await checkExit('repeat blur')
     await leave()
-    await hint.waitFor({ state: 'hidden' })
-    console.log('PASS interrupted toolbar hint')
+    console.log('PASS interrupted toolbar hint, host hover and re-entry')
+    const saved = await main.evaluate(win => win.getBounds())
+    // Simulate a pointer left on a negative-origin monitor while the
+    // window itself travels on the available screen. Never move the OS cursor.
+    await app.evaluate(({ screen }) => {
+      globalThis.originalCursor = screen.getCursorScreenPoint
+      screen.getCursorScreenPoint = () => ({ x: -1300, y: 180 })
+    })
+    try {
+      await trigger.hover()
+      assert.ok(await toolbarHover())
+      await main.evaluate(win => {
+        const [x, y] = win.getPosition()
+        for (const dx of [14, 31, -9, 25]) win.setPosition(x + dx, y)
+      })
+      await w.waitForFunction(() => !document.querySelector('header button[data-tip="主菜单"]').matches(':hover'))
+      await checkExit('window move')
+      console.log('PASS native reposition, pointer on simulated negative display')
+    } finally {
+      await app.evaluate(({ screen }) => {
+        screen.getCursorScreenPoint = globalThis.originalCursor
+        delete globalThis.originalCursor
+      })
+      await main.evaluate((win, bounds) => win.setBounds(bounds), saved)
+    }
+    await leave()
     await leave()
     await trigger.press('Tab')
     await press('Shift+Tab')
