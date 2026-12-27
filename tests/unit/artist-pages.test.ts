@@ -231,7 +231,7 @@ it.each(['artistAlbumsId', 'artistVideosId'] as const)(
           total: 32,
           pn,
           albumList: [entry, { ...entry, albumid: 68 }],
-          mvlist: [entry, { ...entry, id: 79, online: '0' }]
+          mvlist: [{ ...entry, artist: '甲\\\\u0026乙' }, { ...entry, id: 79, online: '0' }]
         }
       })
     })
@@ -239,7 +239,10 @@ it.each(['artistAlbumsId', 'artistVideosId'] as const)(
     const r = await get()
     expect(r).toMatchObject({ more: false, total: 32 })
     if (albums) expect(r.items.map((t) => t.id)).toEqual(['67', '68'])
-    else expect(r.songs).toMatchObject([{ source: 'KW', video: true, remote: { id: '78' } }])
+    else expect(r.songs).toMatchObject([{
+      source: 'KW', video: true, artist: '甲、乙',
+      remote: { id: '78', credits: [{ id: '450', name: '甲' }, { id: '', name: '乙' }] }
+    }])
     pn = 1
     await expect(get()).rejects.toThrow('schema page')
   }

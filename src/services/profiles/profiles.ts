@@ -4,6 +4,7 @@ import { artistAlbums, artistVideos, artistPhotos } from '../catalogue/qqArtist'
 import { qqUser } from './qqUser'
 import { ncWeapi } from '../integrations/neteaseApi'
 import { kgCatalogue } from '../catalogue/kgCatalogue'
+import { kwVideos } from '../catalogue/kuwo'
 import { sodaArtist } from '../catalogue/sodaArtist'
 import {
   tiles,
@@ -124,10 +125,7 @@ export async function profile(
     const entries = asRows(albums ? data.albumList : data.mvlist)
     const result = albums
       ? tiles(source, 'album', entries, (t) => [t.albumid, t.album, t.artist, t.pic])
-      : video(
-          entries.filter((t) => t.online == null || String(t.online) === '1'),
-          (t) => [t.id, t.name, t.artist, t.duration, t.pic]
-        )
+      : kwVideos(entries)
     return playlistPage(result, page, data.total, entries.length)
   }
   if (source === 'QS' && albums) {

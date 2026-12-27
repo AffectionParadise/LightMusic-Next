@@ -1,19 +1,11 @@
 import { recommendationParam } from '../../../shared/recommendations'
-import { body, clean, obj, remoteTrack } from '../../media/remote'
-import { asRows, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { artistCards, current, kwId, pc, playlistCards, recover, web } from '../../catalogue/kuwo'
+import { body, clean, obj } from '../../media/remote'
+import { asRows, tiles, type Context, type Results } from '../../catalogue/catalogue'
+import { artistCards, kwId, kwVideos, pc, playlistCards, recover, web } from '../../catalogue/kuwo'
 import { chartMenu, chartPage } from './charts'
 import { collectionPage } from './collections'
 import { artistPage } from './artist'
 import { radio, recommendations } from './directory'
-
-function videos(data: unknown) {
-  return tracks(asRows(data).filter(current), (t) =>
-    metadata(remoteTrack('KW', kwId(t.id), t.name, t.artist, 'MV', t.duration, true), t.pic, {
-      credits: [{ id: t.artistid, name: t.artist }]
-    })
-  )
-}
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   if (kind === 'singers') {
@@ -95,6 +87,6 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
               .join(' · '),
             t.pic
           ])
-        : videos(d.mvlist)
+        : kwVideos(asRows(d.mvlist))
   return { ...result, more: d.total == null ? undefined : page * 30 < Number(d.total) }
 }

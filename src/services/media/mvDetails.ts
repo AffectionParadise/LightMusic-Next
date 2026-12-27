@@ -3,7 +3,7 @@ import { sourceAdapter } from '../sources/registry'
 import { kugouVideoPlays, playCount } from '../../shared/playCount'
 import { deniesDownload } from '../../shared/access'
 import type { Local } from '../../shared/model'
-import { get, picture, qqRequest, type Row } from '../catalogue/catalogue'
+import { get, kwArtists, picture, qqRequest, type Row } from '../catalogue/catalogue'
 import { checkVideoAccess, NotAvailable, type Purpose } from './mediaSources'
 import { clean, credits, kugouAuthors, names, obj } from './remote'
 import { ncRead, canRetry, budget } from '../integrations/neteaseRead'
@@ -143,10 +143,9 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
         video.remote.payDown = 1
       }
       title = data.name
-      artist = clean(data.artist).replace(/&/g, '、')
-      authors = clean(data.artist)
-        .split('&')
-        .map((name, i) => ({ name, id: clean(data.artistid).split(/[,&]/)[i] }))
+      const performers = kwArtists(data)
+      artist = performers.artist
+      authors = performers.credits
       cover = data.pic
       duration = Number(data.duration)
       published = data.releaseDate

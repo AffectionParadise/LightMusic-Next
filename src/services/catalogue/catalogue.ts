@@ -200,14 +200,22 @@ export function qqSong(t: Row) {
     }
   )
 }
+// Kuwo can leave one or more literal backslashes before the artist separator
+// after JSON parsing. Decode only that separator, never arbitrary escapes.
+export function kwArtists(t: Row) {
+  const text = (value: unknown) => clean(value).replace(/\\+u0026/gi, '&')
+  const ids = text(t.allartistid || t.ALLARTISTID || t.ARTISTID || t.artistid).split(/[,;&|]/)
+  const credits = text(t.ARTIST || t.artist)
+    .split(/\s*[&＆、]\s*/)
+    .map((name, i) => ({ id: ids[i]?.trim() || '', name }))
+    .filter(({ name }) => name)
+  return { artist: credits.map(({ name }) => name).join('、'), credits }
+}
 export function kwSong(t: Row, mv = false) {
   const id = clean(t.DC_TARGETID || t.id || t.musicrid || t.musicId || t.MUSICRID || t.rid).replace(/^MUSIC_/, '')
   if (mv && !mvBinding('KW', t, id)) return []
   const rights = mv ? obj(t.mvpayinfo) : {}
-  const artists = clean(t.ARTIST || t.artist)
-    .replace(/\\+u0026/gi, '&')
-    .split(/\s*[&＆、]\s*/)
-  const artistIds = clean(t.allartistid || t.ALLARTISTID || t.ARTISTID || t.artistid).split(/[,;&|]/)
+  const { artist, credits } = kwArtists(t)
   const art = clean(t.web_albumpic_short || t.albumpic || t.PICPATH)
   const path = art.replace(/^\/?(?:star\/albumcover\/)?/, '')
   const cover =
@@ -222,7 +230,7 @@ export function kwSong(t: Row, mv = false) {
       'KW',
       id,
       t.SONGNAME || t.NAME || t.name || t.songName,
-      artists.join('、'),
+      artist,
       mv ? 'MV' : t.ALBUM || t.album,
       t.DURATION || t.song_duration || t.duration,
       mv
@@ -233,7 +241,7 @@ export function kwSong(t: Row, mv = false) {
       mvId: mv ? undefined : mvBinding('KW', t, id),
       qualityType: mv ? undefined : catalogueQuality('KW', t),
       releaseId: mv ? undefined : t.ALBUMID || t.albumid,
-      credits: artists.map((name, i) => ({ id: artistIds[i] || '', name })),
+      credits,
       ...(mv ? { payDown: Number(rights.down) || Number(rights.play) || 0 } : {})
     }
   )

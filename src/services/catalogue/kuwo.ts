@@ -1,7 +1,7 @@
 import JSON5 from 'json5'
 import { task } from '../worker'
-import { body, obj, clean } from '../media/remote'
-import { get, asRows, tiles, resultCount, type Row } from './catalogue'
+import { body, obj, clean, remoteTrack } from '../media/remote'
+import { get, asRows, tiles, resultCount, kwArtists, tracks, metadata, type Row } from './catalogue'
 import { picture } from '../../shared/picture'
 
 export function kwId(value: unknown) {
@@ -11,6 +11,12 @@ export function kwId(value: unknown) {
 }
 export function current(row: Row) {
   return row.online == null || row.online === true || String(row.online) === '1'
+}
+export function kwVideos(rows: Row[]) {
+  return tracks(rows.filter(current), (t) => {
+    const { artist, credits } = kwArtists(t)
+    return metadata(remoteTrack('KW', kwId(t.id), t.name, artist, 'MV', t.duration, true), t.pic, { credits })
+  })
 }
 export function recording(row: Row) {
   const id = kwId(row.rid)

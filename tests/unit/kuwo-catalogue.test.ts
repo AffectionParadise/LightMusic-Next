@@ -390,6 +390,26 @@ it('resolves singer prefixes without contacting other sources and filters offlin
   expect(new URL(req.mock.calls[0][0]).searchParams.get('prefix')).toBe('Z')
   expect((await get('mv', '晴天')).songs).toMatchObject([{ remote: { id: '2', playCount: 3 } }])
 })
+it.each(['mv', 'mvTop'] as const)('decodes Kuwo %s collaborators without assigning the lead ID to every artist', async kind => {
+  const request = setup(() => payload({
+    mvlist: [
+      { id: 1, name: '现场', artist: '蒋敦豪\\\\u0026王一珩OneSD', artistid: 293947 },
+      { id: 2, name: '合唱', artist: '甲\\u0026乙 &amp; 丙＆丁、戊', allartistid: '1,2,,4,5' },
+      { id: 3, name: '独唱', artist: 'A\\u0042', artistid: 9 }
+    ]
+  }))
+  const { songs } = await get(kind, kind === 'mv' ? '蒋敦豪' : '')
+  expect(request).toHaveBeenCalledOnce()
+  expect(songs.map(song => song.artist)).toEqual(['蒋敦豪、王一珩OneSD', '甲、乙、丙、丁、戊', 'A\\u0042'])
+  expect(songs.map(song => song.remote?.artist)).toEqual(songs.map(song => song.artist))
+  expect(songs[0].remote?.credits).toEqual([
+    { id: '293947', name: '蒋敦豪' }, { id: '', name: '王一珩OneSD' }
+  ])
+  expect(songs[1].remote?.credits).toEqual([
+    { id: '1', name: '甲' }, { id: '2', name: '乙' }, { id: '', name: '丙' },
+    { id: '4', name: '丁' }, { id: '5', name: '戊' }
+  ])
+})
 it('recovers ordinary tag playlists but keeps the dedicated special category route', async () => {
   const req = setup((u) =>
     u.hostname === 'mobileinterfaces.kuwo.cn'

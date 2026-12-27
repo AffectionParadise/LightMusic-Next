@@ -149,6 +149,16 @@ it('normalises four distinct metadata responses and keeps only display data', as
   })
   expect(videoDate('untrusted')).toBeUndefined()
 })
+it('uses the same artist names and IDs when Kuwo refreshes linked MV metadata', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({
+    code: 200,
+    data: { rid: 13, hasmv: 1, artist: '甲\\\\u0026乙', artistid: 7, allartistid: '7&8' }
+  }))
+  expect(await linkedVideo(song('KW', '13'), 'play', signal)).toMatchObject({
+    artist: '甲、乙',
+    remote: { artist: '甲、乙', credits: [{ id: '7', name: '甲' }, { id: '8', name: '乙' }] }
+  })
+})
 it('verifies Kuwo MV playback at playUrl even when musicInfo marks the song MV as paid', async () => {
   const request = vi.fn()
   vi.stubGlobal('fetch', request)
