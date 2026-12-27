@@ -57,6 +57,7 @@ export type Track = {
   year?: number
   chapterCount?:number
   matchedFields?: (keyof import('./localLibrary').LocalMatch)[]
+  localLyricChoice?: 'sidecar' | 'embedded' | 'online'
   unavailable?: 'missing'|'denied'|'offline'|'other'
   lyricKind?: 'sidecar' | 'embedded' | 'both' | 'none'
   filename?: string
@@ -109,6 +110,8 @@ export type Track = {
 export type Local = Track & {
   foliaRef?: { providerId?: string; mediaId: string; variant?: string }
   localMatch?: import('./localLibrary').LocalMatch
+  /** ID only, obtained from a verified NetEase match. No remote lyric payload is persisted. */
+  localLyricMatchId?: string
   fingerprint?: {sample:string;volume?:string}
   episodeReceipt?:{sha256:string;finished?:number}
   playbackNotes?: import('./playbackTools').PlaybackNotes
@@ -909,7 +912,7 @@ export type DeveloperInfo = {
 export type Bridge = {
   sourceAccount: (request: import('./sourceAccounts').AccountRequest) => Promise<import('./sourceAccounts').AccountResult>
   neteaseInfo: (id: string) => Promise<import('./netease').NetEaseInfo>
-  neteaseMatch: (id: string) => Promise<import('./netease').MatchStatus>
+  neteaseMatch: (id: string, choices?: import('./netease').MatchSelection) => Promise<import('./netease').MatchStatus>
   cancelNetEase: (id: string) => void
   integration: (action: import('./connections').ConnectionAction) => Promise<import('./connections').ConnectionView>
   recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>

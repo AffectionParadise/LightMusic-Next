@@ -215,7 +215,7 @@ const bridge: Bridge = {
   playlistInfo: (...args) => ipcRenderer.invoke('playlist-info', ...args),
   cancelPlaylistInfo: (source, id) => ipcRenderer.send('cancel-playlist-info', source, id),
   neteaseInfo: id => ipcRenderer.invoke('netease-info', id),
-  neteaseMatch: id => ipcRenderer.invoke('netease-match', id),
+  neteaseMatch: (id, choices) => ipcRenderer.invoke('netease-match', id, choices),
   cancelNetEase: id => ipcRenderer.send('cancel-netease', id),
   discover: async (kind, term, page, source, retry, options, preview) => {
     if (!preview || source !== 'KW' || page !== 1 || !['rankId', 'hotSongs', 'new', 'rising'].includes(kind))

@@ -1,19 +1,22 @@
 import { Icon } from '../../ui/Controls'
+import { MenuButton } from '../../ui/Popups'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import type { Track } from '../../../../shared/model'
-import type { MatchStatus, NetEaseInfo } from '../../../../shared/netease'
+import type { MatchSelection, MatchStatus, NetEaseInfo } from '../../../../shared/netease'
 import { sourceManifest } from '../../../../shared/sources'
 
 type Props = Pick<Shared, 'en' | 'send'> & { track: Track }
+const keep: MatchSelection = { metadata: 'keep', cover: 'keep', lyrics: 'keep' }
 export function NetEasePanel({ track, en, send }: Props) {
   const [open, toggle] = useState(false)
   const [attempt, retry] = useState(0)
   const [info, set] = useState<NetEaseInfo>()
   const [status, update] = useState<MatchStatus | 'loading' | 'failed'>()
+  const [selection, select] = useState(keep)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const id = track.id
   useEffect(() => {
@@ -42,39 +45,81 @@ export function NetEasePanel({ track, en, send }: Props) {
     },
     [id, track.source]
   )
-  if (!sourceManifest('NC')) return null
+  const enabled = !!sourceManifest('NC')
+  if (!enabled && track.source) return null
   const labels = {
     loading: cn('正在查询…', 'Loading…'),
     failed: cn('未能获取资料', 'Details unavailable'),
-    updated: cn('已补全曲库资料', 'Library updated'),
+    updated: cn('已更新选择。手动载入的歌词保留至切歌。', 'Updated. Manually opened lyrics stay until the next track.'),
+    partial: cn('资料已更新。未找到所选歌词，保留原歌词设置。', 'Updated available fields. Lyrics unavailable. Previous lyric choice kept.'),
+    lyricsMissing: cn('未找到所选歌词，已保留原选择。', 'Lyrics unavailable. Previous choice kept.'),
+    lyricsOff: cn('请先允许在线歌词并启用网易云歌词来源。', 'Enable online lyrics and the NetEase lyrics source first.'),
     cancelled: cn('已取消', 'Cancelled'),
     unmatched: cn('没有可补全的匹配项', 'No matching additions'),
     ineligible: cn(
-      '需为曲库内有时长和歌手线索、缺少标签或封面的本地歌曲，最大 512 MiB。',
-      'Requires a library song with duration, artist clues and missing metadata or artwork. Maximum 512 MiB.'
+      '请检查本地曲目和所选字段。联网匹配需要时长与歌手线索，文件最大 512 MiB。已有标签和封面不会被覆盖。',
+      'Check the local track and chosen fields. Online matching needs duration and artist clues, up to 512 MiB. Existing tags and artwork are protected.'
     )
   }
-  if (!track.source && !track.video && !track.missing)
+  if (!track.source && !track.video && !track.missing) {
+    const online = Object.values(selection).includes('online')
+    const busy = status === 'loading'
+    const label = cn('保留当前', 'Keep current')
+    const lyrics = {
+      automatic: cn('自动选择', 'Automatic'), embedded: cn('内嵌歌词', 'Embedded'),
+      sidecar: cn('同名歌词文件', 'Sidecar file'), online: cn('网易云歌词', 'NetEase lyrics')
+    }
+    function field<K extends keyof MatchSelection>(key: K, title: string, labels: Record<MatchSelection[K], string>) {
+      const selected = selection[key]
+      const items = Object.keys(labels) as MatchSelection[K][]
+      return <MenuButton title={title + ' · ' + labels[selected]} disabled={busy} align="end"
+        content={items.map(value => (
+          <button key={value} type="button" role="menuitemradio" aria-checked={selected === value}
+            disabled={!enabled && value === 'online'}
+            onClick={() => { select({ ...selection, [key]: value }); update(undefined) }}>
+            <span>{labels[value]}</span>
+            {selected === value && <Icon name="apply" cls="menu-check" />}
+          </button>
+        ))}>
+        <span>{title} · {labels[selected]}</span>
+        <ChevronDown size={14} />
+      </MenuButton>
+    }
     return (
       <div className="nc-details">
+        <div className="nc-match-fields">
+          {field('metadata', cn('资料', 'Metadata'), {
+            keep: label, imported: cn('原始标签', 'Original tags'), online: cn('网易云补缺', 'Fill from NetEase')
+          })}
+          {field('cover', cn('封面', 'Cover'), {
+            keep: label, embedded: cn('原始封面', 'Original cover'), online: cn('网易云补缺', 'Fill from NetEase')
+          })}
+          {field('lyrics', cn('歌词', 'Lyrics'), {
+            keep: label + ' · ' + lyrics[track.localLyricChoice || 'automatic'], ...lyrics
+          })}
+        </div>
         <button
           type="button"
-          aria-busy={status === 'loading'}
-          disabled={status === 'loading'}
+          aria-busy={busy}
+          disabled={busy || Object.values(selection).every(v => v === 'keep')}
           onClick={() => {
             update('loading')
             api
-              .neteaseMatch(id)
-              .then(update)
+              .neteaseMatch(id, selection)
+              .then(result => {
+                if (result === 'updated' || result === 'partial') select(keep)
+                update(result)
+              })
               .catch(() => update('failed'))
           }}
         >
           {status === 'loading' ? <BusyIcon /> : <Icon name="matchTrackInfo" />}
-          <span>{cn('用网易云匹配这首歌…', 'Match this song with NetEase…')}</span>
+          <span>{online ? cn('用网易云匹配这首歌…', 'Match this song with NetEase…') : cn('应用本地选择…', 'Apply local choices…')}</span>
         </button>
         {status && <p role="status">{labels[status]}</p>}
       </div>
     )
+  }
   if (track.source !== 'NC') return null
   const version = info?.version
   const fields: [string, string | number | undefined][] = [

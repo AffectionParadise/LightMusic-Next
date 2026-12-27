@@ -94,7 +94,7 @@ function directoryOf(file: string) {
 // never cross the renderer boundary, including on the fast local path.
 const localTags = [
   'filename', 'albumArtist', 'artists', 'trackNo', 'trackTotal', 'discNo', 'discTotal', 'libraryGroup',
-  'composer', 'rating', 'addedAt', 'folderRoot', 'year', 'version', 'lyricKind', 'tagTitle',
+  'composer', 'rating', 'addedAt', 'folderRoot', 'year', 'version', 'lyricKind', 'localLyricChoice', 'tagTitle',
   'bytes', 'created', 'modified', 'accessed', 'cover', 'missing', 'video', 'albumGain',
   'trackPeak', 'albumPeak', 'bpm', 'genre', 'replayGain', 'sampleRate', 'bitrate',
   'lossless', 'lastQuality', 'bitDepth', 'channels'
@@ -137,6 +137,7 @@ export function publicInfo(t: Local): Track {
     year: t.year,
     version: t.version,
     lyricKind: t.lyricKind,
+    localLyricChoice: t.path ? t.localLyricChoice : undefined,
     chapterCount:t.chapters?.length,
     matchedFields: matched ? Object.keys(matched) as Track['matchedFields'] : undefined,
     unavailable: t.missing ? t.unavailable : undefined,
@@ -404,10 +405,15 @@ export class Library {
         if(old?.path===t.path){
           // User grouping is independent of file metadata, but must not follow
           // an unrelated recording that replaced the file at the same path.
-          if (old.libraryGroup && (old.fingerprint?.sample && t.fingerprint?.sample
+          if (old.fingerprint?.sample && t.fingerprint?.sample
             ? old.fingerprint.sample === t.fingerprint.sample
-            : old.bytes === t.bytes && old.modified === t.modified))
-            t.libraryGroup ??= old.libraryGroup
+            : old.bytes === t.bytes && old.modified === t.modified) {
+            if (old.libraryGroup) t.libraryGroup ??= old.libraryGroup
+            if (old.localLyricChoice && !t.localLyricChoice) {
+              t.localLyricChoice = old.localLyricChoice
+              if (old.localLyricChoice === 'online') t.localLyricMatchId = old.localLyricMatchId
+            }
+          }
           t.addedAt=old.addedAt
           if(old.folderId===t.folderId && old.folder && !t.folder?.includes('/')){
             t.folder=old.folder

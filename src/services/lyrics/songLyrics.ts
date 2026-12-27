@@ -4,6 +4,7 @@ import { rankSources } from '../../core/match'
 import { decodeLyrics, sidecar, lyricQuality } from './localLyrics'
 import { textFormat } from './sourceLyrics'
 import type { LyricsData } from './lyricFormats'
+import { remoteTrack } from '../media/remote'
 
 type Providers = {
   progress?: (report: LookupReport) => void
@@ -16,6 +17,26 @@ async function embedded(t: Local) {
   const data = await decodeLyrics(Buffer.from(t.lyric), textFormat(t.lyric)).catch(() => undefined)
   if (data && lyricQuality(data))
     return { ...data, translation: data.translation || t.translation, sourceText: t.lyric }
+}
+
+// A manual choice resolves one source only. Callers can then keep an existing
+// choice on a failed match, or use local data when a saved source is unavailable.
+export async function selectedLocalLyrics(
+  t: Local, signal: AbortSignal, lookup: Providers['lyrics'] | undefined, allowOnline: boolean,
+  options: { lyricPreference: string; excludedLyrics?: string }
+): Promise<LyricsData | undefined> {
+  signal.throwIfAborted()
+  if (!t.path || t.source || t.video || t.missing) return
+  if (t.localLyricChoice === 'embedded') return embedded(t)
+  if (t.localLyricChoice === 'sidecar') return sidecar(t.path, signal, undefined, options.lyricPreference)
+  const id = t.localLyricMatchId
+  if (t.localLyricChoice !== 'online' || !allowOnline || !lookup || !id || !/^[1-9]\d{0,19}$/.test(id) ||
+      !lyricProviders.includes('NC') || options.excludedLyrics?.split(',').includes('NC')) return
+  const [target] = remoteTrack('NC', id, t.tagTitle || t.title, t.artist, t.album, t.duration)
+  if (!target) return
+  const result = await lookup(target, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+  signal.throwIfAborted()
+  if (result && lyricQuality(result)) return { ...result, matchedSource: 'NC' }
 }
 
 // Keep only the title and artist in the search query. No directory names,
@@ -74,6 +95,13 @@ export async function resolveLyrics(
   }
   if(options.crossLyrics!=='off') for (const source of lyricProviders) report[source]='local'
   const local = () => sidecar(t.path!, signal, () => embedded(t), options.lyricPreference)
+  if (t.localLyricChoice && !t.source && !t.video) {
+    const selected = await selectedLocalLyrics(t, signal, providers.lyrics, allowOnline, options).catch(() => undefined)
+    signal.throwIfAborted()
+    if (selected && lyricQuality(selected)) return selected
+    // Missing files or a disabled provider must not start a new cross-source search.
+    return local()
+  }
   const preferOnline = priority === 'online' && allowOnline && !t.video
   const data = await (preferOnline ? online() : local())
   signal.throwIfAborted()

@@ -141,6 +141,20 @@
   margin-top: 7px;
   white-space: nowrap;
 }
+.nc-match-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nc-match-fields > .btn {
+  flex: 1 1 auto;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .nc-details > p,
 .nc-details > button {
   margin: 6px 0 12px;

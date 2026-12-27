@@ -12,6 +12,7 @@ import { manageCatalogs, scanOptions } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
 import { albumByline, releaseDate } from '../shared/albumDate'
 import { LocalLibrary } from './library/localLibrary'
+import { matchSelection } from './library/metadataFill'
 import { needsContainerCheck, restoreContainer } from './library/audioRepair'
 import { MusicCare } from './library/musicCare'
 import { MusicImport } from './library/musicImport'
@@ -4864,8 +4865,10 @@ function connect() {
       detailsTask.control.abort()
   })
   for (const channel of ['netease-info', 'netease-match']) {
-    ipcMain.handle(channel, async (e, raw) => {
-      if (!trusted(e, true) || !sourceManifest('NC')) throw Error('source')
+    ipcMain.handle(channel, async (e, raw, selection: unknown) => {
+      if (!trusted(e, true)) throw Error('source')
+      const choices = channel === 'netease-match' ? matchSelection.optional().parse(selection) : undefined
+      if (!sourceManifest('NC') && (!choices || Object.values(choices).includes('online'))) throw Error('source')
       const id = z.string().min(1).max(512).parse(raw)
       if (active(s)?.id !== id || !Object.hasOwn(lib.data, id)) throw Error('track')
       const track = lib.data[id]
@@ -4875,9 +4878,18 @@ function connect() {
       const control = new AbortController()
       detailsTask = {id, control}
       const signal = AbortSignal.any([control.signal, AbortSignal.timeout(match ? 90000 : 8000)])
-      const current = () => !signal.aborted && active(s)?.id === id && lib.data[id] === track
+      const session = s.session
+      const current = () => !signal.aborted && s.session === session && active(s)?.id === id && lib.data[id] === track
       try {
-        if (match) return await localLibrary.fill.matchOne(track, signal, current)
+        if (match) return await localLibrary.fill.matchOne(track, signal, current, choices, lyrics, data => {
+          // A file opened by hand is pinned for this session. Save the preference for the next play.
+          if (!current() || manualLyricSession === session) return
+          if (!data) return loadSongLyrics(track, true)
+          lyricRequest?.abort()
+          s.lyricLookup = undefined
+          s.lyricProvider = data.matchedSource
+          displayLyrics(s, refresh, data)
+        })
         const { info, other } = await neteaseDetails(track, signal)
         if (!current()) throw Error('cancelled')
         if (other) putSongs([other])

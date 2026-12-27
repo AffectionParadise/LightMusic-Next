@@ -14,4 +14,9 @@ export type NetEaseInfo = {
   version?: { id: string; title: string; artist: string; duration: number }
   partial?: boolean
 }
-export type MatchStatus = 'updated' | 'cancelled' | 'unmatched' | 'ineligible'
+export type MatchStatus = 'updated' | 'cancelled' | 'unmatched' | 'ineligible' | 'partial' | 'lyricsMissing' | 'lyricsOff'
+export type MatchSelection = {
+  metadata: 'keep' | 'online' | 'imported'
+  cover: 'keep' | 'online' | 'embedded'
+  lyrics: 'keep' | 'sidecar' | 'embedded' | 'online' | 'automatic'
+}
