@@ -1017,6 +1017,7 @@ export function Options({
                       <Reveal>{p.wallSuite==='radio'&&check('wallRadioHide',cn('隐藏待播曲目','Hide upcoming tracks'))}</Reveal>
                       <Reveal>{p.wallSuite==='bravais'&&<>
                       {selectOne('wallLook',cn('墙体构图','Wall composition'),[['solid',cn('实墙','Solid')],['partial',cn('留窗','Windows')],['clear',cn('通透','Clear')]])}
+                      {check('wallFinite',cn('布拉维首页只排一轮','Finite Bravais home'))}
                       {range('wallWindows',cn('每 12 格留窗数','Windows per 12 tiles'),1,6)}
                       {check('wallStack',cn('堆叠边缘','Stack edges'))}
                       {check('wallWide',cn('加宽信息缝','Wide strip'))}

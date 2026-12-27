@@ -99,6 +99,10 @@ try {
     followOS: false,
     theme: 'default'
   })
+  for (const [name,key] of [['布拉维','bravais'],['电台','radio'],['网格','grid'],['海报','poster']]) {
+    await btn(name,w.locator('.qs-inline .guide-wall')).click()
+    await w.waitForFunction(async key => (await window.light.initial()).prefs.wallSuite === key, key)
+  }
   await w.locator('.qs-inline .qs-steps button').last().click()
   await btn('先添加一首歌').click()
   assert.equal(
@@ -536,6 +540,7 @@ try {
   app = await launch()
   const fresh = await app.firstWindow()
   await fresh.locator('main .library').waitFor()
+  assert.equal((await fresh.evaluate(() => window.light.initial())).prefs.wallSuite,'poster')
   assert.equal(await fresh.locator('.qs-inline,.qs-hint,.qs-player,.guide').count(), 0)
   assert.ok(
     (await fresh.evaluate(() => window.light.initial())).lists.find((l) => l.id === 'liked').ids.length

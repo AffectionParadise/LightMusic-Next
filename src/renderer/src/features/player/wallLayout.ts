@@ -1,4 +1,19 @@
 type WallEntry = { id: string; key: string }
+export type WallPath = readonly string[]
+
+// Only a scan root gives us a trustworthy common ancestor. Legacy records
+// without it remain distinct even if their displayed folder names coincide.
+export function wallDirectory(t: { folder?: string; folderRoot?: string; folderId?: string }, path: WallPath, other: string) {
+  const names = t.folderRoot ? t.folder?.split('/').filter(Boolean) : undefined
+  const labels = names?.length ? names : [t.folder || other]
+  const root = t.folderRoot ? 'root:' + t.folderRoot : 'leaf:' + (t.folderId || t.folder || '')
+  const at = [...labels]
+  at[0] = root
+  if (path.some((segment,i) => segment !== at[i])) return null
+  if (path.length === at.length) return 'track'
+  const folder = at.slice(0,path.length + 1)
+  return { folder, key: JSON.stringify(folder), label: labels[path.length] }
+}
 export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number }
 
 // Queue keys identify individual occurrences. Collection keys are indices,

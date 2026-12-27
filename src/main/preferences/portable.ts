@@ -21,7 +21,7 @@ const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
     'cardInPlayer',
     'cardInObs',
     'wallStack', 'wallClear', 'wallStyle', 'wallLyrics', 'wallBlur', 'wallDirection', 'wallBadge',
-    'wallSuite', 'wallCard', 'wallLook', 'wallWindows', 'wallFollow', 'wallVignette',
+    'wallSuite', 'wallCard', 'wallLook', 'wallFinite', 'wallWindows', 'wallFollow', 'wallVignette',
     'wallSquare', 'wallBleed', 'wallMinSize', 'wallMinOpacity', 'wallTint', 'wallColor', 'wallTintAmount',
     'cardX',
     'cardY',

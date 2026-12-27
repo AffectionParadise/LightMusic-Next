@@ -1211,6 +1211,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   wallSuite:['切换封面网格、布拉维信息缝、海报或电台。','Switch between grid, Bravais, poster and radio views.'],
   wallRadioHide:['电台只显示队列中截至当前项的歌曲。','Show the queue through the current occurrence.'],
   wallLook:['留窗会重新排列封面，保留所有曲目。','Leave gaps in the mosaic without losing any tracks.'],
+  wallFinite:['关闭后，布拉维队列可循环浏览。搜索和指定歌单始终只展示一轮，不改变播放顺序。','Turn off to scroll the Bravais queue continuously. Search and playlists remain finite. Playback order stays unchanged.'],
   wallWindows:['每组中留空 1 至 6 格显示底景。','Reserve 1–6 slots per block for the backdrop.'],
   wallStack:['压叠两侧的封面，聚焦时抬起。','Overlap edge covers and raise the focused one.'],
   wallWide:['展开时为歌曲信息留出更多空间。','Allow extra room for track information.'],

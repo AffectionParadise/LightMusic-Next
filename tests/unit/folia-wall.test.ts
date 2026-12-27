@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest'
-import { wallIndexOf, wallLayout } from '../../src/renderer/src/features/player/wallLayout'
+import { wallIndexOf, wallLayout, wallDirectory } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
+
+it('drills into a scan root with both child folders and songs without joining namesakes', () => {
+  const node = { folder:'Root/Live/2026', folderRoot:'a', folderId:'album' }
+  const root = ['root:a']
+  expect(wallDirectory(node, [], '')).toMatchObject({ folder:root,label:'Root' })
+  expect(wallDirectory({ ...node,folderRoot:'b' },root,'')).toBeNull()
+  expect(wallDirectory(node,root,'')).toMatchObject({ label:'Live' })
+  expect(wallDirectory({...node,folder:'Root/Live'},[...root,'Live'],'')).toBe('track')
+  expect(wallDirectory(node,[...root,'Live'],'')).toMatchObject({ label:'2026' })
+  expect(wallDirectory(node,[...root,'Live','2026'],'')).toBe('track')
+  expect(wallDirectory({...node,folderRoot:undefined},root,'')).toBeNull()
+  expect(wallDirectory({}, [], 'Other')).toMatchObject({label:'Other'})
+})
 
 it.each([0, 1, 2, 3, 4, 5, 6])('keeps every occurrence with %i gaps per 12 slots', gaps => {
   for (const columns of [3,4,5,8,11,15,27]) {

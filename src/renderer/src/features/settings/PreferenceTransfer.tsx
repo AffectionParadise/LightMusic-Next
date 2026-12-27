@@ -52,6 +52,7 @@ const transferNames: Record<string, [string, string]> = {
   wallSuite: ['封面墙布局', 'Cover layout'],
   wallCard: ['显示歌名卡片', 'Show title cards'],
   wallLook: ['墙体构图', 'Wall composition'],
+  wallFinite: ['布拉维首页只排一轮', 'Finite Bravais home'],
   wallWindows: ['每 12 格留窗数', 'Windows per 12 tiles'],
   wallFollow: ['切歌时跟随封面', 'Follow the playing cover'],
   wallVignette: ['墙体暗角', 'Wall vignette'],

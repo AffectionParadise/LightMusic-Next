@@ -4,6 +4,7 @@ import type { Shared } from '../../App'
 import { Segments } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
+import { wallDirectory, type WallPath } from './wallLayout'
 
 const suites = ['grid', 'bravais', 'poster', 'radio']
 export function WallChoice({ en, value, change }: {
@@ -17,11 +18,11 @@ export function WallChoice({ en, value, change }: {
 }
 
 type Props = Pick<Shared, 's' | 'send' | 'en'> & { collection: string }
-type Item = { id: string; key: string; label: string; folder?: string }
+type Item = { id: string; key: string; label: string; folder?: WallPath }
 
 export const WallIndex = memo(function WallIndex({ s, send, en, collection }: Props) {
   const [tab, select] = useState(0)
-  const [path, enter] = useState('')
+  const [path, enter] = useState<WallPath>([])
   const [text, filter] = useState('')
   const [marked, mark] = useState<string[]>([])
   const source = tab === 2 ? 'local' : tab === 1 ? collection : ''
@@ -44,16 +45,16 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection }: Pr
       const label = [t.title, t.artist].filter(Boolean).join(' · ')
       if (query && ![label, t.album, t.folder].join(' ').normalize('NFKC').toLowerCase().includes(query)) continue
       if (tab === 2) {
-        const dir = t.folderId || 'other'
-        if (!path) {
-          dirs.set(dir, { id, key: dir, folder: dir, label: t.folder || (en ? 'Other' : '其他') })
+        const dir = wallDirectory(t, path, en ? 'Other' : '其他')
+        if (!dir) continue
+        if (dir !== 'track') {
+          dirs.set(dir.key, { id, ...dir })
           continue
         }
-        if (path !== dir) continue
       }
       rows.push({ id, key, label })
     }
-    return dirs.size ? Array.from(dirs.values()).sort((a,b) => a.label.localeCompare(b.label)) : rows
+    return dirs.size ? Array.from(dirs.values()).sort((a,b) => a.label.localeCompare(b.label)).concat(rows) : rows
   }, [queue, s.queue, s.tracks, s.lists, source, query, tab, path, en])
   const virtual = useVirtualizer({
     count: entries.length, getScrollElement: () => view.current, estimateSize: () => 38, overscan: 4
@@ -71,16 +72,16 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection }: Pr
     if (sortable && anchor !== key && s.queueView?.version === version)
       send({ type: 'queueEdit', action: after ? 'after' : 'before', version, keys: [key], anchor })
   }
-  function changeFolder(dir: string) {
+  function changeFolder(dir: WallPath) {
     enter(dir)
     view.current?.focus()
   }
   return <div className="wall-index">
     <Segments label={cn('索引','Index')} value={tab} items={en ? ['Queue','Tracks','Folders'] : ['队列','歌曲','目录']}
-      change={i => { select(i); enter(''); filter('') }} />
+      change={i => { select(i); enter([]); filter('') }} />
     <ClearField aria-label={cn('查找索引','Filter index')} value={text} change={filter}
       placeholder={cn('歌名、歌手、专辑或目录','Song, artist, album or folder')} clearLabel={cn('清空搜索','Clear search')} />
-    <Reveal>{path && <button className="btn" onClick={() => changeFolder('')}>{cn('返回目录','Back to folders')}</button>}</Reveal>
+    <Reveal>{path.length > 0 && <button className="btn" onClick={() => changeFolder(path.slice(0,-1))}>{cn('返回目录','Back to folders')}</button>}</Reveal>
     <div className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}>
       {!entries.length && <span>{cn('暂无匹配条目','No matching entries')}</span>}
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>

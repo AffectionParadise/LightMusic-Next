@@ -210,7 +210,12 @@ const Wall = memo(function Wall({
   const size = stride - gap
   const windows = bravais && p.wallLook === 'partial' ? p.wallWindows : 0
   const layout = useMemo(() => wallLayout(windows, columns), [windows, columns])
-  const rows = layout.row(items.length - 1) + 1
+  const period = layout.row(items.length - 1) + 1
+  // Recycle complete passes. The queue, menu and keyboard always use the
+  // original occurrence index, including when the same song occurs twice.
+  const loop = bravais && !p.wallFinite && !query && !collection && period > 0
+  const offset = loop ? period * (2 + Math.ceil((height / stride + 3) / period)) : 0
+  const rows = period + 2 * offset
   const grid = useVirtualizer({
     count: width ? rows : 0,
     getScrollElement: () => viewport.current,
@@ -233,12 +238,25 @@ const Wall = memo(function Wall({
     columns,
     stride,
     gap,
-    layout.slot(now),
+    offset * columns + Math.max(0,layout.slot(now)),
     query,
     reduce,
     locate,
     s.prefs.wallFollow
   )
+  useLayoutEffect(() => {
+    const el = viewport.current
+    if (!offset || !el) return
+    const home = offset * stride
+    const span = period * stride
+    const center = () => {
+      if (el.scrollTop < home - span || el.scrollTop >= home + 2 * span)
+        el.scrollTop = home + ((el.scrollTop - home) % span + span) % span
+    }
+    center()
+    el.addEventListener('scroll', center)
+    return () => el.removeEventListener('scroll', center)
+  }, [offset,period,stride])
   // Restore after the first measured layout, before painting. Keep the
   // keyboard cursor separate from the first visible row and from playback.
   const initialized = useRef(false)
@@ -252,22 +270,22 @@ const Wall = memo(function Wall({
     if (selected < 0) return
     const first = wallIndexOf(items, saved.top, collection)
     focus(selected)
-    el.scrollTop = first < 0 ? layout.row(selected)*stride : (layout.row(first)+saved.fraction)*stride
-  }, [width, positions, query, collection, items, layout, stride])
+    el.scrollTop = (offset + (first < 0 ? layout.row(selected) : layout.row(first)+saved.fraction))*stride
+  }, [width, positions, query, collection, items, layout, stride, offset])
   const snapshot = useRef<(() => void) | undefined>(undefined)
   useLayoutEffect(() => {
     const el = viewport.current
     snapshot.current = undefined
     if (!positions || !el || !width || query || !items[cursor]) return
     snapshot.current = () => {
-      const offset = Math.max(0, el.scrollTop / stride)
+      const offset = Math.max(0, el.scrollTop / stride) % Math.max(1, period)
       const top = items[layout.before(Math.floor(offset) * columns)] ?? items[cursor]
       const identify = ({ id, key }: { id: string; key: string }) => ({ id, key })
       positions.delete(collection)
       positions.set(collection, { cursor: identify(items[cursor]), top: identify(top), fraction: offset % 1 })
       if (positions.size > 32) positions.delete(positions.keys().next().value!)
     }
-  }, [positions, width, query, collection, cursor, items, layout, columns, stride])
+  }, [positions, width, query, collection, cursor, items, layout, columns, stride, period])
   useLayoutEffect(() => () => snapshot.current?.(), [])
   function choose(i: number) {
     if (!items[i]) return
@@ -290,7 +308,7 @@ const Wall = memo(function Wall({
       viewport.current?.focus({ preventScroll: true })
       viewport.current?.scrollIntoView({ block: 'nearest' })
       focus(0)
-      grid.scrollToIndex(0, { align: 'start' })
+      grid.scrollToIndex(offset, { align: 'start' })
       if (play) choose(0)
     }
   }))
@@ -312,6 +330,7 @@ const Wall = memo(function Wall({
     <div
       ref={viewport}
       className="cover-wall scroll"
+      data-loop={loop}
       onWheel={interrupt}
       onPointerDown={interrupt}
       role="listbox"
@@ -339,10 +358,10 @@ const Wall = memo(function Wall({
           if (!e.repeat) choose(cursor)
         } else if (Object.hasOwn(keys, e.key)) {
           interrupt()
-          const i = Math.max(0, Math.min(items.length - 1, keys[e.key]))
+          const i = loop ? (keys[e.key] + items.length) % items.length : Math.max(0, Math.min(items.length - 1, keys[e.key]))
           focus(i)
           e.currentTarget.scrollIntoView({ block: 'nearest' })
-          grid.scrollToIndex(layout.row(i), { align: 'auto' })
+          grid.scrollToIndex(offset + layout.row(i), { align: 'auto' })
         } else return
         e.preventDefault()
         e.stopPropagation()
@@ -365,16 +384,19 @@ const Wall = memo(function Wall({
         style={{ height: rows * stride + gap * 2, '--tile-width': size + 'px' } as CSSProperties}
       >
         {grid.getVirtualItems().map((row) => {
-          const start = layout.before(row.index * columns)
-          const group = items.slice(start, layout.before((row.index + 1) * columns))
+          const logical = row.index % period
+          const mirror = row.index !== offset + logical
+          const start = layout.before(logical * columns)
+          const group = items.slice(start, layout.before((logical + 1) * columns))
           const left =
-            rows === 1 && !windows
+            period === 1 && !windows
               ? (width - group.length * stride + gap) / 2
-              : (width - (columns + stagger) * stride + gap) / 2 + (row.index % 2) * stride * stagger
+              : (width - (columns + stagger) * stride + gap) / 2 + (logical % 2) * stride * stagger
           return (
             <div
               key={row.key}
               className="wall-row"
+              aria-hidden={mirror || undefined}
               role="presentation"
               style={{ height: size, top: row.index * stride + gap, left, gap }}
             >
@@ -408,7 +430,7 @@ const Wall = memo(function Wall({
                     data-tip={title}
                     aria-posinset={i + 1}
                     aria-setsize={items.length}
-                    data-cursor={i === cursor}
+                    data-cursor={!mirror && i === cursor}
                     data-entry={collection ? undefined : t.key}
                     data-recording={track.id}
                     aria-haspopup="menu"
@@ -417,7 +439,7 @@ const Wall = memo(function Wall({
                       e.stopPropagation()
                       menuAt(i, e.clientX, e.clientY)
                     }}
-                    id={'cover-choice-' + i}
+                    id={mirror ? undefined : 'cover-choice-' + i}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       viewport.current?.focus({ preventScroll: true })

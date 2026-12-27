@@ -45,6 +45,7 @@ export const playerChoices = {
   foliaAiDailyLimit: 0,
   wallFollow: true,
   wallRemember: true,
+  wallFinite: true,
   wallCard: false,
   wallSuite: 'grid',
   wallRadioHide: true,

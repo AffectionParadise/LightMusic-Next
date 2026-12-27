@@ -58,6 +58,7 @@ try {
       format: 'WAV',
       duration: 60,
       title: ['Amber', 'Blue', 'Cedar'][i],
+      folderRoot:ids[0], folderId:ids[i], folder:['Home','Home/Live','Home/Live/2026'][i],
       artist: 'Fable',
       coverChecked: true,
       ...(i === 0 && { cover: 'light://cover/' + image }),
@@ -388,6 +389,20 @@ try {
   const keys = () => browser.locator('.wall-tile').evaluateAll(items=>items.map(el=>el.dataset.entry))
   const before = (await read()).queue.map(row => row.key)
   assert.deepEqual(await keys(), before)
+  await set({wallFinite:false})
+  await w.waitForFunction(()=>document.querySelector('.cover-wall[data-loop=true]')?.scrollTop > 0)
+  const wall = browser.locator('.cover-wall')
+  await wall.evaluate(el => { el.scrollTop = 0 })
+  await w.waitForFunction(()=>document.querySelector('.cover-wall').scrollTop > 0)
+  const repeated = await keys()
+  assert.ok(repeated.length>before.length && repeated.every(x => before.includes(x)))
+  assert.deepEqual((await read()).queue.map(row=>row.key),before)
+  await browser.locator('.wall-search input').fill('Amber')
+  await w.waitForFunction(()=>document.querySelectorAll('.wall-tile').length===2)
+  await browser.locator('.wall-search input').fill('')
+  await set({wallFinite:true})
+  await w.waitForFunction(()=>document.querySelector('.cover-wall[data-loop=false]') && document.querySelectorAll('.wall-tile').length===4)
+  assert.deepEqual(await keys(),before)
   await browser.locator('.cover-wall').press('End')
   await browser.locator('#cover-choice-3[data-cursor=true]').waitFor()
   await shot('wall-bravais',browser)
@@ -488,7 +503,12 @@ try {
   await button('目录',drawer).click()
   await entries.first().click()
   await button('返回目录',drawer).waitFor()
-  await entries.first().click()
+  await entries.filter({hasText:'Live'}).click()
+  await entries.filter({hasText:'2026'}).click()
+  await entries.filter({hasText:'Cedar'}).waitFor()
+  assert.equal(await entries.count(),1)
+  await button('返回目录',drawer).click()
+  await entries.filter({hasText:'Blue'}).click()
   await drawer.locator('.wall-entry[aria-pressed=true]').waitFor()
   await shot('wall-index',browser)
   await w.keyboard.press('Escape')

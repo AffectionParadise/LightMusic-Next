@@ -83,6 +83,7 @@ const fileFields = {
     progress_bar_chorus_marker: 'showChorus'
   },
   home: {
+    library_wall_home_finite: 'wallFinite',
     gridview_full_bleed_cover: 'wallBleed',
     gridview_square_cards: 'wallSquare',
     lattice_vignette: 'wallVignette',

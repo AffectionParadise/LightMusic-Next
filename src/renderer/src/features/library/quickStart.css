@@ -1,10 +1,16 @@
 /* Keep the first operation inside Local music, clear of the floating bar. */
 .guide-wall {
+  grid-column: 1 / -1;
+  min-width: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   margin-block-start: 12px;
+}
+.guide-wall .wall-choice {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .library .content > .qs-empty {
   overflow-y: auto;
@@ -269,14 +275,27 @@
   padding-bottom: 6px;
 }
 @media (max-height: 610px) {
+  .qs-inline .guide-wall {
+    margin-block-start: 4px;
+    row-gap: 4px;
+  }
   .library .content:has(> .qs-player) .music-nav {
     display: none;
   }
   .library .content:has(> .qs-player) .track-toolbar .toolbar {
-    column-gap: 4px;
+    column-gap: 2px;
+    padding-inline: 0;
   }
-  .library .content:has(> .qs-player) .toolbar select {
-    max-width: 78px;
+  .library .content:has(> .qs-player) .music-toolbar-group {
+    gap: 0;
+  }
+  .library .content:has(> .qs-player) .music-sort-select {
+    min-width: 0;
+    width: 86px;
+  }
+  .library .content:has(> .qs-player) .toolbar .primary {
+    padding-inline: 7px;
+    gap: 4px;
   }
   .library .content:has(> .qs-player) {
     padding-top: 7px;
