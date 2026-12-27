@@ -137,6 +137,7 @@ export function commandForKey(p: PreferenceKeys, key: string, mac: boolean) {
 }
 // A background binding must not take common editing commands away from other apps.
 export function globalAllowed(key: string) {
+  if (key === 'Alt+Space') return false
   return (
     /^(?:Ctrl|Alt|Meta)\+/.test(key) &&
     validCommandKey(key) &&

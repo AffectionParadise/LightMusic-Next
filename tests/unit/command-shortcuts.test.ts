@@ -122,6 +122,10 @@ describe('palette shortcuts', () => {
     for (const key of ['Ctrl+X', 'Ctrl+C', 'Meta+V', 'Meta+Shift+Z', 'Ctrl+Y'])
       expect(globalAllowed(key)).toBe(false)
     const base = { ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }
+    expect(chord({...base,key:' ',code:'Space',ctrlKey:false,shiftKey:false,altKey:true})).toBe('Alt+Space')
+    expect(chord({...base,key:' ',code:'Space',ctrlKey:false,shiftKey:false})).toBe('')
+    expect(globalAllowed('Alt+Space')).toBe(false)
+    expect(applyCommandKeys(p,{keyNext:'Alt+Space'})).toBe(true)
     expect(chord({ ...base, key: '!', code: 'Digit1' })).toBe('Ctrl+Shift+1')
     expect(chord({ ...base, altKey: true, key: '∑', code: 'KeyW' })).toBe('Ctrl+Alt+Shift+W')
     expect(acceleratorFor('Meta+ArrowLeft', 'darwin')).toBe('Command+Left')

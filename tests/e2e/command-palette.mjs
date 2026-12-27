@@ -504,6 +504,26 @@ try {
     .evaluateAll((rows) => rows.map((row) => row.dataset.binding))
   assert.deepEqual(bindings.sort(), [...ids, 'palette'].sort())
   if (shots) await w.screenshot({ path: join(shots, 'palette-shortcuts.png') })
+  if (process.platform==='win32') {
+    const blocked = () => app.evaluate(({BrowserWindow}) => {
+      const main = BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().endsWith('#main'))
+      let value = false
+      main.emit('system-context-menu',{preventDefault(){value=true}},{x:0,y:0})
+      return value
+    })
+    await field('pitch').focus()
+    await field('pitch').press('Alt+Space')
+    await until(s=>s.prefs.commandKeys.pitch?.key==='Alt+Space','Alt+Space')
+    assert.equal(await blocked(),true)
+    await field('pitch').press('Backspace')
+    await until(s=>!s.prefs.commandKeys.pitch?.key,'Clear capture')
+    await field('pitch').dispatchEvent('keyup',{key:' ',code:'Space',altKey:true})
+    await until(s=>s.prefs.commandKeys.pitch?.key==='Alt+Space','Alt+Space release')
+    await editor.locator('[data-binding=pitch] button.btn').click()
+    await until(s=>s.prefs.commandKeys.pitch===undefined,'Restore default after release')
+    await field('pitch').blur()
+    assert.equal(await blocked(),false)
+  }
   await field('mute').press('Control+i')
   await editor.getByRole('alert').waitFor()
   assert.equal((await state()).prefs.keyMute, 'Ctrl+M')

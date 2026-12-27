@@ -222,6 +222,17 @@ export const Shortcuts = memo(
                       aria-invalid={!!error}
                       value={displayChord(key)}
                       placeholder={tr('未绑定', 'Not set')}
+                      onKeyUp={e=>{
+                        // Windows can deliver the release alone after a system key.
+                        if (e.code==='Space' && chord(e)==='Alt+Space' && !e.nativeEvent.isComposing &&
+                            !e.currentTarget.hasAttribute('data-space-down')) {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          bind(id,'Alt+Space',false)
+                        }
+                        e.currentTarget.removeAttribute('data-space-down')
+                      }}
+                      onBlur={e=>e.currentTarget.removeAttribute('data-space-down')}
                       onKeyDown={(e) => {
                         if (e.key === 'Tab' || e.key === 'Escape') return
                         e.preventDefault()
@@ -240,6 +251,10 @@ export const Shortcuts = memo(
                           return
                         }
                         const value = chord(e)
+                        if (value==='Alt+Space') {
+                          e.currentTarget.setAttribute('data-space-down','')
+                          if (e.repeat) return
+                        }
                         if (!value) {
                           notify({
                             id,

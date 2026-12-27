@@ -1124,6 +1124,16 @@ function show(role: Role, passiveRetry = false) {
       w.setBounds(saved)
   }
   windows.set(role, w)
+  if (main && process.platform === 'win32') {
+    const page = w.webContents
+    const release = () => { shortcutCapture.delete(page) }
+    w.on('blur',release)
+    page.on('did-start-loading',release)
+    page.on('render-process-gone',release)
+    w.on('system-context-menu',event=>{
+      if (shortcutCapture.has(page)) event.preventDefault()
+    })
+  }
   if (!desk) followPlayerDesktop(w)
   let retryOpaque = false
   attachHintRegions(w)
@@ -4437,6 +4447,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
     return false
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
+const shortcutCapture = new WeakSet<IpcMainEvent['sender']>()
 const stageProbe = new StageProbe(() => app.getAppMetrics())
 const movieExport = new MovieExport()
 function connect() {
@@ -4585,6 +4596,11 @@ function connect() {
   ipcMain.handle('integration', (event, action: unknown) => {
     if (!trusted(event, true)) throw Error('Invalid sender')
     return connections.run(action)
+  })
+  ipcMain.on('shortcut-capture',(e,value:unknown)=>{
+    if (process.platform !== 'win32' || !trusted(e,true) || typeof value !== 'boolean') return
+    if (value) shortcutCapture.add(e.sender)
+    else shortcutCapture.delete(e.sender)
   })
   ipcMain.on('decision-ready', (e) => {
     if (!trusted(e, true)) return

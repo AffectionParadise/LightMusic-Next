@@ -19,6 +19,8 @@ export function chord(
 ) {
   // Option-modified letters, shifted digits and non-Latin layouts can report
   // a symbol instead of the accelerator's letter or digit.
+  if ((e.key === ' ' || e.code === 'Space') && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey)
+    return 'Alt+Space'
   const typed = e.key.length === 1 ? e.key.toUpperCase() : e.key
   const key = /^[A-Z0-9]$/.test(typed)
     ? typed
@@ -78,6 +80,7 @@ export function blockedShortcut(e: KeyboardEvent, owner?: ShortcutOwner) {
 }
 
 export function allowedKey(key: string) {
+  if (key === 'Alt+Space') return true
   return (
     /^(?:Ctrl\+)?(?:Meta\+)?(?:Alt\+)?(?:Shift\+)?(?:Arrow(Up|Down|Right|Left)|[A-Z0-9]|F(?:[1-9]|1[0-2])|Home|End|PageDown|PageUp)$/.test(
       key

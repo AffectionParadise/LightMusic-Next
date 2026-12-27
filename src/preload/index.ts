@@ -15,6 +15,23 @@ document.addEventListener('visibilitychange', (event) => {
   if (document.hidden) exitHover(event)
 })
 
+// Only the isolated preload reports focus, never a page-supplied selector.
+if (process.platform === 'win32') {
+  let recording = false
+  const syncCapture = (event:Event) => {
+    const on = event.type !== 'blur' && event.type !== 'focusout' && event.type !== 'pagehide' &&
+      !!document.activeElement?.matches('.shortcut-editor input.hotkey:read-only')
+    if (recording === on) return
+    recording = on
+    ipcRenderer.send('shortcut-capture',on)
+  }
+  document.addEventListener('focusin',syncCapture,true)
+  document.addEventListener('focusout',syncCapture,true)
+  window.addEventListener('blur',syncCapture)
+  window.addEventListener('focus',syncCapture)
+  window.addEventListener('pagehide',syncCapture)
+}
+
 ipcRenderer.on('hint-regions', (_, value: string) => {
   document.documentElement?.setAttribute('data-hint-regions', value)
 })

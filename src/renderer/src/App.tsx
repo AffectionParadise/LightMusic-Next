@@ -649,7 +649,7 @@ export function App() {
         else if (action === 'keyHome') send({ type: 'main' })
         else if (
           action === 'keyToggle' ||
-          (e.key === ' ' && !(e.target as HTMLElement).closest('button, [role="button"], [role="checkbox"], a[href]'))
+          (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !(e.target as HTMLElement).closest('button, [role="button"], [role="checkbox"], a[href]'))
         ) {
           if (!e.repeat) send({ type: 'toggle' })
         } else return
