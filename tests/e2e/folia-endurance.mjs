@@ -14,7 +14,7 @@ assert.ok(Number.isFinite(minutes) && minutes >= 1 && minutes <= 120)
 const trio = process.argv.includes('--trio')
 const releaseProfile = process.argv.includes('--release-profile')
 assert.ok(!releaseProfile || trio, '--release-profile requires --trio')
-const duration = Math.ceil(minutes * 60) + (releaseProfile ? 600 : 240)
+const duration = Math.ceil(minutes * 60) + (releaseProfile ? 1800 : 240)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
@@ -592,24 +592,32 @@ try {
       return { gpu: Math.round(gpu / 1024), heap: Math.round(heap.usedSize / 1048576), live, frames }
     }
     const group = [flower, 'diorama', 'machi', 'metaphor']
+    const readings = []
+    const getMemory = async () => app.evaluate(({ app }) => app.getAppMetrics()
+      .filter((row) => row.type === 'GPU')
+      .map((row) => Math.round(row.memory.workingSetSize / 1024))[0])
     const points = []
     report.releaseProfile = points
-    for (const mode of ['idle', ...group, ...group.toReversed(), 'idle']) {
+    for (const mode of ['idle', ...group, ...group.toReversed(), 'idle', group[2], group[0], group[3], group[1], 'idle']) {
+      const measurements = [await getMemory()]
       if (mode === 'idle') {
         await page.waitForTimeout(15000)
       } else {
-        for (let visit = 0; visit < 12; visit++) {
+        for (let visit = 0; visit < 32; visit++) {
           await ready(mode)
           await page.waitForTimeout(850)
           await ready('partita')
           await page.waitForTimeout(650)
+          if ((visit + 1) % 8 === 0) measurements.push(await getMemory())
         }
       }
       const point = await checkpoint()
       points.push({ mode, ...point })
+      readings.push([mode, ...measurements, point.gpu])
       if (mode !== 'idle') assert.ok(point.frames > 0, mode + ' did not draw during release profile')
       save()
     }
+    console.log('::notice title=Cohorts::' + JSON.stringify(readings))
     console.log('::notice title=Release profile::' + JSON.stringify(points))
     assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
     // Separately hold the scene to verify drawing beyond the startup period.
