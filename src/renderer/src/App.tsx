@@ -1532,6 +1532,9 @@ export function App() {
         ) : panel === 'foliaTheme' && t ? (
           <FoliaThemePanel
             key={s.session}
+            time={pos}
+            total={total}
+            playing={s.playing && !drag && !clock.buffering}
             s={s}
             en={en}
             theme={generateFoliaTheme(theme, t.title, sampled || coverColor)}

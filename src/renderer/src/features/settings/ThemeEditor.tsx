@@ -1,16 +1,28 @@
 import type { Theme } from '../../../../core/theme'
 import { brightness } from '../../../../core/palette'
-import { Icon, SegmentSetting } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
+import { timestamp, duration } from '../../../../shared/model'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import './themeEditor.css'
 
-function ThemeSample({ draft, en }: { draft: Theme; en: boolean }) {
+type Preview = { title: string; time: number; total: number; playing: boolean }
+
+function ThemeSample({ draft, en, preview }: { draft: Theme; en: boolean; preview?: Preview }) {
   const { textPrimary, accent, lyricHighlight, spectrum } = draft.colors
+  const phrase = en ? 'Let the music play' : '让旋律在耳边响起'
+  const units = en ? phrase.split(' ') : Array.from(phrase)
+  const time = preview?.time ?? 0
+  const progress = preview && preview.total > 0 ? Math.max(0, Math.min(1, time / preview.total)) : 0
+  const word = Math.floor(time % 4 / 4 * units.length)
+  const label = en ? 'Theme preview' : '主题预览'
   return (
     <div
       className="theme-sample"
       style={{ backgroundColor: draft.background, color: textPrimary }}
-      aria-label={en ? 'Theme preview' : '主题预览'}
+      aria-label={preview ? label + ' · ' + preview.title : label}
+      data-playing={preview?.playing}
+      tabIndex={preview ? 0 : undefined}
+      data-tip={preview?.title}
       role="img"
     >
       {draft.image && (
@@ -20,22 +32,30 @@ function ThemeSample({ draft, en }: { draft: Theme; en: boolean }) {
           style={{ objectPosition: draft.imagePosition || '50% 50%' }}
         />
       )}
-      <strong>{draft.zh.trim() || 'LightMusic'}</strong>
-      <span style={{ color: lyricHighlight || accent }}>
-        {en ? 'Let the music play' : '让旋律在耳边响起'}
-      </span>
+      <strong>{preview?.title || draft.zh.trim() || 'LightMusic'}</strong>
+      {preview ? <span className="sample-words">
+        {units.map((part, i) => <span key={i} data-current={word === i}
+          style={{color: i <= word ? lyricHighlight || accent : textPrimary}}>
+          {en && i > 0 ? ' ' : ''}{part}
+        </span>)}
+      </span> : <span style={{ color: lyricHighlight || accent }}>{phrase}</span>}
       <div className="sample-wave" style={{ color: spectrum || accent }}>
         {[
           4, 8, 14, 7, 12, 20, 29, 16, 10, 7, 12, 22, 17, 11, 13, 18, 11, 5, 8, 15, 27, 19, 10, 14, 22, 29,
           25, 15, 7, 12, 21, 17, 8, 13, 17, 10, 7, 4
         ].map((height, i) => (
-          <i key={i} style={{ height }} />
+          <i key={i} style={{ height, scale: preview ? '1 ' + (.72 + .28 * Math.sin(i + 5 * time)) : undefined }} />
         ))}
       </div>
+      {preview && <div className="sample-progress">
+        {timestamp(time)}
+        <span><i style={{ background:accent, transform:'scaleX(' + progress + ')' }} /></span>
+        {duration(preview.total)}
+      </div>}
       <div className="center">
         <Icon name="previousSolid" size={16} />
         <span style={{ background: accent, color: draft.background }}>
-          <Icon name="playSolid" size={16} />
+          <PlaybackToggleIcon playing={!!preview?.playing} size={16} />
         </span>
         <Icon name="nextSolid" size={16} />
       </div>
@@ -45,11 +65,13 @@ function ThemeSample({ draft, en }: { draft: Theme; en: boolean }) {
 
 export function ThemeEditor({
   draft,
+  preview,
   image,
   edit,
   en
 }: {
   draft: Theme
+  preview?: Preview
   image: string
   edit: (next: Theme) => void
   en: boolean
@@ -70,7 +92,7 @@ export function ThemeEditor({
   return (
     <div className="theme-editor">
       <div>
-        <ThemeSample draft={draft} en={en} />
+        <ThemeSample draft={draft} en={en} preview={preview} />
         <label className="theme-name">
           {cn('主题名称', 'Theme name')}
           <input

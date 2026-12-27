@@ -42,6 +42,27 @@ try {
     const panel = w.locator('.folia-exchange-panel')
     await panel.waitFor()
     const segment = task === '调整分词'
+    if (!segment) {
+      const sample = w.locator('.folia-theme-editor-shell .theme-sample')
+      const state = () => sample.evaluate(el => [el.querySelector('.sample-words [data-current=true]').textContent,
+        el.querySelector('.sample-progress i').style.transform])
+      await w.evaluate(async () => {
+        if ((await window.light.initial()).playing) await window.light.send({ type:'toggle' })
+        await window.light.send({type:'seek',session:(await window.light.initial()).session,time:45})
+      })
+      await w.locator('.theme-sample[data-playing=false] .sample-progress').filter({ hasText:'00:45' }).waitFor()
+      const paused = await state()
+      assert.deepEqual(paused,['律','scaleX(0.5)'])
+      await w.waitForTimeout(540)
+      assert.deepEqual(await state(), paused)
+      await w.evaluate(()=>window.light.send({type:'toggle'}))
+      await w.locator('.theme-sample[data-playing=true] .sample-progress').filter({hasText:'00:46'}).waitFor()
+      const live = await state()
+      assert.notEqual(live[0],paused[0])
+      assert.notEqual(live[1],paused[1])
+      assert.equal(await sample.locator('strong').innerText(),'示例')
+      console.log('PASS paused sample, playback, seeking, highlight and progress')
+    }
     assert.equal(await panel.locator('.folia-exchange-row').count(), segment ? 2 : 1)
     const previews = panel.locator('button[aria-expanded]')
     const area = panel.locator('textarea[readonly]')
@@ -58,6 +79,11 @@ try {
       await win.evaluate((b, zoom) => b.webContents.setZoomFactor(zoom), zoom)
       await w.waitForFunction((zoom) => Math.abs(devicePixelRatio - zoom) < 0.02, zoom)
       const label = (segment ? 'segments' : 'theme') + '-' + zoom
+      if (!segment) {
+        const preview=w.locator('.folia-theme-editor-shell .theme-sample')
+        assert.equal(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,label)
+        if(language==='en') assert.equal(await preview.locator('.sample-wave i').first().evaluate(el=>getComputedStyle(el).scale),'none')
+      }
       await panel.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
       if (shots) {
         const png = await win.evaluate(async b => (await b.capturePage()).toPNG().toString('base64'))

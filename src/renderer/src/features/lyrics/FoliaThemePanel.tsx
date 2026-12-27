@@ -16,9 +16,11 @@ import { FoliaAiConnection } from './FoliaAiConnection'
 import type { FoliaAiReply } from '../../../../shared/foliaAi'
 import './foliaThemePanel.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'send'> & { theme: Theme; close: () => void }
+type Props = Pick<Shared, 's' | 'en' | 'send'> & {
+  theme: Theme; time: number; total: number; playing: boolean; close: () => void
+}
 
-export function FoliaThemePanel({ s, en, theme, close }: Props) {
+export function FoliaThemePanel({ s, en, theme, time, total, playing, close }: Props) {
   const track = active(s)
   const bound = s.themes.find(item => item.id === (track && s.prefs.songThemes[track.id]))?.folia
   const [side, select] = useState<'light' | 'dark'>(bound ? s.dark ? 'dark' : 'light' : theme.mode === 'LIGHT' ? 'light' : 'dark')
@@ -106,7 +108,7 @@ export function FoliaThemePanel({ s, en, theme, close }: Props) {
         <FoliaAiConnection en={en} session={s.session} task="theme" track={track?.id} onGenerated={acceptRemote} />
           <div className="folia-theme-editor-shell">
             <small>{cn('深浅配色分别编辑，一起保存。外观跟随系统时自动切换。', 'Edit each appearance separately. Both are saved together and follow system mode when enabled.')}</small>
-            <ThemeEditor draft={draft} image="" edit={next => {
+            <ThemeEditor draft={draft} image="" preview={{ title: track?.title || '', time, total, playing }} edit={next => {
               setSaved('')
               if (next.mode !== draft.mode) select(next.mode === 'LIGHT' ? 'light' : 'dark')
               else setPair({ ...pair, [side]: { ...fromTheme(next, pair[side]), name: next.zh } })

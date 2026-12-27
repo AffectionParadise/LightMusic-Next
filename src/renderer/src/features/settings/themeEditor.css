@@ -15,6 +15,7 @@
 }
 .theme-sample {
   position: relative;
+  grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
   display: grid;
   place-items: center;
@@ -23,6 +24,43 @@
   border-radius: 14px;
   overflow: hidden;
   box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+.sample-words > span {
+  transition: color var(--disclosure-fade) var(--ease-out);
+}
+.sample-words [data-current=true] {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.sample-progress {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sample-progress span {
+  flex: 1;
+  height: 4px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 4px;
+}
+.sample-progress i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  border-radius: inherit;
+}
+.reduce .sample-wave i { scale: none !important; }
+.reduce .sample-words > span { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sample-wave i { scale: none !important; }
+  .sample-words > span { transition: none; }
+}
+@media (forced-colors: active) {
+  .sample-progress span { outline: 1px solid CanvasText; }
+  .sample-progress i { background: Highlight !important; forced-color-adjust: none; }
 }
 .theme-sample img {
   position: absolute;
