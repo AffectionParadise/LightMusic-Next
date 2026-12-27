@@ -96,7 +96,7 @@ for (const [group, title] of titles.entries()) {
   for (const { name, id, exts, configured } of rows) {
     const label = name.replace(/[\\[\]|<>]/g, '\\$&')
     const suffixes = exts.map((ext, i) => '`' + ext + '`' + (i === 0 && configured ? '＊' : '')).join('、')
-    out.push('- ' + suffixes + '　[' + label + '](' + url + filename(id) + ')　`' + id + '`')
+    out.push('- ' + suffixes + ' [' + label + '](' + url + filename(id) + ') `' + id + '`')
   }
   out.push('')
 }
