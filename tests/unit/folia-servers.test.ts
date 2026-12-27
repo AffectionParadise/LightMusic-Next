@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { createServer, type RequestListener } from 'node:http'
+import { createServer, type RequestListener, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dialog, type BrowserWindow } from 'electron'
@@ -21,14 +21,64 @@ import { empty, type Local } from '../../src/shared/model'
 vi.mock('electron', () => ({ dialog: { showSaveDialog: vi.fn(), showOpenDialog: vi.fn() }, safeStorage: {} }))
 vi.mock('../../src/main/decision', () => ({ ask: vi.fn(async () => 'cancel') }))
 
-async function loopback(handler: RequestListener, run: (base: string, profile: string) => Promise<void>) {
-  const profile = await mkdtemp(join(tmpdir(), 'lightmusic-fixture-'))
-  const server = createServer(handler).listen(0, '127.0.0.1')
-  try {
+// An OS-assigned port can be blocked by Fetch. Check before attaching any
+// fixture or sending a business request, so a mutation can never be replayed.
+async function checkedLoopback(server: Server, probe: typeof fetch = fetch) {
+  for (let attempt = 0; ; attempt++) {
+    server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     const addr = server.address()
     if (!addr || typeof addr === 'string') throw Error('loopback unavailable')
-    await run('http://127.0.0.1:' + addr.port, profile)
+    const base = 'http://127.0.0.1:' + addr.port
+    const ready: RequestListener = (_, res) => res.writeHead(204).end()
+    server.once('request', ready)
+    try {
+      const r = await probe(base, { method: 'HEAD', redirect: 'error' })
+      if (r.status !== 204) throw Error('loopback probe failed')
+      return base
+    } catch (e) {
+      if (attempt >= 3 || !(e instanceof TypeError) || !(e.cause instanceof Error) || e.cause.message !== 'bad port')
+        throw e
+      await new Promise<void>(resolve => server.close(() => resolve()))
+    } finally {
+      server.off('request', ready)
+    }
+  }
+}
+
+it('rebinds only a Fetch-blocked loopback port before running the fixture', async () => {
+  const server = createServer()
+  try {
+    const probe = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('fetch failed', { cause: Error('bad port') }))
+      .mockImplementation(fetch)
+    const base = await checkedLoopback(server, probe)
+    expect(probe.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(server.listenerCount('request')).toBe(0)
+    const handler = vi.fn<RequestListener>((_, res) => res.end('fixture'))
+    server.on('request', handler)
+    expect(await (await fetch(base)).text()).toBe('fixture')
+    expect(handler).toHaveBeenCalledOnce()
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+  const failed = createServer()
+  const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed', { cause: Error('offline') }))
+  try {
+    await expect(checkedLoopback(failed, offline)).rejects.toThrow('fetch failed')
+    expect(offline).toHaveBeenCalledOnce()
+  } finally {
+    failed.close()
+  }
+})
+
+async function loopback(handler: RequestListener, run: (base: string, profile: string) => Promise<void>) {
+  const profile = await mkdtemp(join(tmpdir(), 'lightmusic-fixture-'))
+  const server = createServer()
+  try {
+    const base = await checkedLoopback(server)
+    server.on('request', handler)
+    await run(base, profile)
   } finally {
     server.closeAllConnections()
     server.close()
