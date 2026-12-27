@@ -100,6 +100,18 @@ try {
         assert.equal(snapshotProfile(custom), custom)
         console.log('PASS busy snapshot profile selects separate data without redirecting custom profiles')
       }
+      // Clean launches reuse the build but have private output, even
+      // while a different snapshot and its renderer are still running.
+      await withSnapshot(async (other) => {
+        assert.notEqual(other, dir)
+        checkMap(join(other, 'out/main/index.js.map'), 'src/main/index.ts')
+        checkMap(join(other, 'out/preload/index.cjs.map'), 'src/preload/index.ts')
+        const appMap = maps.find(name => name.startsWith('App-'))
+        checkMap(join(other, 'out/renderer/assets', appMap), 'src/renderer/src/App.tsx')
+        appendFileSync(join(other, 'out/main/index.js'), '// second instance')
+        assert.ok(!readFileSync(join(out,'main/index.js'),'utf8').endsWith('// second instance'))
+      })
+      console.log('PASS concurrent snapshots have private files and valid cached maps')
       await app.evaluate(({ dialog }, path) => {
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
       }, audio)
@@ -141,6 +153,15 @@ try {
     assert.equal(readFileSync(join(profile, 'lockfile'), 'utf8'), 'stale')
   }
   console.log('PASS cleanup preserves the profile and ordinary build')
+  await withSnapshot(async (other) => {
+    checkMap(join(other, 'out/main/index.js.map'), 'src/main/index.ts')
+    checkMap(join(other, 'out/preload/index.cjs.map'), 'src/preload/index.ts')
+    const assets = join(other, 'out/renderer/assets')
+    const map = readdirSync(assets).find(name => name.startsWith('index-') && name.endsWith('.js.map'))
+    checkMap(join(assets, map), 'src/renderer/src/index.tsx')
+    assert.ok(!readFileSync(join(other, 'out/main/index.js'), 'utf8').endsWith('// second instance'))
+  })
+  console.log('PASS changed sources invalidate cached builds')
 } finally {
   process.chdir(root)
   if (dirname(realpathSync(workspace)) === scratch)

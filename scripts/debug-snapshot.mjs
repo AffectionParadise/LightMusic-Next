@@ -15,7 +15,8 @@ import {
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electron from 'electron'
-import { build } from 'electron-vite'
+import { buildPlayer } from './debug-player.mjs'
+import { prepareStage } from './debug-folia.mjs'
 import { buildFolia } from './folia.mjs'
 
 // Chromium holds the Windows profile lock open with writes denied. Merely
@@ -73,17 +74,16 @@ function reclaimSnapshots(parent) {
 
 // Build from the workspace so the maps point back to the files open in VS Code.
 // Each Electron process owns its output, including workers loaded later on demand.
-export async function withSnapshot(run) {
+export async function withSnapshot(run, { deferFolia = false } = {}) {
+  const started = performance.now()
   const parent = join(realpathSync('.'), '.scratch', 'debug-snapshots')
   mkdirSync(parent, { recursive: true })
   if (realpathSync(parent) !== parent) throw new Error('调试快照目录应位于当前项目内')
   reclaimSnapshots(parent)
   const dir = mkdtempSync(join(parent, 'session-'))
+  let stopStage
   try {
-    await build({
-      build: { outDir: join(dir, 'out'), sourcemap: true, minify: false }
-    })
-    await buildFolia(join(dir, 'out/folia'))
+    await buildPlayer(join(dir, 'out'))
     // app.getAppPath() points to the snapshot. Freeze the resources it reads
     // directly. Other external packages resolve through the project node_modules.
     cpSync('package.json', join(dir, 'package.json'))
@@ -96,9 +96,14 @@ export async function withSnapshot(run) {
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
     delete env.ELECTRON_RENDERER_URL
+    delete env.LIGHTMUSIC_DEBUG_STAGE
+    if (deferFolia) stopStage = await prepareStage(dir, env)
+    else await buildFolia(join(dir, 'out/folia'))
     env.LIGHTMUSIC_PROFILE = snapshotProfile(env.LIGHTMUSIC_PROFILE)
+    console.log('轻音调试快照准备耗时', Math.round(performance.now() - started), 'ms')
     return await run(dir, env)
   } finally {
+    await stopStage?.()
     removeSnapshot(dir)
   }
 }
@@ -124,5 +129,5 @@ if (import.meta.main) {
       process.off('SIGINT', stop)
       process.off('SIGTERM', stop)
     }
-  })
+  }, { deferFolia: true })
 }

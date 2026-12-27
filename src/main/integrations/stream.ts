@@ -1,3 +1,4 @@
+import { waitForStage } from '../playback/debugStage'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -327,9 +328,9 @@ export class Broadcast {
         path
       )
     ) {
-      const buffer = await readFile(
-        join(fileURLToPath(new URL('../folia/', import.meta.url)), path.slice(7))
-      )
+      const directory = fileURLToPath(new URL('../folia/', import.meta.url))
+      if (path === '/folia/index.html') await waitForStage(directory)
+      const buffer = await readFile(join(directory, path.slice(7)))
       res.writeHead(200, {
         'Content-Type': mime[extname(path)],
         'Content-Security-Policy':

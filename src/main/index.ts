@@ -5354,6 +5354,9 @@ function connect() {
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  // The debug inspector can stay attached after the final quit event.
+  // By this point all windows have closed and the library flush has ended.
+  app.once('quit', () => app.releaseSingleInstanceLock())
   app.on('second-instance', () => {
     if (windows.size) bring()
   })
@@ -5413,7 +5416,21 @@ else {
       downloads?.shutdown()
       event.preventDefault()
       savingOnExit = true
-      void lib.finish().catch(() => {
+      void lib.finish().then(() => {
+        // A hidden or paused renderer can veto beforeunload after the tray
+        // has gone. Only retire our own player windows, only after the last
+        // library write. Browser login and external tools keep their guards.
+        const players = [...windows.values()].filter(w => !w.isDestroyed())
+        for (const win of players)
+          if (!win.webContents.isDestroyed())
+            win.webContents.once('will-prevent-unload', e => e.preventDefault())
+        const deadline = setTimeout(() => {
+          for (const win of players) if (!win.isDestroyed()) win.destroy()
+          if (!BrowserWindow.getAllWindows().length) app.quit()
+        }, 3500)
+        deadline.unref()
+        app.once('will-quit', () => clearTimeout(deadline))
+      }, () => {
         console.error('无法保存曲库，请检查磁盘空间与写入权限')
       }).finally(() => {
         savingOnExit = false

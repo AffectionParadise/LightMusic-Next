@@ -322,7 +322,7 @@ ${marker}
 }
 
 // Never mutate a running snapshot or a partially built shared cache.
-export async function buildFolia(output) {
+export function foliaCachePath() {
   const hash = createHash('sha256')
   function include(path) {
     if (statSync(path).isDirectory()) {
@@ -365,7 +365,12 @@ export async function buildFolia(output) {
   ])
     include(path)
   const cache = join(root, '.scratch/cache/folia')
-  const ready = join(cache, hash.digest('hex').slice(0, 20))
+  return join(cache, hash.digest('hex').slice(0, 20))
+}
+
+export async function buildFolia(output) {
+  const cache = join(root, '.scratch/cache/folia')
+  const ready = foliaCachePath()
   if (!existsSync(ready)) {
     console.log('正在从本地源码编译 Folia 动效…')
     mkdirSync(cache, { recursive: true })
