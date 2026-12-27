@@ -53,6 +53,7 @@ export const accountSchema = z
       ...base,
       op: z.literal('feed'),
       feed: z.enum(personalFeeds),
+      variant: z.string().regex(/^(?:[1-9]\d{0,9}|\d{4}-\d{2}-\d{2})$/).optional(),
       page: z.number().int().min(1).max(1700),
       list: z.uuid().optional(),
       continuation: z.uuid().optional()
@@ -488,7 +489,11 @@ export class SourceAccounts {
       }
       if (q.op === 'feed') {
         const selected = q.list && entry.items.get(q.list)
-        const list = selected && 'playlist' in selected ? selected.playlist : undefined
+        // Only these two non-playlist feeds use a selector. QQ rechecks it
+        // against the current session's returned dates or scene IDs.
+        if (q.variant && (source !== 'QQ' || q.page !== 1 || !['dailyHistory', 'fm'].includes(q.feed)))
+          throw Error('unsupported')
+        const list = selected && 'playlist' in selected ? selected.playlist : q.variant
         if (q.list && !selected) throw Error('changed')
         if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed))
           throw Error('unsupported')
@@ -565,6 +570,7 @@ export class SourceAccounts {
           const key = randomUUID()
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
+          if ('song' in item && api.dislike && source === 'QQ' && q.feed === 'radar') item.feedback = 'fm'
           entry.items.set(key, { ...item, ...(image ? { image } : {}), origin })
           const fingerprint =
             'song' in item
@@ -646,7 +652,8 @@ export class SourceAccounts {
           queue.append(origin, data.items, source, data.missing)
         if (!proceed) entry.queue = undefined
         return {
-          page: { items, more: data.more, missing: data.missing },
+          page: { items, more: data.more, missing: data.missing,
+            ...(data.variants?.length && { variants: data.variants, selectedVariant: data.selectedVariant }) },
           continuation: proceed ? queue?.ticket : undefined
         }
       }

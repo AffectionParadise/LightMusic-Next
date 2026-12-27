@@ -32,7 +32,7 @@ export type AccountItem =
       target?: Subscription
       editable?: boolean
     })
-export type FeedResult = {
+export type FeedResult = import('../../shared/sourceAccounts').FeedVariants & {
   items: AccountItem[]
   more: boolean
   missing?: number

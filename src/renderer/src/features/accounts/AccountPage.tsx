@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { entityKey, type Entity, type Track } from '../../../../shared/model'
 import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
 import { Reveal } from '../../ui/Disclosure'
-import { Choice, Layer } from '../../ui/Popups'
+import { Choice, Layer, MenuButton } from '../../ui/Popups'
 import { selectedTextIn } from '../../ui/textSelection'
 import { VideoPoster } from '../catalogue/VideoPoster'
 import { AccountVideoCaption } from './AccountVideoCaption'
@@ -1101,6 +1101,19 @@ export function AccountPage({
                     </small>
                   )}
                   <div className="account-actions">
+                    {!plan && route && data?.variants?.length ? (
+                      <MenuButton title={route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
+                        disabled={busy || writing}
+                        content={[{ id: '', name: route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
+                          ...data.variants].map(v => (
+                          <Choice key={v.id} icon={accountFeedIcons(source)[route.feed]} active={(data.selectedVariant ?? '') === v.id}
+                            click={() => void run({ ...base, op: 'feed', feed: route.feed, page: 1,
+                              variant: v.id || undefined })}>{v.name}</Choice>
+                        ))}>
+                        {data.variants.find(v => v.id === data.selectedVariant)?.name ??
+                          (route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date'))}
+                      </MenuButton>
+                    ) : null}
                     {!plan && !adding && !!data && (
                       <LoadedActions
                         songs={selectedSongs.length ? selectedSongs : songs}

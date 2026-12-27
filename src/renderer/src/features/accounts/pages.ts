@@ -6,7 +6,7 @@ export type Loaded = Omit<PersonalPage, 'items'> & {
   stopped: boolean
 }
 function signature(items: PersonalItem[]) {
-  return JSON.stringify(items.map((row) => row.identity ?? row.key))
+  return JSON.stringify(items.map((row) => row.group ? [row.group, row.identity ?? row.key] : row.identity ?? row.key))
 }
 export function appendPage(
   previous: Loaded | undefined,
@@ -24,9 +24,11 @@ export function appendPage(
       ? undefined
       : new Set(previous?.items.map((row) => row.identity))
   const incoming = duplicate ? [] : page.items.filter((item) => !item.identity || !seen?.has(item.identity))
-  const knownGap = feed === 'playlist' && (page.missing ?? 0) > 0
+  const knownGap = ((feed === 'playlist' || feed === 'cloud') && (page.missing ?? 0) > 0) ||
+    (feed === 'dailyHistory' && !page.items.length)
   const stopped = duplicate || (!incoming.length && !knownGap && page.more) || (n >= 1700 && page.more)
   return {
+    ...(page.variants && { variants: page.variants, selectedVariant: page.selectedVariant }),
     items: [...(previous?.items ?? []), ...incoming.map((item) => ({ ...item, page: n }))],
     missing: (previous?.missing ?? 0) + (duplicate ? 0 : (page.missing ?? 0)),
     more: page.more && !stopped,

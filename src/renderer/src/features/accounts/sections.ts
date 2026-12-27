@@ -37,6 +37,7 @@ export const feeds: Record<PersonalFeed, [string, string]> = {
   recentRadios: ['最近电台', 'Recent stations'],
   recentVoices: ['最近声音', 'Recent episodes'],
   week: ['近七天排行', 'Last 7 days'],
+  yearRank: ['年度听歌排行', 'Yearly ranking'],
   allTime: ['所有时间排行', 'All-time ranking'],
   myRadio: ['我的电台', 'My stations'],
   programs: ['我的节目', 'My episodes'],
@@ -92,7 +93,7 @@ export function sectionOf(feed: PersonalFeed) {
     ].includes(feed)
   )
     return 1
-  if (feed.startsWith('recent') || feed === 'week' || feed === 'allTime') return 2
+  if (feed.startsWith('recent') || feed === 'week' || feed === 'yearRank' || feed === 'allTime') return 2
   return 3
 }
 export const countLabels = new Map<string, [string, string]>([
@@ -123,6 +124,10 @@ export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   if (['KG', 'QQ'].includes(a.source) && feed === 'membership') return cn('会员状态', 'Membership')
   if (a.source === 'KG' && feed === 'recommended') return cn('风格推荐', 'Style mix')
   if (a.source === 'QQ' && feed === 'fm') return cn('猜你喜欢', 'For you radio')
+  if (a.source === 'QQ' && feed === 'radar') return cn('私人 FM', 'Personal radio')
+  if (a.source === 'QQ' && feed === 'daily') return cn('每日 30 首', 'Daily 30')
+  if (a.source === 'QQ' && feed === 'week') return cn('本周听歌排行', 'This week')
+  if (a.source === 'QQ' && feed === 'cloud') return cn('微云音乐网盘', 'Weiyun music')
   if (a.source === 'QQ' && feed === 'newSongs') return cn('新歌推荐', 'New releases')
   if (a.source === 'XM' && feed === 'suggestedRadios') return cn('推荐专辑', 'Recommended albums')
   if (a.source === 'XM' && feed === 'radios') return cn('订阅专辑', 'Subscribed albums')

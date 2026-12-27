@@ -15,6 +15,7 @@ import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
 import { commentLocation, musicRpc, qqProfileKey } from '../../integrations/qqAccount'
 import { qqChallenge, verifyQQOwner } from './qr'
+import { qqCloud, qqDaily, qqRadio, qqRank } from './personal'
 import { qqKey, qqNumber, verifyDiss, verifyTrack } from '../../catalogue/qqTracks'
 import { entityPlays } from '../../../shared/playCount'
 import { qqCover, qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
@@ -248,6 +249,11 @@ export const account: ProviderAccount = {
   completeCards,
   feeds: [
     'fm',
+    'daily',
+    'dailyHistory',
+    'week',
+    'yearRank',
+    'cloud',
     'membership',
     'dislikedSongs',
     'dislikedArtists',
@@ -409,8 +415,20 @@ export const account: ProviderAccount = {
     profiles.set(host, { key: encrypted, created, total: Number(lists.num) })
     return host
   },
+  async dislike(client, _feed, mid) {
+    const id = String((await lookup(client, mid)).id)
+    const result = await musicRpc(client, 'music.feedback.FeedbackBlack', 'AddDislike', { Songs: [{ ID: id }] })
+    if (result.Retcode !== 0) throw Error('uncertain')
+    const data = await musicRpc(client, 'music.feedback.FeedbackBlack', 'GetDislikeList', { Cmd: 3, Page: 1 })
+      .catch(() => { throw Error('uncertain') })
+    if (data.Retcode !== 0 || !rowsOf(data.Songs).some(item => String(item.ID) === id)) throw Error('uncertain')
+  },
   async feed(client, user, feed, page, list) {
     const offset = (page - 1) * 30
+    if (feed === 'daily') return qqDaily(client, tracks)
+    if (feed === 'dailyHistory') return qqDaily(client, tracks, page - 1, list)
+    if (feed === 'week' || feed === 'yearRank') return qqRank(client, tracks, feed === 'yearRank')
+    if (feed === 'cloud') return qqCloud(client, user, page, tracks)
     const profile = profiles.get(user)
     const owner = profile?.key
     if (feed === 'membership') {
@@ -448,15 +466,17 @@ export const account: ProviderAccount = {
     }
     if (feed === 'recommended') return recommendations(client, page)
     if (feed === 'radar') {
+      if (page > 100) throw Error('limit')
       const data = await musicRpc(client, 'music.recommend.TrackRelationServer', 'GetRadarSong', {
         Page: page,
         ReqType: 0,
         FavSongs: [],
         EntranceSongs: []
       })
+      if (data.VecSongs === null) return tracks([])
       if (!Array.isArray(data.VecSongs)) throw Error('invalid')
       const result = tracks(data.VecSongs.map((row) => obj(row).Track))
-      return { ...result, more: !!result.items.length && Number(data.HasMore) === 1 }
+      return { ...result, more: page < 100 && !!result.items.length && Number(data.HasMore) === 1 }
     }
     if (feed === 'artists' || feed === 'following' || feed === 'followers') {
       if (!owner) throw Error('unavailable')
@@ -490,13 +510,7 @@ export const account: ProviderAccount = {
         more: !!items.length && Number(data.HasMore) === 1
       }
     }
-    if (feed === 'fm') {
-      const data = await musicRpc(client, 'music.radioProxy.MbTrackRadioSvr', 'get_radio_track', {
-        id: 99,
-        num: 30
-      })
-      return tracks(data.tracks ?? data.songlist ?? data.vecTrack)
-    }
+    if (feed === 'fm') return qqRadio(client, tracks, list)
     if (feed === 'playlists') {
       const raw = user.id.startsWith('QQ:')
         ? profile?.created

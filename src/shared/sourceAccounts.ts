@@ -63,6 +63,7 @@ export const personalFeeds = [
   'recentRadios',
   'recentVoices',
   'week',
+  'yearRank',
   'allTime',
   'myRadio',
   'programs',
@@ -151,7 +152,8 @@ export type PersonalItem = DirectoryFacts & {
   editable?: boolean
   feedback?: 'daily' | 'fm'
 }
-export type PersonalPage = { items: PersonalItem[]; more: boolean; missing?: number }
+export type FeedVariants = { variants?: { id: string; name: string }[]; selectedVariant?: string }
+export type PersonalPage = FeedVariants & { items: PersonalItem[]; more: boolean; missing?: number }
 type Bound = { source: AccountSource; revision: number }
 export type AccountRequest =
   | { op: 'status' }
@@ -159,7 +161,7 @@ export type AccountRequest =
       (
         | { op: 'login'; registerDevice?: boolean; official?: true }
         | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
-        | { op: 'feed'; feed: PersonalFeed; page: number; list?: string; continuation?: string }
+        | { op: 'feed'; feed: PersonalFeed; page: number; list?: string; continuation?: string; variant?: string }
         | { op: 'play'; key: string; keys?: string[] }
         | { op: 'tracks'; keys: string[]; action: PersonalAction }
         | { op: 'link'; key: string; target: PersonalLink; artistIndex?: number }
