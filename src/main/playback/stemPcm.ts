@@ -1,14 +1,22 @@
 import { open, lstat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { endianness } from 'node:os'
-import { rate } from '../../core/stemMixer'
+import { maxStemDuration, rate } from '../../core/stemMixer'
+import { contextSamples, stemSamples, stemWindow, windowSamples, type StemInput } from '../../core/foliaAnalysis'
+
+export type WindowedPcm = {
+  length: number
+  window: (start: number, signal: AbortSignal) => Promise<StemInput>
+}
 
 // A 44.1 kHz signed PCM WAV is already at the model rate. Avoid starting a
 // second decoder, probing plugins and converting through an external pipe.
-export async function directStemPcm(path: string, signal: AbortSignal) {
+export function directStemPcm(path: string, signal: AbortSignal, windowed: true): Promise<WindowedPcm | Int16Array | undefined>
+export function directStemPcm(path: string, signal: AbortSignal): Promise<Int16Array | undefined>
+export async function directStemPcm(path: string, signal: AbortSignal, windowed = false): Promise<WindowedPcm | Int16Array | undefined> {
   if (endianness() !== 'LE' || !/\.wav$/i.test(path)) return
   const stat = await lstat(path)
-  if (!stat.isFile() || stat.size > 128 * 1024 * 1024 || stat.size < 44) return
+  if (!stat.isFile() || stat.size > maxStemDuration * rate * 4 + 1024 * 1024 || stat.size < 44) return
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
     const actual = await file.stat()
@@ -31,7 +39,38 @@ export async function directStemPcm(path: string, signal: AbortSignal) {
             header.readUInt16LE(14) !== 16) return
       } else if (key === 'data') {
         const frames = size / (channels * 2)
-        if (!channels || !Number.isSafeInteger(frames) || frames < rate * 12 || frames > rate * 480) return
+        if (!channels || !Number.isSafeInteger(frames) || frames < rate * 12 || frames > rate * maxStemDuration) return
+        // Long PCM is read on demand. Revalidate the same regular file each
+        // time, including after a seek or a GPU-to-CPU fallback.
+        if (windowed && frames > rate * 480) {
+          const from = pos
+          return {
+            length: frames * 2,
+            async window(start: number, signal: AbortSignal) {
+              signal.throwIfAborted()
+              if (!Number.isInteger(start) || start < 0 || start >= frames) throw Error('Window out of range')
+              const first = Math.max(0, Math.min(start - contextSamples, frames - stemSamples))
+              const last = Math.min(frames, start + windowSamples + contextSamples)
+              const fd = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
+              try {
+                const now = await fd.stat()
+                if (!now.isFile() || now.dev !== stat.dev || now.ino !== stat.ino ||
+                    now.size !== stat.size || now.mtimeMs !== stat.mtimeMs) throw Error('PCM changed')
+                const data = new Int16Array((last - first) * 2)
+                const n = (last - first) * channels * 2
+                if ((await fd.read(Buffer.from(data.buffer), 0, n, from + first * channels * 2)).bytesRead !== n ||
+                    (await fd.stat()).mtimeMs !== stat.mtimeMs) throw Error('Incomplete PCM')
+                signal.throwIfAborted()
+                if (channels === 1) {
+                  for (let i = last - first - 1; i >= 0; i--) data[2*i] = data[2*i+1] = data[i]
+                }
+                return stemWindow(data, start - first)
+              } finally {
+                await fd.close()
+              }
+            }
+          }
+        }
         const output = new Int16Array(frames * 2)
         const bytes = Buffer.from(output.buffer)
         const mono = channels === 1 ? Buffer.alloc(131072) : undefined

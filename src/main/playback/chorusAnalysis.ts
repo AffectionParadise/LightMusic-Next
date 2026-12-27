@@ -2,6 +2,7 @@ import { dirname } from 'node:path'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
+import { maxStemDuration } from '../../core/stemMixer'
 import type { ChorusScan } from '../../core/chorus'
 import { task } from '../worker'
 import { coldStemPlugins, mediaRuntime, stemPluginEnv } from './mediaRuntime'
@@ -26,7 +27,9 @@ export async function decodeChorus(
   const measure = duration === 0 && (
     (rate === 22050 && channels === 1) || (singleRepeat && rate === 12000 && channels === 2)
   )
-  if (!measure && (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900))
+  // Only the current local stereo mixer may exceed the regular analysis limit.
+  const localMixer = rate === 44100 && channels === 2 && 'path' in input && !singleRepeat
+  if (!measure && (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > (localMixer ? maxStemDuration : 900)))
     return
   const bytes = 'bytes' in input ? input.bytes : undefined
   if (bytes && (bytes.length < 128 || bytes.length > mixInputLimit(singleRepeat))) return

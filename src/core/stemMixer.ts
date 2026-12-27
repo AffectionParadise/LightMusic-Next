@@ -2,6 +2,7 @@ import type { Local, State } from '../shared/model'
 import { privateMode } from '../shared/playHistory'
 import { contextSamples, windowSamples } from './foliaAnalysis'
 
+export const maxStemDuration = 1200
 export const rate = 44100
 export const overlap = 2205
 export const mixes = {
@@ -13,7 +14,7 @@ export type MixBlock = { offset: number; channels: Float32Array[][] }
 
 export function stemEligibility(s: State, t?: Partial<Local>) {
   if (!t || t.source || t.video || t.noDownload || t.restricted || t.missing ||
-      !Number.isFinite(t.duration) || t.duration! < 12 || t.duration! > 480 ||
+      !Number.isFinite(t.duration) || t.duration! < 12 || t.duration! > maxStemDuration ||
       s.privateTrack || privateMode(s) || s.actualSource) return 'local'
   if (s.prefs.output !== 'browser' || s.prefs.transition !== 'normal' || s.prefs.speed !== 1 ||
       s.mePlayback || s.handoff || s.deferred || s.transitionFrom != null) return 'route'

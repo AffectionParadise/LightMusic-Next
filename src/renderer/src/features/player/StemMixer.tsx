@@ -12,7 +12,7 @@ export function StemMixer({ en }: { en: boolean }) {
   const disabled = ['local', 'model', 'route'].includes(status)
   const labels = en ? ['Drums', 'Bass', 'Other', 'Vocals'] : ['鼓组', '贝斯', '其他伴奏', '人声']
   const text = {
-    local: ['仅限可完整播放的本地音频，时长 12 秒至 8 分钟。', 'Use a local audio track between 12 seconds and 8 minutes.'],
+    local: ['仅限可完整播放的本地音频，时长 12 秒至 20 分钟。', 'Use a local audio track between 12 seconds and 20 minutes.'],
     model: ['请先在智能混音中安装 HTDemucs 并解除模型暂停。', 'Install HTDemucs in AutoMix and resume models.'],
     route: ['请使用普通切歌、标准输出和 1 倍速。', 'Use normal transitions, browser output and normal speed.'],
     off: ['调节后在本机分轨，仅对当前歌曲生效。', 'Adjust a stem to process this track locally.'],

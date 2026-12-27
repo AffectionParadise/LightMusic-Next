@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, writeFileSync, truncateSync, openSync, closeSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { empty } from '../../src/shared/model'
@@ -9,6 +9,48 @@ import { readStrokes } from '../../src/main/playback/strokeFiles'
 import { penPaths } from '../../src/core/handwriting'
 import { mixBlock, overlap, rate, stemEligibility } from '../../src/core/stemMixer'
 import { NativeStemCollector, stemWindow, windowSamples, stemSamples, contextSamples } from '../../src/core/foliaAnalysis'
+
+it.each([11,12,480,481,1200,1201])('checks real PCM boundaries and the last seek at %i s', async seconds => {
+  const dir = mkdtempDisposableSync(join(tmpdir(), 'light-mixer-long-'))
+  try {
+    const path = join(dir.path,'stereo.wav')
+    const n = seconds * rate
+    const wav = Buffer.alloc(44)
+    wav.write('RIFF')
+    wav.writeUInt32LE(n * 4 + 36,4)
+    wav.write('WAVEfmt ',8)
+    wav.writeUInt32LE(16,16)
+    wav.writeUInt16LE(1,20)
+    wav.writeUInt16LE(2,22)
+    wav.writeUInt32LE(rate,24)
+    wav.writeUInt32LE(rate*4,28)
+    wav.writeUInt16LE(4,32)
+    wav.writeUInt16LE(16,34)
+    wav.write('data',36)
+    wav.writeUInt32LE(n*4,40)
+    writeFileSync(path,wav)
+    truncateSync(path,44+n*4)
+    const fd = openSync(path,'r+')
+    try {
+      writeSync(fd,Buffer.from([23,0,39,0]),0,4,44+(n-1)*4)
+    } finally { closeSync(fd) }
+    const {signal} = new AbortController()
+    const pcm = await directStemPcm(path,signal,true)
+    if (seconds < 12 || seconds > 1200) return expect(pcm).toBeUndefined()
+    expect(pcm?.length).toBe(n*2)
+    if (seconds <= 480) return expect(pcm).toBeInstanceOf(Int16Array)
+    if (!pcm || pcm instanceof Int16Array) throw Error('Expected bounded window reads')
+    const head = await pcm.window(0,signal)
+    expect(head.pcm.length).toBe(stemSamples*2)
+    const last = await pcm.window(n-1,signal)
+    expect(last.samples).toBe(1)
+    expect([...last.pcm.slice(contextSamples*2,contextSamples*2+4)]).toEqual([23,39,23,39])
+    await expect(pcm.window(n,signal)).rejects.toThrow()
+    await expect(pcm.window(0,AbortSignal.abort())).rejects.toThrow()
+    truncateSync(path,44)
+    await expect(pcm.window(0,signal)).rejects.toThrow('PCM changed')
+  } finally { dir.remove() }
+})
 
 it('accepts exactly one valid summary per native window, including a partial final frame', () => {
   const collector = new NativeStemCollector(windowSamples + 4411)
@@ -61,7 +103,8 @@ it('excludes remote, private and restricted audio, AutoMix, alternate outputs an
   s.mixFiles = [0, 0, 0, 0, 91838176]
   const track = { duration: 60 }
   expect(stemEligibility(s, track)).toBeUndefined()
-  for (const detail of [{ video: true }, { noDownload: true }, { restricted: true }, { duration: 481 }, { duration: NaN }]) {
+  for (const duration of [12,480,481,1200]) expect(stemEligibility(s,{...track,duration})).toBeUndefined()
+  for (const detail of [{ video: true }, { noDownload: true }, { restricted: true }, { duration: 11 }, { duration: 1201 }, { duration: NaN }]) {
     expect(stemEligibility(s, { ...track, ...detail })).toBe('local')
   }
   expect(stemEligibility({ ...s, privateSession: true }, track)).toBe('local')
