@@ -370,7 +370,7 @@ type ViewerContext = {
   - 拟接入方式 `/luna/pc/track_v2` 用于曲目与版本信息，`/luna/pc/video_v2` 作为媒体元数据证据
   - 验收重点 核验 track、载体、音轨与时长。只有明确可播放的公开格式或平台允许的交付才接入。受保护内容保持受限，无独立 MV 身份时不开放 MV
 - 证据 文档线索 · [歌单与收藏](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/docs/汽水音乐API接口文档/用户歌单与收藏接口.md)、[评论与社交](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/docs/汽水音乐API接口文档/评论商业化与社交接口.md)
-  - 拟接入方式 以 `/luna/pc/comments` 为前缀，列表本身与 `/{comment_id}/replies`、`/create`、`/delete`、`/action` 分别评估列表、楼层、发送、删除和互动
+  - 拟接入方式 以 `/luna/pc/comments` 为列表入口。以下子路径分别对应楼层、发送、删除和互动。<br>`/{comment_id}/replies` · `/create` · `/delete` · `/action`
   - 验收重点 先保留轻音现有歌曲评论。逐个证明父评论、主体、操作状态及可回读性，再开放写操作。不得仅凭文档路径宣称可用
 
 ### 5.5 酷我音乐 KW
@@ -379,7 +379,7 @@ type ViewerContext = {
 - **资源如何返回**　分别看[歌曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts)、[MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts)和[评论](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts)。
 - **现有行为**　比较[轻音实现](../../src/services/sources/kw/playback.ts)与[历史排查](../reports/kuwo-api-audit.md)。
 
-- **保留**　`/kuwo/url`、`/kuwo/mv_url`、`/kuwo/comment`、`/kuwo/musicList`、`/kuwo/rec_gedan`、`/kuwo/playList` 可对照公开取址、评论和歌单。轻音原有区域判断、`MUSIC_` 前缀规范化、付费、试听、占位地址及版本核对继续有效。热门推荐不能标为个人日推。
+- **保留**　`/kuwo/url`、<code>/kuwo/<wbr>mv_url</code>、`/kuwo/comment`、`/kuwo/musicList`、`/kuwo/rec_gedan`、`/kuwo/playList` 可对照公开取址、评论和歌单。轻音原有区域判断、`MUSIC_` 前缀规范化、付费、试听、占位地址及版本核对继续有效。热门推荐不能标为个人日推。
 - **缺口**　指定路由未构成“登录 → 当前用户 → 私有列表 → 续期或退出”。公共请求所需的站点会话不代表本人授权。设置只显示可用范围及说明，账号状态不伪装为“登录失败”。
 - **后续接入条件**　取得平台允许的授权通道与本人查询后，先用已知私有歌单确认读权限。分别以 `rid` 复核歌曲与 MV 的用户绑定、档位及下载许可。自建歌单成员、喜欢、评论写入需另找明确接口和配套回读。确认前只跑游客及离线拒绝用例。
 

@@ -11,7 +11,7 @@
   - 上游文件与行为 `pages/GeneralPage.tsx`、`src/i18n/config.ts`。上游提供系统语言与五种手选语言
   - 轻音中的入口、改进与差异 [常规 → 语言与更新](../../src/renderer/src/features/settings/Options.tsx)。保留已有手选设置。开启跟随后在设置页显示当前实际语言，启动和窗口重新聚焦时重读系统偏好。按顺序选取首个中文或英文区域标签，未匹配时使用英语。中文界面使用简体，未提供繁中、印尼语和越南语翻译
 - **B8**
-  - 上游文件与行为 `pages/RemotePage.tsx`、`src/utils/remoteLyricLayout.ts`、`src/components/remote/remoteLyricText.ts`。当前句与下一句各自可选主副行，自动副行跟随字幕偏好
+  - 上游文件与行为 `pages/RemotePage.tsx`、<code>src/utils/<wbr>remoteLyricLayout.ts</code>、`src/components/remote/remoteLyricText.ts`。当前句与下一句各自可选主副行，自动副行跟随字幕偏好
   - 轻音中的入口、改进与差异 [迷你歌词](../../src/shared/windowOptions.ts)。新增自动副行，优先使用已启用的翻译，其次音译，隐藏空行和重复正文。仅启用一组时，自动副行缺词可显示下一句。双组时下一句有独立位置。为保持原有 88 像素窗口和控制区，每组最多一个副行，手动指定的副行缺失时收起。旧配置沿用单行，封面放大与文字底衬按需开启
 
 ## 媒体、舞台与声场
@@ -20,13 +20,13 @@
   - 上游文件与行为 `src/components/perfCheck/perfCheckRunner.ts`。上游使用分离和节拍模型，测量逐档画面、推理与内存开销
   - 轻音中的入口、改进与差异 [动画与性能 → Folia 舞台对比](../../src/renderer/src/features/settings/StageCheck.tsx)。同场景比较渲染与叠加 AutoMix 分析，显示每档平均帧率变化、低帧率和慢帧占比，并在应用建议前列出目标参数。[分析任务](../../src/main/playback/stageProbe.ts)区分模型暂停、关闭和文件不全，记录真实完成次数与后端。每秒采样一次应用进程工作集，单列可用的 GPU 进程工作集。该值是主机内存，不能推算显存。取消和退出时停止分析与采样。轻音沿用自己的分析器与 12 秒合成音频，未测上游模型的实时倍率
 - **C1**
-  - 上游文件与行为 `pages/desktop/SystemMediaControlsGroup.tsx`、`src/stores/useDesktopSettingsStore.ts`、`src/components/systemMediaControls/smtcArtwork.ts`、`electron/systemMediaControls/smtcIpc.cjs`、`electron/systemMediaControls/smtcArtwork.cjs`。区分请求、登记结果和封面档位
+  - 上游文件与行为 `pages/desktop/SystemMediaControlsGroup.tsx`、`src/stores/useDesktopSettingsStore.ts`、<code>src/components/<wbr>systemMediaControls/smtcArtwork.ts</code>、`electron/systemMediaControls/smtcIpc.cjs`、`electron/systemMediaControls/smtcArtwork.cjs`。区分请求、登记结果和封面档位
   - 轻音中的入口、改进与差异 [桌面 → 系统媒体控制](../../src/renderer/src/features/settings/DesktopSettings.tsx)。默认 Chromium，原生后端需 Windows PowerShell 与 WinRT，切换后重启。支持关闭封面、300、512、1024 和原尺寸，原尺寸最长边受 4096 像素上限约束。登记失败时提示回退与重试。已修正原生后端隐藏信息时连带关闭控制的问题。开启「播放工具 → 隐藏系统媒体信息」后，Windows 原生卡片只保留应用名及播放状态，清除曲目、封面和时间线，仍能播放、暂停和切歌
 - **C2**
   - 上游文件与行为 `pages/PlayerPage.tsx`、`src/components/visualizer/videoLayer/VideoLayer.tsx`。上游支持本地文件和网址，视频跟随音乐时钟
   - 轻音中的入口、改进与差异 [主题与配色 → 背景 → 静音视频背景](../../src/renderer/src/features/settings/VideoBackdropSettings.tsx)。使用本地文件，支持画幅与不透明度。暂停、跳转和短视频循环由音乐时钟驱动。新增无画面或解码失败时关闭该层并保留本机文件引用，重新打开即可重试。文件发生变化后须重新选择。移除引用保留原文件。未接入外部网址，背景层不参与歌词视频导出
 - **C4**
-  - 上游文件与行为 `pages/IntegrationPage.tsx`、`pages/GraphicsPage.tsx`、`src/utils/nativeBlurSupport.ts`。上游分列透明背景与原生模糊
+  - 上游文件与行为 `pages/IntegrationPage.tsx`、`pages/GraphicsPage.tsx`、<code>src/utils/<wbr>nativeBlurSupport.ts</code>。上游分列透明背景与原生模糊
   - 轻音中的入口、改进与差异 [主题与配色 → 音频播放页背景](../../src/renderer/src/features/settings/Appearance.tsx)。单一入口选择跟随、透明或模糊。Windows 透明窗口与系统材质互斥，已修正切回主窗材质后误报系统不支持的问题。Windows 11 内部版本 22621 起尝试原生模糊，macOS 使用系统材质，其他平台保留应用背景。透明窗口需重启，系统实际合成效果还取决于桌面环境
 - **C8**
   - 上游文件与行为 `src/components/scenes/settings/SoundTracingGroup.tsx`、`src/components/scenes/settings/useSoundTracingStore.ts`、`src/components/scenes/settings/SeatMap.tsx`。上游依据场景清单选择支持音箱的场景与坐席
@@ -34,7 +34,7 @@
 
 ## C6 · 稍后再听与笔记
 
-上游的 `pages/HomePage.tsx`、`src/stores/useScratchpadSettingsStore.ts`、`src/components/app/scratchpad/ScratchpadEdge.tsx` 和 `src/components/app/scratchpad/ScratchpadHandleRest.tsx` 提供边缘把手及拖动操作。轻音在「外观 → 侧栏与快捷入口」提供[稍后再听浮签](../../src/renderer/src/features/library/ScratchHandle.tsx)。默认关闭。细线、圆点、几何和计数四种外观共用一套菜单，可拖动定位，松手保存。键盘可用设置页调节位置。跨页暂存、播放与移出复用命令面板和固定标识的「稍后再听」歌单，打开歌单可用已有批量操作。隐藏浮签保留清单，移出歌曲保留原有笔记。
+上游的 `pages/HomePage.tsx`、<code>src/stores/<wbr>useScratchpadSettingsStore.ts</code>、<code>src/components/app/<wbr>scratchpad/ScratchpadEdge.tsx</code> 和 <code>src/components/app/<wbr>scratchpad/ScratchpadHandleRest.tsx</code> 提供边缘把手及拖动操作。轻音在「外观 → 侧栏与快捷入口」提供[稍后再听浮签](../../src/renderer/src/features/library/ScratchHandle.tsx)。默认关闭。细线、圆点、几何和计数四种外观共用一套菜单，可拖动定位，松手保存。键盘可用设置页调节位置。跨页暂存、播放与移出复用命令面板和固定标识的「稍后再听」歌单，打开歌单可用已有批量操作。隐藏浮签保留清单，移出歌曲保留原有笔记。
 
 笔记参考 `pages/storage/SongNotesTransferRows.tsx`、`src/components/song-notes/songNotesFile.ts`、`src/services/foliaPlaylist/foliaPlaylistFile.ts`。在「主菜单 → 家庭媒体库 → 进度与书签 → 预览导入」选择 `folia-song-notes` 版本 1 的 JSON 文件。查看未匹配名单和差异后逐首确认，关闭预览不会应用未确认的项目。
 

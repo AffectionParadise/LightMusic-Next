@@ -240,7 +240,7 @@ node tests/live/java-feeds.mjs --media
 ### 其他来源
 
 - 优先级与来源 高 · [酷狗音效歌单](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/KgRecommendPlaylistReq.java#L242)
-  - Java 路径与实际响应 `/pubsongs/v1/get_sound_effect_list`，首批 10 条有 `global_collection_id` 和名称
+  - Java 路径与实际响应 <code>/pubsongs/v1/<wbr>get_sound_effect_list</code>，首批 10 条有 `global_collection_id` 和名称
   - Next 现状、接入位置与验收 [酷狗歌单](../../src/services/sources/kg/browse.ts) 已支持全局编号。保留该编号，和数字 `specialid` 分开。打开、翻页、收藏后重进应是同一歌单
 - 优先级与来源 高 · [酷狗首页发现](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/impl/newmusic/KgNewMusicReq.java#L108)
   - Java 路径与实际响应 `/homediscoverrec/v1/client/home_discover_rec`，10 条 `song_info_list` 有 `hash_128`、`album_audio_id`、歌名

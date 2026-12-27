@@ -17,7 +17,7 @@
 
 沿用 [KuGouMusicApi 曲谱目录](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/sheet_song.js)与[曲谱详情](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/sheet_detail.js)的接口划分。网关 `/opern/v1/detail/info` 抽查 9 个详情请求，均返回业务码 `20011` 和「请先登录」。网页端公开地址 `opern.kugou.com/v1/detail/info` 按四个乐器各试两种查询，匿名返回 `20010`。轻音不对上述错误循环重试。
 
-[曲谱列表](../../src/services/catalogue/sheets.ts)读取 `/opern/v1/detail/song_info`。同一曲谱 ID 可能用于钢琴和简谱，按乐器和曲谱 ID 共同去重。仅接收属于当前发行且 `status`、`can_play`、`privacy` 都为 1 的条目。[片段读取](../../src/services/catalogue/kgScorePreview.ts)只使用对应级别明确列出的 `pre_download_file[level].clip_url`。不拼接全谱地址，不使用加密文件或用户登录信息。
+[曲谱列表](../../src/services/catalogue/sheets.ts)读取 `/opern/v1/detail/song_info`。同一曲谱 ID 可能用于钢琴和简谱，按乐器和曲谱 ID 共同去重。仅接收属于当前发行且 `status`、`can_play`、`privacy` 都为 1 的条目。[片段读取](../../src/services/catalogue/kgScorePreview.ts)只使用对应级别明确列出的 <code>pre_download_file[level].<wbr>clip_url</code>。不拼接全谱地址，不使用加密文件或用户登录信息。
 
 | 酷狗发行 ID | 公开版本数 | 逐个读取并校验的 MusicXML 片段数 |
 | --- | ---: | ---: |

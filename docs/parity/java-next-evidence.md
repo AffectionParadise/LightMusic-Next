@@ -277,7 +277,7 @@ try {
   - 类名 `ArtistChooser`、`CatalogText`、`KeywordRequests`、`MusicHallPage`、`MvCompSourceType`、`PageControls`、`PlaylistIdSlot`、`RecommendationPage`、`SearchController`、`SearchHistories`、`SearchToolBar`、`DetailActions`、`DetailArtwork`、`DetailContent`、`DirectResourceView`、`ResourceBrowser`、`ResourceDetails`、`ResourceHistory`、`ResourceOrderControl`、`ResourcePage`、`TrackPageModel`、`MusicMenu`、`CommentListModel`、`ItemRecommendListRenderer`、`MusicListRenderer`、`NetAlbumListRenderer`、`NetArtistListRenderer`、`NetCommentListRenderer`、`NetMusicListRenderer`、`NetMvListRenderer`、`NetPlaylistListRenderer`、`NetRadioListRenderer`、`NetRankListRenderer`、`NetSheetListRenderer`、`NetUserListRenderer`、`TrackArtwork`、`TrackBadges`
 - [ui/core](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/core)
   - 数量 11
-  - 类名 `IconSizes`、`PopupPlacement`、`SwingUtil`、`ComponentChangeFadingAnimation`、`CoverMotion`、`ComponentChangeHandler`、`HDDimension`、`BackgroundBorderLayout`、`HDFlowLayout`、`KeywordFlowLayout`、`HDInsetsUIResource`
+  - 类名 `IconSizes`、`PopupPlacement`、`SwingUtil`、<code>ComponentChange<wbr>FadingAnimation</code>、`CoverMotion`、`ComponentChangeHandler`、`HDDimension`、`BackgroundBorderLayout`、`HDFlowLayout`、`KeywordFlowLayout`、`HDInsetsUIResource`
 - [ui/download](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/download)
   - 数量 4
   - 类名 `DownloadColumnLayout`、`DownloadList`、`DownloadListRenderer`、`DownloadToolBar`

@@ -36,7 +36,7 @@
 ## 编译期：plan
 
 `cineramaProgram.mjs` 的 `compileCineramaProgram` 给**每一行歌词**产出一份 plan：四条轴——
-切分（`whole/word/clause/grapheme/half`）、排版（
+切分（<code>whole/word/clause/<wbr>grapheme/half</code>）、排版（
 `center-stage/upper-third/lower-third/left-band/right-band/letterbox-wide`）、
 转场（`dissolve/fast-blur/press-glitch/pull-back/wipe-out` 五档已实现，**当前只启用 `dissolve`**，见下节；
 它同时管**怎么进**与**怎么退**——原先那条「怎么进」的动画轴已移除，见下节）， **样式**（`hero-type/small-type/ribbon-collage`，
@@ -85,7 +85,7 @@ transition 输出统一的 `{opacity, x, y, scale, blur, clip}` 包络帧（ente
 1. **大字报（hero type）**——整行按 **词** 切成若干块逐块闪现，**一次出的词始终在屏幕内**。
    （每块的入场时刻跟着**它自己那几个词**，不是把歌词窗口按块数均分——见「逐字时序（跟唱，不等分）」。）
    分词口径与凝彩同源（`segmentCineramaWords` = `Intl.Segmenter(word)`，用户存过的
-   `line.wordSegments` 优先，见 `src/utils/lyrics/wordSegmentation.ts`），空白折进前一个词、
+   `line.wordSegments` 优先，见 <code>src/utils/lyrics/<wbr>wordSegmentation.ts</code>），空白折进前一个词、
    标点粘在前一个词上——固定字数是行不通的，「摊开」会被切成「摊」「开」，既破了词又变了味。
    并块（`buildHeroChunks`）也不是「一次出几个词」的定值，而是一个**概率因数**
    `heroChunkChance`：从 1 个词起，每收进一个词就按这个概率再并下一个（掷点按 seed + 块序号，
@@ -420,7 +420,7 @@ transition 输出统一的 `{opacity, x, y, scale, blur, clip}` 包络帧（ente
 「左右沿各多出一道光」。
 
 **修法是把节点在 x 方向上加长。** `left` / `right` 取同一个负百分比
-（`TUNING.marquee.edge.edgeHaloOverscan`，缺省 0.5 = 半个视口宽），两条短边连同它们的光一起
+（<code>TUNING.marquee.edge.<wbr>edgeHaloOverscan</code>，缺省 0.5 = 半个视口宽），两条短边连同它们的光一起
 落到屏幕之外；两条**长边**仍在屏内、位置不变，所以内沿那条灯完全不受影响。
 
 两个节点都要外伸，**但理由不同**：
@@ -981,7 +981,7 @@ tempera 的 README 里那句「凡是按歌词节奏走的东西都要用 `lyric
   兜住坏数据。它是**这一段唱词的边界**：大字报最后一块顶到它，没有词时序时的等分兜底也摊在它上面。
 - **显示窗口** `window`——这一行在屏上待多久、转场什么时候起，仍然用它。
 
-有词时序时走 `buildCineramaGraphemeTimeline`：它是 `src/utils/lyrics/graphemeTiming.ts`
+有词时序时走 `buildCineramaGraphemeTimeline`：它是 <code>src/utils/lyrics/<wbr>graphemeTiming.ts</code>
 的 `buildLineGraphemeTimeline` 的**本地镜像**——模组跑在 `folia-mod://` 下 import 不到
 `src`，只能照同一套口径再实现一遍（词内字素等分、词间未被覆盖的字素零时长）。
 一段的时刻 = 它覆盖的那些字素的 `[min 起点, max 终点]`；对位成立的前提是 parts **无损**（拼回去等于原文），拼不回去就整体退回等分。
@@ -1001,7 +1001,7 @@ tempera 的 README 里那句「凡是按歌词节奏走的东西都要用 `lyric
   同一个时刻、或时刻全被钳到窗口边缘）。那时几块会挤在同一瞬间，而渲染层是按 `[start, end]`
   判可见的——零长窗口等于「这一行只闪出最后一块，其余的字永远不出现」。这时摊开的依据也是 **宿主自己的口径**：
   `buildLineGraphemeTimeline` 在 `line.words` 为空时同样是把整行摊平
-  （`src/utils/lyrics/graphemeTiming.ts`），而那是个真实输入——纯时间戳的歌词行 parses 出来就是
+  （<code>src/utils/lyrics/<wbr>graphemeTiming.ts</code>），而那是个真实输入——纯时间戳的歌词行 parses 出来就是
   `words: []`（`parserCore.ts` 的 `drafts.push({ words: [], ... })`）。
 
 两条从别处搬来的坑，实现里已经处理：
