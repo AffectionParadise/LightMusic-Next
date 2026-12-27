@@ -1,6 +1,7 @@
 import type { SceneSource } from './sceneSource'
 import { isXmLive } from './ximalaya'
 import { active, type State } from './model'
+import { creditLabels } from './trackCredits'
 
 export const islandActions = [
   'ready',
@@ -12,6 +13,7 @@ export const islandActions = [
   'dock',
   'close',
   'main',
+  'credit',
   'source',
   'online',
   'previous',
@@ -142,6 +144,7 @@ export function islandSnapshot(s: State) {
       ? {
           title: track.title,
           artist: track.artist,
+          by: creditLabels(track),
           album: track.album,
           cover: track.cover,
           video: track.video

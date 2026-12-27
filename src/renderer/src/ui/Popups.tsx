@@ -360,6 +360,17 @@ const Branch = createContext<{
 // the parent must restore its trigger even if the child still owns focus.
 const menuParents = new WeakMap<Element, Element>()
 
+// Each submenu is a separate portal. A pointer down or wheel event inside a
+// grandchild must not dismiss its ancestors before the item receives a click.
+function inMenuBranch(menu: Element, target: Element) {
+  let owner: Element | null = target.closest('.popup-menu')
+  while (owner) {
+    if (owner === menu) return true
+    owner = menuParents.get(owner) ?? null
+  }
+  return false
+}
+
 // Use the same menu-relative coordinates as the shared highlight. A two-button
 // row can lead into a three-column grid without jumping to the opposite edge.
 function gridNeighbor(items: HTMLButtonElement[], item: HTMLButtonElement, key: string) {
@@ -467,7 +478,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       focus(initialFocus === 'first' ? all[0] : all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
     function outside(e: Event) {
       const node = e.target as Node
-      if (!nested && node instanceof Element && node.closest('.child-menu')) return
+      if (node instanceof Element && inMenuBranch(el, node)) return
       if (!el.contains(node) && (!(anchor instanceof HTMLElement) || !anchor.contains(node))) exit()
     }
     function dismissForContext(e: MouseEvent) {
@@ -552,7 +563,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       document.removeEventListener('wheel', outside, true)
       document.removeEventListener('keydown', navigate, true)
       const active = document.activeElement?.closest('.popup-menu')
-      if (active && (active === el || menuParents.get(active) === el) && trigger?.isConnected)
+      if (active && inMenuBranch(el, active) && trigger?.isConnected)
         trigger.focus({ preventScroll: true })
       menuParents.delete(el)
     }

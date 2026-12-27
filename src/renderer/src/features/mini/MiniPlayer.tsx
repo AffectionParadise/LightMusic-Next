@@ -4,6 +4,7 @@ import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
+import { TrackLinks } from '../tracks/TrackLinks'
 import { Layer } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Music2, Power } from 'lucide-react'
@@ -142,12 +143,14 @@ function MiniQueue({ s, send, en }: Shared) {
           const pinned = s.queueView?.pins.includes(entry.key)
           return (
             <div className="mini-queue-row" key={entry.key}>
+            <div className="mini-entry">
             <button
               data-row={first + i}
               data-entry={entry.key}
+              aria-label={[track?.title, track?.artist].filter(Boolean).join(' · ')}
               aria-current={current ? 'true' : undefined}
               onClick={() => play(entry.key)}
-            >
+            />
               <small style={{ width: numberWidth }}>{current ? <AudioLines size={15} /> : (order.row(entry.key) ?? first + i) + 1}</small>
               <img
                 src={track?.cover || fallback}
@@ -158,13 +161,17 @@ function MiniQueue({ s, send, en }: Shared) {
               />
               <span>
                 <strong>{track?.title}</strong>
-                <small>{entry.key===s.queueView?.next ? (en?'Next · ':'下一首 · ') : ''}{track?.artist}</small>
+                <small className="credit-line">
+                  {entry.key===s.queueView?.next ? (en?'Next · ':'下一首 · ') : ''}
+                  {track && <TrackLinks track={track} en={en} only="artists" navigate={(_, slot) =>
+                    send({ type: 'trackCredit', session: s.session, id: entry.id, entry: entry.key, slot })} />}
+                </small>
               </span>
               {track && (
                 <QualityBadge track={track} quality={current ? s.actualQuality : undefined} en={en} />
               )}
               <time>{duration(track?.duration || 0)}</time>
-            </button>
+            </div>
             {!current&&<button className="mini-pin" aria-pressed={pinned}
               {...iconHint(pinned?(en?'Release priority':'取消优先'):(en?'Play next':'下一首播放'))}
               onClick={()=>send({type:'queueEdit',action:pinned?'release':'next',keys:[entry.key],version:s.queueView?.version})}>
@@ -526,8 +533,8 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         </button>
         <div
           className="grow"
-          onDoubleClick={() => {
-            if (!volume) expand()
+          onDoubleClick={(e) => {
+            if (!volume && !(e.target as Element).closest('button')) expand()
           }}
         >
           {volume ? (

@@ -1,6 +1,6 @@
 import { qqMvBatch, videoDate } from '../media/mvDetails'
 import { clean, credits, names, obj, remoteTrack, rowsOf } from '../media/remote'
-import { artistNames } from '../media/displayText'
+import { artistNames } from '../../shared/displayText'
 import {
   asRows,
   metadata,

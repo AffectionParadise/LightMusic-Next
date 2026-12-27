@@ -117,7 +117,7 @@ const bridge: Bridge = {
     return stop
   },
   answerDecision: (token, answer) => ipcRenderer.send('decision-answer', token, answer),
-  tray: (action, value) => ipcRenderer.send('tray-action', action, value),
+  tray: (action, value, session) => ipcRenderer.send('tray-action', action, value, session),
   onTray: (cb) => listen('tray-view', cb),
   desk: (event) => ipcRenderer.send('desk-action', event),
   onMiniLayout: (cb) => {
@@ -145,6 +145,7 @@ const bridge: Bridge = {
   onCloseRequest: (cb) => listen('close-request', cb),
   onCommandShortcut: (cb) => listen('command-shortcut', cb),
   onTool: (cb) => listen('track-tool', cb),
+  onCredit: (cb) => listen('track-credit', cb),
   onPlayerOffset: (cb) => listen('player-offset', cb),
   playerPage: (visible) => ipcRenderer.send('player-page', visible),
   sheets: (id, sheet) => ipcRenderer.invoke('sheets', id, sheet),

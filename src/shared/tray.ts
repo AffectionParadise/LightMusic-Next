@@ -8,7 +8,10 @@ export type TrayView = {
   downloadActive?: number
   downloadPaused?: number
   upcoming?: string
-  track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'>
+  track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'> & {
+    session: number
+    by: ReturnType<typeof import('./trackCredits').creditLabels>
+  }
   volume: number
   mute: boolean
   playing: boolean
@@ -36,6 +39,7 @@ export const trayActions = [
   'pauseDownloads',
   'resumeDownloads',
   'main',
+  'credit',
   'mute',
   'volume',
   'toggle',

@@ -155,6 +155,7 @@
   background: var(--hover);
 }
 .fav-open {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -164,6 +165,16 @@
   border-radius: 9px;
   height: 100%;
   justify-content: flex-start;
+}
+.fav-visit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.fav-lines :is(.credit, .more-credits) {
+  position: relative;
 }
 .fav-open img {
   border-radius: 9px;

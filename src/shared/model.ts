@@ -782,6 +782,7 @@ export type Command =
     }
   | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
   | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' }
+  | { type: 'trackCredit'; session: number; id: string; slot: number; entry?: string }
   | {
       type:
         | 'toggle'
@@ -923,7 +924,7 @@ export type Bridge = {
   closeBiliDetails: () => Promise<boolean>
   onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void
   answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void
-  tray: (action: import('./tray').TrayAction, value?: number) => void
+  tray: (action: import('./tray').TrayAction, value?: number, session?: number) => void
   onTray: (cb: (view: import('./tray').TrayView | null) => void) => () => void
   desk: (event: import('../core/desktop').DeskAction) => void
   onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
@@ -932,6 +933,7 @@ export type Bridge = {
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onCommandShortcut: (cb: (id:string) => void) => () => void
   onTool: (cb: (tool: TrackTool | 'settings' | 'settings:sources' | 'sleepTimer') => void) => () => void
+  onCredit: (cb: import('./trackCredits').VisitCredit) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
   findSources: (session: number, token: string, currentOnly?: boolean) => Promise<Track[]>

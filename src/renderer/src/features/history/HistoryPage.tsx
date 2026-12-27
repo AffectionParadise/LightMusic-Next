@@ -37,6 +37,7 @@ import { useHistorySearch } from './useHistorySearch'
 import { HistorySelection } from '../../../../core/historySelection'
 import { HistoryFilters, labels, type FilterChange } from './HistoryFilters'
 import { HistoryDetail } from './HistoryDetail'
+import type { VisitCredit } from '../../../../shared/trackCredits'
 import { HistoryList, rowKey } from './HistoryList'
 import { HistoryMenu, PlaylistDialog } from './HistoryMenu'
 import { AccountLink } from '../accounts/AccountNavigation'
@@ -86,7 +87,7 @@ type Props = Shared & {
   returnReport: () => void
   library: (id: string) => void
   lookup: (term: string) => void
-  details: (kind: 'artist' | 'album', row: Row) => void
+  details: VisitCredit
   playingPage: () => void
 }
 
@@ -830,6 +831,7 @@ export function HistoryPage(props: Props) {
           </div>
         ) : (
           <HistoryList
+            details={props.details}
             locate={locate}
             reduced={motion.lists || motion.overlays}
             reportGroup={(items, name, key) => selectionReport(items, name, 'group:' + key)}
@@ -855,6 +857,7 @@ export function HistoryPage(props: Props) {
         <Reveal mode="overlay" className="hist-drawer">
           {current && (
             <HistoryDetail
+              details={props.details}
               row={current}
               events={data.byTrack.get(current.id) || []}
               track={s.tracks[current.id]}

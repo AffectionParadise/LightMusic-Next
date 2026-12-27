@@ -1,4 +1,5 @@
 import { type Local, type State, type Track } from '../shared/model'
+import { catalogueLabels } from '../shared/trackCredits'
 import { historyAccounts, ownerKey, publicPlay, recentView, restoreRecent, visiblePlay,
   type RecentPlay, type StoredPlay } from './historyAccounts'
 import { recordHistory, type HistoryEnd, type HistoryPage } from '../shared/playHistory'
@@ -232,8 +233,9 @@ export class PlayHistory {
         .reverse()
         .map((event) => {
           const credit = this.log.credit(event.id)
-          const row = publicPlay(event, this.accounts)
-          return credit !== undefined && credit !== event.artist
+          const row = catalogueLabels(publicPlay(event, this.accounts))
+          // Report drill-down still uses the original aggregation key.
+          return credit !== undefined && credit !== row.artist
             ? { ...row, reportArtist: credit }
             : row
         }),

@@ -16,6 +16,7 @@ import { AppWindow, Check, ChevronDown, RectangleHorizontal, RectangleVertical }
 import { useReadingLine } from '../lyrics/useReadingLine'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
 import { defaults } from '../../../../shared/model'
+import { ArtistButtons } from '../tracks/ArtistButtons'
 import type {
   IslandAction,
   IslandBridge,
@@ -92,6 +93,11 @@ function useTint(cover?: string) {
     }
   }, [cover])
   return colors
+}
+
+function IslandArtists({ s }: { s: IslandState }) {
+  return s.track && <ArtistButtons by={s.track.by} en={s.prefs.language === 'en'}
+    visit={i => bridge.act('credit', s.session, i)} />
 }
 
 function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) => void }) {
@@ -391,18 +397,20 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       ) : (
         <>
           {!focus && (
-            <button
-              className="island-cover"
-              data-tip={cn('打开主窗口', 'Open main window')}
-              aria-label={cn('打开主窗口', 'Open main window')}
-              onClick={() => act('main')}
-            >
-              {art}
+            <div className="island-cover">
+              <button
+                className="island-open"
+                data-tip={cn('打开主窗口', 'Open main window')}
+                aria-label={cn('打开主窗口', 'Open main window')}
+                onClick={() => act('main')}
+              >
+                {art}
+              </button>
               <span>
                 <strong dir="auto">{title}</strong>
-                <small dir="auto">{byline}</small>
+                <small dir="auto">{track?.by.length ? <IslandArtists s={s} /> : byline}</small>
               </span>
-            </button>
+            </div>
           )}
           <div className="island-tools">
             {layout.windows ? (
@@ -723,7 +731,7 @@ function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { still: b
               {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && (
                 <BusyIcon size={12} />
               )}
-              {track?.artist ? track.artist + ' · ' : ''}
+              {track?.artist && <>{layout.focus ? <IslandArtists s={s} /> : track.artist} · </>}
               {status}
             </div>
           )}

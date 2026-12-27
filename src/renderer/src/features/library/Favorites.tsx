@@ -39,6 +39,7 @@ import { active, timestamp, entityKey, type State } from '../../../../shared/mod
 import type { Send } from '../../App'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
+import { TrackLinks } from '../tracks/TrackLinks'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -829,7 +830,7 @@ export function FavoriteResults({
           const date = r.at
             ? new Date(r.at).toLocaleDateString(en ? 'en-US' : 'zh-CN')
             : tr('更早收藏 · 时间未知', 'Earlier · date unknown')
-          const by = [r.by, r.source ? sourceName(r.source) : tr('本地音乐', 'Local'), t?.version]
+          const by = [!t && r.by, r.source ? sourceName(r.source) : tr('本地音乐', 'Local'), t?.version]
             .filter(Boolean)
             .join(' · ')
           const external =
@@ -882,10 +883,12 @@ export function FavoriteResults({
               className="fav-result"
               style={{ transform: 'translateY(' + i.start + 'px)', height: i.size }}
             >
-              <button
-                className="fav-open"
-                onClick={(event) => visit(event.currentTarget.querySelector('img'))}
-              >
+              <div className="fav-open">
+                <button
+                  className="fav-visit"
+                  aria-label={r.title}
+                  onClick={(event) => visit(event.currentTarget.parentElement!.querySelector('img'))}
+                />
                 <img
                   data-entity-key={e ? entityKey(e) : undefined}
                   src={art}
@@ -897,8 +900,13 @@ export function FavoriteResults({
                 />
                 <span className="fav-lines">
                   <strong data-tip={r.title}>{r.title}</strong>
-                  <small data-tip={by}>
+                  <small className="credit-line" data-tip={by}>
                     {t && !favoritePlayable(t) ? tr('暂不可用 · ', 'Unavailable · ') : ''}
+                    {t?.artist && <>
+                      <TrackLinks track={t} en={en} only="artists" compact navigate={target =>
+                        detail(target.kind, target.term, target.source, target.name, null)} />
+                      {' · '}
+                    </>}
                     {by}
                   </small>
                 </span>
@@ -906,7 +914,7 @@ export function FavoriteResults({
                 {external && <ArrowUpRight size={14} aria-hidden />}
                 {v.mode === 'recent' && <small className="fav-date">{date}</small>}
                 <span className="fav-type">{label(r.kind, en)}</span>
-              </button>
+              </div>
               {playAll && <DirectoryPlay en={en} play={playAll} compact />}
               {menu.render(r.key, r.title, () => actions)}
               <MenuButton

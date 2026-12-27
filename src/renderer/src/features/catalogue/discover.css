@@ -46,7 +46,22 @@
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
-.track-credits .more-credits {
+.credit-line .credit {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.credit-line .credit:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.credit-line button:focus-visible {
+  outline-offset: -2px;
+}
+:is(.credit-line, .track-credits) .more-credits {
   height: 23px;
   width: auto;
   padding-inline: 6px;
@@ -58,6 +73,14 @@
 .track-credits .credit {
   padding-block: 4px;
   color: color-mix(in srgb, var(--fg) 77%, var(--accent));
+}
+.credit-line .more-credits {
+  height: auto;
+  line-height: inherit;
+  font-size: inherit;
+  margin-inline-start: 4px;
+  padding-inline: 4px;
+  vertical-align: baseline;
 }
 :is(.track-credits, .resource-song) .credit:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
   text-decoration: underline;

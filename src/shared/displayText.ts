@@ -1,4 +1,4 @@
-// Only for public catalogue labels. Identifiers, links, lyrics and local tags
+// Only for public catalogue labels and their saved copies. Identifiers, links, lyrics and local tags
 // must never be decoded or whitespace-normalised as display text.
 const entities: Record<string, string> = {
   amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ensp: ' ', emsp: ' ',

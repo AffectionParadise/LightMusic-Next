@@ -133,6 +133,7 @@ let switching: ReturnType<typeof playerSwitch> | undefined
 let mainRecovery: ReturnType<typeof watchMainWindow> | undefined
 let trayMenu: ReturnType<typeof trayPanel> | undefined
 import { miniActions } from '../shared/miniActions'
+import { creditAt, creditLabels, type VisitCredit } from '../shared/trackCredits'
 import { sheets, sheetImage } from '../services/catalogue/sheets'
 let desktopDock: ReturnType<typeof desktopWindow> | undefined
 let miniDock: ReturnType<typeof dock> | undefined
@@ -1340,13 +1341,17 @@ function bring() {
     if (w.isMinimized()) w.restore()
   }
 }
+const visitCredit: VisitCredit = target => {
+  bring()
+  windows.get('main')?.webContents.send('track-credit', target)
+}
 function traySnapshot(): TrayView {
   const stats=jobProgress(s.jobs)
   const { prefs: p } = s
   const t = active(s)
   const theme = windowTheme(s)
   return {
-    track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
+    track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover, session: s.session, by: creditLabels(t) },
     sleep: tools.sleep.plan.sleepId ? tools.sleep.plan : undefined,
     downloadActive:stats.active+stats.waiting,downloadPaused:stats.paused,
     upcoming: s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title,
@@ -1371,6 +1376,12 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if (action === 'credit') {
+    const track = active(s)
+    const target = track && value !== undefined && value >= 0 && creditAt(track, value)
+    if (target) visitCredit(target)
+    return
+  }
   if (action === 'miniUnlock') {
     void command({ type: 'settings', patch: { miniClickThrough: false } })
     return
@@ -4257,6 +4268,17 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'miniMenu':
         if (s.mini) miniDock?.panel(c.panel, s.queue.length)
         return ''
+      case 'trackCredit': {
+        if (c.session !== s.session) return '不可用'
+        const track = c.entry
+          ? s.mini && s.queue.some(row => row.key === c.entry && row.id === c.id) && s.tracks[c.id]
+          : active(s)
+        if (!track || track.id !== c.id) return '不可用'
+        const target = creditAt(track, c.slot)
+        if (!target) return '不可用'
+        visitCredit(target)
+        return ''
+      }
       case 'miniAction': {
         if (!s.mini) return '不可用'
         if (c.action === 'quit') return command({ type: 'quit' })
@@ -4283,6 +4305,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           return ''
         }
         island = musicIsland({
+          visit: visitCredit,
           memory: islandMemory,
           home: () => main.isDestroyed() ? screen.getPrimaryDisplay() :
             screen.getDisplayMatching(main.isMinimized() ? main.getNormalBounds() : main.getBounds()),
@@ -4744,6 +4767,7 @@ function connect() {
         'seek',
         'settings',
         'unlock',
+        ...(windows.get('mini')?.webContents === e.sender && s.mini ? ['trackCredit'] : []),
         ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction', 'volumeStep'] : []),
         ...(windows.get('mini')?.webContents === e.sender &&
           (c.action==='next'||c.action==='release') && Array.isArray(c.keys) &&

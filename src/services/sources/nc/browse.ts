@@ -1,5 +1,5 @@
 import { entityPlays } from '../../../shared/playCount'
-import { displayText } from '../../media/displayText'
+import { displayText } from '../../../shared/displayText'
 import { ncWeapi } from '../../integrations/neteaseApi'
 import { listener } from '../../integrations/sourceAccount'
 import { episode } from './program'

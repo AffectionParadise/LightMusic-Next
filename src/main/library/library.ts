@@ -30,6 +30,7 @@ import { DeviceEffects } from '../preferences/deviceEffects'
 import { sections, styleIds } from '../../core/behavior'
 import { sourceManifest } from '../../shared/sources'
 import { sourceFields } from '../../core/searchHit'
+import { catalogueLabels } from '../../shared/trackCredits'
 import { videoPart } from '../../shared/related'
 import { boundMv } from '../../services/media/mvBinding'
 
@@ -209,7 +210,7 @@ export function publicInfo(t: Local): Track {
   }
   // A full state crosses Electron IPC on library changes. Most local files
   // lack most optional provider fields. Keep false, zero and empty strings.
-  if (!t.path) return info
+  if (!t.path) return catalogueLabels(info)
   const compact = {} as Record<string, unknown>
   for (const key in info) {
     const value = info[key as keyof Track]

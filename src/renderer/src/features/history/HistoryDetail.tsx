@@ -8,6 +8,8 @@ import { dayOf, type HistoryRow } from '../../../../core/historyView'
 import { completion, statusOf, canResume, type HistoryEvent as Row } from '../../../../shared/playHistory'
 import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
+import { savedCredits, type VisitCredit } from '../../../../shared/trackCredits'
+import { TrackLinks } from '../tracks/TrackLinks'
 
 export function clock(seconds: number) {
   const n = Math.max(0, Math.floor(seconds))
@@ -61,6 +63,7 @@ export function Art({ track, eventKey }: { track?: Track; eventKey: string }) {
   )
 }
 export function HistoryDetail({
+  details,
   row,
   events,
   track,
@@ -77,6 +80,7 @@ export function HistoryDetail({
   lookup
 }: {
   row: HistoryRow
+  details: VisitCredit
   events: Row[]
   track?: Track
   en: boolean
@@ -114,9 +118,11 @@ export function HistoryDetail({
     if (i >= 0 && i < 30) days[i]++
   }
   const peak = Math.max(1, ...days)
-  const info = [
-    [t('艺术家', 'Artist'), row.artist],
-    [t('专辑', 'Album'), row.album],
+  const recording = savedCredits(row, track)
+  const info: [string, React.ReactNode][] = [
+    [t('艺术家', 'Artist'), recording.artist && <TrackLinks track={recording} en={en} only="artists" navigate={details} />],
+    [t('专辑', 'Album'), recording.album && !(recording.video && recording.album === 'MV') &&
+      <TrackLinks track={recording} en={en} only="album" navigate={details} />],
     [t('来源', 'Source'), [sourceName(row.source, en), row.origin].filter(Boolean).join(' · ')],
     [
       t('音质', 'Quality'),
@@ -140,7 +146,7 @@ export function HistoryDetail({
         : '—'
     ],
     ...(row.contribution !== undefined
-      ? [[t('当前范围内', 'In this range'), amount(row.contribution, en)]]
+      ? [[t('当前范围内', 'In this range'), amount(row.contribution, en)] as [string, string]]
       : []),
     [t('收听进度', 'Playhead'), row.position ? clock(row.position) : '—'],
     [
@@ -242,7 +248,7 @@ export function HistoryDetail({
         {info.map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
-            <dd>{value || '—'}</dd>
+            <dd className="credit-line">{value || '—'}</dd>
           </div>
         ))}
       </dl>

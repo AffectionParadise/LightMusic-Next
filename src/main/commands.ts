@@ -272,6 +272,13 @@ export const commandSchema = z.union([
     target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
   }),
   z.object({ type: z.literal('miniMenu'), panel: z.enum(miniPanels).nullable() }),
+  z.strictObject({
+    type: z.literal('trackCredit'),
+    session: z.number().int().nonnegative(),
+    id: id.min(1),
+    entry: id.min(1).optional(),
+    slot: z.number().int().min(-1).max(29)
+  }),
   z.object({
     type: z.literal('miniAction'),
     action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'download', 'quit', 'sleepTimer'])

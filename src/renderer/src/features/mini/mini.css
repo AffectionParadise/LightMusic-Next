@@ -61,8 +61,13 @@
   text-align: left;
   cursor: pointer;
 }
-.mini-strip .song span {
+.mini-strip .song > span {
   margin-top: 2px;
+}
+.mini-strip .song > span:has(> .credit) {
+  grid-auto-columns: max-content;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .mini-strip .mini-lyric b {
   display: block;
@@ -371,7 +376,10 @@
   overflow: auto;
   padding: 0 10px 8px;
 }
-.mini-list button {
+.mini-entry,
+.mini-list .mini-pin {
+  display: flex;
+  align-items: center;
   transition-property: color;
   height: 44px;
   width: 100%;
@@ -380,17 +388,36 @@
   border-radius: 9px;
   text-align: left;
 }
-.mini-list button > img {
+.mini-entry > img {
   width: 32px;
   height: 32px;
   border-radius: 6px;
 }
-.mini-list button > span:not([data-quality]) {
+.mini-entry > span:not([data-quality]) {
   flex: 1;
   min-width: 0;
 }
 .mini-queue-row{display:flex;align-items:center;min-width:0}
-.mini-queue-row>button:first-child{min-width:0;flex:1}
+.mini-entry {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.mini-entry > [data-row] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.mini-entry .credit {
+  position: relative;
+}
+.mini-entry small.credit-line {
+  overflow-x: auto;
+  scrollbar-width: none;
+  text-overflow: clip;
+}
 .mini-list .mini-pin {
   width: 32px;
   height: 32px;
@@ -400,7 +427,7 @@
   border-radius: 50%;
 }
 .mini-list .mini-pin[aria-pressed=true]{color:var(--accent)}
-.mini-queue-row > button > small {
+.mini-entry > small {
   width: 24px;
   font-size: 11px;
 }
@@ -422,7 +449,7 @@
 .mini-list strong {
   font-weight: 550;
 }
-.mini-list button[aria-current] {
+.mini-entry:has(> button[aria-current]) {
   color: var(--accent);
   background: var(--selected);
 }

@@ -5,6 +5,7 @@ import { canExtend, timerLabel, type SleepPlan } from '../../../../core/sleepClo
 import { fontFamily } from '../../../../shared/fonts'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import type { TrayView } from '../../../../shared/tray'
+import { ArtistButtons } from '../tracks/ArtistButtons'
 import { useInputModality } from '../../lib/Interactions'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Cover } from '../../ui/Cover'
@@ -99,18 +100,18 @@ function Playback({ view }: { view: TrayView }) {
   const subtitle = track?.artist || status
   return (
     <div className="tray-player">
-      <button
-        className="tray-record tray-open"
-        data-tray-row=""
-        aria-label={main}
-        aria-description={title + ' · ' + subtitle}
-        data-tip={track ? main + ' · ' + title + ' — ' + subtitle : main}
-        onClick={() => send('main')}
-      >
+      <div className="tray-record" data-tray-row="">
+        <button
+          className="tray-open"
+          aria-label={main}
+          aria-description={title + ' · ' + subtitle}
+          data-tip={track ? main + ' · ' + title + ' — ' + subtitle : main}
+          onClick={() => send('main')}
+        />
         <span className="tray-art">
           <Cover key={track?.cover} src={track?.cover} paused={false} reduce={view.reduce} tilt={false} />
         </span>
-        <span className="tray-copy" key={track?.id} aria-hidden="true">
+        <span className="tray-copy" key={track?.id}>
           <strong>{title}</strong>
           <span className="tray-byline">
             {playing && (
@@ -120,11 +121,13 @@ function Playback({ view }: { view: TrayView }) {
                 <i />
               </span>
             )}
-            <span>{subtitle}</span>
+            <span>{track?.by.length
+              ? <ArtistButtons by={track.by} en={en} visit={i => send('credit', i, track.session)} />
+              : subtitle}</span>
           </span>
         </span>
         <Icon name="mainWindow" size={18} />
-      </button>
+      </div>
       <div className="tray-controls" data-tray-row="">
         <button
           disabled={!track}

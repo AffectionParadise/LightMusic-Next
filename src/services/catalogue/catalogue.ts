@@ -1,5 +1,5 @@
 import { albumByline, releaseDate } from '../../shared/albumDate'
-import { displayText } from '../media/displayText'
+import { displayText } from '../../shared/displayText'
 import { songFields } from './songFields'
 import { entityPlays, playCount, providerPlays } from '../../shared/playCount'
 import { catalogueQuality } from './catalogueQuality'

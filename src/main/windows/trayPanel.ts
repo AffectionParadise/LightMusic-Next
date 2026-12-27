@@ -92,7 +92,7 @@ export function trayPanel(
     refresh()
     present(panel, 'focus')
   }
-  function receive(event: IpcMainEvent, action: TrayAction, value?: number) {
+  function receive(event: IpcMainEvent, action: TrayAction, value?: number, session?: number) {
     if (
       !panel ||
       event.sender !== panel.webContents ||
@@ -107,6 +107,14 @@ export function trayPanel(
       return
     }
     if (!open) return
+    if (action === 'credit') {
+      const current = snapshot().track
+      if (!current || session !== current.session || value === undefined ||
+          !Number.isSafeInteger(value) || value < 0 || value >= current.by.length) return
+      dismiss()
+      run(action, value)
+      return
+    }
     if (['dismiss', 'main', 'mini', 'island', 'settings', 'musicAccounts', 'queue', 'wallpaperMode', 'quit'].includes(action)) dismiss()
     if (action !== 'dismiss') run(action, value)
   }

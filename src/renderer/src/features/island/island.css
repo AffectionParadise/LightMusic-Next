@@ -199,7 +199,12 @@ button.island-source {
 :where(html:not([data-list-keys])) .island-cover:hover img {
   scale: 1.035;
 }
-.island-cover span {
+.island-open {
+  width: 100%;
+  height: 100%;
+}
+.island-cover > span {
+  pointer-events: none;
   position: absolute;
   inset: auto 0 0;
   padding: 56px 19px 18px;
@@ -224,6 +229,29 @@ button.island-source {
   color: #fffd;
   margin-top: 5px;
   font-size: 13px;
+}
+.credit-person {
+  display: inline;
+  white-space: pre;
+}
+.credit-person button {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.credit-person button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.island-cover small:has(.credit-person),
+.island-translation:has(.credit-person) {
+  pointer-events: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  text-overflow: clip;
 }
 .island-lines {
   grid-area: lines;
@@ -767,7 +795,7 @@ main.music-island[data-mode='portrait'] {
 [data-mode='portrait'] .island-tools {
   gap: 0;
 }
-[data-mode='portrait'] .island-cover span {
+[data-mode='portrait'] .island-cover > span {
   padding: 48px 15px 13px;
 }
 

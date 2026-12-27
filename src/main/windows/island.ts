@@ -22,6 +22,7 @@ import type { IslandMove, IslandSetting } from '../../shared/island'
 import { miniWheelVolume } from '../../core/mini'
 import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
+import { creditAt, type VisitCredit } from '../../shared/trackCredits'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
@@ -35,6 +36,7 @@ type Source = {
   state: () => State
   lookup: LyricsLookup
   send: (command: Command) => Promise<string>
+  visit: VisitCredit
   closed: () => void
 }
 
@@ -574,6 +576,15 @@ export function musicIsland(source: Source) {
         reposition()
         return recoverSoon()
       }
+      case 'credit': {
+        if (!card || time == null || manager.move) return
+        const track = external ? snapshot().track : active(s)
+        const target = track && creditAt(track, time)
+        if (!target) return
+        collapse()
+        source.visit(target)
+        return
+      }
       case 'main':
         if (card) collapse()
         return source.send({ type: 'main' })
@@ -708,6 +719,8 @@ export function musicIsland(source: Source) {
             (role !== 'island-card' || process.platform !== 'win32')) ||
           (action === 'source'
             ? !Number.isSafeInteger(time) || time! < -1 || time! > 2147483647
+            : action === 'credit'
+              ? role !== 'island-card' || !Number.isSafeInteger(time) || time! < 0 || time! >= 30
             : action === 'seek'
               ? !Number.isFinite(time)
               : time !== undefined)

@@ -44,6 +44,7 @@ import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '
 import { useItemMenu } from '../../ui/useItemMenu'
 import { ListPlayback } from './ListPlayback'
 import { TrackCells, TrackHeading, trackHeight, visiblePlays } from '../tracks/TrackRow'
+import type { VisitCredit } from '../../../../shared/trackCredits'
 import { userInput } from '../../../../shared/user'
 import { programInput, programLink, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
@@ -491,6 +492,7 @@ export function Library({
   // Player links have their own navigation stack. Keep the underlying list,
   // query, filters and scroll position mounted while looking at the credits.
   const creditSequence = useRef(0)
+  const visitCredit: VisitCredit = target => showCredit({ ...target, id: ++creditSequence.current })
   useLayoutEffect(() => {
     if (creditRequest) showCredit({ ...creditRequest, id: ++creditSequence.current, fromPlayer: true })
   }, [creditRequest])
@@ -1376,7 +1378,7 @@ export function Library({
           initial={pageRequest?.page==='queue'?pageRequest.queueContext:undefined}
           locate={pageRequest?.page==='queue'&&pageRequest.kind==='locate'}
           comments={setComments}
-          details={(track,kind)=>showCredit({kind,term:kind==='artist'?track.artist:track.album||'',source:track.source||'ALL',id:++creditSequence.current})}/>
+          details={visitCredit}/>
       </section>:<section
         ref={covered ? undefined : content}
         hidden={covered}
@@ -1482,12 +1484,7 @@ export function Library({
             memory={memory.current}
             playingPage={playingPage}
             library={change}
-            details={(kind, row) => showCredit({
-              kind,
-              term: kind === 'artist' ? row.artist : row.album,
-              source: row.source || 'ALL',
-              id: ++creditSequence.current
-            })}
+            details={visitCredit}
             report={(range, selection) => {
               beforeReport.current = memory.current
               reportPage.current = { query: range, selection }
@@ -1630,7 +1627,7 @@ export function Library({
                 back={() => fav.select('song')}
               />
             ) : download ? (
-              <DownloadList open={open} s={s} en={en} send={send} searchInput={input} />
+              <DownloadList open={open} s={s} en={en} send={send} searchInput={input} navigate={visitCredit} />
             ) : (
               <>
                 {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps} covers={covers}/>}<MusicChips {...musicProps}/></>}
@@ -1939,7 +1936,7 @@ export function Library({
                               }}
                             >
                               <TrackCells
-                                columns={local?{first:cell(t,a,en),second:cell(t,b,en)}:undefined}
+                                columns={local?{first:cell(t,a,en),second:cell(t,b,en),firstKey:a,secondKey:b}:undefined}
                                 s={s} send={send} en={en} track={t} index={i}
                                 current={on} selected={picked.has(i)} liked={liked.has(t.id)}
                                 savedRow={fav.on?fav.rows[i]:undefined}
@@ -1950,7 +1947,7 @@ export function Library({
                                   setCatalogue({ ...target, id: ++creditSequence.current })
                                   setRetrying(false)
                                   context(null)
-                                } : undefined}
+                                } : visitCredit}
                                 more={(button) => openTrackMenu(i, button)}
                                 closeMore={menu?.i === i && menu.anchor instanceof HTMLElement ? () => context(null) : undefined}
                               />

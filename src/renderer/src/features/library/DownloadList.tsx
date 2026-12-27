@@ -3,6 +3,8 @@ import { useJob, useJobs } from './downloadProgress'
 import { useAccounts } from '../accounts/session'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { isRowContent } from '../../ui/rowActions'
+import { downloadCredits, type VisitCredit } from '../../../../shared/trackCredits'
+import { TrackLinks } from '../tracks/TrackLinks'
 import { selectedTextIn } from '../../ui/textSelection'
 import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
@@ -209,7 +211,7 @@ const group = jobGroup
 type Order = 'title' | 'size' | 'status' | 'addedAt' | 'finishedAt' | 'quality'
 const qualityRank = (j: Job) => audioLevels.findIndex((x) => x === deliveredLevel(j.actualQuality))
 const sizeOf = (j: Job) => j.total || j.bytes
-const fileOf = (j: Job) => j.fileName || j.previousName || j.title
+const fileOf = (j: Job, title: string) => j.fileName || j.previousName || title
 const limit = 10000
 
 type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number; origin: HTMLElement } }
@@ -243,7 +245,7 @@ function JobMenu({
   const linked = group(j) === 'done'
   const media = j.kind === 'video' ? Video : j.kind === 'lyrics' ? FileText : FileMusic
   const Graphic = many ? ListChecks : media
-  const heading = many ? cn('已选 ' + jobs.length + ' 项', jobs.length + ' selected') : fileOf(j)
+  const heading = many ? cn('已选 ' + jobs.length + ' 项', jobs.length + ' selected') : fileOf(j, downloadCredits(j, track).title)
   const status = done && !linked ? cn('未关联', 'Unlinked') : en ? states[j.state] : j.state
   const total = jobs.reduce((bytes, job) => bytes + sizeOf(job), 0)
   const summary = many
@@ -388,6 +390,7 @@ function JobMenu({
 }
 
 function DownloadRow({
+  navigate,
   s,
   en,
   send,
@@ -401,6 +404,7 @@ function DownloadRow({
   expand,
   disabled
 }: Props & {
+  navigate: VisitCredit
   expanded: boolean
   expand: (keyboard: boolean) => void
   menuOpen: boolean
@@ -414,6 +418,7 @@ function DownloadRow({
   const j = useJob(original)
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const track = s.tracks[j.trackId || j.id]
+  const recording = downloadCredits(j, track)
   const source = j.actualSource || track?.source
   const done = j.state === '已完成'
   const playable = group(j) === 'done' && j.kind !== 'lyrics'
@@ -430,7 +435,7 @@ function DownloadRow({
   const phase = active && j.phase && phases[j.phase]
   const missing = needsFile(j)
   const retry = acceptsJob(j, 'retry')
-  const name = fileOf(j)
+  const name = fileOf(j, recording.title)
   const kind = j.kind === 'video' ? 'MV' : j.kind === 'lyrics' ? cn('歌词', 'Lyrics') : cn('音频', 'Audio')
   const Media = j.kind === 'video' ? Video : j.kind === 'lyrics' ? FileText : FileMusic
   const play = () => send({ type: 'playDownload', id: j.id })
@@ -525,7 +530,7 @@ function DownloadRow({
     >
       <ListCheckbox
         className="dl-check"
-        title={cn('选择', 'Select') + ' ' + j.title + ' ' + kind}
+        title={cn('选择', 'Select') + ' ' + recording.title + ' ' + kind}
         checked={checked}
         disabled={disabled}
         toggle={toggle}
@@ -580,7 +585,7 @@ function DownloadRow({
             data-tip={name}
             onClick={(e) => expand(e.detail === 0)}
           >
-            <strong>{j.title}</strong>
+            <strong>{recording.title}</strong>
             <ChevronDown size={14} />
           </button>
           <div className="dl-meta">
@@ -588,11 +593,11 @@ function DownloadRow({
             {j.actualQuality && j.kind !== 'lyrics' && j.kind !== 'video' && (
               <QualityBadge download en={en} track={track || { source }} quality={j.actualQuality} />
             )}
-            <span data-tip={notice || j.reason || detail}>
+            <span className="credit-line" data-tip={notice || j.reason || detail}>
               {notice && <b>{cn('低于播放音质', 'Below playback quality')} · </b>}
-              {[j.artist || track?.artist, j.reason || detail || (!j.artist && !track?.artist ? kind : '')]
-                .filter(Boolean)
-                .join(' · ')}
+              <TrackLinks track={recording} en={en} only="artists" compact navigate={navigate} />
+              {recording.artist && (j.reason || detail) ? ' · ' : ''}
+              {j.reason || detail || (!recording.artist && kind)}
             </span>
             {j.embeddedLyrics === false && <b>{cn('歌词未嵌入', 'Lyrics not embedded')}</b>}
             {j.lyricWarning && <b>{cn('缺少歌词', 'Missing lyrics')}</b>}
@@ -629,7 +634,7 @@ function DownloadRow({
           </small>
         )}
         {(active || (j.state === '已暂停' && !!j.bytes)) && (
-          <progress aria-label={j.title} value={j.total ? j.bytes : undefined} max={j.total || 1} />
+          <progress aria-label={recording.title} value={j.total ? j.bytes : undefined} max={j.total || 1} />
         )}
         {j.state === '已暂停' && !!j.bytes && (
           <small>
@@ -706,7 +711,7 @@ function DownloadRow({
           type="button"
           className="btn dl-more"
           {...menuTrigger(menuOpen, openMenu)}
-          aria-label={cn('任务操作', 'Job actions') + ' · ' + j.title}
+          aria-label={cn('任务操作', 'Job actions') + ' · ' + recording.title}
           data-tip={cn('更多操作', 'More actions')}
         >
           <Icon name="jobActions" />
@@ -716,7 +721,10 @@ function DownloadRow({
   )
 }
 
-export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Shared, 'open'> & { searchInput: RefObject<HTMLInputElement | null> }) {
+export function DownloadList({ open, s, en, send, searchInput, navigate }: Props & Pick<Shared, 'open'> & {
+  searchInput: RefObject<HTMLInputElement | null>
+  navigate: VisitCredit
+}) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const groupMenu = useItemMenu()
   const [menu, showMenu] = useState<JobAnchor | null>(null)
@@ -773,17 +781,18 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
     const q = query.trim().toLowerCase()
     const counts = { all: 0, active: 0, done: 0, retry: 0, skipped: 0 }
     const jobs = sortable.filter((j) => {
+      const recording = q ? downloadCredits(j, s.tracks[j.trackId || j.id]) : undefined
       if (
         q &&
         ![
-          j.title,
+          recording?.title,
           j.fileName,
           j.previousName,
           j.format,
           j.actualSource,
           j.originalSource,
-          j.artist,
-          j.album,
+          recording?.artist,
+          recording?.album,
           j.batchName,
           s.tracks[j.trackId || j.id]?.album,
           s.tracks[j.trackId || j.id]?.artist
@@ -1312,6 +1321,7 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
                   )}
                   {!collapsed && (
                     <DownloadRow
+                      navigate={navigate}
                       expanded={opened === j.id}
                       expand={(keyboard) => expand(opened === j.id ? undefined : { id: j.id, keyboard })}
                       s={s}
@@ -1338,7 +1348,7 @@ export function DownloadList({ open, s, en, send, searchInput }: Props & Pick<Sh
                     keepTriggerVisible={opened === j.id && details?.keyboard}
                   >
                     {!collapsed && opened === j.id && (
-                      <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} />
+                      <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} navigate={navigate} />
                     )}
                   </Reveal>
                 </div>

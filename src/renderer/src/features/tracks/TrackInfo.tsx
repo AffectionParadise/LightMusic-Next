@@ -15,6 +15,7 @@ import { Slider } from '../../ui/Inputs'
 import { SourceBadge, QualityBadge } from './TrackBadges'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './trackInfo.css'
+import { TrackLinks } from './TrackLinks'
 
 type Props = Pick<Shared, 's' | 'en' | 'set' | 'send' | 'open'> & { time: number }
 
@@ -79,7 +80,10 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
         />
         <div>
           <h3 data-tip={title}>{title}</h3>
-          {by && <p data-tip={by}>{by}</p>}
+          {by && <p className="credit-line">
+            <TrackLinks track={t} en={en} navigate={(_, slot) =>
+              send({ type: 'trackCredit', id: t.id, session: s.session, slot })} />
+          </p>}
           {(plays != null || t.videoPublished) && (
             <div className="info-audience">
               <PlayCount value={plays} en={en} video={t.video} exact />

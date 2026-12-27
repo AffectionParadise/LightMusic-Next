@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { downloadCredits, type VisitCredit } from '../../../../shared/trackCredits'
+import { TrackLinks } from '../tracks/TrackLinks'
 import {
   ArrowUpToLine,
   ListChecks,
@@ -297,11 +299,13 @@ export function requestedQuality(job: Pick<Job, 'requested' | 'kind'>, en: boole
   return audioLevels.includes(level as AudioLevel) ? qualityName(level as AudioLevel, en) : ''
 }
 
-export function DownloadDetails(props: ToolsProps) {
+export function DownloadDetails(props: ToolsProps & { navigate: VisitCredit }) {
   const { jobs, en, s, send } = props,
     j = useJob(jobs[0])
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const t = s.tracks[j.trackId || j.id]
+  const recording = downloadCredits(j, t)
+  const duplicate = j.duplicateOf && s.jobs.find(v => v.id === j.duplicateOf)
   const restart =
     j.restartReason &&
     {
@@ -316,11 +320,12 @@ export function DownloadDetails(props: ToolsProps) {
       alternate: tr('使用了替代版本', 'Alternate rendition')
     }[j.restartReason]
   const op = (operation: CenterOp) => send({ type: 'downloadCenter', operation, jobIds: [j.id] })
-  const fields = [
+  const fields: [string, React.ReactNode][] = [
     [tr('文件名称', 'File name'), j.fileName || j.previousName],
     [
       tr('歌手 / 专辑', 'Artist / album'),
-      [j.artist || t?.artist, j.album || t?.album].filter(Boolean).join(' · ')
+      (recording.artist || (recording.album && !(recording.video && recording.album === 'MV'))) &&
+        <TrackLinks track={recording} en={en} navigate={props.navigate} />
     ],
     [
       tr('下载来源', 'Source'),
@@ -400,7 +405,7 @@ export function DownloadDetails(props: ToolsProps) {
     ['SHA-256', j.digest],
     [
       tr('可能重复', 'Possible duplicate'),
-      j.duplicateOf && s.jobs.find((v) => v.id === j.duplicateOf)?.title
+      duplicate && downloadCredits(duplicate, s.tracks[duplicate.trackId || duplicate.id]).title
     ],
     [
       tr('提示', 'Notes'),
@@ -422,7 +427,7 @@ export function DownloadDetails(props: ToolsProps) {
           value ? (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd className="credit-line">{value}</dd>
             </div>
           ) : null
         )}

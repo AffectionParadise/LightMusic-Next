@@ -18,7 +18,9 @@ import {
 } from 'react'
 import { rowsFor } from './queueRows'
 import { useQueueWindow } from './queueWindow'
-import { Check, ChevronDown, Filter, Disc3, MicVocal } from 'lucide-react'
+import { Check, ChevronDown, Filter } from 'lucide-react'
+import type { VisitCredit } from '../../../../shared/trackCredits'
+import { CreditChoices, TrackLinks } from '../tracks/TrackLinks'
 import { active, duration, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
@@ -41,7 +43,7 @@ import './queue.css'
 
 type Tab = 'plan' | 'all' | 'played'
 type Action = QueueCommand['action']
-type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'>
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { details: VisitCredit }
 export type QueueContext = {
   tab: Tab
   review?: 'source' | 'versions' | 'issues'
@@ -120,7 +122,6 @@ type BoardProps = Props & {
   api?: Ref<ListControls>
   onJot?: (ids: string[]) => void
   comments?: (t: Track) => void
-  details?: (track: Track, what: 'artist' | 'album') => void
 }
 const toKeys = (values: string[]) => Array.from(new Set(values))
 const groupHeight = 24
@@ -682,10 +683,11 @@ export function QueueBoard({
               {s.error ? cn('播放失败', 'Playback failed') : !s.playing ? cn('已暂停', 'Paused') : strategy}
             </small>
             <strong data-tip={now.title}>{now.title}</strong>
-            <span>
-              {[now.artist, now.album, next && tab !== 'plan' ? cn('下一首 ', 'Next ') + next.title : '']
-                .filter(Boolean)
-                .join(' · ')}
+            <span className="credit-line">
+              <TrackLinks track={now} en={en} compact navigate={details} />
+              {next && tab !== 'plan' && (
+                <span>{now.artist || now.album ? ' · ' : ''}{cn('下一首 ', 'Next ')}{next.title}</span>
+              )}
             </span>
           </div>
           {single && !stop && !loop && !video && (
@@ -976,6 +978,7 @@ export function QueueBoard({
                     data-plays={hasPlays || undefined}
                   >
                     <TrackCells
+                      navigate={details}
                       deferCover={v.fast}
                       s={s}
                       en={en}
@@ -1205,18 +1208,7 @@ export function QueueBoard({
               </Submenu>
               {menuTrack && group.length === 1 && (
                 <>
-                  {details && menuTrack.artist && (
-                    <button role="menuitem" onClick={() => details(menuTrack, 'artist')}>
-                      <MicVocal aria-hidden />
-                      {cn('查看歌手', 'Artist')}
-                    </button>
-                  )}
-                  {details && menuTrack.album && (
-                    <button role="menuitem" onClick={() => details(menuTrack, 'album')}>
-                      <Disc3 />
-                      {cn('查看专辑', 'Album')}
-                    </button>
-                  )}
+                  <CreditChoices track={menuTrack} en={en} navigate={details} />
                   <TrackShortcuts track={menuTrack} onComments={comments} en={en} send={send} open={open} jobs={s.jobs} />
                 </>
               )}

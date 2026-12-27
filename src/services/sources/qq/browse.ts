@@ -6,7 +6,7 @@ import type { AlbumFields } from '../../catalogue/collectionInfo'
 import { qqSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
 import { clean, names, obj, field, rowsOf } from '../../media/remote'
-import { artistNames } from '../../media/displayText'
+import { artistNames } from '../../../shared/displayText'
 import {
   playlistPage,
   resultCount,

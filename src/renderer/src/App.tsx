@@ -14,6 +14,7 @@ import { DeveloperOverlay } from './features/settings/Recordings'
 import { DecisionHost } from './ui/DecisionDialog'
 import { ClosePrompt } from './ui/ClosePrompt'
 import { TrackLinks } from './features/tracks/TrackLinks'
+import type { CreditTarget } from '../../shared/trackCredits'
 import { isBiliDetailTerm } from '../../shared/bili'
 import type { OpenAuthor } from './features/comments/Comments'
 import { BiliDetailsDialog } from './features/catalogue/BiliDetailsWindow'
@@ -60,7 +61,6 @@ import {
   active,
   entityKey,
   empty,
-  trackByline,
   type Prefs,
   type Command,
   type State,
@@ -426,6 +426,7 @@ export function App() {
       if (modal) modal.requestClose()
       else promptClose(tray)
     })
+    const stopCredits = role === 'main' ? api.onCredit(visitCredit) : undefined
     const tools = api.onTool((tool) => open(tool))
     const miniFailure = role === 'main' ? api.onMiniFailure((message) => note({ message, kind: 'error' })) : undefined
     const movement =
@@ -460,6 +461,7 @@ export function App() {
     return () => {
       stopClose()
       tools()
+      stopCredits?.()
       miniFailure?.()
       movement?.()
       visibility?.()
@@ -681,6 +683,13 @@ export function App() {
     '--material-tint': Math.max(100 / 255, p.glassTint / 10) + '%',
     '--bar-strength': (p.barGlass - 1) * 18 + '%'
   } as CSSProperties
+  function visitCredit(target: CreditTarget) {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    requestCredit(target)
+    setBrowse(false)
+    expand(false)
+    open('')
+  }
   const visitAuthor: OpenAuthor = (a, coverOrigin) => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
@@ -956,21 +965,17 @@ export function App() {
     />
   )
   const credits =
-    t && role === 'main' ? (
+    t && (role === 'main' || role === 'mini') ? (
       <TrackLinks
         track={t}
         en={en}
-        navigate={(target) => {
-          requestCredit(target)
-          expand(false)
-          open('')
-        }}
+        navigate={role === 'mini'
+          ? (_, slot) => send({ type: 'trackCredit', id: t.id, session: s.session, slot })
+          : visitCredit}
       />
-    ) : t ? (
-      trackByline(t)
     ) : null
-  const info = (interactive = false) => {
-    const byline = t ? (interactive ? credits : trackByline(t)) : cn('选择一首歌曲', 'Select a track')
+  const info = () => {
+    const byline = t ? credits : cn('选择一首歌曲', 'Select a track')
     return (
       <div className="song">
         <strong>{t?.title || 'LightMusic'}</strong>
@@ -1072,7 +1077,7 @@ export function App() {
         >
           {cover}
         </button>
-        {info(animated)}
+        {info()}
         {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
       </div>
       {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
@@ -1349,7 +1354,7 @@ export function App() {
             <div className="album">
               {cover}
               <div className="album-meta">
-                {info(true)}
+                {info()}
                 {trackActions}
               </div>
               <div className="bar-anchor">
@@ -1519,6 +1524,7 @@ export function App() {
           />
         ) : panel === 'queue' ? (
           <Queue
+            details={visitCredit}
             {...shared}
             expand={(queueContext) => {
               open('')

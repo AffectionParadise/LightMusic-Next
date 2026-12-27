@@ -33,6 +33,8 @@ import { blockedShortcut } from '../../../../shared/keys'
 import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
 import { clock, amount, timestamp, Art } from './HistoryDetail'
+import { savedCredits, type VisitCredit } from '../../../../shared/trackCredits'
+import { TrackLinks } from '../tracks/TrackLinks'
 import type { HistoryMemory, Menu } from './HistoryPage'
 import { itemMenuEvents, menuTrigger } from '../../ui/useItemMenu'
 
@@ -133,6 +135,7 @@ const dayOfLocal = (ms: number) => isoDay(localDay(new Date(ms)))
 
 export const rowKey = (row: Row, view: HistoryFilter['view']) => (view === 'timeline' ? row.key : row.id)
 export function HistoryList({
+  details,
   locate,
   reduced,
   reportGroup,
@@ -155,6 +158,7 @@ export function HistoryList({
   reset
 }: {
   locate: Ref<(key: string) => void>
+  details: VisitCredit
   reduced: boolean
   reportGroup: (rows: HistoryRow[], title: string, key: string) => void
   s: State
@@ -498,6 +502,7 @@ export function HistoryList({
           e.accountKind === 'offline' ? t('音源未启用', 'Source disabled') :
             e.accountKind === 'guest' ? t('未登录', 'Signed out') : t('本机旧记录', 'Older device record')
         const origin = [scope, e.origin || e.quality].filter(Boolean).join(' · ') || '—'
+        const recording = savedCredits(e, track)
         return (
           <div
             style={style}
@@ -555,10 +560,11 @@ export function HistoryList({
             </button>
             <div className="hist-song">
               <b data-tip={name}>{name}</b>
-              <small>
-                {[e.artist || t('未知艺术家', 'Unknown artist'), e.album || sourceName(e.source, en)].join(
-                  ' · '
-                )}
+              <small className="credit-line">
+                {!recording.artist && t('未知艺术家 · ', 'Unknown artist · ')}
+                <TrackLinks track={recording} en={en} compact navigate={details} />
+                {(!recording.album || (recording.video && recording.album === 'MV')) &&
+                  (recording.artist ? ' · ' : '') + sourceName(e.source, en)}
               </small>
             </div>
             {group && (

@@ -3,6 +3,8 @@ import { rasterMime } from '../../shared/picture'
 import type { IslandAction, IslandClock, IslandMedia, IslandPlayer, IslandState } from '../../shared/island'
 import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import { windowsMedia, type MediaReport, type MediaTrack } from '../integrations/windowsMedia'
+import { artistNames, displayText } from '../../shared/displayText'
+import { creditLabels } from '../../shared/trackCredits'
 
 export type LyricsLookup = (
   track: MediaTrack,
@@ -192,6 +194,9 @@ export function islandMedia(
       return media.status === 'unavailable'
     },
     snapshot(base: IslandState): IslandState {
+      const title = displayText(track?.title || media.player?.name)
+      const artist = artistNames(track?.artist).join(' / ')
+      const album = displayText(track?.album)
       return {
         ...base,
         // The local source may still be tuned to a station in the background.
@@ -204,9 +209,10 @@ export function islandMedia(
         time: time(),
         media,
         track: track && {
-          title: track.title || media.player!.name,
-          artist: track.artist,
-          album: track.album,
+          title,
+          artist,
+          album,
+          by: creditLabels({ title, artist, album }),
           video: false,
           cover
         },

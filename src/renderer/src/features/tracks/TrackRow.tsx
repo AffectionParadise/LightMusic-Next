@@ -19,7 +19,7 @@ export function visiblePlays(t: Track, prefs: Prefs) {
   return t.plays ?? t.videoPlays
 }
 
-type Columns = {first:string;second:string}
+type Columns = { first: string; second: string; firstKey?: string; secondKey?: string }
 type HeadingProps = { columns?: Columns; en: boolean; showPlays: boolean; extra?: boolean; metric?: string }
 export function TrackHeading({ en, showPlays, extra, columns, metric }: HeadingProps) {
   return (
@@ -211,16 +211,20 @@ export function TrackCells({
         {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
         {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
       </TrackTitle>
-      {navigate ? (
+      {navigate && !columns ? (
         <TrackLinks page={page} track={t} en={en} columns navigate={navigate} />
       ) : (
         <>
-          <span className="track-by" data-tip={columns?.first??t.artist}>
-            {columns?.first??(t.artist || '—')}
-          </span>
-          <span className="track-record" data-tip={columns?.second??t.album}>
-            {columns?.second??(t.album || '—')}
-          </span>
+          {(['first', 'second'] as const).map((key) => {
+            const field = key === 'first' ? columns?.firstKey : columns?.secondKey
+            const value = columns?.[key] ?? ((key === 'first' ? t.artist : t.album) || '—')
+            const cls = key === 'first' ? 'track-by' : 'track-record'
+            return navigate && (field === 'artist' || field === 'album') && t[field] ? (
+              <span key={key} className={cls + ' credit-line'}>
+                <TrackLinks track={t} en={en} only={field === 'artist' ? 'artists' : 'album'} compact navigate={navigate} />
+              </span>
+            ) : <span key={key} className={cls} data-tip={value}>{value}</span>
+          })}
         </>
       )}
       <div className="track-actions">
