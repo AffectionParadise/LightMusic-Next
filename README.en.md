@@ -125,6 +125,8 @@ Select an artist, album or host to open its page. If the ID is missing, the app 
 
 Select **Sign in to a music source** in the sidebar. Personal sections and favorite syncing vary by provider. The [sign-in guide](docs/reports/source-account-verification.md#从哪里进入) is in Chinese.
 
+When you’re signed in to two or more sources, click **SIGNED IN** to collapse the list and make room for Search, Discover and playlists. The source you’re browsing stays visible. Click the heading again to show all sources.
+
 - **Scan a code** with the mobile app for NetEase Cloud Music, QQ Music, Kugou, Soda Music, Bilibili or Ximalaya. QQ Music and Ximalaya also allow website sign-in after you cancel scanning. Use the website if NetEase requests extra verification.
 - **Sign in on website** is available for Migu, Maoer FM, 5sing, Li Zhi, Qianqian, Douban, Duitang, Kuwo, Haokan Video and GGG Music. Kuwo shows public playlists and liked songs.
 - **Coverage** is still unverified for personal sections on Haokan Video and GGG Music. Fa Jie and HiFiTi sign-in is experimental and may be unavailable during maintenance. YinYueTai uses a separate website session.

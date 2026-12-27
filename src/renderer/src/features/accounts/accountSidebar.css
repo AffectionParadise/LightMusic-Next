@@ -1,0 +1,64 @@
+.library > aside:has(.account-toggle) {
+  scrollbar-gutter: stable;
+}
+/* The chevron occupies the heading's usual leading inset. Keep the caption
+   and the sign-in action aligned with the playlist heading below it. */
+.library > aside .account-caption:has(.account-toggle) {
+  padding-inline-start: 0;
+  container-type: inline-size;
+}
+.account-toggle {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 0;
+  letter-spacing: inherit;
+  min-block-size: 34px;
+  border-radius: 8px;
+}
+.account-toggle svg {
+  inline-size: 16px;
+  block-size: 16px;
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.account-toggle[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+.account-toggle small {
+  margin-inline-start: 6px;
+  letter-spacing: normal;
+  min-inline-size: 18px;
+  line-height: 18px;
+  padding-inline: 4px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.account-toggle:is(:where(html:not([data-list-keys])) :hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--fg);
+}
+.account-toggle:active {
+  color: var(--accent);
+}
+@container (width < 150px) {
+  aside:not(.icons-only) .account-toggle small {
+    display: none;
+  }
+}
+.icons-only .account-caption:has(.account-toggle) {
+  flex-direction: column;
+}
+.icons-only .account-toggle {
+  inline-size: 100%;
+  justify-content: center;
+}
+.icons-only .account-toggle small {
+  margin-inline-start: 2px;
+  min-inline-size: 0;
+  padding-inline: 0;
+  background: none;
+}
+/* A translated ancestor would change the offset parent of the active source
+   and separate the shared sliding mark from its button during a reversal. */
+.library .account-sources > .reveal-block {
+  translate: none;
+}

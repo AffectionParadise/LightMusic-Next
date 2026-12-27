@@ -34,7 +34,7 @@
 | [持续维护曲库](guides/local-library.md) | 设置目录监听、扫描范围与在线补全 |
 | [搜索与推荐](guides/library.md#搜索与推荐怎么选) | 用歌词、链接或 ID 找内容，也可以按栏目浏览 |
 | [查音源支持范围](architecture/source-matrix.md) | 按歌曲、专辑、歌手、节目和视频查看可用入口 |
-| [登录音源](reports/source-account-verification.md#从哪里进入) | 选择扫码或官网入口，切换账号、同步收藏或退出 |
+| [登录音源](reports/source-account-verification.md#从哪里进入) | 扫码或官网登录，收起侧栏音源、切换账号、同步收藏或退出 |
 | [我的收藏](guides/library.md#我的收藏) | 跨类别检索，把喜欢的曲目整理进歌单 |
 | [播放和下载](guides/playback.md) | 选音质、练习片段、播放视频、管理下载任务 |
 | [队列与菜单](guides/widgets.md) | 查看下一首、批量选择和使用右键操作 |

@@ -102,6 +102,8 @@ try {
     { image, sample }
   )
   const trigger = w.locator('.account-login-trigger')
+  const fold = w.locator('aside .account-toggle')
+  const sources = w.locator('aside .account-sources')
   const dialog = w.locator('.source-login-dialog')
   const row = (source) => w.locator('.source-account[data-account="' + source + '"]')
   const action = (source, name) => row(source).getByRole('button', { name, exact: true })
@@ -157,7 +159,7 @@ try {
       const names = [...aside.querySelectorAll('.account-nav > span:last-child')]
       return {
         centers,
-        captions: captions.map(label),
+        captions: captions.map((el) => label(el.querySelector('.account-toggle') ?? el)),
         names: [label(aside.querySelector('.nav:not(.account-nav)')), ...names.map(label)],
         clipped: captions.some((el) => el.scrollWidth > el.clientWidth + 1)
       }
@@ -173,7 +175,9 @@ try {
   }
 
   await main.evaluate((win) => win.setSize(1120, 740))
-  await settings({ language: 'zh', appearanceMode: 'dark', followOS: false })
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await settings({ language: 'zh', appearanceMode: 'dark', followOS: false, reduce: false })
+  assert.equal(await fold.count(), 0)
   await trigger.focus()
   await w.keyboard.press('Enter')
   await checkDialog()
@@ -272,6 +276,7 @@ try {
   await row('QQ').waitFor()
   await escape()
   assert.equal(await w.locator('.account-caption').innerText(), '已登录音源')
+  assert.equal(await fold.count(), 0)
   await checkSidebar()
   await trigger.click()
   await checkDialog()
@@ -286,6 +291,49 @@ try {
   await shot('signed-in')
   await dialog.getByRole('button', { name: '关闭' }).click()
   await dialog.waitFor({ state: 'detached' })
+  await checkSidebar()
+  assert.equal(await fold.getAttribute('aria-controls'), await sources.getAttribute('id'))
+  assert.equal(await fold.getAttribute('aria-expanded'), 'true')
+  assert.equal(await fold.locator('small').innerText(), '2')
+  // Sample the exit and reverse it before the old rows are removed.
+  const movement = await sources.evaluate(async (group) => {
+    const button = document.querySelector('aside .account-toggle')
+    const height = () => group.getBoundingClientRect().height
+    const transitions = () => group.getAnimations({ subtree: true })
+      .filter(a => a.transitionProperty === 'height' || a.transitionProperty === 'block-size')
+    await Promise.allSettled(transitions().map(a => a.finished))
+    const full = height()
+    button.click()
+    await Promise.resolve()
+    const exiting = transitions()
+    for (const a of exiting) {
+      a.pause()
+      a.currentTime = a.effect.getTiming().duration * 0.35
+    }
+    const mid = height()
+    const inert = group.querySelectorAll('[inert][aria-hidden=true] .account-nav').length
+    button.click()
+    await Promise.resolve()
+    const reverse = height()
+    await Promise.allSettled(transitions().map(a => a.finished))
+    return { full, mid, inert, reverse, end: height(), exits: exiting.length }
+  })
+  assert.equal(movement.inert, 2)
+  assert.ok(movement.exits > 0, JSON.stringify(movement))
+  assert.ok(movement.mid > 0 && movement.mid < movement.full, JSON.stringify(movement))
+  assert.ok(Math.abs(movement.mid - movement.reverse) < 1, JSON.stringify(movement))
+  assert.equal(movement.end, movement.full)
+  await fold.press('Space')
+  await sources.locator('button').first().waitFor({ state: 'detached' })
+  assert.equal(await fold.getAttribute('aria-expanded'), 'false')
+  assert.ok(await fold.evaluate(el => el === document.activeElement))
+  await w.keyboard.press('Tab')
+  assert.ok(await trigger.evaluate(el => el === document.activeElement))
+  await w.keyboard.press('Enter')
+  await dialog.waitFor()
+  await escape()
+  assert.equal(await fold.getAttribute('aria-expanded'), 'false')
+  await fold.press('ArrowRight')
   await nav('NC').click()
   const heading = w.locator('.account-heading')
   const tabs = w.locator('.account-content .account-tabs')
@@ -315,6 +363,13 @@ try {
   await w.keyboard.press('Enter')
   await tabs.locator('[aria-label="收藏"][aria-pressed="true"]').waitFor()
   await shot('profile')
+  await fold.press('ArrowLeft')
+  await nav('KG').waitFor({ state: 'detached' })
+  assert.equal(await nav('NC').getAttribute('aria-current'), 'page')
+  assert.ok(await tabs.locator('[aria-label="收藏"][aria-pressed="true"]').isVisible())
+  await fold.press('Enter')
+  await nav('KG').waitFor()
+  console.log('PASS source disclosure, interruption, keyboard, independent sign-in and current account')
   await trigger.click()
   await escape()
   assert.ok(await tabs.locator('[aria-label="收藏"][aria-pressed="true"]').isVisible())

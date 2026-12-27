@@ -1,14 +1,17 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { AccountSource, SourceAccount, PersonalFeed } from '../../../../shared/sourceAccounts'
 import { sourceName } from '../../../../shared/catalogue'
 import { ChevronDown, Sparkles } from 'lucide-react'
 import { iconHint } from '../../ui/Tooltip'
 import { Icon } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
+import { useChoice } from '../../ui/browseMemory'
 import { MenuButton } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { useSignedInAccounts } from './session'
 import { feeds, sectionsOf, sectionOf, type Section } from './sections'
 import './accounts.css'
+import './accountSidebar.css'
 
 type Destination = {
   source: AccountSource
@@ -65,8 +68,16 @@ export function useAccountNavigation(beforeOpen: () => void) {
     move(undefined)
     const target = origin.current
     requestAnimationFrame(() => {
+      // Leaving a folded account also removes its last visible row.
+      if (target?.matches('.account-nav')) {
+        const toggle = document.querySelector<HTMLElement>('.library aside .account-toggle[aria-expanded="false"]')
+        if (toggle) {
+          toggle.focus()
+          return
+        }
+      }
       const button =
-        target?.isConnected && target.getClientRects().length
+        target?.isConnected && !target.closest('[inert]') && target.getClientRects().length
           ? target
           : document.querySelector<HTMLElement>('.library aside [aria-current="page"]')
       button?.focus({ preventScroll: true })
@@ -81,16 +92,75 @@ export function useAccountNavigation(beforeOpen: () => void) {
   return { navigation, current, route, back, changeSection, close: () => move(undefined) }
 }
 
+// Read selection from context even while Reveal retains a row for its exit.
+// The sidebar has one current page and one sliding mark throughout the transition.
+function AccountRow({ account, en, labels }: { account: SourceAccount; en: boolean; labels: boolean }) {
+  const nav = useContext(AccountNavigation)!
+  const selected = nav.route?.source === account.source
+  const name = sourceName(account.source)
+  return (
+    <button
+      type="button"
+      className={'nav account-nav' + (selected ? ' selected' : '')}
+      data-source={account.source}
+      aria-label={name}
+      aria-current={selected ? 'page' : undefined}
+      data-tip={labels ? account.name : name}
+      onClick={() => {
+        if (!selected) nav.visit(account, nav.route?.section ?? 0, nav.route?.feed)
+      }}
+    >
+      <SourceBadge source={account.source} en={en} />
+      {labels && <span>{name}</span>}
+    </button>
+  )
+}
+
 export function AccountSidebar({ en, labels, login }: { en: boolean; labels: boolean; login: () => void }) {
   const nav = useContext(AccountNavigation)
+  const group = useId()
+  const [fold, setFold] = useChoice('tab', 'online.accountSidebar', ['', 'collapsed'], '')
   if (!nav) return null
+  const count = nav.accounts.length
+  const collapsible = count > 1
+  const expanded = !collapsible || !fold
   const title = en ? 'Sign in to a music source' : '登录音源'
-  const caption = nav.accounts.length ? (en ? 'SIGNED IN' : '已登录音源') : (en ? 'ACCOUNTS' : '音源账号')
+  const caption = count ? (en ? 'SIGNED IN' : '已登录音源') : (en ? 'ACCOUNTS' : '音源账号')
+  const toggle = en
+    ? expanded ? 'Collapse signed-in sources' : 'Expand signed-in sources'
+    : expanded ? '收起已登录音源' : '展开已登录音源'
+  const summary = en ? count + ' sources' : '共 ' + count + ' 个音源'
   return (
     <>
       <div className="caption row account-caption">
-        {labels && caption}
-        <div className="grow" />
+        {collapsible ? (
+          <button
+            type="button"
+            className="account-toggle"
+            aria-label={toggle}
+            aria-description={summary}
+            aria-expanded={expanded}
+            aria-controls={group}
+            data-tip={toggle + ' · ' + summary}
+            onClick={() => setFold(expanded ? 'collapsed' : '')}
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              e.preventDefault()
+              e.stopPropagation()
+              setFold(e.key === 'ArrowLeft' ? 'collapsed' : '')
+            }}
+          >
+            <ChevronDown aria-hidden="true" />
+            {labels && caption}
+            <small>{count}</small>
+          </button>
+        ) : (
+          <>
+            {labels && caption}
+            <div className="grow" />
+          </>
+        )}
         <button
           type="button"
           className="btn account-login-trigger"
@@ -101,27 +171,13 @@ export function AccountSidebar({ en, labels, login }: { en: boolean; labels: boo
           <Icon name="sourceLogin" />
         </button>
       </div>
-      {nav.accounts.map((a) => {
-        const selected = nav.route?.source === a.source
-        const name = sourceName(a.source)
-        return (
-          <button
-            type="button"
-            key={a.source}
-            className={'nav account-nav' + (selected ? ' selected' : '')}
-            data-source={a.source}
-            aria-label={name}
-            aria-current={selected ? 'page' : undefined}
-            data-tip={labels ? a.name : name}
-            onClick={() => {
-              if (!selected) nav.visit(a, nav.route?.section ?? 0, nav.route?.feed)
-            }}
-          >
-            <SourceBadge source={a.source} en={en} />
-            {labels && <span>{name}</span>}
-          </button>
-        )
-      })}
+      <div id={group} className="account-sources">
+        {nav.accounts.map((a) => (
+          <Reveal key={a.source}>
+            {(expanded || nav.route?.source === a.source) && <AccountRow account={a} en={en} labels={labels} />}
+          </Reveal>
+        ))}
+      </div>
     </>
   )
 }
