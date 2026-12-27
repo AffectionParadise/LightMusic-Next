@@ -119,6 +119,47 @@ it('maps Folia visual codes and JSON without carrying active content or external
   old.settings.cardMode = 'always'
   expect(transferPlan(JSON.stringify(old), p).after).toEqual({})
 })
+it('applies the decoded wall and broadcast fields only after selecting the appearance group', () => {
+  const prefs = empty().prefs
+  const code = 'folia-theme://' + Buffer.from(JSON.stringify({
+    stpo:true, lwse:true, lwsc:true, lwss:'hatch', lwbl:true, lwbb:true, lwsd:'auto-reverse', lbco:true
+  })).toString('base64')
+  const plan = transferPlan(decodeDisplay(code), prefs)
+  const expected = {
+    cardInObs:true, wallStack:true, wallClear:true, wallStyle:'hatch', wallLyrics:true,
+    wallBlur:true, wallDirection:'auto-reverse', wallBadge:true
+  }
+  expect(plan.preview.skipped).toBe(0)
+  expect(plan.preview.groups.map(g => [g.id, g.changes.length])).toEqual([['appearance',8]])
+  expect(selectedPatch(plan, plan.preview.token, ['lyrics'], prefs)).toEqual({})
+  expect(selectedPatch(plan, plan.preview.token, ['appearance'], prefs)).toEqual(expected)
+  expect(() => selectedPatch(plan, plan.preview.token, ['appearance'], { ...prefs, wallBadge:true })).toThrow('Preferences changed')
+})
+
+it('previews each combination of generation and switching as one atomic theme choice', () => {
+  for (const current of ['off','manual','auto']) {
+    for (const switching of [true,false,undefined]) for (const generating of [true,false,undefined]) {
+      const prefs = { ...empty().prefs, songThemeMode:current }
+      const plan = transferPlan(JSON.stringify({
+        songThemeAutoSwitchEnabled:switching, songThemeAutoGenerateEnabled:generating,
+        themeGenerationSource:'cover', showSubtitleTranslation:prefs.translation
+      }), prefs)
+      const expected = generating ? 'auto' : switching === false || (switching === undefined && current === 'off')
+        ? 'off' : generating === false || current !== 'auto' ? 'manual' : 'auto'
+      const actual = selectedPatch(plan, plan.preview.token, ['appearance'], prefs)
+      expect(plan.preview.groups.flatMap(group => group.changes)).toEqual(current === expected ? [] :
+        [{ key:'songThemeMode', from:current, to:expected }])
+      expect(actual).toEqual(current === expected ? {} : { songThemeMode:expected })
+      expect(selectedPatch(plan, plan.preview.token, [], prefs)).toEqual({})
+    }
+  }
+  const ai = transferPlan(JSON.stringify({
+    songThemeAutoSwitchEnabled:false, songThemeAutoGenerateEnabled:true, themeGenerationSource:'ai'
+  }), empty().prefs)
+  expect(ai.preview.skipped).toBe(2)
+  expect(ai.after).toEqual({})
+})
+
 it('converts relative Folia card positions and accepts the same duration range as the player', () => {
   const p = empty().prefs
   const plan = (stpt: number, stpp: object) => {
@@ -128,11 +169,34 @@ it('converts relative Folia card positions and accepts the same duration range a
     return transferPlan(decodeDisplay(code), p)
   }
   const good = plan(60, { x: 0.335, y: 1 })
-  expect(good.after).toEqual({ cardMode: 'always', cardSeconds: 60, cardX: 34, cardY: 100 })
-  expect(good.preview.skipped).toBe(1)
+  expect(good.after).toEqual({ cardMode: 'always', cardSeconds: 60, cardX: 34, cardY: 100, cardInObs: true })
+  expect(good.preview.skipped).toBe(0)
   const invalid = plan(61, { x: -1, y: 0.5 })
-  expect(invalid.after).toEqual({ cardMode: 'always' })
-  expect(invalid.preview.skipped).toBe(3)
+  expect(invalid.after).toEqual({ cardMode: 'always', cardInObs: true })
+  expect(invalid.preview.skipped).toBe(2)
+})
+it('reads wall settings only in a v1 home bundle and rejects incompatible scale and color values', () => {
+  const prefs = empty().prefs
+  const plan = (home: object) => transferPlan(JSON.stringify({
+    format:'folia-settings',version:1,settings:{ home, player:{ library_suite:'grid' } }
+  }),prefs)
+  const valid = plan({
+    grid3d_card_style:'card', library_suite:'bravais', library_wall_look:'partial',
+    library_wall_windows_per_block:4, gridview_min_card_scale:0.7, gridview_min_card_opacity:0.4,
+    gridview_square_cards:true, gridview_full_bleed_cover:true, lattice_vignette:true,
+    lattice_auto_focus_on_song_change:false, lattice_poster_tint_enabled:true,
+    lattice_poster_tint_use_custom_color:true, lattice_poster_tint_color:'#fe0088', lattice_poster_tint_intensity:0.33
+  })
+  expect(valid.preview.skipped).toBe(1)
+  expect(selectedPatch(valid,valid.preview.token,['appearance'],prefs)).toEqual({
+    wallCard:true,wallSuite:'bravais',wallLook:'partial',wallWindows:4,wallMinSize:70,wallMinOpacity:40,
+    wallSquare:true,wallBleed:true,wallVignette:true,wallFollow:false,
+    wallTint:'custom',wallColor:'#fe0088',wallTintAmount:33
+  })
+  const invalid = plan({ gridview_min_card_scale:0.2, library_suite:'unregistered',
+    lattice_poster_tint_color:'url(x)', lattice_poster_tint_intensity:5, library_wall_windows_per_block:10 })
+  expect(invalid.after).toEqual({})
+  expect(invalid.preview.skipped).toBe(6)
 })
 it('reads only mapped keys from their declared Folia settings v1 group', () => {
   const p = empty().prefs

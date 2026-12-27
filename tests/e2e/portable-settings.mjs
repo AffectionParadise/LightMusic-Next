@@ -154,16 +154,32 @@ try {
   assert.equal(await userCode.inputValue(), '')
   const incoming =
     'folia-theme://' +
-    Buffer.from(JSON.stringify({ sst: !(await prefs()).translation, stp: 'always' })).toString('base64')
+    Buffer.from(JSON.stringify({ sst: !(await prefs()).translation, stp: 'always', stpo:true, lwss:'hatch',
+      stas:false, stag:true, tgs:'cover' })).toString('base64')
   await userCode.fill(incoming.slice(0, 20) + '\n' + incoming.slice(20))
   await userCode.press('Enter')
   await transfer.getByText(/来自 Folia/).waitFor()
+  const appearance = transfer.locator('[data-group="appearance"]')
+  await appearance.getByRole('button', { name:'查看差异' }).click()
+  await appearance.getByText(/跟随歌曲，自动从封面配色/).waitFor()
+  await appearance.getByText('OBS 歌曲卡片').waitFor()
+  await appearance.getByText('信息缝材质').waitFor()
   await transfer.getByRole('button', { name: '取消全选' }).click()
   assert(await btn('应用所选').isDisabled())
   await transfer.getByRole('button', { name: '取消', exact: true }).click()
   await page.waitForFunction(() => document.activeElement?.textContent === '预览分享码')
   assert.equal(await checked(), 5)
   assert.equal((await prefs()).cardMode, 'off')
+  assert.equal((await prefs()).cardInObs, false)
+  await userCode.fill(incoming)
+  await userCode.press('Enter')
+  await transfer.getByText(/来自 Folia/).waitFor()
+  await btn('应用所选').click()
+  await page.waitForFunction(async () => {
+    const p = (await window.light.initial()).prefs
+    return p.cardInObs && p.wallStyle === 'hatch' && p.songThemeMode === 'auto' && !p.foliaAiEnabled
+  })
+  console.log('PASS Folia appearance preview, linked theme choice, cancel and apply, no external AI activated')
   // Ask for a code without touching the real system clipboard.
   const { code } = JSON.parse(await send({ type: 'transferPrefs', action: 'share', theme: true }))
   assert(code.startsWith('LM1'))

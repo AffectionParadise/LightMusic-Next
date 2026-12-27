@@ -83,6 +83,10 @@ const fileFields = {
     progress_bar_chorus_marker: 'showChorus'
   },
   home: {
+    gridview_full_bleed_cover: 'wallBleed',
+    gridview_square_cards: 'wallSquare',
+    lattice_vignette: 'wallVignette',
+    lattice_auto_focus_on_song_change: 'wallFollow',
     show_home_tab_albums: 'albumTabEnabled',
     show_home_tab_playlist: 'playlistTabEnabled',
     show_home_tab_radio: 'radioTabEnabled'
@@ -327,6 +331,47 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
       if (!object(group)) throw Error('Invalid Folia group')
       skipped += Object.keys(group).length
       if (!Object.hasOwn(fileFields, name)) continue
+      if (name === 'home') {
+        const card = group.grid3d_card_style
+        if (card === 'image' || card === 'card') {
+          settings.wallCard = card === 'card'
+          skipped--
+        }
+        const suite = group.library_suite
+        if (suite === 'grid' || suite === 'bravais') {
+          settings.wallSuite = suite
+          skipped--
+        }
+        const windows = group.library_wall_windows_per_block
+        if (typeof windows === 'number' && validPlayerChoice('wallWindows', windows)) {
+          settings.wallWindows = windows
+          skipped--
+        }
+        for (const [field, target] of [['library_wall_look', 'wallLook'], ['lattice_poster_tint_color', 'wallColor']] as const) {
+          const value = group[field]
+          if (typeof value !== 'string' || !validPlayerChoice(target, value)) continue
+          settings[target] = value
+          skipped--
+        }
+        for (const [field, target] of [['gridview_min_card_scale','wallMinSize'], ['gridview_min_card_opacity','wallMinOpacity'],
+          ['lattice_poster_tint_intensity','wallTintAmount']] as const) {
+          const value = group[field]
+          if (!ratio(value) || !validPlayerChoice(target, Math.round(value * 100))) continue
+          settings[target] = Math.round(value * 100)
+          skipped--
+        }
+        const enabled = group.lattice_poster_tint_enabled
+        const custom = group.lattice_poster_tint_use_custom_color
+        if (typeof enabled === 'boolean') {
+          settings.wallTint = enabled ? (custom === true || (custom === undefined && prefs.wallTint === 'custom')
+            ? 'custom' : 'accent') : 'none'
+          skipped--
+          if (enabled && typeof custom === 'boolean') skipped--
+        } else if (typeof custom === 'boolean' && prefs.wallTint !== 'none') {
+          settings.wallTint = custom ? 'custom' : 'accent'
+          skipped--
+        }
+      }
       for (const [key, target] of Object.entries(fileFields[name as keyof typeof fileFields])) {
         const v = group[key]
         if (target === 'barLift' || target === 'crossfadeSeconds') {

@@ -41,6 +41,27 @@ const transferNames: Record<string, [string, string]> = {
   persistentTransport: ['收起时保留播放和切歌键', 'Keep transport visible'],
   persistentBack: ['收起时保留返回键', 'Keep Back visible'],
   cardInPlayer: ['播放页歌曲卡片', 'Card in player'],
+  cardInObs: ['OBS 歌曲卡片', 'Card in OBS'],
+  wallStack: ['堆叠边缘', 'Stack edges'],
+  wallClear: ['透明信息缝', 'Transparent strip'],
+  wallStyle: ['信息缝材质', 'Strip material'],
+  wallLyrics: ['歌词底景', 'Lyric backdrop'],
+  wallBlur: ['模糊歌词底景', 'Blur lyric backdrop'],
+  wallDirection: ['信息缝方向', 'Strip direction'],
+  wallBadge: ['仅当前曲显示徽标', 'Badge on current song only'],
+  wallSuite: ['封面墙布局', 'Cover layout'],
+  wallCard: ['显示歌名卡片', 'Show title cards'],
+  wallLook: ['墙体构图', 'Wall composition'],
+  wallWindows: ['每 12 格留窗数', 'Windows per 12 tiles'],
+  wallFollow: ['切歌时跟随封面', 'Follow the playing cover'],
+  wallVignette: ['墙体暗角', 'Wall vignette'],
+  wallSquare: ['直角封面', 'Square corners'],
+  wallBleed: ['紧密铺满', 'Full bleed'],
+  wallMinSize: ['边缘尺寸（%）', 'Edge size (%)'],
+  wallMinOpacity: ['边缘不透明度（%）', 'Edge opacity (%)'],
+  wallTint: ['海报着色', 'Poster tint'],
+  wallColor: ['海报颜色', 'Poster color'],
+  wallTintAmount: ['着色强度（%）', 'Tint strength (%)'],
   cardX: ['卡片横向位置（%）', 'Card horizontal position (%)'],
   cardY: ['卡片纵向位置（%）', 'Card vertical position (%)'],
   cardMode: ['歌曲卡片', 'Track card'],
@@ -74,7 +95,12 @@ const transferNames: Record<string, [string, string]> = {
   seekStep: ['快进快退步长', 'Seek step'],
   queuePlacement: ['队列添加位置', 'Queue placement']
 }
-function displayValue(value: string, tr: Tr) {
+function displayValue(key: string, value: string, tr: Tr) {
+  if (key === 'songThemeMode') {
+    if (value === 'auto') return tr('跟随歌曲，自动从封面配色', 'Follow song and generate from cover')
+    if (value === 'manual') return tr('仅跟随已有配色', 'Follow existing colors only')
+    if (value === 'off') return tr('不跟随，不自动配色', 'No switching or generation')
+  }
   if (value === 'true') return tr('开启', 'On')
   if (value === 'false') return tr('关闭', 'Off')
   return value || '—'
@@ -196,8 +222,8 @@ function GroupPicker({
                             <strong data-tip={transferNames[item.key] ? item.key : undefined}>
                               {transferNames[item.key] ? tr(...transferNames[item.key]) : item.key}
                             </strong>
-                            <span>{displayValue(item.from, tr)}</span>
-                            <span>→ {displayValue(item.to, tr)}</span>
+                            <span>{displayValue(item.key, item.from, tr)}</span>
+                            <span>→ {displayValue(item.key, item.to, tr)}</span>
                           </div>
                         ))}
                       </div>
