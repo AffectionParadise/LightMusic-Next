@@ -584,6 +584,9 @@
         job.message = message
         for (const notify of job.listeners) notify(message, job.used, job.buf.length)
       }
+      // Remember a very slow origin for this page only. Resume on Pages, where Content-Range is readable.
+      let preferMirror = false
+      const rates = [0, 0]
       async function transfer(job) {
         const {
           file,
@@ -591,7 +594,7 @@
           controller: { signal }
         } = job
         const roots = onDisk ? [site, source] : hosted ? ['./', source] : ['./']
-        let host = 0
+        let host = hosted && preferMirror && !job.used ? 1 : 0
         for (let attempt = 0; attempt < 4; attempt++) {
           if (signal.aborted) throw aborted()
           const request = new AbortController()
@@ -604,7 +607,9 @@
             clearTimeout(timer)
             timer = setTimeout(stop, 12000)
           }
-          const deadline = setTimeout(stop, 90000)
+          // Reset on actual payload progress. A slow, healthy transfer may take several minutes.
+          const began = performance.now(),
+            offset = job.used
           try {
             reset()
             const response = await fetch(roots[host] + 'clips/' + file, {
@@ -659,22 +664,35 @@
               job.used = 0
               throw Error('verification')
             }
+            if (hosted && offset === 0) {
+              const elapsed = (performance.now() - began) / 1000
+              rates[host] = buf.length / Math.max(0.01, elapsed)
+              if (rates[0] && rates[1]) preferMirror = rates[1] > rates[0] * 1.2
+              else if (elapsed > 3 && rates[0] && rates[0] < 65536) preferMirror = true
+            }
             return buf
           } catch (error) {
             stop()
             if (signal.aborted) throw aborted()
             if (job.used === buf.length) job.used = 0
+            if (hosted && host === 1) {
+              preferMirror = false
+              rates[1] = 0
+            }
             if (attempt === 3) throw error
             // Prefer a same-origin resume. Try the pinned repository copy on persistent failures.
             if (permanent || wait > 10000) {
-              if (host + 1 >= roots.length) throw error
-              host++
+              if (roots.length === 1 || attempt > 0) throw error
+              host = 1 - host
               wait = 0
-            } else if (!wait && attempt >= 1 && roots.length > 1) host = 1 - host
+            } else if (!wait && roots.length > 1) {
+              if (job.used) host = 0
+              else if (host || attempt >= 1 || hosted) host = 1 - host
+            }
             report(job, (job.used ? '续传' : '重试') + ' ' + (attempt + 1) + '/3')
           } finally {
             clearTimeout(timer)
-            clearTimeout(deadline)
+
             signal.removeEventListener('abort', stop)
           }
           await sleep(Math.max(wait, 400 * 2 ** attempt + Math.random() * 180), signal)
@@ -806,16 +824,22 @@
         const { chunk } = frame
         const header = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80)
         new DataView(header.buffer).setUint32(4, chunk.length + 4, true)
-        const src = URL.createObjectURL(new Blob([header, chunk], { type: 'image/webp' }))
-        try {
-          const image = new Image()
-          image.src = src
-          await image.decode()
-          return image
-        } finally {
-          URL.revokeObjectURL(src)
-        }
+        // These frames are small. Blob URLs can block the renderer on synchronous browser IPC.
+        const image = new Image()
+        const bytes = new Uint8Array(header.length + chunk.length)
+        bytes.set(header)
+        bytes.set(chunk, header.length)
+        image.src = 'data:image/webp;base64,' + base64(bytes)
+        await image.decode()
+        return image
       }
+      function base64(buf) {
+        let chars = ''
+        for (let i = 0; i < buf.length; i += 16384)
+          chars += String.fromCharCode(...buf.subarray(i, i + 16384))
+        return btoa(chars)
+      }
+
       // Decode at most two frames ahead. Never queue a sequence of intermediate scrub targets.
       function prepare(s) {
         if (!s.playing) return
@@ -962,6 +986,10 @@
               !job.message.startsWith('重试')
             ) {
               slow = true
+              if (hosted && job.used < 131072) {
+                rates[0] = job.used / 2.4
+                preferMirror = true
+              }
               openClip(i, true)
             }
           }, 2400)
@@ -1080,10 +1108,7 @@
                 (text) => (status.textContent = '离线版 ' + index + '/3 · ' + text)
               )
               indexFrames(buf)
-              let chars = ''
-              for (let i = 0; i < buf.length; i += 16384)
-                chars += String.fromCharCode(...buf.subarray(i, i + 16384))
-              all[name] = btoa(chars)
+              all[name] = base64(buf)
             }
             const content = template.replace(
               $('clips').outerHTML,

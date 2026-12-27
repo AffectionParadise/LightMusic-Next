@@ -316,3 +316,86 @@ if (browser)
     assert.equal(total(), before + 1)
     assert.deepEqual(errors, [])
   })
+
+if (browser)
+  test('a slow deep link chooses lite, survives a failed navigation and resumes a stalled MP4', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    t.after(() => app.close())
+    const dir = await mkdtemp(join(tmpdir(), 'lyrics-load-')),
+      out = join(dir, 'site')
+    const files = createLyricsPages(out)
+    t.after(async () => {
+      for (const f of files) await unlink(join(out, f))
+      await rmdir(join(out, 'clips'))
+      await rmdir(out)
+      await rmdir(dir)
+    })
+    let down = false
+    const hits = []
+    const server = createServer((req, res) => {
+      const file = req.url === '/' ? 'index.html' : req.url.slice(1)
+      if (!files.includes(file)) return res.writeHead(404).end()
+      if (file.startsWith('clips/')) hits.push([file, req.headers.range])
+      if (down) return res.writeHead(503).end()
+      const data = readFileSync(join(out, file))
+      const prefix = 65536
+      if (file === 'clips/line.webp' || (file === 'clips/line.mp4' && !req.headers.range)) {
+        res.writeHead(200, {
+          'Content-Type': file.endsWith('mp4') ? 'video/mp4' : 'image/webp',
+          'Content-Length': data.length
+        })
+        res.write(data.subarray(0, prefix))
+        return
+      }
+      if (req.headers.range)
+        return res
+          .writeHead(206, {
+            'Content-Type': 'video/mp4',
+            'Content-Range': 'bytes ' + prefix + '-' + (data.length - 1) + '/' + data.length
+          })
+          .end(data.subarray(prefix))
+      res
+        .writeHead(200, {
+          'Content-Type': file.endsWith('html')
+            ? 'text/html; charset=utf-8'
+            : file.endsWith('.js')
+              ? 'text/javascript'
+              : 'image/webp',
+          'Cache-Control': 'no-store'
+        })
+        .end(data)
+    })
+    await new Promise((r) => server.listen(0, '127.0.0.1', r))
+    t.after(() => {
+      server.close()
+      server.closeAllConnections()
+    })
+    const page = await app.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true })
+    const wait = () =>
+      page.waitForFunction(() => document.querySelector('#count')?.textContent.includes('/ 150 '))
+    await page.goto('http://127.0.0.1:' + server.address().port + '/#line')
+    await page.waitForFunction(() => {
+      const p = document.getElementById('poster')
+      return !p.hidden && p.naturalWidth === 212
+    })
+    await wait()
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    assert.deepEqual(
+      hits.map((r) => r[0]),
+      ['clips/line.webp', 'clips/line-lite.webp']
+    )
+    down = true
+    assert.equal((await page.reload()).status(), 200)
+    await wait()
+    assert.equal(hits.length, 2)
+    down = false
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#video').tap()])
+    assert.ok(readFileSync(await download.path()).equals(readFileSync(clip('line', 'mp4'))))
+    assert.deepEqual(hits.slice(2), [
+      ['clips/line.mp4', undefined],
+      ['clips/line.mp4', 'bytes=65536-']
+    ])
+    await download.delete()
+  })
