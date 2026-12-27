@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { Local } from '../../shared/model'
 import { firstParty } from '../../shared/sources'
+import { lxCounterparts, lxIdentity } from './lxCounterparts'
 import { remoteTrack } from '../media/remote'
 import { providers, sourceNames, sameOnlineSong } from './foliaIdentity'
 
@@ -60,27 +61,6 @@ function portable(t: Local) {
   return parts.slice(-tail).join('/')
 }
 
-// Folia 0.8.6 lxCounterparts uses wy:<id>, tx:<songmid> and kg:<hash>.
-// These keys can link to existing catalogue entries, never create a stream.
-function lxCounterpart(t: Local, platforms: readonly string[]) {
-  if (!t.source || !firstParty.includes(t.source) || t.programId || t.remote?.programId) return
-  const r = t.remote
-  if (!r?.id || typeof r.id !== 'string' && !Number.isSafeInteger(r.id)) return
-  const id = String(r.id)
-  if (t.source === 'NC' && platforms.includes('wy') && /^[1-9]\d{0,19}$/.test(id)) return 'wy:' + id
-  if (t.source === 'KG' && platforms.includes('kg')) {
-    const hash = r.hash ?? id
-    if (typeof hash === 'string' && /^[a-f\d]{32}$/i.test(hash)) return 'kg:' + hash.toLowerCase()
-  }
-  if (t.source === 'QQ' && platforms.includes('tx')) {
-    const mid = r.mid ?? r.songmid ?? id
-    if (typeof mid === 'string' && /^[a-z\d]{8,32}$/i.test(mid) &&
-      (/[a-z]/i.test(mid) || (mid !== id && /^[1-9]\d{0,19}$/.test(id)) ||
-        (typeof r.songId === 'string' || Number.isSafeInteger(r.songId)) &&
-        String(r.songId) !== mid && /^[1-9]\d{0,19}$/.test(String(r.songId)))) return 'tx:' + mid
-  }
-}
-
 function indexLibrary(library: Local[], platforms: readonly string[]) {
   const paths = new Map<string, Set<Local>>()
   const online = new Map<string, Local | null>()
@@ -105,8 +85,12 @@ function indexLibrary(library: Local[], platforms: readonly string[]) {
     } else if (t.source && t.remote?.id) {
       const key = t.source + ':' + t.remote.id
       online.set(key, online.has(key) ? null : t)
-      const lx = platforms.length && lxCounterpart(t, platforms)
-      if (lx) counterparts.set(lx, counterparts.has(lx) ? null : t)
+    }
+  }
+  // Bound temporary allocations independently of library size.
+  if (platforms.length) for (let i = 0; i < library.length; i += 512) {
+    for (const hit of lxCounterparts(library.slice(i,i+512),platforms)) {
+      if (hit) counterparts.set(hit.id,counterparts.has(hit.id) ? null : hit.track)
     }
   }
   return { paths, online, ids, counterparts }
@@ -137,7 +121,7 @@ function localMatch(local: Hint, index: ReturnType<typeof indexLibrary>) {
   return ambiguous ? undefined : best
 }
 
-function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibrary>) {
+function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibrary>, matched: () => void) {
   if (row.song.isVideo) return
   if (row.source === 'local') return row.local && localMatch(row.local, index)
   const title = clean(row.song.name)
@@ -154,7 +138,10 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
     if (identity.providerId === 'lxmusic' && (row.song.id == null || row.song.id === identity.mediaId)) {
       const key = identity.mediaId
       const actual = index.counterparts.get(key.startsWith('kg:') ? key.toLowerCase() : key)
-      if (actual) return actual
+      if (actual) {
+        matched()
+        return actual
+      }
     }
     const source = providers.get(identity.providerId)
     if (source) {
@@ -162,6 +149,15 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
       const existing = index.online.get(source + ':' + id)
       if (existing === null) return
       if (existing) return existing
+      // Native Folia QQ and KuGou records may use a song MID or hash while
+      // the same LightMusic record has a different numeric catalogue ID.
+      const key = lxIdentity(source,id)
+      const actual = key && index.counterparts.get(key)
+      if (actual === null) return
+      if (actual) {
+        matched()
+        return actual
+      }
       // IDs alone are sufficient on these providers. Never invent the hash or
       // asset descriptor required by other providers. The normal source adapter
       // must authorize playback, and imports never grant download rights.
@@ -205,7 +201,8 @@ export function previewPlaylist(content: string, library: Local[], platforms: re
   let skipped = 0, duplicates = 0, snapshots = 0, linked = 0
   for (const [i, raw] of entries.entries()) {
     const row = entry.safeParse(raw).data
-    const t = row && resolve(row, index)
+    let byLx = false
+    const t = row && resolve(row, index, () => { byLx = true })
     if (!t) {
       skipped++
       if (names.length < 12) names.push(clean(row?.song.name, 100) || '#' + (i + 1))
@@ -213,7 +210,7 @@ export function previewPlaylist(content: string, library: Local[], platforms: re
     else {
       tracks.push(t)
       if (t.foliaRef) snapshots++
-      else if (row?.source === 'online' && row.song.sourceRef?.providerId === 'lxmusic') linked++
+      else if (byLx) linked++
       seen.add(t.id)
     }
   }

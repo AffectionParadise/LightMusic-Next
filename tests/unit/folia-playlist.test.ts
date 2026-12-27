@@ -1,3 +1,4 @@
+import { lxCounterparts, lxSources } from '../../src/services/library/lxCounterparts'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -60,6 +61,32 @@ it('links unique LX counterparts by supported platform and native ID without cha
   expect(ambiguous.tracks.at(-1)).toBe(kg)
   expect(records).toEqual(saved)
   expect(request).not.toHaveBeenCalled()
+})
+
+it('keeps batch slots, original metadata and access flags for native IDs and LX IDs', () => {
+  const hash = 'C8'.repeat(16)
+  const nc:Local = {...t,path:undefined,source:'NC',id:'music',remote:{id:21},noDownload:true}
+  const qq:Local = {...nc,id:'first',source:'QQ',remote:{id:17,mid:'AbCd1234'},restricted:true}
+  const kg:Local = {...nc,id:'second',source:'KG',remote:{id:20,hash}}
+  const ambiguous:Local = {...qq,id:'other',remote:{id:19,mid:'AbCd1234'}}
+  const records=[qq,kg,nc,qq,{...qq,video:true},t,{...nc,missing:true},{...nc,title:''},
+    {...qq,remote:{id:'11111111'}},{...qq,remote:{id:'11111111',songId:12}},
+    {...kg,remote:{id:22,hash:'oops'}},{...nc,programId:'1'}]
+  const platforms=['tx','kg']
+  expect(lxSources(platforms)).toEqual(['QQ','KG'])
+  const results=lxCounterparts(records,platforms)
+  expect(results.map(r=>r?.id ?? null)).toEqual(['tx:AbCd1234','kg:'+hash.toLowerCase(),null,'tx:AbCd1234',
+    null,null,null,null,null,'tx:11111111',null,null])
+  expect(results[0]?.track).toBe(qq)
+  expect(results[0]?.songId).toBe('17')
+  const native=file([online('AbCd1234','qq'),online(hash,'kugou'),online('tx:AbCd1234','lxmusic')])
+  const p=previewPlaylist(native,records.slice(0,3),platforms)
+  expect(p).toMatchObject({linked:2,duplicates:1,snapshots:0})
+  expect(p.tracks[0]).toBe(qq)
+  expect(p.tracks[1]).toBe(kg)
+  expect(previewPlaylist(native,[qq,kg],[]).linked).toBe(0)
+  const other=Array.from({length:512},()=>({...nc,source:'KW'}))
+  expect(previewPlaylist(native,[qq,...other,ambiguous],platforms)).toMatchObject({linked:0,skipped:1,snapshots:2})
 })
 
 it('restores mixed playlists in order, without network access, credentials or playback authority for snapshots', () => {
