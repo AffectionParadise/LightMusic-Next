@@ -103,6 +103,32 @@ it('refuses changed credentials before sending a request and permits revocation 
   expect(resumed.view.sync.startupThemes).toBe(false)
 })
 
+it('keeps local visuals and authorization intact through a disconnected launch and the next successful restart', async () => {
+  const owner = accounts()
+  await owner.run(connect)
+  await owner.run(grant)
+  owner.stop()
+  const prefs = empty().prefs
+  prefs.style = 'sonnet'
+  prefs.foliaDisplay = { ...prefs.foliaDisplay, subtitleOpacity: 0.37 }
+  const before = structuredClone(prefs)
+  const launch = () => new Accounts(profile, () => prefs, apply, vi.fn())
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Offline'))
+  const disconnected = launch()
+  await disconnected.start()
+  expect(disconnected.view.sync).toMatchObject({startupThemes:true,startupFailed:true,busy:false})
+  expect(disconnected.view.sync.cachedThemes).toBeUndefined()
+  expect(prefs).toEqual(before)
+  disconnected.stop()
+  const recovered = launch()
+  await recovered.start()
+  expect(recovered.view.sync).toMatchObject({startupThemes:true,cachedThemes:1,busy:false})
+  expect(calls).toEqual(['GET /health','GET /health','GET /themes/manifest','POST /themes/bucket'])
+  expect(apply).not.toHaveBeenCalled()
+  expect(prefs).toEqual(before)
+  recovered.stop()
+})
+
 it('surfaces failed reads without applying settings or installing a partial mirror', async () => {
   const owner = accounts()
   await owner.run(connect)
