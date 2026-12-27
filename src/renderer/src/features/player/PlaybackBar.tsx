@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { BarStyle } from '../../../../shared/appearance'
+import { Reveal } from '../../ui/Disclosure'
 import { BarSurface } from './BarSurface'
 
 type Mode = 'full' | 'compact' | 'sidebar'
@@ -12,7 +13,7 @@ export function PlaybackBar({
   lightTheme,
   powerSave,
   autoHide,
-  cursor, persist, lift, layout, hideTools,
+  cursor, persist, lift, layout, hideTools, move, en, expandedTools,
   reduce,
   children
 }: {
@@ -24,6 +25,9 @@ export function PlaybackBar({
   cursor: string
   persist: boolean
   lift: number
+  move: (value:number)=>void
+  en:boolean
+  expandedTools?:ReactNode
   layout: string
   hideTools: boolean
   reduce: boolean
@@ -31,8 +35,40 @@ export function PlaybackBar({
 }) {
   const ref = useRef<HTMLElement>(null)
   const animations = useRef<Animation[]>([])
+  const grip = useRef<HTMLButtonElement>(null)
+  const [expanded,expand] = useState(false)
+  const canExpand = mode === 'compact' && !!expandedTools
+  const [preview,previewLift] = useState<number>()
+  const drag = useRef<{y:number; lift:number; id:number; value?:number} | null>(null)
+  const visibleLift = preview ?? lift
+  const clamp = (n:number) => Math.round(Math.min(2048,window.innerHeight/2,Math.max(0,n)))
+  function cancel() {
+    drag.current = null
+    previewLift(undefined)
+  }
+  useLayoutEffect(()=>{
+    const stop = () => { cancel(); expand(false) }
+    stop()
+    const escape = (e:KeyboardEvent) => {
+      if (e.key !== 'Escape' || !drag.current) return
+      e.stopPropagation()
+      e.preventDefault()
+      cancel()
+      grip.current?.focus({preventScroll:true})
+    }
+    window.addEventListener('blur',stop)
+    window.addEventListener('keydown',escape,true)
+    return ()=>{
+      window.removeEventListener('blur',stop)
+      window.removeEventListener('keydown',escape,true)
+    }
+  },[mode,hideTools])
+  const label = canExpand
+    ? (expanded ? (en ? 'Collapse controls' : '收起控制栏') : (en ? 'Expand controls' : '展开控制栏'))
+    : en ? 'Move playback bar' : '移动播放栏'
+  const hint = en ? 'Drag or use ↑ / ↓ to move. Esc cancels.' : '拖动或按 ↑ / ↓ 移动，Esc 取消。'
   useLayoutEffect(() => {
-    const fade = autoHide && mode === 'compact'
+    const fade = autoHide && mode === 'compact' && !expanded
     if (!fade && cursor!=='idle') return
     const bar = ref.current!
     const controller = new AbortController()
@@ -69,7 +105,7 @@ export function PlaybackBar({
       delete bar.dataset.idle
       delete root.dataset.idleCursor
     }
-  }, [autoHide, mode,cursor])
+  }, [autoHide, mode,expanded,cursor])
   useLayoutEffect(() => {
     const bar = ref.current!
     const volume = bar.querySelector<HTMLElement>('.volume')
@@ -155,7 +191,7 @@ export function PlaybackBar({
     bar.dataset.mode = mode
     bar.classList.toggle('sidecontrols', mode === 'sidebar')
     const position = () => {
-      const inset = Math.min(lift,Math.max(0,Math.floor(root.clientHeight/5)))
+      const inset = Math.min(visibleLift,Math.max(0,Math.floor(root.clientHeight/2)))
       root.style.setProperty('--bar-lift',inset+'px')
       if (slot && mode === 'sidebar') {
         const rect = slot.getBoundingClientRect()
@@ -237,9 +273,18 @@ export function PlaybackBar({
       cancelAnimationFrame(frame)
       root.style.removeProperty('--bar-lift')
     }
-  }, [mode, reduce, lift, layout, hideTools])
+  }, [mode, reduce, visibleLift, layout, hideTools])
   return (
-    <footer className="playback-bar" ref={ref} data-custom={layout?'':undefined} data-persist={persist?'':undefined}>
+    <footer className="playback-bar" ref={ref} data-positioning={preview!==undefined || undefined}
+      onKeyDown={e=>{
+        if (e.key==='Escape' && expanded && !e.defaultPrevented && !document.querySelector('.popup-menu')) {
+          e.stopPropagation()
+          expand(false)
+          grip.current?.focus({preventScroll:true})
+        }
+      }}
+      onBlur={e=>{ if (expanded && !e.currentTarget.contains(e.relatedTarget)) expand(false) }}
+      data-custom={layout?'':undefined} data-persist={persist?'':undefined}>
       <BarSurface
         finish={finish}
         lightTheme={lightTheme}
@@ -247,6 +292,40 @@ export function PlaybackBar({
         reduce={reduce}
       />
       {children}
+      {mode!=='sidebar' && <button type="button" className="playback-grip" aria-label={label}
+        data-tip={label+' · '+visibleLift+' px · '+hint} aria-description={hint}
+        aria-expanded={canExpand ? expanded : undefined} ref={grip}
+        onKeyDown={e=>{
+          if (!['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return
+          e.preventDefault()
+          e.stopPropagation()
+          move(clamp(e.key==='Home'?0:e.key==='End'?2048:clamp(lift)+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1)))
+        }}
+        onPointerDown={e=>{
+          if (e.button!==0 || !e.isPrimary) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current={id:e.pointerId,y:e.clientY,lift:clamp(lift)}
+        }}
+        onPointerMove={e=>{
+          const d = drag.current
+          if (d?.id!==e.pointerId || (d.value==null && Math.abs(e.clientY-d.y)<4)) return
+          d.value = clamp(d.lift + d.y - e.clientY)
+          previewLift(d.value)
+        }}
+        onPointerUp={e=>{
+          const d = drag.current
+          if (d?.id!==e.pointerId) return
+          cancel()
+          if (d.value!==undefined) move(d.value)
+          else if (canExpand) expand(v=>!v)
+        }}
+        onClick={e=>{ if (!e.detail && canExpand) expand(v=>!v) }}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
+      />}
+      <Reveal mode="overlay" className="compact-tools">
+        {canExpand && expanded && <div role="group" aria-label={en?'Additional controls':'更多播放控制'}>{expandedTools}</div>}
+      </Reveal>
     </footer>
   )
 }

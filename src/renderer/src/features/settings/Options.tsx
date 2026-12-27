@@ -957,7 +957,7 @@ export function Options({
                     body: (
                       <>
                         <OrderEditor {...sharedParts} bar/>
-                        {range('barLift',cn('底栏上移（像素）','Lift bottom bar (px)'),0,96)}
+                        {range('barLift',cn('底栏上移（像素）','Lift bottom bar (px)'),0,Math.min(2048,Math.max(p.barLift,Math.floor(window.innerHeight/2))))}
                         {check('showSeekButtons', cn('显示快进和快退按钮', 'Show seek buttons'))}
                         {check(
                           'showSheetButton',

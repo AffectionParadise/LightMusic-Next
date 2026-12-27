@@ -4,6 +4,24 @@ import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiModel, validF
 export const lyricProviders = ['QQ', 'NC', 'KG', 'KW', 'MG']
 export const companionTypes = ['ttml', 'lrc', 'qrc', 'krc', 'yrc', 'srt', 'vtt', 'ass']
 export const barActions = ['quality', 'speed', 'volume', 'lyrics', 'covers', 'queue']
+export const barExtras = ['like', 'sleep', 'mark', 'addToPlaylist', 'loopStart', 'loopEnd', 'desktop', 'mini', 'comments']
+export function barSlots(raw:string) {
+  return raw.split(',').filter(key => barExtras.includes(key))
+}
+export function toggleBarSlot(raw:string, id:string) {
+  const all = raw ? raw.split(',') : [...barActions, 'float']
+  if (!barExtras.includes(id)) return raw
+  if (all.includes(id)) return all.filter(item=>item!==id).join(',')
+  if (barSlots(raw).length >= 2) return raw
+  all.splice(all.indexOf('float'),0,id)
+  return all.join(',')
+}
+export function barSuggestion(counts:Map<string,number>, raw:string, id:string) {
+  if (!barExtras.includes(id) || id === 'like' || barSlots(raw).includes(id) || barSlots(raw).length >= 2) return false
+  const n = (counts.get(id) ?? 0)+1
+  counts.set(id,n)
+  return n === 3
+}
 export const playerChoices = {
   filteredQueue: true,
   startupPlayer: false,
@@ -162,7 +180,9 @@ export function validPlayerChoice(key: string, value: unknown) {
     case 'lyricKeywords':
       return String(value).length <= 180 && !/[\u0000-\u001f]/.test(String(value))
     case 'barLayout':
-      return !value || permutation(String(value), [...barActions, 'float'])
+      return !value || (barSlots(String(value)).length <= 2 &&
+        new Set(String(value).split(',')).size === String(value).split(',').length &&
+        permutation(String(value), [...barActions, 'float', ...barSlots(String(value))]))
     case 'cardMode':
       return ['off', 'timed', 'always'].includes(String(value))
     case 'tipsMode':
@@ -222,7 +242,7 @@ export function validPlayerChoice(key: string, value: unknown) {
         value <= 100
       )
     case 'barLift':
-      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 96
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2048
     default:
       return true
   }

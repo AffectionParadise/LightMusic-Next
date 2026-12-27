@@ -723,6 +723,75 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 .playback-bar[data-custom] .right .rate-button {margin-right:0}
 .playback-bar[data-custom] .right .bar-tools::before {display:none}
 .bar-divider {display:none}
+.dock-slot { display: flex; align-items: center; }
+@media (hover:hover) {
+  .playback-bar:not(:hover, :focus-within) .dock-slot[data-hover=true] {
+    opacity: 0;
+    pointer-events: none;
+    translate: 0 4px;
+  }
+  main:not(.reduce) .dock-slot {
+    transition: opacity var(--disclosure-fade) var(--ease-out), translate var(--disclosure-time) var(--ease-out);
+  }
+}
+.playback-grip {
+  position:absolute;
+  inset-block-start:-4px;
+  inset-inline-start:50%;
+  translate:-50%;
+  z-index:3;
+  width:min(88px,32%);
+  height:14px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  color:var(--fg);
+  background:transparent;
+  border-radius:8px;
+  touch-action:none;
+  cursor:ns-resize;
+}
+.playback-grip::before {
+  content:'';
+  inline-size:52%;
+  block-size:3px;
+  background:currentColor;
+  opacity:.34;
+  border-radius:inherit;
+}
+.playback-grip:is(:hover,:focus-visible,:active,[aria-expanded=true])::before { opacity:1 }
+.playback-bar[data-positioning]::after {
+  content:'';
+  position:fixed;
+  pointer-events:none;
+  inset:50% 12px 12px;
+  border:2px dashed var(--accent);
+  border-radius:var(--field-radius);
+}
+.playback-bar > .compact-tools {
+  position:absolute;
+  inset:auto 0 calc(100% + 6px);
+  z-index:2;
+  margin-inline:auto;
+  width:fit-content;
+  max-width:100%;
+}
+.compact-tools [role=group] {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  padding:6px;
+  border-radius:var(--field-radius);
+  background:var(--panel);
+  color:var(--fg);
+  border:1px solid var(--line);
+}
+@media (forced-colors:active) {
+  .playback-grip::before { background:ButtonText; opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  main:not(.reduce) .dock-slot { transition:none; }
+}
 @media (hover:hover){
   .playback-bar[data-custom]:not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
     --bar-actions-hidden: 1;

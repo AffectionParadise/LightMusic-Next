@@ -55,7 +55,7 @@ import type { WallPosition } from './features/player/wallLayout'
 import { QuickQuality } from './features/tracks/QuickQuality'
 import { SongCard } from './features/player/SongCard'
 import { Fragment } from 'react'
-import { barActions, bindSongTheme } from '../../shared/playerChoices'
+import { barActions, barSlots, barExtras, barSuggestion, toggleBarSlot, bindSongTheme } from '../../shared/playerChoices'
 import { displayLines } from '../../core/lyricDisplay'
 import { Cover, usePlaybackPage } from './ui/Cover'
 import {
@@ -125,7 +125,7 @@ const toastIcons = {
   source: ArrowLeftRight
 }
 type Toast =
-  | { message: string; kind: keyof typeof toastIcons; sourceId?: string; update?: boolean }
+  | { message: string; kind: keyof typeof toastIcons; sourceId?: string; update?: boolean; shortcut?: string }
   | { message: string; kind: 'mode'; icon: (typeof modes)[number] }
 function commandToast(type: Command['type'], message: string): Toast {
   if (type === 'playDirectory' && /^(已跳过|Skipped) /.test(message)) return { message, kind: 'info' }
@@ -218,6 +218,7 @@ export function App() {
   const mac = s.windowing?.platform === 'darwin'
   const paletteKey = commandKey(p, 'palette', mac)
   const paletteShortcut = p.shortcutsOn && paletteKey
+  const commandPicks = useRef(new Map<string,number>())
   const [commandInput, seedPalette] = useState('')
   const listControls = useRef<LibraryControls | undefined>(undefined)
   const shortcut = useRef<(id: string) => void>(() => {})
@@ -660,6 +661,10 @@ export function App() {
   }, [panel, s, time, total, full, picking, p, closeTray])
   useScrollMotion(p.wheelStep, motion.reduce)
   useInputModality()
+  const slots = useMemo(()=>barSlots(p.barLayout),[p.barLayout])
+  const shortcutRows = useMemo(()=>slots.length && !animated && !sidebar && !picking
+    ? playerCommands(commandContext,{id:undefined,text:''},launchPalette).filter(row=>slots.includes(row.id))
+    : [],[slots,s,animated,sidebar,picking,en,guide.liked,total])
   if (!ready) return null
   const coverColor = sampled
     ? 'oklch(from ' +
@@ -1015,7 +1020,18 @@ export function App() {
   const toolTrack = toolId ? s.tracks[toolId] : t
   const trackActions = (
     <div className="end now-actions" role="group" aria-label={cn('曲目操作', 'Track actions')}>
-      {like}
+      {!slots.includes('like') && slots.length < 2 && like}
+      {slots.map(id=>{
+        const row = shortcutRows.find(action=>action.id===id)
+        if (!row) return null
+        return <div key={id} className="dock-slot" data-slot={id}
+          data-hover={p.barLayout.split(',').indexOf(id)>p.barLayout.split(',').indexOf('float')}>
+          {id==='like' ? like : <Btn title={cn(row.zh,row.en)} disabled={!!row.disabled} hint={row.disabled}
+            click={id==='sleep' ? ()=>open('sleepTimer') : row.run}>
+            <Icon name={row.icon}/>
+          </Btn>}
+        </div>
+      })}
       <MenuButton
         key={t?.id}
         cls="track-more"
@@ -1023,6 +1039,10 @@ export function App() {
         disabled={!t}
         content={
           <>
+            {slots.length === 2 && !slots.includes('like') && t &&
+              <Choice icon={liked?'favorited':'favorite'} click={()=>send({type:'like',ids:[t.id]})}>
+                {liked?cn('取消收藏','Unlike'):cn('收藏','Like')}
+              </Choice>}
             {musicPage && (
               <Choice
                 icon="immersiveArt"
@@ -1416,6 +1436,9 @@ export function App() {
           cursor={full && s.playing && !panel && !drag ? p.cursorMode : 'visible'}
           persist={p.persistentTransport}
           lift={p.barLift}
+          move={barLift=>set({barLift})}
+          en={en}
+          expandedTools={animated && !p.hideAudioTools ? <>{like}{modesBtn}{speeds}{effects}{queue}</> : undefined}
           layout={p.barLayout}
           hideTools={full && p.hideAudioTools}
           mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'}
@@ -1434,7 +1457,7 @@ export function App() {
             {!(full && p.hideAudioProgress) && progress}
           </div>
           {!animated && !(full && p.hideAudioTools) && <div className="right">
-            {(p.barLayout?p.barLayout.split(','):barActions).map(item=><Fragment key={item}>{
+            {(p.barLayout?p.barLayout.split(','):barActions).filter(id=>!barExtras.includes(id)).map(item=><Fragment key={item}>{
               item==='float'?<span className="bar-divider" aria-hidden/>:
               item==='quality'?quality:item==='speed'?speeds:item==='volume'?volume:
               item==='covers'?browseCovers:item==='queue'?queue:
@@ -1460,7 +1483,11 @@ export function App() {
         <ArtworkViewer en={en} />
       </Layer>
       {panel === 'commands' && (
-        <CommandPalette {...commandContext} initial={commandInput} close={() => open('')} />
+        <CommandPalette {...commandContext} initial={commandInput} close={() => open('')}
+          chosen={(id,title)=>{
+            if (barSuggestion(commandPicks.current,p.barLayout,id))
+              note({kind:'info',shortcut:id,message:cn('常用操作 · ','Frequent action · ')+title})
+          }} />
       )}
       {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
       <Layer portal cssTransition>
@@ -1612,6 +1639,14 @@ export function App() {
                   {cn('重试', 'Retry')}
                 </button>
               )}
+              {'shortcut' in toast && toast.shortcut && <>
+                <button className="toast-source" onClick={()=>{
+                  if (toast.shortcut && !barSlots(p.barLayout).includes(toast.shortcut))
+                    set({barLayout:toggleBarSlot(p.barLayout,toast.shortcut)})
+                  note(undefined)
+                }}>{cn('加入底栏','Add to bar')}</button>
+                <button className="toast-source" onClick={()=>note(undefined)}>{cn('忽略','Dismiss')}</button>
+              </>}
               {'sourceId' in toast && toast.sourceId && (
                 <button
                   type="button"

@@ -1258,7 +1258,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   persistentTransport:['Folia 底栏自动收起时保留播放和切歌键。','Keep transport controls visible while the Folia bar fades.'],
   persistentBack:['关闭后返回按钮随 Folia 播放栏隐藏，移动指针或按 Esc 即可返回。','When off, Back fades with the Folia bar. Move the pointer to reveal it or press Esc to return.'],
   barLayout:['拖动或用方向键调整位置。分隔线之后的工具在悬停或键盘聚焦时显示。','Drag or use the arrow keys. Tools after the divider appear on hover or focus.'],
-  barLift:['向上移动底栏，并为列表和歌词预留空间。','Lift the bar and reserve space below lists and lyrics.'],
+  barLift:['也可拖动底栏上沿的手柄，或聚焦后按上、下键。最多上移半个窗口，Esc 取消拖动。','Drag the grip at the top of the bar or focus it and use Up and Down. Limited to half the window. Esc cancels.'],
   onlineLyrics: [
     '允许用歌名和歌手在线查找本地歌曲的歌词，仅在播放时显示。关闭后只读取同名歌词和内嵌歌词，在线歌曲不受影响。',
     'Use the title and artist to look up lyrics during local playback. Off uses only matching files and embedded lyrics. Online tracks are unaffected.'

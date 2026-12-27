@@ -7,6 +7,9 @@ import { fillOrder } from '../../../../shared/fillOrder'
 import { sourceName } from '../../../../shared/catalogue'
 import {
   barActions,
+  barExtras,
+  barSlots,
+  toggleBarSlot,
   companionTypes,
   linePattern,
   lyricProviders,
@@ -26,7 +29,9 @@ const icons: Record<string, IconName> = {
   volume: 'volume',
   covers: 'browseCovers',
   queue: 'queue',
-  lyrics: 'lyricsOptions'
+  lyrics: 'lyricsOptions',
+  like:'favorite', sleep:'sleep', mark:'bookmarkAdd', addToPlaylist:'addToPlaylist',
+  loopStart:'flagA', loopEnd:'flagB', desktop:'desktop', mini:'mini', comments:'comment'
 }
 export function BarPreview({ s, en }: Pick<Props, 's' | 'en'>) {
   const p = s.prefs
@@ -66,6 +71,12 @@ export function OrderEditor({ s, set, en, bar = false, metadata = false }: {
         : ['音质', '倍速', '音量', '歌词', '封面', '队列', '悬停显示'])[i]
     ])
   )
+  if (bar) {
+    const names = en
+      ? ['Like','Sleep timer','Bookmark','Add to playlist','Set A','Set B','Desktop lyrics','Mini player','Comments']
+      : ['收藏','定时停止','添加播放书签','添加到歌单','设置 A 点','设置 B 点','桌面歌词','迷你模式','查看评论']
+    barExtras.forEach((key,i)=>{ labels[key] = names[i] })
+  }
   if (metadata) {
     for (const item of items) labels[item] = item === 'float' ? (en ? 'More sources' : '更多音源') : en ? item : sourceName(item)
   }
@@ -139,6 +150,18 @@ export function OrderEditor({ s, set, en, bar = false, metadata = false }: {
           </button>
         </div>
       </SettingExplanation>
+      {bar && <div className="action-order slot-options" role="group" aria-label={en ? 'Track shortcuts, up to two' : '曲目快捷操作，最多两项'}>
+        {barExtras.map(id => {
+          const slots = barSlots(raw)
+          const on = slots.includes(id)
+          const full = !on && slots.length >= 2
+          return <button type="button" key={id} className="pill" aria-pressed={on} disabled={full}
+            data-tip={full ? (en ? 'Remove a shortcut first' : '请先取消一项快捷操作') : labels[id]}
+            onClick={()=>set({barLayout:toggleBarSlot(raw,id)})}>
+            <Icon name={on ? 'apply' : icons[id]} size={15} />{labels[id]}
+          </button>
+        })}
+      </div>}
       <div ref={group} className="action-order" aria-label={tip} role="group">
         {items.map((item, i) => (
           <button

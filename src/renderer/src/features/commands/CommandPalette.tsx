@@ -52,7 +52,7 @@ function loadUsage(): Usage {
   }
 }
 
-function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => void; initial: string }) {
+function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: () => void; initial: string; chosen?: (id:string,title:string)=>void }) {
   const { s, en, send } = ctx
   const tr = (zh: string, english: string) => (en ? english : zh)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -251,6 +251,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         : id && id !== 'execute'
           ? id
           : item.id
+      if (!initial && !queue && !transient(used)) chosen?.(used, en ? item.en : item.zh)
       if (!transient(used)) save({
         ...usage,
         frequency: { ...usage.frequency, [used]: (usage.frequency[used] || 0) + 1 },

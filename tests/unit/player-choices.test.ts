@@ -5,6 +5,10 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { empty, type Local } from '../../src/shared/model'
 import {
   barActions,
+  barExtras,
+  barSuggestion,
+  toggleBarSlot,
+  validPlayerChoice,
   bindSongTheme,
   companionTypes,
   linePattern,
@@ -17,13 +21,27 @@ import { displayLines } from '../../src/core/lyricDisplay'
 import { sidecar } from '../../src/services/lyrics/localLyrics'
 import { resolveLyrics } from '../../src/services/lyrics/songLyrics'
 
+it('accepts two distinct optional slots and offers a manual command only once',()=>{
+  const counts = new Map<string,number>()
+  for(const key of barExtras) expect(validPlayerChoice('barLayout',toggleBarSlot('',key))).toBe(true)
+  expect([1,2,3,4,5].map(()=>barSuggestion(counts,'','sleep'))).toEqual([false,false,true,false,false])
+  const one = toggleBarSlot('','sleep')
+  const two = toggleBarSlot(one,'like')
+  expect(validPlayerChoice('barLayout',two)).toBe(true)
+  expect(validPlayerChoice('barLayout',one+',sleep')).toBe(false)
+  expect(validPlayerChoice('barLayout',two+',mini')).toBe(false)
+  expect(toggleBarSlot(two,'mark')).toBe(two)
+  expect(toggleBarSlot(two,'like')).toBe(one)
+  expect(barSuggestion(counts,two,'sleep')).toBe(false)
+  expect(barSuggestion(counts,'','unknown')).toBe(false)
+})
 it('keeps existing offsets and queue scope, validates permutations and resets only the right page', () => {
   const s = empty()
   restorePreferences(s.prefs, { offset: -1.325 })
   expect(s.prefs).toMatchObject({ ...playerChoices, offset: -1.325 })
   update(s.prefs, {
     barLayout: 'volume,volume',
-    barLift: 400,
+    barLift: 2049,
     lyricPreference: 'x',
     cursorMode: 'x',
     crossLyrics: 'always',
