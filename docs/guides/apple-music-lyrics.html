@@ -48,6 +48,20 @@ footer{margin-top:48px;border-top:1px solid var(--rule);padding-top:22px;font-si
 @media(max-width:1120px){.layout{grid-template-columns:188px minmax(0,1fr);gap:22px}nav a{padding:8px 6px;gap:6px}#lab{grid-template-columns:minmax(0,1fr) 249px}.inspect{padding:20px}.bar,.layout{width:94%}}
 @media(max-width:960px){.layout{display:block}.bar,.layout{width:min(92%,840px)}aside{position:fixed;left:0;z-index:4;width:min(340px,90vw);background:white;padding:16px 24px;display:none;box-shadow:4px 16px 24px #1824381c}#nav.open,#contents{display:block}}
 @media(max-width:680px){h1{font-size:clamp(21px,6.65vw,30px)}.brand{font-size:16px;gap:5px}.brand span,.tools .md{display:none}.tools{gap:6px}.tools button{font-size:12px}#lab{display:block;border-radius:16px}.box{height:336px;flex:0 0 336px}.verse{font-size:clamp(23px,7.8cqw,33.6px)}.tag,.controls{padding-inline:20px}.inspect{padding:18px}.picks{margin:12px 0}#opts{grid-template-columns:1fr 1fr;gap:14px 20px}#opts label{font-size:12px}.readout{grid-template-columns:44px 1fr;gap:12px}.glyph{font-size:26px;border-radius:10px}.stats{display:flex;justify-content:space-between}.stats span{display:grid;gap:1px}.stats b{font-size:12px}main{padding-top:26px}.sub,article{font-size:15px}article h2{font-size:22px}article h3{font-size:17px}pre{font-size:12px}.kicker{font-size:10px}.note{font-size:12px}#opts input{width:30px}th,td{padding:9px}table{font-size:13px}}
+.listing pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media screen and (max-width:680px){
+  table{min-width:0}
+  th,td{white-space:normal;overflow-wrap:anywhere;padding:9px 7px}
+  td:first-child{min-width:0;width:auto}
+  table:not(.pairs) td:first-child{min-width:4.5em}
+  .listing pre{padding:14px}
+  .pairs,.pairs tbody{display:block}
+  .pairs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pairs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 6px;border-bottom:1px solid var(--rule)}
+  .pairs tr:last-child,.pairs td{border:0}
+  .pairs td:first-child:nth-last-child(odd){grid-column:1/-1}
+  .pairs td::before{content:attr(data-col);content:attr(data-col) / "";display:block;color:var(--muted);font-size:12px;font-weight:400}
+}
 @page{size:A4;margin:17mm}
 @media print{header,aside,#lab,.note,footer,.listing .row,.sub,.kicker{display:none}.layout{display:block;width:auto}main{padding:0}h1{font-size:23pt}article{font-size:10pt;line-height:1.6}article h2,article h3{break-after:avoid;margin:14pt 0 5pt;padding-top:5pt;font-size:14pt}article h3{font-size:11pt}article p{margin:6pt 0}.twrap{overflow:visible;margin:8pt 0}table{font-size:8.2pt;min-width:0}td,th{padding:4pt;white-space:normal}td:first-child{width:auto;min-width:0}tr,pre,.listing{break-inside:avoid}pre,.listing,code{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f7f8;color:#1c202a;overflow:visible}.listing{border:1px solid #ddd}pre{padding:7pt;font-size:8pt}.kw{color:#942e54}a{color:#792a46}}</style></head>
 <body>
@@ -321,6 +335,15 @@ function cascade(el, target, delta) {
 const lines=[{"time":0,"text":"···","words":[]},{"time":4,"text":"云从窗前走","words":[{"text":"云","startTime":4,"endTime":4.4},{"text":"从","startTime":4.4,"endTime":4.9},{"text":"窗","startTime":4.9,"endTime":5.3},{"text":"前","startTime":5.3,"endTime":5.9},{"text":"走","startTime":5.9,"endTime":6.5}]},{"time":6.5,"text":"灯沿着桥开","words":[{"text":"灯","startTime":6.5,"endTime":6.9},{"text":"沿","startTime":6.9,"endTime":7.3},{"text":"着","startTime":7.3,"endTime":7.7},{"text":"桥","startTime":7.7,"endTime":8.3},{"text":"开","startTime":8.3,"endTime":9}]},{"time":9,"text":"风掠过山海","words":[{"text":"风","startTime":9,"endTime":9.3},{"text":"掠","startTime":9.3,"endTime":9.6},{"text":"过","startTime":9.6,"endTime":10.1},{"text":"山","startTime":10.1,"endTime":11.3},{"text":"海","startTime":11.3,"endTime":12.1}]},{"time":12.1,"text":"把夜色推开","words":[{"text":"把","startTime":12.1,"endTime":12.5},{"text":"夜","startTime":12.5,"endTime":12.85},{"text":"色","startTime":12.85,"endTime":13.2},{"text":"推","startTime":13.2,"endTime":13.9},{"text":"开","startTime":13.9,"endTime":14.899999999999999}]},{"time":14.899999999999999,"text":"···","words":[],"endTime":19.5},{"time":19.5,"text":"天光落进来","words":[{"text":"天","startTime":19.5,"endTime":20},{"text":"光","startTime":20,"endTime":20.4},{"text":"落","startTime":20.4,"endTime":20.8},{"text":"进","startTime":20.8,"endTime":21.3},{"text":"来","startTime":21.3,"endTime":22.1}]},{"time":22.1,"text":"我在这里等","words":[{"text":"我","startTime":22.1,"endTime":22.6},{"text":"在","startTime":22.6,"endTime":23.05},{"text":"这","startTime":23.05,"endTime":23.450000000000003},{"text":"里","startTime":23.450000000000003,"endTime":24},{"text":"等","startTime":24,"endTime":25.1}],"endTime":25.1}];
 const sampleElrc="[00:04.000]<00:04.000>云<00:04.400>从<00:04.900>窗<00:05.300>前<00:05.900>走<00:06.500>\n[00:06.500]<00:06.500>灯<00:06.900>沿<00:07.300>着<00:07.700>桥<00:08.300>开<00:09.000>\n[00:09.000]<00:09.000>风<00:09.300>掠<00:09.600>过<00:10.100>山<00:11.300>海<00:12.100>\n[00:12.100]<00:12.100>把<00:12.500>夜<00:12.850>色<00:13.200>推<00:13.900>开<00:14.900>\n[00:19.500]<00:19.500>天<00:20.000>光<00:20.400>落<00:20.800>进<00:21.300>来<00:22.100>\n[00:22.100]<00:22.100>我<00:22.600>在<00:23.050>这<00:23.450>里<00:24.000>等<00:25.100>\n[00:25.100]";
 
+// Keep the original headers for desktop, print and assistive technology.
+for(const table of document.querySelectorAll('.twrap table')){
+ const headings=table.tHead?.rows[0]?.cells
+ if(!headings||headings.length<4||!table.tBodies[0])continue
+ for(const row of table.tBodies[0].rows){
+  for(const cell of row.cells)cell.dataset.col=headings[cell.cellIndex]?.textContent || ''
+ }
+ table.classList.add('pairs')
+}
 const $=s=>document.querySelector(s)
 const view=$('#view'),slider=$('#time'),stage=$('#lab'),pref=matchMedia('(prefers-reduced-motion: reduce)')
 const translations=['','Clouds pass my window','Lights trace the bridge','Wind over peaks and sea','The night opens wide','','Daylight falls in','I will wait right here']

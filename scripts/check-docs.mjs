@@ -48,14 +48,47 @@ function anchors(path) {
   return result
 }
 
+// GFM splits cells before inline code is parsed. Only an escaped pipe survives as text.
+function cellCount(line) {
+  const row = line.trim().replace(/\\./g, 'x')
+  if (!row.includes('|')) return 0
+  return row.replace(/^\||\|$/g, '').split('|').length
+}
+
+function checkPanelTags(text, panels, file, line) {
+  if (!/^\s*<\/?(?:details|summary)\b/i.test(text)) return
+  for (const [, close, node] of text.matchAll(/<(\/?)(details|summary)\b[^>]*>/gi)) {
+    const tag = node.toLowerCase()
+    const panel = panels.at(-1)
+    if (tag === 'summary') {
+      if (panel && !close) panel.summary = 'open'
+      else if (panel?.summary === 'open') panel.summary = 'closed'
+      else issues.push(file + ':' + line + '  Unexpected ' + (close ? '</summary>' : '<summary>'))
+    } else if (!close) panels.push({ line })
+    else if (!panel) issues.push(file + ':' + line + '  Unexpected </details>')
+    else {
+      panels.pop()
+      if (panel.summary !== 'closed')
+        issues.push(file + ':' + panel.line + '  Missing or unclosed <summary>')
+    }
+  }
+}
+
 for (const file of docs) {
   const path = resolve(root, file)
   const included = packaged.has(file.split(sep).join('/'))
-  let fence = false
-  for (const [index, line] of read(path).split(/\r?\n/).entries()) {
+  const lines = read(path).split(/\r?\n/)
+  const rows = lines.map((line) => line.replace(/^ {0,3}(?:> ?)+/, ''))
+  const details = []
+  let fence = ''
+  let columns = 0
+  for (const [index, line] of lines.entries()) {
     const issue = (problem) => issues.push(file + ':' + (index + 1) + '  ' + problem)
-    if (/^\s*```/.test(line)) {
-      fence = !fence
+    const row = rows[index]
+    const marker = row.match(/^\s*(`{3,}|~{3,})(.*)$/)
+    if (marker && (!fence || (marker[1].startsWith(fence) && !marker[2].trim()))) {
+      fence = fence ? '' : marker[1]
+      columns = 0
       continue
     }
     // Historical evidence records the commands available in the tested release.
@@ -68,6 +101,24 @@ for (const file of docs) {
       }
     }
     if (fence) continue
+
+    if (!/^(?: {4}|\t)/.test(row)) {
+      const count = cellCount(row)
+      if (!count) columns = 0
+      else if (!columns) {
+        const separator = rows[index + 1]?.trim()
+        if (separator?.includes('|') && /^\|?\s*:?-+:?(?:\s*\|\s*:?-+:?)*\s*\|?$/.test(separator)) {
+          columns = cellCount(separator)
+        }
+      }
+      if (columns && count !== columns) {
+        const hint = count > columns ? ' Escape literal pipes as \\| even in code.' : ''
+        issue(`Table has ${count} cells, expected ${columns}.${hint}`)
+      }
+
+      checkPanelTags(row, details, file, index + 1)
+    } else columns = 0
+
     for (const [, markdown, html] of line
       .replace(/`[^`]*`/g, '')
       .matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)|\b(?:src|href)="([^"]+)"/g)) {
@@ -82,6 +133,7 @@ for (const file of docs) {
         issue('Missing heading ' + ref)
     }
   }
+  for (const panel of details) issues.push(file + ':' + panel.line + '  Unclosed <details>')
   if (fence) issues.push(file + '  Unclosed code fence')
 }
 if (issues.length) {
