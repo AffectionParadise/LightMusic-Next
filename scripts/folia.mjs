@@ -19,15 +19,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const vendor = join(root, 'third-party/folia')
 const entry = join(root, 'src/folia')
-const archive = join(vendor, 'folia-v0.8.4.tar.gz')
-const upstream = 'folia-major-72aba91dc2cb727eead2769a7adc7b8bb4021517'
+const archive = join(vendor, 'folia-v0.8.6.tar.gz')
+const upstream = 'folia-major-770fe5c925249bd1ae43b91cf067cfd819c777ed'
 
 // Compile only the visualizers, using the same React and Vite already installed
 // for the player. No upstream Electron entry, server, PWA or online services.
 async function compile(work, outDir) {
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
-  if (digest !== '31e0837a6bede1436548a5d048279a4e393274ff9c77f2c6cb978ce86dc225c4')
-    throw Error('Folia v0.8.4 archive checksum mismatch')
+  if (digest !== '0947e49660ef15a75068cc2b452c0cebe29ce5222ab66a5711c965876348e5b0')
+    throw Error('Folia v0.8.6 archive checksum mismatch')
   execFileSync(
     'tar',
     [
@@ -102,6 +102,25 @@ async function compile(work, outDir) {
         transform(code, id) {
           // Community entries are resolved as native paths on Windows.
           id = id.replaceAll('\\', '/')
+          // Report the style committed inside the lazy boundary. The harmony layer
+          // outside it can mount long before the main renderer has loaded.
+          if (id.endsWith('/visualizer/VisualizerRenderer.tsx')) {
+            const anchor = '<React.Suspense fallback={null}>'
+            if (code.split(anchor).length !== 2) throw Error('Folia style boundary changed')
+            return code.replace(anchor, anchor + '{props.stageMarker?.(shownMode)}')
+          }
+          if (id.endsWith('/services/db.ts')) {
+            // The sandbox needs the picture cache only. Avoid pulling in the
+            // upstream library, metadata parser workers and account sessions.
+            const start = code.indexOf('export const saveToCache =')
+            const end = code.indexOf('export const getCacheEntriesByPrefix =')
+            if (start < 0 || end < start) throw Error('Folia picture cache changed')
+            return "import { putCacheEntry, readCacheEntry, removeCacheEntry } from './repositories/cacheRepository';\n" +
+              code.slice(start, end) + 'export { removeCacheEntry as removeFromCache };'
+          }
+          if (id.endsWith('/services/fontStrokes/index.ts')) {
+            return 'export * from ' + JSON.stringify(join(entry, 'stageInk.js').replaceAll('\\', '/'))
+          }
           if (id.endsWith('/nebbia/NebbiaSettingsPanel.tsx')) {
             // Keep the session-only model action beside the writing controls, outside the saved tuning.
             const props = 'VisualizerSettingsPanelProps<NebbiaTuning>> = ({'
@@ -166,9 +185,11 @@ ${marker}
     return polys;`)
                 .replace('polys = skeletonPolys(ch,', 'polys = ink(ch, this.fontFamily, this.fontWeight) ?? skeletonPolys(ch,')
             }
-            return 'import { watchInk } from ' + module + ';\n' + code
-              .replace('void loadNebbiaStrokes()', 'this.offInk = watchInk(() => { if (!this.dead) { this.glyphs.clear(); this.rebuild(); } }); void loadNebbiaStrokes()')
-              .replace('destroy() {', 'private offInk?: () => void; destroy() { this.offInk?.();')
+            // Register built-in fonts as well. Nebbia now updates individual lines,
+            // leaving strokes already in motion undisturbed when outlines arrive.
+            const key = 'theme.fontFamily?.trim() ? fontStrokesKeyOf(theme, resolveThemeFontWeight(theme, NEBBIA_FONT_WEIGHT)) : null'
+            if (!code.includes(key)) throw Error('Nebbia glyph subscription changed')
+            return code.replace(key, 'fontStrokesKeyOf(theme, resolveThemeFontWeight(theme, NEBBIA_FONT_WEIGHT))')
           }
           // Only the host supplies analysis. The upstream stores must not schedule
           // separation or read other songs from this offline export context.
@@ -324,6 +345,8 @@ export async function buildFolia(output) {
     join(root, 'src/renderer/src/lib/Interactions.ts'),
     join(root, 'resources/icon/form/down.svg'),
     join(root, 'src/shared/hintRegions.ts'),
+    join(root, 'src/shared/foliaPresentation.ts'),
+    join(root, 'src/shared/catalog.json'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
     join(root, 'src/renderer/src/ui/ValidatedForm.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),

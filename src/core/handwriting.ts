@@ -1,5 +1,8 @@
+import type { FontStrokesGlyph } from '../../third-party/folia/inference/src/services/fontStrokes/fontStrokesOutline'
+
 export type GlyphInput = { img: Float32Array; key: string; a: number; bx: number; by: number }
 export type Paths = [number, number][][]
+export type StrokeResult = { key: string; paths: Paths; glyph?: FontStrokesGlyph }
 export function penPaths(pens: Float32Array[], owner: Int8Array, { a, bx, by }: Pick<GlyphInput, 'a' | 'bx' | 'by'>): Paths {
   if (owner.length !== 65536 || !Number.isFinite(a) || a <= 0) return []
   const present = new Set(owner)

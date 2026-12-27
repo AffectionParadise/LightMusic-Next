@@ -26,6 +26,7 @@ const stageKeys: (keyof Prefs)[] = [
   'speed',
   'offset',
   'foliaProfiles',
+  'foliaDisplay',
   'foliaColor',
   'tuneCharacter',
   'tuneScene',

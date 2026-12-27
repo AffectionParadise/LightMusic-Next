@@ -1,4 +1,5 @@
 import { wav } from '../helpers/library-wave.mjs'
+import stageCatalog from '../../src/shared/catalog.json' with { type: 'json' }
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
@@ -234,7 +235,7 @@ try {
   console.log('PASS', pages.length, 'preference groups, update status, wallpaper load & reset')
   await click('歌词选项')
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
-  assert.equal(await w.locator('[data-style]').count(), 58)
+  assert.equal(await w.locator('[data-style]').count(), stageCatalog.styles.length)
   const external = []
   w.on('request', (request) => {
     if (!/^https?:/.test(request.url())) return
@@ -341,7 +342,7 @@ try {
         await snap('style-' + report.length)
     }
     console.log('Styles', report.length, 'errors', report.filter((r) => r.errors.length).length)
-    assert.equal(report.length, 57)
+    assert.deepEqual(report.map(r => r.id), stageCatalog.styles.slice(1).map(s => s.id))
     assert.deepEqual(external, [], 'Folia stages must load from the application')
     for (const r of report) {
       assert.equal(r.errors.length, 0, r.id)

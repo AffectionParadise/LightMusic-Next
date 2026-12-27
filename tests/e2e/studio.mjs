@@ -1,4 +1,5 @@
 import '../helpers/test-output.mjs'
+import stageCatalog from '../../src/shared/catalog.json' with { type: 'json' }
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -79,7 +80,8 @@ try {
   assert.ok((await w.locator('[role=menuitemcheckbox] .menu-switch').count()) > 0)
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.waitForSelector('[data-edit]')
-  assert.equal(await w.locator('[data-edit]').count(), 58)
+  assert.deepEqual((await w.locator('[data-edit]').evaluateAll(nodes => nodes.map(n => n.dataset.edit))).sort(),
+    stageCatalog.styles.map(s => s.id).sort())
   const regular = w.locator('[data-edit="normal"]')
   await regular.click()
   const regularPanel = w.frameLocator('.fx-parameters iframe[data-ready]')

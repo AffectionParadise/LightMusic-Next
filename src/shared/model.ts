@@ -189,6 +189,7 @@ export const miniDefaults = {
 }
 import { regularDefaults } from './regularAppearance'
 import { playerChoices, type LookupReport } from './playerChoices'
+import { foliaDisplayDefaults } from './foliaPresentation'
 export const defaults = {
   ...playerChoices,
   regularLook: regularDefaults,
@@ -204,6 +205,7 @@ export const defaults = {
   theme: 'default',
   style: 'normal',
   foliaRandom: false,
+  foliaDisplay: foliaDisplayDefaults,
   foliaAutoHide: false,
   foliaBeatPulse: false,
   foliaAnalysis: false,

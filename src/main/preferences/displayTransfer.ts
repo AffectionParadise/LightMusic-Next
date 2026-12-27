@@ -64,6 +64,8 @@ const groups = {
     'highContrastCaptions',
     'foliaColor',
     'foliaRandom',
+    'foliaDisplay',
+    'staticLyrics',
     'foliaAutoHide',
     'foliaProfiles',
     'tuneCharacter',

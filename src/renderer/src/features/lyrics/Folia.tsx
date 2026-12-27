@@ -1,4 +1,5 @@
 import { strokePort } from './handwriting'
+import { handwritingModes, stagePresentation } from '../../../../shared/foliaPresentation'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
@@ -84,7 +85,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [port])
   const p = s.prefs
   useEffect(() => {
-    if (port && p.style === 'nebbia') return strokePort(port)
+    if (port && handwritingModes.includes(p.style)) return strokePort(port)
   }, [port, p.style])
   const relayActivity = !wallpaper && !studio && (p.foliaAutoHide || p.cursorMode === 'idle')
   useEffect(() => {
@@ -123,7 +124,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       port.removeEventListener('message', wake)
     }
   }, [port, relayActivity, wallpaper])
-  const { lyrics: still, fps } = useMotion(p)
+  const { lyrics: still, fps, feedback, reduce } = useMotion(p)
   // Chromium's software compositor and MNN share the same CPU. Bound the stage
   // only for the active mixer, never the audio clock or the saved visual profile.
   const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
@@ -154,11 +155,11 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const paused = !s.playing || preview
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
-  const { scale, tuning, params, section } = profile ?? {}
+  const { scale, tuning, params, section, beatEffects } = profile ?? {}
   // Keep opacity-only drags out of the renderer and Folium's parameter store.
   const previewProfile = useMemo(
-    () => ({ scale, tuning, params, section }),
-    [scale, tuning, params, section]
+    () => ({ scale, tuning, params, section, beatEffects }),
+    [scale, tuning, params, section, beatEffects]
   )
   const stageProfile = studio ? previewProfile : profile
   const kind = useMemo(() => studio ? 'timed' : content ?? foliaContent(s.lines), [s.lines, studio, content])
@@ -169,14 +170,18 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   )
   const stageDuration = placeholder?.duration ?? duration
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
-  const roman = !placeholder && p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
+  const display = p.foliaDisplay
+  const roman = !placeholder && (display.content === 'romanization' || (display.content === 'auto' &&
+    p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))))
+  const splitTracks = roman || display.rows.includes('romanization')
+  const translated = p.translation || display.rows.includes('translation') || display.content === 'translation'
   const segmented = useMemo(
     () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,
     [s.lines, p.lyricSegments, song?.id]
   )
   const lines = useMemo(
-    () => placeholder?.lines ?? timeline(segmented, duration, p.translation, roman).lines,
-    [placeholder, segmented, duration, p.translation, roman]
+    () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks).lines,
+    [placeholder, segmented, duration, translated, splitTracks]
   )
   // Folium uses the lyric array as part of its mount key. A structured clone
   // on every adjustment would recreate the preview and interrupt text entry.
@@ -215,8 +220,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         language: p.language === 'en' ? 'en' : 'zh-CN',
         theme: {
           name: 'LightMusic',
-          wordColors: p.style === 'tune' && !p.tuneKeywordColors ? undefined : manual.length ? manual : detail?.wordColors,
-          lyricsIcons: detail?.lyricsIcons,
+          wordColors: !display.keywords || (p.style === 'tune' && !p.tuneKeywordColors) ? undefined : manual.length ? manual : detail?.wordColors,
+          lyricsIcons: display.icons ? detail?.lyricsIcons : undefined,
           backgroundColor: original ? '#14141c' : theme.background,
           primaryColor: original ? '#ffffff' : theme.colors.textPrimary,
           secondaryColor: original ? '#ffffff' : theme.colors.textPrimary,
@@ -230,12 +235,11 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
           animationIntensity: detail?.animationIntensity ?? 'normal'
         },
         isDaylight: !original && theme.mode === 'LIGHT',
-        subtitleContentMode: track,
-        subtitleOverlayLayout: placeholder || lines.some((l) => l[track]) ? track + '|only' : track,
+        ...stagePresentation(display, track, !!placeholder || lines.some((l) => !!l[track])),
+        animateStyleSwitch: !preview && !studio && !reduce && !feedback && !still && !p.powerSave,
         analysis: preview || studio ? undefined :
           p.foliaAnalysis && s.foliaScan?.session === s.session && s.foliaScan?.data ? s.foliaScan.data :
           p.foliaBeatPulse && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
-        background: { transparent: true }
       }
     })
     sent.current = { port, lines }
@@ -254,6 +258,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     p.uiFont,
     p.lyricFont,
     p.foliaColor,
+    display,
+    feedback,
+    reduce,
+    p.powerSave,
     stageProfile,
     p.tuneCharacter,
     p.tuneScene,

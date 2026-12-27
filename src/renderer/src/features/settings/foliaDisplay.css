@@ -1,0 +1,31 @@
+.folia-pool-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.folia-pool {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+.folia-pool label,
+.folia-presentation-fields label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.folia-pool label span {
+  min-width: 0;
+  flex: 1;
+}
+.folia-presentation,
+.folia-presentation-fields {
+  width: 100%;
+  min-width: 0;
+}
+.folia-presentation-fields label {
+  justify-content: space-between;
+  padding-block: 0.45rem;
+}

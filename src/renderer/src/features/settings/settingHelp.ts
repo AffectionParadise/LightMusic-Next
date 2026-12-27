@@ -1564,6 +1564,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Separate words with commas. The first 16 distinct words of up to 24 characters use five colours in order.'
   ],
   foliaProfiles: ['分别预览和调整每种歌词效果。恢复默认只影响选中的效果。','Preview and tune each lyric effect independently. Reset only affects this effect.'],
+  foliaDisplay: [
+    '背景按当前样式的支持范围显示。自定义副轨最多三行。切歌随机仅从选中的动效中抽取，恢复默认后使用全部动效。',
+    'Backgrounds depend on the style. Choose up to three subtitle rows. Shuffle uses the selected effects. Reset to include all effects.'
+  ],
   foliaRandom: [
     '使用 Folia 时，每次切歌会换一种效果。选择普通歌词可暂停随机切换，保留各效果的参数。',
     'Pick a different Folia effect on each track change. Standard lyrics suspend shuffle. Each effect keeps its own settings.'
@@ -1573,8 +1577,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'When idle during playback, hide the bar, upper-left lyric status and lower-right playback options. You can keep the transport buttons visible separately. Move the pointer, press a key or pause to restore the controls.'
   ],
   foliaAnalysis: [
-    '仅在本机处理 12 秒至 8 分钟的本地歌曲。复用已安装的拍点、人声及分轨模型。智能混音优先，暂停模型处理时同步暂停。切歌后释放结果，不写入音频文件。',
-    'Use installed beat, vocal and stem models on local files lasting 12 seconds to 8 minutes. AutoMix has priority. Suspending models also pauses this analysis. Results expire on track change. Audio files stay unchanged.'
+    '在本机分析 12 秒至 8 分钟的本地歌曲或允许分析的完整播放缓存，不额外下载或上传音频。复用拍点、人声及分轨模型，智能混音优先。内存最多保留 4 首本地歌曲的结果，关闭此项、进入隐私模式或退出时清除。在线歌曲仅用于本次播放。',
+    'Analyze local files or eligible full playback buffers lasting 12 seconds to 8 minutes. No extra audio downloads or uploads. AutoMix takes priority. Results for up to four local tracks stay in memory until you disable analysis, enter private mode or quit. Online results last only for this playback session.'
   ],
   foliaBeatPulse: [
     '复用当前歌曲的智能混音拍点增强 Folia 动效，不额外分析音频。有独立的 Folia 分析结果时优先使用该结果。无拍点或减少动效时保留原效果。',

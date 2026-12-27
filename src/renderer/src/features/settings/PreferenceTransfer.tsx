@@ -46,6 +46,8 @@ const transferNames: Record<string, [string, string]> = {
   fontSize: ['歌词字号', 'Lyric size'],
   translation: ['显示翻译', 'Show translation'],
   foliaRandom: ['随机舞台效果', 'Random stage effect'],
+  foliaDisplay: ['舞台背景、和声、副轨与随机范围', 'Stage backgrounds, harmonies, subtitles and shuffle pool'],
+  staticLyrics: ['静态歌词', 'Static lyrics'],
   foliaProfiles: ['舞台参数', 'Stage parameters'],
   lyricAlign: ['歌词对齐', 'Lyric alignment'],
   regularLook: ['普通歌词排版与动效', 'Normal lyric layout and motion'],

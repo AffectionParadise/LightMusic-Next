@@ -42,6 +42,7 @@ import { Choice, MenuButton, Hints, Layer, useToastAnchor } from './ui/Popups'
 import { UpdateAction, UpdateMeter } from './ui/UpdateStatus'
 import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
+import { NebbiaControls } from './features/player/NebbiaControls'
 import { FoliaTools } from './features/player/FoliaTools'
 import { PlaybackBar } from './features/player/PlaybackBar'
 import { Folia } from './features/lyrics/Folia'
@@ -1471,7 +1472,7 @@ export function App() {
           <FoliaTools title={toolsTitle} en={en} open={open}
             song={dockCard} audio={<>{volume}{quality}</>}
             playback={<>{modesBtn}{speeds}{effects}{queue}</>}
-            lyrics={<>{lyricOptions}{browseCovers}</>}
+            lyrics={<>{lyricOptions}{browseCovers}{p.style === 'nebbia' && <NebbiaControls en={en} send={send} profile={p.foliaProfiles.nebbia} />}</>}
             segmentation={t && !privateMode(s) && !s.privateTrack ? (
               <button className="btn folia-segmentation-launch" onClick={() => open('foliaSegmentation')}>
                 <Icon name="lyricsView" /><span>{cn('调整分词', 'Adjust segmentation')}</span>

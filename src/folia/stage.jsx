@@ -10,7 +10,7 @@ import { setGlowBlurQuantized } from '@/utils/glowBlurQuantize'
 import { motionValue } from 'framer-motion'
 import { hydrateFoliumParamsForExport, createFoliumParamAccess } from '@/mods/params/paramStore'
 import { sanitizeFoliumParams } from '@/mods/params/params'
-import { getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
+import { getBackgroundTunings, getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
 import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
@@ -19,8 +19,9 @@ import { stageMode } from './graphics'
 import { setEmbeddedRate } from './embeddedFrames'
 import { receiveInk } from './handwriting'
 import { stageAnalysis, setSnapshot } from './analysisSnapshot'
-import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, tickBeatFx } from '@/services/beatFx/beatFxLive'
-import { BEAT_EFFECT_IDS, DRUM_BEAT_EFFECT_IDS } from '@/services/beatFx/beatEffects'
+import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
+import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
+import { stageBeatEffects } from './beatEffects'
 import { beatLevel, canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
@@ -144,7 +145,10 @@ function StageReady({ port, mode, rendered }) {
 }
 
 class StageErrorBoundary extends React.Component {
-  state = { failed: false }
+  state = { failed: false, mode: this.props.mode }
+  static getDerivedStateFromProps(props, state) {
+    return state.mode !== props.mode ? { failed: false, mode: props.mode } : null
+  }
   static getDerivedStateFromError() {
     return { failed: true }
   }
@@ -187,6 +191,7 @@ function Stage({ port }) {
       rawBass = 0,
       rawPower = 0,
       analysis,
+      beatClock = false,
       lines = []
     const beatCursor = { index: -1 }
     // The settings preview owns its loop. Spectrum packets can arrive at any
@@ -202,7 +207,7 @@ function Stage({ port }) {
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
       const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
-      if (analysis) tickBeatFx(advancing && !still && !clock.previewDuration ? { currentTime: heard } : null)
+      if (beatClock) tickBeatFx(advancing && !still && !clock.previewDuration ? { currentTime: heard } : null)
       const level = analysis?.beatTimes?.length && advancing && !still && !clock.previewDuration
         ? beatLevel(analysis.beatTimes, heard, beatCursor)
         : 0
@@ -252,6 +257,10 @@ function Stage({ port }) {
         // parameter edits. Recheck when returning to the selected style.
         props.requested = requested
         const mode = props.mode = renderedMode
+        for (const bg of getBackgroundTunings()) {
+          const custom = props.background?.[bg.mode]?.tuning
+          if (custom) props.background[bg.mode] = { tuning: bg.storage.read(custom) }
+        }
         if (mode.startsWith('mod:')) hydrate(mode, profile)
         const adapter = getVisualizerTuning(mode)
         if (adapter?.storage)
@@ -265,12 +274,20 @@ function Stage({ port }) {
         analysis = still ? undefined : props.analysis
         delete props.analysis
         const { key, events } = setSnapshot(analysis)
-        beginBeatFxTrack(analysis ? key : null)
-        if (analysis) setBeatFxEvents(key, events, 'beat_this')
-        setBeatFxIntensities(1, 1)
-        const effects = Object.values(BEAT_EFFECT_IDS).filter(id =>
-          DRUM_BEAT_EFFECT_IDS.includes(id) ? analysis?.drums?.length : events.length)
-        setBeatFxLiveEffects(Object.fromEntries(effects.map(id => [id, 1])))
+        const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
+        const shown = entry?.beatEffectOnScreen
+        const { strengths, clockStrength, active } = stageBeatEffects(
+          entry?.beatEffects, analysis, profile.beatEffects,
+          shown && (id => shown(id, props.visualizerTunings ?? {}, !!props.background?.transparent))
+        )
+        beatClock = active
+        setBeatFxLiveEffects(strengths)
+        setBeatFxIntensities(clockStrength, clockStrength)
+        if (beatClock) {
+          beginBeatFxTrack(key)
+          // Stems need a heard-time clock even on a track without beats.
+          setBeatFxEvents(key, clockStrength > 0 ? events : [], 'beat_this')
+        } else stopBeatFx()
         beatCursor.index = -1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
@@ -280,7 +297,7 @@ function Stage({ port }) {
         lines = props.lines
         // Let the wallpaper switch as soon as the lazy renderer is ready. Keep
         // its current canvas painted while loading, including across Folium mods.
-        if (wallpaper) React.startTransition(() => configure(props))
+        if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
       } else {
         if (data.bins) {
@@ -307,7 +324,8 @@ function Stage({ port }) {
       clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
       setSnapshot()
-      beginBeatFxTrack(null)
+      setBeatFxLiveEffects({})
+      stopBeatFx()
       port.close()
     }
   }, [port])
@@ -315,12 +333,18 @@ function Stage({ port }) {
   if (!settings) return null
   const { quality, requested, ...visualProps } = settings
   const Visualizer = stages.get(settings.mode) || Renderer
+  const marker = (mode) => mode === settings.mode ? (
+    <>
+      <ActiveMode mode={mode} />
+      <StageReady port={port} mode={requested} rendered={mode} />
+    </>
+  ) : <ActiveMode mode={mode} />
   return (
     <LyricRenderQualityGlobalContext.Provider value={quality}>
-      <StageErrorBoundary key={requested} port={port} mode={requested}>
+      <StageErrorBoundary port={port} mode={requested}>
         <Suspense fallback={null}>
-          <ActiveMode mode={settings.mode} />
           <Visualizer
+            stageMarker={marker}
             {...visualProps}
             {...assets}
             currentTime={currentTime}
@@ -329,14 +353,13 @@ function Stage({ port }) {
             audioBands={audioBands}
             showText
             isPlayerChromeHidden
-            showHarmonySubtitle
-            harmonySubtitleBackground
+            showHarmonySubtitle={settings.showHarmonySubtitle ?? true}
+            harmonySubtitleBackground={settings.harmonySubtitleBackground ?? true}
             showSubtitleTranslation
-            subtitleOverlayBackground
-            subtitleUpcomingLyricsBlur
+            subtitleOverlayBackground={settings.subtitleOverlayBackground ?? true}
+            subtitleUpcomingLyricsBlur={settings.subtitleUpcomingLyricsBlur ?? true}
             staticLineIndex={settings.staticMode ? index : undefined}
           />
-          <StageReady port={port} mode={requested} rendered={settings.mode} />
         </Suspense>
       </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>

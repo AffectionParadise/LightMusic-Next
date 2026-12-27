@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { handwritingModes } from '../../../../shared/foliaPresentation'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -100,8 +101,9 @@ function Preview({
   time,
   profile,
   bins,
+  stageReady,
   keywords
-}: Props & { profile: EffectProfile; keywords: string }) {
+}: Props & { profile: EffectProfile; keywords: string; stageReady: boolean }) {
   const [enabled, play] = useState(true)
   // Opening a paused song still allows an audition. Once playback starts,
   // follow pauses and seeks until the user explicitly restarts the preview.
@@ -188,7 +190,7 @@ function Preview({
           <RegularPreview key={real || pending ? 'track' : 'example'} s={state} example={!real && !pending}
             start={real || pending ? time : samplePeriod + 8} liveTime={followPlayer || pending ? time : undefined}
             {...{ en, duration, running }} />
-        ) : <Folia
+        ) : !stageReady ? <BusyIcon /> : <Folia
           s={state}
           theme={theme}
           coverColor=""
@@ -252,6 +254,19 @@ export function EffectStudio(props: Props) {
       channel.current?.postMessage({ focusSetting: props.focusSetting })
   }, [ready, mode, props.focusSetting])
   usePaneMotion(parameters, Number(ready), !ready || motion.overlays || p.powerSave)
+  // A cold Nebbia program can block the compositor on disposal while the
+  // driver is still linking. Start the studio GL surface after the controls'
+  // entrance has settled. A quick return cancels the pending mount.
+  const [stageReady, enableStage] = useState(mode !== 'nebbia')
+  useEffect(() => {
+    if (!ready || stageReady || closing) return
+    let live = true
+    const animations = parameters.current?.getAnimations().filter(a => a.id === 'pane-change') ?? []
+    void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+      if (live) enableStage(true)
+    })
+    return () => { live = false }
+  }, [ready, closing, stageReady])
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
@@ -295,9 +310,9 @@ export function EffectStudio(props: Props) {
         if (data?.failed || data?.resetDone) resetting.current = false
         if (!data?.failed) return
       }
-      // Only the mounted Nebbia inspector can request an action. Files and
+      // Only the mounted handwriting inspector can request an action. Files and
       // model bytes stay in the host. Reset/Save never change the session.
-      if (mode === 'nebbia' && data?.inkAction) {
+      if (handwritingModes.includes(mode) && data?.inkAction) {
         if (data.inkAction === 'observe') {
           const report = () => port1.postMessage({ ink: handwriting.read() })
           stopInk.current ??= handwriting.subscribe(report)
@@ -463,7 +478,7 @@ export function EffectStudio(props: Props) {
         </button>
       </div>
       <div className="fx-columns">
-        <Preview {...props} profile={profile} keywords={keywords} key={s.session} />
+        <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady} key={s.session} />
         <div className="fx-parameters">
           <iframe
             ref={parameters}

@@ -6,11 +6,11 @@
 
 ## 歌词渲染器
 
-本目录附带 [Folia v0.8.4 完整源码快照](folia-v0.8.4.tar.gz)，对应提交 `72aba91dc2cb727eead2769a7adc7b8bb4021517`。
+本目录附带 [Folia v0.8.6 完整源码快照](folia-v0.8.6.tar.gz)，对应提交 `770fe5c925249bd1ae43b91cf067cfd819c777ed`。
 Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可证位于源码包和应用资源目录中。
-[Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/72aba91dc2cb727eead2769a7adc7b8bb4021517) · [随包许可证](../../resources/folia/LICENSE)
+[Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed) · [随包许可证](../../resources/folia/LICENSE)
 
-[播放器组件](../../src/renderer/src/features/lyrics/Folia.tsx) 把播放时钟、歌词、子歌词和频谱直接传给[本地渲染入口](../../src/folia/stage.jsx)。57 种动效从工程源码编译，按需加载并与播放器背景合成。独立沙箱隔离社区模组，内容安全策略禁止从外部获取脚本和字体。商籁、凝彩和绘光保留透明背景适配。
+[播放器组件](../../src/renderer/src/features/lyrics/Folia.tsx) 把播放时钟、歌词、子歌词和频谱直接传给[本地渲染入口](../../src/folia/stage.jsx)。[舞台清单](../../src/shared/catalog.json)中的动效从工程源码编译，按需加载并与播放器背景合成。独立沙箱隔离社区模组，内容安全策略禁止从外部获取脚本和字体。商籁、凝彩和绘光保留透明背景适配。
 
 ## 按效果调节
 
@@ -26,20 +26,26 @@ Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可�
 
 [参数编辑器](../../src/renderer/src/features/lyrics/EffectStudio.tsx)和[上游控件适配](../../src/folia/Inspector.jsx)使用独立消息通道。参数按效果 ID 存在 `foliaProfiles`，旧配置缺少该字段时读取原有效果默认值。「调谐」面板读取原有角色、场景、关键字配色和着色词语，保存时一并更新兼容字段。取消编辑会丢弃本次草稿。先运行 `npm run build`，再运行 `node tests/e2e/studio.mjs --all`，可以在临时资料目录中逐个检查样式的打开和保存。
 
+## 舞台显示与手写
+
+在 **设置 → 歌词 → Folia 动效** 中展开「背景、和声和副轨」，可选择沿用轻音背景或使用上游背景、独立切换和声与底色，或指定最多三行副轨。启用切歌随机后可选择参与的舞台，「本曲换一个」立即按范围重选。「全部参与」恢复随内置目录自动更新。普通歌词不参与切歌随机。
+
+在参数面板选择「米偌」试用纸面、雪夜及主副词交换。若不希望舞台绘制背景，可选「静止」。流光、心象、浮名、云阶、雾笺与米偌复用本机笔画管道。字形轮廓来自固定快照的 [fontStrokesOutline.ts](inference/src/services/fontStrokes/fontStrokesOutline.ts)，沿用上游许可。笔画服务不可用时保留普通字形。雾笺在播放页的「歌词与画面」中还可轮换入场和淡出组合。
+
 ## 调谐 / Tune
 
 打开 **设置 → 歌词 → 歌词样式 → 样式与参数**，点击「调谐」旁的调节图标。每种效果都有独立的参数面板。在这里可以选择 8 个陪听角色之一、自动场景或固定的飞行、山丘、屋里、雪地场景。开启「关键字着色」后，在「着色词语」中用逗号或顿号隔开各词。预览后保存。播放器向渲染器发送歌词、播放时间和 Web Audio 频谱，调谐使用上游的低频起音估拍逻辑，无需额外的节拍分析服务。见[实机画面](../../docs/screenshots/folia-tune.png)。
 
 The stage uses Folia's bass-onset fallback for beat animation. The local bitmap subset is based on Fusion Pixel Font 10px. See the [four OFL notices](../../resources/folia/tune/) and the conversion notes under `src/components/visualizer/tune/fonts/README.md` in the snapshot.
 
-[固定提交源码包](https://codeload.github.com/chthollyphile/folia-major/tar.gz/72aba91dc2cb727eead2769a7adc7b8bb4021517)的 SHA-256 为 `31e0837a6bede1436548a5d048279a4e393274ff9c77f2c6cb978ce86dc225c4`。更新版本时同步调整 [构建脚本](../../scripts/folia.mjs) 的文件名、解包前缀和校验值。
+[固定提交源码包](https://codeload.github.com/chthollyphile/folia-major/tar.gz/770fe5c925249bd1ae43b91cf067cfd819c777ed)的 SHA-256 为 `0947e49660ef15a75068cc2b452c0cebe29ce5222ab66a5711c965876348e5b0`。更新版本时同步调整 [构建脚本](../../scripts/folia.mjs) 的文件名、解包前缀和校验值。
 
 ## 模组目录
 
 - **16 个独立社区模组** · [mods/community/](mods/community/)<br>按 [sources.json](mods/community/sources.json) 固定版本、舞台和来源，许可随模组保存
 - **IronTime** · [mods/iron-time/](mods/iron-time/)<br>独立入口与 MIT 许可
 - **21 个 LIZI 模组** · [mods/lizi/](mods/lizi/)<br>每个子目录有自己的清单和舞台，共用根目录的许可
-- **52Hz 和内置动画** · [Folia 快照](folia-v0.8.4.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
+- **52Hz 和内置动画** · [Folia 快照](folia-v0.8.6.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
 
 [visualizers.mjs](visualizers.mjs) 统一校验模组 ID、入口、版本和许可证，将 39 个模组的舞台、版本与许可路径写入
 `out/folia/licenses/folium/catalog.json`。[build-renderer.mjs](build-renderer.mjs) 按清单生成懒加载入口。

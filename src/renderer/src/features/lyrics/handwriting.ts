@@ -1,13 +1,12 @@
 import { renderCanon, glyphFeatures, isModelChar } from '../../../../../third-party/folia/inference/src/services/fontStrokes/fontStrokesRaster'
-import type { GlyphInput, Paths } from '../../../../core/handwriting'
+import type { GlyphInput, StrokeResult } from '../../../../core/handwriting'
 
 type Status = 'off' | 'loading' | 'ready' | 'invalid' | 'failed'
-type Glyph = { key: string; paths: Paths }
 let state: { status: Status; count: number } = { status: 'off', count: 0 }
 let worker: Worker | undefined, deadline = 0, timer = 0, busy = false
 const listeners = new Set<() => void>()
 const queue = new Map<string, [string, string, number]>()
-const cache = new Map<string, Paths>()
+const cache = new Map<string, StrokeResult>()
 const ports = new Set<MessagePort>()
 const notify = (status: Status) => {
   state = { status, count: cache.size }
@@ -51,7 +50,7 @@ function sendBatch(weights?: Uint8Array[]) {
 }
 function enqueue(ch: string, family: string, weight: number) {
   const key = JSON.stringify([ch, family, weight])
-  if (cache.has(key)) return { key, paths: cache.get(key)! }
+  if (cache.has(key)) return cache.get(key)
   if (queue.has(key) || queue.size >= 128) return
   queue.set(key, [ch, family, weight])
 }
@@ -69,7 +68,11 @@ export function strokePort(port: MessagePort) {
   }
   port.addEventListener('message', receive)
   if (state.status === 'ready') port.postMessage({ strokeMode: true })
-  return () => { port.removeEventListener('message', receive); ports.delete(port) }
+  return () => {
+    port.removeEventListener('message', receive)
+    ports.delete(port)
+    port.postMessage({ strokeMode: false })
+  }
 }
 async function load() {
   if (state.status === 'loading') return
@@ -80,16 +83,17 @@ async function load() {
     if (weights.length !== 2) return stop('invalid')
     const w = worker = new Worker(new URL('./handwritingWorker.ts', import.meta.url), { type: 'module' })
     w.onerror = () => { if (w === worker) stop('failed') }
-    w.onmessage = ({ data }: MessageEvent<Glyph[] | null>) => {
+    w.onmessage = ({ data }: MessageEvent<StrokeResult[] | null>) => {
       if (w !== worker) return
       clearTimeout(deadline)
       busy = false
       if (!data || (state.status === 'loading' && !data[0]?.paths.length)) return stop('failed')
       const initial = state.status === 'loading'
-      for (const { key, paths } of data) {
+      for (const item of data) {
+        const { key } = item
         queue.delete(key)
         if (cache.size >= 512) cache.delete(cache.keys().next().value!)
-        cache.set(key, paths)
+        cache.set(key, item)
       }
       notify('ready')
       ports.forEach(p => p.postMessage(initial ? { strokeMode: true } : { strokes: data }))

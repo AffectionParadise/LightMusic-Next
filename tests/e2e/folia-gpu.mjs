@@ -1,4 +1,5 @@
 import { _electron as electron } from 'playwright'
+import stageCatalog from '../../src/shared/catalog.json' with { type: 'json' }
 import { resolve, join } from 'node:path'
 import { appendFileSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,8 +69,9 @@ try {
   // Normal uses native lyrics, so only Folia and Folium should create GPU stages.
   assert.equal(await page.locator('[data-edit="normal"]').count(), 1)
   const ids = await page.locator('[data-edit]:not([data-edit="normal"])').evaluateAll(entries => entries.map(el => el.dataset.edit))
-  assert.equal(ids.length, 57)
-  assert.equal(new Set(ids).size, 57)
+  assert.deepEqual([...ids].sort(), stageCatalog.styles.map(s => s.id).filter(id => id !== 'normal').sort())
+  assert.equal(new Set(ids).size, ids.length)
+  assert.ok(ids.includes('miro') && ids.includes('still'))
   const screen = page.locator('.fx-screen')
   assert.equal(expectedGL.size, 28)
   for (const id of expectedGL) assert.ok(ids.includes(id), id)

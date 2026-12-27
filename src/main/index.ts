@@ -799,6 +799,9 @@ const mixInstaller = new MixInstaller(profile, (status) => {
 const stemSource = new StemSource(root, cache, () => mixInstaller.dir)
 const foliaScan = new FoliaScanController(root, cache, () => mixInstaller.dir, () => {
   if (!exiting) broadcast('state', s)
+}, {
+  key: track => s.lxPlayback?.used ? '' : audioCache.key(track, playbackPrefs(playbackLevel), true),
+  read: (key, signal) => audioCache.mixInput(key, signal)
 })
 const autoMix = new AutoMix(
   root, cache, () => mixInstaller.dir, audioCache, () => broadcast('state', s),
@@ -2028,7 +2031,7 @@ function select(key: string, play = true, time = 0, options: {
   else clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
   if (t && !t.video && key !== s.current && s.prefs.foliaRandom)
-    s.prefs.style = nextFoliaStyle(s.prefs.style)
+    s.prefs.style = nextFoliaStyle(s.prefs.style, Math.random, s.prefs.foliaDisplay.pool)
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
     lib.deviceEffects.afterTrackReset(s.prefs)

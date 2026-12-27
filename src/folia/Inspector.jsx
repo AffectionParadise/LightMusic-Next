@@ -15,7 +15,9 @@ import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../render
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
+import { BeatControls } from './BeatControls'
 import { StrokeControl } from './StrokeControl'
+import { handwritingModes } from '../shared/foliaPresentation'
 import { RegularControls } from './RegularControls'
 import './inspector.css'
 
@@ -176,6 +178,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   }
   const percent = (v) => v + '%'
   const name = en ? 'Other options' : '其他选项'
+  // Tune and Metaphor supply their own null fallback. Let the inspector's
+  // outer boundary handle it so the rows below cannot move after "ready".
+  const panel = mode === 'normal' ? null : entry.renderSettingsPanel?.(props)
   return (
     <EditorFocus.Provider value={{ recover: restoreEditor, draft: numericDraft }}>
       <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
@@ -245,7 +250,14 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
           </p>
         )}
         <ColorChannel.Provider value={port}>
-          {entry.renderSettingsPanel?.(props)}
+          {mode !== 'nebbia' && handwritingModes.includes(mode) && (
+            <Group def={{ id: 'lm-writing', titleKey: 'options.nebbiaWriting' }}>
+              <StrokeControl en={en} port={port} />
+            </Group>
+          )}
+          {React.isValidElement(panel) && panel.type === Suspense ? panel.props.children : panel}
+          <BeatControls effects={entry.beatEffects} value={value.beatEffects}
+            change={beatEffects => change({ beatEffects })} t={props.t} en={en} />
           {section && (
             <FoliumSettingsCard
               {...props}

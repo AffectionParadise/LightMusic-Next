@@ -1,3 +1,4 @@
+import { validFoliaDisplay } from '../shared/foliaPresentation'
 import { validRegularAppearance } from '../shared/regularAppearance'
 import { islandSettings } from '../shared/island'
 import { canSaveArtwork } from '../shared/artwork'
@@ -440,6 +441,7 @@ export const commandSchema = z.union([
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       regularLook: z.custom(validRegularAppearance).optional(),
+      foliaDisplay: z.custom(validFoliaDisplay).optional(),
       lyricReadingFirst: z.boolean().optional(),
       lyricHideOriginal: z.boolean().optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),

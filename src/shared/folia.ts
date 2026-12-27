@@ -1,12 +1,11 @@
 import type { Line, timeline } from '../core/lyrics'
-import catalog from './catalog.json'
-
-const effects = catalog.styles.map(({ id }) => id).filter((id) => id !== 'normal')
+import { stageModes as effects } from './foliaPresentation'
 
 /** Choose once per queue transition. The desktop and player consume the same concrete mode. */
-export function nextFoliaStyle(current: string, random = Math.random) {
+export function nextFoliaStyle(current: string, random = Math.random, pool: readonly string[] = []) {
   if (current === 'normal') return current
-  const candidates = effects.filter((id) => id !== current)
+  const choices = pool.length ? effects.filter(id => pool.includes(id)) : effects
+  const candidates = choices.filter((id) => id !== current)
   return candidates[Math.floor(random() * candidates.length)] ?? current
 }
 

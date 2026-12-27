@@ -1,4 +1,5 @@
 import { validRegularAppearance } from '../../shared/regularAppearance'
+import { validFoliaDisplay } from '../../shared/foliaPresentation'
 import { validMixMirror } from '../../core/autoMix'
 import { barStyles } from '../../shared/appearance'
 import { validDesktop } from '../../shared/desktop'
@@ -110,6 +111,10 @@ export function update(prefs: Prefs, data: unknown) {
   applyCommandKeys(prefs, data)
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
+    if (k === 'foliaDisplay') {
+      if (validFoliaDisplay(raw)) prefs.foliaDisplay = { ...raw, pool: [...raw.pool] }
+      continue
+    }
     if (k === 'regularLook') {
       if (validRegularAppearance(raw)) prefs.regularLook = { ...raw }
       continue

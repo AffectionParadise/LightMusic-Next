@@ -5,6 +5,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import stageCatalog from '../../src/shared/catalog.json' with { type: 'json' }
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-motion-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -132,10 +133,10 @@ try {
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   await w.locator('[data-edit]').first().waitFor()
   const ids = await w.locator('[data-edit]').evaluateAll((all) => all.map((e) => e.dataset.edit))
-  assert.equal(ids.length, 58)
+  assert.deepEqual([...ids].sort(), stageCatalog.styles.map(s => s.id).sort())
   assert.ok(ids.includes('normal'))
   const actions = {
-    tune: '[role=switch]',
+    tune: '.st-row:has-text("关键字着色") [role=switch]',
     sonnet: '[role=switch]',
     tempera: '[role=switch]',
     classic: '[data-value=legacy]',
@@ -187,7 +188,8 @@ try {
     { reduceFeedback: false, reduce: true }]) {
     await set(patch)
     await open('tune')
-    await checkFold(viewport.locator('[role=switch]'), JSON.stringify(patch), true)
+    await checkFold(viewport.getByRole('switch', { name: 'Keyword Colors' }), JSON.stringify(patch), true)
+    await checkFold(viewport.locator('[role=switch]').last(), 'beat ' + JSON.stringify(patch), true)
     const actual = await viewport.evaluate(motion)
     if (!patch.reduceOverlays) {
       assert.doesNotMatch(actual.toggle + actual.segments + actual.value, /[1-9]\d*ms|0\.\d+s/)

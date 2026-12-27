@@ -81,6 +81,7 @@ const alternate: Partial<Prefs> = {
   spectrumColor: 'mono',
   foliaColor: 'cover',
   regularLook: spaciousDefaults,
+  foliaDisplay: { ...defaults.foliaDisplay, pool: ['miro', 'still'], harmony: false },
   foliaProfiles: { sonnet: { opacity: 0.7 } },
   tuneCharacter: 'folia',
   tuneScene: 'snow',

@@ -1,12 +1,15 @@
 import catalog from './catalog.json'
 import { tuneCharacters, tuneScenes } from './tune'
 
+export type BeatSettings = Record<string, { on: boolean; strength: number; parts?: Record<string, number> }>
+
 export type EffectProfile = {
   opacity?: number
   scale?: number
   tuning?: Record<string, unknown>
   params?: Record<string, unknown>
   section?: Record<string, unknown>
+  beatEffects?: BeatSettings
 }
 export type EffectProfiles = Record<string, EffectProfile>
 
@@ -27,6 +30,30 @@ function safe(value: unknown, depth = 0): boolean {
   )
 }
 
+// Only keys for this style can survive an import. The renderer additionally
+// intersects them with its current, non-retired registry entries.
+function beatSettings(mode: string, raw: unknown): BeatSettings | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  const strength = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(2, value)) : 1
+  const entries: BeatSettings = {}
+  for (const [id, setting] of Object.entries(raw)) {
+    if (!id.startsWith(mode + '.') || !/^[\w-]{1,32}\.[\w-]{1,32}$/.test(id) ||
+        !setting || typeof setting !== 'object' || Array.isArray(setting)) continue
+    const { on, parts, strength: amount } = setting
+    const values = parts && typeof parts === 'object' && !Array.isArray(parts)
+      ? Object.entries(parts).filter(([key]) => /^[\w-]{1,32}$/.test(key)).slice(0, 8)
+      : []
+    entries[id] = {
+      on: on !== false,
+      strength: strength(amount),
+      ...(values.length && { parts: Object.fromEntries(values.map(([key, value]) => [key, strength(value)])) })
+    }
+    if (Object.keys(entries).length === 16) break
+  }
+  return Object.keys(entries).length ? entries : undefined
+}
+
 // Only small, per-mode data crosses the frame boundary. The stage applies the
 // individual renderers' own schemas a second time when rebuilding their settings.
 export function effectProfile(id: string, raw: unknown): EffectProfile | undefined {
@@ -36,6 +63,8 @@ export function effectProfile(id: string, raw: unknown): EffectProfile | undefin
   const out: EffectProfile = {}
   if (typeof p.opacity === 'number' && p.opacity >= 0.1 && p.opacity <= 1) out.opacity = p.opacity
   if (typeof p.scale === 'number' && p.scale >= 0.5 && p.scale <= 2) out.scale = p.scale
+  const effects = beatSettings(id, p.beatEffects)
+  if (effects) out.beatEffects = effects
   for (const key of ['tuning', 'params', 'section'] as const) {
     const obj = p[key]
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) out[key] = obj

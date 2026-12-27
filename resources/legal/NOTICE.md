@@ -41,7 +41,7 @@ See `curl-impersonate/LICENSE` and `curl-impersonate/runtime.sha256` in this JAR
 
 ## Bundled lyric styles
 
-This build includes Folia v0.8.4 at `72aba91dc2cb727eead2769a7adc7b8bb4021517` and the official 52Hz v1.0.1 visualizer
+This build includes Folia v0.8.6 at `770fe5c925249bd1ae43b91cf067cfd819c777ed` and the official 52Hz v1.0.1 visualizer
 by Folia Mod Samples. Folia and the 52Hz mod are distributed under the upstream AGPL license in `folia/LICENSE`.
 LightMusic modified the renderer for its embedded playback, font and audio interfaces, transparency, subtitle timing,
 and 52Hz registration on 2026-12-08. The corresponding source contains the upstream snapshot and the build-time changes

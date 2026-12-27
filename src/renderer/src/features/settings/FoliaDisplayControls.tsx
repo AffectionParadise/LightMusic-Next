@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import catalog from '../../../../shared/catalog.json'
+import { nextFoliaStyle } from '../../../../shared/folia'
+import { stageModes, type FoliaDisplay } from '../../../../shared/foliaPresentation'
+import type { Prefs } from '../../../../shared/model'
+import { SegmentSetting } from '../../ui/Controls'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Slider } from '../../ui/Inputs'
+import './foliaDisplay.css'
+
+type Props = { prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void }
+
+export function FoliaPool({ prefs, en, set }: Props) {
+  const [editing, edit] = useState(false)
+  const display = prefs.foliaDisplay
+  const pool = display.pool.length ? display.pool : stageModes
+  const save = (pool: string[]) => set({ foliaDisplay: { ...display, pool } })
+  return (
+    <>
+      <div className="row folia-pool-actions">
+        <button type="button" className="pill" onClick={() => edit(!editing)} aria-expanded={editing}>
+          <DisclosureLabel expanded={editing} more={en ? 'Choose shuffle pool' : '选择随机范围'} less={en ? 'Done' : '完成选择'} />
+          {pool.length} / {stageModes.length}
+        </button>
+        <button type="button" className="pill" disabled={pool.length === 1 && prefs.style === pool[0]}
+          onClick={() => set({ style: nextFoliaStyle(prefs.style === 'normal' ? '' : prefs.style, Math.random, pool) })}>
+          {en ? 'Shuffle now' : '本曲换一个'}
+        </button>
+        <button type="button" className="pill" disabled={!display.pool.length} onClick={() => save([])}>
+          {en ? 'Include all' : '全部参与'}
+        </button>
+      </div>
+      <Reveal>{editing && (
+        <div className="folia-pool" role="group" aria-label={en ? 'Shuffle pool' : '随机范围'}>
+          {catalog.styles.filter(item => item.id !== 'normal').map(({ id, zh, en: title }) => {
+            const on = pool.includes(id)
+            return <label key={id}>
+              <input type="checkbox" checked={on} disabled={on && pool.length === 1}
+                onChange={() => save(on ? pool.filter(key => key !== id) : [...pool, id])} />
+              <span>{en ? title : zh}</span>
+            </label>
+          })}
+        </div>
+      )}</Reveal>
+    </>
+  )
+}
+
+export function FoliaDisplayControls({ prefs, en, set }: Props) {
+  const [open, expand] = useState(false)
+  const d = prefs.foliaDisplay
+  const patch = (delta: Partial<FoliaDisplay>) => set({ foliaDisplay: { ...d, ...delta } })
+  const t = (zh: string, english: string) => en ? english : zh
+  function toggle(key: keyof FoliaDisplay, label: string) {
+    return <label><span>{label}</span>
+      <input type="checkbox" checked={!!d[key]} onChange={() => patch({ [key]: !d[key] })} />
+    </label>
+  }
+  function slider(key: 'opacity' | 'subtitleOpacity' | 'subtitleScale', label: string) {
+    return <label><span>{label}</span>
+      <Slider label={label} min={key === 'subtitleScale' ? 50 : 0} max={key === 'subtitleScale' ? 200 : 100}
+        value={Math.round(d[key] * 100)} step={1} change={v => patch({ [key]: v / 100 })} />
+    </label>
+  }
+  const rows = d.rows.split('+')
+  const auto = ['auto', t('自动', 'Auto')]
+  const extra = [['translation', t('译文', 'Translation')], ['romanization', t('音译', 'Romanization')]]
+  const row = (index: number) => (
+    <SegmentSetting title={t('副轨第 ' + (index + 1) + ' 行', 'Subtitle row ' + (index + 1))}
+      value={rows[index] ?? 'off'}
+      options={index ? [['off', t('关闭', 'Off')], ['next', t('下一句', 'Next')], ...extra]
+        : [auto, ['current', t('当前句', 'Current')], ...extra]}
+      change={value => {
+        const next = rows.slice()
+        if (value === 'off') next.splice(index)
+        else next[index] = value
+        patch({ rows: value === 'auto' ? 'auto' : next.join('+') })
+      }} />
+  )
+  return (
+    <div className="folia-presentation">
+      <button type="button" className="pill" aria-expanded={open} onClick={() => expand(!open)}>
+        <DisclosureLabel expanded={open} more={t('背景、和声和副轨', 'Backgrounds, harmony and subtitles')}
+          less={t('收起舞台选项', 'Collapse stage options')} />
+      </button>
+      <Reveal>{open && <div className="folia-presentation-fields">
+        <SegmentSetting title={t('舞台背景', 'Stage background')} value={d.background}
+          options={[[ 'host', t('轻音', 'LightMusic')], ['common', t('通用', 'Common')], ['latent', t('隐现', 'Latent')],
+            ['monet', t('莫奈', 'Monet')], ['nomand', t('漫游', 'Nomand')], ['sora', t('星空', 'Sora')]]}
+          change={background => patch({ background })} />
+        <Reveal>{d.background === 'common' && <>
+          {toggle('coverColor', t('使用封面背景', 'Use cover background'))}
+          <Reveal>{d.coverColor && slider('opacity', t('封面不透明度 (%)', 'Cover opacity (%)'))}</Reveal>
+          {toggle('shapes', t('几何背景', 'Geometric shapes'))}
+          {toggle('vignette', t('边缘暗角', 'Vignette'))}
+        </>}</Reveal>
+        {toggle('keywords', t('主题关键词着色', 'Theme word colors'))}
+        {toggle('icons', t('主题歌词图标', 'Theme lyric icons'))}
+        {toggle('harmony', t('显示和声', 'Show backing vocals'))}
+        <Reveal>{d.harmony && toggle('harmonyShade', t('和声底色', 'Backing vocal background'))}</Reveal>
+        {toggle('subtitles', t('显示底部字幕', 'Bottom subtitles'))}
+        <Reveal>{d.subtitles && <>
+          <SegmentSetting title={t('副轨偏好', 'Subtitle preference')} value={d.content}
+            options={[auto, ...extra]} change={content => patch({ content })} />
+          {row(0)}
+          <Reveal>{d.rows !== 'auto' && row(1)}</Reveal>
+          <Reveal>{rows.length >= 2 && row(2)}</Reveal>
+          {toggle('upcoming', t('缺行时预告后续歌词', 'Preview upcoming lyrics for missing rows'))}
+          {toggle('blur', t('模糊预告歌词', 'Blur upcoming lyrics'))}
+          {toggle('shade', t('字幕底色', 'Subtitle background'))}
+          {slider('subtitleOpacity', t('字幕不透明度 (%)', 'Subtitle opacity (%)'))}
+          {slider('subtitleScale', t('字幕缩放 (%)', 'Subtitle scale (%)'))}
+        </>}</Reveal>
+      </div>}</Reveal>
+    </div>
+  )
+}

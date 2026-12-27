@@ -44,6 +44,7 @@ import { active, defaults, spectrumDefaults, type Prefs } from '../../../../shar
 import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
+import { FoliaDisplayControls, FoliaPool } from './FoliaDisplayControls'
 import catalog from '../../../../shared/catalog.json'
 import { RecordingPanel } from './Recordings'
 import { QueueSaveScope } from '../player/QueueSaveScope'
@@ -793,6 +794,7 @@ export function Options({
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               {shuffleStyles}
+              <FoliaPool prefs={p} en={en} set={set} />
               <div className="row style-tools">
                 <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
                   <Icon name="styleControls" size={15} />
@@ -1114,6 +1116,9 @@ export function Options({
                     body: (
                       <>
                         {shuffleStyles}
+                        <SettingExplanation pref="foliaDisplay" title={cn('背景、和声和副轨', 'Backgrounds, harmony and subtitles')} en={en}>
+                          <FoliaDisplayControls prefs={p} en={en} set={set} />
+                        </SettingExplanation>
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
                         {check('foliaAnalysis', cn('本地歌曲整曲分析', 'Analyze entire local tracks'))}
@@ -1130,7 +1135,7 @@ export function Options({
                               s.foliaScan.data.drums && cn(`鼓点 ${s.foliaScan.data.drums.length}`, `${s.foliaScan.data.drums.length} drum hits`),
                               s.foliaScan.data.vocals && cn('人声包络', 'Vocal envelope')
                             ].filter(Boolean).join(' · ') :
-                            cn('适用于 12 秒至 8 分钟的本地歌曲，不上传音频。', 'Local tracks from 12 seconds to 8 minutes. No audio uploads.')}
+                            cn('适用于 12 秒至 8 分钟的本地歌曲和允许分析的完整播放缓存。', 'Available for local files and eligible, fully cached tracks from 12 seconds to 8 minutes.')}
                         </p>}</Reveal>
                       </>
                     )

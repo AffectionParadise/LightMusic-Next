@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import type { Local, State } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
+import { isXmLive } from '../../shared/ximalaya'
+import type { AudioCache } from './mediaBuffer'
 import { files, verified } from '../../services/mixCatalog'
 import { hasNative, nativeFeatures } from './foliaNative'
 import { decodeChorus } from './chorusAnalysis'
@@ -11,22 +13,32 @@ import {
   type FoliaFeatures, type FoliaScan, type StemInput, type StemSummary
 } from '../../core/foliaAnalysis'
 
-export function scanEligibility(s: State, t?: Local): FoliaScan['status'] | undefined {
+type CacheReader = {
+  key: (track: Local) => string
+  read: AudioCache['mixInput']
+}
+
+export function scanEligibility(s: State, t?: Local, cacheKey = ''): FoliaScan['status'] | undefined {
   if (!s.prefs.foliaAnalysis) return
-  if (!t?.path || t.source || t.video || t.restricted || t.noDownload || t.duration < 12 ||
+  if (!t || t.video || t.missing || t.restricted || t.noDownload || t.duration < 12 ||
       !Number.isFinite(t.duration) || t.duration > 480 || privateMode(s) || s.privateTrack) return 'unsupported'
+  if (t.source ? (!cacheKey || t.path || s.mePlayback || s.lxPlayback?.used ||
+      t.format?.toUpperCase() === 'M3U8' || isXmLive(t)) : !t.path) return 'unsupported'
   if (s.prefs.mixSuspend || s.prefs.transition === 'automix') return 'waiting'
   const has = (i: number) => s.mixFiles?.[i] === files[i][1]
   if (!(has(0) && has(3)) && !has(2) && !has(4) && !(has(3) && has(5) && hasNative())) return 'missing'
   return 'analyzing'
 }
 
-// One local session owns the data. Never give a renderer a path, arbitrary range or reusable weights endpoint.
+// Only the active session receives features. Neither paths nor cache keys cross IPC.
 export class FoliaScanController {
   private key = ''
   private controller?: AbortController
   private next?: (id: string, index: number, result?: StemSummary | null) => Promise<StemInput | undefined>
-  constructor(private root: string, private cache: string, private dir: () => string, private notify: () => void) {}
+  // Bounded in-memory summaries for local files only. No audio, weights or remote results.
+  private recent = new Map<string, { stamp: string; data: FoliaFeatures; device?: FoliaScan['device'] }>()
+  constructor(private root: string, private cache: string, private dir: () => string, private notify: () => void,
+    private reader?: CacheReader) {}
 
   stop() {
     this.controller?.abort()
@@ -37,24 +49,56 @@ export class FoliaScanController {
     return this.next?.(job, index, result)
   }
   sync(s: State, t?: Local) {
-    const status = scanEligibility(s, t)
-    const key = status ? JSON.stringify([s.session, t?.id, t?.path, t?.duration, status, this.dir(), s.mixFiles]) : ''
+    if (!s.prefs.foliaAnalysis || privateMode(s) || s.privateTrack) this.recent.clear()
+    const cacheKey = t?.source ? this.reader?.key(t) ?? '' : ''
+    const status = scanEligibility(s, t, cacheKey)
+    const identity = JSON.stringify([t?.id, t?.path, t?.duration, this.dir(), s.mixFiles])
+    const key = status ? JSON.stringify([s.session, identity, cacheKey, status]) : ''
     if (this.key === key) return
     this.stop()
     this.key = key
     if (!status) { delete s.foliaScan; return }
     const scan: FoliaScan = { session: s.session, status }
     s.foliaScan = scan
-    if (status !== 'analyzing' || !t?.path) return
+    if (status !== 'analyzing' || !t) return
     const ctl = this.controller = new AbortController()
     const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(300000)])
     const live = () => this.controller === ctl && s.foliaScan === scan && s.session === scan.session
+    const allowed = () => live() && scanEligibility(s, t, cacheKey) === 'analyzing' &&
+      (!cacheKey || this.reader?.key(t) === cacheKey)
+    const cached = !cacheKey && this.recent.get(identity)
+    const publish = (data?: FoliaFeatures) => {
+      scan.data = data
+      scan.status = !data ? 'failed' : data.beatTimes.length && data.drums && data.vocals ? 'ready' : 'partial'
+    }
     const run = async () => {
-      const dir = this.dir(), path = t.path!, before = await lstat(path)
-      if (!before.isFile() || before.size > 128 * 1024 * 1024) throw Error('Invalid input')
+      if (!allowed()) { scan.status = 'unsupported'; return }
+      // mixInput only waits for an existing playback buffer to commit. Never
+      // start a download or analyse a stream fragment or a stale session.
+      const input: Parameters<typeof decodeChorus>[2] | undefined =
+        cacheKey ? await this.reader?.read(cacheKey, signal) : { path: t.path! }
+      if (!input || !allowed()) { scan.status = 'unsupported'; return }
+      const stamp = async () => {
+        if (!('path' in input)) return ''
+        const info = await lstat(input.path)
+        if (!info.isFile() || info.size > 128 * 1024 * 1024 ||
+            (input.size !== undefined && (info.size !== input.size || info.nlink !== 1))) throw Error('Invalid input')
+        return JSON.stringify([info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs])
+      }
+      const before = await stamp()
+      signal.throwIfAborted()
+      if (!allowed()) { scan.status = 'unsupported'; return }
+      if (cached && cached.stamp === before) {
+        this.recent.delete(identity)
+        this.recent.set(identity, cached)
+        scan.device = cached.device
+        publish(cached.data)
+        return
+      }
+      const dir = this.dir()
       const has = (i: number) => s.mixFiles?.[i] === files[i][1]
       const beat = has(0) && has(3)
-      const pcm = await decodeChorus(this.root, this.cache, { path }, t.duration, signal, 44100, 2)
+      const pcm = await decodeChorus(this.root, this.cache, input, t.duration, signal, 44100, 2)
       if (!pcm?.length || Math.abs(pcm.length / 88200 - t.duration) > 2) throw Error('Incomplete audio')
       signal.throwIfAborted()
       let data: FoliaFeatures | undefined
@@ -94,17 +138,18 @@ export class FoliaScanController {
           }
         }
       }
-      const after = await lstat(path)
-      if (!live() || before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ino !== after.ino)
-        throw Error('Track changed')
-      scan.data = data
-      scan.status = !data ? 'failed' : data.beatTimes.length && data.drums && data.vocals ? 'ready' : 'partial'
+      if (before !== await stamp() || !allowed()) throw Error('Track changed')
+      if (!cacheKey && data && !signal.aborted && scan.device !== 'fallback') {
+        this.recent.set(identity, { stamp: before, data, device: scan.device })
+        if (this.recent.size > 4) this.recent.delete(this.recent.keys().next().value!)
+      }
+      publish(data)
     }
     const timer = setTimeout(() => {
       void run().catch(() => { scan.status = 'failed' }).finally(() => {
         if (live()) { delete scan.job; this.next = undefined; this.notify() }
       })
-    }, 2500)
+    }, cached ? 0 : 2500)
     ctl.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   }
 

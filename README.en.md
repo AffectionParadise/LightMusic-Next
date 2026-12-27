@@ -89,7 +89,7 @@ Images show several builds and themes. The listening report uses simulated data.
 | Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
 | Listen and practice | Choose gapless playback, crossfade or [AutoMix](docs/guides/automix.md). Adjust pitch and speed independently, or loop a line or an A–B range |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
-| Style | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
+| Style | Regular lyrics, [Folia 0.8.6 animations and mods](third-party/folia/README.md), 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
 | Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, [home libraries](docs/architecture/account-media.md) and system media controls |
 | [Listening report](#listening-report) | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |

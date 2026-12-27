@@ -2,8 +2,10 @@ import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { effectProfile } from '../../shared/effectProfiles'
+import { stageModes, validFoliaDisplay, validStageRows, visualValue, type FoliaDisplay } from '../../shared/foliaPresentation'
+import { appearanceTunings, nebbiaChoice, tuningCodes } from './foliaTuningCodes'
 
-// Folia's appearanceCodec and settingsTransfer/settingDestinations at 20381e2.
+// Folia's appearanceCodec and settingsTransfer/settingDestinations at 770fe5c.
 // Only equivalent primitive preferences cross formats. Never treat a foreign
 // theme, mod, endpoint, font family, URL or localStorage key as an app setting.
 const shortFields = {
@@ -12,6 +14,27 @@ const shortFields = {
   lfn: 'lyricsFontScale',
   sst: 'showSubtitleTranslation',
   rvms: 'randomVisualizerModePerSong',
+  rvm: 'randomVisualizerModes',
+  vbm: 'visualizerBackgroundMode',
+  bo: 'backgroundOpacity',
+  ccb: 'useCoverColorBg',
+  dvgb: 'disableVisualizerGeometricBackground',
+  dvv: 'disableVisualizerVignette',
+  stm: 'staticMode',
+  hpts: 'hidePlayerTranslationSubtitle',
+  scm: 'subtitleContentMode',
+  sovl: 'subtitleOverlayLayout',
+  sob: 'subtitleOverlayBackground',
+  sulb: 'subtitleUpcomingLyricsBlur',
+  soo: 'subtitleOverlayOpacity',
+  shs: 'showHarmonySubtitle',
+  hsb: 'harmonySubtitleBackground',
+  sfsz: 'subtitleFontScale',
+  atd: 'aiThemeDecorationsEnabled',
+  atwc: 'aiThemeWordColorsEnabled',
+  atli: 'aiThemeLyricsIconsEnabled',
+  vt: 'visualizerTunings',
+  smb: 'smartBeat',
   fst: 'followSystemTheme',
   stp: 'stageTrackPillMode',
   stpt: 'stageTrackPillTimeoutSec',
@@ -19,6 +42,7 @@ const shortFields = {
   stpp: 'stageTrackPillPosition'
 } as const
 const visual = {
+  staticMode: 'staticLyrics',
   showSubtitleTranslation: 'translation',
   randomVisualizerModePerSong: 'foliaRandom',
   followSystemTheme: 'followOS',
@@ -57,10 +81,15 @@ export function decodeFoliaCode(code: string) {
   const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   if (!object(value)) throw Error('Invalid Folia settings')
   // Unknown short names cannot become a format marker or a file command.
-  const fields = Object.entries(value).map(([k, v], i) => [
-    Object.hasOwn(shortFields, k) ? shortFields[k as keyof typeof shortFields] : 'unknown' + i,
-    v
-  ])
+  const fields = Object.entries(value).map(([k, v], i) => {
+    if (Object.hasOwn(tuningCodes, k) && object(v)) {
+      const { mode, fields } = tuningCodes[k]
+      return [mode + 'Tuning', Object.fromEntries(Object.entries(v)
+        .filter(([key, val]) => Object.hasOwn(fields, key) && visualValue(val))
+        .map(([key, val]) => [fields[key], val]))]
+    }
+    return [Object.hasOwn(shortFields, k) ? shortFields[k as keyof typeof shortFields] : 'unknown' + i, v]
+  })
   return JSON.stringify(Object.fromEntries(fields))
 }
 export function foliaPreferences(packet: unknown, prefs: Prefs) {
@@ -72,6 +101,38 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
   if (!object(view)) throw Error('Invalid Folia appearance')
   const settings: Partial<Prefs> = {}
   let skipped = Object.keys(view).length
+  const display = (patch: Partial<FoliaDisplay>) => {
+    const next = { ...(settings.foliaDisplay ?? prefs.foliaDisplay), ...patch }
+    if (validFoliaDisplay(next)) {
+      settings.foliaDisplay = next
+      skipped--
+    }
+  }
+  const candidates = view.randomVisualizerModes
+  if (Array.isArray(candidates) && candidates.length && candidates.length <= stageModes.length &&
+    candidates.every(id => typeof id === 'string' && stageModes.includes(id)))
+    display({ pool: [...new Set(candidates)] })
+  if (typeof view.aiThemeDecorationsEnabled === 'boolean')
+    display({ keywords: view.aiThemeDecorationsEnabled, icons: view.aiThemeDecorationsEnabled })
+  const fields = {
+    visualizerBackgroundMode: 'background', backgroundOpacity: 'opacity', useCoverColorBg: 'coverColor',
+    showHarmonySubtitle: 'harmony', harmonySubtitleBackground: 'harmonyShade', subtitleContentMode: 'content',
+    subtitleFontScale: 'subtitleScale', subtitleOverlayOpacity: 'subtitleOpacity',
+    subtitleOverlayBackground: 'shade', subtitleUpcomingLyricsBlur: 'blur',
+    aiThemeWordColorsEnabled: 'keywords', aiThemeLyricsIconsEnabled: 'icons'
+  } as const
+  for (const [key, target] of Object.entries(fields))
+    if (Object.hasOwn(view, key) && !(target === 'background' && view[key] === 'host'))
+      display({ [target]: view[key] })
+  const inverted = { disableVisualizerGeometricBackground: 'shapes', disableVisualizerVignette: 'vignette',
+    hidePlayerTranslationSubtitle: 'subtitles' }
+  for (const [key, target] of Object.entries(inverted))
+    if (typeof view[key] === 'boolean') display({ [target]: !view[key] })
+  const layout = view.subtitleOverlayLayout
+  if (typeof layout === 'string') {
+    const rows = layout.replace(/\|only$/, '')
+    if (validStageRows(rows)) display({ rows, upcoming: !layout.endsWith('|only') })
+  }
   for (const [key, target] of Object.entries(visual)) {
     if (typeof view[key] === 'boolean') {
       settings[target] = view[key]
@@ -109,6 +170,56 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
       settings.foliaProfiles = { ...prefs.foliaProfiles, [mode]: next }
       skipped -= Object.keys(patch).length
     }
+  }
+  function mergeTuning(id: string, raw: unknown, allowed: string[]) {
+    if (!object(raw) || !stageModes.includes(id) || id.startsWith('mod:') || id === 'tune') return false
+    const entries = Object.entries(raw).filter(([k, v]) =>
+      /^[a-z][a-zA-Z0-9]{0,63}$/.test(k) && !/(?:key$|secret|passwor|url|path|file|token|endpoint|prototype|constructor)/i.test(k) &&
+      ((allowed.includes(k) && visualValue(v)) || (id === 'nebbia' && nebbiaChoice(k, v))))
+    if (!entries.length) return false
+    const current = settings.foliaProfiles ?? prefs.foliaProfiles
+    const profile = effectProfile(id, { ...current[id], tuning: { ...current[id]?.tuning, ...Object.fromEntries(entries) } })
+    if (!profile) return false
+    settings.foliaProfiles = { ...current, [id]: profile }
+    return true
+  }
+  for (const { mode: id, fields } of Object.values(tuningCodes)) {
+    const raw = view[id + 'Tuning']
+    if (!object(raw)) continue
+    const allowed = Object.values(fields)
+    if (id.endsWith('Background')) {
+      const background = id.slice(0, -10)
+      const current = (settings.foliaDisplay ?? prefs.foliaDisplay).backgrounds
+      const values = Object.entries(raw).filter((entry): entry is [string, string | number | boolean] =>
+        allowed.includes(entry[0]) && visualValue(entry[1]))
+      if (values.length) display({ backgrounds: { ...current, [background]: { ...current[background], ...Object.fromEntries(values) } } })
+    } else if (mergeTuning(id, raw, allowed)) skipped--
+  }
+  if (object(view.visualizerTunings)) {
+    let mapped = false
+    for (const [id, params] of Object.entries(view.visualizerTunings)) {
+      const fields = Object.values(tuningCodes).find(item => item.mode === id)?.fields
+      const allowed = fields ? Object.values(fields) : Object.hasOwn(appearanceTunings, id) ? appearanceTunings[id] : []
+      if (mergeTuning(id, params, allowed)) mapped = true
+    }
+    if (mapped) skipped--
+  }
+  // Import strengths without enabling analysis, installing models or changing network permissions.
+  if (object(view.smartBeat)) {
+    const effects = view.smartBeat.ef ?? view.smartBeat.effects
+    let mapped = false
+    if (object(effects)) for (const [key, item] of Object.entries(effects)) {
+      const id = key.split('.')[0]
+      if (!stageModes.includes(id) || id.startsWith('mod:') || ['latent.pulse', 'pendolo.gearBeats'].includes(key)) continue
+      const effect = Array.isArray(item) ? { on: item[0] === 1, strength: item[1], parts: item[2] ?? {} } : item
+      if (!object(effect) || typeof effect.on !== 'boolean' || typeof effect.strength !== 'number') continue
+      const current = settings.foliaProfiles ?? prefs.foliaProfiles
+      const profile = effectProfile(id, { ...current[id], beatEffects: { ...current[id]?.beatEffects, [key]: effect } })
+      if (!profile?.beatEffects?.[key]) continue
+      settings.foliaProfiles = { ...current, [id]: profile }
+      mapped = true
+    }
+    if (mapped) skipped--
   }
   if (bundle && object(packet.settings)) {
     for (const [name, group] of Object.entries(packet.settings)) {
