@@ -107,6 +107,11 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   }, height)
   const enterToolbar = async () => {
     await waitForStrip(deskTools)
+    // Bounds round to the target a few frames before the last native
+    // setShape. Let the hit region settle before entering the lyrics.
+    await desk.evaluate(async () => {
+      for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
     await desk.locator('.desk-reading').hover()
     await desk.locator('.desktop.editing').waitFor()
   }
