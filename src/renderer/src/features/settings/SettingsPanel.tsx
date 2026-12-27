@@ -67,7 +67,7 @@ export type SettingSection = {
   entries?: (string | SearchItem)[]
 }
 export type SectionRequest =
-  { target:'movie' } |
+  { target: 'movie' } |
   { index: number; word?: string }
   | { pref: string; focus?: boolean; align?: 'section' | 'row' }
 type Props = {
