@@ -972,7 +972,7 @@
 
 | 编号与观察点 | 评估与复测 |
 | --- | --- |
-| **F249**<br>格式选择与编码器能力 | 部分 P2 → **部分验证**<br>第四轮 · QTRLE 完整 768 帧与 ProRes 4444 的 240 帧、PCM 一致性和取消保留原文件通过。仍缺 VP9 独立透明平面封装及第三方剪辑软件验收。 [单测 movie-audio](../../tests/unit/movie-audio.test.ts)、[实窗 lyric-movie](../../tests/e2e/lyric-movie.mjs)<br>此前记录 · 从 QTRLE 和可用的 ProRes 4444 中选择。检测本机透明通道后实测 240 帧、音频逐字节一致、编码阶段取消和原文件保护。随包 VP9 不能直接接收带透明通道的输入，尚未实现独立透明平面封装，未用外部剪辑软件验收。 [单测 movie-audio](../../tests/unit/movie-audio.test.ts)、[实窗 lyric-movie](../../tests/e2e/lyric-movie.mjs) |
+| **F249**<br>格式选择与编码器能力 | 部分 P2 → **部分验证**<br>第四轮 · QTRLE 完整 768 帧与 ProRes 4444 的 240 帧、PCM 一致性和取消保留原文件通过。新增 VP9 独立透明平面封装，实测 WebM 240 帧与 Opus 长度，Chromium 多次定位后保留透明边缘。未在第三方剪辑软件中核验。 [单测 movie-audio](../../tests/unit/movie-audio.test.ts)、[实窗 lyric-movie](../../tests/e2e/lyric-movie.mjs)<br>此前记录 · 从 QTRLE 和可用的 ProRes 4444 中选择。检测本机透明通道后实测 240 帧、音频逐字节一致、编码阶段取消和原文件保护。随包 VP9 不能直接接收带透明通道的输入，尚未实现独立透明平面封装，未用外部剪辑软件验收。 [单测 movie-audio](../../tests/unit/movie-audio.test.ts)、[实窗 lyric-movie](../../tests/e2e/lyric-movie.mjs) |
 | **F250**<br>编码工具检测与恢复 | 替代 → **独立方案**<br>沿用轻音现有交互，未作逐项等价验证 |
 | **F251**<br>输出尺寸和帧率 | 替代 → **独立方案**<br>沿用轻音现有交互，未作逐项等价验证 |
 
