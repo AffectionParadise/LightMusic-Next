@@ -105,13 +105,34 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 3. 如果 GitHub 正文的动画空白，直接打开在线查看器。若网页本身无法打开，可在[参考来源](#参考来源)展开相应片段，使用备用 MP4 直链。直链由浏览器处理，不经过查看器的续传逻辑。
 
 <details>
+<summary>弱网下要等多久 · Windows 对照实测</summary>
+
+2026-12-27 使用[已部署的查看器](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52062897903)同一份文件，在本机将每个录屏响应限速到约 128 KiB/s。依次打开逐字、行同步和对唱，记录从打开到首帧绘制完成且控件可用的时间。下表为 Edge 159 单轮结果。旧版只提供标准预览，新版在自动模式下选用轻量预览。
+
+| 片段 | 旧版 | 自动 |
+| --- | ---: | ---: |
+| 逐字 | 6.2 秒 | 4.9 秒 |
+| 行同步 | 20.1 秒 | 7.4 秒 |
+| 对唱 | 14.8 秒 | 5.1 秒 |
+
+Edge 159、Firefox 162 和 Windows WebKit 27.2 在相同限速下都播到末帧。刷新后复看已缓存片段，三者均未再次请求画面。中断 MP4 传输后，三者均从已接收的 128 KiB 处续传，文件内容与原件一致。
+
+**下载速度取决于实际连接。** 在公开站点用 WebKit 的 390 像素触摸模拟窗口下载行同步 MP4，110 秒时仍在传输，约 167 秒后完成。若百分比仍在增加，保持页面打开即可。查看器按连续 12 秒未收到新数据判断停滞。实测未覆盖 Safari 或实体手机。
+
+</details>
+
+<details>
 <summary>维护者 · 查看器源码、发布与校验</summary>
 
 [单页源码](lyrics-watch.html)与[网页缓存脚本](lyrics-watch-sw.js)独立于桌面应用。用 `node scripts/lyrics-pages.mjs 新目录` 生成站点，目录必须尚未创建。脚本校验三个片段的文件大小和 SHA-256，将首帧嵌入首页。产物仅含首页、缓存脚本、`.nojekyll` 与九个画面文件。
 
 项目站点由 GitHub Pages 从 `gh-pages` 分支根目录部署。维护时在独立工作目录核对产物和差异，仅同步上述文件并快进该分支。主分支文档与网页分别更新。发布后用三个片段链接检查首帧、切换、拖动、回访和视频下载。
 
+运行 `node --test tests/integration/lyrics-watch.mjs` 检查时长、轨道、文件指纹、首页首帧及发布清单。安装对应 Playwright 浏览器后，用 `node tests/integration/lyrics-watch.mjs --browser=webkit` 复测限流重试、缓存回访、停滞续传、离线保存和连续回拖。浏览器参数还支持 `edge` 与 `firefox`。
+
 </details>
+
+**可选的播放器诊断**
 
 | 验证页栏目 | 文件名 | 画面对照点 |
 | --- | --- | --- |
@@ -119,10 +140,6 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 | 中文对唱 | `duet.mp4` | 4.9–10.9 秒的两侧交接 |
 | 逐字动画 | `words.mp4` | 0.91–4.19 秒的长音上浮 |
 | 声画校准 | `sync.mp4` | 每秒切到绿色时的合成短音 |
-
-可运行 `node --test tests/integration/lyrics-watch.mjs` 检查三段画面的时长和轨道。已准备对应 Playwright 浏览器时，运行 `node tests/integration/lyrics-watch.mjs --browser=webkit` 复测离线保存和连续回拖，也可改用 `edge` 或 `firefox`。
-
-**可选的播放器诊断**
 
 只有需要测试浏览器视频解码、HTTP 范围请求或设备声画延迟时，才用下面的验证页。源码包的 `docs/guides/clips` 目录包含三段 MP4。合成校准片仅在独立验证包中提供。
 
