@@ -92,7 +92,7 @@
 | [桌面歌词](guides/widgets.md#桌面歌词) | 跟唱、锁定与解锁 |
 | [迷你播放器](guides/widgets.md#迷你播放器) | 调整停靠、收起和队列高度 |
 | [音乐岛](guides/widgets.md#音乐岛) | 展开悬浮卡片，查看专注模式或[跟随 Windows 播放器](guides/widgets.md#跟随-windows-播放器) |
-| [桌面与多显示器](guides/desktop.md) | 处理缩放、托盘、动态壁纸和[任务栏控制](guides/desktop.md#windows-任务栏播放控制) |
+| [桌面与多显示器](guides/desktop.md) | 处理缩放、[主窗口点击穿透与解锁](guides/desktop.md#主窗口点击穿透)、托盘、动态壁纸和[任务栏控制](guides/desktop.md#windows-任务栏播放控制) |
 
 ### 设置与外部连接
 

@@ -276,6 +276,7 @@ export const commandSchema = z.union([
     type: z.literal('aboutLink'),
     target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
   }),
+  z.object({ type: z.literal('mainClickThrough'), enabled: z.boolean() }).strict(),
   z.object({ type: z.literal('miniMenu'), panel: z.enum(miniPanels).nullable() }),
   z.strictObject({
     type: z.literal('trackCredit'),

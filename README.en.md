@@ -235,7 +235,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | Lyrics | [Lyric matching, filters and millisecond calibration](docs/guides/settings.md#选择并校准歌词), word timing, furigana, desktop lyrics and [QTRLE and ProRes 4444 lyric videos with alpha and optional local audio](docs/guides/lyrics-and-sources.md#导出透明歌词视频) |
 | Themes | Theme library, window materials, player bar backgrounds (Frosted, Liquid glass, Aurora or Solid), blur and shade per scene |
 | Mini player | [Preview the player and lyrics](docs/screenshots/mini-settings.png), pin the window, set docking and hide delay, adjust wheel volume and queue height |
-| [Desktop](docs/guides/desktop.md) | Interface scale, close action, tray, title bar, live wallpaper and display selection |
+| [Desktop](docs/guides/desktop.md) | Interface scale, main window click-through and unlock, close action, tray, title bar, live wallpaper and display selection |
 | Motion & performance | Quality presets, Folia stage comparison, per-area motion controls, background throttling and GPU preference |
 | [Playback](docs/guides/playback.md#播放控制) | Next-track preparation, transitions, loudness, queue behavior, quality, video and track tools |
 | Audio output | Devices, effects and equalizer, output path, sample rate, bit depth and resampling |

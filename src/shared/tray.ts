@@ -23,6 +23,7 @@ export type TrayView = {
   desktop: boolean
   locked: boolean
   miniLocked?: boolean
+  mainClickThrough?: boolean
   mainTop?: boolean
   uiFont?: string
   en: boolean

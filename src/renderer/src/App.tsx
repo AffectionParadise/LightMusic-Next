@@ -71,6 +71,7 @@ import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen 
 import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteKey } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
 import { foliaContent, supportsFolia } from '../../shared/folia'
+import { UnlockStrip } from './features/player/UnlockStrip'
 import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
 import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
 import { togglePin } from '../../shared/foliaDirector'
@@ -1307,6 +1308,13 @@ export function App() {
                 {cn('迷你模式', 'Mini player')}
                 {p.shortcutsOn && p.keyMini && <kbd aria-hidden>{displayChord(p.keyMini)}</kbd>}
               </Choice>
+              <Choice icon="mainLock" disabled={!s.windowing?.tray || s.windowing.wayland}
+                hint={s.windowing?.wayland ? cn('原生 Wayland 不支持点击穿透。', 'Unavailable on native Wayland.') :
+                  !s.windowing?.tray ? cn('需要可用的系统托盘。', 'A working tray is required.') :
+                    cn('在顶部中央控制播放。按 Esc 或从托盘打开主窗口可解锁。', 'Control playback at the top center. Press Esc or open from the tray to unlock.')}
+                click={() => send({type:'mainClickThrough',enabled:true})}>
+                {cn('主窗口点击穿透', 'Main window click-through')}
+              </Choice>
               <Choice icon="spectrum" click={() => open('spectrum')}>
                 {cn('频谱设置', 'Spectrum settings')}
               </Choice>
@@ -1684,6 +1692,7 @@ export function App() {
           )}
         </Layer>
       )}
+      <UnlockStrip {...shared} />
       <DeveloperOverlay {...shared} />
       <span
         hidden

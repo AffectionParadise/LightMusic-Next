@@ -1,3 +1,12 @@
+// Same CSS rectangle as the temporary unlock strip. Electron bounds and cursor are in DIP.
+export const unlockStrip = { width: 184, height: 56 } as const
+export function overUnlockStrip(bounds: Rect, cursor: { x: number; y: number }, zoom: number) {
+  const x = cursor.x - bounds.x
+  const y = cursor.y - bounds.y
+  return x >= 0 && x < bounds.width && y >= 0 && y < bounds.height &&
+    y < Math.ceil(unlockStrip.height * zoom) && Math.abs(x - bounds.width / 2) <= Math.ceil(unlockStrip.width * zoom / 2)
+}
+
 export const zoomSteps = [50, 67, 75, 80, 90, 100, 110, 125, 150] as const
 export const desktopDefaults = {
   nativeSmtc: false,

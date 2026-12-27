@@ -88,7 +88,7 @@ function TrayTimer({ plan, en }: { plan: SleepPlan; en: boolean }) {
 function Playback({ view }: { view: TrayView }) {
   const { track, playing, liked, en, volume, mute, upcoming } = view
   const t = cn(en)
-  const main = t('打开 LightMusic', 'Open LightMusic')
+  const main = view.mainClickThrough ? t('解锁主窗口', 'Unlock main window') : t('打开 LightMusic', 'Open LightMusic')
   const queue = t('播放队列', 'Play queue')
   const next = t('下一首', 'Next')
   const status = track

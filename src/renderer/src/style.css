@@ -715,8 +715,11 @@ main.full > header[data-player-blur] {
   backdrop-filter: blur(14px);
 }
 @media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce) > header {
+    transition: opacity var(--disclosure-fade) var(--ease-out);
+  }
   main.full:not(.reduce) > header {
-    transition: backdrop-filter var(--disclosure-time) var(--ease-out), background-color var(--disclosure-fade);
+    transition: opacity var(--disclosure-fade) var(--ease-out), backdrop-filter var(--disclosure-time) var(--ease-out), background-color var(--disclosure-fade);
   }
 }
 .full header .btn {

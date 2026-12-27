@@ -209,6 +209,9 @@ try {
       .setContentSize(1200, 800)
   })
   await verifyLabels(w, labels)
+  // Top-layer control hints otherwise cover the sample grid even after it replaces the page.
+  await w.mouse.move(1, 1)
+  await w.locator('[role="tooltip"]:visible').first().waitFor({state:'hidden'})
   // The alpha mask is independent of the theme. Compare both libraries in one browser-side map.
   const signatures = await w.evaluateHandle(() => new Map())
   for (const [prefix, group] of [

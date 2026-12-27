@@ -547,6 +547,7 @@ export type State = {
     reminder?: boolean
   }
   wallpaperEnabled: boolean
+  mainClickThrough?: boolean
   windowing?: Windowing
   wallpaper: string
   scenes: Partial<Record<Scene, Picture>>
@@ -786,6 +787,7 @@ export type Command =
       origin?: string
       session?: number
     }
+  | { type: 'mainClickThrough'; enabled: boolean }
   | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
   | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' }
   | { type: 'trackCredit'; session: number; id: string; slot: number; entry?: string }

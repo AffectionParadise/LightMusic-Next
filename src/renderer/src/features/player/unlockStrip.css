@@ -1,0 +1,29 @@
+.main-unlock {
+  position: fixed;
+  z-index: 90;
+  inset: 0 auto auto 50%;
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+}
+.main-unlock > div {
+  display: grid;
+  place-items: center;
+}
+main .main-unlock .tool-panel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+}
+.main-unlock .btn:first-child {
+  color: var(--accent);
+  margin-inline-end: 4px;
+}
+main:has(> .main-unlock:not([inert])) > header {
+  opacity: 0;
+  pointer-events: none;
+}
+main:has(> .main-unlock:not([inert])) > header,
+main:has(> .main-unlock:not([inert])) > header * {
+  -webkit-app-region: no-drag;
+}

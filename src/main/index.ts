@@ -113,6 +113,7 @@ import { dock } from './windows/miniDock'
 import { miniBorder } from './windows/miniBorder'
 import { displayPartition, playerUI } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
+import { mainClickThrough } from './windows/mainClickThrough'
 import { DesktopSettings } from './windows/desktopSettings'
 import { needsClientFrame } from './windows/mainCorners'
 import { resizeBacking } from './windows/resizeBacking'
@@ -1024,6 +1025,18 @@ function systemLanguage() {
   if (s.prefs.languageSystem)
     s.prefs.language = interfaceLanguage(app.getPreferredSystemLanguages())
 }
+const pointerLock = mainClickThrough(
+  () => screen.getCursorScreenPoint(),
+  () => !backgroundTest && !exiting && !s.mini && !!tray && !tray.isDestroyed() &&
+    !!s.windowing?.tray && !s.windowing.wayland,
+  enabled => {
+    s.mainClickThrough = enabled
+    if (!exiting) {
+      broadcast('state', s)
+      trayMenu?.refresh()
+    }
+  }
+)
 function miniLocked() {
   return miniInteraction(s.prefs, !!tray && !tray.isDestroyed(), process.platform === 'darwin').locked
 }
@@ -1375,6 +1388,7 @@ function toggleWindow(role: 'mini' | 'desktop') {
   refresh()
 }
 function bring() {
+  pointerLock.stop()
   if (s.mini) toggleWindow('mini')
   else {
     const w = show('main')
@@ -1421,6 +1435,7 @@ function traySnapshot(): TrayView {
     uiFont: p.uiFont,
     locked: p.lock,
     miniLocked: s.mini && !!tray && !tray.isDestroyed() && p.miniClickThrough,
+    mainClickThrough: s.mainClickThrough,
     mainTop: s.windowing?.wayland ? undefined : p.mainTop,
     mini: s.mini,
     en: p.language === 'en',
@@ -4454,6 +4469,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return ''
       case 'quit':
         app.quit()
+        return ''
+      case 'mainClickThrough':
+        if (!c.enabled) pointerLock.stop()
+        else if (!pointerLock.start(main))
+          return s.prefs.language === 'en' ? 'Click-through requires a visible window and a working tray.' : '点击穿透需要主窗口可见且托盘可用。'
         return ''
       case 'fullscreen':
         desktopSettings.fullscreen(main)

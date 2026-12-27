@@ -85,6 +85,7 @@ export function systemTrayMenu(
     action('toggle').enabled = view.available
     for (const id of ['like', 'previous', 'next'] as const) action(id).enabled = !!view.track
     action('like').checked = view.liked
+    action('main').label = view.mainClickThrough ? t('解锁主窗口', 'Unlock main window') : t('打开 LightMusic', 'Open LightMusic')
     action('mainTop').checked = !!view.mainTop
     action('mainTop').enabled = view.mainTop !== undefined
     action('lock').checked = view.locked

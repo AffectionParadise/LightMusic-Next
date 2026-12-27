@@ -142,6 +142,7 @@ try {
   async function task(role, pref) {
     const result = []
     for (const value of [false, true, false]) {
+      console.log('checking', pref, value)
       await set({ [pref]: value })
       const { id, tag } = await get(role)
       await delay(450)
@@ -183,7 +184,20 @@ try {
       delete globalThis.receiver
     })
   }
-  await task('main', 'hideTaskbarIcon')
+  const mainWindow = await get('main')
+  for (const value of [false,true,false]) {
+    await set({ mainTop:value })
+    await delay(180)
+    check(!!(flags(mainWindow.id,-20) & 8) === value, 'mainTop')
+    if (value) {
+      await task('main', 'hideTaskbarIcon')
+      check(!!(flags(mainWindow.id,-20) & 8), 'pin lost after taskbar change')
+    }
+    const { prefs } = await main.evaluate(() => window.light.initial())
+    assert.equal(prefs.miniTop, false)
+    assert.equal(prefs.mainTop, value)
+  }
+  console.log('mainTop, independent taskbar visibility and miniTop checked')
   await send({ type: 'mini' })
   await get('mini')
   await delay(650)
