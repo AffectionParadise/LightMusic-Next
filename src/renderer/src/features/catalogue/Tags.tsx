@@ -62,6 +62,13 @@ export function Tags({
       return next
     })
   }
+  function restore(field: keyof TagPatch) {
+    // The reset button can disappear on the next render. Keep Escape and
+    // keyboard navigation within the editor by returning to the field first.
+    const target = field === 'cover' ? '.tag-cover button' : '#tag-input-' + field
+    dialog.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+    change(field)
+  }
   function parseName(mode: 'artist' | 'album' | 'number') {
     const name = (t.filename || '').replace(/\.[^.]+$/, '')
     const parts = mode === 'number'
@@ -228,7 +235,7 @@ export function Tags({
                     {cn('移除封面', 'Remove cover')}
                   </button>
                   {patch.cover !== undefined && (
-                    <button className="pill" onClick={() => change('cover')}>
+                    <button className="pill" onClick={() => restore('cover')}>
                       <Icon name="coverRestore" size={16} />
                       {cn('还原', 'Reset')}
                     </button>
@@ -296,7 +303,7 @@ export function Tags({
                             {patch[key] !== undefined && <span aria-hidden="true"> •</span>}
                           </label>
                           {patch[key] !== undefined ? (
-                            <button onClick={() => change(key)}>
+                            <button onClick={() => restore(key)}>
                               <Icon name="fieldRestore" size={15} cls="action-symbol" />
                               {cn('还原', 'Reset')}
                             </button>

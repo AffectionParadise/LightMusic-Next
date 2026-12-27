@@ -78,7 +78,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   font: inherit;
 }
 :where(html:not([data-list-keys])) .command-palette button:hover,
-.command-palette button:is(:focus-visible, [aria-pressed='true']) {
+:where(html[data-list-keys]) .command-palette button:focus-visible,
+.command-palette button[aria-pressed='true'] {
   background: var(--hover);
   color: var(--mark);
 }

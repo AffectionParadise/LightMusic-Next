@@ -2,9 +2,10 @@
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempDisposableSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const env = { ...process.env, LIGHTMUSIC_PROFILE: mkdtempSync(join(tmpdir(), 'lm-search-ui-')) }
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-search-ui-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
 const errors = []
@@ -80,7 +81,7 @@ try {
   })
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
   const type = w.locator('.lookup-more select'),
-    picker = w.locator('.source-picker select'),
+    picker = w.locator('.search-page .source-picker select'),
     input = w.locator('.lookup-field input')
   const search = async (text) => {
     await input.fill(text)
@@ -94,6 +95,11 @@ try {
   await input.dispatchEvent('compositionend')
   await w.locator('#lookup-tip-0').waitFor()
   await input.press('ArrowDown')
+  await w.locator('#lookup-tip-1').hover()
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'lookup-tip-1')
+  await w.mouse.move(3, 3)
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'lookup-tip-0')
+  assert.equal(await w.locator('#lookup-tip-0').getAttribute('aria-selected'), 'true')
   await input.press('Enter')
   await w.locator('[data-track="输入法 建议一 KW music 1"]').waitFor()
   await input.fill('修改')
@@ -137,11 +143,28 @@ try {
   }
   const selectedIcon = w.locator('.lookup-tabs button[aria-pressed="true"] .category-icon')
   const done = []
+  let managed = false
   for (const kind of keys) {
     await type.selectOption(kind)
+    // The account shortcut depends on the current provider, and can vanish
+    // on the next provider switch. Exercise it before iterating real sources.
+    if (await picker.locator('option[value="manage-account"]').count()) {
+      const before = await picker.inputValue()
+      await picker.focus()
+      await picker.selectOption('manage-account')
+      const modal = w.locator('.pref-search input')
+      await modal.waitFor()
+      await w.keyboard.press('Escape')
+      await modal.waitFor({ state: 'hidden' })
+      await w.mouse.move(3, 3)
+      assert.equal(await picker.inputValue(), before)
+      assert.equal(await type.inputValue(), kind)
+      assert.ok(await picker.evaluate((el) => document.activeElement === el && !el.matches(':hover, :open')))
+      managed = true
+    }
     const sources = await picker
       .locator('option')
-      .evaluateAll((rows) => rows.map((t) => t.value).filter((s) => s !== 'ALL'))
+      .evaluateAll((rows) => rows.map((t) => t.value).filter((s) => s !== 'ALL' && s !== 'manage-account'))
     for (const source of sources) {
       current = source + ' ' + kind
       await input.fill('')
@@ -208,6 +231,8 @@ try {
     }
     console.log(kind, sources.join(' '), done.length)
   }
+  assert.ok(managed)
+  console.log('PASS account settings shortcut, source, focus and suggestion recovery')
   assert.deepEqual(errors, [])
   console.log(
     'PASS',

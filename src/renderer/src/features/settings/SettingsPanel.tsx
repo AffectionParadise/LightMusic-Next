@@ -145,7 +145,7 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
 export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
   const [query, search] = useState(initialQuery)
-  const { selection, select: highlight, pointerProps, hovered } = useResultSelection()
+  const { selection, cursor, select: highlight, pointerProps, clearPreview } = useResultSelection()
   const [current, mark] = useState(0)
   const page = useRef<HTMLDivElement>(null)
   // During an anchor jump, intermediate sections are not new selections.
@@ -306,7 +306,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
   }, [tab, searching])
   useLayoutEffect(() => {
     if (searching) {
-      if (!hovered) list.current?.children[selection]?.scrollIntoView({ block: 'nearest' })
+      list.current?.children[cursor.index]?.scrollIntoView({ block: 'nearest' })
       return
     }
     const bar = anchors.current
@@ -325,7 +325,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     resize.observe(bar)
     resize.observe(active)
     return () => resize.disconnect()
-  }, [current, selection, searching, tab, hovered, query])
+  }, [current, cursor, searching, tab, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || field.current?.closest('[inert]')) return
@@ -415,7 +415,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
             <h3 aria-live="polite">
               {cn('搜索结果', 'Results')} · {hits.length}
             </h3>
-            <div className="pref-results" ref={list}>
+            <div className="pref-results" ref={list} onPointerLeave={clearPreview}>
               {hits.map((hit, i) => {
                 const icon = settingsPages[hit.tab][0]
                 return (

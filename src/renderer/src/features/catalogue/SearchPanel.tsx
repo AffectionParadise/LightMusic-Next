@@ -380,7 +380,7 @@ export function SearchPanel({
   }, [input, problem])
   const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
-  const { selection: active, select: setActive, pointerProps, hovered } = useResultSelection(-1)
+  const { selection: active, select: setActive, pointerProps, clearPreview } = useResultSelection(-1)
   const [editing, setEditing] = useState(false)
   const [composing, compose] = useState(false)
   const music = kind === 'music',
@@ -728,9 +728,7 @@ export function SearchPanel({
                 role="listbox"
                 aria-label={cn('搜索建议', 'Suggestions')}
                 className="lookup-tips"
-                onPointerLeave={() => {
-                  if (hovered) setActive(-1)
-                }}
+                onPointerLeave={clearPreview}
               >
                 {tips.map((item, i) => (
                   <button

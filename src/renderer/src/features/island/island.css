@@ -196,7 +196,7 @@ button.island-source {
 .island-cover img {
   transition: scale 300ms ease-out;
 }
-.island-cover:hover img {
+:where(html:not([data-list-keys])) .island-cover:hover img {
   scale: 1.035;
 }
 .island-cover span {
@@ -278,7 +278,7 @@ button.island-source {
   color: var(--accent);
 }
 :where(html:not([data-list-keys])) .island-browse:hover,
-.island-browse:focus-visible {
+:where(html[data-list-keys]) .island-browse:focus-visible {
   background: rgb(255 255 255 / 12%);
 }
 .island-browse svg {
@@ -498,7 +498,7 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
 .island-position-menu .island-moves .control-icon {
   transition: translate 160ms var(--ease-out);
 }
-.island-moves button:enabled:hover .control-icon,
+:where(html:not([data-list-keys])) .island-moves button:enabled:hover .control-icon,
 .island-position-menu:not([data-pointing]) .island-moves button:enabled:focus-visible .control-icon {
   translate: 0 -2px;
 }
@@ -548,7 +548,7 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
   height: 4px;
   transition: width 130ms var(--ease-out);
 }
-.island-grid button:enabled:is(:hover, :where([data-list-keys]) :focus-visible) .island-slot {
+.island-grid button:enabled:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .island-slot {
   width: 23px;
   color: var(--accent);
 }

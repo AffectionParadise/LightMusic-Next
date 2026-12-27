@@ -174,8 +174,8 @@ main.pip-player {
   box-shadow: inset 0 0 0 1px #ffffff12;
   backdrop-filter: blur(12px);
 }
-.pip-head .btn:hover { background: #ffffff29; }
-.pip-head .btn:last-child:hover { background: #bd3446; }
+:where(html:not([data-list-keys])) .pip-head .btn:hover { background: #ffffff29; }
+:where(html:not([data-list-keys])) .pip-head .btn:last-child:hover { background: #bd3446; }
 .pip-head .btn .control-icon {
   width: 17px;
   height: 17px;
@@ -186,7 +186,7 @@ main.pip-player {
   color: #0c1320;
   background: #fafcff;
 }
-.pip-player .btn.pip-play:hover {
+:where(html:not([data-list-keys])) .pip-player .btn.pip-play:hover {
   background: var(--pip-accent);
 }
 .pip-player .pip-play .control-icon {
@@ -207,7 +207,7 @@ main.pip-player {
   background: #060a11c9;
   font-size: 13px;
 }
-.pip-player.is-idle:not(:has(.pip-chrome :is(:focus-visible, :active), .pip-controls:hover, .progress:hover)) {
+.pip-player.is-idle:not(:has(.pip-chrome :is(:where([data-list-keys]) :focus-visible, :active), .pip-controls:hover, .progress:hover)) {
   cursor: none;
   .pip-chrome {
     pointer-events: none;

@@ -65,8 +65,15 @@ export function bindMenuHighlight(menu: HTMLElement) {
   }
   function move(e: PointerEvent) {
     if (e.pointerType === 'touch') return
+    // Keyboard navigation can highlight a menu the cursor never entered.
+    // Only real movement, not a layout-driven pointerleave, retires that mark.
+    if (!(e.target instanceof Element) || !menu.contains(e.target)) return clear()
     point = { x: e.clientX, y: e.clientY }
-    pointer(e.target as Element, false)
+    pointer(e.target, false)
+  }
+  function clear() {
+    point = undefined
+    if (current) pointer(null, true)
   }
   function leave() {
     if (point) show(null)
@@ -78,7 +85,8 @@ export function bindMenuHighlight(menu: HTMLElement) {
     show(item, instant)
   }
   function focus(e: FocusEvent) {
-    if (!pointing && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+    // Dismissing a child restores focus even when its hover timeout fired.
+    if (!pointing && e.target instanceof HTMLButtonElement && e.target.matches('[data-list-keys] :focus-visible'))
       keyboard(e.target)
   }
   function scroll() {
@@ -110,10 +118,12 @@ export function bindMenuHighlight(menu: HTMLElement) {
   })
   watch()
   changes.observe(menu, { subtree: true, childList: true, attributeFilter: ['disabled', 'hidden'] })
-  menu.addEventListener('pointermove', move)
+  window.addEventListener('pointermove', move, true)
+  window.addEventListener('folia-pointer', clear)
+  document.documentElement.addEventListener('pointerleave', clear)
   menu.addEventListener('pointerdown', move)
   menu.addEventListener('pointerleave', leave)
-  menu.addEventListener('pointercancel', leave)
+  menu.addEventListener('pointercancel', clear)
   menu.addEventListener('focusin', focus)
   menu.addEventListener('wheel', wheel, { passive: false })
   menu.addEventListener('scroll', scroll)
@@ -122,10 +132,12 @@ export function bindMenuHighlight(menu: HTMLElement) {
     dispose() {
       changes.disconnect()
       sizes.disconnect()
-      menu.removeEventListener('pointermove', move)
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('folia-pointer', clear)
+      document.documentElement.removeEventListener('pointerleave', clear)
       menu.removeEventListener('pointerdown', move)
       menu.removeEventListener('pointerleave', leave)
-      menu.removeEventListener('pointercancel', leave)
+      menu.removeEventListener('pointercancel', clear)
       menu.removeEventListener('focusin', focus)
       menu.removeEventListener('wheel', wheel)
       menu.removeEventListener('scroll', scroll)

@@ -72,7 +72,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     }
   }, [])
   const [usage, update] = useState(loadUsage)
-  const { selection, select, pointerProps, hovered } = useResultSelection()
+  const { selection, cursor, select, pointerProps, hovered, clearPreview } = useResultSelection()
   const [limit, extend] = useState(queueBatch)
   const parsed = parseQuery(input)
   const { id, text } = parsed
@@ -226,8 +226,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     if (restoreTop.current != null && results.current) {
       results.current.scrollTop = restoreTop.current
       restoreTop.current = undefined
-    } else if (!hovered) results.current?.children[index]?.scrollIntoView({ block: 'nearest' })
-  }, [index, input, hovered])
+    } else results.current?.children[cursor.index]?.scrollIntoView({ block: 'nearest' })
+  }, [cursor, input])
 
   function pin() {
     if (!pinnable) return
@@ -418,6 +418,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         <div
           className="command-list scroll"
           data-pointing={hovered || undefined}
+          onPointerLeave={clearPreview}
           id="command-results"
           role="listbox"
           aria-label={group}

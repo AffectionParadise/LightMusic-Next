@@ -190,7 +190,7 @@
   color: var(--entity-subtle);
 }
 :where(html:not([data-list-keys])) .playlist-actions button:hover,
-.playlist-actions button:focus-visible {
+:where(html[data-list-keys]) .playlist-actions button:focus-visible {
   color: var(--fg);
   background: var(--hover);
 }
@@ -215,11 +215,11 @@
   background: var(--selected);
   box-shadow: none;
 }
-.playlist-actions .playlist-save:hover:enabled {
+:where(html:not([data-list-keys])) .playlist-actions .playlist-save:hover:enabled {
   color: var(--fg);
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.playlist-actions .artist-related:hover:enabled {
+:where(html:not([data-list-keys])) .playlist-actions .artist-related:hover:enabled {
   background: var(--selected);
   color: var(--accent);
 }
@@ -229,11 +229,11 @@
   color: var(--fg);
   overflow-wrap: anywhere;
 }
-.playlist-owner button:hover {
+:where(html:not([data-list-keys])) .playlist-owner button:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.playlist-retry:hover {
+:where(html:not([data-list-keys])) .playlist-retry:hover {
   background: var(--hover);
 }
 .playlist-retry {
@@ -300,7 +300,7 @@
   gap: 4px;
   font-size: 12px;
 }
-.playlist-description button:is(:hover, :where([data-list-keys]) :focus-visible) {
+.playlist-description button:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
   background: var(--hover);
 }
 .playlist-description button svg {

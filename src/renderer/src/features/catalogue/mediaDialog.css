@@ -299,7 +299,7 @@
   margin-right: -6px;
 }
 :where(html:not([data-list-keys])) .hub-input button:hover,
-.hub-input button:focus-visible {
+:where(html[data-list-keys]) .hub-input button:focus-visible {
   background: var(--hover);
   color: var(--fg);
 }

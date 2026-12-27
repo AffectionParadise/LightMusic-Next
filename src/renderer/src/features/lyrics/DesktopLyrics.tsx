@@ -329,8 +329,12 @@ export function DesktopLyrics({
   }
   function leave() {
     clearTimeout(hover.current)
-    if (!dragging && !root.current?.matches('[data-list-keys] :has(:focus-visible)'))
-      hover.current = window.setTimeout(dismiss, 340)
+    if (dragging) return
+    // On a direct exit, React receives pointerout before the document's
+    // pointerleave clears keyboard mode. Check again after the grace period.
+    hover.current = window.setTimeout(() => {
+      if (!root.current?.matches('[data-list-keys] :has(:focus-visible)')) dismiss()
+    }, 340)
   }
   return (
     <div

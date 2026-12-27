@@ -9,6 +9,7 @@ import { media, presentVideoFrames } from '../../audio/audio'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { rangeStyle } from '../../ui/Inputs'
+import { useInputModality } from '../../lib/Interactions'
 import { Hints } from '../../ui/Tooltip'
 import { CaptionOverlay } from '../player/PlaybackTools'
 import './pictureWindow.css'
@@ -248,6 +249,7 @@ function useEmbeddedCaptions(session: number) {
 function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce }: Props & { win: Window }) {
   const p = s.prefs
   const track = active(s)!
+  useInputModality(win)
   const { crop, toggleCrop } = pip
   const [captions, showCaptions] = useState(true)
   const embedded = useEmbeddedCaptions(s.session)

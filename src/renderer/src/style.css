@@ -159,7 +159,7 @@ footer,
 /* A sandboxed stage can receive the move directly while Chromium leaves
    the host's native :hover on the previous control. */
 :where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']),
-.nav:enabled:hover,
+:where(html:not([data-list-keys])) .nav:enabled:hover,
 .context button:enabled:hover,
 :where(html:not([data-list-keys])) .link:enabled:hover {
   background: var(--hover);

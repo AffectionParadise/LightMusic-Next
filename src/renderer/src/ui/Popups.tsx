@@ -356,6 +356,10 @@ const Branch = createContext<{
   choose: (trigger: HTMLButtonElement | null, delay?: number) => void
 } | null>(null)
 
+// A child renders in a separate portal. On blur or dismissal of both levels,
+// the parent must restore its trigger even if the child still owns focus.
+const menuParents = new WeakMap<Element, Element>()
+
 // Use the same menu-relative coordinates as the shared highlight. A two-button
 // row can lead into a three-column grid without jumping to the opposite edge.
 function gridNeighbor(items: HTMLButtonElement[], item: HTMLButtonElement, key: string) {
@@ -417,6 +421,8 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
     const trigger = anchor instanceof HTMLElement ? anchor : anchor.origin ?? (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
+    const parent = nested && trigger?.closest('.popup-menu')
+    if (parent) menuParents.set(el, parent)
     const exit = () => dismiss.current()
     const position = () => place(el, anchor, nested, align)
     const width = innerWidth, height = innerHeight
@@ -545,8 +551,10 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       document.removeEventListener('contextmenu', dismissForContext, true)
       document.removeEventListener('wheel', outside, true)
       document.removeEventListener('keydown', navigate, true)
-      if (el.contains(document.activeElement) && trigger?.isConnected)
+      const active = document.activeElement?.closest('.popup-menu')
+      if (active && (active === el || menuParents.get(active) === el) && trigger?.isConnected)
         trigger.focus({ preventScroll: true })
+      menuParents.delete(el)
     }
   }, [anchor, align])
   return createPortal(

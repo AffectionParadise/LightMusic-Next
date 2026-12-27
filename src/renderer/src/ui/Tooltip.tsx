@@ -625,6 +625,11 @@ function connect(tip: HTMLDivElement) {
   document.addEventListener(
     'pointermove',
     (e) => {
+      // Keyboard focus can open a hint while the cursor is parked on a
+      // different element. Resuming there fires no pointerover. Keep
+      // validation feedback as long as the invalid field is being edited.
+      if (!pointer && owner && e.target instanceof Element && !owner.contains(e.target) && !validating())
+        hide('now')
       if (pointer && owner) {
         x = e.clientX
         y = e.clientY

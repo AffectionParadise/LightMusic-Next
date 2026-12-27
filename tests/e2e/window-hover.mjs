@@ -1,0 +1,361 @@
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { _electron as electron } from 'playwright'
+import { sample } from '../helpers/hls-sample.mjs'
+import { checkControls } from '../helpers/browser-ui.mjs'
+
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-hover-windows-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const scale = Number(process.env.LIGHTMUSIC_TEST_SCALE || 1)
+const compact = scale === 1.25 || scale === 2
+const en = process.env.LIGHTMUSIC_TEST_LANGUAGE === 'en'
+const shots = process.env.LIGHTMUSIC_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+sample(profile.path)
+const app = await electron.launch({
+  env,
+  args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale]
+})
+const errors = []
+const failures = []
+function watch(page) {
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(6000)
+  return page
+}
+const w = watch(await app.firstWindow())
+const send = (cmd) => w.evaluate((c) => window.light.send(c), cmd)
+const set = (patch) => send({ type: 'settings', patch })
+async function open(start, selector, label) {
+  const event = app.waitForEvent('window', { timeout: 8000 })
+  await start()
+  const page = watch(await event)
+  await page.locator(selector).waitFor()
+  const dimensions = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+  assert.equal(dimensions[2], scale)
+  console.log(label, dimensions)
+  await checkControls(page, label)
+  return page
+}
+async function shot(page, name) {
+  if (!shots) return
+  await page.screenshot({ path: join(shots, name + '-' + scale + '.png') })
+}
+async function resize(page, width, height) {
+  const win = await app.browserWindow(page)
+  await win.evaluate((b, size) => b.setContentSize(...size), [width, height])
+  await page.waitForFunction((w) => Math.abs(innerWidth - w) <= 2, width)
+  console.log('resize', await page.evaluate(() => [innerWidth, innerHeight]))
+}
+async function check(name, run) {
+  try {
+    await run()
+    console.log('PASS', name)
+  } catch (err) {
+    console.error('FAIL', name, err.message)
+    failures.push(name)
+  }
+}
+const exit = (p) => p.mouse.move(-10, -8)
+const prop = (item, key) =>
+  item.evaluate(async (el, key) => {
+    await new Promise(requestAnimationFrame)
+    await Promise.allSettled(
+      el
+        .getAnimations()
+        .filter((x) => x instanceof CSSTransition)
+        .map((x) => x.finished)
+    )
+    return getComputedStyle(el)[key]
+  }, key)
+async function keyboardTakeover(target, part, key, next = 'Tab') {
+  const page = target.page()
+  await exit(page)
+  const idle = await prop(part, key)
+  await target.hover()
+  const hot = await prop(part, key)
+  assert.notEqual(hot, idle, String(target) + ' hover')
+  await target.press(next)
+  assert.ok(
+    await target.evaluate(
+      (el) => el !== document.activeElement && document.activeElement.matches(':focus-visible')
+    ),
+    String(target) + ' keyboard focus'
+  )
+  const after = await prop(part, key)
+  await exit(page)
+  assert.equal(await prop(part, key), idle, String(target) + ' pointer exit')
+  assert.equal(after, idle, String(target) + ' keyboard takeover')
+}
+async function blurAndRestore(page) {
+  // Exercise activation in the isolated WebView without focusing an OS window.
+  const win = await app.browserWindow(page)
+  const session = await page.context().newCDPSession(page)
+  try {
+    await page.evaluate(() => {
+      window.focusLog = []
+      for (const type of ['blur', 'focus'])
+        window.addEventListener(type, (e) => window.focusLog.push(type + ':' + e.isTrusted), { once: true })
+    })
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await win.evaluate((b) => b.blurWebView())
+    await page.waitForFunction(() => !document.hasFocus())
+    await win.evaluate((b) => b.focusOnWebView())
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await page.waitForFunction(() => document.hasFocus())
+    const events = await page.evaluate(() => window.focusLog)
+    console.log('Focus events', events)
+    assert.deepEqual(events, ['blur:true', 'focus:true'])
+  } finally {
+    await session.detach()
+  }
+}
+
+async function trayMenu() {
+  await app.evaluate(({ Tray }) => {
+    const original = Tray.prototype.setToolTip
+    Tray.prototype.setToolTip = function (tip) {
+      globalThis.testTray = this
+      Tray.prototype.setToolTip = original
+      return original.call(this, tip)
+    }
+  })
+  await set({ language: 'en' })
+  await set({ language: 'zh' })
+  const show = () => app.evaluate(() => globalThis.testTray.emit('right-click', {}))
+  const page = await open(show, '.tray-menu', 'tray')
+  if (compact) await resize(page, 328, 432)
+  const record = page.locator('.tray-record')
+  const tool = page.locator('.tray-modes .tray-tool').first()
+  await check('tray title', () =>
+    keyboardTakeover(record, record.locator('> .control-icon'), 'translate', 'ArrowDown')
+  )
+  await check('tray mode', () =>
+    keyboardTakeover(tool, tool.locator('> .control-icon'), 'translate', 'ArrowRight')
+  )
+  await check('tray rapid reopen', async () => {
+    const root = page.locator('main:not(.closing)')
+    const icon = record.locator('> .control-icon')
+    await record.press('Home')
+    await page.locator('.tray-record:focus-visible').waitFor()
+    await blurAndRestore(page)
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Escape')
+      await page.locator('main.closing').waitFor({ state: 'attached' })
+      await show()
+      await root.waitFor()
+      await page.mouse.move(4, 5)
+      assert.equal(await prop(icon, 'translate'), 'none')
+    }
+  })
+  await shot(page, 'tray')
+  await page.keyboard.press('Escape')
+}
+
+async function island() {
+  const strip = await open(() => send({ type: 'island' }), '.music-island[data-mode="strip"]', 'strip')
+  const page = await open(
+    () => strip.locator('[data-action="expand"]').click(),
+    '.island-browse',
+    'music island'
+  )
+  const cover = page.locator('.island-cover')
+  await check('island cover', () => keyboardTakeover(cover, cover.locator('img'), 'scale'))
+  const browse = page.locator('.island-browse')
+  await check('island browse after keyboard', async () => {
+    await exit(page)
+    const idle = await prop(browse, 'backgroundColor')
+    await browse.hover()
+    assert.notEqual(await prop(browse, 'backgroundColor'), idle)
+    await browse.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await page.locator('.island-browse:focus-visible').waitFor()
+    await exit(page)
+    assert.equal(await prop(browse, 'backgroundColor'), idle)
+    await shot(page, 'island')
+  })
+  if (process.platform === 'win32')
+    await check('island source dialog', async () => {
+      const source = page.locator('[data-action="source"]')
+      const dialog = page.locator('.island-picker[open]')
+      for (let i = 0; i < 3; i++) {
+        await source.click()
+        await dialog.waitFor()
+        await page.keyboard.press('Tab')
+        if (i === 1) await blurAndRestore(page)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+        await exit(page)
+      }
+    })
+  await check('island position menu', async () => {
+    const panel = await open(
+      () => strip.keyboard.press('Shift+F10'),
+      '.island-position-menu',
+      'island position'
+    )
+    try {
+      const move = panel.locator('.island-moves button:enabled').first()
+      await panel.mouse.move(1, 1)
+      await move.press('End')
+      await keyboardTakeover(move, move.locator('.control-icon').first(), 'translate', 'ArrowDown')
+      const preset = panel.locator('.island-grid button:enabled:has(.island-slot)').first()
+      await keyboardTakeover(preset, preset.locator('.island-slot'), 'width', 'ArrowRight')
+    } finally {
+      if (!panel.isClosed()) {
+        await Promise.all([panel.waitForEvent('close'), panel.keyboard.down('Escape')])
+        await strip.keyboard.up('Escape')
+      }
+    }
+  })
+  await send({ type: 'island' })
+}
+
+async function desktop() {
+  const page = await open(() => send({ type: 'desktop' }), '.desk-bar', 'desktop')
+  await page.mouse.move(150, 80)
+  const reset = page.locator('.desk-reset-size')
+  const menu = page.locator('[data-tip="显示选项"],[data-tip="Display options"]')
+  await page.locator('.desktop.editing').waitFor()
+  await check('desktop reset', () => keyboardTakeover(reset, reset.locator('span'), 'textDecorationLine'))
+  await check('desktop options', async () => {
+    await page.mouse.move(160, 78)
+    for (let i = 0; i < 3; i++) {
+      await menu.click()
+      await page.locator('.desk-choices').waitFor()
+      if (i === 1) await blurAndRestore(page)
+      await page.keyboard.press('Escape')
+      await page.locator('.desk-choices').waitFor({ state: 'hidden' })
+    }
+    await exit(page)
+    // Direct exit after Escape, with no intervening pointermove in the page.
+    await page.waitForFunction(
+      () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0'
+    )
+    await shot(page, 'desk')
+    await page.keyboard.press('Tab')
+    await page.waitForFunction(
+      () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '1'
+    )
+  })
+  await send({ type: 'desktop' })
+}
+async function mini() {
+  const page = await open(() => send({ type: 'mini' }), '.mini-strip', 'mini')
+  const strip = page.locator('.mini-strip')
+  const drawer = page.locator('.mini-drawer')
+  const time = page.locator('.progress .time')
+  await check('mini time keyboard transfer', () => keyboardTakeover(time, time, 'color', 'Shift+Tab'))
+  const launcher = page.locator('.mini-launcher:has([data-icon=miniTools])')
+  await exit(page)
+  const rest = await prop(launcher, 'backgroundColor')
+  await check('mini launcher and context menu', async () => {
+    for (let i = 0; i < 4; i++) {
+      if (i % 2) await strip.click({ button: 'right' })
+      else {
+        await strip.hover()
+        await page.locator('.mini-launcher:has([data-icon=miniTools])').click()
+      }
+      await drawer.waitFor()
+      await page.keyboard.press('Tab')
+      if (i === 2) await blurAndRestore(page)
+      await page.keyboard.press('Escape')
+      await drawer.waitFor({ state: 'detached' })
+      await exit(page)
+      await page.locator('.mini-launcher[aria-expanded="false"]').first().waitFor()
+      assert.equal(await prop(launcher, 'backgroundColor'), rest)
+    }
+  })
+  await shot(page, 'mini')
+  await page.locator('.mini-art').click()
+}
+async function picture() {
+  await app.evaluate(
+    ({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
+    },
+    join(profile.path, 'sample.mp4')
+  )
+  assert.match(await send({ type: 'files' }), /已添加|added/i)
+  await w.locator('[data-track="sample"]').first().dblclick()
+  await w.waitForFunction(() => document.querySelector('.video video')?.currentTime > 0.15)
+  const videoClose = w.locator('.video-close')
+  await check('video close', () => keyboardTakeover(videoClose, videoClose, 'backgroundColor', 'Shift+Tab'))
+  await check('main video idling', async () => {
+    await set({ videoHideMs: 650 })
+    const trigger = w.locator('.video-pip-trigger')
+    await trigger.press('Tab')
+    await w.keyboard.press('Shift+Tab')
+    await w.locator('.video-pip-trigger:focus-visible').waitFor()
+    await w.mouse.move(290, 180)
+    await w.locator('.video.sleep').waitFor()
+    assert.equal(await prop(w.locator('.video-chrome').last(), 'opacity'), '0')
+  })
+  await set({ videoHideMs: 0 })
+  await w.mouse.move(334, 220)
+  const button = w.locator('.video-pip-trigger')
+  const page = await open(() => button.click(), '.pip-player', 'picture')
+  if (compact) await resize(page, 384, 230)
+  else await resize(page, 550, 330)
+  const close = page.locator('.pip-head .btn').last()
+  const play = page.locator('.pip-play')
+  await check('picture close button', () => keyboardTakeover(close, close, 'backgroundColor', 'Shift+Tab'))
+  await check('picture play button', () => keyboardTakeover(play, play, 'backgroundColor'))
+  await check('picture idle after keyboard', async () => {
+    await set({ videoHideMs: 650 })
+    await play.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await page.locator('.pip-play:focus-visible').waitFor()
+    await blurAndRestore(page)
+    await page.mouse.move(135, 91)
+    await page.locator('.pip-player.is-idle').waitFor()
+    assert.equal(await prop(page.locator('.pip-foot'), 'opacity'), '0')
+    await shot(page, 'picture-idle')
+    await page.keyboard.press('Tab')
+    await page.locator('.pip-player:not(.is-idle)').waitFor()
+  })
+  await Promise.all([page.waitForEvent('close'), page.keyboard.down('Escape')])
+  await w.keyboard.up('Escape')
+  await set({ videoHideMs: 0 })
+  await check('picture reopen', async () => {
+    const again = await open(() => button.click(), '.pip-player', 'picture reopen')
+    const head = again.locator('.pip-head .btn').first()
+    await head.click()
+    await head.press('Enter')
+    await exit(again)
+    assert.equal(await again.evaluate(() => document.documentElement.hasAttribute('data-list-keys')), false)
+    await Promise.all([again.waitForEvent('close'), again.keyboard.down('Escape')])
+    await w.keyboard.up('Escape')
+  })
+}
+try {
+  await w.locator('main').waitFor()
+  await set({
+    autoCheckUpdates: false,
+    hotSearch: false,
+    onlineLyrics: false,
+    followSystemMotion: false,
+    miniHide: false,
+    miniClickThrough: false,
+    miniWidth: compact ? 412 : 540,
+    lock: false,
+    language: 'zh',
+    languageSystem: false,
+    videoMode: 'repeat',
+    videoHideMs: 0
+  })
+  if (process.platform === 'win32') await trayMenu()
+  await set({ language: en ? 'en' : 'zh', appearanceMode: en ? 'light' : 'dark' })
+  await resize(w, compact ? 760 : 1130, compact ? 550 : 780)
+  await island()
+  await desktop()
+  await mini()
+  await picture()
+  assert.deepEqual(failures, [])
+  assert.deepEqual(errors, [])
+} finally {
+  await app.close()
+}

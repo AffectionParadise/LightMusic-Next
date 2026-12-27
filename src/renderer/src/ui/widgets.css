@@ -334,7 +334,7 @@ main:has(> .popup-layer > .backdrop) {
 .nav .control-icon {
   transition: translate 170ms var(--ease-out);
 }
-.nav:hover .control-icon {
+:where(html:not([data-list-keys])) .nav:hover .control-icon {
   translate: 2px 0;
 }
 .toolbar .pill .control-icon {

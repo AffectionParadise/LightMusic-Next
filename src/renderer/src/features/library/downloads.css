@@ -104,7 +104,7 @@
   padding-right: 10px;
 }
 :where(html:not([data-list-keys])) .dl-order:hover,
-.dl-order:focus-visible {
+:where(html[data-list-keys]) .dl-order:focus-visible {
   background: var(--hover);
   color: var(--fg);
 }

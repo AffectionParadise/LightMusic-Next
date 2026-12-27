@@ -124,7 +124,7 @@
   font-size: 12px;
 }
 :where(html:not([data-list-keys])) .tag-field .row button:hover,
-.tag-field .row button:focus-visible {
+:where(html[data-list-keys]) .tag-field .row button:focus-visible {
   color: var(--fg);
   background: var(--hover);
 }

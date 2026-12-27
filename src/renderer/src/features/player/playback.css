@@ -1049,7 +1049,7 @@ main[data-immersive] .sidecontrols .time {
   justify-self: end;
   justify-content: end;
 }
-main[data-immersive] .seek-rail input:not(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+main[data-immersive] .seek-rail input:not(:hover, :where(html[data-list-keys]) :focus-visible, :active)::-webkit-slider-thumb {
   opacity: 0;
 }
 main[data-immersive] .sidecontrols .right {

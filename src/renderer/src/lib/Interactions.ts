@@ -1,4 +1,4 @@
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useCallback, useEffect, useState, type SetStateAction } from 'react'
 import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
 import { createPickerHighlight } from '../ui/pickerHighlight'
 import { watchTextareaResize } from '../ui/textareaMotion'
@@ -6,17 +6,21 @@ import { watchTextareaResize } from '../ui/textareaMotion'
 // Chromium leaves :hover on the stationary pointer during keyboard scrolling.
 // Switch transient row and button fills once per input change. Keep actual selections,
 // focus outlines and the playing track independent of the input method.
-export function useInputModality() {
+export function useInputModality(host: Window = window) {
   useEffect(() => {
-    const stopTextareas = watchTextareaResize()
+    // Picture-in-picture renders into a different document. Its pointer
+    // exits and keyboard events do not bubble into the main window.
+    const root = host.document.documentElement
+    const stopTextareas = host === window ? watchTextareaResize() : undefined
     let picker: HTMLSelectElement | null = null
-    const highlight = createPickerHighlight()
+    const highlight = host === window ? createPickerHighlight() : undefined
     let keys = false
     function pointer(e?: Event) {
       if (keys) {
         keys = false
-        document.documentElement.removeAttribute('data-list-keys')
+        root.removeAttribute('data-list-keys')
       }
+      if (!highlight) return
       picker?.removeAttribute('data-picker-keys')
       picker = null
       if (e?.type === 'pointermove' && e instanceof PointerEvent && e.pointerType !== 'touch')
@@ -26,8 +30,9 @@ export function useInputModality() {
     function key(e: KeyboardEvent) {
       if (!keys && !e.isComposing && /^(Arrow(Down|Up|Left|Right)|Home|End|Page(Up|Down)|Tab|Enter|Escape| )$/.test(e.key)) {
         keys = true
-        document.documentElement.setAttribute('data-list-keys', '')
+        root.setAttribute('data-list-keys', '')
       }
+      if (!highlight) return
       const select = e.target instanceof Element ? e.target.closest('select') : null
       // Modifiers alone don't move a picker. Leave the pointer preview in
       // place until navigation or type-ahead actually takes over.
@@ -38,57 +43,68 @@ export function useInputModality() {
       picker = select
       picker?.setAttribute('data-picker-keys', '')
     }
-    window.addEventListener('keydown', key, true)
-    window.addEventListener('blur', highlight.clear)
-    window.addEventListener('pointercancel', highlight.clear, true)
-    window.addEventListener('pointerdown', pointer, true)
-    window.addEventListener('pointermove', pointer, true)
+    host.addEventListener('keydown', key, true)
+    if (highlight) host.addEventListener('blur', highlight.clear)
+    host.addEventListener('pointercancel', pointer, true)
+    host.addEventListener('pointerdown', pointer, true)
+    host.addEventListener('pointermove', pointer, true)
     // A direct exit from a compact window or a move inside the sandboxed
     // Folia frame does not send a pointermove to this document.
-    document.documentElement.addEventListener('pointerleave', pointer)
-    window.addEventListener('folia-pointer', pointer)
-    window.addEventListener('wheel', pointer, true)
+    root.addEventListener('pointerleave', pointer)
+    host.addEventListener('folia-pointer', pointer)
+    host.addEventListener('wheel', pointer, true)
     return () => {
-      stopTextareas()
+      stopTextareas?.()
       pointer()
-      window.removeEventListener('keydown', key, true)
-      window.removeEventListener('blur', highlight.clear)
-      window.removeEventListener('pointercancel', highlight.clear, true)
-      window.removeEventListener('pointerdown', pointer, true)
-      window.removeEventListener('pointermove', pointer, true)
-      document.documentElement.removeEventListener('pointerleave', pointer)
-      window.removeEventListener('folia-pointer', pointer)
-      window.removeEventListener('wheel', pointer, true)
+      host.removeEventListener('keydown', key, true)
+      if (highlight) host.removeEventListener('blur', highlight.clear)
+      host.removeEventListener('pointercancel', pointer, true)
+      host.removeEventListener('pointerdown', pointer, true)
+      host.removeEventListener('pointermove', pointer, true)
+      root.removeEventListener('pointerleave', pointer)
+      host.removeEventListener('folia-pointer', pointer)
+      host.removeEventListener('wheel', pointer, true)
     }
-  }, [])
+  }, [host])
 }
 
 // A partly clipped result is already under the pointer. Scrolling it into
 // view on hover moves the list underneath the cursor, especially on reversal.
 export function useResultSelection(initial = 0) {
-  const [selection, setSelection] = useState(initial)
-  const [hovered, setHovered] = useState(false)
+  // A preview can change the current Enter target, but it must not replace
+  // the last keyboard choice or scroll the list back when the pointer exits.
+  const [cursor, setCursor] = useState({ index: initial })
+  const [preview, setPreview] = useState<number | null>(null)
+  const hovered = preview !== null
+  const clearPreview = useCallback(() => setPreview(null), [])
+  useEffect(() => {
+    if (!hovered) return
+    window.addEventListener('blur', clearPreview)
+    window.addEventListener('pointercancel', clearPreview, true)
+    document.documentElement.addEventListener('pointerleave', clearPreview)
+    return () => {
+      window.removeEventListener('blur', clearPreview)
+      window.removeEventListener('pointercancel', clearPreview, true)
+      document.documentElement.removeEventListener('pointerleave', clearPreview)
+    }
+  }, [hovered, clearPreview])
   function select(next: SetStateAction<number>) {
-    setHovered(false)
-    setSelection(next)
-  }
-  function hover(index: number) {
-    setHovered(true)
-    setSelection(index)
+    setCursor((before) => ({ index: typeof next === 'function' ? next(preview ?? before.index) : next }))
+    clearPreview()
   }
   function pointerProps(index: number) {
     return {
       onPointerMove: (e: React.PointerEvent) => {
-        if (e.pointerType !== 'touch') hover(index)
+        if (e.pointerType !== 'touch') setPreview(index)
       },
       // Scrolling can move another result under a stationary pointer.
       // A keyboard reveal must never select that result.
       onPointerEnter: () => {
-        if (hovered) hover(index)
+        if (hovered) setPreview(index)
       }
     }
   }
-  return { selection, select, pointerProps, hovered }
+  return { selection: preview ?? cursor.index, cursor, select, pointerProps, hovered, clearPreview }
 }
 
 // Use high resolution deltas directly. A wheel notch advances the configured

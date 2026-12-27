@@ -117,7 +117,7 @@
 .video .video-close {
   background: #ffffff1a;
 }
-.video .video-close:hover {
+:where(html:not([data-list-keys])) .video .video-close:hover {
   background: #be324b;
 }
 .video-chrome .btn {
@@ -212,7 +212,7 @@
   font-size: 14px;
   text-align: left;
 }
-.video.sleep:not(:has(.queue-screen)):not(:has(.video-chrome :is(:hover, :focus-visible, :active, :open, [aria-expanded='true']))) {
+.video.sleep:not(:has(.queue-screen)):not(:has(.video-chrome :is(:hover, :where([data-list-keys]) :focus-visible, :active, :open, [aria-expanded='true']))) {
   cursor: none;
   .video-chrome {
     opacity: 0;

@@ -41,14 +41,14 @@
   height: 100%;
   transition: scale 160ms ease;
 }
-.account-show-record:hover .account-cover {
+:where(html:not([data-list-keys])) .account-show-record:hover .account-cover {
   scale: 1.055;
 }
 .account-show-record .account-cover img {
   width: 100%;
   height: 100%;
 }
-.account-recording dd button:hover {
+:where(html:not([data-list-keys])) .account-recording dd button:hover {
   text-decoration: underline;
   color: var(--control-focus);
 }
@@ -63,7 +63,7 @@
   color: var(--control-focus);
   background: var(--hover);
 }
-.account-content .account-toolbar > .account-actions .account-play-loaded:hover {
+:where(html:not([data-list-keys])) .account-content .account-toolbar > .account-actions .account-play-loaded:hover {
   background: var(--selected);
 }
 .account-collection-head,
@@ -240,10 +240,10 @@
 .account-item .account-forward {
   transition: transform 160ms ease;
 }
-.account-item[tabindex]:hover .account-forward {
+:where(html:not([data-list-keys])) .account-item[tabindex]:hover .account-forward {
   transform: translateX(2px);
 }
-.account-item[tabindex]:hover .account-folder {
+:where(html:not([data-list-keys])) .account-item[tabindex]:hover .account-folder {
   transform: translateY(-2px);
 }
 .account-items .account-entry[data-kind='info']:not([tabindex]) {
@@ -265,7 +265,8 @@
   background: var(--account-fill);
   border: 1px solid var(--account-outline);
 }
-.account-heading .account-session-toggle:is(:hover, [aria-expanded='true']) {
+:where(html:not([data-list-keys])) .account-heading .account-session-toggle:hover,
+.account-heading .account-session-toggle[aria-expanded='true'] {
   background: var(--selected);
   color: var(--control-focus);
 }

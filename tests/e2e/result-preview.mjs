@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { _electron as electron } from 'playwright'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve, join } from 'node:path'
+
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-preview-reset-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const scale = process.env.LIGHTMUSIC_TEST_SCALE || '1'
+writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
+  version: 1, data: {}, lists: [],
+  prefs: { language: 'zh', followOS: false, appearanceMode: 'dark', hotSearch: false, suggest: false, autoCheckUpdates: false }
+}))
+const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale] })
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(5000)
+  const main = await app.browserWindow(w)
+  await w.locator('main').waitFor()
+  const cdp = await w.context().newCDPSession(w)
+  const calls = []
+  w.on('pageerror', e => calls.push(e.message))
+  const leave = async () => {
+    await w.mouse.move(7, 5)
+    await w.mouse.move(8, 7)
+  }
+  const interrupt = async () => {
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    await w.evaluate(() => {
+      window.focusLog = []
+      for (const type of ['blur', 'focus'])
+        window.addEventListener(type, e => window.focusLog.push([type, e.isTrusted]), { once: true })
+    })
+    await main.evaluate(win => win.blurWebView())
+    await w.waitForFunction(() => !document.hasFocus())
+    await main.evaluate(win => win.focusOnWebView())
+    await w.waitForFunction(() => document.hasFocus())
+    assert.deepEqual(await w.evaluate(() => window.focusLog), [['blur', true], ['focus', true]])
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  }
+  const palette = w.locator('dialog.command-palette')
+  const settings = w.locator('.pref-search input')
+  const commands = palette.locator('.command-list [role=option]')
+  const hits = w.locator('.pref-results button')
+  const trigger = w.locator('header button[data-tip="主菜单"]')
+  const hint = w.locator('.control-hint:popover-open')
+  const press = key => w.keyboard.press(key)
+  for (const [width, height] of [[1160, 760], [720, 530]]) {
+    await main.evaluate((win, size) => win.setContentSize(...size), [width, height])
+    console.log('SIZE', await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
+    for (const [name, rows, chosen] of [['command', commands, '[aria-selected=true]'], ['settings', hits, '.picked']]) {
+      if (name === 'command') {
+        await press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k')
+        await palette.getByRole('combobox').waitFor()
+      } else {
+        await w.locator('header [data-icon=settings]').first().click()
+        await settings.fill('播放')
+      }
+      await rows.nth(3).waitFor()
+      const selected = () => rows.evaluateAll((els, selector) => els.findIndex(el => el.matches(selector)), chosen)
+      await press('ArrowDown')
+      assert.equal(await selected(), 1)
+      await rows.nth(3).hover()
+      assert.equal(await selected(), 3)
+      await leave()
+      assert.equal(await selected(), 1, name + ' restore after leaving')
+      await rows.nth(2).hover()
+      await interrupt()
+      await leave()
+      assert.equal(await selected(), 1, name + ' restore after blur')
+      await rows.nth(2).hover()
+      await press('ArrowDown')
+      await leave()
+      assert.equal(await selected(), 3)
+      const list = rows.first().locator('..')
+      const top = await list.evaluate(el => {
+        el.scrollTop = el.scrollHeight
+        return el.scrollTop
+      })
+      if (top > 0) {
+        await rows.last().hover()
+        await leave()
+        assert.equal(await list.evaluate(el => el.scrollTop), top)
+        assert.equal(await selected(), 3)
+      }
+      console.log('PASS', name, 'preview, keyboard, focus recovery, scroll position')
+      if (name === 'settings') await press('Escape')
+      await press('Escape')
+      await rows.first().waitFor({ state: 'hidden' })
+    }
+    for (let i = 0; i < 3; i++) {
+      await trigger.click()
+      await w.locator('.popup-menu').first().waitFor()
+      await press('ArrowDown')
+      await press('Escape')
+      await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
+      await leave()
+      await w.waitForTimeout(200)
+      assert.equal(await hint.count(), 0)
+    }
+    // A forced 200% display may be narrower than the wide test window.
+    // A clipped button should not produce a hint. Bring the toolbar on screen.
+    const screenWidth = await w.evaluate(() => screen.width)
+    if (width > screenWidth)
+      await main.evaluate((win, size) => {
+        win.setContentSize(...size)
+        win.setPosition(0, 0)
+      }, [Math.min(width, Math.max(720, screenWidth)), height])
+    await w.waitForFunction(() => {
+      const rect = document.querySelector('header button[data-tip="主菜单"]').getBoundingClientRect()
+      const regions = JSON.parse(document.documentElement.dataset.hintRegions || '[[0,0,1,1]]')
+      return regions.some(([left, top, right, bottom]) => rect.left >= innerWidth * left &&
+        rect.right <= innerWidth * right && rect.top >= innerHeight * top && rect.bottom < innerHeight * bottom)
+    })
+    console.log('TOOLBAR', await w.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height]))
+    await trigger.hover()
+    await hint.waitFor()
+    await interrupt()
+    await leave()
+    await hint.waitFor({ state: 'hidden' })
+    console.log('PASS interrupted toolbar hint')
+    await leave()
+    await trigger.press('Tab')
+    await press('Shift+Tab')
+    await hint.filter({ hasText: '主菜单' }).waitFor()
+    // The pointer was parked on an unrelated blank element before focus
+    // returned. A small movement within it produces no new pointerover.
+    const anchor = await w.evaluate(() => document.elementFromPoint(8, 7) === document.elementFromPoint(10, 7))
+    assert.ok(anchor)
+    await w.mouse.move(10, 7)
+    await hint.waitFor({ state: 'hidden', timeout: 1200 })
+    assert.ok(await trigger.evaluate(el => document.activeElement === el))
+    console.log('PASS keyboard hint retired on resumed mouse movement')
+  }
+  assert.deepEqual(calls, [])
+} finally {
+  await app.close()
+}

@@ -68,15 +68,20 @@ try {
       }
     })
   )
-  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio', '--disable-audio-output'] })
+  const scale = process.env.LIGHTMUSIC_TEST_SCALE
+  const args = [resolve('.'), '--mute-audio', '--disable-audio-output']
+  if (scale) args.push('--force-device-scale-factor=' + scale)
+  app = await electron.launch({ env, args })
   const w = await app.firstWindow()
   const main = await app.browserWindow(w)
   await w.waitForSelector('main')
   w.on('pageerror', (e) => failures.push(e.message))
   if (motion) await w.emulateMedia({ reducedMotion: 'no-preference' })
-  await main.evaluate((win, motion) => {
-    win.setContentSize(motion ? 1170 : 1270, motion ? 800 : 820)
-  }, motion)
+  await main.evaluate((win, [width, height]) => {
+    win.setContentSize(width, height)
+    win.center()
+  }, process.env.LIGHTMUSIC_HOVER_NARROW ? [820, 600] : motion ? [1170, 800] : [1270, 820])
+  console.log('SIZE', await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
   await app.evaluate(
     ({ ipcMain, session }, { sources, cover }) => {
       session.defaultSession.webRequest.onBeforeRequest(
@@ -330,6 +335,9 @@ try {
       const idle = await snapshot(session)
       await session.hover()
       assert.notDeepEqual(await snapshot(session), idle)
+      await session.press('Tab')
+      assert.ok(await session.evaluate(el => el.matches(':hover') && document.activeElement !== el))
+      assert.deepEqual(await snapshot(session), idle, 'session tab handoff')
       await leave()
       assert.deepEqual(await snapshot(session), idle)
     })
@@ -353,11 +361,16 @@ try {
           await item.hover()
           const over = await snapshot(item)
           await shot('counts-hover')
+          const arrow = item.locator('.account-forward')
+          const folder = item.locator('.account-folder')
           await item.locator('button[aria-label="更多操作"]').focus()
           await w.keyboard.press('Tab')
           const right = row('NC-counts-1')
           assert.equal(await right.evaluate((el) => el.contains(document.activeElement)), true)
           assert.deepEqual(await snapshot(item), before)
+          for (const part of [folder, arrow]) {
+            if (await part.count()) assert.equal((await snapshot(part.first())).transform, 'none')
+          }
           await shot('counts-tab')
           await leave()
           assert.deepEqual(await snapshot(item), before)
