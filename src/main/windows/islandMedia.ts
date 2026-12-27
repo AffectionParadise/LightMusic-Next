@@ -4,7 +4,7 @@ import type { IslandAction, IslandClock, IslandMedia, IslandPlayer, IslandState 
 import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import { windowsMedia, type MediaReport, type MediaTrack } from '../integrations/windowsMedia'
 import { artistNames, displayText } from '../../shared/displayText'
-import { creditLabels } from '../../shared/trackCredits'
+import { creditAt, creditLabels, type VisitCredit } from '../../shared/trackCredits'
 
 export type LyricsLookup = (
   track: MediaTrack,
@@ -15,16 +15,36 @@ export type LyricsLookup = (
 
 export function provider(name: string) {
   if (/cloudmusic|netease.*music|网易云音乐/i.test(name)) return 'NC'
-  if (/qq[ ._-]*music|qq音乐/i.test(name)) return 'QQ'
+  if (/qq[ ._-]*(?:music|音乐)/i.test(name)) return 'QQ'
   return 'auto'
 }
 function playerLabel({ id, name }: IslandPlayer): IslandPlayer {
   const source = provider(name)
+  if (/^Microsoft\.ZuneMusic_.+!Microsoft\.ZuneMusic$/i.test(name)) return { id, name: 'Windows Media Player' }
   const label = name
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .replace(/\.exe$/i, '')
     .slice(0, 64)
   return { id, name: source === 'NC' ? '网易云音乐' : source === 'QQ' ? 'QQ 音乐' : label || 'Windows' }
+}
+
+// SMTC exposes one unstructured string. Keep punctuation in names such as
+// AC/DC and R&B, and only treat ambiguous punctuation as a separator in
+// Chinese bylines. No ID from the internal queue is valid for a Windows track.
+function mediaLabels(track: MediaTrack, player: IslandPlayer) {
+  const raw = track.artist.replace(/\\+u(002f|003b|3001|ff0f|ff1b|ff06)/gi, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16)))
+  const names = artistNames(raw).flatMap(part => part
+    .split(/[;；／]|(?<=\p{Script=Han})\s*[&＆,，]|[&＆,，]\s*(?=\p{Script=Han})/u)
+    .map(name => name.trim()).filter(Boolean)).slice(0, 30)
+  const site = provider(player.name)
+  return {
+    title: displayText(track.title) || player.name,
+    album: displayText(track.album),
+    artist: names.join(' / '),
+    credits: names.map(name => ({ name })),
+    source: site === 'auto' ? undefined : site
+  }
 }
 function artwork(text: string) {
   const bytes = Buffer.from(text, 'base64')
@@ -72,6 +92,8 @@ export function islandMedia(
     seek: false
   }
   let track: MediaTrack | undefined, anchor: Anchor | undefined, cover: string | undefined
+  let labels: ReturnType<typeof mediaLabels> | undefined
+  let visit = 0
   let waitingForTimeline = false
   let lines: Line[] = []
   let job: AbortController | undefined
@@ -87,6 +109,8 @@ export function islandMedia(
     clearTimeout(notice)
     ticker = undefined
     track = anchor = cover = undefined
+    labels = undefined
+    visit++
     lines = []
     session = --sequence
     media.previous = media.next = media.seek = false
@@ -132,12 +156,14 @@ export function islandMedia(
       if (reset || JSON.stringify(media) !== before) changed()
       return
     }
-    const fresh = !track || track.id !== next.id || track.revision !== next.revision
+    const changedSong = track?.title !== next.title || track?.artist !== next.artist
+    const fresh = !track || track.id !== next.id || track.revision !== next.revision ||
+      changedSong || track.album !== next.album || media.player?.name !== selected.name
     // Title, artwork and timeline are independent SMTC updates. Never reuse the
     // prior song's running clock while the new position is still outstanding.
     waitingForTimeline =
       track?.id === next.id &&
-      (waitingForTimeline || (fresh && track.title !== next.title)) &&
+      (waitingForTimeline || changedSong) &&
       track.updated === next.updated &&
       track.position === next.position &&
       track.duration === next.duration
@@ -153,7 +179,10 @@ export function islandMedia(
       track?.toggle !== next.toggle ||
       anchor?.duration !== duration ||
       report.cover !== undefined
-    if (fresh) clearTrack()
+    if (fresh) {
+      clearTrack()
+      labels = mediaLabels(next, selected)
+    }
     media.player = selected
     media.status = !fresh && status === 'rejected' ? 'rejected' : 'connected'
     if (report.accepted === false && !fresh) {
@@ -194,9 +223,6 @@ export function islandMedia(
       return media.status === 'unavailable'
     },
     snapshot(base: IslandState): IslandState {
-      const title = displayText(track?.title || media.player?.name)
-      const artist = artistNames(track?.artist).join(' / ')
-      const album = displayText(track?.album)
       return {
         ...base,
         // The local source may still be tuned to a station in the background.
@@ -208,11 +234,11 @@ export function islandMedia(
         duration: anchor?.duration || 0,
         time: time(),
         media,
-        track: track && {
-          title,
-          artist,
-          album,
-          by: creditLabels({ title, artist, album }),
+        track: labels && {
+          title: labels.title,
+          artist: labels.artist,
+          album: labels.album,
+          by: creditLabels(labels),
           video: false,
           cover
         },
@@ -224,6 +250,23 @@ export function islandMedia(
         mute: false,
         lines
       }
+    },
+    visitArtist(slot: number, open: VisitCredit) {
+      if (closed || !track || !labels || slot < 0) return
+      const target = creditAt(labels, slot)
+      if (!target) return
+      // A click may arrive after Windows changed tracks but before our next
+      // scheduled poll. Confirm against a read started after this click.
+      const token = ++visit
+      const expires = Date.now() + 2000
+      connection.request({
+        action: 'poll', pin: media.pin, revision: track.revision,
+        verified() {
+          if (closed || token !== visit || Date.now() > expires) return
+          visit++
+          open(target)
+        }
+      })
     },
     select(pin: number) {
       if (pin === media.pin) return
@@ -254,6 +297,7 @@ export function islandMedia(
         )
           return
       } else if (action !== 'toggle' && action !== 'previous' && action !== 'next') return
+      if (action === 'previous' || action === 'next') visit++
       if (track[action])
         connection.request({ action, pin: media.pin, revision: track.revision, time: value })
     },

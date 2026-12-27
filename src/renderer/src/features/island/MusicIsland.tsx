@@ -96,7 +96,7 @@ function useTint(cover?: string) {
 }
 
 function IslandArtists({ s }: { s: IslandState }) {
-  return s.track && <ArtistButtons by={s.track.by} en={s.prefs.language === 'en'}
+  return s.track && <ArtistButtons key={s.session} by={s.track.by} en={s.prefs.language === 'en'}
     visit={i => bridge.act('credit', s.session, i)} />
 }
 

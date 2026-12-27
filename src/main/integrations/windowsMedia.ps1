@@ -56,13 +56,16 @@ $ids = @{}
 $last = $null
 $lastPin = 0
 while ($null -ne ($line = [Console]::ReadLine())) {
-    if ($line -notmatch '^(poll|toggle|next|previous|seek) (\d+) (\d+) (\d+)$') { break }
+    if ($line -notmatch '^(poll|select|toggle|next|previous|seek) (\d+) (\d+) (\d+)$') { break }
     $action = $Matches[1]
     $pin = [int]$Matches[2]
-    if ($pin -ne $lastPin) {
+    # A rapid round trip can skip an intermediate pin. Resend the complete
+    # snapshot, including artwork, even if the last observed pin is identical.
+    if ($action -eq 'select' -or $pin -ne $lastPin) {
         $last = $null
         $lastPin = $pin
     }
+    if ($action -eq 'select') { $action = 'poll' }
     $expected = [int]$Matches[3]
     $ticks = [long]$Matches[4]
     try {

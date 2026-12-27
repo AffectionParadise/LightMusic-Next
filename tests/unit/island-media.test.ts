@@ -73,6 +73,72 @@ it('never inherits the local FM status when displaying an external player', () =
   channel.close()
 })
 
+it('separates Windows player bylines once, preserving band names and the order of search targets', () => {
+  const { channel, publish, view, request } = fixture()
+  const visit = vi.fn()
+  const raw = { ...song, title: '<b>夜航</b> &amp; 归途', album: 'A&#x26;B',
+    artist: '林屿\\\\u0026苏禾；AC/DC / Simon &amp; Garfunkel、R&B' }
+  publish({ players, track: raw })
+  expect(view().track).toMatchObject({
+    title: '夜航 & 归途', album: 'A&B', artist: '林屿 / 苏禾 / AC/DC / Simon & Garfunkel / R&B'
+  })
+  expect(view().track?.by.map(p => p.name)).toEqual(['林屿', '苏禾', 'AC/DC', 'Simon & Garfunkel', 'R&B'])
+  channel.visitArtist(-1, visit)
+  channel.visitArtist(5, visit)
+  expect(request).not.toHaveBeenCalled()
+  channel.visitArtist(1, visit)
+  expect(visit).not.toHaveBeenCalled()
+  const confirm = request.mock.lastCall![0].verified
+  confirm()
+  confirm()
+  expect(visit).toHaveBeenCalledExactlyOnceWith({ name: '苏禾', term: '苏禾', kind: 'artist', source: 'NC' })
+  publish({ players, track: { ...raw, artist: '陈一；周二', id: 2, revision: 2 } })
+  channel.visitArtist(1, visit)
+  request.mock.lastCall![0].verified()
+  expect(visit).toHaveBeenLastCalledWith({ name: '周二', term: '周二', kind: 'artist', source: 'QQ' })
+  publish({ players: [{ id: 2, name: 'PotPlayerMini64.exe' }], track: { ...raw, id: 2 } })
+  channel.visitArtist(2, visit)
+  request.mock.lastCall![0].verified()
+  expect(visit).toHaveBeenLastCalledWith({ name: 'AC/DC', term: 'AC/DC', kind: 'artist', source: 'ALL' })
+  channel.close()
+})
+
+it('rejects stale artist clicks during a track change, repeated player selection and shutdown', () => {
+  const { channel, publish, request, view } = fixture()
+  const open = vi.fn()
+  const click = () => {
+    channel.visitArtist(1, open)
+    return request.mock.lastCall![0].verified
+  }
+  const duet = { ...song, artist: '甲&乙' }
+  publish({ players, track: duet })
+  const previous = click()
+  const session = channel.session
+  publish({ players, track: { ...duet, artist: '甲、丙' } })
+  expect(channel.session).not.toBe(session)
+  expect(view()).toMatchObject({ time: 0, duration: 0, track: { artist: '甲 / 丙' } })
+  previous()
+  const beforeSkip = click()
+  channel.act('next')
+  beforeSkip()
+  const beforePin = click()
+  channel.select(2)
+  channel.select(1)
+  publish({ players, track: { ...duet, id: 2 } })
+  expect(view().track).toBeUndefined()
+  publish({ players, track: duet })
+  beforePin()
+  const older = click()
+  const latest = click()
+  older()
+  vi.advanceTimersByTime(2001)
+  latest()
+  const beforeClose = click()
+  channel.close()
+  beforeClose()
+  expect(open).not.toHaveBeenCalled()
+})
+
 it('pins a player, guards transport capabilities and clears state on disconnect', () => {
   const { channel, publish, view, request, close, tick } = fixture()
   expect(provider('NetEase.CloudMusic_123!App')).toBe('NC')

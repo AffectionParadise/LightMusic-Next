@@ -578,7 +578,15 @@ export function musicIsland(source: Source) {
       }
       case 'credit': {
         if (!card || time == null || manager.move) return
-        const track = external ? snapshot().track : active(s)
+        if (external) {
+          const origin = card
+          return external.visitArtist(time, target => {
+            if (disposed || card !== origin || origin.isDestroyed() || manager.move) return
+            collapse()
+            source.visit(target)
+          })
+        }
+        const track = active(s)
         const target = track && creditAt(track, time)
         if (!target) return
         collapse()

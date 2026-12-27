@@ -34,6 +34,8 @@ export type MediaRequest = {
   pin: number
   revision: number
   time?: number
+  /** Local continuation for a fresh poll. Never sent to the Windows helper. */
+  verified?: () => void
 }
 
 // One hidden helper for the lifetime of the connection. One request in flight,
@@ -52,7 +54,10 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
   )
   let poll: NodeJS.Timeout | undefined
   let timeout: NodeJS.Timeout | undefined
-  let pending: MediaRequest | undefined
+  let pending: (MediaRequest & { generation: number }) | undefined
+  let generation = 0
+  let selecting = false
+  let verify: MediaRequest | undefined
   let closed = false,
     failures = 0,
     pin = 0
@@ -74,10 +79,14 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
   function write() {
     if (closed || pending) return
     clearTimeout(poll)
-    pending = queue.shift() || { action: 'poll', pin, revision: 0 }
+    const request = queue.shift() || verify || { action: 'poll', pin, revision: 0 }
+    if (request === verify) verify = undefined
+    pending = { ...request, generation }
     const { action, revision, time } = pending
+    const verb = selecting ? 'select' : action
+    selecting = false
     timeout = setTimeout(fail, 10000)
-    child.stdin.write([action, pin, revision, Math.round((time || 0) * 1e7)].join(' ') + '\n')
+    child.stdin.write([verb, pin, revision, Math.round((time || 0) * 1e7)].join(' ') + '\n')
   }
   child.on('error', fail)
   child.on('exit', fail)
@@ -100,9 +109,15 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
       if (++failures >= 3) return fail()
     }
     buffer = ''
-    if (!sent || sent.pin !== pin) return write()
-    if (report) receive(report)
-    if (queue.length) write()
+    // A → B → A can finish while the first A poll is still reading artwork.
+    if (!sent || sent.generation !== generation) return write()
+    if (report) {
+      receive(report)
+      if (!closed && sent.generation === generation && report.track?.revision === sent.revision)
+        sent.verified?.()
+    }
+    if (closed || pending) return
+    if (queue.length || verify || selecting) write()
     else poll = setTimeout(write, sent.action === 'poll' ? (report?.track?.playing ? 550 : 950) : 90)
   })
   write()
@@ -110,7 +125,13 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
     close,
     request(command: MediaRequest) {
       if (closed) return
-      if (command.action === 'poll') {
+      if (command.action === 'poll' && command.verified) {
+        if (command.pin !== pin) return
+        verify = command
+      } else if (command.action === 'poll') {
+        generation++
+        selecting = true
+        verify = undefined
         pin = command.pin
         queue.length = 0
       } else if (command.pin === pin && queue.length < 5) queue.push(command)
