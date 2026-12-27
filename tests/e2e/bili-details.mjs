@@ -1,4 +1,5 @@
 import { watchHover } from '../helpers/hover-return.mjs'
+import { checkDisclosure } from '../helpers/disclosure.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -347,8 +348,10 @@ try {
   )
   await win.evaluate((b) => {
     b.setSize(720, 530)
-    b.webContents.setZoomFactor(2)
   })
+  await page.waitForTimeout(330) // wait for the native resize zoom policy
+  await win.evaluate((b) => b.webContents.setZoomFactor(2))
+  await page.waitForFunction(() => innerWidth <= 365)
   await page.locator('main.reduce').waitFor()
   assert.equal(await open('42'), true)
   await heading('示例音频')
@@ -359,6 +362,21 @@ try {
   await dismissed()
   assert.equal(await open('BV1234567890'), true)
   await heading('第一集')
+  const title = modal.locator('.bili-window-title h1')
+  const fits = () => title.evaluate((node) =>
+    node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)
+  assert.equal(await fits(), false)
+  await button(modal, 'Expand title').press('Enter')
+  assert.ok(await button(modal, 'Collapse title').evaluate(el => document.activeElement === el))
+  assert.equal(await fits(), true)
+  await layout()
+  await button(modal, 'Collapse title').click()
+  assert.equal(await fits(), false)
+  await page.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
+  await page.locator('main:not(.reduce)').waitFor()
+  await checkDisclosure(modal.locator('.bili-window-title'), 'button', 'h1')
+  await page.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: true } }))
+  await page.locator('main.reduce').waitFor()
   await modal.locator('.bili-episodes summary').click()
   await checkTitle()
   await layout()

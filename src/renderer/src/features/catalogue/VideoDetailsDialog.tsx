@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { ChevronDown, X } from 'lucide-react'
 import { duration } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import { tileCover } from '../../../../shared/picture'
 import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
+import { iconHint } from '../../ui/Tooltip'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { mediaTitle } from '../tracks/mediaTitle'
 import { detailDescription } from './detailDescription'
@@ -42,6 +43,43 @@ type Props = {
   scrollRef?: Ref<HTMLDivElement>
   message?: string
   children?: ReactNode
+}
+
+// Keep the play commands in the compact preview, with the full title
+// available by keyboard even when it is too long for a tooltip.
+function MediaHeading({ title, en }: { title: string; en: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [long, setLong] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  useLayoutEffect(() => {
+    const node = heading.current!
+    const measure = () => {
+      const line = parseFloat(getComputedStyle(node).lineHeight)
+      setLong(Math.round(node.scrollHeight / line) > 2)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="bili-window-title">
+      <h1 ref={heading} className={expanded ? 'foldable-text' : 'foldable-text folded'} dir="auto" data-tip={title}>
+        {title}
+      </h1>
+      {long && (
+        <button
+          type="button"
+          className="btn"
+          aria-expanded={expanded}
+          {...iconHint(expanded ? (en ? 'Collapse title' : '收起标题') : (en ? 'Expand title' : '展开标题'))}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <ChevronDown size={16} aria-hidden />
+        </button>
+      )}
+    </div>
+  )
 }
 
 // The source owns the recording and its permissions. A summary without a
@@ -184,9 +222,7 @@ export function VideoDetailsDialog({
                   <div className="bili-window-cover-wrap">{poster}</div>
                 )}
                 <div className="bili-window-hero-copy">
-                  <h1 dir="auto" data-tip={title}>
-                    {title}
-                  </h1>
+                  <MediaHeading key={title} title={title} en={en} />
                   {video.artist && <div className="bili-window-byline">{video.artist}</div>}
                   <div className="bili-window-stats">
                     {video.plays != null && (

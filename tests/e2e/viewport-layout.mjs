@@ -37,6 +37,11 @@ async function run(dpi, sizes, dock = false) {
     album: dock && i === 1 ? '测试专辑 · Long album '.repeat(5) : '测试专辑',
     source: 'NC',
     format: 'NC',
+    sampleRate: 192000,
+    bitDepth: 24,
+    channels: 2,
+    bitrate: 1125000,
+    bytes: 516356487,
     duration: dock && i === 1 ? 11150 : 150 + i,
     remote: { id: String(8100 + i) }
   }))
@@ -196,6 +201,16 @@ async function run(dpi, sizes, dock = false) {
         const root = w.locator(selector).first()
         await root.waitFor()
         await audit(name, selector)
+        if (name === 'info') {
+          const panel = root.locator('.track-info')
+          assert.equal(await panel.locator('.info-specs dd').count(), 5)
+          assert.ok(await panel.evaluate((el) => {
+            const cells = el.querySelectorAll('.info-record h3, .info-specs dd, .info-origin button')
+            const slider = el.querySelector('.info-sync .lm-slider')
+            return el.scrollWidth <= el.clientWidth + 1 && slider.clientWidth >= 80 &&
+              [...cells].every(n => n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1)
+          }), label + ' track details')
+        }
         if (name === 'settings:network' || name === 'effects' || name === 'playbackTools') {
           const tabs = w.locator(
             name === 'effects'

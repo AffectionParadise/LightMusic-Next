@@ -12,29 +12,31 @@
   margin-right: -10px;
 }
 .track-info {
+  container: track-info / inline-size;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
 .info-record {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: var(--record-art, 104px) minmax(0, 1fr);
   gap: 22px;
   align-items: center;
   padding: 16px 0 22px;
 }
 .info-record > img {
+  align-self: start;
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 14px;
   box-shadow: 0 6px 18px #0002;
 }
-.info-record :is(h3, p) {
+.info-record > div,
+.info-record :is(h3, p, .info-audience, .play-count.exact) {
   min-width: 0;
-  overflow: clip;
-  overflow-clip-margin: var(--text-clip-margin);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .info-record h3 {
   color: var(--fg);
@@ -45,11 +47,6 @@
 }
 .info-record p {
   margin: 0;
-}
-.info-record .credit-line {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: visible;
 }
 .info-record .credit-line .credit {
   padding: 0;
@@ -99,6 +96,8 @@
 }
 .info-origin {
   min-height: 54px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   padding: 9px 13px 9px 18px;
 }
 .info-origin b {
@@ -137,8 +136,8 @@
 }
 .info-specs {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+  row-gap: 12px;
   padding: 16px 0 18px;
   border-top: 1px solid var(--line);
   text-align: center;
@@ -150,7 +149,7 @@
   font-size: 14px;
   font-weight: 600;
   margin-top: 7px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .nc-match-fields {
   display: flex;
@@ -214,7 +213,7 @@
 }
 .info-output dl {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 11px 24px;
   padding: 2px 12px 17px 31px;
   user-select: text;
@@ -260,9 +259,51 @@
 .info-sync button:disabled {
   opacity: 0.42;
 }
+@container track-info (width < 480px) {
+  .info-specs div + div {
+    border-left: 0;
+  }
+  .info-record {
+    gap: 10px 14px;
+  }
+  .info-record > div {
+    display: contents;
+  }
+  .info-record :is(.credit-line, .info-audience, .info-time) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .info-output dl {
+    padding-inline: 6px;
+  }
+}
+@container track-info (width < 360px) {
+  .info-record {
+    grid-template-columns: min(30cqi, 84px) minmax(0, 1fr);
+  }
+  .info-record .info-time {
+    grid-area: 1 / 2;
+    gap: 6px;
+  }
+  .info-record h3 {
+    grid-column: 1 / -1;
+  }
+  .info-sync .slider-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 6px;
+  }
+  .track-info .info-sync .slider-row .lm-slider {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+}
 @media (max-height: 570px) {
   .info-record {
-    grid-template-columns: 84px minmax(0, 1fr);
+    --record-art: 84px;
     padding: 10px 0 16px;
   }
   .info-time {
