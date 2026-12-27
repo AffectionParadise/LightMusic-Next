@@ -392,7 +392,13 @@ export const account: ProviderAccount = {
           )
           return { items, missing: raw.length - items.length, more }
         }
-        const works = rows.map((row) => row.song ?? row.mv ?? row.work ?? row)
+        // New songs can arrive in release groups. The paging cursor above belongs
+        // to the group, while the song decoder needs its individual tracks.
+        const works = rows.flatMap((row) =>
+          feed === 'newSongs' && Array.isArray(row.songLists)
+            ? row.songLists
+            : [row.song ?? row.mv ?? row.work ?? row]
+        )
         const collection = feed === 'newSongs' ? songs(works) : recommendedMvs(works)
         return { ...collection, more }
       }
