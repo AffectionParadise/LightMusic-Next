@@ -759,12 +759,23 @@
   background: var(--hover);
 }
 
+/* A pinned preview must leave space for the control receiving focus. */
+@media (max-height: 610px), (max-width: 560px) {
+  .settings :is(.picture-preview, .desk-preview),
+  .background .picture-preview {
+    position: relative;
+  }
+  .settings .desktop-options :is(input, select) {
+    scroll-margin-top: 0;
+  }
+}
 /* Keep the page itself scrollable for anchor navigation even in a short
    window. The heading may move out of the way before controls are clipped. */
 @media (max-height: 440px) {
   .settings .pref-content {
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: 6px;
   }
   .settings .pref-content > :is(.pref-page, .pref-results) {
     min-height: min(100%, 150px);
@@ -789,6 +800,21 @@
   }
   .settings .desk-actions-row {
     flex-wrap: wrap;
+  }
+  .settings .desk-preview .row {
+    flex-wrap: wrap;
+    padding-inline: 0;
+  }
+  .settings .desk-preview .segments button {
+    min-width: 0;
+  }
+  .settings .pref-card > .pill,
+  .settings .pref-page[data-page='mini'] .row.wrap .pill {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .settings .desk-actions-row .explained-setting {
     flex-basis: 100%;
@@ -823,6 +849,10 @@
   }
   .settings .pref-card .setting-line {
     flex-wrap: wrap;
+  }
+  .settings .pref-card .setting-line > label > select {
+    flex-basis: 100%;
+    max-width: 100%;
   }
   .settings .desk-scale {
     flex-wrap: wrap;

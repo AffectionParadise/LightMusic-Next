@@ -148,7 +148,8 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
   useLayoutEffect(() => {
     const node = dialog.current!
     openModal(node)
-    safe.current?.focus({ preventScroll: true })
+    // A multi-row footer may need to scroll to reveal the safe answer.
+    safe.current?.focus()
     return () => closeModal(node)
   }, [])
   const body = useRef<HTMLDivElement>(null)
@@ -251,7 +252,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
         if (e.target === e.currentTarget) cancel()
       }}
     >
-      <div className="decision-card">
+      <div className="decision-card" data-modal-scroll>
         <div className="decision-top">
           <span className="decision-mark">
             <Icon aria-hidden size={22} />
@@ -281,9 +282,9 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
         {release && (
           <p id="decision-description" className="release-hint">{description}</p>
         )}
-        <div className="decision-body" ref={body} hidden={!!release && !release.notes}>
+        <div className="decision-body" ref={body} data-modal-scroll hidden={!!release && !release.notes}>
           {release && release.notes && (
-            <article className="release-notes" aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
+            <article className="release-notes" data-modal-scroll aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
               <Suspense fallback={<p>{tr('正在加载更新说明…', 'Loading release notes…')}</p>}>
                 <ReleaseNotes {...release} />
               </Suspense>
@@ -298,7 +299,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           )}
           {children}
           {!!items?.length && (
-            <ul className="decision-items" aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>
+            <ul className="decision-items" data-modal-scroll aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>
               {items.slice(0, limit).map(({ title, detail, reason, badge }, i) => (
                 <li key={i}>
                   {kind === 'settings' ? (
@@ -420,39 +421,39 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           </Reveal>
           <Reveal>{offerInferred && lyricOption(true)}</Reveal>
         </div>
-        <div className="decision-actions">
-          {release && (
-            <>
-              <button type="button" onClick={() => finish('skipUpdate')}>
-                {tr('跳过此版本', 'Skip this version')}
-              </button>
-              <button type="button" onClick={() => finish('remindUpdate')}>
-                {tr('明天提醒', 'Remind tomorrow')}
-              </button>
-            </>
-          )}
-          <button ref={safe} type="button" data-answer="cancel" onClick={cancel}>
-            {CancelIcon ? <CancelIcon size={15} aria-hidden="true" className="action-symbol" /> : <ControlIcon name="cancelEdit" size={15} cls="action-symbol" />}
-            {spec.cancel || (confirm ? tr('取消', 'Cancel') : tr('知道了', 'OK'))}
+      </div>
+      <div className="decision-actions" data-modal-scroll>
+        {release && (
+          <>
+            <button type="button" onClick={() => finish('skipUpdate')}>
+              {tr('跳过此版本', 'Skip this version')}
+            </button>
+            <button type="button" onClick={() => finish('remindUpdate')}>
+              {tr('明天提醒', 'Remind tomorrow')}
+            </button>
+          </>
+        )}
+        <button ref={safe} type="button" data-answer="cancel" onClick={cancel}>
+          {CancelIcon ? <CancelIcon size={15} aria-hidden="true" className="action-symbol" /> : <ControlIcon name="cancelEdit" size={15} cls="action-symbol" />}
+          {spec.cancel || (confirm ? tr('取消', 'Cancel') : tr('知道了', 'OK'))}
+        </button>
+        {spec.alternate && (
+          <button type="button" data-answer="alternate" onClick={() => finish('alternate')}>
+            <ArchiveRestore size={15} aria-hidden="true" className="action-symbol" />
+            {spec.alternate}
           </button>
-          {spec.alternate && (
-            <button type="button" data-answer="alternate" onClick={() => finish('alternate')}>
-              <ArchiveRestore size={15} aria-hidden="true" className="action-symbol" />
-              {spec.alternate}
-            </button>
-          )}
-          {confirm && (
-            <button
-              type="button"
-              data-answer={answer === 'skipDesigns' ? 'confirm' : answer}
-              aria-live="polite"
-              onClick={() => finish(answer)}
-            >
-              <ConfirmIcon size={15} aria-hidden="true" className="action-symbol" />
-              {trash ? tr('移到回收站', 'Move to trash') : confirm}
-            </button>
-          )}
-        </div>
+        )}
+        {confirm && (
+          <button
+            type="button"
+            data-answer={answer === 'skipDesigns' ? 'confirm' : answer}
+            aria-live="polite"
+            onClick={() => finish(answer)}
+          >
+            <ConfirmIcon size={15} aria-hidden="true" className="action-symbol" />
+            {trash ? tr('移到回收站', 'Move to trash') : confirm}
+          </button>
+        )}
       </div>
     </dialog>
   )

@@ -147,6 +147,38 @@ dialog.decision[data-release] {
 .decision[data-release] .decision-actions [data-answer='cancel'] {
   margin-left: auto;
 }
+/* The two reminder choices and the two answers each fit a row on a
+   narrow surface. Give the version title the full width below the badge. */
+@media (max-width: 420px) {
+  .decision[data-release] .decision-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 9px 14px 0;
+  }
+  .release-title {
+    display: contents;
+  }
+  .release-title > span {
+    line-height: 1.3;
+    margin: 0;
+  }
+  .release-title h2 {
+    grid-area: 2 / 1 / 3 / -1;
+    line-height: 1.3;
+  }
+  .decision[data-release] :is(.decision-body, .release-hint) {
+    margin-inline: 14px;
+  }
+  .decision[data-release] .decision-actions {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .decision[data-release] .decision-actions button {
+    flex: auto;
+    padding: 5px 4px;
+  }
+}
 @media (max-height: 540px) {
   .decision[data-release] .decision-body {
     margin-top: 10px;

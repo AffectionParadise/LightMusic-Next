@@ -283,3 +283,10 @@
     min-height: 70px;
   }
 }
+@container mini-settings (max-width: 300px) {
+  .mini-docking {
+    flex-direction: column;
+    align-items: start;
+    overflow-wrap: anywhere;
+  }
+}

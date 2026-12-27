@@ -68,6 +68,7 @@ dialog.color-picker {
   width: min(548px, 95vw);
   max-height: 95vh;
   overflow: auto;
+  scroll-padding-block: 7px;
   -webkit-app-region: no-drag;
 }
 .color-content {
@@ -282,8 +283,25 @@ dialog.color-picker {
   .color-channel .lm-spinner {
     width: 110px;
   }
+  /* Keep room for a validation message without squeezing the buttons. */
+  .color-actions {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    justify-items: start;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+  .color-actions .grow {
+    grid-area: 1 / 1 / 2 / -1;
+    min-height: 1lh;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
   .color-actions button {
-    padding: 0 10px;
+    height: auto;
+    min-height: 36px;
+    padding: 5px 10px;
   }
   .color-presets {
     display: grid;
@@ -292,5 +310,14 @@ dialog.color-picker {
   }
   .color-presets button {
     width: 100%;
+  }
+}
+@media (max-width: 425px) {
+  .color-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: stretch;
+  }
+  .color-actions .color-confirm {
+    grid-column: 1 / -1;
   }
 }

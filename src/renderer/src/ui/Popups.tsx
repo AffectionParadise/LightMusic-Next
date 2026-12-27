@@ -39,7 +39,9 @@ function place(el: HTMLElement, anchor: MenuAnchor, nested = false, align: MenuA
     const box = parent ? parent.getBoundingClientRect() : rect
     const right = box.right + 4
     const gap = Math.max(box.left, innerWidth - box.right) - 12
-    el.style.maxWidth = Math.min(innerWidth - 16, Math.max(144, gap)) + 'px'
+    // When the two panels cannot fit side by side, overlap the edge of
+    // the parent instead of squeezing the command into an icon-sized column.
+    el.style.maxWidth = Math.min(innerWidth - 16, Math.max(208, gap)) + 'px'
     const width = el.offsetWidth
     const flip = right + width + 8 > innerWidth && box.left > innerWidth - box.right
     el.style.left = clamp(flip ? box.left - width - 4 : right, innerWidth - width) + 'px'
@@ -441,7 +443,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       // A cursor point cannot follow a reflow. Buttons can be measured again.
       if (nested || (!(anchor instanceof HTMLElement) && (width !== innerWidth || height !== innerHeight)) ||
           (origin && !origin.getClientRects().length)) exit()
-      else position()
+      else {
+        position()
+        // A stationary pointer may have cleared the highlight during reflow.
+        // The focused command still has to stay reachable when labels wrap.
+        el.querySelector(':focus')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
     }
     // Only track the originating scroll chain. A focus scroll may already have
     // completed when its event arrives, and the menu itself can scroll too.

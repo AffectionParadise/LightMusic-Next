@@ -133,6 +133,13 @@
   }
 }
 @media (max-height: 445px) {
+  .lyricFile .dialog > .body {
+    display: flex;
+    flex-direction: column;
+  }
+  .lyricFile .dialog textarea {
+    flex-shrink: 1;
+  }
   main:has(> .playback-bar[data-mode='full']) {
     /* The compact dock sits 5px from the bottom, with 5px above it. */
     --dock-trim: 5px;

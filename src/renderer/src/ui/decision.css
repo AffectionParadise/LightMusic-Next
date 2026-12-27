@@ -11,7 +11,11 @@ dialog.decision {
   font-size: 17px;
   width: min(462px, calc(100vw - 32px));
   max-width: none;
-  max-height: none;
+  --decision-limit: calc(100dvh - 32px);
+  max-height: var(--decision-limit);
+  flex-direction: column;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -22,14 +26,14 @@ dialog.decision {
     0 4px 16px #0001;
   -webkit-app-region: no-drag;
 }
-/* File choices expand below the radio buttons. Keep the title and choices
-   fixed and let only the body scroll when the window is short. */
+dialog.decision[open] {
+  display: flex;
+}
+/* Keep the top edge stable when file choices expand below the radio buttons. */
 dialog.decision[data-file-options] {
   --decision-inset: max(16px, 50dvh - 290px);
   margin-block-start: var(--decision-inset);
-}
-.decision[data-file-options] .decision-card {
-  max-height: calc(100dvh - var(--decision-inset) - 18px);
+  --decision-limit: calc(100dvh - var(--decision-inset) - 18px);
 }
 dialog.decision[data-kind='backup'] {
   width: min(560px, calc(100vw - 32px));
@@ -63,11 +67,7 @@ dialog.decision[data-kind='backup'] {
   --action: #bd3549;
 }
 .decision-card {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 32px);
-  line-height: 1.55;
-  overflow-wrap: anywhere;
+  display: contents;
 }
 .decision-top {
   display: flex;
@@ -307,6 +307,50 @@ dialog.decision[data-kind='backup'] {
   }
   .decision-actions {
     padding-block: 13px 16px;
+  }
+}
+/* A wrapped title and several actions can consume the whole dialog. Let
+   the title scroll with the explanation and keep the answers reachable. */
+@media (max-height: 420px) {
+  dialog.decision {
+    --answer-limit: 45dvh;
+  }
+  .decision-card {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 5px;
+  }
+  .decision-top {
+    padding: 12px 14px 0;
+    gap: 8px;
+  }
+  dialog.decision .decision-body {
+    overflow: visible;
+    padding-inline: 14px;
+  }
+  /* Keep a focused file list inside the card, including its scroll padding
+     and the two dialog borders. Long paths still scroll with Home and End. */
+  dialog.decision .decision-card .decision-items {
+    max-height: calc(var(--decision-limit) - var(--answer-limit) - 12px);
+  }
+  dialog.decision .decision-card .release-notes {
+    max-height: none;
+    overflow: visible;
+  }
+  dialog.decision .decision-actions {
+    flex: none;
+    max-height: var(--answer-limit);
+    overflow: auto;
+    scroll-padding-block: 5px;
+    padding: 8px 12px 10px;
+    gap: 6px;
+  }
+  dialog.decision .decision-actions button {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 9px;
+    white-space: normal;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

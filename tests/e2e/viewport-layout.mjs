@@ -62,7 +62,12 @@ async function run(dpi, sizes, dock = false) {
       lists: [
         { id: 'local', kind: 'local', title: '本地音乐', ids: rows.map((t) => t.id) },
         { id: 'liked', kind: 'collection', title: '我喜欢', ids: dock ? rows.map(t => t.id) : [] },
-        ...(dock ? [{ id: 'test', kind: 'user', title: 'Playlist · 日落', ids: rows.map(t => t.id) }] : [])
+        ...(dock ? Array.from({ length: 12 }, (_, i) => ({
+          id: 'test' + i,
+          kind: 'user',
+          title: i ? 'Playlist ' + i + ' · ' + '长标题'.repeat(4) : 'Playlist · 日落',
+          ids: rows.map(t => t.id)
+        })) : [])
       ],
       history: dock ? rows.map(t => t.id) : [],
       jobs: dock ? rows.map((t, i) => ({
@@ -137,7 +142,9 @@ async function run(dpi, sizes, dock = false) {
       )
       if (dock) {
         const { checkDock } = await import('../helpers/viewport-dock.mjs')
+        const { checkFlyouts } = await import('../helpers/viewport-flyouts.mjs')
         await checkDock(w, nav, frame, rows.length, label, zoom === 1)
+        await checkFlyouts({ w, win, nav, frame, open, label, language, resize: zoom === 1 })
         continue
       }
       let i = 0,

@@ -161,3 +161,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* On a shallow surface, keep each preview with its name and category. */
+@media (max-height: 420px) {
+  .theme .theme-actions {
+    flex: none;
+    overflow-y: auto;
+    max-height: 34vh;
+  }
+  .theme .themes {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  }
+  .theme .themes button {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr);
+    justify-items: start;
+    gap: 3px 10px;
+    padding: 5px;
+    min-height: 0;
+  }
+  .theme .themes button > :first-child {
+    grid-row: span 2;
+    max-height: 44px;
+  }
+  .theme .themes button:focus-visible {
+    outline-offset: -2px;
+  }
+  .theme .themes .theme-card-meta {
+    justify-content: start;
+  }
+}

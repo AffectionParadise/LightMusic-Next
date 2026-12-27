@@ -94,8 +94,13 @@ function leave(node: HTMLElement, modal: boolean) {
   }
   exits.set(doc, discard)
   window.addEventListener('resize', discard)
-  const originals = node.querySelectorAll('.scroll,textarea,input')
-  copy.querySelectorAll('.scroll,textarea,input').forEach((child, i) => {
+  // A short viewport may scroll the dialog itself or an inner section.
+  // cloneNode copies neither offset, so preserve the visible frame on exit.
+  copy.scrollTop = node.scrollTop
+  copy.scrollLeft = node.scrollLeft
+  const scrollers = '.scroll,textarea,input,[data-modal-scroll]'
+  const originals = node.querySelectorAll(scrollers)
+  copy.querySelectorAll(scrollers).forEach((child, i) => {
     child.scrollTop = originals[i].scrollTop
     child.scrollLeft = originals[i].scrollLeft
   })

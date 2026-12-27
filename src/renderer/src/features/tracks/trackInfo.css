@@ -46,6 +46,17 @@
 .info-record p {
   margin: 0;
 }
+.info-record .credit-line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.info-record .credit-line .credit {
+  padding: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .info-time {
   display: flex;
   align-items: center;

@@ -63,6 +63,7 @@ main:has(> .popup-layer > .backdrop) {
   max-height: min(70vh, calc(100vh - 20px));
   max-width: min(360px, calc(100vw - 16px));
   overflow: auto;
+  scroll-padding-block: 4px;
   overscroll-behavior: contain;
   animation: popup-in 180ms var(--ease-out);
   -webkit-app-region: no-drag;
@@ -81,6 +82,7 @@ main:has(> .popup-layer > .backdrop) {
   padding: 6px 12px 4px;
 }
 :is(.popup-menu, .menu-exit).main-menu button {
+  height: auto;
   min-height: 33px;
   padding: 6px 11px;
   gap: 11px;
@@ -100,7 +102,6 @@ main:has(> .popup-layer > .backdrop) {
 }
 @media (max-height: 540px) {
   :is(.popup-menu, .menu-exit).main-menu button {
-    height: 31px;
     min-height: 31px;
     padding-block: 3px;
   }
@@ -165,7 +166,7 @@ main:has(> .popup-layer > .backdrop) {
   width: max-content;
 }
 :is(.popup-menu, .menu-exit).child-menu {
-  width: min(225px, 38vw);
+  width: 225px;
   z-index: 21;
 }
 .submenu-anchor button[aria-expanded='true'] {
@@ -253,7 +254,7 @@ main:has(> .popup-layer > .backdrop) {
   min-height: 34px;
   padding-block: 6px;
 }
-:is(.popup-menu, .menu-exit):is(.choice-menu, .page-tab-menu) > button > span {
+:is(.popup-menu, .menu-exit):is(.choice-menu, .page-tab-menu, .main-menu) > button > span {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.4;
@@ -270,6 +271,31 @@ main:has(> .popup-layer > .backdrop) {
 }
 :is(.popup-menu, .menu-exit) .menu-check {
   margin-left: auto;
+}
+/* A command may use a plain text node or a label beside an icon, switch
+   or submenu arrow. Keep the same row height until the text needs to wrap. */
+:is(.popup-menu, .menu-exit):not(.main-menu, .two-line-menu, .scratch-menu) {
+  & > button[role^='menuitem'],
+  & > .submenu-anchor > button {
+    min-height: 36px;
+    height: auto;
+    padding-block: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    & > span:not([role='img'], .unknown-mark, .control-icon) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    & > svg {
+      flex: none;
+    }
+  }
+  @media (max-height: 680px) {
+    &.library-actions > button[role^='menuitem'] {
+      min-height: 32px;
+    }
+  }
 }
 :is(.popup-menu, .menu-exit) {
   --switch-width: 30px;

@@ -254,7 +254,15 @@
 }
 .style .style-tools .pattern {
   flex: 1;
-  min-width: 106px;
+  min-width: 0;
+}
+.style .style-tools .clear-field {
+  flex: 1 1 106px;
+}
+@media (max-height: 530px) {
+  .style .style-tools {
+    position: relative;
+  }
 }
 @media (min-width: 1040px) {
   .style .styles {
@@ -276,6 +284,11 @@
   .fx-actions,
   .fx-sample {
     padding-block: 10px;
+  }
+}
+@media (max-width: 440px) {
+  .style .styles {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 670px) {

@@ -95,6 +95,11 @@
 }
 .source-account .pill {
   white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
 }
 .account-qr {
   display: flex;

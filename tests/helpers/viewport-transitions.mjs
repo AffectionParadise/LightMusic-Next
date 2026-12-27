@@ -201,6 +201,29 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   await resize(345, 245)
   await w.locator('.menu-exit').first().waitFor({ state: 'detached' })
   assert.ok(await menuButton.evaluate((el) => el === document.activeElement))
+  // The short dialog scrolls the heading with its content. The first exit
+  // frame must keep that position while giving focus back to the page.
+  await w.evaluate(() => { void window.light.send({ type: 'mixFile', action: 'trash', model: 1 }) })
+  const decision = w.locator('dialog.decision[open]')
+  const before = await decision.evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    const card = el.querySelector('.decision-card')
+    card.scrollTop = card.scrollHeight
+    new MutationObserver((_, observer) => {
+      const exit = document.querySelector('[data-surface-exit] .decision-card')
+      if (!exit) return
+      window.decisionExit = [exit.scrollTop, !!exit.closest('[inert]')]
+      observer.disconnect()
+    }).observe(document.body, { childList: true, subtree: true })
+    return card.scrollTop
+  })
+  assert.ok(before > 0)
+  await w.keyboard.press('Escape')
+  await decision.waitFor({ state: 'detached' })
+  await w.waitForFunction(() => window.decisionExit)
+  assert.deepEqual(await w.evaluate(() => window.decisionExit), [before, true])
+  await w.locator('[data-surface-exit]').waitFor({ state: 'detached' })
+  assert.ok(await menuButton.evaluate((el) => el === document.activeElement))
   await resize(1280, 720)
   for (const name of ['queue', 'settings:network', 'info', 'effects', 'playbackTools', 'sourceLogin'])
     await reopen(w, open, name)
