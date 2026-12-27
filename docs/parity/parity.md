@@ -160,7 +160,9 @@
 | QqRadioInfoReq、MgRadioInfoReq、XmRadioInfoReq | catalogue.ts、stations.ts、providers.ts | QQ 音乐单批，咪咕短页续载，喜马拉雅将公开资料与受限的节目列表分开。节目来源未授权下载时禁用入口 |
 | KgMvUrlReq、DownloadTransfer | mediaSources.ts、online.ts、library.ts、downloads.ts | 酷狗仅对指定视频主机使用 HTTPS，校验 MP4 文件路径、禁用重定向。下载校验身份与授权，使用独立临时目录。测试见 tests/unit/radio-pages.test.ts、tests/e2e/radio-ui.mjs、tests/e2e/media-end-to-end.mjs |
 
-[窗口截图](../screenshots/radio-info.png) · [分站结果](../architecture/sources.md#electron-0140-分站验收) · [完整文件和本地回放](../reports/history/140/native-download-140.json) · [测试记录](../reports/verification.md)
+核对入口时对照[窗口截图](../screenshots/radio-info.png)和[分站结果](../architecture/sources.md#electron-0140-分站验收)。
+
+核对媒体结果时查[完整文件和本地回放](../reports/history/140/native-download-140.json)，测试环境和范围见[测试记录](../reports/verification.md)。
 
 ## 0.13.0 歌手与相关推荐
 

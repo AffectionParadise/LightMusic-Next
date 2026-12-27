@@ -35,7 +35,7 @@ LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for
 | [Settings](#settings-reference) | Find audio, appearance and shortcut preferences |
 | [Moving or upgrading](#data-backups-and-updates) | Save your profile and import playlists from Java |
 | [Troubleshooting](#troubleshooting) | Check silent playback, missing lyrics and failed downloads |
-| [Local development](#building-from-source) | Run a snapshot, find the code and build an installer |
+| [Local development](#building-from-source) | Run a snapshot, explore the [project layout](#project-layout) and build an installer |
 
 ## Download and launch
 
@@ -90,11 +90,11 @@ Images show several builds and themes. The listening report uses simulated data.
 | Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
 | Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, [home libraries](docs/architecture/account-media.md) and system media controls |
-| Listening report | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
+| [Listening report](#listening-report) | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
 
 ## User guide
 
-Start by importing music below. If you already have a playlist URL, paste it into Search and press Enter. Click the cover on the playback bar to open the lyrics.
+Drop a local track into the window to import it. If you have a playlist URL, paste it into [Search](#search-and-save-online-playlists) and press Enter. Click the cover on the playback bar to open the lyrics.
 
 ### Import local music
 
@@ -207,7 +207,7 @@ Open **Library → Listening report** and choose a day, week, month, quarter, ye
 | Which songs stayed with me? | Rank tracks by days or months heard and check listening patterns across days. |
 | How did my habits change? | Compare equal periods and explore genre, album, decade, tempo and current favorites. |
 | What did I play that day? | Select a point on the chart or choose **Play top tracks** to start a new queue. Playback insights show sessions, early changes, coverage and repeats. |
-| Can I save a memory? | Use **Play my story**, then **Create poster**. Choose one of five designs and hide track and artist names before saving a 1200 × 1600 PNG. The bright point in Orbit marks your peak listening time. |
+| Can I save a memory? | Use **Play my story**, then **Create poster**. Choose one of five designs and hide track and artist names before saving a [1200 × 1600 PNG](docs/screenshots/annual-poster.png). The bright point in Orbit marks your [peak listening time](docs/screenshots/listening-patterns.png). |
 
 Group the [playback timeline](docs/guides/history.md#playback-history) by date or session to report on individual tracks or a selection. Hiding the report under **Settings → Appearance → Sidebar & shortcuts**, pausing recording or setting the recent limit to zero preserves existing [statistics](docs/guides/annual.md#listening-report).
 

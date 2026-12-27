@@ -1,6 +1,7 @@
 # Folia 设置逐项实现与验证
 
-[调研原表](folia-settings-gap.md) · [设置用法](../guides/settings.md) · [迁移与缓存](../guides/storage.md) · [默认值与恢复分组](../../src/shared/settingsDefaults.ts)
+- **界面差异**　对照[调研原表](folia-settings-gap.md)与[设置用法](../guides/settings.md)。
+- **数据变化**　查看[迁移与缓存](../guides/storage.md)，重置后按[默认值与恢复分组](../../src/shared/settingsDefaults.ts)核对。
 
 以下编号沿用原表。在 Windows、Node.js 26 和独立测试资料目录下验证。桌面用例使用合成音频、歌词和临时曲库。歌词补查另有匿名联网抽样。同步服务使用本机回环服务或模拟返回值。表中区分实际窗口、系统会话、文件回读和纯逻辑验证。
 

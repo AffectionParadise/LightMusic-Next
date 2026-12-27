@@ -1,6 +1,8 @@
 # 轻音歌词格式缺口与实测样本
 
-2026-12-20 · Windows · Node.js 26.15.0 · [修复后复测](#修复后复测) · [排查时逐例回读表](data/lyric-formats.md) · [合成样本](../../tests/fixtures/lyric-format-cases.mjs) · [复测脚本](../../scripts/audit-lyric-formats.mjs)
+2026-12-20 · Windows · Node.js 26.15.0
+
+比较[排查时逐例回读表](data/lyric-formats.md)和[修复后复测](#修复后复测)，确认哪些文件已能正常读取。复现时使用同一批[合成样本](../../tests/fixtures/lyric-format-cases.mjs)与[复测脚本](../../scripts/audit-lyric-formats.mjs)。
 
 **优先处理能打开却显示错误的文件。** 同一份酷狗逐字歌词用 `.krc` 保存能读到译文，改成 `.lrc` 后逐字仍在，译文却消失。QQ 三轨 JSON 的 Base64 字符串会进入正文。遇到这两类问题，单看“加载成功”或行数都会漏报。
 

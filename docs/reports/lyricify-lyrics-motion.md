@@ -1,6 +1,8 @@
 # Lyricify 4 高亮歌词与滚动样式
 
-[文档中心](../README.md) · [官方展示图](https://lyricify.app/showcase/showcase1.png) · [官方术语](https://docs.lyricify.app/lyricify-4/terms/) · [轻音对照样本](#用轻音样本核对交接时刻)
+[文档中心](../README.md) · [轻音对照样本](#用轻音样本核对交接时刻)
+
+阅读[官方术语](https://docs.lyricify.app/lyricify-4/terms/)时对照[官方展示图](https://lyricify.app/showcase/showcase1.png)，确认各个名称对应的画面。
 
 **观察换句时，先看亮色走到哪个字，再看每句移到了哪里。** 当前句可以只有一部分文字亮起，没唱到的部分仍然清晰。整句向上移动时，相邻句有先后跟随的感觉。两句的演唱时间如果重叠，下一句亮起时，上一句还可以继续唱完尾音。
 

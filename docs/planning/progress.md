@@ -32,13 +32,15 @@
 
 - 增加用户原站链接、资料、收藏和分栏。网易云支持周榜与全部时间，哔哩哔哩和猫耳支持最多播放，喜马拉雅按用户作品的页码和方向请求。堆糖三页核对 59 人。QQ 公开歌单请求合并并保留分栏，当前接口受限。
 - 新增完整保存和本地解码的样本来自网易云用户公开歌单、听歌总榜和 5sing 原创。总榜首轮前三首不可用，第 6 首单独复验通过。
-- [用户页截图](../screenshots/user-info.png) · [功能对照](../parity/parity.md#0150-用户与作品) · [分站结果](../architecture/sources.md#electron-0150-分站验收) · [完整验收与剩余限制](../reports/verification.md)
+- 界面变化见[用户页截图](../screenshots/user-info.png)和[功能对照](../parity/parity.md#0150-用户与作品)。
+- 各平台差异见[分站结果](../architecture/sources.md#electron-0150-分站验收)，测试范围见[完整验收与剩余限制](../reports/verification.md)。
 
 ## 0.14.0 电台与节目
 
 - 电台支持链接或编号读取、资料重试、收藏和回退。网易云按原版读取节目，猫耳按正剧、访谈和音乐分页。咪咕可续载，QQ 音乐避免把新随机结果追加到同一批。喜马拉雅资料可读，节目仍要求验证。
 - 酷狗歌手 MV 通过视频主机校验和实播，已验证原画质下载与本地回放。网易云、酷狗、5sing、QQ 音乐、酷我共 7 个下载样本均在关闭第三方解析和换源后走完保存和回放。不能推断其他作品的权限。
-- [电台窗口](../screenshots/radio-info.png)、[功能对照](../parity/parity.md#0140-电台节目和下载)、[19 站实测](../architecture/sources.md#electron-0140-分站验收)、[实播与剩余差距](../reports/verification.md)。本地交付包不含 Java 运行时。
+- 对照[电台窗口](../screenshots/radio-info.png)和[功能对照](../parity/parity.md#0140-电台节目和下载)检查入口。本地交付包不含 Java 运行时。
+- 按[19 站实测](../architecture/sources.md#electron-0140-分站验收)查看可用性，播放结果见[实播与剩余差距](../reports/verification.md)。
 
 ## 0.13.0 歌手、推荐与媒体
 

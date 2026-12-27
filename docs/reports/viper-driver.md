@@ -19,7 +19,8 @@
 
 两组各有 79 次驱动调用，包含同参数重复控制 `tubeCheck`，按 78 组等权统计。每个指标先在组内取平均绝对差，再在组间取平均。数值反映这些参数点的误差，不能推断所有歌曲、耳机或采样率的主观听感。THD 列反映与参考值的差距，不能当作播放器自身失真率。
 
-[校准音频逐项数据](data/viper-driver.json) · [复核音频逐项数据](data/viper-driver-check.json) · [增益上限专项数据](data/viper-driver-gain.json) · [实播路径逐项数据](data/viper-driver-routes.json)
+- **参数校准**　对比[校准音频逐项数据](data/viper-driver.json)和[复核音频逐项数据](data/viper-driver-check.json)。
+- **播放验证**　查看[增益上限专项数据](data/viper-driver-gain.json)，按输出方式核对[实播路径逐项数据](data/viper-driver-routes.json)。
 
 ## 分模块对照
 

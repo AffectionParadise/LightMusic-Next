@@ -2,7 +2,8 @@
 
 2026-12-23 · Windows · Node.js 26 · 轻音 Electron 本地构建
 
-[账号操作与退出](source-account-verification.md#从哪里进入) · [会话与权限设计](../architecture/account-media.md) · [可用栏目登记](../../src/shared/sourceAccounts.ts) · [界面分组](../../src/renderer/src/features/accounts/sections.ts)
+- **身份与权限**　按[账号操作与退出](source-account-verification.md#从哪里进入)复核流程，对照[会话与权限设计](../architecture/account-media.md)确认数据边界。
+- **栏目与入口**　将[可用栏目登记](../../src/shared/sourceAccounts.ts)与[界面分组](../../src/renderer/src/features/accounts/sections.ts)对照，定位缺失的操作。
 
 ## 使用与恢复
 
@@ -32,7 +33,7 @@
 
 | 来源 | 参考的上游实现 | 轻音的处理 |
 | --- | --- | --- |
-| 哔哩哔哩 | [扫码](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/login/login_action/QR.md) · [收藏夹](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/fav/info.md) · [历史](https://github.com/huang3292/bilibili-API-collect-save/blob/master/docs/historytoview/history.md) · [music-lib](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/bilibili/login.go) | [适配器](../../src/services/sources/bi/account.ts)兼容实测的新版扫码页和旧版路径，核对官方域名、参数和本次取码标识。通过本人接口后才加载个人栏目。收藏夹校验所属用户，历史仅续载时间向前的有效视频游标，失效或不支持的条目计入缺项 |
+| 哔哩哔哩 | 登录<br>[扫码](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/login/login_action/QR.md)<br>个人内容<br>[收藏夹](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/fav/info.md)、[历史](https://github.com/huang3292/bilibili-API-collect-save/blob/master/docs/historytoview/history.md)<br>参考实现<br>[music-lib](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/bilibili/login.go) | [适配器](../../src/services/sources/bi/account.ts)兼容实测的新版扫码页和旧版路径，核对官方域名、参数和本次取码标识。通过本人接口后才加载个人栏目。收藏夹校验所属用户，历史仅续载时间向前的有效视频游标，失效或不支持的条目计入缺项 |
 | 咪咕音乐 | [MiguGo 网页接口](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/services/api/migu_music_api.dart) · [账号目录模型](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/models/account_library.dart) | [适配器](../../src/services/sources/mg/account.ts)以本人接口识别登录。游客资料返回 290001，日推返回 200205。只取显示所需的公开字段。喜欢列表须唯一匹配，明确为零时显示空状态，其他情况需有效编号。歌单明细只请求固定的官方接口 |
 | 网易云音乐 | [api-enhanced](https://github.com/laoshuikaixue/api-enhanced/tree/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module) 中的 personalized_djprogram、user_playlist_collect 和 digitalAlbum_purchased | [适配器](../../src/services/sources/nc/account.ts)区分推荐节目和推荐电台，分列收藏歌单与原有歌单，分别处理已购专辑和单曲。节目按原有节目规则解析 |
 | QQ 音乐 | [QQMusicApi 用户模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py) · [登录模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/login.py) | [偏好和会员](../../src/services/sources/qq/account.ts)检查业务码和对应数组。实测 GetDislikeList 空页返回 Page=0，改为按歌曲、歌手、风格分别记录末项编号。更新[取码参数](../../src/services/sources/qq/qr.ts)，保留手动官网入口。匿名换码曾出现连接中断，重试通过 |

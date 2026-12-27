@@ -36,7 +36,11 @@
 
 ## 项目复测
 
-[字形与弹簧](../../src/core/motion.ts) · [词层和滚动](../../src/renderer/src/features/lyrics/lyrics.tsx) · [渐变与模糊](../../src/renderer/src/style.css) · [原生采样回归](../../tests/unit/lyric-vocals.test.ts) · [窗口断言](../../tests/e2e/lyric-vocals-ui.mjs) · [TTML 测试文件](../../tests/fixtures/vocal-parts.ttml)
+| 复测内容 | 实现与样本 | 验证方法 |
+| --- | --- | --- |
+| 运动曲线 | [字形与弹簧](../../src/core/motion.ts) | [原生采样回归](../../tests/unit/lyric-vocals.test.ts) |
+| 逐词高亮 | [词层和滚动](../../src/renderer/src/features/lyrics/lyrics.tsx) | [窗口断言](../../tests/e2e/lyric-vocals-ui.mjs) |
+| 明暗与层次 | [渐变与模糊](../../src/renderer/src/style.css) | 使用 [TTML 测试文件](../../tests/fixtures/vocal-parts.ttml) 对照画面 |
 
 ```powershell
 $env:LIGHTMUSIC_TEST_WINDOWS = 'hidden'

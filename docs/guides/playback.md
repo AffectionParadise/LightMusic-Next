@@ -1,6 +1,8 @@
 # 从播放到离线回放
 
-[文档中心](../README.md) · [曲库与搜索](library.md) · [歌词与音源](lyrics-and-sources.md) · [设置默认值](settings.md)
+[文档中心](../README.md) · [设置默认值](settings.md)
+
+还没找到想听的歌时，先看[曲库与搜索](library.md)。能播放但缺少歌词时，查看[歌词与音源](lyrics-and-sources.md)。
 
 ## 播放栏与队列
 

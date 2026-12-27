@@ -1,6 +1,8 @@
 # 原音源下载与本机回放
 
-[文档中心](../README.md) · [下载操作](../guides/playback.md#任务菜单) · [历史对照](download-recovery.md) · [各轮原始数据](data/direct-audio.json)
+[文档中心](../README.md) · [下载操作](../guides/playback.md#任务菜单)
+
+核对同一首歌在不同轮次的下载结果时，参阅[历史对照](download-recovery.md)与[各轮原始数据](data/direct-audio.json)。
 
 2026 年 12 月 17 日，Windows，LightMusic-Next 0.20.0 开发构建。覆盖 15 个音频来源的 21 个不同条目。**13 个来源的 19 个可播放条目都能直接保存并从本机回放**。另两个条目在两端均没有可播放的完整文件，详见下文。结果只代表实测条目和当时的网络环境。
 

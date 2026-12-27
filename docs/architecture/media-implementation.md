@@ -1,6 +1,8 @@
 # 媒体功能与使用说明
 
-[返回首页](../../README.md) · [原始建议](media-capabilities.md) · [格式指南](../guides/lyrics-subtitle-formats.md) · [回读实测表](../parity/caption-compatibility.md)
+[返回首页](../../README.md) · [原始建议](media-capabilities.md)
+
+处理具体文件时，先在[格式指南](../guides/lyrics-subtitle-formats.md)中确认格式，再用[回读实测表](../parity/caption-compatibility.md)核对导入结果。
 
 ## 常用操作
 

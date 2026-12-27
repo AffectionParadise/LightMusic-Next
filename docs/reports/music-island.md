@@ -2,7 +2,9 @@
 
 2026 年 12 月 22 日 · Windows 11 · LightMusic 0.25.0 源码开发构建
 
-[设计与验收条件](../planning/music-island.md#逐项验收) · [交互原型](../planning/music-island.html) · [使用与找回](../guides/widgets.md#音乐岛) · [改版前的桌面记录](island-windows.md)
+操作入口和位置重置见[使用与找回](../guides/widgets.md#音乐岛)。对照旧版时查阅[改版前的桌面记录](island-windows.md)。
+
+复核设计时，可按[设计与验收条件](../planning/music-island.md#逐项验收)逐项操作[交互原型](../planning/music-island.html)。
 
 **结论**　I01–I16 均已执行。已复现并修复拖动中销毁窗口导致的主进程异常，以及 100% 副屏重开时播放条变高的问题。100% ↔ 150% 封面拖动已用系统鼠标完成双向实测，连续 8 程仅在窗口内指针模式下通过，系统鼠标连续性仍待补验。Windows 搜狗拼音三组候选窗操作通过。跨屏使用 Windows 扩展虚拟屏，休眠按约定仅回放事件。
 

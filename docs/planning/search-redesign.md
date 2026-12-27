@@ -2,7 +2,9 @@
 
 > 以下为整改前的评估与验收目标。实施情况、联网复测和剩余限制见[搜索重构与逐源验证](../reports/search-refactor.md)。
 
-[文档中心](../README.md) · [搜索与推荐使用说明](../guides/library.md) · [来源能力](../architecture/source-matrix.md) · [字段抽样记录](../reports/data/search-fields.json)
+[文档中心](../README.md) · [搜索与推荐使用说明](../guides/library.md)
+
+评审结果列表前，先看[来源能力](../architecture/source-matrix.md)，再从[字段抽样记录](../reports/data/search-fields.json)确认哪些信息可用。
 
 ## 建议先解决什么
 

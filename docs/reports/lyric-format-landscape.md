@@ -10,7 +10,9 @@
 
 ## 怎么判断遗漏
 
-- 先查[手动选择与同名匹配清单](../../src/shared/lyricFiles.ts)、[实际文件读取](../../src/services/lyrics/localLyrics.ts)、[结构化歌词](../../src/services/lyrics/structuredLyrics.ts)、[内嵌标签](../../src/services/lyrics/embeddedLyrics.ts)，再核对[最终显示行](../../src/core/lyrics.ts)。能选择 `.xml` 或 `.json` 只能说明扩展名允许通过。
+- **能否选中文件**　先查[手动选择与同名匹配清单](../../src/shared/lyricFiles.ts)。能选择 `.xml` 或 `.json` 只能说明扩展名允许通过。
+- **能否读到歌词**　外部文件看[实际文件读取](../../src/services/lyrics/localLyrics.ts)和[结构化歌词](../../src/services/lyrics/structuredLyrics.ts)，音频文件看[内嵌标签](../../src/services/lyrics/embeddedLyrics.ts)。
+- **能否正确展示**　核对[最终显示行](../../src/core/lyrics.ts)。
 - **实测**指下表中的自制输入或公开样例经过当前版本读取。**实现对照**指外部有读取器或规范，本地未找到对应专用逻辑，可能已有通用解析器能取到部分文字。**待样本**仅作线索。工程中的音符、投影页和正文歌本分开评价。
 - 只评估导入和歌词语义。下载白名单、音源取词、导出、播放授权和原软件视觉效果分别处理。已收录格式参见[使用指南](../guides/lyrics-subtitle-formats.md)和[上次修复后复测](lyric-format-audit.md#修复后复测)，字幕格式另见[字幕索引](../guides/subtitle-format-index.md)。
 

@@ -1,6 +1,8 @@
 # 项目来源、鸣谢与许可
 
-[文档中心](README.md) · [English overview](../README.en.md) · [随包声明](../resources/legal/NOTICE.md) · [许可证正文](../LICENSE)
+[文档中心](README.md) · [English overview](../README.en.md)
+
+核对发行包中的署名和许可条件时，请查阅[随包声明](../resources/legal/NOTICE.md)与[许可证正文](../LICENSE)。
 
 轻音（LightMusic）最初采用 Java 实现。[Java 版](https://github.com/AffectionParadise/LightMusic)为 Next 提供了产品设计、服务实现、配置格式、主题和图形素材的参考。感谢参与原版、Next、翻译、测试和问题报告的贡献者。
 

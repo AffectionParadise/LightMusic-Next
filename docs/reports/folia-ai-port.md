@@ -15,7 +15,8 @@
 | 同步和删除 | 主题压缩包保留配对。回环同步先确认读取，再确认覆盖或取消，验证上传不含关键词和图标。归档后确认删除会移除配对、绑定、收藏和最近记录 |
 | OBS 与模组 | OBS 在配置生成层核对绑定颜色和默认回退。模组读取当前会话的副本，修改返回值不会改写宿主，旧快照切换后失效 |
 
-[分词与设备单测](../../tests/unit/folia-ai-port.test.ts) · [回环同步](../../tests/unit/memory-sync.test.ts) · [删除](../../tests/unit/delete-theme.test.ts) · [Electron 编辑器](../../tests/e2e/folia-ai.mjs)
+- **编辑器**　从[分词与设备单测](../../tests/unit/folia-ai-port.test.ts)开始，再运行[Electron 编辑器](../../tests/e2e/folia-ai.mjs)用例。
+- **状态变化**　分别检查[回环同步](../../tests/unit/memory-sync.test.ts)和[主题删除](../../tests/unit/delete-theme.test.ts)。
 
 ## 整曲推理和回退
 

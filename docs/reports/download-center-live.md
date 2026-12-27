@@ -350,7 +350,8 @@ Remove-Item Env:LIGHTMUSIC_TEST_FORUM, Env:LIGHTMUSIC_TEST_RECORDINGS, Env:LIGHT
 
 2026 年 12 月 20 日使用隔离曲库运行完整 Electron 播放器。19 个内置来源中，豆瓣和堆糖仅测目录，另有 9 个 MV 入口。对 26 个媒体入口各固定一个[公开录音或视频编号](../../tests/helpers/download-recordings.json)，只比较相同编号的结果。目录排序变化时，读取测试曲库内同一编号的公开元信息，重新申请地址。没有跨平台复制取流地址、凭据或文件。私人 LX 脚本未纳入。
 
-[操作指南](../guides/playback.md#下载管理) · [同曲对照数据](data/download-same-recordings.json) · [联网测试](../../tests/live/download-center.mjs) · [工作流](../../.github/workflows/download-center.yml)
+- **核对结果**　按[操作指南](../guides/playback.md#下载管理)查看任务，对照[同曲对照数据](data/download-same-recordings.json)确认曲目。
+- **重新运行**　查看[联网测试](../../tests/live/download-center.mjs)及[工作流](../../.github/workflows/download-center.yml)。
 
 ### QQ 音乐与酷我的取址差异
 
@@ -522,7 +523,8 @@ Remove-Item Env:LIGHTMUSIC_TEST_FALLBACK, Env:LIGHTMUSIC_TEST_RECORDINGS, Env:LI
 
 本轮抽查了 19 个内置来源，另测 9 个同时提供音频和 MV 的入口。Windows 主轮的 28 行中，豆瓣、堆糖仅返回目录，余下 26 个媒体入口有 **23 个至少完成一份文件**。其中 13 个为音频、10 个为视频。HiFiTi 和咕咕音乐的文件实际由酷我提供。这里按入口计数，不代表 23 家独立服务。
 
-[操作指南](../guides/playback.md#下载管理) · [本轮记录和补测数据](data/download-center-live.json) · [联网脚本](../../tests/live/download-center.mjs) · [跨平台工作流](../../.github/workflows/download-center.yml)
+- **核对结果**　按[操作指南](../guides/playback.md#下载管理)查看任务，对照[本轮记录和补测数据](data/download-center-live.json)核查样本。
+- **复现实验**　查看[联网脚本](../../tests/live/download-center.mjs)和[跨平台工作流](../../.github/workflows/download-center.yml)。
 
 ## 下载与续传复查
 
