@@ -917,6 +917,12 @@ function Input({ m }: { m: Model }) {
         {c.source === 'api' && (
           <>
             <Address m={m} id="stage" />
+            {toggle(
+              'stagePlayerRead',
+              tr('允许读取播放器与队列', 'Share player status and queue'),
+              tr('持有舞台令牌的本机工具可读取曲名、播放位置和队列，并订阅变化。隐私模式暂停共享。',
+                'Local tools with the stage token can read titles, playback time and the queue and subscribe to updates. Private mode stops sharing.')
+            )}
             <small>
               {tr(
                 '使用 Bearer 令牌提交歌词到 POST /stage/lyrics，进度更新发送到 /stage/lyrics/clock。',

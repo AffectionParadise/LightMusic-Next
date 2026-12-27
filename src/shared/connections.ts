@@ -18,6 +18,7 @@ export const connectionDefaults = {
   translations: true,
   words: true,
   stage: false,
+  stagePlayerRead: false,
   stagePort: 32111,
   source: 'api' as 'api' | 'now' | 'cap',
   capPort: 8765,

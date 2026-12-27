@@ -120,7 +120,9 @@
   "build": {
     "appId": "org.lightmusic.desktop.electron",
     "asar": true,
-    "asarUnpack": ["out/main/mnn/*folia_mnn.*"],
+    "asarUnpack": [
+      "out/main/mnn/*folia_mnn.*"
+    ],
     "afterPack": "scripts/windows-brand.cjs",
     "npmRebuild": false,
     "files": [
@@ -176,12 +178,20 @@
         {
           "from": "node_modules/onnxruntime-node",
           "to": "mix-runtime/node_modules/onnxruntime-node",
-          "filter": ["package.json", "dist/*.js", "bin/napi-v6/win32/${arch}/*"]
+          "filter": [
+            "package.json",
+            "dist/*.js",
+            "bin/napi-v6/win32/${arch}/*"
+          ]
         },
         {
           "from": "node_modules/onnxruntime-common",
           "to": "mix-runtime/node_modules/onnxruntime-common",
-          "filter": ["package.json", "dist/cjs/package.json", "dist/cjs/**/*.js"]
+          "filter": [
+            "package.json",
+            "dist/cjs/package.json",
+            "dist/cjs/**/*.js"
+          ]
         },
         {
           "from": "resources/gstreamer",
@@ -209,6 +219,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "8.18.1",
     "@vitejs/plugin-react": "^5",
     "@webgpu/types": "0.1.74",
     "@xmldom/xmldom": "0.9.12",
@@ -254,6 +265,7 @@
     "vite": "^7",
     "vitest": "^4",
     "wanakana": "^5.3.1",
+    "ws": "8.21.3",
     "zod": "^4",
     "zustand": "5.0.15"
   },

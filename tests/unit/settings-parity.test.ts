@@ -205,6 +205,7 @@ it('keeps long AI endpoints and the full daily limit across partial and legacy s
 })
 
 const connectionValues: ConnectionOptions = {
+  stagePlayerRead: true,
   obs: true, obsPort: 34567, transparent: false, showSong: false, hidePaused: true, keepMotion: true,
   layout: 'pair', alignment: 'left', secondary: 'roman', size: 30, color: '#223344', delay: -120,
   lyrics: true, lyricsPort: 34568, translations: false, words: false, stage: true, stagePort: 34569,

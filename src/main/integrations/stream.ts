@@ -12,6 +12,7 @@ import type { Theme } from '../../core/theme'
 import type { LyricSegmentRow } from '../../shared/lyricSegmentation'
 import { currentLine, lineEnd, timeline, vocalTracks, type Line } from '../../core/lyrics'
 import { StageInput, type StageSong } from './stage'
+import { StagePlayer } from './stagePlayer'
 import page from './overlay.html?raw'
 
 const local = '127.0.0.1'
@@ -128,6 +129,7 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
 
 export class Broadcast {
   stage = new StageInput()
+  private player = new StagePlayer(() => this.state(), () => this.options().stagePlayerRead)
   private servers = new Map<Endpoint, Server>()
   status: Record<Endpoint, ServiceState> = { obs: 'off', stage: 'off', lyrics: 'off' }
   private clients = new Set<ServerResponse>()
@@ -252,6 +254,7 @@ export class Broadcast {
     }
   }
   refresh() {
+    if (!this.player.available()) this.player.disconnect()
     this.previous = undefined
     this.send()
   }
@@ -284,6 +287,13 @@ export class Broadcast {
     const path = url.pathname
     if (id === 'stage') {
       if (req.headers.authorization !== 'Bearer ' + this.token('stage')) return reply(res, 401, null)
+      if (path.startsWith('/stage/player/')) {
+        if (!this.player.available()) return reply(res, 403, null)
+        if (req.method !== 'GET') return reply(res, 405, null)
+        const kind = path.slice('/stage/player/'.length)
+        if (!['status', 'time', 'queue'].includes(kind)) return reply(res, 404, null)
+        return reply(res, 200, this.player.snapshot(kind, url.searchParams))
+      }
       if (req.method === 'GET' && (path === '/stage/health' || path === '/stage/status'))
         return reply(res, 200, { ok: true, modeEnabled: true, hasLyrics: !!this.stage.song })
       if (path === '/stage/state' && req.method === 'DELETE') {
@@ -341,7 +351,10 @@ export class Broadcast {
     reply(res, 404, null)
   }
   stop(id: Endpoint) {
-    if (id === 'stage') this.stage.stop()
+    if (id === 'stage') {
+      this.player.stop()
+      this.stage.stop()
+    }
     if (id === 'obs') {
       for (const res of this.clients) res.destroy()
       clearInterval(this.tick)
@@ -373,6 +386,7 @@ export class Broadcast {
       })
     })
     server.maxConnections = 32
+    if (id === 'stage') this.player.attach(server, local + ':' + port, () => this.token('stage'))
     this.servers.set(id, server)
     server.on('error', (err: NodeJS.ErrnoException) => {
       if (server !== this.servers.get(id)) return
