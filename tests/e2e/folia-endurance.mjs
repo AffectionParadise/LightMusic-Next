@@ -302,6 +302,47 @@ try {
     requestAnimationFrame(frame)
   }, trio)
   await observeStage()
+  await host.evaluate(()=>{
+    const now=()=>Math.round(performance.now()-window.base)
+    window.records=[]
+    let id=0,last=0
+    const contexts=new WeakMap()
+    const ops=['compileShader','linkProgram','getProgramParameter','getProgramInfoLog','getShaderInfoLog','getUniformLocation','getActiveUniform','texImage2D','texSubImage2D','readPixels','getExtension','getShaderPrecisionFormat','getParameter','getContextAttributes','clientWaitSync','flush','deleteProgram','deleteBuffer','deleteFramebuffer','deleteTexture','renderbufferStorageMultisample','blitFramebuffer','drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','finish','bufferData','clear','getError']
+    const extSeen=new WeakSet()
+    const log=(...parts)=>window.records.push(parts)
+    function time(t){if (last && t-last>80)log('gap',now(),Math.round(t-last));last=t;requestAnimationFrame(time)}
+    requestAnimationFrame(time)
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(kind,...args){
+      const start=now(),gl=get.call(this,kind,...args),stop=now()
+      if(kind.startsWith('webgl')&&gl&&!contexts.has(gl)){
+         const meta={id:++id,seen:false}
+         contexts.set(gl,meta)
+         log('new',meta.id,start,stop-start,this.width,this.height,kind)
+         this.addEventListener('webglcontextlost',()=>log('lost',meta.id,now()))
+      }
+      return gl
+    }
+    for(const op of ops){
+      const source=WebGL2RenderingContext.prototype
+      const orig=source[op]
+      source[op]=function(...args){
+        const meta=contexts.get(this),t0=now(),v=orig.apply(this,args),dt=now()-t0
+        if(dt>=8) log(op,meta?.id,t0,dt)
+        if(op.startsWith('draw') && meta && !meta.seen){meta.seen=true;log('draw',meta.id,t0,this.canvas.width,this.canvas.height,document.getElementById('stage')?.dataset.mode)}
+        if(op==='getExtension'&&args[0]==='WEBGL_lose_context'&&v&&!extSeen.has(v)){
+          extSeen.add(v)
+          const lose=v.loseContext.bind(v)
+          v.loseContext=()=>{const start=now();lose();log('lose',meta?.id,start,now()-start)}
+        }
+        return v
+      }
+    }
+    if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+      new PerformanceObserver(items=>{for(const e of items.getEntries())if(e.duration>80)log('task',Math.round(e.startTime-window.base),Math.round(e.duration),e.scripts.map(s=>[s.sourceURL.split('/').at(-1),s.invoker,Math.round(s.executionStart-window.base),Math.round(s.duration)]).sort((a,b)=>b[3]-a[3]).slice(0,3))}).observe({type:'long-animation-frame'})
+    }
+  })
+  const traces = []
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -321,6 +362,7 @@ try {
     const intervals = []
     const gaps = []
     for (const mode of modes) {
+      if (mode === 'machi') await host.evaluate(() => { window.base = performance.now(); window.records = [] })
       const started = performance.now()
       let ms
       try {
@@ -348,6 +390,7 @@ try {
         )
       if (mode === 'diorama')
         await host.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' })))
+      if (switches.length === 8) traces.push(await host.evaluate(() => window.records.filter(([method]) => !['lost','task'].includes(method)).slice(0,25)))
       if (trio) {
         const interval = await host.evaluate(() => {
           const frames = window.glFrames
@@ -504,6 +547,7 @@ try {
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')
   assert.ok(last.keys <= samples[0].keys, 'retained keyboard listeners')
   assert.ok(last.documents <= warm.documents + 2, 'retained stage documents')
+  console.log('::notice title=Trace::' + JSON.stringify(traces.slice(0,5)))
   if (releaseProfile) {
     // Keep these measurements outside the timed run. Sample only on
     // Partita after the last mounted scene had time to drop its probe.
