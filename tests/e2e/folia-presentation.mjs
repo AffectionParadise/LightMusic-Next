@@ -45,6 +45,18 @@ try {
   await changed('rows', 'current+next+romanization')
   await options.getByRole('checkbox',{name:'模糊播放页标题栏背景'}).check()
   await changed('headerBlur',true)
+  const hall = options.getByRole('checkbox',{name:'影厅放映'})
+  await hall.check()
+  await options.locator('[data-value=back]').click()
+  await options.locator('[data-value=high]').click()
+  await options.getByRole('checkbox',{name:'影厅开灯'}).check()
+  await options.getByRole('checkbox',{name:'暂停后落幕'}).uncheck()
+  await w.waitForFunction(async ()=>(await window.light.initial()).prefs.foliaDisplay.cinema?.curtainsOnPause===false)
+  assert.deepEqual((await prefs()).foliaDisplay.cinema,{
+    enabled:true,quality:'high',seat:'back',houseLights:true,curtainsOnPause:false,spatial:false
+  })
+  await hall.uncheck()
+  console.log('PASS cinema settings and exit')
   await options.getByRole('button',{name:'舞台字体与字重'}).click()
   const mainFace = options.getByLabel('主词字体',{exact:true})
   await mainFace.fill('url(x)')

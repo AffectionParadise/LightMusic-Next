@@ -6,6 +6,10 @@
 
 ## 歌词渲染器
 
+座位声场使用上游场景的房间网格、扬声器和座位坐标，轻音在本地计算左右声道的[一次反射](../../src/folia/earlyReflections.ts)。只在开启时把经过限制的延迟与增益送到播放器，由 Web Audio 的卷积节点处理。没有接入 Steam Audio 的多次反射模拟。
+
+影厅按需加载同一快照中的 [cinemaRuntime](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/scenes/cinema)、三维镜头与投影矩阵。轻音提供[视点、时钟、封面灯光与投影面](../../src/folia/cinema.js)和[模组场景权限](../../src/folia/sceneHost.ts)。不截取桌面画面。副窗口和视频导出保留平面舞台。
+
 本目录附带 [Folia v0.8.6 完整源码快照](folia-v0.8.6.tar.gz)，对应提交 <samp>770fe5c925249bd1ae43b91cf067cfd819c777ed</samp>。
 Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可证位于源码包和应用资源目录中。
 [Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed) · [随包许可证](../../resources/folia/LICENSE)

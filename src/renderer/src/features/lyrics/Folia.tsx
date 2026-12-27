@@ -9,6 +9,7 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { setCinemaRoom } from '../../audio/cinemaRoom'
 import { useSoftwareMix } from '../../lib/useSoftwareMix'
 import { timeline } from '../../../../core/lyrics'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
@@ -195,6 +196,17 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   // on every adjustment would recreate the preview and interrupt text entry.
   const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
   useEffect(() => () => port?.close(), [port])
+  useEffect(()=>{
+    if(!port || wallpaper || studio || !display.cinema?.spatial || !display.cinema.enabled)return
+    const room=(event:MessageEvent)=>{
+      if(event.data && Object.hasOwn(event.data,'reflections'))setCinemaRoom(port,event.data.reflections)
+    }
+    port.addEventListener('message',room)
+    return ()=>{
+      port.removeEventListener('message',room)
+      setCinemaRoom(port,null)
+    }
+  },[port,wallpaper,studio,display.cinema?.enabled,display.cinema?.spatial])
   useEffect(() => {
     if (!port) return
     const original = p.foliaColor === 'original'
@@ -214,6 +226,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
+        sceneHost: !wallpaper && !studio,
+        cinema: !wallpaper && !studio ? display.cinema : undefined,
+        calmScene: reduce || feedback,
+        lowScene: limitStage || p.powerSave,
         wallpaper,
         relayActivity,
         staticMode: still,

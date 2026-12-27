@@ -21,6 +21,7 @@ import { stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
+import { sceneHost } from './sceneHost'
 import { modStorage } from './modStorage'
 import { createFoliumAudio } from '@/mods/folium/audio'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
@@ -37,7 +38,7 @@ import '@/index.css'
 // no main-process bridge, provider API or filesystem in this document.
 const sections = new Map()
 const stores = new Map()
-async function register(mode, id, load, allowed) {
+async function register(mode, id, load, allowed, canChangeScene) {
   const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
     load(),
     import('@/mods/folium/registries/visualizers'),
@@ -46,9 +47,15 @@ async function register(mode, id, load, allowed) {
   const store = modStorage(id, allowed)
   if (allowed) stores.set(mode, store)
   const noop = () => {}
+  const playback = modHost.service(mode)
+  const scene = scenes.service(mode, id, canChangeScene)
   await activate({
     env: { context: 'export' },
-    ...modHost.service(mode),
+    ...playback,
+    visualizer: scene.visualizer,
+    events: Object.freeze({
+      on: (name, handler) => name === 'visualizer.sceneChanged' ? scene.on(handler) : playback.events.on(name, handler)
+    }),
     audio: createFoliumAudio(() => activeMod === mode ? modAudio : silentAudio),
     log: console,
     storage: store.data.api,
@@ -102,6 +109,7 @@ function hydrate(mode, profile) {
 }
 const currentTime = motionValue(0)
 const modHost = modPlayback(() => currentTime.get())
+const scenes = sceneHost()
 let activeMod
 const audioPower = motionValue(0)
 const audioBands = {
@@ -183,6 +191,30 @@ class StageErrorBoundary extends React.Component {
 
 function Stage({ port }) {
   const [settings, configure] = useState(null)
+  const [scene, showScene] = useState(null)
+  const cinema = React.useRef(null)
+  const latest = React.useRef(null)
+  useEffect(() => scenes.connect(showScene), [])
+  useEffect(() => {
+    latest.current = settings
+    if (settings) cinema.current?.update(settings)
+  }, [settings])
+  useEffect(() => {
+    if (scene !== 'cinema' || !settings?.sceneHost) return
+    let stopped = false
+    const fail = () => {
+      if (!stopped) scenes.fallback()
+    }
+    void import('./cinema').then(({ mountCinema }) => {
+      if (!stopped) cinema.current = mountCinema(document.getElementById('stage'), latest.current, modAudio, fail,
+        reflections => port.postMessage({ reflections }))
+    }).catch(fail)
+    return () => {
+      stopped = true
+      cinema.current?.dispose()
+      cinema.current = null
+    }
+  }, [scene, settings?.sceneHost, port])
   const [index, setIndex] = useState(-1)
   const [incoming, showIncoming] = useState(null)
   useEffect(() => {
@@ -304,6 +336,8 @@ function Stage({ port }) {
         delete props.analysis
         const { key, events } = setSnapshot(analysis)
         activeMod = modules.has(mode) ? mode : undefined
+        scenes.update(activeMod, !!props.sceneHost, !!props.cinema?.enabled, language === 'en')
+        props.frameLimit = Number(frameLimit) || 0
         modHost.update(activeMod ? props : undefined, analysis, { key, events })
         const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
         if (!entry?.followsSongHandoff || !props.animateStyleSwitch || still || props.paused || wallpaper)
@@ -368,6 +402,7 @@ function Stage({ port }) {
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
   const { quality, requested, mixSession, samplingKey, ...visualProps } = settings
+  for (const key of ['sceneHost','cinema','calmScene','lowScene','frameLimit']) delete visualProps[key]
   const Visualizer = stages.get(settings.mode) || Renderer
   const marker = (mode) => mode === settings.mode ? (
     <>

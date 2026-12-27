@@ -7,6 +7,7 @@ import { glide, onProcessorFailure, spatialBus } from './mixing'
 import processURL from './signal.js?url&no-inline'
 import { viperPlan } from './viper'
 import { impulseNode } from './impulseNode'
+import { cinemaRoom } from './cinemaRoom'
 import { deviceCorrection } from './ddcLibrary'
 type PlaybackEvent = 'started' | 'ended' | 'failed' | 'waiting' | 'retry'
 export const engine = {
@@ -48,7 +49,9 @@ export function setupSound(
   const irOutput = ctx.createGain()
   const impulse = impulseNode(ctx, gain, irOutput)
   const ddc = deviceCorrection(ctx.sampleRate)
-  const listening = listeningNode(ctx, irOutput, limit)
+  const roomOutput = ctx.createGain()
+  const room = cinemaRoom(ctx, irOutput, roomOutput)
+  const listening = listeningNode(ctx, roomOutput, limit)
   let current: typeof sound = sound
   limit.connect(analysis)
   const filters = Array.from({ length: 5 }, () => {
@@ -122,6 +125,7 @@ export function setupSound(
     .catch(() => bypass('unavailable'))
   function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes, running = true) {
     listening.configure(p, reset)
+    room.configure(p.effectsOn && !p.mono && running && !!p.foliaDisplay.cinema?.spatial,reset || !running)
     ddc.configure(p)
     const fx = p.effectsOn ? p : sound
     current = fx
@@ -175,10 +179,12 @@ export function setupSound(
       post({ type: 'mixGuard', active })
     },
     close: () => {
+      room.close()
       ddc.close()
       space.close()
     },
     flush: () => {
+      room.flush()
       space.flush()
       listening.flush()
       impulse.flush()

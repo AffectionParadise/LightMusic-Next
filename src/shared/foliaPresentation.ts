@@ -35,10 +35,23 @@ const displayBase = {
 }
 
 export type FoliaSampling = { ssaa: boolean; msaa: boolean }
+export const cinemaDefaults = {
+  enabled: false, houseLights: false, curtainsOnPause: true, spatial: false,
+  seat:'middle' as 'front' | 'middle' | 'back',
+  quality:'low' as 'low' | 'medium' | 'high'
+}
+export type CinemaOptions = typeof cinemaDefaults
+function validCinema(c?: CinemaOptions) {
+  return c && typeof c === 'object' && !Array.isArray(c) &&
+    Object.keys(c).length === Object.keys(cinemaDefaults).length &&
+    Object.entries(cinemaDefaults).every(([key,v]) => Object.hasOwn(c,key) && typeof c[key as keyof CinemaOptions] === typeof v) &&
+    ['front','middle','back'].includes(c.seat) && ['low','medium','high'].includes(c.quality)
+}
 export type FoliaDisplay = typeof displayBase & {
   fonts?: FoliaFonts
   pair?: FoliaPair
   headerBlur?: boolean
+  cinema?: CinemaOptions
   director?: StyleDirector
   sampling?: FoliaSampling
 }
@@ -72,13 +85,15 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
   if (director && !validDirector(data.director)) return false
   if (sampling && (!data.sampling || Object.keys(data.sampling).length !== 2 ||
     typeof data.sampling.ssaa !== 'boolean' || typeof data.sampling.msaa !== 'boolean')) return false
+  const cinema = Object.hasOwn(data, 'cinema')
+  if (cinema && !validCinema(data.cinema)) return false
   if (header && typeof data.headerBlur !== 'boolean') return false
   if (paired) {
     const pair = songPair(data.pair)
     if (!pair || !readablePair(pair) || JSON.stringify(pair) !== JSON.stringify(data.pair)) return false
   }
   if ((fonts && !validFoliaFonts(data.fonts)) ||
-    Object.keys(data).length !== keys.length + Number(fonts) + Number(paired) + Number(header) + Number(director) + Number(sampling) || !keys.every(key =>
+    Object.keys(data).length !== keys.length + Number(fonts) + Number(paired) + Number(header) + Number(cinema) + Number(director) + Number(sampling) || !keys.every(key =>
     Object.hasOwn(data, key) && typeof data[key] === typeof foliaDisplayDefaults[key])) return false
   return validBackgrounds(data.backgrounds) && Array.isArray(data.pool) && data.pool.length <= stageModes.length &&
     new Set(data.pool).size === data.pool.length && data.pool.every(id => stageModes.includes(id)) &&

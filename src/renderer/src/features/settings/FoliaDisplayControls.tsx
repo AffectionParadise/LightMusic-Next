@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import catalog from '../../../../shared/catalog.json'
 import { nextFoliaStyle } from '../../../../shared/folia'
-import { stageModes, type FoliaDisplay } from '../../../../shared/foliaPresentation'
+import { cinemaDefaults, stageModes, type CinemaOptions, type FoliaDisplay } from '../../../../shared/foliaPresentation'
 import { FoliaDirectorControls } from './FoliaDirectorControls'
 import type { Prefs, Track } from '../../../../shared/model'
 import { SegmentSetting } from '../../ui/Controls'
@@ -52,6 +52,8 @@ export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
 export function FoliaDisplayControls({ prefs, en, set }: Props) {
   const [open, expand] = useState(false)
   const d = prefs.foliaDisplay
+  const cinema = d.cinema ?? cinemaDefaults
+  const updateCinema = (change: Partial<CinemaOptions>) => patch({ cinema:{ ...cinema, ...change } })
   const patch = (delta: Partial<FoliaDisplay>) => set({ foliaDisplay: { ...d, ...delta } })
   const t = (zh: string, english: string) => en ? english : zh
   function toggle(key: keyof FoliaDisplay, label: string) {
@@ -98,6 +100,30 @@ export function FoliaDisplayControls({ prefs, en, set }: Props) {
           {toggle('vignette', t('边缘暗角', 'Vignette'))}
         </>}</Reveal>
         {toggle('headerBlur', t('模糊播放页标题栏背景','Blur the player title bar'))}
+        <label><span>{t('影厅放映','Cinema')}</span>
+          <input type="checkbox" checked={cinema.enabled} onChange={()=>updateCinema({enabled:!cinema.enabled})} />
+        </label>
+        <Reveal>{cinema.enabled && <>
+          <small>{t('在主窗口播放页拖动可转头，双击回正。显卡不可用时恢复平面舞台。',
+            'Drag on the player to look around. Double-click to reset. The flat stage is used if graphics are unavailable.')}</small>
+          <SegmentSetting title={t('影厅座位','Seat')} value={cinema.seat}
+            options={[[ 'front', t('前排','Front')],['middle',t('中排','Middle')],['back',t('后排','Back')]]}
+            change={seat=>updateCinema({seat:seat as CinemaOptions['seat']})} />
+          <SegmentSetting title={t('影厅清晰度','Cinema quality')} value={cinema.quality}
+            options={[[ 'low', t('标准','Standard')],['medium',t('清晰','Clear')],['high',t('精细','Fine')]]}
+            change={quality=>updateCinema({quality:quality as CinemaOptions['quality']})} />
+          <label><span>{t('影厅开灯','House lights')}</span>
+            <input type="checkbox" checked={cinema.houseLights} onChange={()=>updateCinema({houseLights:!cinema.houseLights})} />
+          </label>
+          <label><span>{t('暂停后落幕','Curtains on pause')}</span>
+            <input type="checkbox" checked={cinema.curtainsOnPause} onChange={()=>updateCinema({curtainsOnPause:!cinema.curtainsOnPause})} />
+          </label>
+          <label><span>{t('座位声场','Seat acoustics')}</span>
+            <input type="checkbox" checked={cinema.spatial} onChange={()=>updateCinema({spatial:!cinema.spatial})} />
+          </label>
+          <small>{t('在立体声和音效开启时，根据座位与影厅材质加入早期反射。退出影厅恢复原声场。',
+            'With stereo and effects enabled, add early reflections based on seat and room materials. Leaving the cinema restores your previous sound.')}</small>
+        </>}</Reveal>
         <Reveal>{d.pair && <button className="pill" type="button" onClick={()=>{
           const next = {...d}
           delete next.pair
