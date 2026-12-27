@@ -115,6 +115,10 @@ export interface ProviderAccount {
   like?(client: AccountClient, id: string, value: boolean, user: Self): Promise<void>
   liked?(client: AccountClient, user: Self, id: string): Promise<boolean>
   dislike?(client: AccountClient, feed: 'daily' | 'fm', id: string): Promise<void>
+  fmFeedback?: {
+    accepts(song:Local):boolean
+    submit(client:AccountClient,user:Self,song:Local):Promise<Local|undefined>
+  }
   subscribe?(client: AccountClient, user: Self, list: string | Subscription, value: boolean): Promise<void>
   member?(client: AccountClient, user: Self, list: string, song: string, value: boolean): Promise<void>
   comment?(

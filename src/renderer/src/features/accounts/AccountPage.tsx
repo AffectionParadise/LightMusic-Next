@@ -74,7 +74,12 @@ import type { Send } from '../../App'
 import { accountError, requestAccount, currentSession } from './session'
 import { emptyFeedMessage, feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
-type Page = { feed: PersonalFeed; page: number; list?: string }
+const mixLabels:Record<string,string>={'3006':'VIP picks','3001':'Made for you','3004':'Hidden gems',
+  '3014':'Similar listeners','3101':'Concept picks','3005':'Trending now'}
+function variantName(item:{id:string;name:string}|undefined,source:string,en:boolean){
+  return item&&source==='KG'&&en?mixLabels[item.id]??item.name:item?.name
+}
+type Page = { feed: PersonalFeed; page: number; list?: string;variant?:string }
 type Pending = 'foreground' | 'append' | false
 type Snapshot = {
   route: Page
@@ -475,7 +480,7 @@ export function AccountPage({
           return
         }
         if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) restrict(0)
-        move({ feed: q.feed, list: q.list, page: q.page })
+        move({ feed: q.feed, list: q.list, page: q.page,variant:q.variant })
         pause(false)
         const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
         if (!next.more) continuation.current = undefined
@@ -533,7 +538,12 @@ export function AccountPage({
       }
       if (q.op === 'dislike') {
         show(cn('已提交不感兴趣反馈', 'Feedback submitted'))
-        set((old) => old && { ...old, items: old.items.filter((item) => item.key !== q.key) })
+        const replacement=result.page?.items[0]
+        set(old=>{
+          if(!old||!old.items.some(item=>item.key===q.key))return old
+          const insert=replacement&&!old.items.some(item=>item.identity===replacement.identity)
+          return {...old,items:old.items.flatMap(item=>item.key!==q.key?[item]:insert?[{...replacement,page:item.page}]:[])}
+        })
       }
       if (q.op === 'like') {
         show(cn('已更新云端喜欢', 'Cloud likes updated'))
@@ -562,7 +572,8 @@ export function AccountPage({
     }
   }
   const load = (feed: PersonalFeed, page = 1, list?: string) =>
-    void run({ ...base, op: 'feed', feed, page, list, continuation: page > 1 ? continuation.current : undefined })
+    void run({ ...base, op: 'feed', feed, page, list, continuation: page > 1 ? continuation.current : undefined,
+      variant:page===1&&route?.feed===feed?route.variant:undefined })
   useEffect(() => {
     // A finite list continues in the background, even before scrolling to its end.
     const seeking = pendingDirectoryPlay.current && route?.feed === 'playlist' &&
@@ -1129,16 +1140,19 @@ export function AccountPage({
                     {!plan && route && data?.variants?.length ? (
                       <MenuButton
                         cls="pill account-variant"
-                        title={route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
+                        title={route.feed==='recommended'?cn('推荐类型','Mix category'):
+                          route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
                         disabled={busy || writing}
-                        content={[{ id: '', name: route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
+                        content={[{ id: '', name: route.feed==='recommended'?cn('风格推荐','Style mix'):
+                          route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
                           ...data.variants].map(v => (
                           <Choice key={v.id} icon={accountFeedIcons(source)[route.feed]} active={(data.selectedVariant ?? '') === v.id}
                             click={() => void run({ ...base, op: 'feed', feed: route.feed, page: 1,
-                              variant: v.id || undefined })}>{v.name}</Choice>
+                              variant: v.id || undefined })}>{variantName(v,source,en)}</Choice>
                         ))}>
-                        {data.variants.find(v => v.id === data.selectedVariant)?.name ??
-                          (route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date'))}
+                        {variantName(data.variants.find(v => v.id === data.selectedVariant),source,en) ??
+                          (route.feed==='recommended'?cn('风格推荐','Style mix'):
+                            route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date'))}
                       </MenuButton>
                     ) : null}
                     {!plan && !adding && !!data && (

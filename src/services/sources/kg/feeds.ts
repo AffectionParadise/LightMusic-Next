@@ -128,33 +128,88 @@ async function songs(client: AccountClient, ids: string[], more: boolean) {
   const items = (await resolve(client, ids)).map((song) => ({ song }))
   return { items, missing: ids.length - items.length, more }
 }
+const cards=[
+  {id:'3006',name:'VIP 专属推荐'},
+  {id:'3001',name:'私人专属好歌'},
+  {id:'3004',name:'小众宝藏佳作'},
+  {id:'3014',name:'相似听众也喜欢'},
+  {id:'3101',name:'概念新推'},
+  {id:'3005',name:'潮流尝鲜'}
+]
+// Card responses vary between a top-level list and a nested song group.
+function cardRows(value:unknown):Row[] {
+  const work=[value]
+  const keys=['song_list','songlist','songList','songs','audios','list','lists','info','items',
+    'records','song_info','songInfo','data','result','response']
+  let empty=false
+  for(let i=0;i<work.length&&i<100;i++){
+    const row=work[i]
+    if(Array.isArray(row)){
+      if(!row.length)empty=true
+      const group=rowsOf(row.slice(0,30))
+      if(group.some(item=>item.audio_info||item.mixsongid||item.mix_song_id||item.hash||item.album_audio_id))return group
+      if(work.length<100)work.push(...group)
+    }else if(row&&typeof row==='object'){
+      const item=obj(row)
+      for(const key of keys)if(item[key]&&typeof item[key]==='object')work.push(item[key])
+    }
+  }
+  if(empty)return []
+  throw Error('invalid')
+}
+function fmIdentity(song:Local){
+  const hash=fileHash(song.remote?.hash)
+  const songid=numeric(song.remote?.kgMixId??song.remote?.id)
+  if(song.source==='KG'&&!song.video&&!song.path&&hash&&songid)return {hash,songid}
+}
+export const fmFeedback:NonNullable<ProviderAccount['fmFeedback']>={
+  accepts:song=>!!fmIdentity(song),
+  async submit(client,user,song){
+    const reject=fmIdentity(song)
+    if(!reject)throw Error('changed')
+    const page=await personalRadio(client,user,reject)
+    return page.items.find(item=>item.song.id!==song.id&&item.song.remote?.hash!==reject.hash)?.song
+  }
+}
+async function personalRadio(client:AccountClient,user:Parameters<ProviderAccount['feed']>[1],reject?:{hash:string;songid:string}) {
+  const { userid, token } = credentials(client, user)
+  const { mid, vip } = kugouSession(client)
+  const clienttime = Date.now()
+  const data = await gateway(client, '/v2/personal_recommend', 'persnfm.service.kugou.com', {
+    appid: 1005,
+    clienttime,
+    mid,
+    action: reject?'garbage':'login',
+    ...reject,
+    recommend_source_locked: 0,
+    song_pool_id: 0,
+    callerid: 0,
+    m_type: 1,
+    platform: 'ios',
+    area_code: 1,
+    remain_songcnt: 0,
+    clientver: 20489,
+    is_overplay: 0,
+    mode: 'normal',
+    key: kgParamKey(20489, clienttime),
+    userid,
+    kguid: userid,
+    token,
+    vip_type: vip
+  })
+  const rows=data.song_list ?? data.songs ?? data.list
+  return recommendations(reject&&rows==null?[]:rows)
+}
 export const feed: ProviderAccount['feed'] = async (client, user, feed, page, list) => {
   const { userid, token } = credentials(client, user)
-  if (feed === 'fm') {
-    const { mid, vip } = kugouSession(client)
-    const clienttime = Date.now()
-    const data = await gateway(client, '/v2/personal_recommend', 'persnfm.service.kugou.com', {
-      appid: 1005,
-      clienttime,
-      mid,
-      action: 'login',
-      recommend_source_locked: 0,
-      song_pool_id: 0,
-      callerid: 0,
-      m_type: 1,
-      platform: 'ios',
-      area_code: 1,
-      remain_songcnt: 0,
-      clientver: 20489,
-      is_overplay: 0,
-      mode: 'normal',
-      key: kgParamKey(20489, clienttime),
-      userid,
-      kguid: userid,
-      token,
-      vip_type: vip
-    })
-    return recommendations(data.song_list ?? data.songs ?? data.list)
+  if (feed === 'fm') return personalRadio(client,user)
+  if(feed==='recommended'&&list){
+    const card=cards.find(item=>item.id===list)
+    if(!card||page!==1)throw Error('unsupported')
+    const data=await gateway(client,'/youth/v1/song/single_card_recommend',undefined,
+      {tagid:'',u_info:'',source_mixsong:''},
+      {card_id:card.id,area_code:'1',platform:'ios',module_id:'1',ver:'v2',pagesize:'30',clientver:'11490'})
+    return {...recommendations(cardRows(data)),variants:cards,selectedVariant:card.id}
   }
   if (feed === 'daily' || feed === 'recommended') {
     const data =
@@ -167,7 +222,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
             {},
             { tagids: '' }
           )
-    return recommendations(data.song_list ?? data.songs ?? data.list)
+    return {...recommendations(data.song_list ?? data.songs ?? data.list),...(feed==='recommended'?{variants:cards}:{})}
   }
   if (feed === 'dailyHistory') {
     const result = await gateway(client, '/everyday/api/v1/get_history', dailyRouter, undefined, {

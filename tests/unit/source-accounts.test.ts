@@ -79,6 +79,21 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
   return { manager, act, login, local, remote, like, self, accept, open, dispatch, entity }
 }
 describe('account boundaries', () => {
+  it('binds replacement feedback to a single live FM row and projects a fresh key',async()=>{
+    const submit=vi.fn(async()=>song('23'))
+    const {act,login}=fixture({feeds:['fm','daily'],fmFeedback:{accepts:()=>true,submit}})
+    await login()
+    const daily=await act({op:'feed',feed:'daily',page:1})
+    expect(daily.page!.items[0].feedback).toBeUndefined()
+    expect((await act({op:'dislike',key:daily.page!.items[0].key})).error).toBe('changed')
+    const fm=await act({op:'feed',feed:'fm',page:1})
+    const key=fm.page!.items[0].key
+    const reply=await act({op:'dislike',key})
+    expect(reply.page!.items[0]).toMatchObject({title:'Track 23',feedback:'fm'})
+    expect(reply.page!.items[0].key).not.toBe(key)
+    expect((await act({op:'dislike',key})).error).toBe('changed')
+    expect(submit).toHaveBeenCalledOnce()
+  })
   it('limits portrait handles to a verified session and revokes stale images', async () => {
     let avatar = 'http://p1.music.126.net/me.jpg?private=example'
     const { manager, act } = fixture({ self: async () => ({ id: '7', name: 'test', avatar }) })
@@ -1450,6 +1465,43 @@ describe('Kugou QR identity', () => {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   })
   const confirmed = ok({ status: 4, userid: '7', nickname: 'me', token: 'fixture' })
+  const mix=(id:number)=>({mixsongid:String(id),songname:'Mix '+id,singername:'Guest',
+    hash:String(id).padStart(32,'e'),time_length:45})
+  it.each(['3006','3001','3004','3014','3101','3005'])('reads only the requested personal card %s',async variant=>{
+    const c=client(challenge,confirmed,ok({nickname:'me'}),ok({song_list:[]}),
+      ok({result:{items:Array.from({length:32},(_,i)=>mix(i+1))}}))
+    expect(await (await kg.challenge!(c)).check()).toBe('confirmed')
+    const user=(await kg.self(c))!
+    const root=await kg.feed(c,user,'recommended',1)
+    expect(root.variants?.map(v=>v.id)).toContain(variant)
+    expect(root.variants).toHaveLength(6)
+    await expect(kg.feed(c,user,'recommended',1,'123')).rejects.toThrow('unsupported')
+    await expect(kg.feed(c,user,'recommended',2,variant)).rejects.toThrow('unsupported')
+    const page=await kg.feed(c,user,'recommended',1,variant)
+    expect(page.items).toHaveLength(30)
+    expect(page.selectedVariant).toBe(variant)
+    expect(page.items[0]).toMatchObject({song:{source:'KG',title:'Mix 1',duration:45}})
+    const [path,init]=c.fetch.mock.calls.at(-1) as unknown as [string,RequestInit]
+    expect(new URL(path).pathname).toBe('/youth/v1/song/single_card_recommend')
+    expect(new URL(path).searchParams.get('card_id')).toBe(variant)
+    expect(init.method).toBe('POST')
+  })
+  it('uses the verified FM song hash and mix ID, ignoring repeats and empty replacements',async()=>{
+    const c=client(challenge,confirmed,ok({nickname:'me'}),ok({song_list:[mix(1)]}),
+      ok({song_list:[mix(1),mix(2)]}),ok({}),{status:0})
+    expect(await (await kg.challenge!(c)).check()).toBe('confirmed')
+    const user=(await kg.self(c))!
+    const [row]=(await kg.feed(c,user,'fm',1)).items
+    if(!('song' in row))throw Error('missing')
+    expect(kg.fmFeedback!.accepts({...row.song,source:'NC'})).toBe(false)
+    expect(kg.fmFeedback!.accepts({...row.song,remote:{id:'1'}})).toBe(false)
+    const replacement=await kg.fmFeedback!.submit(c,user,row.song)
+    expect(replacement?.title).toBe('Mix 2')
+    const [,init]=c.fetch.mock.calls.at(-1) as unknown as [string,RequestInit]
+    expect(JSON.parse(String(init.body))).toMatchObject({action:'garbage',hash:mix(1).hash,songid:'1'})
+    await expect(kg.fmFeedback!.submit(c,user,row.song)).resolves.toBeUndefined()
+    await expect(kg.fmFeedback!.submit(c,user,row.song)).rejects.toThrow('unavailable')
+  })
   it('prefers the verified Kugou portrait over the one from the QR confirmation', async () => {
     const pic = 'https://imge.kugou.com/kugouicon/165/qr.jpg'
     const current = 'https://imge.kugou.com/kugouicon/165/me.jpg'

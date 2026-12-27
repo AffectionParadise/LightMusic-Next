@@ -3,7 +3,7 @@ import { bindKugou, kugouSession } from '../../integrations/kgSession'
 import { authorized, parameters, request, seal, seconds } from './api'
 import { register } from './cloud'
 import { comment } from '../../integrations/kgComments'
-import { feed, feeds } from './feeds'
+import { feed, feeds, fmFeedback } from './feeds'
 import { likes, like, resolve } from './likes'
 import { signKg } from '../../catalogue/kgCatalogue'
 import {
@@ -140,6 +140,7 @@ async function issue(client: AccountClient, mid: string, dfid: string): Promise<
 export const account: ProviderAccount = {
   renew,
   feeds,
+  fmFeedback,
   likes,
   like,
   resolve,

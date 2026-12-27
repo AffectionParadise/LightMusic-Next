@@ -502,17 +502,33 @@ export class SourceAccounts {
         this.close(source)
         return ended ? {} : { error: 'uncertain' }
       }
-      if (q.op === 'feed') {
+      let replacement:Local|undefined
+      if(q.op==='dislike'&&api.fmFeedback){
+        const item=entry.items.get(q.key)
+        if(!item||!('song' in item)||item.song.source!==source||item.feedback!=='fm'||
+          item.origin?.feed!=='fm'||!api.fmFeedback.accepts(item.song))throw Error('changed')
+        entry.items.delete(q.key)
+        submitted=true
+        replacement=await api.fmFeedback.submit(client,user,item.song)
+        validate()
+        if(!replacement)return {}
+        if(replacement.source!==source||replacement.path||replacement.video||!replacement.remote)throw Error('invalid')
+      }
+      const request=q
+      if (request.op === 'feed'||replacement) {
+        const q:Extract<AccountRequest,{op:'feed'}>=request.op==='feed'?request:
+          {source,revision:request.revision,op:'feed',feed:'fm',page:1}
         const selected = q.list && entry.items.get(q.list)
-        // Only these two non-playlist feeds use a selector. QQ rechecks it
-        // against the current session's returned dates or scene IDs.
-        if (q.variant && (source !== 'QQ' || q.page !== 1 || !['dailyHistory', 'fm'].includes(q.feed)))
+        // Providers must also match the requested selector against their own allowlist.
+        const allowed=source==='QQ'&&['dailyHistory','fm'].includes(q.feed)||source==='KG'&&q.feed==='recommended'
+        if (q.variant && (!allowed || q.page !== 1))
           throw Error('unsupported')
         const list = selected && 'playlist' in selected ? selected.playlist : q.variant
         if (q.list && !selected) throw Error('changed')
         if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed))
           throw Error('unsupported')
-        const data = await api.feed(client, user, q.feed, q.page, list)
+        const data:Awaited<ReturnType<typeof api.feed>> = replacement?{items:[{song:replacement}],more:false}:
+          await api.feed(client, user, q.feed, q.page, list)
         validate()
         if (data.items.length > 500) throw Error('limit')
         if (api.completeCards) {
@@ -586,6 +602,7 @@ export class SourceAccounts {
           if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
             item.feedback = q.feed
           if ('song' in item && api.dislike && source === 'QQ' && q.feed === 'radar') item.feedback = 'fm'
+          if ('song' in item && q.feed==='fm' && api.fmFeedback?.accepts(item.song)) item.feedback='fm'
           entry.items.set(key, { ...item, ...(image ? { image } : {}), origin })
           const fingerprint =
             'song' in item
@@ -665,7 +682,7 @@ export class SourceAccounts {
         const queue = entry.queue
         const proceed = q.continuation && queue?.ticket === q.continuation &&
           queue.append(origin, data.items, source, data.missing)
-        if (!proceed) entry.queue = undefined
+        if (!proceed&&!replacement) entry.queue = undefined
         return {
           page: { items, more: data.more, missing: data.missing,
             ...(data.variants?.length && { variants: data.variants, selectedVariant: data.selectedVariant }) },
