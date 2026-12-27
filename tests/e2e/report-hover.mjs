@@ -45,16 +45,16 @@ try {
   const focus = enabled => cdp.send('Emulation.setFocusEmulationEnabled', { enabled })
   await focus(true)
   const open = name => w.locator('aside').getByRole('button', { name, exact: true }).click()
-  async function check(selector) {
+  async function check(selector, sizes = [[1280, 860], [800, 610]]) {
     const button = w.locator(selector).first()
-    await button.waitFor()
-    for (const size of [[1280, 860], [800, 610]]) {
+    for (const size of sizes) {
       const actual = await win.evaluate((b, size) => {
         b.setContentSize(...size)
         return b.getContentSize()
       }, size)
       await w.waitForFunction(([x, y]) => Math.abs(innerWidth - x) < 2 && Math.abs(innerHeight - y) < 2, actual)
       assert.equal(await w.evaluate(() => devicePixelRatio), scale)
+      await button.waitFor()
       console.log(selector, actual, scale)
       await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const exit = await watchHover(button)
@@ -76,7 +76,10 @@ try {
   await win.evaluate(b => b.setContentSize(1280, 860))
   await open('播放历史')
   await w.getByRole('button', { name: '近 7 天', exact: true }).click()
-  await check('.hist-periods button:enabled')
+  // Short history panes replace the period bars with a header shortcut.
+  // Verify both layouts and let focus return to the visible control.
+  await check('.hist-periods button:enabled', [[1280, 860], [800, 780]])
+  await check('.hist-report-alt:enabled', [[800, 610]])
   await open('下载管理')
   await check('.dl-heading .dl-order:visible')
   await open('听歌报告')
