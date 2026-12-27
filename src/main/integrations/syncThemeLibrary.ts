@@ -9,12 +9,14 @@ import { update } from '../preferences/preferences'
 import {
   exportFolia,
   foliaFingerprint,
+  foliaFingerprints,
   foliaRecord,
   foliaVisual,
   mappedThemes,
   paletteTheme,
   readFolia
 } from './foliaArchive'
+import { newestThemes, serverUpdates } from './foliaMirror'
 import type { Connections } from './connections'
 import type { Theme } from '../../core/theme'
 
@@ -32,11 +34,68 @@ export async function syncThemeLibrary(
   pending = true
   const filters = [{ name: 'Folia', extensions: ['zip', 'json'] }]
   try {
+    if (action === 'restoreServer') {
+      const picked = await dialog.showOpenDialog(main, { filters, properties: ['openFile'] })
+      if (picked.canceled || !picked.filePaths[0]) return ''
+      const input = readFolia(await readPreferenceBytes(picked.filePaths[0])).themes
+      if (!serverUpdates(input, []).length)
+        return tr('文件中没有兼容的单曲配色。', 'No compatible song colors in this file.')
+      const session = connections.themeSession()
+      if ((await ask({
+        kind: 'settings',
+        title: tr('检查服务器已有配色？', 'Check existing server colors?'),
+        description: session.host + '\n' + tr(
+          '先读取服务器记录并与文件比较。此步不上传文件内容。',
+          'Read server records and compare them to the file. Nothing from the file is sent at this step.'
+        ),
+        confirm: tr('比较', 'Compare')
+      })) !== 'confirm') return ''
+      const remote = await session.refresh()
+      const updates = serverUpdates(input, remote)
+      if (!updates.length) return tr('服务器已是最新。', 'Server colors are up to date.')
+      const existing = new Set(remote.map(row => row.fingerprint))
+      const changes = updates.filter(row => existing.has(row.fingerprint)).length
+      if (remote.length + updates.length - changes > 4000)
+        return tr('合并后超过 4000 条，未上传。', 'Combined library exceeds 4,000 records. Nothing uploaded.')
+      if ((await ask({
+        kind: 'settings',
+        title: tr('将文件中的配色写入服务器？', 'Write colors from the file to the server?'),
+        description: [
+          session.host, tr('新增 ', 'New ') + (updates.length - changes),
+          tr('替换旧版 ', 'Replace older ') + changes,
+          tr('跳过 ', 'Skipped ') + (input.length - updates.length),
+          tr('上传歌曲标识（可能含歌名、歌手、时长）、主题名称、配色、字体风格、动效强度、来源和时间。不会更改设置、删除记录或上传歌词装饰。分批写入，已写入的批次无法自动撤回。',
+            'Send song IDs (possibly including titles, artists and durations), theme names, colors, font styles, intensity, origin and dates. No settings changes, deletions or lyric decorations. Completed batches cannot be automatically undone.')
+        ].join(' · '),
+        items: updates.slice(0, 40).map(row => ({
+          title: row.theme.light.name,
+          detail: row.fingerprint + ' · ' + row.updatedAt
+        })),
+        confirm: tr('写入服务器', 'Write to server')
+      })) !== 'confirm') return ''
+      // No conditional writes in the v1 API. Re-read after approval so an
+      // intervening update does not silently invalidate the user's preview.
+      const latest = await session.refresh()
+      if (!isDeepStrictEqual(remote, latest))
+        return tr('服务器记录已变化，未上传。请重新比较。', 'Server records changed. Nothing sent. Compare again.')
+      let saved = 0
+      try {
+        while (saved < updates.length) {
+          const themes = updates.slice(saved, saved + 64)
+          await session.post('themes/put', { themes })
+          saved += themes.length
+        }
+      } catch {
+        return tr('传输中断，服务器已确认 ', 'Transfer interrupted. Server confirmed ') + saved + '/' + updates.length +
+          tr(' 条。请重新比较后再试。', ' records. Compare again before retrying.')
+      }
+      return tr('服务器已确认写入 ', 'Server confirmed ') + saved + tr(' 条配色。', ' palettes.')
+    }
     const themes: Theme[] = [...catalog.themes, ...s.themes]
     const current = active(s)
     const currentTrack = current && data[current.id]
     const old = structuredClone(s.prefs.songThemes)
-    const visual = () => [s.dark, s.prefs.style, s.prefs.translation, s.prefs.foliaProfiles]
+    const visual = () => [s.dark, s.prefs.style, s.prefs.translation, s.prefs.foliaProfiles, s.prefs.foliaDisplay, s.prefs.foliaRandom]
     const previous = structuredClone(visual())
     const associated = (t: Local) => {
       const id = old[t.id]
@@ -58,10 +117,22 @@ export async function syncThemeLibrary(
       if (!id || !theme || s.themeArchive.includes(theme.id)) return []
       return [foliaRecord(id, theme)]
     }
-    if (action === 'write') {
+    const bulk = action === 'downloadAll' || action === 'writeMerged'
+    const session = bulk ? connections.themeSession() : undefined
+    if (session && (await ask({
+      kind: 'settings',
+      title: tr('读取服务器主题库？', 'Read server themes?'),
+      description: session.host + '\n' + tr(
+        '不发送本机歌曲信息。未匹配的记录可在本次连接中再次匹配，断开后清除。不会修改服务器。',
+        'No local song metadata is sent. Unmatched records can be matched again until disconnect. No server changes.'
+      ),
+      confirm: tr('读取', 'Read')
+    })) !== 'confirm') return ''
+    const remote = await session?.refresh()
+    if (action === 'write' || action === 'writeMerged') {
       const tracks = Object.keys(old).flatMap((k) => (data[k] ? [data[k]] : []))
-      if (currentTrack && !tracks.includes(currentTrack)) tracks.push(currentTrack)
-      const records = tracks.flatMap(record)
+      if (!remote && currentTrack && !tracks.includes(currentTrack)) tracks.push(currentTrack)
+      const records = newestThemes([...(remote ?? []), ...tracks.flatMap(record)])
       if (!records.length && s.prefs.style === 'normal')
         return tr('暂无兼容主题或 Folia 样式。', 'No supported themes or Folia style available.')
       if (
@@ -71,10 +142,12 @@ export async function syncThemeLibrary(
           description: tr(
             '包含当前样式及 ' +
               records.length +
-              ' 条配色记录，可能含歌名、歌手、时长和平台歌曲编号。无音频、图片、歌词和账号。',
+              ' 条配色记录，可能含歌名、歌手、时长和平台歌曲编号。无音频、图片、歌词和账号。' +
+              (remote ? '本地无同步时间的绑定按本次导出时间合并。' : ''),
             'Includes the current style and ' +
               records.length +
-              ' color records, potentially with titles, artists, durations and track IDs. No audio, images, lyrics or accounts.'
+              ' color records, potentially with titles, artists, durations and track IDs. No audio, images, lyrics or accounts.' +
+              (remote ? ' Local bindings without sync dates use the export time.' : '')
           ),
           confirm: tr('选择位置', 'Choose location')
         })) !== 'confirm'
@@ -90,7 +163,9 @@ export async function syncThemeLibrary(
     }
     let items: unknown[] = []
     let patch: Partial<State['prefs']> = {}
-    if (action === 'read') {
+    if (remote) {
+      items = remote
+    } else if (action === 'read') {
       const picked = await dialog.showOpenDialog(main, { filters, properties: ['openFile'] })
       if (picked.canceled || !picked.filePaths[0]) return ''
       const bundle = readFolia(await readPreferenceBytes(picked.filePaths[0]))
@@ -100,8 +175,8 @@ export async function syncThemeLibrary(
       const key = currentTrack && foliaFingerprint(currentTrack)
       if (!currentTrack || !key)
         return tr(
-          '请先播放有完整信息的本地歌曲或网易云单曲。',
-          'Play a local track with complete credits or a NetEase track first.'
+          '请先播放有完整歌曲信息或受支持音源编号的歌曲。',
+          'Play a track with complete credits or a supported source ID first.'
         )
       const session = connections.themeSession()
       if (
@@ -125,8 +200,8 @@ export async function syncThemeLibrary(
               ? tr('替换服务器上的配色？', 'Replace the server palette?')
               : tr('上传单曲配色？', 'Upload this song palette?'),
             description: tr(
-              '仅上传歌曲标识、主题名称和明暗配色。不含歌词关键词、图标或音频。',
-              'Only the song identifier, theme names and light/dark colors are sent. No lyric keywords, icons or audio.'
+              '上传歌曲标识、主题名称、明暗配色、字体风格、动效强度、来源和更新时间。不含歌词关键词、图标或音频。',
+              'Send the song identifier, theme names, colors, font style, intensity, origin and update time. No lyrics, icons or audio.'
             ),
             items: [
               { title: currentTrack.title, detail: [session.host, upload[0].theme.light.name, upload[0].theme.dark.name].join(' · ') }
@@ -142,8 +217,14 @@ export async function syncThemeLibrary(
         return tr('已上传单曲配色。', 'Song palette uploaded.')
       }
     }
-    const tracks = action === 'read' ? Object.values(data) : currentTrack ? [currentTrack] : []
-    const matched = mappedThemes(items, tracks)
+    const tracks = action === 'read' || remote ? Object.values(data) : currentTrack ? [currentTrack] : []
+    const matched = mappedThemes(items, tracks).filter(({ track, record: incoming }) => {
+      if (!remote || !old[track.id]) return true
+      const theme = associated(track) as ReturnType<typeof paletteTheme> | undefined
+      if (!theme?.foliaOrigin) return true
+      const local = foliaRecord(incoming.fingerprint, theme)
+      return Date.parse(incoming.updatedAt) > Date.parse(local.updatedAt)
+    })
     let capacity = 256 - Object.keys(old).length
     const accepted = matched.filter(({ track }) => {
       if (old[track.id]) return true
@@ -161,7 +242,8 @@ export async function syncThemeLibrary(
     if (!changes.length && !patch.style)
       return overflow
         ? tr('已关联 256 首，请先解除部分绑定。', 'All 256 slots are in use. Remove a binding first.')
-        : tr('未找到可匹配的曲目或兼容样式。', 'No matching tracks or supported style.')
+        : remote ? tr('暂无可匹配的主题更新。', 'No matching theme updates.')
+          : tr('未找到可匹配的曲目或兼容样式。', 'No matching tracks or supported style.')
     const answer = await ask({
       kind: 'settings',
       title: tr('导入 Folia 配色与样式？', 'Import Folia colors and style?'),
@@ -192,7 +274,7 @@ export async function syncThemeLibrary(
       !isDeepStrictEqual(s.prefs.songThemes, old) ||
       (patch.style && !isDeepStrictEqual(visual(), previous)) ||
       changes.some(
-        ({ track, fingerprint }) => !data[track.id] || foliaFingerprint(data[track.id]) !== fingerprint
+        ({ track, fingerprint }) => !data[track.id] || !foliaFingerprints(data[track.id]).includes(fingerprint)
       )
     )
       return tr('歌曲或设置已变化，请重新预览。', 'Song or settings changed. Please preview again.')
@@ -206,6 +288,7 @@ export async function syncThemeLibrary(
           v.zh === theme.zh &&
           v.mode === theme.mode &&
           v.background === theme.background &&
+          isDeepStrictEqual((v as typeof theme).foliaOrigin, theme.foliaOrigin) &&
           isDeepStrictEqual(v.colors, theme.colors) && isDeepStrictEqual(v.folia, theme.folia)
       )
       if (!same) added.push(theme)

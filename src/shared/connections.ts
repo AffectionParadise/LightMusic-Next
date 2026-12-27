@@ -32,6 +32,22 @@ export const connectionDefaults = {
   showTime: true
 }
 export type ConnectionOptions = typeof connectionDefaults
+export const libraryViews = [
+  'songs', 'albums', 'artists', 'playlists', 'newest', 'recent', 'alphabeticalByName',
+  'random', 'starred', 'album', 'artist', 'playlist'
+] as const
+export type LibraryView = (typeof libraryViews)[number]
+export type LibraryQuery = { view: LibraryView; value: string; page: number }
+export type LibraryEntry = { id: string; title: string; artist: string; view: 'album' | 'artist' | 'playlist' }
+export type LibraryPage = LibraryQuery & { more: boolean; title?: string; entries: LibraryEntry[]; cover?: string }
+export type ServerInfo = {
+  version: string
+  server: string
+  extensions: string[]
+  folders: string[]
+  download?: boolean
+  stream?: boolean
+}
 export type ConnectionAction =
   | { type: 'status' | 'copyStageAddress' | 'preview' | 'clear' | 'retryDiscord' }
   | { type: 'configure'; patch: Partial<ConnectionOptions> }
@@ -47,14 +63,20 @@ export type ConnectionAction =
     }
   | { type: 'disconnect' | 'forget' | 'reconnect' | 'cancel'; target: Account }
   | { type: 'browse' | 'import'; value: string }
+  | ({ type: 'library' } & LibraryQuery)
+  | { type: 'libraryBack' }
   | { type: 'pull' | 'push' }
 export type ServiceState = 'off' | 'starting' | 'active' | 'busy' | 'failed' | 'denied' | 'occupied'
 export type RemoteSong = { id: string; title: string; artist: string; album: string; duration: number }
+export type ImportedSong = RemoteSong & { lyric?: string; translation?: string }
 export type AccountState = {
   host?: string
   saved: boolean
   busy: boolean
   items?: RemoteSong[]
+  library?: LibraryPage
+  canGoBack?: boolean
+  server?: ServerInfo
   updated?: string
 }
 export type ConnectionView = {
@@ -111,6 +133,7 @@ export function validConnectionAction(value: unknown): value is ConnectionAction
     case 'retryDiscord':
     case 'push':
     case 'pull':
+    case 'libraryBack':
       return true
     case 'configure':
       return (
@@ -141,6 +164,9 @@ export function validConnectionAction(value: unknown): value is ConnectionAction
     case 'browse':
     case 'import':
       return text(v.value, 255)
+    case 'library':
+      return typeof v.view === 'string' && libraryViews.includes(v.view as LibraryView) &&
+        text(v.value, 255) && typeof v.page === 'number' && Number.isInteger(v.page) && v.page >= 0 && v.page < 1000
     default:
       return false
   }

@@ -429,13 +429,20 @@ let exiting = false,
   localLibrary: LocalLibrary,
   s: State = empty(),
   downloads: Downloads
-async function addHomeRecording(path: string, entry: { title: string; artist: string; album: string }) {
+async function addHomeRecording(path: string, entry: { title: string; artist: string; album: string },
+  serverSong?: import('../shared/connections').ImportedSong) {
   const [item] = await scan([path], { ...s.prefs, minimum: 0, recursive: false }, cache)
   const list = s.lists.find((l) => l.id === 'local')
   if (!item || !list || !(item.duration > 0)) throw Error('badData')
   item.title = entry.title || item.title
   item.artist = entry.artist || item.artist
   item.album = entry.album || item.album
+  if (serverSong) {
+    const previous = lib.data[item.id]
+    item.lyric ||= previous?.lyric || serverSong.lyric
+    item.translation ||= previous?.translation || (item.lyric === serverSong.lyric ? serverSong.translation : undefined)
+    item.remote = { ...item.remote, navidrome: true }
+  }
   lib.add([item])
   list.ids = appendUnique(list.ids, [item.id])
 }
@@ -462,7 +469,7 @@ const connections = new Connections(
     refresh()
   },
   async (path, entry) => {
-    await addHomeRecording(path, entry)
+    await addHomeRecording(path, entry, entry)
     refresh()
   },
   syncThrottling

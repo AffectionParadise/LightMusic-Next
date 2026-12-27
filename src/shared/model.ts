@@ -665,7 +665,7 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
-  | {type:'foliaSync';action:'read'|'write'|'download'|'upload'}
+  | {type:'foliaSync';action:'read'|'write'|'download'|'upload'|'downloadAll'|'writeMerged'|'restoreServer'}
   | import('./portable').TransferCommand
   | { type: 'islandPosition'; action: import('./island').IslandSetting }
   | import('../core/queueEdits').QueueCommand

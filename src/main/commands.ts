@@ -159,7 +159,7 @@ export const commandSchema = z.union([
     id: z.string().uuid()
   }).strict(),
   z.object({ type: z.literal('resetSettingsPage'), id: z.string().uuid(), page: z.enum(preferencePages) }).strict(),
-  z.object({type:z.literal('foliaSync'),action:z.enum(['read','write','download','upload'])}).strict(),
+  z.object({type:z.literal('foliaSync'),action:z.enum(['read','write','download','upload','downloadAll','writeMerged','restoreServer'])}).strict(),
   z.object({type:z.literal('transferPrefs'),action:z.literal('share'),theme:z.boolean()}).strict(),
   z.object({type:z.literal('transferPrefs'),action:z.literal('export'),groups:z.array(z.enum(portableIds)).min(1).max(portableIds.length)}).strict(),
   z.object({type:z.literal('transferPrefs'),action:z.literal('open')}).strict(),

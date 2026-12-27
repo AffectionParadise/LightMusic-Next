@@ -1,7 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon as ControlIcon, Segments, type IconName } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
-import { SpinnerField } from '../../ui/Inputs'
+import { ClearField, SpinnerField } from '../../ui/Inputs'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   AudioLines,
@@ -27,6 +27,8 @@ import {
   connectionDefaults,
   type ConnectionAction,
   type Account,
+  type AccountState,
+  type LibraryView,
   type ConnectionOptions,
   type ConnectionView,
   type ServiceState,
@@ -350,6 +352,85 @@ function Card({
   )
 }
 
+function ServerLibrary({ account, tr, working, run }: {
+  account: AccountState
+  tr: Tr
+  working: boolean
+  run: (action: ConnectionAction) => Promise<void>
+}) {
+  const { library, server, items } = account
+  const [query, search] = useState(library?.value ?? '')
+  const [kind, choose] = useState<LibraryView>('songs')
+  const searchKinds: [LibraryView, string][] = [
+    ['songs', tr('歌曲', 'Songs')], ['albums', tr('专辑', 'Albums')],
+    ['artists', tr('歌手', 'Artists')], ['playlists', tr('歌单', 'Playlists')]
+  ]
+  const groups: [LibraryView, string][] = [
+    ['newest', tr('最近添加', 'Recently added')], ['recent', tr('最近播放', 'Recently played')],
+    ['alphabeticalByName', tr('所有专辑', 'All albums')], ['starred', tr('星标歌曲', 'Starred songs')],
+    ['random', tr('随机歌曲', 'Random songs')]
+  ]
+  const browse = (view: LibraryView, value = '', page = 0) => run({ type: 'library', view, value, page })
+  const name = library?.title || [...groups, ...searchKinds].find(([id]) => id === library?.view)?.[1]
+  return <>
+    <Reveal>{server && <small>
+      {[server.server, server.version && 'Subsonic ' + server.version,
+        server.stream === false && tr('无播放权限', 'Streaming denied'),
+        server.download === false && tr('无下载权限', 'Downloads denied'),
+        server.download === true && tr('允许下载', 'Downloads allowed'),
+        server.folders.join(', '), server.extensions.join(', ')].filter(Boolean).join(' · ')}
+    </small>}</Reveal>
+    <div className="cx-actions">
+      {groups.map(([id, label]) =>
+        <button key={id} className="pill" disabled={working} aria-pressed={library?.view === id}
+          onClick={() => void browse(id)}>{label}</button>)}
+    </div>
+    <Choices label={tr('搜索类别', 'Search category')} items={searchKinds} value={kind}
+      select={next => choose(next as LibraryView)} />
+    <form className="cx-find" onSubmit={e => { e.preventDefault(); if (!working) void browse(kind, query) }}>
+      <ClearField aria-label={tr('搜索服务器曲库', 'Search server library')}
+        placeholder={tr('输入关键词', 'Enter keywords')} value={query}
+        maxLength={180} change={search} clearLabel={tr('清空关键词', 'Clear keywords')} />
+      <button className="pill" disabled={working}><Search size={14} />{tr('搜索', 'Search')}</button>
+    </form>
+    <div className="cx-actions">
+      <Reveal>{account.canGoBack &&
+        <button className="pill" disabled={working} onClick={() => void run({ type: 'libraryBack' })}>
+          {tr('返回', 'Back')}
+        </button>}</Reveal>
+      <Reveal>{library?.cover && <img alt="" width={48} height={48} src={library.cover} />}</Reveal>
+      <b>{name}</b>
+    </div>
+    <div className="cx-songs scroll" key={JSON.stringify([library?.view, library?.value, library?.page])}>
+      {library?.entries.map(row => <div key={row.id}>
+        <div><b data-tip={row.title}>{row.title}</b><small data-tip={row.artist}>{row.artist}</small></div>
+        <button className="pill" disabled={working} onClick={() => void browse(row.view, row.id)}>
+          {tr('查看', 'Open')}
+        </button>
+      </div>)}
+      {items?.map(song => <div key={song.id}>
+        <div>
+          <b data-tip={song.title}>{song.title}</b>
+          <small data-tip={[song.artist, song.album].filter(Boolean).join(' · ')}>
+            {[song.artist, song.album].filter(Boolean).join(' · ')}
+          </small>
+        </div>
+        <Button icon="remoteImport" disabled={working || server?.download === false}
+          click={() => run({ type: 'import', value: song.id })}>{tr('导入', 'Import')}</Button>
+      </div>)}
+      <Reveal>{!items?.length && !library?.entries.length &&
+        <small>{tr('当前没有结果，试试其他关键词。', 'No results. Try a different query.')}</small>}</Reveal>
+    </div>
+    <Reveal>{library && (library.more || library.page > 0) && <div className="cx-actions">
+      <button className="pill" disabled={working || !library.page}
+        onClick={() => void browse(library.view, library.value, library.page - 1)}>{tr('上一页', 'Previous')}</button>
+      <span>{library.page + 1}</span>
+      <button className="pill" disabled={working || !library.more}
+        onClick={() => void browse(library.view, library.value, library.page + 1)}>{tr('下一页', 'Next')}</button>
+    </div>}</Reveal>
+  </>
+}
+
 function AccountCard({ m, id }: { m: Model; id: Account }) {
   const { view, send, tr } = m,
     a = view?.accounts[id],
@@ -359,8 +440,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
   const [address, host] = useState(''),
     [username, user] = useState(''),
     [secret, password] = useState(''),
-    [remember, save] = useState(false),
-    [query, search] = useState('')
+    [remember, save] = useState(false)
   const working = pending || a?.busy
   async function run(action: ConnectionAction) {
     busy(true)
@@ -376,7 +456,6 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
           user('')
           save(false)
           expand(false)
-          search('')
         }
       }
     } finally {
@@ -407,8 +486,8 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
               'Sync style, scale, opacity and translation. Confirm each transfer.'
             )
           : tr(
-              '搜索自己的 Subsonic 音乐库，将获准下载的歌曲保存到本地音乐。',
-              'Search your Subsonic library and import permitted downloads into Local music.'
+              '浏览服务器歌曲、专辑、歌手与歌单，导入允许下载的歌曲及可用歌词。',
+              'Browse server songs, albums, artists and playlists. Import permitted downloads with available lyrics.'
             )
       }
     >
@@ -443,50 +522,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
               </small>
             </>
           ) : (
-            <>
-              <form
-                className="cx-find"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void run({ type: 'browse', value: query })
-                }}
-              >
-                <input
-                  aria-label={tr('搜索服务器歌曲', 'Search server songs')}
-                  placeholder={tr('输入歌曲或歌手', 'Song or artist')}
-                  value={query}
-                  maxLength={180}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <button className="pill" disabled={working}>
-                  <Search size={14} />
-                  {tr('搜索', 'Search')}
-                </button>
-              </form>
-              <div className="cx-songs scroll">
-                {a.items?.length ? (
-                  a.items.map((song, i) => (
-                    <div key={song.id + i}>
-                      <div>
-                        <b>{song.title}</b>
-                        <small>{[song.artist, song.album].filter(Boolean).join(' · ')}</small>
-                      </div>
-                      <Button
-                        icon="remoteImport"
-                        disabled={working}
-                        click={() => run({ type: 'import', value: song.id })}
-                      >
-                        {tr('导入', 'Import')}
-                      </Button>
-                    </div>
-                  ))
-                ) : (
-                  <small>
-                    {tr('当前没有结果，试试其他关键词。', 'No results. Try a different query.')}
-                  </small>
-                )}
-              </div>
-            </>
+            <ServerLibrary account={a} tr={tr} working={!!working} run={run} />
           )}
         </>
       ) : (
@@ -949,7 +985,7 @@ function FoliaLibrary({ m }: { m: Model }) {
   const online = !!m.view?.accounts.sync.host && !m.view.accounts.sync.busy
   const [busy, wait] = useState(false)
   const [notice, tell] = useState('')
-  async function transfer(action: 'read' | 'write' | 'download' | 'upload') {
+  async function transfer(action: 'read' | 'write' | 'download' | 'upload' | 'downloadAll' | 'writeMerged' | 'restoreServer') {
     if (busy) return
     wait(true)
     tell('')
@@ -966,8 +1002,8 @@ function FoliaLibrary({ m }: { m: Model }) {
       <strong>{tr('Folia 主题同步库', 'Folia theme library')}</strong>
       <p>
         {tr(
-          '导入 ZIP 或 JSON，导出 ZIP。仅同步兼容的舞台参数和单曲配色。按本地歌曲信息或网易云编号匹配，导入时可跳过已有绑定。',
-          'Import ZIP or JSON and export ZIP. Only supported stage settings and song colors are included. Match by local metadata or NetEase ID and skip existing bindings on import.'
+          '按音源编号或歌曲信息匹配主题。导入 ZIP 或 JSON 时可跳过已有绑定。合并导出会将服务器和本地配色保存为 ZIP，同一标识保留较新记录。',
+          'Match themes by source ID or song metadata. Skip existing bindings on ZIP or JSON import. Combined ZIP export keeps the newer palette per identifier from the server and this device.'
         )}
       </p>
       <div className="cx-actions">
@@ -975,10 +1011,19 @@ function FoliaLibrary({ m }: { m: Model }) {
         <button className="pill" disabled={busy} onClick={() => void transfer('write')}>{tr('导出同步库', 'Export library')}</button>
         <button className="pill" disabled={busy || !online} onClick={() => void transfer('download')}>{tr('获取单曲配色', 'Get song colors')}</button>
         <button className="pill" disabled={busy || !online} onClick={() => void transfer('upload')}>{tr('上传单曲配色', 'Upload song colors')}</button>
+        <button className="pill" disabled={busy || !online} onClick={() => void transfer('downloadAll')}>
+          {tr('获取主题更新', 'Get theme updates')}
+        </button>
+        <button className="pill" disabled={busy || !online} onClick={() => void transfer('writeMerged')}>
+          {tr('合并导出', 'Export combined library')}
+        </button>
+        <button className="pill" disabled={busy || !online} onClick={() => void transfer('restoreServer')}>
+          {tr('从文件恢复服务器配色', 'Restore server colors from file')}
+        </button>
       </div>
       <small>
         {online
-          ? tr('每次发送当前歌曲标识前都会确认。', 'You will be asked before sharing the current song ID.')
+          ? tr('发送歌曲标识前会先确认。恢复服务器配色仅写入新增或更新的记录。', 'Sharing song IDs requires confirmation. Server restore sends only new or updated palettes.')
           : tr('连接上方同步服务器后可收发当前歌曲的配色。', 'Connect above to transfer the current song colors.')}
       </small>
       <Reveal>{notice && <p role="status">{notice}</p>}</Reveal>

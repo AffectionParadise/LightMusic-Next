@@ -11,7 +11,7 @@ import {
   type ConnectionView,
   type ConnectionOptions,
   type Endpoint,
-  type RemoteSong
+  type ImportedSong
 } from '../../shared/connections'
 import type { Prefs, State } from '../../shared/model'
 import { Accounts } from './accounts'
@@ -45,7 +45,7 @@ export class Connections {
     profile: string,
     state: () => State,
     apply: (patch: Partial<Prefs>) => void,
-    add: (path: string, item: RemoteSong) => Promise<void>,
+    add: (path: string, item: ImportedSong) => Promise<void>,
     private syncThrottling: () => void
   ) {
     this.file = join(profile, 'connections.json')

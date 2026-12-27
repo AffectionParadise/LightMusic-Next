@@ -7,8 +7,11 @@ import { existsSync } from 'node:fs'
 import { writeFile, readFile, lstat, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { saveHomeAudio } from '../../services/library/homeServer'
-import { effectProfile } from '../../shared/effectProfiles'
-import type { Account, AccountState, ConnectionAction, RemoteSong } from '../../shared/connections'
+import { foliaVisual, foliaVisualData, visualSettings } from './foliaArchive'
+import { isDeepStrictEqual } from 'node:util'
+import type { Account, AccountState, ConnectionAction, ImportedSong } from '../../shared/connections'
+import { navidrome } from './navidrome'
+import { FoliaMirror } from './foliaMirror'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { ask } from '../decision'
@@ -52,51 +55,33 @@ async function request(
     redirect: 'error',
     signal,
     headers,
-    method: payload ? (resource==='themes/get'||resource==='themes/put'?'POST':'PUT') : 'GET',
+    method: payload ? (resource.startsWith('themes/') ? 'POST' : 'PUT') : 'GET',
     body: payload ? JSON.stringify(payload) : undefined
   })
   if (!response.ok) {
     await response.body?.cancel()
+    if (sync && resource === 'themes/manifest' && [404, 405].includes(response.status))
+      return new Response(null, { status: 204 })
     throw Error(response.status === 401 || response.status === 403 ? 'auth' : 'server')
   }
   return response
 }
-async function json(response: Response) {
+async function json(response: Response, limit = 1048576) {
   if (response.status === 204) return null
-  return JSON.parse((await responseBytes(response, 1048576)).toString('utf8')) as unknown
+  return JSON.parse((await responseBytes(response, limit)).toString('utf8')) as unknown
 }
-async function browse(auth: Auth, query: string, signal: AbortSignal) {
-  const res = await request('navidrome', auth, 'search3', signal, {
-    query: query.trim() || '',
-    songCount: '24',
-    albumCount: '0',
-    artistCount: '0'
-  })
-  const info = dict(dict(await json(res))['subsonic-response'])
-  if (info.status !== 'ok') throw Error('auth')
-  const songs = dict(info.searchResult3 ?? {}).song ?? []
-  if (!Array.isArray(songs)) throw Error('badData')
-  return songs
-    .slice(0, 24)
-    .map((v) => {
-      const item = dict(v)
-      return {
-        id: str(item.id),
-        title: str(item.title),
-        artist: str(item.artist),
-        album: str(item.album),
-        duration: Number.isFinite(item.duration) ? Number(item.duration) : 0
-      }
-    })
-    .filter((item) => item.title && item.id && !item.id.includes('\n'))
+function library(auth: Auth, signal: AbortSignal) {
+  return navidrome((name, params, cancel) => request('navidrome', auth, name, cancel, params), signal)
 }
 async function syncVisual(
   auth: Auth,
   upload: boolean,
-  prefs: Prefs,
+  readPrefs: () => Prefs,
   signal: AbortSignal,
   apply: (patch: Partial<Prefs>) => void
 ) {
+  const prefs = readPrefs()
+  const previous = structuredClone(foliaVisualData(prefs))
   const raw = await json(await request('sync', auth, 'settings', signal))
   const data = raw === null ? {} : dict(dict(raw).data)
   if (raw !== null && dict(raw).schemaVersion !== 1) throw Error('badData')
@@ -106,23 +91,29 @@ async function syncVisual(
   const style = catalog.styles.find((s) => s.id === mode && s.id !== 'normal')
   if (!style) throw Error('style')
   const action = upload ? (en ? 'Upload' : '上传') : en ? 'Apply' : '应用'
+  const updated = raw && str(dict(raw).updatedAt)
+  const when = typeof updated === 'string' && Number.isFinite(Date.parse(updated))
+    ? '\n' + (en ? 'Server updated ' : '服务器更新时间 ') + new Date(updated).toLocaleString() : ''
   const confirm = await ask(
     {
       kind: 'settings',
       title: en ? action + ' visual settings?' : '确认' + action + '视觉设置？',
       description:
-        (en ? 'Style, opacity, scale and translation · ' : '歌词效果、不透明度、缩放和翻译显示 · ') +
+        (en ? 'Style, scale, opacity, subtitles, background, shuffle pool and beat effects · ' :
+          '歌词效果、缩放、不透明度、字幕、背景、随机候选与动感强度 · ') +
         mode +
         '\n' +
-        new URL(auth.address).host,
+        new URL(auth.address).host + when,
       confirm: action
     },
     signal
   )
   if (confirm !== 'confirm') return false
   signal.throwIfAborted()
+  if (!isDeepStrictEqual(previous, foliaVisualData(readPrefs()))) throw Error('busy')
   if (upload) {
-    const profile = prefs.foliaProfiles[mode]
+    const latest = await json(await request('sync', auth, 'settings', signal))
+    if (!isDeepStrictEqual(latest, raw)) throw Error('busy')
     const result = await request(
       'sync',
       auth,
@@ -132,36 +123,21 @@ async function syncVisual(
       {
         schemaVersion: 1,
         updatedAt: new Date().toISOString(),
-        data: {
-          ...data,
-          visualizerMode: mode,
-          lyricsFontScale: profile?.scale ?? 1,
-          visualizerOpacity: profile?.opacity ?? 1,
-          showSubtitleTranslation: prefs.translation
-        }
+        data: foliaVisualData(prefs, data)
       }
     )
     await result.body?.cancel()
   } else {
-    const next = effectProfile(mode, {
-      ...prefs.foliaProfiles[mode],
-      opacity: data.visualizerOpacity ?? prefs.foliaProfiles[mode]?.opacity ?? 1,
-      scale: data.lyricsFontScale ?? prefs.foliaProfiles[mode]?.scale ?? 1
-    })
-    if (!next) throw Error('badData')
-    apply({
-      style: mode,
-      translation:
-        typeof data.showSubtitleTranslation === 'boolean'
-          ? data.showSubtitleTranslation
-          : prefs.translation,
-      foliaProfiles: { ...prefs.foliaProfiles, [mode]: next }
-    })
+    const patch = foliaVisual(readPrefs(), { schemaVersion: 1, data: visualSettings.parse(data) })
+    if (!patch.style) throw Error('badData')
+    apply(patch)
   }
   return true
 }
 
 export class Accounts {
+  private mirror = new FoliaMirror()
+  private trail: Pick<AccountState, 'items' | 'library'>[] = []
   private tasks: Partial<Record<Account, AbortController>> = {}
   private auth: Partial<Record<Account, Auth>> = {}
   view: Record<Account, AccountState>
@@ -169,7 +145,7 @@ export class Accounts {
     private profile: string,
     private prefs: () => Prefs,
     private apply: (patch: Partial<Prefs>) => void,
-    private add: (path: string, item: RemoteSong) => Promise<void>
+    private add: (path: string, item: ImportedSong) => Promise<void>
   ) {
     this.view = { navidrome: this.empty('navidrome'), sync: this.empty('sync') }
   }
@@ -204,30 +180,46 @@ export class Accounts {
   stop() {
     for (const controller of Object.values(this.tasks)) controller?.abort()
     this.auth = {}
+    this.mirror = new FoliaMirror()
+    this.trail = []
   }
   themeSession() {
-    const auth=this.auth.sync
-    if(!auth)throw Error('auth')
-    const post=async(resource:'themes/get'|'themes/put',body:unknown)=>{
-      if(this.auth.sync!==auth||this.tasks.sync)throw Error('busy')
-      const task=this.tasks.sync=new AbortController()
-      this.view.sync.busy=true
-      try{
-        const res=await request('sync',auth,resource,AbortSignal.any([task.signal,AbortSignal.timeout(30000)]),{},body)
-        if(resource==='themes/put'){await res.body?.cancel();return []}
-        const themes=dict(await json(res)).themes
-        if(!Array.isArray(themes)||themes.length>1024)throw Error('badData')
-        return themes as unknown[]
-      }finally{
-        this.view.sync.busy=false
+    const auth = this.auth.sync
+    if (!auth) throw Error('auth')
+    const transaction = async <T>(run: (signal: AbortSignal) => Promise<T>) => {
+      if (this.auth.sync !== auth || this.tasks.sync) throw Error('busy')
+      const task = (this.tasks.sync = new AbortController())
+      this.view.sync.busy = true
+      try {
+        const signal = AbortSignal.any([task.signal, AbortSignal.timeout(30000)])
+        const result = await run(signal)
+        signal.throwIfAborted()
+        return result
+      } finally {
+        this.view.sync.busy = false
         delete this.tasks.sync
       }
     }
-    return {host:new URL(auth.address).host,post}
+    const post = (resource: 'themes/get' | 'themes/put', body: unknown) => transaction(async signal => {
+      const res = await request('sync', auth, resource, signal, {}, body)
+      if (resource === 'themes/put') {
+        const result = dict(await json(res))
+        const sent = dict(body).themes
+        if (result.ok !== true || !Array.isArray(sent) ||
+            (result.savedCount !== undefined && result.savedCount !== sent.length)) throw Error('badData')
+        return []
+      }
+      const themes = dict(await json(res)).themes
+      if (!Array.isArray(themes) || themes.length > 1024) throw Error('badData')
+      return themes as unknown[]
+    })
+    const refresh = () => transaction(signal => this.mirror.refresh(async (resource, body) =>
+      json(await request('sync', auth, resource, signal, {}, body), 4 * 1024 * 1024)))
+    return { host: new URL(auth.address).host, post, refresh }
   }
   async run(c: ConnectionAction) {
     const k =
-      c.type === 'browse' || c.type === 'import'
+      c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import'
         ? 'navidrome'
         : c.type === 'push' || c.type === 'pull'
           ? 'sync'
@@ -247,6 +239,8 @@ export class Accounts {
       if (c.type === 'disconnect' || c.type === 'forget') {
         if (c.type === 'forget' && this.view[k].saved) await unlink(this.file(k))
         delete this.auth[k]
+        if (k === 'navidrome') this.trail = []
+        else this.mirror = new FoliaMirror()
         this.view[k] = this.empty(k)
         return 'disconnected'
       }
@@ -255,25 +249,52 @@ export class Accounts {
           c.type === 'connect'
             ? { address: serverAddress(c.address), username: c.username?.trim() ?? '', secret: c.secret }
             : await this.read(k)
-        let items: RemoteSong[] | undefined
+        const state: Partial<AccountState> = {}
         if (k === 'sync') {
           const check = dict(await json(await request(k, a, 'health', signal)))
           if (check.ok === false || check.error) throw Error('badData')
         } else {
           if (!a.username) throw Error('auth')
-          items = await browse(a, '', signal)
+          const client = library(a, signal)
+          const first = await client.browse({ view: 'songs', page: 0, value: '' })
+          Object.assign(state, first)
+          state.server = await library(a, AbortSignal.any([signal, AbortSignal.timeout(6000)]))
+            .profile(a.username).catch(() => undefined)
         }
         signal.throwIfAborted()
         if (c.type === 'connect' && c.remember) await this.save(k, a)
         signal.throwIfAborted()
         this.auth[k] = a
-        this.view[k] = { ...this.empty(k), host: new URL(a.address).host, items }
+        if (k === 'navidrome') this.trail = []
+        else this.mirror = new FoliaMirror()
+        this.view[k] = { ...this.empty(k), host: new URL(a.address).host, ...state }
         return 'connected'
       }
       const a = this.auth[k]
       if (!a) throw Error('auth')
-      if (c.type === 'browse') this.view[k].items = await browse(a, c.value, signal)
+      if (c.type === 'libraryBack') {
+        const previous = this.trail.pop()
+        if (!previous) throw Error('invalid')
+        Object.assign(this.view[k], previous, { canGoBack: !!this.trail.length })
+      }
+      if (c.type === 'browse' || c.type === 'library') {
+        const { value } = c
+        const { page, view } = c.type === 'library' ? c : { view: 'songs' as const, page: 0 }
+        if (view === 'artist' || view === 'album' || view === 'playlist') {
+          const previous = this.view[k].library
+          if (!previous || !(previous.view === view && previous.value === value) &&
+              !previous.entries.some(row => row.view === view && row.id === value)) throw Error('invalid')
+        }
+        const result = await library(a, signal).browse({ value, view, page })
+        signal.throwIfAborted()
+        const previous = this.view[k].library
+        if (view !== 'artist' && view !== 'album' && view !== 'playlist') this.trail = []
+        else if (previous?.view !== view || previous.value !== value)
+          this.trail.push({ library: previous, items: this.view[k].items })
+        Object.assign(this.view[k], result, { canGoBack: !!this.trail.length })
+      }
       if (c.type === 'import') {
+        if (this.view[k].server?.download === false) throw Error('auth')
         const entry = this.view[k].items?.find((t) => t.id === c.value)
         if (!entry) throw Error('badData')
         const res = await request(k, a, 'download', signal, { id: entry.id })
@@ -283,11 +304,14 @@ export class Accounts {
           this.profile,
           signal
         )
-        await this.add(path, entry)
+        const lyrics = await library(a, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+          .lyrics(entry).catch(() => ({}))
+        signal.throwIfAborted()
+        await this.add(path, { ...entry, ...lyrics })
         return 'imported'
       }
       if (c.type === 'push' || c.type === 'pull') {
-        if (await syncVisual(a, c.type === 'push', this.prefs(), signal, this.apply)) {
+        if (await syncVisual(a, c.type === 'push', this.prefs, signal, this.apply)) {
           this.view[k].updated = new Date().toISOString()
           return 'synced'
         }

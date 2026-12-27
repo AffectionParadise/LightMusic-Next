@@ -200,8 +200,14 @@
 .cx form > .pill {
   margin-top: 10px;
 }
-.cx-find input {
+.cx-find .clear-field {
   flex: 1;
+  min-width: 0;
+}
+.cx-actions .pill[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--selected);
+  font-weight: 650;
 }
 .cx-songs {
   max-height: 236px;
