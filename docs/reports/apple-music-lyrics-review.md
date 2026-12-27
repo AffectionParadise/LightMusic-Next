@@ -2,6 +2,22 @@
 
 2026-12-26 · Windows / Electron · 轻音 0.26.0 开发工作区（基于 `bb847e7`） · [文档中心](../README.md) · [原生录屏校准](../guides/lyrics-native.md) · [复测方法](apple-music-lyrics-review-baseline.md#detail-复测方法)
 
+## 初始评估与复测依据
+
+[直接阅读最新复测](#第七轮--珊瑚海接唱时机与两行间距)可查看接唱时机、逐帧曲线和剩余误差。下表按核查目标列出改动前的观察，便于回看原始数据。
+
+| 核查目标 | 原始记录 |
+| --- | --- |
+| 改动优先级与对照表 | <a name="改动前的评估"></a>[改动前的评估](apple-music-lyrics-review-baseline.md#detail-改动前的评估) |
+| 参考材料能说明什么 | <a name="对照范围与证据"></a>[对照范围与证据](apple-music-lyrics-review-baseline.md#detail-对照范围与证据) |
+| 宽屏两行歌词的落点 | <a name="宽屏构图"></a>[宽屏构图](apple-music-lyrics-review-baseline.md#detail-宽屏构图)<br><a name="从布局计算解释差异"></a>[从布局计算解释差异](apple-music-lyrics-review-baseline.md#detail-从布局计算解释差异) |
+| 窄屏双行裁切与接唱 | <a name="窄窗接唱"></a>[窄窗接唱](apple-music-lyrics-review-baseline.md#detail-窄窗接唱)<br><a name="为什么会裁切"></a>[为什么会裁切](apple-music-lyrics-review-baseline.md#detail-为什么会裁切)<br><a name="建议改动与验收"></a>[建议改动与验收](apple-music-lyrics-review-baseline.md#detail-建议改动与验收) |
+| 单击、悬停与定位 | <a name="定位与焦点"></a>[定位与焦点](apple-music-lyrics-review-baseline.md#detail-定位与焦点) |
+| 时间精度与高亮 | <a name="行同步与逐字"></a>[行同步与逐字](apple-music-lyrics-review-baseline.md#detail-行同步与逐字) |
+| 翻译和阅读模式 | <a name="辅助文字与阅读"></a>[辅助文字与阅读](apple-music-lyrics-review-baseline.md#detail-辅助文字与阅读) |
+| 动效指标与历史采样 | <a name="动效与原生采样"></a>[动效与原生采样](apple-music-lyrics-review-baseline.md#detail-动效与原生采样)<br><a name="历史样本还差多少"></a>[历史样本还差多少](apple-music-lyrics-review-baseline.md#detail-历史样本还差多少) |
+| 如何重做原测试 | <a name="复测方法"></a>[复测方法](apple-music-lyrics-review-baseline.md#detail-复测方法) |
+
 ## 第七轮 · 《珊瑚海》接唱时机与两行间距
 
 **2026-12-26，Windows / Electron。两次接唱的滚动过半点从各差 4 帧降到同帧，仍有帧内位置误差。** 本轮通过轻音内置酷狗目录和歌词接口重新取得《十一月的萧邦》版原始 KRC。复用[第六轮 Windows 录屏](https://www.bilibili.com/video/BV1ed4K6VEb2/)的[逐帧观测值](data/lyrics-coral-frames.csv)和同一固定对齐点。直接给歌词组件传入时间并读取渲染结果，未加载任何音频或静音替代文件。**酷狗在线音频播放、人声起点和实际输出延迟尚未验收。**
@@ -238,7 +254,7 @@ node tests/e2e/appearance.mjs --lyrics
 
 ## 落地与实测验收
 
-2026-12-26 在 Windows 的独立 Electron 资料目录复测普通播放页。使用项目合成音频、内置封面、[英文行时样本](../../tests/fixtures/lyric-layout.lrc)和[多声部样本](../../tests/fixtures/vocal-parts.ttml)，窗口静音。**接唱正文已完整进入视口，单击移开后邻句不再保留播放态样式。** [使用方法](../guides/lyrics-and-sources.md#在普通播放页跟唱和阅读)包括两项新偏好的开启及恢复路径。原始评估和截图保留在[改动前的评估](apple-music-lyrics-review-baseline.md#detail-改动前的评估)以下。
+2026-12-26 在 Windows 的独立 Electron 资料目录复测普通播放页。使用项目合成音频、内置封面、[英文行时样本](../../tests/fixtures/lyric-layout.lrc)和[多声部样本](../../tests/fixtures/vocal-parts.ttml)，窗口静音。**接唱正文已完整进入视口，单击移开后邻句不再保留播放态样式。** [使用方法](../guides/lyrics-and-sources.md#在普通播放页跟唱和阅读)包括两项新偏好的开启及恢复路径。[原始评估与截图](apple-music-lyrics-review-baseline.md#detail-改动前的评估)保留了改动前的表现。
 
 <details>
 <summary>1144 × 718，英文双行播放 / 740 × 550，字号 52，接唱 12.000 秒</summary>
@@ -292,20 +308,6 @@ node tests/e2e/appearance.mjs --lyrics
 
 **同帧取色。** 以上英文截图在 x = 574 采背景，x = 590–820、y = 190 / 235 / 345 各上下 10 px 范围内取与背景亮度差最大的像素。暗底播放帧的已唱、待唱、邻句为 `#ffffff`、`#a9a5a7`、`#a28e89`，相应背景为 `#58575a`、`#5f5a5b`、`#715c56`。自定义亮底 `#f6f6f0` 的三处为 `#52729e`、`#858889`、`#abadac`。这只验证本组截图的层次。用户配色、封面和字体仍会影响辨识度。
 
-**复跑与边界。** 在下方[复测命令](apple-music-lyrics-review-baseline.md#detail-复测方法)的单测列表中追加 `tests/unit/lyric-reading.test.ts`。[歌词窗口用例](../../tests/e2e/lyric-viewport.mjs)现已包含宽屏、接唱、缩放及回跳测量。没有在当前 macOS / iOS 客户端上做同曲逐帧盲测，没有物理触屏或读屏软件实机结论。末字峰值沿用历史拟合，后续仍需新的独立原生录屏决定是否调整。
+**复跑与边界。** 在[复测命令](apple-music-lyrics-review-baseline.md#detail-复测方法)的单测列表中追加 `tests/unit/lyric-reading.test.ts`。[歌词窗口用例](../../tests/e2e/lyric-viewport.mjs)现已包含宽屏、接唱、缩放及回跳测量。没有在当前 macOS / iOS 客户端上做同曲逐帧盲测，没有物理触屏或读屏软件实机结论。末字峰值沿用历史拟合，后续仍需新的独立原生录屏决定是否调整。
 
-## 初始评估与复测依据
-
-以下入口对应改动前的观察。请结合上文的复测结论判断哪些问题仍可复现。
-
-| 核查目标 | 原始记录 |
-| --- | --- |
-| 改动优先级与对照表 | <a name="改动前的评估"></a>[改动前的评估](apple-music-lyrics-review-baseline.md#detail-改动前的评估) |
-| 参考材料能说明什么 | <a name="对照范围与证据"></a>[对照范围与证据](apple-music-lyrics-review-baseline.md#detail-对照范围与证据) |
-| 宽屏两行歌词的落点 | <a name="宽屏构图"></a>[宽屏构图](apple-music-lyrics-review-baseline.md#detail-宽屏构图)<br><a name="从布局计算解释差异"></a>[从布局计算解释差异](apple-music-lyrics-review-baseline.md#detail-从布局计算解释差异) |
-| 窄屏双行裁切与接唱 | <a name="窄窗接唱"></a>[窄窗接唱](apple-music-lyrics-review-baseline.md#detail-窄窗接唱)<br><a name="为什么会裁切"></a>[为什么会裁切](apple-music-lyrics-review-baseline.md#detail-为什么会裁切)<br><a name="建议改动与验收"></a>[建议改动与验收](apple-music-lyrics-review-baseline.md#detail-建议改动与验收) |
-| 单击、悬停与定位 | <a name="定位与焦点"></a>[定位与焦点](apple-music-lyrics-review-baseline.md#detail-定位与焦点) |
-| 时间精度与高亮 | <a name="行同步与逐字"></a>[行同步与逐字](apple-music-lyrics-review-baseline.md#detail-行同步与逐字) |
-| 翻译和阅读模式 | <a name="辅助文字与阅读"></a>[辅助文字与阅读](apple-music-lyrics-review-baseline.md#detail-辅助文字与阅读) |
-| 动效指标与历史采样 | <a name="动效与原生采样"></a>[动效与原生采样](apple-music-lyrics-review-baseline.md#detail-动效与原生采样)<br><a name="历史样本还差多少"></a>[历史样本还差多少](apple-music-lyrics-review-baseline.md#detail-历史样本还差多少) |
-| 如何重做原测试 | <a name="复测方法"></a>[复测方法](apple-music-lyrics-review-baseline.md#detail-复测方法) |
+[返回章节索引](#初始评估与复测依据)
