@@ -4,6 +4,7 @@ import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { testAmll } from './folia-amll.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-exchange-'))
@@ -78,6 +79,7 @@ try {
       await w.waitForTimeout(330)
       await win.evaluate((b, zoom) => b.webContents.setZoomFactor(zoom), zoom)
       await w.waitForFunction((zoom) => Math.abs(devicePixelRatio - zoom) < 0.02, zoom)
+      if (segment) await testAmll(app, w, zoom, language)
       const label = (segment ? 'segments' : 'theme') + '-' + zoom
       if (!segment) {
         const preview=w.locator('.folia-theme-editor-shell .theme-sample')

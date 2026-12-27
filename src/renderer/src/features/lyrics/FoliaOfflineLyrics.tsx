@@ -8,8 +8,12 @@ import { decode } from './foliaAiFeedback'
 type Query = Extract<Command, { type: 'offlineLyrics' }>
 type Result = {
   ok?: boolean
+  online?: boolean
+  private?: boolean
+  changed?: boolean
+  failed?: boolean
   indexed: number
-  matches: { key: string; title: string; artist: string; album: string; exact: boolean; identity?: string }[]
+  matches: { key: string; id?: number; title: string; artist: string; album: string; exact: boolean; identity?: string }[]
   count: number
   partial?: boolean
   skipped: number
@@ -22,6 +26,7 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
   const cn = (zh: string, english: string) => en ? english : zh
   const [expanded, toggle] = useState(false)
   const [keyword, change] = useState('')
+  const [indexed, ready] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, show] = useState<Result>()
   const [message, notify] = useState('')
@@ -33,16 +38,25 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
       const raw = await window.light.send(q)
       if (!raw) return
       const response = decode<Result>(raw)
+      if (response?.private) return notify(cn('隐私播放期间不联网查词。', 'Online lookup is disabled in private playback.'))
+      if (response?.changed) {
+        show(undefined)
+        return notify(cn('歌曲或隐私状态已变化，请重新查找。', 'Playback changed. Search again.'))
+      }
+      if (response?.failed) return notify(cn('AMLL 请求失败，请检查输入或稍后重试。', 'AMLL request failed. Check your input or retry later.'))
       if (response?.empty) return notify(cn('没有可归档的歌曲。', 'No tracks to archive.'))
       if (response?.tooMany) return notify(cn('超过 5000 首，请分批加入队列。', 'Use queue batches of up to 5,000 tracks.'))
       if (!response?.ok) throw Error()
       if (q.action === 'archive') {
         notify(cn('已归档 ' + response.count + ' 首，跳过 ' + response.skipped + ' 首。详见包内 manifest.json。',
           response.count + ' exported, ' + response.skipped + ' skipped. See manifest.json for details.'))
-      } else if (q.action === 'select') {
+      } else if (q.action === 'select' || q.action === 'onlineSelect') {
         open(response.lines)
         toggle(false)
-      } else show(response)
+      } else {
+        if (q.action === 'scan') ready(true)
+        show(response)
+      }
     } catch {
       notify(cn('无法完成操作。请核对文件、权限或隐私模式后重试。', 'Check the file, permissions and private mode, then retry.'))
     } finally {
@@ -52,7 +66,7 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
   return (
     <div className="fia-offline">
       <button className="pill" type="button" aria-expanded={expanded} onClick={() => toggle(!expanded)}>
-        {cn('本机 AMLL 查找与离线归档', 'Local AMLL search and offline archives')}
+        {cn('AMLL 查找与离线归档', 'AMLL search and offline archives')}
       </button>
       <Reveal>{expanded && <div className="fia-editor">
         <p>{cn('选择本机 TTML 目录。留空匹配当前歌曲，输入 QQ:88 或 NC:88 精确匹配来源及编号。关闭窗口后清除索引。',
@@ -62,23 +76,31 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
             searchIcon="search" aria-label={cn('查找 AMLL 歌词', 'Find AMLL lyrics')}
             placeholder={cn('曲名、歌手或编号', 'Title, artist or ID')}
             onKeyDown={e => { if (e.key === 'Enter' && !busy && !e.nativeEvent.isComposing)
-              void request({ type: 'offlineLyrics', action: result ? 'find' : 'scan', keyword }) }} />
+              void request({ type: 'offlineLyrics', action: indexed ? 'find' : 'scan', keyword }) }} />
           <button className="pill" disabled={busy} onClick={() => void request({ type: 'offlineLyrics', action: 'scan', keyword })}>
             {cn('选择目录', 'Choose folder')}
           </button>
-          <button className="pill" disabled={busy || !result} onClick={() => void request({ type: 'offlineLyrics', action: 'find', keyword })}>
-            {cn('查找', 'Search')}
+          <button className="pill" disabled={busy || !indexed} onClick={() => void request({ type: 'offlineLyrics', action: 'find', keyword })}>
+            {cn('本机查找', 'Search locally')}
+          </button>
+          <button className="pill" disabled={busy || !keyword.trim()}
+            onClick={() => void request({ type: 'offlineLyrics', action: 'online', keyword })}>
+            {cn('联网查找', 'Search online')}
           </button>
         </div>
+        <p>{cn('联网查找会把输入框中的文字发给 api.amll.dev。选择在线结果时读取对应的 TTML，关闭窗口后清除缓存。',
+          'Online search sends the text above to api.amll.dev. Picking a result loads its TTML. Closing the dialog clears the cache.')}</p>
         <Reveal>{result && <>
-          <p>{cn('索引 ' + result.indexed + ' 份，匹配 ' + result.count + ' 份，最多列出 60 份。', result.count + ' of ' +
+          <p>{result.online ? cn('在线候选 ' + result.count + ' 份。', result.count + ' online matches.') :
+            cn('索引 ' + result.indexed + ' 份，匹配 ' + result.count + ' 份，最多列出 60 份。', result.count + ' of ' +
             result.indexed + ' matched. Up to 60 shown.')}
-            {result.partial && cn('已达扫描上限，请选择子目录。', 'Scan limit reached. Choose a subfolder.')}
+            {result.partial && (result.online ? cn('最多列出 30 份，请细化关键词。', 'Up to 30 shown. Refine your query.') :
+              cn('已达扫描上限，请选择子目录。', 'Scan limit reached. Choose a subfolder.'))}
             {disabled && cn('请先关闭当前工程。', 'Close the current project first.')}</p>
           <div className="fia-results">
             {result.matches.map(item => <button key={item.key} className="pill" disabled={disabled || busy}
-              onClick={() => void request({ type: 'offlineLyrics', action: 'select', key: item.key })}>
-              {[item.exact && cn('编号匹配', 'ID match'), item.identity, item.title, item.artist, item.album].filter(Boolean).join(' · ')}
+              onClick={() => void request({ type: 'offlineLyrics', action: result.online ? 'onlineSelect' : 'select', key: item.key })}>
+              {[item.exact && cn('编号匹配', 'ID match'), item.identity, item.id && item.identity !== 'AMLL:' + item.id && 'AMLL:' + item.id, item.title, item.artist, item.album].filter(Boolean).join(' · ')}
             </button>)}
           </div>
         </>}</Reveal>

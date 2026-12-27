@@ -3,6 +3,7 @@ import { open, writeFile } from 'node:fs/promises'
 import { active, type State, type Local, type Command } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
 import { ask } from '../decision'
+import { AmllSearch } from '../../services/lyrics/amllSearch'
 import { LocalAmllIndex, lyricArchive } from '../../services/lyrics/offlineLibrary'
 import { foliaProject, foliaProjectLimit, projectParts, serializeFia } from '../../core/foliaProject'
 import { foliaDocument } from '../../services/lyrics/foliaDocument'
@@ -12,19 +13,41 @@ import { requireSong, entries } from './foliaAiGeneration'
 
 const filters = [{ name: 'Folia', extensions: ['fia'] }]
 const database = new LocalAmllIndex()
+const online = new AmllSearch()
 let job: AbortController | undefined
 
 export async function offlineLyrics(main: BrowserWindow, s: State, c: Extract<Command, { type: 'offlineLyrics' }>,
   data: Record<string, Local>, cached: (track: Local) => LyricsData | undefined) {
   if (c.action === 'cancel' || c.action === 'clear') {
     job?.abort()
-    if (c.action === 'clear') database.clear()
+    if (c.action === 'clear') {
+      database.clear()
+      online.clear()
+    }
     return ''
   }
   if (job) throw Error('Busy')
   const task = job = new AbortController()
   const signal = task.signal
   try {
+    if (c.action === 'online' || c.action === 'onlineSelect') {
+      if (privateMode(s) || s.privateTrack) {
+        online.clear()
+        return JSON.stringify({ private: true })
+      }
+      const session = s.session
+      try {
+        const body = 'keyword' in c ? await online.find(c.keyword, signal)
+          : { lines: await online.select(c.key, signal) }
+        if (session !== s.session || privateMode(s) || s.privateTrack) {
+          online.clear()
+          return JSON.stringify({ changed: true })
+        }
+        return JSON.stringify({ ok: true, ...body })
+      } catch {
+        return signal.aborted ? '' : JSON.stringify({ failed: true })
+      }
+    }
     if (c.action === 'archive') {
       if (privateMode(s) || s.privateTrack) throw Error('Private session')
       const ids = c.scope === 'local' ? s.lists.find(list => list.id === 'local')?.ids ?? [] : s.queue.map(item => item.id)

@@ -768,9 +768,9 @@ export type Command =
   | { type: 'foliaAiClearKey' }
   | { type: 'foliaProject'; track: string; session: number; draft?: string }
   | { type: 'foliaEdit'; action: 'read' }
-  | { type: 'offlineLyrics'; action: 'scan' | 'find'; keyword: string }
+  | { type: 'offlineLyrics'; action: 'scan' | 'find' | 'online'; keyword: string }
   | { type: 'offlineLyrics'; action: 'cancel' | 'clear' }
-  | { type: 'offlineLyrics'; action: 'select'; key: string }
+  | { type: 'offlineLyrics'; action: 'select' | 'onlineSelect'; key: string }
   | { type: 'offlineLyrics'; action: 'archive'; scope: 'local' | 'queue' }
   | { type: 'foliaEdit'; action: 'write'; document: string }
   | { type: 'foliaEdit'; action: 'preview'; document: string; track: string; session: number }
