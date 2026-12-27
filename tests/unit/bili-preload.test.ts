@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { Bridge } from '../../src/shared/model'
-import '../../src/preload/index'
 
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
@@ -10,6 +9,15 @@ vi.mock('electron', async () => {
     ipcRenderer: Object.assign(new EventEmitter(), { invoke: vi.fn() })
   }
 })
+
+// The preload registers window and document listeners as soon as it loads.
+beforeAll(async () => {
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', new EventTarget())
+  await import('../../src/preload/index')
+})
+
+afterAll(() => vi.unstubAllGlobals())
 
 function bridge(): Bridge {
   const exposed = vi.mocked(contextBridge.exposeInMainWorld).mock.calls.find(([key]) => key === 'light')
