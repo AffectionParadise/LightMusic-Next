@@ -15,7 +15,7 @@ async function update(cacheMode = 'no-cache') {
 }
 
 // A page or an extension may have changed the DOM. Never serve staged markup unless it matches the build.
-const shellHash = '1de270f3e5cc63050ca78d15509866b37ad80b98ae711608113a1611355f3cc7'
+const shellHash = '32a327423c7931fa1b37d474396dc141c7db83eb2de772909b18730f5f46fe37'
 async function install() {
   const cache = await caches.open(cacheName)
   const staged = await cache.match(home + 'index.html')

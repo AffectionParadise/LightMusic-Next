@@ -636,9 +636,10 @@
         const { file, used } = job
         job.saved = used
         const entry = { hash: manifest[file][1], at: Date.now() }
-        if (job.parts)
+        if (job.parts) {
+          entry.partBytes = partBytes
           entry.parts = job.parts.map((count, i) => job.buf.slice(i * partBytes, i * partBytes + count))
-        else entry.prefix = job.buf.slice(0, used)
+        } else entry.prefix = job.buf.slice(0, used)
         await storage((store) => store.put(entry, partial(file)), true).catch(() => {
           job.saved = 0
         })
@@ -658,7 +659,7 @@
           if (!entry) return
           const { prefix, hash, at, parts } = entry
           const fresh = hash === manifest[file][1] && Number.isFinite(at) && Date.now() - at <= 86400000
-          if (fresh && parts && restoreParts(job, parts)) return
+          if (fresh && parts && restoreParts(job, parts, entry.partBytes)) return
           if (
             !fresh ||
             !(prefix instanceof Uint8Array) ||
@@ -710,26 +711,37 @@
         })
       }
 
-      const partBytes = 384 * 1024
+      // Keep checkpoint resolution independent of the size of a single HTTP request.
+      const partBytes = 96 * 1024
+      const legacyPartBytes = 384 * 1024
       const partLength = (job, i) => Math.min(partBytes, job.buf.length - i * partBytes)
-      function restoreParts(job, parts) {
+      function splitPrefix(length, used) {
+        return Array.from({ length: Math.ceil(length / partBytes) }, (_, i) =>
+          Math.max(0, Math.min(used - i * partBytes, partBytes))
+        )
+      }
+      function restoreParts(job, parts, step = legacyPartBytes) {
         if (
+          ![partBytes, legacyPartBytes].includes(step) ||
           !Array.isArray(parts) ||
-          parts.length !== Math.ceil(job.buf.length / partBytes) ||
-          !parts.every((buf, i) => buf instanceof Uint8Array && buf.length <= partLength(job, i))
+          parts.length !== Math.ceil(job.buf.length / step) ||
+          !parts.every(
+            (buf, i) => buf instanceof Uint8Array && buf.length <= Math.min(step, job.buf.length - i * step)
+          )
         )
           return false
         const count = parts.reduce((sum, b) => sum + b.length, 0)
         if (!count || count >= job.buf.length) return false
         if (count > job.used && !job.discard) {
-          job.parts = parts.map((buf, i) => {
-            job.buf.set(buf, i * partBytes)
-            return buf.length
+          job.parts = parts.flatMap((buf, i) => {
+            job.buf.set(buf, i * step)
+            return splitPrefix(Math.min(step, job.buf.length - i * step), buf.length)
           })
           job.saved = job.used = count
         }
         return true
       }
+
       function track(job, began) {
         const pct = Math.min(99, Math.floor((100 * job.used) / job.buf.length))
         if (pct !== job.percent) {
@@ -754,107 +766,201 @@
         }
       }
 
-      // On a slow connection let each origin claim only the next unclaimed interval.
-      // Each byte is written at its final offset. No partial response is usable before the whole-file digest.
+      // One reservation per request. A retry only owns the bytes that have not arrived yet.
+      function claimRange(job, queue, lane) {
+        const first = queue[0]
+        // Use longer intervals on a saturated link. Start small after a failure and drain
+        // the last few intervals separately so a slow origin cannot hold the entire tail.
+        const seconds = lane.saturated ? 22 : 14
+        const windowSize =
+          lane.failures || lane.busy ? 1 : lane.speed ? Math.round((lane.speed * seconds) / partBytes) : 2
+        const limit = Math.min(8, Math.max(1, windowSize), Math.ceil(queue.length / 2))
+        let n = 1
+        while (n < limit && queue[n] === first + n && !job.parts[first + n]) n++
+        queue.splice(0, n)
+        return {
+          first,
+          last: first + n - 1,
+          begin: first * partBytes + job.parts[first],
+          end: Math.min((first + n) * partBytes, job.buf.length)
+        }
+      }
+
+      async function readRange(job, lane, span, signal, hasPeer) {
+        const { buf, file } = job
+        const { begin, end } = span
+        const req = new AbortController(),
+          stop = () => req.abort()
+        signal.addEventListener('abort', stop, { once: true })
+        let timer,
+          at = begin,
+          transient = true,
+          wait = 0
+        const started = performance.now()
+        const reset = () => {
+          clearTimeout(timer)
+          timer = setTimeout(stop, hasPeer() ? 4500 : 12000)
+        }
+        try {
+          reset()
+          const r = await fetch(lane.root + 'clips/' + file, {
+            signal: req.signal,
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            cache: 'no-store',
+            headers: { Range: 'bytes=' + begin + '-' + (end - 1) }
+          })
+          const range = r.headers.get('Content-Range')
+          transient = r.status >= 500 || [408, 425, 429].includes(r.status)
+          wait = retryDelay(r.headers.get('Retry-After'))
+          // Raw hides Content-Range from cross-origin JS. Require 206, the exact body and
+          // the pinned whole-file SHA-256 before saving even when this header is hidden.
+          if (
+            r.status !== 206 ||
+            /text\/|json/i.test(r.headers.get('Content-Type') || '') ||
+            (!(lane.root === source && range === null) &&
+              range !== 'bytes ' + begin + '-' + (end - 1) + '/' + buf.length)
+          )
+            throw Error('range')
+          transient = true
+          await readBody(r, (chunk) => {
+            if (req.signal.aborted || at + chunk.length > end) throw Error('range')
+            buf.set(chunk, at)
+            const next = at + chunk.length
+            while (at < next) {
+              const i = Math.floor(at / partBytes)
+              const size = Math.min(next, (i + 1) * partBytes) - at
+              job.parts[i] += size
+              at += size
+            }
+            job.used += chunk.length
+            reset()
+            track(job, started)
+          })
+          if (at !== end) throw Error('truncated')
+          const speed = ((end - begin) * 1000) / Math.max(1, performance.now() - started)
+          lane.speed = lane.speed ? 0.4 * lane.speed + 0.6 * speed : speed
+          // A parallel request started before a failure must not clear a later Retry-After.
+          if (started >= lane.until) lane.failures = 0
+        } catch {
+          stop()
+          if (signal.aborted || at === end) return
+          lane.failures++
+          if (!transient) lane.until = Infinity
+          else {
+            const backoff = Math.min(16000, 600 * 3 ** (lane.failures - 1))
+            lane.until = Math.max(lane.until, performance.now() + Math.max(wait, backoff))
+          }
+        } finally {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', stop)
+        }
+      }
+
+      async function scheduleRanges(job, signal, lanes) {
+        const queue = job.parts.map((_, i) => i).filter((i) => job.parts[i] < partLength(job, i))
+        const active = new Set()
+        const available = (lane) => lane.until <= performance.now() && lane.failures < 6
+        function start(lane) {
+          const span = claimRange(job, queue, lane)
+          if (lane.busy) lane.sample = { began: performance.now(), used: job.used, speed: lane.speed }
+          lane.busy++
+          const request = readRange(job, lane, span, signal, () =>
+            lanes.some((other) => other !== lane && available(other))
+          ).finally(() => {
+            // When both slots use one origin, job.used measures its aggregate throughput.
+            // Keep the extra slot only if it beats the previous single stream by at least 15%.
+            if (lane.sample) {
+              const { began, used, speed } = lane.sample
+              delete lane.sample
+              const elapsed = performance.now() - began
+              if (elapsed >= 1500 && (job.used - used) * 1000 < speed * elapsed * 1.15) {
+                lane.saturated = true
+                lane.speed = speed
+              }
+            }
+            lane.busy--
+            active.delete(request)
+            for (let i = span.last; i >= span.first; i--) {
+              if (job.parts[i] < partLength(job, i)) queue.unshift(i)
+            }
+          })
+          active.add(request)
+        }
+        while (!signal.aborted && (queue.length || active.size)) {
+          if (queue.length && active.size < 2) {
+            const idle = lanes.find((lane) => !lane.busy && available(lane))
+            if (idle) {
+              start(idle)
+              continue
+            }
+            // After repeated stalls lend the vacant slot to a healthy, bandwidth-limited
+            // origin for a short interval. A recovered origin gets first claim next time.
+            const donor = lanes.find(
+              (lane) => !lane.saturated && available(lane) && lane.speed > 0 && lane.speed < 128 * 1024
+            )
+            if (
+              donor &&
+              lanes.some((lane) => (lane.failures >= 2 || lane.until === Infinity) && !lane.busy)
+            ) {
+              start(donor)
+              continue
+            }
+            const readyAt = Math.min(
+              ...lanes.filter((lane) => !lane.busy && lane.failures < 6).map((lane) => lane.until)
+            )
+            const wait = readyAt - performance.now()
+            if (wait <= 16000) {
+              const wake = new AbortController()
+              const stop = () => wake.abort()
+              signal.addEventListener('abort', stop, { once: true })
+              try {
+                await Promise.race([...active, sleep(Math.max(0, wait), wake.signal).catch(() => {})])
+              } finally {
+                stop()
+                signal.removeEventListener('abort', stop)
+              }
+              continue
+            }
+          }
+          if (!active.size) break
+          await Promise.race(active)
+        }
+        await Promise.all(active)
+      }
+
       async function rangedVideo(job) {
         const {
           buf,
           file,
           controller: { signal }
         } = job
-        job.parts ??= Array(Math.ceil(buf.length / partBytes)).fill(0)
+        job.parts ??= splitPrefix(buf.length, job.used)
         while (job.used < buf.length) {
           await waitForNetwork(job, signal)
           if (signal.aborted) throw aborted()
-          let offline = false
           const round = new AbortController()
-          const disconnect = () => {
-            offline = true
-            round.abort()
-          }
-          window.addEventListener('offline', disconnect, { once: true })
-          const queue = job.parts.map((_, i) => i).filter((i) => job.parts[i] < partLength(job, i))
-          async function pull(origin) {
-            let retried = false
-            while (queue.length && !round.signal.aborted && !signal.aborted) {
-              const i = queue.shift(),
-                begin = i * partBytes + job.parts[i],
-                end = i * partBytes + partLength(job, i)
-              const req = new AbortController(),
-                stop = () => req.abort()
-              signal.addEventListener('abort', stop, { once: true })
-              round.signal.addEventListener('abort', stop, { once: true })
-              let timer,
-                transient = true,
-                wait = 0
-              const reset = () => {
-                clearTimeout(timer)
-                timer = setTimeout(stop, 12000)
-              }
-              const started = performance.now()
-              try {
-                reset()
-                const r = await fetch(origin + 'clips/' + file, {
-                  signal: req.signal,
-                  credentials: 'omit',
-                  referrerPolicy: 'no-referrer',
-                  cache: 'no-store',
-                  headers: { Range: 'bytes=' + begin + '-' + (end - 1) }
-                })
-
-                const range = r.headers.get('Content-Range')
-                transient = r.status >= 500 || [408, 425, 429].includes(r.status)
-                wait = retryDelay(r.headers.get('Retry-After'))
-                // GitHub Raw doesn't expose Content-Range to cross-origin JS. Require 206, exact
-                // body length and, on this HTTPS-only path, the pinned SHA-256 before saving.
-                if (
-                  r.status !== 206 ||
-                  /text\/|json/i.test(r.headers.get('Content-Type') || '') ||
-                  (!(origin === source && range === null) &&
-                    range !== 'bytes ' + begin + '-' + (end - 1) + '/' + buf.length)
-                )
-                  throw Error('range')
-                transient = true
-                await readBody(r, (chunk) => {
-                  const at = i * partBytes + job.parts[i]
-                  if (req.signal.aborted || at + chunk.length > end) throw Error('range')
-                  buf.set(chunk, at)
-                  job.parts[i] += chunk.length
-                  job.used += chunk.length
-                  reset()
-                  track(job, started)
-                })
-                if (job.parts[i] !== partLength(job, i)) throw Error('truncated')
-              } catch {
-                stop()
-                if (job.parts[i] !== partLength(job, i)) queue.unshift(i)
-                // One lost handshake must not leave the entire video on the slower origin.
-                // Only rejoin while other intervals are still available. Never race a retry.
-                if (!transient || retried || queue.length < 2 || offline || signal.aborted || wait > 3000)
-                  return false
-                retried = true
-                await sleep(Math.max(600, wait), signal).catch(() => {})
-              } finally {
-                clearTimeout(timer)
-                signal.removeEventListener('abort', stop)
-                round.signal.removeEventListener('abort', stop)
-              }
-            }
-
-            return true
-          }
+          const stop = () => round.abort()
+          signal.addEventListener('abort', stop, { once: true })
+          window.addEventListener('offline', stop, { once: true })
+          const lanes = ['./', source].map((root) => ({ root, speed: 0, busy: 0, failures: 0, until: 0 }))
           try {
-            const [pageOK, mirrorOK] = await Promise.all([pull('./'), pull(source)])
-            // A slower origin may fail after the other has already drained the queue.
-            if (queue.length && !offline && !signal.aborted && (pageOK || mirrorOK))
-              await pull(pageOK ? './' : source)
+            await scheduleRanges(job, round.signal, lanes)
           } finally {
-            window.removeEventListener('offline', disconnect)
+            signal.removeEventListener('abort', stop)
+            window.removeEventListener('offline', stop)
           }
           if (signal.aborted) throw aborted()
-          if (!offline && navigator.onLine !== false) break
+          if (!round.signal.aborted && navigator.onLine !== false) {
+            // Keep sparse progress on transient exhaustion. Never circumvent throttling
+            // with an immediate full download.
+            if (job.used < buf.length && lanes.some((lane) => lane.until !== Infinity))
+              throw Error('unavailable')
+            break
+          }
           await checkpoint(job)
         }
+
         if (job.used === buf.length && (await valid(file, buf))) {
           delete job.parts
           return buf
@@ -871,7 +977,8 @@
         await storage((s) => s.delete(partial(file)), true).catch(() => {})
       }
 
-      async function transfer(job) {
+      const switchToRanges = Symbol('switch to ranges')
+      async function transfer(job, canSplit = false) {
         const {
           file,
           buf,
@@ -945,6 +1052,16 @@
               job.used += chunk.length
               reset()
               track(job, began)
+              const elapsed = performance.now() - began
+              if (
+                canSplit &&
+                elapsed >= 2500 &&
+                (job.used - offset) * 1000 < elapsed * 160 * 1024 &&
+                buf.length - job.used >= 4 * partBytes
+              ) {
+                stop()
+                throw switchToRanges
+              }
             }
             await readBody(response, append)
             if (job.used !== buf.length) throw Error('truncated')
@@ -962,6 +1079,7 @@
             return buf
           } catch (error) {
             stop()
+            if (error === switchToRanges && !signal.aborted) return
             if (job.used === buf.length) job.used = job.saved = 0
             if (signal.aborted) throw aborted()
             await checkpoint(job)
@@ -1003,17 +1121,15 @@
         if (job.debounce && job.listeners.size === 1) await sleep(80, job.controller.signal)
         let data
         try {
-          // Don't spend extra round trips on small files, local servers or fast networks.
-          const measured = rates.filter(Boolean)
-          const constrained = measured.length ? Math.max(...measured) < 192 * 1024 : slow
-          if (
-            hosted &&
-            crypto.subtle &&
-            file.endsWith('.mp4') &&
-            job.buf.length >= 4 * partBytes &&
-            (job.parts || (!job.used && constrained))
-          )
-            data = await rangedVideo(job)
+          // Switch a slow full response to reservations in place. A cached preview or
+          // stale fast measurement must not strand a cold download on a single origin.
+          const canSplit = hosted && crypto.subtle && file.endsWith('.mp4') && job.buf.length >= 1536 * 1024
+          const constrained = slow || (rates.some(Boolean) && Math.max(...rates) < 192 * 1024)
+          if (canSplit && (job.parts || constrained)) data = await rangedVideo(job)
+          else {
+            data = await transfer(job, canSplit)
+            if (!data) data = await rangedVideo(job)
+          }
           if (!data) data = await transfer(job)
         } catch (e) {
           await checkpoint(job)
@@ -1026,7 +1142,31 @@
           }, true).catch(() => {})
         return data
       }
-      // A tab, a video download and an offline export can share a transfer. Only the last owner cancels it.
+      // The owner stores verified bytes (or a checkpoint on cancel) before releasing the lock.
+      // A waiting tab looks up that result inside the lock instead of starting another pair of ranges.
+      async function loadOnce(job) {
+        if (!hosted || !persistent || !job.file.endsWith('.mp4') || !navigator.locks?.request)
+          return load(job)
+        const { signal } = job.controller
+        let acquired = false
+        const timer = setTimeout(() => report(job, '等待其他页面保存同一视频…'), 300)
+        try {
+          return await navigator.locks.request(cacheName + ':' + job.file, { signal }, () => {
+            acquired = true
+            clearTimeout(timer)
+            report(job, '正在检查缓存…')
+            return load(job)
+          })
+        } catch (error) {
+          // Restricted browsing modes may expose the API but reject lock acquisition.
+          if (acquired || signal.aborted) throw error
+          return load(job)
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      // Consumers in the same tab share one transfer. Only the last owner cancels it.
       async function bytes(file, signal, notify, preview = false, debounce = false) {
         if (signal.aborted) throw aborted()
         const id = file.split('.')[0]
@@ -1048,7 +1188,7 @@
           job.message = '正在连接…'
           job.percent = -1
           job.started = 0
-          job.pending = load(job)
+          job.pending = loadOnce(job)
             .then((data) => {
               job.data = data
               job.buf = data
