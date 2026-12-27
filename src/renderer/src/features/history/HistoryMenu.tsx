@@ -11,8 +11,6 @@ import type { HistoryIndex, HistoryFilter } from '../../../../core/historyView'
 import type { Menu } from './HistoryPage'
 import { labels, type FilterChange } from './HistoryFilters'
 import { clock } from './HistoryDetail'
-import { savedCredits, type VisitCredit } from '../../../../shared/trackCredits'
-import { CreditChoices } from '../tracks/TrackLinks'
 
 export function PlaylistDialog({
   rows,
@@ -196,7 +194,7 @@ export function HistoryMenu({
   invert: () => void
   library: (id: string) => void
   lookup: (term: string) => void
-  details: VisitCredit
+  details: (kind: 'artist' | 'album', row: Row) => void
   available: (e: Row) => boolean
 }) {
   const t = (a: string, b: string) => (en ? b : a),
@@ -399,10 +397,28 @@ export function HistoryMenu({
                     {t('这位艺术家的历史', 'Artist history')}
                   </Choice>
                 )}
-                <CreditChoices track={savedCredits(e, track)} en={en} navigate={target => {
-                  close()
-                  details(target)
-                }} />
+                {e.album && (
+                  <Choice
+                    icon="albumSearch"
+                    click={() => {
+                      close()
+                      details('album', e)
+                    }}
+                  >
+                    {t('查看专辑', 'View album')}
+                  </Choice>
+                )}
+                {e.artist && (
+                  <Choice
+                    icon="artistSearch"
+                    click={() => {
+                      close()
+                      details('artist', e)
+                    }}
+                  >
+                    {t('查看艺术家', 'View artist')}
+                  </Choice>
+                )}
                 {e.list && s.lists.some((x) => x.id === e.list) && (
                   <Choice icon="playlistFolder" click={() => library(e.list!)}>
                     {t('回到来源歌单', 'Go to source playlist')}
