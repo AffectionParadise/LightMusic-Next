@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import { decodeFoliaCode, foliaPreferences } from '../../src/main/preferences/foliaPreferences'
 import { empty } from '../../src/shared/model'
+import { decodeDisplay, transferPlan, selectedPatch } from '../../src/main/preferences/portable'
+import { portableIds } from '../../src/shared/portable'
+import { update } from '../../src/main/preferences/preferences'
 
 // Folia 0.8.6 appearanceCodec.ts at 770fe5c9. Keep these wire names
 // independent of the production mapping so omissions cannot hide in a loop.
@@ -112,6 +115,66 @@ it('decodes the complete set without collisions or leaking extra properties into
   expect(Object.keys(decoded).filter(key => key.startsWith('unknown'))).toHaveLength(0)
   expect(decode({ ['__proto__']: { active: true }, constructor: {}, format: 'folia-settings' }))
     .toEqual({ unknown0: { active: true }, unknown1: {}, unknown2: 'folia-settings' })
+})
+
+// Exercise the transfer allowlist as well as the codec. A recognized name can
+// otherwise be silently dropped between decoding and group selection.
+const samples: Record<string, [unknown, string]> = {
+  t:[{l:{n:'Day',bg:'#ffffff',pc:'#202020',ac:'#112233',sc:'#222222'},
+    d:{n:'Night',bg:'#101010',pc:'#ffffff',ac:'#eeeeee',sc:'#dedede'}},'foliaDisplay.pair'],
+  vm:['sonnet','style'], rvms:[true,'foliaRandom'], rvm:[['nebbia'],'foliaDisplay.pool'],
+  vbm:['latent','foliaDisplay.background'], bo:[0.4,'foliaDisplay.opacity'], ccb:[true,'foliaDisplay.coverColor'],
+  dvgb:[true,'foliaDisplay.shapes'], dvv:[true,'foliaDisplay.vignette'], stm:[true,'staticLyrics'],
+  vo:[0.63,'foliaProfiles.sonnet.opacity'], lrq:[{scale:0.75},'lyricRenderScale'],
+  hpts:[true,'foliaDisplay.subtitles'],sst:[false,'translation'],scm:['romanization','foliaDisplay.content'],
+  sovl:['current+translation+next','foliaDisplay.rows'],sob:[false,'foliaDisplay.shade'],
+  sulb:[false,'foliaDisplay.blur'],soo:[0.5,'foliaDisplay.subtitleOpacity'],shs:[false,'foliaDisplay.harmony'],
+  hsb:[false,'foliaDisplay.harmonyShade'],lfs:['mono','foliaDisplay.fonts.lyricsFontStyle'],
+  lfn:[1.2,'foliaProfiles.sonnet.scale'],lfw:[510,'foliaDisplay.fonts.lyricsFontWeight'],
+  lff:[['Fallback A'],'foliaDisplay.fonts.lyricsFontFallbackFamilies'],lcf:['Font A','foliaDisplay.fonts.lyricsCustomFontFamily'],
+  sfi:[false,'foliaDisplay.fonts.subtitleFontInheritsLyrics'],sfsz:[1.3,'foliaDisplay.subtitleScale'],
+  sfs:['serif','foliaDisplay.fonts.subtitleFontStyle'],sfw:[420,'foliaDisplay.fonts.subtitleFontWeight'],
+  sff:['Font B','foliaDisplay.fonts.subtitleFontFamily'],sfff:[['Fallback B'],'foliaDisplay.fonts.subtitleFontFallbackFamilies'],
+  vt:[{miro:{snowNight:true}},'foliaProfiles.miro.tuning.snowNight'],
+  ct:[{hw:true},'foliaProfiles.classic.tuning.handwriting'],cat:[{hw:true},'foliaProfiles.cadenza.tuning.handwriting'],
+  pt:[{hw:true},'foliaProfiles.partita.tuning.handwriting'],ft:[{hw:true},'foliaProfiles.fume.tuning.handwriting'],
+  clt:[{cst:true},'foliaProfiles.claddagh.tuning.showTranslation'],
+  cpt:[{sem:false},'foliaProfiles.cappella.tuning.showEmoMessages'],tt:[{sp:0.2},'foliaProfiles.tilt.tuning.splitProbability'],
+  dot:[{spa:true},'foliaProfiles.diorama.tuning.showParticles'],
+  mbt:[{mbb:4},'foliaDisplay.backgrounds.monet.backgroundBlurPx'],
+  nbt:[{cs:5},'foliaDisplay.backgrounds.nomand.colorSteps'],
+  lbt:[{dop:0.23},'foliaDisplay.backgrounds.latent.ditheringOpacity'],
+  sbt:[{bl:true},'foliaDisplay.backgrounds.sora.blank'],mt:[{msd:true},'foliaProfiles.monet.tuning.showDescription'],
+  pdt:[{sgd:true},'foliaProfiles.pendolo.tuning.showGearDecor'],snt:[{sg:false},'foliaProfiles.sonnet.tuning.showGuide'],
+  smb:[{ef:{'nebbia.drizzleRide':[1,1,{rain:0.5}]}},'foliaProfiles.nebbia.beatEffects'],
+  tmp:[{sb:true},'foliaProfiles.tempera.tuning.showBlocks'],lmt:[{li:0.8},'foliaProfiles.lumiere.tuning.lightIntensity'],
+  fp:[{'visualizer:visualizer52hz:rings':{speed:0.8}},'foliaProfiles.mod:visualizer52hz:rings.params.speed'],
+  ubl:[['https://invalid.example/hidden'],''],ubid:['hidden',''],
+  stas:[true,'songThemeMode'],stag:[true,'songThemeMode'],tgs:['cover','songThemeMode'],fst:[true,'followOS'],
+  atd:[false,'foliaDisplay.icons'],atwc:[false,'foliaDisplay.keywords'],atli:[false,'foliaDisplay.icons'],
+  stp:['always','cardMode'],stpt:[17,'cardSeconds'],stph:[false,'cardOnHome'],stpo:[true,'cardInObs'],
+  stpp:[{x:0.25,y:0.3},'cardX'],lwse:[true,'wallStack'],lwsc:[true,'wallClear'],lwss:['hatch','wallStyle'],
+  lwbl:[true,'wallLyrics'],lwbb:[true,'wallBlur'],lwsd:['vertical','wallDirection'],lbco:[true,'wallBadge'],
+  phb:[true,'foliaDisplay.headerBlur'],sphs:['line','scratchHandle']
+}
+it.each(cases)('round trips the approved preference for %s or explicitly skips a URL', key => {
+  const [value, target] = samples[key]
+  const input = { ...(['vo','lfn'].includes(key) && {vm:'sonnet'}),
+    ...(key === 'stag' && {tgs:'cover'}), ...(key === 'tgs' && {stag:true}),
+    ...(!target && {sst:false}), [key]:value }
+  const json = decodeDisplay('folia-theme://' + Buffer.from(JSON.stringify(input)).toString('base64'))
+  const prefs = empty().prefs
+  const plan = transferPlan(json,prefs)
+  expect(plan.preview.skipped).toBe(target ? 0 : 1)
+  expect(selectedPatch(plan,plan.preview.token,[],prefs)).toEqual({})
+  const patch = selectedPatch(plan,plan.preview.token,portableIds,prefs)
+  if (target) expect(patch).toHaveProperty(target)
+  else {
+    expect(json).not.toContain('hidden')
+    expect(patch).toEqual({ translation:false })
+  }
+  update(prefs,patch)
+  expect(transferPlan(json,prefs).preview.groups).toEqual([])
 })
 
 it('retains wall materials, layer switches and the broadcast card without accepting arbitrary CSS', () => {
