@@ -1,0 +1,9 @@
+{
+  "folium": 1,
+  "id": "kotonoha",
+  "name": "言叶",
+  "version": "0.4.2",
+  "author": "2025Bigeye",
+  "description": "言叶的轻音离线适配版。歌词原文、注音、罗马音和译文随节奏高亮，动态光束连接相邻行。",
+  "client": "client.mjs"
+}

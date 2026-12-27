@@ -1,0 +1,52 @@
+diff --git a/ck/Zilux2/web/src/ui/huayuSettings.ts b/ck/port-build/huayu-work/web/src/ui/huayuSettings.ts
+index d79e79e..d5e1946 100644
+--- a/ck/Zilux2/web/src/ui/huayuSettings.ts
++++ b/ck/port-build/huayu-work/web/src/ui/huayuSettings.ts
+@@ -272,7 +272,7 @@ const readAvatarText = (value: unknown, fallback: string): string => {
+   return text.length > 0 ? text : fallback;
+ };
+
+-/** 头像图片：只认 data URL，长度按 localStorage 余量兜一个上限。 */
++/** 头像图片：只认 data URL，长度按宿主设置体积兜一个上限。 */
+ const readImage = (value: unknown): string => {
+   if (typeof value !== 'string') return '';
+   const text = value.trim();
+@@ -345,13 +345,8 @@ function normalize(input: (Partial<HuayuSettings> & { shapeWeights?: Partial<Rec
+ }
+
+ function readStored(): HuayuSettings {
+-  try {
+-    const raw = localStorage.getItem(key);
+-    if (!raw) return { ...DEFAULT_HUAYU_SETTINGS };
+-    return normalize(JSON.parse(raw) as Partial<HuayuSettings>);
+-  } catch {
+-    return { ...DEFAULT_HUAYU_SETTINGS };
+-  }
++  // Folia：参数由宿主模组设置保存并传给引擎，舞台不读取页面 localStorage。
++  return { ...DEFAULT_HUAYU_SETTINGS };
+ }
+
+ /** 舞台每帧直接读这个对象：不复制、不分配，拖动滑杆零延迟。 */
+@@ -372,14 +367,9 @@ export function previewHuayuSettings(value: HuayuSettings): void {
+   live = normalize(value);
+ }
+
+-/** 保存到本机并立刻生效。 */
++/** 立刻生效；Folia 的持久化由宿主设置面板负责，这里不写页面存储。 */
+ export function saveHuayuSettings(value: HuayuSettings = live): void {
+   live = normalize(value);
+-  try {
+-    localStorage.setItem(key, JSON.stringify(live));
+-  } catch {
+-    /* 本地存档写不进去时不影响当前画面 */
+-  }
+ }
+
+ /** 取消 / 关面板：丢回本机存档。 */
+@@ -410,3 +400,6 @@ export function buildShapeSequence(cfg: Readonly<HuayuSettings>, count: number,
+     return chosen;
+   });
+ }
++
++/** Folia 移植：把上游不导出的 normalize 暴露给引擎入口与行为测试（仍不读 localStorage）。 */
++export { normalize as normalizeHuayuSettings };

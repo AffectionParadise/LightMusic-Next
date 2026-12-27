@@ -1,0 +1,13 @@
+{
+  "name": "zilux2-sandglint-folia-build",
+  "private": true,
+  "version": "1.4.1",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "vite build --config vite.sandglint.config.ts"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

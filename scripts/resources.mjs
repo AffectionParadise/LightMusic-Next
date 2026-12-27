@@ -210,10 +210,16 @@ const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
 // Electron tracks the Folia snapshot independently of the Java resource bundle.
 if (!styles.some((style) => style.id === 'tune'))
   styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
-if (styles.length !== 58 || themes.length !== 19 || styles.some((x) => !x.zh))
+// Keep Electron-only stages and their stable order when syncing Java themes.
+const desktopStyles = JSON.parse(fs.readFileSync('src/shared/catalog.json', 'utf8')).styles
+const imported = new Map(styles.map(s => [s.id, s]))
+const desktopIds = new Set(desktopStyles.map(s => s.id))
+if (desktopIds.size !== desktopStyles.length || styles.some(s => !desktopIds.has(s.id)))
+  throw Error('Unexpected lyric style IDs. Reconcile src/shared/catalog.json before importing.')
+if (styles.length !== 58 || imported.size !== styles.length || themes.length !== 19 || styles.some((x) => !x.zh))
   throw Error(JSON.stringify(styles))
 fs.mkdirSync('src/shared', { recursive: true })
-fs.writeFileSync('src/shared/catalog.json', JSON.stringify({ themes, styles }, null, 2))
+fs.writeFileSync('src/shared/catalog.json', JSON.stringify({ themes, styles: desktopStyles.map(s => imported.get(s.id) ?? s) }, null, 2) + '\n')
 fs.mkdirSync('docs', { recursive: true })
 const groups = Array.from(
   read(pkg + 'catalog/source/SourceSupported.java').matchAll(/int\[\] (\w+)\s*=\s*\{([^}]+)\}/g),

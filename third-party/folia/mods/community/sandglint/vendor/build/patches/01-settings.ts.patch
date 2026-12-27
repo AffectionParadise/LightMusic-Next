@@ -1,0 +1,69 @@
+diff --git a/web/src/ui/sandglint/settings.ts b/web/src/ui/sandglint/settings.ts
+index 709812d..1740526 100644
+--- a/web/src/ui/sandglint/settings.ts
++++ b/web/src/ui/sandglint/settings.ts
+@@ -84,56 +84,16 @@ export const defaults = Object.fromEntries(
+   Object.entries(fields).map(([key, row]) => [key, row[1]]),
+ ) as Settings;
+ export function read() {
+-  const s = { ...defaults };
+-  try {
+-    const data = JSON.parse(localStorage.getItem(storageKey) || '{}');
+-    const version = Number(data?.version) || 1;
+-    for (const k of Object.keys(fields) as (keyof Settings)[]) {
+-      const row = fields[k],
+-        v = data?.[k];
+-      if (!Number.isFinite(v)) continue;
+-      if (typeof row[2] === 'number') s[k] = Math.max(row[2], Math.min(row[3]!, v));
+-      else if (Number.isInteger(v) && v >= 0 && v < row[2].length) s[k] = v;
+-    }
+-    // v1 默认值迁到扁平水墨样式；只迁移一次，保存过后仍可手动调回旧数值。
+-    if (version < 2) {
+-      if (data?.weight === 500) s.weight = defaults.weight;
+-      if (data?.shadow === 48) s.shadow = defaults.shadow;
+-      if (data?.bevel === 30) s.bevel = defaults.bevel;
+-    }
+-    // v2 的旧默认值迁到当前默认配方；显式改过的其他数值保持不变。
+-    if (version < 3) {
+-      if (data?.motion === 82) s.motion = defaults.motion;
+-      if (data?.fade === 320) s.fade = defaults.fade;
+-      if (data?.stretch === 132) s.stretch = defaults.stretch;
+-      if (data?.elastic === 100) s.elastic = defaults.elastic;
+-      if (data?.elasticSoft === 50) s.elasticSoft = defaults.elasticSoft;
+-      if (data?.sentenceTilt === 10) s.sentenceTilt = defaults.sentenceTilt;
+-      if (data?.shadow === 0) s.shadow = defaults.shadow;
+-      if (data?.bevel === 0) s.bevel = defaults.bevel;
+-      if (data?.flakes === 100) s.flakes = defaults.flakes;
+-      if (data?.sparkle === 50) s.sparkle = defaults.sparkle;
+-    }
+-    // v4 的旧默认值迁到当前默认配方（零涡流、俯视 88°、跟随 150%、景深 80% 等）；
+-    // 只替换仍是旧默认值的项，显式改过的其他数值保持不变。
+-    if (version < 5) {
+-      if (data?.swirl === 100) s.swirl = defaults.swirl;
+-      if (data?.yaw === 0) s.yaw = defaults.yaw;
+-      if (data?.tilt === 36) s.tilt = defaults.tilt;
+-      if (data?.camFollow === 80) s.camFollow = defaults.camFollow;
+-      if (data?.aperture === 100) s.aperture = defaults.aperture;
+-    }
+-  } catch {}
+-  return s;
++  // Folia 移植：设置由宿主 schema 持久化并合并默认值，这里只返回一份默认配方。
++  // 原来的 localStorage 读取与 v1–v5 迁移留在 Zilux2 上游；Folia 面板永远传 draft，
++  // 不会走这条路径，也避免 bundle 里留下对 localStorage 的访问。
++  return { ...defaults };
+ }
+ export function save(s: Settings) {
+-  try {
+-    localStorage.setItem(storageKey, JSON.stringify({ ...s, version: settingsVersion }));
+-  } catch {
+-    return false;
+-  }
+-  window.dispatchEvent(new Event(storageKey));
+-  return true;
++  // Folia 移植：宿主负责保存。保留返回 false 让上游调用方知道没有写本地存储。
++  void s;
++  void settingsVersion;
++  return false;
+ }
+
+ export function colors(s: Settings, cover: CoverColors | null) {

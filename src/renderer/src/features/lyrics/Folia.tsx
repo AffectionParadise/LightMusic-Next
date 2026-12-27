@@ -179,7 +179,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const display = p.foliaDisplay
   const roman = !placeholder && (display.content === 'romanization' || (display.content === 'auto' &&
     p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))))
-  const splitTracks = roman || display.rows.includes('romanization')
+  const splitTracks = roman || display.rows.includes('romanization') || p.style === 'mod:kotonoha:kotonoha'
   const translated = p.translation || display.rows.includes('translation') || display.content === 'translation'
   const segmented = useMemo(
     () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,

@@ -1,0 +1,30 @@
+diff --git a/web/src/ui/sandglint/render.ts b/web/src/ui/sandglint/render.ts
+index 02f50f6..c4aadbf 100644
+--- a/web/src/ui/sandglint/render.ts
++++ b/web/src/ui/sandglint/render.ts
+@@ -75,6 +75,7 @@ function finishProgram(gl: WebGL2RenderingContext, p: WebGLProgram) {
+     'swirlAmount',
+     'flowMode',
+     'WORD_COLORS',
++    'KEYWORD_COLORS',
+     'WELL_INK',
+     'SPARKLE',
+     'FRESH_SHINE',
+@@ -277,6 +278,8 @@ export async function createRenderer(canvas: HTMLCanvasElement) {
+         ctx.uniform1i(u.wordCount, text.count);
+         ctx.uniform1f(u.RELEASE, s.dissolve * 0.001);
+         ctx.uniform3fv(u.WORD_COLORS, palette.rgb);
++        // Folia: per-token host keyword colour, alpha 1 when the token is a keyword hit.
++        if (u.KEYWORD_COLORS) ctx.uniform4fv(u.KEYWORD_COLORS, text.keywordColors);
+         ctx.uniform4fv(u.words, text.words);
+         ctx.uniform4fv(u.wordTimes, text.times);
+       }
+@@ -316,6 +319,8 @@ export async function createRenderer(canvas: HTMLCanvasElement) {
+       gl.deleteVertexArray(quads);
+       gl.deleteTexture(atlas);
+       for (const { p } of programs) gl.deleteProgram(p);
++      // Folia additions: a disposed Folia mount must not leave its WebGL2 context alive.
++      (gl.getExtension('WEBGL_lose_context') as { loseContext?: () => void } | null)?.loseContext?.();
+     },
+   };
+ }

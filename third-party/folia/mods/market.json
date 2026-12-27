@@ -1,0 +1,112 @@
+{
+  "cocteau-dreams": {
+    "stage": "lyric",
+    "version": "1.0.2",
+    "source": "https://github.com/kisu-nitai/folium-cocteau-dreams",
+    "sha256": "353155040f3eb7e00834dd111030508769c128ad0904e055b0fb8811743441e0",
+    "author": "kisu-nitai",
+    "license": "MIT"
+  },
+  "stellar-stub": {
+    "stage": "reunion",
+    "version": "0.1.3",
+    "source": "https://github.com/Yekong995/stellar-stub",
+    "sha256": "b7c08f934ae3a5a3f0fc2f7bb5fca9c2f15063e9b87609bf07937fd53c8d2ba3",
+    "author": "Yekong",
+    "license": "AGPL-3.0"
+  },
+  "pixel-journey": {
+    "stage": "pixel-journey",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "f3ea664fe45d6087972b18b476ce7a3294634f8b54fc5e2b5eed2f7279ab4355",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "visualizer-motionlab": {
+    "stage": "console",
+    "version": "1.0.2",
+    "source": "https://github.com/baixiao0919/folia-motionlab",
+    "sha256": "93bff0c18fc24e274caa912e303e03901d13559adf64e7de189076335c8c7171",
+    "author": "baixiao",
+    "license": "MIT"
+  },
+  "huanjing": {
+    "stage": "huanjing",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/huanjing",
+    "sha256": "b714fa91b4a2cdc3f2bd41db27c91174108f39da73675b6404bd222aaab94038",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "zhaixing": {
+    "stage": "zhaixing",
+    "version": "1.0.0",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "bb875123fe52a451161b29d70ad4e2e634d9cab4d817a9344d0cfaea6a4c9434",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "moonfall": {
+    "stage": "moonfall",
+    "version": "1.4.0",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "f6dec948bb6f090b1a2e785c0fea32d7a3745b6317cda43a4132eb2c63254be2",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "sandglint": {
+    "stage": "sandglint",
+    "version": "1.4.1",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "5d0df3cd12be502c71e66a94fc4f8076c9ee8468f9d49313be1decc1e1efe881",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "candy-flight": {
+    "stage": "candy-flight",
+    "version": "1.3.1",
+    "source": "https://github.com/furry-maimai-fork/candy-flight",
+    "sha256": "2abda934f99512315d0b5ef35d086c42a01231a31579b44f555d94ed806c14ff",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "huayu": {
+    "stage": "huayu",
+    "version": "1.3.19",
+    "source": "https://github.com/furry-maimai-fork/zilux2-folia",
+    "sha256": "b54269c9cf28d0d0573aa3e5fbac74d485ac292603d8ba2125976a3f9aec936b",
+    "author": "furry-maimai-fork",
+    "license": "AGPL-3.0"
+  },
+  "molten-iron-fireworks": {
+    "stage": "molten-iron-fireworks",
+    "version": "1.0.0",
+    "source": "https://github.com/YNXLDSMJT/molten-iron-fireworks",
+    "sha256": "e638b9529e4dea6411f7af304ddfd0d87e544c8372b0f2f86c4b65fff423aacb",
+    "author": "YNXLDSMJT",
+    "license": "MIT"
+  },
+  "kotonoha": {
+    "stage": "kotonoha",
+    "version": "0.4.2",
+    "source": "https://github.com/2025Bigeye/kotonoha",
+    "sha256": "3ac9f77f05b8e1d15914f6fb1c43ed4560cd1c83125215819d26109acf8fa925",
+    "author": "2025Bigeye",
+    "license": "MIT"
+  },
+  "lightmusic-flow": {
+    "stage": "flow",
+    "version": "1.0.0",
+    "source": "LightMusic",
+    "author": "LightMusic",
+    "license": "AGPL-3.0"
+  },
+  "lightmusic-poster": {
+    "stage": "poster",
+    "version": "1.0.0",
+    "source": "LightMusic",
+    "author": "LightMusic",
+    "license": "AGPL-3.0"
+  }
+}

@@ -13,7 +13,7 @@ import {
   realpathSync,
   statSync
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -359,6 +359,8 @@ export function foliaCachePath() {
     archive,
     join(vendor, 'mods'),
     join(vendor, 'build-renderer.mjs'),
+    join(vendor, 'inventory.mjs'),
+    join(root, 'LICENSE'),
     join(vendor, 'visualizers.mjs'),
     join(root, 'package-lock.json'),
     fileURLToPath(import.meta.url)
@@ -391,6 +393,14 @@ export async function buildFolia(output) {
   const assets = join(output, 'assets')
   const index = join(output, 'index.html')
   cpSync(ready, output, { recursive: true, filter: (file) => file !== join(ready, 'index.html') })
+  // The source archive uses the inventory too. Mirror the generated notices
+  // when switching to a smaller inventory in an existing output directory.
+  const notices = join('licenses', 'folium')
+  for (const item of readdirSync(join(output, notices), { recursive: true, withFileTypes: true })) {
+    if (!item.isFile()) continue
+    const file = join(item.parentPath, item.name)
+    if (!existsSync(join(ready, relative(output, file)))) rmSync(file)
+  }
   cpSync(join(ready, 'index.html'), index)
   for (const name of readdirSync(assets)) {
     if (

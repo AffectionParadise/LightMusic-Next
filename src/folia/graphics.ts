@@ -12,7 +12,10 @@ export const needsWebGL2 = new Set([
   'mod:lizi-604-noir:stage',
   'mod:lizi-614-portal:stage',
   'mod:lizi-617-underwater:stage',
-  'mod:lizi-621-overpass:stage'
+  'mod:lizi-621-overpass:stage',
+  'mod:zhaixing:zhaixing',
+  'mod:sandglint:sandglint',
+  'mod:candy-flight:candy-flight'
 ])
 
 // One capability check per selection in the stage's own document. Release

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { existsSync, mkdirSync, createReadStream, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { checkModInventory } from '../third-party/folia/inventory.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const entries = [
@@ -567,6 +568,7 @@ const entries = [
 
 // Both the archive writer and offline documentation check use this exact allowlist.
 export function sourceFiles() {
+  checkModInventory()
   const files = new Set()
   for (const entry of entries) {
     if (!existsSync(resolve(root, entry))) throw Error('Missing source entry ' + entry)

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { monitor } from '../helpers/folia-gpu.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { scenePicture } from '../../src/shared/appearance.ts'
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-'))
@@ -52,6 +53,7 @@ w.on('console', (m) => {
 w.on('pageerror', (e) => console.log('page', e.message.slice(0, 150)))
 try {
   await w.waitForSelector('main')
+  await w.context().addInitScript(monitor)
   await w.waitForTimeout(650)
   await w.keyboard.press('Escape')
   await click('设置')
@@ -103,7 +105,7 @@ try {
     ? await w.locator('[data-edit]:not([data-edit="normal"])').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
   for (const id of ids) {
-    if (process.env.LIGHTMUSIC_UI_DESKTOP) console.log('Inspector', id)
+    if (process.env.LIGHTMUSIC_UI_DESKTOP || process.argv.includes('--all')) console.log('Inspector', id)
     const entry = w.locator('[data-edit="' + id + '"]')
     await entry.scrollIntoViewIfNeeded()
     const position = () => w.locator('.style .dialog > .body').evaluate((el) => el.scrollTop)
@@ -162,7 +164,15 @@ try {
         await earlyEditor.press('Escape')
         await frame.locator('.exact-editor input').waitFor({ state: 'detached' })
       }
-    } else await w.waitForTimeout(430)
+    } else {
+      const ready = w.locator('.fx-screen iframe[data-stage-state=ready]')
+      const host = await (await ready.elementHandle()).contentFrame()
+      await host.locator('#stage[data-mode="' + id + '"]').waitFor({ state: 'attached' })
+      // A placeholder can appear while the driver is still compiling. Check
+      // the actual preview before leaving it for the next inspector.
+      if (webGL && (id === 'nebbia' || id === 'mod:cocteau-dreams:lyric'))
+        await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
+    }
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
     await checkControls(w.frameLocator('.fx-screen iframe'), id + ' preview')

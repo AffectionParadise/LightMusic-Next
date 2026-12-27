@@ -1,0 +1,11 @@
+{
+  "folium": 2,
+  "folia": ">=0.8.0",
+  "repository": "https://github.com/baixiao0919/folia-motionlab",
+  "id": "visualizer-motionlab",
+  "name": "动字实验台",
+  "author": "baixiao",
+  "client": "client.mjs",
+  "version": "1.0.2",
+  "description": "轻音离线适配版。使用 Yura.js 和本地歌词，支持 24 套预设及常用排版调节。"
+}

@@ -7,16 +7,8 @@ import assert from 'node:assert/strict'
 import { graphics, monitor, readFrame, changed } from '../helpers/folia-gpu.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
+import { expectedGL } from '../helpers/folia-renderers.mjs'
 
-// The remaining styles use canvas, DOM or both. A moving timecode or a
-// built-in text fallback cannot stand in for a WebGL2 renderer.
-const expectedGL = new Set([
-  ...needsWebGL2,
-  'tune', 'sonnet', 'tempera', 'lumiere', 'hanabi', 'machi', 'nebbia', 'metaphor', 'pendolo',
-  'mod:lizi-510-blockwall:stage', 'mod:lizi-542-thunderhead:stage',
-  'mod:lizi-629-motionpath:stage', 'mod:lizi-631-startrack:stage',
-  'mod:visualizer-prompt:prompt', 'mod:wenflash:wenflash', 'mod:huajian:stage'
-])
 const simulate = process.argv.includes('--no-webgl')
 const flags = simulate ? ['--disable-gpu', '--disable-software-rasterizer'] : []
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-gpu-'))
@@ -73,7 +65,7 @@ try {
   assert.equal(new Set(ids).size, ids.length)
   assert.ok(ids.includes('miro') && ids.includes('still'))
   const screen = page.locator('.fx-screen')
-  assert.equal(expectedGL.size, 28)
+  assert.equal(expectedGL.size, needsWebGL2.size - 1 + 17)
   for (const id of expectedGL) assert.ok(ids.includes(id), id)
   const cases = fallback ? [...needsWebGL2, 'partita', 'mod:lizi-001-particles:stage'] : ids
   for (const id of cases) {

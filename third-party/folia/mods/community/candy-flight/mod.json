@@ -1,0 +1,11 @@
+{
+  "folium": 1,
+  "id": "candy-flight",
+  "name": "糖果飞行",
+  "version": "1.3.1",
+  "author": "furry-maimai-fork",
+  "description": "Zilux2 的「糖果飞行」3D 歌词效果：糖衣立体字、分层糖果画面、失重漫游、糖果剧场、梦幻立体、纵深穿越与高空下坠；镜头路线、文字动效和完整设置全部搬入，支持五语言界面；新增透明背景模式，只留文字与译文框并露出 Folia 背景；配色可跟随 Folia 主题色并使用关键词着色。",
+  "client": "client.mjs",
+  "preview": "preview.jpg",
+  "folia": ">=0.8.0"
+}

@@ -154,6 +154,10 @@ try {
   }
   await click('下一首')
   await peak(880)
+  // Keep the 18-second 880 Hz fixture selected through the settings tour
+  // and stage changes, even when the UI takes longer than one track.
+  const styleTrack = (await read()).current
+  if (process.argv.includes('--styles')) await send({ type: 'settings', patch: { mode: 101 } })
   console.log('audio 880Hz, pause and seek passed')
   await click('收藏')
   const windowPromise = app.waitForEvent('window', { timeout: 4000 })
@@ -282,7 +286,6 @@ try {
     w.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().split('\n')[0].slice(0, 160))
     })
-    await send({ type: 'settings', patch: { mode: 101 } })
     for (const style of styles.slice(1)) {
       errors = []
       await send({ type: 'settings', patch: { style: style.id } })
@@ -342,6 +345,7 @@ try {
         await snap('style-' + report.length)
     }
     console.log('Styles', report.length, 'errors', report.filter((r) => r.errors.length).length)
+    assert.equal((await read()).current, styleTrack, 'Stage changes must preserve the playing track')
     assert.deepEqual(report.map(r => r.id), stageCatalog.styles.slice(1).map(s => s.id))
     assert.deepEqual(external, [], 'Folia stages must load from the application')
     for (const r of report) {

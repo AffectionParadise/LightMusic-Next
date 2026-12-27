@@ -81,7 +81,7 @@ it('checks preferences at the boundary', () => {
   expect(p).toMatchObject({ mode: 103, volume: 0.55, style: 'normal', speed: 1.25 })
 })
 it('retains names and unique IDs for packaged themes and animations', () => {
-  expect(new Set(catalog.styles.map((x) => x.id)).size).toBe(58)
+  expect(new Set(catalog.styles.map((x) => x.id)).size).toBe(catalog.styles.length)
   expect(catalog.styles).toContainEqual({ id: 'tune', zh: '调谐', en: 'Tune' })
   expect(catalog.styles.every((x) => x.zh && x.en)).toBe(true)
   expect(catalog.themes).toHaveLength(19)

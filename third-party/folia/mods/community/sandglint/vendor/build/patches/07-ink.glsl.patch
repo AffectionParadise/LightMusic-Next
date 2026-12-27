@@ -1,0 +1,15 @@
+diff --git a/web/src/ui/sandglint/ink.glsl b/web/src/ui/sandglint/ink.glsl
+index bcdee78..91966c3 100644
+--- a/web/src/ui/sandglint/ink.glsl
++++ b/web/src/ui/sandglint/ink.glsl
+@@ -50,6 +50,10 @@ vec4 paintInk(int w,vec2 local,float release,float pixel,float clipLeft,float cl
+     float height=smoothstep(-.1,CAP_HEIGHT,local.y);
+     float tint=letterTint*(.32+.68*letterTint);
+     float wash=mix(tint*(1.-.57*height),.88,released(local,1.32*release));
++    // Folia: host keyword colours are meant to be noticed, not just a faint tint
++    // like the rotating palette. Raise the pigment wash for a keyword token so the
++    // theme colour reads clearly on the glyph while keeping the same bevel/shadow.
++    if(KEYWORD_COLORS[w].a>.5) wash=clamp(wash*1.9+.22,0.,.92);
+     vec3 face=mix(vec3(.956,.946,.938),vec3(1.,.998,.985),height);
+     vec3 color=mix(face,pigment,wash);
+     // Light catches the upper rim; a soft contact shadow keeps fine strokes

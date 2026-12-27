@@ -703,6 +703,76 @@
       "id": "mod:visualizer-jump:jump-course",
       "zh": "跳一跳",
       "en": "Hopscotch"
+    },
+    {
+      "id": "mod:cocteau-dreams:lyric",
+      "zh": "科克托之梦",
+      "en": "Cocteau Dreams"
+    },
+    {
+      "id": "mod:stellar-stub:reunion",
+      "zh": "下一站，重逢",
+      "en": "Next Stop: Reunion"
+    },
+    {
+      "id": "mod:pixel-journey:pixel-journey",
+      "zh": "像素旅途",
+      "en": "Pixel Journey"
+    },
+    {
+      "id": "mod:visualizer-motionlab:console",
+      "zh": "动字实验台",
+      "en": "Motion Lab"
+    },
+    {
+      "id": "mod:huanjing:huanjing",
+      "zh": "换景",
+      "en": "Scene Shift"
+    },
+    {
+      "id": "mod:zhaixing:zhaixing",
+      "zh": "摘星",
+      "en": "Stargazing"
+    },
+    {
+      "id": "mod:moonfall:moonfall",
+      "zh": "月落星阶",
+      "en": "Moonfall"
+    },
+    {
+      "id": "mod:sandglint:sandglint",
+      "zh": "流麻闪粉",
+      "en": "Sandglint"
+    },
+    {
+      "id": "mod:candy-flight:candy-flight",
+      "zh": "糖果飞行",
+      "en": "Candy Flight"
+    },
+    {
+      "id": "mod:huayu:huayu",
+      "zh": "话语",
+      "en": "Huayu"
+    },
+    {
+      "id": "mod:molten-iron-fireworks:molten-iron-fireworks",
+      "zh": "铁树银花",
+      "en": "Molten Iron Fireworks"
+    },
+    {
+      "id": "mod:kotonoha:kotonoha",
+      "zh": "言叶",
+      "en": "Kotonoha"
+    },
+    {
+      "id": "mod:lightmusic-flow:flow",
+      "zh": "流动排版",
+      "en": "Flow Type"
+    },
+    {
+      "id": "mod:lightmusic-poster:poster",
+      "zh": "动感海报",
+      "en": "Motion Poster"
     }
   ]
 }

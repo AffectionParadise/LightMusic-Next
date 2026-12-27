@@ -1,0 +1,11 @@
+{
+  "folium": 1,
+  "id": "molten-iron-fireworks",
+  "name": "铁树银花",
+  "version": "1.0.0",
+  "author": "YNXLDSMJT",
+  "description": "向四周炸裂形成金色火花，宛如树开银花；东风夜放花千树，更吹落星如雨。灵感来源于传统焰火类民俗技艺。",
+  "client": "client.mjs",
+  "preview": "preview.png",
+  "folia": ">=0.8.0"
+}

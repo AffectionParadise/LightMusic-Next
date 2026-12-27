@@ -1,0 +1,15 @@
+{
+  "folium": 2,
+  "folia": ">=0.8.0",
+  "id": "stellar-stub",
+  "name": "下一站，重逢",
+  "version": "0.1.3",
+  "author": "Yekong",
+  "description": "星际列车主题的歌词动画。歌词在列车两侧随唱点亮，句末化作星光，重唱时点亮车票上的旧孔。可在星际巡航、雪城、云海和霓虹夜色之间切换，跟随副歌跃迁，或用单曲时间表安排演出。曲终列车驶向远方，留下歌名与歌手。",
+  "repository": "https://github.com/Yekong995/stellar-stub",
+  "bugs": "https://github.com/Yekong995/stellar-stub/issues",
+  "client": "client.mjs",
+  "contexts": ["main", "export"],
+  "permissions": [],
+  "preview": "preview.jpg"
+}

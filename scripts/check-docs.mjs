@@ -13,8 +13,12 @@ function markdownFiles(directory) {
     .map((name) => join(directory, name))
 }
 // Use the bundled modules only. Local staging folders can contain uninstalled previews.
-const community = join('third-party', 'folia', 'mods', 'community')
-const modules = JSON.parse(read(join(root, community, 'sources.json')))
+const mods = join('third-party', 'folia', 'mods')
+const community = join(mods, 'community')
+const legacy = JSON.parse(read(join(root, community, 'sources.json')))
+const market = JSON.parse(read(join(root, mods, 'market.json')))
+const modules = Object.entries({ ...legacy, ...market })
+  .filter(([, { source }]) => source !== 'LightMusic')
 const docs = [
   'README.md',
   'README.en.md',
@@ -22,7 +26,8 @@ const docs = [
   'resources/fonts/README.md',
   'resources/legal/NOTICE.md',
   'third-party/folia/README.md',
-  ...Object.keys(modules).flatMap((name) => markdownFiles(join(community, name))),
+  'third-party/folia/mods/MARKET-NOTICE.md',
+  ...modules.flatMap(([name]) => markdownFiles(join(community, name))),
   ...markdownFiles('docs')
 ]
 const packaged = new Set(sourceFiles())

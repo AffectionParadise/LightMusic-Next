@@ -1,0 +1,142 @@
+diff --git a/web/src/ui/sandglint/score.ts b/web/src/ui/sandglint/score.ts
+index b00b67a..899d0d8 100644
+--- a/web/src/ui/sandglint/score.ts
++++ b/web/src/ui/sandglint/score.ts
+@@ -14,7 +14,16 @@ import type { LumiereSongInput } from '../lyricStage';
+ import { lyricFontStack } from '../lyricFont';
+
+ type Line = LumiereSongInput['lines'][number];
+-type Token = { text: string; start: number; end: number; gap: boolean; ticks?: { start: number; end: number }[] };
++export type KeywordRange = { startOffset: number; endOffset: number; color: string };
++type Token = {
++  text: string;
++  start: number;
++  end: number;
++  gap: boolean;
++  ticks?: { start: number; end: number }[];
++  /** Folia: host keyword colour (#rrggbb) when this token is a keyword hit. */
++  keyword?: string;
++};
+ type Cue = { tokens: Token[]; start: number; end: number; index: number; color: number };
+ type Upload = { row: number; width: number; data: Uint8Array };
+ export type CueFocus = {
+@@ -36,6 +45,8 @@ export type Lettering = {
+   vortexCount: number;
+   uploads: Upload[];
+   flights: ReturnType<typeof createFlights>['flights'];
++  /** Folia: per visible word keyword colour, rgb + alpha mask (1 = host keyword colour). */
++  keywordColors: Float32Array;
+ };
+ const cell = 96,
+   rowHeight = 256,
+@@ -140,6 +151,77 @@ function tokensOf(line: Line, end: number) {
+   });
+ }
+
++/**
++ * Folia: split a token at keyword-range boundaries so a keyword inside a longer
++ * word gets its own token (and therefore its own host colour) without recolouring
++ * the rest of the word. Timing is distributed across the split by character count,
++ * and per-character ticks are sliced the same way.
++ */
++function splitKeywords(tokens: Token[], text: string, ranges: readonly KeywordRange[] | undefined): Token[] {
++  if (!ranges?.length) return tokens;
++  const colors: (string | null)[] = new Array(text.length).fill(null);
++  for (const range of ranges) {
++    const from = Math.max(0, Math.min(text.length, range.startOffset));
++    const to = Math.max(from, Math.min(text.length, range.endOffset));
++    for (let i = from; i < to; i++) colors[i] = range.color;
++  }
++  // tokensOf drops whitespace; walk the non-whitespace characters of the trimmed line.
++  const compact: (string | null)[] = [];
++  for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) compact.push(colors[i]);
++  let cursor = 0;
++  const result: Token[] = [];
++  for (const token of tokens) {
++    const chars = Array.from(token.text);
++    const runs: { text: string; color: string | null }[] = [];
++    for (const ch of chars) {
++      if (/\s/.test(ch)) {
++        if (runs.length) runs[runs.length - 1].text += ch;
++        else runs.push({ text: ch, color: null });
++        continue;
++      }
++      const color = compact[cursor++] ?? null;
++      const last = runs[runs.length - 1];
++      if (last && last.color === color) last.text += ch;
++      else runs.push({ text: ch, color });
++    }
++    if (runs.length === 1) {
++      const only = runs[0];
++      result.push(only.color ? { ...token, text: only.text.trim(), keyword: only.color } : token);
++      continue;
++    }
++    const charsOf = (value: string) => Array.from(value.replace(/\s/g, '')).length;
++    const total = Math.max(1, runs.reduce((sum, run) => sum + charsOf(run.text), 0));
++    let before = 0;
++    runs.forEach((run, i) => {
++      const count = charsOf(run.text);
++      const from = token.start + ((token.end - token.start) * before) / total;
++      before += count;
++      const to = token.start + ((token.end - token.start) * before) / total;
++      const piece: Token = {
++        text: run.text.trim(),
++        gap: i === 0 ? token.gap : false,
++        start: from,
++        end: Math.max(from, to),
++      };
++      if (token.ticks?.length) {
++        const offset = runs.slice(0, i).reduce((sum, previous) => sum + charsOf(previous.text), 0);
++        const ticks = token.ticks.slice(offset, offset + Math.max(0, count));
++        if (ticks.length) piece.ticks = ticks;
++      }
++      if (run.color) piece.keyword = run.color;
++      if (piece.text) result.push(piece);
++    });
++  }
++  return result;
++}
++
++function hexRgb(value: string): [number, number, number] {
++  let hex = value.replace('#', '');
++  if (hex.length === 3) hex = hex.split('').map((ch) => ch + ch).join('');
++  const n = parseInt(hex, 16);
++  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
++}
++
+ export function compileScore(lines: readonly Line[], first: number, title: string) {
+   const cues: Cue[] = [];
+   let color = 0;
+@@ -158,9 +240,10 @@ export function compileScore(lines: readonly Line[], first: number, title: strin
+       line.timeMs + (line.durationMs || (lines[i + 1]?.timeMs ?? line.timeMs + 5200) - line.timeMs),
+     );
+     if (end <= line.timeMs) continue;
++    const ranges = (line as Line & { keywordRanges?: readonly KeywordRange[] }).keywordRanges;
+     let group: Token[] = [];
+     let span = 0;
+-    for (const t of tokensOf(line, end)) {
++    for (const t of splitKeywords(tokensOf(line, end), line.text.trim(), ranges)) {
+       if (group.length >= 7 || span + units(t.text) > 20) {
+         push(group);
+         group = [];
+@@ -374,6 +457,7 @@ export function createLettering() {
+     vortexCount: 0,
+     count: 0,
+     uploads: [],
++    keywordColors: new Float32Array(capacity * 4),
+   };
+   const rows: Placement[] = [];
+   const cache = new Map<Cue, Block>();
+@@ -550,6 +634,12 @@ export function createLettering() {
+       const word = visible[visible.length - frame.count + i];
+       frame.words.set(word.drawRect, i * 4);
+       frame.words[i * 4 + 1] += word.shift;
++      if (word.token.keyword) {
++        const [r, g, b] = hexRgb(word.token.keyword);
++        frame.keywordColors.set([r, g, b, 1], i * 4);
++      } else {
++        frame.keywordColors.set([0, 0, 0, 0], i * 4);
++      }
+       if (clock >= word.times[0] && (clock < word.enterEnd || word.phrase))
+         add(
+           i,

@@ -1,0 +1,11 @@
+{
+  "folium": 1,
+  "id": "sandglint",
+  "name": "流麻闪粉 Sandglint",
+  "version": "1.4.1",
+  "author": "furry-maimai-fork",
+  "description": "Zilux2 v1.4.0 的「流麻闪粉」歌词舞台：真实 WebGL2 流体颜料、闪粉微片、逐字入场与 3D 跟随运镜，60 个上游参数全部可调；优先使用 Folia 宿主字体栈，接入主题 wordColors 关键词着色与封面色；顶部常驻透明背景开关，打开后只留带深色描边/阴影的歌词与闪粉并透出 Folia 自己的背景；界面支持五种语言。",
+  "client": "client.mjs",
+  "preview": "preview.jpg",
+  "folia": ">=0.8.0"
+}

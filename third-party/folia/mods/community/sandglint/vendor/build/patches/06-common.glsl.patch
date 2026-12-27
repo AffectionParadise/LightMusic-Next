@@ -1,0 +1,17 @@
+diff --git a/web/src/ui/sandglint/common.glsl b/web/src/ui/sandglint/common.glsl
+index 5fadfc8..b2f2007 100644
+--- a/web/src/ui/sandglint/common.glsl
++++ b/web/src/ui/sandglint/common.glsl
+@@ -81,7 +81,11 @@ float dofWeight(float centerBlur,float centerLens,float blur,float lens){
+ uniform int wordCount;
+ uniform vec4 words[24],wordTimes[24];
+ uniform float lyricDelta;
+-vec3 wordColor(int w){return WORD_COLORS[int(wordTimes[w].z)];}
++uniform vec4 KEYWORD_COLORS[24];
++// Folia: a token matched by a theme keyword carries the host colour (alpha 1); the
++// other tokens keep the Zilux2 palette index in wordTimes[w].z. Both the lettering
++// pass (ink.glsl) and the pigment/flake passes read the same colour for a word.
++vec3 wordColor(int w){vec4 key=KEYWORD_COLORS[w];return key.a>.5?key.rgb:WORD_COLORS[int(wordTimes[w].z)];}
+ float wordInk(sampler2D font,int w,vec2 local){
+     vec2 pixel=vec2(64.+local.x*96.,192.-local.y*96.);
+     if(any(lessThan(pixel,vec2(.5)))||pixel.x>=words[w].w*96.+128.||pixel.y>=255.5)return 1.;

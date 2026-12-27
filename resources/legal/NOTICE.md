@@ -57,7 +57,7 @@ The conversion notes are in the upstream source archive under `src/components/vi
 - [Folia upstream source](https://github.com/chthollyphile/folia-major)
 - [52Hz official mod listing](https://folium-compound.cielaniska.top/?c=visualizer)
 - [52Hz upstream source](https://github.com/chthollyphile/folium-compound/tree/main/mods/official/visualizer52hz)
-- [LightMusic lyric style catalog and build instructions](https://github.com/AffectionParadise/LightMusic/tree/master/third-party/folia)
+- [LightMusic lyric style catalog and build instructions](https://github.com/AffectionParadise/LightMusic-Next/tree/main/third-party/folia)
 
 52Hz includes PixiJS under the MIT license. Its notice is retained in `out/folia/licenses/pixi-52hz.txt` inside
 the application archive
@@ -70,8 +70,10 @@ license in
 [IronTime upstream source](https://github.com/voidkio/iron-time/tree/9e9fa6c57e9c)
 
 This build includes 21 LIZI visualizers supplied from `lizi-mods`. The Folium bridge by furry-maimai-fork is distributed
-under AGPL-3.0, and the original LIZI stage code is attributed to woshi32s under the authorization documented by the
-mod authors. The manifests, clients, stages, and license files are in `third-party/folia/mods/lizi/`. The bridge license
+under AGPL-3.0. The original LIZI stages are by woshi32s. The mod authors describe permission for Folia mods
+on GitHub and the Folia market. The scope for redistribution with other applications needs clarification.
+See the [distribution review](https://github.com/AffectionParadise/LightMusic-Next/blob/main/docs/reports/folium-market.md).
+The manifests, clients, stages, and license files are in `third-party/folia/mods/lizi/`. The bridge license
 is included as
 `out/folia/licenses/lizi-mods.txt` in the application archive.
 [Folium mod source and authorization](https://github.com/furry-maimai-fork/lizi-mods#许可) · [LIZI upstream](https://github.com/woshi32s/liziair)
@@ -83,7 +85,12 @@ LIZI stages that include three.js r160 retain its MIT license in `out/folia/lice
 
 LightMusic adapted 16 [Folium Compound visualizers](https://folium-compound.cielaniska.top/?c=visualizer)
 on 2026-12-13 for embedded rendering, playback time updates and local assets.
-The renderer archive lists all 39 bundled mod stages and licenses in <samp>out/folia/licenses/folium/catalog.json</samp>.
+The renderer archive lists the bundled mod stages and licenses in <samp>out/folia/licenses/folium/catalog.json</samp>.
 For community additions, the source index is in `out/folia/licenses/folium/sources.json` and license files under
 `out/folia/licenses/folium/<mod-id>/`. The corresponding source includes the visualizers, notices and build adaptations
-in [third-party/folia](https://github.com/AffectionParadise/LightMusic/tree/master/third-party/folia).
+in [third-party/folia](https://github.com/AffectionParadise/LightMusic-Next/tree/main/third-party/folia).
+
+On 2026-12-27 LightMusic adapted additional community stages and added its own Flow Type and Motion Poster.
+The renderer archive includes their authors, versions, sources and licenses under `out/folia/licenses/folium/` in
+`market.json`, `MARKET-NOTICE.md` and the respective module directories. The matching source release includes
+the build scripts, corresponding sources and modifications. No additional LIZI stages are included in this update.

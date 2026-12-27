@@ -1,0 +1,58 @@
+diff --git a/web/src/ui/sandglintStage.ts b/web/src/ui/sandglintStage.ts
+index fea4bbe..357d8b7 100644
+--- a/web/src/ui/sandglintStage.ts
++++ b/web/src/ui/sandglintStage.ts
+@@ -54,30 +54,9 @@ function loadRenderer(cache: RendererCache) {
+   return loading;
+ }
+
+-// Compile the shader set after the home page settles, so the first time the
+-// user opens lyrics the sandglint renderer is already waiting in the cache.
+-let prewarmQueued = false;
+-function queuePrewarm() {
+-  if (prewarmQueued) return;
+-  prewarmQueued = true;
+-  const begin = () => {
+-    let mode = '';
+-    try {
+-      mode = localStorage.getItem('zilux2.lumiere') ?? '';
+-    } catch {
+-      return;
+-    }
+-    if (mode === 'sandglint' && !mainCache.renderer && !mainCache.loading) void loadRenderer(mainCache).catch(() => {});
+-  };
+-  window.setTimeout(() => {
+-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+-      .requestIdleCallback;
+-    if (idle) idle(begin, { timeout: 1500 });
+-    else begin();
+-  }, 500);
+-}
+-if (document.readyState === 'complete') queuePrewarm();
+-else window.addEventListener('load', queuePrewarm, { once: true });
++// Folia 移植：Zilux2 的 queuePrewarm 会在加载 500ms 后读 localStorage
++// (`zilux2.lumiere`) 并预热全局 mainCache。Folia 永远传 draft、只用每次挂载独立的
++// cache；这里删掉预热，既不会读存储，也不会为一个未使用的主舞台链接着色器。
+
+ export function createSandglintStage(draft?: Settings, cameraChanged?: () => void) {
+   const settings = draft ?? read();
+@@ -350,6 +329,19 @@ export function createSandglintStage(draft?: Settings, cameraChanged?: () => voi
+       canvas.removeEventListener('webglcontextrestored', restore);
+       document.fonts.removeEventListener('loadingdone', invalidate);
+       root.remove();
++      // Folia additions: the Zilux2 view kept one renderer/page in mainCache forever.
++      // A Folia mod mount owns its own draft cache, so release the programs, textures,
++      // framebuffers and the WebGL context when the mount ends (render.ts dispose loses
++      // the context; a renderer still linking sees the bumped generation and disposes itself).
++      cache.generation++;
++      const owned = cache.renderer;
++      cache.renderer = undefined;
++      cache.loading = undefined;
++      try {
++        owned?.dispose();
++      } catch {
++        // 释放失败不应阻止 DOM 清理。
++      }
+     },
+   };
+ }

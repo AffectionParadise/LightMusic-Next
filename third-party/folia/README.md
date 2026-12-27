@@ -42,18 +42,20 @@ The stage uses Folia's bass-onset fallback for beat animation. The local bitmap 
 
 ## 模组目录
 
-- **16 个独立社区模组** · [mods/community/](mods/community/)<br>按 [sources.json](mods/community/sources.json) 固定版本、舞台和来源，许可随模组保存
+- **独立社区模组** · [mods/community/](mods/community/)<br>按 [sources.json](mods/community/sources.json) 和 [market.json](mods/market.json) 固定版本、舞台和来源，许可随模组保存
 - **IronTime** · [mods/iron-time/](mods/iron-time/)<br>独立入口与 MIT 许可
-- **21 个 LIZI 模组** · [mods/lizi/](mods/lizi/)<br>每个子目录有自己的清单和舞台，共用根目录的许可
+- **LIZI 模组** · [mods/lizi/](mods/lizi/)<br>保留原有 21 个舞台，每个子目录有自己的清单和入口，来源见 [LIZI](#lizi)
+- **轻音原创动效** · [流动排版与动感海报](../../src/folia/motion/)<br>按播放器时钟逐词排版，直接使用轻音的歌词和主题
 - **52Hz 和内置动画** · [Folia 快照](folia-v0.8.6.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
 
-[visualizers.mjs](visualizers.mjs) 统一校验模组 ID、入口、版本和许可证，将 39 个模组的舞台、版本与许可路径写入
+[visualizers.mjs](visualizers.mjs) 统一校验模组 ID、入口、版本和许可证，将各模组的舞台、版本与许可路径写入
 <samp>out/folia/licenses/folium/catalog.json</samp>。[build-renderer.mjs](build-renderer.mjs) 按清单生成懒加载入口。
 新增模组时，同步更新 `src/shared/catalog.json` 的样式清单与中英文名称，并运行 `npm run test:styles`。
 
 ## 歌词样式一览
 
-从底栏 **歌词选项 → 歌词样式** 选择效果。下列 58 个名称与应用界面一致。
+从底栏 **歌词选项 → 歌词样式** 选择效果。完整的中英文名称以[应用目录](../../src/shared/catalog.json)为准。
+另见 [Folium Compound 新增舞台与逐项测试](../../docs/reports/folium-market.md)，包括 12 个社区舞台、2 个轻音原创动效及早期测试记录。
 Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics → Lyric style → Styles and controls**. Use the sliders icon next to **Tune** to edit the character, scene and highlighted words. Save the changes in this effect’s panel.
 
 ### 普通、Folia 与 Folium 模组
@@ -68,6 +70,8 @@ Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics 
 | **花火**<br>Hanabi | 花火粒子与歌词演出<br>Firework particles alongside the lyrics |
 | **町景**<br>Machi | 歌词出现在微缩街景的屏幕和招牌上<br>Lyrics on screens and signs throughout a miniature streetscape |
 | **雾笺**<br>Nebbia | 字形笔画在雾气中显现<br>Glyph strokes emerge through mist |
+| **米偌**<br>Miro | 在纸面和雪夜场景中切换主副歌词<br>Switch primary and secondary lyrics on paper or in a snowy night scene |
+| **静止**<br>Still | 保留歌词，沿用播放器背景<br>Lyrics over the player background |
 | **隐喻**<br>Metaphor | 融球、半调网点与硬切分镜<br>Blobs, halftones, and hard cuts |
 | **流光**<br>Luminous | 逐词发光、呼吸浮动与旋转<br>Word-level glow, gentle motion, and rotation |
 | **心象**<br>Mindscape | 分片排版叠加光束和强调光效<br>Fragmented text with beams and accent lighting |
@@ -164,13 +168,13 @@ MIT 许可证随 `app.asar` 打包到 `out/folia/licenses/iron-time.txt`。
 
 ## LIZI
 
-21 个 LIZI 目录各自保留原始 `mod.json`、`client.mjs` 和 `stage.mjs`，共用上游模组的 AGPL-3.0
+各 LIZI 目录保留原始 `mod.json`、`client.mjs` 和 `stage.mjs`，共用上游桥接代码的 AGPL-3.0
 许可文件。运行入口和场景都从这些源码构建，模组预览图仅用于上游展示。
 Folia 构建会将各模组作为独立模块打入 `app.asar`，选中时才加载。体素街机与落日公路保留自己的场景背景，其他效果按各自的模组设置与宿主背景合成。
 构建时会等内嵌页面加载后再发送歌词，在画布有可用尺寸后再采样字形。粒子歌词在跳转播放位置时会按目标时间重建粒子和镜头。
 源码保留 furry-maimai-fork 的桥接代码版权与 woshi32s 的 LIZI 场景来源。桥接代码的 AGPL-3.0 许可与场景中 three.js r160 的
 MIT 许可分别随包保存在
-`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。原版 LIZI 场景的授权范围见模组作者的说明。
+`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。本次未新增 LIZI 原场景，详见[分发核查与待确认范围](../../docs/reports/folium-market.md#lizi-原场景)。
 [提取的模组文件](mods/lizi/) · [模组源码与上游授权说明](https://github.com/furry-maimai-fork/lizi-mods#许可) · [LIZI 原项目](https://github.com/woshi32s/liziair)
 
 ## 笔顺与原生推理源码
