@@ -74,5 +74,5 @@ export const overrides = {
   NC: { collection: '收藏歌单' },
   MG: { playlists: '自建歌单', collection: '收藏歌单' },
   BI: { suggestedVideos: '首页推荐视频', playlists: '我的收藏夹' },
-  QQ: { fm: '猜你喜欢', newSongs: '新歌推荐', collection: '收藏歌单', membership: '会员状态' }
+  QQ: { fm: '猜你喜欢', radar: '私人 FM', newSongs: '新歌推荐', collection: '收藏歌单', membership: '会员状态' }
 }
