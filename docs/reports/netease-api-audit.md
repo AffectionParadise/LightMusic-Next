@@ -22,18 +22,16 @@
 
 | 参数 | `trackIds` 条数 |
 | --- | --- |
-| `n=1&s=0`，轻音[歌单资料](../../src/services/catalogue/playlistInfo.ts) | 300<br>**`tracks` 条数**　1 |
-| `n=1000&s=0`，轻音列表 | 300<br>**`tracks` 条数**　10 |
-| `n=100000&s=8`，参考项目默认值 | 300<br>**`tracks` 条数**　10 |
+| `n=1&s=0`，轻音[歌单资料](../../src/services/catalogue/playlistInfo.ts) | 300<br>**`tracks` 条数** 1 |
+| `n=1000&s=0`，轻音列表 | 300<br>**`tracks` 条数** 10 |
+| `n=100000&s=8`，参考项目默认值 | 300<br>**`tracks` 条数** 10 |
 
 轻音直接打开第 10 页，返回 30 首，`total=300`、`more=false`。此例不需要调大 `n`。可让资料页和曲目页共享一次经校验的 ID 列表，以来源、歌单 ID 和版本隔离，刷新时失效。先比较请求次数和首屏耗时，`n=1` 会增加首页待补的歌曲数。
 
-| 离线最小输入 | 现有结果 |
-| --- | --- |
-| 请求歌单 42，响应 `playlist.id=43` | 曲目页接受了另一张歌单，资料页已有[不匹配检查](../../src/services/catalogue/collectionInfo.ts)<br>**建议验收**　先核对响应 ID，再读曲目和补查。错单不得写入缓存或收藏 |
-| 顺序 `[1,2,1,3]`，内嵌 1，详情只回 9 和 2 | 正确排除 9，保留重复项，返回 `[1,2,1]`，总数 4<br>**建议验收**　保留原顺序与缺失位置，提示 1 项未取到。未返回原因时不要标成下架 |
-| 同上，详情返回 `code=502` | 整页抛错，内嵌项也无法展示<br>**建议验收**　对暂时故障保留已知项并提示重试。取消立即退出，受限与空单分开，残页不能覆盖完整旧记录 |
-| `trackCount=4`，只给 `trackIds=[{id:1}]` | 曲目页函数返回 `total=1, more=false`<br>**建议验收**　分开记录来源声明数和可枚举数。没有下一批 ID 时停止翻页并标注不完整，不能凭数量补造曲目 |
+- **输入** 请求歌单 42，响应 `playlist.id=43`<br>**现有结果** 曲目页接受了另一张歌单，资料页已有[不匹配检查](../../src/services/catalogue/collectionInfo.ts)<br>**建议验收** 先核对响应 ID，再读曲目和补查。错单不得写入缓存或收藏
+- **输入** 顺序 `[1,2,1,3]`，内嵌 1，详情只回 9 和 2<br>**现有结果** 正确排除 9，保留重复项，返回 `[1,2,1]`，总数 4<br>**建议验收** 保留原顺序与缺失位置，提示 1 项未取到。未返回原因时不要标成下架
+- **输入** 同上，详情返回 `code=502`<br>**现有结果** 整页抛错，内嵌项也无法展示<br>**建议验收** 对暂时故障保留已知项并提示重试。取消立即退出，受限与空单分开，残页不能覆盖完整旧记录
+- **输入** `trackCount=4`，只给 `trackIds=[{id:1}]`<br>**现有结果** 曲目页函数返回 `total=1, more=false`<br>**建议验收** 分开记录来源声明数和可枚举数。没有下一批 ID 时停止翻页并标注不完整，不能凭数量补造曲目
 
 ### 精品歌单与相关歌单
 
@@ -124,7 +122,7 @@
 
 ## 播放和下载的验证边界
 
-[当前音频解析](../../src/services/sources/nc/playback.ts)的原生播放与下载都请求 [`/song/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_url_v1.js) 对应的 `/api/song/enhance/player/url/v1`，再按用途检查。参考项目还列出 [`/song/download/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_download_url_v1.js) 对应的 `/api/song/enhance/download/url/v1`。下表只比较轻音 EAPI 对 `level=standard` 的响应，未测试参考项目的 XEAPI 播放传输、登录态、第三方解析或媒体解码。
+[当前音频解析](../../src/services/sources/nc/playback.ts)的原生播放与下载都请求 [`/song/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_url_v1.js) 对应的 `/api/song/enhance/player/url/v1`，再按用途检查。参考项目还列出 [`/song/download/url/v1`](https://github.com/laoshuikaixue/api-enhanced/blob/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module/song_download_url_v1.js) 对应的 <code>/api/song/enhance/<wbr>download/url/v1</code>。下表只比较轻音 EAPI 对 `level=standard` 的响应，未测试参考项目的 XEAPI 播放传输、登录态、第三方解析或媒体解码。
 
 | 歌曲 ID | 播放接口 |
 | --- | --- |
