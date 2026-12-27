@@ -39,6 +39,7 @@ import type { PlaylistInfo } from '../../../../shared/playlist'
 import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { TrackCells, TrackHeading, visiblePlays } from '../tracks/TrackRow'
+import { mediaTitle } from '../tracks/mediaTitle'
 import { currentEntity, profileTabs, detailTitle } from '../../../../shared/profiles'
 import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
 import { canRequestDownload } from '../../../../shared/download'
@@ -2162,6 +2163,7 @@ function Station({
           {songsVisible?.map((t, i) => {
             // A combined feed has one order even when several sources report their own top three.
             const original = resultPositions[i] ?? i
+            const rowTitle = mediaTitle(t.title, en, t.video)
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
             // Only chart views have a podium. A recommendation's list index
             // changes when filtered and must not imply a ranking.
@@ -2248,7 +2250,7 @@ function Station({
                   queueStatus={result?.kind === 'kgSheetsId' && supportsSheets(t) && (
                     <button
                       className="kg-open-score"
-                      aria-label={cn('查看曲谱 · ', 'Sheet music · ') + t.title}
+                      aria-label={cn('查看曲谱 · ', 'Sheet music · ') + rowTitle}
                       data-tip={cn('查看曲谱', 'Sheet music')}
                       onClick={() => open('sheets:' + (result.term.startsWith('pick_') ? '' : result.term.split('_')[1] + ':') + t.id)}
                     >
@@ -2264,7 +2266,7 @@ function Station({
               ) : (
                 <>
                 <VideoPoster
-                  title={t.title}
+                  title={rowTitle}
                   cover={t.cover}
                   en={en}
                   external={!playable(t.id)}
@@ -2280,7 +2282,7 @@ function Station({
                   )}
                 </VideoPoster>
               <div className="song grow">
-                <strong data-tip={t.title}>{favoriteMark(t)}{t.title}</strong>
+                <strong data-tip={rowTitle}>{favoriteMark(t)}{rowTitle}</strong>
                 <span>
                   <TrackLinks
                     page={result}
@@ -2314,7 +2316,7 @@ function Station({
                 )}
                 </>}
                 <button className={(result?.ended ? 'search-row-more' : 'btn') + ' resource-more'}
-                  aria-label={result?.ended ? cn('更多操作 · ', 'More actions · ') + t.title : cn('更多操作', 'More actions')}
+                  aria-label={result?.ended ? cn('更多操作 · ', 'More actions · ') + rowTitle : cn('更多操作', 'More actions')}
                   data-tip={cn('更多操作', 'More actions')}
                   {...menuTrigger(context?.index === i && context.anchor instanceof HTMLElement,
                     (button) => rowMenu(i, button), () => showContext(undefined))}>

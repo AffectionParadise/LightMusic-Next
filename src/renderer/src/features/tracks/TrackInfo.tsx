@@ -3,6 +3,7 @@ import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
+import { mediaTitle } from './mediaTitle'
 import { settingHelp } from '../settings/settingHelp'
 import { ChevronDown, Headphones } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
@@ -22,6 +23,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   if (!t) return <p>{cn('当前没有播放的曲目', 'No track selected')}</p>
   const total = s.duration || t.duration
+  const title = mediaTitle(t.title, en, t.video)
   const origin = t.source
   const source = s.embeddedSource || s.actualSource || origin
   const quality = s.actualQuality?.split(' · ') || []
@@ -68,7 +70,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
     <div className="track-info">
       <div className="info-record">
         <img
-          {...imageAction(t.cover, t.title, en)}
+          {...imageAction(t.cover, title, en)}
           src={tileCover(t.cover) || fallback}
           alt=""
           onError={(e) => {
@@ -76,7 +78,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           }}
         />
         <div>
-          <h3 data-tip={t.title}>{t.title}</h3>
+          <h3 data-tip={title}>{title}</h3>
           {by && <p data-tip={by}>{by}</p>}
           {(plays != null || t.videoPublished) && (
             <div className="info-audience">

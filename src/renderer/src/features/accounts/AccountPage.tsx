@@ -6,6 +6,7 @@ import { Choice, Layer } from '../../ui/Popups'
 import { selectedTextIn } from '../../ui/textSelection'
 import { VideoPoster } from '../catalogue/VideoPoster'
 import { TrackHeading } from '../tracks/TrackRow'
+import { mediaTitle } from '../tracks/mediaTitle'
 import { Comments } from '../comments/Comments'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
 import {
@@ -1275,6 +1276,7 @@ export function AccountPage({
                 const song = item.kind === 'song',
                   list = item.kind === 'playlist'
                 const video = videoGrid && song && item.video
+                const rowTitle = song ? mediaTitle(item.title, en, item.video) : item.title
                 const tile = (directory || videoGrid) && !song
                 const track = song && !item.video && item.track !== false
                 const countFeed =
@@ -1599,7 +1601,7 @@ export function AccountPage({
                     }}
                     tabIndex={actionable ? 0 : undefined}
                     role={actionable ? 'group' : undefined}
-                    aria-label={actionable ? item.title : undefined}
+                    aria-label={actionable ? rowTitle : undefined}
                     onContextMenu={
                       actionable && !busy
                         ? (e) => {
@@ -1662,7 +1664,7 @@ export function AccountPage({
                     {video ? (
                       <>
                         <VideoPoster
-                          title={item.title}
+                          title={rowTitle}
                           en={en}
                           disabled={busy}
                           cover={item.cover}
@@ -1671,7 +1673,7 @@ export function AccountPage({
                           open={open}
                         />
                         <div className="song grow">
-                          <strong data-tip={item.title}>{item.title}</strong>
+                          <strong data-tip={rowTitle}>{rowTitle}</strong>
                           <span data-tip={item.subtitle}>{item.subtitle || sourceName(source)}</span>
                         </div>
                         <div className="video-actions">

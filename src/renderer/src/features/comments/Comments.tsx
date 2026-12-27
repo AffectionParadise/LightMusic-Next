@@ -7,6 +7,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
+import { mediaTitle } from '../tracks/mediaTitle'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
@@ -455,7 +456,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
   const dates = useMemo(() => commentTimeFormatter(en), [en])
   const cn = (a: string, b: string) => (en ? b : a)
   const dialog = useDialogFocus<HTMLElement>('comments')
-  const title = 'kind' in track ? track.name : track.title
+  const title = 'kind' in track ? track.name : mediaTitle(track.title, en, track.video)
   const by = 'kind' in track ? track.by : track.artist
   const cover =
     'kind' in track ? (track.image ? 'light://art/tile-' + entityKey(track) : undefined) : track.cover

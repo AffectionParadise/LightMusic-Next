@@ -9,6 +9,7 @@ import { PlayingMark, TrackBadges } from './TrackBadges'
 import { LinkedMv } from './TrackShortcuts'
 import { TrackLinks } from './TrackLinks'
 import { PlayCount } from './PlayCount'
+import { mediaTitle } from './mediaTitle'
 import './trackRow.css'
 
 export const trackHeight = (compact: boolean) => (compact ? 46 : 64)
@@ -174,6 +175,7 @@ export function TrackCells({
   const guideLabel = t.video ? (en ? 'Play video' : '播放视频') : (en ? 'Play this track' : '播放这首歌')
   const rankLabel = ranked && leader ? (en ? ' · Rank ' + leader : ' · 第 ' + leader + ' 名') : ''
   const plays = visiblePlays(t, s.prefs)
+  const title = mediaTitle(t.title, en, t.video)
   return (
     <>
       <TrackNumber
@@ -182,7 +184,7 @@ export function TrackCells({
         selected={selected}
         playing={current ? s.playing : undefined}
         play={play}
-        label={guided ? guideLabel : launch + ' ' + t.title + rankLabel}
+        label={guided ? guideLabel : launch + ' ' + title + rankLabel}
         tip={guided ? undefined : launch}
         guided={guided}
         external={external}
@@ -204,7 +206,7 @@ export function TrackCells({
         }
       >
         {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
-        <strong data-tip={t.title}>{queueTitle??t.title}</strong>{queueStatus}
+        <strong data-tip={title}>{title === t.title ? queueTitle ?? title : title}</strong>{queueStatus}
         {savedRow&&!favoritePlayable(t)&&<small className="fav-blocked">{t.missing?(en?'Missing':'文件缺失'):t.restrictionHint==='login'?(en?'Sign in':'需登录'):(en?'Unavailable':'暂不可用')}</small>}
         {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
         {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}

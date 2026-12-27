@@ -17,6 +17,7 @@ import { PlayCount } from '../tracks/PlayCount'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
+import { mediaTitle } from '../tracks/mediaTitle'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { UserAvatar } from '../../ui/UserAvatar'
 import { detailDescription } from '../catalogue/detailDescription'
@@ -132,6 +133,7 @@ export function PersonalTrack({
   children: ReactNode
 }) {
   const details = item.video ? (en ? 'Video details' : '视频详情') : en ? 'Track details' : '歌曲详情'
+  const title = mediaTitle(item.title, en, item.video)
   const credit = (
     label: string | undefined,
     target: 'artist' | 'album',
@@ -162,7 +164,7 @@ export function PersonalTrack({
         index={index}
         leader={leader}
         selected={selected}
-        label={(en ? 'Play ' : '播放 ') + item.title}
+        label={(en ? 'Play ' : '播放 ') + title}
         tip={en ? 'Play' : '播放'}
         disabled={busy}
         play={play}
@@ -186,7 +188,7 @@ export function PersonalTrack({
           </div>
         }
       >
-        <strong data-tip={item.title}>{item.title}</strong>
+        <strong data-tip={title}>{title}</strong>
       </TrackTitle>
       <span className="track-credits artists">
         {item.artists?.length ? (
@@ -532,7 +534,7 @@ export function RecordingPanel({
         <AccountCover cover={item.cover} index={0} />
         <div>
           <small>{item.video ? cn('视频详情', 'Video details') : cn('歌曲详情', 'Track details')}</small>
-          <h2>{item.title}</h2>
+          <h2>{mediaTitle(item.title, en, item.video)}</h2>
           {item.subtitle && <p>{item.subtitle}</p>}
           <div className="account-recording-actions">
             <button type="button" disabled={busy} className="pill primary" onClick={play}>

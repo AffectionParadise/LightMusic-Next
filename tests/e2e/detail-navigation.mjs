@@ -67,14 +67,14 @@ try {
       }
       if (kind === 'userFansId') return result
       if (kind === 'albumId') {
-        result.songs = [2, 4].map((count) => ({
+        result.songs = [2, 4, 1].map((count) => ({
           id: 'NC' + count,
           source: 'NC',
-          title: '录音室特别版 · Acoustic Session',
+          title: count === 1 ? '\u200c\u2060' : '录音室特别版 · Acoustic Session',
           artist: '合作歌手',
           album: 'A very long album name that must fit the row',
           releaseId: term,
-          mvId: '123',
+          mvId: count === 1 ? undefined : '123',
           credits: Array.from({ length: count }, (_, i) => ({
             id: String(100 + i),
             name: '合作歌手 ' + i
@@ -312,6 +312,11 @@ try {
   await active('albumId')
   assert.equal(await bar.count(), 0)
   assert.equal(await scroll.locator('.track-line .bound-mv').count(), 2)
+  const untitled = scroll.locator('.resource-song[data-result-id="NC1"]')
+  const title = untitled.locator('.track-name strong')
+  assert.equal(await title.textContent(), '未命名曲目')
+  assert.equal(await title.getAttribute('data-tip'), '未命名曲目')
+  assert.equal(await untitled.getByRole('button', { name: /未命名曲目/ }).count(), 1)
   await narrowBody('.resource-song.track-line')
   await back()
   await active('userFollowsId')

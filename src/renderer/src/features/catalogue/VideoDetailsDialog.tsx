@@ -7,6 +7,7 @@ import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
+import { mediaTitle } from '../tracks/mediaTitle'
 import { detailDescription } from './detailDescription'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './BiliDetailsWindow.css'
@@ -48,7 +49,7 @@ type Props = {
 export function VideoDetailsDialog({
   source,
   audio = false,
-  title,
+  title: rawTitle,
   en,
   busy,
   close,
@@ -58,6 +59,7 @@ export function VideoDetailsDialog({
   children
 }: Props) {
   const dialog = useDialogFocus<HTMLElement>('video-details')
+  const title = mediaTitle(rawTitle, en, !audio)
   const lastAction = useRef<HTMLButtonElement | null>(null)
   const commentTrigger = useRef<HTMLButtonElement>(null)
   const commentsOpen = video?.commentsOpen
