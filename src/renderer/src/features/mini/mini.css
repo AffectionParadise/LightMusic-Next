@@ -480,6 +480,18 @@
   width: 100%;
   margin-bottom: 3px;
 }
+.mini-main-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 3px 6px;
+  min-width: 0;
+}
+.mini-main-size select {
+  max-width: 100%;
+}
 .mini-options .mini-segments button {
   min-width: 0;
   min-height: 26px;

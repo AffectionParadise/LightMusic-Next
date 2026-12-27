@@ -174,7 +174,7 @@ meter::-webkit-meter-even-less-good-value {
   background: var(--accent);
 }
 
-main select {
+:is(main, :where(.mini)) select {
   height: 34px;
   min-width: 0;
   max-width: 100%;
@@ -197,20 +197,20 @@ main select {
 .dialog label > select {
   min-width: min(43%, 210px);
 }
-main select:disabled {
+:is(main, :where(.mini)) select:disabled {
   opacity: 0.48;
   cursor: default;
 }
-:where(html:not([data-list-keys])) main select:enabled:hover {
+:where(html:not([data-list-keys])) :is(main, :where(.mini)) select:enabled:hover {
   border-color: var(--field-hot-edge);
   background-color: var(--field-hot);
   transition-duration: var(--field-in);
 }
-main select:enabled:is(:active, :where([data-list-keys]) :focus-visible, :open) {
+:is(main, :where(.mini)) select:enabled:is(:active, :where([data-list-keys]) :focus-visible, :open) {
   border-color: var(--accent);
   background-color: var(--selected);
 }
-main select:enabled:focus-visible {
+:is(main, :where(.mini)) select:enabled:focus-visible {
   outline: 2px solid var(--selected);
   outline-offset: 0;
 }
@@ -224,16 +224,16 @@ main select:enabled:focus-visible {
     outline-offset: -2px;
   }
 }
-main option {
+:is(main, :where(.mini)) option {
   color: var(--fg);
   background: var(--base);
 }
 @supports (appearance: base-select) {
-  main select:not([multiple]),
-  main select:not([multiple])::picker(select) {
+  :is(main, :where(.mini)) select:not([multiple]),
+  :is(main, :where(.mini)) select:not([multiple])::picker(select) {
     appearance: base-select;
   }
-  main select:not([multiple]) {
+  :is(main, :where(.mini)) select:not([multiple]) {
     align-items: center;
     gap: 12px;
     justify-content: space-between;
@@ -284,7 +284,7 @@ main option {
   main select.audio-quality::picker(select) {
     min-width: max(190px, anchor-size(width));
   }
-  main select::picker-icon {
+  :is(main, :where(.mini)) select::picker-icon {
     content: '';
     flex: none;
     width: 15px;
@@ -297,16 +297,16 @@ main option {
       rotate 0.19s var(--ease-out),
       color 0.16s;
   }
-  main select:enabled:hover::picker-icon,
-  main select:open::picker-icon {
+  :is(main, :where(.mini)) select:enabled:hover::picker-icon,
+  :is(main, :where(.mini)) select:open::picker-icon {
     color: var(--accent);
   }
-  main select:open::picker-icon {
+  :is(main, :where(.mini)) select:open::picker-icon {
     rotate: 180deg;
   }
   /* Keep the picker's line-scroll arrows on long menus. The generic
      ::-webkit-scrollbar rules below only draw a thumb and track. */
-  main select::picker(select),
+  :is(main, :where(.mini)) select::picker(select),
   .popup-menu,
   .menu-exit,
   .lookup-tips,
@@ -315,7 +315,7 @@ main option {
     scrollbar-color: color-mix(in srgb, currentColor 34%, transparent) transparent;
     scrollbar-width: thin;
   }
-  main select::picker(select) {
+  :is(main, :where(.mini)) select::picker(select) {
     min-width: max(156px, anchor-size(width));
     max-width: min(420px, calc(100vw - 18px));
     max-height: min(52vh, 402px);
@@ -336,7 +336,7 @@ main option {
       display 0.12s allow-discrete,
       overlay 0.12s allow-discrete;
   }
-  main select:open::picker(select) {
+  :is(main, :where(.mini)) select:open::picker(select) {
     opacity: 1;
     translate: 0 0;
     transition-duration: 0.17s;
@@ -355,7 +355,7 @@ main option {
   }
   /* Keep the 2px visual gutter inside the hit area. A margin would send the
      pointer back to the picker between adjacent options. */
-  main option {
+  :is(main, :where(.mini)) option {
     position: relative;
     font-weight: 400;
     font-size: 13px;
@@ -373,7 +373,7 @@ main option {
     border-radius: 10px;
     transition: none;
   }
-  main option::checkmark {
+  :is(main, :where(.mini)) option::checkmark {
     content: '';
     position: absolute;
     right: 12px;
@@ -384,42 +384,42 @@ main option {
     rotate: -45deg;
     margin-top: -3px;
   }
-  main option:checked {
+  :is(main, :where(.mini)) option:checked {
     --preview-fill: var(--selected);
     font-weight: 600;
     color: var(--control-focus);
   }
   /* During wheel scrolling the pointer is stationary. Paint the newly exposed
      row directly until the next pointer move, without a second highlight. */
-  main select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
-  main select[data-picker-keys] option:enabled:focus-visible {
+  :is(main, :where(.mini)) select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
+  :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
     background-color: var(--preview-fill, var(--hover));
   }
-  main select > .picker-highlight {
+  :is(main, :where(.mini)) select > .picker-highlight {
     border-block: 1px solid transparent;
     background-clip: padding-box;
   }
-  main select:has(option:checked:hover) > .picker-highlight {
+  :is(main, :where(.mini)) select:has(option:checked:hover) > .picker-highlight {
     background-color: var(--selected);
   }
-  main select:not([data-picker-keys]) option:focus-visible {
+  :is(main, :where(.mini)) select:not([data-picker-keys]) option:focus-visible {
     outline: none;
   }
-  main select[data-picker-keys] option:enabled:focus-visible {
+  :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
     outline: 1px solid var(--accent);
     outline-offset: -1px;
   }
-  main option:disabled {
+  :is(main, :where(.mini)) option:disabled {
     opacity: 0.45;
     cursor: default;
   }
-  main:is(.reduce, .still-overlays) select::picker(select),
-  main:is(.reduce, .still-feedback) select::picker-icon {
+  :is(main, :where(.mini)):is(.reduce, .still-overlays) select::picker(select),
+  :is(main, :where(.mini)):is(.reduce, .still-feedback) select::picker-icon {
     transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    main select::picker(select),
-    main select::picker-icon {
+    :is(main, :where(.mini)) select::picker(select),
+    :is(main, :where(.mini)) select::picker-icon {
       transition: none;
     }
   }
@@ -755,8 +755,8 @@ main:is(.reduce, .still-feedback) .switch-indicator::after {
     background: HighlightText;
   }
   input[type='range'],
-  main select:not([multiple]),
-  main select:not([multiple])::picker(select) {
+  :is(main, :where(.mini)) select:not([multiple]),
+  :is(main, :where(.mini)) select:not([multiple])::picker(select) {
     appearance: auto;
   }
   input[type='range']::before,
@@ -766,7 +766,7 @@ main:is(.reduce, .still-feedback) .switch-indicator::after {
   input[type='range']::-webkit-slider-thumb {
     appearance: auto;
   }
-  main select:focus-visible,
+  :is(main, :where(.mini)) select:focus-visible,
   input[type='range']:focus-visible,
   main input[type='checkbox']:not([data-multi]):focus-visible {
     outline: 2px solid Highlight;

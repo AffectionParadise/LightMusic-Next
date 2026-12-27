@@ -16,6 +16,7 @@ import { miniActions } from '../../../../shared/miniActions'
 import { compositionKey } from '../../../../shared/keys'
 import { CommentCount } from '../comments/CommentMenuItem'
 import { miniLayout } from './MiniLines'
+import { windowPresets } from '../../../../core/layout'
 import { miniQueueOrder, miniQueueSearch } from './miniQueueSearch'
 import type { Shared } from '../../App'
 import { Icon, Segments } from '../../ui/Controls'
@@ -321,6 +322,17 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           value={miniWidths.indexOf(p.miniWidth)}
           change={(i) => set({ miniWidth: miniWidths[i] })}
         />
+        <label className="mini-main-size" data-tip={settingHelp('windowSize',en)} onKeyDown={event=>{
+          if((event.target as Element).closest('select:open, option'))event.stopPropagation()
+        }}>
+          <span>{cn('主窗口尺寸','Main window size')}</span>
+          <select value={p.windowSize} onChange={event=>set({windowSize:event.target.value})}>
+            <option value="default">{cn('默认','Default')}</option>
+            {windowPresets.map(size=><option key={size} value={size}>
+              {size==='auto'?cn('适应屏幕','Fit display'):size+' × '+Number(size)*5/8}
+            </option>)}
+          </select>
+        </label>
         {flag(
           'miniTop',
           cn('窗口置顶', 'Always on top'),
@@ -383,6 +395,11 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           <Icon name="wordHighlight" />
         )}
         {action('style', cn('歌词样式', 'Lyric styles'), <Icon name="style" />)}
+        <button className="mini-style-link" onClick={()=>send({type:'miniAction',action:'movie'})}>
+          <Icon name="alphaVideo" />
+          {cn('导出透明歌词视频','Export lyric video')}
+          <ChevronRight />
+        </button>
       </div>
     )
   return (
@@ -467,6 +484,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         return
       }
       if (e.key !== 'Escape' || (!panel && !volume)) return
+      if (document.querySelector('select:open')) return
       if (field && field.value && e.target instanceof Element && e.target.closest('.mini-queue-pane')) return
       if (e.target instanceof Element && e.target.closest('.exact-editor')) return
       e.preventDefault()

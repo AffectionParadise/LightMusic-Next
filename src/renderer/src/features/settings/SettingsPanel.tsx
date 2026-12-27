@@ -67,6 +67,7 @@ export type SettingSection = {
   entries?: (string | SearchItem)[]
 }
 export type SectionRequest =
+  { target:'movie' } |
   | { index: number; word?: string }
   | { pref: string; focus?: boolean; align?: 'section' | 'row' }
 type Props = {
@@ -299,6 +300,10 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       if (target.focus)
         row?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
           ?.focus({ preventScroll: true })
+    } else if (target && 'target' in target) {
+      const row=scroller.querySelector<HTMLElement>('[data-settings-target="movie"]')
+      const index=Array.from(scroller.children).findIndex(section=>section.contains(row))
+      if(index>=0)jump(index,undefined,false)
     } else if (target) {
       jump(target.index, target.word, false)
     } else {

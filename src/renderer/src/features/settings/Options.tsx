@@ -250,6 +250,7 @@ export function Options({
   const linkedTab = destination && Object.hasOwn(settingsPages, destination) ? destination as SettingsTab : undefined
   const linkedPref = id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : pref
   const sectionRequest = useRef<SectionRequest | undefined>(
+    panel==='settings:lyrics:movie'?{target:'movie'}:
     linkedTab ? (linkedPref ? { pref: linkedPref, align: fromScratch ? 'row' : 'section' } : { index: 0 }) : undefined
   )
   const [tab, changeTab] = useState<SettingsTab>(() => {
@@ -1251,7 +1252,7 @@ export function Options({
                   {
                     title: cn('透明歌词视频', 'Transparent lyric video'),
                     keywords: '导出透明背景 整首歌曲 合并音频 片段 字幕 竖屏 视频 MOV Alpha QuickTime Animation RGBA export audio full song portrait clip',
-                    body: <MovieSettings key={s.session} s={s} en={en} time={time} />
+                    body: <div data-settings-target="movie"><MovieSettings key={s.session} s={s} en={en} time={time} /></div>
                   },
                   {
                     title: cn('桌面歌词', 'Desktop lyrics'),

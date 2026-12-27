@@ -798,7 +798,7 @@ export type Command =
     }
   | { type: 'mainClickThrough'; enabled: boolean }
   | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
-  | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' }
+  | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' | 'movie' }
   | { type: 'trackCredit'; session: number; id: string; slot: number; entry?: string }
   | {
       type:
@@ -950,7 +950,7 @@ export type Bridge = {
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onCommandShortcut: (cb: (id:string) => void) => () => void
-  onTool: (cb: (tool: TrackTool | 'settings' | 'settings:sources' | 'sleepTimer') => void) => () => void
+  onTool: (cb: (tool: TrackTool | 'settings' | 'settings:sources' | 'settings:lyrics:movie' | 'sleepTimer') => void) => () => void
   onCredit: (cb: import('./trackCredits').VisitCredit) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>

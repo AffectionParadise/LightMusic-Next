@@ -4426,6 +4426,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'miniAction': {
         if (!s.mini) return '不可用'
         if (c.action === 'quit') return command({ type: 'quit' })
+        if (c.action === 'movie') {
+          miniDock?.panel(null)
+          bring()
+          windows.get('main')?.webContents.send('track-tool','settings:lyrics:movie')
+          return ''
+        }
         const t = active(s)
         if (c.action === 'sleepTimer' ? !s.tools : !miniActions(t)[c.action]) return '不可用'
         if (c.action === 'download')

@@ -148,6 +148,7 @@ import lyricTiming from '../../../../resources/icon/action/lyricTiming.svg?inlin
 import expandQueue from '../../../../resources/icon/action/expandQueue.svg?inline'
 import restoreWindow from '../../../../resources/icon/action/restoreWindow.svg?inline'
 import mainWindow from '../../../../resources/icon/action/mainWindow.svg?inline'
+import alphaVideo from '../../../../resources/icon/action/alphaVideo.svg?inline'
 import edgeHide from '../../../../resources/icon/action/edgeHide.svg?inline'
 import scratchpad from '../../../../resources/icon/action/scratchpad.svg?inline'
 import songNote from '../../../../resources/icon/action/songNote.svg?inline'
@@ -1420,6 +1421,7 @@ const art = {
   expandQueue,
   restoreWindow,
   mainWindow,
+  alphaVideo,
   edgeHide,
   scratchpad,
   songNote,
