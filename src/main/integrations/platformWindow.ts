@@ -309,7 +309,11 @@ export function platformWindow(
         return field?.value || ''
       },
       fetch: async (url, init) => {
-        if (website || !allowed(url, config.api)) throw Error('unsupported')
+        // The mobile preferences page needs the current QQ partition only on this exact GET.
+        // Keep it outside navigation, general API and credential export hosts.
+        const preferencePage = source === 'QQ' && (init.method ?? 'GET') === 'GET' &&
+          url === 'https://i.y.qq.com/n2/m/client/preferences_set_v2/index.html'
+        if (website || (!preferencePage && !allowed(url, config.api))) throw Error('unsupported')
         const signal = AbortSignal.any([
           lifetime.signal,
           AbortSignal.timeout(14000),

@@ -15,6 +15,7 @@ export async function musicRpc(
   signal = client.signal
 ) {
   const writing = module === 'music.globalComment.CommentWriteServer' ||
+    (module === 'music.recommend.UserProfileSettingSvr' && method === 'SetUserProfile') ||
     (module === 'music.feedback.FeedbackBlack' && method === 'AddDislike')
   const csrf = writing ? await client.csrf() : ''
   if (writing && !/^\d+$/.test(csrf)) throw Error('unsupported')

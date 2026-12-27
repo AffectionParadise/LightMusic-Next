@@ -13,6 +13,7 @@ import {
 import { obj, json, responseBytes, rowsOf } from '../../media/remote'
 import { qqVideoRow } from '../../catalogue/qqArtist'
 import { qqCommentPage } from '../../catalogue/comments'
+import { musicPreferences } from './preferences'
 import { commentLocation, musicRpc, qqProfileKey } from '../../integrations/qqAccount'
 import { qqChallenge, verifyQQOwner } from './qr'
 import { qqCloud, qqDaily, qqRadio, qqRank } from './personal'
@@ -246,6 +247,7 @@ async function recommendations(client: AccountClient, page: number): Promise<Fee
 
 export const account: ProviderAccount = {
   challenge: qqChallenge,
+  musicPreferences,
   completeCards,
   feeds: [
     'fm',

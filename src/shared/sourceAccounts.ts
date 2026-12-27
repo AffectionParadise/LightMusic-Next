@@ -156,6 +156,10 @@ export type PersonalItem = DirectoryFacts & {
 export type FeedVariants = { variants?: { id: string; name: string }[]; selectedVariant?: string }
 export type PersonalPage = FeedVariants & { items: PersonalItem[]; more: boolean; missing?: number }
 type Bound = { source: AccountSource; revision: number }
+export type MusicPreference = { key: string; name: string; score: number }
+export type MusicPreferenceChange = { key: string; from: number; score: number }
+export type MusicPreferences = { profiles: MusicPreference[]; writable: boolean }
+
 export type AccountRequest =
   | { op: 'status' }
   | (Bound &
@@ -167,6 +171,7 @@ export type AccountRequest =
         | { op: 'tracks'; keys: string[]; action: PersonalAction }
         | { op: 'link'; key: string; target: PersonalLink; artistIndex?: number }
         | { op: 'likeStatus'; key: string }
+        | { op: 'musicPreferences'; changes?: MusicPreferenceChange[] }
         | { op: 'dislike'; key: string }
         | { op: 'like'; key: string; value: boolean }
         | { op: 'trackLike'; song: string; value?: boolean }
@@ -197,6 +202,7 @@ export type SyncPreview = {
 export type AccountResult = {
   accounts: SourceAccount[]
   memberRestriction?: MemberRestriction
+  preferences?: MusicPreferences
   qr?: string
   scanned?: boolean
   error?:

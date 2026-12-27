@@ -71,6 +71,7 @@ import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import type { Send } from '../../App'
+import { QQPreferences } from './QQPreferences'
 import { accountError, requestAccount, currentSession } from './session'
 import { emptyFeedMessage, feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
@@ -1137,6 +1138,9 @@ export function AccountPage({
                     </small>
                   )}
                   <div className="account-actions">
+                    {!plan && !adding && !detail && source === 'QQ' && route && ['fm', 'daily', 'radar'].includes(route.feed) && (
+                      <QQPreferences key={revision} revision={revision} en={en} disabled={busy || writing} />
+                    )}
                     {!plan && route && data?.variants?.length ? (
                       <MenuButton
                         cls="pill account-variant"

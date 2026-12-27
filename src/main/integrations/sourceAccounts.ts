@@ -82,6 +82,16 @@ export const accountSchema = z
       target: z.enum(['entity', 'album', 'artist', 'comments']),
       artistIndex: z.number().int().min(0).max(29).optional()
     }),
+    z.strictObject({
+      ...base,
+      source: z.literal('QQ'),
+      op: z.literal('musicPreferences'),
+      changes: z.array(z.strictObject({
+        key: z.string().regex(/^\d{1,12}$/),
+        from: z.int().min(0).max(100),
+        score: z.int().min(1).max(99)
+      })).min(1).max(32).refine(rows => new Set(rows.map(row => row.key)).size === rows.length).optional()
+    }),
     z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
     z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
     z.strictObject({
@@ -501,6 +511,15 @@ export class SourceAccounts {
         validate()
         this.close(source)
         return ended ? {} : { error: 'uncertain' }
+      }
+      if (q.op === 'musicPreferences') {
+        if (source !== 'QQ' || !api.musicPreferences) throw Error('unsupported')
+        const preferences = await api.musicPreferences(client, q.changes, () => {
+          validate()
+          submitted = true
+        })
+        validate()
+        return { preferences }
       }
       let replacement:Local|undefined
       if(q.op==='dislike'&&api.fmFeedback){

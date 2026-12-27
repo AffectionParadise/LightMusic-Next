@@ -1,0 +1,60 @@
+.dialog.qq-preferences {
+  width: min(540px, 94vw);
+  max-height: min(90vh, 760px);
+  padding: clamp(12px, 3vw, 22px);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.qq-preferences > .row,
+.qq-preference-footer {
+  flex: none;
+}
+.qq-preferences > .row h2,
+.qq-preferences p {
+  margin: 0;
+}
+.qq-preferences > .body {
+  min-height: min(88px, 24vh);
+  padding: 4px 6px;
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+}
+.qq-preferences .slider-row {
+  padding-block: 6px;
+}
+.qq-preference-choice {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--hover);
+}
+.qq-preference-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: end;
+}
+.qq-preference-footer > [role='status'] {
+  flex: 1 0 12em;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.qq-preference-footer > [role='status']:empty {
+  flex-basis: 0;
+}
+@container (max-width: 380px) {
+  .qq-preference-choice .segments {
+    width: 100%;
+  }
+}
+@media (max-height: 430px) {
+  .dialog.qq-preferences {
+    max-height: 94vh;
+    gap: 6px;
+    padding-block: 10px;
+  }
+}

@@ -1,7 +1,7 @@
 import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import { playCount } from '../../shared/playCount'
-import type { AccountSource, PersonalFeed, AccountRequest, DirectoryFacts } from '../../shared/sourceAccounts'
+import type { AccountSource, PersonalFeed, AccountRequest, DirectoryFacts, MusicPreferenceChange, MusicPreferences } from '../../shared/sourceAccounts'
 // An explicit refusal of a current-user request is not proof that the
 // saved identity changed. The restore flow can defer or repeat this check.
 export class AccountCheckDenied extends Error {}
@@ -115,6 +115,9 @@ export interface ProviderAccount {
   like?(client: AccountClient, id: string, value: boolean, user: Self): Promise<void>
   liked?(client: AccountClient, user: Self, id: string): Promise<boolean>
   dislike?(client: AccountClient, feed: 'daily' | 'fm', id: string): Promise<void>
+  musicPreferences?(
+    client: AccountClient, changes: MusicPreferenceChange[] | undefined, beforeWrite: () => void
+  ): Promise<MusicPreferences>
   fmFeedback?: {
     accepts(song:Local):boolean
     submit(client:AccountClient,user:Self,song:Local):Promise<Local|undefined>
