@@ -430,6 +430,21 @@
     display: none;
   }
 }
+@container (width < 400px) {
+  .account-heading {
+    flex-wrap: wrap;
+  }
+  .account-heading > .account-message {
+    order: 1;
+    flex-basis: 100%;
+    max-width: 100%;
+    max-height: none;
+    padding: 4px 8px;
+  }
+  .account-heading > .account-message small {
+    display: block;
+  }
+}
 .account-message small {
   color: var(--fg);
 }

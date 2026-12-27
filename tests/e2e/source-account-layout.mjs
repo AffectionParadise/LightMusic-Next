@@ -320,6 +320,28 @@ try {
     await row(key).first().waitFor()
     await panel.locator('.account-results[aria-busy=false]').waitFor()
   }
+  await size(1180, 800, 1)
+  await tap(nav('NC'))
+  await select(labels.dailyHistory)
+  await wait('NC-dailyHistory-0')
+  await tap(nav('MG'))
+  await wait('MG-daily-0')
+  await panel.locator('.account-heading > .account-message').waitFor()
+  const fallbackFits = await panel.evaluate(async (el) => {
+    const style = el.style.cssText
+    try {
+      el.style.maxWidth = '246px'
+      await new Promise(requestAnimationFrame)
+      const heading = el.querySelector('.account-heading')
+      const rect = (selector) => heading.querySelector(selector).getBoundingClientRect()
+      return heading.scrollWidth <= heading.clientWidth + 1 &&
+        rect('.account-identity').width > 48 &&
+        rect('.account-message').top >= rect('.account-session-toggle').bottom
+    } finally {
+      el.style.cssText = style
+    }
+  })
+  assert.ok(fallbackFits, 'The fallback notice must leave room for the account name and sign-in status')
   let layouts = 0
   for (const [width, height, zoom] of [
     [1180, 800, 1],
