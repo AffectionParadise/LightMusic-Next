@@ -2,6 +2,7 @@ import { createLyricsPages } from '../../scripts/lyrics-pages.mjs'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
@@ -124,6 +125,9 @@ test('Pages output contains only the viewer, its worker and the twelve verified 
   assert.deepEqual(files, [...assets, 'index.html', 'lyrics-watch-sw.js', '.nojekyll'])
   assert.throws(() => createLyricsPages(out), { code: 'EEXIST' })
   const page = readFileSync(join(out, 'index.html'), 'utf8')
+  const main = page.match(/<script>([\s\S]+?)<\/script>/)
+  assert.ok(main)
+  assert.doesNotThrow(() => new Script(main[1], { filename: 'lyrics-watch.html' }))
   const posters = JSON.parse(
     page.match(/<script id="posters" type="application\/json">([^<]+)<\/script>/)[1]
   )
@@ -758,6 +762,9 @@ if (browser)
     const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
     const stress = process.argv.includes('--stress')
     const input = readFileSync(clip('line', 'mp4'))
+    const preview = readFileSync(clip('line-lite', 'webp'))
+    const ranges = []
+    let previews = 0
     const spans = [],
       attempts = [],
       errors = [],
@@ -786,6 +793,24 @@ if (browser)
         if (req.method === 'OPTIONS') return res.writeHead(204).end()
         if (req.url === '/')
           return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+        if (req.url === '/clips/line-lite.webp') {
+          if (!req.headers.range) {
+            previews++
+            res.writeHead(200, { 'Content-Type': 'image/webp', 'Content-Length': preview.length })
+            res.write(preview.subarray(0, 8192))
+            const timer = setTimeout(() => res.write(preview.subarray(8192, 16384)), 2800)
+            res.once('close', () => clearTimeout(timer))
+            return
+          }
+          const [begin, last] = req.headers.range.slice(6).split('-').map(Number)
+          ranges.push({ begin, last, backup })
+          return res
+            .writeHead(206, {
+              'Content-Type': 'image/webp',
+              'Content-Range': 'bytes ' + begin + '-' + last + '/' + preview.length
+            })
+            .end(preview.subarray(begin, last + 1))
+        }
         if (/^\/clips\/(line|duet|words)(-lite)?\.webp$/.test(req.url))
           return res
             .writeHead(200, { 'Content-Type': 'image/webp' })
@@ -862,7 +887,16 @@ if (browser)
     for (const page of [first, other]) {
       page.on('pageerror', (e) => errors.push(e.message))
       await page.goto(site + '#line')
+      await page.waitForFunction(() => !document.querySelector('#seek').disabled)
     }
+    assert.equal(previews, 1, 'second tab reuses the verified preview')
+    let offset = 16384
+    for (const { begin, last } of ranges.sort((a, b) => a.begin - b.begin)) {
+      assert.equal(begin, offset, 'preview must keep the slow response prefix')
+      offset = last + 1
+    }
+    assert.equal(offset, preview.length)
+    assert.ok(ranges.some((r) => r.backup))
     // Restoring a sparse pre-upgrade checkpoint must not mistake later bytes for a prefix.
     assert.ok(
       await first.evaluate(() => {
