@@ -45,6 +45,41 @@ function Get-TestCover($name) {
     $art = $asTask.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @($file)).Result
     [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]::CreateFromFile($art)
 }
+function Get-TestBitmap($kind) {
+    # Match both observed SMTC layouts, including PotPlayer's short bfSize.
+    $pot = $kind -eq 'pot'
+    $width = if ($pot) { 2000 } else { 768 }
+    $offset = if ($pot) { 54 } else { 150 }
+    $buffer = [byte[]]::new($offset + 4 * $width * $width)
+    function Set-Field($index, [int]$value) { [BitConverter]::GetBytes($value).CopyTo($buffer, $index) }
+    Set-Field 0 0x4d42
+    Set-Field 2 ($buffer.Length - 40 * [int]$pot)
+    Set-Field 10 $offset
+    Set-Field 14 40
+    Set-Field 18 $width
+    Set-Field 22 $width
+    Set-Field 26 0x200001
+    if (!$pot) {
+        Set-Field 14 124
+        Set-Field 22 (-$width)
+        Set-Field 30 3
+        Set-Field 54 0xff0000
+        Set-Field 58 0xff00
+        Set-Field 62 0xff
+    }
+    if ($kind -eq 'truncated') { Set-Field 18 ($width + 1) }
+    # A blue block at the start of the pixel array changes corners with row order.
+    for ($row = 0; $row -lt 12; $row++) {
+        for ($col = 0; $col -lt 12; $col++) { $buffer[$offset + 4 * ($row * $width + $col)] = 255 }
+    }
+    $stream = [Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]::new()
+    $convert = [IO.WindowsRuntimeStreamExtensions].GetMethod('AsStream', [type[]]@([Windows.Storage.Streams.IRandomAccessStream]))
+    $output = $convert.Invoke($null, @($stream))
+    $output.Write($buffer, 0, $buffer.Length)
+    $output.Flush()
+    $output.Position = 0
+    [Windows.Storage.Streams.RandomAccessStreamReference]::CreateFromStream($stream)
+}
 $up.Thumbnail = Get-TestCover 'abstractLandscape.jpg'
 $up.Update()
 $timeline = [Windows.Media.SystemMediaTransportControlsTimelineProperties,Windows.Media,ContentType=WindowsRuntime]::new()
@@ -74,6 +109,14 @@ try {
         } elseif ($step -eq 'art') {
             $up.Thumbnail = Get-TestCover 'autumn.jpg'
             $up.Update()
+        } elseif ($step -in 'pot', 'wmp', 'truncated') {
+            if ($step -eq 'truncated') { $up.MusicProperties.Title = '不完整的封面' }
+            $up.Thumbnail = Get-TestBitmap $step
+            $up.Update()
+            if ($step -eq 'truncated') {
+                $timeline.Position = [TimeSpan]::FromSeconds(2)
+                $controls.UpdateTimelineProperties($timeline)
+            }
         } elseif ($step -eq 'first') {
             $up.MusicProperties.Title = '晚风来信'
             $up.Thumbnail = Get-TestCover 'abstractLandscape.jpg'

@@ -15,8 +15,8 @@ function bridge() {
   child.stdin.on('data', chunk => sent.push(String(chunk).trim()))
   const receive = vi.fn()
   const connection = windowsMedia(receive)
-  const reply = (revision: number, accepted?: boolean, id = 1) => child.stdout.write(JSON.stringify({
-    accepted,
+  const reply = (revision: number, accepted?: boolean, id = 1, confirmCover?: boolean) => child.stdout.write(JSON.stringify({
+    accepted, confirmCover,
     players: [{ id, name: 'cloudmusic.exe' }],
     track: {
       id, revision, title: '合唱', artist: '甲、乙', album: '', playing: true, toggle: true,
@@ -27,6 +27,27 @@ function bridge() {
   const check = (verified: () => void) => connection.request({ action: 'poll', pin: 0, revision: 2, verified })
   return { sent, connection, receive, reply, pin, check }
 }
+
+it('confirms split metadata promptly without delaying a new transport command or continuously polling', () => {
+  vi.useFakeTimers()
+  const { connection, sent, reply } = bridge()
+  try {
+    reply(1, undefined, 1, true)
+    vi.advanceTimersByTime(150)
+    expect(sent).toHaveLength(2)
+    reply(1, undefined, 1, true)
+    connection.request({ action: 'next', pin: 0, revision: 1 })
+    expect(sent[2]).toBe('next 0 1 0')
+    reply(1, true)
+    vi.advanceTimersByTime(90)
+    reply(2)
+    vi.advanceTimersByTime(300)
+    expect(sent).toHaveLength(4)
+  } finally {
+    connection.close()
+    vi.useRealTimers()
+  }
+})
 
 it('discards in-flight polls after a round trip, then verifies only the most recent click', () => {
   const { sent, connection, receive, reply, pin, check } = bridge()

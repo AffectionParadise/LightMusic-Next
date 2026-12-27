@@ -15,6 +15,54 @@ function Wait-MediaResult($operation, [type]$type) {
     if (!$task.Wait(2000)) { throw 'Media request timed out' }
     $task.Result
 }
+function Read-LargeMediaBitmap($stream) {
+    # PotPlayer and Media Player publish uncompressed 32-bit covers, even
+    # when the embedded JPEG/PNG is small. Keep the 2 MiB pipe limit. Accept
+    # only a bounded, complete BGRX surface, never decode a large arbitrary file.
+    $length = $stream.Length
+    if ($length -gt 16777216 + 1024) { return }
+    $reader = [IO.BinaryReader]::new($stream, [Text.Encoding]::UTF8, $true)
+    try {
+        $header = $reader.ReadBytes(66)
+        if ($header.Length -ne 66 -or [BitConverter]::ToUInt16($header, 0) -ne 0x4d42) { return }
+        $size = [BitConverter]::ToUInt32($header, 2)
+        $offset = [BitConverter]::ToUInt32($header, 10)
+        $dib = [BitConverter]::ToUInt32($header, 14)
+        $width = [BitConverter]::ToInt32($header, 18)
+        $height = [BitConverter]::ToInt32($header, 22)
+        $format = [BitConverter]::ToUInt32($header, 30)
+        if ($dib -notin 40,108,124 -or $offset -lt 14 + $dib -or $offset -gt 1024 -or
+            [BitConverter]::ToUInt16($header, 26) -ne 1 -or [BitConverter]::ToUInt16($header, 28) -ne 32 -or
+            $width -lt 1 -or $width -gt 4096 -or !$height -or $height -lt -4096 -or $height -gt 4096) { return }
+        if ($format -ne 0 -and ($format -ne 3 -or $offset -lt 66 -or
+            [BitConverter]::ToUInt32($header, 54) -ne 0xff0000 -or
+            [BitConverter]::ToUInt32($header, 58) -ne 0xff00 -or
+            [BitConverter]::ToUInt32($header, 62) -ne 0xff)) { return }
+        $rows = [Math]::Abs($height)
+        $stride = 4 * $width
+        if ($stride * $rows -gt 16777216 -or $stride * $rows + $offset -ne $length) { return }
+        # PotPlayer's bfSize can exclude the 40-byte DIB.
+        if ($size -ne $length -and !($dib -eq 40 -and $offset -eq 54 -and $size -eq $length - 40)) { return }
+        $stream.Position = $offset
+        $pixels = $reader.ReadBytes($stride * $rows)
+        if ($pixels.Length -ne $stride * $rows) { return }
+    } finally { $reader.Dispose() }
+
+    Add-Type -AssemblyName PresentationCore
+    $source = [Windows.Media.Imaging.BitmapSource]::Create(
+        $width, $rows, 96, 96, [Windows.Media.PixelFormats]::Bgr32, $null, $pixels, $stride)
+    $scale = 512.0 / [Math]::Max($width, $rows)
+    $vertical = if ($height -gt 0) { -$scale } else { $scale }
+    $transform = [Windows.Media.ScaleTransform]::new($scale, $vertical)
+    $small = [Windows.Media.Imaging.TransformedBitmap]::new($source, $transform)
+    $encoder = [Windows.Media.Imaging.PngBitmapEncoder]::new()
+    $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($small))
+    $out = [IO.MemoryStream]::new()
+    try {
+        $encoder.Save($out)
+        if ($out.Length -le 2097152) { [Convert]::ToBase64String($out.ToArray()) }
+    } finally { $out.Dispose() }
+}
 function Read-MediaThumbnail($reference) {
     if (!$reference) { return }
     $inputStream = Wait-MediaResult ($reference.OpenReadAsync()) $streamType
@@ -22,7 +70,8 @@ function Read-MediaThumbnail($reference) {
     $convert = [IO.WindowsRuntimeStreamExtensions].GetMethod('AsStream', [type[]]@([Windows.Storage.Streams.IRandomAccessStream]))
     $stream = $convert.Invoke($null, @($inputStream))
     try {
-        if (!$stream.Length -or $stream.Length -gt 2097152) { return }
+        if (!$stream.Length) { return }
+        if ($stream.Length -gt 2097152) { return Read-LargeMediaBitmap $stream }
         $bytes = [byte[]]::new($stream.Length)
         $offset = 0
         while ($offset -lt $bytes.Length) {
@@ -123,7 +172,16 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                 $coverAttempts = 0
             }
             if (!$isolated) {
-                $meta = Wait-MediaResult ($selected.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                # An idle Media Player can expose transport controls before it
+                # has media properties. Keep polling, but invalidate old actions.
+                try {
+                    $meta = Wait-MediaResult ($selected.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                } catch { $meta = $null }
+                if (!$meta) {
+                    $last = $sentCover = $previousCover = $candidate = $null
+                    [Console]::WriteLine((ConvertTo-Json -InputObject $reply -Depth 4 -Compress))
+                    continue
+                }
             }
             try { $timeline = $selected.GetTimelineProperties() } catch { $timeline = $null }
             $title = Limit-Field $meta.Title
@@ -145,14 +203,14 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             $toggle = $c.IsPlayPauseToggleEnabled -or ($on -and $c.IsPauseEnabled) -or (!$on -and $c.IsPlayEnabled)
             $start = [long]$timeline.StartTime.Ticks
             $end = [long]$timeline.EndTime.Ticks
-            $updated = if ($timeline) { $timeline.LastUpdatedTime.ToUnixTimeMilliseconds() } else { 0 }
+            $updated = if ($timeline.LastUpdatedTime) { $timeline.LastUpdatedTime.ToUnixTimeMilliseconds() } else { 0 }
             $clock = "$updated/$start/$end/$($timeline.Position.Ticks)"
             if ($previousCover -and $oldClock -and $updated -gt 0 -and $end -gt $start -and $clock -cne $oldClock) {
                 # Even when paused, read the art again once the new timeline arrives.
                 $oldClock = $null
                 $coverAttempts = 0
             }
-            $seek = $c.IsPlaybackPositionEnabled -and $end -gt $start
+            $seek = [bool]$c.IsPlaybackPositionEnabled -and $end -gt $start
             $reply.track = @{
                 id = $player; revision = $revision; playing = $on
                 title = $title; artist = $artist; album = $album
@@ -196,17 +254,30 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                         $image = Read-MediaThumbnail $meta.Thumbnail
                         $reused = $previousCover -and [string]::Equals($image, $previousCover)
                         $sameAlbum = $album -and $artist -and $album -ceq $coverAlbum -and $artist -ceq $coverArtist
+                        # PotPlayer omits AlbumTitle even for tagged files. A
+                        # repeated thumbnail is only a fallback after three reads
+                        # of the current track, behind known recording artwork.
+                        $albumless = $reused -and !$album -and !$coverAlbum -and $artist -and
+                            $artist -ceq $coverArtist -and $selected.SourceAppUserModelId -match 'PotPlayer' -and
+                            $updated -gt 0 -and $end -gt $start
                         # The first poll with the new clock can still carry the
                         # outgoing picture. Only confirm shared album art on a
                         # subsequent read, never while the clock is stale.
-                        if ($reused -and ($oldClock -or !$sameAlbum)) {
+                        if ($artDirty.IsSet -or ($reused -and ($oldClock -or (!$sameAlbum -and !$albumless)))) {
                             $candidate = $null
-                        } elseif (($reused -or ($sentCover -and ![string]::Equals($image, $sentCover))) -and
+                        } elseif (($reused -or (!$album -and !$sentCover) -or
+                                  ($sentCover -and ![string]::Equals($image, $sentCover))) -and
                                   ![string]::Equals($image, $candidate)) {
-                            # PotPlayer can also publish a picture before its title.
+                            # PotPlayer can publish the next image even on the
+                            # first read of an intermediate song. Recheck the
+                            # title and thumbnail together before displaying it.
+                            # An identical album image may still be the old
+                            # thumbnail. Leave it on the normal poll cadence.
+                            if (!$reused -and !$candidate) { $reply.confirmCover = $true }
                             $candidate = $image
                             $coverAttempts = 1
-                        } else {
+                        } elseif (!$albumless -or $coverAttempts -ge 3) {
+                            if ($albumless) { $reply.fallbackCover = $true }
                             if (![string]::Equals($image, $sentCover)) { $reply.cover = $image }
                             $sentCover = $image
                             $coverPlayer = $player
@@ -215,7 +286,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                             $previousCover = $candidate = $null
                             $coverAttempts = 3
                         }
-                    } catch { }
+                    } catch { $candidate = $null }
                 }
             }
         } else { $last = $sentCover = $previousCover = $candidate = $null }

@@ -140,6 +140,24 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
     await card.waitForFunction(
       () => !document.querySelector('.island-cover img').src.startsWith('data:image/jpeg')
     )
+    for (const kind of ['pot', 'wmp', 'truncated']) {
+      player.stdin.write(kind + '\n')
+      if (kind === 'truncated')
+        await card.locator('.island-cover strong', { hasText: '不完整的封面' }).waitFor()
+      for (const page of [strip, card]) {
+        await page.waitForFunction((kind) => {
+          const img = document.querySelector('.island-cover img, .island-disc img')
+          if (!img.complete || !img.naturalWidth) return false
+          if (kind === 'truncated') return !/^data:image\/(png|bmp)/.test(img.src)
+          if (!img.src.startsWith('data:image/png') || img.naturalWidth !== 512 || img.naturalHeight !== 512)
+            return false
+          const paint = document.createElement('canvas').getContext('2d')
+          paint.drawImage(img, 0, kind === 'pot' ? -511 : 0)
+          return paint.getImageData(0, 0, 1, 1).data[2] > 200
+        }, kind)
+      }
+      assert.equal(await positionBar.inputValue(), kind === 'truncated' ? '2' : '1')
+    }
     player.stdin.end()
     await card.getByText('等待播放器开启系统媒体控制').waitFor()
     assert.equal(await action(strip, 'toggle').isDisabled(), true)

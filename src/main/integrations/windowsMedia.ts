@@ -25,6 +25,8 @@ const reply = z.object({
   players: z.array(z.object({ id, name: field })).max(32),
   track: track.optional(),
   cover: z.string().max(2796204).nullish(),
+  confirmCover: z.boolean().optional(),
+  fallbackCover: z.boolean().optional(),
   accepted: z.boolean().optional()
 })
 export type MediaReport = z.infer<typeof reply> & { acceptedSeek?: number }
@@ -146,6 +148,7 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
     if (closed || pending) return
     if (skipping) poll = setTimeout(write, 90)
     else if (queue.length || verify || selecting) write()
+    else if (report?.confirmCover) poll = setTimeout(write, 150)
     else poll = setTimeout(write, sent.action === 'poll' ? (report?.track?.playing ? 550 : 950) : 90)
   })
   write()
