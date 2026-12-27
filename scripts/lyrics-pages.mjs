@@ -1,3 +1,4 @@
+import { load } from 'cheerio'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -41,7 +42,14 @@ export function createLyricsPages(out) {
     '<script id="posters" type="application/json">' + JSON.stringify(posters) + '</script>'
   )
   published.set('index.html', html)
-  published.set('lyrics-watch-sw.js', read('lyrics-watch-sw.js'))
+
+  // Match the page's serialization (HTML5 parser, before UI state or any downloaded media).
+  const markup = '<!doctype html>\n' + load(html)('html').prop('outerHTML')
+  const hash = createHash('sha256').update(markup).digest('hex')
+  const worker = read('lyrics-watch-sw.js').toString('utf8').replaceAll('\r\n', '\n')
+  const slot = "const shellHash = ''"
+  if (!worker.includes(slot)) throw Error('Missing shell digest slot')
+  published.set('lyrics-watch-sw.js', worker.replace(slot, "const shellHash = '" + hash + "'"))
   published.set('.nojekyll', '')
   mkdirSync(out)
   mkdirSync(join(out, 'clips'))

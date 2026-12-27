@@ -259,7 +259,7 @@ if (browser)
       }
       if (req.headers.range && file !== 'line.mp4') {
         const from = Number(req.headers.range.slice(6, -1))
-        const start = file === 'duet.mp4' && hits.length === 2 ? 0 : from
+        const start = file === 'duet.mp4' ? 0 : from
         return res
           .writeHead(206, {
             ...headers,
@@ -315,6 +315,7 @@ if (browser)
       assert.equal(requests.get(id + '.mp4')[1].range, 'bytes=' + prefix + '-')
       assert.equal(requests.get(id + '.mp4').length, i === 2 ? 3 : 2)
     }
+    assert.equal(requests.get('duet.mp4')[2].range, '', 'stop requesting an untrustworthy range')
     assert.equal(requests.get('line.webp')[1].range, 'bytes=' + prefix + '-')
     assert.equal(
       requests.get('duet.webp').length,
@@ -353,11 +354,13 @@ if (browser)
       await rmdir(out)
       await rmdir(dir)
     })
-    let down = false
+    let down = false,
+      navigations = 0
     const hits = []
     const server = createServer((req, res) => {
       const file = req.url === '/' ? 'index.html' : req.url.slice(1)
       if (!files.includes(file)) return res.writeHead(404).end()
+      if (file === 'index.html') navigations++
       if (file.startsWith('clips/')) hits.push([file, req.headers.range])
       if (down) return res.writeHead(503).end()
       const data = readFileSync(join(out, file))
@@ -407,10 +410,12 @@ if (browser)
       hits.map((r) => r[0]),
       ['clips/line.webp', 'clips/line-lite.webp']
     )
+    assert.equal(navigations, 1, 'install must not fetch the HTML a second time')
     down = true
     assert.equal((await page.reload()).status(), 200)
     await wait()
     assert.equal(hits.length, 2)
+    assert.equal(navigations, 2)
     down = false
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#video').tap()])
     assert.ok(readFileSync(await download.path()).equals(readFileSync(clip('line', 'mp4'))))
@@ -527,6 +532,16 @@ if (browser)
     assert.equal(await page.locator('#seek').inputValue(), '93')
     await page.reload()
     await wait()
+    assert.equal(
+      await page.evaluate(
+        () =>
+          new DOMParser()
+            .parseFromString(template, 'text/html')
+            .querySelectorAll('.row button:disabled,#seek:disabled').length
+      ),
+      4,
+      'offline template must start with controls disabled'
+    )
     const before = hits.length
     const [second] = await Promise.all([page.waitForEvent('download'), page.locator('#compact').tap()])
     assert.equal(hits.length, before, 'warm export must not request a clip again')

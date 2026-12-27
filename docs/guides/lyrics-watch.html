@@ -715,6 +715,7 @@
         } = job
         const roots = onDisk ? [site, source] : hosted ? ['./', source] : ['./']
         let host = hosted && preferMirror && !job.used ? 1 : 0
+        let fullRequest = false
         for (let attempt = 0; attempt < 4; attempt++) {
           await waitForNetwork(job, signal)
           if (signal.aborted) throw aborted()
@@ -736,7 +737,7 @@
           }
           // Reset on actual payload progress. A slow, healthy transfer may take several minutes.
           const began = performance.now(),
-            offset = job.used
+            offset = fullRequest ? 0 : job.used
           job.started = began
           job.offset = offset
           try {
@@ -746,7 +747,7 @@
               credentials: 'omit',
               referrerPolicy: 'no-referrer',
               cache: attempt || job.used ? 'no-store' : 'default',
-              headers: job.used ? { Range: 'bytes=' + job.used + '-' } : {}
+              headers: offset ? { Range: 'bytes=' + offset + '-' } : {}
             })
             const { status, headers } = response
             if (status !== 200 && status !== 206) {
@@ -757,6 +758,7 @@
               wait = retryDelay(headers.get('Retry-After'))
               throw Error('HTTP ' + status)
             }
+            if (/text\/|json/i.test(headers.get('Content-Type') || '')) throw Error('type')
             // Some mirrors ignore Range. A full response replaces the prefix, never appends to it.
             if (status === 200) {
               job.used = job.offset = 0
@@ -765,9 +767,10 @@
               headers.get('Content-Range') !==
               'bytes ' + job.used + '-' + (buf.length - 1) + '/' + buf.length
             ) {
+              // Some cross-origin endpoints never expose Content-Range. Don't repeat the bad request.
+              fullRequest = true
               throw Error('range')
             }
-            if (/text\/|json/i.test(headers.get('Content-Type') || '')) throw Error('type')
             const append = (chunk) => {
               if (request.signal.aborted) throw aborted()
               if (job.used + chunk.length > buf.length) {
@@ -831,7 +834,7 @@
               if (roots.length === 1 || attempt > 0) throw error
               host = 1 - host
               wait = 0
-            } else if (!wait && roots.length > 1) {
+            } else if (!wait && roots.length > 1 && !fullRequest) {
               if (job.used) host = 0
               else if (host || attempt >= 1 || hosted) host = 1 - host
             }
@@ -1388,12 +1391,27 @@
           $('cancel').hidden = true
         }
       }
-      document.addEventListener('DOMContentLoaded', () => {
-        if (!onDisk && posters.words && 'serviceWorker' in navigator) {
-          // In the published bundle only. Never claim a developer's entire documentation tree.
-          navigator.serviceWorker.register('./lyrics-watch-sw.js', { scope: './' }).catch(() => {})
+
+      // Stage the original document, before any interaction. Only the worker can promote it after verification.
+      async function registerViewer() {
+        const sw = navigator.serviceWorker
+        if (!sw.controller) {
+          try {
+            const cache = await caches.open('lightmusic-next-lyrics-shell-v1')
+            await cache.put(new URL('./index.html', location.href), new Response(template))
+          } catch {
+            /* A worker can still use HTTP when the page cannot access Cache Storage. */
+          }
         }
+        await sw.register('./lyrics-watch-sw.js', { scope: './' })
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        // Firefox can restore dynamic disabled states before DOMContentLoaded.
+        ready(false)
+        for (const btn of saveButtons) btn.disabled = false
         template = '<!doctype html>\n' + document.documentElement.outerHTML
+        if (!onDisk && !local && posters.words && 'serviceWorker' in navigator)
+          registerViewer().catch(() => {})
 
         templateBytes = new Blob([template]).size
         $('quality').hidden = $('files').hidden = $('toFiles').hidden = local
