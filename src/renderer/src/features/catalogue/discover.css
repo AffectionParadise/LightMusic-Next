@@ -30,7 +30,11 @@
   flex: none;
   opacity: 0.52;
 }
-.item > .track-credits.artists {
+/* Size each link independently so a long name cannot clip the adjacent
+   link or the button that opens the full list of artists. */
+.item > .track-credits.artists,
+.track-line.item > .credit-line,
+.hist-row .hist-song .credit-line {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, max-content);
@@ -38,10 +42,15 @@
   gap: 5px;
   min-width: 0;
 }
-.track-credits.artists :is(.credit, .credit-label) {
+:is(.track-line.item, .hist-song) > :is(.track-credits, .credit-line):has(> .more-credits) {
+  grid-template-columns: minmax(0, max-content) max-content;
+}
+.track-credits.artists :is(.credit, .credit-label),
+:is(.track-line.item, .hist-song) > .credit-line > :is(.credit, .credit-label) {
   min-width: 0;
   display: block;
   text-align: start;
+  white-space: nowrap;
   overflow: clip;
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
@@ -81,6 +90,9 @@
   margin-inline-start: 4px;
   padding-inline: 4px;
   vertical-align: baseline;
+}
+:is(.track-line, .hist-song) .credit-line .more-credits {
+  margin: 0;
 }
 :is(.track-credits, .resource-song) .credit:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
   text-decoration: underline;

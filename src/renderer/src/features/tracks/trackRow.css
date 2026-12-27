@@ -117,7 +117,7 @@
   transform: scale(0.94);
 }
 /* A single initial or punctuation mark still needs a usable artist link. */
-.track-line .track-credits.artists:has(> button.credit:only-child) {
+.track-line :is(.track-credits.artists, .credit-line):has(> button.credit:only-child) {
   grid-template-columns: minmax(min(24px, 100%), max-content);
 }
 .track-line .track-credits:not(.artists) :is(.credit, .credit-label) {
@@ -330,6 +330,8 @@
   }
   .track-line.track.item > :is(.track-record, .track-credits:not(.artists)) {
     grid-column: 3;
+  }
+  .track-line.track.item > :is(.track-record:not(.credit-line), .track-credits:not(.artists)) {
     display: block;
   }
   .track-line.track.item .track-credits .credit {
@@ -372,6 +374,12 @@
   }
 }
 @container track-list (max-width:405px) {
+  /* On crowded favorites keep the MV action and the title together.
+     The full status and saved date are also on the title and play target. */
+  .track-name:has(.fav-blocked, .bound-mv) .fav-stamp,
+  .track-name:has(.bound-mv) .fav-blocked {
+    display: none;
+  }
   .track-line.track.item[data-plays] {
     --timing-width: 44px;
   }
@@ -380,6 +388,56 @@
   }
   .track-line .trackTitle .quality-unknown {
     display: none;
+  }
+  /* Virtual rows cannot grow. Share the last column between the buttons
+     and timing, keeping both metadata links in the second line. */
+  .track-line.track.item:is([data-row], .queue-entry > *) {
+    --action-inset: max(1px, var(--row-half) - 26px);
+    grid-template-columns: 32px minmax(0, 1.25fr) minmax(0, 1fr) max(52px, var(--action-width));
+    padding-inline: 3px 6px;
+
+    & .track-actions {
+      align-self: start;
+      justify-content: end;
+      margin-top: var(--action-inset);
+    }
+    & .track-actions button {
+      height: min(32px, var(--row-half) + 4px);
+    }
+    & .track-numbers {
+      grid-column: 4;
+      align-self: end;
+      margin-bottom: var(--action-inset);
+      line-height: 16px;
+    }
+    & .track-name {
+      min-height: min(24px, var(--row-half));
+    }
+    & .track-badges {
+      flex-wrap: wrap;
+      align-content: start;
+      height: 18px;
+    }
+    & .more-credits {
+      padding-inline: 4px;
+    }
+  }
+}
+@container track-list (width < 350px) {
+  /* Keep the numbered play control and use the decorative cover's space
+     for the title, source, queue status and artist links. */
+  .track-line.track.item:is([data-row], .queue-entry > *) {
+    --gutter: 0px;
+    & .trackTitle > img {
+      display: none;
+    }
+  }
+}
+@container track-list (max-width:740px) {
+  .local-music[data-cols='01'] .track-line.track.item > .track-by,
+  .local-music[data-cols='10'] .track-line.track.item > .track-record {
+    grid-column: 2/4;
+    padding-inline-start: var(--gutter);
   }
 }
 /* Flowing catalogue rows can put album, actions and duration below the

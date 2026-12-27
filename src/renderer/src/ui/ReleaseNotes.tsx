@@ -53,7 +53,7 @@ function renderTokens(tokens: Token[], depth = 0): ReactNode {
         return <br />
       case 'table':
         return (
-          <div className="release-table">
+          <div className="release-table" tabIndex={0}>
             <table>
               <thead>
                 <tr>{cells(token.header)}</tr>

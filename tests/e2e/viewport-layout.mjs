@@ -33,13 +33,16 @@ async function run(dpi, sizes, dock = false) {
   const rows = Array.from({ length: dock ? 55 : 12 }, (_, i) => ({
     id: 'NC-' + (8100 + i),
     title: '晚风 · A long track title with no break ' + '云上来信'.repeat(9) + i,
-    artist: 'LightMusic Studio',
-    album: '测试专辑',
+    artist: dock && i === 1 ? 'LightMusic Studio / 歌手乙 / 歌手丙' : 'LightMusic Studio',
+    album: dock && i === 1 ? '测试专辑 · Long album '.repeat(5) : '测试专辑',
     source: 'NC',
     format: 'NC',
-    duration: 150 + i,
+    duration: dock && i === 1 ? 11150 : 150 + i,
     remote: { id: String(8100 + i) }
   }))
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  yesterday.setHours(12, 0, 0, 0)
   const prefs = {
     autoCheckUpdates: false,
     autoResume: false,
@@ -70,6 +73,17 @@ async function run(dpi, sizes, dock = false) {
         })) : [])
       ],
       history: dock ? rows.map(t => t.id) : [],
+      historyLegacy: dock ? rows.filter((_, i) => i !== 1).map(t => t.id) : undefined,
+      historyLog: dock ? [0, 1].map(i => {
+        const { id, title, artist, album, source, duration } = rows[1]
+        const started = yesterday.getTime() + i * 120000
+        return {
+          id, title, artist, album, source, duration, key: 'e' + (i + 1), started,
+          updated: started + 90000, position: 90, covered: 90, ms: 90000,
+          quality: 'FLAC', origin: 'Playlist', end: 'changed', slots: {}
+        }
+      }) : undefined,
+      favoriteViews: dock ? { song: 'recent' } : undefined,
       jobs: dock ? rows.map((t, i) => ({
         id: (i + 1).toString(16).padStart(64, '0'), state: '已完成', kind: 'music',
         title: t.title, actualSource: t.source, bytes: 9000, total: 9000, fileName: i + '.mp3'
@@ -93,7 +107,17 @@ async function run(dpi, sizes, dock = false) {
     w.on('pageerror', (e) => errors.push(e.message))
     w.setDefaultTimeout(5000)
     await app.evaluate(({ ipcMain }) => {
-      globalThis.fetch = async () => new Response(null, { status: 503 })
+      globalThis.fetch = async (url) => String(url).includes('/releases?')
+        ? Response.json([{
+            tag_name: 'v1.0.0',
+            body: [
+              '| Area | Behaviour | Notes | Version |',
+              '| --- | --- | --- | --- |',
+              '| Songs | ' + 'LongReleaseIdentifier'.repeat(4) + ' | 测试长段说明 | v1.0.0 |',
+              '| Album | [Details](https://github.com/AffectionParadise/LightMusic-Next) | Notes | v2 |'
+            ].join('\n')
+          }])
+        : new Response(null, { status: 503 })
       ipcMain.removeHandler('discover')
       ipcMain.handle('discover', () => ({ items: [], songs: [], more: false }))
     })
@@ -147,6 +171,7 @@ async function run(dpi, sizes, dock = false) {
         await checkFlyouts({ w, win, nav, frame, open, label, language, resize: zoom === 1 })
         const { checkToolbars } = await import('../helpers/viewport-toolbars.mjs')
         await checkToolbars({ app, w, nav, frame, label })
+        if (zoom === 2) await checkReleaseTable(w, open, label)
         continue
       }
       let i = 0,
@@ -215,6 +240,30 @@ async function run(dpi, sizes, dock = false) {
   } finally {
     await app.close()
   }
+}
+
+async function checkReleaseTable(w, open, label) {
+  await open('settings:about')
+  await w.locator('.update-tools button[aria-expanded]').click()
+  const table = w.locator('.update-history .release-table')
+  await table.waitFor()
+  const problems = await table.evaluate((el) => {
+    const about = el.closest('.about-music')
+    const failures = []
+    if (about.scrollWidth > about.clientWidth + 1) failures.push('about card overflows')
+    if ([...el.querySelectorAll('td')].some(td => td.offsetWidth > el.clientWidth || td.scrollWidth > td.clientWidth + 1))
+      failures.push('unwrapped table cell')
+    return failures
+  })
+  assert.deepEqual(problems, [], label)
+  await w.locator('.update-history .release-notes').focus()
+  await w.keyboard.press('Tab')
+  assert.ok(await table.evaluate(el => el === document.activeElement), label + ' cannot focus wide table')
+  await w.keyboard.press('ArrowRight')
+  await w.waitForFunction(() => document.querySelector('.release-table').scrollLeft > 0)
+  await open('')
+  await table.waitFor({ state: 'hidden' })
+  console.log('Checked release table and keyboard scrolling', label)
 }
 
 function checkLayout(root) {

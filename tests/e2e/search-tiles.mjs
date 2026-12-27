@@ -37,7 +37,7 @@ try {
       return {
         id: i + 801, userId: i + 801, name, nickname: name, signature: '听见四季',
         picUrl: img, coverImgUrl: img, avatarUrl: img, creator: { nickname: '林间来信' },
-        playCount: i === 4 ? 0 : 1234567, trackCount: 1
+        playCount: i === 4 ? 0 : 94345678, trackCount: 1
       }
     })
     const songs = [{ id: 799, name: '离线样本', ar: [{ name: '作者' }], dt: 180000 }]
@@ -83,10 +83,12 @@ try {
       const saved = page.style.cssText
       const regular = [...grid.querySelectorAll('.tile:not(.chart-feature)')]
       try {
-        return [360, 499, 500, 654.5, 655, 874.5, 875, 1139.5, 1140, 1360].map((width) => {
+        return [269, 280, 309.5, 310, 360, 499, 500, 654.5, 655, 874.5, 875, 1139.5, 1140, 1360].map((width) => {
           Object.assign(page.style, { width: width + 'px', flex: 'none', boxSizing: 'content-box', minWidth: 0 })
           const card = regular[0]
           const row = regular.filter((el) => el.offsetTop === card.offsetTop)
+          if (width < 310 && grid.clientWidth >= 250 && row.length !== 2)
+            throw new Error('Expected two usable columns at ' + width)
           const box = (selector) => {
             const node = card.querySelector(selector)
             if (!node) return null
@@ -97,6 +99,9 @@ try {
           const art = card.querySelector('.tile-art')
           const radius = getComputedStyle(art).borderRadius
           const count = art.querySelector('.play-count')
+          const play = card.querySelector('.tile-play')
+          if (count && play && count.getBoundingClientRect().right > card.getBoundingClientRect().left + play.offsetLeft)
+            throw new Error('Play button covers count at ' + width)
           if (radius === '50%' && count) {
             const circle = art.getBoundingClientRect()
             const label = count.getBoundingClientRect()
@@ -105,9 +110,6 @@ try {
               if (Math.hypot(x - circle.left - r, label.bottom - circle.top - r) > r)
                 throw new Error('Clipped portrait play count at ' + width)
             }
-            const play = card.querySelector('.tile-play')
-            if (play && label.right > card.getBoundingClientRect().left + play.offsetLeft)
-              throw new Error('Play button covers portrait count at ' + width)
           }
           return {
             width, columns: row.length, gap: getComputedStyle(grid).gap,

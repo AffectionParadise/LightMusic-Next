@@ -770,6 +770,25 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 
+/* A single 240px cover can fill several screens at high zoom. Keep two
+   columns when the artwork can still hold the count and all three actions. */
+@container (width < 310px) {
+  .catalogue-scroll :is(.album-skeletons, .tiles) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr));
+    gap: 16px 8px;
+    padding-inline: 3px;
+  }
+  .catalogue-scroll .tile-art > .cover-stats {
+    padding-inline: 6px;
+  }
+  .catalogue-scroll .tile-art:is([data-entity-kind='artist'], [data-entity-kind='user']) > .cover-stats {
+    padding-inline-start: 8%;
+    padding-bottom: max(31px, 12%);
+  }
+  .catalogue-scroll .tile-art .cover-stats .play-count {
+    gap: 2px;
+  }
+}
 /* Allow a source picker to move as a whole when the page filter expands. */
 @container (max-width: 570px) {
   .discover-page .explore-heading {

@@ -176,6 +176,15 @@ export function TrackCells({
   const rankLabel = ranked && leader ? (en ? ' · Rank ' + leader : ' · 第 ' + leader + ' 名') : ''
   const plays = visiblePlays(t, s.prefs)
   const title = mediaTitle(t.title, en, t.video)
+  const blocked = savedRow && !favoritePlayable(t)
+    ? t.missing ? (en ? 'Missing' : '文件缺失')
+      : t.restrictionHint === 'login' ? (en ? 'Sign in' : '需登录') : (en ? 'Unavailable' : '暂不可用')
+    : ''
+  const recent = savedRow && s.favoriteViews?.song === 'recent'
+  const date = recent && savedRow.at ? new Date(savedRow.at).toLocaleDateString(en ? 'en-US' : 'zh-CN') : ''
+  const stamp = recent ? date || (en ? 'Undated' : '日期未知') : ''
+  const saved = recent ? (date ? (en ? 'Saved ' : '收藏于 ') + date : en ? 'Earlier · date unknown' : '更早收藏 · 时间未知') : ''
+  const description = savedRow ? [title, blocked, saved].filter(Boolean).join(' · ') : title
   return (
     <>
       <TrackNumber
@@ -184,8 +193,8 @@ export function TrackCells({
         selected={selected}
         playing={current ? s.playing : undefined}
         play={play}
-        label={guided ? guideLabel : launch + ' ' + title + rankLabel}
-        tip={guided ? undefined : launch}
+        label={guided ? guideLabel : launch + ' ' + description + rankLabel}
+        tip={guided ? undefined : saved || blocked ? launch + ' · ' + description : launch}
         guided={guided}
         external={external}
         missing={!!savedRow && t.missing}
@@ -206,9 +215,9 @@ export function TrackCells({
         }
       >
         {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
-        <strong data-tip={title}>{title === t.title ? queueTitle ?? title : title}</strong>{queueStatus}
-        {savedRow&&!favoritePlayable(t)&&<small className="fav-blocked">{t.missing?(en?'Missing':'文件缺失'):t.restrictionHint==='login'?(en?'Sign in':'需登录'):(en?'Unavailable':'暂不可用')}</small>}
-        {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
+        <strong data-tip={description}>{title === t.title ? queueTitle ?? title : title}</strong>{queueStatus}
+        {blocked && <small className="fav-blocked">{blocked}</small>}
+        {stamp && <small className="fav-stamp" data-tip={saved}>{stamp}</small>}
         {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
       </TrackTitle>
       {navigate && !columns ? (

@@ -1,5 +1,6 @@
 .about-music {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -63,10 +64,21 @@
   display: inline-flex;
   gap: 7px;
   align-items: center;
-  white-space: nowrap;
+}
+.about-music :is(.about-heading, .update-tools) .pill {
+  max-width: 100%;
+  min-height: 36px;
+  height: auto;
+  padding-block: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.about-heading .pill .control-icon {
+  flex: none;
 }
 .about-actions {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;

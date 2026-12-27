@@ -108,12 +108,15 @@ dialog.decision[data-release] {
 }
 .release-table {
   overflow-x: auto;
+  outline-offset: -2px;
 }
 .release-notes table {
   border-collapse: collapse;
   width: 100%;
 }
 .release-notes :is(th, td) {
+  min-width: 5.5em;
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   padding: 4px 8px;
 }

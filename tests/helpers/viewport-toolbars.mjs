@@ -78,6 +78,16 @@ export async function checkToolbars({ app, w, nav, frame, label }) {
         await frame()
       }
       await select(1)
+      const repeat = page.locator('.hist-row .hist-group').first()
+      await repeat.waitFor()
+      assert.ok(await repeat.evaluate(button => {
+        const row = button.closest('.hist-row')
+        const bounds = row.getBoundingClientRect()
+        const toggle = button.getBoundingClientRect()
+        const links = row.querySelectorAll('.hist-song button')
+        return toggle.bottom <= bounds.bottom + 1 && toggle.top >= bounds.top - 1 &&
+          links.length === 3 && [...links].every(link => link.offsetWidth >= 24)
+      }), label + ' repeat count crowds the artist or album')
       await page.locator('.hist-grouping').click()
       await fits(page.locator('.hist-view-tools'))
       const filters = page.locator('.hist-filter-button')

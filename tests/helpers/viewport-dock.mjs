@@ -21,6 +21,43 @@ function obstruction(el) {
     : ''
 }
 
+// The row can fit while an oversized link inside it steals its neighbour's
+// clicks, or an ancestor clips most of the artist menu's hit area.
+function rowProblems(row) {
+  const issues = []
+  const title = row.querySelector('.track-name strong, .hist-song b, .job-name strong')
+  if (!title || title.clientWidth < 48) issues.push('unreadable title')
+  const controls = row.querySelectorAll(
+    'button:enabled, .track-numbers small, .qb-label, .track-mark, .hist-date span'
+  )
+  const targets = []
+  for (const el of controls) {
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+    const r = el.getBoundingClientRect()
+    const name = el.className || el.tagName
+    if (el.matches('button')) {
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      if (!el.contains(hit)) issues.push(name + ' intercepted by ' + hit?.className)
+    }
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (p !== row && getComputedStyle(p).overflowX === 'visible') continue
+      const clip = p.getBoundingClientRect()
+      if (r.left < clip.left - 1 || r.right > clip.right + 1) issues.push(name + ' clipped by ' + p.className)
+      if (p === row) break
+    }
+    if (el.matches('small, .qb-label, .more-credits') && el.scrollWidth > el.clientWidth + 1)
+      issues.push(name + ' text clipped')
+    for (const [other, box] of targets) {
+      if (other.contains(el)) continue
+      if (Math.min(r.right, box.right) > Math.max(r.left, box.left) + 1 &&
+          Math.min(r.bottom, box.bottom) > Math.max(r.top, box.top) + 1)
+        issues.push(name + ' overlaps ' + other.className)
+    }
+    targets.push([el, r])
+  }
+  return issues
+}
+
 export async function checkDock(w, nav, frame, count, label, resize) {
   const page = w.locator('.library > .content:not([hidden])')
   const find = process.platform === 'darwin' ? 'Meta+f' : 'Control+f'
@@ -86,9 +123,19 @@ export async function checkDock(w, nav, frame, count, label, resize) {
       const target = row(index)
       await target.waitFor()
       await check(target)
+      assert.deepEqual(await target.evaluate(rowProblems), [], [label, selector, key].join(' '))
       assert.ok(await target.evaluate((el, queue) =>
         queue ? el.hasAttribute('data-focus') : el === document.activeElement, queue
       ), [label, selector, key].join(' '))
+      if (key === 'ArrowDown' && queue) {
+        const artists = target.locator('.more-credits')
+        await artists.click()
+        await w.getByRole('menu').getByRole('menuitem').nth(2).waitFor()
+        await w.keyboard.press('Escape')
+        await w.waitForFunction(() => document.activeElement?.matches('.more-credits'))
+        await check(artists)
+        await focus.focus()
+      }
     }
     if (resize) await resizeWithFocus(row(count - 1))
     if (jobs) {
