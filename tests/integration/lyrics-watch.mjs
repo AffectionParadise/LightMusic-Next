@@ -420,3 +420,190 @@ if (browser)
     ])
     await download.delete()
   })
+
+if (browser)
+  test('rapid reselection preserves each playhead and shares compact files with the offline export', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    t.after(() => app.close())
+    const hits = [],
+      errors = []
+    let releaseLine
+    const server = createServer((req, res) => {
+      if (req.url === '/')
+        return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(readFileSync(viewer))
+      if (!/^\/clips\/(words|line|duet)(-lite)?\.(mp4|webp)$/.test(req.url)) return res.writeHead(404).end()
+      const file = req.url.slice(7)
+      hits.push(file)
+      const data = readFileSync(new URL('clips/' + file, viewer))
+      res.writeHead(200, {
+        'Content-Type': file.endsWith('mp4') ? 'video/mp4' : 'image/webp',
+        'Cache-Control': 'no-store'
+      })
+      if (file === 'line-lite.webp') {
+        res.write(data.subarray(0, 98304))
+        releaseLine = () => res.end(data.subarray(98304))
+      } else res.end(data)
+    })
+    await new Promise((r) => server.listen(0, '127.0.0.1', r))
+    t.after(() => {
+      server.close()
+      server.closeAllConnections()
+    })
+    const page = await app.newPage({ viewport: { width: 320, height: 740 }, hasTouch: true })
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.setDefaultTimeout(12000)
+    const base = 'http://127.0.0.1:' + server.address().port + '/'
+    const wait = () =>
+      page.waitForFunction(
+        () =>
+          !document.querySelector('#seek').disabled &&
+          parseInt(document.querySelector('#count').textContent) ===
+            1 + Number(document.querySelector('#seek').value)
+      )
+    const quality = async (n) => {
+      await page.locator('#quality button').nth(n).tap()
+      await wait()
+    }
+    const tab = (i) => page.locator('nav button').nth(i).tap()
+    const seek = (i) =>
+      page.locator('#seek').evaluate((el, value) => {
+        el.value = value
+        el.dispatchEvent(new Event('input'))
+      }, i)
+    await page.goto(base)
+    await wait()
+    await quality(2)
+    await seek(44)
+    await wait()
+    const pixels = () => page.locator('canvas').evaluate((c) => c.toDataURL())
+    const first = await pixels()
+    for (let n = 0; n < 4; n++) {
+      await quality(1)
+      assert.ok(Math.abs(Number(await page.locator('#time').innerText()) - 2.933) <= 0.05)
+      await quality(2)
+      assert.equal(await page.locator('#seek').inputValue(), '44')
+      assert.ok((await pixels()) === first)
+    }
+    await quality(1)
+    await tab(1)
+    await page.locator('#state').filter({ hasText: /\d+%/ }).waitFor()
+    await page.evaluate(() => {
+      const nav = document.querySelectorAll('nav button'),
+        q = document.querySelectorAll('#quality button')
+      for (let k = 0; k < 8; k++) {
+        nav[2].click()
+        q[2].click()
+        nav[1].click()
+        q[1].click()
+      }
+    })
+    const saving = page.waitForEvent('download')
+    await page.locator('#compact').tap()
+    await page.locator('#saving').filter({ hasText: /%/ }).waitFor()
+    releaseLine()
+    const file = await saving
+    assert.equal(file.suggestedFilename(), 'LightMusic-Lyrics-lite.html')
+    await wait()
+    assert.deepEqual(hits.slice().sort(), ['words.webp', ...names.map((n) => n + '-lite.webp')].sort())
+    const data = readFileSync(await file.path(), 'utf8')
+    const embedded = JSON.parse(
+      data.match(/<script id="clips" type="application\/json">([\s\S]*?)<\/script>/)[1]
+    )
+    for (const name of names)
+      assert.ok(
+        Buffer.from(embedded[name + '-lite'], 'base64').equals(readFileSync(clip(name + '-lite', 'webp')))
+      )
+    await file.delete()
+    await seek(93)
+    await tab(0)
+    await wait()
+    await quality(2)
+    assert.ok((await pixels()) === first)
+    await quality(1)
+    await tab(1)
+    await wait()
+    assert.equal(await page.locator('#seek').inputValue(), '93')
+    await page.reload()
+    await wait()
+    const before = hits.length
+    const [second] = await Promise.all([page.waitForEvent('download'), page.locator('#compact').tap()])
+    assert.equal(hits.length, before, 'warm export must not request a clip again')
+    await second.delete()
+    assert.deepEqual(errors, [])
+  })
+
+if (browser)
+  test('compact MP4 resumes after cancellation, reload and a network outage without changing targets', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    t.after(() => app.close())
+    const hits = [],
+      errors = [],
+      prefix = 65536
+    const source = readFileSync(clip('line-lite', 'mp4'))
+    const server = createServer((req, res) => {
+      if (req.url === '/')
+        return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(readFileSync(viewer))
+      if (/^\/clips\/(words|line|duet)(-lite)?\.webp$/.test(req.url))
+        return res
+          .writeHead(200, { 'Content-Type': 'image/webp' })
+          .end(readFileSync(new URL(req.url.slice(1), viewer)))
+      if (req.url !== '/clips/line-lite.mp4') return res.writeHead(404).end()
+      const start = req.headers.range ? parseInt(req.headers.range.slice(6)) : 0
+      hits.push(req.headers.range)
+      const headers = {
+        'Content-Type': 'video/mp4',
+        'Cache-Control': 'no-store',
+        'Content-Length': source.length - start
+      }
+      if (start)
+        headers['Content-Range'] = 'bytes ' + start + '-' + (source.length - 1) + '/' + source.length
+      res.writeHead(start ? 206 : 200, headers)
+      if (hits.length <= 2) return res.write(source.subarray(start, start + prefix))
+      res.end(source.subarray(start))
+    })
+    await new Promise((r) => server.listen(0, '127.0.0.1', r))
+    t.after(() => {
+      server.close()
+      server.closeAllConnections()
+    })
+    const page = await app.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true })
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.setDefaultTimeout(12000)
+    const wait = () => page.waitForFunction(() => !document.querySelector('#seek')?.disabled)
+    const tap = (selector) => page.locator(selector).tap()
+    const status = (text) => page.locator('#saving').filter({ hasText: text }).waitFor()
+    await page.goto('http://127.0.0.1:' + server.address().port + '/#line')
+    await wait()
+    await tap('#quick')
+    await status('9%')
+    await tap('#cancel')
+    await status('已取消')
+    await page.reload()
+    await wait()
+    await tap('#quick')
+    await status('19%')
+    await page.context().setOffline(true)
+    await status('等待恢复联网')
+    assert.deepEqual(hits, [undefined, 'bytes=' + prefix + '-'])
+    const event = page.waitForEvent('download')
+    await page.context().setOffline(false)
+    await page.locator('nav button').first().tap()
+    const file = await event
+    assert.equal(file.suggestedFilename(), 'LightMusic-line-lite.mp4')
+    assert.ok(readFileSync(await file.path()).equals(source))
+    await file.delete()
+    assert.deepEqual(hits, [undefined, 'bytes=' + prefix + '-', 'bytes=' + 2 * prefix + '-'])
+    await page.locator('nav button').nth(1).tap()
+    await wait()
+    await page.reload()
+    await wait()
+    const [cached] = await Promise.all([page.waitForEvent('download'), tap('#quick')])
+    assert.ok(readFileSync(await cached.path()).equals(source))
+    await cached.delete()
+    assert.equal(hits.length, 3)
+    assert.deepEqual(errors, [])
+  })
