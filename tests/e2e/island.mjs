@@ -90,6 +90,15 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
         )
         player.stdin.write('timeline\n')
         await strip.getByText('路灯照亮云层', { exact: true }).waitFor()
+        // The timeline update still carries the old thumbnail. Inspect both
+        // windows after the second poll, before supplying the real replacement.
+        const oldArt = 'data:image/jpeg;base64,' +
+          readFileSync(join('resources/theme/images', 'abstractLandscape.jpg')).toString('base64')
+        for (const page of [strip, card]) {
+          const art = page.locator('.island-cover img, .island-disc img')
+          assert.equal(await art.evaluate((img, old) => img.src === old, oldArt), false,
+            'old artwork reappeared after the new timeline')
+        }
         player.stdin.write('art\n')
         await expectSong('云上车站', '路灯照亮云层', 4, 'autumn.jpg')
       }
@@ -119,6 +128,12 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
     assert.equal(await positionBar.inputValue(), '23')
     await card.waitForTimeout(1050)
     assert.equal(await positionBar.inputValue(), '23')
+    // This time the consecutive songs intentionally share the same album
+    // image. Once the new timeline is confirmed, the image must be usable.
+    player.stdin.write('second\n')
+    await card.locator('.island-cover strong', { hasText: '云上车站' }).waitFor()
+    player.stdin.write('timeline\n')
+    await expectSong('云上车站', '路灯照亮云层', 4, 'abstractLandscape.jpg')
     player.stdin.write('switch\n')
     await card.locator('.island-cover strong', { hasText: '新曲目' }).waitFor()
     await card.getByText(/暂无同步歌词/).waitFor()

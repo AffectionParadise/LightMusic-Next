@@ -133,7 +133,9 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             $identity = ConvertTo-Json -InputObject @($player, $title, $artist, $album, $meta.TrackNumber) -Compress
             if ($identity -cne $last) {
                 $revision++
-                $previousCover = if ($last) { $sentCover } else { $null }
+                if (!$last -or $player -ne $coverPlayer) { $previousCover = $null }
+                elseif ($sentCover) { $previousCover = $sentCover }
+                $oldClock = $clock
                 $sentCover = $candidate = $null
                 $last = $identity
                 $coverAttempts = 0
@@ -144,6 +146,12 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             $start = [long]$timeline.StartTime.Ticks
             $end = [long]$timeline.EndTime.Ticks
             $updated = if ($timeline) { $timeline.LastUpdatedTime.ToUnixTimeMilliseconds() } else { 0 }
+            $clock = "$updated/$start/$end/$($timeline.Position.Ticks)"
+            if ($previousCover -and $oldClock -and $updated -gt 0 -and $end -gt $start -and $clock -cne $oldClock) {
+                # Even when paused, read the art again once the new timeline arrives.
+                $oldClock = $null
+                $coverAttempts = 0
+            }
             $seek = $c.IsPlaybackPositionEnabled -and $end -gt $start
             $reply.track = @{
                 id = $player; revision = $revision; playing = $on
@@ -186,19 +194,24 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                     $retryAt = [DateTime]::UtcNow.AddSeconds(5)
                     try {
                         $image = Read-MediaThumbnail $meta.Thumbnail
-                        # A reused thumbnail can still belong to the last song.
-                        # Give the player one update to supply a replacement.
-                        if ($previousCover -and [string]::Equals($image, $previousCover)) {
-                            $previousCover = $null
-                        } elseif ($sentCover -and ![string]::Equals($image, $sentCover) -and
+                        $reused = $previousCover -and [string]::Equals($image, $previousCover)
+                        $sameAlbum = $album -and $artist -and $album -ceq $coverAlbum -and $artist -ceq $coverArtist
+                        # The first poll with the new clock can still carry the
+                        # outgoing picture. Only confirm shared album art on a
+                        # subsequent read, never while the clock is stale.
+                        if ($reused -and ($oldClock -or !$sameAlbum)) {
+                            $candidate = $null
+                        } elseif (($reused -or ($sentCover -and ![string]::Equals($image, $sentCover))) -and
                                   ![string]::Equals($image, $candidate)) {
-                            # PotPlayer can publish the next thumbnail before
-                            # its title. Confirm a picture-only change once.
+                            # PotPlayer can also publish a picture before its title.
                             $candidate = $image
                             $coverAttempts = 1
                         } else {
                             if (![string]::Equals($image, $sentCover)) { $reply.cover = $image }
                             $sentCover = $image
+                            $coverPlayer = $player
+                            $coverAlbum = $album
+                            $coverArtist = $artist
                             $previousCover = $candidate = $null
                             $coverAttempts = 3
                         }
