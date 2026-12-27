@@ -118,6 +118,35 @@ export function initialMachiQuality<T extends { shadowMapSize: number; reflectio
   return warmup ? { ...quality, shadowMapSize: 0, reflectionScale: 0 } : quality
 }
 
+// WebGL cannot cancel a program already handed to the driver. Feed the
+// next group only when Machi's existing linker poll asks for it. Count
+// new programs, not meshes: many objects share a single material.
+export function shaderBatches<T>(
+  objects: T[],
+  programs: () => number,
+  submit: (traverse: (visit: (object: T) => void) => void) => void,
+  finish: () => void
+) {
+  let index = 0
+  let done = false
+  return (flush: boolean) => {
+    if (done) return false
+    const limit = programs() + 6
+    if (index < objects.length) {
+      submit((visit) => {
+        do {
+          visit(objects[index++])
+        } while (index < objects.length && (flush || programs() < limit))
+      })
+    }
+    if (index === objects.length) {
+      done = true
+      finish()
+    }
+    return true
+  }
+}
+
 // Keep a slow GPU from accumulating a queue of obsolete Machi scenes.
 // Only the animation loop is gated. One-off updates (pause, seek, initial
 // picture) are still handled by the original renderer.

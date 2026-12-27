@@ -171,8 +171,25 @@ ${marker}
           }
           if (id.endsWith('/machi/engine/programWarmup.ts')) {
             const walk = 'root.traverse(object => { if (only(object)) visit(object); })'
-            if (code.split(walk).length !== 2) throw Error('Machi scene traversal changed')
+            const signature = 'renderer: THREE.WebGLRenderer, signal?: AbortSignal): Promise<void>'
+            const linked = 'if (programsOf(renderer).every(program => program.isReady())) {'
+            if (![walk, signature, linked].every(token => code.split(token).length === 2))
+              throw Error('Machi scene traversal or linker changed')
+            // Keep upstream cancellation, poll rate and deadline. On its
+            // synchronous fallback, submit any unvisited materials once.
             return code.replace(walk, walk.replace('root.traverse(', 'root.traverseVisible('))
+              .replace(signature, 'renderer: THREE.WebGLRenderer, signal?: AbortSignal, next?: (flush: boolean) => boolean): Promise<void>')
+              .replace(linked, `const ready = programsOf(renderer).every(program => program.isReady());
+        const expired = performance.now() - startedAt > GIVE_UP_MS;
+        if (next && (ready || expired)) {
+            try {
+                if (next(expired) && !expired) {
+                    setTimeout(check, POLL_MS);
+                    return;
+                }
+            } catch (error) { reject(error); return; }
+        }
+        if (ready) {`)
           }
           if (id.endsWith('/diorama/dioramaTextRaster.ts')) {
             // Each glyph, glow and neighbour line owns a separate canvas.
@@ -213,11 +230,32 @@ ${marker}
               const retire = 'retireContext(this.renderer.getContext());'
               const initial = 'this.renderQuality = this.resolveQuality();\n        this.pixelRatio = this.renderQuality.pixelRatio;'
               const ratio = 'this.renderer.setPixelRatio(this.pixelRatio);'
-              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, 'private readonly frame =']
+              const warm = 'this.compilePrograms();\n        await waitForPrograms(this.renderer, signal);'
+              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, warm, 'private readonly frame =']
               if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
-              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling } from ' + module + ';\n' + patched
+              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling, shaderBatches } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
+                .replace(warm, `if (this.holding && this.degrade === 7) {
+            const camera = this.camera.camera;
+            const visible: THREE.Object3D[] = [];
+            this.scene.traverseVisible(object => {
+                if (object.layers.test(camera.layers) && 'material' in object) visible.push(object);
+            });
+            const next = shaderBatches(visible,
+                () => this.renderer.info.programs?.length ?? 0,
+                traverse => {
+                    const batch = { traverse, traverseVisible() {} } as unknown as THREE.Object3D;
+                    compileInto(this.renderer, this.post.sceneTarget, batch, camera, this.scene);
+                },
+                () => {
+                    if (this.renderQuality.reflectionScale > 0) this.reflection.compile(this.renderer, this.scene);
+                    this.post.compile();
+                });
+            await waitForPrograms(this.renderer, signal, next);
+        } else {
+            ${warm}
+        }`)
                 .replace(initial, '')
                 .replace(ratio, `
         prepareScene(this.renderer, 'machi');
