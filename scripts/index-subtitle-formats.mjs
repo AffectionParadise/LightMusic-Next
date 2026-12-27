@@ -11,7 +11,20 @@ const sha = git('rev-parse', 'HEAD')
 const folder = 'src/libse/SubtitleFormats'
 if (git('status', '--porcelain', '--', folder)) throw Error('Reference files have local changes')
 const url = 'https://github.com/SubtitleEdit/subtitleedit/blob/' + sha + '/' + folder + '/'
-const filename = (id) => (id === 'FinalCutProTestXml' ? 'FinalCutProTextXml' : id) + '.cs'
+// Use Git's exact spelling even on a case-insensitive checkout.
+const paths = new Map()
+for (const name of git('ls-tree', '--name-only', 'HEAD:' + folder).split(/\r?\n/)) {
+  if (!name.endsWith('.cs')) continue
+  const key = name.toLowerCase()
+  if (paths.has(key)) throw Error('Ambiguous file name: ' + name)
+  paths.set(key, name)
+}
+const filename = (id) => {
+  const stem = id === 'FinalCutProTestXml' ? 'FinalCutProTextXml' : id
+  const name = paths.get(stem.toLowerCase() + '.cs')
+  if (!name) throw Error('Cannot locate source for ' + id)
+  return name
+}
 const read = (id) => readFileSync(join(repo, folder, filename(id)), 'utf8')
 const registry = read('SubtitleFormat')
 const binary = registry.indexOf('static SubtitleFormat[] GetBinaryFormats(')
@@ -64,7 +77,9 @@ const out = [
     extensions.size +
     ' 种扩展名**。版本、软件方言和样本识别规则各占一行。这个数量不能用作全球独立标准数量或轻音支持数量。',
   '',
-  '第一列按名称排列。第二列先列主后缀，再列实现明确声明的别名。带 ＊ 的主后缀可在上游设置中修改，表中采用该版本默认值。同名后缀需检查内容和配套文件。最后一组单列未知来源样本，便于排查旧档。',
+  '应用选择器已纳入这里的 101 个后缀。请用[字幕兼容性实测](../parity/caption-compatibility.md)核对正文、起止时间和测试范围，用[使用说明](../architecture/media-implementation.md)查看位图与媒体内嵌轨的支持条件。',
+  '',
+  '每项依次列出主后缀及别名、格式名称和解析器类名。按名称排列，带 ＊ 的主后缀可在上游设置中修改，此处采用该版本默认值。同名后缀需检查内容和配套文件。最后一组单列未知来源样本，便于排查旧档。',
   '',
   '数据版本为 [' +
     sha.slice(0, 12) +
@@ -77,16 +92,11 @@ for (const [group, title] of titles.entries()) {
   const rows = records
     .filter((r) => r.group === group)
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id.localeCompare(b.id, 'en'))
-  out.push(
-    '## ' + title + '（' + rows.length + '）',
-    '',
-    '| 名称及来源 | 扩展名 | 解析器 |',
-    '| --- | --- | --- |'
-  )
+  out.push('## ' + title + '（' + rows.length + '）', '')
   for (const { name, id, exts, configured } of rows) {
     const label = name.replace(/[\\[\]|<>]/g, '\\$&')
     const suffixes = exts.map((ext, i) => '`' + ext + '`' + (i === 0 && configured ? '＊' : '')).join('、')
-    out.push('| [' + label + '](' + url + filename(id) + ') | ' + suffixes + ' | `' + id + '` |')
+    out.push('- ' + suffixes + '　[' + label + '](' + url + filename(id) + ')　`' + id + '`')
   }
   out.push('')
 }
