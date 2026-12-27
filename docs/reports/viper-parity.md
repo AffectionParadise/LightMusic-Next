@@ -6,26 +6,60 @@
 
 对照 [ViPER’s Audio 公开的 Android 4.x–5.x 控制面板](https://github.com/vipersaudio/viper4android_fx/tree/master/android_4.x-5.x)、[原版参数和预设表](https://github.com/vipersaudio/viper4android_fx/blob/master/android_4.x-5.x/res/values/arrays.xml)及[飞傲对 ViPER 音效的说明](https://www.fiio.com/newsinfo/7620.html)。原版面板提供档位和预设值，不能据此还原驱动内部的传递函数。表中测量项对应数据文件中去掉 `viper/` 前缀的项目。FET 和复古功放另按扩展项测试。本页保留校准前的功能和回归记录。后续取得的同输入驱动输出、校准开关及更新后的结果见[原版驱动实测报告](viper-driver.md)。
 
-| 原版功能 | LightMusic 的实现及差异 | 测量项 |
-| --- | --- | --- |
-| 总开关、配置 | 音效总开关、ViPER 增强和 DDC 分开。六种快捷方案覆盖本级，旧预设缺少的字段恢复默认值。手动选设备模型时，强度为零会调到 33% | `profile/*`、`master bypass` |
-| ViPER-DDC | 支持原版设备库与本地 VDC。44.1、48 kHz 使用文件中对应的双二阶系数，其他支持的采样率按本地规则换算。切换时交叉淡化两套滤波器 | `ddc filter`、`ddc compensated`、`ddc bypass` |
-| 频谱扩展 VSE | 隔离频带后生成并过滤谐波，强度可连续调节。非线性支路在常用低采样率下做过采样，降低折叠分量 | `viperExciter` |
-| FIREqualizer | 录入原版 12 条十段曲线，另支持自定义。独立于主均衡。参考面板的相邻频段差值，用整体增益与高架滤波器级联近似。相同增益的十段不会重复放大 | `EQ *`、`dual equalizer` |
-| 卷积器 | 支持 WAV 和采用 RIFF/WAVE 容器的 IRS，最长 4 秒。仅对湿声进行 0–80% 跨声道混合，50% 等比混合。缺少样本时保留干声 | `convolver`、`convolver half`、`IR mono`、`IR reverse` |
-| 场环绕 | 声场宽度、纵深与中心分量独立于差分延时。控制面板的宽度和纵深成对变化，本地增加连续调节与低频收拢 | `viperField`、`center`、`viperMonoBass`、`mono spatial` |
-| 差分环绕 | 延迟侧声道的高频部分。切换时交叉淡化两个固定读头，避免滑动读头引入变调 | `space` 和快速切换 |
-| 耳机环绕 VHS | 原版五档映射为近场、录音室、舞台、大厅和影院。用耳间延迟和早期反射近似，未使用原驱动空间响应 | `near`、`studio`、`stage`、`hall`、`cinema` |
-| 数字混响 | 面积和宽度各 11 档，面积 25–1200 m²、宽度 5–36 m。四条反馈延迟线正交混合，阻尼和干湿电平分别可调 | `booth`、`lounge`、`auditorium`、`room dry`、`dual reverb` |
-| 回放增益控制 AGC | 双声道能量共用增益检测，弱信号门控、缓升快降、目标电平和倍数可调。原版的无限增益档限制为最高 10 倍 | `auto gain`、`gain stack` |
-| 动态系统 | 保留三种通用调音，另录入原版 19 组六参数模型。分频、包络时间和权重的解释为本地近似 | `buds`、`phones`、`speaker`、`model1` 至 `model19` |
-| 场效应压缩 FET（扩展） | 除门限、压缩比、启动与恢复外，加入拐点宽度、迟滞、补偿、峰均余量、自适应延长及四项自动控制。迟滞用时间常数表达，仅影响恢复 | `FET`、`FET *` 与同输入包络单测 |
-| ViPER Bass | 自然、醇低音+、低音炮及本地鼓点、谐波。30–200 Hz，最高 17 dB。低频滤波与泛音合成分开处理 | `bass-*` |
-| ViPER Clarity | 自然、OZone+、XHiFi 及本地人声、空气感。最高 14.8 dB。高架、谐波与瞬态细节分别处理 | `clarity-*` |
-| 电子管、AnalogX（扩展） | 非对称软饱和与模拟暖色独立调节，去除附加谐波中的直流偏移 | `tube`、`viperAnalog` |
-| 听觉保护 Cure | 提供轻、中、强三档和连续交叉馈送，低通后延迟混入对侧。此功能只调声像，无法衡量耳机实际声压 | `Cure 30/60/100`、`crossfeed` |
-| 扬声器优化 | 低端高通和高端柔化，独立设置截止频率。暂停耳机环绕和交叉馈送，保留房间混响 | `small speaker`、`speaker priority` |
-| 输出电平、平衡、限幅 | 电平 −40 至 +6 dB，可单独平衡左右。ViPER 与总限幅共用最终双声道峰值保护，取更低的上限。总限幅开启时上限 −0.5 dBFS | `output boost`、`trim`、`left/right balance`、`shared ceiling`、`guard priority` |
+- 原版功能 **总开关、配置**
+  - LightMusic 的实现及差异 音效总开关、ViPER 增强和 DDC 分开。六种快捷方案覆盖本级，旧预设缺少的字段恢复默认值。手动选设备模型时，强度为零会调到 33%
+  - 测量项 `profile/*`、`master bypass`
+- 原版功能 **ViPER-DDC**
+  - LightMusic 的实现及差异 支持原版设备库与本地 VDC。44.1、48 kHz 使用文件中对应的双二阶系数，其他支持的采样率按本地规则换算。切换时交叉淡化两套滤波器
+  - 测量项 `ddc filter`、`ddc compensated`、`ddc bypass`
+- 原版功能 **频谱扩展 VSE**
+  - LightMusic 的实现及差异 隔离频带后生成并过滤谐波，强度可连续调节。非线性支路在常用低采样率下做过采样，降低折叠分量
+  - 测量项 `viperExciter`
+- 原版功能 **FIREqualizer**
+  - LightMusic 的实现及差异 录入原版 12 条十段曲线，另支持自定义。独立于主均衡。参考面板的相邻频段差值，用整体增益与高架滤波器级联近似。相同增益的十段不会重复放大
+  - 测量项 `EQ *`、`dual equalizer`
+- 原版功能 **卷积器**
+  - LightMusic 的实现及差异 支持 WAV 和采用 RIFF/WAVE 容器的 IRS，最长 4 秒。仅对湿声进行 0–80% 跨声道混合，50% 等比混合。缺少样本时保留干声
+  - 测量项 `convolver`、`convolver half`、`IR mono`、`IR reverse`
+- 原版功能 **场环绕**
+  - LightMusic 的实现及差异 声场宽度、纵深与中心分量独立于差分延时。控制面板的宽度和纵深成对变化，本地增加连续调节与低频收拢
+  - 测量项 `viperField`、`center`、`viperMonoBass`、`mono spatial`
+- 原版功能 **差分环绕**
+  - LightMusic 的实现及差异 延迟侧声道的高频部分。切换时交叉淡化两个固定读头，避免滑动读头引入变调
+  - 测量项 `space` 和快速切换
+- 原版功能 **耳机环绕 VHS**
+  - LightMusic 的实现及差异 原版五档映射为近场、录音室、舞台、大厅和影院。用耳间延迟和早期反射近似，未使用原驱动空间响应
+  - 测量项 `near`、`studio`、`stage`、`hall`、`cinema`
+- 原版功能 **数字混响**
+  - LightMusic 的实现及差异 面积和宽度各 11 档，面积 25–1200 m²、宽度 5–36 m。四条反馈延迟线正交混合，阻尼和干湿电平分别可调
+  - 测量项 `booth`、`lounge`、`auditorium`、`room dry`、`dual reverb`
+- 原版功能 **回放增益控制 AGC**
+  - LightMusic 的实现及差异 双声道能量共用增益检测，弱信号门控、缓升快降、目标电平和倍数可调。原版的无限增益档限制为最高 10 倍
+  - 测量项 `auto gain`、`gain stack`
+- 原版功能 **动态系统**
+  - LightMusic 的实现及差异 保留三种通用调音，另录入原版 19 组六参数模型。分频、包络时间和权重的解释为本地近似
+  - 测量项 `buds`、`phones`、`speaker`、`model1` 至 `model19`
+- 原版功能 **场效应压缩 FET（扩展）**
+  - LightMusic 的实现及差异 除门限、压缩比、启动与恢复外，加入拐点宽度、迟滞、补偿、峰均余量、自适应延长及四项自动控制。迟滞用时间常数表达，仅影响恢复
+  - 测量项 `FET`、`FET *` 与同输入包络单测
+- 原版功能 **ViPER Bass**
+  - LightMusic 的实现及差异 自然、醇低音+、低音炮及本地鼓点、谐波。30–200 Hz，最高 17 dB。低频滤波与泛音合成分开处理
+  - 测量项 `bass-*`
+- 原版功能 **ViPER Clarity**
+  - LightMusic 的实现及差异 自然、OZone+、XHiFi 及本地人声、空气感。最高 14.8 dB。高架、谐波与瞬态细节分别处理
+  - 测量项 `clarity-*`
+- 原版功能 **电子管、AnalogX（扩展）**
+  - LightMusic 的实现及差异 非对称软饱和与模拟暖色独立调节，去除附加谐波中的直流偏移
+  - 测量项 `tube`、`viperAnalog`
+- 原版功能 **听觉保护 Cure**
+  - LightMusic 的实现及差异 提供轻、中、强三档和连续交叉馈送，低通后延迟混入对侧。此功能只调声像，无法衡量耳机实际声压
+  - 测量项 `Cure 30/60/100`、`crossfeed`
+- 原版功能 **扬声器优化**
+  - LightMusic 的实现及差异 低端高通和高端柔化，独立设置截止频率。暂停耳机环绕和交叉馈送，保留房间混响
+  - 测量项 `small speaker`、`speaker priority`
+- 原版功能 **输出电平、平衡、限幅**
+  - LightMusic 的实现及差异 电平 −40 至 +6 dB，可单独平衡左右。ViPER 与总限幅共用最终双声道峰值保护，取更低的上限。总限幅开启时上限 −0.5 dBFS
+  - 测量项 `output boost`、`trim`、`left/right balance`、`shared ceiling`、`guard priority`
 
 Android 的驱动安装、系统全局接管、Root、兼容模式和蓝牙系统路由属于操作系统集成。本项目仅处理进入播放器本地音频图的流。受保护的独立播放器旁路本地音效，未计入测试通过数。未将第三方分支新增的模块算作原版功能。
 
@@ -40,20 +74,20 @@ Android 的驱动安装、系统全局接管、Root、兼容模式和蓝牙系�
 
 测试于 2026 年 12 月 19 日在 Windows 上进行，使用 48 kHz 双声道，固定音频处理版本 `48fb09e`。使用 [DSP](../../src/renderer/src/audio/signal.js)、[参数映射](../../src/renderer/src/audio/viper.ts) 和 [测试脚本](../../tests/e2e/effect-matrix.mjs) 运行。每个组合包含 111 项，含基准、旁路和叠加检查。详见[逐项数据](data/viper-parity.json)。
 
-| 播放路径 | Web Audio | WASAPI 共享 F32LE | WASAPI 独占 S16LE |
-| --- | ---: | ---: | ---: |
-| 本地 WAV 直放 | 111/111 | 111/111 | 111/111 |
-| GStreamer 解码转 PCM | 111/111 | 111/111 | 111/111 |
-| 本地 HLS / AAC | 111/111 | 111/111 | 111/111 |
+| 播放路径 | Web Audio |
+| --- | --- |
+| 本地 WAV 直放 | 111/111<br>**WASAPI 共享 F32LE**　111/111<br>**WASAPI 独占 S16LE**　111/111 |
+| GStreamer 解码转 PCM | 111/111<br>**WASAPI 共享 F32LE**　111/111<br>**WASAPI 独占 S16LE**　111/111 |
+| 本地 HLS / AAC | 111/111<br>**WASAPI 共享 F32LE**　111/111<br>**WASAPI 独占 S16LE**　111/111 |
 
-| 叠加或切换 | 九条路径中的最大绝对采样值 | 观察结果 |
-| --- | ---: | --- |
-| 两组均衡同时提升 | 0.630957 | 保持在 −4 dBFS 以内 |
-| DDC、独立均衡、FIR 叠加 | 0.707946 | 保持在 −3 dBFS 以内 |
-| 两个限幅同时开启 | 0.501187 | 采用更低的 −6 dBFS 上限 |
-| 总限幅优先 | 0.944061 | 保持在 −0.5 dBFS 附近 |
-| 总开关旁路 | 0.471324 | 相对基准最大电平差 0.01471 dB |
-| 高增益叠加后恢复 | 0.471150 | 等待 1.05 秒后最大电平差 0.009651 dB |
+| 叠加或切换 | 九条路径中的最大绝对采样值 |
+| --- | --- |
+| 两组均衡同时提升 | 0.630957<br>**观察结果**　保持在 −4 dBFS 以内 |
+| DDC、独立均衡、FIR 叠加 | 0.707946<br>**观察结果**　保持在 −3 dBFS 以内 |
+| 两个限幅同时开启 | 0.501187<br>**观察结果**　采用更低的 −6 dBFS 上限 |
+| 总限幅优先 | 0.944061<br>**观察结果**　保持在 −0.5 dBFS 附近 |
+| 总开关旁路 | 0.471324<br>**观察结果**　相对基准最大电平差 0.01471 dB |
+| 高增益叠加后恢复 | 0.471150<br>**观察结果**　等待 1.05 秒后最大电平差 0.009651 dB |
 
 快速切换测得的最大相邻采样差为 0.010514。以上结果限定于测试输入和输出位置。
 

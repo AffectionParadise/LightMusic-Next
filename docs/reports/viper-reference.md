@@ -8,25 +8,25 @@
 
 [转换器](../../src/renderer/src/audio/v4aProfile.ts)读取旧式 [PRF](https://github.com/vipersaudio/viper4android_fx/blob/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/src/com/vipercn/viper4android_v2/activity/Utils.java) 和[单设备 XML](https://github.com/vipersaudio/viper4android_fx/blob/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/src/com/vipercn/viper4android_v2/activity/ViPER4Android.java)。下表列出原版参数如何进入轻音。与[九条路径实测](viper-parity.md)分开记录，便于区分输入格式兼容性与播放链验证。
 
-| 原版项目 | 转换方式 | 仍有的差异 |
-| --- | --- | --- |
-| 总开关与输出设备 | 单次读取耳机、蓝牙、USB 或扬声器配置。保留原文件的增强开关，缺省时按开启预览 | 不切换物理设备，不改音效总开关。[按输出自动切换](../guides/playback.md#设备切换与-v4a-导出)只影响轻音，不启用系统级强制处理 |
-| Playback Gain Control | 三档强度映射到 25%、50%、100%。输出比例换算为 dB 后以 −16 dBFS 为基准确定本地目标 | 目标采用 RMS 模型，最大 10 倍 |
-| ViPER-DDC | 检测启用标志，提示手动核对耳机 | 本机 DDC 保持原选择，不读取手机 VDC 路径 |
-| Spectrum Extension | 原版 0.1–1.0 对应 10%–100%，以 7.6 kHz 为参考做高通 | 泛音生成与醇氧+的叠加强度由轻音控制 |
-| FIREqualizer | 读取十段增益和自定义曲线。按[原版预览](https://github.com/vipersaudio/viper4android_fx/blob/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/src/com/vipercn/viper4android_v2/preference/EqualizerSurface.java)采用首段增益和九个相邻增益差 | 按实际采样率计算高架滤波器。未验证原驱动相位和时延 |
-| Convolver | 保留启用时的跨声道百分比，清除当前脉冲引用 | 需从本机样本库重新选择。支持的格式见[卷积器说明](../guides/playback.md#viper-风格) |
-| Field Surround | 原九对参数映射到 20%–100%，中央声像比例换算为 dB | 宽度与纵深联动，增加 2.3 和 8.1 毫秒的侧向反射。时刻和权重为本地模型 |
-| Differential Surround | 延迟值除以 100 得到毫秒数 | 原版开关开启时取 50% 强度 |
-| Headphone Surround+ | 五级空间依次映射为近场、录音室、舞台、大厅和影院 | 耳间延迟、串音与反射为近似模型 |
-| Reverberation | 面积和宽度分别映射到 11 档，保留阻尼及干湿比例 | 左右声道各经两级全通扩散，再由四条反馈延迟线生成尾音。未校准原驱动的反射密度 |
-| Dynamic System | 按完整六元组匹配 19 组设备模型，保留动态低音百分比 | 分频、时间和权重是本地解释。动态低音为零时旁路此级 |
-| 6N1J Tube | 原开关开启时映射到 50% 暖色 | 用非对称软饱和模拟，未校准到实体电子管 |
-| ViPER Bass | 自然、醇低音+、低音炮按模式索引映射，增益按面板分贝表换算。可保留 66 和 78 Hz | 低音炮模式只对增加的谐振分量做动态衰减，避免持续低音压低其他频段 |
-| ViPER Clarity | 自然、醇氧+、XHiFi 按模式索引映射，增益按面板分贝表换算 | XHiFi 联动双声道检测。零增益时不提升细节 |
-| Cure System | 三档馈送对应 30%、60%、100% | 只调整声像，未验证原版滤波参数 |
-| Speaker Optimization | 扬声器文件按开关选择小音箱调音，暂停耳机环绕及交叉馈送 | 低频截止和高频柔化使用本地默认值 |
-| 输出、平衡、限幅 | 输出与限幅的百分比换算为幅度 dB，平衡保留左右方向 | 共用双声道样本峰值保护，未对重建后的真峰值作保证 |
+| 原版项目 | 转换方式 |
+| --- | --- |
+| 总开关与输出设备 | 单次读取耳机、蓝牙、USB 或扬声器配置。保留原文件的增强开关，缺省时按开启预览<br>**仍有的差异**　不切换物理设备，不改音效总开关。[按输出自动切换](../guides/playback.md#设备切换与-v4a-导出)只影响轻音，不启用系统级强制处理 |
+| Playback Gain Control | 三档强度映射到 25%、50%、100%。输出比例换算为 dB 后以 −16 dBFS 为基准确定本地目标<br>**仍有的差异**　目标采用 RMS 模型，最大 10 倍 |
+| ViPER-DDC | 检测启用标志，提示手动核对耳机<br>**仍有的差异**　本机 DDC 保持原选择，不读取手机 VDC 路径 |
+| Spectrum Extension | 原版 0.1–1.0 对应 10%–100%，以 7.6 kHz 为参考做高通<br>**仍有的差异**　泛音生成与醇氧+的叠加强度由轻音控制 |
+| FIREqualizer | 读取十段增益和自定义曲线。按[原版预览](https://github.com/vipersaudio/viper4android_fx/blob/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/src/com/vipercn/viper4android_v2/preference/EqualizerSurface.java)采用首段增益和九个相邻增益差<br>**仍有的差异**　按实际采样率计算高架滤波器。未验证原驱动相位和时延 |
+| Convolver | 保留启用时的跨声道百分比，清除当前脉冲引用<br>**仍有的差异**　需从本机样本库重新选择。支持的格式见[卷积器说明](../guides/playback.md#viper-风格) |
+| Field Surround | 原九对参数映射到 20%–100%，中央声像比例换算为 dB<br>**仍有的差异**　宽度与纵深联动，增加 2.3 和 8.1 毫秒的侧向反射。时刻和权重为本地模型 |
+| Differential Surround | 延迟值除以 100 得到毫秒数<br>**仍有的差异**　原版开关开启时取 50% 强度 |
+| Headphone Surround+ | 五级空间依次映射为近场、录音室、舞台、大厅和影院<br>**仍有的差异**　耳间延迟、串音与反射为近似模型 |
+| Reverberation | 面积和宽度分别映射到 11 档，保留阻尼及干湿比例<br>**仍有的差异**　左右声道各经两级全通扩散，再由四条反馈延迟线生成尾音。未校准原驱动的反射密度 |
+| Dynamic System | 按完整六元组匹配 19 组设备模型，保留动态低音百分比<br>**仍有的差异**　分频、时间和权重是本地解释。动态低音为零时旁路此级 |
+| 6N1J Tube | 原开关开启时映射到 50% 暖色<br>**仍有的差异**　用非对称软饱和模拟，未校准到实体电子管 |
+| ViPER Bass | 自然、醇低音+、低音炮按模式索引映射，增益按面板分贝表换算。可保留 66 和 78 Hz<br>**仍有的差异**　低音炮模式只对增加的谐振分量做动态衰减，避免持续低音压低其他频段 |
+| ViPER Clarity | 自然、醇氧+、XHiFi 按模式索引映射，增益按面板分贝表换算<br>**仍有的差异**　XHiFi 联动双声道检测。零增益时不提升细节 |
+| Cure System | 三档馈送对应 30%、60%、100%<br>**仍有的差异**　只调整声像，未验证原版滤波参数 |
+| Speaker Optimization | 扬声器文件按开关选择小音箱调音，暂停耳机环绕及交叉馈送<br>**仍有的差异**　低频截止和高频柔化使用本地默认值 |
+| 输出、平衡、限幅 | 输出与限幅的百分比换算为幅度 dB，平衡保留左右方向<br>**仍有的差异**　共用双声道样本峰值保护，未对重建后的真峰值作保证 |
 
 载入会替换 ViPER 增强参数，未启用项目回到旁路状态。原版全局配置、额外分支的 FET 和复古功放参数不参与转换。导入时保留原文件。建议在离开导入页前试听，或先把原有调整保存为轻音预设。
 
