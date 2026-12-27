@@ -27,6 +27,30 @@ it('keeps human-readable lines, removes only metadata and timing notation, and n
   expect(lyricQuality({ lyric: '[00:01]\n' + plain })).toBe(1)
   expect(lyricQuality({ lyric: '[ti:歌名]\n[00:00.00]' })).toBe(0)
 })
+it('recovers explicit LRC clocks without normalising the sung text or colon fractions', async () => {
+  const raw = '[version:2]\n[la:zh]\n[ti ：样本]\n[offset ：+100]\n【００：０１，２０】ＡＢ\n［ 00 : 02 . 100 ］星\n[00:03:55]光\n[0:00:04,200]风'
+  for (const lyric of [raw, (await decode('lrc', raw)).lyric]) {
+    const lines = parseLyric(lyric)
+    expect(lines.map((l) => l.text)).toEqual(['ＡＢ', '星', '光', '风'])
+    expect(lines.map((l) => Math.round(l.time * 1000))).toEqual([1100, 2000, 3450, 4100])
+    expect(lines[0].before).toBeUndefined()
+  }
+})
+
+it('uses a leading absolute word clock but never invents a time for relative, invalid or section tags', async () => {
+  const raw = '<00:01,20>风<00:01.650>铃<00:02.000>'
+  for (const lyric of [raw, (await decode('lrc', raw)).lyric]) {
+    const [line] = parseLyric(lyric)
+    expect(line).toMatchObject({ time: 1.2, text: '风铃' })
+    expect(line.words.map(w => [w.text, Math.round(w.startTime * 1000), Math.round(w.endTime * 1000)]))
+      .toEqual([['风', 1200, 1650], ['铃', 1650, 2000]])
+    expect(lyricQuality({ lyric })).toBe(3)
+  }
+  for (const text of ['<0,200>风', '[00:90]风', '<00:04>风<00:02>铃', '[Verse]', '[副歌]', '[custom:风]']) {
+    expect(parseLyric(text)[0].time).toBe(-1)
+  }
+})
+
 it('keeps unplaced lyrics separate from real seek points and translation alignment', () => {
   const lines = parseLyric(
     '开头\n[00:01]山间有风\n无时钟\n[00:02]河边有光\n尾声',

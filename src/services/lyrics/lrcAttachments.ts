@@ -1,4 +1,5 @@
 import { parseLyric, type Furigana } from '../../core/lyrics'
+import { normalizeLyricTags } from '../../core/lyricText'
 import { stamp } from '../../core/neteaseLyrics'
 import type { LyricsData } from './lyricFormats'
 
@@ -14,12 +15,7 @@ export function separateLanguages(a: string, b: string) {
 // A second square tag normally repeats the line. Only treat it as a word
 // onset when another timestamp follows actual sung text.
 export function normalizeClocks(raw: string) {
-  return raw
-    .replace(
-      /\[(\d+):([0-5]\d):([0-5]\d)([.,]\d+)\]/g,
-      (_, h, m, s, f) => '[' + (+h * 60 + +m) + ':' + s + f + ']'
-    )
-    .replace(/\[(\d+:\d+),(\d+)\]/g, '[$1.$2]')
+  return normalizeLyricTags(raw)
     .replace(
       /^(\[\d+:\d+(?:\.\d+)?\])(\[\d+:\d+(?:\.\d+)?\][^\n]*[^\]\n]\[\d+:\d+(?:\.\d+)?\][^\n]*)$/gm,
       (_, start, rest: string) => start + rest.replace(/\[([\d:.]+)\]/g, '<$1>')

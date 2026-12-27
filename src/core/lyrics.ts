@@ -1,5 +1,5 @@
 import { attachQrcKana } from './qrcKana'
-import { lyricRow } from './lyricText'
+import { lyricRow, normalizeLyricTags } from './lyricText'
 import { align } from './alignment'
 type TimedText = { text: string; startTime: number; endTime: number }
 export type Syllable = TimedText & { ruby?: TimedText[]; endsWithSpace?: boolean; obscene?: boolean; emptyBeat?: number }
@@ -117,6 +117,7 @@ export function arrangeVoices(lines: Line[]) {
 }
 
 function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = false) {
+  raw = normalizeLyricTags(raw)
   const timed: Line[] = [],
     plain: Line[] = []
   const rows = raw.replace(/^\uFEFF/, '').split(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/)
