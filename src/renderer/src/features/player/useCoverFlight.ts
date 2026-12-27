@@ -1,3 +1,4 @@
+import { useWallMorph } from './useWallMorph'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type WallSearch, type wallLayout } from './wallLayout'
 
@@ -27,6 +28,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   width, height, columns, stride, gap, layout, offset, period, now, current, items,
   query, limited, collection, positions, searches, reduce, locate, follow
 }: FollowOptions) {
+  useWallMorph(viewport,collection,reduce)
   const [cursor, focus] = useState(Math.max(now, 0))
   const previous = useRef<{
     view: WallView & {end: number}; current: string; items: FollowOptions['items']
