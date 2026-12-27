@@ -116,6 +116,10 @@ const actions = 'button,[role="button"],[role="switch"],[role="tab"],[role="link
 const pressTargets = actions + ',[tabindex]:not(input,textarea,select,[contenteditable])'
 const triggers = '[data-tip],:is(' + actions + '):is([aria-label],[aria-labelledby])'
 
+// The about:blank picture window can use quirks mode. In that document
+// a bare :hover misses buttons even when button:hover and hit testing agree.
+const hoveredTrigger = ':is(' + triggers + ',input,textarea):hover'
+
 function accessibleName(target: Trigger) {
   const ids = target.getAttribute('aria-labelledby')?.trim().split(/\s+/)
   const external = ids
@@ -339,7 +343,7 @@ function connect(tip: HTMLDivElement) {
   function resumeHint(target: Trigger) {
     if (owner || blockedAt) return
     if (target.matches(':focus-visible')) schedule(target, false)
-    else if (target.matches(':hover')) {
+    else if (target.matches(hoveredTrigger)) {
       const hit = document.elementFromPoint(x, y)
       if (hit && target.contains(hit)) schedule(hit, true)
     }
@@ -394,7 +398,7 @@ function connect(tip: HTMLDivElement) {
         Math.abs(density - window.devicePixelRatio) > 0.0001 ||
         Math.abs(originX - window.screenX) >= rect.width ||
         Math.abs(originY - window.screenY) >= rect.height ||
-        !owner.matches(':hover') ||
+        !owner.matches(hoveredTrigger) ||
         !owner.contains(document.elementFromPoint(x, y))
       )
         return reset()

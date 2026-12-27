@@ -89,7 +89,7 @@ main.tray-window {
   padding: 0;
   color: inherit;
 }
-.tray-menu .credit-person button:is(:hover, :focus-visible) {
+.tray-menu .credit-person button:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
   text-decoration: underline;
 }
 .tray-art {
@@ -167,7 +167,7 @@ main.tray-window {
     translate 180ms var(--ease-out),
     color 125ms ease;
 }
-.tray-record:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) > .control-icon {
+.tray-open:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) ~ .control-icon {
   translate: 1px -1px;
   color: var(--accent);
 }

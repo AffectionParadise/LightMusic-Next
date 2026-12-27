@@ -1,3 +1,4 @@
+import { bindToastPause } from '../../lib/Interactions'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { iconHint } from '../../ui/Tooltip'
 import { useMemo, useRef, useState, useLayoutEffect } from 'react'
@@ -949,34 +950,18 @@ export function FavoriteToast({
 }: Omit<Props, 'view'> & { visit: (key: string) => void }) {
   const notice = s.favoriteNotice
   const ref = useToastAnchor(notice?.id)
-  const pause = () => {
-    if (notice?.undo) send({ type: 'favoriteUndo', id: notice.undo, hold: true })
-  }
-  const resume = () => {
-    if (notice?.undo)
-      requestAnimationFrame(() => {
-        if (!ref.current?.matches(':hover,:focus-within'))
-          send({ type: 'favoriteUndo', id: notice.undo!, hold: false })
-      })
-  }
   useLayoutEffect(() => {
     const node = ref.current
-    if (node?.matches(':hover,:focus-within')) pause()
-    return () => {
-      if (notice?.undo && node?.matches(':hover,:focus-within'))
-        send({ type: 'favoriteUndo', id: notice.undo, hold: false })
-    }
-  }, [notice?.id])
+    const id = notice?.undo
+    if (!node || !id) return
+    return bindToastPause(node, (hold) => send({ type: 'favoriteUndo', id, hold }))
+  }, [notice?.id, notice?.undo])
   const Glyph = notice?.error ? CircleAlert : Check
   return (
     <div
       ref={ref}
       className={notice ? 'toast favorite-toast' : 'fav-idle'}
       data-kind={notice?.error ? 'error' : 'success'}
-      onMouseEnter={pause}
-      onMouseLeave={resume}
-      onFocus={pause}
-      onBlur={resume}
     >
       {notice && <Glyph size={16} aria-hidden />}
       <span role="status" aria-atomic="true">

@@ -68,6 +68,59 @@ export function useInputModality(host: Window = window) {
   }, [host])
 }
 
+function watchPreviewExit(reset: () => void, signal: AbortSignal) {
+  window.addEventListener('blur', reset, { signal })
+  window.addEventListener('pointercancel', reset, { signal, capture: true })
+  document.documentElement.addEventListener('pointerleave', reset, { signal })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) reset()
+  }, { signal })
+}
+
+// After a window switch Chromium can still match :hover until the next move.
+// Track pointer and keyboard holds independently, including a move that
+// returns to the same element without another pointerenter.
+export function bindToastPause(node: HTMLElement, hold: (paused: boolean) => void) {
+  const controller = new AbortController()
+  const options = { signal: controller.signal }
+  let pointer = node.matches('html:not([data-stage-pointer]) :hover')
+  let focused = node.matches(':focus-within')
+  let paused = false
+  function sync() {
+    const next = pointer || focused
+    if (paused === next) return
+    paused = next
+    hold(paused)
+  }
+  function enter(event: PointerEvent) {
+    if (event.pointerType === 'touch') return
+    pointer = true
+    sync()
+  }
+  function leave() {
+    pointer = false
+    sync()
+  }
+  watchPreviewExit(leave, options.signal)
+  window.addEventListener('folia-pointer', leave, options)
+  node.addEventListener('pointerenter', enter, options)
+  node.addEventListener('pointermove', enter, options)
+  node.addEventListener('pointerleave', leave, options)
+  node.addEventListener('focusin', () => {
+    focused = true
+    sync()
+  }, options)
+  node.addEventListener('focusout', (event) => {
+    focused = event.relatedTarget instanceof Node && node.contains(event.relatedTarget)
+    sync()
+  }, options)
+  sync()
+  return () => {
+    controller.abort()
+    if (paused) hold(false)
+  }
+}
+
 // Transient previews also need an exit when capture is cancelled or a
 // different window takes over without a final pointerleave. Never blur the
 // actual control or reset its keyboard selection.
@@ -76,13 +129,7 @@ export function usePreviewExit(enabled: boolean, clear: () => void) {
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    const { signal } = controller
-    window.addEventListener('blur', reset, { signal })
-    window.addEventListener('pointercancel', reset, { signal, capture: true })
-    document.documentElement.addEventListener('pointerleave', reset, { signal })
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) reset()
-    }, { signal })
+    watchPreviewExit(reset, controller.signal)
     return () => controller.abort()
   }, [enabled])
 }

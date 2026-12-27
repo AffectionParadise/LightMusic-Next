@@ -71,9 +71,9 @@ const prop = (item, key) =>
     )
     return getComputedStyle(el)[key]
   }, key)
-async function keyboardTakeover(target, part, key, next = 'Tab') {
+async function keyboardTakeover(target, part, key, next = 'Tab', park = exit) {
   const page = target.page()
-  await exit(page)
+  await park(page)
   const idle = await prop(part, key)
   await target.hover()
   const hot = await prop(part, key)
@@ -129,25 +129,27 @@ async function trayMenu() {
   const show = () => app.evaluate(() => globalThis.testTray.emit('right-click', {}))
   const page = await open(show, '.tray-menu', 'tray')
   if (compact) await resize(page, 328, 432)
-  const record = page.locator('.tray-record')
+  const record = page.locator('.tray-open')
+  const icon = page.locator('.tray-record > .control-icon')
   const tool = page.locator('.tray-modes .tray-tool').first()
   await check('tray title', () =>
-    keyboardTakeover(record, record.locator('> .control-icon'), 'translate', 'ArrowDown')
+    keyboardTakeover(record, icon, 'translate', 'ArrowDown')
   )
   await check('tray mode', () =>
     keyboardTakeover(tool, tool.locator('> .control-icon'), 'translate', 'ArrowRight')
   )
   await check('tray rapid reopen', async () => {
     const root = page.locator('main:not(.closing)')
-    const icon = record.locator('> .control-icon')
     await record.press('Home')
-    await page.locator('.tray-record:focus-visible').waitFor()
+    await page.locator('.tray-open:focus-visible').waitFor()
+    assert.notEqual(await prop(icon, 'translate'), 'none', 'keyboard focus on the open action')
     await blurAndRestore(page)
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press('Escape')
       await page.locator('main.closing').waitFor({ state: 'attached' })
       await show()
       await root.waitFor()
+      await page.locator('.tray-menu:focus').waitFor()
       await page.mouse.move(4, 5)
       assert.equal(await prop(icon, 'translate'), 'none')
     }
@@ -217,20 +219,38 @@ async function island() {
 
 async function desktop() {
   const page = await open(() => send({ type: 'desktop' }), '.desk-bar', 'desktop')
-  await page.mouse.move(150, 80)
+  // With the pointer outside, the toolbar legitimately closes after its
+  // grace period. Park over the lyric before aiming at a tool.
+  const reading = page.locator('.desk-reading')
+  const overReading = async () => {
+    await reading.hover()
+    await page.locator('.desktop.editing').waitFor()
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.desk-tools')).opacity === '1')
+  }
   const reset = page.locator('.desk-reset-size')
   const menu = page.locator('[data-tip="显示选项"],[data-tip="Display options"]')
-  await page.locator('.desktop.editing').waitFor()
-  await check('desktop reset', () => keyboardTakeover(reset, reset.locator('span'), 'textDecorationLine'))
+  await check('desktop movement after blur', async () => {
+    await overReading()
+    await blurAndRestore(page, () =>
+      page.waitForFunction(() => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0')
+    )
+    const bounds = await reading.boundingBox()
+    await page.mouse.move(bounds.x + bounds.width / 2 + 5, bounds.y + bounds.height / 2)
+    await page.locator('.desktop.editing').waitFor()
+  })
+  await check('desktop reset', () =>
+    keyboardTakeover(reset, reset.locator('span'), 'textDecorationLine', 'Tab', overReading)
+  )
   await check('desktop interruption without pointerleave', async () => {
+    await overReading()
     await reset.hover()
     await page.locator('.desktop.editing').waitFor()
     await blurAndRestore(page, () =>
       page.waitForFunction(() => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0')
     )
-    await exit(page)
-    await page.mouse.move(150, 80)
-    await page.locator('.desktop.editing').waitFor()
+    // Do not synthesize an exit. The first real movement within the
+    // restored lyric window must bring its controls back.
+    await overReading()
   })
   await check('desktop options', async () => {
     await page.mouse.move(160, 78)
@@ -315,6 +335,29 @@ async function picture() {
   const play = page.locator('.pip-play')
   await check('picture close button', () => keyboardTakeover(close, close, 'backgroundColor', 'Shift+Tab'))
   await check('picture play button', () => keyboardTakeover(play, play, 'backgroundColor'))
+  await check('picture delayed tooltip', async () => {
+    // This child document can run in quirks mode. A bare :hover can fail
+    // there even though the pointer still hits button:hover.
+    const hint = page.locator('.control-hint:popover-open')
+    const late = page.locator('#pip-late-tip')
+    await page.evaluate(() => {
+      const el = document.createElement('button')
+      el.id = 'pip-late-tip'
+      el.textContent = 'i'
+      el.style.cssText = 'position:fixed;top:45%;left:45%;width:32px;height:32px;z-index:5'
+      document.querySelector('.pip-player').append(el)
+    })
+    try {
+      await late.hover()
+      await page.locator('#pip-late-tip:hover').waitFor()
+      await late.evaluate(el => { el.title = 'Delayed picture help' })
+      await hint.filter({ hasText: 'Delayed picture help' }).waitFor()
+      await exit(page)
+      await hint.waitFor({ state: 'hidden' })
+    } finally {
+      await late.evaluate(el => el.remove())
+    }
+  })
   await check('picture idle after keyboard', async () => {
     await set({ videoHideMs: 650 })
     await play.press('Tab')

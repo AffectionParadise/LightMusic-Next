@@ -192,7 +192,12 @@ writeFileSync(
     ),
     lists: [
       { id: 'local', kind: 'local', title: 'Local', ids },
-      { id: 'liked', kind: 'collection', title: 'Liked', ids: [] },
+      {
+        id: 'liked',
+        kind: 'collection',
+        title: 'Liked',
+        ids: process.argv.includes('--rapid') ? [ids[1]] : []
+      },
       { id: 'set1', kind: 'local', title: 'List', ids }
     ],
     current: ids[0],
@@ -328,7 +333,118 @@ try {
       failures.push(label)
     }
   }
-  if (!process.argv.includes('--floats-only')) {
+  // Force repeated ownership changes. Keep checking the foreground on
+  // every hop, including the handoff after a minimize animation.
+  async function burst(label, minimize = false) {
+    await w.evaluate(() => (window.changes.length = 0))
+    const start = performance.now()
+    for (let i = 0; i < 3; i++) {
+      if (i === 1 && minimize) {
+        guard()
+        assert.ok(active(main), 'Lost focus before minimize')
+        await main.win.evaluate((b) => b.minimize())
+        await until('minimized into witness', () => minimized(main.hwnd) && active(witness))
+      } else await swap(main, witness)
+      await until('witness focus', () => witness.page.evaluate(() => document.hasFocus()))
+      await until('player blur', () => w.evaluate(() => !document.hasFocus()))
+      if (i === 0) point(witness, away)
+      await delay(50)
+      if (i === 1 && minimize) await main.focus()
+      else await swap(witness, main)
+      await until('player focus', () => w.evaluate(() => document.hasFocus()))
+      await delay(50)
+    }
+    const events = await w.evaluate(() => window.changes)
+    for (const type of ['blur', 'focus']) assert.ok(events.filter((e) => e === type).length >= 3, label)
+    console.log(label, Math.round(performance.now() - start), 'ms', events.join(','))
+  }
+  if (process.argv.includes('--rapid')) {
+    const menu = w.locator('.popup-menu').last()
+    const hint = w.locator('.control-hint:popover-open')
+    const trigger = w.locator('header button[data-tip="' + (en ? 'Main menu' : '主菜单') + '"]').first()
+    await main.hover(trigger)
+    await hint.waitFor()
+    await burst('header tooltip')
+    await hint.waitFor({ state: 'hidden' })
+    assert.equal((await state(trigger)).hover, false)
+    for (const kind of ['header', 'queue']) {
+      if (kind === 'header') await trigger.click()
+      else {
+        await queue.click()
+        await w.locator('.queue-entry').nth(2).click({ button: 'right' })
+      }
+      await menu.waitFor()
+      await delay(250)
+      await main.hover(menu.locator('button:enabled').first())
+      await until('menu selection', () => menu.evaluate((e) => e.hasAttribute('data-pointing')))
+      await burst(kind + ' menu', kind === 'queue')
+      await menu.waitFor({ state: 'hidden' })
+      assert.equal(await w.locator('.menu-highlight:visible').count(), 0)
+    }
+    for (const kind of ['command', 'settings']) {
+      const isCommand = kind === 'command'
+      if (isCommand) await w.keyboard.press('Control+k')
+      else {
+        await w.locator('header [data-icon=settings]').first().click()
+        await w.locator('.pref-search input').fill(en ? 'play' : '播放')
+      }
+      const rows = w.locator(isCommand ? '.command-list [role=option]' : '.pref-results button')
+      const current = () =>
+        rows.evaluateAll(
+          (els, sel) => els.findIndex((el) => el.matches(sel)),
+          isCommand ? '[aria-selected=true]' : '.picked'
+        )
+      await rows.nth(3).waitFor()
+      await w.keyboard.press('ArrowDown')
+      await until('keyboard selection', async () => (await current()) === 1)
+      await delay(280)
+      await main.hover(rows.nth(3))
+      await until('pointer preview', async () => (await current()) === 3)
+      await burst(kind + ' selection', !isCommand)
+      await until('key restored', async () => (await current()) === 1)
+      assert.ok(!(await state(rows.nth(3))).hover)
+      await w.keyboard.press('Escape')
+      if (!isCommand) await w.keyboard.press('Escape')
+      await rows.first().waitFor({ state: 'hidden' })
+    }
+    await w.locator('.effects-trigger:visible').first().click()
+    const band = w.locator('.eq-point[data-band="2"]')
+    await band.waitFor()
+    await band.scrollIntoViewIfNeeded()
+    await delay(350)
+    await main.hover(band)
+    const activeBand = w.locator('.eq [data-band="2"].hot')
+    await activeBand.waitFor()
+    await burst('equalizer', true)
+    await activeBand.waitFor({ state: 'hidden' })
+    assert.ok(!(await state(band)).hover)
+    await w.keyboard.press('Escape')
+    await band.waitFor({ state: 'hidden' })
+    await send({ type: 'settings', patch: { style: 'lumiere' } })
+    const lyricToast = w.locator('.folia-notice')
+    await lyricToast.waitFor()
+    await delay(300)
+    await main.hover(lyricToast)
+    const paused = () =>
+      lyricToast.evaluate(
+        (el) =>
+          el.getAnimations({ subtree: true }).find((a) => a.id === 'folia-countdown')?.playState ===
+          'paused'
+      )
+    await until('lyric pause', paused)
+    await burst('lyric style')
+    assert.equal(await paused(), false)
+    await lyricToast.waitFor({ state: 'detached' })
+    const notice = w.locator('.favorite-toast')
+    await send({ type: 'favoriteRemove', keys: ['t:' + ids[1]] })
+    await notice.locator('button').waitFor()
+    await delay(300)
+    await main.hover(notice)
+    await burst('favorite undo', true)
+    assert.equal((await state(notice)).hover, false)
+    await notice.waitFor({ state: 'hidden', timeout: 9400 })
+    console.log('Rapid recovery PASS')
+  } else if (!process.argv.includes('--floats-only')) {
     await cycle('history', history, 'alt')
     await cycle('playlist', list, 'min')
     await queue.click()
@@ -506,9 +622,22 @@ try {
     await send({ type: 'settings', patch: { language } })
   const show = () => app.evaluate(() => globalThis.trayForTest.emit('right-click', {}))
   const tray = await open('tray', show, '.tray-menu')
-  const record = tray.page.locator('.tray-record')
+  const record = tray.page.locator('.tray-open')
+  const icon = tray.page.locator('.tray-record > .control-icon')
+  const artist = tray.page.locator('.tray-byline .credit-person button').first()
+  await tray.hover(artist)
+  await until('artist hover', () =>
+    artist.evaluate((e) => getComputedStyle(e).textDecorationLine === 'underline')
+  )
+  await delay(240)
+  assert.equal(await icon.evaluate((e) => getComputedStyle(e).translate), 'none', 'artist is not open')
+  await artist.press('Home')
+  await tray.page.locator('.tray-open:focus-visible').waitFor()
+  await until('artist keyboard handoff', () =>
+    artist.evaluate((e) => getComputedStyle(e).textDecorationLine === 'none')
+  )
+  point(tray, await tray.center())
   await tray.hover(record)
-  const icon = record.locator('> .control-icon')
   await until('tray hover', () => icon.evaluate((e) => getComputedStyle(e).translate !== 'none'))
   await witness.focus()
   await until('tray close', () => tray.win.evaluate((b) => !b.isVisible()))

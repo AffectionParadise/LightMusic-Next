@@ -1,3 +1,4 @@
+import { bindToastPause } from '../../lib/Interactions'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import catalog from '../../../../shared/catalog.json'
@@ -13,7 +14,6 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
   const [effect, show] = useState<(typeof catalog.styles)[number]>()
   const card = useRef<HTMLDivElement>(null)
   const line = useRef<SVGPathElement>(null)
-  const countdown = useRef<Animation | null>(null)
   const origin = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
@@ -24,24 +24,22 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
 
   useLayoutEffect(() => {
     const path = line.current
-    if (!effect || !path) return
+    const node = card.current
+    if (!effect || !path || !node) return
     // The stroke is the clock. Hover, focus and replacement never have to
     // reconcile a separate timeout with the painted position.
     const timer = path.animate(
       [{ strokeDashoffset: '0' }, { strokeDashoffset: '100' }],
       { duration: 3500, fill: 'forwards', id: 'folia-countdown' }
     )
-    countdown.current = timer
-    if (card.current?.matches(':hover, :focus-within')) timer.pause()
     timer.onfinish = () => show(undefined)
-    const resume = () => {
-      if (!card.current?.matches(':focus-within') && timer.playState === 'paused') timer.play()
-    }
-    window.addEventListener('folia-pointer', resume)
+    const unbind = bindToastPause(node, (paused) => {
+      if (paused) timer.pause()
+      else if (timer.playState === 'paused') timer.play()
+    })
     return () => {
-      window.removeEventListener('folia-pointer', resume)
+      unbind()
       timer.onfinish = null
-      countdown.current = null
       // The shared Layer retains the card while it fades out.
       if (path.isConnected) timer.commitStyles()
       timer.cancel()
@@ -59,16 +57,8 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
         <div
           ref={card}
           className="toast folia-notice"
-          onMouseEnter={() => countdown.current?.pause()}
-          onMouseLeave={(e) => {
-            if (!e.currentTarget.matches(':focus-within')) countdown.current?.play()
-          }}
           onFocus={(e) => {
             origin.current = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null
-            countdown.current?.pause()
-          }}
-          onBlur={(e) => {
-            if (!e.currentTarget.matches('html:not([data-stage-pointer]) :hover')) countdown.current?.play()
           }}
           onKeyDown={(e) => {
             if (e.key !== 'Escape' || e.nativeEvent.isComposing) return

@@ -9,8 +9,10 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_
 delete env.ELECTRON_RUN_AS_NODE
 const scale = process.env.LIGHTMUSIC_TEST_SCALE || '1'
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
-  version: 1, data: {}, lists: [],
-  prefs: { language: 'zh', followOS: false, appearanceMode: 'dark', hotSearch: false, suggest: false, autoCheckUpdates: false }
+  version: 1,
+  data: { a: { id: 'a', title: 'Test', duration: 20, qualityChecked: true, path: join(profile.path, 'a.wav'), filename: 'a.wav' } },
+  lists: [{ id: 'liked', kind: 'collection', title: 'Liked', ids: ['a'] }],
+  prefs: { style: 'normal', language: 'zh', followOS: false, appearanceMode: 'dark', hotSearch: false, suggest: false, autoCheckUpdates: false }
 }))
 const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale] })
 try {
@@ -133,6 +135,37 @@ try {
     assert.ok(await trigger.evaluate(el => document.activeElement === el))
     console.log('PASS keyboard hint retired on resumed mouse movement')
   }
+  // A covered WebView may receive blur without pointerleave. Keep the
+  // pointer stationary until the counter resumes, then re-enter by moving
+  // *inside* the same toast. Keyboard focus has its own hold.
+  await main.evaluate(win => win.setContentSize(840, 620))
+  await leave()
+  const send = (cmd) => w.evaluate(c => window.light.send(c), cmd)
+  const card = w.locator('.folia-notice')
+  const paused = () => card.evaluate(el =>
+    el.getAnimations({ subtree: true }).find(a => a.id === 'folia-countdown')?.playState === 'paused')
+  await send({ type: 'settings', patch: { style: 'lumiere' } })
+  await card.hover()
+  assert.ok(await paused())
+  await interrupt()
+  assert.equal(await paused(), false, 'hover hold survived blur')
+  const box = await card.boundingBox()
+  await w.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2)
+  assert.ok(await paused(), 'motion over the same toast did not pause it again')
+  const dismiss = card.getByRole('button')
+  await dismiss.focus()
+  await leave()
+  assert.ok(await paused(), 'leaving the toast must preserve the keyboard hold')
+  await dismiss.press('Escape')
+  await card.waitFor({ state: 'detached' })
+  await send({ type: 'favoriteRemove', keys: ['t:a'] })
+  const undo = w.locator('.favorite-toast')
+  await undo.getByRole('button').last().waitFor()
+  await undo.hover()
+  await interrupt()
+  // The main process gives the undo action eight seconds after release.
+  await undo.waitFor({ state: 'hidden', timeout: 9400 })
+  console.log('PASS interrupted toast timers and keyboard hold')
   assert.deepEqual(calls, [])
 } finally {
   await app.close()

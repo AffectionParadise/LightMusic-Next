@@ -289,7 +289,13 @@ export function DesktopLyrics({
   const options = editing && expanded
   // Activation can move directly to a different native window before the
   // pointer leaves this shaped region. Preserve the usual exit animation.
-  usePreviewExit(s.desktop && !p.lock, leave)
+  const resumeOnMove = useRef(false)
+  usePreviewExit(s.desktop && !p.lock, () => {
+    // The system can return to this same reading strip without sending
+    // pointerenter. Require fresh movement before showing the tools again.
+    resumeOnMove.current = true
+    leave()
+  })
   function dismiss() {
     clearTimeout(hover.current)
     expand(false)
@@ -324,10 +330,12 @@ export function DesktopLyrics({
     }
   }, [editing, options, p.reduce, s.desktop, p.lock])
   function enter() {
+    resumeOnMove.current = false
     clearTimeout(hover.current)
     if (!editing && !p.lock) hover.current = window.setTimeout(() => show(true), 100)
   }
   function reveal() {
+    resumeOnMove.current = false
     clearTimeout(hover.current)
     show(true)
   }
@@ -355,7 +363,11 @@ export function DesktopLyrics({
         .join(' ')}
       style={{ ...style, '--reading-height': deskHeight(p) + 'px' } as CSSProperties}
       onPointerEnter={enter}
-      onPointerMove={editing && !dragging ? () => clearTimeout(hover.current) : undefined}
+      onPointerMove={() => {
+        if (dragging || p.lock || !s.desktop) return
+        if (resumeOnMove.current) enter()
+        else if (editing) clearTimeout(hover.current)
+      }}
       onPointerLeave={leave}
       onKeyDownCapture={reveal}
       onFocusCapture={reveal}
