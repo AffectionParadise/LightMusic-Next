@@ -51,6 +51,10 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   const [available, setAvailable] = useState<MovieStatus>()
   const [mode, select] = useState<Choice>('whole')
   const [audio, sound] = useState<MovieAudio>('none')
+  const [codec, encode] = useState<'qtrle' | 'prores'>('qtrle')
+  const [proRes, setProRes] = useState<boolean>()
+  const [check, retry] = useState(0)
+  const region = useRef<HTMLDivElement>(null)
   const [fps, rate] = useState(24)
   const [size, resize] = useState(720)
   const [portrait, rotate] = useState(false)
@@ -102,6 +106,21 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
     const to = Math.min(end, lineEnd(s.lines, index, duration, offset) - offset)
     return Math.min(from + 0.4, (to + from) / 2)
   }, [timed, s.lines, offset, start, end, duration, frames])
+  useEffect(() => {
+    let mounted = true
+    const observer = new IntersectionObserver(entries => {
+      if (!mounted || !entries.some(item => item.isIntersecting)) return
+      observer.disconnect()
+      void window.light.lyricMovie({ type: 'probeProRes', token: crypto.randomUUID() })
+        .then(result => { if (mounted) setProRes(result === 'ok') })
+        .catch(() => { if (mounted) setProRes(false) })
+    })
+    if (region.current) observer.observe(region.current)
+    return () => {
+      mounted = false
+      observer.disconnect()
+    }
+  }, [check])
   useEffect(() => {
     let mounted = true
     void detectEncoder()
@@ -197,7 +216,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
     update({ stage: 'start', done: 0 })
     const call = window.light.lyricMovie
     try {
-      const ready = await call({ token, type: 'start', session: s.session, format, audio, start })
+      const ready = await call({ token, type: 'start', session: s.session, format, audio, start, codec })
       if (pending.current !== token) return
       if (ready !== 'ok') {
         report(ready)
@@ -247,6 +266,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       '无法解码所选音频，请更换文件或选择无声。',
       'Cannot decode audio. Choose another file or export without sound.'
     ),
+    encoder: tr('ProRes 编码失败，可改用 QTRLE 重试。', 'ProRes encoding failed. Try QTRLE.'),
     space: tr('保存位置空间不足，请更换目录。', 'Not enough storage. Choose another folder.'),
     changed: tr('歌曲已切换，请重新导出。', 'Track changed. Start a new export.'),
     error: tr('导出失败，请检查文件名与保存权限。', 'Export failed. Check the file name and write access.')
@@ -257,7 +277,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       : task.stage === 'cancel'
         ? tr('正在取消…', 'Cancelling…')
         : task.stage === 'finish'
-          ? tr('正在封装…', 'Finalizing…')
+          ? codec === 'prores' ? tr('正在编码 ProRes 4444…', 'Encoding ProRes 4444…') : tr('正在封装…', 'Finalizing…')
           : Math.floor(progress * 100) + '% · ' + task.done + ' / ' + frames
     : undefined
   const summary = audio === 'none' ? tr('无声', 'Silent') : tr('立体声 · 48 kHz', 'Stereo · 48 kHz')
@@ -273,7 +293,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   if (available === 'local' || available === 'external')
     audioItems.push(['file', tr('选择文件', 'Choose file')])
   return (
-    <div className="lyric-movie">
+    <div className="lyric-movie" ref={region}>
       {supported === undefined ? (
         <p role="status">{tr('正在验证透明编码…', 'Checking alpha support…')}</p>
       ) : !supported ? (
@@ -328,6 +348,27 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             </div>
           </section>
           <fieldset disabled={busy}>
+            <SegmentSetting
+              title={tr('透明编码', 'Alpha codec')}
+              options={[['qtrle', 'QTRLE'], ['prores', 'ProRes 4444']]}
+              value={codec}
+              disabled={id => id === 'prores' && !proRes}
+              change={id => {
+                encode(id === 'prores' ? 'prores' : 'qtrle')
+                report(undefined)
+              }}
+            />
+            <p className="movie-note">
+              {proRes === undefined ? tr('正在检测 ProRes 透明通道…', 'Checking ProRes alpha…')
+                : !proRes ? tr('本机未通过 ProRes 透明度检测，仍可使用 QTRLE。', 'ProRes alpha check failed. QTRLE is available.')
+                : codec === 'prores'
+                  ? tr('适用于剪辑。导出期间会在保存目录临时保留两份视频，请预留空间。', 'For editing. Allow space for both the temporary and final movies in the destination folder.')
+                  : tr('无损 QuickTime 动画，保留透明通道。', 'Lossless QuickTime Animation with alpha.')}
+            </p>
+            <Reveal>{proRes === false && <button type="button" className="pill" onClick={() => {
+              setProRes(undefined)
+              retry(i => i + 1)
+            }}>{tr('重新检测 ProRes', 'Check ProRes again')}</button>}</Reveal>
             <SegmentSetting
               title={tr('导出范围', 'Range')}
               value={mode}
@@ -454,12 +495,13 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
                   ? tr('范围超过 6 小时，请分段导出。', 'Select up to six hours per export.')
                   : anchor === undefined
                     ? tr('请更换时间范围', 'Choose another range')
+                    : codec === 'prores' ? tr('ProRes 4444 · 透明背景', 'ProRes 4444 · Alpha')
                     : tr('无损透明编码 · 文件可能较大', 'Lossless alpha · Large files'))}
             </span>
             {busy ? (
               <button
                 className="pill"
-                disabled={task.stage === 'finish' || task.stage === 'cancel'}
+                disabled={(task.stage === 'finish' && codec !== 'prores') || task.stage === 'cancel'}
                 onClick={cancel}
               >
                 {tr('取消导出', 'Cancel export')}

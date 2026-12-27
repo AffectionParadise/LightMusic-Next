@@ -234,7 +234,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 设置页 | 常用选项 |
 | --- | --- |
 | 外观 | 字体、侧栏、封面选歌、歌曲信息卡、[底栏工具排序与显隐](docs/guides/settings.md#自定义播放底栏) |
-| 歌词 | [歌词匹配、过滤与毫秒校准](docs/guides/settings.md#选择并校准歌词)、字级高亮、注音、桌面歌词和[整曲透明字幕视频与本地音轨合并](docs/guides/lyrics-and-sources.md#导出透明歌词视频) |
+| 歌词 | [歌词匹配、过滤与毫秒校准](docs/guides/settings.md#选择并校准歌词)、字级高亮、注音、桌面歌词和[QTRLE 与 ProRes 4444 透明字幕视频及本地音轨合并](docs/guides/lyrics-and-sources.md#导出透明歌词视频) |
 | 主题与配色 | 主题库、系统材质、[播放底栏背景](docs/guides/appearance.md#播放底栏背景)、分场景设置背景模糊和遮罩 |
 | 迷你模式 | [预览窗口与歌词](docs/screenshots/mini-settings.png)，调节置顶、停靠、收起延迟、滚轮音量和队列行数 |
 | [桌面](docs/guides/desktop.md) | 界面缩放、关闭主窗口、托盘、标题栏、动态壁纸和多屏选择 |

@@ -180,6 +180,40 @@ try {
     audio.length / 4,
     'stereo samples and paused player'
   )
+  await click('ProRes 4444')
+  await shot('movie-prores')
+  await click('自选片段')
+  const edit = '剪辑 #1 ! 透明.mov'
+  await destination(edit)
+  await click('导出透明视频')
+  await status.filter({ hasText: /已保存|失败|短于|解码|已取消/ }).waitFor()
+  assert.equal(await status.textContent(), '已保存')
+  const clip = readFileSync(join(dir, edit))
+  assert.ok(clip.includes('ap4h') && clip.includes('icpf'))
+  writeFileSync(join(dir,'edit.mov'),clip)
+  run([
+    'filesrc','location=edit.mov','!','qtdemux','name=demux',
+    'demux.audio_0','!','queue','!','filesink','location=edit.raw',
+    'demux.video_0','!','queue','!','avdec_prores','!','videoconvert','!','videoscale',
+    '!','video/x-raw,width=160,height=90,format=RGBA','!','filesink','location=edit.rgba'
+  ])
+  const rgba = readFileSync(join(dir,'edit.rgba'))
+  assert.equal(rgba.length,240*frame)
+  const sample = rgba.subarray(frame*24,frame*25)
+  assert.equal(sample[3],0)
+  assert.ok(sample.some((v,i)=>i%4===3 && v>0 && v<255))
+  assert.ok(readFileSync(join(dir,'edit.raw')).equals(audio.subarray(0,48000*4*10)))
+  assert.ok(!readdirSync(dir).some(name=>name.startsWith('.lightmusic-movie-')))
+  console.log('PASS ProRes 4444 alpha, 240 frames, identical 10 s PCM and cleanup')
+  await click('导出透明视频')
+  await status.filter({hasText:'正在编码 ProRes 4444'}).waitFor()
+  await click('取消导出')
+  await status.filter({hasText:'已取消'}).waitFor()
+  assert.ok(readFileSync(join(dir,edit)).equals(clip))
+  assert.ok(!readdirSync(dir).some(name=>name.startsWith('.lightmusic-movie-')))
+  console.log('PASS cancel during ProRes transcode and keep previous MOV')
+  await click('QTRLE')
+  await click('整首歌曲')
   await click('竖屏 9∶16')
   await click('居中')
   await click('60 FPS')
@@ -237,6 +271,23 @@ try {
   assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   assert.deepEqual(errors, [])
   console.log('PASS narrow English and reduced motion')
+  for(const en of [true,false]){
+    await page.evaluate(en=>window.light.send({type:'settings',patch:{language:en?'en':'zh',languageSystem:false}}),en)
+    for(const zoom of [1,1.25,1.5,1.75,2]){
+      await win.evaluate((w,k)=>w.webContents.setZoomFactor(k),zoom)
+      await page.waitForTimeout(280)
+      await click('ProRes 4444')
+      const problems = await panel.evaluate(root=>[root,...root.querySelectorAll(
+        '.segment-setting, .segments, button, .movie-actions, .movie-meta, .movie-note'
+      )].filter(n=>n.clientWidth && !n.closest('[inert]') &&
+        (n.scrollWidth>n.clientWidth+1 || n.tagName==='BUTTON' && n.scrollHeight>n.clientHeight+2)
+      ).map(n=>[n.className,n.textContent.slice(0,18),n.clientWidth,n.scrollWidth]))
+      assert.deepEqual(problems,[],(en?'en':'zh')+' '+zoom+' '+JSON.stringify(problems.slice(0,3)))
+      await click('QTRLE')
+    }
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS codec controls at five zoom levels, both languages')
 } finally {
   await app?.close()
   rmSync(dir, { recursive: true, force: true, maxRetries: 3 })

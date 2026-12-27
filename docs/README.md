@@ -284,7 +284,7 @@
 | Folia 设置 | [差异清单](reports/folia-settings-gap.md)与[逐项验证](reports/folia-settings-checks.md) |
 | Folia 渲染 | [播放与歌词](reports/folia-player-review.md)和[窗口与舞台](reports/folia-window-review.md) |
 | 平台与数据 | [macOS 与 WebGL2](reports/folia-macos-gpu.md)和[存储迁移](reports/folia-storage-review.md) |
-| 视频与悬浮界面 | [透明歌词视频](reports/folia-settings-checks.md#整曲透明歌词视频)和[主题、歌词与全屏避让](reports/theme-lyrics-island-review.md) |
+| 视频与悬浮界面 | [透明歌词视频与编码选择](guides/lyrics-and-sources.md#导出透明歌词视频) · [整曲导出实测](reports/folia-settings-checks.md#整曲透明歌词视频) · [主题、歌词与全屏避让](reports/theme-lyrics-island-review.md) |
 
 </details>
 

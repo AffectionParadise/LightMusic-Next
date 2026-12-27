@@ -1,6 +1,7 @@
 import { extname, resolve } from 'node:path'
 import { lyricBand, movieSeconds, type MovieRequest, type MovieStatus } from '../../shared/lyricMovie'
 import { AlphaMovie, testAlphaEncoder, validFormat } from '../../services/media/alphaMovie'
+import { proResJob, testProRes } from './proRes'
 import { canDecodeAudio, moviePcm, usableAudio } from './movieAudio'
 
 type Job = {
@@ -8,6 +9,7 @@ type Job = {
   session: number
   controller: AbortController
   movie?: AlphaMovie
+  proRes?: Awaited<ReturnType<typeof proResJob>>
   pending?: Promise<void>
   timer?: ReturnType<typeof setTimeout>
 }
@@ -27,7 +29,8 @@ function valid(value: unknown): value is MovieRequest {
   if (r.type === 'audio') return only('session') && Number.isSafeInteger(r.session)
   if (r.type === 'start') {
     if (
-      !only('format', 'session', 'audio', 'start') ||
+      !only('format', 'session', 'audio', 'start', 'codec') ||
+      (r.codec !== undefined && r.codec !== 'qtrle' && r.codec !== 'prores') ||
       !Number.isSafeInteger(r.session) ||
       !validFormat(r.format)
     )
@@ -51,10 +54,17 @@ function valid(value: unknown): value is MovieRequest {
       r.rgba instanceof Uint8Array &&
       r.rgba.length <= 1920 * lyricBand(1080) * 4
     )
-  return only() && (r.type === 'cancel' || r.type === 'finish' || r.type === 'probe')
+  return only() && (r.type === 'cancel' || r.type === 'finish' || r.type === 'probe' || r.type === 'probeProRes')
 }
 export class MovieExport {
   private active?: Job
+  private probe?: Promise<boolean>
+  private canEncode(runtime: AudioContext) {
+    return this.probe ??= testProRes(runtime).then(ok => {
+      if (!ok) this.probe = undefined
+      return ok
+    })
+  }
   async cancel() {
     const job = this.active
     if (!job) return
@@ -62,6 +72,7 @@ export class MovieExport {
     clearTimeout(job.timer)
     await job.pending?.catch(() => undefined)
     await job.movie?.cancel()
+    await job.proRes?.cancel()
     if (this.active === job) this.active = undefined
   }
   private arm(job: Job) {
@@ -73,13 +84,14 @@ export class MovieExport {
   async handle(
     value: unknown,
     session: number,
-    pick: () => Promise<string | undefined>,
+    pick: (codec: 'qtrle' | 'prores') => Promise<string | undefined>,
     audio?: AudioContext
   ): Promise<MovieStatus> {
     if (!valid(value)) return 'error'
     const { token } = value
     try {
       if (value.type === 'probe') return testAlphaEncoder() ? 'ok' : 'error'
+      if (value.type === 'probeProRes') return audio && await this.canEncode(audio) ? 'ok' : 'unavailable'
       if (value.type === 'audio') {
         if (!audio || session !== value.session || !canDecodeAudio(audio.root, audio.cache))
           return 'unavailable'
@@ -90,6 +102,8 @@ export class MovieExport {
         const job: Job = { token, session, controller: new AbortController() }
         this.active = job
         const { signal } = job.controller
+        if (value.codec === 'prores' && (!audio || !await this.canEncode(audio))) throw Error('encoder')
+        if (signal.aborted) return 'cancel'
         const merge = value.audio === 'track' || value.audio === 'file'
         if (merge && (!audio || !canDecodeAudio(audio.root, audio.cache))) throw Error('decode')
         const source =
@@ -105,7 +119,7 @@ export class MovieExport {
           return 'cancel'
         }
         if (merge && !usableAudio(source)) throw Error('decode')
-        const output = await pick()
+        const output = await pick(value.codec ?? 'qtrle')
         if (signal.aborted) return 'cancel'
         if (!output) {
           this.active = undefined
@@ -115,7 +129,9 @@ export class MovieExport {
         if (extname(output).toLowerCase() !== '.mov' || (source && resolve(source) === resolve(output)))
           throw Error('output')
         job.pending = (async () => {
-          const movie = (job.movie = await AlphaMovie.create(output, value.format))
+          if (value.codec === 'prores' && audio) job.proRes = await proResJob(output, audio, merge)
+          signal.throwIfAborted()
+          const movie = (job.movie = await AlphaMovie.create(job.proRes?.path ?? output, value.format))
           signal.throwIfAborted()
           if (merge && source && audio)
             await movie.audio(moviePcm(source, value.start ?? 0, audio.root, audio.cache, signal), signal)
@@ -137,7 +153,8 @@ export class MovieExport {
       if (!job.movie || job.pending || job.controller.signal.aborted) return 'error'
       clearTimeout(job.timer)
       if (value.type === 'finish') {
-        job.pending = job.movie.finish(job.controller.signal)
+        const signal = job.controller.signal
+        job.pending = job.movie.finish(signal).then(() => job.proRes?.finish(signal, () => !!audio?.current()))
         await job.pending
         if (this.active === job) this.active = undefined
         return 'ok'
@@ -158,7 +175,7 @@ export class MovieExport {
       if ((error as NodeJS.ErrnoException).code === 'ENOSPC') return 'space'
       if (
         error instanceof Error &&
-        (error.message === 'short' || error.message === 'changed' || error.message === 'decode')
+        (error.message === 'short' || error.message === 'changed' || error.message === 'decode' || error.message === 'encoder')
       )
         return error.message
       return 'error'

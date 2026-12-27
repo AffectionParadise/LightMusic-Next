@@ -29,11 +29,12 @@ export type MovieRequest =
       format: MovieFormat
       session: number
       audio?: MovieAudio
+      codec?: 'qtrle' | 'prores'
       start?: number
     }
   | { type: 'append'; token: string; index: number; rgba: Uint8Array; top?: number; repeat?: number }
   | { type: 'audio'; token: string; session: number }
-  | { type: 'probe' | 'cancel' | 'finish'; token: string }
+  | { type: 'probe' | 'probeProRes' | 'cancel' | 'finish'; token: string }
 export type MovieStatus =
   | 'ok'
   | 'error'
@@ -43,5 +44,6 @@ export type MovieStatus =
   | 'unavailable'
   | 'short'
   | 'decode'
+  | 'encoder'
   | 'space'
   | 'changed'

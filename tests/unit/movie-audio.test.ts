@@ -67,6 +67,17 @@ function setup() {
 const start = { type: 'start', audio: 'track', start: 1, session: 12, format }
 describe('Alpha video with local PCM', () => {
   const prepareDecoder = useMovieDecoder()
+  it('rejects unknown encoders and extra arguments before opening dialogs or starting processes', async () => {
+    const job = new MovieExport()
+    const pick = vi.fn()
+    const token = randomUUID()
+    for (const codec of ['vp9','prores ! filesink',null,42,{}])
+      expect(await job.handle({...start,token,codec},12,pick)).toBe('error')
+    expect(await job.handle({type:'probeProRes',token,output:'x'},12,pick)).toBe('error')
+    expect(await job.handle({type:'probeProRes',token},12,pick)).toBe('unavailable')
+    expect(await job.handle({...start,token,codec:'prores'},12,pick)).toBe('encoder')
+    expect(pick).not.toHaveBeenCalled()
+  })
   it('distinguishes a known recording from a caption-only timeline and preserves the offset sign', () => {
     const words = [{ text: '雪', startTime: 20, endTime: 21.75 }]
     const lines = [{ time: 20, words, text: '雪' }]

@@ -4509,10 +4509,10 @@ function connect() {
     if (!trusted(e, true)) return 'error'
     const session = s.session
     const track = lib.data[active(s)?.id ?? '']
-    return movieExport.handle(request, session, async () => {
+    return movieExport.handle(request, session, async (codec) => {
       const choice = await dialog.showSaveDialog(windows.get('main')!, {
         defaultPath: ((track?.title || 'LightMusic').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100).trim() || 'LightMusic') + '-lyrics.mov',
-        filters: [{ name: 'QuickTime Animation · RGBA', extensions: ['mov'] }]
+        filters: [{ name: codec === 'prores' ? 'ProRes 4444 · RGBA' : 'QuickTime Animation · RGBA', extensions: ['mov'] }]
       })
       return choice.canceled ? undefined : choice.filePath
     }, {
