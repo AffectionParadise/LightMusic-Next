@@ -48,12 +48,18 @@
 
 27 组涉及 63 条路径。下表按每组保留一份时多出的字节计算，合计 **1,153,334 字节**。
 
-| 内容 | 组数 | 重复字节 | 处置依据 |
-| --- | ---: | ---: | --- |
-| 两个 Folia 模组的 `vendor/pixi.min.mjs` | 1 | 819,603 | [huajian 客户端](../../third-party/folia/mods/community/huajian/client.mjs)与 [52Hz 舞台](../../third-party/folia/mods/visualizer52hz/stage.mjs)各自按相对路径导入。保留独立副本和版本说明。若改分发，先验证两个模组可单独离线启动 |
-| 根许可、模组许可、PIXI 与字体许可 | 5 | 319,440 | 保留各自分发位置。对照[资源出处](../credits.md)及[构建清单](../../package.json)检查随包许可 |
-| `linked-video-check.json` 与 `history/180/linked-video-check-180.json` | 1 | 5,459 | [当前结果](data/linked-video-check.json)与[历史快照](history/180/linked-video-check-180.json)承担不同时间点的证据。后续重跑可以只更新前者 |
-| [音源徽标](../../resources/icon/source/)与同名 `light/` 文件 | 20 | 8,832 | 逐对内容相同。[TrackBadges.tsx](../../src/renderer/src/features/tracks/TrackBadges.tsx) 的 `sourceIcon` 与 `Mark` 都已在浅色文件缺失时回退到默认图。优先验证这一组 |
+- **两个 Folia 模组的 `vendor/pixi.min.mjs`**
+  - 组数 1 · 重复字节 819,603
+  - 处置依据 [huajian 客户端](../../third-party/folia/mods/community/huajian/client.mjs)与 [52Hz 舞台](../../third-party/folia/mods/visualizer52hz/stage.mjs)各自按相对路径导入。保留独立副本和版本说明。若改分发，先验证两个模组可单独离线启动
+- **根许可、模组许可、PIXI 与字体许可**
+  - 组数 5 · 重复字节 319,440
+  - 处置依据 保留各自分发位置。对照[资源出处](../credits.md)及[构建清单](../../package.json)检查随包许可
+- **`linked-video-check.json` 与 `history/180/linked-video-check-180.json`**
+  - 组数 1 · 重复字节 5,459
+  - 处置依据 [当前结果](data/linked-video-check.json)与[历史快照](history/180/linked-video-check-180.json)承担不同时间点的证据。后续重跑可以只更新前者
+- **[音源徽标](../../resources/icon/source/)与同名 `light/` 文件**
+  - 组数 20 · 重复字节 8,832
+  - 处置依据 逐对内容相同。[TrackBadges.tsx](../../src/renderer/src/features/tracks/TrackBadges.tsx) 的 `sourceIcon` 与 `Mark` 都已在浅色文件缺失时回退到默认图。优先验证这一组
 
 **徽标试点**　先选 `nc.svg` 和 `local.svg`，仅在隔离分支移除对应浅色副本。对比音源选择、列表徽标、命令面板、浅色背景和自定义主题，核对加载失败与选中态。再逐对检查其余文件，保留日后配色不同的变体。运行 `npm run test:icons` 和 `npm run test:source-chooser`，确认 Vite 批量导入及安装包资源路径都能回退。若有独立消费者直接读 `light/` 路径，恢复该文件。
 
@@ -66,13 +72,13 @@
 
 下列 **6 个具名导出**在初筛中只有声明，未发现外部标识符消费者。文件名出现在导入路径里，不能证明同名组件仍在使用。
 
-| 定位 | 证据、保留范围与建议 |
-| --- | --- |
-| [ProfileIcon.tsx](../../src/renderer/src/features/catalogue/ProfileIcon.tsx) 第 86 行，`ProfileIcon` | [资源页](../../src/renderer/src/features/catalogue/Discover.tsx)已用 `profileGlyph` 提供图标。仅移除 JSX 包装及多余的 `Icon` 值导入，保留图形映射和类型。检验用户、歌手、电台详情和“更多”菜单 |
-| [TrackBadges.tsx](../../src/renderer/src/features/tracks/TrackBadges.tsx) 第 63 行，`PreferredQuality` | [设置页](../../src/renderer/src/features/settings/Options.tsx)自行构建音质选项并使用 `sourceIcon`。仅清理旧包装与专用导入 `audioLevels`、`AudioLevel`，保留 `QualityBadge` 使用的名称和等级映射。检查播放与下载音质选项 |
-| [mini.ts](../../src/core/mini.ts) 第 35 行，`MiniEdge` | `MiniAnchor.miniEdge` 当前为字符串。[偏好校验](../../src/main/preferences/preferences.ts)仍读取 `miniEdges`。可删类型别名或在内部已校验边界使用，保留运行时枚举和旧配置回退 |
-| [gpuSlices.ts](../../src/renderer/src/audio/htdemucs/gpuSlices.ts) 第 244、279 行，`createFrameClock`、`sliceMsForFrame` | 两个导出来自 Folia 移植代码。其他分片函数仍由 [runtime.ts](../../src/renderer/src/audio/htdemucs/runtime.ts) 调用。先对照文件头的上游版本和后续同步方式，再决定是否裁剪。保留来源、许可、已有节流与降级路径 |
-| [foliaAi.ts](../../src/main/integrations/foliaAi.ts) 第 63 行，`clearFoliaAiKey` | [界面清除操作](../../src/renderer/src/features/lyrics/FoliaAiConnection.tsx)发送空 Key 给 `foliaAiConfigure`。单独函数还中止所有在途任务，常规配置仅在目标变化或禁用时中止。先用模拟请求验证清空、取消、迟到响应和版本号，再让清除操作共用一个实现，避免删掉需要的语义 |
+**定位 · 证据、保留范围与建议**
+
+- **[ProfileIcon.tsx](../../src/renderer/src/features/catalogue/ProfileIcon.tsx) 第 86 行，`ProfileIcon`** [资源页](../../src/renderer/src/features/catalogue/Discover.tsx)已用 `profileGlyph` 提供图标。仅移除 JSX 包装及多余的 `Icon` 值导入，保留图形映射和类型。检验用户、歌手、电台详情和“更多”菜单
+- **[TrackBadges.tsx](../../src/renderer/src/features/tracks/TrackBadges.tsx) 第 63 行，`PreferredQuality`** [设置页](../../src/renderer/src/features/settings/Options.tsx)自行构建音质选项并使用 `sourceIcon`。仅清理旧包装与专用导入 `audioLevels`、`AudioLevel`，保留 `QualityBadge` 使用的名称和等级映射。检查播放与下载音质选项
+- **[mini.ts](../../src/core/mini.ts) 第 35 行，`MiniEdge`** `MiniAnchor.miniEdge` 当前为字符串。[偏好校验](../../src/main/preferences/preferences.ts)仍读取 `miniEdges`。可删类型别名或在内部已校验边界使用，保留运行时枚举和旧配置回退
+- **[gpuSlices.ts](../../src/renderer/src/audio/htdemucs/gpuSlices.ts) 第 244、279 行，`createFrameClock`、`sliceMsForFrame`** 两个导出来自 Folia 移植代码。其他分片函数仍由 [runtime.ts](../../src/renderer/src/audio/htdemucs/runtime.ts) 调用。先对照文件头的上游版本和后续同步方式，再决定是否裁剪。保留来源、许可、已有节流与降级路径
+- **[foliaAi.ts](../../src/main/integrations/foliaAi.ts) 第 63 行，`clearFoliaAiKey`** [界面清除操作](../../src/renderer/src/features/lyrics/FoliaAiConnection.tsx)发送空 Key 给 `foliaAiConfigure`。单独函数还中止所有在途任务，常规配置仅在目标变化或禁用时中止。先用模拟请求验证清空、取消、迟到响应和版本号，再让清除操作共用一个实现，避免删掉需要的语义
 
 **额外编译检查**　在常规配置上加 `--noUnusedLocals --noUnusedParameters` 后得到三处未使用诊断。
 
@@ -85,12 +91,18 @@
 
 ### 导航与列表
 
-| 位置 | 重合与差异 | 下一步和最小复现 |
-| --- | --- | --- |
-| [DetailNavigation.tsx](../../src/renderer/src/features/catalogue/DetailNavigation.tsx) 的 `navigateViews`、`reveal` 与 [PageTabs.tsx](../../src/renderer/src/ui/PageTabs.tsx) | 子组件先处理方向键、Home 和 End，过滤隐藏按钮后阻止冒泡。外层仍监听相同键，还为横向滚动安装 `MutationObserver`。资源栏已折叠到“更多” | 用哔哩哔哩用户页的长分类行验证键盘只移焦、回车才发请求。可先移除重复按键处理，再验证横向观察器能否撤掉。保留负责吸顶高度、卡片重排与返回定位的 `ResizeObserver` |
-| [PageTabs.tsx](../../src/renderer/src/ui/PageTabs.tsx) 第 93–99 行 | `cells` 已排除“更多”按钮，`findIndex` 只会得到 −1 到 `cells.length - 1`。`focused === cells.length` 永远不成立，`focused < widths.length` 也没有筛选作用 | 优先补“窄窗口聚焦更多 → 加宽至所有分类可见”的测试。直接检查“更多”触发按钮是否持有焦点，同时保留菜单已打开和外部输入框正在输入两种情况。不能只删判断，焦点需回到当前项 |
-| [SegmentNav.tsx](../../src/renderer/src/ui/SegmentNav.tsx) 与 [CommandRail.tsx](../../src/renderer/src/features/commands/CommandRail.tsx) | 两边都有 160 毫秒累积间隔、40 阈值、方向反转、边缘判断和翻页箭头。前者按视口比例滚动，后者按完整选项停靠，浏览分类不触发命令 | 提取滚轮增量归一化和方向判定。各自保留目标计算与激活策略。验证快速反向、触控板、Ctrl 缩放、边缘禁用、减少动效和搜索框焦点 |
-| [Library.tsx](../../src/renderer/src/features/library/Library.tsx) 的 `ListControls` 与 [Queue.tsx](../../src/renderer/src/features/player/Queue.tsx) 的 `QueueControls` | 两者共有 15 个字段或操作，前者另有可选 `playlist`。曲库的 `useImperativeHandle` 已直接返回队列接口 | 把共同契约放入不依赖页面的类型模块。保留曲库扩展和两套执行实现。验证队列中同曲多次入队、筛选后反选、移除、撤销与保存顺序 |
+- 位置 [DetailNavigation.tsx](../../src/renderer/src/features/catalogue/DetailNavigation.tsx) 的 `navigateViews`、`reveal` 与 [PageTabs.tsx](../../src/renderer/src/ui/PageTabs.tsx)
+  - 重合与差异 子组件先处理方向键、Home 和 End，过滤隐藏按钮后阻止冒泡。外层仍监听相同键，还为横向滚动安装 `MutationObserver`。资源栏已折叠到“更多”
+  - 下一步和最小复现 用哔哩哔哩用户页的长分类行验证键盘只移焦、回车才发请求。可先移除重复按键处理，再验证横向观察器能否撤掉。保留负责吸顶高度、卡片重排与返回定位的 `ResizeObserver`
+- 位置 **[PageTabs.tsx](../../src/renderer/src/ui/PageTabs.tsx) 第 93–99 行**
+  - 重合与差异 `cells` 已排除“更多”按钮，`findIndex` 只会得到 −1 到 `cells.length - 1`。`focused === cells.length` 永远不成立，`focused < widths.length` 也没有筛选作用
+  - 下一步和最小复现 优先补“窄窗口聚焦更多 → 加宽至所有分类可见”的测试。直接检查“更多”触发按钮是否持有焦点，同时保留菜单已打开和外部输入框正在输入两种情况。不能只删判断，焦点需回到当前项
+- 位置 [SegmentNav.tsx](../../src/renderer/src/ui/SegmentNav.tsx) 与 [CommandRail.tsx](../../src/renderer/src/features/commands/CommandRail.tsx)
+  - 重合与差异 两边都有 160 毫秒累积间隔、40 阈值、方向反转、边缘判断和翻页箭头。前者按视口比例滚动，后者按完整选项停靠，浏览分类不触发命令
+  - 下一步和最小复现 提取滚轮增量归一化和方向判定。各自保留目标计算与激活策略。验证快速反向、触控板、Ctrl 缩放、边缘禁用、减少动效和搜索框焦点
+- 位置 [Library.tsx](../../src/renderer/src/features/library/Library.tsx) 的 `ListControls` 与 [Queue.tsx](../../src/renderer/src/features/player/Queue.tsx) 的 `QueueControls`
+  - 重合与差异 两者共有 15 个字段或操作，前者另有可选 `playlist`。曲库的 `useImperativeHandle` 已直接返回队列接口
+  - 下一步和最小复现 把共同契约放入不依赖页面的类型模块。保留曲库扩展和两套执行实现。验证队列中同曲多次入队、筛选后反选、移除、撤销与保存顺序
 
 ### 主题、账号与兼容分支
 
@@ -111,11 +123,11 @@
 
 ## 重复的测试和工具代码
 
-| 证据 | 可复用部分 | 保持独立的部分 |
-| --- | --- | --- |
-| `tests/` 中有 39 个文件含 `WAVEfmt `，其中 33 个在 `e2e/`。[app](../../tests/e2e/app.mjs) 第 13–37 行的 `wav` 与 [behavior-ui](../../tests/e2e/behavior-ui.mjs)、[library-ui](../../tests/e2e/library-ui.mjs)、[metadata](../../tests/e2e/metadata.mjs) 各有连续 25 行相同 | 从这四处开始，参考 [guide-wave.mjs](../../tests/helpers/guide-wave.mjs)，按参数生成测试数据。用临时样本逐字节比较头部、内容和附属文件 | 保持不同采样率、声道、幅值、时长和异常数据，不改断言。大型曲库生成器有顶层写盘行为，不能直接当工具函数导入 |
-| [annual](../../tests/e2e/annual.mjs) 第 20–64 行与 [history](../../tests/e2e/history.mjs) 第 12–56 行连续 45 行一致 | 统一曲目和歌手样本构造，传入独立临时目录与参考年份 | 年报聚合、自然日边界、播放历史排序和实际时钟校验各自保留 |
-| [album-live](../../tests/live/album-live.mjs) 第 57–94 行与 [playlist-live](../../tests/live/playlist-live.mjs) 第 55–92 行连续 38 行一致 | 提取后续页统计与结果整理，先用本地响应对照输出 | 保留各实体的请求入口、异常处理与覆盖范围。联网抽样另行记录，不合并测试目的 |
+| 证据 | 可复用部分 |
+| --- | --- |
+| `tests/` 中有 39 个文件含 `WAVEfmt `，其中 33 个在 `e2e/`。[app](../../tests/e2e/app.mjs) 第 13–37 行的 `wav` 与 [behavior-ui](../../tests/e2e/behavior-ui.mjs)、[library-ui](../../tests/e2e/library-ui.mjs)、[metadata](../../tests/e2e/metadata.mjs) 各有连续 25 行相同 | 从这四处开始，参考 [guide-wave.mjs](../../tests/helpers/guide-wave.mjs)，按参数生成测试数据。用临时样本逐字节比较头部、内容和附属文件<br>**保持独立的部分**　保持不同采样率、声道、幅值、时长和异常数据，不改断言。大型曲库生成器有顶层写盘行为，不能直接当工具函数导入 |
+| [annual](../../tests/e2e/annual.mjs) 第 20–64 行与 [history](../../tests/e2e/history.mjs) 第 12–56 行连续 45 行一致 | 统一曲目和歌手样本构造，传入独立临时目录与参考年份<br>**保持独立的部分**　年报聚合、自然日边界、播放历史排序和实际时钟校验各自保留 |
+| [album-live](../../tests/live/album-live.mjs) 第 57–94 行与 [playlist-live](../../tests/live/playlist-live.mjs) 第 55–92 行连续 38 行一致 | 提取后续页统计与结果整理，先用本地响应对照输出<br>**保持独立的部分**　保留各实体的请求入口、异常处理与覆盖范围。联网抽样另行记录，不合并测试目的 |
 
 ## 截图与源码包清单
 
@@ -123,20 +135,20 @@
 
 **先补离线阅读缺口。** 从随包 Markdown 的相对链接出发，发现 16 个仓库中存在、清单未包含的 `docs/` 目标。仓库内的 [check-docs](../../scripts/check-docs.mjs) 可以通过，解压后的读者仍可能遇到断链。以下文件属于应保留的引用目标。
 
-| 目录 | 缺失的相对文件名 |
-| --- | --- |
-| `docs/reports/` | `control-states.md`、`directory-download-live.md`、`directory-play-live.md`、`download-center-live.md`、`download-failover.md`、`download-retention.md`、`island-windows.md`、`list-shortcuts.md`、`overlay-surfaces.md`、`podcast-downloads.md`、`queue-online.md`、`recommendation-tabs.md`、`ui-motion-visual-review.md` |
-| `docs/screenshots/` | `downloads-details.png`、`tray-menu.png`、`tray-menu-light.png` |
+**缺失的相对文件名**
+
+- **`docs/reports/`** `control-states.md`、`directory-download-live.md`、`directory-play-live.md`、`download-center-live.md`、`download-failover.md`、`download-retention.md`、`island-windows.md`、`list-shortcuts.md`、`overlay-surfaces.md`、`podcast-downloads.md`、`queue-online.md`、`recommendation-tabs.md`、`ui-motion-visual-review.md`
+- **`docs/screenshots/`** `downloads-details.png`、`tray-menu.png`、`tray-menu-light.png`
 
 建议由单一函数生成归档清单，让检查和打包共同调用。对已收录的文档递归检查本地引用，新增目标后再查其依赖。保留显式的发布范围，不直接把整棵文档目录塞进包内。最后在干净目录解压，检查首页、文档中心、脚本、图片和许可。
 
 **再评审截图保留范围。** 174 个截图文件中，38 个文件的完整文件名未在项目 Markdown 或 HTML 中出现，合计 17,025,239 字节。检查排除第三方目录，未覆盖外部引用、动态拼接路径和历史发行说明。下表为候选清单，不能直接换算为安装包节省量。
 
-| 范围 | 文件与数量 | 原始字节 | 建议 |
-| --- | --- | ---: | --- |
-| 已列入源码包 | `components-desktop-compact`、`components-equalizer`、`discover`、`folia-controls`、`folia-studio`、`folia-tune`、`playlist`、`spectrum`、`timed-lyrics` 共 9 张 PNG | 3,702,435 | 优先逐张核对用途。仍有参考价值的补文档入口，其余先考虑停止随源码包分发 |
-| 未列入源码包 | `portable-*.png` 共 18 张 | 8,438,656 | 按便携版验证历史归档，核查旧版链接 |
-| 未列入源码包 | `appearance/vinyl.png`、`playback-error.png`、5 张 `style-*.png`、3 张 `track-actions-*.png` 和 `track-more.png` | 4,884,148 | 核对主题对照、失败状态和菜单回归证据。删除前记录替代截图或历史提交 |
+| 范围 | 文件与数量 |
+| --- | --- |
+| 已列入源码包 | `components-desktop-compact`、`components-equalizer`、`discover`、`folia-controls`、`folia-studio`、`folia-tune`、`playlist`、`spectrum`、`timed-lyrics` 共 9 张 PNG<br>**原始字节**　3,702,435<br>**建议**　优先逐张核对用途。仍有参考价值的补文档入口，其余先考虑停止随源码包分发 |
+| 未列入源码包 | `portable-*.png` 共 18 张<br>**原始字节**　8,438,656<br>**建议**　按便携版验证历史归档，核查旧版链接 |
+| 未列入源码包 | `appearance/vinyl.png`、`playback-error.png`、5 张 `style-*.png`、3 张 `track-actions-*.png` 和 `track-more.png`<br>**原始字节**　4,884,148<br>**建议**　核对主题对照、失败状态和菜单回归证据。删除前记录替代截图或历史提交 |
 
 **本地目录分开管理。** `node_modules/`、`out/`、`dist/`、`.scratch/` 不计入以上数字。调试资料、离线依赖和待发布包可能在其中。依照[本地工作目录说明](../project-layout.md#本地工作目录与版本库)与[版本保留策略](../architecture/platforms.md)按需检查，Windows 可先运行 `npm run clean:preview`。本次不清理这些目录或用户资料。
 
@@ -147,14 +159,14 @@
 - **工作区类型检查。** `npm run typecheck` 复查时仍有一处 TS2322，[主进程](../../src/main/index.ts) 将可能为 `undefined` 的 Folia AI 主题传给必填字段。工作区与固定提交的诊断不同，清理前以届时的完整提交重新检查。
 - **未覆盖。** 这是静态审计与局部编译试验。未执行实际清理、发布打包、独立模组启动、联网请求、GPU 或跨平台视觉回归。后续验证按改动选用下列路径，记录独立测试资料、基线和清理后结果。
 
-| 改动边界 | 建议回归 |
-| --- | --- |
-| 所有代码清理 | `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` |
-| 图标、按钮、导航 | `npm run test:icons`、`npm run test:components`，构建后依次运行 `node tests/e2e/detail-navigation.mjs`、`node tests/e2e/segment-nav.mjs`、`node tests/e2e/command-palette.mjs` |
-| 曲库与队列 | `npm run test:list-shortcuts`、`node tests/e2e/queue-plan.mjs`、`node tests/e2e/queue-save.mjs` |
-| 账号、歌词和音源 | `npm test -- tests/unit/source-session-restart.test.ts tests/unit/folia-ai-service.test.ts tests/unit/lyric-files.test.ts`，再按边界运行 `npm run test:source-modules`、`npm run test:caption-corpus` |
-| 引导、迷你窗口、混音 | `npm run test:quick-start`、`npm run test:mini`、`npm test -- tests/unit/autoMixNeural.test.ts`。分片变化另做真机对照 |
-| 文档和源码包 | `node scripts/check-docs.mjs`，再按[开发指南](../development.md)在干净副本中生成并解压源码包复查。不要覆盖现有交付物 |
+**改动边界 · 建议回归**
+
+- **所有代码清理** `npm run typecheck`、`npm run lint`、`npm test`、`npm run build`
+- **图标、按钮、导航** `npm run test:icons`、`npm run test:components`，构建后依次运行 `node tests/e2e/detail-navigation.mjs`、`node tests/e2e/segment-nav.mjs`、`node tests/e2e/command-palette.mjs`
+- **曲库与队列** `npm run test:list-shortcuts`、`node tests/e2e/queue-plan.mjs`、`node tests/e2e/queue-save.mjs`
+- **账号、歌词和音源** `npm test -- tests/unit/source-session-restart.test.ts tests/unit/folia-ai-service.test.ts tests/unit/lyric-files.test.ts`，再按边界运行 `npm run test:source-modules`、`npm run test:caption-corpus`
+- **引导、迷你窗口、混音** `npm run test:quick-start`、`npm run test:mini`、`npm test -- tests/unit/autoMixNeural.test.ts`。分片变化另做真机对照
+- **文档和源码包** `node scripts/check-docs.mjs`，再按[开发指南](../development.md)在干净副本中生成并解压源码包复查。不要覆盖现有交付物
 
 ## 复查方法
 

@@ -6,13 +6,13 @@
 
 [跨平台工作流](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/50505881121)在独立测试分支构建完整播放器，使用临时资料、合成 WAV 和静音输出。主窗口隐藏、所有播放器窗口均失焦后，测试向操作系统发送按键。通过条件包括实际静音状态变化、重新绑定后恢复音量、旧组合释放、后台唤起面板、执行英文 `mute`、再次失焦唤起和关闭快捷键后注销。测试还检查播放进度和按键接收记录。详见[测试脚本](../../tests/e2e/player-shortcuts.mjs)。
 
-| 桌面环境 | 按键与验证方式 | 结果 |
-| --- | --- | --- |
-| Windows 本机 | [完整面板测试](../../tests/e2e/command-palette.mjs)中使用系统事件发送 Ctrl+F8 | 后台静音、接收记录与解绑通过 |
-| macOS 15 | CoreGraphics 发送 ⌘⇧K，改绑为 ⌘F8，再将 ⌘⇧K 绑定到面板 | 通过 |
-| Ubuntu 22.04 X11 | Xvfb 和 Openbox，xdotool 发送 Ctrl+Shift+K、Ctrl+Shift+J | 通过 |
-| Debian 13 KDE Plasma 6 Wayland | 嵌套 KWin，按键与 X11 任务相同，检查桌面门户激活信号 | 通过，门户至少发出四次激活信号 |
-| [Ubuntu 24.04 KDE Plasma 5.27 Wayland](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/50504162781) | 门户返回成功状态，但分配的快捷键列表为空 | 后台静音未触发 |
+| 桌面环境 | 按键与验证方式 |
+| --- | --- |
+| Windows 本机 | [完整面板测试](../../tests/e2e/command-palette.mjs)中使用系统事件发送 Ctrl+F8<br>**结果**　后台静音、接收记录与解绑通过 |
+| macOS 15 | CoreGraphics 发送 ⌘⇧K，改绑为 ⌘F8，再将 ⌘⇧K 绑定到面板<br>**结果**　通过 |
+| Ubuntu 22.04 X11 | Xvfb 和 Openbox，xdotool 发送 Ctrl+Shift+K、Ctrl+Shift+J<br>**结果**　通过 |
+| Debian 13 KDE Plasma 6 Wayland | 嵌套 KWin，按键与 X11 任务相同，检查桌面门户激活信号<br>**结果**　通过，门户至少发出四次激活信号 |
+| [Ubuntu 24.04 KDE Plasma 5.27 Wayland](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/50504162781) | 门户返回成功状态，但分配的快捷键列表为空<br>**结果**　后台静音未触发 |
 
 Wayland 任务只让宿主的 Xvfb 承载嵌套桌面和输入事件。播放器进程移除 `DISPLAY` 并指定 `--ozone-platform=wayland`，通过 KDE 的 GlobalShortcuts 门户接收按键。[测试桌面配置](../../tests/helpers/wayland-shortcuts.sh)使用独立的会话总线、配置目录和桌面入口。这里覆盖的是合成键盘事件、开发构建及上述桌面，未验证实体键盘、签名安装包、GNOME 或其他合成器的授权流程。
 

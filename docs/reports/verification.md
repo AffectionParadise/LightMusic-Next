@@ -16,10 +16,10 @@
 - 从 GitHub 下载并核对了两个 ZIP。配套源码共 1226 个文件，忽略文本换行差异后与本地验收快照逐项一致。正式便携包通过实际解压、重启和测试数据保留验证。
 - Windows 可执行文件未做 Authenticode 签名。在线更新由 Ed25519 清单约束。首发无法证明从旧的正式发布版升级的完整体验。其他系统的进度见[平台支持](../architecture/platforms.md)。
 
-| GitHub 附件 | SHA-256 |
-| --- | --- |
-| LightMusic-Next-win-x64.zip | `139e473e8c5325b38ad429177b82d1d17edd3ed24d20ca89ba4ad7afd7da2d5c` |
-| LightMusic-Next-source.zip | `f0a72b5f7de30235190b682215fbe671ea47d4c95fec2de22195b1d4ade5f59f` |
+**GitHub 附件 · SHA-256**
+
+- **LightMusic-Next-win-x64.zip** `139e473e8c5325b38ad429177b82d1d17edd3ed24d20ca89ba4ad7afd7da2d5c`
+- **LightMusic-Next-source.zip** `f0a72b5f7de30235190b682215fbe671ea47d4c95fec2de22195b1d4ade5f59f`
 
 有关旧版下载格式的测试记录按当时版本保留。当前歌词行为见[Java 功能复核与分站实测](../parity/java-audit.md)。
 
@@ -47,12 +47,20 @@
 
 [检索和目录关联检查](history/180/linked-video-check-180.json)共 23 组，636 条记录中 434 条带有效关联，包含跨入口重复项。对歌曲搜索和新歌推荐的前 3 个绑定条目分别查详情，24 次请求中 19 次得到有效详情，其余 5 次不可用。可用 `node tests/live/linked-video-live.mjs` 复查。MV 编号从原站获得，不按曲名推测。
 
-| 原站 | [搜索首个绑定视频](history/180/linked-download-180.json) | [新歌推荐绑定视频](history/180/linked-new-download-180.json) |
-|---|---|---|
-| 网易云 | 640×480，31033049 字节 | 1280×720，46272537 字节 |
-| 酷狗 | 1280×720，80567372 字节 | 1280×720，8992941 字节 |
-| QQ 音乐 | 720×480，46781791 字节 | 1280×720，26409168 字节 |
-| 酷我 | 648×432，24907793 字节 | 前三项不可用，复核该页 6 个绑定编号，视频播放和下载权限均受限 |
+**原站 · [搜索首个绑定视频](history/180/linked-download-180.json) · [新歌推荐绑定视频](history/180/linked-new-download-180.json)**
+
+- **网易云**
+  - 搜索首个绑定视频 640×480，31033049 字节
+  - 新歌推荐绑定视频 1280×720，46272537 字节
+- **酷狗**
+  - 搜索首个绑定视频 1280×720，80567372 字节
+  - 新歌推荐绑定视频 1280×720，8992941 字节
+- **QQ 音乐**
+  - 搜索首个绑定视频 720×480，46781791 字节
+  - 新歌推荐绑定视频 1280×720，26409168 字节
+- **酷我**
+  - 搜索首个绑定视频 648×432，24907793 字节
+  - 新歌推荐绑定视频 前三项不可用，复核该页 6 个绑定编号，视频播放和下载权限均受限
 
 便携版 7 / 8 个入口完成在线解码、视频保存和本地解码，共 264964651 字节。抽查使用 `node tests/e2e/media-end-to-end.mjs --native NC:linked KG:linked QQ:linked KW:linked`，新歌一组使用 `linkedNew`。测试核对当前会话、视频身份、原站、前进的播放时钟、画面尺寸、视频帧及文件长度。本次七个通过的样本均有非零音频峰值。
 
@@ -300,10 +308,12 @@ node tests/e2e/media-end-to-end.mjs --native KG:artistMV@1 NC:hotRadio@1 FS:sear
 
 每个解码样本最多尝试 6 项。使用静音窗口，要求正在播放的新会话进度超过 2 秒，有效音频峰值大于 0，视频还要求有效画幅，且未自动换到其他来源。论坛嵌入播放的实际提供方单列。下表为通过数和抽查数。
 
-| 轮次 | 常用入口 | 推荐歌单 | 专辑 | 第一位歌手 |
-|---|---:|---:|---:|---:|
-| 首次构建 | [26/26](history/130/decoder-check-130-first.json) | [9/9](history/130/playlist-decoder-check-130-first.json) | [7/8](history/130/album-decoder-check-130-first.json) | [2/8](data/artist-decoder-check-first.json) |
-| 最终构建 | [26/26](history/130/decoder-check-130.json) | [9/9](history/130/playlist-decoder-check-130.json) | [8/8](history/130/album-decoder-check-130.json) | [2/8](data/artist-decoder-check.json) |
+| 轮次 | 首次构建 | 最终构建 |
+| --- | --- | --- |
+| 常用入口 | [26/26](history/130/decoder-check-130-first.json) | [26/26](history/130/decoder-check-130.json) |
+| 推荐歌单 | [9/9](history/130/playlist-decoder-check-130-first.json) | [9/9](history/130/playlist-decoder-check-130.json) |
+| 专辑 | [7/8](history/130/album-decoder-check-130-first.json) | [8/8](history/130/album-decoder-check-130.json) |
+| 第一位歌手 | [2/8](data/artist-decoder-check-first.json) | [2/8](data/artist-decoder-check.json) |
 
 - 最终构建中，酷狗和 QQ 音乐检索各在第 4 个候选取得非零峰值，咪咕在第 6 个候选。汽水专辑首轮无可尝试项目，复测时可播。推荐内容、排序、权限和网络状态会变化。
 - [歌手的 18 个样本](data/artist-decoder-check.json)中通过 6 个。首位歌手为酷我、千千音乐通过，网易云、酷狗、QQ 音乐、咪咕、汽水、猫耳未通过。对这六站分别改取第二位歌手，酷狗、咪咕通过，其余四站没有成功样本。歌手 MV 在网易云和酷我通过，酷狗、QQ 音乐各试 6 条未解码。视频预检失败时保留原会话，原会话时钟不计入成功结果。四组共 61 个入口样本，49 个通过，12 个失败，实播脚本遇到失败会以非零状态退出。
@@ -478,14 +488,14 @@ node tests/e2e/public-streams.mjs NC:playlist KG:playlist QQ:playlist KW:playlis
 
 ## 构建和启动
 
-| 检查 | 实测结果 |
-|---|---|
-| npm ci、npm run typecheck、npm run lint、npm test、npm run build | 通过。23 个测试文件共 248 项，0 失败、0 跳过。安装时复用本机同版 Electron 运行时，跳过二进制重新下载。npm 提示部分依赖安装脚本未运行 |
-| npm run test:e2e -- --layout、node tests/e2e/dev.mjs | 通过。开发入口、预加载、React、440 Hz 和 880 Hz、暂停与定位、窄窗切换、8 种频谱、GStreamer、队列切换、FIR 静音与音调、偏好与重启。开发窗口恢复到 6.472803 秒 |
-| npm run dist:win、npm run smoke:packaged -- --layout --styles --wasapi | 通过。对生成的 ZIP 实际校验、解压、启动，临时升级保留既有测试数据。重启恢复到 8.840998 秒，WASAPI 共享 48000 Hz F32LE。未测独占硬件 |
-| 动效检查 | [56 种样式](data/folia-check.json)均加载，控制台错误 0，检查画布、正文、Shadow DOM 或内层窗口及外部请求。未逐帧对照原版 |
-| node scripts/source.mjs | 在不含 Java 工程的路径解压源码，用 npm ci 再次安装并完成类型、规范、248 项测试和完整构建。对比 app.asar 中 out 目录下 163 个 HTML、CSS、JS、CJS 文件，路径和字节全部一致。文档和验收数据随后补入源码包 |
-| 工作区后续修改 | 交付快照之后，桌面歌词、视频控制、弹窗、部分测试继续变化。23:31 的工作区通过类型、规范和 24 个测试文件共 252 项。该数字不计入交付包 |
+**实测结果**
+
+- **npm ci、npm run typecheck、npm run lint、npm test、npm run build** 通过。23 个测试文件共 248 项，0 失败、0 跳过。安装时复用本机同版 Electron 运行时，跳过二进制重新下载。npm 提示部分依赖安装脚本未运行
+- **npm run test:e2e -- --layout、node tests/e2e/dev.mjs** 通过。开发入口、预加载、React、440 Hz 和 880 Hz、暂停与定位、窄窗切换、8 种频谱、GStreamer、队列切换、FIR 静音与音调、偏好与重启。开发窗口恢复到 6.472803 秒
+- **npm run dist:win、npm run smoke:packaged -- --layout --styles --wasapi** 通过。对生成的 ZIP 实际校验、解压、启动，临时升级保留既有测试数据。重启恢复到 8.840998 秒，WASAPI 共享 48000 Hz F32LE。未测独占硬件
+- **动效检查** [56 种样式](data/folia-check.json)均加载，控制台错误 0，检查画布、正文、Shadow DOM 或内层窗口及外部请求。未逐帧对照原版
+- **node scripts/source.mjs** 在不含 Java 工程的路径解压源码，用 npm ci 再次安装并完成类型、规范、248 项测试和完整构建。对比 app.asar 中 out 目录下 163 个 HTML、CSS、JS、CJS 文件，路径和字节全部一致。文档和验收数据随后补入源码包
+- **工作区后续修改** 交付快照之后，桌面歌词、视频控制、弹窗、部分测试继续变化。23:31 的工作区通过类型、规范和 24 个测试文件共 252 项。该数字不计入交付包
 
 ## 交互及真实媒体
 
@@ -515,20 +525,20 @@ node tests/e2e/public-streams.mjs NC:playlist KG:playlist QQ:playlist KW:playlis
 
 ## 本版复验
 
-| 检查 | 结果 |
-| --- | --- |
-| npm run typecheck、npm run lint、npm run build、npm test | 通过，21 个测试文件共 229 项 |
-| node tests/e2e/metadata.mjs | 合成 WAV、MP3、FLAC、AIFF、Ogg Vorbis、Opus 和 M4A 的 18 个字段和封面回读成功。验证原文件备份逐字节一致、批量混合值和移除部分字段 |
-| node tests/e2e/library-ui.mjs 和 --packaged | 开发、便携两种窗口中按目标歌单导入、排序、倒序、拖动、拒绝过期编辑、四页标签编辑、封面、校验、备份与清空列表后文件保留通过 |
-| node tests/e2e/public-streams.mjs QS | 用公开推荐歌单 7103425966566803470，46 首中 6 首未标为会员专享。关闭换源后直接解码，2.37 秒测到 188 Hz 峰值。额外观测持续至约 7 秒。列表随时间变化，测试可用 LM_TEST_PLAYLIST 指定公开歌单复测 |
-| node tests/live/stream-live.mjs | [23 组首段](history/060/stream-check-060.json)，12 组播放和 6 组下载请求有媒体字节。未保存整首外部音频或视频，李志站仍返回 403 |
-| npm run smoke:packaged -- --layout --styles --wasapi | ZIP 校验、临时目录升级保留数据、启动确认、重启、8 种频谱、窄窗和双栏封面、13 组设置、56 个歌词样式、GStreamer 和 WASAPI 共享 48000 Hz 通过。退出动效页出现一次已取消的请求，样式检查报告 0 个错误 |
-| node tests/e2e/multitrack.mjs --packaged | 本地 HLS 版本中，两条合成音轨及字幕切换通过 |
-| npm run test:e2e -- --layout、node tests/e2e/dev.mjs | 开发窗口自动化、窄窗切换、重启、预加载和 Vite 开发入口通过 |
-| node tests/e2e/timing.mjs --packaged、node tests/e2e/performance.mjs | [便携版](data/timing-packaged.json)在 2158 毫秒内连切 20 次，隐藏 3044 毫秒期间进度前进 3039 毫秒。6 次画面与频谱观测差值为 103 到 156 毫秒，包含采集和渲染延迟。[合成一万首](data/performance.json)从启动到首行 1987 毫秒，跳转末行 951 毫秒，渲染及缓冲共 15 行 |
-| 下载与重播 | 合成 FLAC 82687 字节和 LRC 通过，保存后再解码 440 Hz，批量操作和视频目录验证通过 |
-| features、behavior-ui、multitrack、comments-ui | 验证失败取消、列表导入、HLS 切换、字幕、多音轨、评论返回、迷你窗及主题操作。评论和部分页面导航使用受控响应 |
-| updater、legacy-reader、native | 临时目录替换和回滚、Java 读回歌单和主题、WASAPI 指定设备静音共享输出通过。兼容测试通过原工程的 target/classes 与 runtime-lib 加载 Java 类 |
+**结果**
+
+- **npm run typecheck、npm run lint、npm run build、npm test** 通过，21 个测试文件共 229 项
+- **node tests/e2e/metadata.mjs** 合成 WAV、MP3、FLAC、AIFF、Ogg Vorbis、Opus 和 M4A 的 18 个字段和封面回读成功。验证原文件备份逐字节一致、批量混合值和移除部分字段
+- **node tests/e2e/library-ui.mjs 和 --packaged** 开发、便携两种窗口中按目标歌单导入、排序、倒序、拖动、拒绝过期编辑、四页标签编辑、封面、校验、备份与清空列表后文件保留通过
+- **node tests/e2e/public-streams.mjs QS** 用公开推荐歌单 7103425966566803470，46 首中 6 首未标为会员专享。关闭换源后直接解码，2.37 秒测到 188 Hz 峰值。额外观测持续至约 7 秒。列表随时间变化，测试可用 LM_TEST_PLAYLIST 指定公开歌单复测
+- **node tests/live/stream-live.mjs** [23 组首段](history/060/stream-check-060.json)，12 组播放和 6 组下载请求有媒体字节。未保存整首外部音频或视频，李志站仍返回 403
+- **npm run smoke:packaged -- --layout --styles --wasapi** ZIP 校验、临时目录升级保留数据、启动确认、重启、8 种频谱、窄窗和双栏封面、13 组设置、56 个歌词样式、GStreamer 和 WASAPI 共享 48000 Hz 通过。退出动效页出现一次已取消的请求，样式检查报告 0 个错误
+- **node tests/e2e/multitrack.mjs --packaged** 本地 HLS 版本中，两条合成音轨及字幕切换通过
+- **npm run test:e2e -- --layout、node tests/e2e/dev.mjs** 开发窗口自动化、窄窗切换、重启、预加载和 Vite 开发入口通过
+- **node tests/e2e/timing.mjs --packaged、node tests/e2e/performance.mjs** [便携版](data/timing-packaged.json)在 2158 毫秒内连切 20 次，隐藏 3044 毫秒期间进度前进 3039 毫秒。6 次画面与频谱观测差值为 103 到 156 毫秒，包含采集和渲染延迟。[合成一万首](data/performance.json)从启动到首行 1987 毫秒，跳转末行 951 毫秒，渲染及缓冲共 15 行
+- **下载与重播** 合成 FLAC 82687 字节和 LRC 通过，保存后再解码 440 Hz，批量操作和视频目录验证通过
+- **features、behavior-ui、multitrack、comments-ui** 验证失败取消、列表导入、HLS 切换、字幕、多音轨、评论返回、迷你窗及主题操作。评论和部分页面导航使用受控响应
+- **updater、legacy-reader、native** 临时目录替换和回滚、Java 读回歌单和主题、WASAPI 指定设备静音共享输出通过。兼容测试通过原工程的 target/classes 与 runtime-lib 加载 Java 类
 
 
 ## 0.5.0 测试基线及沿用记录
@@ -537,35 +547,35 @@ node tests/e2e/public-streams.mjs NC:playlist KG:playlist QQ:playlist KW:playlis
 
 2026-12-15 · Windows x64 · Node.js 26.15.0 · npm 11.21.3 · Electron 45.7.0 · 原版 LightMusic Java 3.1，提交 5f2ce0fe。测试只使用独立配置、临时目录和合成文件。公开站点检查单列。
 
-| 命令 | 结果与覆盖 |
-| --- | --- |
-| 独立源码 | 在中文及空格路径新建副本，不带 LightMusic-Java，使用 npm ci --prefer-offline 后执行类型、代码、单元测试和构建。跳过重复下载 Electron 二进制，在解压的便携包中单独验证运行时。npm 对部分依赖安装脚本给出提示 |
-| npm run typecheck、npm run lint、npm run build | 均通过。Rollup 对 zod 注解有非阻塞警告 |
-| npm test | 19 个文件，218 项通过，0 失败、0 跳过。包括模拟回收站的取消、当前曲目保护、确认后文件变化、19 组来源解析、来源与 ID 隔离、评论与关联推荐、下载权限和换源、队列、歌词、来源匹配、偏好、任务、归档、字幕、IPC 与 HLS 路径约束 |
-| npm run test:e2e、node tests/e2e/app.mjs --styles --wasapi | 真实静音 Electron 窗口通过。440、880 Hz 峰值，音调升八度到 1760 Hz，FIR 静音和恢复。拖动、暂停、失效定位、队列查找、连切、13 组设置、图片加载、快捷键和重启持久化通过。WAV 标签写回、备份、日语读音和繁体转换通过 |
-| 歌词及频谱 | 普通加 56 个动态样式共 57 项。全部动效逐个加载，报告记录 0 个错误。检查实际画布或文档节点，不能据此推断每帧视觉一致。卸载时事件流出现预期的 ERR_ABORTED。8 种频谱通过画布检查 |
-| npm run test:features | LMT、Java 自定义主题目录、收藏、归档、损坏 LMD 回退、重复导入、缺失曲目、失败上限、撤销停止、合成 WebM 与 SRT、损坏视频保留会话、本地 HLS fMP4、中英文设置即时切换均通过 |
-| npm run test:behavior | 使用隔离配置和合成 WAV、HLS。无效视频与列表导入保留播放，切歌取消失败定时器。触发结束事件后跳过坏视频并解码下一条，关闭视频恢复原歌。迷你窗选歌调音量、桌面歌词显隐、样式收藏及最近使用、固定音量重启通过。歌手页导航和分类记忆使用模拟响应 |
-| tests/unit/alignment.test.ts、tests/unit/recovery.test.ts | 原版 LyricDataChecks 场景、错位与缺译区分、普通文本、结束标记、罗马音、YRC 转 LML 随音频及单独保存通过。公开接口抽样未取到 YRC |
-| npm run test:profiles | [歌手和用户](data/profile-check.json)共 13 个入口，10 个有实体。27 个子页中 18 个非空、3 个空、6 个受限或缺少字段。另 3 个入口未取得样本，具体站点见[对照表](../architecture/sources.md) |
-| npm run test:legacy | JDK 25.0.5.1 加原仓库 target/classes 与 runtime-lib。用 LibraryConfig 和 ThemeRepository 读写生成的列表与带图主题，重复歌曲和 10000000000000001 字符串 ID 通过。仅此测试需要原仓库编译产物 |
-| npm run test:native | 44.1 kHz 双声道浮点转 48 kHz S24LE，得到 47965 帧，检测到 440 Hz。文件测试允许重采样器首尾合计 1 ms 的帧差 |
-| node tests/integration/native.mjs --shared、追加 --device、node tests/e2e/app.mjs --wasapi | 检出 4 个输出端点，静音默认设备和首个指定设备，以及应用内共享协商均报告 48000 Hz、F32LE，回到浏览器路径后恢复测试音。未测独占，不据此推断硬件位深 |
-| tests/unit/recovery.test.ts | 模拟响应、真实落盘。短包、206 拒绝、完整重试、取消活动和等待任务、批量重试、清除非活动、歌词保护、重启、同名改名、独立 MV 画质与目录、批量取消、清理期间任务身份变化、拒绝网页内容和磁盘写入失败通过 |
-| npm run test:tags | [5 个标签目录](data/tags-check.json)均能查到两页歌单，第二页各有 29 至 30 个新增条目，均能打开首个歌单。单个抽样不代表整站可用 |
-| npm run test:threads、npm run test:comments-ui | [分站翻页](data/threads-check.json)与隔离窗口测试分别记录。合成样本验证歌手和专辑直达、分类进入歌单、双层回复、地区时间、最新游标、热门翻页、上一页和退出。[评论界面](../screenshots/comments.png) |
-| tests/unit/recording.test.ts、tests/unit/playlists.test.ts | 复现 Java 的 Zoo 和慢慢走样本，验证版本、多人演唱、繁简、日文补搜、时长与编号。覆盖分类外部 ID、汽水只读 POST、搜索建议标记和哔哩哔哩榜单 |
-| npm run test:components | 滑动选项、桌面歌词预览、动态效果开关、图形与参数均衡器、拖动撤销、键盘操作、长菜单和滚轮移动通过 |
-| npm run test:providers | [19 个入口](history/100/provider-check-100.json)中 11 个非空，8 个失败或受限。包含 4 条 QQ 搜索建议、FA 与 LZ 目录及非音频条目。NC 另有[辅助查询](data/discovery-check.json) |
-| npm run test:catalog | [分类与详情](history/100/catalog-check-100.json)共 187 项，152 项非空、3 项为空、32 项错误。17 个来源至少有一项非空，包括 QS 的原版静态榜名。酷我视频、猫耳歌手查询和咪咕专辑详情为空。[逐站记录](../architecture/sources.md)列出响应差异 |
-| node tests/live/stream-live.mjs | 前版 20 组抽样，播放 10 组、下载 6 组成功。此版首段报告已更新，参见上表 |
-| npm run test:download | 使用 GStreamer 生成 440 Hz 测试音，隔离 Electron 内模拟 KG 服务，实测选目录、搜索、入队、落盘、任务来源与格式、同名歌词和下载管理。FLAC 文件 82687 字节与输入逐字节一致，Chromium 重新解码超过 4 秒。随后禁用测试网络，点击下载管理的播放按钮，确认从本地 FLAC 读出 440 Hz 并加载同名歌词。核对 MV 目录与重置、任务筛选、全选及移除确认，保留文件 |
-| npm run test:related | [评论](data/comments-check.json)共 28 项，19 项非空、4 项为空、5 项错误。9 个来源有评论或热评。[关联推荐](data/related-check.json)共 11 组，8 组非空，NC 相似歌手和 DB 电影受限，HK 相关视频未返回 JSON |
-| npm run test:stations | 禁用自动换源与跳过失败歌曲后，KG、QQ、KW 均有新歌产生非零频谱，时钟超过 1 秒。榜单分别展示 56、30、31 项，ALL 共 206 项。收藏、打开详情、按原来源返回通过。HK、BI 视频画面均为 1280 × 720，FA 为 1080 × 1920 |
-| npm run test:online | 窗口实测 65 个榜单、10 张已加载封面、100 个列表条目、跨分类回退、Shift 连选、新歌 10 项、最新评论和热评切换、相关推荐及返回原曲目。音频时钟与频谱有输出。在线视频宽 1280，暂停后定位到第 3 秒并切换至 480p，确认保持暂停和位置后继续播放，关闭后恢复之前的会话 |
-| node tests/e2e/dev.mjs、node tests/e2e/performance.mjs | Vite 开发服务、预加载和 React 已启动。10000 条合成曲库首行 859 ms，跳到末行 227 ms，渲染与缓冲共 15 行。单次测量，进程工作集见 [原始记录](data/performance.json) |
-| npm run test:updater | 回环 HTTP 和一次性 Ed25519 密钥验证通过。错误签名、损坏包、错误平台、Java 包与危险路径被拒绝，模拟启动失败恢复旧目录和数据 |
-| npm run dist:win、npm run smoke:packaged | 完整便携 ZIP 在含中文和空格的新目录中验证、替换、启动和确认成功，保留旧副本的数据样本。打包窗口验证播放、设置、Folia、标签、语言、转码和重启，使用 `npm run smoke:packaged -- --layout --styles --wasapi` 额外验证了窗口宽度切换、56 个打包动效和 WASAPI 共享协商。重启前后位置均为 15.081361 秒 |
+**结果与覆盖**
+
+- **独立源码** 在中文及空格路径新建副本，不带 LightMusic-Java，使用 npm ci --prefer-offline 后执行类型、代码、单元测试和构建。跳过重复下载 Electron 二进制，在解压的便携包中单独验证运行时。npm 对部分依赖安装脚本给出提示
+- **npm run typecheck、npm run lint、npm run build** 均通过。Rollup 对 zod 注解有非阻塞警告
+- **npm test** 19 个文件，218 项通过，0 失败、0 跳过。包括模拟回收站的取消、当前曲目保护、确认后文件变化、19 组来源解析、来源与 ID 隔离、评论与关联推荐、下载权限和换源、队列、歌词、来源匹配、偏好、任务、归档、字幕、IPC 与 HLS 路径约束
+- **npm run test:e2e、node tests/e2e/app.mjs --styles --wasapi** 真实静音 Electron 窗口通过。440、880 Hz 峰值，音调升八度到 1760 Hz，FIR 静音和恢复。拖动、暂停、失效定位、队列查找、连切、13 组设置、图片加载、快捷键和重启持久化通过。WAV 标签写回、备份、日语读音和繁体转换通过
+- **歌词及频谱** 普通加 56 个动态样式共 57 项。全部动效逐个加载，报告记录 0 个错误。检查实际画布或文档节点，不能据此推断每帧视觉一致。卸载时事件流出现预期的 ERR_ABORTED。8 种频谱通过画布检查
+- **npm run test:features** LMT、Java 自定义主题目录、收藏、归档、损坏 LMD 回退、重复导入、缺失曲目、失败上限、撤销停止、合成 WebM 与 SRT、损坏视频保留会话、本地 HLS fMP4、中英文设置即时切换均通过
+- **npm run test:behavior** 使用隔离配置和合成 WAV、HLS。无效视频与列表导入保留播放，切歌取消失败定时器。触发结束事件后跳过坏视频并解码下一条，关闭视频恢复原歌。迷你窗选歌调音量、桌面歌词显隐、样式收藏及最近使用、固定音量重启通过。歌手页导航和分类记忆使用模拟响应
+- **tests/unit/alignment.test.ts、tests/unit/recovery.test.ts** 原版 LyricDataChecks 场景、错位与缺译区分、普通文本、结束标记、罗马音、YRC 转 LML 随音频及单独保存通过。公开接口抽样未取到 YRC
+- **npm run test:profiles** [歌手和用户](data/profile-check.json)共 13 个入口，10 个有实体。27 个子页中 18 个非空、3 个空、6 个受限或缺少字段。另 3 个入口未取得样本，具体站点见[对照表](../architecture/sources.md)
+- **npm run test:legacy** JDK 25.0.5.1 加原仓库 target/classes 与 runtime-lib。用 LibraryConfig 和 ThemeRepository 读写生成的列表与带图主题，重复歌曲和 10000000000000001 字符串 ID 通过。仅此测试需要原仓库编译产物
+- **npm run test:native** 44.1 kHz 双声道浮点转 48 kHz S24LE，得到 47965 帧，检测到 440 Hz。文件测试允许重采样器首尾合计 1 ms 的帧差
+- node tests/integration/native.mjs --shared、追加 --device、node tests/e2e/app.mjs --wasapi 检出 4 个输出端点，静音默认设备和首个指定设备，以及应用内共享协商均报告 48000 Hz、F32LE，回到浏览器路径后恢复测试音。未测独占，不据此推断硬件位深
+- **tests/unit/recovery.test.ts** 模拟响应、真实落盘。短包、206 拒绝、完整重试、取消活动和等待任务、批量重试、清除非活动、歌词保护、重启、同名改名、独立 MV 画质与目录、批量取消、清理期间任务身份变化、拒绝网页内容和磁盘写入失败通过
+- **npm run test:tags** [5 个标签目录](data/tags-check.json)均能查到两页歌单，第二页各有 29 至 30 个新增条目，均能打开首个歌单。单个抽样不代表整站可用
+- **npm run test:threads、npm run test:comments-ui** [分站翻页](data/threads-check.json)与隔离窗口测试分别记录。合成样本验证歌手和专辑直达、分类进入歌单、双层回复、地区时间、最新游标、热门翻页、上一页和退出。[评论界面](../screenshots/comments.png)
+- **tests/unit/recording.test.ts、tests/unit/playlists.test.ts** 复现 Java 的 Zoo 和慢慢走样本，验证版本、多人演唱、繁简、日文补搜、时长与编号。覆盖分类外部 ID、汽水只读 POST、搜索建议标记和哔哩哔哩榜单
+- **npm run test:components** 滑动选项、桌面歌词预览、动态效果开关、图形与参数均衡器、拖动撤销、键盘操作、长菜单和滚轮移动通过
+- **npm run test:providers** [19 个入口](history/100/provider-check-100.json)中 11 个非空，8 个失败或受限。包含 4 条 QQ 搜索建议、FA 与 LZ 目录及非音频条目。NC 另有[辅助查询](data/discovery-check.json)
+- **npm run test:catalog** [分类与详情](history/100/catalog-check-100.json)共 187 项，152 项非空、3 项为空、32 项错误。17 个来源至少有一项非空，包括 QS 的原版静态榜名。酷我视频、猫耳歌手查询和咪咕专辑详情为空。[逐站记录](../architecture/sources.md)列出响应差异
+- **node tests/live/stream-live.mjs** 前版 20 组抽样，播放 10 组、下载 6 组成功。此版首段报告已更新，参见上表
+- **npm run test:download** 使用 GStreamer 生成 440 Hz 测试音，隔离 Electron 内模拟 KG 服务，实测选目录、搜索、入队、落盘、任务来源与格式、同名歌词和下载管理。FLAC 文件 82687 字节与输入逐字节一致，Chromium 重新解码超过 4 秒。随后禁用测试网络，点击下载管理的播放按钮，确认从本地 FLAC 读出 440 Hz 并加载同名歌词。核对 MV 目录与重置、任务筛选、全选及移除确认，保留文件
+- **npm run test:related** [评论](data/comments-check.json)共 28 项，19 项非空、4 项为空、5 项错误。9 个来源有评论或热评。[关联推荐](data/related-check.json)共 11 组，8 组非空，NC 相似歌手和 DB 电影受限，HK 相关视频未返回 JSON
+- **npm run test:stations** 禁用自动换源与跳过失败歌曲后，KG、QQ、KW 均有新歌产生非零频谱，时钟超过 1 秒。榜单分别展示 56、30、31 项，ALL 共 206 项。收藏、打开详情、按原来源返回通过。HK、BI 视频画面均为 1280 × 720，FA 为 1080 × 1920
+- **npm run test:online** 窗口实测 65 个榜单、10 张已加载封面、100 个列表条目、跨分类回退、Shift 连选、新歌 10 项、最新评论和热评切换、相关推荐及返回原曲目。音频时钟与频谱有输出。在线视频宽 1280，暂停后定位到第 3 秒并切换至 480p，确认保持暂停和位置后继续播放，关闭后恢复之前的会话
+- **node tests/e2e/dev.mjs、node tests/e2e/performance.mjs** Vite 开发服务、预加载和 React 已启动。10000 条合成曲库首行 859 ms，跳到末行 227 ms，渲染与缓冲共 15 行。单次测量，进程工作集见 [原始记录](data/performance.json)
+- **npm run test:updater** 回环 HTTP 和一次性 Ed25519 密钥验证通过。错误签名、损坏包、错误平台、Java 包与危险路径被拒绝，模拟启动失败恢复旧目录和数据
+- **npm run dist:win、npm run smoke:packaged** 完整便携 ZIP 在含中文和空格的新目录中验证、替换、启动和确认成功，保留旧副本的数据样本。打包窗口验证播放、设置、Folia、标签、语言、转码和重启，使用 `npm run smoke:packaged -- --layout --styles --wasapi` 额外验证了窗口宽度切换、56 个打包动效和 WASAPI 共享协商。重启前后位置均为 15.081361 秒
 
 ## 0.5.0 打包后补测
 
@@ -580,10 +590,12 @@ node tests/e2e/public-streams.mjs NC:playlist KG:playlist QQ:playlist KW:playlis
 
 执行 `node tests/e2e/timing.mjs` 与 `node tests/e2e/timing.mjs --packaged`。可用环境变量 `PACKAGED_EXE` 指向解压后的程序。测试仅用临时配置和合成媒体，静音播放。下表来自[开发构建](data/timing.json)和[解压后的便携包](data/timing-packaged.json)各一次测量。
 
-| 样本 | 20 次下一首耗时 | 切换前后工作集总和 | 窗口显示或隐藏时平均 CPU | 隐藏后实测时钟 |
-| --- | --- | --- | --- | --- |
-| 开发构建 | 2211 ms | 1107448 → 1156632 KiB | 1.68% / 1.54% | 3061 ms 内前进 3039 ms |
-| 便携包 | 2175 ms | 912220 → 973952 KiB | 1.00% / 0.94% | 3046 ms 内前进 3080 ms |
+| 样本 | 开发构建 | 便携包 |
+| --- | --- | --- |
+| 20 次下一首耗时 | 2211 ms | 2175 ms |
+| 切换前后工作集总和 | 1107448 → 1156632 KiB | 912220 → 973952 KiB |
+| 窗口显示或隐藏时平均 CPU | 1.68% / 1.54% | 1.00% / 0.94% |
+| 隐藏后实测时钟 | 3061 ms 内前进 3039 ms | 3046 ms 内前进 3080 ms |
 
 两首 WAV 的频率分别为 440 和 880 Hz。连切中每次主动等待 100 ms，上表时间包含等待。每一阶段间隔 750 ms，读取四次 Electron 各进程 CPU 占用之和。工作集加总可能含共享页，短时变化不能证明有无内存泄漏。隐藏以 BrowserWindow.isVisible() 为准，主窗允许后台播放，document.hidden 在本次隐藏时仍为 false。
 

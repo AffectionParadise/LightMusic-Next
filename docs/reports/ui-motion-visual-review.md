@@ -87,15 +87,15 @@
 
 ## 已执行的回归与复现入口
 
-| 检查 | 本轮结果 |
-| --- | --- |
-| `npm run typecheck`、`npm run lint`、`npm run build` | 通过。构建保留依赖注释相关警告 |
-| `npm test` | 148 个测试文件通过，1 个跳过。2201 项通过，7 项跳过 |
-| `npm run test:icons` | 通过。另在歌词测试中按实际 11 px 检查定位键 |
-| `node tests/e2e/ui-motion.mjs`、`node tests/e2e/action-motion.mjs` | 通过。含旧工具条、切换中断、设置、提示、搜索、焦点和减少动效 |
-| `node tests/e2e/command-palette.mjs`、`node tests/e2e/history.mjs`、`node tests/e2e/annual.mjs` | 通过。回顾增加快速反向操作后只保留一个正文容器的断言 |
-| `node tests/e2e/comments-ui.mjs`、`node tests/e2e/linked-video-ui.mjs` | 通过。离线测试数据 |
-| `node tests/e2e/appearance.mjs` 分次传入 `--settings-ui`、`--widgets`、`--components`、`--player-ui`、`--cover-picker`、`--lyrics`、`--immersive`、`--mini`、`--desktop`、`--island`、`--tray-ui` | 各分支相应复测通过。迷你首次启动曾在等待背景画面时超时，后续两次通过，未加长超时 |
+**本轮结果**
+
+- **`npm run typecheck`、`npm run lint`、`npm run build`** 通过。构建保留依赖注释相关警告
+- **`npm test`** 148 个测试文件通过，1 个跳过。2201 项通过，7 项跳过
+- **`npm run test:icons`** 通过。另在歌词测试中按实际 11 px 检查定位键
+- **`node tests/e2e/ui-motion.mjs`、`node tests/e2e/action-motion.mjs`** 通过。含旧工具条、切换中断、设置、提示、搜索、焦点和减少动效
+- `node tests/e2e/command-palette.mjs`、`node tests/e2e/history.mjs`、`node tests/e2e/annual.mjs` 通过。回顾增加快速反向操作后只保留一个正文容器的断言
+- **`node tests/e2e/comments-ui.mjs`、`node tests/e2e/linked-video-ui.mjs`** 通过。离线测试数据
+- `node tests/e2e/appearance.mjs` 分次传入 `--settings-ui`、`--widgets`、`--components`、`--player-ui`、`--cover-picker`、`--lyrics`、`--immersive`、`--mini`、`--desktop`、`--island`、`--tray-ui` 各分支相应复测通过。迷你首次启动曾在等待背景画面时超时，后续两次通过，未加长超时
 
 先构建，再依次运行桌面测试，避免共用输出目录相互覆盖。队列用例原来点了第一个按钮，实际打开批量菜单。现按“取消选择”定位，保留焦点断言。歌词和沉浸封面测试先完成首播提示，歌词时间戳按当前图标键定位。各项在对应修复后复测，未把所有分支视作同一轮连续运行。
 
