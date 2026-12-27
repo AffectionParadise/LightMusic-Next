@@ -266,6 +266,7 @@ const entries = [
   'docs/guides/lyrics-native.md',
   'docs/reports/data/lyrics-native-frames.csv',
   'docs/reports/apple-music-lyrics-review.md',
+  'docs/reports/apple-music-lyrics-review-baseline.md',
   'docs/reports/apple-music-lyrics-layout.svg',
   'docs/reports/apple-music-lyrics-motion.svg',
   'docs/reports/apple-music-lyrics-landscape.svg',
