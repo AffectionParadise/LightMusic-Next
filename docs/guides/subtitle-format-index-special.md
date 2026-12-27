@@ -1,0 +1,174 @@
+# 字幕检索 · 二进制、图像交换与未定名规则
+
+返回[通用格式和版本说明](subtitle-format-index.md)。同一后缀可能有多条解析规则，点击格式名可查看固定版本的实现。
+
+## 二进制格式注册表（28）
+
+- `.stl` [Avid STL](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/AvidStl.cs) `AvidStl`
+- `.aya` [Ayato](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Ayato.cs) `Ayato`
+- `.sdb` [CANVASs SSTG1](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CanvassSstg1.cs) `CanvassSstg1`
+- `.cap` [CapMaker Plus](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CapMakerPlus.cs) `CapMakerPlus`
+- `.cin` [Caption Inc](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CaptionsInc.cs) `CaptionsInc`
+- `.890` [Cavena 890](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Cavena890.cs) `Cavena890`
+- `.cap` [Cheetah Caption](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CheetahCaption.cs) `CheetahCaption`
+- `.cap` [Cheetah Caption Old](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CheetahCaptionOld.cs) `CheetahCaptionOld`
+- `.chk` [CHK](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Chk.cs) `Chk`
+- `.cmft` [CMAF Text](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Cmaft.cs) `Cmaft`
+- `.dvbttx` [DVB Teletext](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/DvbTeletext.cs) `DvbTeletext`
+- `.stl` [EBU STL](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Ebu.cs) `Ebu`
+- `.elr` [ELRStudio Closed Caption](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/ELRStudioClosedCaption.cs) `ELRStudioClosedCaption`
+- `.ezt` [EZTitles binary](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/EZTitlesBinary.cs) `EZTitlesBinary`
+- `.ismt` [HBO GO](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/IsmtDfxp.cs) `IsmtDfxp`
+- `.sub` [IAI subtitle](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/IaiSub.cs) `IaiSub`
+- `.cap` [NCI Caption](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/NciCaption.cs) `NciCaption`
+- `.pac` [PAC (Screen Electronics)](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Pac.cs) `Pac`
+- `.fpc` [PAC Unicode (UniPac)](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/PacUnicode.cs) `PacUnicode`
+- `.tmm` [Play Captions FreeEditor](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/PlayCaptionsFreeEditor.cs) `PlayCaptionsFreeEditor`
+- `.pns` [PNS](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Pns.cs) `Pns`
+- `.spt` [spt](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Spt.cs) `Spt`
+- `.sptx` [sptx](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Sptx.cs) `Sptx`
+- `.mvt` [Timeline mvt](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TimelineMvt.cs) `TimeLineMvt`
+- `.sub` [TSB4](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TSB4.cs) `TSB4`
+- `.ult`、`.uld` [Ultech 1.30 Caption](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Ultech130.cs) `Ultech130`
+- `.dat` [Video CD DAT](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/VideoCdDat.cs) `VideoCdDat`
+- `.w32` [Wincaps W32](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/WinCaps32.cs) `WinCaps32`
+
+## 其他导入与图像交换条目（21）
+
+- `.xml` [BDN Xml](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/BdnXml.cs) `BdnXml`
+- `.clqtt` [CLQTT JSON](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/ClqttJson.cs) `ClqttJson`
+- `.xml` [Combined xml](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/CombinedXml.cs) `CombinedXml`
+- `.htm` [dl dd span](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/DlDd.cs) `DlDd`
+- `.dost` [DOST](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Dost.cs) `Dost`
+- `.xml` [Final Cut Pro Image](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/FinalCutProImage.cs) `FinalCutProImage`
+- `.fte` [FTE](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Fte.cs) `Fte`
+- `.atpj` [JSON Archtime project](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonArchtime.cs) `JsonArchtime`
+- `.txt` [Karaoke CDG Creator text](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/KaraokeCdgCreatorText.cs) `KaraokeCdgCreatorText`
+- `.xml` [NkhCuePoints](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/NkhCuePoints.cs) `NkhCuePoints`
+- `.xml` [Rdf1](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Rdf1.cs) `Rdf1`
+- `.html` [SE image HTML index](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/SeImageHtmlIndex.cs) `SeImageHtmlIndex`
+- `.xml` [SPU Image](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/SpuImage.cs) `SpuImage`
+- `.ted` [TED Caption 2.0](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Ted20.cs) `Ted20`
+- `.xml` [Timed Images XML](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TimedImagesXml.cs) `TimedImagesXml`
+- `.xml` [Timed Text Image](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TimedTextImage.cs) `TimedTextImage`
+- `.asc` [Timeline ascii](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TimelineAscii.cs) `TimeLineAscii`
+- `.asc` [Timeline footage ascii](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TimelineFootageAscii.cs) `TimeLineFootageAscii`
+- `.json` [Transcriptive Json](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/TranscriptiveJson.cs) `TranscriptiveJson`
+- `.vid` [Vid Icelandic](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/VidIcelandic.cs) `VidIcelandic`
+- `.WSB` [WSB](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Wsb.cs) `Wsb`
+
+## 未定名或仅有样本编号的解析规则（113）
+
+- `.json` [JSON Type Only load 1](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad1.cs) `JsonTypeOnlyLoad1`
+- `.json` [JSON Type Only load 2](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad2.cs) `JsonTypeOnlyLoad2`
+- `.json` [JSON Type Only load 3](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad3.cs) `JsonTypeOnlyLoad3`
+- `.json` [JSON Type Only load 4](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad4.cs) `JsonTypeOnlyLoad4`
+- `.json` [JSON Type Only load 5](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad5.cs) `JsonTypeOnlyLoad5`
+- `.json` [JSON Type Only load 6](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad6.cs) `JsonTypeOnlyLoad6`
+- `.txt` [Unknown 1](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle1.cs) `UnknownSubtitle1`
+- `.txt` [Unknown 2](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle2.cs) `UnknownSubtitle2`
+- `.txt` [Unknown 3](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle3.cs) `UnknownSubtitle3`
+- `.sub` [Unknown 4](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle4.cs) `UnknownSubtitle4`
+- `.xml` [Unknown 5](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle5.cs) `UnknownSubtitle5`
+- `.titl` [Unknown 6](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle6.cs) `UnknownSubtitle6`
+- `.txt` [Unknown 7](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle7.cs) `UnknownSubtitle7`
+- `.txt` [Unknown 8](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle8.cs) `UnknownSubtitle8`
+- `.html` [Unknown 9](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle9.cs) `UnknownSubtitle9`
+- `.txt` [Unknown 10](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle10.cs) `UnknownSubtitle10`
+- `.sub` [Unknown 11](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle11.cs) `UnknownSubtitle11`
+- `.txt` [Unknown 12](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle12.cs) `UnknownSubtitle12`
+- `.xml` [Unknown 13](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle13.cs) `UnknownSubtitle13`
+- `.xml` [Unknown 14](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle14.cs) `UnknownSubtitle14`
+- `.xml` [Unknown 15](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle15.cs) `UnknownSubtitle15`
+- `.cip` [Unknown 16](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle16.cs) `UnknownSubtitle16`
+- `.txt` [Unknown 17](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle17.cs) `UnknownSubtitle17`
+- `.txt` [Unknown 18](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle18.cs) `UnknownSubtitle18`
+- `.xml` [Unknown 19](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle19.cs) `UnknownSubtitle19`
+- `.C` [Unknown 20](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle20.cs) `UnknownSubtitle20`
+- `.rtf` [Unknown 21](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle21.cs) `UnknownSubtitle21`
+- `.txt` [Unknown 22](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle22.cs) `UnknownSubtitle22`
+- `.rtf` [Unknown 23](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle23.cs) `UnknownSubtitle23`
+- `.rtf` [Unknown 24](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle24.cs) `UnknownSubtitle24`
+- `.sub` [Unknown 25](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle25.cs) `UnknownSubtitle25`
+- `.txt` [Unknown 26](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle26.cs) `UnknownSubtitle26`
+- `.txt` [Unknown 27](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle27.cs) `UnknownSubtitle27`
+- `.xml` [Unknown 28](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle28.cs) `UnknownSubtitle28`
+- `.txt` [Unknown 29](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle29.cs) `UnknownSubtitle29`
+- `.asc` [Unknown 30](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle30.cs) `UnknownSubtitle30`
+- `.txt` [Unknown 31](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle31.cs) `UnknownSubtitle31`
+- `.txt` [Unknown 32](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle32.cs) `UnknownSubtitle32`
+- `.txt` [Unknown 33](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle33.cs) `UnknownSubtitle33`
+- `.txt` [Unknown 34](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle34.cs) `UnknownSubtitle34`
+- `.txt` [Unknown 35](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle35.cs) `UnknownSubtitle35`
+- `.txt` [Unknown 36](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle36.cs) `UnknownSubtitle36`
+- `.rtf` [Unknown 37](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle37.cs) `UnknownSubtitle37`
+- `.txt` [Unknown 38](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle38.cs) `UnknownSubtitle38`
+- `.rtf` [Unknown 39](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle39.cs) `UnknownSubtitle39`
+- `.txt` [Unknown 40](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle40.cs) `UnknownSubtitle40`
+- `.txt` [Unknown 41](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle41.cs) `UnknownSubtitle41`
+- `.txt` [Unknown 42](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle42.cs) `UnknownSubtitle42`
+- `.xml` [Unknown 43](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle43.cs) `UnknownSubtitle43`
+- `.txt` [Unknown 44](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle44.cs) `UnknownSubtitle44`
+- `.rtf` [Unknown 45](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle45.cs) `UnknownSubtitle45`
+- `.pst` [Unknown 46](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle46.cs) `UnknownSubtitle46`
+- `.txt` [Unknown 47](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle47.cs) `UnknownSubtitle47`
+- `.txt` [Unknown 48](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle48.cs) `UnknownSubtitle48`
+- `.txt` [Unknown 49](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle49.cs) `UnknownSubtitle49`
+- `.txt` [Unknown 50](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle50.cs) `UnknownSubtitle50`
+- `.txt` [Unknown 51](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle51.cs) `UnknownSubtitle51`
+- `.txt` [Unknown 52](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle52.cs) `UnknownSubtitle52`
+- `.txt` [Unknown 53](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle53.cs) `UnknownSubtitle53`
+- `.txt` [Unknown 54](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle54.cs) `UnknownSubtitle54`
+- `.rtf` [Unknown 55](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle55.cs) `UnknownSubtitle55`
+- `.txt` [Unknown 56](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle56.cs) `UnknownSubtitle56`
+- `.txt` [Unknown 57](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle57.cs) `UnknownSubtitle57`
+- `.rtf` [Unknown 58](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle58.cs) `UnknownSubtitle58`
+- `.txt` [Unknown 59](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle59.cs) `UnknownSubtitle59`
+- `.txt` [Unknown 60](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle60.cs) `UnknownSubtitle60`
+- `.txt` [Unknown 61](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle61.cs) `UnknownSubtitle61`
+- `.txt` [Unknown 62](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle62.cs) `UnknownSubtitle62`
+- `.txt` [Unknown 63](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle63.cs) `UnknownSubtitle63`
+- `.txt` [Unknown 64](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle64.cs) `UnknownSubtitle64`
+- `.txt` [Unknown 65](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle65.cs) `UnknownSubtitle65`
+- `.txt` [Unknown 66](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle66.cs) `UnknownSubtitle66`
+- `.xml` [Unknown 67](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle67.cs) `UnknownSubtitle67`
+- `.txt` [Unknown 68](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle68.cs) `UnknownSubtitle68`
+- `.txt` [Unknown 69](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle69.cs) `UnknownSubtitle69`
+- `.txt` [Unknown 70](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle70.cs) `UnknownSubtitle70`
+- `.txt` [Unknown 71](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle71.cs) `UnknownSubtitle71`
+- `.txt` [Unknown 72](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle72.cs) `UnknownSubtitle72`
+- `.txt` [Unknown 73](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle73.cs) `UnknownSubtitle73`
+- `.txt` [Unknown 74](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle74.cs) `UnknownSubtitle74`
+- `.txt` [Unknown 75](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle75.cs) `UnknownSubtitle75`
+- `.xml` [Unknown 76](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle76.cs) `UnknownSubtitle76`
+- `.txt` [Unknown 77](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle77.cs) `UnknownSubtitle77`
+- `.xml` [Unknown 78](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle78.cs) `UnknownSubtitle78`
+- `.txt` [Unknown 79](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle79.cs) `UnknownSubtitle79`
+- `.txt` [Unknown 80](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle80.cs) `UnknownSubtitle80`
+- `.txt` [Unknown 81](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle81.cs) `UnknownSubtitle81`
+- `.rtf` [Unknown 83](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle83.cs) `UnknownSubtitle83`
+- `.txt` [Unknown 84](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle84.cs) `UnknownSubtitle84`
+- `.txt` [Unknown 85](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle85.cs) `UnknownSubtitle85`
+- `.txt` [Unknown 86](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle86.cs) `UnknownSubtitle86`
+- `.txt` [Unknown 87](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle87.cs) `UnknownSubtitle87`
+- `.txt` [Unknown 88](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle88.cs) `UnknownSubtitle88`
+- `.txt` [Unknown 89](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle89.cs) `UnknownSubtitle89`
+- `.ctm` [Unknown 90](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle90.cs) `UnknownSubtitle90`
+- `.xml` [Unknown 91](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle91.cs) `UnknownSubtitle91`
+- `.xml` [Unknown 92](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle92.cs) `UnknownSubtitle92`
+- `.txt` [Unknown 93](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle93.cs) `UnknownSubtitle93`
+- `.txt` [Unknown 94](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle94.cs) `UnknownSubtitle94`
+- `.txt` [Unknown 95](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle95.cs) `UnknownSubtitle95`
+- `.txt` [Unknown 96](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle96.cs) `UnknownSubtitle96`
+- `.txt` [Unknown 97](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle97.cs) `UnknownSubtitle97`
+- `.rtf` [Unknown 98](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle98.cs) `UnknownSubtitle98`
+- `.rtf` [Unknown 99](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle99.cs) `UnknownSubtitle99`
+- `.vid` [Unknown 100](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle100.cs) `UnknownSubtitle100`
+- `.rtf` [Unknown 101](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle101.cs) `UnknownSubtitle101`
+- `.txt` [Unknown 102](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle102.cs) `UnknownSubtitle102`
+- `.txt` [Unknown 103](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle103.cs) `UnknownSubtitle103`
+- `.txt` [Unknown 104](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle104.cs) `UnknownSubtitle104`
+- `.html` [Unknown 105](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle105.cs) `UnknownSubtitle105`
+- `.txt` [Unknown 106](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle106.cs) `UnknownSubtitle106`
+- `.txt` [Unknown 107](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle107.cs) `UnknownSubtitle107`
+- `.txt` [Unknown 108](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/UnknownSubtitle108.cs) `UnknownSubtitle108`

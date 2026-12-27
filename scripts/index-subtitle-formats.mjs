@@ -67,7 +67,7 @@ const titles = [
 const out = [
   '# 字幕格式与扩展名检索表',
   '',
-  '返回[全球歌词与字幕格式指南](lyrics-subtitle-formats.md)。在本页搜索扩展名、工具名或格式名，点击名称可查看对应实现。',
+  '返回[全球歌词与字幕格式指南](lyrics-subtitle-formats.md)。本页可搜索全部扩展名。通用格式按名称列在下方，二进制格式、图像交换和未定名规则见[补充检索表](subtitle-format-index-special.md)。',
   '',
   '本表从 [Subtitle Edit 注册表](' +
     url +
@@ -77,7 +77,7 @@ const out = [
     extensions.size +
     ' 种扩展名**。版本、软件方言和样本识别规则各占一行。这个数量不能用作全球独立标准数量或轻音支持数量。',
   '',
-  '应用选择器已纳入这里的 101 个后缀。请用[字幕兼容性实测](../parity/caption-compatibility.md)核对正文、起止时间和测试范围，用[使用说明](../architecture/media-implementation.md)查看位图与媒体内嵌轨的支持条件。',
+  '应用选择器已纳入这里列出的后缀。请用[字幕兼容性实测](../parity/caption-compatibility.md)核对正文、起止时间和测试范围，用[使用说明](../architecture/media-implementation.md)查看位图与媒体内嵌轨的支持条件。',
   '',
   '每项依次列出主后缀及别名、格式名称和解析器类名。按名称排列，带 ＊ 的主后缀可在上游设置中修改，此处采用该版本默认值。同名后缀需检查内容和配套文件。最后一组单列未知来源样本，便于排查旧档。',
   '',
@@ -88,18 +88,34 @@ const out = [
     ')。使用干净的同版本源码，执行 `node scripts/index-subtitle-formats.mjs <本地源码目录>` 可复核。只读取格式声明，不执行上游程序。',
   ''
 ]
+const supplement = [
+  '# 字幕检索 · 二进制、图像交换与未定名规则',
+  '',
+  '返回[通用格式和版本说明](subtitle-format-index.md)。同一后缀可能有多条解析规则，点击格式名可查看固定版本的实现。',
+  ''
+]
 for (const [group, title] of titles.entries()) {
   const rows = records
     .filter((r) => r.group === group)
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id.localeCompare(b.id, 'en'))
-  out.push('## ' + title + '（' + rows.length + '）', '')
+  const heading = title + '（' + rows.length + '）'
+  const page = group === 0 ? out : supplement
+  if (group !== 0) {
+    const suffixes = [...new Set(rows.flatMap((row) => row.exts.map((ext) => ext.toLowerCase())))]
+    const link = 'subtitle-format-index-special.md#' + title + rows.length
+    out.push('## ' + heading, '', '[查看' + title + '](' + link + ')。', '')
+    if (suffixes.length) out.push('后缀包括 ' + suffixes.sort().join('、') + '。', '')
+  }
+  page.push('## ' + heading, '')
   for (const { name, id, exts, configured } of rows) {
     const label = name.replace(/[\\[\]|<>]/g, '\\$&')
     const suffixes = exts.map((ext, i) => '`' + ext + '`' + (i === 0 && configured ? '＊' : '')).join('、')
-    out.push('- ' + suffixes + ' [' + label + '](' + url + filename(id) + ') `' + id + '`')
+    page.push('- ' + suffixes + ' [' + label + '](' + url + filename(id) + ') `' + id + '`')
   }
-  out.push('')
+  page.push('')
 }
 const target = fileURLToPath(new URL('../docs/guides/subtitle-format-index.md', import.meta.url))
+const extra = fileURLToPath(new URL('../docs/guides/subtitle-format-index-special.md', import.meta.url))
 writeFileSync(target, out.join('\n'))
+writeFileSync(extra, supplement.join('\n'))
 console.log(records.length, 'entries,', extensions.size, 'extensions')

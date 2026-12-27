@@ -256,6 +256,7 @@ const entries = [
   'docs/reports/data/lyric-formats.md',
   'docs/reports/data/lyric-formats-fixed.md',
   'docs/guides/subtitle-format-index.md',
+  'docs/guides/subtitle-format-index-special.md',
   'docs/architecture/media-capabilities.md',
   'docs/architecture/media-implementation.md',
   'docs/architecture/account-media.md',

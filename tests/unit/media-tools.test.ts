@@ -20,11 +20,18 @@ import { indexCaptions, resumePosition, chapterBoundary } from '../../src/shared
 import { isLyricFormat, readableLyrics } from '../../src/shared/lyricFiles'
 import { readFileSync } from 'node:fs'
 it('includes every indexed suffix for reading without opening new download suffixes', () => {
+  const reference = ['subtitle-format-index', 'subtitle-format-index-special']
+    .map((name) => readFileSync('docs/guides/' + name + '.md', 'utf8'))
+    .join('\n')
+  const entries = reference.split(/\r?\n/).filter((row) => row.startsWith('- '))
   const suffixes = new Set(
-    [...readFileSync('docs/guides/subtitle-format-index.md', 'utf8').matchAll(/\x60\.([a-z0-9_-]+)\x60/gi)].map(
-      (m) => m[1].toLowerCase()
-    )
+    [...entries.join('\n').matchAll(/\x60\.([a-z0-9_-]+)\x60/gi)].map((m) => m[1].toLowerCase())
   )
+  const classes = entries.map((row) => row.match(/\x60(\w+)\x60$/)?.[1])
+  expect(classes).not.toContain(undefined)
+  expect(new Set(classes).size).toBe(entries.length)
+  expect(reference).toContain('**' + entries.length + ' 个解析器条目**')
+  expect(reference).toContain('**' + suffixes.size + ' 种扩展名**')
   expect(suffixes.size).toBeGreaterThanOrEqual(101)
   expect([...suffixes].filter((s) => !readableLyrics.includes(s))).toEqual([])
   expect(isLyricFormat('ini')).toBe(false)
