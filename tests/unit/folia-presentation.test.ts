@@ -5,7 +5,7 @@ import { nextFoliaStyle } from '../../src/shared/folia'
 import { commandSchema } from '../../src/main/commands'
 import { decodeDisplay, transferPlan, selectedPatch } from '../../src/main/preferences/portable'
 import { update } from '../../src/main/preferences/preferences'
-import { foliaDisplayDefaults as initial, stagePresentation, validFoliaDisplay, stageModes } from '../../src/shared/foliaPresentation'
+import { changeStageRow, foliaDisplayDefaults as initial, stagePresentation, validFoliaDisplay, stageModes } from '../../src/shared/foliaPresentation'
 
 const code = (data: unknown) => 'folia-theme://' + Buffer.from(JSON.stringify(data)).toString('base64')
 const plan = (data: unknown) => transferPlan(decodeDisplay(code(data)), empty().prefs)
@@ -59,13 +59,13 @@ it('round-trips active subtitle layers, background, independent decorations and 
   expect(value.preview.skipped).toBe(0)
   expect(value.after.staticLyrics).toBe(true)
   expect(value.after.foliaDisplay).toMatchObject({keywords:false,icons:true,content:'romanization'})
-  expect(stagePresentation(value.after.foliaDisplay!, 'romanization', true)).toMatchObject({
+  expect(stagePresentation(value.after.foliaDisplay!, 'romanization')).toMatchObject({
     background:{transparent:false,mode:'common',common:{opacity:0.25,useCoverColorBg:true,disableGeometricBackground:true,disableVignette:true}},
     showHarmonySubtitle:false,harmonySubtitleBackground:false,subtitleOverlayBackground:false,
     subtitleUpcomingLyricsBlur:false,subtitleOverlayOpacity:0.5,subtitleFontScale:1.25,
     subtitleOverlayLayout:'current+romanization+translation|only'
   })
-  expect(stagePresentation(initial,'translation',false)).toMatchObject({background:{transparent:true},subtitleOverlayLayout:'translation'})
+  expect(stagePresentation(initial,'translation')).toMatchObject({background:{transparent:true},subtitleOverlayLayout:'translation|only'})
 })
 it('converts bundled tuning and per-part strengths without enabling analyses or remote sources',()=>{
   const value=plan({ct:{hw:true,cws:2},cat:{hw:true},ft:{hw:true},pt:{hw:true},
@@ -94,4 +94,20 @@ it('rejects malformed stage preferences at both the command and reload boundarie
     update(p,{foliaDisplay:bad})
     expect(p.foliaDisplay).toEqual(initial)
   }
+})
+
+it('respects the preview switch in auto layout, even when there are no subtitles', () => {
+  for (const track of ['translation', 'romanization']) {
+    expect(stagePresentation(initial,track).subtitleOverlayLayout).toBe(track+'|only')
+    expect(stagePresentation({...initial,upcoming:true},track).subtitleOverlayLayout).toBe(track)
+  }
+})
+
+it('keeps successive upcoming lines distinct without offering duplicate language rows', () => {
+  expect(changeStageRow('current+translation',0,'translation')).toBe('translation+romanization')
+  expect(changeStageRow('current+translation+romanization',0,'romanization')).toBe('romanization+translation+next')
+  expect(changeStageRow('current+next',2,'next')).toBe('current+next+next')
+  expect(changeStageRow('current+translation',2,'translation')).toBe('current+translation')
+  expect(changeStageRow('current+translation+next',1,'off')).toBe('current')
+  expect(changeStageRow('current',2,'next')).toBe('current')
 })

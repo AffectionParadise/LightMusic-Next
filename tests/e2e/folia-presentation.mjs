@@ -26,17 +26,96 @@ try {
   await w.keyboard.press('Escape')
   await click('设置')
   await w.locator('.pref-grid nav button').nth(1).click()
-  const panel = w.locator('.folia-presentation')
-  await panel.locator('> button').click()
+  const panel = w.locator('.folia-groups')
+  const heading = name => panel.locator('[data-group="' + name + '"] .folia-group-heading')
   const options = panel.locator('.folia-presentation-fields')
+  await heading('backdrop').waitFor()
+  assert.equal(await panel.locator('.folia-group-heading').count(), 6)
+  for (const [term, key] of [['座位声场','cinema'], ['BPM 导演','strategy'], ['副轨字体','fonts'],
+    ['预告','subtitles'], ['边缘暗角','backdrop'], ['和声底色','lyrics']]) {
+    const title = await heading(key).getAttribute('data-setting-label')
+    const field = w.locator('.pref-search input')
+    await field.fill(term)
+    await w.locator('.pref-grid strong').filter({hasText:title}).first().click()
+    await w.waitForFunction(key => document.activeElement?.closest('.folia-group')?.dataset.group === key,key)
+  }
+  await heading('backdrop').press('Enter')
+  await options.first().waitFor()
+  await heading('backdrop').press('Enter')
+  await heading('backdrop').press('Enter')
   for (const id of ['common', 'latent', 'monet', 'nomand', 'sora', 'host']) {
     await options.locator('[data-value="' + id + '"]').click()
     await changed('background', id)
+    if (id === 'sora') {
+      // The last selection travels farthest as the six choices reflow
+      // from one to two to six rows. Sample the mark during reversal too.
+      const win = await app.browserWindow(w)
+      const original = await win.evaluate(win => [...win.getContentSize(),win.webContents.getZoomFactor()])
+      const group = panel.locator('[data-group=backdrop] .segments')
+      let frames = 0
+      for (const [x,y,z] of [[690,490,1],[690,490,1.5],[690,490,1],[690,490,2],original]) {
+        await win.evaluate((win,[x,y,z])=>{
+          win.setContentSize(x,y)
+          win.webContents.setZoomFactor(z)
+        }, [x,y,z])
+        const result = await group.evaluate(async el => {
+          const start = performance.now()
+          let frames = 0
+          let overflow = 0
+          const rect = () => {
+            const mark = getComputedStyle(el,'::before')
+            return [mark.left,mark.top,mark.width,mark.height].map(parseFloat)
+          }
+          do {
+            await new Promise(requestAnimationFrame)
+            const [x,y,width,height] = rect()
+            overflow = Math.max(overflow, -x, -y, x+width-el.clientWidth, y+height-el.clientHeight,
+              el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight)
+            frames++
+          } while (performance.now()-start < 290)
+          await Promise.allSettled(el.getAnimations().map(a=>a.finished))
+          const group = el.getBoundingClientRect()
+          const b = el.querySelector('[aria-pressed=true]').getBoundingClientRect()
+          const target = [b.left-group.left,b.top-group.top,b.width,b.height]
+          return { frames, overflow, error: Math.max(...rect().map((value,i)=>Math.abs(target[i]-value))) }
+        })
+        assert.ok(result.overflow <= 2 && result.error <= 2,JSON.stringify({x,y,z,...result}))
+        frames += result.frames
+      }
+      console.log('PASS segment bounds and alignment across',frames,'frames')
+    }
   }
+  await heading('lyrics').click()
   for (const [name, key] of [['主题关键词着色', 'keywords'], ['和声底色', 'harmonyShade'], ['显示和声', 'harmony']]) {
     await options.getByRole('checkbox', { name, exact: true }).uncheck()
     await changed(key, false)
   }
+  await heading('subtitles').click()
+  const subtitles = panel.locator('[data-group=subtitles]')
+  const preference = subtitles.getByRole('group',{name:'副轨偏好'})
+  await preference.locator('[data-value=romanization]').click()
+  await changed('content','romanization')
+  await subtitles.locator('[data-value=manual]').click()
+  await preference.waitFor({state:'hidden'})
+  await changed('rows','current')
+  await subtitles.locator('[data-value=translation]').last().click()
+  await changed('rows','current+translation')
+  await subtitles.locator('[data-value=translation]').first().click()
+  await changed('rows','translation+romanization')
+  assert.equal(await subtitles.locator('[data-value=translation]').last().isDisabled(),true)
+  await subtitles.locator('[data-value=off]').first().click()
+  await changed('rows','translation')
+  await subtitles.locator('[data-value=auto]').first().click()
+  await changed('rows','auto')
+  await preference.locator('[data-value=romanization][aria-pressed=true]').waitFor()
+  await subtitles.getByRole('checkbox',{name:'缺行时预告后续歌词'}).check()
+  await changed('upcoming',true)
+  await subtitles.getByRole('checkbox',{name:'模糊预告歌词'}).uncheck()
+  await changed('blur',false)
+  await subtitles.getByRole('checkbox',{name:'缺行时预告后续歌词'}).uncheck()
+  await changed('upcoming',false)
+  await subtitles.getByRole('checkbox',{name:'模糊预告歌词'}).waitFor({state:'hidden'})
+  await subtitles.locator('[data-value=manual]').click()
   await options.locator('[data-value=current]').click()
   await changed('rows', 'current')
   await options.locator('[data-value=next]').last().click()
@@ -45,6 +124,7 @@ try {
   await changed('rows', 'current+next+romanization')
   await options.getByRole('checkbox',{name:'模糊播放页标题栏背景'}).check()
   await changed('headerBlur',true)
+  await heading('cinema').click()
   const hall = options.getByRole('checkbox',{name:'影厅放映'})
   await hall.check()
   await options.locator('[data-value=back]').click()
@@ -57,10 +137,13 @@ try {
   })
   await hall.uncheck()
   console.log('PASS cinema settings and exit')
-  await options.getByRole('button',{name:'舞台字体与字重'}).click()
+  await heading('fonts').click()
+  assert.equal(await panel.locator('label label').count(), 0)
   const mainFace = options.getByLabel('主词字体',{exact:true})
   await mainFace.fill('url(x)')
   await options.getByRole('alert').waitFor()
+  await options.getByRole('button',{name:'还原舞台字体'}).click()
+  assert.equal(await mainFace.inputValue(),'')
   await mainFace.fill('Face One, Noto Sans')
   await mainFace.press('Enter')
   await options.getByRole('checkbox',{name:'副轨跟随主词字体'}).uncheck()
@@ -72,6 +155,12 @@ try {
     lyricsCustomFontFamily:'Face One',lyricsFontFallbackFamilies:['Noto Sans'],
     subtitleFontInheritsLyrics:false,subtitleFontFamily:'Face Two'
   })
+  const weight = panel.locator('.folia-weight input[type=range]').first()
+  await weight.press('End')
+  await w.waitForFunction(async ()=>(await window.light.initial()).prefs.foliaDisplay.fonts.lyricsFontWeight===900)
+  await panel.getByRole('button',{name:'还原主词字重'}).click()
+  await w.waitForFunction(async ()=>(await window.light.initial()).prefs.foliaDisplay.fonts.lyricsFontWeight===undefined)
+  assert.equal((await prefs()).foliaDisplay.fonts.subtitleFontFamily,'Face Two')
   await options.getByRole('button',{name:'还原舞台字体'}).click()
   await changed('fonts',undefined)
   console.log('PASS header blur, font rejection, separate families and reset')
@@ -83,8 +172,15 @@ try {
   const pool = w.locator('.folia-pool')
   const count = catalog.styles.length - 1
   assert.equal(await pool.getByRole('checkbox').count(), count)
+  const filter = w.getByLabel('筛选动效',{exact:true})
+  await filter.fill('no-result-here')
+  assert.equal(await pool.getByRole('checkbox').count(),0)
+  await filter.fill('米偌')
+  assert.equal(await pool.getByRole('checkbox').count(),1)
   await pool.getByRole('checkbox', { name: '米偌', exact: true }).uncheck()
   await w.waitForFunction(async n => (await window.light.initial()).prefs.foliaDisplay.pool.length === n, count - 1)
+  await filter.fill('')
+  assert.equal(await pool.getByRole('checkbox').count(),count)
   const before = await prefs()
   assert.ok(!before.foliaDisplay.pool.includes('miro'))
   await buttons.getByRole('button', { name: '全部参与', exact: true }).click()

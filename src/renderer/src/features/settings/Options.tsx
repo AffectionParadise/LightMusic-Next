@@ -44,7 +44,7 @@ import { active, defaults, spectrumDefaults, type Prefs } from '../../../../shar
 import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
-import { FoliaDisplayControls, FoliaPool } from './FoliaDisplayControls'
+import { FoliaDisplayControls, FoliaPool, foliaDisplayEntries } from './FoliaDisplayControls'
 import catalog from '../../../../shared/catalog.json'
 import { RecordingPanel } from './Recordings'
 import { QueueSaveScope } from '../player/QueueSaveScope'
@@ -321,7 +321,7 @@ export function Options({
         <input type="checkbox" disabled={disabled} checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
       </label>
     )
-  const shuffleStyles = check('foliaRandom', cn('切歌时随机切换 Folia 样式', 'Shuffle Folia styles on track change'))
+  const shuffleStyles = check('foliaRandom', cn('切歌时自动切换 Folia 样式', 'Switch Folia styles on track change'))
   const quality = (
     k: 'playQuality' | 'downloadQuality' | 'mvQuality' | 'mvDownloadQuality',
     label: string
@@ -1144,13 +1144,14 @@ export function Options({
                   },
                   {
                     title: cn('Folia 动效', 'Folia effects'),
+                    entries: foliaDisplayEntries(en),
                     keywords: 'Folia 动效 随机 切歌 自动隐藏 播放栏 底栏 shuffle random auto hide bar',
                     body: (
                       <>
                         {shuffleStyles}
-                        <SettingExplanation pref="foliaDisplay" title={cn('背景、和声和副轨', 'Backgrounds, harmony and subtitles')} en={en}>
-                          <FoliaDisplayControls prefs={p} en={en} set={set} />
-                        </SettingExplanation>
+                        <FoliaDisplayControls prefs={p} en={en} set={set} dark={theme.mode !== 'LIGHT'}
+                          song={privateSong || t?.video ? undefined : t} tempo={s.styleTempo} send={send} session={s.session} />
+                        {settingLink('graphics', 'visualizerFps', cn('舞台帧率、画质与采样', 'Stage frame rate, quality and sampling'))}
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
                         {explain('foliaAnalysis', cn('整曲分析', 'Full-track analysis'),
@@ -1167,6 +1168,7 @@ export function Options({
                         )}
                         <Reveal>{p.foliaAnalysis && <p className="folia-panel-guide" role="status">
                           {s.foliaScan?.status === 'missing' ? cn('请先在智能混音中安装拍点、人声或分轨模型。', 'Install beat, vocal or stem models in AutoMix.') :
+                            s.foliaScan?.status === 'unsupported' ? cn('当前曲目不满足分析条件，不会启动模型。', 'This track is ineligible. No analysis will start.') :
                             s.foliaScan?.status === 'checking' ? cn('正在核对本地分析结果。', 'Checking saved results.') :
                             s.foliaScan?.status === 'uncached' ? cn('没有可用的本地分析结果，不会重新分析。', 'No cached results. Analysis will not start.') :
                             s.foliaScan?.status === 'waiting' ? cn('模型已暂停或智能混音优先，暂不补算。', 'Models suspended or AutoMix has priority.') :

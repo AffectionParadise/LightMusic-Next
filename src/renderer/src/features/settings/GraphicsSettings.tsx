@@ -224,29 +224,42 @@ function Presets({ s, en, set }: Props) {
 
 function SamplingReport({ s, en, set }: Props) {
   const [message, show] = useState('')
-  const cancel = useRef<(() => void) | undefined>(undefined)
+  const [query, refresh] = useState(0)
   const display = s.prefs.foliaDisplay
-  function probe() {
-    cancel.current?.()
-    cancel.current = diagnoseSampling(en, display.sampling ?? samplingDefaults, show)
-  }
-  const flags = JSON.stringify(display.sampling)
+  const sampling = display.sampling ?? samplingDefaults
+  // Settings updates can remount the canvas. Discard stale probes and wait
+  // for the new stage before asking what the renderer actually applied.
+  const flags = JSON.stringify(sampling)
   useEffect(() => {
-    show('')
-    return () => cancel.current?.()
-  }, [flags, en])
-  useEffect(() => {
-    probe()
-  }, [])
-  return <>
-    <div className="row folia-pool-actions">
-      <button className="pill" type="button" onClick={() => set(reapplySampling(display))}>
-        {en ? 'Reapply sampling' : '重新应用采样'}
-      </button>
-      <button className="pill" type="button" onClick={probe}>{en ? 'Check active stage' : '诊断当前舞台'}</button>
+    show(en ? 'Checking the active stage…' : '正在检查当前舞台…')
+    let cancel: (() => void) | undefined
+    const timer = window.setTimeout(() => {
+      cancel = diagnoseSampling(en, sampling, show)
+    }, 240)
+    return () => {
+      window.clearTimeout(timer)
+      cancel?.()
+    }
+  }, [flags, query, en, s.prefs.style, s.prefs.lyricRenderScale, s.session])
+  return (
+    <div className="sampling-report">
+      <div className="row folia-pool-actions">
+        <button className="pill" type="button" onClick={() => refresh(n => n + 1)}>
+          <Icon name="samplingReport" size={16} />
+          {en ? 'Check active stage' : '诊断当前舞台'}
+        </button>
+        <button className="pill" type="button" onClick={() => set(reapplySampling(display))}>
+          <Icon name="samplingRestart" size={16} />
+          {en ? 'Reapply sampling' : '重新应用采样'}
+        </button>
+      </div>
+      <p role="status" className="graphics-caption">{message}</p>
+      <Reveal>{sampling.autoReload === false && <p className="graphics-caption">
+        {en ? 'Manual reload is on. Reapply or switch styles to use new settings.' :
+          '当前为手动重载。修改后请重新应用采样，或切换歌词样式。'}
+      </p>}</Reveal>
     </div>
-    <Reveal>{message && <p role="status" className="graphics-caption">{message}</p>}</Reveal>
-  </>
+  )
 }
 
 export function graphicsSections({ s, en, set }: Props): SettingSection[] {

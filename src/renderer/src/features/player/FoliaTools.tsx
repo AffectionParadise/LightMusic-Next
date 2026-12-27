@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { StemMixer } from './StemMixer'
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Controls'
@@ -32,7 +33,12 @@ export function FoliaTools({ title, en, open, song, audio, playback, lyrics, seg
         <h4>{en ? 'Playback' : '播放'}</h4>
         <div className="folia-actions">{playback}</div>
         <StemMixer en={en} />
-        <h4>{en ? 'Lyrics and visuals' : '歌词与画面'}</h4>
+        <div className="folia-tools-heading">
+          <h4>{en ? 'Lyrics and visuals' : '歌词与画面'}</h4>
+          <button type="button" className="link" onClick={() => open('settings:lyrics:foliaDisplay')}>
+            {en ? 'Folia effects' : 'Folia 动效'}<ChevronRight size={15} aria-hidden />
+          </button>
+        </div>
         <div className="folia-actions">
           <button className="btn" onClick={() => open('style')}>
             <Icon name="style" /><span>{en ? 'Lyric style' : '歌词样式'}</span>

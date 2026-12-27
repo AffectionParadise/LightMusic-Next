@@ -1,7 +1,7 @@
 import { useSampling } from './useSampling'
 import { strokePort } from './handwriting'
 import { bindOverlap, overlapTarget } from './foliaOverlap'
-import { handwritingModes, stagePresentation } from '../../../../shared/foliaPresentation'
+import { handwritingModes, stagePresentation, stageTracks } from '../../../../shared/foliaPresentation'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
@@ -181,18 +181,15 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const stageDuration = placeholder?.duration ?? duration
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const display = p.foliaDisplay
-  const roman = !placeholder && (display.content === 'romanization' || (display.content === 'auto' &&
-    p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))))
-  const splitTracks = roman || display.rows.includes('romanization') || p.style === 'mod:kotonoha:kotonoha'
-  const translated = p.translation || display.rows.includes('translation') || display.content === 'translation'
+  const { roman, explicit, translated, splitTracks } = stageTracks(p, s.lines)
   const segmented = useMemo(
     () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,
     [s.lines, p.lyricSegments, song?.id]
   )
   const lines = useMemo(
     () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks,
-      display.rows !== 'auto' || display.content !== 'auto' ? 'both' : undefined).lines,
-    [placeholder, segmented, duration, translated, splitTracks, display.rows, display.content]
+      explicit ? 'both' : undefined).lines,
+    [placeholder, segmented, duration, translated, splitTracks, explicit]
   )
   // Folium uses the lyric array as part of its mount key. A structured clone
   // on every adjustment would recreate the preview and interrupt text entry.
@@ -216,9 +213,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const imported = !original ? display.pair?.[side] : undefined
     const detail = imported ?? (!original ? theme.folia?.[side] : undefined)
     const manual = p.style === 'tune' && p.tuneKeywordColors ? tuneColors(p.tuneKeywords) : []
-    const track = roman ? 'romanization' : 'translation'
+    const track = !placeholder && roman ? 'romanization' : 'translation'
     const fonts = fontThemes(display.fonts)
-    const presentation = stagePresentation(display, track, !!placeholder || lines.some((l) => !!l[track]))
+    const presentation = stagePresentation(display, track)
     // Folia interprets a transparent background as a transparent desktop.
     // The host also uses it to skip a second background. In Miro that would
     // inadvertently disable both the paper and the snow street.

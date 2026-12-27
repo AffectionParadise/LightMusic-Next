@@ -139,15 +139,207 @@
   width: 100%;
   min-width: 0;
 }
-.folia-presentation > .pill {
-  --disclosure-label-wrap: normal;
-  max-width: 100%;
-  height: auto;
-  min-height: 36px;
-  padding-block: 6px;
-  overflow-wrap: anywhere;
-}
 .folia-presentation-fields label {
   justify-content: space-between;
   padding-block: 0.45rem;
 }
+
+.folia-pool-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--line);
+  margin-top: .75rem;
+}
+.folia-pool-filter .clear-field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.folia-pool-filter input {
+  min-width: 0;
+  width: 100%;
+}
+.folia-pool-filter [role='status'] {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.folia-groups {
+  container: folia-settings / inline-size;
+}
+.folia-group {
+  border-bottom: 1px solid var(--hover);
+}
+.folia-group-heading {
+  display: grid;
+  grid-template-columns: minmax(min(38%, 12rem), 1fr) minmax(0, max-content) auto;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 6px 7px 0;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  transition: background-color var(--field-in), color var(--field-in);
+}
+.folia-group-heading > span:first-child {
+  font-weight: 550;
+}
+.folia-group-heading > span + span {
+  text-align: end;
+  color: var(--muted);
+  font-size: .92em;
+  font-variant-numeric: tabular-nums;
+}
+.folia-group-heading svg {
+  color: var(--muted);
+  transition: rotate var(--disclosure-fade) var(--ease-out);
+}
+.folia-group-heading[aria-expanded='true'] > :is(span:first-child, svg) {
+  color: var(--accent);
+}
+.folia-group-heading[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+:where(html:not([data-list-keys])) .folia-group-heading:hover,
+.folia-group-heading:focus-visible {
+  background: var(--hover);
+}
+.folia-group-heading:active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--hover));
+}
+.folia-group-heading:focus-visible {
+  outline-offset: -2px;
+}
+.folia-group .folia-presentation-fields:not(.folia-strategy) {
+  margin-block: 1px .75rem;
+  padding: .35rem .85rem;
+  border-radius: var(--card-radius);
+  background: var(--card-fill);
+  border: 1px solid var(--line);
+}
+.folia-group .folia-director {
+  padding: .45rem 0;
+  margin: 0;
+  background: none;
+  border: 0;
+}
+.folia-group .folia-presentation-fields > :is(label, .segment-setting):last-child,
+.folia-group .reveal-block > :is(label, .segment-setting):last-child {
+  border-bottom-color: transparent;
+}
+.folia-group .folia-presentation-fields > .pill,
+.folia-group .folia-presentation-fields > .reveal-block > .pill {
+  margin-block: .4rem;
+  max-width: 100%;
+  min-height: 36px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.folia-group label:not(.slider-row) > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.folia-group .folia-presentation-fields label:not(.slider-row) {
+  flex-wrap: nowrap;
+}
+.folia-weight {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  padding-block: .25rem;
+  border-bottom: 1px solid var(--hover);
+}
+.folia-weight .slider-row {
+  min-width: 0;
+  flex: 1;
+  border: none;
+}
+.folia-weight .pill {
+  padding-inline: 10px;
+}
+.folia-group .slider-row > input.lm-slider {
+  width: min(13rem, 42%);
+}
+/* Position the mark in the track's coordinates. A translate percentage
+   is relative to the mark itself and can span several tracks when a
+   horizontal selection turns into a full-width row mid-transition. */
+.folia-group .segment-setting .segments {
+  --stage-columns: var(--count);
+  --stage-rows: 1;
+  grid-template-columns: repeat(var(--stage-columns), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
+.folia-group .segment-setting .segments::before {
+  --column: mod(var(--index), var(--stage-columns));
+  --row: round(down, var(--index) / var(--stage-columns), 1);
+  bottom: auto;
+  left: calc(3px + (100% - 6px) * var(--column) / var(--stage-columns));
+  top: calc(3px + (100% - 6px) * var(--row) / var(--stage-rows));
+  width: calc((100% - 6px) / var(--stage-columns));
+  height: calc((100% - 6px) / var(--stage-rows));
+  translate: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback, .still-overlays) .folia-group .segments::before {
+    transition: left var(--segment-motion), top var(--segment-motion),
+      width var(--segment-motion), height var(--segment-motion);
+  }
+}
+@container folia-settings (max-width: 30rem) {
+  .folia-group-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px .5rem;
+    padding-block: 9px;
+  }
+  .folia-group-heading > span + span {
+    grid-area: 2 / 1;
+    text-align: start;
+  }
+  .folia-group-heading svg {
+    grid-area: 1 / 2 / span 2;
+  }
+  .folia-group .segment-setting .segments {
+    width: 100%;
+    min-width: 0;
+  }
+  .folia-group .segment-setting .segments:has(> button:nth-child(6)) {
+    --stage-columns: 3;
+    --stage-rows: 2;
+  }
+}
+@container folia-settings (max-width: 26rem) {
+  .folia-group .slider-row:has(.exact-value) > span:first-child {
+    flex-basis: 100%;
+  }
+  .folia-group .slider-row:has(.exact-value) > input.lm-slider {
+    min-width: 0;
+    max-width: none;
+    flex: 1;
+  }
+  .folia-group .folia-faces > span:first-child {
+    flex-basis: 100%;
+  }
+  .folia-group .folia-faces .clear-field {
+    flex-basis: 9rem;
+  }
+}
+/* Below the width needed by the shortest English choices, move the
+   selection vertically, keeping the same keyboard and focus behavior. */
+@container folia-settings (max-width: 18rem) {
+  .folia-group .segment-setting .segments:has(> button:nth-child(3)) {
+    --stage-columns: 1;
+    --stage-rows: var(--count);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folia-group-heading, .folia-group-heading svg { transition: none; }
+}
+:is(.reduce, .still-overlays) .folia-group-heading,
+:is(.reduce, .still-overlays) .folia-group-heading svg { transition: none; }

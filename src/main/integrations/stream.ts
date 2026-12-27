@@ -9,11 +9,11 @@ import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/con
 import { resolvePalette } from '../../core/palette'
 import { lyricFamily } from '../../shared/fonts'
 import { fontThemes } from '../../shared/foliaFonts'
-import { stagePresentation } from '../../shared/foliaPresentation'
+import { stagePresentation, stageTracks } from '../../shared/foliaPresentation'
 import { applyLyricSegments } from '../../core/lyricSegmentation'
 import type { Theme } from '../../core/theme'
 import type { LyricSegmentRow } from '../../shared/lyricSegmentation'
-import { currentLine, lineEnd, timeline, vocalTracks, type Line } from '../../core/lyrics'
+import { combinedSubtitle, currentLine, lineEnd, timeline, vocalTracks, type Line } from '../../core/lyrics'
 import { StageInput, type StageSong } from './stage'
 import { StagePlayer } from './stagePlayer'
 import page from './overlay.html?raw'
@@ -75,10 +75,9 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
   const preferred = fonts.primary.fontFamilyStack ?? (family ? [family] : [])
   const fontFamilyStack = [...new Set([...preferred, 'Microsoft YaHei', 'Noto Sans CJK SC', 'sans-serif'])]
   const follow = c.secondary === 'stage'
-  const autoRoman = display.content==='romanization' || (display.content==='auto' && p.romaji && !p.translation)
-  const preferredRow = autoRoman ? 'romanization' : 'translation'
-  const presentation = stagePresentation(display, preferredRow, song.lines.some(line=>
-    autoRoman ? line.roman || line.providedRoman : line.sub))
+  const tracks = stageTracks(p, song.lines)
+  const preferredRow = tracks.roman ? 'romanization' : 'translation'
+  const presentation = stagePresentation(display, preferredRow)
   const rowsToShow = (display.rows === 'auto' ? preferredRow : display.rows).split('+')
   const folia = c.layout === 'folia' && mode !== 'normal' && song.lines.some((l) => l.time >= 0)
   const sub = (l: Line, index: number) => {
@@ -86,17 +85,24 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
     if (follow) {
       if (!display.subtitles) return
       let next = index
-      const content = rowsToShow.map(row => row === 'current' ? l.text : row === 'next' ?
-        song.lines[++next]?.text : row === 'translation' ? l.sub : reading).filter(Boolean)
+      const translation = tracks.explicit ? l.sub : combinedSubtitle(l, tracks.translated, tracks.splitTracks)
+      const content: string[] = []
+      for (const row of rowsToShow) {
+        const text = row === 'current' ? l.text : row === 'next' ? song.lines[++next]?.text
+          : row === 'translation' ? translation : tracks.explicit ? reading : l.roman
+        if (text && (row === 'next' || !content.includes(text))) content.push(text)
+      }
       return content.join('\n') || (display.upcoming ? song.lines[index+1]?.text : undefined)
     }
     return c.secondary === 'both' ? [reading, l.sub].filter(Boolean).join('\n') :
       c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? reading : undefined
   }
   const track = c.secondary === 'both' ? 'both' : c.secondary === 'roman' ? 'romanization' : 'translation'
+  const choice = follow ? tracks.explicit ? 'both' : undefined
+    : c.secondary === 'translation' || c.secondary === 'roman' || c.secondary === 'both' ? c.secondary : 'none'
   const timed = folia
-    ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration, false, true,
-        follow ? 'both' : c.secondary === 'translation' || c.secondary === 'roman' || c.secondary === 'both' ? c.secondary : 'none').lines
+    ? timeline(rows ? applyLyricSegments(song.lines, rows) : song.lines, song.duration,
+        tracks.translated, tracks.splitTracks, choice).lines
     : undefined
   return {
     title: song.title,

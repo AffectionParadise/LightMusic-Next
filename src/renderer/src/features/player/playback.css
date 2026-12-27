@@ -1265,6 +1265,21 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
 .btn.folia-pin {
   right: 68px;
 }
+/* A five-button transport is 472px wide. Reserve 110px on either
+   side plus a 12px gap before placing both actions side by side. */
+@media (max-width: 716px) {
+  .btn.folia-pin {
+    right: 18px;
+    bottom: calc(72px + var(--bar-lift, 0px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.visual-page:not(.reduce, .still-overlays) .btn.folia-pin {
+    transition: opacity 180ms ease, translate 220ms var(--ease-out),
+      right var(--disclosure-time) var(--ease-out), bottom var(--disclosure-time) var(--ease-out),
+      visibility 0s linear 0s;
+  }
+}
 .btn.folia-pin[aria-pressed='true'] {
   color: var(--action-ink);
 }
@@ -1384,6 +1399,29 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
 }
 .folia-actions .btn:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   background: color-mix(in srgb, var(--accent) 17%, var(--hover));
+}
+.folia-tools-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-block: 5px 2px;
+}
+.folia-tools .folia-tools-heading h4 { margin-block: 0; }
+.folia-tools .folia-tools-heading .link {
+  flex: none;
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  color: var(--accent);
+  white-space: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding-inline: 6px 2px;
+  font-size: 12px;
 }
 .folia-tools .dialog > label {
   margin-top: 12px;

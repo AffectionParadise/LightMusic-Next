@@ -239,3 +239,28 @@ it('unpacks four LX tracks and prefers the word clock over repeated outer text',
   const fallback = await decodeLyrics(Buffer.from('[00:01]fallback\n[awlrc:lrc:%%%]'), 'lrc')
   expect(fallback.lyric).toBe('[00:01]fallback')
 })
+
+it('follows the player subtitle track, preview switch and manual layout in both OBS renderers', () => {
+  const state = empty()
+  const options = optionsWith(connectionDefaults, {secondary:'stage',layout:'folia'})!
+  const song = {title:'Test',artist:'',album:'',duration:5,lines:[
+    {time:0,text:'A',words:[],roman:'read',sub:'meaning'},
+    {time:1,text:'B',words:[]}, {time:2,text:'C',words:[]}
+  ]}
+  Object.assign(state.prefs,{style:'sonnet',translation:true,romaji:true})
+  const plain = {...options,layout:'pair' as const}
+  const effect = () => stageConfig(song,options,state).effect!
+  const lines = () => stageConfig(song,plain,state).lines
+  expect(effect().subtitleOverlayLayout).toBe('translation|only')
+  expect(effect().lines?.[0].translation).toBe('read\nmeaning')
+  expect(lines()[0].sub).toBe('read\nmeaning')
+  expect(lines()[1].sub).toBeUndefined()
+  state.prefs.foliaDisplay={...state.prefs.foliaDisplay,upcoming:true,content:'romanization'}
+  expect(effect().subtitleOverlayLayout).toBe('romanization')
+  expect(lines()[1].sub).toBe('C')
+  state.prefs.foliaDisplay.rows='translation+next'
+  expect(effect().subtitleContentMode).toBe('translation')
+  expect(lines()[0].sub).toBe('meaning\nB')
+  state.prefs.foliaDisplay.rows='translation+translation'
+  expect(lines()[0].sub).toBe('meaning')
+})

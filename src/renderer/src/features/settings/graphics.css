@@ -1,3 +1,23 @@
+.sampling-report {
+  margin-top: .65rem;
+  padding: .75rem;
+  background: var(--card-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+}
+.sampling-report .graphics-caption {
+  margin: .55rem 0 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sampling-report .pill {
+  max-width: 100%;
+  min-height: 36px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sampling-report .pill .control-icon { flex-shrink: 0; }
 .graphics-presets,
 .graphics-metrics {
   display: grid;

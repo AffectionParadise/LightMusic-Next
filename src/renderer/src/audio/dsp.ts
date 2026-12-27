@@ -133,7 +133,8 @@ export function setupSound(
     .catch(() => bypass('unavailable'))
   function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes, running = true) {
     listening.configure(p, reset)
-    room.configure(p.effectsOn && !p.mono && running && !!p.foliaDisplay.cinema?.spatial,reset || !running)
+    const cinema = p.foliaDisplay.cinema
+    room.configure(p.effectsOn && !p.mono && running && !!cinema?.enabled && cinema.spatial, reset || !running)
     ddc.configure(p)
     const fx = p.effectsOn ? p : sound
     const {db,source}=playbackGain(p,t,notes)

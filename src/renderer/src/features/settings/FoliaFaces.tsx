@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { validFoliaFonts, type FoliaFonts } from '../../../../shared/foliaFonts'
 import { SegmentSetting } from '../../ui/Controls'
 import { ClearField, Slider } from '../../ui/Inputs'
-import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Reveal } from '../../ui/Disclosure'
 
 type Props = { fonts: FoliaFonts; en: boolean; save: (fonts: FoliaFonts) => void }
 
@@ -44,8 +44,8 @@ function FaceList({ fonts, sub, en, save }: Props & { sub: boolean }) {
 }
 
 export function FoliaFaces({fonts, en, save}: Props) {
-  const [open, expand] = useState(false)
   const t = (zh:string,english:string) => en ? english : zh
+  const [revision, reset] = useState(0)
   const inherits = fonts.subtitleFontInheritsLyrics !== false
   const face = (sub:boolean) => {
     const style = sub ? 'subtitleFontStyle' : 'lyricsFontStyle'
@@ -63,25 +63,24 @@ export function FoliaFaces({fonts, en, save}: Props) {
       <SegmentSetting title={sub ? t('副轨字形','Subtitle style') : t('主词字形','Lyric style')}
         options={[['auto',t('默认','Default')],['sans',t('无衬线','Sans')],['serif',t('衬线','Serif')],['mono',t('等宽','Mono')]]}
         value={fonts[style] ?? 'auto'} change={value=>set(style,value==='auto' ? undefined : value)} />
-      <FaceList key={JSON.stringify([field,fonts[field],fonts[stack]])} sub={sub} fonts={fonts} en={en} save={save}/>
-      <label><span>{label} · {fonts[weight] ?? t('自动','Auto')}</span>
+      <FaceList key={JSON.stringify([revision,field,fonts[field],fonts[stack]])} sub={sub} fonts={fonts} en={en} save={save}/>
+      <div className="folia-weight">
         <Slider label={label} min={100} max={900} step={10} value={fonts[weight] ?? 500} change={v=>set(weight,v)}/>
-      </label>
+        <button className="pill" type="button" disabled={fonts[weight] === undefined} onClick={() => set(weight)}
+          aria-label={sub ? t('还原副轨字重', 'Reset subtitle weight') : t('还原主词字重', 'Reset lyric weight')}>
+          {fonts[weight] === undefined ? t('自动', 'Auto') : t('还原', 'Reset')}
+        </button>
+      </div>
     </>
   }
   return <>
-    <button className="pill" type="button" aria-expanded={open} onClick={()=>expand(!open)}>
-      <DisclosureLabel expanded={open} more={t('舞台字体与字重','Stage fonts and weight')} less={t('收起字体设置','Hide font settings')} />
-    </button>
-    <Reveal>{open && <div>
-      <p>{t('按顺序填写字体名称，用逗号分隔。舞台、OBS 与视觉同步使用名称，不传输字体文件。部分样式会指定字形。',
+    <p>{t('按顺序填写字体名称，用逗号分隔。舞台、OBS 与视觉同步使用名称，不传输字体文件。部分样式会指定字形。',
         'Enter face names in order, separated by commas. The stage, OBS and sync use names only. Some styles specify their own faces.')}</p>
       {face(false)}
-      <label>{t('副轨跟随主词字体','Use lyric fonts for subtitles')}
+      <label><span>{t('副轨跟随主词字体','Use lyric fonts for subtitles')}</span>
         <input type="checkbox" checked={inherits} onChange={()=>save({...fonts,subtitleFontInheritsLyrics:!inherits})}/>
       </label>
       <Reveal>{!inherits && <div>{face(true)}</div>}</Reveal>
-      <button className="pill" type="button" onClick={()=>save({})}>{t('还原舞台字体','Reset stage fonts')}</button>
-    </div>}</Reveal>
+      <button className="pill" type="button" onClick={() => { reset(n => n + 1); save({}) }}>{t('还原舞台字体','Reset stage fonts')}</button>
   </>
 }

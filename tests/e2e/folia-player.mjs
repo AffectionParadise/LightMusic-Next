@@ -55,6 +55,40 @@ try {
   const track = bar.locator('.seek-rail input')
   await bar.waitFor()
   await send({ type: 'toggle' })
+  // Exercise the renderer itself. A missing translation must respect the preview
+  // toggle just as a manual layout does, without starting or seeking audio.
+  const display = (await state()).prefs.foliaDisplay
+  const preview = stage.getByText('秋日回声',{exact:true})
+  await set({foliaDisplay:{...display,upcoming:true}})
+  await preview.first().waitFor()
+  await set({foliaDisplay:{...display,upcoming:false}})
+  await preview.first().waitFor({state:'hidden'})
+  await set({foliaDisplay:{...display,rows:'current+next+next'}})
+  await preview.first().waitFor()
+  await stage.getByText('花开',{exact:true}).first().waitFor()
+  await set({foliaDisplay:display})
+  await preview.first().waitFor({state:'hidden'})
+  assert.equal((await state()).playing,false)
+  await click('播放选项')
+  await tools.getByRole('button',{name:'Folia 动效'}).click()
+  await w.locator('.folia-groups').waitFor()
+  assert.ok(await w.locator('.folia-groups').evaluate(el=>{
+    const {top,bottom}=el.closest('.pref-page').getBoundingClientRect()
+    const y=el.getBoundingClientRect().top
+    return y>=top && y<bottom
+  }))
+  await w.getByRole('button',{name:'舞台帧率、画质与采样'}).click()
+  const report = w.locator('.sampling-report')
+  await report.locator('[role=status]').filter({hasText:'DPR'}).waitFor()
+  await w.locator('[data-pref=foliaAutoReload] input').uncheck()
+  await report.locator('[role=status]').filter({hasText:'手动重载'}).waitFor()
+  await report.getByRole('button',{name:'重新应用采样'}).click()
+  await w.waitForFunction(async () => !!(await window.light.initial()).prefs.foliaDisplay.sampling?.revision)
+  await report.getByRole('button',{name:'诊断当前舞台'}).click()
+  await report.locator('[role=status]').filter({hasText:'DPR'}).waitFor()
+  await set({foliaDisplay:display})
+  await close()
+  console.log('PASS live preview gating, three rows, paused clock, player settings shortcut and sampling report')
   for (const showSeekButtons of [false, true]) {
     await set({ showSeekButtons })
     await bar.locator(`.center > :last-child:nth-child(${showSeekButtons ? 5 : 3})`).waitFor()
@@ -90,6 +124,27 @@ try {
   await send({ type: 'seek', time: 3, session: before.session })
   await send({ type: 'toggle' })
   assert.equal((await state()).prefs.style, 'sonnet')
+  const win = await app.browserWindow(w)
+  const size = await win.evaluate(win => [...win.getContentSize(), win.webContents.getZoomFactor()])
+  const pin = w.locator('.folia-pin')
+  await pin.waitFor()
+  for (const [width, height, zoom] of [[790,524,1],[690,524,1],[690,524,1.25],[690,524,1.5],
+    [690,524,1.75],[690,524,2],size]) {
+    await win.evaluate((win,[x,y,z]) => {
+      win.setContentSize(x,y)
+      win.webContents.setZoomFactor(z)
+    }, [width,height,zoom])
+    await w.waitForFunction(() => {
+      const targets = ['footer', '.folia-launch', '.folia-pin'].map(sel => document.querySelector(sel))
+      if (targets.some(el => !el || el.hasAttribute('data-moving'))) return false
+      const boxes = targets.map(el => el.getBoundingClientRect())
+      return boxes.every((b,i) => b.width && b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 &&
+        b.bottom <= innerHeight + 1 && boxes.slice(i+1).every(a =>
+          Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom) >= 5))
+    })
+    await pin.click({trial:true})
+  }
+  console.log('PASS pin, playback options and transport separation at 100–200%')
   await send({ type: 'toggle' })
   await w.mouse.move(0, 180)
   await w.locator('footer[data-idle]').waitFor({ state: 'attached' })
@@ -127,6 +182,10 @@ try {
         await page.frameLocator('iframe.folia').locator('#stage[data-mode="' + mode + '"]').waitFor()
     }
     await checkBoth('sonnet')
+    // Desktop initialization can outlast the idle timer. Wake the actual
+    // transport through the stage before checking previous-track behavior.
+    await w.mouse.move(255, 237)
+    await w.locator('footer:not([data-idle])').waitFor()
     await click('上一首')
     const random = (await state()).prefs.style
     assert.notEqual(random, 'sonnet')
@@ -134,6 +193,8 @@ try {
     await set({ style: 'sonnet' })
     await checkBoth('sonnet')
     await send({ type: 'wallpaperMode' })
+    await w.mouse.move(231, 254)
+    await launchButton.waitFor()
     console.log('Player and follow wallpaper committed the same shuffled effect')
   }
   await click('播放选项')

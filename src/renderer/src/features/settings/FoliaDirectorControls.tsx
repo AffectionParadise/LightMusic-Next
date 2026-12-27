@@ -8,10 +8,20 @@ import { Slider, Spinner } from '../../ui/Inputs'
 
 type Props = {
   prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void; song?: Track
-  open: boolean; expand: (open:boolean) => void; tools: ReactNode; children: ReactNode
+  open: boolean; expand?: (open:boolean) => void; tools: ReactNode; children: ReactNode
   tempo?: TempoState; act: (action: 'apply'|'detect') => void
 }
 const styles = catalog.styles.filter(item => item.id !== 'normal')
+
+export function strategyNames(en: boolean) {
+  const t = (zh: string, english: string) => en ? english : zh
+  return {
+    random: t('每曲随机', 'Shuffle'),
+    bag: t('随机池＋', 'Random Pool+'),
+    fixed: t('固定随机', 'Remember'),
+    bpm: t('BPM 导演', 'BPM Director')
+  }
+}
 
 export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tools, children, tempo, act }: Props) {
   const [test, simulate] = useState(120)
@@ -31,12 +41,7 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
     failed: t('未检测到稳定节拍','No reliable beat'), low: t('置信度不足','Low confidence')
   }
   const corrected = song && corrections.some(([id]) => id === song.id)
-  const names = {
-    random: t('每曲随机', 'Shuffle'),
-    bag: t('随机池＋', 'Random Pool+'),
-    fixed: t('固定随机', 'Remember'),
-    bpm: t('BPM 导演', 'BPM Director')
-  }
+  const names = strategyNames(en)
   function patch(change: Partial<StyleDirector>, style?: string) {
     set({ foliaDisplay: { ...display, director: { ...config, ...change } }, ...(style ? { style } : {}) })
   }
@@ -79,17 +84,17 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
   return (
     <div className="folia-presentation folia-director">
       <div className="folia-shuffle-toolbar">
-        <button type="button" className="pill" aria-expanded={open} onClick={() => expand(!open)}>
+        {expand && <button type="button" className="pill" aria-expanded={open} onClick={() => expand(!open)}>
           <DisclosureLabel expanded={open} more={t('样式切换', 'Style switching')} less={t('收起样式切换', 'Hide switching')} />
           <span>{names[strategy]}</span>
-        </button>
+        </button>}
         {tools}
       </div>
       {children}
       <Reveal>{open && <div className="folia-presentation-fields folia-strategy">
         <SegmentSetting title={t('切换策略', 'Switching strategy')} value={strategy}
           options={Object.entries(names)} change={value => patch({ strategy: value as StyleDirector['strategy'] })} />
-        <p>{!prefs.foliaRandom ? t('启用上方的随机切换后使用所选策略。', 'Enable shuffle above to use this strategy.')
+        <p>{!prefs.foliaRandom ? t('开启切歌时自动切换后使用所选策略。', 'Turn on automatic switching to use this strategy.')
           : prefs.style === 'normal' ? t('选择一个 Folia 样式后开始切换。', 'Choose a Folia style to start switching.')
           : strategy === 'bag' ? t('每轮打乱所选范围，优先避开最近三首。混合范围每第四次优先抽取本轮剩余模组。', 'Shuffle once per round, avoid the last three, and prefer an available mod every fourth draw.')
           : strategy === 'fixed' ? t('首次随机后记住这首歌的样式，最多保留 2000 首。', 'Remember the first draw for up to 2,000 songs.')
@@ -181,10 +186,8 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
               <option value="">{t('保留当前样式','Keep current')}</option>{modes}
             </select>
           </label>
-          <label><span>{t('置信度门槛','Confidence threshold')} · {Math.round(options.threshold * 100)}%</span>
-            <Slider label={t('置信度门槛','Confidence threshold')} min={0} max={100} value={Math.round(options.threshold * 100)}
-              step={1} change={v => detection({ threshold: v / 100 })} />
-          </label>
+          <Slider label={t('置信度门槛 (%)','Confidence threshold (%)')} min={0} max={100}
+            value={Math.round(options.threshold * 100)} step={1} change={v => detection({ threshold: v / 100 })} />
           <label><span>{t('分析时长（秒）','Analyze seconds')}</span>
             <Spinner label={t('分析时长','Analyze seconds')} min={20} max={120} value={options.seconds} change={seconds => detection({ seconds })} />
           </label>

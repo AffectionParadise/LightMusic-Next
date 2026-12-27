@@ -32,11 +32,12 @@ export function useSampling(port: MessagePort | undefined, enabled: boolean) {
 }
 
 export function diagnoseSampling(en: boolean, value: FoliaSampling, show: (text: string) => void) {
-  const states: Record<string,string> = {
-    off: '关闭', on: '已生效', native: '原生倍率已足够', budget: '超出像素预算',
-    unavailable: '设备不可用', requested: '等待 WebGL 画布'
+  const states: Record<string, [string, string]> = {
+    off: ['关闭', 'Off'], on: ['已生效', 'On'], native: ['原生倍率已足够', 'Native scale sufficient'],
+    budget: ['超出像素预算', 'Pixel budget exceeded'], unavailable: ['设备不可用', 'Unavailable'],
+    requested: ['等待 WebGL 画布', 'Waiting for WebGL']
   }
-  const read = (key: string) => Object.hasOwn(states,key) ? en ? key : states[key] : '—'
+  const read = (key: string) => Object.hasOwn(states, key) ? states[key][en ? 1 : 0] : '—'
   const receive = ({ detail: d }: CustomEvent) => {
     if (!d || !Number.isFinite(d.ratio) || !Number.isInteger(d.width) || !Number.isInteger(d.height)) return
     clearTimeout(timer)

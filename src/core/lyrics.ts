@@ -282,6 +282,10 @@ export function lyricWords(line: Line, end: number, measure?: (text: string) => 
 }
 // Canvas-based Folia styles accept text subtitles, not DOM ruby. Preserve
 // original glyphs and word clocks, and send the readings on the subtitle track.
+export function combinedSubtitle(line: Line, translate: boolean, separateRoman: boolean) {
+  return [kanaSubtitle(line), !separateRoman && line.roman, translate && line.sub].filter(Boolean).join('\n') || undefined
+}
+
 function kanaSubtitle(line: Line) {
   if (!line.furigana?.length) return
   let text = '',
@@ -351,9 +355,7 @@ export function timeline(lines: Line[], duration: number, translate = true, roma
           ...(backgroundVocals?.length && { backgroundVocals }),
           ...((l.estimatedWordTiming || (!document && !l.words.length)) && { estimatedWordTiming: true }),
           ...(l.wordSegments && { wordSegments: l.wordSegments }),
-          translation: choice ? secondary.translation :
-            [kanaSubtitle(l), !romanization && l.roman, translate && l.sub].filter(Boolean).join('\n') ||
-            undefined,
+          translation: choice ? secondary.translation : combinedSubtitle(l, translate, romanization),
           romanization: choice || romanization ? secondary.romanization : undefined,
           words: document || l.words.length
             ? l.words

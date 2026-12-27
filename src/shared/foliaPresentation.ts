@@ -1,4 +1,6 @@
 import catalog from './catalog.json'
+import type { Line } from '../core/lyrics'
+import type { Prefs } from './model'
 import { validDirector, type StyleDirector } from './foliaDirector'
 import { validFoliaFonts, type FoliaFonts } from './foliaFonts'
 import { readablePair, songPair } from '../core/foliaPair'
@@ -119,15 +121,49 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
     data.subtitleScale >= 0.5 && data.subtitleScale <= 2
 }
 
-export function stagePresentation(display: FoliaDisplay, track: string, hasSecondary: boolean) {
-  const auto = display.rows === 'auto'
-  const layout = auto ? track : display.rows
+// Repeated Next rows advance through the song. Repeating a language instead
+// would make the renderer silently drop a row. Keep imported layouts readable.
+export function changeStageRow(layout: string, index: number, value: string) {
+  const rows = layout.split('+')
+  if (index < 0 || index > rows.length || index > 2) return layout
+  if (index && value === 'off') rows.splice(index)
+  else {
+    if (index && value !== 'next' && rows.some((row, i) => i !== index && row === value)) return layout
+    rows[index] = value
+    if (!index) {
+      for (let i = 1; i < rows.length; i++) {
+        if (rows[i] === value) rows[i] = ['translation', 'romanization'].find(key => !rows.includes(key)) ?? 'next'
+      }
+    }
+  }
+  const next = rows.join('+')
+  return validStageRows(next) ? next : layout
+}
+
+// The player, wallpaper and OBS follow mode must agree on combined vs separate tracks.
+export function stageTracks(p: Pick<Prefs, 'foliaDisplay' | 'romaji' | 'translation' | 'furigana' | 'style'>, lines: Line[]) {
+  const { rows, content } = p.foliaDisplay
+  const explicit = rows !== 'auto' || content !== 'auto'
+  const roman = rows !== 'auto'
+    ? rows.split('+').find(row => row === 'translation' || row === 'romanization') === 'romanization'
+    : content === 'romanization' || (content === 'auto' && p.romaji && !p.translation &&
+        !(p.furigana && lines.some(line => line.furigana?.length)))
+  return {
+    roman,
+    explicit,
+    translated: p.translation || rows.includes('translation') || content === 'translation',
+    splitTracks: roman || rows.includes('romanization') || p.style === 'mod:kotonoha:kotonoha'
+  }
+}
+
+export function stagePresentation(display: FoliaDisplay, track: string) {
+  const layout = display.rows === 'auto' ? track : display.rows
   return {
     showHarmonySubtitle: display.harmony,
     harmonySubtitleBackground: display.harmonyShade,
     hideTranslationSubtitle: !display.subtitles,
     subtitleContentMode: track,
-    subtitleOverlayLayout: layout + ((auto && !hasSecondary) || display.upcoming ? '' : '|only'),
+    subtitleOverlayLayout: layout + (display.upcoming ? '' : '|only'),
     subtitleOverlayOpacity: display.subtitleOpacity,
     subtitleOverlayBackground: display.shade,
     subtitleUpcomingLyricsBlur: display.blur,
