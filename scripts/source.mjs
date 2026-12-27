@@ -116,6 +116,7 @@ const entries = [
   'docs/reports/settings-acceptance.md',
   'docs/reports/folia-macos-gpu.md',
   'docs/reports/folia-086-audit.md',
+  'docs/reports/folia-086-port.md',
   'docs/reports/folia-086-details.md',
   'docs/reports/folia-086-settings.md',
   'docs/reports/folia-settings-gap.md',
