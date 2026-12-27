@@ -10,6 +10,8 @@
   background: color-mix(in srgb, var(--tone) 23%, var(--panel));
   font-size: 17px;
   font-weight: 600;
+  /* Keep the initial centered even when a fallback font has unusually tall metrics. */
+  line-height: 1;
   border-radius: 50%;
   overflow: hidden;
   user-select: none;

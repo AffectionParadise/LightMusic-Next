@@ -412,6 +412,15 @@ try {
   assert.ok(await reply.evaluate((el) => el === document.activeElement))
   const missing = panel.locator('.comment-row').filter({ hasText: '吉他' }).first()
   assert.equal(await missing.locator('div.comment-avatar').innerText(), '橙')
+  // Stress the fallback initial independently of the fonts installed on the host.
+  assert.ok(await missing.locator('div.comment-avatar').evaluate((avatar) => {
+    const row = avatar.parentElement
+    const previous = row.style.lineHeight
+    row.style.lineHeight = '3'
+    const fits = avatar.scrollHeight <= avatar.clientHeight + 1
+    row.style.lineHeight = previous
+    return fits
+  }), 'A tall inherited line box must not shift or clip the avatar initial')
   const broken = panel.locator('.comment-row').filter({ hasText: '新评1' }).first()
   await broken.locator('div.comment-avatar').waitFor()
   assert.equal(await broken.locator('.comment-avatar').innerText(), '城')
