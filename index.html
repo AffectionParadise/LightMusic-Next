@@ -622,7 +622,7 @@
         )
       }
 
-      // A prefix can only resume the matching revision. It never counts as a playable file.
+      // Prefixes or per-interval checkpoints must match the revision. They never count as playable files.
       const partial = (file) => 'partial:' + file
       async function checkpoint(job) {
         if (
@@ -635,7 +635,10 @@
           return
         const { file, used } = job
         job.saved = used
-        const entry = { hash: manifest[file][1], at: Date.now(), prefix: job.buf.slice(0, used) }
+        const entry = { hash: manifest[file][1], at: Date.now() }
+        if (job.parts)
+          entry.parts = job.parts.map((count, i) => job.buf.slice(i * partBytes, i * partBytes + count))
+        else entry.prefix = job.buf.slice(0, used)
         await storage((store) => store.put(entry, partial(file)), true).catch(() => {
           job.saved = 0
         })
@@ -653,17 +656,18 @@
           }
           const entry = await storage((s) => s.get(partial(file)))
           if (!entry) return
-          const { prefix, hash, at } = entry
+          const { prefix, hash, at, parts } = entry
+          const fresh = hash === manifest[file][1] && Number.isFinite(at) && Date.now() - at <= 86400000
+          if (fresh && parts && restoreParts(job, parts)) return
           if (
-            hash !== manifest[file][1] ||
+            !fresh ||
             !(prefix instanceof Uint8Array) ||
             !prefix.length ||
-            prefix.length >= job.buf.length ||
-            !Number.isFinite(at) ||
-            Date.now() - at > 86400000
+            prefix.length >= job.buf.length
           ) {
             await storage((s) => s.delete(partial(file)), true)
           } else if (prefix.length > job.used && !job.discard) {
+            delete job.parts
             job.buf.set(prefix)
             job.saved = job.used = prefix.length
           }
@@ -705,6 +709,157 @@
           window.addEventListener('online', finish, { once: true })
         })
       }
+
+      const partBytes = 384 * 1024
+      const partLength = (job, i) => Math.min(partBytes, job.buf.length - i * partBytes)
+      function restoreParts(job, parts) {
+        if (
+          !Array.isArray(parts) ||
+          parts.length !== Math.ceil(job.buf.length / partBytes) ||
+          !parts.every((buf, i) => buf instanceof Uint8Array && buf.length <= partLength(job, i))
+        )
+          return false
+        const count = parts.reduce((sum, b) => sum + b.length, 0)
+        if (!count || count >= job.buf.length) return false
+        if (count > job.used && !job.discard) {
+          job.parts = parts.map((buf, i) => {
+            job.buf.set(buf, i * partBytes)
+            return buf.length
+          })
+          job.saved = job.used = count
+        }
+        return true
+      }
+      function track(job, began) {
+        const pct = Math.min(99, Math.floor((100 * job.used) / job.buf.length))
+        if (pct !== job.percent) {
+          job.percent = pct
+          report(job, pct + '%')
+        }
+        if (
+          job.used - (job.saved || 0) >= 262144 &&
+          performance.now() - (job.checkpointAt || began) > 1500
+        ) {
+          job.checkpointAt = performance.now()
+          checkpoint(job)
+        }
+      }
+      async function readBody(response, append) {
+        if (!response.body?.getReader) return append(new Uint8Array(await response.arrayBuffer()))
+        const reader = response.body.getReader()
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) return
+          append(value)
+        }
+      }
+
+      // On a slow connection let each origin claim only the next unclaimed interval.
+      // Each byte is written at its final offset. No partial response is usable before the whole-file digest.
+      async function rangedVideo(job) {
+        const {
+          buf,
+          file,
+          controller: { signal }
+        } = job
+        job.parts ??= Array(Math.ceil(buf.length / partBytes)).fill(0)
+        while (job.used < buf.length) {
+          await waitForNetwork(job, signal)
+          if (signal.aborted) throw aborted()
+          let offline = false
+          const round = new AbortController()
+          const disconnect = () => {
+            offline = true
+            round.abort()
+          }
+          window.addEventListener('offline', disconnect, { once: true })
+          const queue = job.parts.map((_, i) => i).filter((i) => job.parts[i] < partLength(job, i))
+          async function pull(origin) {
+            while (queue.length && !round.signal.aborted && !signal.aborted) {
+              const i = queue.shift(),
+                begin = i * partBytes + job.parts[i],
+                end = i * partBytes + partLength(job, i)
+              const req = new AbortController(),
+                stop = () => req.abort()
+              signal.addEventListener('abort', stop, { once: true })
+              round.signal.addEventListener('abort', stop, { once: true })
+              let timer
+              const reset = () => {
+                clearTimeout(timer)
+                timer = setTimeout(stop, 12000)
+              }
+              const started = performance.now()
+              try {
+                reset()
+                const r = await fetch(origin + 'clips/' + file, {
+                  signal: req.signal,
+                  credentials: 'omit',
+                  referrerPolicy: 'no-referrer',
+                  cache: 'no-store',
+                  headers: { Range: 'bytes=' + begin + '-' + (end - 1) }
+                })
+                const range = r.headers.get('Content-Range')
+                // GitHub Raw doesn't expose Content-Range to cross-origin JS. Require 206, exact
+                // body length and, on this HTTPS-only path, the pinned SHA-256 before saving.
+                if (
+                  r.status !== 206 ||
+                  /text\/|json/i.test(r.headers.get('Content-Type') || '') ||
+                  (!(origin === source && range === null) &&
+                    range !== 'bytes ' + begin + '-' + (end - 1) + '/' + buf.length)
+                )
+                  throw Error('range')
+                await readBody(r, (chunk) => {
+                  const at = i * partBytes + job.parts[i]
+                  if (req.signal.aborted || at + chunk.length > end) throw Error('range')
+                  buf.set(chunk, at)
+                  job.parts[i] += chunk.length
+                  job.used += chunk.length
+                  reset()
+                  track(job, started)
+                })
+                if (job.parts[i] !== partLength(job, i)) throw Error('truncated')
+              } catch {
+                // Retire the failing origin. The other lane can finish exactly the missing bytes.
+                stop()
+                if (job.parts[i] !== partLength(job, i)) queue.unshift(i)
+                return false
+              } finally {
+                clearTimeout(timer)
+                signal.removeEventListener('abort', stop)
+                round.signal.removeEventListener('abort', stop)
+              }
+            }
+
+            return true
+          }
+          try {
+            const [pageOK, mirrorOK] = await Promise.all([pull('./'), pull(source)])
+            // A slower origin may fail after the other has already drained the queue.
+            if (queue.length && !offline && !signal.aborted && (pageOK || mirrorOK))
+              await pull(pageOK ? './' : source)
+          } finally {
+            window.removeEventListener('offline', disconnect)
+          }
+          if (signal.aborted) throw aborted()
+          if (!offline && navigator.onLine !== false) break
+          await checkpoint(job)
+        }
+        if (job.used === buf.length && (await valid(file, buf))) {
+          delete job.parts
+          return buf
+        }
+        // Neither origin could finish the split request. Resume the contiguous prefix via the ordinary path.
+        let prefix = 0
+        for (const count of job.parts) {
+          prefix += count
+          if (count < partBytes) break
+        }
+        job.used = prefix === buf.length ? 0 : prefix
+        job.saved = 0
+        delete job.parts
+        await storage((s) => s.delete(partial(file)), true).catch(() => {})
+      }
+
       async function transfer(job) {
         const {
           file,
@@ -777,28 +932,10 @@
               }
               buf.set(chunk, job.used)
               job.used += chunk.length
-              if (
-                job.used - (job.saved || 0) >= 262144 &&
-                performance.now() - (job.checkpointAt || began) > 1500
-              ) {
-                job.checkpointAt = performance.now()
-                checkpoint(job)
-              }
               reset()
-              const pct = Math.min(99, Math.floor((100 * job.used) / buf.length))
-              if (job.percent !== pct) {
-                job.percent = pct
-                report(job, pct + '%')
-              }
+              track(job, began)
             }
-            if (response.body?.getReader) {
-              const reader = response.body.getReader()
-              for (;;) {
-                const { done, value } = await reader.read()
-                if (done) break
-                append(value)
-              }
-            } else append(new Uint8Array(await response.arrayBuffer()))
+            await readBody(response, append)
             if (job.used !== buf.length) throw Error('truncated')
             if (!(await valid(file, buf))) {
               job.used = job.saved = 0
@@ -855,7 +992,18 @@
         if (job.debounce && job.listeners.size === 1) await sleep(80, job.controller.signal)
         let data
         try {
-          data = await transfer(job)
+          // Don't spend extra round trips on small files, local servers or fast networks.
+          const measured = rates.filter(Boolean)
+          const constrained = measured.length ? Math.max(...measured) < 192 * 1024 : slow
+          if (
+            hosted &&
+            crypto.subtle &&
+            file.endsWith('.mp4') &&
+            job.buf.length >= 4 * partBytes &&
+            (job.parts || (!job.used && constrained))
+          )
+            data = await rangedVideo(job)
+          if (!data) data = await transfer(job)
         } catch (e) {
           await checkpoint(job)
           throw e
@@ -913,13 +1061,19 @@
                 job.retire = setTimeout(() => {
                   if (!job.listeners.size && job.pending) job.controller.abort()
                 }, 220)
-              else job.controller.abort()
+              else {
+                job.controller.abort()
+                // Explicit cancellation completes only after load() has stored the final checkpoint.
+                if (!preview) return
+              }
             }
             reject(aborted())
           }
           job.listeners.add(notify)
           signal.addEventListener('abort', cancel, { once: true })
-          job.pending.then(resolve, reject).finally(release)
+          job.pending
+            .then((data) => (signal.aborted ? reject(aborted()) : resolve(data)), reject)
+            .finally(release)
           notify(job.message, job.used, job.buf.length)
         })
       }
