@@ -292,6 +292,91 @@
           margin: 12px 0;
         }
       }
+
+      [hidden] {
+        display: none !important;
+      }
+      .screen {
+        position: relative;
+      }
+      #poster {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #quality {
+        display: flex;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 3px;
+        gap: 3px;
+        margin: 18px 0 0;
+      }
+      #quality button {
+        flex: 1;
+        font-size: 14px;
+        background: transparent;
+        border-color: transparent;
+        padding: 6px;
+      }
+      #quality button[aria-pressed='true'] {
+        background: var(--card);
+        border-color: var(--line);
+      }
+      #quality button:hover {
+        color: var(--accent);
+      }
+      #state {
+        margin: 12px 0;
+        min-height: 46px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .actions button,
+      #clear {
+        font-size: 14px;
+      }
+      #clear {
+        border: none;
+        color: var(--accent);
+        background: transparent;
+        padding: 6px 0;
+      }
+      #saving:empty {
+        display: none;
+      }
+      #saving {
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      #network {
+        font-size: 13px;
+      }
+      #count {
+        overflow-wrap: anywhere;
+      }
+      #retry {
+        color: var(--accent);
+      }
+      #play {
+        white-space: nowrap;
+      }
+      button:focus:not(:focus-visible) {
+        outline: none;
+      }
+      @media (forced-colors: active) {
+        button[aria-pressed='true'],
+        #quality button[aria-pressed='true'] {
+          border: 2px solid Highlight;
+        }
+      }
     </style>
   </head>
   <body>
@@ -321,7 +406,13 @@
       </nav>
       <section>
         <div class="stage">
-          <div class="screen"><canvas aria-label="歌词录屏" width="288" height="624"></canvas></div>
+          <div class="screen">
+            <img id="poster" alt="" hidden /><canvas
+              aria-label="歌词录屏"
+              width="288"
+              height="624"
+            ></canvas>
+          </div>
           <div class="clock">
             <output id="time">0.000</output><output id="count">准备画面…</output><span id="duration"></span>
           </div>
@@ -332,14 +423,22 @@
           </div>
         </div>
         <div class="info">
-          <small class="caption">无声预览 · 每秒 15 帧</small>
+          <small class="caption" id="caption">无声预览 · 每秒 15 帧</small>
           <h1 id="title">iPhone 逐字动画</h1>
           <p id="note"></p>
+          <div id="quality" role="group" aria-label="预览画质">
+            <button aria-pressed="true">自动</button><button aria-pressed="false">轻量</button
+            ><button aria-pressed="false">标准</button>
+          </div>
           <p id="state" role="status"></p>
-          <p>
-            拖动时直接查看目标画面。暂停后可用方向键或上一帧、下一帧按钮查看。预览帧经过抽样，不用于原片精确计时。
-          </p>
+          <div class="actions">
+            <button id="retry" hidden>重新加载</button><button id="video">下载 MP4</button
+            ><button id="cancel" hidden>取消保存</button>
+          </div>
+          <p id="saving" role="status"></p>
+          <p>拖动进度条，或暂停后用左右方向键逐帧查看。画面经过抽样，精确计时请以原片为准。</p>
           <p id="network"></p>
+          <button id="clear" hidden>清除录屏缓存</button>
         </div>
       </section>
       <footer>
@@ -347,6 +446,7 @@
         ><a id="original" target="_blank" rel="noopener noreferrer">查看原评论 ↗</a>
       </footer>
     </main>
+    <script id="posters" type="application/json">{"words":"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","line":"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","duet":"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"}</script>
     <script id="clips" type="application/json">
       {}
     </script>
@@ -374,89 +474,265 @@
         // Keep color conversion consistent when a user revisits the same small preview frame.
         ctx = canvas.getContext('2d', { willReadFrequently: true })
       const slider = $('seek')
-      const cached = new Map()
+
       let current, template
       function decode64(data) {
         return Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
       }
-      function progress(name, text) {
-        if (current && videos[current.i][0] === name && !current.frames) $('state').textContent = text
+
+      const manifest = {
+        'words.webp': [739832, '9eca5f615c1f575fb68792d13419b4d9d8dd1b2c029e4e435d7e9bfc5015f867'],
+        'words-lite.webp': [289148, '99a92f1d9e258f3774ef19514003c5be9503dc317e338f12fdb19f3e3ae2b58a'],
+        'words.mp4': [1841809, '8bc05d22c8be0ebd289f96b06176e37afd3537692c74d7fcedf475eae81198c4'],
+        'line.webp': [2434418, '352eb26e0eca1df996f78792f8e1ae3f9510d11414b59b3d4bf2c227b0370ef1'],
+        'line-lite.webp': [895050, '35b8e699ca6938daa91b71af00fd932cd2778db0106308ed71da736ce2849d67'],
+        'line.mp4': [4251421, '42ebbe1b7b4c55e0775a31b32172a1a2ebdb5966e25b84f80bbde689575b3663'],
+        'duet.webp': [1774412, 'cb025c880c7c3905e4ae64ee2a17cc0b474f2075e14a7fd11629218025107d8f'],
+        'duet-lite.webp': [621338, '55bdcc0810c18de62c760eb2e2ec77064ec67963614da4dc80f7e7aedc8c767d'],
+        'duet.mp4': [2822042, 'c548b1ca1e60abd3e0b5b3d7984a8f2a1ccb99d97809313cd6b1b74d517229c2']
       }
-      async function download(name, root) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const controller = new AbortController()
-          let timeout,
+      const site = 'https://affectionparadise.github.io/LightMusic-Next/'
+      const source =
+        'https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/acffc8dff89bf2918e3d4f9a0680ac2fb9d22b6c/docs/guides/'
+      const onDisk = location.protocol === 'file:'
+      const hosted = location.href.startsWith(site)
+      const cacheName = 'lightmusic-next-lyrics-media-v1'
+      const persistent = !onDisk && window.isSecureContext && 'indexedDB' in window
+      const jobs = new Map()
+      const aborted = () => new DOMException('cancelled', 'AbortError')
+      function sleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(aborted())
+          const cancel = () => {
+            clearTimeout(timer)
+            reject(aborted())
+          }
+          const timer = setTimeout(() => {
+            signal.removeEventListener('abort', cancel)
+            resolve()
+          }, ms)
+          signal.addEventListener('abort', cancel, { once: true })
+        })
+      }
+      function retryDelay(header) {
+        if (!header) return 0
+        return (
+          Math.max(0, /^\d+$/.test(header) ? 1000 * Number(header) : Date.parse(header) - Date.now()) || 0
+        )
+      }
+      async function valid(file, buf) {
+        const [size, hash] = manifest[file]
+        if (!(buf instanceof Uint8Array)) return false
+        if (buf.length !== size) return false
+        if (window.crypto?.subtle) {
+          const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', buf))
+          return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') === hash
+        }
+        if (file.endsWith('.webp')) indexFrames(buf)
+        return file.endsWith('.webp') || String.fromCharCode(...buf.subarray(4, 8)) === 'ftyp'
+      }
+      // Keep one verified asset per name, independent of the browser's HTTP and service worker caches.
+      let database
+      function storage(action, write = false) {
+        if (!persistent) return Promise.reject(Error('storage disabled'))
+        if (!database) {
+          database = new Promise((resolve, reject) => {
+            const req = indexedDB.open(cacheName, 1)
+            const timer = setTimeout(() => reject(Error('storage timeout')), 1100)
+            req.onupgradeneeded = () => req.result.createObjectStore('files')
+            req.onsuccess = () => {
+              clearTimeout(timer)
+              resolve(req.result)
+            }
+            req.onerror = () => {
+              clearTimeout(timer)
+              reject(req.error)
+            }
+          })
+        }
+        return database.then(
+          (db) =>
+            new Promise((resolve, reject) => {
+              const tx = db.transaction('files', write ? 'readwrite' : 'readonly')
+              const r = action(tx.objectStore('files'))
+              tx.oncomplete = () => resolve(r.result)
+              tx.onabort = () => reject(tx.error)
+            })
+        )
+      }
+      async function lookup(file) {
+        try {
+          const hit = await storage((s) => s.get(file))
+          if (!hit) return
+          if (await valid(file, hit)) return hit
+          await storage((s) => s.delete(file), true)
+        } catch {
+          /* Storage can be disabled. Continue in memory. */
+        }
+      }
+      async function cachedQuality(standard, light) {
+        if (jobs.get(standard)?.data) return false
+        if (jobs.get(light)?.data) return true
+        const keys = await storage((s) => s.getAllKeys()).catch(() => [])
+        if (keys.includes(standard)) return false
+        return keys.includes(light) || slow
+      }
+
+      function report(job, message) {
+        job.message = message
+        for (const notify of job.listeners) notify(message, job.used, job.buf.length)
+      }
+      async function transfer(job) {
+        const {
+          file,
+          buf,
+          controller: { signal }
+        } = job
+        const roots = onDisk ? [site, source] : hosted ? ['./', source] : ['./']
+        let host = 0
+        for (let attempt = 0; attempt < 4; attempt++) {
+          if (signal.aborted) throw aborted()
+          const request = new AbortController()
+          const stop = () => request.abort()
+          signal.addEventListener('abort', stop, { once: true })
+          let timer,
+            wait = 0,
             permanent = false
           const reset = () => {
-            clearTimeout(timeout)
-            timeout = setTimeout(() => controller.abort(), 15000)
+            clearTimeout(timer)
+            timer = setTimeout(stop, 12000)
           }
+          const deadline = setTimeout(stop, 90000)
           try {
             reset()
-            const response = await fetch(root + name + '.webp', {
+            const response = await fetch(roots[host] + 'clips/' + file, {
+              signal: request.signal,
               credentials: 'omit',
               referrerPolicy: 'no-referrer',
-              signal: controller.signal,
-              cache: attempt ? 'reload' : 'default'
+              cache: attempt || job.used ? 'no-store' : 'default',
+              headers: job.used ? { Range: 'bytes=' + job.used + '-' } : {}
             })
-            if (!response.ok) {
-              permanent = response.status < 500 && response.status !== 408
-              throw Error('resource')
+            const { status, headers } = response
+            if (status !== 200 && status !== 206) {
+              if (status === 416 && job.used) job.used = 0
+              else permanent = status < 500 && ![408, 425, 429].includes(status)
+              wait = retryDelay(headers.get('Retry-After'))
+              throw Error('HTTP ' + status)
             }
-            if (!response.body?.getReader) return new Uint8Array(await response.arrayBuffer())
-            const reader = response.body.getReader()
-            const size = Number(response.headers.get('content-length'))
-            const parts = []
-            let total = 0
-            for (;;) {
-              const { done, value } = await reader.read()
-              if (done) break
-              reset()
-              parts.push(value)
-              total += value.byteLength
-              if (total > 3000000) {
-                controller.abort()
-                permanent = true
+            // Some mirrors ignore Range. A full response replaces the prefix, never appends to it.
+            if (status === 200) job.used = 0
+            else if (
+              headers.get('Content-Range') !==
+              'bytes ' + job.used + '-' + (buf.length - 1) + '/' + buf.length
+            ) {
+              job.used = 0
+              throw Error('range')
+            }
+            if (/text\/|json/i.test(headers.get('Content-Type') || '')) throw Error('type')
+            const append = (chunk) => {
+              if (signal.aborted) throw aborted()
+              if (job.used + chunk.length > buf.length) {
+                job.used = 0
                 throw Error('size')
               }
-              progress(
-                name,
-                '正在载入画面 · ' +
-                  (size
-                    ? Math.min(100, Math.round((100 * total) / size)) + '%'
-                    : Math.round(total / 1024) + ' KiB')
-              )
+              buf.set(chunk, job.used)
+              job.used += chunk.length
+              reset()
+              const pct = Math.min(99, Math.floor((100 * job.used) / buf.length))
+              if (job.percent !== pct) {
+                job.percent = pct
+                report(job, pct + '%')
+              }
             }
-            const data = new Uint8Array(await new Blob(parts).arrayBuffer())
-            if (data.length < 12 || new DataView(data.buffer).getUint32(4, true) + 8 !== data.length)
-              throw Error('incomplete')
-            return data
+            if (response.body?.getReader) {
+              const reader = response.body.getReader()
+              for (;;) {
+                const { done, value } = await reader.read()
+                if (done) break
+                append(value)
+              }
+            } else append(new Uint8Array(await response.arrayBuffer()))
+            if (job.used !== buf.length) throw Error('truncated')
+            if (!(await valid(file, buf))) {
+              job.used = 0
+              throw Error('verification')
+            }
+            return buf
           } catch (error) {
-            if (attempt || permanent) throw error
-            progress(name, '连接中断，正在重新载入…')
-            await new Promise((resolve) => setTimeout(resolve, 500))
+            stop()
+            if (signal.aborted) throw aborted()
+            if (job.used === buf.length) job.used = 0
+            if (attempt === 3) throw error
+            // Prefer a same-origin resume. Try the pinned repository copy on persistent failures.
+            if (permanent || wait > 10000) {
+              if (host + 1 >= roots.length) throw error
+              host++
+              wait = 0
+            } else if (!wait && attempt >= 1 && roots.length > 1) host = 1 - host
+            report(job, (job.used ? '续传' : '重试') + ' ' + (attempt + 1) + '/3')
           } finally {
-            clearTimeout(timeout)
+            clearTimeout(timer)
+            clearTimeout(deadline)
+            signal.removeEventListener('abort', stop)
           }
+          await sleep(Math.max(wait, 400 * 2 ** attempt + Math.random() * 180), signal)
         }
       }
-      function bytes(name) {
-        if (!cached.has(name)) {
-          const root =
-            location.protocol === 'file:'
-              ? 'https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/'
-              : './clips/'
-          const pending = bundle[name] ? Promise.resolve(decode64(bundle[name])) : download(name, root)
-          cached.set(
-            name,
-            pending.catch((error) => {
-              cached.delete(name)
-              throw error
+      async function load(job) {
+        const { file } = job
+        const hit = await lookup(file)
+        if (job.controller.signal.aborted) throw aborted()
+        if (hit) return hit
+        const data = await transfer(job)
+        await storage((s) => s.put(data, file), true).catch(() => {})
+        return data
+      }
+      // A tab, a video download and an offline export can share a transfer. Only the last owner cancels it.
+      async function bytes(file, signal, notify) {
+        if (signal.aborted) throw aborted()
+        const id = file.split('.')[0]
+        if (bundle[id]) return decode64(bundle[id])
+        let job = jobs.get(file)
+        if (!job) {
+          job = { file, buf: new Uint8Array(manifest[file][0]), used: 0, listeners: new Set() }
+          jobs.set(file, job)
+        }
+        if (job.data) return job.data
+        if (job.pending && job.controller.signal.aborted) {
+          await job.pending.catch(() => {})
+          return bytes(file, signal, notify)
+        }
+        if (!job.pending) {
+          job.controller = new AbortController()
+          job.message = '正在连接…'
+          job.percent = -1
+          job.pending = load(job)
+            .then((data) => {
+              job.data = data
+              job.buf = data
+              return data
             })
-          )
+            .finally(() => {
+              job.pending = null
+            })
         }
-        return cached.get(name)
+        return new Promise((resolve, reject) => {
+          const release = () => {
+            job.listeners.delete(notify)
+            signal.removeEventListener('abort', cancel)
+          }
+          const cancel = () => {
+            release()
+            if (!job.listeners.size && job.pending) job.controller.abort()
+            reject(aborted())
+          }
+          job.listeners.add(notify)
+          signal.addEventListener('abort', cancel, { once: true })
+          job.pending.then(resolve, reject).finally(release)
+          notify(job.message, job.used, job.buf.length)
+        })
       }
+
       // These WebPs store opaque, full-size VP8 frames. Do not use partial rectangles as standalone images.
       function indexFrames(buf) {
         const frames = []
@@ -472,7 +748,11 @@
           throw Error('container')
         const width = u24(24) + 1,
           height = u24(27) + 1
-        if (width !== 288 || ![608, 624].includes(height)) throw Error('resolution')
+        if (
+          !(width === 288 && [608, 624].includes(height)) &&
+          !(width === 212 && [448, 460].includes(height))
+        )
+          throw Error('resolution')
         let duration = 0
         for (let p = 12; p + 8 <= buf.length;) {
           const length = view.getUint32(p + 4, true),
@@ -506,6 +786,7 @@
       function pause(s) {
         cancelAnimationFrame(s.timer)
         s.playing = false
+        s.ahead.clear()
         $('play').textContent = '播放'
       }
       function fail(s) {
@@ -513,30 +794,52 @@
         pause(s)
         s.failed = true
         ready(false)
-        $('state').textContent = '画面载入失败。可点当前栏目重试，或从文档打开 MP4。'
+        $('count').textContent = '未加载'
+        $('retry').hidden = false
+        $('state').textContent = local
+          ? '画面无法读取，请重新保存离线版。'
+          : '暂时无法载入。可重新加载或切换画质，恢复联网后会自动重试。'
       }
-      // Decode only the most recent request. A late image must never paint over a new selection.
+      async function decodeFrame(frame) {
+        const { chunk } = frame
+        const header = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80)
+        new DataView(header.buffer).setUint32(4, chunk.length + 4, true)
+        const src = URL.createObjectURL(new Blob([header, chunk], { type: 'image/webp' }))
+        try {
+          const image = new Image()
+          image.src = src
+          await image.decode()
+          return image
+        } finally {
+          URL.revokeObjectURL(src)
+        }
+      }
+      // Decode at most two frames ahead. Never queue a sequence of intermediate scrub targets.
+      function prepare(s) {
+        if (!s.playing) return
+        const queue = s.ahead
+        for (const i of queue.keys()) if (i <= s.index || i > s.index + 2) queue.delete(i)
+        for (let i = s.index + 1; i < Math.min(s.index + 3, s.frames.length); i++) {
+          if (!queue.has(i))
+            queue.set(
+              i,
+              decodeFrame(s.frames[i]).catch(() => null)
+            )
+        }
+      }
       async function render(s) {
         if (s.drawing || s.failed || current !== s) return
         s.drawing = true
         try {
           while (s === current && s.shown !== s.index) {
             const id = s.index
-            const { chunk } = s.frames[id]
-            const header = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80)
-            new DataView(header.buffer).setUint32(4, chunk.length + 4, true)
-            const src = URL.createObjectURL(new Blob([header, chunk], { type: 'image/webp' }))
-            try {
-              const image = new Image()
-              image.src = src
-              await image.decode()
-              if (s === current && id === s.index) {
-                ctx.drawImage(image, 0, 0)
-                s.shown = id
-                $('count').textContent = id + 1 + ' / ' + s.frames.length + ' 帧'
-              }
-            } finally {
-              URL.revokeObjectURL(src)
+            const image = (await s.ahead.get(id)) || (await decodeFrame(s.frames[id]))
+            if (s === current && id === s.index) {
+              ctx.drawImage(image, 0, 0)
+              $('poster').hidden = true
+              s.shown = id
+              $('count').textContent = id + 1 + ' / ' + s.frames.length + ' 帧'
+              prepare(s)
             }
           }
         } catch {
@@ -545,6 +848,7 @@
           s.drawing = false
         }
       }
+
       function select(s, i) {
         s.index = Math.max(0, Math.min(i, s.frames.length - 1))
         slider.value = s.index
@@ -558,6 +862,7 @@
         if (s.failed || s.playing || !s.frames) return
         if (s.index === s.frames.length - 1) select(s, 0)
         s.playing = true
+        prepare(s)
         $('play').textContent = '暂停'
         const zero = performance.now() - s.frames[s.index].start
         function tick(now) {
@@ -574,38 +879,125 @@
         }
         s.timer = requestAnimationFrame(tick)
       }
-      async function openClip(i) {
-        if (current) pause(current)
-        const s = (current = { i, index: 0, shown: -1 })
+
+      const qualities = [...document.querySelectorAll('#quality button')]
+      const local = videos.every(([name]) => !!bundle[name])
+      const posters = JSON.parse($('posters').textContent)
+      let quality = 0,
+        slow = !!navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '')
+      function changeQuality(index) {
+        if (quality === index) return
+        quality = index
+        qualities.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === index)))
+        openClip(current.i)
+      }
+      qualities.forEach((btn, i) => (btn.onclick = () => changeQuality(i)))
+      function choose(i) {
+        if (current?.i === i && !current.failed) return
+        if (location.hash !== '#' + videos[i][0] && !onDisk)
+          history.replaceState(null, '', '#' + videos[i][0])
+        openClip(i)
+      }
+      function fromHash() {
+        const i = videos.findIndex(([id]) => location.hash === '#' + id)
+        if (!current || current.i !== Math.max(0, i)) openClip(Math.max(0, i))
+      }
+      async function openClip(i, override) {
+        const last = current
+        if (last) {
+          last.controller.abort()
+          pause(last)
+        }
         const [id, title, note, comment] = videos[i]
+        const standard = id + '.webp',
+          light = id + '-lite.webp'
+        const auto = !local && quality === 0
+
+        const s = (current = {
+          i,
+          index: 0,
+          shown: -1,
+          ahead: new Map(),
+          controller: new AbortController(),
+          position: last?.i === i ? (last.frames?.[last.index].start ?? last.position) : 0
+        })
         tabs.forEach((tab, j) => tab.setAttribute('aria-pressed', String(i === j)))
         $('original').href =
           'https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-' + comment
         $('title').textContent = title
         $('note').textContent = note
+        $('caption').textContent = '无声预览'
         $('state').textContent = '正在载入画面…'
+        $('retry').hidden = true
         $('time').textContent = '0.000'
         $('count').textContent = ''
         $('duration').textContent = ''
+        $('video').textContent = '下载 MP4 · ' + (manifest[id + '.mp4'][0] / 1048576).toFixed(1) + ' MiB'
         slider.value = 0
         slider.style.setProperty('--pct', '0%')
         ctx.clearRect(0, 0, canvas.width, canvas.height)
+        if (posters[id]) {
+          $('poster').src = 'data:image/webp;base64,' + posters[id]
+          $('poster').hidden = false
+        }
         ready(false)
+        const lite = !local && (override ?? (auto ? await cachedQuality(standard, light) : quality === 1))
+        if (current !== s) return
+        const file = lite ? light : standard
+        $('caption').textContent = lite ? '无声 · 轻量 · 每秒 10 帧' : '无声 · 标准 · 每秒 15 帧'
+        let timer
+        const allowSwitch = auto && override === undefined
+        // Choose once, before playback. Do not change frame rate underneath the playhead.
+        if (allowSwitch && !lite) {
+          timer = setTimeout(() => {
+            const job = jobs.get(file)
+            if (
+              s === current &&
+              !s.frames &&
+              job &&
+              !job.data &&
+              job.used < job.buf.length * 0.45 &&
+              !job.message.startsWith('重试')
+            ) {
+              slow = true
+              openClip(i, true)
+            }
+          }, 2400)
+        }
         try {
-          const raw = await bytes(id)
+          const raw = await bytes(file, s.controller.signal, (text) => {
+            if (s === current) {
+              $('count').textContent = text
+              $('state').textContent = (lite ? '正在载入轻量画面' : '正在载入标准画面') + ' · ' + text
+            }
+          })
           if (s !== current) return
           Object.assign(s, indexFrames(raw))
           slider.max = s.frames.length - 1
           canvas.width = s.width
           canvas.height = s.height
           $('duration').textContent = (s.duration / 1000).toFixed(3)
-          $('state').textContent = '可播放或拖动画面下方的进度条。'
-          select(s, 0)
+          $('state').textContent =
+            lite && auto
+              ? '已选轻量画面。可切换到标准画质逐帧对照。'
+              : '整段已就绪，播放和拖动无需等待网络。'
+          select(
+            s,
+            Math.max(
+              0,
+              s.frames.findLastIndex((frame) => frame.start <= (s.position || 0))
+            )
+          )
           ready(true)
         } catch {
+          if (s !== current) return
+          if (allowSwitch) return openClip(i, !lite)
           fail(s)
+        } finally {
+          clearTimeout(timer)
         }
       }
+
       function point(e) {
         const s = current
         if (s.pointer !== e.pointerId) return
@@ -646,53 +1038,100 @@
           pause(current)
           select(current, current.index + delta)
         }
-      tabs.forEach((tab, i) => (tab.onclick = () => openClip(i)))
+      tabs.forEach((tab, i) => (tab.onclick = () => choose(i)))
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && current) pause(current)
       })
-      async function offline() {
-        const save = $('save')
-        save.disabled = true
-        save.textContent = '正在打包…'
+
+      function downloadFile(content, type, name) {
+        const link = document.createElement('a')
+        const url = URL.createObjectURL(new Blob([content], { type }))
+        link.href = url
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 60000)
+      }
+      let saving
+      async function saveFile(video) {
+        if (saving) return
+        const task = (saving = new AbortController())
+        const id = videos[current.i][0]
+        const title = tabs[current.i].textContent
+        const status = $('saving')
+        $('video').disabled = $('save').disabled = true
+        $('cancel').hidden = false
         try {
-          const all = {}
-          for (const [name] of videos) {
-            save.textContent = '正在保存 ' + (Object.keys(all).length + 1) + '/3'
-            const buf = await bytes(name)
-            indexFrames(buf)
-            let chars = ''
-            for (let i = 0; i < buf.length; i += 16384)
-              chars += String.fromCharCode(...buf.subarray(i, i + 16384))
-            all[name] = btoa(chars)
+          if (video) {
+            const buf = await bytes(
+              id + '.mp4',
+              task.signal,
+              (text) => (status.textContent = title + ' · ' + text)
+            )
+            if (!task.signal.aborted) downloadFile(buf, 'video/mp4', 'LightMusic-' + id + '.mp4')
+          } else {
+            const all = {}
+            for (const [name] of videos) {
+              const index = Object.keys(all).length + 1
+              const buf = await bytes(
+                name + '.webp',
+                task.signal,
+                (text) => (status.textContent = '离线版 ' + index + '/3 · ' + text)
+              )
+              indexFrames(buf)
+              let chars = ''
+              for (let i = 0; i < buf.length; i += 16384)
+                chars += String.fromCharCode(...buf.subarray(i, i + 16384))
+              all[name] = btoa(chars)
+            }
+            const content = template.replace(
+              $('clips').outerHTML,
+              $('clips').outerHTML.replace('{}', JSON.stringify(all))
+            )
+            if (!task.signal.aborted)
+              downloadFile(content, 'text/html;charset=utf-8', 'LightMusic-Lyrics.html')
           }
-          const link = document.createElement('a')
-          const content = template.replace(
-            $('clips').outerHTML,
-            $('clips').outerHTML.replace('{}', JSON.stringify(all))
-          )
-          const url = URL.createObjectURL(new Blob([content], { type: 'text/html;charset=utf-8' }))
-          link.href = url
-          link.download = 'LightMusic-Lyrics.html'
-          link.click()
-          setTimeout(() => URL.revokeObjectURL(url), 30000)
-          save.textContent = '再次保存'
+          status.textContent = task.signal.aborted
+            ? '已取消保存。'
+            : (video ? title + ' MP4' : '三段离线版') + '已校验，请查看浏览器下载。'
         } catch {
-          save.textContent = '重试保存'
+          status.textContent = task.signal.aborted
+            ? '已取消保存。'
+            : '保存未完成。请重试，当前页面会保留已接收的部分。'
         } finally {
-          save.disabled = false
+          saving = null
+          $('video').disabled = $('save').disabled = false
+          $('cancel').hidden = true
         }
       }
       document.addEventListener('DOMContentLoaded', () => {
-        const local = videos.every(([name]) => !!bundle[name])
-        if (local) $('save').hidden = true
-        else {
-          template = '<!doctype html>\n' + document.documentElement.outerHTML
-          $('save').onclick = offline
+        if (!onDisk && posters.words && 'serviceWorker' in navigator) {
+          // In the published bundle only. Never claim a developer's entire documentation tree.
+          navigator.serviceWorker.register('./lyrics-watch-sw.js', { scope: './' }).catch(() => {})
         }
+        template = '<!doctype html>\n' + document.documentElement.outerHTML
+        $('quality').hidden = $('video').hidden = $('save').hidden = local
+        $('save').onclick = () => saveFile(false)
+        $('video').onclick = () => saveFile(true)
+        $('cancel').onclick = () => saving?.abort()
+        $('retry').onclick = () => openClip(current.i)
+        window.addEventListener('online', () => {
+          if (current?.failed) openClip(current.i)
+        })
+        window.addEventListener('hashchange', fromHash)
         $('network').textContent = local
-          ? '三段画面均已保存在本文件中，可离线播放。'
-          : '画面从项目仓库读取。点“保存离线版”后，打开保存的 HTML 即可离线观看三段画面。'
-        openClip(0)
+          ? '三段无声画面均已保存在本文件中，可离线播放。'
+          : '自动模式会根据加载速度选择画质。离线版包含三段标准画面，不含音频。'
+        $('clear').hidden = local || !persistent
+        $('clear').onclick = async () => {
+          try {
+            await storage((s) => s.clear(), true)
+            for (const [key, job] of jobs) if (!job.pending) jobs.delete(key)
+            $('state').textContent = '已清除录屏缓存。当前画面仍可播放。'
+          } catch {
+            $('state').textContent = '浏览器限制了缓存访问。可在浏览器设置中清除本站数据。'
+          }
+        }
+        fromHash()
       })
     </script>
   </body>
