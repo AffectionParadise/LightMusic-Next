@@ -303,6 +303,12 @@ import videoShrink from '../../../../resources/icon/action/videoShrink.svg?inlin
 import albumsSaved from '../../../../resources/icon/action/albumsSaved.svg?inline'
 import artistListeners from '../../../../resources/icon/action/artistListeners.svg?inline'
 import browseCovers from '../../../../resources/icon/action/browseCovers.svg?inline'
+import wallGrid from '../../../../resources/icon/action/wallGrid.svg?inline'
+import wallBravais from '../../../../resources/icon/action/wallBravais.svg?inline'
+import wallPoster from '../../../../resources/icon/action/wallPoster.svg?inline'
+import wallRadio from '../../../../resources/icon/action/wallRadio.svg?inline'
+import wallIndex from '../../../../resources/icon/action/wallIndex.svg?inline'
+import wallCaptions from '../../../../resources/icon/action/wallCaptions.svg?inline'
 import checkHistory from '../../../../resources/icon/action/checkHistory.svg?inline'
 import checkHistoryItem from '../../../../resources/icon/action/checkHistoryItem.svg?inline'
 import copyToken from '../../../../resources/icon/action/copyToken.svg?inline'
@@ -1171,6 +1177,12 @@ const art = {
   albumsSaved,
   artistListeners,
   browseCovers,
+  wallGrid,
+  wallBravais,
+  wallPoster,
+  wallRadio,
+  wallIndex,
+  wallCaptions,
   checkHistory,
   checkHistoryItem,
   copyToken,

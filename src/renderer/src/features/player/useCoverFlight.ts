@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { wallScrollAfterResize } from './wallLayout'
 
 // Rows have fixed heights. Follow the live scroll position, including any
 // unfinished travel to the previous selection, and yield to manual navigation.
 export function useCoverFollow(
   viewport: RefObject<HTMLDivElement | null>,
   width: number,
+  height: number,
   columns: number,
   stride: number,
   gap: number,
@@ -16,6 +18,8 @@ export function useCoverFollow(
 ) {
   const previous = useRef<{
     width: number
+    height: number
+    end: number
     columns: number
     stride: number
     query: string
@@ -23,6 +27,13 @@ export function useCoverFollow(
     locate: number
   } | null>(null)
   const frame = useRef(0)
+  const lastScroll = useRef(0)
+  useLayoutEffect(() => {
+    const el = viewport.current!
+    const remember = () => { lastScroll.current = el.scrollTop }
+    el.addEventListener('scroll', remember)
+    return () => el.removeEventListener('scroll', remember)
+  }, [viewport])
   function interrupt() {
     cancelAnimationFrame(frame.current)
     if (viewport.current) delete viewport.current.dataset.following
@@ -31,13 +42,17 @@ export function useCoverFollow(
     const el = viewport.current
     if (!el || !width) return
     const old = previous.current
-    previous.current = { width, columns, stride, query, now, locate }
+    const next = { width, height, end: el.scrollHeight - el.clientHeight, columns, stride, query, now, locate }
+    previous.current = next
     // Keep the user's visible row across resizes, even far from the playing track.
     if (old && old.query === query && old.now === now && old.locate === locate) {
-      if (old.stride !== stride || old.columns !== columns) {
-        const row = el.scrollTop / old.stride
-        const next = Math.floor((Math.floor(row) * old.columns) / columns) + (row % 1)
-        el.scrollTop = next * stride
+      if (old.stride !== stride || old.columns !== columns || old.height !== height) {
+        // Shrinking the spacer can clamp scrollTop before the layout effect.
+        const start = lastScroll.current > next.end ? lastScroll.current : el.scrollTop
+        el.scrollTop = wallScrollAfterResize(old, next, start, follow ? now : undefined)
+        lastScroll.current = el.scrollTop
+        if (old.stride !== stride && old.columns === columns)
+          el.style.setProperty('--wall-anchor', String((start - el.scrollTop) / (old.stride - stride)))
       }
       return
     }
@@ -66,7 +81,7 @@ export function useCoverFollow(
     }
     frame.current = requestAnimationFrame(move)
     return interrupt
-  }, [viewport, width, columns, stride, gap, now, query, reduce, locate, follow])
+  }, [viewport, width, height, columns, stride, gap, now, query, reduce, locate, follow])
   return interrupt
 }
 
@@ -82,7 +97,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
     const wall = root?.querySelector<HTMLElement>('.cover-wall')
     const old = previous.current
     previous.current = art && id ? { entry, id, node: art } : null
-    if (!art || !root || !wall || !old || old.entry === entry || reduce) return
+    if (!art || !root || !wall || !old || old.entry === entry || reduce || art.closest('[inert]')) return
 
     // Lay the outgoing art over the new one while the virtual wall scrolls
     // the selected entry into view. Keep the real controls interactive.
@@ -97,7 +112,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
     ghost.setAttribute('aria-hidden', 'true')
     Object.assign(ghost.style, {
       left: bounds.left - offset.left + 'px',
-      top: bounds.top - offset.top + 'px',
+      top: bounds.top - offset.top + root.scrollTop + 'px',
       width: bounds.width + 'px',
       height: bounds.height + 'px',
       visibility: 'visible'
@@ -117,7 +132,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
       const remaining = wall.dataset.following ? Number(wall.dataset.following) - wall.scrollTop : 0
       const route = (tile: HTMLElement | undefined, returning = false) => {
         if (!tile || rapid) return
-        const b = tile.getBoundingClientRect()
+        const b = (tile.querySelector('.wall-picture') ?? tile).getBoundingClientRect()
         const cy = b.top + b.height / 2 - (returning ? remaining : 0)
         if (!b.width || cy < clip.top || cy > clip.bottom) return
         const x = b.left + b.width / 2 - bounds.left - bounds.width / 2

@@ -360,6 +360,8 @@ try {
   await w.locator('dialog.command-palette[open]').waitFor({ state: 'detached' })
   await set({wallShortcutKey:'F',wallAction:'search'})
   await pref('wallShortcutKey','F')
+  // The main process accepts a setting before the renderer binds it.
+  await browser.locator('.wall-search input[aria-keyshortcuts~="F"]').waitFor()
   await tile.press('f')
   await w.locator('.wall-search input:focus').waitFor()
   await w.keyboard.type('f')
@@ -370,7 +372,28 @@ try {
   const grid = browser.locator('.cover-wall')
   const cursor = n => browser.locator('#cover-choice-'+n+'[data-cursor=true]').waitFor()
   const activeKey = (await read()).current
+  const cards = button('显示歌名卡片', browser)
+  const verifyCards = async visible => {
+    await w.waitForFunction(on => {
+      const el = document.querySelector('.cover-browser')
+      if (el.dataset.card !== String(on) || el.querySelector('.wall-surface').getAnimations().length) return false
+      return [...el.querySelectorAll('.wall-tile')].every(tile => {
+        const caption = tile.querySelector('.wall-caption')
+        const picture = tile.querySelector('img,.cover-monogram').getBoundingClientRect()
+        const box = tile.getBoundingClientRect()
+        if (Math.abs(picture.width - picture.height) > 1) return false
+        if (!on) return Math.abs(box.height - picture.height) < 1 &&
+          (!caption || (!caption.clientHeight && getComputedStyle(caption).visibility === 'hidden'))
+        const title = caption.getBoundingClientRect()
+        return title.top >= picture.bottom - 1 && title.bottom <= box.bottom + 1 &&
+          caption.clientHeight > 0 && caption.clientHeight >= caption.scrollHeight
+      })
+    }, visible)
+    assert.equal(await cards.getAttribute('aria-pressed'), String(visible))
+  }
+  await verifyCards(false)
   await set({ wallCard: true, wallRemember: true })
+  await verifyCards(true)
   await w.waitForFunction(() => {
     const caption = document.querySelector('.wall-caption')
     return caption && caption.clientHeight > 0 && caption.clientHeight >= caption.scrollHeight
@@ -385,6 +408,13 @@ try {
   await cursor(118)
   const remembered = await grid.evaluate(el=>el.scrollTop)
   assert(remembered > 100)
+  await cards.click()
+  await verifyCards(false)
+  await cursor(118)
+  await cards.click()
+  await verifyCards(true)
+  await cursor(118)
+  assert(Math.abs(remembered - await grid.evaluate(el => el.scrollTop)) < 2)
   assert(await browser.locator('#cover-choice-118').evaluate(el => {
     const play = el.querySelector('.wall-play').getBoundingClientRect()
     const art = el.querySelector('img,.cover-monogram').getBoundingClientRect()
@@ -514,6 +544,14 @@ try {
   })
   await fold.click()
   await browser.locator('.browse-hero[inert]').waitFor()
+  await w.keyboard.press('Control+f')
+  await browser.locator('.wall-search input:focus').waitFor()
+  await browser.locator('.wall-search input').fill('Amber Fable')
+  await w.waitForFunction(()=>document.querySelector('.wall-collection small')?.textContent === '2')
+  assert.equal(await browser.locator('.wall-tile').count(), 2)
+  assert.equal(await browser.getAttribute('data-fold'), '1')
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(()=>document.querySelector('.wall-collection small')?.textContent === '4')
   await fold.click()
   await browser.locator('[aria-label="重新展开信息"]').click()
   await browser.locator('.browse-hero:not([inert])').waitFor()
@@ -537,18 +575,45 @@ try {
   await set({wallRadioHide:false})
   await browser.locator('#cover-choice-3').waitFor()
   assert.deepEqual(await keys(),before)
+  assert(await browser.locator('.wall-current').evaluate(el => {
+    const art = el.closest('.wall-picture').getBoundingClientRect()
+    const badge = el.getBoundingClientRect()
+    return Math.abs(badge.left + badge.right - art.left - art.right) < 2 && badge.bottom < art.bottom
+  }))
   await layout('网格','grid')
   await index.click()
+  await button('关闭索引', drawer).click()
+  await drawer.waitFor({state:'detached'})
+  assert(await index.evaluate(el => document.activeElement === el))
+  await index.click()
+  await drawer.locator('input:focus').waitFor()
+  await w.keyboard.press('Escape')
+  await browser.locator('.wall-index-toggle:focus').waitFor()
+  await w.keyboard.press('Enter')
+  await drawer.locator('input:focus').waitFor()
   await drawer.locator('input').fill('Amber')
   await w.waitForFunction(()=>document.querySelectorAll('.wall-entry').length===2)
   assert.equal(await drawer.locator('[draggable=true]').count(),0)
   await drawer.locator('input').fill('')
   const entries = drawer.locator('.wall-entry')
   await entries.nth(3).waitFor()
+  // Wait on the actual order of the draggable rows. A queue snapshot can
+  // be newer than the DOM, and duplicate songs must be identified by key.
+  const verifyOrder = async expected => {
+    await w.waitForFunction(keys => {
+      const buttons = document.querySelectorAll('.wall-entry[draggable=true]')
+      return buttons.length === keys.length && keys.every((key, i) => buttons[i].dataset.key === key)
+    }, expected)
+    const state = await read()
+    assert.deepEqual(state.queue.map(row => row.key), expected)
+    return state.queueView.version
+  }
+  const version = await verifyOrder(before)
   await entries.nth(0).press('Alt+ArrowDown')
-  await w.waitForFunction(async key=>(await window.light.initial()).queue[1]?.key===key,before[0])
+  const moved = await verifyOrder([before[1], before[0], ...before.slice(2)])
+  assert(moved > version)
   await entries.nth(1).dragTo(entries.nth(0),{targetPosition:{x:20,y:5}})
-  await w.waitForFunction(async key=>(await window.light.initial()).queue[0]?.key===key,before[0])
+  assert(await verifyOrder(before) > moved)
   assert.deepEqual((await read()).queue.map(row=>row.key),before)
   await button('目录',drawer).click()
   await entries.first().click()

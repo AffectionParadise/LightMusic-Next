@@ -395,6 +395,26 @@ try {
     const current = (await read()).queue
     assert.equal(await w.locator('header .player-views').count(), 0)
     assert.equal(await w.locator('footer .cover-trigger').getAttribute('aria-pressed'), 'true')
+    // A long queue can scroll by one row when its focused element moves.
+    // Pressing on that row and dragging back must keep the original target.
+    await w.locator('.wall-index-toggle').click()
+    const indexRows = w.locator('.wall-entries')
+    const entries = indexRows.locator('.wall-entry')
+    await entries.nth(1).waitFor()
+    assert(await indexRows.evaluate(el => el.scrollHeight > el.clientHeight))
+    const expectFirst = async key => {
+      await w.waitForFunction(id => document.querySelector('.wall-entry')?.dataset.key === id, key)
+      await indexRows.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.equal(await indexRows.evaluate(el => el.scrollTop), 0)
+      assert.equal((await read()).queue[0].key, key)
+    }
+    await entries.first().press('Alt+ArrowDown')
+    await expectFirst(current[1].key)
+    await entries.nth(1).dragTo(entries.first(), { targetPosition: { x: 20, y: 5 } })
+    await expectFirst(current[0].key)
+    assert.deepEqual((await read()).queue, current)
+    await w.keyboard.press('Escape')
+    await indexRows.waitFor({ state: 'detached' })
     const search = w.getByLabel('搜索歌曲', { exact: true })
     await w.keyboard.press('Control+f')
     assert.ok(await search.evaluate((el) => el === document.activeElement))
@@ -532,18 +552,36 @@ try {
     assert.ok(!(await w.evaluate(() => document.getAnimations().some((a) => a.id === 'cover-arrive'))))
     await w.getByLabel('选择选歌范围').selectOption('local')
     await wall.locator('[aria-setsize="18"]').first().waitFor()
+    // Check both queue preferences against the selected tile and main state.
+    // The default plays only the filtered results.
+    assert.equal((await read()).prefs.filteredQueue, true)
     await search.fill('林屿')
     await wall.locator('[aria-setsize="1"]').waitFor()
     await search.press('Enter')
-    await w.waitForFunction(
-      (id) =>
-        window.light
-          .initial()
-          .then((s) => s.queue.length === 18 && s.queue.find((x) => x.key === s.current)?.id === id),
-      id
-    )
+    await wall.locator('[aria-setsize="1"][aria-selected="true"]').waitFor()
+    const filtered = await read()
+    assert.deepEqual(filtered.queue.map(entry => entry.id), [id])
+    assert.equal(filtered.current, filtered.queue[0].key)
+    await send({ type: 'settings', patch: { filteredQueue: false } })
+    await search.fill('四季 · 13')
+    await wall.locator('[aria-setsize="1"][aria-selected="false"]').waitFor()
+    await search.press('Enter')
+    await wall.locator('[aria-setsize="1"][aria-selected="true"]').waitFor()
+    const expanded = await read()
+    assert.equal(expanded.queue.length, 18)
+    assert.equal(tracks[expanded.queue.find(entry => entry.key === expanded.current).id].title, '四季 · 13')
+    await search.fill('林屿')
+    await wall.locator('[aria-setsize="1"]').waitFor()
+    await search.press('Enter')
+    await wall.locator('[aria-setsize="1"][aria-selected="true"]').waitFor()
+    const picked = await read()
+    assert.equal(picked.queue.length, 18)
+    assert.equal(picked.queue.find(x => x.key === picked.current)?.id, id)
     await w.keyboard.press('Escape')
+    await wall.locator('[aria-setsize="18"]').first().waitFor()
+    assert.equal(await search.inputValue(), '')
     await w.keyboard.press('Escape')
+    await wall.waitFor({ state: 'hidden' })
     await w.locator('.playpage').waitFor()
     await click('返回')
     await w.locator('.library-wrap:not([hidden])').waitFor()

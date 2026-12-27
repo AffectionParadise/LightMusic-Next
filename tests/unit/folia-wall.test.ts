@@ -1,6 +1,25 @@
 import { expect, it } from 'vitest'
-import { wallIndexOf, wallLayout, wallDirectory } from '../../src/renderer/src/features/player/wallLayout'
+import { wallIndexOf, wallLayout, wallDirectory, wallScrollAfterResize } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
+
+it('keeps both ends and intermediate positions reversible when toggling captions', () => {
+  const cards = { columns: 11, stride: 140, height: 396, end: 892 }
+  const pictures = { ...cards, stride: 112, end: 640 }
+  for (const y of [0, 337, 802, 892]) {
+    const top = wallScrollAfterResize(cards, pictures, y)
+    expect(wallScrollAfterResize(pictures, cards, top)).toBeCloseTo(y)
+  }
+})
+
+it('fits a whole row at high zoom and only follows playback if it was in view', () => {
+  const grid = { columns: 11, stride: 112, height: 396, end: 640 }
+  const poster = { columns: 8, stride: 154, height: 396, end: 1480 }
+  expect(wallScrollAfterResize(grid, poster, 0, 19)).toBe(154)
+  expect(wallScrollAfterResize(grid, poster, 0, 85)).toBe(0)
+  expect(wallScrollAfterResize(grid, poster, 0)).toBe(0)
+  const small = { columns: 2, stride: 73, height: 83, end: 3441 }
+  expect(wallScrollAfterResize(grid, small, 320) % small.stride).toBe(0)
+})
 
 it('drills into a scan root with both child folders and songs without joining namesakes', () => {
   const node = { folder:'Root/Live/2026', folderRoot:'a', folderId:'album' }

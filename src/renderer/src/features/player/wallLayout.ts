@@ -16,6 +16,31 @@ export function wallDirectory(t: { folder?: string; folderRoot?: string; folderI
 }
 export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number }
 
+type WallView = { columns: number; stride: number; height: number; end: number }
+
+// When the rows grow or shrink, both ends of the scroll range must map
+// exactly. With a different column count follow the first visible item.
+export function wallScrollAfterResize(old: WallView, next: WallView, top: number, playing?: number) {
+  const row = top / old.stride
+  let target = old.columns === next.columns && old.end > 0
+    ? top * next.end / old.end
+    : (Math.floor(Math.floor(row) * old.columns / next.columns) + row % 1) * next.stride
+  // A shallow wall can otherwise land between two incomplete rows.
+  if (next.height < 2 * next.stride) target = Math.round(target / next.stride) * next.stride
+  if (playing !== undefined) {
+    const center = (Math.floor(playing / old.columns) + 0.5) * old.stride
+    if (center >= top && center <= top + old.height) {
+      const start = Math.floor(playing / next.columns) * next.stride
+      // If the selection would be clipped, start on a complete row. A
+      // minimal pixel shift can leave an orphaned caption along the top.
+      const rows = Math.max(1, Math.floor(next.height / next.stride))
+      if (target + next.height < start + next.stride) target = start - (rows - 1) * next.stride
+      else if (target > start) target = start
+    }
+  }
+  return Math.max(0, Math.min(next.end, target))
+}
+
 // Queue keys identify individual occurrences. Collection keys are indices,
 // so only use a changed position if the recording itself is unambiguous.
 export function wallIndexOf(items: readonly WallEntry[], entry: WallEntry, collection: string) {

@@ -5,7 +5,6 @@ import { rubyText } from '../lyrics/RubyText'
 import {
   memo,
   useCallback,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -143,29 +142,8 @@ function normalize(value: string) {
 
 type WallControls = { hasCurrent: boolean; first: (play: boolean) => void }
 
-const Wall = memo(function Wall({
-  locate,
-  positions,
-  controls,
-  s,
-  en,
-  send,
-  collection,
-  query,
-  context
-}: Pick<Shared, 's' | 'en' | 'send'> & {
-  locate: number
-  positions?: Map<string, WallPosition>
-  controls: RefObject<WallControls | null>
-  collection: string
-  query: string
-  context: (m: CoverAction) => void
-}) {
-  const viewport = useRef<HTMLDivElement>(null)
-  const [{ width, height }, resize] = useState({ width: 0, height: 0 })
+function useWallTracks(s: Shared['s'], collection: string, query: string) {
   const p = s.prefs
-  const bravais = p.wallSuite === 'bravais'
-  const lattice = p.wallSuite === 'radio' || p.wallSuite === 'poster'
   const hideNext = p.wallSuite === 'radio' && p.wallRadioHide && !collection
   const cutoff = hideNext ? s.current : undefined
   const all = useMemo(() => {
@@ -183,6 +161,35 @@ const Wall = memo(function Wall({
       return terms.every((term) => text.includes(term))
     })
   }, [all, query, s.tracks])
+  return { all, items }
+}
+
+const Wall = memo(function Wall({
+  locate,
+  positions,
+  controls,
+  s,
+  en,
+  send,
+  collection,
+  query,
+  all,
+  items,
+  context
+}: Pick<Shared, 's' | 'en' | 'send'> & {
+  locate: number
+  positions?: Map<string, WallPosition>
+  controls: RefObject<WallControls | null>
+  collection: string
+  query: string
+  context: (m: CoverAction) => void
+} & ReturnType<typeof useWallTracks>) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const [{ width, height, font }, resize] = useState({ width: 0, height: 0, font: 14 })
+  const p = s.prefs
+  const bravais = p.wallSuite === 'bravais'
+  const lattice = p.wallSuite === 'radio' || p.wallSuite === 'poster'
+  const captions = p.wallSuite === 'radio' || (p.wallSuite === 'grid' && p.wallCard)
   const current = active(s)?.id
   const now = items.findIndex((t) => (collection ? t.id === current : t.key === s.current))
   const [cursor, focus] = useState(Math.max(now, 0))
@@ -193,7 +200,9 @@ const Wall = memo(function Wall({
       // scrollIntoView(nearest) cannot expose both ends of a virtual viewport
       // taller than its outer scroller. Size it to the unobscured area.
       if (frame?.clientHeight) el.style.maxBlockSize = frame.clientHeight + 'px'
-      if (el.clientWidth) resize({ width: el.clientWidth, height: el.clientHeight })
+      if (el.clientWidth) resize({
+        width: el.clientWidth, height: el.clientHeight, font: parseFloat(getComputedStyle(el).fontSize)
+      })
     }
     const observer = new ResizeObserver(measure)
     if (frame) observer.observe(frame)
@@ -202,12 +211,19 @@ const Wall = memo(function Wall({
     return () => observer.disconnect()
   }, [])
   const gap = s.prefs.wallBleed ? 2 : width < 820 ? 10 : 14
-  const cell = Math.min(160, Math.max(102, width / 10.9), Math.max(72, height - gap))
-  const columns = lattice ? Math.max(2, Math.floor(width / Math.min(155, Math.max(80, height-gap)))) :
-    Math.max(3, Math.round((width - gap) / cell))
-  const stagger = lattice ? 0 : 0.5
-  const stride = Math.max(gap + 1, Math.floor((width - gap) / (columns + stagger)))
-  const size = stride - gap
+  // Row pitch includes the caption. Horizontal positions and cover flights
+  // always use the square artwork, including while title cards are enabled.
+  const sideTitle = captions && height < font * 8 + gap * 2
+  const caption = captions && !sideTitle ? Math.ceil(font * 1.55) + 6 : 0
+  const available = Math.max(62, height - gap - caption)
+  const cell = Math.min(160, Math.max(102, width / 10.9), available)
+  const columns = sideTitle ? Math.max(1, Math.floor((width - gap) / (font * 11))) :
+    lattice ? Math.max(2, Math.ceil((width - gap) / Math.min(160, available))) :
+    Math.max(3, Math.round((width - gap) / cell), Math.ceil((width - gap) / available))
+  const stagger = bravais ? 0.5 : 0
+  const pitch = Math.max(gap + 1, Math.floor((width - gap) / (columns + stagger)))
+  const size = pitch - gap
+  const stride = sideTitle ? Math.min(available, Math.ceil(font * 5.5)) : pitch + caption
   const windows = bravais && p.wallLook === 'partial' ? p.wallWindows : 0
   const layout = useMemo(() => wallLayout(windows, columns), [windows, columns])
   const period = layout.row(items.length - 1) + 1
@@ -235,6 +251,7 @@ const Wall = memo(function Wall({
   const interrupt = useCoverFollow(
     viewport,
     width,
+    height,
     columns,
     stride,
     gap,
@@ -381,7 +398,13 @@ const Wall = memo(function Wall({
       )}
       <div
         className="wall-surface"
-        style={{ height: rows * stride + gap * 2, '--tile-width': size + 'px' } as CSSProperties}
+        data-side-title={sideTitle}
+        style={{
+          height: rows * stride + gap * 2,
+          '--tile-width': size + 'px',
+          '--tile-height': stride - gap - caption + 'px',
+          '--caption-size': caption + 'px'
+        } as CSSProperties}
       >
         {grid.getVirtualItems().map((row) => {
           const logical = row.index % period
@@ -390,15 +413,15 @@ const Wall = memo(function Wall({
           const group = items.slice(start, layout.before((logical + 1) * columns))
           const left =
             period === 1 && !windows
-              ? (width - group.length * stride + gap) / 2
-              : (width - (columns + stagger) * stride + gap) / 2 + (logical % 2) * stride * stagger
+              ? (width - group.length * pitch + gap) / 2
+              : (width - (columns + stagger) * pitch + gap) / 2 + (logical % 2) * pitch * stagger
           return (
             <div
               key={row.key}
               className="wall-row"
               aria-hidden={mirror || undefined}
               role="presentation"
-              style={{ height: size, top: row.index * stride + gap, left, gap }}
+              style={{ '--wall-row': row.index, top: row.index * stride + gap, left, gap } as CSSProperties}
             >
               {group.map((t, j) => {
                 const i = start + j
@@ -414,7 +437,7 @@ const Wall = memo(function Wall({
                     type="button"
                     className="wall-tile"
                     style={{
-                      left: windows ? (cell-j)*stride : undefined,
+                      left: windows ? (cell-j)*pitch : undefined,
                       translate: bravais && p.wallStack && (cell === 0 || cell === columns - 1)
                         ? (cell ? '-15%' : '15%')+' 0' : undefined,
                       rotate: bravais && p.wallTilt && collection ? (i%2 ? '-3deg' : '3deg') : undefined,
@@ -447,23 +470,26 @@ const Wall = memo(function Wall({
                       choose(i)
                     }}
                   >
-                    <AlbumArt track={track} />
-                    {p.wallSuite === 'grid' && <span aria-hidden className="wall-caption">{track.title}</span>}
-                    {lattice && <span aria-hidden className="wall-poster">
-                      {!p.wallBadge && i !== now && <b>{i+1}</b>}
-                      <span>{track.title}</span>
-                    </span>}
-                    {i === now ? (
-                      <span className="wall-current" aria-hidden data-playing={s.playing}>
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    ) : (
-                      <span className="wall-play" aria-hidden>
-                        <Icon name="playSolid" size={20} />
-                      </span>
-                    )}
+                    <span className="wall-picture">
+                      <AlbumArt track={track} />
+                      {lattice && <span aria-hidden className="wall-poster">
+                        {!p.wallBadge && i !== now && <b>{i + 1}</b>}
+                        {p.wallSuite === 'poster' && <span>{track.title}</span>}
+                      </span>}
+                      {i === now ? (
+                        <span className="wall-current" aria-hidden data-playing={s.playing}>
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      ) : (
+                        <span className="wall-play" aria-hidden>
+                          <Icon name="playSolid" size={20} />
+                        </span>
+                      )}
+                    </span>
+                    {(p.wallSuite === 'grid' || p.wallSuite === 'radio') &&
+                      <span aria-hidden className="wall-caption">{track.title}</span>}
                   </button>
                 )
               })}
@@ -504,20 +530,31 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
     input.current?.select()
     input.current?.scrollIntoView({ block: 'nearest' })
   }, [])
-  const pending = useRef(false)
-  const revealSearch = useCallback(() => {
-    if (!folded && !indexOpen) return focusSearch()
-    pending.current = true
+  // In a short viewport the open drawer covers and disables the toolbar.
+  // Restore focus only once the closing overlay no longer intercepts it.
+  const pendingFocus = useRef<'index' | 'search' | null>(null)
+  const closeIndex = useCallback(() => {
+    pendingFocus.current = 'index'
     setIndexOpen(false)
-    setFold(0)
-  }, [folded, indexOpen, focusSearch])
+  }, [])
+  const revealSearch = useCallback(() => {
+    if (!indexOpen) return focusSearch()
+    pendingFocus.current = 'search'
+    setIndexOpen(false)
+  }, [indexOpen, focusSearch])
   useLayoutEffect(() => {
-    if (pending.current && !folded && !indexOpen) {
-      pending.current = false
-      focusSearch()
+    if (indexOpen) {
+      // Reveal keeps its subtree mounted when an exit is reversed.
+      const field = indexButton.current?.closest('.cover-browser')?.querySelector<HTMLInputElement>('.wall-index input')
+      field?.focus({ preventScroll: true })
+      field?.scrollIntoView({ block: 'nearest' })
+      return
     }
-  }, [folded, indexOpen, focusSearch])
-  useEffect(() => {
+    if (pendingFocus.current === 'search') focusSearch()
+    else if (pendingFocus.current === 'index') indexButton.current?.focus()
+    pendingFocus.current = null
+  }, [indexOpen, focusSearch])
+  useLayoutEffect(() => {
     function find(e: KeyboardEvent) {
       if (
         e.isComposing ||
@@ -528,8 +565,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
       if (e.key === 'Escape' && indexOpen) {
         e.preventDefault()
         e.stopPropagation()
-        setIndexOpen(false)
-        indexButton.current?.focus()
+        closeIndex()
         return
       }
       if(s.prefs.wallShortcut && !e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey && e.key.toUpperCase()===s.prefs.wallShortcutKey &&
@@ -552,8 +588,10 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
     }
     window.addEventListener('keydown', find, true)
     return () => window.removeEventListener('keydown', find, true)
-  }, [query,s.prefs.wallShortcut,s.prefs.wallShortcutKey,s.prefs.wallAction,open,indexOpen,revealSearch])
+  }, [query,s.prefs.wallShortcut,s.prefs.wallShortcutKey,s.prefs.wallAction,open,indexOpen,revealSearch,closeIndex])
   const list = s.lists.find((l) => l.id === id)
+  const term = normalize(query)
+  const tracks = useWallTracks(s, list?.id || '', term)
   // Cover commands capture an occurrence index. A reorder must invalidate it, including duplicate tracks.
   useLayoutEffect(() => {
     context(undefined)
@@ -578,6 +616,10 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
   }
   const queue = en ? 'Play queue' : '播放队列'
   const label = list ? titles[list.id] || list.title : queue
+  const indexLabel = en ? 'Index' : '索引'
+  const cardLabel = en ? 'Show title cards' : '显示歌名卡片'
+  const findKeys = ['Control+F', 'Meta+F', p.wallShortcut && p.wallAction === 'search' && p.wallShortcutKey]
+    .filter(Boolean).join(' ')
   return (
     <section className="cover-browser" data-suite={p.wallSuite} data-fold={folded}
       data-direction={p.wallDirection} data-wide={p.wallWide} data-look={p.wallLook}
@@ -619,17 +661,92 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
         />
       )}
       <div className="wall-tools">
-        <WallChoice en={en} value={p.wallSuite} change={wallSuite => {
+        <div className="wall-scope">
+          <label className="wall-collection">
+            <ListMusic size={16} />
+            <span>{label}</span>
+            <small>{tracks.items.length}</small>
+            <ChevronDown size={14} />
+            <select
+              value={list?.id || ''}
+              aria-label={en ? 'Browse collection' : '选择选歌范围'}
+              data-tip={label}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">{queue}</option>
+              {s.lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {titles[l.id] || l.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Reveal mode="inline">{p.wallSuite === 'bravais' &&
+            <button className="btn" aria-expanded={!folded} onClick={() => setFold((fold+1)%3)}
+              aria-label={folded === 2 ? (en ? 'Reopen information' : '重新展开信息') : undefined}>
+              {(en ? ['Collapse','Fold','Reopen'] : ['收为书脊','折到边缘','展开信息'])[folded]}
+            </button>}</Reveal>
+          <Reveal mode="inline">{p.wallSuite === 'grid' &&
+            <button className="btn wall-captions" aria-label={cardLabel} aria-pressed={p.wallCard}
+              data-tip={cardLabel} onClick={() => send({ type: 'settings', patch: { wallCard: !p.wallCard } })}>
+              <Icon name="wallCaptions" size={17} />
+              <span>{en ? 'Titles' : '歌名'}</span>
+            </button>}</Reveal>
+        </div>
+        <WallChoice illustrated en={en} value={p.wallSuite} change={wallSuite => {
           choose(wallSuite === 'radio' ? '' : id)
           setFold(0)
           send({ type: 'settings', patch: { wallSuite } })
         }} />
-        <Reveal mode="inline">{p.wallSuite === 'bravais' &&
-          <button className="btn" aria-expanded={!folded} onClick={() => setFold((fold+1)%3)}>
-            {(en ? ['Collapse','Fold','Reopen'] : ['收为书脊','折到边缘','展开信息'])[folded]}
-          </button>}</Reveal>
-        <button ref={indexButton} className="btn" aria-expanded={indexOpen}
-          onClick={() => setIndexOpen(!indexOpen)}>{en ? 'Index' : '索引'}</button>
+        <div className="wall-utilities">
+          <div className="browse-tools">
+            <div className="wall-search">
+              <Search size={15} aria-hidden />
+              <input
+                ref={input}
+                aria-keyshortcuts={findKeys}
+                onFocus={() => setIndexOpen(false)}
+                {...hint}
+                data-tip={!query ? hint['aria-description'] : undefined}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.repeat || (e.key !== 'Enter' && e.key !== 'ArrowDown'))
+                    return
+                  e.preventDefault()
+                  controls.current?.first(e.key === 'Enter')
+                }}
+              />
+              <FieldClear
+                visible={!!query}
+                label={en ? 'Clear search' : '清空搜索'}
+                size={14}
+                onClear={() => search('')}
+              />
+            </div>
+            {t && (
+              <button
+                className="wall-locate"
+                aria-label={en ? 'Locate current song' : '定位当前歌曲'}
+                data-tip={en ? 'Locate current song' : '定位当前歌曲'}
+                onClick={() => {
+                  setIndexOpen(false)
+                  if (!controls.current?.hasCurrent) {
+                    search('')
+                    if (list && !list.ids.includes(t.id)) choose('')
+                  }
+                  follow((n) => n + 1)
+                }}
+              >
+                <Icon name="locatePlaying" />
+              </button>
+            )}
+          </div>
+          <button ref={indexButton} className="btn wall-index-toggle" aria-expanded={indexOpen}
+            onClick={() => setIndexOpen(!indexOpen)}>
+            <Icon name="wallIndex" size={17} />{indexLabel}
+          </button>
+        </div>
       </div>
       <div className="wall-body">
       <div className="wall-stage" inert={indexOpen} aria-hidden={indexOpen}>
@@ -660,68 +777,16 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
           </div>
         )}
         <div className="browse-text">
-          <div className="browse-tools">
-            <label className="wall-collection">
-              <ListMusic size={16} />
-              <span>{label}</span>
-              <ChevronDown size={14} />
-              <select
-                value={list?.id || ''}
-                aria-label={en ? 'Browse collection' : '选择选歌范围'}
-                onChange={(e) => choose(e.target.value)}
-              >
-                <option value="">{queue}</option>
-                {s.lists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {titles[l.id] || l.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="wall-search">
-              <Search size={15} aria-hidden />
-              <input
-                ref={input}
-                {...hint}
-                data-tip={!query ? hint['aria-description'] : undefined}
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.repeat || (e.key !== 'Enter' && e.key !== 'ArrowDown'))
-                    return
-                  e.preventDefault()
-                  controls.current?.first(e.key === 'Enter')
-                }}
-              />
-              <FieldClear
-                visible={!!query}
-                label={en ? 'Clear search' : '清空搜索'}
-                size={14}
-                onClear={() => search('')}
-              />
-            </div>
-            {t && (
-              <button
-                className="wall-locate"
-                aria-label={en ? 'Locate current song' : '定位当前歌曲'}
-                data-tip={en ? 'Locate current song' : '定位当前歌曲'}
-                onClick={() => {
-                  if (!controls.current?.hasCurrent) {
-                    search('')
-                    if (list && !list.ids.includes(t.id)) choose('')
-                  }
-                  follow((n) => n + 1)
-                }}
-              >
-                <Icon name="locatePlaying" />
-              </button>
-            )}
-          </div>
           {t ? (
             <>
-              <div className="browse-title">
-                <strong data-tip={t.title}>{t.title}</strong>
+              <div className="browse-status">
+                <span data-playing={s.playing}>
+                  {s.playing ? (en ? 'Now playing' : '正在播放') : (en ? 'Paused' : '已暂停')}
+                </span>
                 {actions}
+              </div>
+              <div className="browse-title">
+                <strong tabIndex={0} data-tip={t.title}>{t.title}</strong>
               </div>
               <div className="browse-meta" data-tip={trackByline(t)}>
                 {credits}
@@ -738,17 +803,18 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
           )}
         </div>
       </div>
-      <Reveal className="wall-spine" mode="overlay">{!!folded &&
+      <Reveal className="wall-spine" mode="overlay">{folded === 1 &&
         <button data-tip={t?.title || label} onClick={() => setFold(0)}
-          aria-label={en?'Reopen information':'重新展开信息'}>
-          {folded===1 ? (t?.title || label) : (en ? 'Open' : '展开')}
+          aria-label={en ? 'Expand spine' : '展开书脊'}>
+          {t?.title || label}
         </button>}</Reveal>
       <Wall
         positions={positions}
         controls={controls}
         locate={locate}
         key={list?.id || ''}
-        query={normalize(query)}
+        query={term}
+        {...tracks}
         collection={list?.id || ''}
         s={s}
         en={en}
@@ -756,10 +822,13 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
         context={context}
       />
       </div>
-      <Reveal className="wall-drawer" mode="overlay">
-        {indexOpen && <WallIndex collection={list?.id || ''} en={en} s={s} send={chooseTrack} />}
-      </Reveal>
       </div>
+      <Reveal className="wall-scrim" mode="overlay">
+        {indexOpen && <div aria-hidden onClick={closeIndex} />}
+      </Reveal>
+      <Reveal className="wall-drawer" mode="overlay">
+        {indexOpen && <WallIndex collection={list?.id || ''} en={en} s={s} send={chooseTrack} close={closeIndex} />}
+      </Reveal>
       {menu && (
         <CoverMenu menu={menu} s={s} send={send} en={en} open={open} close={() => context(undefined)} />
       )}
