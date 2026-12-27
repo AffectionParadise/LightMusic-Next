@@ -929,7 +929,7 @@
         await Promise.all(active)
       }
 
-      async function rangedVideo(job) {
+      async function rangedMedia(job) {
         const {
           buf,
           file,
@@ -978,7 +978,7 @@
       }
 
       const switchToRanges = Symbol('switch to ranges')
-      async function transfer(job, canSplit = false) {
+      async function transfer(job, splitBelow = 0) {
         const {
           file,
           buf,
@@ -1054,9 +1054,10 @@
               track(job, began)
               const elapsed = performance.now() - began
               if (
-                canSplit &&
+                splitBelow &&
                 elapsed >= 2500 &&
-                (job.used - offset) * 1000 < elapsed * 160 * 1024 &&
+                (job.used - offset) * 1000 < elapsed * splitBelow &&
+                (file.endsWith('.mp4') || (!saving && job.listeners.size === 1)) &&
                 buf.length - job.used >= 4 * partBytes
               ) {
                 stop()
@@ -1123,12 +1124,21 @@
         try {
           // Switch a slow full response to reservations in place. A cached preview or
           // stale fast measurement must not strand a cold download on a single origin.
-          const canSplit = hosted && crypto.subtle && file.endsWith('.mp4') && job.buf.length >= 1536 * 1024
+          const video = file.endsWith('.mp4')
+          const split =
+            hosted &&
+            crypto.subtle &&
+            (video
+              ? job.buf.length >= 1536 * 1024
+              : file.endsWith('-lite.webp') && job.buf.length >= 4 * partBytes)
           const constrained = slow || (rates.some(Boolean) && Math.max(...rates) < 192 * 1024)
-          if (canSplit && (job.parts || constrained)) data = await rangedVideo(job)
+          if (split && (job.parts || (video && constrained))) data = await rangedMedia(job)
           else {
-            data = await transfer(job, canSplit)
-            if (!data) data = await rangedVideo(job)
+            // Do not multiply requests during an offline export. Only promote a preview
+            // after measuring a slow response, retaining the prefix already received.
+            const splitBelow = split ? (video ? 160 : 40) * 1024 : 0
+            data = await transfer(job, splitBelow)
+            if (!data) data = await rangedMedia(job)
           }
           if (!data) data = await transfer(job)
         } catch (e) {
@@ -1632,7 +1642,24 @@
         const queue = videos.map(([id]) => id + suffix)
         const totals = new Map(queue.map((name) => [name, 0]))
         const size = queue.reduce((n, name) => n + manifest[name + '.webp'][0], 0)
+        // On a very slow link, a second full-size export stream can take bandwidth
+        // from the foreground MP4. Admit it when the first stream sustains the preview rate.
+        const baseline = Math.max(...rates)
+        const constrained = hosted && !suffix && slow && baseline < 32 * 1024
+        const target = Math.max(16 * 1024, baseline * 0.9)
+        let release
+        const secondReady = new Promise((resolve) => {
+          release = resolve
+        })
         const progress = (name, text, used) => {
+          if (constrained && release && queue.length) {
+            const job = jobs.get(name + '.webp')
+            const elapsed = performance.now() - job?.started
+            if (job?.started && elapsed >= 2500 && (used - job.offset) * 1000 >= target * elapsed) {
+              release()
+              release = null
+            }
+          }
           totals.set(name, used)
           const pct = Math.floor((100 * [...totals.values()].reduce((a, b) => a + b)) / size)
           $('saving').textContent =
@@ -1650,7 +1677,15 @@
             progress(name, '', data.length)
           }
         }
-        await Promise.all([worker(), worker()])
+        if (!constrained) await Promise.all([worker(), worker()])
+        else {
+          let finished = false
+          const lead = worker().finally(() => {
+            finished = true
+            release?.()
+          })
+          await Promise.all([lead, secondReady.then(() => !finished && !task.signal.aborted && worker())])
+        }
         const slot = $('clips').outerHTML
         return template.replace(slot, slot.replace('{}', JSON.stringify(all)))
       }
