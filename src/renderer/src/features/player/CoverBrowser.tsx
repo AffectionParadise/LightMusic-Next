@@ -28,7 +28,7 @@ import './coverBrowser.css'
 import './wallLayout.css'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
-import { wallLayout, wallNearestRow, type WallPosition } from './wallLayout'
+import { wallLayout, wallNearestRow, type WallPosition, type WallSearch } from './wallLayout'
 
 type CoverAction = { x: number; y: number; origin?: HTMLElement; track: Track; entry?: string; play: () => void }
 function CoverMenu({
@@ -167,6 +167,7 @@ function useWallTracks(s: Shared['s'], collection: string, query: string) {
 const Wall = memo(function Wall({
   locate,
   positions,
+  searches,
   controls,
   s,
   en,
@@ -180,6 +181,7 @@ const Wall = memo(function Wall({
 }: Pick<Shared, 's' | 'en' | 'send'> & {
   locate: number
   positions?: Map<string, WallPosition>
+  searches?: Map<string, WallSearch>
   controls: RefObject<WallControls | null>
   collection: string
   query: string
@@ -248,7 +250,7 @@ const Wall = memo(function Wall({
   }, [locate])
   const { cursor, focus, interrupt } = useCoverFollow(viewport, {
     width, height, columns, stride, gap, layout, offset, period, now, current: s.current, items,
-    query, limited, collection, positions, reduce: useMotion(p).collections, locate, follow: p.wallFollow
+    query, limited, collection, positions, searches, reduce: useMotion(p).collections, locate, follow: p.wallFollow
   })
   const primaryRow = (row: number) => wallNearestRow(row,
     ((grid.scrollOffset ?? 0) + height / 2) / stride - .5, loop ? period : 0)
@@ -257,8 +259,18 @@ const Wall = memo(function Wall({
   // Wheel scrolling may recycle the keyboard target. Resume from the first
   // complete visible row instead of activating a song hundreds of rows away.
   const firstRow = Math.ceil((grid.scrollOffset ?? 0) / stride) % Math.max(1, period)
-  const navigation = visibleRows.some(row => row.index === cursorRow)
-    ? cursor : Math.min(items.length - 1, layout.before(firstRow * columns))
+  const mounted = visibleRows.some(row => row.index === cursorRow)
+  const navigation = mounted ? cursor : Math.min(items.length - 1, layout.before(firstRow * columns))
+  // A second key can arrive after End/Home changes the cursor but before
+  // the virtualizer mounts the requested row. Do not treat that as a wheel.
+  const pendingKey = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (mounted || pendingKey.current !== cursor) pendingKey.current = undefined
+  }, [mounted, cursor])
+  function manualScroll() {
+    pendingKey.current = undefined
+    interrupt()
+  }
   useLayoutEffect(() => {
     const el = viewport.current
     if (!offset || !el) return
@@ -316,8 +328,8 @@ const Wall = memo(function Wall({
       ref={viewport}
       className="cover-wall scroll"
       data-loop={loop}
-      onWheel={interrupt}
-      onPointerDown={interrupt}
+      onWheel={manualScroll}
+      onPointerDown={manualScroll}
       role="listbox"
       tabIndex={0}
       aria-label={en ? 'Choose by cover' : '按封面选歌'}
@@ -331,19 +343,21 @@ const Wall = memo(function Wall({
           if (rect) menuAt(navigation, rect.x + rect.width / 2, rect.y + rect.height / 2)
           return
         }
+        const from = pendingKey.current ?? navigation
         const keys: Record<string, number> = {
-          ArrowLeft: navigation - 1,
-          ArrowRight: navigation + 1,
-          ArrowUp: layout.vertical(navigation, -1),
-          ArrowDown: layout.vertical(navigation, 1),
+          ArrowLeft: from - 1,
+          ArrowRight: from + 1,
+          ArrowUp: layout.vertical(from, -1),
+          ArrowDown: layout.vertical(from, 1),
           Home: 0,
           End: items.length - 1
         }
         if (e.key === 'Enter' || e.key === ' ') {
-          if (!e.repeat) choose(navigation)
+          if (!e.repeat) choose(from)
         } else if (Object.hasOwn(keys, e.key)) {
           interrupt()
           const i = loop ? (keys[e.key] + items.length) % items.length : Math.max(0, Math.min(items.length - 1, keys[e.key]))
+          pendingKey.current = i
           focus(i)
           e.currentTarget.scrollIntoView({ block: 'nearest' })
           grid.scrollToIndex(primaryRow(layout.row(i)), { align: 'auto' })
@@ -483,6 +497,19 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
   const chooseTrack = useCallback<Shared['send']>((c) => dispatch.current(c), [])
   const [id, choose] = useState(t ? '' : 'local')
   const [query, search] = useState('')
+  // Search text lives only while the picker is open and memory is enabled.
+  // Each scope keeps its result cursor separate from its unfiltered position.
+  const searches = useMemo(() => positions && new Map<string, WallSearch>(), [positions])
+  function browse(next: string) {
+    if (next === id) return
+    searches?.delete(id)
+    if (searches && query) {
+      searches.set(id, { text: query })
+      if (searches.size > 32) searches.delete(searches.keys().next().value!)
+    }
+    search(searches?.get(next)?.text ?? '')
+    choose(next)
+  }
   const [locate, follow] = useState(0)
   const swipe=useRef<{x:number;y:number;pointer:number}|undefined>(undefined)
   const consumedSwipe=useRef(false)
@@ -492,6 +519,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
   const controls = useRef<WallControls>(null)
   const [fold, setFold] = useState(0)
   const [indexOpen, setIndexOpen] = useState(false)
+  const cancelReorder = useRef<(() => boolean) | null>(null)
   const indexButton = useRef<HTMLButtonElement>(null)
   const p = s.prefs
   const folded = p.wallSuite === 'bravais' ? fold : 0
@@ -535,7 +563,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
       if (e.key === 'Escape' && indexOpen) {
         e.preventDefault()
         e.stopPropagation()
-        closeIndex()
+        if (!cancelReorder.current?.()) closeIndex()
         return
       }
       if(s.prefs.wallShortcut && !e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey && e.key.toUpperCase()===s.prefs.wallShortcutKey &&
@@ -641,7 +669,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
               value={list?.id || ''}
               aria-label={en ? 'Browse collection' : '选择选歌范围'}
               data-tip={label}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => browse(e.target.value)}
             >
               <option value="">{queue}</option>
               {s.lists.map((l) => (
@@ -702,7 +730,11 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
                   setIndexOpen(false)
                   if (!controls.current?.hasCurrent) {
                     search('')
-                    if (list && !list.ids.includes(t.id)) choose('')
+                    if (list && !list.ids.includes(t.id)) {
+                      positions?.delete('')
+                      searches?.delete('')
+                      choose('')
+                    }
                   }
                   follow((n) => n + 1)
                 }}
@@ -779,6 +811,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
         </button>}</Reveal>
       <Wall
         positions={positions}
+        searches={searches}
         controls={controls}
         locate={locate}
         key={list?.id || ''}
@@ -796,7 +829,8 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
         {indexOpen && <div aria-hidden onClick={closeIndex} />}
       </Reveal>
       <Reveal className="wall-drawer" mode="overlay">
-        {indexOpen && <WallIndex collection={list?.id || ''} en={en} s={s} send={chooseTrack} close={closeIndex} />}
+        {indexOpen && <WallIndex collection={list?.id || ''} en={en} s={s} send={chooseTrack}
+          remember={!!positions} cancelReorder={cancelReorder} close={closeIndex} />}
       </Reveal>
       {menu && (
         <CoverMenu menu={menu} s={s} send={send} en={en} open={open} close={() => context(undefined)} />

@@ -291,6 +291,7 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   interactivity: inert;
 }
 .wall-index {
+  position: relative;
   height: 100%;
   padding: 14px 12px 8px;
 }
@@ -363,6 +364,41 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
 .wall-entry .wall-time { flex: none; }
 .wall-entry .cover, .wall-entry > svg, .wall-mark { flex-shrink: 0; }
 .wall-entry[draggable="true"] { cursor: grab; }
+.wall-grip { touch-action: none; }
+.wall-entries[data-reordering="true"] { cursor: grabbing; }
+.wall-entries[data-reordering="true"] .wall-entry { pointer-events: none; }
+.wall-entry[data-moving] { opacity: .55; }
+.wall-entry[data-placement]::after {
+  content: "";
+  position: absolute;
+  inset: var(--wall-drop) 0 auto;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.wall-drag-preview {
+  position: absolute;
+  inset: auto 22px calc(100% - var(--drag-y) + 12px) auto;
+  z-index: 2;
+  max-width: min(64%, 250px);
+  pointer-events: none;
+}
+.wall-drag-preview > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--qb-border);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+}
+.wall-drag-preview .cover { width: 30px; height: 30px; flex: none; border-radius: 6px; }
+.wall-drag-preview span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (forced-colors: active) {
+  .wall-entry[data-placement]::after { background: Highlight; forced-color-adjust: none; }
+}
 
 @container wall (aspect-ratio > 10/11) {
   [data-direction="auto"] .wall-backdrop { inset: 0 0 0 var(--strip); }

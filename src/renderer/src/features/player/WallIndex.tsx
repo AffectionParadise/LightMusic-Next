@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { Shared } from '../../App'
 import { Check, ChevronRight, GripVertical, ListMusic } from 'lucide-react'
@@ -10,6 +10,7 @@ import { ClearField } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { PageTabs } from '../../ui/PageTabs'
 import { QueueNow } from './QueueNow'
+import { useWallReorder } from './useWallReorder'
 import { wallDirectory, type WallPath } from './wallLayout'
 
 const suites = ['grid', 'bravais', 'poster', 'radio']
@@ -28,24 +29,39 @@ export function WallChoice({ en, value, change, illustrated }: {
     value={suites.indexOf(value)} change={i => change(suites[i])} />
 }
 
-type Props = Pick<Shared, 's' | 'send' | 'en'> & { collection: string; close: () => void }
+type Props = Pick<Shared, 's' | 'send' | 'en'> & {
+  collection: string
+  remember: boolean
+  cancelReorder: RefObject<(() => boolean) | null>
+  close: () => void
+}
 type Item = { id: string; key: string; label: string; folder?: WallPath }
+type Selection = { text: string; marked: string[] }
+type Offset = { top?: number; result?: { query: string; top: number } }
+const emptySelection: Selection = { text: '', marked: [] }
 
-export const WallIndex = memo(function WallIndex({ s, send, en, collection, close }: Props) {
+export const WallIndex = memo(function WallIndex({ s, send, en, collection, remember, cancelReorder, close }: Props) {
   const [tab, select] = useState(0)
   const [path, enter] = useState<WallPath>([])
   const [trail, nameFolders] = useState<string[]>([])
-  const [text, filter] = useState('')
-  const [marked, mark] = useState<string[]>([])
   const source = tab === 2 ? 'local' : tab === 1 ? collection : ''
+  const scope = JSON.stringify([tab, source])
+  const [selections, setSelections] = useState(() => new Map<string, Selection>())
+  const { text, marked } = selections.get(scope) ?? emptySelection
+  function update(next: Selection, key = scope) {
+    setSelections(old => {
+      const views = new Map(remember ? old : undefined)
+      views.delete(key)
+      if (next.text || next.marked.length) views.set(key, next)
+      if (views.size > 32) views.delete(views.keys().next().value!)
+      return views
+    })
+  }
   const queue = !source
   const view = useRef<HTMLDivElement>(null)
-  const pressed = useRef<{ key: string; label: string; version?: number } | null>(null)
-  const drag = useRef<{ key: string; version?: number } | null>(null)
-  const [landing, point] = useState<{ key: string; side: 'before' | 'after' } | null>(null)
   const [locate, requestLocate] = useState(0)
   const lastLocate = useRef(0)
-  const offsets = useRef(new Map<string, number>())
+  const offsets = useRef(new Map<string, Offset>())
   const moving = useRef<string | null>(null)
   const now = active(s)
   const cn = (zh: string, english: string) => en ? english : zh
@@ -85,19 +101,21 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
     [queue, entries, s.current])
   const previous = useRef<{ section: string; query: string; key: string } | null>(null)
   useLayoutEffect(() => {
+    if (!remember) {
+      offsets.current.clear()
+      setSelections(old => old.size ? new Map() : old)
+    }
+  }, [remember, scope])
+  useLayoutEffect(() => {
     const old = previous.current
     previous.current = { section, query, key: s.current }
     const locating = locate !== lastLocate.current
     lastLocate.current = locate
     const reset = !old || section !== old.section || query !== old.query
-    if (reset) {
-      pressed.current = null
-      drag.current = null
-      moving.current = null
-      point(null)
-      mark([])
-    }
-    const saved = query ? undefined : offsets.current.get(section)
+    if (reset) moving.current = null
+    const offset = offsets.current.get(section)
+    if (offset?.result && offset.result.query !== query) delete offset.result
+    const saved = query ? offset?.result?.top : offset?.top
     const follow = !query && (old?.key !== s.current || (reset && saved === undefined))
     if (tab === 0 && current >= 0 && (locating || follow)) {
       if (locating || reset) {
@@ -117,7 +135,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
     if (sortable && anchor !== key && s.queueView?.version === version)
       send({ type: 'queueEdit', action: after ? 'after' : 'before', version, keys: [key], anchor })
   }
+  const reorder = useWallReorder({
+    view, cancel: cancelReorder, enabled: sortable, entries, version: s.queueView?.version, rowHeight, move
+  })
   function changeFolder(dir: WallPath, label?: string) {
+    update({ text, marked: [] })
     enter(dir)
     nameFolders(old => label ? [...old, label] : old.slice(0, dir.length))
     view.current?.focus()
@@ -126,10 +148,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
   const closeLabel = cn('关闭索引','Close index')
   const locateLabel = cn('定位当前曲目', 'Locate current track')
   function changeTab(i: number) {
+    if (i === tab) return
+    if (tab === 2) update(emptySelection)
     select(i)
     enter([])
     nameFolders([])
-    filter('')
   }
   return <div className="wall-index queue-board" role="region" aria-label={cn('索引', 'Index')}>
     <div className="row queue-heading">
@@ -143,7 +166,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
     {now && <QueueNow track={now} en={en} playing={s.playing} failed={!!s.error}
       strategy={cn('正在播放', 'Now playing')} credit={trackByline(now)}>
       <button className="btn" aria-label={locateLabel} data-tip={locateLabel}
-        onClick={() => { changeTab(0); requestLocate(n => n + 1) }}>
+        onClick={() => {
+          update(emptySelection, JSON.stringify([0, '']))
+          changeTab(0)
+          requestLocate(n => n + 1)
+        }}>
         <Icon name="locatePlaying" />
       </button>
     </QueueNow>}
@@ -155,7 +182,8 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
           { id: tabs[2], label: cn('目录','Folders'), icon: 'folder' }
         ]}
         current={tabs[tab]} onChange={id => changeTab(tabs.indexOf(id))} />
-      <ClearField searchIcon="search" aria-label={cn('查找索引','Filter index')} value={text} change={filter}
+      <ClearField searchIcon="search" aria-label={cn('查找索引','Filter index')} value={text}
+        change={value => update({ text: value, marked: [] })}
         placeholder={cn('歌名、歌手、专辑或目录','Song, artist, album or folder')} clearLabel={cn('清空搜索','Clear search')} />
     </div>
     <Reveal>{path.length > 0 &&
@@ -165,56 +193,28 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
       </button>}</Reveal>
     <div className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}
       onScroll={e => {
-        if (!query) offsets.current.set(section, e.currentTarget.scrollTop)
+        const views = offsets.current
+        const offset = views.get(section) ?? {}
+        const top = e.currentTarget.scrollTop
+        if (query) offset.result = { query, top }
+        else offset.top = top
+        views.delete(section)
+        views.set(section, offset)
+        if (views.size > 32) views.delete(views.keys().next().value!)
       }}
-      onDragLeave={e => {
-        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) point(null)
-      }}>
+      onDragStart={e => e.preventDefault()} data-reordering={!!reorder.source}
+      data-pointer-focus={reorder.source ? '' : undefined}>
       {!entries.length && <div className="wall-empty"><ListMusic />{cn('暂无匹配条目','No matching entries')}</div>}
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map(({ index, start, size }) => {
           const { key, folder, label, id } = entries[index]
           const track = s.tracks[id]
           const active = queue && key === s.current
-          return <button className="wall-entry queue-entry" key={key} data-tip={label} aria-label={label} style={{ top: start, height: size - 2 }}
-            data-placement={landing?.key === key ? landing.side : undefined} data-key={key} aria-current={active || undefined}
+          return <button className="wall-entry" key={key} data-tip={label} aria-label={label} style={{ top: start, height: size - 2 }}
+            data-placement={reorder.landing?.key === key ? reorder.landing.side : undefined}
+            data-moving={reorder.source?.key === key || undefined} data-key={key} aria-current={active || undefined}
             aria-pressed={tab > 0 && !folder ? selected.has(key) : undefined} draggable={sortable}
-            onMouseDown={e => {
-              // A recycled row may move under the pointer before dragstart.
-              // Keep the pressed occurrence, never the new occupant of its slot.
-              pressed.current = sortable && e.button === 0 ? { key, label, version: s.queueView?.version } : null
-            }}
-            onMouseUp={() => { pressed.current = null }}
-            onDragStart={e => {
-              const origin = pressed.current
-              pressed.current = null
-              if (!sortable || !origin || origin.version !== s.queueView?.version) {
-                e.preventDefault()
-                return
-              }
-              drag.current = origin
-              e.dataTransfer.effectAllowed = 'move'
-              e.dataTransfer.setData('text/plain', origin.label)
-            }}
-            onDragOver={e => {
-              if (!sortable || !drag.current) return
-              e.preventDefault()
-              const rect = e.currentTarget.getBoundingClientRect()
-              const side = e.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
-              if (drag.current.key === key) point(null)
-              else if (landing?.key !== key || landing.side !== side) point({ key, side })
-            }}
-            onDragEnd={() => { point(null); drag.current = null }}
-            onDrop={e => {
-              const item = drag.current
-              if (!item) return
-              e.preventDefault()
-              e.stopPropagation()
-              const rect = e.currentTarget.getBoundingClientRect()
-              move(item.key, key, e.clientY > rect.top + rect.height / 2, item.version)
-              point(null)
-              drag.current = null
-            }}
+            onPointerDown={e => reorder.press(e, index)}
             onKeyDown={e => {
               const delta = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
               if (!delta || !entries[index + delta]) return
@@ -229,10 +229,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
                 requestAnimationFrame(() => view.current?.querySelector<HTMLButtonElement>('[data-key="'+CSS.escape(next)+'"]')?.focus())
               }
             }}
-            onClick={() => {
+            onClick={e => {
+              if (e.detail && reorder.suppress.current) return
               if (folder) changeFolder(folder, label)
               else if (!tab) send(active ? { type: 'toggle' } : { type: 'select', id: key })
-              else mark(old => old.includes(key) ? old.filter(x => x !== key) : [...old,key])
+              else update({ text, marked: selected.has(key) ? marked.filter(x => x !== key) : [...marked, key] })
             }}>
             {folder ? <>
               <Icon name="folder" />
@@ -247,16 +248,21 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, clos
                 <small>{trackByline(track)}</small>
               </span>
               {track.duration > 0 && <small className="wall-time">{duration(track.duration)}</small>}
-              {sortable && <GripVertical size={16} aria-hidden />}
+              {sortable && <GripVertical className="wall-grip" size={16} aria-hidden />}
             </>}
           </button>
         })}
       </div>
     </div>
+    <Reveal mode="overlay" className="wall-drag-preview">{reorder.source &&
+      <div aria-hidden>
+        <Cover src={tileCover(s.tracks[reorder.source.id]?.cover)} paused={false} tilt={false} reduce />
+        <span>{reorder.source.label}</span>
+      </div>}</Reveal>
     <Reveal className="wall-sort-note">{sortable && <small>{cn('拖动排序，或按 Alt + ↑ / ↓','Drag or use Alt + ↑ / ↓ to reorder')}</small>}</Reveal>
     <Reveal>{!!chosen.length && <button className="btn primary wall-insert" onClick={() => {
       send({ type: 'insert', ids: chosen })
-      mark([])
+      update({ text, marked: [] })
       view.current?.focus()
     }}><Icon name="playNext" />{cn('下一首播放','Play next')} · {chosen.length}</button>}</Reveal>
   </div>

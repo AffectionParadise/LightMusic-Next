@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type wallLayout } from './wallLayout'
+import { wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type WallSearch, type wallLayout } from './wallLayout'
 
 type WallView = {
   columns: number; stride: number; height: number; offset: number; period: number
@@ -9,6 +9,7 @@ type FollowOptions = WallView & {
   width: number; gap: number; now: number; current: string
   collection: string; query: string; limited: boolean
   items: WallEntry[]; positions?: Map<string, WallPosition>
+  searches?: Map<string, WallSearch>
   follow: boolean; reduce: boolean; locate: number
 }
 
@@ -24,7 +25,7 @@ function bookmark(items: FollowOptions['items'], cursor: number, view: WallView 
 // each successive grid loses a few songs every time the column count changes.
 export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   width, height, columns, stride, gap, layout, offset, period, now, current, items,
-  query, limited, collection, positions, reduce, locate, follow
+  query, limited, collection, positions, searches, reduce, locate, follow
 }: FollowOptions) {
   const [cursor, focus] = useState(Math.max(now, 0))
   const previous = useRef<{
@@ -82,8 +83,10 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
       if (saved) resume.current.set(old.limited, { ...saved, origin: base })
     }
     if (locating || (changed && follow)) resume.current.clear()
+    const remembered = !old && positions?.get(collection)
+    if (remembered && query) resume.current.set(limited, { ...remembered, origin: null })
     const local = !query && scope && resume.current.get(limited)
-    const saved = local || (!query && !old && positions?.get(collection))
+    const saved = local || (query ? !old && searches?.get(collection)?.result : remembered)
     const restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
     const seek = locating || (changed && follow && now >= 0)
     const place = (top: number, preserve = false) => {
@@ -147,17 +150,21 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     }
     frame.current = requestAnimationFrame(move)
   }, [viewport, width, height, columns, stride, gap, layout, offset, period, now, current, items,
-    query, limited, collection, positions, reduce, locate, follow])
+    query, limited, collection, positions, searches, reduce, locate, follow])
 
   useLayoutEffect(() => () => {
     const state = previous.current
-    if (!positions || !state || state.query) return
-    const saved = bookmark(state.items, selection.current, state.view, last.current)
+    if (!positions || !state) return
+    const displayed = bookmark(state.items, selection.current, state.view, last.current)
+    const filter = state.query && searches?.get(collection)
+    if (filter) filter.result = displayed
+    const saved = state.query ? resume.current.get(state.limited) : displayed
     if (!saved) return
     positions.delete(collection)
-    positions.set(collection, saved)
+    const { cursor, top, fraction, bottom } = saved
+    positions.set(collection, { cursor, top, fraction, bottom })
     if (positions.size > 32) positions.delete(positions.keys().next().value!)
-  }, [positions, collection])
+  }, [positions, searches, collection])
   return { cursor, focus, interrupt }
 }
 

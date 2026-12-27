@@ -1,6 +1,21 @@
 export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
 
+// A row owns its trailing gap too. Dropping in that gap means "after".
+export function wallDragTarget(y: number, length: number, height: number) {
+  if (y < 0 || y >= length * height) return
+  const index = Math.floor(y / height)
+  return { index, after: y - index * height >= (height - 2) / 2 }
+}
+
+export function wallEdgeSpeed(y: number, height: number) {
+  if (height <= 0 || y < 0 || y >= height) return 0
+  const edge = Math.min(height / 3, 48)
+  const depth = 1 - Math.min(y, height - y) / edge
+  if (depth <= 0) return 0
+  return (y < height / 2 ? -1 : 1) * (85 + 970 * depth * depth)
+}
+
 // Only a scan root gives us a trustworthy common ancestor. Legacy records
 // without it remain distinct even if their displayed folder names coincide.
 export function wallDirectory(t: { folder?: string; folderRoot?: string; folderId?: string }, path: WallPath, other: string) {
@@ -15,6 +30,7 @@ export function wallDirectory(t: { folder?: string; folderRoot?: string; folderI
   return { folder, key: JSON.stringify(folder), label: labels[path.length] }
 }
 export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number; bottom?: boolean }
+export type WallSearch = { text: string; result?: WallPosition }
 
 type WallView = {
   columns: number; stride: number; height: number; end: number

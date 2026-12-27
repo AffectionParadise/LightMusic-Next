@@ -1,6 +1,29 @@
 import { expect, it } from 'vitest'
-import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize } from '../../src/renderer/src/features/player/wallLayout'
+import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize,
+  wallDragTarget, wallEdgeSpeed } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
+
+it('maps the live scroll offset and fractional pointer to one insertion side, including row gaps', () => {
+  expect(wallDragTarget(52 * 315 + 24.9, 676, 52)).toEqual({ index: 315, after: false })
+  expect(wallDragTarget(52 * 315 + 25, 676, 52)).toEqual({ index: 315, after: true })
+  expect(wallDragTarget(52 * 316 - .1, 676, 52)).toEqual({ index: 315, after: true })
+  expect(wallDragTarget(52 * 316, 676, 52)).toEqual({ index: 316, after: false })
+  expect(wallDragTarget(52 * 676, 676, 52)).toBeUndefined()
+  expect(wallDragTarget(-1, 676, 52)).toBeUndefined()
+  expect(wallDragTarget(0, 0, 52)).toBeUndefined()
+})
+
+it('scrolls in opposite directions at the edges and stops in the middle or outside', () => {
+  for (const h of [60, 201.5, 490]) {
+    expect(wallEdgeSpeed(h / 2, h)).toBe(0)
+    expect(wallEdgeSpeed(-1, h)).toBe(0)
+    expect(wallEdgeSpeed(h, h)).toBe(0)
+    expect(wallEdgeSpeed(5, h)).toBeLessThan(0)
+    expect(wallEdgeSpeed(5, h)).toBe(-wallEdgeSpeed(h - 5, h))
+  }
+  expect(wallEdgeSpeed(26, 490)).toBeLessThan(0)
+  expect(wallEdgeSpeed(6, 490)).toBeLessThan(wallEdgeSpeed(26, 490))
+})
 
 it('keeps both ends and intermediate positions reversible when toggling captions', () => {
   const cards = { columns: 11, stride: 140, height: 396, end: 892 }
