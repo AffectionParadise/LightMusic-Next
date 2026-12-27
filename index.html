@@ -775,6 +775,7 @@
           window.addEventListener('offline', disconnect, { once: true })
           const queue = job.parts.map((_, i) => i).filter((i) => job.parts[i] < partLength(job, i))
           async function pull(origin) {
+            let retried = false
             while (queue.length && !round.signal.aborted && !signal.aborted) {
               const i = queue.shift(),
                 begin = i * partBytes + job.parts[i],
@@ -783,7 +784,9 @@
                 stop = () => req.abort()
               signal.addEventListener('abort', stop, { once: true })
               round.signal.addEventListener('abort', stop, { once: true })
-              let timer
+              let timer,
+                transient = true,
+                wait = 0
               const reset = () => {
                 clearTimeout(timer)
                 timer = setTimeout(stop, 12000)
@@ -798,7 +801,10 @@
                   cache: 'no-store',
                   headers: { Range: 'bytes=' + begin + '-' + (end - 1) }
                 })
+
                 const range = r.headers.get('Content-Range')
+                transient = r.status >= 500 || [408, 425, 429].includes(r.status)
+                wait = retryDelay(r.headers.get('Retry-After'))
                 // GitHub Raw doesn't expose Content-Range to cross-origin JS. Require 206, exact
                 // body length and, on this HTTPS-only path, the pinned SHA-256 before saving.
                 if (
@@ -808,6 +814,7 @@
                     range !== 'bytes ' + begin + '-' + (end - 1) + '/' + buf.length)
                 )
                   throw Error('range')
+                transient = true
                 await readBody(r, (chunk) => {
                   const at = i * partBytes + job.parts[i]
                   if (req.signal.aborted || at + chunk.length > end) throw Error('range')
@@ -819,10 +826,14 @@
                 })
                 if (job.parts[i] !== partLength(job, i)) throw Error('truncated')
               } catch {
-                // Retire the failing origin. The other lane can finish exactly the missing bytes.
                 stop()
                 if (job.parts[i] !== partLength(job, i)) queue.unshift(i)
-                return false
+                // One lost handshake must not leave the entire video on the slower origin.
+                // Only rejoin while other intervals are still available. Never race a retry.
+                if (!transient || retried || queue.length < 2 || offline || signal.aborted || wait > 3000)
+                  return false
+                retried = true
+                await sleep(Math.max(600, wait), signal).catch(() => {})
               } finally {
                 clearTimeout(timer)
                 signal.removeEventListener('abort', stop)
