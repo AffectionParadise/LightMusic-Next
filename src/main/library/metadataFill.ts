@@ -14,6 +14,7 @@ import type { Local, Prefs } from '../../shared/model'
 import { ask } from '../decision'
 import { publicInfo, type Library } from './library'
 import { MatchRate } from './matchRate'
+import { channels, songChannels } from '../../shared/sources'
 
 type Search = (query: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
 type Fields = Pick<Prefs, (typeof matchFields)[number]>
@@ -334,6 +335,12 @@ export class MetadataFill {
       return wantsMatch(t, prefs) && !!matchReference(t)
     })
     if (!rows.length) return en ? 'No matching tracks.' : '没有符合条件的曲目。'
+    const standard = (['QQ', 'NC'] as const).filter(id => songChannels.includes(id))
+    const extended = songChannels.filter(id => id !== 'NC' && id !== 'QQ')
+    const names = (ids: typeof songChannels) => ids.map(id => en ? id : channels[id]).join(' → ')
+    const offer = !restore && standard.length > 0 && extended.length > 0
+    const preferred = standard.length ? standard : extended
+    if (!restore && !preferred.length) return en ? 'No song providers installed.' : '没有可用的歌曲音源。'
     this.confirming = true
     try {
       const ok = await ask({
@@ -355,14 +362,18 @@ export class MetadataFill {
           : en
             ? 'Send titles and artists for ' +
               rows.length +
-              ' tracks to music providers. Only missing fields in this library will change.'
+              ' tracks to ' + names(preferred) + '. Only missing fields in this library will change.' +
+              (offer ? ' Choose more sources to try ' + names(extended) + ' after them for this batch only.' : '')
             : '将 ' +
               rows.length +
-              ' 首歌曲的歌名和歌手发送给在线音乐服务。仅补全曲库中的缺失项，不改写文件。',
+              ' 首歌曲的歌名和歌手发送给 ' + names(preferred) + '。仅补全曲库中的缺失项，不改写文件。' +
+              (offer ? '选择更多音源时，本批次未命中的歌曲会继续依次查询 ' + names(extended) + '。' : ''),
         items: rows.slice(0, 8).map((t) => ({ title: t.title, detail: t.artist })),
+        alternate: offer ? (en ? 'Use more sources' : '使用更多音源') : undefined,
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
       })
-      if (ok !== 'confirm' || (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k]))) return ''
+      if (ok !== 'confirm' && !(offer && ok === 'alternate')) return ''
+      if (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k])) return ''
       this.pending.clear()
       if (restore) {
         const current = new Set(s.lists.find((list) => list.id === 'local')?.ids)
@@ -381,13 +392,13 @@ export class MetadataFill {
         return en ? 'Restored tracks · ' + n : '已还原 ' + n + ' 首歌曲'
       }
       this.task = new AbortController()
-      void this.run(rows, prefs, this.task.signal)
+      void this.run(rows, prefs, this.task.signal, ok === 'alternate' ? [...preferred, ...extended] : preferred)
       return ''
     } finally {
       this.confirming = false
     }
   }
-  private async run(rows: Local[], prefs: Prefs, signal: AbortSignal) {
+  private async run(rows: Local[], prefs: Prefs, signal: AbortSignal, sources: string[]) {
     const progress: MatchProgress = { state: 'running', total: rows.length, done: 0, updated: 0, failed: 0 }
     this.progress = progress
     const started = performance.now()
@@ -415,15 +426,16 @@ export class MetadataFill {
           const query = ref.title + ' ' + ref.artist
           let responded = false
           let near: Candidate | undefined
-          for (const source of ['QQ', 'NC']) {
+          for (const source of sources) {
             const deadline = AbortSignal.any([signal, AbortSignal.timeout(5500)])
             const results = await this.search(query, source, 1, deadline).catch(() => null)
             if (!current()) break
             if (!results || deadline.aborted) continue
             responded = true
-            const match = rankSources(ref, results)[0]
+            const songs = results.filter(item => item.source === source && !item.video && !item.programId && !item.remote?.programId)
+            const match = rankSources(ref, songs)[0]
             if (!match || match.score < 6) {
-              for (const hit of results) {
+              for (const hit of songs) {
                 const candidate = reviewCandidate(t, ref, hit, source, prefs)
                 if (candidate && (!near || Math.abs(candidate.duration - ref.duration) < Math.abs(near.duration - ref.duration)))
                   near = candidate
@@ -455,7 +467,7 @@ export class MetadataFill {
         publishedCount = progress.updated
       }
       if (progress.done === rows.length) break
-      // Empty results are valid. Back off only when both providers failed.
+      // Empty results are valid. Back off only when all selected providers failed.
       failures = progress.failed > failedBefore ? failures + 1 : 0
       const pause = failures >= 3 ? 30000 : 500
       if (failures >= 3) {

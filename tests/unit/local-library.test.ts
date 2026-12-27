@@ -16,6 +16,7 @@ import {
 import { additions, matchReference, MetadataFill } from '../../src/main/library/metadataFill'
 import { resolveLyrics } from '../../src/services/lyrics/songLyrics'
 import { ask } from '../../src/main/decision'
+import { songChannels } from '../../src/shared/sources'
 
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 vi.mock('../../src/main/decision', () => ({ ask: vi.fn(async () => 'confirm') }))
@@ -182,6 +183,32 @@ it('drops late metadata responses after cancellation and never overwrites a tag 
   finish([hit])
   await new Promise((r) => setImmediate(r))
   expect(fill.progress.state).toBe('stopped')
+  expect(t.localMatch).toBeUndefined()
+})
+it('extends the provider list for a single confirmed batch and excludes wrong-source tracks and programs', async () => {
+  const lib = new Library(dir)
+  const t = local()
+  lib.add([t])
+  lib.s.lists.find(l => l.id === 'local')!.ids = [t.id]
+  lib.s.prefs.fillAlbum = true
+  const sources = ['QQ','NC',...songChannels.filter(id => id !== 'QQ' && id !== 'NC')]
+  const search = vi.fn(async (_q: string, source: string) => {
+    if (source === 'QQ') return [{...hit,source:'NC',album:'wrong-source'}]
+    if (source === 'NC') return [{...hit,source,programId:'123',album:'program'}]
+    if (source === sources.at(-1)) return [{...hit,source}]
+    return []
+  })
+  const fill = new MetadataFill(lib, search, () => {})
+  vi.mocked(ask).mockResolvedValueOnce('alternate')
+  await fill.request(false)
+  await vi.waitFor(() => expect(fill.progress.state).toBe('done'))
+  expect(search.mock.calls.map(call => call[1])).toEqual(sources)
+  expect(t.localMatch).toEqual({album:'Songs'})
+  await fill.request(true)
+  search.mockClear()
+  await fill.request(false)
+  await vi.waitFor(() => expect(fill.progress.state).toBe('done'))
+  expect(search.mock.calls.map(call => call[1])).toEqual(['QQ','NC'])
   expect(t.localMatch).toBeUndefined()
 })
 it('pauses repeated failures and lets the user cancel during the pause', async () => {
