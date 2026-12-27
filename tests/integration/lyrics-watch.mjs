@@ -40,26 +40,32 @@ for (const name of names)
     const header = findBox(moov, 'mvhd')
     assert.equal(header[0], 0)
     const length = (header.readUInt32BE(16) * 1000) / header.readUInt32BE(12)
-    const webp = readFileSync(clip(name, 'webp'))
-    assert.equal(webp.toString('ascii', 0, 4), 'RIFF')
-    assert.equal(webp.readUInt32LE(4) + 8, webp.length)
-    assert.equal(webp.toString('ascii', 8, 12), 'WEBP')
-    let frames = 0,
-      time = 0
-    for (let p = 12; p < webp.length;) {
-      const size = webp.readUInt32LE(p + 4)
-      assert.ok(p + size + 8 <= webp.length)
-      if (webp.toString('ascii', p, p + 4) === 'ANMF') {
-        assert.equal(webp.readUIntLE(p + 8, 6), 0, 'frame must start at the origin')
-        assert.deepEqual(webp.subarray(p + 14, p + 20), webp.subarray(24, 30))
-        assert.equal(webp.toString('ascii', p + 24, p + 28), 'VP8 ')
-        time += webp.readUIntLE(p + 20, 3)
-        frames++
+    for (const [suffix, fps] of [
+      ['', 15],
+      ['-lite', 10]
+    ]) {
+      const webp = readFileSync(clip(name + suffix, 'webp'))
+      if (suffix) assert.ok(webp.length < 1000000)
+      assert.equal(webp.toString('ascii', 0, 4), 'RIFF')
+      assert.equal(webp.readUInt32LE(4) + 8, webp.length)
+      assert.equal(webp.toString('ascii', 8, 12), 'WEBP')
+      let frames = 0,
+        time = 0
+      for (let p = 12; p < webp.length;) {
+        const size = webp.readUInt32LE(p + 4)
+        assert.ok(p + size + 8 <= webp.length)
+        if (webp.toString('ascii', p, p + 4) === 'ANMF') {
+          assert.equal(webp.readUIntLE(p + 8, 6), 0, 'frame must start at the origin')
+          assert.deepEqual(webp.subarray(p + 14, p + 20), webp.subarray(24, 30))
+          assert.equal(webp.toString('ascii', p + 24, p + 28), 'VP8 ')
+          time += webp.readUIntLE(p + 20, 3)
+          frames++
+        }
+        p += size + 8 + (size & 1)
       }
-      p += size + 8 + (size & 1)
+      assert.ok(Math.abs(time - length) <= 1)
+      assert.equal(frames, Math.round((length * fps) / 1000))
     }
-    assert.ok(Math.abs(time - length) <= 1)
-    assert.equal(frames, Math.round((length * 15) / 1000))
   })
 
 const browser = process.argv.find((arg) => arg.startsWith('--browser='))?.slice(10)

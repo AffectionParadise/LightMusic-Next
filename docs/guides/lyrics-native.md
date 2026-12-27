@@ -13,11 +13,11 @@
 ### iPhone 逐字
 
 <details>
-<summary>展开观看 · 逐字高亮与长音上浮 · 7.6 秒</summary>
+<summary>展开观看 · 长音上浮 · 7.6 秒</summary>
 
-<img src="clips/words.webp" width="288" alt="逐字动画中主唱长音逐渐点亮并上浮">
+<img src="clips/words-lite.webp" width="212" alt="逐字动画中主唱长音逐渐点亮并上浮">
 
-[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/words.mp4)
+[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/words.mp4)
 
 </details>
 
@@ -28,11 +28,11 @@
 ### iPhone 行同步
 
 <details>
-<summary>展开观看 · 阅读位置与跟随 · 15 秒</summary>
+<summary>展开观看 · 逐行跟随 · 15 秒</summary>
 
-<img src="clips/line.webp" width="288" alt="行同步歌词从阅读位置回到当前播放行">
+<img src="clips/line-lite.webp" width="212" alt="行同步歌词从阅读位置回到当前播放行">
 
-[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/line.mp4)
+[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/line.mp4)
 
 </details>
 
@@ -43,11 +43,11 @@
 ### Android 中文对唱
 
 <details>
-<summary>展开观看 · 中文对唱与左右交接 · 12.9 秒</summary>
+<summary>展开观看 · 接唱 · 12.9 秒</summary>
 
-<img src="clips/duet.webp" width="288" alt="中文对唱时左右两侧歌词交替点亮">
+<img src="clips/duet-lite.webp" width="212" alt="中文对唱时左右两侧歌词交替点亮">
 
-[H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/duet.mp4)
+[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/duet.mp4)
 
 </details>
 
@@ -89,9 +89,9 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 
 ### 兼容播放与真机复测
 
-**只看效果**时，展开[参考来源](#参考来源)中的任一录屏。预览为每秒 15 帧的 WebP，保留完整时段。若需更流畅的画面，可打开同一折叠区里的 H.264 MP4。部分浏览器会直接保存视频，打开已保存的文件即可观看。三段兼容画面均来自上方的原评论，仅保留视频，未修改原附件。精确的帧时间以原片为准。
+**只看效果**时，展开[参考来源](#参考来源)中的任一录屏。正文使用每秒 10 帧的轻量 WebP 动画，保留完整时段。需要更流畅的画面时，在对应折叠区下载 H.264 MP4，用本机播放器打开。三段兼容画面均来自上方的原评论，仅保留视频，未修改原附件。精确的帧时间以原片为准。
 
-**需要反复拖动或离线观看**时，打开[逐帧查看器](lyrics-watch.html)的 GitHub 文件页，点击下载原始文件的按钮，再用浏览器打开保存的 HTML。首次使用从本仓库读取画面。点击 **保存离线版**，会把三段预览和控件一起保存为一个 HTML 文件，之后可断网观看。
+**需要反复拖动或离线观看**时，打开[逐帧查看器](lyrics-watch.html)的 GitHub 文件页，点击下载原始文件的按钮，再用浏览器打开保存的 HTML。首次使用从本仓库读取每秒 15 帧的较清晰预览。连接中断或服务暂时不可用时，查看器会自动再试一次。点击 **保存离线版**，会把三段预览和控件一起保存为一个 HTML 文件，之后可断网观看。
 
 查看器按预览帧定位。快速来回拖动时只绘制最后选中的帧，旧画面解码完成后不会覆盖新的落点。可以按左右方向键逐帧查看，切换录屏时停止上一段。
 
