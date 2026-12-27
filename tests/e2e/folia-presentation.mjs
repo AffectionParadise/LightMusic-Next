@@ -31,6 +31,35 @@ try {
   const options = panel.locator('.folia-presentation-fields')
   await heading('backdrop').waitFor()
   assert.equal(await panel.locator('.folia-group-heading').count(), 6)
+  const checkInsets = async () => {
+    const rows = await panel.locator('.folia-group').evaluateAll(groups => groups.map(group => {
+      const heading = group.querySelector('.folia-group-heading')
+      const box = heading.getBoundingClientRect()
+      const [title, summary, arrow] = Array.from(heading.children, el => el.getBoundingClientRect())
+      const card = group.querySelector('.folia-presentation-fields')
+      const bounds = group.getBoundingClientRect()
+      const end = bounds.bottom - parseFloat(getComputedStyle(group).borderBottomWidth)
+      return {
+        name: group.dataset.group,
+        left: title.left - box.left, right: box.right - arrow.right,
+        top: Math.min(title.top, summary.top) - box.top,
+        bottom: box.bottom - Math.max(title.bottom, summary.bottom),
+        overflow: heading.scrollWidth - heading.clientWidth,
+        gap: card && [card.getBoundingClientRect().top - box.bottom, end - card.getBoundingClientRect().bottom],
+        indent: card && card.firstElementChild.getBoundingClientRect().left - title.left
+      }
+    }))
+    for (const row of rows) {
+      const message = JSON.stringify(row)
+      assert.ok(row.left >= 10 && Math.abs(row.left - row.right) < 1, message)
+      assert.ok(row.top >= 8 && Math.abs(row.top - row.bottom) < 1 && row.overflow <= 1, message)
+      if (row.gap) {
+        assert.ok(row.gap[0] >= 6 && Math.abs(row.gap[0] - row.gap[1]) < 1, message)
+        assert.ok(Math.abs(row.indent) < 1, message)
+      }
+    }
+  }
+  await checkInsets()
   for (const [term, key] of [['座位声场','cinema'], ['BPM 导演','strategy'], ['副轨字体','fonts'],
     ['预告','subtitles'], ['边缘暗角','backdrop'], ['和声底色','lyrics']]) {
     const title = await heading(key).getAttribute('data-setting-label')
@@ -80,6 +109,7 @@ try {
           return { frames, overflow, error: Math.max(...rect().map((value,i)=>Math.abs(target[i]-value))) }
         })
         assert.ok(result.overflow <= 2 && result.error <= 2,JSON.stringify({x,y,z,...result}))
+        await checkInsets()
         frames += result.frames
       }
       console.log('PASS segment bounds and alignment across',frames,'frames')
@@ -163,6 +193,7 @@ try {
   assert.equal((await prefs()).foliaDisplay.fonts.subtitleFontFamily,'Face Two')
   await options.getByRole('button',{name:'还原舞台字体'}).click()
   await changed('fonts',undefined)
+  await checkInsets()
   console.log('PASS header blur, font rejection, separate families and reset')
   await w.keyboard.press('Escape')
   await click('歌词选项')

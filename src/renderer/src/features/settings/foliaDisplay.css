@@ -169,6 +169,7 @@
   container: folia-settings / inline-size;
 }
 .folia-group {
+  --stage-inset: clamp(.625rem, 3cqi, .875rem);
   border-bottom: 1px solid var(--hover);
 }
 .folia-group-heading {
@@ -178,7 +179,9 @@
   gap: .6rem;
   width: 100%;
   min-height: 44px;
-  padding: 7px 6px 7px 0;
+  /* Align the title and chevron with the content inside the card border. */
+  padding: 9px calc(var(--stage-inset) + 1px);
+  line-height: 1.5;
   text-align: start;
   color: inherit;
   background: transparent;
@@ -216,11 +219,14 @@
   outline-offset: -2px;
 }
 .folia-group .folia-presentation-fields:not(.folia-strategy) {
-  margin-block: 1px .75rem;
-  padding: .35rem .85rem;
+  margin-block: .5rem;
+  padding: .35rem var(--stage-inset);
   border-radius: var(--card-radius);
   background: var(--card-fill);
   border: 1px solid var(--line);
+}
+.folia-group .folia-presentation-fields > p:first-child {
+  padding-block-start: .3rem;
 }
 .folia-group .folia-director {
   padding: .45rem 0;
@@ -296,7 +302,6 @@
   .folia-group-heading {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px .5rem;
-    padding-block: 9px;
   }
   .folia-group-heading > span + span {
     grid-area: 2 / 1;
