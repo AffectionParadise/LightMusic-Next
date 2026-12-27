@@ -112,7 +112,7 @@ import { MePlayer } from './playback/mePlayer'
 import { deskHeight, deskTools, restoreDesk } from '../core/desktop'
 import { dock } from './windows/miniDock'
 import { miniBorder } from './windows/miniBorder'
-import { displayPartition, playerUI } from './windows/displaySession'
+import { displayPartition, playbackRendererOptions, playerUI } from './windows/displaySession'
 import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { mainClickThrough } from './windows/mainClickThrough'
 import { DesktopSettings } from './windows/desktopSettings'
@@ -1133,6 +1133,7 @@ function show(role: Role, passiveRetry = false) {
     ...(desk || (main && needsClientFrame()) ? { thickFrame: false } : {}),
     webPreferences: {
       partition: main ? undefined : displayPartition,
+      ...playbackRendererOptions(main ? s : undefined, app.commandLine),
       preload: join(dir, '../preload/index.cjs'),
       contextIsolation: true,
       sandbox: true,

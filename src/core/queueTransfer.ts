@@ -86,9 +86,13 @@ function compact(batch: (string | Track | null)[]): Columns | undefined {
   return { keys, values, count: batch.length / 2 }
 }
 
+export function usesCatalogPages(s: Pick<State, 'queue' | 'lists' | 'tracks'>) {
+  return s.queue.length >= 8192 || s.lists.reduce((n, l) => n + l.ids.length, 0) >= 8192 ||
+    Object.keys(s.tracks).length >= 8192
+}
+
 function initialState(s: State): State | CatalogBase {
-  if (s.queue.length < 8192 && s.lists.reduce((n, l) => n + l.ids.length, 0) < 8192 &&
-      Object.keys(s.tracks).length < 8192) return s
+  if (!usesCatalogPages(s)) return s
   const { tracks, queue, lists, queueView, ...state } = s
   const encoder = new TextEncoder()
   const catalogPages: Uint8Array[] = []
