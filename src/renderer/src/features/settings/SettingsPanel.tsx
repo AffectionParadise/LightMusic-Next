@@ -68,7 +68,7 @@ export type SettingSection = {
 }
 export type SectionRequest =
   { target:'movie' } |
-  | { index: number; word?: string }
+  { index: number; word?: string }
   | { pref: string; focus?: boolean; align?: 'section' | 'row' }
 type Props = {
   lesson?: ReactNode
