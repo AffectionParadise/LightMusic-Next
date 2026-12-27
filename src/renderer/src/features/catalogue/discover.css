@@ -42,8 +42,12 @@
   gap: 5px;
   min-width: 0;
 }
-:is(.track-line.item, .hist-song) > :is(.track-credits, .credit-line):has(> .more-credits) {
-  grid-template-columns: minmax(0, max-content) max-content;
+:is(.track-line.item, .hist-song) > :is(.track-credits, .credit-line):has(> .more-credits, > .credit-divider) {
+  /* Share the available width after reserving space for the slash and gaps.
+     The middle column holds the divider or the full artist menu button. */
+  --credit-column: minmax(clamp(0px, 50% - 0.75em, 24px), max-content);
+  grid-template-columns: var(--credit-column) max-content;
+  grid-auto-columns: var(--credit-column);
 }
 .track-credits.artists :is(.credit, .credit-label),
 :is(.track-line.item, .hist-song) > .credit-line > :is(.credit, .credit-label) {

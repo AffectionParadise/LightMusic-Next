@@ -82,6 +82,15 @@ try {
           duration: 246,
           format: 'NC'
         }))
+        // A one-character link may precede or follow a longer credit, or sit next to the artist menu.
+        for (const [i, names] of [['I', '合作歌手'], ['合作歌手', 'I'], ['I', '甲', '乙']].entries()) {
+          result.songs.push({
+            ...result.songs[0],
+            id: 'NC-short-' + i,
+            mvId: undefined,
+            credits: names.map((name, index) => ({ id: String(100 + index), name }))
+          })
+        }
       }
       if (kind === 'artistVideosId') result.categories = ['0 全部', '22 现场']
       if (kind === 'rankId')
@@ -215,8 +224,8 @@ try {
             const boxes = []
             for (const cell of cells) {
               const box = cell.getBoundingClientRect()
-              if (cell.matches('.artists > button.credit:only-child') && box.width < 24)
-                errors.push([width, 'single artist hit area', box.width])
+              if (cell.matches('.artists > button.credit') && box.width < 24)
+                errors.push([width, 'artist hit area', box.width])
               if (box.width < 12 || box.left < rect.left - 1 || box.right > rect.right + 1 ||
                   box.top < rect.top - 1 || box.bottom > rect.bottom + 1 ||
                   boxes.some((b) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 &&
