@@ -771,10 +771,11 @@
       // One reservation per request. A retry only owns the bytes that have not arrived yet.
       function claimRange(job, queue, lane) {
         const first = queue[0]
-        // Aim for about fourteen seconds per healthy request. Start small after a failure and drain
+        // Use longer intervals on a saturated link. Start small after a failure and drain
         // the last few intervals separately so a slow origin cannot hold the entire tail.
+        const seconds = lane.saturated ? 22 : 14
         const windowSize =
-          lane.failures || lane.busy ? 1 : lane.speed ? Math.round((lane.speed * 14) / partBytes) : 2
+          lane.failures || lane.busy ? 1 : lane.speed ? Math.round((lane.speed * seconds) / partBytes) : 2
         const limit = Math.min(8, Math.max(1, windowSize), Math.ceil(queue.length / 2))
         let n = 1
         while (n < limit && queue[n] === first + n && !job.parts[first + n]) n++
@@ -864,10 +865,22 @@
         const available = (lane) => lane.until <= performance.now() && lane.failures < 6
         function start(lane) {
           const span = claimRange(job, queue, lane)
+          if (lane.busy) lane.sample = { began: performance.now(), used: job.used, speed: lane.speed }
           lane.busy++
           const request = readRange(job, lane, span, signal, () =>
             lanes.some((other) => other !== lane && available(other))
           ).finally(() => {
+            // When both slots use one origin, job.used measures its aggregate throughput.
+            // Keep the extra slot only if it beats the previous single stream by at least 15%.
+            if (lane.sample) {
+              const { began, used, speed } = lane.sample
+              delete lane.sample
+              const elapsed = performance.now() - began
+              if (elapsed >= 1500 && (job.used - used) * 1000 < speed * elapsed * 1.15) {
+                lane.saturated = true
+                lane.speed = speed
+              }
+            }
             lane.busy--
             active.delete(request)
             for (let i = span.last; i >= span.first; i--) {
@@ -885,7 +898,9 @@
             }
             // After repeated stalls lend the vacant slot to a healthy, bandwidth-limited
             // origin for a short interval. A recovered origin gets first claim next time.
-            const donor = lanes.find((lane) => available(lane) && lane.speed > 0 && lane.speed < 131072)
+            const donor = lanes.find(
+              (lane) => !lane.saturated && available(lane) && lane.speed > 0 && lane.speed < 128 * 1024
+            )
             if (
               donor &&
               lanes.some((lane) => (lane.failures >= 2 || lane.until === Infinity) && !lane.busy)
