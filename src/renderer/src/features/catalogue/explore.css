@@ -660,6 +660,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    /* The single-line glyph allowance would expose the top of the third line. */
+    overflow-clip-margin: initial;
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.25;

@@ -100,7 +100,7 @@ try {
         if (u.pathname.includes('/mobileservice/api/v5/rank/rec_rank_list')) {
           const names = [
             'TOP500',
-            '内地榜',
+            '内地榜 · 年度热门单曲与音乐人精选特别推荐',
             '青少年专属飙升榜',
             '飙升榜',
             '新歌榜',
@@ -116,7 +116,8 @@ try {
               list: names.map((rankname, i) => ({
                 rankid: String(800 + i),
                 rankname,
-                update_frequency: '每天',
+                update_frequency:
+                  i === 1 ? '每周五更新 · 收录本周内地热门新歌与高人气原创音乐作品' : '每天',
                 imgurl: '',
                 is_publish: 1
               }))
@@ -469,6 +470,16 @@ try {
       const tiles = [...el.querySelectorAll('.featured-grid .tile')]
       const rowSize = (cards) => cards.filter((card) => card.offsetTop === cards[0].offsetTop).length
       const title = tiles[2].querySelector('strong')
+      const longText = [...tiles[1].querySelectorAll('button:first-child > :is(strong, small)')]
+      // An expanded paint clip can leak third-line strokes without changing the box size.
+      const clipsToTwoLines = (text) => {
+        const style = getComputedStyle(text)
+        return (
+          style.webkitLineClamp === '2' &&
+          Math.abs(text.getBoundingClientRect().height - 2 * parseFloat(style.lineHeight)) < 1 &&
+          (style.overflow === 'hidden' || (style.overflow === 'clip' && style.overflowClipMargin === '0px'))
+        )
+      }
       return {
         first: rowSize(tiles.slice(0, 3)),
         more: rowSize(tiles.slice(3)),
@@ -477,6 +488,7 @@ try {
         bannerTitleFits:
           width < 655 ||
           (title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1),
+        twoLineClip: width < 655 || (longText.length === 2 && longText.every(clipsToTwoLines)),
         coversFit: tiles.every((card) => {
           const image = card.querySelector('.tile-art img')
           if (width < 655 || !card.classList.contains('chart-feature')) {
@@ -504,6 +516,7 @@ try {
         overflow: false,
         banner: width >= 655,
         bannerTitleFits: true,
+        twoLineClip: true,
         coversFit: true
       },
       'chart grid at ' + width + 'px'
