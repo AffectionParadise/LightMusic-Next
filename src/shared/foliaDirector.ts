@@ -9,9 +9,10 @@ export const tempoDefaults = {
   threshold: 0.45, seconds: 60, limit: 96, fallback: ''
 }
 export type TempoSettings = typeof tempoDefaults
-export type TempoSource = 'manual' | 'tag' | 'analysis' | 'cache' | 'estimate' | 'unknown' | 'limit' | 'offline' | 'failed' | 'low' | 'pending'
+export const tempoOutcomes = ['estimate', 'limit', 'offline', 'noBeat', 'failed'] as const
+export type TempoSource = 'manual' | 'tag' | 'analysis' | 'cache' | 'unknown' | 'low' | 'pending' | typeof tempoOutcomes[number]
 export type TempoState = { session: number; source: TempoSource; bpm?: number; confidence?: number; job?: number; held?: boolean }
-export type TempoResult = { type: 'styleEstimate'; session: number; job: number; result: 'estimate' | 'limit' | 'offline' | 'failed'; bpm?: number; confidence?: number }
+export type TempoResult = { type: 'styleEstimate'; session: number; job: number; result: typeof tempoOutcomes[number]; bpm?: number; confidence?: number }
 export type StyleDirector = {
   emptyPool?: boolean
   detection?: TempoSettings

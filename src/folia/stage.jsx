@@ -267,7 +267,6 @@ function Stage({ port }) {
           ? 0
           : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
-      currentTime.set(time)
       const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
       if (beatClock) tickBeatFx(advancing && !still && !clock.previewDuration ? { currentTime: heard } : null)
       const level = analysis?.beatTimes?.length && advancing && !still && !clock.previewDuration
@@ -275,6 +274,8 @@ function Stage({ port }) {
         : 0
       audioPower.set(Math.max(rawPower, level * 0.9))
       audioBands.bass.set(Math.max(rawBass, level))
+      // Lyric time listeners paint synchronously using this frame's power.
+      currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
       if (next !== lastIndex) {
         lastIndex = next

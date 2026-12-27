@@ -38,7 +38,8 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
     manual: t('单曲校正','Correction'), tag: t('歌曲标签','Tag'), analysis: t('已有分析','Analysis'),
     cache: t('检测记忆','Cache'), estimate: t('本机估算','Local estimate'), unknown: t('未知','Unknown'),
     pending: t('正在检测','Detecting'), limit: t('超过大小上限','Over size limit'), offline: t('没有可用的音频或缓存','No available audio or cache'),
-    failed: t('未检测到稳定节拍','No reliable beat'), low: t('置信度不足','Low confidence')
+    failed: t('音频读取或分析失败','Audio read or analysis failed'),
+    noBeat: t('未检测到稳定节拍','No reliable beat'), low: t('置信度不足','Low confidence')
   }
   const corrected = song && corrections.some(([id]) => id === song.id)
   const names = strategyNames(en)

@@ -22,6 +22,17 @@ export class StyleDirector {
     this.pending = undefined
     this.status = undefined
   }
+  // Only for reopening the same queue entry. Preserve a manual choice or
+  // completed result. In-flight probes get a fresh token for the new decoder.
+  reopen(session: number) {
+    const status = this.status
+    if (!status || status.session !== session - 1) return this.cancel()
+    this.status = { ...status, session }
+    if (this.pending) {
+      this.pending.session = session
+      if (status.job) this.status.job = this.pending.job = ++this.revision
+    }
+  }
   draw(prefs: Prefs) {
     const { director, pool } = prefs.foliaDisplay
     if (director?.emptyPool) return

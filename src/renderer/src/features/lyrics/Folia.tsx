@@ -330,7 +330,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   // Send an anchor immediately after a style change, even with a paused clock.
   useEffect(() => {
     if (!port) return
-    const bins = !still && clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
+    // The last decoder sample can outlive pause and seek. Only the studio
+    // owns a separate preview spectrum that can be frozen intentionally.
+    const bins = !still && (!paused || studio) && clock.session === s.session
+      ? Uint8Array.from(clock.bins) : new Uint8Array(0)
     port.postMessage(
       {
         session: s.session,
@@ -346,7 +349,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, previewDuration])
+  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, previewDuration])
   return (
     <iframe
       ref={stageFrame}

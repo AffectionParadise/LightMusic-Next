@@ -177,6 +177,52 @@ it('respects correction, cache, low confidence, fallback, handover, recheck and 
   expect(commandSchema.safeParse({ ...event, file: 'test' }).success).toBe(false)
 })
 
+it('retains the style on a decoder reopen and rejects results from the old session', () => {
+  const p = config()
+  const player = new StyleDirector()
+  const cfg = p.foliaDisplay.director!
+  cfg.detection!.fallback = 'fume'
+  player.begin(p,song,1,false)
+  const old = player.status!.job!
+  player.reopen(2)
+  const next = player.status!.job!
+  expect(next).toBeGreaterThan(old)
+  const event = { type:'styleEstimate', session:1, job:old, result:'estimate', bpm:120, confidence:0.9 } as const
+  expect(player.result(p,event)).toBe(false)
+  expect(player.result(p,{ ...event, session:2 })).toBe(false)
+  expect(cfg.estimates).toBeUndefined()
+  const offline = { type:'styleEstimate', session:2, job:next, result:'offline' } as const
+  expect(player.result(p,offline)).toBe(true)
+  expect(p.style).toBe('fume')
+  player.reopen(3)
+  expect(player.status).toMatchObject({ session:3, source:'offline' })
+  player.measured(p,2,120)
+  expect(p.style).toBe('fume')
+  player.measured(p,3,120)
+  expect(p.style).toBe('sonnet')
+  p.style = 'classic'
+  player.changed(p,song,3,false,{ enabled:true, style:'sonnet', config:cfg },true)
+  player.reopen(4)
+  expect(player.status).toMatchObject({ session:4, held:true })
+  player.measured(p,4,160)
+  expect(p.style).toBe('classic')
+})
+
+it.each(['noBeat','failed','limit','offline'] as const)('reports %s without caching a BPM', result => {
+  const p = config()
+  const player = new StyleDirector()
+  p.foliaDisplay.director!.detection!.fallback = 'fume'
+  player.begin(p,song,1,false)
+  const event = { type:'styleEstimate', session:1, job:player.status!.job!, result } as const
+  expect(commandSchema.safeParse(event).success).toBe(true)
+  expect(commandSchema.safeParse({ ...event, bpm:120 }).success).toBe(false)
+  expect(player.result(p,event)).toBe(true)
+  expect(player.status?.source).toBe(result)
+  expect(player.status?.job).toBeUndefined()
+  expect(p.foliaDisplay.director?.estimates).toBeUndefined()
+  expect(p.style).toBe('fume')
+})
+
 it('defers sampling until explicit reload and restores SSAA after export without modifying preferences', () => {
   const apply = samplingState()
   const p = config()

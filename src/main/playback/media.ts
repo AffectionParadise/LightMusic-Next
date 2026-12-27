@@ -347,12 +347,36 @@ export function setupProtocol(
           if (req.method !== 'GET' || !check() || t.video || !t.duration || t.duration > 900 || isXmLive(t))
             return new Response(null, { status: 403 })
           if (!t.path) {
+            const source = t.source
+            if (!source || t.restricted) return new Response(null, { status: 403 })
+            // Respect the same startup account barrier as the main decoder.
+            // A seek keeps this job. A new session or account invalidates it.
+            const checking = startupCheck?.(source)
+            if (checking) await checking
+            const access = () => !req.signal.aborted && !listener(source) && check()
+            if (!access()) return new Response(null, { status: 403 })
             const settings = prefs(id)
-            if (t.source && !listener(t.source) && !t.restricted) {
-              const key = audioCache?.key(t, settings, true)
-              const hit = key && await audioCache?.hit(key,null,true)
-              if (hit) return hit.response
-              if (check() === 'online') return playbackStream(t,null,req.signal,settings)
+            const key = audioCache?.key(t, settings, true)
+            const hit = key && await audioCache?.hit(key,null,true)
+            if (hit) {
+              if (access()) return hit.response
+              await hit.response.body?.cancel()
+            } else if (access() === 'online') {
+              // Await inside the protocol error boundary. Retry transport
+              // failures only before headers and while consent still holds.
+              // Migu may cap a plain GET. Ask for the recording from byte
+              // zero, as the player does, and never decode a partial range.
+              const range = source === 'MG' ? 'bytes=0-' : null
+              const audio = await openStream(req.signal, settings.connectionRetries > 0,
+                () => playbackStream(t,range,req.signal,settings), () => access() === 'online')
+              if (audio.status === 206) {
+                const size = fullLength(audio)
+                if (!size || audio.headers.get('content-range')?.toLowerCase() !== 'bytes 0-' + (size - 1) + '/' + size) {
+                  await audio.body?.cancel()
+                  return new Response(null, { status: 502 })
+                }
+              }
+              return audio
             }
             return new Response(null, { status: 403 })
           }

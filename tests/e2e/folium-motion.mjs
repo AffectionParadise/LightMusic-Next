@@ -49,7 +49,12 @@ try {
     window.addEventListener('message',event => {
       if (event.source !== parent || event.data !== 'lightmusic-stage') return
       event.ports[0].addEventListener('message',({data}) => {
-        if (data.paused && typeof data.time === 'number') window.pausedTime = data.time
+        if (typeof data.time !== 'number') return
+        const power = data.bins?.some(value => value > 0) || Object.values(data.bands ?? {}).some(value => value > 0)
+        if (data.paused) {
+          window.pausedTime = data.time
+          if (power) window.pausedPower = true
+        } else if (power) window.playingPower = true
       })
     })
   })
@@ -59,7 +64,10 @@ try {
   await page.getByRole('button',{name:'打开播放页',exact:true}).click()
   await page.mouse.move(1,1)
   const host = page.frameLocator('main > iframe.folia')
-  await host.locator('canvas[data-motion=custom]').waitFor()
+  const stage = host.locator('canvas[data-motion=custom]')
+  await stage.waitFor()
+  const frame = await (await page.locator('main > iframe.folia').elementHandle()).contentFrame()
+  await frame.waitForFunction(() => window.playingPower)
   await send({type:'toggle'})
   assert.equal((await read()).playing,false)
   const configure = async (mode,params) => {
@@ -99,8 +107,8 @@ try {
   // Freeze the line at an exact lyric time, not at an arbitrary wall-clock frame.
   const seek = async time => {
     await send({type:'seek',session,time})
-    const frame = await (await page.locator('main > iframe.folia').elementHandle()).contentFrame()
     await frame.waitForFunction(t => Math.abs(window.pausedTime - t) < 0.025,time)
+    assert.equal(await frame.evaluate(() => !!window.pausedPower),false,'paused stage received stale spectrum')
   }
   const report = []
   for (const [key,pool] of [['layout',layouts],['poster',posters],['entrance',entries]]) {

@@ -1892,7 +1892,7 @@ async function switchSource(
         if (request === 'failure' && s.startedSession !== session && s.pcmSession === undefined)
           sink.continueOpening(session, session + 1)
         s.pcmSession = undefined
-        s.session++
+        styleDirector.reopen(++s.session)
       }
       s.playing = automatic || s.playing || !!s.error
       s.error = ''
@@ -2058,6 +2058,7 @@ function startMePlayback() {
   // Retire the failed media decoder. Delayed errors and clocks from it must
   // never advance the queue or overwrite the provider's position.
   const token = ++s.session
+  styleDirector.reopen(token)
   lastMediaError = undefined
   s.mePlayback = 'loading'
   s.outputInfo = ''
@@ -2382,7 +2383,7 @@ function toggle() {
     s.deferred = false
     s.playing = true
     s.pcmSession = undefined
-    s.session++
+    styleDirector.reopen(++s.session)
   } else if (s.error || s.deferred) select(s.current, true, s.time)
   else s.playing = !s.playing
   if (!s.playing && upgradeTask) checkedSession = -1
@@ -3308,7 +3309,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           s.lxPlayback = undefined
           s.stopping = false
           s.pcmSession = undefined
-          s.session++
+          styleDirector.reopen(++s.session)
           s.deferred = !s.playing
         }
         if (c.patch.autoSwitch === false && failureTask && !failureTask.signal.aborted) {
@@ -5868,7 +5869,7 @@ else {
         (id, req) => connections.streamSong(id, req),
         (id, session, job) => {
           const pending = styleDirector.status
-          if (pending?.job !== job || pending?.session !== s.session || s.session !== session ||
+          if (mePlayer || pending?.job !== job || pending?.session !== s.session || s.session !== session ||
               active(s)?.id !== id || privateMode(s) || s.privateTrack) return
           return s.prefs.foliaDisplay.director?.detection?.online ? 'online' : 'cached'
         }

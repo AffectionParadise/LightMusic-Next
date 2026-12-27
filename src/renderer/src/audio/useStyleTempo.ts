@@ -28,9 +28,14 @@ export function useStyleTempo(s: State, main: boolean) {
   const session = s.session
   const job = main && !s.privateTrack && !privateMode(s) && s.styleTempo?.session === session ? s.styleTempo.job : undefined
   const { limit, seconds } = s.prefs.foliaDisplay.director?.detection ?? tempoDefaults
-  const id = active(s)?.id
+  const track = active(s)
+  const id = track?.id
+  // Let the main decoder establish the actual route and duration first.
+  // A provider-owned player has a clock, but never exposes audio bytes.
+  const provider = !!s.mePlayback
+  const opening = !!track?.source && s.playing && !provider && s.startedSession !== session
   useEffect(() => {
-    if (!job || !id) return
+    if (!job || !id || opening) return
     const controller = new AbortController()
     const { signal } = controller
     let worker: Worker | undefined
@@ -46,6 +51,7 @@ export function useStyleTempo(s: State, main: boolean) {
       worker?.terminate()
     }
     async function run() {
+      if (provider) return done('offline')
       const r = await fetch('light://media/' + id + '?session=' + session + '&tempo=' + job, { signal })
       if (!r.ok) return done(r.status === 403 ? 'offline' : 'failed')
       const bytes = await readAudio(r,signal,limit * 1024 * 1024)
@@ -62,10 +68,10 @@ export function useStyleTempo(s: State, main: boolean) {
       }
       worker = new Worker(new URL('./styleTempo.worker.ts',import.meta.url), { type: 'module' })
       worker.onerror = () => done('failed')
-      worker.onmessage = ({ data }) => data.bpm ? done('estimate',data.bpm,data.confidence) : done('failed')
+      worker.onmessage = ({ data }) => data.bpm == null ? done('noBeat') : done('estimate',data.bpm,data.confidence)
       worker.postMessage({ samples,rate },[samples.buffer])
     }
     void run().catch(() => done('failed'))
     return stop
-  }, [job, session, id, limit, seconds])
+  }, [job, session, id, limit, seconds, provider, opening])
 }
