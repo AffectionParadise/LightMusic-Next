@@ -1,6 +1,10 @@
 # 音乐岛窗口交互重设计
 
-**设计与实施 · 2026 年 12 月 22 日**　[16 项验收报告](../reports/music-island.md) ·　[打开离线交互原型](music-island.html) · [现版操作](../guides/widgets.md#音乐岛) · [Windows 历史实测](../reports/island-windows.md) · [验收清单](#逐项验收)
+**设计与实施 · 2026 年 12 月 22 日**
+
+体验设计时可先[打开离线交互原型](music-island.html)，再对照[现版操作](../guides/widgets.md#音乐岛)。
+
+复测时按[验收清单](#逐项验收)查看[16 项验收报告](../reports/music-island.md)。早期环境与限制见 [Windows 历史实测](../reports/island-windows.md)。
 
 **把播放条放好一次，下次打开就能在原处找到。** 歌词区轻点仍展开，拖动也能移动。拖过卡片就记住它的独立位置。换屏、休眠或进入专注模式后，仍能回到原来的布局。找不到窗口时，用户在主窗口就能找回。
 
@@ -162,8 +166,8 @@ type IslandPlacementV1 =
 
 | 批次 | 修改入口 | 上线前必须满足 |
 | --- | --- | --- |
-| P0 位置与找回 | [核心几何](../../src/core/island.ts)、[窗口管理](../../src/main/windows/island.ts)、[资料读写](../../src/main/library/library.ts)、[主菜单](../../src/renderer/src/App.tsx)、[迷你设置](../../src/renderer/src/features/settings/MiniSettings.tsx) | 先交付找回、复位、关闭记忆，再默认启用位置恢复。旧资料和坏数据能安全打开 |
-| P0 拖动与卡片 | [音乐岛界面](../../src/renderer/src/features/island/MusicIsland.tsx)、[窗口样式](../../src/renderer/src/features/island/island.css)、[隔离桥](../../src/preload/island.ts)、[消息类型](../../src/shared/island.ts) | 点击与拖动互斥，卡片双方向记录独立，按钮、歌词阅读、播放定位和键盘无回归 |
+| P0 位置与找回 | [核心几何](../../src/core/island.ts)、[窗口管理](../../src/main/windows/island.ts)<br>[资料读写](../../src/main/library/library.ts)<br>[主菜单](../../src/renderer/src/App.tsx)、[迷你设置](../../src/renderer/src/features/settings/MiniSettings.tsx) | 先交付找回、复位、关闭记忆，再默认启用位置恢复。旧资料和坏数据能安全打开 |
+| P0 拖动与卡片 | [音乐岛界面](../../src/renderer/src/features/island/MusicIsland.tsx)、[窗口样式](../../src/renderer/src/features/island/island.css)<br>[隔离桥](../../src/preload/island.ts)、[消息类型](../../src/shared/island.ts) | 点击与拖动互斥，卡片双方向记录独立，按钮、歌词阅读、播放定位和键盘无回归 |
 | P0 桌面恢复 | [任务栏适配](../../src/main/windows/islandTaskbar.ts)、[主进程](../../src/main/index.ts)、[窗口约束](../../src/core/layout.ts) | 双屏缩放、断开和重连、全屏与锁屏路径通过。系统校正不污染记录，不改变现有播放器控制权限 |
 | P1 效率与反馈 | 位置菜单、命令面板、九宫格、吸附预览、键盘精调、锁定、撤销 | 无鼠标也能定位和找回。深浅背景、强制色、英文窄窗、读屏和减少动效通过 |
 

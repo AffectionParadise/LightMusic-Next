@@ -1,10 +1,22 @@
 # 音源账号与播放、下载实测
 
-**最新复测**　[酷狗和汽水追加复测](#酷狗和汽水追加复测) 记录空歌单、喜欢列表、同步预览和扫码限流。[酷狗媒体与汽水扫码复测](#酷狗媒体与汽水扫码复测) 记录登录前后播放、下载、账号接口和受限项目。[QQ 音乐与酷狗登录复测](#qq-音乐与酷狗登录复测) 包含官网确认、同步恢复、媒体对照和酷狗只读范围。[网易云互动、会话和其他音源](#网易云互动与跨音源复测) 记录真实扫码、操作恢复、登录后播放下载及各平台进度。[云端喜欢复测](#网易云喜欢同步与下载复测) 保留此前的同步和游客下载证据。各轮结果只适用于当时的账号、样本与环境。
+**按验证对象找记录。** 各轮结果只适用于当时的账号、样本与环境。
+
+| 记录 | 检查范围 |
+| --- | --- |
+| [酷狗和汽水追加复测](#酷狗和汽水追加复测) | 空歌单、喜欢列表、同步预览和扫码限流 |
+| [酷狗媒体与汽水扫码复测](#酷狗媒体与汽水扫码复测) | 登录前后播放、下载、账号接口和受限项目 |
+| [QQ 音乐与酷狗登录复测](#qq-音乐与酷狗登录复测) | 官网确认、同步恢复、媒体对照和酷狗只读范围 |
+| [网易云互动、会话和其他音源](#网易云互动与跨音源复测) | 真实扫码、操作恢复、登录后播放下载及各平台进度 |
+| [云端喜欢复测](#网易云喜欢同步与下载复测) | 此前的同步和游客下载证据 |
 
 2026-12-22 · Windows · Node.js 26 · 本地构建的 Electron 桌面版
 
-[接入设计与九个上游版本](../planning/source-account-integration.md) · [登录界面](../../src/renderer/src/features/settings/SourceAccounts.tsx) · [主界面个人栏目](../../src/renderer/src/features/accounts/AccountPage.tsx) · [会话与同步](../../src/main/integrations/sourceAccounts.ts) · [下载判定](../../src/services/sources/nc/playback.ts)
+[接入设计与九个上游版本](../planning/source-account-integration.md)记录了参考版本。
+
+复核显示效果时比较[登录界面](../../src/renderer/src/features/settings/SourceAccounts.tsx)和[主界面个人栏目](../../src/renderer/src/features/accounts/AccountPage.tsx)。
+
+核查数据变化时，先看[会话与同步](../../src/main/integrations/sourceAccounts.ts)，再对照[下载判定](../../src/services/sources/nc/playback.ts)。
 
 ## 从哪里进入
 
@@ -72,7 +84,12 @@
 
 汽水核对 [扫码轮询](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/auth-qrcode-status.js)、[推荐解析](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/recommend-song-tab.js)和[歌单详情](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/src/components/PlaylistDetailModal.vue)。身份查询和混合收藏仅带应用编号。自建歌单、推荐与歌单详情使用 PC 参数。详情从 `entity.track_wrapper.track` 读取曲目编号，保留歌单中合法的重复曲目。单次目录响应不伪造续页。
 
-**回归入口。** [酷狗](../../tests/unit/kugou-account.test.ts)、[汽水](../../tests/unit/qishui-account.test.ts)和[会话管理](../../tests/unit/source-accounts.test.ts)覆盖解析、权限和同步。桌面使用 [登录弹窗](../../tests/e2e/source-login-dialog.mjs)、[个人栏目](../../tests/e2e/source-accounts.mjs)和[同源歌曲菜单](../../tests/e2e/source-account-tracks.mjs)模拟复测，栏目覆盖 57/57，缩放分别为 100%、125%、150%、200%。上述模拟结果不计入真实账号统计。
+**回归范围**
+
+- **接口**　[酷狗](../../tests/unit/kugou-account.test.ts)、[汽水](../../tests/unit/qishui-account.test.ts)和[会话管理](../../tests/unit/source-accounts.test.ts)覆盖解析、权限和同步。
+- **桌面**　使用[登录弹窗](../../tests/e2e/source-login-dialog.mjs)、[个人栏目](../../tests/e2e/source-accounts.mjs)和[同源歌曲菜单](../../tests/e2e/source-account-tracks.mjs)模拟复测，栏目覆盖 57/57，缩放分别为 100%、125%、150%、200%。
+
+上述模拟结果不计入真实账号统计。
 
 ### 上一轮真实账号
 

@@ -23,7 +23,17 @@
 
 NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同名的 TXT。Jamendo 逐词表选择 `曲名.csv`，把每行一个词的 `曲名.words.txt` 放在旁边。缺少配套文件、词数不符或歌库重名时，请改选该曲单独导出的歌词。StepMania 可用同名 `.sm`、`.ssc` 或颜色标签标明竖线代表换行。普通 LRC 保留竖线。
 
-导入步骤和降级行为见[媒体功能使用说明](../architecture/media-implementation.md)。具体限制和编码见[歌词、音质与 LX 音源](lyrics-and-sources.md)。实现见[后缀清单](../../src/shared/lyricFiles.ts)、[平台歌词读取](../../src/services/lyrics/lyricFormats.ts)、[歌词时间轴](../../src/core/lyrics.ts)及[视频文件选择](../../src/main/index.ts)。字幕作为歌词导入时主要使用文字和时间，无法保证字体、描边、图形和多层位置得到还原。
+把字幕当歌词导入时主要保留文字和时间，字体、描边、图形和多层位置可能变化。导入步骤见[媒体功能使用说明](../architecture/media-implementation.md)，编码和限制见[歌词、音质与 LX 音源](lyrics-and-sources.md)。
+
+<details>
+<summary>排查文件识别与时间轴问题</summary>
+
+| 处理阶段 | 实现 |
+| --- | --- |
+| 识别格式 | [后缀清单](../../src/shared/lyricFiles.ts)和[视频文件选择](../../src/main/index.ts) |
+| 读取与解析 | [平台歌词读取](../../src/services/lyrics/lyricFormats.ts)和[歌词时间轴](../../src/core/lyrics.ts) |
+
+</details>
 
 ### 卡拉 OK 编辑器导入
 
@@ -75,7 +85,14 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | UltraStar、Vocaluxe 等歌唱游戏谱面 | `.txt` 加音频、视频 | 节拍、音高、时长、歌词与对唱分部，移除音高会失去演唱评分依据 |
 | MusicXML、MEI、LilyPond、ABC | `.musicxml .mxl .mei .ly .abc` | 文字绑定音符或乐句。反复记号、多段歌词、延音和实际录音速度都影响对齐 |
 
-可核对[Apple Music 交付说明](https://help.apple.com/itc/musicspec/en.lproj/static.html)、[AMLL 歌词实现](https://github.com/amll-dev/applemusic-like-lyrics/tree/main/packages/lyric)、[AMLL 歌词库](https://github.com/amll-dev/amll-ttml-db)、[LDDC](https://github.com/chenmozhijin/LDDC)、[Lyricify 说明](https://github.com/Lyricify/Lyricify-Docs)、[UltraStar 歌曲文件说明](https://github.com/rakuri255/Ultrastar_txt_documentation)和 [MusicXML 歌词元素](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/lyric/)。厂商字段以样本及公开实现为线索，未将逆向观察当作正式规范。
+厂商字段以样本及公开实现为线索。下列材料分别用于核对交付要求、实现方式和示例文件，逆向观察不代表正式规范。
+
+| 用途 | 参考材料 |
+| --- | --- |
+| 交付要求 | [Apple Music 交付说明](https://help.apple.com/itc/musicspec/en.lproj/static.html) |
+| 逐字与多轨 | [AMLL 歌词实现](https://github.com/amll-dev/applemusic-like-lyrics/tree/main/packages/lyric)与[AMLL 歌词库](https://github.com/amll-dev/amll-ttml-db) |
+| 歌词工具 | [LDDC](https://github.com/chenmozhijin/LDDC)与[Lyricify 说明](https://github.com/Lyricify/Lyricify-Docs) |
+| 卡拉 OK 和乐谱 | [UltraStar 歌曲文件说明](https://github.com/rakuri255/Ultrastar_txt_documentation)与[MusicXML 歌词元素](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/lyric/) |
 
 ## 二、嵌入音频的歌词与同步文字
 
@@ -107,7 +124,9 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | USF、XSub、OGM 文本 | USF/XML、DivX 位图、Ogg/OGM 轨 | XML 样式文本、图形与容器内事件需要不同解码路径 |
 | 平台转录和直播 | TED、Captionate、Audacity Labels、带时间的 CSV / TSV / JSON | 平台可能保存说话人、置信度和增量修正。直播临时结果需要按事件标识更新 |
 
-查阅[美国国会图书馆 SubRip 资料](https://www.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml)、[WebVTT](https://www.w3.org/TR/webvtt/)、[libass](https://github.com/libass/libass)、[YouTube 接收格式](https://support.google.com/youtube/answer/2734698?hl=en-GB)及 [FFmpeg 格式手册](https://ffmpeg.org/ffmpeg-formats.html)。平台允许上传的文件种类不等同于播放端原始响应格式。
+- **文件格式**　核对[美国国会图书馆 SubRip 资料](https://www.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml)与 [WebVTT](https://www.w3.org/TR/webvtt/)。
+- **渲染与解复用**　参考 [libass](https://github.com/libass/libass) 和 [FFmpeg 格式手册](https://ffmpeg.org/ffmpeg-formats.html)。
+- **平台交付**　[YouTube 接收格式](https://support.google.com/youtube/answer/2734698?hl=en-GB)说明允许上传的文件种类。播放端实际返回什么格式，需要另查原始响应。
 
 ## 四、TTML、广播、影院与专业制播
 
@@ -129,7 +148,12 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | 日本数字广播、巴西等地区的相关制式 | ARIB STD-B24、ISDB 系列、ABNT NBR 15606 相关字幕规范 | 文字集、外字、竖排、注音和定位需按地区实现，不能仅当普通 UTF-8 解码 |
 | 历史专业字幕机 | PAC、FPC、Cavena 890、Cheetah、CAP、CHK、SPT、TSB4、EZTitles、Ayato、Ultech | 多为工具专有文件，读取前核对版本、国家字表、帧率和二进制标识。详见[具名与二进制条目](subtitle-format-index.md) |
 
-规范入口见 [TTML2](https://www.w3.org/TR/ttml2/)、[IMSC 1.2](https://www.w3.org/TR/ttml-imsc1.2/)、[EBU-TT-D](https://tech.ebu.ch/docs/tech/tech3360.pdf)、[ATSC A/343](https://www.atsc.org/wp-content/uploads/2025/08/A343-2025-07-Captions-and-Subtitles.pdf)、[ETSI EN 300 743](https://www.etsi.org/deliver/etsi_EN/300700_300799/300743/01.06.01_60/en_300743v010601p.pdf)、[ARIB STD-B24](https://www.arib.or.jp/english/html/overview/doc/6-STD-B24v5_1-1p3-E2.pdf)和[数字影院分发包](https://www.loc.gov/preservation/digital/formats/fdd/fdd000200.shtml)。
+| 规范类别 | 参考材料 |
+| --- | --- |
+| 定时文本 | [TTML2](https://www.w3.org/TR/ttml2/) 与 [IMSC 1.2](https://www.w3.org/TR/ttml-imsc1.2/) |
+| 广播与电视 | [EBU-TT-D](https://tech.ebu.ch/docs/tech/tech3360.pdf) 与 [ATSC A/343](https://www.atsc.org/wp-content/uploads/2025/08/A343-2025-07-Captions-and-Subtitles.pdf) |
+| 广播字幕 | [ETSI EN 300 743](https://www.etsi.org/deliver/etsi_EN/300700_300799/300743/01.06.01_60/en_300743v010601p.pdf) 与 [ARIB STD-B24](https://www.arib.or.jp/english/html/overview/doc/6-STD-B24v5_1-1p3-E2.pdf) |
+| 影院发行 | [数字影院分发包](https://www.loc.gov/preservation/digital/formats/fdd/fdd000200.shtml) |
 
 ## 五、光盘、图形字幕与后期制作
 

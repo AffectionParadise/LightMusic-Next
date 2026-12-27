@@ -1,6 +1,8 @@
 # Java 3.1 配置和曲库字段迁移清单
 
-[返回主报告](java-next-comparison.md) · [设置界面逐项记录](settings-parity.md) · [数据读取](../../src/core/legacy.ts) · [选项转换](../../src/core/behavior.ts) · [导入与回滚](../../src/main/library/library.ts)
+[返回主报告](java-next-comparison.md) · [设置界面逐项记录](settings-parity.md)
+
+跟踪一个字段时，从[数据读取](../../src/core/legacy.ts)开始，检查[选项转换](../../src/core/behavior.ts)，再确认[导入与回滚](../../src/main/library/library.ts)的处理结果。
 
 本表按 Java 的 11 个 Keys 文件及类内顺序展开。共 232 个声明位置，其中 2 个为已注释的旧键，230 个在声明中启用，含 78 个资源字段。不同实体可有同名字段。声明、实际写入、可见设置、可导入值是四种不同统计口径。表中位置链接固定在 Java 3.1 提交。映射表示读到目标属性，仍需通过 [Next 偏好校验](../../src/main/preferences/preferences.ts)。转换表示更改单位、枚举或结构。本机表示建议保留目的设备的设置。
 

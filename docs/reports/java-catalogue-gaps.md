@@ -65,7 +65,11 @@ node tests/live/java-feeds.mjs --media
 | 客户端 | 8 项可补体验，区分已有部分功能、可选的窗口行为和旧配置恢复 |
 | 范围 | 这是迁移清单与只读复测。没有改动运行时、用户曲库或媒体权限。没有把目录命中视作能播放或下载，也没有测试登录后效果 |
 
-[优先迁移](#优先迁移) · [其余可用目录](#其余可用目录) · [现有接口可复用](#现有接口可复用) · [客户端功能](#客户端功能) · [暂缓和排除](#暂缓和排除) · [复现](#复现)
+| 核查范围 | 结论与依据 |
+| --- | --- |
+| 可迁移的目录 | [优先迁移](#优先迁移)与[其余可用目录](#其余可用目录) |
+| 能否沿用现有实现 | [现有接口可复用](#现有接口可复用)与[客户端功能](#客户端功能) |
+| 暂未覆盖的目录 | [暂缓和排除](#暂缓和排除)与[复现](#复现) |
 
 ## 优先迁移
 
@@ -171,8 +175,8 @@ node tests/live/java-feeds.mjs --media
 
 | 容易误判的范围 | 现有实现或边界 |
 | --- | --- |
-| 动态拼接的接口 | [酷狗 IP 分类](../../src/services/catalogue/taggedKugou.ts)、[5sing 原创、翻唱及伴奏](../../src/services/integrations/fiveSing.ts)、[猫耳社团成员](../../src/services/profiles/extendedProfile.ts)、[咪咕歌手专辑](../../src/services/profiles/profiles.ts)、[汽水歌单](../../src/services/sources/qs/browse.ts)、[喜马拉雅分类榜](../../src/services/catalogue/radioGroups.ts) 均已有入口。不能只搜索完整 URL |
-| 同类入口或新旧站点差异 | [酷我歌单](../../src/services/sources/kw/directory.ts)、[堆糖图集](../../src/services/sources/dt/browse.ts)、[豆瓣、发姐及李志分类](../../src/services/catalogue/taggedOther.ts)、[B 站音频歌单](../../src/services/media/biliAudio.ts) 已有对应路径。HiFiTi、咕咕和音悦台本次未找到足以新增的有效目录证据，未逐条联网验证 |
+| 动态拼接的接口 | 不能只搜索完整 URL。下列功能均已有入口。<br>分类与榜单　[酷狗 IP 分类](../../src/services/catalogue/taggedKugou.ts)、[喜马拉雅分类榜](../../src/services/catalogue/radioGroups.ts)<br>成员与专辑　[猫耳社团成员](../../src/services/profiles/extendedProfile.ts)、[咪咕歌手专辑](../../src/services/profiles/profiles.ts)<br>曲目与歌单　[5sing 原创、翻唱及伴奏](../../src/services/integrations/fiveSing.ts)、[汽水歌单](../../src/services/sources/qs/browse.ts) |
+| 同类入口或新旧站点差异 | [酷我歌单](../../src/services/sources/kw/directory.ts)、[B 站音频歌单](../../src/services/media/biliAudio.ts)已有歌单路径。<br>[堆糖图集](../../src/services/sources/dt/browse.ts)、[豆瓣、发姐及李志分类](../../src/services/catalogue/taggedOther.ts)也有对应入口。<br>HiFiTi、咕咕和音悦台本次未找到足以新增的有效目录证据，未逐条联网验证 |
 | 导入、播放与界面 | [旧版语义页签](../../src/core/libraryPage.ts)、[背景场景](../../src/core/javaBackground.ts)、队列另存及反选、EQ 预设、FIR、桌面歌词位置、播放诊断、托盘音量和一言均已有实现。不要从[早期差异表](../parity/java-next-comparison.md)直接生成开发清单，结合[后续实测](../parity/java-next-implementation.md)复核 |
 | Java 专属机制与外部条件 | Swing/JCEF 窗体、Java 插件管线、旧升级器、已注释或 `deprecated` 的解析服务不直接移植。仅有目录、试听、失效地址、付费标记或旧任务记录不能证明可取得完整媒体。既有媒体证据见[取链对照](resolver-parity.md)及[下载对照](download-parity.md) |
 

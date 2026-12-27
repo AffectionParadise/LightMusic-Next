@@ -2,13 +2,25 @@
 
 LightMusic 轻音桌面端 · 2026-12-26 · 初评基线 `bb847e7` 及当日工作区 · **P0、P1、P2 均已接入客户端**
 
-[客户端操作与截图](../guides/annual.md#找回常听的歌) · [P0 验收记录](../reports/annual.md#三项扩展统计) · [聚合实现](../../src/core/listeningInsights.ts)
+按指标查已交付的功能。验收记录说明各阶段实际覆盖的范围。
 
-[播放明细统计](../guides/annual.md#查看播放明细统计) · [P1 验收记录](../reports/annual.md#p1-统计验收) · [明细聚合](../../src/core/listeningDetails.ts)
+| 阶段 | 客户端 | 统计实现 |
+| --- | --- | --- |
+| [P0 验收记录](../reports/annual.md#三项扩展统计) | [客户端操作与截图](../guides/annual.md#找回常听的歌) | [聚合实现](../../src/core/listeningInsights.ts) |
+| [P1 验收记录](../reports/annual.md#p1-统计验收) | [播放明细统计](../guides/annual.md#查看播放明细统计) | [明细聚合](../../src/core/listeningDetails.ts) |
+| [P2 验收记录](../reports/annual.md#p2-统计验收) | [曲库分布](../guides/annual.md#查看曲库分布)、[播放行为](../guides/annual.md#读懂播放行为) | [曲库聚合](../../src/core/listeningLibrary.ts) |
 
-[曲库分布](../guides/annual.md#查看曲库分布) · [播放行为](../guides/annual.md#读懂播放行为) · [P2 验收记录](../reports/annual.md#p2-统计验收) · [曲库聚合](../../src/core/listeningLibrary.ts)
+<details>
+<summary>评审设计与验收方案</summary>
 
-[现有操作](../guides/annual.md) · [离线交互样例](listening-insights.html) · [指标优先级](#指标优先级) · [首版统计口径](#首版统计口径) · [界面设计](#页面与交互设计) · [后续维度](#后续维度与计算限制) · [数据与接口](#数据与接口) · [验收清单](#验收清单)
+| 问题 | 阅读入口 |
+| --- | --- |
+| 当前操作和原型有何区别 | [现有操作](../guides/annual.md)与[离线交互样例](listening-insights.html) |
+| 指标如何取舍与计算 | [指标优先级](#指标优先级)与[首版统计口径](#首版统计口径) |
+| 如何呈现和扩展 | [界面设计](#页面与交互设计)与[后续维度](#后续维度与计算限制) |
+| 实现后怎么验收 | [数据与接口](#数据与接口)与[验收清单](#验收清单) |
+
+</details>
 
 ## 设计结论
 

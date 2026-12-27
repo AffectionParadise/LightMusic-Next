@@ -1,12 +1,21 @@
 # AutoMix 智能混音的实现与对照
 
-[文档中心](../README.md) · [操作与模型安装](../guides/automix.md) · [歌曲样本与输出回归](../reports/automix.md) · [播放架构](architecture.md#输出歌词与视频)
+[文档中心](../README.md) · [操作与模型安装](../guides/automix.md)
+
+先按[播放架构](architecture.md#输出歌词与视频)确认输出路径。要核实试听结论，查看[歌曲样本与输出回归](../reports/automix.md)。
 
 **LightMusic 如何决定下一首从哪里开始，什么时候切换标题，哪一路最终接管播放？** 这三个问题分别由规划器、混音时钟和播放会话回答。以下以 A 表示正在播放的歌曲，B 表示队列中预计接管的下一首。除特别说明，时间单位为秒。
 
 本项目用两路媒体元素播放原曲。规划器先用歌词与人声证据避开冲突。开启分轨混音后，音频线程还会分别估算并调节两路的人声、鼓点、低频和其余伴奏。有兼容的 HTDemucs 权重和 WebGPU 时，交接窗口会预先分离四个声部，实时滤波使用各声部的能量比例。缺少权重时可用 MDX-Net 掩码或内置估算。三条路径都可能串音。
 
-[三方对照](#三种实现如何处理同一次交接) · [执行路径](#lightmusic-的执行路径) · [选点和评分](#3-选择交接方式) · [双路混音](#4-预读起播与混音) · [接管与故障定位](#5-推进队列并接管) · [计算示例](#可复算的例子) · [验证与改进](#如何验证与继续改进)
+| 问题 | 阅读入口 |
+| --- | --- |
+| 三款播放器如何处理同一次交接 | [三方对照](#三种实现如何处理同一次交接) |
+| 从分析到接管，数据经过哪些模块 | [执行路径](#lightmusic-的执行路径) |
+| 为何选中这个过渡点 | [选点和评分](#3-选择交接方式)与[计算示例](#可复算的例子) |
+| 预读、起播和两路增益怎样配合 | [双路混音](#4-预读起播与混音) |
+| 标题已切换但没有出声 | [接管与故障定位](#5-推进队列并接管) |
+| 如何设计对照实验 | [验证与改进](#如何验证与继续改进) |
 
 ## 对照范围
 
@@ -35,7 +44,9 @@
 ### Folia 的关键取舍
 
 - **场景优先。** [模式分派](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionStrategy.ts#L95-L145)在完全缺少证据时回到常规交叉淡化。智能模式由[风格选择器](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionChooser.ts#L217-L257)决定 `beatCut`、`bassSwap`、`tailRide` 或 `plainBlend`。例如 B 一开始就很响，只有前置静音足够等到 A 的下一拍，才适合做约 40 ms 的切口。静音不够时会缩短重叠并交换低频。
-- **分轨可以参与出声。** [曲目档案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/profileService.ts)复用 Beat This! 拍点。[分轨服务](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stems.ts)为 A 尾和 B 头准备最长约 30 秒的窗口，覆盖[最长 25 秒的智能重叠](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionPlanner.ts#L120)。[桌面分析](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stems.ts#L208-L223)涉及 WebGPU 和 MNN CPU 路径。分轨可用时按[声部交接方案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stemGesture.ts)调度窗口，条件不足时由[原曲增益与三频段曲线](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/crossfadeGraph.ts)接手。表现模式还可在交接前生成[节奏强化片段](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/expansionGesture.ts)。
+- **分轨可以参与出声。** [曲目档案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/profileService.ts)复用 Beat This! 拍点，[分轨服务](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stems.ts)为 A 尾和 B 头各准备最长约 30 秒的窗口，覆盖[最长 25 秒的智能重叠](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/transitionPlanner.ts#L120)。
+  - [桌面分析](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stems.ts#L208-L223)涉及 WebGPU 和 MNN CPU 路径。有分轨时，按[声部交接方案](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/stemGesture.ts)调度窗口。
+  - 条件不足时，由[原曲增益与三频段曲线](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/crossfadeGraph.ts)接手。表现模式还可在交接前生成[节奏强化片段](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/expansionGesture.ts)。
 - **调速与排程分离。** [速度关系](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/musicalTime.ts#L94-L116)先折算倍半拍。允许伸缩的偏差上限为 12%，超过该值但不超过 25% 时仍可短时重叠，具体方案还受其他条件限制。[会话](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/automixSession.ts#L817-L883)通常在计划起点前 1 秒进入准备状态。执行时结合[媒体时钟拟合](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/deckClock.ts)、[出场曲变速](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/automix/tempoBend.ts)和音频参数曲线，减少对单次媒体时间读数的依赖。
 
 ### HyPlayer 的关键取舍

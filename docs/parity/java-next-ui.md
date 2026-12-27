@@ -118,4 +118,5 @@ Java 的 ui/widget 有 103 个源文件。以下按交互职责合并同类 UI d
 | 鼠标、键盘、触控板和输入法，中英文各一轮 | 右键与键盘动作一致，输入不触发播放，快捷键无冲突，长英文不会挤掉关闭按钮 |
 | 非活动、最小化、切到后台、音效旁路、减少动画 | 隐藏画布停止无用刷新。恢复后时间与歌词同步，焦点恢复无闪烁 |
 
-可直接对照 [界面用例](../../tests/e2e/app.mjs)、[设置用例](../../tests/e2e/settings-parity-ui.mjs)、[控件说明](../guides/widgets.md)、[选歌截图](../screenshots/cover-browser.png)、[下载中心截图](../screenshots/download-center.png) 和 [引擎截图](../screenshots/engine-dashboard.png)。最后三项为已有项目资料。
+- **交互行为**　联合检查[界面用例](../../tests/e2e/app.mjs)、[设置用例](../../tests/e2e/settings-parity-ui.mjs)和[控件说明](../guides/widgets.md)。
+- **已有界面资料**　比较[选歌截图](../screenshots/cover-browser.png)、[下载中心截图](../screenshots/download-center.png)和[引擎截图](../screenshots/engine-dashboard.png)。

@@ -1,6 +1,8 @@
 # 桌面界面与交互验收
 
-[文档中心](../README.md) · [用户操作与截图](../guides/widgets.md) · [运行架构](architecture.md) · [Java 设计对照](../parity/java-docs.md)
+[文档中心](../README.md) · [用户操作与截图](../guides/widgets.md)
+
+查状态归属时看[运行架构](architecture.md)，核对迁移差异时看 [Java 设计对照](../parity/java-docs.md)。
 
 固定为 2～5 项的单选优先使用分段控制器（`Segments`，设置行用 `ChoiceSetting`）。支持方向键、Home 和 End，跳过禁用项。窄窗口允许整组换行。设备、来源、轨道等动态列表及选项较多的列表保留下拉选择。
 
@@ -20,7 +22,9 @@
 | 播放栏与播放页 | 正在播放的曲目、进度和队列 | 常驻操作保证播放和定位可达。样式归入「歌词选项」，评论与下载归入「更多操作」 |
 | 对话框和确认层 | 一次有边界的更改 | 写明对象、影响范围、是否改动文件及取消后果。删除歌单和移除下载分别检查默认选择 |
 
-[托盘菜单](../../src/renderer/src/features/tray/TrayMenu.tsx) · [下载列表](../screenshots/download-center.png) · [批量选择](../screenshots/download-center-batch.png) · [设置说明](../../src/renderer/src/features/settings/settingHelp.ts)
+检查菜单与说明时，对照[托盘菜单](../../src/renderer/src/features/tray/TrayMenu.tsx)和[设置说明](../../src/renderer/src/features/settings/settingHelp.ts)。
+
+验证选择状态时，比较[普通下载列表](../screenshots/download-center.png)和[批量选择状态](../screenshots/download-center-batch.png)。
 
 ## 图标层级与状态
 
@@ -169,7 +173,9 @@
 
 **追加加载**。筛选条件变化后，从新结果的第一批开始。追加时保留已呈现条目。分别模拟空首批、末批、重复页、某一来源超时和快速来回切换。对比原始标识，确认同名异源内容未被误合并。队列要能保留相同曲目的多个位置。
 
-[资源入口速查](../guides/library.md#在线资源速查) · [追加与去重](../../src/core/appendPage.ts) · [来源能力表](source-matrix.md) · [评论对照](../parity/comments-parity.md)
+入口缺失时，先查[资源入口速查](../guides/library.md#在线资源速查)和[来源能力表](source-matrix.md)。
+
+翻页后出现重复项时查[追加与去重](../../src/core/appendPage.ts)。核对不同平台的评论行为时查[评论对照](../parity/comments-parity.md)。
 
 ### 标识和音质
 
@@ -192,7 +198,8 @@
 | 迷你播放器 | 默认宽 460，范围 340 至 640，收起高 88。拖顶部移动，点封面或双击歌曲文字返回 | 上下边缘展开方向、跨屏吸附、贴边收起、队列键盘定位、Esc 收起和切换中途返回 |
 | 视频 | 单击播放或暂停，双击切换全屏，控制栏承载进度、音量、倍速、字幕和画中画 | 窄窗、画质切换、内嵌音轨、外部字幕、分段清单过期、网络中断、退出后声音与队列恢复 |
 
-[桌面歌词](../guides/widgets.md#桌面歌词) · [迷你播放器](../guides/widgets.md#迷你播放器) · [视频控件](../screenshots/video.png) · [字幕支持边界](media-implementation.md#视频字幕和歌词)
+- **悬浮窗口**　核对[桌面歌词](../guides/widgets.md#桌面歌词)与[迷你播放器](../guides/widgets.md#迷你播放器)的操作方式。
+- **视频播放**　对照[视频控件](../screenshots/video.png)与[字幕支持边界](media-implementation.md#视频字幕和歌词)检查字幕入口。
 
 ## 回归检查表
 

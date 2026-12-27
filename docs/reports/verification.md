@@ -608,5 +608,15 @@ node tests/e2e/public-streams.mjs NC:playlist KG:playlist QQ:playlist KW:playlis
 - `dist/win-unpacked/LightMusic.exe` 需要同目录运行库与资源。
 - `dist/LightMusic-Next-win-x64.zip` 共 226704597 字节，SHA-256 为 `24ffac41ebce2991fb549c755bad7dffca821719e48e41e1c5fe6448858a0840`。
 - `dist/LightMusic-Next-source.zip` 包含应用、依赖锁、离线资源、测试、截图、Folia 快照和文档。两个 ZIP 均附独立 .sha256 文件。源码与便携包按同一份应用代码生成。
-- [主界面](../screenshots/home.png)、[首次指南](../screenshots/guide.png)、[普通播放](../screenshots/playback.png)、[Folia](../screenshots/folia.png)、[迷你模式](../screenshots/mini.png)、[搜索](../screenshots/search.png)、[主题](../screenshots/themes.png)、[下载管理](../screenshots/downloads.png)、[字幕](../screenshots/video.png)。下载页展示合成音频任务。另有[分站榜单](../screenshots/sources.png)与[聚合榜单](../screenshots/multi-source.png)。
+- 界面截图按功能分组。下载页展示合成音频任务。
+
+  | 场景 | 截图 |
+  | --- | --- |
+  | 初次启动 | [主界面](../screenshots/home.png)与[首次指南](../screenshots/guide.png) |
+  | 播放页 | [普通播放](../screenshots/playback.png)与[Folia](../screenshots/folia.png) |
+  | 窗口与外观 | [迷你模式](../screenshots/mini.png)与[主题](../screenshots/themes.png) |
+  | 资源查找 | [搜索](../screenshots/search.png)与[下载管理](../screenshots/downloads.png) |
+  | 榜单 | [分站榜单](../screenshots/sources.png)与[聚合榜单](../screenshots/multi-source.png) |
+  | 视频 | [字幕](../screenshots/video.png) |
+
 - [尚未对齐的细项与外部条件](../planning/progress.md) 和 [更新验证边界](../updating.md)。

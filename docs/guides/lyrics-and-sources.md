@@ -1,10 +1,13 @@
 # 歌词、音质与 LX 音源 · Lyrics, quality and LX sources
 
-[文档中心](../README.md) · [播放与下载](playback.md) · [设置](settings.md) · [English overview](../../README.en.md) · [English guide](#english)
+[文档中心](../README.md) · [播放与下载](playback.md) · [设置](settings.md)
+
+For English instructions, see the [overview](../../README.en.md) or open the [user guide](#english).
 
 ## 歌词文件
 
-要辨认未知文件，可查[全球歌词与字幕格式指南](lyrics-subtitle-formats.md)和[扩展名索引](subtitle-format-index.md)。本页介绍歌曲的歌词读取，视频通过「播放工具 → 字幕」加载文字、位图和容器内嵌轨，详见[使用说明](../architecture/media-implementation.md)和[兼容性实测](../parity/caption-compatibility.md)。
+- **识别文件**　了解不同用途可查[全球歌词与字幕格式指南](lyrics-subtitle-formats.md)。已有文件名时，从[扩展名索引](subtitle-format-index.md)查起。
+- **视频字幕**　在 **播放工具 → 字幕** 中加载文字、位图或容器内嵌轨。支持范围见[使用说明](../architecture/media-implementation.md)与[兼容性实测](../parity/caption-compatibility.md)。
 
 启动时，播放器会预缓冲上次的在线歌曲并单独加载歌词。关闭「启动时自动继续播放」仍会使用网络流量，歌曲保持暂停，点击播放时复用已缓冲的数据。开启「记住播放进度」会从上次停下的位置继续。暂停恢复的视频和直播不提前连接。
 

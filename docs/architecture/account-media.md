@@ -1,6 +1,8 @@
 # 音源账号、下载歌词与家庭媒体库
 
-[连接操作](../guides/connections.md) · [下载管理](../guides/playback.md#下载管理) · [历次账号验收](../reports/source-account-verification.md) · [本轮测试记录](../reports/account-media-verification.md)
+连接服务器或保存文件时，先看[连接操作](../guides/connections.md)与[下载管理](../guides/playback.md#下载管理)。
+
+排查兼容性时，对照[历次账号验收](../reports/source-account-verification.md)和[本轮测试记录](../reports/account-media-verification.md)，确认协议与部署版本。
 
 ## 使用入口
 
@@ -97,8 +99,19 @@ Subsonic 两种模式均通过 [search3](https://opensubsonic.github.io/docs/end
 
 以下项目有相应协议或客户端说明。兼容性仍取决于部署版本、认证方式和开放端点。已完成的协议测试和未覆盖的部署环境见[验收范围](../reports/account-media-verification.md)。
 
-- 可从 Subsonic 入口尝试 [Subsonic](https://www.subsonic.org/pages/api.jsp)、[Navidrome](https://www.navidrome.org/)、[Gonic](https://github.com/sentriz/gonic)、[Airsonic Advanced](https://github.com/airsonic-advanced/airsonic-advanced)、[LMS](https://github.com/epoupon/lms/blob/master/SUBSONIC.md)、[Supysonic](https://github.com/spl0k/supysonic)、[Ampache](https://ampache.org/docs/configuration/subsonic/)、[Funkwhale](https://docs.funkwhale.audio/develop/user/subsonic/password/request.html) 与 [Nextcloud / ownCloud Music](https://github.com/nc-music/oc-music)。部分部署要求单独启用兼容 API 或申请专用密码。
-- 对 [Nextcloud Files](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/WebDAV/basic.html)、ownCloud Files 和启用标准 WebDAV 的 NAS，可直接填写账号音乐目录的 DAV 地址。该入口不依赖音乐索引服务，也不提供服务器的歌单、评分或设备遥控。
+- **有音乐索引服务**　从 [Subsonic](https://www.subsonic.org/pages/api.jsp) 入口尝试连接。部分部署要求单独启用兼容 API 或申请专用密码。
+- **只有文件目录**　对 [Nextcloud Files](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/WebDAV/basic.html)、ownCloud Files 和启用标准 WebDAV 的 NAS，直接填写账号音乐目录的 DAV 地址。此入口不依赖音乐索引服务，也不提供服务器的歌单、评分或设备遥控。
+
+<details>
+<summary>Subsonic 兼容服务的配置参考</summary>
+
+- **服务器项目**　[Navidrome](https://www.navidrome.org/)、[Gonic](https://github.com/sentriz/gonic)
+- **其他服务端实现**　[Airsonic Advanced](https://github.com/airsonic-advanced/airsonic-advanced)、[Supysonic](https://github.com/spl0k/supysonic)
+- **兼容接口配置**　[LMS](https://github.com/epoupon/lms/blob/master/SUBSONIC.md)、[Ampache](https://ampache.org/docs/configuration/subsonic/)
+- **专用密码**　[Funkwhale](https://docs.funkwhale.audio/develop/user/subsonic/password/request.html)
+- **云盘音乐应用**　[Nextcloud / ownCloud Music](https://github.com/nc-music/oc-music)
+
+</details>
 
 ### 限制与故障定位
 

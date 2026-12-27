@@ -1,6 +1,11 @@
 # Folia 的 AI 功能与轻音移植方案
 
-[能力对照](#能力对照) · [文本服务](#文本服务) · [歌词分词](#歌词分词) · [歌曲主题](#歌曲主题) · [本地推理](#本地推理) · [数据与交互](#数据与交互) · [实施与验收](#实施与验收) · [复核记录](#复核记录)
+| 关心的内容 | 阅读入口 |
+| --- | --- |
+| 移植范围与验证结果 | [能力对照](#能力对照)与[复核记录](#复核记录) |
+| 文本处理路径 | [文本服务](#文本服务)与[歌词分词](#歌词分词) |
+| 主题生成与模型运行 | [歌曲主题](#歌曲主题)与[本地推理](#本地推理) |
+| 客户端如何接入和验收 | [数据与交互](#数据与交互)与[实施与验收](#实施与验收) |
 
 ## 当前实现状态
 
@@ -59,7 +64,11 @@
 
 ### 轻音的进程边界
 
-[共享命令](../../src/shared/model.ts) 经[预加载](../../src/preload/index.ts)进入[主进程](../../src/main/index.ts)，检查主窗口、主框架和 [Zod 参数](../../src/main/commands.ts)。[服务适配器](../../src/main/integrations/foliaAi.ts)负责网络、用量和取消，[任务处理](../../src/main/integrations/foliaAiGeneration.ts)重新读取当前曲目和过滤后的同步歌词。Folia iframe 不持有密钥，也没有自由提示词或网络代理入口。
+1. [共享命令](../../src/shared/model.ts)经[预加载](../../src/preload/index.ts)进入[主进程](../../src/main/index.ts)。
+2. 主进程检查主窗口、主框架和 [Zod 参数](../../src/main/commands.ts)。
+3. [任务处理](../../src/main/integrations/foliaAiGeneration.ts)重新读取当前曲目和过滤后的同步歌词。[服务适配器](../../src/main/integrations/foliaAi.ts)负责网络、用量和取消。
+
+Folia iframe 不持有密钥，也没有自由提示词或网络代理入口。
 
 | 命令 | 输入与副作用 | 返回和失败处理 |
 | --- | --- | --- |
@@ -146,9 +155,19 @@
 
 ### 分轨调音台、笔顺与原生推理
 
-**分轨调音台。** 上游对正在播放的歌曲分段预读，向 [AudioWorklet](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixer.worklet.ts) 提供原曲与鼓、贝斯、人声，剩余声部由差值计算。支持伴奏和人声独听。上游[可用性判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts)要求 WebGPU 可用且足够快，并排除 AutoMix、HiFi 和外部播放。轻音使用[本地音源门控](../../src/main/playback/stemSource.ts)与[音频图](../../src/renderer/src/audio/liveMixer.ts)。主进程校验当前会话与曲目，完整解码 12 至 480 秒、最多 128 MiB 的非受限本地音频，按需发放短窗口。兼容的 44.1 kHz、16 位单声道或双声道 PCM WAV 可[直接读取](../../src/main/playback/stemPcm.ts)，其他格式走通用解码器。44.1 kHz 双声道每块推进 3 秒。每块含上下文，保留前一块尾部的 50 毫秒作线性重叠。调度使用 AudioContext 时钟，预读约 4 秒。下一块排入后才取消原曲回升包络，缺块时自动回到原曲。暂停释放工作线程，拖动撤销已排程块，切歌、换设备或非标准路线重置为原曲。播放器保留原有音量、均衡与限幅链路。没有分轨导出或伴奏文件写入。
+**分轨调音台**
 
-**字体笔顺。** 上游 [StrokesJob](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts) 每批最多 8 字、每字 256 × 256 网格，按[模型、格式、字体和字重](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/fontStrokesKey.ts)缓存。[轻音宿主](../../src/renderer/src/features/lyrics/handwriting.ts)保留字体骨架回退。上游[随包说明](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/build/strokesModels.LICENSE.md)将两份笔顺权重的额外分发许可限定在 Folia。[模型作者页面](https://huggingface.co/lantudou/bihua)标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。请在授权范围内使用[作者固定版本](https://huggingface.co/lantudou/bihua/tree/59909dddf12ba3aadffb73dd1ecf71c48e1168b5)的 `full6/full6-folia.bin` 和 `own2/own2-folia.bin`。主进程核对[大小与 SHA-256](../../src/main/playback/strokeFiles.ts)。文件选择取消不写入，重启不保留路径、模型或字形。首字单独推理，后续每批最多 4 字。own2 的归属图用于剔除无墨迹轨迹，舞台使用笔画中线。字体、字重、字符共同定位，单次最多缓存 512 个字形。超限、无结果或失去设备时沿用骨架。仅主窗口雾笺接入本次运行载入的权重。
+- **上游实现**　上游对正在播放的歌曲分段预读，向 [AudioWorklet](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixer.worklet.ts) 提供原曲与鼓、贝斯、人声，剩余声部由差值计算。支持伴奏和人声独听。上游[可用性判断](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/stemMixer/stemMixerAvailability.ts)要求 WebGPU 可用且足够快，并排除 AutoMix、HiFi 和外部播放。
+- **本地解码**　轻音使用[本地音源门控](../../src/main/playback/stemSource.ts)与[音频图](../../src/renderer/src/audio/liveMixer.ts)。主进程校验当前会话与曲目，完整解码 12 至 480 秒、最多 128 MiB 的非受限本地音频，按需发放短窗口。兼容的 44.1 kHz、16 位单声道或双声道 PCM WAV 可[直接读取](../../src/main/playback/stemPcm.ts)，其他格式走通用解码器。
+- **调度与回退**　44.1 kHz 双声道每块推进 3 秒。每块含上下文，保留前一块尾部的 50 毫秒作线性重叠。调度使用 AudioContext 时钟，预读约 4 秒。下一块排入后才取消原曲回升包络，缺块时自动回到原曲。
+- **会话切换**　暂停释放工作线程，拖动撤销已排程块，切歌、换设备或非标准路线重置为原曲。播放器保留原有音量、均衡与限幅链路。没有分轨导出或伴奏文件写入。
+
+**字体笔顺**
+
+- **上游实现**　上游 [StrokesJob](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts) 每批最多 8 字、每字 256 × 256 网格，按[模型、格式、字体和字重](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/fontStrokesKey.ts)缓存。[轻音宿主](../../src/renderer/src/features/lyrics/handwriting.ts)保留字体骨架回退。
+- **使用范围**　上游[随包说明](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/build/strokesModels.LICENSE.md)将两份笔顺权重的额外分发许可限定在 Folia。[模型作者页面](https://huggingface.co/lantudou/bihua)标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。
+- **模型载入**　请在授权范围内使用[作者固定版本](https://huggingface.co/lantudou/bihua/tree/59909dddf12ba3aadffb73dd1ecf71c48e1168b5)的 `full6/full6-folia.bin` 和 `own2/own2-folia.bin`。主进程核对[大小与 SHA-256](../../src/main/playback/strokeFiles.ts)。文件选择取消不写入，重启不保留路径、模型或字形。
+- **字形绘制**　首字单独推理，后续每批最多 4 字。own2 的归属图用于剔除无墨迹轨迹，舞台使用笔画中线。字体、字重、字符共同定位，单次最多缓存 512 个字形。超限、无结果或失去设备时沿用骨架。仅主窗口雾笺接入本次运行载入的权重。
 
 **MNN 构建与回退**
 

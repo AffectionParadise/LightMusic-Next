@@ -287,7 +287,10 @@
 
 [Java 和 Electron 搜索对照](../reports/history/130/search-reference-130.json)使用“周杰伦”。5sing 歌曲两页各 10 条、歌单两页各 15 条、用户两页依次为 2 条和 0 条，编号顺序均一致。哔哩哔哩用户查询两页均受限。汽水歌手、歌单原版各为 0，Electron 另显示 2 条和 6 条联想。其余受限、异常和域名失败均保留在对照文件中。
 
-[常用入口](../reports/history/130/decoder-check-130.json) · [歌单](../reports/history/130/playlist-decoder-check-130.json) · [专辑](../reports/history/130/album-decoder-check-130.json) · [歌手和视频](../reports/data/artist-decoder-check.json)。实播要求新会话有非零音频峰值，播放进度超过两秒，视频还需有效尺寸。入口限制、失败明细和首轮记录见[验收记录](../reports/verification.md)。
+实播要求新会话有非零音频峰值，播放进度超过两秒，视频还需有效尺寸。入口限制、失败明细和首轮记录见[验收记录](../reports/verification.md)。
+
+- **搜索与详情**　[常用入口](../reports/history/130/decoder-check-130.json)、[歌手和视频](../reports/data/artist-decoder-check.json)
+- **曲目列表**　[歌单](../reports/history/130/playlist-decoder-check-130.json)、[专辑](../reports/history/130/album-decoder-check-130.json)
 
 ## Electron 0.12.0 分站验收
 
@@ -408,7 +411,14 @@
 
 ## Electron 0.9.0 分站验收
 
-2026-12-16，Windows x64，普通匿名连接。按 [搜索](../reports/history/100/provider-check-100.json)、[目录](../reports/history/100/catalog-check-100.json)、[歌手及用户](../reports/data/profile-check.json)、[分段取流](../reports/history/090/stream-check-090.json)、[分类与图片](../reports/data/category-check.json)和[成品解码](../reports/history/090/decoder-check-090.json)核对。[0.8.0 取流](../reports/history/080/stream-check-080.json)和[0.8.0 解码](../reports/history/080/decoder-check-080.json)另存。
+2026-12-16，Windows x64，普通匿名连接。下表按验收阶段定位原始记录。
+
+| 阶段 | 记录 |
+| --- | --- |
+| 查找资源 | [搜索](../reports/history/100/provider-check-100.json)、[目录](../reports/history/100/catalog-check-100.json) |
+| 确认实体与封面 | [歌手及用户](../reports/data/profile-check.json)、[分类与图片](../reports/data/category-check.json) |
+| 取流与文件验证 | [分段取流](../reports/history/090/stream-check-090.json)、[成品解码](../reports/history/090/decoder-check-090.json) |
+| 旧版对照 | [0.8.0 取流](../reports/history/080/stream-check-080.json)、[0.8.0 解码](../reports/history/080/decoder-check-080.json) |
 
 搜索词为「夜曲」，歌手搜索为「周杰伦」。发姐和李志站入口返回热门歌曲或专辑。豆瓣和堆糖提供资源目录。表中数量是单次返回的条数。推荐和详情合计抽查 194 项，160 项有内容，4 项为空，30 项报错或超时。一次失败不表示来源已永久下线。
 
@@ -530,6 +540,10 @@ MG 歌手列表返回 299999，DB 用户查询返回 HTTP 403，XM 用户查询�
 | LZ | 30 目录 | 4/4 | — | — | 使用专辑目录。首张专辑 26 首，视频目录 24 条，需到原站访问。 |
 | QS | 30 | 10/11 | — | — | 备用公开搜索返回 30 条。原版内置的 4 个榜单名称计入目录，榜单详情实际返回 50 首。精选与推荐各 8 组，首个精选歌单读到 34 首。歌单、专辑和歌手可由建议进入，首个建议歌手的曲目缺少预期字段。播放在原站进行。 |
 
-[入口结果](../reports/history/100/provider-check-100.json)、[分类和详情](../reports/history/100/catalog-check-100.json)、[播放及下载](../reports/history/100/stream-check-100.json)、[评论](../reports/data/comments-check.json)、[相关推荐](../reports/data/related-check.json) 分别记录采样时间。不同测试可能遇到不同响应。FA、LZ 提供目录入口，DB、DT 等包含非音乐条目。QQ 的歌曲建议保留来源标识，不能直接下载。热评与最新评论独立检查，部分站点只提供首屏内容。
+各轮记录分别注明采样时间，同一入口在不同时间可能返回不同结果。
+
+- **目录**　[入口结果](../reports/history/100/provider-check-100.json)和[分类和详情](../reports/history/100/catalog-check-100.json)记录各站返回内容。FA、LZ 提供目录入口，DB、DT 等包含非音乐条目。
+- **媒体**　核对[播放及下载](../reports/history/100/stream-check-100.json)时注意，QQ 的歌曲建议保留来源标识，不能直接下载。
+- **关联内容**　分别查[评论](../reports/data/comments-check.json)与[相关推荐](../reports/data/related-check.json)。热评与最新评论独立检查，部分站点只提供首屏内容。
 
 ALL 歌曲搜索仅聚合 NC、KG、QQ、KW、MG、QI、HF、GG、FS、QS。节目搜索单独聚合 NC、XM 和 ME。音乐馆按类别选择支持来源，分批并发，按来源交错排列。点击任意条目进入详情、请求评论或相关推荐时使用该条目的原始来源。

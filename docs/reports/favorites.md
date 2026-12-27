@@ -2,7 +2,18 @@
 
 2026 年 12 月 20 日 · LightMusic 0.23.0 工作区构建 · Windows x64 10.0.26300 · Node.js 26.15.0 · Electron 45.7.0
 
-[操作指南](../guides/library.md#我的收藏) · [分类界面实拍](../screenshots/favorite-categories.png) · [桌面回归](../../tests/e2e/favorites.mjs) · [数据与撤销用例](../../tests/unit/favorites.test.ts) · [迁移用例](../../tests/unit/java-migration.test.ts)
+按[操作指南](../guides/library.md#我的收藏)复现操作，对照[分类界面实拍](../screenshots/favorite-categories.png)确认分类和布局。
+
+<details>
+<summary>回归用例</summary>
+
+| 验证内容 | 测试入口 |
+| --- | --- |
+| 窗口交互 | [桌面回归](../../tests/e2e/favorites.mjs) |
+| 批量整理与撤销 | [数据与撤销用例](../../tests/unit/favorites.test.ts) |
+| 旧版数据导入 | [迁移用例](../../tests/unit/java-migration.test.ts) |
+
+</details>
 
 依据《我的收藏模块体验评审与改进建议》及配套交互原型，按 F01 至 F13 逐项验证。测试使用独立的 `LIGHTMUSIC_PROFILE`、合成音乐、临时曲库和可控来源响应。截图中的封面来自项目内置图片，名称与作者均为演示数据。播放器以静音参数运行，播放判据包含播放状态、时间推进和会话标识。未读取个人曲库，未修改系统音量。
 

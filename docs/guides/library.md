@@ -177,6 +177,10 @@
 
 ## 查验证记录
 
-[当前来源声明](../architecture/source-matrix.md) · [检索入口](../reports/search-check.md) · [推荐与动态标签](../reports/recommendation-check.md) · [推荐栏目在线复测](../reports/recommendation-tabs.md) · [播放和下载](../reports/resolver-parity.md) · [历史版本分站数据](../architecture/sources.md)
+| 核查内容 | 先查 | 再看 |
+| --- | --- | --- |
+| 某个音源有哪些入口 | [当前来源声明](../architecture/source-matrix.md) | [检索入口](../reports/search-check.md) |
+| 推荐标签与栏目是否可用 | [推荐与动态标签](../reports/recommendation-check.md) | [推荐栏目在线复测](../reports/recommendation-tabs.md) |
+| 播放或下载行为是否变化 | [播放和下载](../reports/resolver-parity.md) | [历史版本分站数据](../architecture/sources.md) |
 
 检索命中、详情可读、能取得媒体地址、可以解码和能保存文件是独立结果。反馈问题时请写清楚失败发生在哪一步。

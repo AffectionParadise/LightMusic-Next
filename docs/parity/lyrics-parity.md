@@ -65,4 +65,9 @@ node tests/e2e/appearance.mjs --lyrics
 node tests/e2e/appearance.mjs --desktop
 ```
 
-[解析与动效断言](../../tests/unit/lyric-vocals.test.ts) · [真实窗口断言](../../tests/e2e/lyric-vocals-ui.mjs) · [阅读与输入回归](../../tests/e2e/lyrics-ui.mjs) · [TTML 解析](../../src/services/lyrics/localLyrics.ts) · [声部索引](../../src/core/vocals.ts) · [字形与分片](../../src/core/lyricLayout.ts) · [播放页](../../src/renderer/src/features/lyrics/lyrics.tsx) · [桌面歌词](../../src/renderer/src/features/lyrics/DesktopLyrics.tsx)
+| 排查环节 | 实现位置 | 配套测试或布局 |
+| --- | --- | --- |
+| 解析与时间轴 | [TTML 解析](../../src/services/lyrics/localLyrics.ts) | [解析与动效断言](../../tests/unit/lyric-vocals.test.ts) |
+| 歌词窗口 | [播放页](../../src/renderer/src/features/lyrics/lyrics.tsx) | [真实窗口断言](../../tests/e2e/lyric-vocals-ui.mjs) |
+| 跟唱与阅读 | [桌面歌词](../../src/renderer/src/features/lyrics/DesktopLyrics.tsx) | [阅读与输入回归](../../tests/e2e/lyrics-ui.mjs) |
+| 逐字排版 | [声部索引](../../src/core/vocals.ts) | [字形与分片](../../src/core/lyricLayout.ts) |

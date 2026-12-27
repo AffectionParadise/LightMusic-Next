@@ -2,7 +2,9 @@
 
 > 2026-12-17 · 见[迁移进度与逐项实测](java-next-implementation.md)中的在线交付结果、发姐首播修复与弱网数据。本表列出可调用的入口，实际返回受曲目、账号、网络与服务状态影响。
 
-[回到主报告](java-next-comparison.md) · [Java 源能力表](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/catalog/source/SourceSupported.java) · [Next 源注册](../../src/shared/sources.ts) · [目录路由](../../src/shared/catalogue.ts) · [播放和下载实测](../reports/mv-association-check.md)
+[回到主报告](java-next-comparison.md) · [播放和下载实测](../reports/mv-association-check.md)
+
+核对某一音源时，比较 [Java 源能力表](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/catalog/source/SourceSupported.java)与 [Next 源注册](../../src/shared/sources.ts)，再沿[目录路由](../../src/shared/catalogue.ts)定位对应入口。
 
 ## 一、18 组原站入口
 

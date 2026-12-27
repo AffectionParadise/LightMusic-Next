@@ -2,7 +2,12 @@
 
 **设计与实施跟踪 · 2026-12-22**　覆盖网易云音乐、酷狗音乐、QQ 音乐、汽水音乐、酷我音乐和咪咕音乐。初稿只做技术调研。各节的实施记录和[账号实测](../reports/source-account-verification.md)说明已经交付的功能、账号授权和测试范围，其余条目仍为迁移计划。
 
-[接入顺序](#1-决策摘要) · [工程现状](#2-从现有工程定位改动) · [登录交互](#3-登录入口和统一交互) · [会话安全](#4-账号架构与信息安全) · [逐源接口](#5-逐源移植清单) · [账号功能](#6-账号功能的数据与交互闭环) · [媒体实测方案](#7-歌曲mv-和下载的授权链路) · [回归与交付](#8-工程验收与发布顺序)
+| 要确认的问题 | 阅读入口 |
+| --- | --- |
+| 哪些功能先做，已有何基础 | [接入顺序](#1-决策摘要)与[工程现状](#2-从现有工程定位改动) |
+| 如何确认用户身份 | [登录交互](#3-登录入口和统一交互)与[会话安全](#4-账号架构与信息安全) |
+| 各平台能读写哪些内容 | [逐源接口](#5-逐源移植清单)与[账号功能](#6-账号功能的数据与交互闭环) |
+| 如何证明授权与退出生效 | [媒体实测方案](#7-歌曲mv-和下载的授权链路)与[回归与交付](#8-工程验收与发布顺序) |
 
 ## 1. 决策摘要
 
@@ -71,7 +76,9 @@
 
 ### 3.2 布局与控件
 
-沿用 [设置分区](../../src/renderer/src/features/settings/SourceSettings.tsx)、[表单样式](../../src/renderer/src/ui/forms.css)、[通用控件](../../src/renderer/src/ui/Controls.tsx)、[弹层焦点管理](../../src/renderer/src/ui/useDialogSurface.ts)、[菜单](../../src/renderer/src/ui/Popups.tsx) 与 [工具提示](../../src/renderer/src/ui/Tooltip.tsx)。下图是布局示意，昵称和时间均为演示数据。
+页面布局沿用[设置分区](../../src/renderer/src/features/settings/SourceSettings.tsx)、[表单样式](../../src/renderer/src/ui/forms.css)和[通用控件](../../src/renderer/src/ui/Controls.tsx)。浮层交互遵循[弹层焦点管理](../../src/renderer/src/ui/useDialogSurface.ts)，复用[菜单](../../src/renderer/src/ui/Popups.tsx)与[工具提示](../../src/renderer/src/ui/Tooltip.tsx)。
+
+下图是布局示意，昵称和时间均为演示数据。
 
 ```text
 设置 → 音源 → 音源账号
@@ -184,7 +191,14 @@ type ViewerContext = {
 
 ## 5. 逐源移植清单
 
-[网易云音乐 NC](#51-网易云音乐-nc) · [酷狗音乐 KG](#52-酷狗音乐-kg) · [QQ 音乐 QQ](#53-qq-音乐-qq) · [汽水音乐 QS](#54-汽水音乐-qs) · [酷我音乐 KW](#55-酷我音乐-kw) · [咪咕音乐 MG](#56-咪咕音乐-mg)
+| 音源 | 优先核对 |
+| --- | --- |
+| [网易云音乐 NC](#51-网易云音乐-nc) | 扫码后能否确认本人身份，续期和退出是否生效 |
+| [酷狗音乐 KG](#52-酷狗音乐-kg) | 区分喜欢列表与自建歌单，保留成员标识 |
+| [QQ 音乐 QQ](#53-qq-音乐-qq) | 确认扫码方式与歌曲、MV 请求使用同一身份 |
+| [汽水音乐 QS](#54-汽水音乐-qs) | 核对歌曲与个人歌单的访问范围 |
+| [酷我音乐 KW](#55-酷我音乐-kw) | 区分公共推荐和个人日推 |
+| [咪咕音乐 MG](#56-咪咕音乐-mg) | 区分公共取址与需要账号授权的操作 |
 
 本节的“接入”均为待实施项。先验证一次登录到身份确认，再逐个开放读取和写入。对每个候选操作保存脱敏契约样本，记录必需输入、返回身份、成功业务码、游标、限制与撤销方式。只读结果为空时先核对账号与分页，不自动切到其他非等价接口。
 
@@ -225,7 +239,7 @@ type ViewerContext = {
 | --- | --- | --- |
 | 酷狗扫码 | [login_qr_key](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/login_qr_key.js) → `login_qr_create` → [login_qr_check](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/login_qr_check.js) → [user_info](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/user_info.js)，[login_token](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/login_token.js) 刷新 | 上游注释为 1 等待、2 待手机确认、4 授权成功、0 过期，先做状态样本再实测。状态 4 后核对本人 ID。微信及 QQ 通道单独评审，不能复用 QQ 音乐会话。禁止代用户授权 |
 | 推荐与权益说明 | [everyday_recommend](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/everyday_recommend.js)、`everyday_history`、`personal_fm`、`user_history`、`user_vip_detail`、`user_purchased_songs`、`user_purchased_albums` | 日推、往期、私人 FM、最近播放和已购分区。会员及购买用于解释结果，不能单独授予文件访问 |
-| 歌单与喜欢 | [user_playlist](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/user_playlist.js)、[playlist_track_all_new](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_track_all_new.js)、[playlist_add](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_add.js)、[playlist_del](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_del.js)、[playlist_tracks_add](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_tracks_add.js)、`playlist_tracks_del`、`playlist_tracks_sort`、`playlist_update` | 保留所有者、平台列表 ID、全局收藏 ID、专题 ID 和成员标识。先证明默认喜欢列表角色，不按标题硬猜。收藏歌单、取消收藏、编辑自建列表、移出单曲各用不同命令。排序先核对完整版本 |
+| 歌单与喜欢 | [user_playlist](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/user_playlist.js)、[playlist_track_all_new](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_track_all_new.js)<br>[playlist_add](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_add.js)、[playlist_del](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_del.js)<br>[playlist_tracks_add](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/playlist_tracks_add.js)、`playlist_tracks_del`<br>`playlist_tracks_sort`、`playlist_update` | 保留所有者、平台列表 ID、全局收藏 ID、专题 ID 和成员标识。先证明默认喜欢列表角色，不按标题硬猜。收藏歌单、取消收藏、编辑自建列表、移出单曲各用不同命令。排序先核对完整版本 |
 | 其他收藏 | `user_video_collect`、[mv_collect](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/mv_collect.js)、`mv_collect_del`、`artist_follow / artist_unfollow`、`user_cloud / user_cloud_url` | MV 收藏与歌手关注分别验证，云盘只展示本人资源，不将私有链接保存到收藏元数据 |
 | 评论 | `comment_music`、[comment_music_send](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/comment_music_send.js)、[comment_floor_send](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/comment_floor_send.js)、`comment_music_del`、`comment_playlist_send`、`comment_album_send` | 保留曲目哈希、评论所属资源和父层标识。歌曲主评、楼中楼、歌单、专辑分别解释返回码。视频弹幕不并入评论。未确认删除能力的类型不显示删除操作 |
 | 歌曲与 MV | [privilege_lite](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/privilege_lite.js)、`song_url`、[song_url_auth](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/song_url_auth.js)、[song_url_new](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/song_url_new.js)，[video_privilege](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/video_privilege.js) 和 [video_url](https://github.com/MakcRe/KuGouMusicApi/blob/4fa0ab271129a02b677bfd95b7d4619a090f2d44/module/video_url.js) | 按曲目哈希、发行版本和档位绑定。根据已验证契约选一条取址实现，禁止授权拒绝后轮询其他实现。视频按 `play / download` 分别验证授权，再核对文件哈希、大小及清晰度 |
@@ -250,7 +264,7 @@ type ViewerContext = {
 | jsososo | [用户路由](https://github.com/jsososo/QQMusicApi/blob/13b08afd3180cc74d76fff208956b77a560abd22/routes/user.js) 的 `detail / songlist / collect/songlist / collect/album`，[歌单路由](https://github.com/jsososo/QQMusicApi/blob/13b08afd3180cc74d76fff208956b77a560abd22/routes/songlist.js) 的 `add / remove / create / delete / collect`，[推荐路由](https://github.com/jsososo/QQMusicApi/blob/13b08afd3180cc74d76fff208956b77a560abd22/routes/recommend.js) 的 `daily` | 用于核对旧数据和动作语义。旧版全局 Cookie 及读写接口会混淆多账号归属，禁止移植。按网页找日推的方案需要重新验证 |
 | Rain120 | [路由表](https://github.com/Rain120/qq-music-api/blob/d05420bf098bd2769866eba81cfd48a6d0c6f50c/src/routes/router.ts) 中 `/getRecommend`、[getMusicPlay](https://github.com/Rain120/qq-music-api/blob/d05420bf098bd2769866eba81cfd48a6d0c6f50c/src/controllers/getMusicPlay.ts)、[getMvPlay](https://github.com/Rain120/qq-music-api/blob/d05420bf098bd2769866eba81cfd48a6d0c6f50c/src/controllers/getMvPlay.ts) | 用于区分歌曲 `songmid`、播放路径 `purl` 和 MV 的 `vid`。`getCookie/setCookie` 无法证明本人登录，不开放给渲染进程 |
 | sansenjian | [接口清单](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/routes/api-metadata.ts)、[getQQLoginQr](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/services/apis/user/getQQLoginQr.ts) / `checkQQLoginQr`、`getWXLoginQr` / [checkWXLoginQr](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/services/apis/user/checkWXLoginQr.ts)、[getUserLikedSongs](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/services/apis/user/getUserLikedSongs.ts)、`getUserPlaylists / getUserCollections / getUserFavMv` | 对照 TypeScript 的扫码和读取接口。喜欢列表实现仍读取全局会话，须改成绑定当前用户的请求。[歌曲控制器](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/controllers/getMusicPlay.ts) 处理请求会话，[MV 控制器](https://github.com/sansenjian/qq-music-api/blob/45d0d275b590d8c3f99270e7f74135873172c71a/src/controllers/getMvPlay.ts) 需单独证明同一身份确实随请求生效 |
-| L-1124 | [登录与续期](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/login.py)、[用户数据](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py)、[歌单写入](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/songlist.py)、[专辑收藏](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/album.py)、[评论写入](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/comment.py)、[推荐](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/recommend.py)、[歌曲](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py)、[MV](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/mv.py) | 用于确认会话生命周期和读写配对。只移植经授权且通过契约测试的业务语义。Python 类型和占位身份不直接带入轻音 |
+| L-1124 | 身份与资料<br>[登录与续期](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/login.py)、[用户数据](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py)<br>写入操作<br>[歌单写入](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/songlist.py)、[专辑收藏](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/album.py)、[评论写入](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/comment.py)<br>内容读取<br>[推荐](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/recommend.py)、[歌曲](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py)、[MV](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/mv.py) | 用于确认会话生命周期和读写配对。只移植经授权且通过契约测试的业务语义。Python 类型和占位身份不直接带入轻音 |
 
 **具体操作与验证**
 
@@ -285,7 +299,9 @@ type ViewerContext = {
 
 ### 5.5 酷我音乐 KW
 
-[上游路由](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/router.ts) · [请求服务](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/BaseService.ts) · [歌曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts) · [MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts) · [评论](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts) · [轻音实现](../../src/services/sources/kw/playback.ts) · [历史排查](../reports/kuwo-api-audit.md)
+- **请求从哪里发出**　对照[上游路由](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/router.ts)与[请求服务](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/BaseService.ts)。
+- **资源如何返回**　分别看[歌曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts)、[MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts)和[评论](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts)。
+- **现有行为**　比较[轻音实现](../../src/services/sources/kw/playback.ts)与[历史排查](../reports/kuwo-api-audit.md)。
 
 - **保留**　`/kuwo/url`、`/kuwo/mv_url`、`/kuwo/comment`、`/kuwo/musicList`、`/kuwo/rec_gedan`、`/kuwo/playList` 可对照公开取址、评论和歌单。轻音原有区域判断、`MUSIC_` 前缀规范化、付费、试听、占位地址及版本核对继续有效。热门推荐不能标为个人日推。
 - **缺口**　指定路由未构成“登录 → 当前用户 → 私有列表 → 续期或退出”。公共请求所需的站点会话不代表本人授权。设置只显示可用范围及说明，账号状态不伪装为“登录失败”。
@@ -293,7 +309,9 @@ type ViewerContext = {
 
 ### 5.6 咪咕音乐 MG
 
-[上游入口](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/index.ts) · [歌曲路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/song.ts) · [歌单路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/playlist.ts) · [推荐路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/recommend.ts) · [请求封装](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/util/request.ts) · [轻音歌曲](../../src/services/sources/mg/playback.ts) · [轻音 MV](../../src/services/sources/mg/video.ts) · [历史验证](../reports/migu-api-verification.md)
+- **请求从哪里发出**　对照[上游入口](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/index.ts)与[请求封装](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/util/request.ts)。
+- **公共目录**　分别看[歌曲路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/song.ts)、[歌单路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/playlist.ts)和[推荐路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/recommend.ts)。
+- **现有行为**　对照[轻音歌曲](../../src/services/sources/mg/playback.ts)和[轻音 MV](../../src/services/sources/mg/video.ts)，核查[历史验证](../reports/migu-api-verification.md)。
 
 - **保留**　上游歌曲 `/url`、歌单、推荐 `/playlist` 可用于公共接口对照。该快照未提供与轻音当前 MV 对应的登录闭环，不替换现有播放链路。本人推荐、喜欢、评论发送、云端歌单和下载授权均待补证。
 - **优先复测**　旧报告中 8 支标有 SQ 的 MV 返回 `000001` 并提示登录，HQ 只核验到首个 TS 包。保留原 MV 的 `contentId / copyrightId` 和档位，确认完整提示与无地址、无订购或次数信息等条件均匹配时，才沿用现有允许的同视频 HQ/PQ 独立请求。单凭 `000001` 不降档、不推断会员身份。
@@ -355,7 +373,9 @@ type ViewerContext = {
 
 ### 7.1 保留来源限制，消除游客旧状态
 
-按 [共享权限字段](../../src/shared/access.ts)、[媒体策略](../../src/services/media/mediaPolicy.ts)、[取流和换源](../../src/services/online.ts)、[续传匹配](../../src/services/media/downloadAccess.ts) 分层处理。当前 `PlaybackRequest` 已区分 `purpose`，但未声明音乐平台账号上下文。拟向适配器传入受控的当前请求身份，不能用一个全局“已登录”变量替代。
+先核对[共享权限字段](../../src/shared/access.ts)和[媒体策略](../../src/services/media/mediaPolicy.ts)，再检查[取流和换源](../../src/services/online.ts)和[续传匹配](../../src/services/media/downloadAccess.ts)。
+
+当前 `PlaybackRequest` 已区分 `purpose`，但未声明音乐平台账号上下文。拟向适配器传入受控的当前请求身份，不能用一个全局“已登录”变量替代。
 
 1. **从可点击入口开始。** 检查歌曲行、详情、批量操作、下载面板及队列对 `playbackRestricted / deniesTrackDownload / restrictionHint` 的早期过滤。来源确实提示登录时提供“登录后重新检查”。对不可识别的限制给出原始分类，不向用户承诺登录即可解锁。
 2. **识别旧信息。** 给目录判断附带来源、资源、获取身份版本、时间、用途及证据类型。只对可重验的过期目录判断或明确与身份有关的限制，重新请求同一资源的身份相关详情或权限接口。旧曲库没有来源证明时先重新查详情。当前响应明示拒绝、地区限制、试听和保护标记直接停止该次请求。
@@ -451,7 +471,7 @@ type ViewerContext = {
 | 离线契约 | `npm test -- tests/unit/netease.test.ts tests/unit/kugou.test.ts tests/unit/migu-access.test.ts tests/unit/migu-video.test.ts tests/unit/download-access.test.ts` | 每源登录状态映射、身份验证、跨账号缓存、刷新并发、吊销、分页完整性与三方合并测试 |
 | 结构与构建 | `npm run test:source-modules`、`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` | 移除任一音源后不残留可调用账号命令。预加载和主进程拒绝跨源、过期版本及非主框架请求 |
 | 交互 | `npm run test:forms`、`npm run test:components`、`npm run test:comments-ui`、`npm run test:favorites`，涉及图标时加 `npm run test:icons` | 账号弹层、深链接定位、扫码取消与重开、登录后恢复原意图和退出清理。离线只使用虚构身份与无效示意码 |
-| 游客回归 | [公共取流](../../tests/e2e/public-streams.mjs)、[网易云](../../tests/live/netease.mjs)、[酷狗](../../tests/live/kugou.mjs)、[QQ 目录](../../tests/live/qq-catalogue.mjs)、[酷我目录](../../tests/live/kuwo-catalogue.mjs)、[咪咕目录](../../tests/e2e/migu-catalogue.mjs) | 汽水与六源匿名基线、授权前后同样本对照。既有入口不能证明登录成功 |
+| 游客回归 | [公共取流](../../tests/e2e/public-streams.mjs)<br>[网易云](../../tests/live/netease.mjs)、[酷狗](../../tests/live/kugou.mjs)<br>[QQ 目录](../../tests/live/qq-catalogue.mjs)、[酷我目录](../../tests/live/kuwo-catalogue.mjs)、[咪咕目录](../../tests/e2e/migu-catalogue.mjs) | 汽水与六源匿名基线、授权前后同样本对照。既有入口不能证明登录成功 |
 | 真实账号 | 后续由授权用户在隔离资料目录内完成正规登录，按 A01–M01 逐项记录 | 新增独立且默认关闭的只读验收入口。云端写入和完整下载另行显式开启。CI 不保管真实账号、二维码或平台会话 |
 
 ### 8.3 分批交付和回退

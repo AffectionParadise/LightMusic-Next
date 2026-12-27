@@ -1,6 +1,8 @@
 # Java 3.1 文档与 Next 阅读对照
 
-[文档中心](../README.md) · [设置逐项核对](settings-parity.md) · [运行时验证](../architecture/java-runtime.md) · [功能复核](java-audit.md)
+[文档中心](../README.md)
+
+核对配置差异时看[设置逐项核对](settings-parity.md)。判断功能是否生效时，结合[运行时验证](../architecture/java-runtime.md)与[功能复核](java-audit.md)。
 
 对照基线为 Java 仓库提交 `5f2ce0fe`，范围是两份首页、14 篇专题和两份发行说明。下表按原文的阅读任务指向 Next 的说明。设计提案、历史验收和当前可用功能各有时间范围。要判断某一功能是否可用，先查当前指南，再看相应平台和样本的实测记录。
 
@@ -8,7 +10,8 @@
 
 | Java 原文 | 关注点 | Next 对应章节 |
 | --- | --- | --- |
-| [中文首页](https://github.com/AffectionParadise/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/README.md) | 下载、界面、能力、使用、数据、问题、开发、结构、反馈、鸣谢与许可 | [中文首页](../../README.md) · [安装](../architecture/platforms.md) · [设置](../guides/settings.md) · [排障](../guides/troubleshooting.md) |
+| [中文首页](https://github.com/AffectionParadise/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/README.md) | 下载、使用与常见问题 | [安装](../architecture/platforms.md)、[设置](../guides/settings.md)、[排障](../guides/troubleshooting.md) |
+| 其余首页章节 | 界面、能力、数据、开发、结构、反馈、鸣谢与许可 | [中文首页](../../README.md) |
 | [English manual](https://github.com/AffectionParadise/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/README.en.md) | 同一套任务的英文操作名、平台与构建指引 | [English manual](../../README.en.md) · [English index](../README.md#english) |
 
 ## 桌面交互

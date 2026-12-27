@@ -174,4 +174,11 @@
 | 相同文件、相似歌曲与运行日志 | 仅在当前比较组或筛选结果内选择。支持 `Ctrl+A`、`Ctrl+I`、`Shift` 连选和方向键。`Delete` 不会忽略文件或清空日志 |
 | 菜单 | 用 `↑`、`↓` 移动，`→` 进入子菜单，`←` 返回，`Esc` 退出当前层 |
 
-默认值依据[偏好模型](../../src/shared/model.ts)、[快捷键定义](../../src/shared/keys.ts)、[配置校验](../../src/main/preferences/preferences.ts)、[设置页面](../../src/renderer/src/features/settings/Options.tsx)和[音源页](../../src/renderer/src/features/settings/SourceSettings.tsx)。每个选项的完整中英说明见[设置帮助](../../src/renderer/src/features/settings/settingHelp.ts)。
+维护设置项时，按职责核对以下文件。
+
+| 要确认的问题 | 对应实现 |
+| --- | --- |
+| 默认值和合法范围 | [偏好模型](../../src/shared/model.ts)与[配置校验](../../src/main/preferences/preferences.ts) |
+| 默认按键 | [快捷键定义](../../src/shared/keys.ts) |
+| 页面是否提供入口 | [设置页面](../../src/renderer/src/features/settings/Options.tsx)与[音源页](../../src/renderer/src/features/settings/SourceSettings.tsx) |
+| 中英文解释是否一致 | [设置帮助](../../src/renderer/src/features/settings/settingHelp.ts) |

@@ -2,7 +2,11 @@
 
 2026-12-17 · Windows · Next 0.20.0 开发构建 · Java 5f2ce0fe
 
-[原始审计与优先级](java-next-comparison.md) · [232 项字段和恢复操作](java-next-fields.md) · [界面图册](java-next-ui.md) · [19 站能力](java-next-sources.md) · [源码与复现](java-next-evidence.md)
+[原始审计与优先级](java-next-comparison.md)
+
+- **数据迁移**　先核对[232 项字段和恢复操作](java-next-fields.md)。
+- **界面与音源**　按[界面图册](java-next-ui.md)定位页面，在[19 站能力](java-next-sources.md)核查平台支持情况。
+- **复查结论**　查看[源码与复现](java-next-evidence.md)。
 
 **优先处理的数据风险已通过隔离测试。** 在“设置 → 存储与备份 → 导入与备份”中，若只需歌单和收藏，选择“仅合并列表与收藏”。需要恢复队列和历史时才选择“完整导入”。完整导入会暂停播放，可取消添加自定义主题和均衡器预设。两种方式都会保留导入前快照。原文件应另行备份。
 
