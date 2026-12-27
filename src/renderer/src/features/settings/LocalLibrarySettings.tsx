@@ -23,6 +23,7 @@ import { Icon, SegmentSetting } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
+import { OrderEditor } from './PlayerChoices'
 import { IgnoreFiles } from './IgnoreFiles'
 import './localLibrary.css'
 
@@ -437,6 +438,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
           'Choose fields and start manually. Only titles and artists are sent. Matches are checked by version and duration. Original tags are kept.'
         )}
       </p>
+      <OrderEditor s={{prefs}} en={en} set={set} metadata />
       <div className="library-fields">
         {matchFields.map((field) => (
           <SettingRow key={field} pref={field} title={labels[field]} en={en}>

@@ -6,6 +6,7 @@ import { spaciousDefaults } from '../../src/shared/regularAppearance'
 import { defaults, type Prefs } from '../../src/shared/model'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { connectionDefaults, optionsWith, type ConnectionOptions } from '../../src/shared/connections'
+import { fillOrder } from '../../src/shared/fillOrder'
 import { connectionReset } from '../../src/shared/settingsDefaults'
 import { commandSchema } from '../../src/main/commands'
 import { Library } from '../../src/main/library/library'
@@ -111,7 +112,7 @@ const alternate: Partial<Prefs> = {
   wallpaperStyle: 'cover',
   wallpaperIdle: 'hide',
   localLyricsPriority: 'online',
-  clickView:'covers',lyricPreference:'lrc,ttml,qrc,krc,yrc,srt,vtt,ass',crossLyrics:'best',preferredLyrics:'NC',
+  fillOrder:fillOrder.join(','), clickView:'covers',lyricPreference:'lrc,ttml,qrc,krc,yrc,srt,vtt,ass',crossLyrics:'best',preferredLyrics:'NC',
   lyricKeywords:'test',lyricPattern:'^Intro',cursorMode:'bar',barLayout:'float,speed,volume,lyrics,quality,covers,queue',
   cardMode:'timed',songThemeMode:'auto',songThemes:{sample:'#aabbcc'},wallMinSize:88,wallMinOpacity:66,wallGesture:'search',tipsMode:'new',
   startup: 'main',

@@ -9,6 +9,7 @@ export const playerChoices = {
   startupPlayer: false,
   clickView: 'stay',
   lyricPreference: '',
+  fillOrder: '',
   crossLyrics: 'off',
   excludedLyrics: '',
   preferredLyrics: '',

@@ -79,7 +79,7 @@ export const pageGroups = {
   ],
   local: [
     group('扫描与排序', 'Scanning and sorting', 'recursive', 'minimum', 'rememberSort', 'sort', 'desc'),
-    group('信息补全与歌词', 'Metadata and lyrics', 'fillTitle', 'fillArtist', 'fillAlbum', 'fillCover',
+    group('信息补全与歌词', 'Metadata and lyrics', 'fillTitle', 'fillArtist', 'fillAlbum', 'fillCover', 'fillOrder',
       'onlineLyrics', 'localLyricsPriority'),
     group('播放历史与隐私', 'History and privacy', 'historyEnabled', 'historyReports', 'historyPrivate',
       'historyShowSkips', 'historySkip', 'historyLimit', 'historyDays')

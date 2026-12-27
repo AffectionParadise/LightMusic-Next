@@ -210,6 +210,25 @@ it('extends the provider list for a single confirmed batch and excludes wrong-so
   await vi.waitFor(() => expect(fill.progress.state).toBe('done'))
   expect(search.mock.calls.map(call => call[1])).toEqual(['QQ','NC'])
   expect(t.localMatch).toBeUndefined()
+  const fillOrder=['NC',sources.at(-1),'float',...sources.filter(id=>id!=='NC'&&id!==sources.at(-1))].join(',')
+  update(lib.s.prefs,{fillOrder})
+  for (const invalid of [fillOrder+',QQ','float,QQ,NC', 'QQ,QQ',fillOrder.replace('NC','unknown')]) {
+    update(lib.s.prefs,{fillOrder:invalid})
+    expect(lib.s.prefs.fillOrder).toBe(fillOrder)
+  }
+  search.mockClear()
+  await fill.request(false)
+  await vi.waitFor(()=>expect(fill.progress.state).toBe('done'))
+  expect(search.mock.calls.map(call => call[1])).toEqual(['NC',sources.at(-1)])
+  expect(t.localMatch).toEqual({album:'Songs'})
+  await fill.request(true)
+  search.mockClear()
+  vi.mocked(ask).mockImplementationOnce(async () => {
+    update(lib.s.prefs,{fillOrder:''})
+    return 'confirm'
+  })
+  expect(await fill.request(false)).toMatch(/重新确认|Confirm again/)
+  expect(search).not.toHaveBeenCalled()
 })
 it('pauses repeated failures and lets the user cancel during the pause', async () => {
   const lib = new Library(dir)

@@ -3,6 +3,7 @@ import type { Shared } from '../../App'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
 import { OffsetRuler } from '../../ui/OffsetRuler'
 import { displayLines } from '../../../../core/lyricDisplay'
+import { fillOrder } from '../../../../shared/fillOrder'
 import { sourceName } from '../../../../shared/catalogue'
 import {
   barActions,
@@ -51,10 +52,12 @@ export function BarPreview({ s, en }: Pick<Props, 's' | 'en'>) {
     </div>
   )
 }
-export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean }) {
-  const key = bar ? 'barLayout' : 'lyricPreference'
+export function OrderEditor({ s, set, en, bar = false, metadata = false }: {
+  s: Pick<Props['s'],'prefs'>; en:boolean; set:(patch:Partial<Props['s']['prefs']>)=>void; bar?:boolean; metadata?:boolean
+}) {
+  const key = metadata ? 'fillOrder' : bar ? 'barLayout' : 'lyricPreference'
   const raw = s.prefs[key]
-  const items = raw ? raw.split(',') : bar ? [...barActions, 'float'] : companionTypes
+  const items = raw ? raw.split(',') : metadata ? fillOrder : bar ? [...barActions, 'float'] : companionTypes
   const labels = Object.fromEntries(
     [...barActions, 'float'].map((item, i) => [
       item,
@@ -63,7 +66,10 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
         : ['音质', '倍速', '音量', '歌词', '封面', '队列', '悬停显示'])[i]
     ])
   )
-  const title = bar
+  if (metadata) {
+    for (const item of items) labels[item] = item === 'float' ? (en ? 'More sources' : '更多音源') : en ? item : sourceName(item)
+  }
+  const title = metadata ? (en ? 'Metadata source order' : '补全音源顺序') : bar
     ? en
       ? 'Toolbar arrangement'
       : '底栏工具编排'
@@ -120,6 +126,7 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
     const next = items.slice()
     next.splice(origin, 1)
     next.splice(index, 0, item)
+    if (metadata && next[0] === 'float') return
     set({ [key]: next.join(',') })
   }
   return (
@@ -128,7 +135,7 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
         <div className="choice-head">
           <strong>{title}</strong>
           <button type="button" className="pill" disabled={!raw} onClick={() => set({ [key]: '' })}>
-            {bar ? (en ? 'Reset' : '恢复布局') : en ? 'Auto' : '自动择优'}
+            {metadata ? (en ? 'Reset order' : '恢复顺序') : bar ? (en ? 'Reset' : '恢复布局') : en ? 'Auto' : '自动择优'}
           </button>
         </div>
       </SettingExplanation>
@@ -206,7 +213,7 @@ export function OrderEditor({ s, set, en, bar = false }: Props & { bar?: boolean
         ))}
       </div>
       <small>
-        {bar
+        {metadata ? (en ? 'Providers after the divider require separate confirmation for each batch.' : '分隔项后的音源仅在本批次另行确认后参与补全。') : bar
           ? en
             ? 'Pinned · ' + items.indexOf('float') + '　On hover or focus · ' + (items.length-1-items.indexOf('float'))
             : '常驻 ' + items.indexOf('float') + ' 项　分隔项后 ' + (items.length-1-items.indexOf('float')) + ' 项在悬停或聚焦时显示'

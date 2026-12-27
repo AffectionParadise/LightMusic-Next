@@ -25,6 +25,7 @@ import { validProxy } from '../../shared/keys'
 import { applyCommandKeys, migrateShortcutPrefs } from '../../shared/commandKeys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
+import { validFillOrder } from '../../shared/fillOrder'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
@@ -129,6 +130,7 @@ export function update(prefs: Prefs, data: unknown) {
       if(validPlayerChoice(k,raw))prefs.songThemes={...raw as Record<string,string>}
       continue
     }
+    if (k === 'fillOrder' && !validFillOrder(raw)) continue
     if (!validPlayerChoice(k,raw) || !validRecording(k, raw)) continue
     // The dedicated Folia configuration command allows 512 characters and
     // 1000 requests. Use the same validated values when reading a library.

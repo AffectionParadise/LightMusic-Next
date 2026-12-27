@@ -14,6 +14,7 @@ import type { Local, Prefs } from '../../shared/model'
 import { ask } from '../decision'
 import { publicInfo, type Library } from './library'
 import { MatchRate } from './matchRate'
+import { fillGroups } from '../../shared/fillOrder'
 import { channels, songChannels } from '../../shared/sources'
 
 type Search = (query: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
@@ -335,11 +336,9 @@ export class MetadataFill {
       return wantsMatch(t, prefs) && !!matchReference(t)
     })
     if (!rows.length) return en ? 'No matching tracks.' : '没有符合条件的曲目。'
-    const standard = (['QQ', 'NC'] as const).filter(id => songChannels.includes(id))
-    const extended = songChannels.filter(id => id !== 'NC' && id !== 'QQ')
+    const { preferred, extended } = fillGroups(prefs.fillOrder)
     const names = (ids: typeof songChannels) => ids.map(id => en ? id : channels[id]).join(' → ')
-    const offer = !restore && standard.length > 0 && extended.length > 0
-    const preferred = standard.length ? standard : extended
+    const offer = !restore && preferred.length > 0 && extended.length > 0
     if (!restore && !preferred.length) return en ? 'No song providers installed.' : '没有可用的歌曲音源。'
     this.confirming = true
     try {
@@ -373,6 +372,7 @@ export class MetadataFill {
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
       })
       if (ok !== 'confirm' && !(offer && ok === 'alternate')) return ''
+      if (!restore && s.prefs.fillOrder !== prefs.fillOrder) return en ? 'Provider order changed. Confirm again.' : '音源顺序已变化，请重新确认。'
       if (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k])) return ''
       this.pending.clear()
       if (restore) {

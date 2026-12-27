@@ -1279,6 +1279,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '选定子目录后，该目录及下级内容将跳过扫描。恢复后可重新扫描。仅影响当前登记目录，不移除现有曲目。',
     'Skip the selected subfolder and its contents for this root. Restore and rescan to include it again. Existing tracks are kept.'
   ],
+  fillOrder: ['按顺序查询分隔线前的音源。只有明确选择「使用更多音源」才会在本批次继续向后查询。至少保留一个首选音源。','Search in order before the divider. Choose Use more sources to include later providers for this batch. Keep at least one first choice.'],
   fillTitle: ['本地文件没有标题标签时，用匹配结果补全曲库显示的歌名。不会修改文件名。','Use a matched title when the title tag is missing. File names stay unchanged.'],
   fillArtist: ['缺少歌手时，尝试从「歌手 - 歌名」文件名提取线索。没有可靠线索的曲目会跳过。','For a missing artist, look for an Artist - Title file name. Skip ambiguous names.'],
   fillAlbum: ['只补充缺失的专辑名。同一录音可能有多个发行版本，补全后请核对。','Fill missing album names. The same recording can have multiple releases, so check the result.'],
