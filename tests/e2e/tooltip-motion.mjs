@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { stableHintWindow } from './tooltip-displays.mjs'
 
 async function testWindows(app, w) {
   const send = (type) => w.evaluate((type) => window.light.send({ type }), type)
@@ -12,6 +13,7 @@ async function testWindows(app, w) {
     const page = await opened
     page.setDefaultTimeout(6000)
     await page.locator('.control-hint').waitFor({ state: 'attached' })
+    await stableHintWindow(page)
     await page.mouse.move(34, 25)
     if (type === 'island') {
       // The lyrics are a visible caption. Only the transport icons need a hint.

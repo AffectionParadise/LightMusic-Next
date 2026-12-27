@@ -1,5 +1,21 @@
 import assert from 'node:assert/strict'
 
+// Hover coordinates are local to the window. A native entrance animation can
+// move the window off the pointer even when the target's DOMRect never moves.
+export async function stableHintWindow(page) {
+  await page.evaluate(async () => {
+    let last = '', same = 0
+    for (let i = 0; i < 100; i++) {
+      await new Promise((done) => requestAnimationFrame(done))
+      const next = [screenX, screenY, innerWidth, innerHeight, devicePixelRatio].join(',')
+      same = last === next ? same + 1 : 0
+      if (same >= 5) return
+      last = next
+    }
+    throw new Error('Hint window did not settle')
+  })
+}
+
 // The test window is transparent, non-focusable and mouse-through. Do not
 // use OS hotkeys or change the user's display scale or screen arrangement.
 export async function testDisplays(app, w) {
@@ -12,18 +28,7 @@ export async function testDisplays(app, w) {
   const closed = () => active.waitFor({ state: 'detached' })
   const wait = (ms) => w.waitForTimeout(ms)
   const set = (patch) => w.evaluate((p) => window.light.send({ type: 'settings', patch: p }), patch)
-  const idle = async () => {
-    await w.evaluate(async () => {
-      let last = '',
-        same = 0
-      for (let i = 0; i < 100 && same < 5; i++) {
-        await new Promise((done) => requestAnimationFrame(done))
-        const next = [screenX, screenY, innerWidth, innerHeight, devicePixelRatio].join(',')
-        same = last === next ? same + 1 : 0
-        last = next
-      }
-    })
-  }
+  const idle = () => stableHintWindow(w)
   const check = async (target, label) => {
     const hint = active.filter({ hasText: label })
     await hint.waitFor()
