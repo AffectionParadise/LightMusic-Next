@@ -87,11 +87,11 @@ try {
   await w.waitForFunction(async n => (await window.light.initial()).prefs.foliaDisplay.pool.length === n, count - 1)
   const before = await prefs()
   assert.ok(!before.foliaDisplay.pool.includes('miro'))
-  await buttons.getByText('全部参与').click()
+  await buttons.getByRole('button', { name: '全部参与', exact: true }).click()
   await w.waitForFunction(async () => !(await window.light.initial()).prefs.foliaDisplay.pool.length)
   const display = { ...before.foliaDisplay, pool: ['miro', 'still'] }
   await w.evaluate(foliaDisplay => window.light.send({ type: 'settings', patch: { style: 'miro', foliaDisplay } }), display)
-  await buttons.getByText('本曲换一个').click()
+  await buttons.getByRole('button', { name: '本曲换一个', exact: true }).click()
   await w.waitForFunction(async () => (await window.light.initial()).prefs.style === 'still')
   assert.deepEqual(errors, [])
   await app.close()

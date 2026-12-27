@@ -11,6 +11,9 @@ export type SettingKey =
   | 'readingMode'
   | 'foliaSSAA'
   | 'foliaMSAA'
+  | 'foliaSmooth'
+  | 'foliaPauseExport'
+  | 'foliaAutoReload'
   | 'effectPreset'
   | 'eqPreset'
   | 'wallpaperMode'
@@ -1595,6 +1598,18 @@ export const explanations: Record<SettingKey, [string, string]> = {
   foliaSSAA: [
     '在歌词舞台内将低于两倍的画布采样提高到两倍，改善文字和贴图边缘。若超出像素预算则保留原比例。关闭后恢复原画质。',
     'Raise lyric canvas sampling to 2× for smoother text and textures. The native ratio is kept over budget and restored when disabled.'
+  ],
+  foliaSmooth: [
+    '对至少 64 × 64 的 2D 歌词画布使用高质量插值，保留像素画的原始边缘和小尺寸取色结果。',
+    'Use high quality interpolation on 2D lyric canvases of 64 × 64 or larger. Keep pixel art and small color samples intact.'
+  ],
+  foliaPauseExport: [
+    '导出歌词视频时，临时暂停播放页舞台的超采样。完成或取消后恢复，导出文件的分辨率不变。',
+    'Suspend playback SSAA during a lyric video export. It resumes on completion or cancellation. Export resolution stays the same.'
+  ],
+  foliaAutoReload: [
+    '关闭后，采样改动等到切换样式、重开播放页或点击重新应用采样时生效。诊断只读取当前舞台。',
+    'When off, changes wait for a style switch, reopening the page or Reapply sampling. Diagnostics read the active stage.'
   ],
   foliaMSAA: [
     '请求 WebGL 平滑几何图形边缘。是否可用取决于设备。与超采样同时开启会增加显存开销，切换时只重建歌词舞台。',

@@ -69,6 +69,9 @@ hashes of the compiled LightMusic modules.
 - Random Pool+ by hy123-2 (MIT, copyright Doubao), BPM Style Director by
   LingShiQwQ (MIT) and SSAA/MSAA by ACUNGER (MIT) are adapted to the host
   queue, beat analysis, theme controls and isolated graphics documents.
+  The BPM detector runs LingShiQwQ's unmodified estimator.mjs from
+  bpm-style-director 1.0.0 in a local worker. LightMusic supplies the
+  audio limits, playback session checks, settings UI and worker wrapper.
   See random-pool-plus/LICENSE, bpm-style-director/LICENSE and
   antialias-ssaa-msaa/LICENSE under folium/.
 - Lyric Style Switcher by Huaq520 is a feature reference. LightMusic's

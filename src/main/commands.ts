@@ -190,6 +190,10 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('fmRecord'), id: z.string().regex(/^(?:fm_[1-9]\d{0,12})?$/) }),
   z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
  z.object({type:z.literal('captionCorrection'),revision:z.number().int(),index:z.number().int().nonnegative(),secondary:z.boolean(),start:z.number().min(0).max(604800),end:z.number().min(0).max(604800),text:z.string().trim().min(1).max(2048)}),
+ z.strictObject({type:z.literal('styleDirector'),session:z.number().int().nonnegative(),action:z.enum(['activate','draw','detect','apply'])}),
+ z.strictObject({type:z.literal('styleEstimate'),session:z.number().int().nonnegative(),job:z.number().int().positive(),
+   result:z.enum(['estimate','offline','limit','failed']),bpm:z.number().min(30).max(360).optional(),confidence:z.number().min(0).max(1).optional()
+ }).refine(c => c.result === 'estimate' ? c.bpm !== undefined && c.confidence !== undefined : c.bpm === undefined && c.confidence === undefined),
  z.object({type:z.literal('measurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),wave:z.array(z.number().min(0).max(100)).length(240),bpm:z.number().int().min(30).max(300).optional(),musicalKey:z.string().regex(/^[A-G][#b]?m?$/).optional()}),
  z.object({type:z.literal('albumMeasurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),members:z.array(id).min(2).max(100)}),
   z.object({

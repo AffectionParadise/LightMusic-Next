@@ -1,3 +1,4 @@
+import { useSampling } from './useSampling'
 import { strokePort } from './handwriting'
 import { bindOverlap, overlapTarget } from './foliaOverlap'
 import { handwritingModes, stagePresentation } from '../../../../shared/foliaPresentation'
@@ -56,6 +57,7 @@ type Props = {
 // selected song, lyric timeline and audio samples, never the player API.
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
+  const exporting = useSampling(port,!studio && !wallpaper)
   const [frameRevision, setFrameRevision] = useState(0)
   const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
@@ -237,6 +239,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         renderScale: limitStage ? Math.min(p.lyricRenderScale, 0.5) : p.lyricRenderScale,
         antialias: limitStage ? 'off' : p.lyricAntialias,
         sampling: limitStage ? undefined : display.sampling,
+        exporting,
         quantize:
           p.glowQuantize === 'on' || (p.glowQuantize === 'auto' && /linux/i.test(navigator.userAgent)),
         profile: stageProfile,
@@ -290,6 +293,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     still,
     fps,
     limitStage,
+    exporting,
     p.lyricRenderScale,
     p.lyricAntialias,
     p.glowQuantize,

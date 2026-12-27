@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import catalog from '../../../../shared/catalog.json'
-import { nextFoliaStyle } from '../../../../shared/folia'
+import { directorDefaults, type TempoState } from '../../../../shared/foliaDirector'
+import type { Shared } from '../../App'
 import { cinemaDefaults, stageModes, type CinemaOptions, type FoliaDisplay } from '../../../../shared/foliaPresentation'
 import { FoliaDirectorControls } from './FoliaDirectorControls'
 import type { Prefs, Track } from '../../../../shared/model'
@@ -12,39 +13,54 @@ import { FoliaFaces } from './FoliaFaces'
 
 type Props = { prefs: Prefs; en: boolean; set: (patch: Partial<Prefs>) => void }
 
-export function FoliaPool({ prefs, en, set, song }: Props & { song?: Track }) {
-  const [panel, select] = useState<'pool' | 'strategy'>()
+export function FoliaPool({ prefs, en, set, song, tempo, send, session, expanded }: Props & {
+  song?: Track; tempo?: TempoState; send: Shared['send']; session: number; expanded: boolean
+}) {
+  const [panel, select] = useState<'pool' | 'strategy' | undefined>(expanded ? 'strategy' : undefined)
   const editing = panel === 'pool'
   const display = prefs.foliaDisplay
-  const pool = display.pool.length ? display.pool : stageModes
-  const save = (pool: string[]) => set({ foliaDisplay: { ...display, pool } })
+  const config = display.director ?? directorDefaults
+  const pool = config.emptyPool ? [] : display.pool.length ? display.pool : stageModes
+  const save = (pool: string[], all = false) => set({ foliaDisplay: {
+    ...display, pool, director: { ...config, emptyPool: !all && !pool.length }
+  } })
+  const act = (action: 'draw'|'detect'|'apply') => send({ type: 'styleDirector', action, session })
   return (
-    <FoliaDirectorControls prefs={prefs} en={en} set={set} song={song} open={panel === 'strategy'}
+    <FoliaDirectorControls {...{ prefs, en, set, song, tempo, act }} open={panel === 'strategy'}
       expand={open => select(open ? 'strategy' : undefined)} tools={
       <div className="row folia-pool-actions">
         <button type="button" className="pill" onClick={() => select(editing ? undefined : 'pool')} aria-expanded={editing}>
           <DisclosureLabel expanded={editing} more={en ? 'Choose shuffle pool' : '选择随机范围'} less={en ? 'Done' : '完成选择'} />
           <span className="folia-pool-count">{pool.length} / {stageModes.length}</span>
         </button>
-        <button type="button" className="pill" disabled={pool.length === 1 && prefs.style === pool[0]}
-          onClick={() => set({ style: nextFoliaStyle(prefs.style === 'normal' ? '' : prefs.style, Math.random, pool) })}>
+        <button type="button" className="pill" disabled={!pool.length || pool.length === 1 && prefs.style === pool[0]}
+          onClick={() => act('draw')}>
           {en ? 'Shuffle now' : '本曲换一个'}
         </button>
-        <button type="button" className="pill" disabled={!display.pool.length} onClick={() => save([])}>
+        <button type="button" className="pill" disabled={!display.pool.length && !config.emptyPool} onClick={() => save([], true)}>
           {en ? 'Include all' : '全部参与'}
         </button>
       </div>
       }>
       <Reveal>{editing && (
+        <div>
+          <div className="row folia-pool-options">
+            <button type="button" className="pill" onClick={() => save(stageModes.filter(id => !id.startsWith('mod:')))}>{en ? 'Built-ins only' : '仅内建'}</button>
+            <button type="button" className="pill" onClick={() => save(stageModes.filter(id => id.startsWith('mod:')))}>{en ? 'Mods only' : '仅模组'}</button>
+            <button type="button" className="pill" disabled={!pool.length} onClick={() => save([])}>{en ? 'Clear pool' : '清空范围'}</button>
+            <span>{pool.length ? en ? 'All follows the installed catalogue' : '全部参与会自动包含新样式' :
+              en ? 'Empty pool keeps the current style' : '范围为空，切歌保留当前样式'}</span>
+          </div>
         <div className="folia-pool" role="group" aria-label={en ? 'Shuffle pool' : '随机范围'}>
           {catalog.styles.filter(item => item.id !== 'normal').map(({ id, zh, en: title }) => {
             const on = pool.includes(id)
             return <label key={id}>
-              <input type="checkbox" checked={on} disabled={on && pool.length === 1}
+              <input type="checkbox" checked={on}
                 onChange={() => save(on ? pool.filter(key => key !== id) : [...pool, id])} />
               <span>{en ? title : zh}</span>
             </label>
           })}
+        </div>
         </div>
       )}</Reveal>
     </FoliaDirectorControls>

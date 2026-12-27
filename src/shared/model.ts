@@ -485,6 +485,7 @@ export type State = {
   nextKey?: string
   mixDevices?: import('../core/autoMix').MixDevice[]
   mixFolder?: string
+  styleTempo?: import('./foliaDirector').TempoState
   foliaScan?: import('../core/foliaAnalysis').FoliaScan
   mixFiles?: number[]
   mixInstall?: {
@@ -696,6 +697,8 @@ export type Command =
   | { type: 'fmRecord'; id: string } // empty ID stops the active recording
   | import('./podcast').PodcastCommand
  | import('./playbackTools').CaptionCorrection
+ | import('./foliaDirector').TempoResult
+ | {type:'styleDirector';session:number;action:'activate'|'draw'|'detect'|'apply'}
  | {type:'measurement';session:number;lufs:number;peak:number;wave:number[];bpm?:number;musicalKey?:string}
  | {type:'albumMeasurement';session:number;lufs:number;peak:number;members:string[]}
   | import('./playbackTools').ToolCommand

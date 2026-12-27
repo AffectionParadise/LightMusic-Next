@@ -773,7 +773,22 @@ import musicRadar from '../../../../resources/icon/action/musicRadar.svg?inline'
 import randomRadio from '../../../../resources/icon/action/randomRadio.svg?inline'
 import scoreCatalogue from '../../../../resources/icon/action/scoreCatalogue.svg?inline'
 
+import styleDraw from '../../../../resources/icon/action/styleDraw.svg?inline'
+import stylePool from '../../../../resources/icon/action/stylePool.svg?inline'
+import styleTempo from '../../../../resources/icon/action/styleTempo.svg?inline'
+import samplingRestart from '../../../../resources/icon/action/samplingRestart.svg?inline'
+import samplingReport from '../../../../resources/icon/action/samplingReport.svg?inline'
+import pinStyle from '../../../../resources/icon/action/pinStyle.svg?inline'
+import stylePinned from '../../../../resources/icon/action/stylePinned.svg?inline'
+
 const art = {
+  styleDraw,
+  stylePool,
+  styleTempo,
+  samplingRestart,
+  samplingReport,
+  pinStyle,
+  stylePinned,
   fmReplay,
   fmRecord,
   fmRecordStop,

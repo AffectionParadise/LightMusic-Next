@@ -129,7 +129,8 @@ export function setupProtocol(
   prepareNext?: (t: Local, session: string | null) => NextSource | undefined,
   startupCheck?: (source: string) => Promise<void> | undefined,
   recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined,
-  serverAudio?: (id: string, req: Request) => Promise<Response>
+  serverAudio?: (id: string, req: Request) => Promise<Response>,
+  tempoAccess?: (id: string, session: number, job: number) => 'online' | 'cached' | undefined
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -339,6 +340,23 @@ export function setupProtocol(
           })
       }
       if (u.host === 'media' && t) {
+        // A tempo probe does not start a second playback session, replace the
+        // quality indicator, or invoke failover. Only an active job may read.
+        if (u.searchParams.has('tempo')) {
+          const check = () => tempoAccess?.(id, Number(u.searchParams.get('session')), Number(u.searchParams.get('tempo')))
+          if (req.method !== 'GET' || !check() || t.video || !t.duration || t.duration > 900 || isXmLive(t))
+            return new Response(null, { status: 403 })
+          if (!t.path) {
+            const settings = prefs(id)
+            if (t.source && !listener(t.source) && !t.restricted) {
+              const key = audioCache?.key(t, settings, true)
+              const hit = key && await audioCache?.hit(key,null,true)
+              if (hit) return hit.response
+              if (check() === 'online') return playbackStream(t,null,req.signal,settings)
+            }
+            return new Response(null, { status: 403 })
+          }
+        }
         if (t.remote?.navidrome && t.remote.streaming && !t.path && !t.source)
           return serverAudio?.(id, req) ?? new Response(null, { status: 403 })
         if (t.path) file = t.path

@@ -1,3 +1,5 @@
+import { diagnoseSampling } from '../lyrics/useSampling'
+import { reapplySampling, samplingDefaults } from '../../../../shared/foliaPresentation'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
@@ -220,13 +222,43 @@ function Presets({ s, en, set }: Props) {
   )
 }
 
+function SamplingReport({ s, en, set }: Props) {
+  const [message, show] = useState('')
+  const cancel = useRef<(() => void) | undefined>(undefined)
+  const display = s.prefs.foliaDisplay
+  function probe() {
+    cancel.current?.()
+    cancel.current = diagnoseSampling(en, display.sampling ?? samplingDefaults, show)
+  }
+  const flags = JSON.stringify(display.sampling)
+  useEffect(() => {
+    show('')
+    return () => cancel.current?.()
+  }, [flags, en])
+  useEffect(() => {
+    probe()
+  }, [])
+  return <>
+    <div className="row folia-pool-actions">
+      <button className="pill" type="button" onClick={() => set(reapplySampling(display))}>
+        {en ? 'Reapply sampling' : '重新应用采样'}
+      </button>
+      <button className="pill" type="button" onClick={probe}>{en ? 'Check active stage' : '诊断当前舞台'}</button>
+    </div>
+    <Reveal>{message && <p role="status" className="graphics-caption">{message}</p>}</Reveal>
+  </>
+}
+
 export function graphicsSections({ s, en, set }: Props): SettingSection[] {
   const p = s.prefs
-  const sampling = p.foliaDisplay.sampling ?? { ssaa: false, msaa: false }
-  const sample = (key: 'ssaa' | 'msaa', title: string) => (
-    <SettingRow pref={key === 'ssaa' ? 'foliaSSAA' : 'foliaMSAA'} title={title} en={en}>
+  const sampling = { ...samplingDefaults, ...p.foliaDisplay.sampling }
+  const help = { ssaa: 'foliaSSAA', msaa: 'foliaMSAA', smooth: 'foliaSmooth',
+    pauseExport: 'foliaPauseExport', autoReload: 'foliaAutoReload' } as const
+  const sample = (key: keyof typeof help, title: string) => (
+    <SettingRow pref={help[key]} title={title} en={en}>
       <input type="checkbox" checked={sampling[key]} onChange={e => set({
-        foliaDisplay: { ...p.foliaDisplay, sampling: { ...sampling, [key]: e.target.checked } }
+        foliaDisplay: { ...p.foliaDisplay, sampling: { ...p.foliaDisplay.sampling,
+          ssaa: sampling.ssaa, msaa: sampling.msaa, [key]: e.target.checked } }
       })} />
     </SettingRow>
   )
@@ -303,6 +335,10 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
           {choice('lyricAntialias', '歌词抗锯齿', 'Lyric antialiasing', auto)}
           {sample('ssaa', cn('歌词画布 2× 超采样（SSAA）', '2× lyric supersampling (SSAA)'))}
           {sample('msaa', cn('歌词画布多重采样（MSAA）', 'Lyric multisampling (MSAA)'))}
+          {sample('smooth', cn('2D 画布高质量缩放', 'High quality 2D scaling'))}
+          {sample('pauseExport', cn('导出视频时暂停超采样', 'Suspend SSAA during video export'))}
+          {sample('autoReload', cn('更改采样后自动重载舞台', 'Reload the stage when sampling changes'))}
+          <SamplingReport s={s} en={en} set={set} />
           <p className="graphics-caption">{cn(
             '仅作用于歌词舞台。高分辨率或同时启用两项时可能暂停超采样，避免占用过多显存。',
             'Applies to the lyric stage only. High resolutions or combined sampling can exceed the supersampling budget.'

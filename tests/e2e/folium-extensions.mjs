@@ -10,13 +10,20 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-tools-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const options = { args: [resolve('.'), '--mute-audio'], env }
-const ids = ['a','b','c','d','e'].map(c => c.repeat(64))
+const ids = ['a','b','c','d','e','f'].map(c => c.repeat(64))
 const duration = 75
 const wave = guideWave(duration)
 const pool = ['classic', 'sonnet', 'mod:lyrics-motion-picker:picker', 'mod:lyrics-motion-custom:custom']
 const data = Object.fromEntries(ids.map((id, index) => {
   const path = join(profile.path, id + '.wav')
-  writeFileSync(path, wave)
+  if (index === 5) {
+    const pulse = guideWave(duration)
+    for (let i = 44; i < pulse.length; i += 2) {
+      const t = ((i - 44) / 2) % 22050
+      pulse.writeInt16LE(t < 1800 ? Math.round(12000 * Math.sin(t * 0.1) * Math.exp(-t / 480)) : 0,i)
+    }
+    writeFileSync(path,pulse)
+  } else writeFileSync(path, wave)
   writeFileSync(join(profile.path, id + '.lrc'), '[00:00.00]LightMusic ' + index + '\n[00:05.00]秋日回声\n[00:10.00]海面微光\n[00:30.00]Copper sky')
   return [id, { id, path, title: 'LightMusic ' + index, artist: 'Test', format: 'WAV', duration,
     bpm: [72, 100, 125, 160, 83][index], qualityChecked: true }]
@@ -64,6 +71,18 @@ try {
   await panel.locator('.folia-bpm-rule').first().getByText('合并').click()
   await page.waitForFunction(() => document.querySelectorAll('.folia-bpm-rule').length === 4)
   assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await panel.locator('.folia-bpm-rule').nth(1).getByText('删除').click()
+  await page.waitForFunction(() => document.querySelectorAll('.folia-bpm-rule').length === 3)
+  assert.deepEqual((await prefs()).foliaDisplay.director.rules.map(rule => rule.min),[30,120,150])
+  await panel.getByText('新增空缺区间').click()
+  await page.waitForFunction(() => document.querySelectorAll('.folia-bpm-rule').length === 4)
+  assert.deepEqual((await prefs()).foliaDisplay.director.rules[1],{ min:90,max:120,mode:'classic' })
+  assert.equal(await panel.locator('.folia-strategy-actions > output').innerText().then(text => text.trim()),'商籁')
+  await panel.getByText('×2').click()
+  await page.waitForFunction(async () => (await window.light.initial()).prefs.foliaDisplay.director.corrections[0]?.[1] === 144)
+  await panel.getByText('÷2').click()
+  await page.waitForFunction(async () => (await window.light.initial()).prefs.foliaDisplay.director.corrections[0]?.[1] === 72)
+  await panel.getByText('取消校正').click()
   await select('固定随机', 'fixed')
   await panel.getByText('为本曲固定当前样式').click()
   await panel.getByText('取消本曲固定').waitFor()
@@ -71,6 +90,22 @@ try {
   await panel.getByText('取消本曲固定').click()
   await panel.getByText('为本曲固定当前样式').waitFor()
   await select('随机池＋', 'bag')
+  await page.getByRole('button', { name: /^选择随机范围/ }).click()
+  await button('仅模组').click()
+  await page.waitForFunction(async () => {
+    const pool = (await window.light.initial()).prefs.foliaDisplay.pool
+    return pool.length > 0 && pool.every(key => key.startsWith('mod:'))
+  })
+  await button('仅内建').click()
+  await page.waitForFunction(async () => {
+    const pool = (await window.light.initial()).prefs.foliaDisplay.pool
+    return pool.length > 0 && pool.every(key => !key.startsWith('mod:'))
+  })
+  await button('清空范围').click()
+  await page.waitForFunction(async () => !!(await window.light.initial()).prefs.foliaDisplay.director.emptyPool)
+  assert.equal(await button('本曲换一个').isDisabled(),true)
+  await button('全部参与').click()
+  await page.getByRole('button', { name: /^完成选择/ }).click()
   await page.locator('[data-edit=sonnet]').click()
   const sheet = page.frameLocator('.fx-parameters iframe[data-ready]')
   await sheet.getByText('商籁深度精调（K3Panel）', { exact: true }).waitFor()
@@ -118,11 +153,39 @@ try {
   assert.equal(await play(1), 'classic')
   assert.equal(await play(2), 'sonnet')
   assert.equal(await play(3), 'tempera')
+  await play(5)
+  const request = (await state()).session
+  let live
+  const until = Date.now() + 12000
+  do {
+    const snapshot = await state()
+    assert.equal(snapshot.session,request)
+    live = snapshot.styleTempo
+    if (live?.session === request && live.source !== 'pending') break
+    await page.waitForTimeout(80)
+  } while (Date.now() < until)
+  assert.equal(live?.source, 'estimate', JSON.stringify(live))
+  assert.ok(Math.abs(live.bpm - 120) < 0.5 && live.confidence > 0.45)
+  assert.equal((await prefs()).foliaDisplay.director.estimates.length,1)
+  await play(1)
+  await play(5)
+  assert.equal((await state()).styleTempo.source,'cache')
+  await send({ type: 'styleDirector', action: 'detect', session: (await state()).session })
+  await play(3)
+  await page.waitForFunction(async () => (await window.light.initial()).styleTempo?.source === 'tag')
+  assert.equal(await style(),'tempera')
+  console.log('PASS BPM worker, cache and stale recheck', live)
   await director({ corrections: [[ids[4], 124]] })
   assert.equal(await play(4), 'sonnet')
   console.log('PASS bpm-style-director · split, merge, tempo and correction')
-  await patch({ foliaRandom: false, style: pool[2] })
   await button('打开播放页').click()
+  const pin = page.locator('button.folia-pin')
+  await pin.click()
+  await page.waitForFunction(() => document.querySelector('.folia-pin')?.getAttribute('aria-pressed') === 'true')
+  assert.deepEqual((await prefs()).foliaDisplay.director.pins,[[ids[4],'sonnet']])
+  await pin.click()
+  await page.waitForFunction(() => document.querySelector('.folia-pin')?.getAttribute('aria-pressed') === 'false')
+  await patch({ foliaRandom: false, style: pool[2] })
   const frame = page.frameLocator('main > iframe.folia')
   const canvas = frame.locator('canvas[data-motion=picker]')
   await canvas.waitFor()
@@ -146,6 +209,13 @@ try {
     assert.equal((await state()).session, session)
     console.log('PASS antialias-ssaa-msaa', ssaa, msaa, info)
   }
+  await display({ sampling: { ssaa:true,msaa:false,autoReload:false,smooth:true } })
+  assert.equal(await frame.locator('html').getAttribute('data-ssaa'),null)
+  await display({ sampling: { ssaa:true,msaa:false,autoReload:false,smooth:true,revision:1 } })
+  await frame.locator('html[data-ssaa=on]').waitFor({ state: 'attached' })
+  assert.equal((await state()).session,session)
+  await display({ sampling: { ssaa:false,msaa:false } })
+  await frame.locator('html:not([data-ssaa])').waitFor({ state:'attached' })
   assert.deepEqual(errors, [])
 } finally {
   await app.close()

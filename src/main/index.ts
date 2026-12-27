@@ -781,7 +781,10 @@ function broadcast(channel: string, value: unknown, aux = false) {
     s.downloadRevision = downloadProgress.reset()
   }
   if (channel === 'clock') nativeMedia?.clock()
-  if (channel === 'state' && value === s) nativeMedia?.sync()
+  if (channel === 'state' && value === s) {
+    s.styleTempo = styleDirector.status?.session === s.session ? styleDirector.status : undefined
+    nativeMedia?.sync()
+  }
   desktopSettings.broadcast(channel, value)
   island?.broadcast(channel, value)
   // Initial state is a pull from the renderer. Earlier broadcasts have no
@@ -2123,8 +2126,10 @@ function select(key: string, play = true, time = 0, options: {
   if (repeat) s.handoff = undefined
   else clearPlaybackSource()
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
-  if (t && !t.video && key !== s.current)
-    styleDirector.begin(s.prefs, t, s.session + 1, privateMode(s) || !!s.privateTrack)
+  if (t && !t.video && (key !== s.current || options.startup && s.prefs.foliaDisplay.director?.strategy === 'bpm'))
+    styleDirector.begin(s.prefs, t, s.session + 1, privateMode(s) || !!s.privateTrack, t.playbackNotes?.measurement?.bpm)
+  else styleDirector.cancel()
+  s.styleTempo = styleDirector.status
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
     lib.deviceEffects.afterTrackReset(s.prefs)
@@ -3159,8 +3164,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const oldOutput = routing()
         const previousSize = s.prefs.windowSize
         const { diskCache, memoryReplay } = s.prefs
+        const prior = { enabled: s.prefs.foliaRandom, style: oldStyle, config: s.prefs.foliaDisplay.director }
         update(s.prefs, c.patch)
-        if ('style' in c.patch || 'foliaRandom' in c.patch || 'foliaDisplay' in c.patch) styleDirector.cancel()
+        if ('style' in c.patch || 'foliaRandom' in c.patch || 'foliaDisplay' in c.patch || 'historyPrivate' in c.patch)
+          styleDirector.changed(s.prefs, lib.data[active(s)?.id ?? ''], s.session, privateMode(s) || !!s.privateTrack, prior, 'style' in c.patch)
         if (Object.keys(c.patch).some(key => key.startsWith('foliaAi'))) restoreFoliaConnection()
         if ('language' in c.patch || 'languageSystem' in c.patch) systemLanguage()
         if ('miniClickThrough' in c.patch || 'miniSkipTaskbar' in c.patch) applyMiniInteraction()
@@ -4305,6 +4312,28 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return tools.correct(c)
       case 'albumMeasurement':
         return tools.albumMeasurement({...c,ids:c.members})
+      case 'styleEstimate':
+        if (c.session !== s.session || s.privateTrack || privateMode(s) || !styleDirector.result(s.prefs,c)) return ''
+        lib.later()
+        refresh()
+        return ''
+      case 'styleDirector': {
+        if (c.session !== s.session) return ''
+        const track = lib.data[active(s)?.id ?? '']
+        if (c.action === 'activate') {
+          styleDirector.activate(s.prefs, track, s.session, privateMode(s) || !!s.privateTrack)
+        } else if (c.action === 'draw') {
+          styleDirector.cancel()
+          styleDirector.draw(s.prefs)
+        } else if (track && !track.video && !privateMode(s) && !s.privateTrack) {
+          const beats = s.foliaScan?.session === s.session ? s.foliaScan.data?.beatTimes : undefined
+          styleDirector.tempo(s.prefs, track, s.session, false, c.action === 'detect',
+            s.tools?.notes.measurement?.bpm ?? (beats && estimateTempo(beats)))
+        }
+        lib.later()
+        refresh()
+        return ''
+      }
       case 'measurement': {
         const result = tools.measurement(c)
         if (s.session === c.session && s.tools?.notes.measurement?.bpm === c.bpm)
@@ -5804,7 +5833,13 @@ else {
         },
         source => sourceAccounts.startupCheck(source),
         (id, signal) => directoryArt.recover(id, signal),
-        (id, req) => connections.streamSong(id, req)
+        (id, req) => connections.streamSong(id, req),
+        (id, session, job) => {
+          const pending = styleDirector.status
+          if (pending?.job !== job || pending?.session !== s.session || s.session !== session ||
+              active(s)?.id !== id || privateMode(s) || s.privateTrack) return
+          return s.prefs.foliaDisplay.director?.detection?.online ? 'online' : 'cached'
+        }
       )
       const sourceAccounts = connect()
       connections.start()

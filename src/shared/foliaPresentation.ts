@@ -34,7 +34,6 @@ const displayBase = {
   icons: true
 }
 
-export type FoliaSampling = { ssaa: boolean; msaa: boolean }
 export const cinemaDefaults = {
   enabled: false, houseLights: false, curtainsOnPause: true, spatial: false,
   seat:'middle' as 'front' | 'middle' | 'back',
@@ -46,6 +45,24 @@ function validCinema(c?: CinemaOptions) {
     Object.keys(c).length === Object.keys(cinemaDefaults).length &&
     Object.entries(cinemaDefaults).every(([key,v]) => Object.hasOwn(c,key) && typeof c[key as keyof CinemaOptions] === typeof v) &&
     ['front','middle','back'].includes(c.seat) && ['low','medium','high'].includes(c.quality)
+}
+export type FoliaSampling = {
+  ssaa: boolean
+  msaa: boolean
+  smooth?: boolean
+  pauseExport?: boolean
+  autoReload?: boolean
+  revision?: number
+}
+export const samplingDefaults = { ssaa: false, msaa: false, smooth: true, pauseExport: true, autoReload: true }
+export function reapplySampling(display: FoliaDisplay) {
+  const value: FoliaSampling = display.sampling ?? samplingDefaults
+  return { foliaDisplay: { ...display, sampling: { ...value, revision: ((value.revision ?? 0) + 1) % 65536 } } }
+}
+function validSampling(value?: FoliaSampling) {
+  return !!value && typeof value.ssaa === 'boolean' && typeof value.msaa === 'boolean' &&
+    Object.entries(value).every(([key, v]) => key === 'revision'
+      ? typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 65536 : Object.hasOwn(samplingDefaults, key) && typeof v === 'boolean')
 }
 export type FoliaDisplay = typeof displayBase & {
   fonts?: FoliaFonts
@@ -83,8 +100,7 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
   const director = Object.hasOwn(data, 'director')
   const sampling = Object.hasOwn(data, 'sampling')
   if (director && !validDirector(data.director)) return false
-  if (sampling && (!data.sampling || Object.keys(data.sampling).length !== 2 ||
-    typeof data.sampling.ssaa !== 'boolean' || typeof data.sampling.msaa !== 'boolean')) return false
+  if (sampling && !validSampling(data.sampling)) return false
   const cinema = Object.hasOwn(data, 'cinema')
   if (cinema && !validCinema(data.cinema)) return false
   if (header && typeof data.headerBlur !== 'boolean') return false

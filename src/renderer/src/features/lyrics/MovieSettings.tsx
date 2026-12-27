@@ -11,6 +11,7 @@ import {
 import { PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
+import { setExporting } from './useSampling'
 import { exportFrames, framePainter, type CaptionPosition } from './movieFrames'
 import './movie.css'
 
@@ -57,6 +58,11 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   const [startValue, choose] = useState(0)
   const [length, change] = useState(10)
   const [task, update] = useState<Task>()
+  const exporting = !!task
+  useEffect(() => {
+    setExporting(exporting)
+    return () => setExporting(false)
+  },[exporting])
   const [status, report] = useState<MovieStatus>()
   const [preview, play] = useState(false)
   const ref = useRef<HTMLCanvasElement>(null)

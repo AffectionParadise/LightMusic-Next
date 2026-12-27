@@ -73,6 +73,8 @@ import catalog from '../../shared/catalog.json'
 import { foliaContent, supportsFolia } from '../../shared/folia'
 import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
 import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
+import { togglePin } from '../../shared/foliaDirector'
+import { useStyleTempo } from './audio/useStyleTempo'
 import { useFoliaScan } from './audio/htdemucs/useFoliaScan'
 import { FoliaThemePanel } from './features/lyrics/FoliaThemePanel'
 import { generateFoliaTheme } from '../../core/foliaTheme'
@@ -185,6 +187,7 @@ export function App() {
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
     [narrow, stack] = useState(innerWidth < 844)
+  useStyleTempo(s,role === 'main')
   useFoliaScan(role === 'main' && s.foliaScan?.session === s.session ? s.foliaScan?.job : undefined)
   const toastRef = useToastAnchor(toast)
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
@@ -1131,6 +1134,8 @@ export function App() {
   )
   const quality = <QuickQuality s={s} en={en} trigger={qualityTrigger} />
   const toolsTitle = cn('播放选项', 'Playback options')
+  const pinnedStyle = bindable && p.foliaDisplay.director?.pins.some(pair => pair[0] === t?.id)
+  const pinTitle = pinnedStyle ? cn('取消本曲固定','Unpin song') : cn('为本曲固定当前样式','Pin style to song')
   const nativeButtons = s.windowing?.platform === 'darwin' && p.nativeMacTrafficLights
   const controlsLeft = !nativeButtons && p.titlebarSide === 'left'
   const controls = !nativeButtons && (
@@ -1474,6 +1479,12 @@ export function App() {
             )}
           </div>}
         </PlaybackBar>
+      )}
+      {animated && bindable && t && p.foliaRandom && !p.hideAudioTools && (
+        <button className="btn folia-pin" {...iconHint(pinTitle)} aria-pressed={!!pinnedStyle}
+          onClick={() => set(togglePin(p,t.id))}>
+          <Icon name={pinnedStyle ? 'stylePinned' : 'pinStyle'} size={21} />
+        </button>
       )}
       {animated && !p.hideAudioTools && (
         <button className="btn folia-launch" {...iconHint(toolsTitle)} aria-haspopup="dialog"

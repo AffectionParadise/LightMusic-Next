@@ -47,7 +47,7 @@ export const commandGroups = {
     'scratchpad jotSelected playLater openPlaylist playPlaylist enqueuePlaylist insertPlaylist search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast'
   ].join(' '),
   lyrics:
-    'localLyricsFirst onlineLyricsFirst lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics lyricLarger lyricSmaller lyricReset deskLarger deskSmaller deskDual deskCountdown deskTitle loadCaption loadSecondary embeddedCaptions nextCaption nextSecondary captionsOff captionEarlier captionLater captionReset highContrastCaptions',
+    'localLyricsFirst onlineLyricsFirst lyrics style styleDraw stylePool styleTempo samplingRestart samplingReport openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics lyricLarger lyricSmaller lyricReset deskLarger deskSmaller deskDual deskCountdown deskTitle loadCaption loadSecondary embeddedCaptions nextCaption nextSecondary captionsOff captionEarlier captionLater captionReset highContrastCaptions',
   sound: [
     'outputSystem outputShared outputExclusive exclusiveToggle spectrumPeak spectrumGradient spectrumSmooth spectrumBalanced spectrumFast',
     ...spectrumTypes.map((type) => 'spectrum-' + type),

@@ -9,6 +9,7 @@
 .folia-faces .clear-field input { width: 100%; min-width: 0; }
 .folia-shuffle-toolbar,
 .folia-pool-actions,
+.folia-pool-options,
 .folia-strategy-actions,
 .folia-bpm-range,
 .folia-bpm-actions {
@@ -67,17 +68,27 @@
 }
 .folia-bpm-rule {
   display: grid;
-  grid-template-columns: 10.75rem minmax(0,25rem) max-content;
+  grid-template-columns: minmax(14rem,max-content) minmax(9rem,1fr) max-content;
   align-items: center;
   gap: .5rem .75rem;
   padding-block: .5rem;
   font-variant-numeric: tabular-nums;
 }
-.folia-bpm-rule > * {
+.folia-bpm .folia-strategy-actions, .folia-pool-options { margin-block: .65rem; }
+.folia-bpm .pill { max-width: 100%; white-space: normal; height: auto; min-height: 2rem; }
+.folia-bpm > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .65rem;
+}
+.folia-bpm > label select { flex: 1 1 12rem; }
+.folia-bpm, .folia-bpm > label > *, .folia-bpm-rule > * {
   min-width: 0;
   max-width: 100%;
 }
-.folia-bpm-range > span:first-child { min-width: 4.5ch; }
 .folia-director .folia-bpm-rule select { width: 100%; max-width: 100%; }
 @container folia-switching (min-width: 53rem) {
   .folia-director .folia-strategy {
@@ -89,7 +100,7 @@
   .folia-strategy > .folia-strategy-actions { grid-area: 1 / 2; }
   .folia-strategy > :is(p,.reveal-block) { grid-column: 1 / -1; }
 }
-@container folia-switching (max-width: 36rem) {
+@container folia-switching (max-width: 46rem) {
   .folia-bpm-rule {
     grid-template-columns: 1fr auto;
     border-top: 1px solid var(--line);
@@ -98,7 +109,7 @@
   .folia-bpm-rule > :nth-child(2) { grid-column: 1 / -1; }
   .folia-bpm-actions { grid-area: 1 / 2; }
 }
-@container folia-switching (max-width: 23rem) {
+@container folia-switching (max-width: 33rem) {
   .folia-bpm-rule { grid-template-columns: minmax(0,1fr); }
   .folia-bpm-actions { grid-area: auto; }
   .folia-shuffle-toolbar, .folia-pool-actions { width: 100%; }

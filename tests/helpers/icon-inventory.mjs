@@ -122,7 +122,7 @@ export async function verifySheet(w, out, name, icons, background, foreground, s
           const svg = xml.documentElement
           const skip = name === 'previousSolid' || name === 'nextSolid'
           const transport = skip || name === 'playSolid' || name === 'pauseSolid'
-          const selected = ['favorited', 'starredTheme', 'starredStyle', 'pinned'].includes(name)
+          const selected = ['favorited', 'starredTheme', 'starredStyle', 'stylePinned', 'pinned'].includes(name)
           const compositeDots = [
             'batchJobs', 'entityActions', 'jobActions', 'manageDownloads', 'manageHistory',
             'miniTools', 'playlistActions', 'selectionMenu'
@@ -188,9 +188,11 @@ export async function verifySheet(w, out, name, icons, background, foreground, s
             }
             if (['play', 'previous', 'next', 'favorite', 'pin'].includes(name) && alpha(12, 12) > 32)
               throw Error(name + ': outline center filled at ' + size)
+            const corner = name === 'starredStyle' || name === 'stylePinned'
+            if (name === 'pinStyle' && alpha(16, 15) > 32) throw Error('pinStyle: outline center filled at ' + size)
             if (
               selected &&
-              alpha(name === 'starredStyle' ? 16 : 12, name === 'starredStyle' ? 15 : 12) < 240
+              alpha(corner ? 16 : 12, corner ? 15 : 12) < 240
             )
               throw Error(name + ': missing selected fill at ' + size)
             area[size] = Math.round(pixels.reduce((sum, v) => sum + v, 0) / 255)

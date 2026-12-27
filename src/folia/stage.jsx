@@ -17,7 +17,7 @@ import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { setEmbeddedRate } from './embeddedFrames'
-import { stageSampling } from './sampling'
+import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
@@ -96,6 +96,12 @@ function registerK3() {
     sonnetScope = 'tuning:' + id
   } } } })
 }
+// Older LightMusic profiles expressed the vertical origin as an absolute percentage.
+function motionOptions(mode, values = {}) {
+  if (!mode.startsWith('mod:lyrics-motion-') || !Number.isFinite(values.offset) || values.vertical != null) return values
+  const { offset, ...current } = values
+  return { ...current, vertical: Math.min(20, Math.max(-20, offset - 45)) }
+}
 function hydrate(mode, profile) {
   if (mode === 'sonnet') {
     if (!sonnetScope) registerK3()
@@ -103,7 +109,7 @@ function hydrate(mode, profile) {
     return
   }
   hydrateFoliumParamsForExport({
-    ['visualizer:' + mode.slice(4)]: profile.params || {},
+    ['visualizer:' + mode.slice(4)]: motionOptions(mode, profile.params),
     ['section:' + mode]: profile.section || {}
   })
 }
@@ -248,6 +254,8 @@ function Stage({ port }) {
       beatClock = false,
       lines = []
     const beatCursor = { index: -1 }
+    const appliedSampling = samplingState()
+    let applied
     // The settings preview owns its loop. Spectrum packets can arrive at any
     // point between frames and must never seek the preview back to the last sample.
     const previewTime = () =>
@@ -276,6 +284,16 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
+      if (data.sampleProbe) {
+        const { ssaa = 'off', msaa = 'off' } = document.documentElement.dataset
+        const visible = [...document.querySelectorAll('canvas')].filter(c => c.clientWidth && c.clientHeight)
+        const largest = visible.sort((a,b) => b.width * b.height - a.width * a.height)[0]
+        port.postMessage({ samplingReport: {
+          ssaa, msaa, ratio: window.devicePixelRatio, smooth: applied?.smooth !== false,
+          width: largest?.width || 0, height: largest?.height || 0
+        } })
+        return
+      }
       if ('overlap' in data) return overlap.receive(data.overlap)
       if (data.watchPointer) {
         watchPointer = true
@@ -293,7 +311,7 @@ function Stage({ port }) {
           quantize,
           renderScale,
           antialias,
-          sampling,
+          sampling, exporting,
           ...props
         } = data.config
         relay = !!relayActivity
@@ -302,8 +320,9 @@ function Stage({ port }) {
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setEmbeddedRate(frameLimit, still || props.paused)
         setGlowBlurQuantized(!!quantize)
-        props.samplingKey = stageSampling(sampling, renderScale)
-        props.quality = { scale: renderScale ?? 1, antialias: sampling?.msaa ? 'on' : antialias ?? 'auto' }
+        applied = appliedSampling(sampling, props.mode, exporting)
+        props.samplingKey = stageSampling(applied, renderScale)
+        props.quality = { scale: renderScale ?? 1, antialias: applied.msaa ? 'on' : antialias ?? 'auto' }
         const requested = props.mode
         if (requested !== currentMode) {
           currentMode = requested

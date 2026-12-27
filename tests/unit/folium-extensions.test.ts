@@ -69,7 +69,13 @@ it.each(['custom', 'picker'])('provides a distinct motion %s schema with a worki
   expect(stage.id).toBe(id)
   expect(stage.mount).toBeTypeOf('function')
   expect(new Set(settings.map(f => f.key)).size).toBe(settings.length)
-  if (id === 'picker') expect(settings).toHaveLength(15)
+  if (id === 'picker') {
+    expect(settings).toHaveLength(17)
+    expect(settings.map(field => field.key).sort()).toEqual([
+      'camera','trail','duration','exit','inherit','transition','variety','smoothing','travel',
+      'zoom','beat','ambient','translation','glow','accent','flash','lit'
+    ].sort())
+  }
   else {
     expect(settings.find(f => f.key === 'layout')?.options).toHaveLength(39)
     expect(settings.find(f => f.key === 'poster')?.options).toHaveLength(17)

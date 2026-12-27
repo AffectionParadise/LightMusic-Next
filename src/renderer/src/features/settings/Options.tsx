@@ -794,7 +794,8 @@ export function Options({
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               {shuffleStyles}
-              <FoliaPool prefs={p} en={en} set={set} song={privateSong ? undefined : t} />
+              <FoliaPool prefs={p} en={en} set={set} song={privateSong || t?.video ? undefined : t}
+                tempo={s.styleTempo} send={send} session={s.session} expanded={id === 'director'} />
               <div className="row style-tools">
                 <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
                   <Icon name="styleControls" size={15} />
@@ -849,6 +850,12 @@ export function Options({
                     </button>
                   </div>
                 ))}
+                {!styleScope && !styleFilter && <div className="style-item">
+                  <button type="button" data-tip={cn('启用随机切换，保留本曲固定和固定随机记忆', 'Enable shuffle, keeping pins and remembered draws')} onClick={() => {
+                    send({ type: 'styleDirector', action: 'activate', session: s.session })
+                    close()
+                  }}>{cn('随机', 'Shuffle')}</button>
+                </div>}
               </div>
               <Reveal>
                 {!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}

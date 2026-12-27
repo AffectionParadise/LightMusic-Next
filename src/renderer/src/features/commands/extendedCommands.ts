@@ -1,4 +1,6 @@
 import { sorts } from '../../../../core/lists'
+import { togglePool } from '../../../../shared/foliaDirector'
+import { reapplySampling } from '../../../../shared/foliaPresentation'
 import { collectionCommands } from './collectionCommands'
 import { mediaCommands } from './mediaCommands'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
@@ -600,6 +602,17 @@ export function extendedCommands(
     send({ type: 'checkFiles', list: 'local' })
   )
   add('style', 'style', '歌词样式', 'Lyric style', () => open('style'))
+  add('styleDraw', 'styleDraw', '随机池＋ · 重抽一次', 'Random Pool+ · Draw again',
+    () => send({ type: 'styleDirector', action: 'draw', session: s.session }),
+    p.foliaDisplay.director?.emptyPool ? tr('请先选择随机范围','Select at least one style') : undefined)
+  const bag = p.foliaRandom && p.foliaDisplay.director?.strategy === 'bag'
+  add('stylePool', 'stylePool', bag ? '关闭随机池＋' : '启用随机池＋', bag ? 'Disable Random Pool+' : 'Enable Random Pool+',
+    () => set(togglePool(p)))
+  add('styleTempo', 'styleTempo', 'BPM 导演 · 打开设置', 'BPM Director · Open settings', () => open('style:director'))
+  add('samplingRestart', 'samplingRestart', '超采样与 MSAA · 重新应用', 'SSAA and MSAA · Reapply',
+    () => set(reapplySampling(p.foliaDisplay)))
+  add('samplingReport', 'samplingReport', '超采样与 MSAA · 诊断', 'SSAA and MSAA · Diagnostics',
+    () => open('settings:graphics:foliaSSAA'))
   add(
     'openLyrics',
     'lyricOpen',

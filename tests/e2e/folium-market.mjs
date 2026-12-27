@@ -208,9 +208,17 @@ try {
         height: bounds.height - 310
       }
       assert.ok(clip.width > 0 && clip.height > 0)
+      const paper = mode === 'mod:lizi-628-paperflash:stage'
       const capture = async (target) => {
+        const framesBeforeSeek = paper && await child.evaluate(() => window.__stage().frames)
         await seek(target)
         await host.waitForFunction((t) => window.marketTime >= t - 0.1 && window.marketTime < t + 2, target)
+        // The host clock may update while Paper Flash is still composing its
+        // first sheet. Require the child to paint the requested line as well.
+        if (paper) await child.waitForFunction(({ index, frames }) => {
+          const state = window.__stage()
+          return state.err || (state.idx === index && state.frames > frames)
+        }, { index: target / 4, frames: framesBeforeSeek })
         await page.waitForTimeout(900)
         const time = await host.evaluate(() => window.marketTime)
         assert.ok(
@@ -219,7 +227,7 @@ try {
         )
         result.times.push(+time.toFixed(2))
         assert.equal(await rendered(), mode)
-        if (/^mod:lizi-(564|568|618|660|663|664)-/.test(mode)) {
+        if (/^mod:lizi-(564|568|618|628|660|663|664)-/.test(mode)) {
           const current = await child.evaluate(() => window.__stage())
           assert.ok(!current.err && current.frames > 0, current.err || 'No frame')
           assert.equal(current.idx, target / 4, 'Scene is showing a stale line')
