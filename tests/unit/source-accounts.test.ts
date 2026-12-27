@@ -228,6 +228,22 @@ describe('account boundaries', () => {
     expect(self).not.toHaveBeenCalled()
     expect((await act({ op: 'check', revision: 1 })).accounts[0].phase).toBe('active')
   })
+  it('keeps a consumed QR pending without offering a refresh until a provider identity arrives', async () => {
+    const poll = vi.fn().mockResolvedValue('confirmed')
+    const self = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue({ id: '7', name: '' })
+    const { act, manager } = fixture({ challenge: async () => ({ image: 'one-time', check: poll }), self })
+    await act({ op: 'login', revision: 0 })
+    const pending = await act({ op: 'check', revision: 1 })
+    expect(pending.accounts[0]).toMatchObject({ phase: 'pending', revision: 1, confirmedQr: true })
+    expect(listener('NC')).toBeUndefined()
+    expect(JSON.stringify(await manager.handle({ op: 'status' }))).not.toContain('one-time')
+    expect((await act({ op: 'refreshQr', revision: 1 })).error).toBe('changed')
+    const verified = (await act({ op: 'check', revision: 1 })).accounts[0]
+    expect(verified).toMatchObject({ phase: 'active', revision: 2 })
+    expect(verified.confirmedQr).toBeUndefined()
+    expect(poll).toHaveBeenCalledTimes(1)
+    expect(self).toHaveBeenCalledTimes(2)
+  })
   it('invalidates an in-flight scan before refresh and cannot refresh a verified account', async () => {
     let approve!: () => void
     const waiting = new Promise<'confirmed'>((resolve) => { approve = () => resolve('confirmed') })

@@ -9,8 +9,11 @@ import {
   refreshAccounts
 } from '../accounts/session'
 import { AccountQr } from '../accounts/AccountQr'
+import { accountMatches, loginProgress, type LoginStep } from '../accounts/loginView'
 import { askUser } from '../../ui/DecisionDialog'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
 import { iconHint } from '../../ui/Tooltip'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -75,6 +78,7 @@ function AccountList({
   dialog?: boolean
 }) {
   const cn = (a: string, b: string) => (en ? b : a)
+  const [query, filter] = useState('')
   if (accounts === null)
     return (
       <div role="alert">
@@ -87,49 +91,76 @@ function AccountList({
   if (!accounts) return <BusyIcon />
   if (!accounts.length)
     return <p role="status">{cn('暂无可用的音源账号。', 'No music sources available.')}</p>
-  const row = (account: AccountView) => <LoginRow key={account.source} account={account} en={en} settings={!dialog} />
+  const matches = new Set(accounts.filter(account => accountMatches(account, query)))
+  const row = (account: AccountView) => (
+    <LoginRow key={account.source} account={account} en={en} settings={!dialog} visible={matches.has(account)} />
+  )
   const native = accounts.filter((a) => a.phase !== 'public')
   const websites = accounts.filter((a) => a.phase === 'public')
-  if (dialog) {
-    return (
-      <div className="source-accounts">
-        {native.map(row)}
-        {!!websites.length && (
+  const shownWebsites = websites.filter(account => matches.has(account))
+  const label = cn('搜索音源或账号名', 'Find a source or account')
+  return (
+    <div className="source-accounts">
+      {!dialog && (
+        <small>
+          {cn(
+            '轻音重启后会自动恢复有效登录。选择「退出账号」可删除本机保存的对应登录信息。',
+            'LightMusic restores valid sign-ins on startup. Sign out to remove a saved sign-in from this device.'
+          )}
+        </small>
+      )}
+      <div className="account-filter">
+        <ClearField
+          searchIcon="search"
+          aria-label={label}
+          placeholder={label}
+          value={query}
+          change={filter}
+          clearLabel={cn('清空筛选', 'Clear filter')}
+          maxLength={128}
+          autoComplete="off"
+        />
+        <small role="status">{en ? matches.size + ' of ' + accounts.length : matches.size + ' / ' + accounts.length}</small>
+      </div>
+      <Reveal mode="details">
+        {!matches.size && (
+          <p role="status">
+            {cn('没有匹配的音源或账号', 'No matching sources or accounts')}
+            <br />
+            <small>{cn('试试音源简称、名称或已登录的账号昵称。', 'Try a source code, name or signed-in nickname.')}</small>
+          </p>
+        )}
+      </Reveal>
+      {native.map(row)}
+      <Reveal mode="details">
+        {!!shownWebsites.length && (dialog ? (
           <small className="account-public-note">
-            {websites.map((a) => sourceName(a.source)).join(en ? ', ' : '、')}
+            {shownWebsites.map((a) => sourceName(a.source)).join(en ? ', ' : '、')}
             {cn(
               ' 可在「设置 → 音源」管理独立官网会话，轻音只读取公开内容。',
               ' · Manage separate website sessions in Settings → Sources. Only public content appears here.'
             )}
           </small>
-        )}
-      </div>
-    )
-  }
-  return (
-    <div className="source-accounts">
-      <small>
-        {cn(
-          '轻音重启后会自动恢复有效登录。选择「退出账号」可删除本机保存的对应登录信息。',
-          'LightMusic restores valid sign-ins on startup. Sign out to remove a saved sign-in from this device.'
-        )}
-      </small>
-      {native.map(row)}
-      {!!websites.length && (
-        <>
+        ) : (
           <small>
             {cn(
               '独立官网会话 · 音悦台的官网频道可读取公开悦单。登录状态与云端收藏尚无法核验。',
               'Website session · YinYueTai channels can show public playlists. Sign-in and cloud favorites remain unverified.'
             )}
           </small>
-          {websites.map(row)}
-        </>
-      )}
+        ))}
+      </Reveal>
+      {!dialog && websites.map(row)}
     </div>
   )
 }
-function LoginRow({ account: a, en, settings }: { account: AccountView; en: boolean; settings: boolean }) {
+
+function LoginRow({ account: a, en, settings, visible }: {
+  account: AccountView
+  en: boolean
+  settings: boolean
+  visible: boolean
+}) {
   const cn = (a: string, b: string) => (en ? b : a)
   const [operation, wait] = useState<AccountRequest['op']>(),
     [message, show] = useState('')
@@ -154,6 +185,14 @@ function LoginRow({ account: a, en, settings }: { account: AccountView; en: bool
   const active = a.phase === 'active',
     pending = a.phase === 'pending'
   const offered = a.officialLogin === 'offered'
+  const progress = loginProgress(a, operation === 'check')
+  const labels: Record<LoginStep, string> = {
+    scan: cn('扫码', 'Scan QR'),
+    phone: cn('手机确认', 'Confirm on phone'),
+    website: cn('网页登录', 'Website sign-in'),
+    read: cn('读取账号', 'Read account'),
+    check: cn('核验身份', 'Verify identity')
+  }
   useLayoutEffect(() => {
     if (!offered && (!pending || !qr)) return
     const row = heading.current?.parentElement
@@ -169,7 +208,9 @@ function LoginRow({ account: a, en, settings }: { account: AccountView; en: bool
   const status = {
     guest: cn('未登录', 'Signed out'),
     active: a.name || cn('已登录', 'Signed in'),
-    pending: a.restoring
+    pending: a.confirmedQr
+      ? cn('手机已确认，等待读取账号。', 'Confirmed on your phone. Waiting for account details.')
+      : a.restoring
       ? a.retryAt
         ? cn('暂时无法恢复，将自动重试', 'Could not restore sign-in. Will retry automatically.')
         : cn('正在恢复登录…', 'Restoring sign-in…')
@@ -242,7 +283,7 @@ function LoginRow({ account: a, en, settings }: { account: AccountView; en: bool
       await run(action)
     }
   }
-  return (
+  const content = (
     <div className="source-account" data-account={source} data-phase={a.phase} data-login-error={error}>
       <div className="account-line" ref={heading}>
         <span className="login-source">
@@ -314,6 +355,18 @@ function LoginRow({ account: a, en, settings }: { account: AccountView; en: bool
             true
           )}
       </div>
+      <Reveal mode="details">
+        {progress && (
+          <ol className="login-steps" aria-label={cn('登录步骤', 'Sign-in progress')}>
+            {progress.steps.map((step, index) => (
+              <li key={step} aria-current={progress.current === step ? 'step' : undefined}>
+                <span aria-hidden>{index + 1}</span>
+                {labels[step]}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Reveal>
       {(qr || a.issuingQr) && pending && (
         <AccountQr
           account={a}
@@ -334,4 +387,6 @@ function LoginRow({ account: a, en, settings }: { account: AccountView; en: bool
       {feedback && <small role="status">{feedback}</small>}
     </div>
   )
+  // Keep in-flight operations and their feedback alive when the query changes.
+  return <Reveal mode="details" className="login-row">{visible && content}</Reveal>
 }

@@ -1,4 +1,4 @@
-import { sourceName } from '../../../../shared/catalogue'
+import { accountAppName } from './loginView'
 import { Icon } from '../../ui/Controls'
 import { BusyIcon } from '../../ui/BusyIcon'
 import type { AccountView } from './session'
@@ -18,18 +18,7 @@ export function AccountQr({
 }) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const { qr, scanned } = account.login ?? {}
-  const names = {
-    XM: ['喜马拉雅', 'Ximalaya'],
-    BI: ['哔哩哔哩', 'Bilibili'],
-    NC: ['网易云音乐', 'NetEase Cloud Music'],
-    QQ: ['QQ 音乐', 'QQ Music'],
-    KG: ['酷狗音乐', 'Kugou Music'],
-    QS: ['汽水音乐', 'Soda Music']
-  }
-  const app =
-    Object.hasOwn(names, account.source)
-      ? names[account.source as keyof typeof names][Number(en)]
-      : sourceName(account.source)
+  const app = accountAppName(account.source, en)
   if (!qr && !refreshing) return null
   return (
     <div className="account-qr" aria-busy={refreshing}>

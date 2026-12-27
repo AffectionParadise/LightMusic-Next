@@ -30,7 +30,9 @@ export function useCommentActions(
       : cn('请在网易云窗口完成登录。', 'Finish signing in on the NetEase website.')
     : viewer?.login?.expired
       ? cn('二维码已失效。', 'QR code expired.')
-      : accountError(viewer?.login?.error, en)
+      : accountError(viewer?.login?.error, en) || (viewer?.confirmedQr
+        ? cn('手机已确认，等待读取账号。', 'Confirmed on your phone. Waiting for account details.')
+        : '')
   const [message, show] = useState(''),
     [busy, wait] = useState(false)
   const writing = useRef(false)

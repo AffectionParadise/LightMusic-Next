@@ -162,6 +162,7 @@ type Entry = {
   preview?: Preview
   working?: boolean
   issuingQr?: boolean
+  confirmedQr?: boolean
   official?: boolean
   lastPoll?: { time: number; scanned: boolean }
   poll?: LoginChallenge['check']
@@ -274,6 +275,7 @@ export class SourceAccounts {
         name: entry?.user?.name,
         restoring: !!entry?.restoring,
         issuingQr: entry?.issuingQr,
+        ...(entry?.confirmedQr && !entry.user && { confirmedQr: true }),
         officialLogin: entry?.official && !entry.user
           ? 'pending'
           : source === 'NC' && this.ncVerification && !entry ? 'offered' : undefined,
@@ -425,6 +427,7 @@ export class SourceAccounts {
         }
         entry.poll = undefined
         entry.refresh = undefined
+        entry.confirmedQr = true
       }
       const user = await api.self(client)
       validate()

@@ -94,6 +94,8 @@ export type SourceAccount = {
   loginRetryAt?: number
   /** The new QR session exists, but the provider has not yet delivered its image. */
   issuingQr?: boolean
+  /** The provider confirmed this challenge. The current user is still unknown. */
+  confirmedQr?: boolean
   /** Explicit website sign-in, offered for NetEase verification or pending in a separate window. */
   officialLogin?: 'offered' | 'pending'
   feeds: PersonalFeed[]

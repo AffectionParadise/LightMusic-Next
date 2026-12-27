@@ -47,6 +47,31 @@ describe('private request scheduling', () => {
       vi.useRealTimers()
     }
   })
+  it('does not restore a consumed code or lose a slow poll behind a newer local status request', async () => {
+    vi.useFakeTimers()
+    try {
+      const { queue, requestAccount, sourceAccount } = await fixture()
+      const pending = { ...account, phase: 'pending' as const }
+      const login = requestAccount({ op: 'login', source: 'NC', revision: 1 })
+      queue.shift()!({ accounts: [pending], qr: 'one-time' })
+      await login
+      const poll = requestAccount({ op: 'check', source: 'NC', revision: 2 })
+      await vi.advanceTimersByTimeAsync(300)
+      expect(sourceAccount).toHaveBeenLastCalledWith({ op: 'status' })
+      queue.pop()!({ accounts: [pending] })
+      await vi.advanceTimersByTimeAsync(0)
+      queue.shift()!({ accounts: [{ ...pending, confirmedQr: true }], error: 'pending' })
+      const confirmed = await poll
+      expect(confirmed.accounts[0]).toMatchObject({ confirmedQr: true, phase: 'pending' })
+      expect(JSON.stringify(confirmed)).not.toContain('one-time')
+      const stale = requestAccount({ op: 'status' })
+      queue.shift()!({ accounts: [pending] })
+      expect((await stale).accounts[0]).toMatchObject({ confirmedQr: true })
+      expect(sourceAccount).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('refreshes immediately, forgets the previous scan and ignores out-of-order checks', async () => {
     const { queue, requestAccount, sourceAccount } = await fixture()
     const pending = { ...account, phase: 'pending' as const }

@@ -13,6 +13,54 @@
   color: var(--muted);
   line-height: 1.5;
 }
+.source-accounts .login-row {
+  min-width: 0;
+  overflow-clip-margin: 4px;
+}
+.account-filter,
+.login-steps,
+.login-steps li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.source-accounts .account-filter .clear-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.account-filter small {
+  font-variant-numeric: tabular-nums;
+}
+.login-steps {
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+  column-gap: 16px;
+}
+.login-steps li {
+  gap: 5px;
+  overflow-wrap: anywhere;
+  transition: color var(--disclosure-fade) var(--ease-out);
+}
+.login-steps li span {
+  display: grid;
+  place-items: center;
+  min-width: 1.5em;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.login-steps li[aria-current='step'] {
+  color: var(--control-focus);
+  font-weight: 650;
+}
+.login-steps li[aria-current='step'] span {
+  border-width: 2px;
+}
 .source-accounts .account-line {
   display: flex;
   align-items: center;

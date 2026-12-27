@@ -53,10 +53,12 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
     )
       return { accounts: accounts ?? [], error: 'changed' }
     const id = ++issued
-    // Slow QR requests already have a cancellable revision in the main process.
-    // Read that revision once, without triggering another provider request.
+    // Read the local snapshot once during slow QR creation or identity lookup.
+    // No second request goes to the provider.
+    const checkingQr = q.op === 'check' &&
+      accounts?.some(a => a.source === q.source && a.revision === q.revision && a.login?.qr)
     const timer =
-      q.op === 'login' || q.op === 'refreshQr' ? setTimeout(() => void refreshAccounts(), 300) : undefined
+      q.op === 'login' || q.op === 'refreshQr' || checkingQr ? setTimeout(() => void refreshAccounts(), 300) : undefined
     const result = await window.light.sourceAccount(q).finally(() => clearTimeout(timer))
     const rows = new Map(result.accounts.map((v) => [v.source, v]))
     const snapshot = id < latest && accounts ? accounts : result.accounts
@@ -68,22 +70,31 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       const same = old?.revision === view.revision
       const own = (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') && q.source === row.source
       const prior = applied.get(row.source) ?? 0
+      // A later status snapshot may arrive while the only poll is still running. Its
+      // metadata must not discard the poll result or roll back phone confirmation.
+      const pendingCheck = same && old?.phase === 'pending' && view.phase === 'pending' && own && q.op === 'check'
+      if (same && old?.confirmedQr && !view.confirmedQr && view.phase === 'pending') return old
       if (
         old &&
         (old.revision > view.revision ||
           (same &&
             ((old.checked ?? 0) > (view.checked ?? 0) ||
               (old.issuingQr === false && view.issuingQr) ||
-              (prior > id && (old.checked ?? 0) === (view.checked ?? 0)))))
+              (!pendingCheck && prior > id && (old.checked ?? 0) === (view.checked ?? 0)))))
       ) {
         // A concurrent status request has no QR or challenge result of its own.
-        if (same && own && old.phase === 'pending' && result.qr && !old.login?.qr)
+        if (same && own && old.phase === 'pending' && !old.confirmedQr && result.qr && !old.login?.qr)
           return { ...old, issuingQr: false, login: { ...old.login, qr: result.qr } }
         return old
       }
-      applied.set(row.source, id)
+      applied.set(row.source, Math.max(prior, id))
       const login = same ? old?.login : undefined
       if (view.officialLogin === 'offered') return { ...view, login: { error: 'qrVerification' } }
+      if (view.confirmedQr && view.phase === 'pending') {
+        // A consumed QR must not be offered for refresh while the provider resolves the identity.
+        const error = own ? result.error : login?.error
+        return { ...view, login: { error: error === 'pending' || error === 'changed' ? undefined : error } }
+      }
       if (view.phase === 'pending')
         return {
           ...view,
