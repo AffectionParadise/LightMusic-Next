@@ -64,6 +64,7 @@ const samples = [
   'div.theme-sample strong',
   'div.source-descr strong',
   'div.source-quality small',
+  'div.info-record h3',
   'div.info-record p',
   'div.video-title strong'
 ]
@@ -151,11 +152,11 @@ async function checkLabels(app, scale) {
           if (font.startsWith('LM ') && !faces.length) throw Error('Font unloaded: ' + font)
           await document.fonts.ready
           for (const el of nodes) {
-            if (
-              getComputedStyle(el).textOverflow !== 'ellipsis' ||
-              !el.offsetWidth ||
-              el.clientWidth < el.scrollWidth
-            )
+            const css = getComputedStyle(el)
+            const expectedFlow = el.closest('.info-record')
+              ? css.whiteSpace === 'normal' && css.overflowWrap === 'anywhere'
+              : css.textOverflow === 'ellipsis'
+            if (!expectedFlow || !el.offsetWidth || el.clientWidth < el.scrollWidth)
               throw Error(
                 'Unexpected sample geometry: ' +
                   el.dataset.edge +
@@ -191,22 +192,34 @@ async function checkLabels(app, scale) {
     const broken = await labels.evaluateAll((nodes) => {
       for (const el of nodes) {
         el.style.removeProperty('overflow')
-        el.textContent = '那艺娜 Music jf '.repeat(10)
+        el.textContent = el.closest('.info-record')
+          ? '那艺娜 ' + 'MusicTitle'.repeat(10)
+          : '那艺娜 Music jf '.repeat(10)
       }
       return nodes
         .filter((el) => {
           const css = getComputedStyle(el)
           const cell = el.closest('#edge-test > div')
-          return (
-            css.overflowX === 'visible' ||
-            css.whiteSpace !== 'nowrap' ||
-            el.scrollWidth <= el.clientWidth ||
-            el.getBoundingClientRect().right > cell.getBoundingClientRect().right
-          )
+          if (el.getBoundingClientRect().right > cell.getBoundingClientRect().right) return true
+          // Detail text must show the full title and credits, including unbroken names.
+          if (el.closest('.info-record')) {
+            const text = document.createRange()
+            text.selectNodeContents(el)
+            const lines = text.getClientRects()
+            // Source Han ink extends up to a pixel beyond the fractional line box.
+            return (
+              lines.length < 2 ||
+              lines[0].top === lines[lines.length - 1].top ||
+              css.overflowY !== 'visible' ||
+              el.scrollWidth > el.clientWidth ||
+              el.scrollHeight > el.clientHeight + 1
+            )
+          }
+          return css.overflowX === 'visible' || css.whiteSpace !== 'nowrap' || el.scrollWidth <= el.clientWidth
         })
         .map((el) => el.dataset.edge)
     })
-    assert.deepEqual(broken, [], `Long labels should truncate within their row at ${scale}×, ${font}`)
+    assert.deepEqual(broken, [], `Expected full details and single-line list labels at ${scale}×, ${font}`)
   }
   console.log(
     'PASS',
