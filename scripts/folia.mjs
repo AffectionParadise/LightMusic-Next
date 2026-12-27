@@ -174,12 +174,22 @@ ${marker}
               const start = "this.renderer.domElement.style.visibility = '';"
               const cleanup = 'this.stage?.dispose();'
               const retire = 'retireContext(this.renderer.getContext());'
-              const anchors = [render, abort, pause, seek, start, cleanup, retire, 'private readonly frame =']
+              const initial = 'this.renderQuality = this.resolveQuality();\n        this.pixelRatio = this.renderQuality.pixelRatio;'
+              const ratio = 'this.renderer.setPixelRatio(this.pixelRatio);'
+              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, 'private readonly frame =']
               if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
-              return 'import { retireContext, ScenePacer } from ' + module + ';\n' + patched
+              return 'import { retireContext, ScenePacer, virtualMachiStart } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
-                .replace(start, 'this.pacer.submitted(this.renderer.getContext(), performance.now()); ' + start)
+                .replace(initial, '')
+                .replace(ratio, `
+        if (virtualMachiStart(this.renderer.getContext(), options)) this.degrade = 7;
+        ${initial}
+        ${ratio}`)
+                .replace(start, `
+        this.pacer.submitted(this.renderer.getContext(), performance.now());
+        this.pacer.startWarmup(this.degrade);
+        ${start}`)
                 .replace(cleanup, `retireContext(this.renderer.getContext(), {
             programs: this.renderer.info.programs ?? [],
             dispose: () => { ${cleanup}`)
@@ -191,6 +201,10 @@ ${marker}
         if (!this.pacer.ready(gl, now)) {
             if (!gl.isContextLost()) this.raf = requestAnimationFrame(this.frame);
             return;
+        }
+        if (this.pacer.finishWarmup(now, this.degrade)) {
+            this.degrade = 0;
+            this.applyQuality();
         }
         ${render}
         this.pacer.submitted(gl, now);`)

@@ -533,6 +533,23 @@ try {
     }
     console.log('::notice title=Release profile::' + JSON.stringify(points))
     assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
+    // Separately hold the scene to verify drawing beyond the startup period.
+    await ready('machi')
+    const sample = () => host.evaluate(() => {
+      const canvas = Array.from(document.querySelectorAll('canvas')).sort((a, b) => b.width - a.width)[0]
+      return [window.glFrames, canvas?.width, canvas?.height]
+    })
+    await host.waitForFunction(() => window.glFrames > 0)
+    const early = await sample()
+    await page.waitForTimeout(5000)
+    const sustained = await sample()
+    report.machi = { early, sustained }
+    console.log('::notice title=Machi::' + JSON.stringify(report.machi))
+    assert.ok(sustained[0] > early[0], 'Machi stopped rendering after startup')
+    assert.ok(early[1] && sustained[1] >= early[1], 'Machi lost resolution after startup')
+    await ready('partita')
+    await page.waitForTimeout(1500)
+    assert.equal((await checkpoint()).live, 0, 'Machi did not retire after sustained playback')
     assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
     assert.deepEqual(report.issues, [])
   }

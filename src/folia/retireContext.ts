@@ -70,12 +70,40 @@ export function cachedSegments<T extends { fullText?: string; wordSegments?: unk
   }
 }
 
+// On a virtual GPU Machi's cold MSAA render and post-processing can
+// outlast the whole transition. Use its existing adaptive ladder only
+// while starting playback. Never change saved settings or preview quality.
+export function virtualMachiStart(gl: WebGL2RenderingContext, options: {
+  previewMode?: boolean
+  staticMode?: boolean
+  paused?: boolean
+  tuning: { quality: { adaptive: boolean } }
+}) {
+  if (options.previewMode || options.staticMode || options.paused || !options.tuning.quality.adaptive) return false
+  const ext = gl.getExtension('WEBGL_debug_renderer_info')
+  if (!ext) return false
+  const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+  return typeof renderer === 'string' && /paravirtual|virtualbox|vmware|virgl/i.test(renderer)
+}
+
 // Keep a slow GPU from accumulating a queue of obsolete Machi scenes.
 // Only the animation loop is gated. One-off updates (pause, seek, initial
 // picture) are still handled by the original renderer.
 export class ScenePacer {
   private pending: WebGLSync | null = null
   private submittedAt = 0
+  private restoreAt = 0
+
+  startWarmup(degrade: number) {
+    if (degrade > 0) this.restoreAt = performance.now() + 2000
+  }
+
+  finishWarmup(now: number, degrade: number) {
+    if (!this.restoreAt) return false
+    if (degrade && now < this.restoreAt) return false
+    this.restoreAt = 0
+    return degrade > 0
+  }
 
   ready(gl: WebGL2RenderingContext, now: number) {
     if (gl.isContextLost()) {
