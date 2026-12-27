@@ -7,7 +7,7 @@ z 方向推近/后退，换句时轻微滚转，再叠一点手持晃动。
 
 - 模组 id：`room`
 - 版本：1.0.0
-- 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
+- 作者：furry-maimai-fork（<https://github.com/furry-maimai-fork>）
 - 权限：无。纯渲染端，不联网，不读写宿主数据。
 - 入口：`client.mjs`；在 `folium.registries.visualizers` 注册歌词样式 `room`。
 - 依赖：Folium 1，Folia `>= 0.8.0`。
@@ -27,10 +27,8 @@ z 方向推近/后退，换句时轻微滚转，再叠一点手持晃动。
 
 ## 来源与许可
 
-| 来源                                                     | 作者 / 维护者     | 许可证   | 地址                                      |
-|----------------------------------------------------------|-------------------|----------|-------------------------------------------|
-| Zilux2「房间」播放效果（视觉参照、参数对齐；未复制代码） | KaFuuChino2006    | MIT      | https://github.com/KaFuuChino2006/Zilux2  |
-| 本模组：Folium 歌词样式重写                              | furry-maimai-fork | AGPL-3.0 | https://github.com/furry-maimai-fork/room |
+- [KaFuuChino2006](https://github.com/KaFuuChino2006/Zilux2) · MIT<br>Zilux2「房间」播放效果（视觉参照、参数对齐；未复制代码）
+- [furry-maimai-fork](https://github.com/furry-maimai-fork/room) · AGPL-3.0<br>本模组：Folium 歌词样式重写
 
 本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。
 
@@ -41,3 +39,5 @@ Copyright (C) 2026 furry-maimai-fork。
 - 纯渲染端：没有 `main` 入口，不声明任何 permission、`embedOrigins` 或 `experimental`。
 - 自己画背景（`hostLayers.background = false`），底部字幕仍由宿主绘制；透明表面（OBS / 透明导出）下背景降为半透明。
 - 文本按 `folium.lyrics.segmentWords` 分词；颜色走 `folium.lyrics.buildWordColorRanges` 的 UTF-16 区间，和内置样式的关键词着色同一套规则。
+
+<!-- LightMusic 文档适配：调整窄屏排版与链接边界，保留上游署名和许可。 -->

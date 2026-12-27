@@ -11,7 +11,7 @@ Tempera 的 `glyphsOnly` 管线），模组只负责把 Folia 的歌词、主题
 
 - 模组 id：`wenflash`
 - 版本：2.0.1
-- 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
+- 作者：furry-maimai-fork（<https://github.com/furry-maimai-fork>）
 - 权限：无。纯渲染端：没有 `main` 入口，不读写宿主数据；除了用宿主已经给的封面地址取色（和宿主自己显示封面同一条请求），不请求任何其它网络地址。
 - 入口：`client.mjs`；在 `folium.registries.visualizers` 注册歌词样式 `wenflash`。
 - 依赖：Folium 1，Folia `>= 0.8.0`。
@@ -88,13 +88,11 @@ OBS、透明导出这类透明表面会强制按完全透明处理。
 
 ## 来源与许可
 
-| 来源                                                                                | 作者 / 维护者               | 许可证   | 地址                                          |
-|-------------------------------------------------------------------------------------|-----------------------------|----------|-----------------------------------------------|
-| Zilux2「文闪」渲染引擎（`createWenflashScene` / Tempera glyphsOnly 管线，整段移植） | KaFuuChino2006              | MIT      | https://github.com/KaFuuChino2006/Zilux2      |
-| Zilux2「文闪设置」面板（参数、范围、默认值、文案）                                  | KaFuuChino2006              | MIT      | https://github.com/KaFuuChino2006/Zilux2      |
-| PixiJS（引擎内联）                                                                  | Mathew Groves / Chad Engler | MIT      | https://github.com/pixijs/pixijs              |
-| @chenglou/pretext（引擎内联，文本排版）                                             | Pretext contributors        | MIT      | https://github.com/chenglou/pretext           |
-| 本模组：Folium 接入                                                                 | furry-maimai-fork           | AGPL-3.0 | https://github.com/furry-maimai-fork/wenflash |
+- [KaFuuChino2006](https://github.com/KaFuuChino2006/Zilux2) · MIT<br>Zilux2「文闪」渲染引擎（`createWenflashScene` / Tempera glyphsOnly 管线，整段移植）
+- [KaFuuChino2006](https://github.com/KaFuuChino2006/Zilux2) · MIT<br>Zilux2「文闪设置」面板（参数、范围、默认值、文案）
+- [Mathew Groves / Chad Engler](https://github.com/pixijs/pixijs) · MIT<br>PixiJS（引擎内联）
+- [Pretext contributors](https://github.com/chenglou/pretext) · MIT<br>@chenglou/pretext（引擎内联，文本排版）
+- [furry-maimai-fork](https://github.com/furry-maimai-fork/wenflash) · AGPL-3.0<br>本模组：Folium 接入
 
 本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。
 内联的 Zilux2 / PixiJS / pretext 仍按 MIT 分发，完整声明见 [vendor/NOTICE.md](vendor/NOTICE.md)。
@@ -109,3 +107,5 @@ Copyright (C) 2026 furry-maimai-fork。
 - 背景默认「半透明」：一层半透明白纱盖在宿主背景上，黑边与镜头收窄照旧；「完全透明」不铺底色、不画黑边，
   宿主背景整屏可见。底部字幕关掉：文闪不画翻译，和 Zilux2 一致。
 - 随机种子取当前歌曲的 `ctx.seed`：同一首歌的预览、播放和导出一致；Zilux2 是每次播放随机。
+
+<!-- LightMusic 文档适配：调整窄屏排版与链接边界，保留上游署名和许可。 -->

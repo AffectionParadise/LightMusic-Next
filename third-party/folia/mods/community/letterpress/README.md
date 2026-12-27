@@ -7,7 +7,7 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 
 - 模组 id：`letterpress`
 - 版本：1.1.8
-- 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
+- 作者：furry-maimai-fork（<https://github.com/furry-maimai-fork>）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs` + `stage.mjs`（Aria 原版排版/纸页逻辑）+ `letterpress-bundle.mjs`（原版 LetterpressVisualizer 打包）
 - 依赖：Folium 1，Folia `>= 0.8.0`。
@@ -34,10 +34,10 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 
 本模组从 [Aria](https://github.com/zsjsll114/Aria) 的「活字 Letterpress」提取：
 
-| 来源                                                                                                                                     | 作者 / 维护者                 | 许可证   | 地址                                             |
-|------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------|----------|--------------------------------------------------|
-| Aria：`web/src/core/visualizers/LetterpressVisualizer.js`、`web/src/styles/letterpress.css`、`VisualizerBase.js`、`lyricSceneGrouper.js` | zsjsll114 / Aria contributors | AGPL-3.0 | https://github.com/zsjsll114/Aria                |
-| 本模组：Folium 挂载与歌词数据适配                                                                                                        | furry-maimai-fork             | AGPL-3.0 | https://github.com/furry-maimai-fork/letterpress |
+- [zsjsll114 / Aria contributors](https://github.com/zsjsll114/Aria) · AGPL-3.0<br>Aria：`web/src/core/visualizers/LetterpressVisualizer.js`、`web/src/styles/letterpress.css`、`VisualizerBase.js`、`lyricSceneGrouper.js`
+- [furry-maimai-fork](https://github.com/furry-maimai-fork/letterpress) · AGPL-3.0<br>本模组：Folium 挂载与歌词数据适配
 
 本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。原版代码版权归 Aria
 contributors 所有。
+
+<!-- LightMusic 文档适配：调整窄屏排版与链接边界，保留上游署名和许可。 -->

@@ -8,7 +8,7 @@ Folia 当前主题。
 
 - 模组 id：`zichao`
 - 版本：1.5.0
-- 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
+- 作者：furry-maimai-fork（<https://github.com/furry-maimai-fork>）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs`；引擎：`layout.mjs` + `director.mjs` + `skin.mjs` + `expr.mjs`；
   渲染：`stage.mjs` + `slots.mjs` + `stageArt.mjs` + `post.mjs` + `cards.mjs`。
@@ -18,14 +18,12 @@ Folia 当前主题。
 
 这一版不是「照着截图重画」，而是把 Muci 那份皮肤本身搬过来跑：
 
-| 部分                                 | 来源                                                             | 处理                                                                                                           |
-|--------------------------------------|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| 排版引擎                             | Muci `BundledSkins/zichao/scripts/layout.js`                     | 原文（只加了 export），逐词位置、字号、朝向、入场方式全由它决定                                                |
-| 导演（分镜、镜头、重音、彗星、和声） | 同目录 `scripts/director.js`                                     | 原文（补了宿主的文字测量），每句调用一次，得到与 Muci 相同的行记录                                             |
-| 字号/镜头/颜色/辉光等公式            | 同目录 `manifest.json` 的 `let` 表达式（约 200 条）              | 原样保留，用 `expr.mjs` 的求值器按帧惰性计算（含 Muci 的 OKLCH 颜色、`follow`/`springTo` 弹簧、`random` 哈希） |
-| 字体                                 | Folia 主题                                                       | 不打包字体，直接用当前主题的字体栈与字重（`folium.theme.resolveFontStack` / `resolveFontWeight`）              |
-| LUT                                  | 同目录 `luts/*.cube`                                             | 构建时转成 32³ / 16³ 的 3D LUT 字节，运行时上传成 3D 纹理                                                      |
-| 场景装饰                             | `components/decor.json`、`comet.json`、`burst.json` 的路径与公式 | 逐条重写进 `stageArt.mjs`                                                                                      |
+- **排版引擎**<br>**来源** Muci `BundledSkins/zichao/scripts/layout.js`<br>**处理** 原文（只加了 export），逐词位置、字号、朝向、入场方式全由它决定
+- **导演（分镜、镜头、重音、彗星、和声）**<br>**来源** 同目录 `scripts/director.js`<br>**处理** 原文（补了宿主的文字测量），每句调用一次，得到与 Muci 相同的行记录
+- **字号/镜头/颜色/辉光等公式**<br>**来源** 同目录 `manifest.json` 的 `let` 表达式（约 200 条）<br>**处理** 原样保留，用 `expr.mjs` 的求值器按帧惰性计算（含 Muci 的 OKLCH 颜色、`follow`/`springTo` 弹簧、`random` 哈希）
+- **字体**<br>**来源** Folia 主题<br>**处理** 不打包字体，直接用当前主题的字体栈与字重（`folium.theme.resolveFontStack` / `resolveFontWeight`）
+- **LUT**<br>**来源** 同目录 `luts/*.cube`<br>**处理** 构建时转成 32³ / 16³ 的 3D LUT 字节，运行时上传成 3D 纹理
+- **场景装饰**<br>**来源** `components/decor.json`、`comet.json`、`burst.json` 的路径与公式<br>**处理** 逐条重写进 `stageArt.mjs`
 
 Muci 的 `scene@2` 运行时是 Swift + Metal 的原生实现（`Skins/SceneV2/`，约 50 万字节），浏览器里不能直接跑；这里用 canvas 2D
 画字与装饰、WebGL2 做镜头后处理，参数和公式仍按皮肤原样取值。所以**排版、逐字时间、镜头、颜色、重音**与 Muci
@@ -60,12 +58,12 @@ Muci 的 `scene@2` 运行时是 Swift + Metal 的原生实现（`Skins/SceneV2/`
 
 ## 来源与许可
 
-| 来源                                                                 | 作者 / 维护者             | 许可证   | 地址                                        |
-|----------------------------------------------------------------------|---------------------------|----------|---------------------------------------------|
-| Muci：`BundledSkins/zichao` 的排版引擎、导演脚本、参数表、装饰与 LUT | kmgcc / Muci contributors | AGPL-3.0 | https://github.com/kmgcc/Muci               |
-| 本模组：浏览器渲染层、表达式求值、后处理与 Folia 适配                | furry-maimai-fork         | AGPL-3.0 | https://github.com/furry-maimai-fork/zichao |
+- [kmgcc / Muci contributors](https://github.com/kmgcc/Muci) · AGPL-3.0<br>Muci：`BundledSkins/zichao` 的排版引擎、导演脚本、参数表、装饰与 LUT
+- [furry-maimai-fork](https://github.com/furry-maimai-fork/zichao) · AGPL-3.0<br>本模组：浏览器渲染层、表达式求值、后处理与 Folia 适配
 
 本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。原版排版引擎、导演脚本与皮肤资源的版权归
 Muci contributors 所有。
 
 模组不带字体；歌词用 Folia 当前主题的字体栈渲染。
+
+<!-- LightMusic 文档适配：调整窄屏排版与链接边界，保留上游署名和许可。 -->
