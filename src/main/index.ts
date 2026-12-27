@@ -2344,14 +2344,17 @@ function applyTheme(id: string) {
   s.prefs.theme = id
   s.themeRecent = [id, ...s.themeRecent.filter((i) => i !== id)].slice(0, 10)
 }
-async function confirmClear(label: string, count: number, listening = false) {
+async function confirmClear(label: string, count: number, listening = false, scoped = false) {
   if (!count && !listening) return false
   const en = s.prefs.language === 'en'
   return (await ask({
     kind: 'remove',
     danger: true,
     title: en ? 'Clear ' + label + '?' : '清空' + label + '？',
-    description: listening
+    description: scoped
+      ? (en ? 'Clear visible history and its report contributions, including older device records. Other accounts and media files are kept.'
+        : '清空当前可见的历史记录及对应的报告统计，包含本机旧记录。其他账号的记录和磁盘文件会保留。')
+      : listening
       ? (en ? 'All playback history and reports for every year will be deleted. Files, bookmarks and separate long media positions are kept.'
         : '将清空播放历史和所有年份的听歌报告，无法撤销。文件、书签及独立保存的长音频进度会保留。')
       : en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
@@ -3209,7 +3212,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'clearHistory': {
         const old = new Set(s.history)
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size, lib.listening.hasData || lib.historyBook.hasData))) return ''
+        const revision = s.historyAccountRevision
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size,
+          lib.listening.hasData || lib.historyBook.hasData, lib.historyBook.hasOtherAccounts))) return ''
+        if (revision !== s.historyAccountRevision) return s.prefs.language === 'en'
+          ? 'Account changed. Review history again.' : '账号已切换，请重新核对播放历史。'
         lib.historyBook.clear()
         break
       }
@@ -3813,7 +3820,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'checkFiles': {
         const en = s.prefs.language === 'en'
-        const list = c.list==='history'?{ids:[...s.history,...lib.historyBook.trackIds()]}:s.lists.find((l) => l.id === (c.list || 'local'))
+        const list = c.list==='history'?{ids:[...lib.historyBook.trackIds(true)]}:s.lists.find((l) => l.id === (c.list || 'local'))
         if (!list) return en ? 'Playlist unavailable' : '歌单不可用'
         const items = [...new Set(list.ids)].map((id) => lib.data[id]).filter((t) => t?.path)
         if (!items.length) return en ? 'No local files to check' : '歌单中没有可检查的本地文件'
@@ -5364,6 +5371,15 @@ else {
       let startupSongs: Local[] = []
       lib = new Library(profile, songs => { startupSongs = songs })
       s = lib.s
+      const historyAccounts = () => lib.historyBook.setAccounts(installedSources, source => listener(source)?.user.id)
+      historyAccounts()
+      const stopHistoryAccounts = onListenerChange(() => {
+        if (!exiting && historyAccounts()) {
+          broadcast('state', s)
+          lib.later()
+        }
+      })
+      app.once('will-quit', stopHistoryAccounts)
       loadFoliaUsage(profile)
       restoreFoliaConnection()
       s.videoBackdropFile = await backgroundVideo.restore(profile)

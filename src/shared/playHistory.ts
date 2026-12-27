@@ -10,6 +10,8 @@ export type HistoryEvent = {
   reportArtist?: string
   album: string
   source: string
+  /** Badge only. Account identifiers and local partition keys stay in the main process. */
+  accountKind?: 'current' | 'device' | 'guest' | 'offline'
   list?: string
   origin?: string
   quality?: string

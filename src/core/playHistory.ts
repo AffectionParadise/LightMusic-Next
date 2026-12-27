@@ -1,5 +1,7 @@
 import { type Local, type State, type Track } from '../shared/model'
-import { recordHistory, type HistoryEnd, type HistoryEvent, type HistoryPage } from '../shared/playHistory'
+import { historyAccounts, ownerKey, publicPlay, recentView, restoreRecent, visiblePlay,
+  type RecentPlay, type StoredPlay } from './historyAccounts'
+import { recordHistory, type HistoryEnd, type HistoryPage } from '../shared/playHistory'
 import { bounds, dayMs, localDay, yearQuery } from './listeningRange'
 import { ListeningLog } from './listening'
 import { listeningDetails, playStatistics } from './listeningDetails'
@@ -7,7 +9,7 @@ import { libraryStatistics } from './listeningLibrary'
 import type { HistoryScope } from '../shared/playHistory'
 import type { Query } from './listeningRange'
 
-type Row = HistoryEvent
+type Row = StoredPlay
 const number = (v: unknown, max = Number.MAX_SAFE_INTEGER) =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : 0
 const text = (v: unknown, max = 512) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -19,6 +21,7 @@ function restore(raw: unknown): Row | undefined {
   const r = raw as Row
   if (
     !text(r.id) ||
+    (r.owner !== undefined && (!ownerKey(r.owner) || !text(r.source, 80))) ||
     !Number.isSafeInteger(r.started) ||
     !number(r.started, 8640000000000000) ||
     !/^e[0-9]{1,15}$/.test(text(r.key))
@@ -47,6 +50,7 @@ function restore(raw: unknown): Row | undefined {
     artist: text(r.artist),
     album: text(r.album),
     source: text(r.source, 80),
+    owner: ownerKey(r.owner),
     list: text(r.list) || undefined,
     origin: text(r.origin, 180) || undefined,
     quality: text(r.quality, 100) || undefined,
@@ -69,6 +73,9 @@ function restore(raw: unknown): Row | undefined {
 // without its report deltas, or vice versa. Never broadcast the log on clocks.
 export class PlayHistory {
   private events: Row[] = []
+  private view = this.events
+  private accounts = new Map<string, string>()
+  private recent: RecentPlay[] = []
   private early: string[] = []
   private oldPositions = new Set<string>()
   private sequence = 0
@@ -86,6 +93,35 @@ export class PlayHistory {
   private changed() {
     this.state.historyRevision = (this.state.historyRevision || 0) + 1
   }
+  private indexView() {
+    const rows = this.events.filter(e => visiblePlay(e, this.accounts))
+    this.view = rows.length === this.events.length ? this.events : rows
+  }
+  private setRecent(entries: RecentPlay[]) {
+    const { keep, ids } = recentView(entries, this.accounts, this.state.prefs.historyLimit)
+    this.recent = keep
+    this.state.history = ids
+  }
+  get recentSnapshot() {
+    return this.recent.some(row => row.owner) ? this.recent : undefined
+  }
+  get hasOtherAccounts() {
+    return this.view.length !== this.events.length || this.recent.some(row => !visiblePlay(row, this.accounts))
+  }
+  setAccounts(sources: readonly string[], user: (source: string) => string | undefined) {
+    const next = historyAccounts(sources, user)
+    if (next.size === this.accounts.size && [...next].every(([source, key]) => this.accounts.get(source) === key)) return false
+    this.accounts = next
+    // A decoder already running belongs to the account that started it, even if the same ID is selected again.
+    if (this.active && !visiblePlay(this.active, next)) this.finish('interrupted')
+    this.stopUndo()
+    this.indexView()
+    this.setRecent(this.recent)
+    this.state.historyAccountRevision = (this.state.historyAccountRevision ?? 0) + 1
+    this.tailRevision++
+    this.changed()
+    return true
+  }
   get recording() {
     return !!this.active
   }
@@ -95,10 +131,13 @@ export class PlayHistory {
   get current() {
     return this.active
   }
-  *trackIds() {
+  *trackIds(visibleOnly = false) {
+    // Library snapshots must retain every account. User operations see just the active view.
+    if (visibleOnly) yield* this.state.history
+    else for (const row of this.recent) yield row.id
     yield* this.oldPositions
     yield* this.early
-    for (const e of this.events) yield e.id
+    for (const e of visibleOnly ? this.view : this.events) yield e.id
   }
   get legacy() {
     return this.early
@@ -117,7 +156,7 @@ export class PlayHistory {
     if (i >= 0) rows[i] = { ...this.active, slots: { ...this.active.slots } }
     return rows
   }
-  load(raw: unknown, legacy?: unknown, progress?: unknown) {
+  load(raw: unknown, legacy?: unknown, progress?: unknown, recentByAccount?: unknown) {
     this.stopUndo()
     this.active = undefined
     this.session = -1
@@ -148,6 +187,8 @@ export class PlayHistory {
         ? [...this.state.history]
         : []
     this.oldPositions = ids(progress)
+    this.indexView()
+    this.setRecent(restoreRecent(recentByAccount, this.state.history, this.events))
     this.prune()
     this.changed()
   }
@@ -157,22 +198,24 @@ export class PlayHistory {
     if (!days) return
     const start = this.lastPrune - days + 1
     const expired = new Set<string>()
+    const slot = (e: RecentPlay) => JSON.stringify([e.owner, e.id])
     const kept = this.events.filter((e) => {
       if (e === this.active || localDay(new Date(e.updated)) >= start) return true
-      expired.add(e.id)
+      expired.add(slot(e))
       return false
     })
     if (kept.length === this.events.length) return
-    for (const e of kept) expired.delete(e.id)
-    this.state.history = this.state.history.filter((id) => !expired.has(id))
+    for (const e of kept) expired.delete(slot(e))
+    this.setRecent(this.recent.filter(row => !expired.has(slot(row))))
     this.events = kept
+    this.indexView()
     this.tailRevision++
     this.stopUndo()
     this.changed()
   }
   page(offset: number, data: Record<string, Local>, at = Date.now()): HistoryPage {
     if (this.lastPrune !== localDay(new Date(at))) this.prune(at)
-    const end = Math.max(0, this.events.length - offset)
+    const end = Math.max(0, this.view.length - offset)
     const positions: Record<string, number> = Object.create(null)
     if (!offset && this.state.prefs.rememberLongMedia)
       for (const id of this.oldPositions) {
@@ -183,15 +226,16 @@ export class PlayHistory {
     return {
       revision: this.state.historyRevision || 0,
       tailRevision: this.tailRevision,
-      total: this.events.length,
-      events: this.events
+      total: this.view.length,
+      events: this.view
         .slice(Math.max(0, end - pageSize), end)
         .reverse()
         .map((event) => {
           const credit = this.log.credit(event.id)
+          const row = publicPlay(event, this.accounts)
           return credit !== undefined && credit !== event.artist
-            ? { ...event, reportArtist: credit }
-            : event
+            ? { ...row, reportArtist: credit }
+            : row
         }),
       legacy: offset ? undefined : this.early,
       positions: offset ? undefined : positions,
@@ -214,7 +258,7 @@ export class PlayHistory {
     const stats = details ? playStatistics(skip) : undefined
     let scopedPlays = 0
     const totals = new Map<string, Pick<Row, 'id' | 'title' | 'artist' | 'slots'>>()
-    for (const e of this.events) {
+    for (const e of this.view) {
       if (!keys.has(e.key)) {
         stats?.add(e, 0)
         continue
@@ -268,6 +312,7 @@ export class PlayHistory {
       artist: t.artist,
       album: t.album,
       source: t.source || '',
+      owner: t.source ? this.accounts.get(t.source) : undefined,
       podcast,
       video: t.video,
       origin: this.origin?.name,
@@ -285,7 +330,8 @@ export class PlayHistory {
     }
     this.oldPositions.delete(t.id)
     this.events.push(this.active)
-    s.history = [t.id, ...s.history.filter((id) => id !== t.id)].slice(0, s.prefs.historyLimit)
+    if (this.view !== this.events) this.view.push(this.active)
+    this.setRecent([{ id: t.id, source: this.active.source, owner: this.active.owner }, ...this.recent])
     this.log.start(s.session, t, s.prefs.historyReports, this.active)
     this.changed()
   }
@@ -315,6 +361,7 @@ export class PlayHistory {
   policy() {
     if (this.state.privateSession || this.state.prefs.historyPrivate) this.state.privateTrack = true
     this.prune()
+    this.setRecent(this.recent)
     if (!recordHistory(this.state)) this.finish('interrupted')
     else if (this.active && this.state.tracks[this.active.id])
       this.log.start(
@@ -330,6 +377,7 @@ export class PlayHistory {
     this.early = [...new Set(this.early.map((id) => (id === from ? to : id)))]
     if (this.oldPositions.delete(from)) this.oldPositions.add(to)
     for (const e of this.events) if (e.id === from) e.id = to
+    this.setRecent(this.recent.map(r => r.id === from ? { ...r, id: to } : r))
     this.stopUndo()
     this.changed()
   }
@@ -337,7 +385,7 @@ export class PlayHistory {
     this.finish('interrupted')
     this.stopUndo()
     this.early = [...new Set([...ids, ...this.early])]
-    this.state.history = [...new Set(ids)]
+    this.setRecent([...ids.map(id => ({ id, source: '' })), ...this.recent.filter(r => !visiblePlay(r, this.accounts))])
     this.policy()
   }
   private stopUndo() {
@@ -355,12 +403,19 @@ export class PlayHistory {
   }
   clear() {
     this.finish('interrupted')
-    this.state.history = []
     this.early = []
-    this.events = []
+    const kept = this.events.filter(row => !visiblePlay(row, this.accounts))
+    if (kept.length) {
+      // A single track ID can contribute to totals under more than one account.
+      const protectedIds = new Set(kept.map(row => row.id))
+      this.log.adjust(this.view.filter(row => protectedIds.has(row.id)), -1)
+      this.log.clear(new Set(this.log.toJSON().map(r => r.id).filter(id => !protectedIds.has(id))))
+    } else this.log.clear()
+    this.events = kept
+    this.indexView()
+    this.setRecent(this.recent.filter(row => !visiblePlay(row, this.accounts)))
     this.tailRevision++
     this.oldPositions.clear()
-    this.log.clear()
     this.stopUndo()
     this.changed()
   }
@@ -368,16 +423,16 @@ export class PlayHistory {
     this.tailRevision++
     for (const id of ids) this.oldPositions.delete(id)
     const remaining = new Set(ids)
-    for (let i = this.events.length - 1; i >= 0 && remaining.size; i--) {
-      const e = this.events[i]
+    for (let i = this.view.length - 1; i >= 0 && remaining.size; i--) {
+      const e = this.view[i]
       if (remaining.delete(e.id)) e.resume = value
     }
     this.changed()
   }
   rows(keys: string[]) {
     // The log is ordered by numeric sequence. Look up small exports without indexing the whole log.
-    const indexed = keys.length * 16 > this.events.length ? new Map<string, Row>() : undefined
-    if (indexed) for (const event of this.events) indexed.set(event.key, event)
+    const indexed = keys.length * 16 > this.view.length ? new Map<string, Row>() : undefined
+    if (indexed) for (const event of this.view) indexed.set(event.key, event)
     function find(events: Row[], key: string) {
       if (indexed) return indexed.get(key)
       const n = Number(key.slice(1))
@@ -395,8 +450,8 @@ export class PlayHistory {
     let recent: Set<string> | undefined
     for (const key of keys) {
       if (!key.startsWith('l:')) {
-        const row = find(this.events, key)
-        if (row) rows.push(row === this.active ? { ...row, slots: { ...row.slots } } : row)
+        const row = find(this.view, key)
+        if (row) rows.push(publicPlay(row === this.active ? { ...row, slots: { ...row.slots } } : row, this.accounts))
         continue
       }
       recent ??= new Set([...this.early, ...this.oldPositions, ...this.state.history])
@@ -425,40 +480,48 @@ export class PlayHistory {
     return rows
   }
   remove(action: 'delete' | 'forget' | 'hide' | 'clearRecent', keys: string[]) {
-    const s = this.state
     this.tailRevision++
-    const previous = s.history
+    const previous = this.recent
     const early = this.early
     const positions = new Set(this.oldPositions)
     const ids = new Set(keys)
     const all = action === 'forget'
     const removed =
       action === 'delete'
-        ? this.events.filter((e) => ids.has(e.key))
+        ? this.view.filter((e) => ids.has(e.key))
         : all
-          ? this.events.filter((e) => ids.has(e.id))
+          ? this.view.filter((e) => ids.has(e.id))
           : []
     if (all || action === 'delete') {
       this.early = early.filter((id) => !ids.has(all ? id : 'l:' + id))
       for (const id of this.oldPositions) if (ids.has(all ? id : 'l:' + id)) this.oldPositions.delete(id)
     }
     if (this.active && removed.includes(this.active)) this.finish('interrupted')
-    const deltas = all ? this.log.toJSON().filter((x) => ids.has(x.id)) : removed
-    if (all) this.log.clear(ids)
-    else if (removed.length) this.log.adjust(removed, -1)
+    const forgetTotals = new Set(all ? ids : [])
+    if (all && this.hasOtherAccounts) for (const e of this.events)
+      if (!visiblePlay(e, this.accounts)) forgetTotals.delete(e.id)
+    const individual = removed.filter(e => !forgetTotals.has(e.id))
+    const deltas = forgetTotals.size
+      ? [...this.log.toJSON().filter(x => forgetTotals.has(x.id)), ...individual] : individual
+    if (forgetTotals.size) this.log.clear(forgetTotals)
+    if (individual.length) this.log.adjust(individual, -1)
     if (removed.length) {
       const deleting = new Set(removed)
       this.events = this.events.filter((e) => !deleting.has(e))
+      this.indexView()
     }
     if (action === 'delete') {
-      const affected = new Set(removed.map((e) => e.id))
+      const slot = (r: RecentPlay) => JSON.stringify([r.owner, r.id])
+      const affected = new Set(removed.map(slot))
       const latest = new Map<string, number>()
-      for (const e of this.events) latest.set(e.id, +e.key.slice(1))
+      for (const e of this.events) latest.set(slot(e), +e.key.slice(1))
       const legacy = new Set(this.early)
-      s.history = previous
-        .filter((id) => latest.has(id) || legacy.has(id) || (!affected.has(id) && !ids.has('l:' + id)))
-        .sort((a, b) => (latest.get(b) || 0) - (latest.get(a) || 0))
-    } else s.history = action === 'clearRecent' ? [] : previous.filter((id) => !ids.has(id))
+      this.setRecent(previous
+        .filter(r => latest.has(slot(r)) || (!r.owner && legacy.has(r.id)) ||
+          (!affected.has(slot(r)) && (r.owner || !ids.has('l:' + r.id))))
+        .sort((a, b) => (latest.get(slot(b)) || 0) - (latest.get(slot(a)) || 0)))
+    } else this.setRecent(previous.filter(r => !visiblePlay(r, this.accounts) ||
+      (action !== 'clearRecent' && !ids.has(r.id))))
     this.stopUndo()
     const cutoff = this.sequence
     this.undoAction = {
@@ -467,12 +530,13 @@ export class PlayHistory {
         const newer = this.events
           .filter((e) => +e.key.slice(1) > cutoff)
           .reverse()
-          .map((e) => e.id)
+          .map(({ id, source, owner }) => ({ id, source, owner }))
         this.early = early
         this.oldPositions = positions
-        for (const id of newer) this.oldPositions.delete(id)
-        s.history = [...new Set([...newer, ...previous])].slice(0, s.prefs.historyLimit || 10000)
+        for (const row of newer) this.oldPositions.delete(row.id)
+        this.setRecent([...newer, ...previous])
         this.events = this.events.concat(removed).sort((a, b) => +a.key.slice(1) - +b.key.slice(1))
+        this.indexView()
         this.log.adjust(deltas, 1)
       }
     }

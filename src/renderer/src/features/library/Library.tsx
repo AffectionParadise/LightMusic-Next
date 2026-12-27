@@ -1471,6 +1471,7 @@ export function Library({
           />
         ) : page === 'history' ? (
           <HistoryPage
+            key={s.historyAccountRevision}
             s={s}
             en={en}
             send={send}

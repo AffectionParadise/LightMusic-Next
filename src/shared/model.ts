@@ -580,6 +580,7 @@ export type State = {
   lists: List[]
   history: string[]
   historyRevision?: number
+  historyAccountRevision?: number
   privateSession?: boolean
   privateTrack?: boolean
   queue: Entry[]

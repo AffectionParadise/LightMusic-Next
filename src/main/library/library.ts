@@ -371,7 +371,7 @@ export class Library {
         this.listening.load(save.listening)
         this.historyBook.load(save.historyLog,save.historyLegacy,Array.isArray(save.historyLog)
           ? save.historyProgress
-          : songs.filter(t => t.playbackNotes?.position).map(t => t.id))
+          : songs.filter(t => t.playbackNotes?.position).map(t => t.id), save.historyRecent)
         this.limitHistory()
         if (this.bounds.mini && save.prefs?.miniWidth === undefined)
           update(s.prefs, { miniWidth: this.bounds.mini.width })
@@ -529,6 +529,7 @@ export class Library {
       lists,
       history,
       historyLog: this.historyBook.snapshot(),
+      historyRecent: this.historyBook.recentSnapshot,
       historyLegacy: this.historyBook.legacy,
       historyProgress: this.historyBook.legacyPositions,
       listening: this.listening.snapshot(),

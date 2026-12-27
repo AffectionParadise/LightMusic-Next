@@ -494,6 +494,10 @@ export function HistoryList({
           group = line.group
         const progress = resume ? e.position / e.duration : completion(e)
         const name = e.title || track?.title || t('未知曲目', 'Unknown track')
+        const scope = !e.source ? '' : e.accountKind === 'current' ? t('当前账号', 'Current account') :
+          e.accountKind === 'offline' ? t('音源未启用', 'Source disabled') :
+            e.accountKind === 'guest' ? t('未登录', 'Signed out') : t('本机旧记录', 'Older device record')
+        const origin = [scope, e.origin || e.quality].filter(Boolean).join(' · ') || '—'
         return (
           <div
             style={style}
@@ -569,7 +573,7 @@ export function HistoryList({
             )}
             <div className="hist-origin">
               <span>{sourceName(e.source, en)}</span>
-              <small>{e.origin || e.quality || '—'}</small>
+              <small data-tip={origin}>{origin}</small>
             </div>
             <div className="hist-stat">
               <span>

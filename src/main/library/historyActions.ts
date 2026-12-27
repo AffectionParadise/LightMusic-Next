@@ -12,6 +12,12 @@ export async function historyAction(lib: Library, c: HistoryAction, main: Browse
   const { s, historyBook: book } = lib
   const { action, keys = [] } = c
   const en = s.prefs.language === 'en'
+  const revision = s.historyAccountRevision
+  const changed = en ? 'Account changed. Review history again.' : '账号已切换，请重新核对播放历史。'
+  if (book.hasOtherAccounts && ['finish', 'dismiss', 'reset', 'playlist', 'forget', 'hide'].includes(action)) {
+    const allowed = new Set(book.trackIds(true))
+    if (keys.some(key => !allowed.has(key))) return changed
+  }
   if (action === 'privacy') {
     s.privateSession = !!c.enabled
     book.policy()
@@ -24,6 +30,7 @@ export async function historyAction(lib: Library, c: HistoryAction, main: Browse
       filters: [{ name: action.toUpperCase(), extensions: [action] }]
     })
     if (canceled || !filePath) return ''
+    if (s.historyAccountRevision !== revision) return changed
     if (!filePath.toLowerCase().endsWith('.' + action))
       return en ? 'File extension must be .' + action : '文件扩展名应为 .' + action
     const rows = book.rows(keys)
@@ -67,7 +74,11 @@ export async function historyAction(lib: Library, c: HistoryAction, main: Browse
               : '删除所选播放记录？') +
           ' · ' +
           keys.length,
-        description: all
+        description: all && book.hasOtherAccounts
+          ? en
+            ? 'Remove visible plays of these tracks and their report contributions. Other accounts and media files are kept.'
+            : '移除这些曲目当前可见的播放记录与对应统计。保留其他账号的记录和磁盘文件。'
+          : all
           ? en
             ? 'All plays and report totals for these tracks, including older reports, will be removed. Media files are kept.'
             : '删除这些曲目所有时间的播放记录与报告统计，包含旧版统计。保留磁盘文件。'
@@ -77,6 +88,7 @@ export async function historyAction(lib: Library, c: HistoryAction, main: Browse
         confirm: en ? 'Delete' : '删除'
       })
       if (answer !== 'confirm') return ''
+      if (s.historyAccountRevision !== revision) return changed
     }
     book.remove(action, keys)
   } else if (action === 'finish' || action === 'reset' || action === 'dismiss') {
