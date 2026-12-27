@@ -44,9 +44,10 @@ const issues = []
 let links = 0
 function anchors(path) {
   if (anchorCache.has(path)) return anchorCache.get(path)
-  const result = new Set()
+  const result = new Map()
   const body = read(path).replace(/^```[\s\S]*?^```.*$/gm, '')
-  for (const [, heading] of body.matchAll(/^#{1,6}\s+(.+)$/gm)) {
+  for (const match of body.matchAll(/^#{1,6}\s+(.+)$/gm)) {
+    const heading = match[1]
     const slug = heading
       .trim()
       .toLowerCase()
@@ -56,11 +57,42 @@ function anchors(path) {
       .replaceAll(' ', '-')
     let name = slug
     for (let i = 1; result.has(name); i++) name = slug + '-' + i
-    result.add(name)
+    const next = body.slice(match.index + match[0].length).trimStart().split(/\r?\n/, 1)[0]
+    result.set(name, { link: next.match(/\]\(([^)]+)\)/)?.[1] })
   }
-  for (const [, id] of body.matchAll(/<(?:a|h[1-6])\b[^>]*?\b(?:name|id)="([^"]+)"/gi)) result.add(id)
+  for (const match of body.matchAll(/<(?:a|h[1-6])\b[^>]*?\b(?:name|id)="([^"]+)"[^>]*>/gi)) {
+    const after = body.slice(match.index + match[0].length)
+    const link = after.match(/^<\/a>\s*\[[^\]]+\]\(([^)]+)\)/)?.[1]
+    result.set(match[1], { link, duplicate: result.has(match[1]) })
+  }
   anchorCache.set(path, result)
   return result
+}
+
+// Old bookmarks can disappear without breaking a single link in today's docs.
+// Keep the pre-split contract independent of the pages being checked.
+const bookmarks = JSON.parse(read(join(root, 'tests/fixtures/doc-bookmarks.json')))
+for (const [file, entries] of Object.entries(bookmarks)) {
+  const path = join(root, file)
+  if (!existsSync(path)) {
+    issues.push(file + '  Missing original document')
+    continue
+  }
+  const ids = anchors(path)
+  for (const [id, target] of Object.entries(entries)) {
+    const entry = ids.get(id)
+    const fail = (reason) => issues.push(file + '#' + id + '  ' + reason)
+    if (!entry) {
+      fail('Missing original bookmark')
+      continue
+    }
+    if (entry.duplicate) fail('Ambiguous bookmark')
+    if (!target) continue
+    // GitHub can retain the old scroll position if both files use the same fragment.
+    if (entry.link?.split('#')[1] === id) fail('Use a distinct fragment in the destination file')
+    // A second shortcut to the same section elsewhere on the page cannot replace this link.
+    if (entry.link !== target) fail('Expected adjacent link to ' + target)
+  }
 }
 
 // GFM splits cells before inline code is parsed. Only an escaped pipe survives as text.
