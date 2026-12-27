@@ -47,17 +47,22 @@ function recommendations(rows: unknown) {
     const album = obj(r.album_info)
     const singers = kugouAuthors(rowsOf(r.authors ?? r.singers).map((a) => a.base ?? a))
     const hashes = tiers({ ...r, ...t })
-    const length = Number(t.timelength ?? t.duration ?? t.duration_128 ?? r.time_length)
+    const length = Number(t.timelength ?? t.duration ?? t.duration_128 ?? r.time_length ?? t.timelength_128)
+    // Youth cards use the outer original title and author even when audio_info is present.
+    // Never substitute the account nickname, channel name or a file ID for song metadata.
+    const title = cardText(r.songname, r.song_name, r.songName, r.ori_audio_name, r.oriAudioName,
+      r.audio_name, t.ori_audio_name, t.audio_name, base.audio_name)
     return {
-      ID: numeric(r.mixsongid ?? r.mix_song_id ?? t.album_audio_id ?? r.album_audio_id ?? base.album_audio_id) || undefined,
-      SongName: r.songname ?? r.song_name ?? t.audio_name ?? base.audio_name,
-      SingerName: r.singername ?? r.singer_name ?? t.author_name ?? base.author_name ??
+      ID: numeric(r.mixsongid) || numeric(r.mix_song_id) || numeric(t.album_audio_id) ||
+        numeric(r.album_audio_id) || numeric(base.album_audio_id) || undefined,
+      SongName: title,
+      SingerName: cardText(r.singername, r.singer_name, r.author_name, t.author_name, base.author_name) ??
         (singers.length ? singers.map((s) => s.name).join(' / ') : undefined),
       Singers: singers,
-      SingerId: r.singerid ?? r.singer_id ?? t.author_id ?? base.author_id,
+      SingerId: r.singerid ?? r.singer_id ?? r.author_id ?? t.author_id ?? base.author_id,
       AlbumID: r.album_id ?? base.album_id ?? album.album_id,
       AlbumName: r.album_name ?? album.album_name ?? base.album_name,
-      FileHash: t.hash ?? t.file_hash ?? t.hash_128 ?? r.hash,
+      FileHash: cardText(t.hash, t.file_hash, t.hash_128, r.hash),
       Duration: Number.isFinite(length) && length > 0 ? length / (length > 10000 ? 1000 : 1) : undefined,
       HQFileHash: hashes.hqHash,
       SQFileHash: hashes.sqHash,
