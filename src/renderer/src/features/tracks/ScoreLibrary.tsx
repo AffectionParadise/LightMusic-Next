@@ -248,6 +248,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
   const [focusMode, focus] = useState(false)
   const [reading, read] = useState(false)
   const last = useRef<HTMLButtonElement | null>(null)
+  const focusToggle = useRef<HTMLButtonElement>(null)
   const stage = useRef<HTMLElement>(null)
   const rail = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -289,18 +290,20 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
   const alternative =
     rows?.find((t) => t.instrument === 4 && t.levels?.length) ||
     rows?.find((t) => t.instrument === 1 && t.levels?.length)
-  const pendingFocus = useRef<'list' | 'reader' | undefined>(undefined)
+  const pendingFocus = useRef<'list' | 'reader' | 'toggle' | undefined>(undefined)
   useLayoutEffect(() => {
     const target = pendingFocus.current
     pendingFocus.current = undefined
     if (target === 'reader') stage.current?.focus({ preventScroll: true })
-    if (target === 'list') {
+    if (target === 'toggle' && focusToggle.current?.getClientRects().length) {
+      focusToggle.current.focus({ preventScroll: true })
+    } else if (target === 'list' || target === 'toggle') {
       const origin = last.current?.isConnected ? last.current : rail.current?.querySelector('input')
       origin?.focus({ preventScroll: true })
     }
   })
   const back = () => {
-    pendingFocus.current = 'list'
+    pendingFocus.current = focusMode ? 'toggle' : 'list'
     if (edition?.adapted) select(undefined)
     focus(false)
     read(false)
@@ -368,6 +371,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
           {edition && (
             <button
               className="pill score-focus"
+              ref={focusToggle}
               aria-pressed={focusMode}
               data-tip={focusMode ? cn('显示版本', 'Show editions') : undefined}
               onClick={() => {
