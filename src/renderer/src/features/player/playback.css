@@ -719,21 +719,9 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
   pointer-events: none;
   visibility: hidden;
 }
-.playback-bar[data-custom] .right .bar-tools {order:0}
-.playback-bar[data-custom] .right .rate-button {margin-right:0}
 .playback-bar[data-custom] .right .bar-tools::before {display:none}
 .bar-divider {display:none}
 .dock-slot { display: flex; align-items: center; }
-@media (hover:hover) {
-  .playback-bar:not(:hover, :focus-within) .dock-slot[data-hover=true] {
-    opacity: 0;
-    pointer-events: none;
-    translate: 0 4px;
-  }
-  main:not(.reduce) .dock-slot {
-    transition: opacity var(--disclosure-fade) var(--ease-out), translate var(--disclosure-time) var(--ease-out);
-  }
-}
 .playback-grip {
   position:absolute;
   inset-block-start:-4px;
@@ -794,21 +782,26 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 @media (forced-colors:active) {
   .playback-grip::before { background:ButtonText; opacity:1; }
 }
-@media (prefers-reduced-motion:reduce) {
-  main:not(.reduce) .dock-slot { transition:none; }
-}
-@media (hover:hover){
-  .playback-bar[data-custom]:not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
+@media (hover: hover) {
+  /* In the album column the track shortcuts live outside the footer. Keep
+     their hit targets in place as focus moves between the two rows. */
+  :is(.playback-bar[data-custom], .album-meta):not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
     --bar-actions-hidden: 1;
   }
   /* A :has() rule ending in ~ * also invalidates the lyric readers. */
   @container style(--bar-actions-hidden: 1) {
+    .dock-slot[data-hover=true],
     .playback-bar[data-custom] .bar-divider ~ * {
-      opacity:0;pointer-events:none;translate:0 4px;
+      opacity: 0;
+      pointer-events: none;
+      translate: 0 4px;
     }
   }
-  main:not(.reduce) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
-    transition:opacity 150ms ease, translate 190ms cubic-bezier(.22,.8,.25,1);
+  @media (prefers-reduced-motion: no-preference) {
+    main:not(.reduce, .still-feedback) .dock-slot[data-hover=true],
+    main:not(.reduce, .still-feedback) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
+      transition: opacity var(--disclosure-fade) var(--ease-out), translate var(--disclosure-time) var(--ease-out);
+    }
   }
 }
 .playback-bar[data-persist][data-idle] .progress {opacity:0;pointer-events:none}
@@ -856,15 +849,19 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 }
 .sidecontrols .right {
   grid-area: 3/1;
+  /* Use the editor's order for both the default and custom layouts. No
+     individual button owns the spare room, even without a quality switch. */
+  justify-content: space-between;
   gap: 4px;
 }
 .sidecontrols .bar-tools {
-  order: -1;
   gap: 4px;
   flex: none;
 }
-.sidecontrols .rate-button {
-  margin-right: auto;
+.sidecontrols .rate-button:has(small) {
+  min-width: max-content;
+  padding-inline: 1px;
+  white-space: nowrap;
 }
 .sidecontrols .volume input {
   display: block;

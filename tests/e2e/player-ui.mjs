@@ -146,10 +146,84 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
   console.log('PASS guided setup, picker cancellation, empty folder, search focus, import, playback, favorites and lyrics')
 }
 
+// Use the real editor while the album is open. Adding a shortcut used to
+// move the entire tool row and suppress the heart without rendering a button.
+async function checkToolbarArrangement(w) {
+  const editor = w.locator('.choice-studio:has([data-pref=barLayout])')
+  const row = w.locator('footer.sidecontrols .right')
+  const actions = w.locator('.album-meta .now-actions')
+  const positions = () => row.evaluate(el => {
+    const left = el.getBoundingClientRect().left
+    return [...el.querySelectorAll(':scope > :not(.bar-divider)')].map(child =>
+      Math.round(child.getBoundingClientRect().left - left)
+    )
+  })
+  const open = async () => {
+    await w.getByRole('button', { name: '设置', exact: true }).first().click()
+    await w.locator('.pref-grid nav [data-page=appearance]').click()
+    await editor.waitFor()
+  }
+  const close = async () => {
+    await w.keyboard.press('Escape')
+    await w.locator('.settings.backdrop').waitFor({ state: 'detached' })
+    await w.mouse.move(16, 20)
+  }
+  const original = await positions()
+  await open()
+  const pool = editor.locator('.slot-options')
+  await pool.getByRole('button', { name: '收藏', exact: true }).click()
+  await pool.getByRole('button', { name: '定时停止', exact: true }).click()
+  await editor.locator('[data-order=sleep]').press('End')
+  await w.locator('.bar-preview .preview-launch .preview-hover[data-icon=sleep]').waitFor()
+  await close()
+  await actions.locator('[data-slot=sleep][data-hover=true]').waitFor()
+  assert.equal(await actions.locator('.heart-button').count(), 1)
+  assert.deepEqual(await positions(), original)
+  const sleep = actions.locator('[data-slot=sleep]')
+  if (await w.evaluate(() => matchMedia('(hover:hover)').matches)) {
+    const opacity = value => w.waitForFunction(expected =>
+      getComputedStyle(document.querySelector('.album-meta [data-slot=sleep]')).opacity === expected,
+      value
+    )
+    await opacity('0')
+    assert.equal(await sleep.evaluate(el => getComputedStyle(el).pointerEvents), 'none')
+    await actions.locator('.heart-button').press('Tab')
+    await sleep.locator('button:focus').waitFor()
+    await opacity('1')
+    await w.mouse.move(24, 30)
+    await opacity('0')
+    await actions.hover()
+    await opacity('1')
+  }
+  await sleep.locator('button').click()
+  await w.getByRole('dialog').first().waitFor()
+  await w.keyboard.press('Escape')
+  await w.getByRole('dialog').first().waitFor({ state: 'hidden' })
+  await open()
+  await editor.locator('[data-order=queue]').press('Home')
+  await editor.locator('[data-order=float]').press('ArrowLeft')
+  await editor.locator('[data-order=float]').press('ArrowLeft')
+  await close()
+  await row.locator('.queue-trigger:first-child').waitFor()
+  await row.locator('.bar-divider + .cover-trigger').waitFor()
+  const reordered = await positions()
+  assert.equal(reordered[0], 0)
+  assert.deepEqual(reordered, reordered.toSorted((a, b) => a - b))
+  await row.hover()
+  assert.deepEqual(await positions(), reordered)
+  await open()
+  await editor.getByRole('button', { name: '恢复布局' }).click()
+  await close()
+  await w.locator('footer.sidecontrols:not([data-custom])').waitFor()
+  assert.equal(await actions.locator('[data-slot]').count(), 0)
+  assert.equal(await actions.locator('.heart-button').count(), 1)
+  assert.deepEqual(await positions(), original)
+}
+
 async function checkAlbumColumn({ app, w, send, read, snap }) {
   const win = await app.browserWindow(w)
   const original = await win.evaluate((b) => [...b.getContentSize(), b.webContents.getZoomFactor()])
-  const { spectrum, showSeekButtons, reduce } = (await read()).prefs
+  const { spectrum, showSeekButtons, reduce, speed } = (await read()).prefs
   const resize = async ([width, height, zoom = 1]) => {
     await win.evaluate(
       (b, [x, y, scale]) => {
@@ -199,6 +273,13 @@ async function checkAlbumColumn({ app, w, send, read, snap }) {
           end = item.right
         }
       }
+      const tools = document.querySelector('.sidecontrols .right')
+      const first = tools.firstElementChild.getBoundingClientRect()
+      const last = tools.lastElementChild.getBoundingClientRect()
+      if (Math.abs(first.left - cover.left) > 1 || Math.abs(last.right - cover.right) > 1)
+        issues.push(['tool row', first.left, last.right, cover.left, cover.right])
+      const speed = tools.querySelector('.rate-button')
+      if (speed.scrollWidth > speed.clientWidth + 1) issues.push(['speed', speed.scrollWidth, speed.clientWidth])
       return issues
     })
     assert.deepEqual(
@@ -228,10 +309,14 @@ async function checkAlbumColumn({ app, w, send, read, snap }) {
     await resize([1440, 490])
     await check()
     await snap('player-short')
+    await send({ type: 'settings', patch: { speed: 1.25 } })
+    await w.locator('.sidecontrols .rate-button small').waitFor()
+    await resize([1800, 894, 2])
+    await check()
     await resize([960, 640])
     await check()
   } finally {
-    await send({ type: 'settings', patch: { spectrum, showSeekButtons, reduce } })
+    await send({ type: 'settings', patch: { spectrum, showSeekButtons, reduce, speed } })
     await resize(original)
   }
 }
@@ -272,6 +357,7 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   assert.equal(await $('.album-meta .now-actions button').count(), 2)
   assert.equal(await shortcuts.count(), 1)
   await frame('player-meta')
+  await checkToolbarArrangement(w)
   await checkAlbumColumn({ app, w, send, read, snap })
   const artwork = $('.playpage .album .cover')
   assert.equal(await artwork.getAttribute('role'), 'button')

@@ -811,7 +811,8 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     min-width: 32px;
   }
   .sidecontrols .right .btn {
-    --tool-size: clamp(24px, (100cqi - 36px) / 6, 34px);
+    /* Reserve a normal button for the numeric speed and 36px for volume. */
+    --tool-size: clamp(24px, (100cqi - 70px) / 5, 34px);
     width: var(--tool-size);
     height: var(--tool-size);
   }

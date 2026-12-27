@@ -5,8 +5,21 @@ export const lyricProviders = ['QQ', 'NC', 'KG', 'KW', 'MG']
 export const companionTypes = ['ttml', 'lrc', 'qrc', 'krc', 'yrc', 'srt', 'vtt', 'ass']
 export const barActions = ['quality', 'speed', 'volume', 'lyrics', 'covers', 'queue']
 export const barExtras = ['like', 'sleep', 'mark', 'addToPlaylist', 'loopStart', 'loopEnd', 'desktop', 'mini', 'comments']
-export function barSlots(raw:string) {
-  return raw.split(',').filter(key => barExtras.includes(key))
+// The editor has one divider. Project it onto the tool row and the two
+// shortcuts beside the title without moving either when the other changes.
+export function barGroups(raw: string) {
+  const tools: string[] = []
+  const shortcuts: { id: string; hover: boolean }[] = []
+  let hover = false
+  for (const id of raw ? raw.split(',') : barActions) {
+    if (id === 'float') hover = true
+    if (barExtras.includes(id)) shortcuts.push({ id, hover })
+    else tools.push(id)
+  }
+  return { tools, shortcuts }
+}
+export function barSlots(raw: string) {
+  return barGroups(raw).shortcuts.map(slot => slot.id)
 }
 export function toggleBarSlot(raw:string, id:string) {
   const all = raw ? raw.split(',') : [...barActions, 'float']

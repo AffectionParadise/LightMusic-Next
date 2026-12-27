@@ -54,7 +54,7 @@ import { CoverBrowser } from './features/player/CoverBrowser'
 import { QuickQuality } from './features/tracks/QuickQuality'
 import { SongCard } from './features/player/SongCard'
 import { Fragment } from 'react'
-import { barActions, barSlots, barExtras, barSuggestion, toggleBarSlot, bindSongTheme } from '../../shared/playerChoices'
+import { barGroups, barSlots, barSuggestion, toggleBarSlot, bindSongTheme } from '../../shared/playerChoices'
 import { displayLines } from '../../core/lyricDisplay'
 import { Cover, usePlaybackPage } from './ui/Cover'
 import {
@@ -676,10 +676,15 @@ export function App() {
   }, [panel, s, time, total, full, picking, p, closeTray])
   useScrollMotion(p.wheelStep, motion.reduce)
   useInputModality()
-  const slots = useMemo(()=>barSlots(p.barLayout),[p.barLayout])
-  const shortcutRows = useMemo(()=>slots.length && !animated && !sidebar && !picking
-    ? playerCommands(commandContext,{id:undefined,text:''},launchPalette).filter(row=>slots.includes(row.id))
-    : [],[slots,s,animated,sidebar,picking,en,guide.liked,total])
+  const { tools: barTools, shortcuts } = useMemo(() => barGroups(p.barLayout), [p.barLayout])
+  const shortcutRows = useMemo(() => {
+    if (!shortcuts.length || role !== 'main' || animated || picking) return []
+    const rows = playerCommands(commandContext, { id: undefined, text: '' }, launchPalette)
+    return shortcuts.flatMap(({ id, hover }) => {
+      const row = rows.find(action => action.id === id)
+      return row ? [{ ...row, hover }] : []
+    })
+  }, [shortcuts, role, s, animated, picking, en, guide.liked, total])
   if (!ready) return null
   const coverColor = sampled
     ? 'oklch(from ' +
@@ -1033,20 +1038,24 @@ export function App() {
       : 0
   const toolId = scoreInstrument ? idParts[1] : idParts.join(':')
   const toolTrack = toolId ? s.tracks[toolId] : t
+  const likeShortcut = shortcutRows.some(row => row.id === 'like')
   const trackActions = (
     <div className="end now-actions" role="group" aria-label={cn('曲目操作', 'Track actions')}>
-      {!slots.includes('like') && slots.length < 2 && like}
-      {slots.map(id=>{
-        const row = shortcutRows.find(action=>action.id===id)
-        if (!row) return null
-        return <div key={id} className="dock-slot" data-slot={id}
-          data-hover={p.barLayout.split(',').indexOf(id)>p.barLayout.split(',').indexOf('float')}>
-          {id==='like' ? like : <Btn title={cn(row.zh,row.en)} disabled={!!row.disabled} hint={row.disabled}
-            click={id==='sleep' ? ()=>open('sleepTimer') : row.run}>
-            <Icon name={row.icon}/>
-          </Btn>}
+      {!likeShortcut && shortcutRows.length < 2 && like}
+      {shortcutRows.map(row => (
+        <div key={row.id} className="dock-slot" data-slot={row.id} data-hover={row.hover}>
+          {row.id === 'like' ? like : (
+            <Btn
+              title={cn(row.zh, row.en)}
+              disabled={!!row.disabled}
+              hint={row.disabled}
+              click={row.id === 'sleep' ? () => open('sleepTimer') : row.run}
+            >
+              <Icon name={row.icon} />
+            </Btn>
+          )}
         </div>
-      })}
+      ))}
       <MenuButton
         key={t?.id}
         cls="track-more"
@@ -1054,7 +1063,7 @@ export function App() {
         disabled={!t}
         content={
           <>
-            {slots.length === 2 && !slots.includes('like') && t &&
+            {shortcutRows.length === 2 && !likeShortcut && t &&
               <Choice icon={liked?'favorited':'favorite'} click={()=>send({type:'like',ids:[t.id]})}>
                 {liked?cn('取消收藏','Unlike'):cn('收藏','Like')}
               </Choice>}
@@ -1481,7 +1490,7 @@ export function App() {
             {!(full && p.hideAudioProgress) && progress}
           </div>
           {!animated && !(full && p.hideAudioTools) && <div className="right">
-            {(p.barLayout?p.barLayout.split(','):barActions).filter(id=>!barExtras.includes(id)).map(item=><Fragment key={item}>{
+            {barTools.map(item=><Fragment key={item}>{
               item==='float'?<span className="bar-divider" aria-hidden/>:
               item==='quality'?quality:item==='speed'?speeds:item==='volume'?volume:
               item==='covers'?browseCovers:item==='queue'?queue:

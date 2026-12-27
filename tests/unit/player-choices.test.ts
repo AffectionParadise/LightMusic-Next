@@ -6,6 +6,7 @@ import { empty, type Local } from '../../src/shared/model'
 import {
   barActions,
   barExtras,
+  barGroups,
   barSuggestion,
   toggleBarSlot,
   validPlayerChoice,
@@ -20,6 +21,24 @@ import { restorePreferences, update } from '../../src/main/preferences/preferenc
 import { displayLines } from '../../src/core/lyricDisplay'
 import { sidecar } from '../../src/services/lyrics/localLyrics'
 import { resolveLyrics } from '../../src/services/lyrics/songLyrics'
+
+it('keeps track shortcuts separate from playback tools on either side of the hover divider', () => {
+  expect(barGroups('')).toEqual({ tools: barActions, shortcuts: [] })
+  for (const id of barExtras) {
+    const order = ['volume', id, 'speed', 'queue', 'quality', 'covers', 'lyrics']
+    for (let i = 0; i <= order.length; i++) {
+      const items = order.toSpliced(i, 0, 'float')
+      expect(barGroups(items.join(','))).toEqual({
+        tools: items.filter(item => item !== id),
+        shortcuts: [{ id, hover: i <= 1 }]
+      })
+    }
+  }
+  expect(barGroups('queue,like,quality,float,speed,lyrics,volume,sleep,covers')).toEqual({
+    tools: ['queue', 'quality', 'float', 'speed', 'lyrics', 'volume', 'covers'],
+    shortcuts: [{ id: 'like', hover: false }, { id: 'sleep', hover: true }]
+  })
+})
 
 it('accepts two distinct optional slots and offers a manual command only once',()=>{
   const counts = new Map<string,number>()

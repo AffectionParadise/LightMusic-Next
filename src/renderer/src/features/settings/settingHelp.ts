@@ -1266,7 +1266,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   hideAudioTools:['在播放页隐藏右侧工具，仍可从命令面板操作。','Hide the right tools in the player. Commands remain available.'],
   persistentTransport:['Folia 底栏自动收起时保留播放和切歌键。','Keep transport controls visible while the Folia bar fades.'],
   persistentBack:['关闭后返回按钮随 Folia 播放栏隐藏，移动指针或按 Esc 即可返回。','When off, Back fades with the Folia bar. Move the pointer to reveal it or press Esc to return.'],
-  barLayout:['拖动或用方向键调整位置。分隔线之后的工具在悬停或键盘聚焦时显示。','Drag or use the arrow keys. Tools after the divider appear on hover or focus.'],
+  barLayout: [
+    '拖动或用方向键排序。曲目快捷操作显示在歌名旁，其他工具按顺序排列在工具行。分隔项后的按钮在悬停或键盘聚焦所在区域时显示。',
+    'Drag or use the arrow keys to reorder. Track shortcuts sit beside the title. Other tools stay in the tool row. Hover or focus each group to reveal items after the divider.'
+  ],
   barLift:['也可拖动底栏上沿的手柄，或聚焦后按上、下键。最多上移半个窗口，Esc 取消拖动。','Drag the grip at the top of the bar or focus it and use Up and Down. Limited to half the window. Esc cancels.'],
   onlineLyrics: [
     '允许用歌名和歌手在线查找本地歌曲的歌词，仅在播放时显示。关闭后只读取同名歌词和内嵌歌词，在线歌曲不受影响。',

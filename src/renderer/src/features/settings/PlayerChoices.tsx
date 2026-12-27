@@ -8,6 +8,7 @@ import { sourceName } from '../../../../shared/catalogue'
 import {
   barActions,
   barExtras,
+  barGroups,
   barSlots,
   toggleBarSlot,
   companionTypes,
@@ -35,10 +36,15 @@ const icons: Record<string, IconName> = {
 }
 export function BarPreview({ s, en }: Pick<Props, 's' | 'en'>) {
   const p = s.prefs
-  const items = p.barLayout ? p.barLayout.split(',') : barActions
+  const { tools, shortcuts } = barGroups(p.barLayout)
   return (
     <div className="bar-preview" aria-hidden>
-      <div className="preview-launch">{en ? 'Player' : '播放页'}</div>
+      <div className="preview-launch">
+        {en ? 'Player' : '播放页'}
+        {shortcuts.map(({ id, hover }) => (
+          <Icon key={id} name={icons[id]} size={14} cls={hover ? 'preview-hover' : ''} />
+        ))}
+      </div>
       <div className="preview-transport">
         <Icon name="previousSolid" size={14} />
         <PlaybackToggleIcon playing={false} size={19} />
@@ -46,7 +52,7 @@ export function BarPreview({ s, en }: Pick<Props, 's' | 'en'>) {
         <div className="preview-rail" data-hidden={p.hideAudioProgress || undefined} />
       </div>
       <div className="preview-actions" data-hidden={p.hideAudioTools || undefined}>
-        {items.map((item) =>
+        {tools.map((item) =>
           item === 'float' ? (
             <span className="preview-split" key={item} />
           ) : (
@@ -63,6 +69,7 @@ export function OrderEditor({ s, set, en, bar = false, metadata = false }: {
   const key = metadata ? 'fillOrder' : bar ? 'barLayout' : 'lyricPreference'
   const raw = s.prefs[key]
   const items = raw ? raw.split(',') : metadata ? fillOrder : bar ? [...barActions, 'float'] : companionTypes
+  const slots = bar ? barSlots(raw) : []
   const labels = Object.fromEntries(
     [...barActions, 'float'].map((item, i) => [
       item,
@@ -152,7 +159,6 @@ export function OrderEditor({ s, set, en, bar = false, metadata = false }: {
       </SettingExplanation>
       {bar && <div className="action-order slot-options" role="group" aria-label={en ? 'Track shortcuts, up to two' : '曲目快捷操作，最多两项'}>
         {barExtras.map(id => {
-          const slots = barSlots(raw)
           const on = slots.includes(id)
           const full = !on && slots.length >= 2
           return <button type="button" key={id} className="pill" aria-pressed={on} disabled={full}

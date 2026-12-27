@@ -12,6 +12,9 @@
   flex-wrap: wrap;
 }
 .preview-launch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   opacity: 0.72;
 }
@@ -46,6 +49,7 @@
 .preview-split {
   display: none;
 }
+.bar-preview:not(:hover) .preview-hover,
 .bar-preview:not(:hover) .preview-split ~ * {
   opacity: 0.35;
 }
@@ -58,10 +62,10 @@
   height: 0;
   overflow: hidden;
 }
-main:not(.reduce) .bar-preview :is(.preview-rail, .preview-actions, .preview-actions > *) {
-  transition:
-    opacity 160ms ease,
-    transform 200ms ease;
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback) .bar-preview :is(.preview-rail, .preview-launch > *, .preview-actions, .preview-actions > *) {
+    transition: opacity var(--disclosure-fade) var(--ease-out), transform var(--disclosure-time) var(--ease-out);
+  }
 }
 .choice-studio {
   display: grid;
