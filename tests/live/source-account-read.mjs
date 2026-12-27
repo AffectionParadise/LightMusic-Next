@@ -1,4 +1,5 @@
 import { showAccountQr } from './account-qr.mjs'
+import { checkAccountControls } from './account-controls.mjs'
 import { officialAccountSources } from '../../src/shared/sourceAccounts.ts'
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
@@ -7,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 const [source, flag, ...extra] = process.argv.slice(2)
+const controls = ['NC', 'QQ'].includes(source) && flag !== '--cancel' && extra.length === 1 && extra[0] === '--controls'
 const listsOnly = extra.length === 1 && extra[0] === '--lists' && flag !== '--cancel'
 const coverage = listsOnly || (extra.length === 1 && extra[0] === '--coverage' && flag !== '--cancel')
 // Field presence only. Do not print names, IDs, image handles or response bodies.
@@ -37,12 +39,12 @@ function reportFields(feed, page, items) {
 if (!source) {
   console.log(
     'Use NC, QQ, KG, QS, BI, XM, ' + officialAccountSources.join(', ') +
-    ' with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts or --lists to check playlists only.'
+    ' with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts, --lists to check playlists only or --controls for NC and QQ keyboard checks.'
   )
   process.exit(0)
 }
 assert.ok(
-  (!extra.length || coverage) && (officialAccountSources.includes(source)
+  (!extra.length || coverage || controls) && (officialAccountSources.includes(source)
     ? flag === '--login'
     : (['QQ', 'XM'].includes(source) && flag === '--website') ||
       (['NC', 'QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
@@ -172,7 +174,11 @@ try {
       }
       return r.page
     }
-    for (const feed of view.feeds) {
+    if (controls) {
+      await w.reload()
+      await checkAccountControls(w, source)
+    }
+    for (const feed of controls ? [] : view.feeds) {
       if (limited || view.phase !== 'active') break
       if (listsOnly && !['playlists', 'recommended', 'collection', 'home', 'collectedPlaylists', 'audioCollections'].includes(feed)) continue
       const page = await read(feed)
@@ -186,7 +192,7 @@ try {
       }
       await w.waitForTimeout(700)
     }
-    if (!coverage && !limited && view.sync && view.phase === 'active') {
+    if (!controls && !coverage && !limited && view.sync && view.phase === 'active') {
       const r = await act({ op: 'preview' })
       console.log('preview', r.error || 'ok')
       if (!r.preview || r.error) process.exitCode = 1

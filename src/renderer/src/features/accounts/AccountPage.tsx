@@ -198,17 +198,32 @@ export function AccountPage({
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
+  // The loading state replaces the toolbar. Find the new trigger by its action.
+  const toolbarFocus = useRef<'variant' | 'sync' | 'cancel-preview' | 'refresh' | 'retry' | undefined>(undefined)
   const pendingDirectoryPlay = useRef<string | undefined>(undefined)
   const { source, revision } = a,
     base = { source, revision }
   useLayoutEffect(() => {
-    if (busy || !returnTo.current) return
+    if (busy || (!returnTo.current && !toolbarFocus.current)) return
     const previous = returnTo.current
     returnTo.current = null
-    if (document.activeElement !== document.body) return
-    const target = previous.isConnected ? previous : backButton()
+    const action = toolbarFocus.current
+    toolbarFocus.current = undefined
+    if (document.activeElement !== document.body || covered) return
+    if (action) {
+      const name = action === 'cancel-preview' && !plan ? 'sync' : action
+      const selector = name === 'retry' ? '.account-recovery button:last-child' : '.account-' + name
+      const root = view.current
+      const target =
+        root?.querySelector<HTMLButtonElement>(selector + ':enabled') ??
+        root?.querySelector<HTMLButtonElement>('.account-recovery button:enabled') ??
+        root?.querySelector<HTMLButtonElement>('.account-refresh:enabled')
+      target?.focus()
+      return
+    }
+    const target = previous?.isConnected ? previous : backButton()
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
-  }, [busy, revision, message])
+  }, [busy, revision, message, plan, covered])
   useLayoutEffect(() => {
     if (covered || !publicOrigin.current) return
     const origin = publicOrigin.current
@@ -313,6 +328,14 @@ export function AccountPage({
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
     const id = append ? request.current : ++request.current
     const focused = document.activeElement
+    if (!append) {
+      toolbarFocus.current = undefined
+      if (q.op === 'feed' && 'variant' in q) toolbarFocus.current = 'variant'
+      else if (q.op === 'preview' && focused?.matches('.account-sync'))
+        toolbarFocus.current = plan ? 'sync' : 'cancel-preview'
+      else if (q.op === 'feed' && focused?.matches('.account-recovery button')) toolbarFocus.current = 'retry'
+      else if (q.op === 'feed' && focused?.matches('.account-refresh')) toolbarFocus.current = 'refresh'
+    }
     if (!append && focused instanceof HTMLElement && (
       focused.matches('.account-item.video-card button') || heading.current?.parentElement?.contains(focused)))
       returnTo.current = focused
@@ -728,11 +751,13 @@ export function AccountPage({
     if (plan && !writing) {
       if (!data && route) {
         load(route.feed, 1, route.list)
-        return
+      } else {
+        anchor.current = { top: previewTop.current }
+        preview(undefined)
+        show('')
       }
-      anchor.current = { top: previewTop.current }
-      preview(undefined)
-      show('')
+      // A reload clears the previous action. Restore the sync trigger in either case.
+      toolbarFocus.current = 'sync'
       return
     }
     if (parent) {
@@ -1103,7 +1128,7 @@ export function AccountPage({
                   <div className="account-actions">
                     {!plan && route && data?.variants?.length ? (
                       <MenuButton
-                        cls="pill"
+                        cls="pill account-variant"
                         title={route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date')}
                         disabled={busy || writing}
                         content={[{ id: '', name: route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
@@ -1127,10 +1152,12 @@ export function AccountPage({
                       />
                     )}
                     {plan
-                      ? button(cn('取消预览', 'Cancel preview'), previous)
+                      ? <button type="button" className="pill account-cancel-preview" disabled={busy} onClick={previous}>
+                          {cn('取消预览', 'Cancel preview')}
+                        </button>
                       : route && (
                           <button
-                            className="btn"
+                            className="btn account-refresh"
                             type="button"
                             disabled={busy}
                             aria-label={cn('刷新', 'Refresh')}
