@@ -75,11 +75,17 @@ export async function testOverlayWindows({ app, w, send, read, click, set, modes
   await send({ type: 'desktop' })
   const desk = await desktop
   desk.setDefaultTimeout(6000)
-  await desk.locator('.desk-reading').hover()
-  await desk.locator('[data-tip*="显示选项"]').click()
   for await (const mode of modes()) {
-    await audit(mode + '-desk', '.desk-bar', desk)
-    await audit(mode + '-desk-options', '.desk-choices', desk)
+    // Setting a wallpaper can take focus away from the shaped window. Enter
+    // after the theme change and follow the controls into the expanded strip.
+    await desk.locator('.desk-reading').hover()
+    await desk.locator('.desktop.editing').waitFor()
+    await desk.locator('[data-tip="显示选项"]').click()
+    await desk.locator('.desk-choices').hover()
+    await audit(mode + '-desk', '.editing .desk-bar', desk)
+    await audit(mode + '-desk-options', '.editing .desk-choices', desk)
+    await desk.keyboard.press('Escape')
+    await desk.locator('.desk-choices').waitFor({ state: 'hidden' })
   }
   await send({ type: 'desktop' })
   const created = app.waitForEvent('window')
