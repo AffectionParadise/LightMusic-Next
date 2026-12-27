@@ -105,7 +105,7 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | APEv2、ASF / Windows Media | APE、WavPack、WMA 等 | 常见 Lyrics、WM/Lyrics 等，需保留实际键名、文字编码和语言 |
 | 音频或视频容器中的独立文字轨 | MKV、MKA、MP4、MOV | 可切换的轨道和随文件附着的标签要分开扫描 |
 
-参见 [ID3v2.4 帧定义](https://id3.org/id3v2.4.0-frames)、[Lyrics3 v2](https://id3.org/Lyrics3v2)及[跨格式歌词标签整理](https://github.com/Zeugma440/atldotnet/wiki/Focus-on-lyrics-metadata)。
+参见 [ID3v2.4 帧定义](https://github.com/id3/ID3v2.4/blob/master/id3v2.4.0-frames.txt)、[getID3 的 Lyrics3 解析实现](https://github.com/JamesHeinrich/getID3/blob/master/getid3/module.tag.lyrics3.php)及[跨格式歌词标签整理](https://github.com/Zeugma440/atldotnet/wiki/Focus-on-lyrics-metadata)。
 
 ## 三、通用字幕、网络平台与历史桌面格式
 

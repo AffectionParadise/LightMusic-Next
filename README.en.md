@@ -16,14 +16,14 @@
   <br />
   <a href="docs/architecture/platforms.md"><img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-456079" /></a>
   <a href="package.json"><img alt="Electron and TypeScript" src="https://img.shields.io/badge/Electron-TypeScript-2876a3?logo=electron&amp;logoColor=white" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?color=b37423" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?color=b37423" /></a>
   <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?label=issues&amp;color=865695" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><strong>Download LightMusic</strong></a>　·　
-  <a href="#screenshot">Gallery</a>　·　
-  <a href="docs/README.md#english">Documentation</a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><strong>Download</strong></a> ·
+  <a href="#screenshot">Gallery</a> ·
+  <a href="docs/README.md#english">Docs</a>
 </p>
 
 LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for Java](https://github.com/AffectionParadise/LightMusic). The installer includes the runtime. Open **LightMusic** to start listening.
@@ -53,16 +53,18 @@ Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without
 
 ![Album art and playback controls on the left, with synchronized Japanese lyrics, romanization and translation on the right](docs/screenshots/bad-apple.png)
 
-<table>
-  <tr>
-    <td width="50%"><a href="docs/screenshots/library.png"><img alt="Local library and playlists" src="docs/screenshots/library.png" /></a></td>
-    <td width="50%"><a href="docs/screenshots/annual.png"><img alt="Listening report with sample data" src="docs/screenshots/annual.png" /></a></td>
-  </tr>
-  <tr>
-    <td><strong>Your collection</strong><br/>Import music, edit tags and put your favorites in a playlist.</td>
-    <td><strong>Listening report</strong><br/>Browse your listening calendar, replay top tracks and design a poster.</td>
-  </tr>
-</table>
+<details>
+<summary>Library and listening report screenshots</summary>
+
+**Your collection**　Import music, edit tags and put your favorites in a playlist.
+
+![Local library and playlists](docs/screenshots/library.png)
+
+**Listening report**　Browse your listening calendar, replay top tracks and design a poster.
+
+![Listening report with sample data](docs/screenshots/annual.png)
+
+</details>
 
 <details>
 <summary>More screenshots of discovery, desktop controls and downloads</summary>
@@ -73,7 +75,7 @@ Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without
 | [Discover](docs/screenshots/recommend-sources.png) | Filter recommendations by tag |
 | [Desktop lyrics](docs/screenshots/desktop-follow.png) | Follow the current line over another app |
 | [Mini player](docs/screenshots/mini-tools.png) | Control playback in a small window |
-| [Downloads](docs/screenshots/download-center.png) | Inspect tasks and downloaded files |
+| [Files](docs/screenshots/download-center.png) | Review download tasks and local files |
 
 </details>
 
@@ -87,7 +89,7 @@ Images show several builds and themes. The listening report uses simulated data.
 | Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
 | Listen and practice | Choose gapless playback, crossfade or [AutoMix](docs/guides/automix.md). Adjust pitch and speed independently, or loop a line or an A–B range |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
-| Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
+| Style | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
 | Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, [home libraries](docs/architecture/account-media.md) and system media controls |
 | [Listening report](#listening-report) | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
@@ -167,11 +169,11 @@ Open **Effects → ViPER style** for a separate ten-band EQ, dynamics, bass, cla
 
 For `Rain.flac`, put a matching file in the same folder. Word timing takes priority over line timing and plain text. A matching sidecar wins at equal precision. Japanese readings from QRC or TTML take priority over local inference.
 
-| Track | Filename examples |
+| Track | File examples |
 | --- | --- |
 | Main lyrics | `Rain.ttml`, `Rain.amll.json`, `Rain.lrcn`, `Rain.lrc2`, `Rain.elyr`, `Rain.sxf`, `Rain.lrc` |
 | Translation | `Rain.trans.lrc` |
-| Romanization | `Rain.roma.lrc` |
+| Latin script | `Rain.roma.lrc` |
 | Japanese readings | `Rain.kana.lrc` |
 
 Use **Open lyrics file** for supported singing projects, scores, songbooks, PK2 or RLF projects. AMLL and Lyricify tracks can carry backing vocals and translations. See the [lyrics guide](docs/guides/lyrics-and-sources.md#english) for details.

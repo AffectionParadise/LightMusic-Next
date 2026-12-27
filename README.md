@@ -16,7 +16,7 @@
   <br />
   <a href="docs/architecture/platforms.md"><img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-456079" /></a>
   <a href="package.json"><img alt="Electron and TypeScript" src="https://img.shields.io/badge/Electron-TypeScript-2876a3?logo=electron&amp;logoColor=white" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?color=b37423" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?color=b37423" /></a>
   <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?label=issues&amp;color=865695" /></a>
 </p>
 
@@ -55,16 +55,18 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ![播放页左侧显示封面与播放控制，右侧同时显示日文歌词、罗马音和中文翻译](docs/screenshots/bad-apple.png)
 
-<table>
-  <tr>
-    <td width="50%"><a href="docs/screenshots/library.png"><img alt="本地音乐与歌单" src="docs/screenshots/library.png" /></a></td>
-    <td width="50%"><a href="docs/screenshots/annual.png"><img alt="听歌报告的演示统计与榜单" src="docs/screenshots/annual.png" /></a></td>
-  </tr>
-  <tr>
-    <td><strong>整理曲库</strong><br/>导入文件、编辑标签，给喜欢的歌曲建一张歌单。</td>
-    <td><strong>听歌报告</strong><br/>翻阅听歌日历，重播常听单曲，制作专属海报。</td>
-  </tr>
-</table>
+<details>
+<summary>整理曲库与查看听歌报告</summary>
+
+**整理曲库**　导入文件、编辑标签，给喜欢的歌曲建一张歌单。
+
+![本地音乐与歌单](docs/screenshots/library.png)
+
+**听歌报告**　翻阅听歌日历，重播常听单曲，制作专属海报。
+
+![听歌报告的演示统计与榜单](docs/screenshots/annual.png)
+
+</details>
 
 <details>
 <summary>更多截图 · 搜索、推荐、桌面控件和下载</summary>

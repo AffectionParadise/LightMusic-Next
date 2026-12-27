@@ -83,7 +83,7 @@ Windows x64，2026-12-26。测试使用独立资料目录、静音 Electron 窗�
 
 ### 构建和打包
 
-- 通过签名校验的 [Visual Studio Build Tools 2022](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022) 安装 MSVC 14.44、Windows SDK 10.0.26100 和 CMake 3.31.6。生成器为 Visual Studio 17 2022，MSVC 编译器版本为 19.44.35230。GitHub 连接不稳，使用 [MNN 源码镜像](https://gitee.com/mirrors/MNN) 取得上游锁定提交 `d407447ed56c4121a11ccbd266dc184ca1ead0c2`，核对 Git 对象、应用 UTF-8 路径补丁后编译。未替换为预制 DLL。锁定版 MNN 在 MSVC 下有格式串、宏重定义和 INT8 路径的未初始化变量警告。当前两张图使用浮点推理，未验证 INT8 模型。
+- 通过签名校验的 [Visual Studio Build Tools 2022](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022) 安装 MSVC 14.44、Windows SDK 10.0.26100 和 CMake 3.31.6。生成器为 Visual Studio 17 2022，MSVC 编译器版本为 19.44.35230。GitHub 连接不稳，使用 Gitee 的 MNN 镜像取得[上游锁定提交 `d407447ed56c4121a11ccbd266dc184ca1ead0c2`](https://github.com/alibaba/MNN/tree/d407447ed56c4121a11ccbd266dc184ca1ead0c2)，核对 Git 对象、应用 UTF-8 路径补丁后编译。未替换为预制 DLL。锁定版 MNN 在 MSVC 下有格式串、宏重定义和 INT8 路径的未初始化变量警告。当前两张图使用浮点推理，未验证 INT8 模型。
 - 从 [Folia 官方发布](https://github.com/chthollyphile/folia-major/releases/tag/models-v1) 分段取得 Beat This!，复用本地 HTDemucs 和滤波器。按[目录清单](../../src/services/mixCatalog.ts)核对长度和 SHA-256。ABI 2 返回 `avx2+fma`。HTDemucs 输入 1×2×172032，输出 1×4×2×172032。Beat This! 输入 1500×128，两个输出各 1500 帧。两图均产生有限、非全零结果。
 - 首轮同进程加载 DLL 后，Windows 拒绝清理临时目录，返回 `EPERM`。将[冒烟测试](../../scripts/folia-native-smoke.mjs)迁至独立进程。退出后可清理，重新构建和复用缓存都通过。
 - 初版按默认压缩生成 NSIS。修复版使用 `--config.compression=store` 生成未签名的验证包，未执行覆盖安装。解开载荷，7-Zip 校验 1,228 个文件。解出的主程序、ASAR 和 DLL 分别与启动测试的文件一致。DLL 共 2,934,784 字节，文件摘要 SHA-256 为 `74511b51a015861cf580474db12b59b4c139914e6dd2734c0701824499393f81`。ASAR 中包含身份清单、运行绑定、MNN 许可证和子进程入口，不含权重。未签名、未发布，未在其他平台或全新 Windows 环境验证。

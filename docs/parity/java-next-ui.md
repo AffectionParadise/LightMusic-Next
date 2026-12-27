@@ -32,10 +32,18 @@
 
 本轮在宽窗暂停于 00:09，缩到 820 × 680，实际内容区 820 × 682 CSS 像素，设备缩放 125%。按测试脚本进入堆叠布局，等待约 220 ms 后首次采样位置，间隔 300 ms 和 900 ms 再读。两次运行均观察到过渡期左侧时间接近或超出可见边缘。
 
-| 过渡采样 | 稳定后 |
-| --- | --- |
-| ![窄窗过渡期，底栏左侧时间贴边](../screenshots/java-next-audit/narrow-moving.png) | ![窄窗稳定期，底栏时间恢复边距](../screenshots/java-next-audit/narrow-stable.png) |
-| 进度组左边缘 −4.97，宽 665.13 | 左边缘 29，宽 762，下一次采样保持一致 |
+<details>
+<summary>窗口宽度变化前后的位置对照</summary>
+
+**过渡采样**　进度组左边缘 −4.97，宽 665.13
+
+![窄窗过渡期，底栏左侧时间贴边](../screenshots/java-next-audit/narrow-moving.png)
+
+**稳定后**　左边缘 29，宽 762，下一次采样保持一致
+
+![窄窗稳定期，底栏时间恢复边距](../screenshots/java-next-audit/narrow-stable.png)
+
+</details>
 
 原底栏左边缘为 14，宽 792。[PlaybackBar.tsx](../../src/renderer/src/features/player/PlaybackBar.tsx) 已在 280 ms 动画内限制进度组的横移，留出 8 CSS 像素边距。[布局测试](../../tests/e2e/app.mjs) 在切换期间逐帧读取边界，覆盖 820、850、890 宽度与布局滞回。
 

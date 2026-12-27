@@ -127,7 +127,7 @@ node tests/e2e/appearance.mjs --lyrics --silent-clock
 ### 素材核对
 
 - 当日以 [iOS 27.3.1（24C101）](https://developer.apple.com/news/releases/release-20261221k/) 和 [macOS 27.3.1（26C91）](https://developer.apple.com/news/releases/release-20261221i) 的正式发布记录为准。另以 [Android 7.1.0（1635）历史版本表](https://apkpure.net/apple-music-app/com.apple.android.music/versions)及 [Windows 1.1795.15105.0 / 15106.0 版本表](https://applesn.info/device/software/software/apple-music-windows/)为检索线索，后两者是第三方记录。
-- 查找中文、繁体及英文曲名、DJ 署名、专辑和版本号。两轮 B 站检索覆盖 328 条去重投稿，标题或简介提到 Apple Music 或苹果音乐的有 123 条，未能同时确认该 DJ 版本和相应构建号。[同一 DJ 版的动态歌词视频](https://www.youtube.com/watch?v=zRMmgdip4W0)缺少客户端版本证据。[Apple Music 中的同名电影推广曲](https://music.apple.com/us/song/1601813277)表演者不符。Apple 公开目录抽查也未核实该混音的对应条目。不能据此断言该曲从未上架。
+- 查找中文、繁体及英文曲名、DJ 署名、专辑和版本号。两轮 B 站检索覆盖 328 条去重投稿，标题或简介提到 Apple Music 或苹果音乐的有 123 条，未能同时确认该 DJ 版本和相应构建号。[同一 DJ 版的动态歌词视频](https://www.youtube.com/watch?v=zRMmgdip4W0)缺少客户端版本证据。[Apple Music 美区同名电影推广曲](https://music.apple.com/us/song/1601813277)的表演者不符。其他地区访问此链接可能跳转到当地商店首页。Apple 公开目录抽查也未核实该混音的对应条目。不能据此断言该曲从未上架。
 - 用轻音的[内嵌歌词读取](../../src/services/lyrics/embeddedLyrics.ts)、[本地解析](../../src/services/lyrics/songLyrics.ts)及[歌词时间轴](../../src/core/lyrics.ts)检查 674 个曲库文件。只有一首中文候选读到多个独立字时间段。来源是随曲的 `.lml` 文件，音频标签未内嵌歌词。轻音自动关联，媒体时长约 186.797 秒，60 行共 416 个时间段。关闭「模拟逐字」和在线取词，无需另行导入或改写歌词。
 
 ### 轻音窗口验收
@@ -222,9 +222,18 @@ node tests/e2e/appearance.mjs --lyrics
 
 2026-12-26 在 Windows 的独立 Electron 资料目录复测普通播放页。使用项目合成音频、内置封面、[英文行时样本](../../tests/fixtures/lyric-layout.lrc)和[多声部样本](../../tests/fixtures/vocal-parts.ttml)，窗口静音。**接唱正文已完整进入视口，单击移开后邻句不再保留播放态样式。** [使用方法](../guides/lyrics-and-sources.md#在普通播放页跟唱和阅读)包括两项新偏好的开启及恢复路径。原始评估和截图保留在[改动前的评估](#改动前的评估)以下。
 
-| 1144 × 718，英文双行播放 | 740 × 550，字号 52，接唱 12.000 秒 |
-| --- | --- |
-| ![调整后英文主句落在屏幕上部，封面与正文分开](../screenshots/lyrics-verified-wide.png) | ![主唱与右下方接唱同时可见，已结束的和声保留在中间](../screenshots/lyrics-verified-duet.png) |
+<details>
+<summary>1144 × 718，英文双行播放 / 740 × 550，字号 52，接唱 12.000 秒</summary>
+
+**1144 × 718，英文双行播放**
+
+![调整后英文主句落在屏幕上部，封面与正文分开](../screenshots/lyrics-verified-wide.png)
+
+**740 × 550，字号 52，接唱 12.000 秒**
+
+![主唱与右下方接唱同时可见，已结束的和声保留在中间](../screenshots/lyrics-verified-duet.png)
+
+</details>
 
 ### 位置和动效
 
@@ -250,9 +259,18 @@ node tests/e2e/appearance.mjs --lyrics
 | 时间与来源 | 英文菜单显示模拟时间和缺译文提示。中文右键菜单区分真实逐字与未同步。关闭模拟后英文拆词节点消失，仍为两行。无结果、超时、失败及暂停来源按明确状态做[离线单测](../../tests/unit/lyric-reading.test.ts)，没有联网制造失败 |
 | 原文、译文与发音 | 普通列表可将罗马音放大或隐藏原文。窗口验证了原文回退、切回原序、繁简转换、日语假名与译文同屏、阿拉伯文连写、独立翻译时间、桌面和声与纯文本阅读。旧设置、省略字段、非法值、序列化与恢复默认用单测覆盖 |
 
-| 浅色主题及自定义亮底 | 日语注音、罗马音与译文 |
-| --- | --- |
-| ![自定义浅色背景下已唱文字为深蓝，待唱文字为灰色](../screenshots/lyrics-verified-bright.png) | ![假名位于汉字上侧，罗马音与译文在正文下方分行](../screenshots/lyrics-verified-readings.png) |
+<details>
+<summary>浅色主题及自定义亮底 / 日语注音、罗马音与译文</summary>
+
+**浅色主题及自定义亮底**
+
+![自定义浅色背景下已唱文字为深蓝，待唱文字为灰色](../screenshots/lyrics-verified-bright.png)
+
+**日语注音、罗马音与译文**
+
+![假名位于汉字上侧，罗马音与译文在正文下方分行](../screenshots/lyrics-verified-readings.png)
+
+</details>
 
 **同帧取色。** 以上英文截图在 x = 574 采背景，x = 590–820、y = 190 / 235 / 345 各上下 10 px 范围内取与背景亮度差最大的像素。暗底播放帧的已唱、待唱、邻句为 `#ffffff`、`#a9a5a7`、`#a28e89`，相应背景为 `#58575a`、`#5f5a5b`、`#715c56`。自定义亮底 `#f6f6f0` 的三处为 `#52729e`、`#858889`、`#abadac`。这只验证本组截图的层次。用户配色、封面和字体仍会影响辨识度。
 
@@ -318,9 +336,18 @@ node tests/e2e/appearance.mjs --lyrics
 
 [测试文件](../../tests/fixtures/vocal-parts.ttml)中的第一主唱从 9.000 秒唱到 12.100 秒，和声在 11.800 秒结束，第二主唱在 11.900 秒进入。**12.000 秒时应能同时读到两位主唱。** 右侧较小的“回声”是已结束的和声，下面的“把夜色推开”才是正在接唱的第二主唱。
 
-| 字号 28，翻译开 | 字号 52，翻译开 |
-| --- | --- |
-| ![同一时刻，默认字号可见两位主唱，第二位在和声下方](../screenshots/lyrics-audit-28.png) | ![同一时刻，最大字号只看到第一主唱及已结束的和声，第二位主唱落在底部淡出区之外](../screenshots/lyrics-audit-52.png) |
+<details>
+<summary>字号 28，翻译开 / 字号 52，翻译开</summary>
+
+**字号 28，翻译开**
+
+![同一时刻，默认字号可见两位主唱，第二位在和声下方](../screenshots/lyrics-audit-28.png)
+
+**字号 52，翻译开**
+
+![同一时刻，最大字号只看到第一主唱及已结束的和声，第二位主唱落在底部淡出区之外](../screenshots/lyrics-audit-52.png)
+
+</details>
 
 两图均为 740 × 550，播放器暂停在 12.000 秒，过渡已稳定。歌词视口从窗口 y = 40 到 416，高 376 px。以下只量第二主唱正文 `.line-body > div` 的边界，坐标相对歌词视口顶部。可见比例按行框与视口的交集计算，尚未扣除蒙版和抗锯齿损失。
 
@@ -356,9 +383,18 @@ node tests/e2e/appearance.mjs --lyrics
 
 [Apple 桌面手册](https://support.apple.com/zh-cn/guide/music/musf438ffc97/mac)明确同步歌词可以滚动后选句，未规定鼠标点击次数。[iPhone 手册](https://support.apple.com/zh-cn/guide/iphone/iphb9bf483aa/ios)明确轻点某句即可跳转。轻音目前分开处理正文和时间戳。以下建议基于轻音实测的反馈冲突，不把手机手势当作桌面规范。
 
-| 暂停在 10.000 秒，尚未点击 | 单击 12 秒正文，移开指针并等待 6 秒 |
-| --- | --- |
-| ![当前双行句部分点亮，邻句退后](../screenshots/lyrics-audit-wide.png) | ![时钟保持在十秒，十二秒的邻句却显示时间戳、亮底和清晰文字](../screenshots/lyrics-audit-focus.png) |
+<details>
+<summary>暂停在 10.000 秒，尚未点击 / 单击 12 秒正文，移开指针并等待 6 秒</summary>
+
+**暂停在 10.000 秒，尚未点击**
+
+![当前双行句部分点亮，邻句退后](../screenshots/lyrics-audit-wide.png)
+
+**单击 12 秒正文，移开指针并等待 6 秒**
+
+![时钟保持在十秒，十二秒的邻句却显示时间戳、亮底和清晰文字](../screenshots/lyrics-audit-focus.png)
+
+</details>
 
 | 操作 | 当前行为及风险 | 建议验收 |
 | --- | --- | --- |

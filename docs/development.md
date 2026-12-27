@@ -105,16 +105,16 @@ npm run build
 
 下表每个脚本名都可接在 `npm run` 后。完整定义见 [package.json](../package.json)。真实网络测试会向外部服务发请求，部分用例会在本地保存临时媒体。
 
-| 变更 | 选择的脚本 | 观察结果 |
-| --- | --- | --- |
-| 主窗口、队列与公共控件 | `test:e2e`、`test:widgets`、`test:components`、`test:forms` | 键盘路径、焦点、长列表和弹层关闭 |
-| 导入、标签和下载 | `test:library`、`test:tags`、`test:download` | 重复导入、文件写入、批次定时、暂停续传、托盘控制、音频修复、离线播放、记录迁移和安全移除 |
-| 大曲库 | `test:library-scale` | 使用 1 万、5 万和 10 万条合成记录测量启动到首屏、直接搜索和专辑视图切换。不会打开用户音乐文件，不包含磁盘扫描和解码耗时 |
-| 设置与外观 | `test:settings`、`test:appearance`、`test:background` | 切换、重启保留、浅色与深色对比度 |
-| 歌词和小窗 | `test:lyrics`、`test:mini`、`test:desktop`、`test:spectrum` | 同步、定位、长行、缩放及隐藏恢复 |
-| 播放与设备 | `test:player-ui`、`test:transitions`、`test:output-devices`、`test:output-transitions` | 无缝衔接、设备变更、协商失败与恢复 |
-| 来源与网络 | `test:source-modules`、`test:source-retry`、`test:weak`，联网另选 `test:online`、`test:quality-live` | 区分列表可见、可取链、可解码、完整保存和本机复播 |
-| 快照与升级 | `test:snapshot`、`test:updater` | 工作区变化、更新校验、回滚与资料保留 |
+| 变更 | 脚本与检查重点 |
+| --- | --- |
+| 主窗口、队列与公共控件 | `test:e2e`、`test:widgets`、`test:components`、`test:forms`<br>键盘路径、焦点、长列表和弹层关闭 |
+| 导入、标签和下载 | `test:library`、`test:tags`、`test:download`<br>重复导入、文件写入、批次定时、暂停续传、托盘控制、音频修复、离线播放、记录迁移和安全移除 |
+| 大曲库 | `test:library-scale`<br>使用 1 万、5 万和 10 万条合成记录测量启动到首屏、直接搜索和专辑视图切换。不会打开用户音乐文件，不包含磁盘扫描和解码耗时 |
+| 设置与外观 | `test:settings`、`test:appearance`、`test:background`<br>切换、重启保留、浅色与深色对比度 |
+| 歌词和小窗 | `test:lyrics`、`test:mini`、`test:desktop`、`test:spectrum`<br>同步、定位、长行、缩放及隐藏恢复 |
+| 播放与设备 | `test:player-ui`、`test:transitions`、`test:output-devices`、`test:output-transitions`<br>无缝衔接、设备变更、协商失败与恢复 |
+| 来源与网络 | `test:source-modules`、`test:source-retry`、`test:weak`，联网另选 `test:online`、`test:quality-live`<br>区分列表可见、可取链、可解码、完整保存和本机复播 |
+| 快照与升级 | `test:snapshot`、`test:updater`<br>工作区变化、更新校验、回滚与资料保留 |
 
 ### 评论数量与快速切歌
 

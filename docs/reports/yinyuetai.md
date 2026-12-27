@@ -72,7 +72,7 @@
 ### 账号与搜索替代入口
 
 - 对照[主站](https://www.yinyuetai.com/profile)、[备用站](https://index.yinyuetai.com/profile)、[裸域名](https://yinyuetai.com/profile)与[官网搜索页](https://www.yinyuetai.com/search/?keyword=aespa)。网页入口可达，但都依赖相同的本人和搜索服务。已支持不带 www 的公开 MV 和悦单链接。旧[搜索入口记录](https://github.com/hoothin/SearchJumper/discussions/64)涉及的 `so.yinyuetai.com` 也返回 NXDOMAIN。
-- [会员站](https://member.yinyuetai.com/)能解析，但 Electron 返回 ERR_HTTP2_PROTOCOL_ERROR，Node 请求也未取得有效页面。会员 API 与登录、本人、互动、搜索域名均未解析。手机分享页可读公开目录，未找到替代本人接口。第三方[链接解析说明](https://daoyouapi.com/doc/272)要求已有作品链接，未接入或传送个人数据。
+- 当时会员站 `https://member.yinyuetai.com/` 能解析，但 Electron 返回 ERR_HTTP2_PROTOCOL_ERROR，Node 请求也未取得有效页面。会员 API 与登录、本人、互动、搜索域名均未解析。手机分享页可读公开目录，未找到替代本人接口。第三方[链接解析说明](https://daoyouapi.com/doc/272)要求已有作品链接，未接入或传送个人数据。
 - 复测用 `node tests/live/yinyuetai.mjs --compare-dns` 核对域名、匿名协议码和目录检索。CATALOGUE 表示公开目录命中。构建后运行 `node tests/live/yinyuetai-desktop.mjs` 检查官网频道、关键词搜索和本地收藏。真实账号、云端读写、原生移动客户端及音视频播放均未验证。
 
 ## 首轮公开接口实测

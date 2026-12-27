@@ -166,7 +166,7 @@ Folia iframe 不持有密钥，也没有自由提示词或网络代理入口。
 
 - **上游实现**　上游 [StrokesJob](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/analysis/strokesWgsl/strokesJob.ts) 每批最多 8 字、每字 256 × 256 网格，按[模型、格式、字体和字重](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/src/services/fontStrokes/fontStrokesKey.ts)缓存。[轻音宿主](../../src/renderer/src/features/lyrics/handwriting.ts)保留字体骨架回退。
 - **使用范围**　上游[随包说明](https://github.com/chthollyphile/folia-major/blob/6b0c2ab17610a17a25cd9f1482444b2d5e4a3537/build/strokesModels.LICENSE.md)将两份笔顺权重的额外分发许可限定在 Folia。[模型作者页面](https://huggingface.co/lantudou/bihua)标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。
-- **模型载入**　请在授权范围内使用[作者固定版本](https://huggingface.co/lantudou/bihua/tree/59909dddf12ba3aadffb73dd1ecf71c48e1168b5)的 `full6/full6-folia.bin` 和 `own2/own2-folia.bin`。主进程核对[大小与 SHA-256](../../src/main/playback/strokeFiles.ts)。文件选择取消不写入，重启不保留路径、模型或字形。
+- **模型载入**　请在授权范围内使用[作者发布的固定版本](https://huggingface.co/lantudou/bihua/commit/59909dddf12ba3aadffb73dd1ecf71c48e1168b5)的 `full6/full6-folia.bin` 和 `own2/own2-folia.bin`。主进程核对[大小与 SHA-256](../../src/main/playback/strokeFiles.ts)。文件选择取消不写入，重启不保留路径、模型或字形。
 - **字形绘制**　首字单独推理，后续每批最多 4 字。own2 的归属图用于剔除无墨迹轨迹，舞台使用笔画中线。字体、字重、字符共同定位，单次最多缓存 512 个字形。超限、无结果或失去设备时沿用骨架。仅主窗口雾笺接入本次运行载入的权重。
 
 **MNN 构建与回退**
