@@ -1,3 +1,6 @@
+import { createLyricsPages } from '../../scripts/lyrics-pages.mjs'
+import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -68,6 +71,54 @@ for (const name of names)
     }
   })
 
+test('viewer pins the length and SHA-256 of each distributed clip', () => {
+  const html = readFileSync(viewer, 'utf8')
+  for (const id of names)
+    for (const [suffix, ext] of [
+      ['', 'mp4'],
+      ['', 'webp'],
+      ['-lite', 'webp']
+    ]) {
+      const b = readFileSync(clip(id + suffix, ext))
+      const digest = createHash('sha256').update(b).digest('hex')
+      const flat = html.replace(/\s+/g, '')
+      assert.ok(
+        flat.includes("'" + id + suffix + '.' + ext + "':[" + b.length + ",'" + digest + "'"),
+        id + suffix + '.' + ext
+      )
+    }
+})
+
+test('Pages output contains only the viewer, its worker and the nine verified assets', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'lyrics-pages-'))
+  const out = join(dir, 'site')
+  const files = createLyricsPages(out)
+  t.after(async () => {
+    for (const f of files) await unlink(join(out, f))
+    await rmdir(join(out, 'clips'))
+    await rmdir(out)
+    await rmdir(dir)
+  })
+  const assets = names.flatMap((n) => ['.webp', '-lite.webp', '.mp4'].map((ext) => 'clips/' + n + ext))
+  assert.deepEqual(files, [...assets, 'index.html', 'lyrics-watch-sw.js', '.nojekyll'])
+  assert.throws(() => createLyricsPages(out), { code: 'EEXIST' })
+  const page = readFileSync(join(out, 'index.html'), 'utf8')
+  const posters = JSON.parse(
+    page.match(/<script id="posters" type="application\/json">([^<]+)<\/script>/)[1]
+  )
+  for (const name of names) {
+    const webp = readFileSync(clip(name + '-lite', 'webp'))
+    const image = Buffer.from(posters[name], 'base64')
+    const start = webp.indexOf('ANMF')
+    assert.equal(image.readUInt32LE(4) + 8, image.length)
+    assert.ok(
+      image.subarray(12).equals(webp.subarray(start + 24, start + 8 + webp.readUInt32LE(start + 4)))
+    )
+  }
+  for (const file of assets)
+    assert.ok(readFileSync(join(out, file)).equals(readFileSync(new URL(file, viewer))))
+})
+
 const browser = process.argv.find((arg) => arg.startsWith('--browser='))?.slice(10)
 if (browser)
   test('exports a single offline file and always paints the last requested frame', async (t) => {
@@ -80,7 +131,7 @@ if (browser)
     page.on('pageerror', (e) => errors.push(e.name))
     // Export through the real button, with local copies standing in for the public images.
     let attempts = 0
-    await page.route('https://raw.githubusercontent.com/**', (route) => {
+    await page.route('https://affectionparadise.github.io/LightMusic-Next/**', (route) => {
       const name = names.find((n) =>
         route
           .request()
@@ -149,5 +200,119 @@ if (browser)
       }
       assert.equal(new Set(seen.values()).size, 3)
     }
+    assert.deepEqual(errors, [])
+  })
+
+if (browser)
+  test('recovers from throttling and truncated responses, verifies bytes and reuses assets after reload', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    t.after(() => app.close())
+    const requests = new Map()
+    const prefix = 128 * 1024
+    const server = createServer((req, res) => {
+      const file = req.url.slice('/clips/'.length)
+      if (req.url === '/')
+        return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(readFileSync(viewer))
+      if (!req.url.startsWith('/clips/') || !/^(words|line|duet)(-lite)?\.(webp|mp4)$/.test(file))
+        return res.writeHead(404).end()
+      const hits = requests.get(file) || []
+      hits.push({ range: req.headers.range || '', at: Date.now() })
+      requests.set(file, hits)
+      const data = readFileSync(new URL('clips/' + file, viewer))
+      const headers = {
+        'Cache-Control': 'no-store',
+        'Content-Type': file.endsWith('mp4') ? 'video/mp4' : 'image/webp'
+      }
+      if (file === 'words.webp') {
+        if (hits.length === 1) return res.writeHead(429, { 'Retry-After': '1' }).end()
+        if (hits.length === 2) return res.writeHead(503).end()
+      }
+      if (file === 'duet.webp' && hits.length === 1) data[data.length - 11] ^= 1
+      if ((file === 'line.webp' || file.endsWith('.mp4')) && hits.length === 1) {
+        res.writeHead(200, headers)
+        res.write(data.subarray(0, prefix))
+        if (file === 'words.mp4') return
+        return res.end()
+      }
+      if (req.headers.range && file !== 'line.mp4') {
+        const from = Number(req.headers.range.slice(6, -1))
+        const start = file === 'duet.mp4' && hits.length === 2 ? 0 : from
+        return res
+          .writeHead(206, {
+            ...headers,
+            'Content-Range': 'bytes ' + start + '-' + (data.length - 1) + '/' + data.length
+          })
+          .end(data.subarray(start))
+      }
+      res.writeHead(200, headers).end(data)
+    })
+    await new Promise((r) => server.listen(0, '127.0.0.1', r))
+    t.after(() => {
+      server.close()
+      server.closeAllConnections()
+    })
+    const page = await app.newPage({ viewport: { width: 320, height: 740 }, hasTouch: true })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.setDefaultTimeout(15000)
+    const base = 'http://127.0.0.1:' + server.address().port + '/'
+    const wait = () =>
+      page.waitForFunction(
+        () =>
+          document.querySelector('#count').textContent.includes(' / ') &&
+          !document.querySelector('#seek').disabled
+      )
+    await page.goto(base + '#words')
+    await wait()
+    const hits = requests.get('words.webp')
+    assert.equal(hits.length, 3)
+    assert.ok(hits[1].at - hits[0].at >= 950)
+    for (let i = 0; i < 3; i++) {
+      const id = names[i]
+      await page.locator('nav button').nth(i).tap()
+      await wait()
+      assert.ok(page.url().endsWith('#' + id))
+      const button = page.locator('#video')
+      if (!i) {
+        await button.tap()
+        await page
+          .locator('#saving')
+          .filter({ hasText: /[1-9]\d*%/ })
+          .waitFor()
+        await page.locator('#cancel').tap()
+        await page
+          .locator('#saving')
+          .filter({ hasText: /已取消/ })
+          .waitFor()
+      }
+      const [download] = await Promise.all([page.waitForEvent('download'), button.tap()])
+      assert.equal(download.suggestedFilename(), 'LightMusic-' + id + '.mp4')
+      assert.ok(readFileSync(await download.path()).equals(readFileSync(clip(id, 'mp4'))))
+      await download.delete()
+      assert.equal(requests.get(id + '.mp4')[1].range, 'bytes=' + prefix + '-')
+      assert.equal(requests.get(id + '.mp4').length, i === 2 ? 3 : 2)
+    }
+    assert.equal(requests.get('line.webp')[1].range, 'bytes=' + prefix + '-')
+    assert.equal(
+      requests.get('duet.webp').length,
+      2,
+      'a file with the correct size but wrong content must be rejected'
+    )
+    const total = () => Array.from(requests.values()).reduce((count, list) => count + list.length, 0)
+    const before = total()
+    await page.reload()
+    await wait()
+    for (let i = 0; i < 3; i++) {
+      await page.locator('nav button').nth(i).tap()
+      await wait()
+    }
+    assert.equal(total(), before, 'a warm visit should not fetch the same files')
+    await page.locator('#clear').tap()
+    await page.locator('#state').filter({ hasText: '已清除' }).waitFor()
+    await page.reload()
+    await wait()
+    assert.equal(total(), before + 1)
     assert.deepEqual(errors, [])
   })
