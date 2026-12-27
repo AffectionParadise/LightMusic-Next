@@ -56,11 +56,16 @@ async function compilePlayer(outDir) {
 function fingerprint(env) {
   const hash = createHash('sha256')
   const feed = (data) => hash.update(String(data.length) + ':').update(data)
-  function add(path) {
+  function add(path, entry) {
     feed(path)
-    if (!existsSync(path)) return feed('missing')
-    if (statSync(path).isDirectory()) {
-      for (const name of readdirSync(path).sort()) add(join(path, name))
+    if (!entry && !existsSync(path)) return feed('missing')
+    // Keep hashing file contents, including links. Avoid two extra file
+    // system lookups per source and asset on both sides of a cold build.
+    const info = !entry || entry.isSymbolicLink() ? statSync(path) : entry
+    if (info.isDirectory()) {
+      const children = readdirSync(path, { withFileTypes: true })
+      children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      for (const child of children) add(join(path, child.name), child)
     } else feed(readFileSync(path))
   }
   feed(JSON.stringify([realpathSync('.'), process.versions.node, process.platform, process.arch]))

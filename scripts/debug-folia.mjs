@@ -1,9 +1,10 @@
 // Only used by the F5 launcher. Compile a frozen copy so edits during
 // the session cannot mix new controls with an older preload or player.
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join, basename } from 'node:path'
-import { Worker, isMainThread, workerData } from 'node:worker_threads'
-import { pathToFileURL } from 'node:url'
+import { join, basename, dirname } from 'node:path'
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { once } from 'node:events'
 import { buildFolia, foliaCachePath } from './folia.mjs'
 
 if (!isMainThread && workerData?.stageRoot) {
@@ -22,16 +23,48 @@ if (!isMainThread && workerData?.stageRoot) {
   }
 }
 
-export async function prepareStage(dir, env) {
+// Copy inputs alongside the player build. Leave out/ to Vite until both
+// jobs have settled, even on a build failure or a concurrent cache hit.
+if (!isMainThread && workerData?.assets) {
+  const dir = workerData.assets
+  // app.getAppPath() points to the snapshot. Freeze the resources it reads
+  // directly. Other external packages resolve through the project node_modules.
+  cpSync('package.json', join(dir, 'package.json'))
+  cpSync('resources', join(dir, 'resources'), { recursive: true })
+  const kuromoji = dirname(fileURLToPath(import.meta.resolve('kuromoji/package.json')))
+  cpSync(kuromoji, join(dir, 'node_modules/kuromoji'), {
+    recursive: true,
+    filter: (file) => basename(file) !== 'test'
+  })
+  if (workerData.deferFolia) {
+    const ready = foliaCachePath()
+    if (!existsSync(ready)) {
+      const root = new URL('../', import.meta.url)
+      for (const item of ['src', 'third-party/folia', 'scripts/folia.mjs', 'LICENSE', 'package-lock.json'])
+        cpSync(new URL(item, root), join(dir, item), { recursive: true })
+      parentPort.postMessage(ready)
+    }
+  }
+}
+
+export async function prepareAssets(dir, deferFolia) {
+  const worker = new Worker(new URL(import.meta.url), {
+    workerData: { assets: dir, deferFolia },
+    execArgv: process.execArgv.filter((arg) => !arg.startsWith('--input-type'))
+  })
+  let pending
+  worker.once('message', (ready) => { pending = ready })
+  const [code] = await once(worker, 'exit')
+  if (code) throw new Error('调试资源准备失败 ' + code)
+  return pending
+}
+
+export async function prepareStage(dir, env, ready) {
   const out = join(dir, 'out/folia')
-  const ready = foliaCachePath()
-  if (existsSync(ready)) {
+  if (!ready) {
     await buildFolia(out)
     return
   }
-  const root = new URL('../', import.meta.url)
-  for (const item of ['src', 'third-party/folia', 'scripts/folia.mjs', 'LICENSE', 'package-lock.json'])
-    cpSync(new URL(item, root), join(dir, item), { recursive: true })
   mkdirSync(join(ready, '..'), { recursive: true })
   mkdirSync(out, { recursive: true })
   const pending = join(out, '.building')

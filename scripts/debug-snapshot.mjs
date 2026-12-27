@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import {
   closeSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -12,11 +11,10 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 import electron from 'electron'
 import { buildPlayer } from './debug-player.mjs'
-import { prepareStage } from './debug-folia.mjs'
+import { prepareAssets, prepareStage } from './debug-folia.mjs'
 import { buildFolia } from './folia.mjs'
 
 // Chromium holds the Windows profile lock open with writes denied. Merely
@@ -83,21 +81,17 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
   const dir = mkdtempSync(join(parent, 'session-'))
   let stopStage
   try {
-    await buildPlayer(join(dir, 'out'))
-    // app.getAppPath() points to the snapshot. Freeze the resources it reads
-    // directly. Other external packages resolve through the project node_modules.
-    cpSync('package.json', join(dir, 'package.json'))
-    cpSync('resources', join(dir, 'resources'), { recursive: true })
-    const kuromoji = dirname(fileURLToPath(import.meta.resolve('kuromoji/package.json')))
-    cpSync(kuromoji, join(dir, 'node_modules/kuromoji'), {
-      recursive: true,
-      filter: (file) => basename(file) !== 'test'
-    })
+    const [assets, player] = await Promise.allSettled([
+      prepareAssets(dir, deferFolia),
+      buildPlayer(join(dir, 'out'))
+    ])
+    if (assets.status === 'rejected') throw assets.reason
+    if (player.status === 'rejected') throw player.reason
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
     delete env.ELECTRON_RENDERER_URL
     delete env.LIGHTMUSIC_DEBUG_STAGE
-    if (deferFolia) stopStage = await prepareStage(dir, env)
+    if (deferFolia) stopStage = await prepareStage(dir, env, assets.value)
     else await buildFolia(join(dir, 'out/folia'))
     env.LIGHTMUSIC_PROFILE = snapshotProfile(env.LIGHTMUSIC_PROFILE)
     console.log('轻音调试快照准备耗时', Math.round(performance.now() - started), 'ms')

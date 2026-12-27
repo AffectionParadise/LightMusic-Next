@@ -78,6 +78,9 @@ try {
     assert.equal(env.LIGHTMUSIC_PROFILE, profile)
     assert.equal(existsSync('out'), false)
     const out = join(dir, 'out')
+    for (const asset of ['package.json', 'resources/icon/form/down.svg'])
+      assert.deepEqual(readFileSync(join(dir, asset)), readFileSync(asset))
+    assert.ok(existsSync(join(dir, 'node_modules/kuromoji/dict/base.dat.gz')))
     checkMap(join(out, 'main/index.js.map'), 'src/main/index.ts')
     checkMap(join(out, 'preload/index.cjs.map'), 'src/preload/index.ts')
     const assets = join(out, 'renderer/assets')
@@ -104,6 +107,9 @@ try {
       // while a different snapshot and its renderer are still running.
       await withSnapshot(async (other) => {
         assert.notEqual(other, dir)
+        const icon = 'resources/icon/form/down.svg'
+        appendFileSync(join(other, icon), '<!-- isolated -->')
+        assert.deepEqual(readFileSync(join(dir, icon)), readFileSync(icon))
         checkMap(join(other, 'out/main/index.js.map'), 'src/main/index.ts')
         checkMap(join(other, 'out/preload/index.cjs.map'), 'src/preload/index.ts')
         const appMap = maps.find(name => name.startsWith('App-'))
