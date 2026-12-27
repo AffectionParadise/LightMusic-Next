@@ -60,9 +60,31 @@ function portable(t: Local) {
   return parts.slice(-tail).join('/')
 }
 
-function indexLibrary(library: Local[]) {
+// Folia 0.8.6 lxCounterparts uses wy:<id>, tx:<songmid> and kg:<hash>.
+// These keys can link to existing catalogue entries, never create a stream.
+function lxCounterpart(t: Local, platforms: readonly string[]) {
+  if (!t.source || !firstParty.includes(t.source) || t.programId || t.remote?.programId) return
+  const r = t.remote
+  if (!r?.id || typeof r.id !== 'string' && !Number.isSafeInteger(r.id)) return
+  const id = String(r.id)
+  if (t.source === 'NC' && platforms.includes('wy') && /^[1-9]\d{0,19}$/.test(id)) return 'wy:' + id
+  if (t.source === 'KG' && platforms.includes('kg')) {
+    const hash = r.hash ?? id
+    if (typeof hash === 'string' && /^[a-f\d]{32}$/i.test(hash)) return 'kg:' + hash.toLowerCase()
+  }
+  if (t.source === 'QQ' && platforms.includes('tx')) {
+    const mid = r.mid ?? r.songmid ?? id
+    if (typeof mid === 'string' && /^[a-z\d]{8,32}$/i.test(mid) &&
+      (/[a-z]/i.test(mid) || (mid !== id && /^[1-9]\d{0,19}$/.test(id)) ||
+        (typeof r.songId === 'string' || Number.isSafeInteger(r.songId)) &&
+        String(r.songId) !== mid && /^[1-9]\d{0,19}$/.test(String(r.songId)))) return 'tx:' + mid
+  }
+}
+
+function indexLibrary(library: Local[], platforms: readonly string[]) {
   const paths = new Map<string, Set<Local>>()
   const online = new Map<string, Local | null>()
+  const counterparts = new Map<string, Local | null>()
   const ids = new Map<string, Local>()
   function add(key: string, t: Local) {
     let group = paths.get(key)
@@ -83,9 +105,11 @@ function indexLibrary(library: Local[]) {
     } else if (t.source && t.remote?.id) {
       const key = t.source + ':' + t.remote.id
       online.set(key, online.has(key) ? null : t)
+      const lx = platforms.length && lxCounterpart(t, platforms)
+      if (lx) counterparts.set(lx, counterparts.has(lx) ? null : t)
     }
   }
-  return { paths, online, ids }
+  return { paths, online, ids, counterparts }
 }
 
 function localMatch(local: Hint, index: ReturnType<typeof indexLibrary>) {
@@ -127,6 +151,11 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
     : row.source === 'navidrome' && row.navidrome ? { mediaId: row.navidrome.id } : undefined
   if (!identity) return
   if (identity.providerId && !identity.variant) {
+    if (identity.providerId === 'lxmusic' && (row.song.id == null || row.song.id === identity.mediaId)) {
+      const key = identity.mediaId
+      const actual = index.counterparts.get(key.startsWith('kg:') ? key.toLowerCase() : key)
+      if (actual) return actual
+    }
     const source = providers.get(identity.providerId)
     if (source) {
       const id = identity.mediaId
@@ -167,13 +196,13 @@ function parse(content: string) {
   return { name, favorite: false, entries: paths.map(path => ({ source: 'local', local: { path }, song: {} })) }
 }
 
-export function previewPlaylist(content: string, library: Local[]) {
+export function previewPlaylist(content: string, library: Local[], platforms: readonly string[] = []) {
   const { entries, favorite, name } = parse(content)
-  const index = indexLibrary(library)
+  const index = indexLibrary(library, platforms)
   const tracks: Local[] = []
   const names: string[] = []
   const seen = new Set<string>()
-  let skipped = 0, duplicates = 0, snapshots = 0
+  let skipped = 0, duplicates = 0, snapshots = 0, linked = 0
   for (const [i, raw] of entries.entries()) {
     const row = entry.safeParse(raw).data
     const t = row && resolve(row, index)
@@ -184,10 +213,11 @@ export function previewPlaylist(content: string, library: Local[]) {
     else {
       tracks.push(t)
       if (t.foliaRef) snapshots++
+      else if (row?.source === 'online' && row.song.sourceRef?.providerId === 'lxmusic') linked++
       seen.add(t.id)
     }
   }
-  return { name: clean(name, 100), favorite, tracks, skipped, names, duplicates, snapshots }
+  return { name: clean(name, 100), favorite, tracks, skipped, names, duplicates, snapshots, linked }
 }
 
 function serialize(t: Local) {

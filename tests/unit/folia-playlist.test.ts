@@ -36,6 +36,32 @@ const file = (entries: unknown[], favorite = false) => JSON.stringify({
   format: 'folia-playlist', version: 1, playlist: { name: 'Mixed', favorite, entries, origin: { collectionData: { key: 'private' } } }
 })
 
+it('links unique LX counterparts by supported platform and native ID without changing or querying the originals', () => {
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  const hash = 'A3'.repeat(16)
+  const nc: Local = { ...t, path:undefined, source:'NC', id:'nc', remote:{id:112}, noDownload:true }
+  const qq: Local = { ...nc, source:'QQ', id:'qq', remote:{id:45, mid:'001AbCdE'}, restricted:true }
+  const kg: Local = { ...nc, source:'KG', id:'kg', remote:{id:'10', hash} }
+  const records = [nc,qq,kg]
+  const saved = structuredClone(records)
+  const code = file(['wy:112','tx:001AbCdE','kg:'+hash.toLowerCase(),'wy:112','tx:12345678','tx:001abcde']
+    .map(id => online(id,'lxmusic')))
+  const platforms = ['wy','tx','kg']
+  const result = previewPlaylist(code, records, platforms)
+  expect(result).toMatchObject({ linked:3, duplicates:1, snapshots:2, skipped:0 })
+  for(const [i,track] of records.entries()) expect(result.tracks[i]).toBe(track)
+  expect(previewPlaylist(code,records)).toMatchObject({linked:0,snapshots:5})
+  expect(previewPlaylist(code,records,['wy'])).toMatchObject({linked:1,snapshots:4})
+  const ambiguous = previewPlaylist(file([online('wy:112','lxmusic'),online('tx:001AbCdE','lxmusic','other'),
+    online('tx:12345678','lxmusic'),online('kg:'+hash,'lxmusic')]),
+    [...records,{ ...nc,id:'second' },{ ...qq,id:'numeric',remote:{id:'12345678'} }],platforms)
+  expect(ambiguous).toMatchObject({linked:1,snapshots:3})
+  expect(ambiguous.tracks.at(-1)).toBe(kg)
+  expect(records).toEqual(saved)
+  expect(request).not.toHaveBeenCalled()
+})
+
 it('restores mixed playlists in order, without network access, credentials or playback authority for snapshots', () => {
   const request = vi.fn()
   vi.stubGlobal('fetch', request)
@@ -114,6 +140,16 @@ it('offers preview, cancel, create, append, favorite, rollback and private re-ex
     dialog.ask.mockResolvedValueOnce('cancel')
     expect(await run()).toBe('')
     expect(Object.keys(lib.data)).toHaveLength(0)
+    lib.add([{...t,id:'original',path:undefined,source:'NC',remote:{id:'112'}}])
+    lib.s.lxSource = { name:'fixture',version:'1',enabled:true,providers:['wy'] }
+    await writeFile(input,file([online('wy:112','lxmusic')]))
+    dialog.ask.mockImplementationOnce(async () => {
+      lib.s.lxSource = undefined
+      return 'confirm'
+    })
+    expect(await run()).toMatch(/LX script changed/)
+    expect(lib.s.lists.some(list => list.title === 'Mixed')).toBe(false)
+    await writeFile(input, file([online('18'), server]))
     dialog.ask.mockResolvedValueOnce('confirm')
     expect(await run()).toBe('Created Mixed')
     const id = lib.s.lists.find(l => l.title === 'Mixed')!.id

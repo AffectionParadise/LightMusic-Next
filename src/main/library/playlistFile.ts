@@ -60,7 +60,8 @@ export async function exchangePlaylist(
     if (!file.isFile() || !file.size || file.size > playlistLimit) return limit
     const text = await readFile(path, 'utf8')
     const revision = lib.tracksRevision
-    const result = previewPlaylist(text, Object.values(lib.data))
+    const script = s.lxSource
+    const result = previewPlaylist(text, Object.values(lib.data), script?.enabled ? script.providers : [])
     const { name, favorite, tracks, skipped, snapshots, duplicates } = result
     const title = name || tr('导入的歌单', 'Imported playlist')
     const targets = s.lists.filter(l => favorite ? l.id === 'liked' :
@@ -83,12 +84,16 @@ export async function exchangePlaylist(
       items: [
         { title: tr('将导入', 'Import') + ' · ' + tracks.length, detail: tr('仅保留信息', 'Snapshots only') + ' · ' + snapshots },
         { title: tr('跳过', 'Skipped') + ' · ' + skipped, detail: tr('重复', 'Duplicates') + ' · ' + duplicates },
+        ...(result.linked ? [{ title: tr('洛雪标识匹配现有曲目', 'Existing tracks matched by LX ID') + ' · ' + result.linked,
+          detail: tr('沿用原音源及其播放限制', 'Original sources and playback restrictions apply') }] : []),
         ...result.names.map(title => ({ title, reason: tr('无效、未匹配或存在歧义', 'Invalid, unmatched or ambiguous') }))
       ],
       confirm: tracks.length ? (primaryMerge ? merge : create) : undefined,
       alternate: primaryMerge ? create : merge
     })
     if (!tracks.length || (answer !== 'confirm' && answer !== 'alternate')) return ''
+    if (result.linked && s.lxSource !== script)
+      return tr('启用的洛雪脚本已变，请重新选择文件。', 'The active LX script changed. Select the file again.')
     const join = primaryMerge ? answer === 'confirm' : answer === 'alternate'
     if (revision !== lib.tracksRevision || (join && (!target || !merged || !s.lists.includes(target) || initial !== target.ids)))
       return changed
