@@ -237,7 +237,7 @@ it('drops late lyrics, keeps the current artwork across polls and never uses an 
   const { channel, publish, view, changed } = fixture(lookup)
   publish({ players, track: song, cover: 'iVBORw0KGgo=' })
   await vi.advanceTimersByTimeAsync(301)
-  expect(lookup).toHaveBeenCalledWith(song, false, 'NC', expect.any(AbortSignal))
+  expect(lookup).toHaveBeenCalledWith(song, false, 'NC', expect.any(AbortSignal), expect.any(Function))
   changed.mockClear()
   publish({ players, track: song })
   expect(changed).not.toHaveBeenCalled()
@@ -248,7 +248,7 @@ it('drops late lyrics, keeps the current artwork across polls and never uses an 
   expect(view().track?.cover).toBeUndefined()
   channel.act('online')
   await vi.advanceTimersByTimeAsync(301)
-  expect(lookup).toHaveBeenLastCalledWith(next, true, 'NC', expect.any(AbortSignal))
+  expect(lookup).toHaveBeenLastCalledWith(next, true, 'NC', expect.any(AbortSignal), expect.any(Function))
   finish({ lyric: '[00:12]旧歌' })
   await vi.advanceTimersByTimeAsync(1)
   expect(view().lines[1]).toMatchObject({ text: '第二句', time: 12, sub: 'Translation' })
@@ -265,7 +265,7 @@ it('uses the visible credits for timed lyrics without turning paths into lookups
   await vi.advanceTimersByTimeAsync(301)
   expect(lookup).toHaveBeenCalledWith({
     ...track, title: '夜航 & 归途', artist: '林屿 / 苏禾', album: 'A&B'
-  }, false, 'NC', expect.any(AbortSignal))
+  }, false, 'NC', expect.any(AbortSignal), expect.any(Function))
   expect(view().lines[1].time).toBe(12)
   channel.act('online')
   for (const artist of ['C:\\Private\\song', '/home/音乐', '..\\music', '林屿\n地址', '\\u002f音乐']) {
@@ -401,6 +401,137 @@ it('uses only an unambiguous cached local cover and lets Windows artwork take pr
   expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
   publish({ players, track: { ...song, title: '下一首', revision: 2 } })
   expect(view().track?.cover).toBeUndefined()
+  channel.close()
+})
+
+it('recalls artwork only for the same recording on the same live player after the clock catches up', () => {
+  const { channel, publish, view } = fixture()
+  const original = { ...song, album: '' }
+  publish({ players, track: original, cover: '/9j/' })
+  const next = { ...original, revision: 2, title: '下一首', updated: 2000 }
+  publish({ players, track: next })
+  expect(view().track?.cover).toBeUndefined()
+  const back = { ...original, revision: 3, updated: 2000 }
+  publish({ players, track: back })
+  expect(view().track?.cover).toBeUndefined()
+  publish({ players, track: { ...back, updated: 3000 } })
+  expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
+  for (const different of [{ id: 2 }, { duration: 61 }, { artist: '其他歌手' }, { album: '现场' }]) {
+    publish({ players, track: { ...original, ...different, revision: 4, updated: 4000 } })
+    expect(view().track?.cover).toBeUndefined()
+    publish({ players, track: { ...original, revision: 5, updated: 5000 } })
+    expect(view().track?.cover).toBeTruthy()
+  }
+  const restored = { ...original, revision: 5, updated: 5000 }
+  publish({ players, track: restored })
+  expect(view().track?.cover).toBeTruthy()
+  publish({ players, track: restored, cover: 'iVBORw0KGgo=' })
+  expect(view().track?.cover).toBe('data:image/png;base64,iVBORw0KGgo=')
+  publish({ players, track: restored, cover: null })
+  publish({ players, track: next })
+  publish({ players, track: restored })
+  expect(view().track?.cover).toBeUndefined()
+  publish({ players, track: restored, cover: '/9j/' })
+  publish({ players: [players[1]] })
+  publish({ players, track: restored })
+  expect(view().track?.cover).toBeUndefined()
+  channel.close()
+})
+
+it('uses a repeatedly published albumless thumbnail only as a fallback, never as proof of identity', async () => {
+  const localCover = 'light://cover/' + 'a'.repeat(64) + '.png'
+  const { channel, publish, view } = fixture(async () => ({ lyric, localCover }))
+  const first = { ...song, album: '' }
+  publish({ players, track: first, cover: '/9j/', fallbackCover: true })
+  expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
+  await vi.advanceTimersByTimeAsync(301)
+  expect(view().track?.cover).toBe(localCover)
+  const second = { ...first, title: '第二首', updated: 2000 }
+  publish({ players, track: second })
+  publish({ players, track: first })
+  expect(view().track?.cover).toBeUndefined()
+  publish({ players, track: first, cover: 'iVBORw0KGgo=' })
+  publish({ players, track: second })
+  publish({ players, track: first, cover: '/9j/', fallbackCover: true })
+  expect(view().track?.cover).toBe('data:image/png;base64,iVBORw0KGgo=')
+  channel.close()
+})
+
+it('evicts old Windows pictures and prefers a verified local file over a recalled thumbnail', async () => {
+  const localCover = 'light://cover/' + 'b'.repeat(64) + '.jpeg'
+  const { channel, publish, view } = fixture(async () => ({ lyric, localCover }))
+  for (let i = 0; i < 5; i++) {
+    publish({ players, track: { ...song, title: String(i), updated: i + 1 }, cover: '/9j/' })
+  }
+  publish({ players, track: { ...song, title: '0' } })
+  expect(view().track?.cover).toBeUndefined()
+  publish({ players, track: { ...song, title: '3', updated: 2000 } })
+  expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
+  await vi.advanceTimersByTimeAsync(301)
+  expect(view().track?.cover).toBe(localCover)
+  channel.close()
+})
+
+it('shows a local picture before a slow online lookup and ignores obsolete callbacks', async () => {
+  const localCover = 'light://cover/' + 'c'.repeat(64) + '.jpeg'
+  const item = { ...song, id: 'local', path: 'sample.mp3', format: 'mp3', cover: localCover }
+  const providers = { search: vi.fn(async () => []), lyrics: vi.fn() }
+  const early = vi.fn()
+  const pending = mediaLyrics(song, { item }, true, 'auto', new AbortController().signal, providers, early)
+  expect(early).toHaveBeenCalledWith(localCover)
+  expect(await pending).toMatchObject({ localCover })
+
+  let notify!: (cover: string) => void
+  const { channel, view, publish } = fixture((_song, _online, _preferred, _signal, onCover) => {
+    notify = onCover
+    return new Promise(() => {})
+  })
+  publish({ players, track: song })
+  channel.act('online')
+  await vi.advanceTimersByTimeAsync(301)
+  notify(localCover)
+  expect(view()).toMatchObject({ track: { cover: localCover }, loadingLyrics: true })
+  publish({ players, track: { ...song, title: '第二首', updated: 2000 } })
+  notify(localCover)
+  expect(view().track?.cover).toBeUndefined()
+  channel.close()
+})
+
+it('keeps an online timeline on rapid returns while respecting local changes, expiry and opt-out', async () => {
+  const lookup = vi.fn<LyricsLookup>(async (_, online) => online ? { lyric, onlineMatch: true } : undefined)
+  const { channel, view, publish } = fixture(lookup)
+  const next = { ...song, revision: 2, updated: 2000, title: '第二首' }
+  publish({ players, track: song })
+  channel.act('online')
+  await vi.advanceTimersByTimeAsync(301)
+  expect(view().lines).toHaveLength(2)
+  const back = () => {
+    publish({ players, track: next })
+    expect(view().lines).toHaveLength(0)
+    publish({ players, track: song })
+  }
+  back()
+  expect(view().lines).toHaveLength(2)
+  await vi.advanceTimersByTimeAsync(301)
+  expect(lookup.mock.lastCall?.[1]).toBe(false)
+  expect(view().lines).toHaveLength(2)
+  vi.advanceTimersByTime(90001)
+  back()
+  expect(view().lines).toHaveLength(0)
+  await vi.advanceTimersByTimeAsync(301)
+  expect(lookup.mock.lastCall?.[1]).toBe(true)
+  expect(view().lines).toHaveLength(2)
+  channel.act('online')
+  expect(view().lines).toHaveLength(0)
+  channel.act('online')
+  expect(view().lines).toHaveLength(0)
+  await vi.advanceTimersByTimeAsync(301)
+  lookup.mockResolvedValueOnce({ lyric: '[00:04]本地匹配' })
+  back()
+  await vi.advanceTimersByTimeAsync(301)
+  expect(view().lines.at(-1)).toMatchObject({ text: '本地匹配', time: 4 })
+  back()
+  expect(view().lines).toHaveLength(0)
   channel.close()
 })
 

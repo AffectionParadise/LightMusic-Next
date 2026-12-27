@@ -4354,8 +4354,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             screen.getDisplayMatching(main.isMinimized() ? main.getNormalBounds() : main.getBounds()),
           url: base,
           preload: join(dir, '../preload/island.cjs'),
-          lookup: (song, online, preferred, signal) =>
-            mediaLyrics(song, lib.data, online, preferred, signal, { search, lyrics }),
+          lookup: (song, online, preferred, signal, onLocalCover) =>
+            mediaLyrics(song, lib.data, online, preferred, signal, { search, lyrics }, onLocalCover),
           state: () => s,
           send: command,
           closed: () => {

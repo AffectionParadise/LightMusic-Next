@@ -216,8 +216,9 @@ export async function mediaLyrics(
   online: boolean,
   preferred: string,
   signal: AbortSignal,
-  providers: Providers
-) {
+  providers: Providers,
+  onLocalCover?: (cover: string) => void
+): Promise<(LyricsData & { localCover?: string; onlineMatch?: boolean }) | undefined> {
   signal.throwIfAborted()
   const { title, artist, album, duration } = song
   const ref = reference({ title, artist, album, duration, id: '', format: '' })
@@ -232,6 +233,7 @@ export async function mediaLyrics(
   const localCover = cover && /^light:\/\/cover\/[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(cover) &&
     (!second || second.score < hit.score) &&
     sameRecording({ ...ref, album: ref.album || hit.t.album }, hit.t) ? cover : undefined
+  if (localCover) onLocalCover?.(localCover)
   const result = (data?: LyricsData) => localCover ? { lyric: '', ...data, localCover } : data
   let plain: LyricsData | undefined
   if (hit && hit.score >= 6) {
@@ -245,5 +247,6 @@ export async function mediaLyrics(
   }
   if (!online) return result(plain)
   const remote = await lookupLyrics(ref, signal, providers, preferred)
-  return result(remote && lyricQuality(remote) >= 2 ? remote : (plain ?? remote))
+  if (remote && lyricQuality(remote) >= 2) return { ...remote, localCover, onlineMatch: true }
+  return result(plain ?? remote)
 }

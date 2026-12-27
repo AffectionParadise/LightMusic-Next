@@ -10,8 +10,9 @@ export type LyricsLookup = (
   track: MediaTrack,
   online: boolean,
   preferred: string,
-  signal: AbortSignal
-) => Promise<(LyricsData & { localCover?: string }) | undefined>
+  signal: AbortSignal,
+  onLocalCover: (cover: string) => void
+) => Promise<(LyricsData & { localCover?: string; onlineMatch?: boolean }) | undefined>
 
 export function provider(name: string) {
   if (/cloudmusic|netease.*music|网易云音乐/i.test(name)) return 'NC'
@@ -121,7 +122,21 @@ export function islandMedia(
     seek: false
   }
   let track: MediaTrack | undefined, anchor: Anchor | undefined, cover: string | undefined
-  let localCover: string | undefined
+  let localCover: string | undefined, sharedCover: string | undefined
+  // Only a confirmed duration identifies a recording. A player name or
+  // album alone is insufficient when artwork and credits arrive separately.
+  type Recording = { id: number; image?: string; online?: { lines: Line[]; until: number } }
+  const recent = new Map<string, Recording>()
+  let recording: Recording | undefined
+  function identify(song: MediaTrack, player: IslandPlayer, duration: number) {
+    if (!song.title || !song.artist || !duration) return
+    const key = JSON.stringify([player.id, player.name, song.title, song.artist, song.album, duration])
+    const entry = recent.get(key) ?? { id: player.id }
+    recent.delete(key)
+    recent.set(key, entry)
+    if (recent.size > 4) recent.delete(recent.keys().next().value!)
+    return entry
+  }
   let labels: ReturnType<typeof mediaLabels> | undefined
   let visit = 0
   // Keep each live player's raw sample and effective clock together. Pinning
@@ -143,7 +158,7 @@ export function islandMedia(
     clearInterval(ticker)
     clearTimeout(notice)
     ticker = undefined
-    track = anchor = cover = localCover = undefined
+    track = anchor = cover = localCover = sharedCover = recording = undefined
     labels = undefined
     visit++
     lines = []
@@ -157,16 +172,30 @@ export function islandMedia(
     if (!track || !labels?.artist || labels.unsafe || !anchor?.duration || !media.player) return
     const song = { ...track, title: labels.title, artist: labels.artist, album: labels.album },
       preferred = provider(media.player.name)
+    // A quick return should not pick a different provider's timing. Still
+    // recheck the local library in case a sidecar or cover has been added.
+    const entry = recording
+    const last = entry?.online
+    const cached = media.online && last && last.until > Date.now() ? last.lines : undefined
+    if (cached) lines = cached
     const request = (job = new AbortController())
     const { signal } = request
     const timer = setTimeout(() => {
-      void lookup(song, media.online, preferred, signal)
+      void lookup(song, media.online && !cached, preferred, signal, (image) => {
+        if (signal.aborted || localCover === image) return
+        localCover = image
+        if (!cover) changed()
+      })
         .then((data) => {
           if (signal.aborted) return
           localCover = data?.localCover
           if (data?.lyric) {
             const parsed = parseLyric(data.lyric, data.translation, data.roman, data.voices, data.kana)
-            if (parsed.length) lines = parsed
+            if (parsed.length && (!cached || parsed.some(line => line.time >= 0))) {
+              lines = parsed
+              if (entry) entry.online = data.onlineMatch && parsed.length <= 500
+                ? { lines: parsed, until: Date.now() + 90000 } : undefined
+            }
           }
         })
         .catch(() => {})
@@ -185,6 +214,9 @@ export function islandMedia(
     media.players = report?.players.map(playerLabel) || []
     for (const id of samples.keys()) {
       if (!media.players.some(p => p.id === id)) samples.delete(id)
+    }
+    for (const [key, entry] of recent) {
+      if (!samples.has(entry.id)) recent.delete(key)
     }
     const selected = media.players.find((p) => p.id === (media.pin || next?.id))
     const status = media.status
@@ -243,8 +275,17 @@ export function islandMedia(
       ? sample?.anchor : undefined
     anchor = timeline({ ...next, duration, position: seek ?? next.position }, Date.now(), previous)
     samples.set(next.id, { track: next, waiting: waitingForTimeline, anchor })
+    if (fresh || anchor.duration !== sample?.anchor.duration) recording = identify(next, selected, duration)
     track = next
-    if (report.cover !== undefined) cover = report.cover ? artwork(report.cover) : undefined
+    if (report.fallbackCover && report.cover) {
+      sharedCover = artwork(report.cover)
+    } else if (report.cover !== undefined) {
+      sharedCover = undefined
+      cover = report.cover ? artwork(report.cover) : undefined
+      if (recording) recording.image = cover
+    } else if (recording && cover && !sample?.anchor.duration) {
+      recording.image = cover
+    }
     if (reload) load()
     if (next.playing && duration) {
       ticker ??= setInterval(
@@ -289,11 +330,11 @@ export function islandMedia(
           album: labels.album,
           by: creditLabels(labels),
           video: false,
-          cover: cover || localCover
+          cover: cover || localCover || recording?.image || sharedCover
         },
         available: !!track?.toggle,
         liked: false,
-        loadingLyrics: !!job,
+        loadingLyrics: !!job && !lines.length,
         error: false,
         volume: 0,
         mute: false,
@@ -331,6 +372,7 @@ export function islandMedia(
     act(action: IslandAction, value?: number) {
       if (action === 'online') {
         media.online = !media.online
+        if (!media.online) for (const entry of recent.values()) entry.online = undefined
         load()
         changed()
         return
@@ -353,6 +395,7 @@ export function islandMedia(
     close() {
       closed = true
       samples.clear()
+      recent.clear()
       clearTrack()
       connection.close()
     }
