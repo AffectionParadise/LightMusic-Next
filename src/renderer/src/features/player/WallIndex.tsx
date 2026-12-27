@@ -10,6 +10,9 @@ import { ClearField } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { PageTabs } from '../../ui/PageTabs'
 import { QueueNow } from './QueueNow'
+import { choice, recall, remember as record } from '../../ui/browseMemory'
+import { readMarked, rememberQuery, saveMarked, wallKey } from './wallMemory'
+import { useWallIndexPosition } from './useWallIndexPosition'
 import { useWallReorder } from './useWallReorder'
 import { wallDirectory, type WallPath } from './wallLayout'
 
@@ -37,22 +40,35 @@ type Props = Pick<Shared, 's' | 'send' | 'en'> & {
 }
 type Item = { id: string; key: string; label: string; folder?: WallPath }
 type Selection = { text: string; marked: string[] }
-type Offset = { top?: number; result?: { query: string; top: number } }
+const indexKey = (tab: number, source: string) => wallKey(source) + '.index.' + tabs[tab]
 const emptySelection: Selection = { text: '', marked: [] }
 
 export const WallIndex = memo(function WallIndex({ s, send, en, collection, remember, cancelReorder, close }: Props) {
-  const [tab, select] = useState(0)
+  const [tab, select] = useState(() => tabs.indexOf(choice('tab', 'wall.index', tabs, tabs[0])))
   const [path, enter] = useState<WallPath>([])
   const [trail, nameFolders] = useState<string[]>([])
   const source = tab === 2 ? 'local' : tab === 1 ? collection : ''
-  const scope = JSON.stringify([tab, source])
+  const scope = indexKey(tab, source)
   const [selections, setSelections] = useState(() => new Map<string, Selection>())
-  const { text, marked } = selections.get(scope) ?? emptySelection
+  const restored = useMemo(() => {
+    if (!remember || tab === 2) return emptySelection
+    const text = recall('text', scope) ?? ''
+    return { text, marked: readMarked(scope + (text ? '.result' : '')) }
+  }, [scope, remember, tab])
+  const { text, marked } = selections.get(scope) ?? restored
   function update(next: Selection, key = scope) {
+    if (remember && (tab !== 2 || key !== scope)) {
+      if (next.text !== text || key !== scope) {
+        rememberQuery(key, next.text)
+        saveMarked(key, [])
+        saveMarked(key + '.result', [])
+      }
+      saveMarked(key + (next.text ? '.result' : ''), next.marked)
+    }
     setSelections(old => {
       const views = new Map(remember ? old : undefined)
       views.delete(key)
-      if (next.text || next.marked.length) views.set(key, next)
+      views.set(key, next)
       if (views.size > 32) views.delete(views.keys().next().value!)
       return views
     })
@@ -60,9 +76,6 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
   const queue = !source
   const view = useRef<HTMLDivElement>(null)
   const [locate, requestLocate] = useState(0)
-  const lastLocate = useRef(0)
-  const offsets = useRef(new Map<string, Offset>())
-  const moving = useRef<string | null>(null)
   const now = active(s)
   const cn = (zh: string, english: string) => en ? english : zh
   const query = text.normalize('NFKC').trim().toLowerCase()
@@ -96,44 +109,18 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
   })
   const selected = useMemo(() => new Set(marked), [marked])
   const chosen = useMemo(() => entries.filter(item => selected.has(item.key)).map(item => item.id), [entries,selected])
-  const section = JSON.stringify([tab, source, path])
-  const current = useMemo(() => queue ? entries.findIndex(item => item.key === s.current) : -1,
-    [queue, entries, s.current])
-  const previous = useRef<{ section: string; query: string; key: string } | null>(null)
   useLayoutEffect(() => {
-    if (!remember) {
-      offsets.current.clear()
-      setSelections(old => old.size ? new Map() : old)
-    }
+    if (!remember) setSelections(old => old.size ? new Map() : old)
   }, [remember, scope])
-  useLayoutEffect(() => {
-    const old = previous.current
-    previous.current = { section, query, key: s.current }
-    const locating = locate !== lastLocate.current
-    lastLocate.current = locate
-    const reset = !old || section !== old.section || query !== old.query
-    if (reset) moving.current = null
-    const offset = offsets.current.get(section)
-    if (offset?.result && offset.result.query !== query) delete offset.result
-    const saved = query ? offset?.result?.top : offset?.top
-    const follow = !query && (old?.key !== s.current || (reset && saved === undefined))
-    if (tab === 0 && current >= 0 && (locating || follow)) {
-      if (locating || reset) {
-        const count = Math.floor((view.current?.clientHeight ?? 0) / rowHeight)
-        const top = current < count && !locating ? 0 : Math.max(0, current - Math.floor(count / 2))
-        virtual.scrollToIndex(top, { align: 'start' })
-      } else virtual.scrollToIndex(current, { align: 'auto' })
-    } else if (reset) view.current?.scrollTo(0, saved ?? 0)
-    if (moving.current) {
-      const index = entries.findIndex(item => item.key === moving.current)
-      moving.current = null
-      if (index >= 0) virtual.scrollToIndex(index, { align: 'auto' })
-    }
-  }, [query, section, tab, current, locate, s.current, entries, virtual])
+  const { scrolled, moved } = useWallIndexPosition({
+    view, entries, scope, path, tab, query, current: s.current, rowHeight, locate, remember
+  })
   const sortable = tab === 0 && !query
-  function move(key: string, anchor: string, after: boolean, version?: number) {
-    if (sortable && anchor !== key && s.queueView?.version === version)
+  function move(key: string, anchor: string, after: boolean, version?: number, origin?: number) {
+    if (sortable && anchor !== key && s.queueView?.version === version) {
+      moved(key, anchor, after, origin)
       send({ type: 'queueEdit', action: after ? 'after' : 'before', version, keys: [key], anchor })
+    }
   }
   const reorder = useWallReorder({
     view, cancel: cancelReorder, enabled: sortable, entries, version: s.queueView?.version, rowHeight, move
@@ -150,6 +137,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
   function changeTab(i: number) {
     if (i === tab) return
     if (tab === 2) update(emptySelection)
+    record('tab', 'wall.index', tabs[i])
     select(i)
     enter([])
     nameFolders([])
@@ -167,7 +155,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
       strategy={cn('正在播放', 'Now playing')} credit={trackByline(now)}>
       <button className="btn" aria-label={locateLabel} data-tip={locateLabel}
         onClick={() => {
-          update(emptySelection, JSON.stringify([0, '']))
+          update(emptySelection, indexKey(0, ''))
           changeTab(0)
           requestLocate(n => n + 1)
         }}>
@@ -192,16 +180,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
         <Icon name="back" /><span>{trail.join(' / ')}</span>
       </button>}</Reveal>
     <div className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}
-      onScroll={e => {
-        const views = offsets.current
-        const offset = views.get(section) ?? {}
-        const top = e.currentTarget.scrollTop
-        if (query) offset.result = { query, top }
-        else offset.top = top
-        views.delete(section)
-        views.set(section, offset)
-        if (views.size > 32) views.delete(views.keys().next().value!)
-      }}
+      onScroll={scrolled}
       onDragStart={e => e.preventDefault()} data-reordering={!!reorder.source}
       data-pointer-focus={reorder.source ? '' : undefined}>
       {!entries.length && <div className="wall-empty"><ListMusic />{cn('暂无匹配条目','No matching entries')}</div>}
@@ -221,7 +200,6 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
               e.preventDefault()
               e.stopPropagation()
               if (sortable && e.altKey) {
-                moving.current = key
                 move(key, entries[index + delta].key, delta > 0, s.queueView?.version)
               } else {
                 const next = entries[index + delta].key

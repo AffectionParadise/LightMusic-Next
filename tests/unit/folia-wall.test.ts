@@ -1,7 +1,17 @@
 import { expect, it } from 'vitest'
 import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize,
-  wallDragTarget, wallEdgeSpeed } from '../../src/renderer/src/features/player/wallLayout'
+  wallCursorAfterEdit, wallDragTarget, wallEdgeSpeed } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
+
+it('keeps the same occurrence across edits and picks its surviving neighbour after removal', () => {
+  const queue = ['a','b','c','d','e'].map(key => ({ key, id: 'same' }))
+  const [a,b,c,d,e] = queue
+  expect(wallCursorAfterEdit(queue, [e,d,a,c,b], 1, '')).toBe(4)
+  expect(wallCursorAfterEdit(queue, [a,d,e], 1, '')).toBe(1)
+  expect(wallCursorAfterEdit(queue, [a,b,c], 4, '')).toBe(2)
+  expect(wallCursorAfterEdit(queue, [], 4, '')).toBe(-1)
+  expect(wallCursorAfterEdit(queue, [a,c,d], 1, 'playlist')).toBe(-1)
+})
 
 it('maps the live scroll offset and fractional pointer to one insertion side, including row gaps', () => {
   expect(wallDragTarget(52 * 315 + 24.9, 676, 52)).toEqual({ index: 315, after: false })

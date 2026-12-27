@@ -1,6 +1,7 @@
 import { useWallMorph } from './useWallMorph'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type WallSearch, type wallLayout } from './wallLayout'
+import { wallCursorAfterEdit, wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type wallLayout } from './wallLayout'
+import { readPosition, savePosition, useWallSnapshot, wallKey } from './wallMemory'
 
 type WallView = {
   columns: number; stride: number; height: number; offset: number; period: number
@@ -9,8 +10,7 @@ type WallView = {
 type FollowOptions = WallView & {
   width: number; gap: number; now: number; current: string
   collection: string; query: string; limited: boolean
-  items: WallEntry[]; positions?: Map<string, WallPosition>
-  searches?: Map<string, WallSearch>
+  items: WallEntry[]
   follow: boolean; reduce: boolean; locate: number
 }
 
@@ -19,6 +19,7 @@ function bookmark(items: FollowOptions['items'], cursor: number, view: WallView 
   const row = y / view.stride % Math.max(1, view.period)
   const first = view.layout.before(Math.floor(row) * view.columns)
   return { cursor: items[cursor], top: items[first] ?? items[cursor], fraction: row % 1,
+    next: items[cursor + 1], previous: items[cursor - 1], below: items[first + 1],
     bottom: !view.offset && view.end > 0 && view.end - y < 1 }
 }
 
@@ -26,7 +27,7 @@ function bookmark(items: FollowOptions['items'], cursor: number, view: WallView 
 // each successive grid loses a few songs every time the column count changes.
 export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   width, height, columns, stride, gap, layout, offset, period, now, current, items,
-  query, limited, collection, positions, searches, reduce, locate, follow
+  query, limited, collection, reduce, locate, follow
 }: FollowOptions) {
   useWallMorph(viewport,collection,reduce)
   const [cursor, focus] = useState(Math.max(now, 0))
@@ -40,6 +41,21 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   const frame = useRef(0)
   const selection = useRef(cursor)
   useLayoutEffect(() => { selection.current = cursor }, [cursor])
+  useWallSnapshot(() => {
+    const state = previous.current
+    if (!state) return
+    const key = wallKey(collection)
+    // Read the destination before cleanup cancels a follow animation.
+    // A manual scroll clears it, so the user's position still wins.
+    const target = viewport.current?.dataset.following
+    const displayed = bookmark(state.items, target ? now : selection.current, state.view,
+      target ? Number(target) : last.current)
+    if (state.query) {
+      savePosition(key + '.result', displayed, state.current)
+      const unfiltered = resume.current.get(state.limited)
+      if (unfiltered) savePosition(key, unfiltered, state.current)
+    } else savePosition(key, displayed, state.current)
+  })
   function interrupt() {
     cancelAnimationFrame(frame.current)
     if (viewport.current) delete viewport.current.dataset.following
@@ -85,11 +101,19 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
       if (saved) resume.current.set(old.limited, { ...saved, origin: base })
     }
     if (locating || (changed && follow)) resume.current.clear()
-    const remembered = !old && positions?.get(collection)
+    const key = wallKey(collection)
+    const playing = follow && !collection ? current : undefined
+    const remembered = !old && readPosition(key, playing)
     if (remembered && query) resume.current.set(limited, { ...remembered, origin: null })
     const local = !query && scope && resume.current.get(limited)
-    const saved = local || (query ? !old && searches?.get(collection)?.result : remembered)
-    const restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
+    const saved = local || (query ? !old && readPosition(key + '.result', playing) : remembered)
+    // A queue edit can happen while the whole picker is closed. Never
+    // match another occurrence by song id if the original was removed.
+    let restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
+    if (saved && !collection && restored < 0) {
+      if (saved.next) restored = wallIndexOf(items, saved.next, collection)
+      if (restored < 0 && saved.previous) restored = wallIndexOf(items, saved.previous, collection)
+    }
     const seek = locating || (changed && follow && now >= 0)
     const place = (top: number, preserve = false) => {
       el.scrollTop = top
@@ -97,12 +121,12 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
       if (!preserve) origin.current = { view, top: last.current }
     }
     if (!old || scope || (changed && now >= 0) || locating || moving) {
-      const kept = old && moving && !changed && old.items[selection.current]
-      const index = kept ? wallIndexOf(items, kept, collection) : -1
+      const index = moving && !changed ? wallCursorAfterEdit(old.items, items, selection.current, collection) : -1
       focus(restored >= 0 ? restored : !locating && index >= 0 ? index : Math.max(now, 0))
     }
     if (saved && restored >= 0) {
-      const first = wallIndexOf(items, saved.top, collection)
+      let first = wallIndexOf(items, saved.top, collection)
+      if (first < 0 && !collection && saved.below) first = wallIndexOf(items, saved.below, collection)
       if (local && local.origin && first >= 0) {
         const base = local.origin
         const row = Math.floor(base.top / base.view.stride) % base.view.period
@@ -152,21 +176,8 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     }
     frame.current = requestAnimationFrame(move)
   }, [viewport, width, height, columns, stride, gap, layout, offset, period, now, current, items,
-    query, limited, collection, positions, searches, reduce, locate, follow])
+    query, limited, collection, reduce, locate, follow])
 
-  useLayoutEffect(() => () => {
-    const state = previous.current
-    if (!positions || !state) return
-    const displayed = bookmark(state.items, selection.current, state.view, last.current)
-    const filter = state.query && searches?.get(collection)
-    if (filter) filter.result = displayed
-    const saved = state.query ? resume.current.get(state.limited) : displayed
-    if (!saved) return
-    positions.delete(collection)
-    const { cursor, top, fraction, bottom } = saved
-    positions.set(collection, { cursor, top, fraction, bottom })
-    if (positions.size > 32) positions.delete(positions.keys().next().value!)
-  }, [positions, searches, collection])
   return { cursor, focus, interrupt }
 }
 

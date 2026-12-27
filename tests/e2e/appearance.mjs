@@ -464,11 +464,35 @@ try {
     assert.deepEqual((await read()).queue, order)
     assert.equal((await read()).current, current[5].key)
     await send({ type: 'queueEdit', action: 'undo' })
-    await indexRows.evaluate(el => { el.scrollTop = 0 })
+    await expectFirst(current[0].key)
+    assert.deepEqual((await read()).queue, current)
+    assert.equal((await read()).current, current[5].key)
+    await send({ type: 'queueEdit', action: 'redo' })
+    await w.waitForFunction(key =>
+      document.querySelector('.wall-entries [data-key="' + CSS.escape(key) + '"]'), current[0].key)
+    assert.deepEqual((await read()).queue, order)
+    await send({ type: 'queueEdit', action: 'undo' })
     await expectFirst(current[0].key)
     assert.deepEqual((await read()).queue, current)
     await w.keyboard.press('Escape')
     await indexRows.waitFor({ state: 'detached' })
+    // Removing the browsed occurrence while away should focus the next
+    // surviving queue key, even if the same recording occurs elsewhere.
+    await wall.press('End')
+    await wall.press('ArrowLeft')
+    await wall.locator('#cover-choice-' + (ids.length - 2) + '[data-cursor=true]').waitFor()
+    const trigger = w.locator('footer .cover-trigger')
+    await trigger.click()
+    await wall.waitFor({ state: 'detached' })
+    await send({ type: 'queueEdit', action: 'remove', keys: [current.at(-2).key] })
+    await trigger.click()
+    const neighbour = wall.locator('#cover-choice-' + (ids.length - 2) + '[data-cursor=true]')
+    await neighbour.waitFor()
+    assert.equal(await neighbour.getAttribute('data-entry'), current.at(-1).key)
+    assert.equal((await read()).current, current[5].key)
+    await send({ type: 'queueEdit', action: 'undo' })
+    assert.deepEqual((await read()).queue, current)
+    await wall.press('Home')
     const search = w.getByLabel('搜索歌曲', { exact: true })
     await w.keyboard.press('Control+f')
     assert.ok(await search.evaluate((el) => el === document.activeElement))
@@ -550,6 +574,27 @@ try {
       return true
     })
     assert.ok(stopped, 'cover wall moved during manual scrolling')
+    // Leave in the first frame of an automatic follow. Reopening must
+    // land on its destination, not the transient row at the midpoint.
+    await wall.evaluate(el => {
+      const watch = new MutationObserver(() => {
+        if (!el.dataset.following) return
+        watch.disconnect()
+        document.querySelector('footer .cover-trigger').click()
+      })
+      watch.observe(el, { attributes: true, attributeFilter: ['data-following'] })
+    })
+    await send({ type: 'select', id: current.at(-1).key })
+    await wall.waitFor({ state: 'detached' })
+    await w.locator('footer .cover-trigger').click()
+    const resumed = wall.locator('[aria-selected=true][data-cursor=true]')
+    await resumed.waitFor()
+    assert.equal(await resumed.getAttribute('data-entry'), current.at(-1).key)
+    assert(await resumed.evaluate(tile => {
+      const box = tile.getBoundingClientRect()
+      const area = tile.closest('.cover-wall').getBoundingClientRect()
+      return box.top >= area.top && box.bottom <= area.bottom + 1
+    }))
     for (const i of [52, 3, 45, ids.length - 2]) {
       await send({ type: 'select', id: current[i].key })
       await w.waitForTimeout(42)

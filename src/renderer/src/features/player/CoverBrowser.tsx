@@ -28,7 +28,9 @@ import './coverBrowser.css'
 import './wallLayout.css'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
-import { wallLayout, wallNearestRow, type WallPosition, type WallSearch } from './wallLayout'
+import { wallLayout, wallNearestRow } from './wallLayout'
+import { recall, remember as record } from '../../ui/browseMemory'
+import { rememberQuery, wallKey } from './wallMemory'
 
 type CoverAction = { x: number; y: number; origin?: HTMLElement; track: Track; entry?: string; play: () => void }
 function CoverMenu({
@@ -111,7 +113,7 @@ function CoverMenu({
 }
 
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
-  positions?: Map<string, WallPosition>
+  remember: boolean
   time: number
   credits: ReactNode
   actions: ReactNode
@@ -166,8 +168,6 @@ function useWallTracks(s: Shared['s'], collection: string, query: string) {
 
 const Wall = memo(function Wall({
   locate,
-  positions,
-  searches,
   controls,
   s,
   en,
@@ -180,8 +180,6 @@ const Wall = memo(function Wall({
   context
 }: Pick<Shared, 's' | 'en' | 'send'> & {
   locate: number
-  positions?: Map<string, WallPosition>
-  searches?: Map<string, WallSearch>
   controls: RefObject<WallControls | null>
   collection: string
   query: string
@@ -250,7 +248,7 @@ const Wall = memo(function Wall({
   }, [locate])
   const { cursor, focus, interrupt } = useCoverFollow(viewport, {
     width, height, columns, stride, gap, layout, offset, period, now, current: s.current, items,
-    query, limited, collection, positions, searches, reduce: useMotion(p).collections, locate, follow: p.wallFollow
+    query, limited, collection, reduce: useMotion(p).collections, locate, follow: p.wallFollow
   })
   const primaryRow = (row: number) => wallNearestRow(row,
     ((grid.scrollOffset ?? 0) + height / 2) / stride - .5, loop ? period : 0)
@@ -485,7 +483,7 @@ const Wall = memo(function Wall({
   )
 })
 
-export function CoverBrowser({ s, en, send, open, time, actions, credits, positions }: Props) {
+export function CoverBrowser({ s, en, send, open, time, actions, credits, remember }: Props) {
   const t = active(s)
   const [menu, context] = useState<CoverAction>()
   const hero = useCoverFlight(s.current, t?.id, useMotion(s.prefs).collections)
@@ -495,21 +493,24 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
     dispatch.current = send
   }, [send])
   const chooseTrack = useCallback<Shared['send']>((c) => dispatch.current(c), [])
-  const [id, choose] = useState(t ? '' : 'local')
-  const [query, search] = useState('')
-  // Search text lives only while the picker is open and memory is enabled.
-  // Each scope keeps its result cursor separate from its unfiltered position.
-  const searches = useMemo(() => positions && new Map<string, WallSearch>(), [positions])
+  const [id, choose] = useState(() => {
+    const saved = recall('tab', 'wall.collection')
+    return s.lists.find(list => wallKey(list.id) === saved)?.id ?? (saved === wallKey('') || t ? '' : 'local')
+  })
+  const [query, setQuery] = useState(() => recall('text', wallKey(id)) ?? '')
+  function search(text: string) {
+    setQuery(text)
+    rememberQuery(wallKey(id), text)
+  }
   function browse(next: string) {
     if (next === id) return
-    searches?.delete(id)
-    if (searches && query) {
-      searches.set(id, { text: query })
-      if (searches.size > 32) searches.delete(searches.keys().next().value!)
-    }
-    search(searches?.get(next)?.text ?? '')
+    record('tab', 'wall.collection', wallKey(next))
+    setQuery(recall('text', wallKey(next)) ?? '')
     choose(next)
   }
+  useLayoutEffect(() => {
+    if (!remember) setQuery('')
+  }, [remember])
   const [locate, follow] = useState(0)
   const swipe=useRef<{x:number;y:number;pointer:number}|undefined>(undefined)
   const consumedSwipe=useRef(false)
@@ -731,9 +732,9 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
                   if (!controls.current?.hasCurrent) {
                     search('')
                     if (list && !list.ids.includes(t.id)) {
-                      positions?.delete('')
-                      searches?.delete('')
-                      choose('')
+                      record('scroll', wallKey(''), '')
+                      rememberQuery(wallKey(''), '')
+                      browse('')
                     }
                   }
                   follow((n) => n + 1)
@@ -810,8 +811,6 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
           {t?.title || label}
         </button>}</Reveal>
       <Wall
-        positions={positions}
-        searches={searches}
         controls={controls}
         locate={locate}
         key={list?.id || ''}
@@ -830,7 +829,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
       </Reveal>
       <Reveal className="wall-drawer" mode="overlay">
         {indexOpen && <WallIndex collection={list?.id || ''} en={en} s={s} send={chooseTrack}
-          remember={!!positions} cancelReorder={cancelReorder} close={closeIndex} />}
+          remember={remember} cancelReorder={cancelReorder} close={closeIndex} />}
       </Reveal>
       {menu && (
         <CoverMenu menu={menu} s={s} send={send} en={en} open={open} close={() => context(undefined)} />

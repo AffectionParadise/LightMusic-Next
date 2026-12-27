@@ -1215,7 +1215,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   foliaAiAutoTheme:['仅在有同步歌词且未绑定主题时发送曲名与歌词节选，通过对比度检查后自动保存并绑定。','For unbound tracks with timed lyrics, send the title and an excerpt. Save and bind only after contrast checks.'],
   foliaAiDailyLimit:['可设为 1 至 1000 次，含试连和分批请求。重启保留计数，按 UTC 日重置。0 仅允许手动请求且不限次数。','Limit to 1–1,000 per UTC day, including tests and each batch. Counts survive restarts. Zero allows unlimited manual requests only.'],
   wallFollow:['切换歌曲时将当前封面滚到可视区域。','Scroll to the playing cover on track changes.'],
-  wallRemember:['分开记住队列与最近浏览的歌单。仅限当前窗口，关闭此项或进入隐私播放会清除位置。','Keep separate positions for the queue and recent playlists in this window. Turning this off or entering private mode clears them.'],
+  wallRemember:['分开记住各列表的封面和索引。重启恢复遵循浏览记忆设置，保存关键词需开启「恢复页内筛选文字」。关闭此项或进入隐私播放会清除封面选歌记忆。','Remember covers and index views per list. Restart follows browsing settings. Enable Restore text filters for keywords. Turning this off or entering private playback clears cover browsing data.'],
   wallCard:['网格中在封面下方显示歌名，关闭后只显示封面。','Show song titles under grid covers. Turn off for artwork alone.'],
   wallSuite:['切换封面网格、布拉维信息缝、海报或电台。','Switch between grid, Bravais, poster and radio views.'],
   wallRadioHide:['电台只显示队列中截至当前项的歌曲。','Show the queue through the current occurrence.'],

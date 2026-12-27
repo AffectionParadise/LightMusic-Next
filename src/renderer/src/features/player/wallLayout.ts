@@ -29,8 +29,10 @@ export function wallDirectory(t: { folder?: string; folderRoot?: string; folderI
   const folder = at.slice(0,path.length + 1)
   return { folder, key: JSON.stringify(folder), label: labels[path.length] }
 }
-export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number; bottom?: boolean }
-export type WallSearch = { text: string; result?: WallPosition }
+export type WallPosition = {
+  cursor: WallEntry; top: WallEntry; fraction: number; bottom?: boolean
+  next?: WallEntry; previous?: WallEntry; below?: WallEntry
+}
 
 type WallView = {
   columns: number; stride: number; height: number; end: number
@@ -83,6 +85,25 @@ export function wallIndexOf(items: readonly WallEntry[], entry: WallEntry, colle
   if (exact >= 0 || !collection) return exact
   const found = items.findIndex(t => t.id === entry.id)
   return found >= 0 && !items.some((t, i) => i !== found && t.id === entry.id) ? found : -1
+}
+
+// After a deletion keep the next surviving occurrence, or the preceding
+// one at the tail. Queue duplicates must never match by recording id.
+export function wallCursorAfterEdit(old: WallEntry[], items: WallEntry[], cursor: number, collection: string) {
+  const selected = old[cursor]
+  if (!selected || !items.length) return -1
+  const kept = wallIndexOf(items, selected, collection)
+  if (kept >= 0 || collection) return kept
+  const remaining = new Map(items.map((entry, i) => [entry.key, i]))
+  for (let i = cursor + 1; i < old.length; i++) {
+    const next = remaining.get(old[i].key)
+    if (next !== undefined) return next
+  }
+  for (let i = cursor - 1; i >= 0; i--) {
+    const before = remaining.get(old[i].key)
+    if (before !== undefined) return before
+  }
+  return -1
 }
 
 // Twelve slots per block, as in the Bravais controls. Empty slots must never

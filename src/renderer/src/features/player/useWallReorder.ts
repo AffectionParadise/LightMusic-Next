@@ -9,7 +9,7 @@ type Reorder = {
   entries: Entry[]
   version?: number
   rowHeight: number
-  move: (key: string, anchor: string, after: boolean, version?: number) => void
+  move: (key: string, anchor: string, after: boolean, version?: number, origin?: number) => void
 }
 
 // Chromium's native drag can lose drop and dragend when either virtual row
@@ -114,7 +114,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       el.style.removeProperty('--wall-drop')
       show(undefined)
       point(undefined)
-      if (target) move(item.key, entries[target.index].key, target.after, version)
+      if (target) move(item.key, entries[target.index].key, target.after, version, origin)
     }
     const abort = () => finish()
     stop.current = abort

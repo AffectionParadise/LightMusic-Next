@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { startupChoices } from '../../../core/libraryPage'
 import type { Prefs, State } from '../../../shared/model'
+import { privateMode } from '../../../shared/playHistory'
 import { browsePaused, maxEntries, memorySwitches, readMemory, type MemoryKind, type MemoryRow } from '../../../core/browseMemory'
 
 const storageKey = 'lightmusic.browse.v1'
@@ -8,6 +9,7 @@ let rows = new Map<string, MemoryRow>()
 const session = new Map<string, string>()
 let prefs: Prefs | undefined
 let paused = false
+let covers = false
 let pending: ReturnType<typeof setTimeout> | undefined
 let dirty = false
 
@@ -25,6 +27,9 @@ function schedule() {
   dirty = true
   pending ??= setTimeout(flush, 350)
 }
+function sessionResult(key: string, prefs: Prefs) {
+  return !prefs.rememberFilterText && key.startsWith('wall.') && key.endsWith('.result')
+}
 export function configureMemory(s: State) {
   if (!prefs) {
     try { rows = readMemory(localStorage.getItem(storageKey)) } catch { /* New profile. */ }
@@ -33,12 +38,17 @@ export function configureMemory(s: State) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
   }
   const next = s.prefs
+  // The picker has stricter privacy than general browsing, even when
+  // private browsing is disabled. Also reject late saves on unmount.
+  const enabled = next.wallRemember && !privateMode(s) && !s.privateTrack
+  if (!enabled && (covers || !prefs)) clearMemory('wall.')
+  covers = enabled
   const privacy = browsePaused(s)
   if (privacy !== paused) session.clear()
   paused = privacy
   if (!prefs || prefs.searchLimit !== next.searchLimit || Object.values(memorySwitches).some((name) => prefs?.[name] !== next[name])) {
     for (const [id, row] of rows) {
-      if (!next[memorySwitches[row.kind]] || (row.kind === 'search' && !next.searchLimit)) {
+      if (!next[memorySwitches[row.kind]] || (row.kind === 'search' && !next.searchLimit) || sessionResult(row.key, next)) {
         rows.delete(id)
         session.delete(id)
         dirty = true
@@ -60,12 +70,13 @@ export function recall(kind: MemoryKind, key: string) {
   return session.get(id) ?? (!paused ? rows.get(id)?.value : undefined)
 }
 export function remember(kind: MemoryKind, key: string, value: string) {
+  if (!covers && key.startsWith('wall.')) return
   if (!prefs || !key || key.length > 220 || value.length > 1024) return
   const id = kind + ':' + key
   session.delete(id)
   session.set(id, value)
   if (session.size > maxEntries) session.delete(session.keys().next().value!)
-  if (paused || !prefs[memorySwitches[kind]]) return
+  if (paused || !prefs[memorySwitches[kind]] || sessionResult(key, prefs)) return
   if (kind === 'search' && (!prefs.searchLimit || /https?:\/\//i.test(value))) value = ''
   if (rows.get(id)?.value === value) return
   const removed = rows.delete(id)

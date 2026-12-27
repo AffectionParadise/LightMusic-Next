@@ -825,6 +825,65 @@ try {
   console.log('PASS narrow English controls, ordering and preview widths')
   assert.deepEqual(errors, [])
   console.log('PASS startup view without playback, hidden controls and restart persistence')
+
+  // Quit with the index still open, then restore the grid and the drawer
+  // independently. Closing the app must not require unmounting the picker.
+  await set({ style:saved.prefs.style, wallSuite:'grid', wallRemember:true, rememberFilterText:true,
+    rememberTabs:true, rememberScroll:true, rememberFilters:true, foliaAutoHide:false })
+  await pref('rememberFilterText', true)
+  const openWall = async () => {
+    await w.locator('footer .cover-trigger').click()
+    await w.locator('.cover-wall .wall-tile').first().waitFor()
+  }
+  const inspect = () => w.locator('.cover-browser').evaluate(el => ({
+    scope: el.querySelector('.wall-collection select').value,
+    text: el.querySelector('.wall-search input').value,
+    top: Math.round(el.querySelector('.cover-wall').scrollTop),
+    cursor: el.querySelector('.cover-wall').getAttribute('aria-activedescendant'),
+    query: el.querySelector('.wall-index input').value,
+    offset: Math.round(el.querySelector('.wall-entries').scrollTop),
+    marked: el.querySelector('.wall-entry[aria-pressed=true]')?.dataset.key
+  }))
+  await app.close()
+  await launch()
+  await openWall()
+  await w.locator('.wall-collection select').selectOption('wall-scroll')
+  await w.locator('.wall-search input').fill('Amber')
+  const covers = w.locator('.cover-wall')
+  await covers.locator('[aria-setsize="40"]').first().waitFor()
+  await covers.press('End')
+  await covers.press('ArrowLeft')
+  await covers.locator('#cover-choice-38[data-cursor=true]').waitFor()
+  await w.locator('.wall-index-toggle').click()
+  await button('Tracks', w.locator('.wall-index')).click()
+  await w.locator('.wall-index input').fill('Blue')
+  await w.locator('.wall-index .queue-heading').getByText('40', { exact:true }).waitFor()
+  await w.locator('.wall-entries').evaluate(el => { el.scrollTop = 52 * 18 })
+  const chosen = '.wall-entry[data-key^="61-"]'
+  await w.locator(chosen).click()
+  await w.locator(chosen + '[aria-pressed=true]').waitFor()
+  const expected = await inspect()
+  const orderBeforeExit = await read()
+  assert(expected.marked && expected.offset > 0 && expected.top > 0)
+  for (const restart of [false, true]) {
+    if (restart) {
+      await app.close()
+      await launch()
+    } else {
+      await w.locator('footer .cover-trigger').click()
+      await w.locator('.cover-browser').waitFor({state:'detached'})
+    }
+    await openWall()
+    await w.locator('.wall-index-toggle').click()
+    await w.locator(chosen + '[aria-pressed=true]').waitFor()
+    assert.deepEqual(await inspect(), expected)
+    const actual = await read()
+    assert.deepEqual(actual.queue, orderBeforeExit.queue)
+    assert.equal(actual.current, orderBeforeExit.current)
+    assert.equal(actual.playing, false)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS independent cover and index filters, selection, position and queue on reopen and restart')
 } catch (e) {
   if (w && !w.isClosed()) {
     console.error(

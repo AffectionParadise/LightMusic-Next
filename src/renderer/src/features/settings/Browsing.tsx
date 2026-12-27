@@ -109,6 +109,7 @@ export function ManageMemory({ en }: Pick<Props, 'en'>) {
     ['favorites.', '收藏', 'Favorites'], ['search.', '搜索草稿与分类', 'Search drafts & tabs'],
     ['downloads.', '下载管理', 'Downloads'], ['history.', '播放历史视图', 'History view'],
     ['queue.', '播放队列', 'Play queue'], ['podcasts.', '播客订阅', 'Podcasts'],
+    ['wall.', '封面选歌', 'Cover browser'],
     ['home.', '家庭媒体库', 'Home library'], ['styles.', '歌词样式', 'Lyric styles'],
     ['commands.', '命令面板', 'Commands'], ['settings.', '设置', 'Settings']
   ]
