@@ -168,9 +168,6 @@
 .fx-screen .lyric-scroll {
   padding-inline: 5%;
 }
-.fx-screen .stamp {
-  visibility: hidden;
-}
 .fx-screen .folia {
   position: absolute;
   inset: 0;

@@ -154,7 +154,9 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }:
       setTracking(css.letterSpacing === 'normal' ? '0px' : css.letterSpacing)
       if (!desktop && box.clientWidth > 0) setWidth(box.clientWidth)
     }
-    measure()
+    // While scrubbing the next frame often replaces this line. Measure
+    // after normal layout, instead of forcing two synchronous passes.
+    if (!span.closest('[data-scrubbing]')) measure()
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
@@ -377,6 +379,7 @@ const WordPaint = memo(function WordPaint({
       data-segments={w.segments?.ends.join(',')}
       data-fragment={fragment}
       data-front={current || undefined}
+      data-lit={!desktop && !letters && glow * look.halo > 0 || undefined}
       style={
         {
           '--progress': progress * 100 + '%',
@@ -406,6 +409,7 @@ const WordPaint = memo(function WordPaint({
               <span
                 className="lyric-glyph"
                 key={k}
+                data-lit={!reduce && glow * envelope * look.halo > 0 || undefined}
                 style={
                   {
                     '--progress': ((front - from) / share) * 100 + '%',
@@ -488,18 +492,24 @@ const LyricRows = memo(function LyricRows({
   frame,
   total,
   en,
+  studio,
   setReading,
   reduce
 }: {
   s: State
   frame: VocalFrame
+  studio: boolean
   total: number
   en: boolean
   reduce: boolean
   setReading: (reading: boolean) => void
 }) {
   const typeface = useLyricFont(s.prefs)
-  const focus = frame.groups.size ? frame.groups : new Set(frame.anchor >= 0 ? [frame.anchor] : [])
+  // Before the first timestamp, the reader is already parked on row zero.
+  // Resolve its neighbours now so the first note doesn't start a filter
+  // and opacity animation on every row in both readers.
+  const timed = s.lines[0]?.time >= 0
+  const focus = frame.groups.size ? frame.groups : new Set(timed ? [Math.max(0, frame.anchor)] : [])
   const depths = lyricDepths(s.lines, focus)
   // Most lines keep the same distance and have no active voices on a handoff.
   // Don't reformat every timestamp and rebuild every voice for each new lead.
@@ -515,15 +525,16 @@ const LyricRows = memo(function LyricRows({
       en={en}
       reduce={reduce}
       setReading={setReading}
+      studio={studio}
       voices={frame.groups.has(i) ? frame.active : undefined}
       current={i === frame.anchor}
-      distance={frame.anchor >= 0 ? depths[i] : undefined}
+      distance={timed ? depths[i] : undefined}
     />
   ))
 })
 
 const LyricRow = memo(function LyricRow({
-  i, lines, prefs: p, session, total, typeface, en, reduce, setReading, voices, current, distance
+  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, distance
 }: Pick<State, 'lines' | 'prefs' | 'session'> & {
   i: number
   total: number
@@ -531,6 +542,7 @@ const LyricRow = memo(function LyricRow({
   en: boolean
   reduce: boolean
   setReading: (reading: boolean) => void
+  studio: boolean
   voices?: VocalFrame['active']
   current: boolean
   distance?: number
@@ -584,7 +596,7 @@ const LyricRow = memo(function LyricRow({
         data-active={on || undefined}
         role={l.time >= 0 ? 'button' : undefined}
         aria-label={label ? [label, ...tracks.map(k => l[k])].join(' · ') : undefined}
-        data-tip={l.time >= 0 && !l.kind ? hint : undefined}
+        data-tip={!studio && l.time >= 0 && !l.kind ? hint : undefined}
         aria-description={l.time >= 0 && !l.kind ? hint : undefined}
         tabIndex={-1}
         onKeyDown={(e) => {
@@ -639,7 +651,8 @@ const LyricRow = memo(function LyricRow({
       aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
       onDoubleClick={() => locate(l)}
     >
-      {l.time >= 0 && (
+      {/* The inert studio never exposes timestamp controls. */}
+      {!studio && l.time >= 0 && (
         <button
           className="stamp"
           tabIndex={-1}
@@ -735,19 +748,25 @@ export function Lyrics({
       running.clear()
     }
     let resume = 0
-    const list = ref.current
+    // A sidecar can replace the loading view after the session starts.
+    // Use the mounted reader at seek time, never the one from registration.
+    let marked: HTMLDivElement | null = null
+    function clearSeek() {
+      if (marked) delete marked.dataset.seeking
+      marked = null
+    }
     function afterSeek() {
       cancelAnimationFrame(resume)
       // Commit the new time once with no CSS interpolation from the old words.
       resume = requestAnimationFrame(() => {
-        resume = requestAnimationFrame(() => {
-          if (list) delete list.dataset.seeking
-        })
+        resume = requestAnimationFrame(clearSeek)
       })
     }
     function restart() {
       cancelAnimationFrame(resume)
-      if (list) list.dataset.seeking = 'true'
+      clearSeek()
+      marked = ref.current
+      if (marked) marked.dataset.seeking = 'true'
       cancel()
       reset()
     }
@@ -764,7 +783,7 @@ export function Lyrics({
       player.removeEventListener('seeking', restart)
       player.removeEventListener('seeked', afterSeek)
       cancelAnimationFrame(resume)
-      if (list) delete list.dataset.seeking
+      clearSeek()
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [s.session, s.handoff, preview, studio])
@@ -778,7 +797,7 @@ export function Lyrics({
     const offset = step ? Math.round((s.prefs.offset + step) * 1000) / 1000 : 0
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
-  const lastSession = useRef<number>(undefined)
+  const previousList = useRef<{ element: HTMLDivElement; session: number }>(undefined)
   const previousLeads = useRef<number[]>([])
   const typeface = useLyricFont(s.prefs)
   useLayoutEffect(() => {
@@ -788,13 +807,14 @@ export function Lyrics({
       for (const a of running) a.cancel()
       running.clear()
     }
-    const changed = lastSession.current !== s.session
+    const fresh = previousList.current?.element !== el
+    const changed = fresh || previousList.current?.session !== s.session
     const previousLead = previousLeads.current[0]
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     // A new track may render an empty shell before the sidecar arrives.
     // Anchor the first real cue directly, even if the session is already known.
-    lastSession.current = el && synced ? s.session : undefined
+    previousList.current = el && synced ? { element: el, session: s.session } : undefined
     if (!el || reading || menu || !synced) {
       stop()
       if (el && changed) el.scrollTop = 0
@@ -813,7 +833,9 @@ export function Lyrics({
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
     // The media element can finish seeking before React receives the new
     // snapshot. Include that commit in the same no-transition style pass.
-    const mark = jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
+    // A freshly mounted list has no preceding visual state to transition
+    // from. Toggling the flag would restyle every row twice on track load.
+    const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     center()
@@ -825,6 +847,7 @@ export function Lyrics({
       !duration ||
       (studio && !s.playing) || (!preview && media.seeking) ||
       el.dataset.seeking ||
+      el.hasAttribute('data-covered') ||
       Math.abs(delta) > el.clientHeight
     ) {
       stop()
@@ -865,6 +888,10 @@ export function Lyrics({
       if (Math.abs(el.scrollTop - before) >= 1) stop()
     }
     el.addEventListener('lyricfront', reflow)
+    // A wrapped cue can cross the viewport several times without a change
+    // of line. Follow its front and any late measurement during a drag.
+    if (preview && !studio && !row.hasAttribute('data-overflow-cue') && !last.hasAttribute('data-overflow-cue'))
+      return () => el.removeEventListener('lyricfront', reflow)
     const resize = new ResizeObserver(reflow)
     resize.observe(el)
     resize.observe(row)
@@ -909,7 +936,7 @@ export function Lyrics({
           {s.loadingLyrics && <BusyIcon />}
           {emptyLyricsMessage(s, en)}
         </span>
-        {track && (
+        {track && !studio && (
           <button className="pill" onClick={() => send({ type: 'openLyrics' })}><Icon name="lyricOpen" size={15} cls="action-symbol" />
             {cn('打开歌词文件', 'Open lyrics file')}
           </button>
@@ -1031,7 +1058,7 @@ export function Lyrics({
       >
         <LyricClock.Provider value={now}>
           <Appearance.Provider value={look}>
-            <LyricRows s={s} frame={frame} total={total} en={en} setReading={setReading} reduce={reduce} />
+            <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
           </Appearance.Provider>
         </LyricClock.Provider>
       </div>

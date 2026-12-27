@@ -14,6 +14,8 @@ import { Lyrics } from './lyrics'
 import { readRegularDraft, regularSettings } from '../../../../shared/regularLyrics'
 import { handwriting } from './handwriting'
 import { ColorPicker } from '../../ui/ColorPicker'
+import { useLayerClosing } from '../../ui/Popups'
+import { watchReaderCover } from './readerCover'
 import './studio.css'
 
 const sample = parseLyric(
@@ -112,16 +114,18 @@ function Preview({
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
   const real = !!(song && timed && s.duration > 0)
   const regular = mode === 'normal'
+  const pending = regular && !!song && !real && s.loadingLyrics
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
   const [start] = useState(real ? time : regular ? samplePeriod + 8 : 0)
   const followPlayer = regular && real && enabled && (s.playing || !audition)
-  const running = enabled && (!followPlayer || s.playing)
+  const running = !pending && enabled && (!followPlayer || s.playing)
   function togglePreview() {
     if (regular && real && !s.playing && !running) auditionWhilePaused(true)
     play(!running)
   }
   const demoDuet = regular && !!(profile.tuning?.regularLook as State['prefs']['regularLook'])?.duet
   const demo = useMemo(() => {
+    if (real || pending) return []
     if (!regular) return sample
     const lines = Array.from({ length: regularSample.length * 3 }, (_, index) => {
       const [text, roman, zh, english] = regularSample[index % regularSample.length]
@@ -144,7 +148,7 @@ function Preview({
       const time = line.time - 0.01
       return [{ time, text, words: [{ text, startTime: time, endTime: line.time }] }, line]
     })
-  }, [en, regular, demoDuet])
+  }, [en, regular, demoDuet, real, pending])
   const state = useMemo(
     () => ({
       ...s,
@@ -171,7 +175,7 @@ function Preview({
   const action = running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'
   const title = fallback === mode
     ? en ? 'WebGL2 unavailable · Using Partita' : 'WebGL2 不可用，暂用「云阶」'
-    : real ? song.title : en ? 'Sample lyrics' : '示例歌词'
+    : real || pending ? song.title : en ? 'Sample lyrics' : '示例歌词'
   return (
     <div className="fx-audition">
       {/* The preview can mount nested frames while the user edits a value. */}
@@ -181,8 +185,8 @@ function Preview({
         inert
       >
         {regular ? (
-          <RegularPreview key={real ? 'track' : 'example'} s={state} example={!real}
-            start={real ? time : samplePeriod + 8} liveTime={followPlayer ? time : undefined}
+          <RegularPreview key={real || pending ? 'track' : 'example'} s={state} example={!real && !pending}
+            start={real || pending ? time : samplePeriod + 8} liveTime={followPlayer || pending ? time : undefined}
             {...{ en, duration, running }} />
         ) : <Folia
           s={state}
@@ -199,6 +203,7 @@ function Preview({
       <div className="fx-sample" data-running={running}>
         <button
           className="fx-play"
+          disabled={pending}
           aria-label={action}
           data-tip={action}
           onClick={togglePreview}
@@ -206,7 +211,7 @@ function Preview({
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
         <span data-tip={title}>{title}</span>
-        <small>{followPlayer && running ? (en ? 'In sync' : '跟随播放') :
+        <small>{pending ? (en ? 'Loading lyrics…' : '正在加载歌词…') : followPlayer && running ? (en ? 'In sync' : '跟随播放') :
           running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>
     </div>
@@ -220,6 +225,14 @@ export function EffectStudio(props: Props) {
   const name = en ? style?.en : style?.zh
   const p = s.prefs
   const motion = useMotion(p)
+  const closing = useLayerClosing()
+  const workspace = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (mode !== 'normal' || closing || !s.lines.length) return
+    const dialog = workspace.current?.closest<HTMLElement>('.dialog')
+    const list = document.querySelector<HTMLElement>('.playpage > .words[data-regular-reader] > .lyric-scroll')
+    if (dialog && list) return watchReaderCover(dialog, list)
+  }, [mode, closing, s.session, s.lines.length, p.style, p.fontSize, p.regularLook, theme])
   const [keywords, setKeywords] = useState(p.tuneKeywords)
   const [profile, update] = useState<EffectProfile>(() => ({
     ...(mode === 'normal' ? { tuning: regularSettings(p) } : p.foliaProfiles?.[mode]),
@@ -395,7 +408,7 @@ export function EffectStudio(props: Props) {
     }
   }
   return (
-    <div className="fx-workspace" data-mode={mode}>
+    <div className="fx-workspace" ref={workspace} data-mode={mode}>
       {picker && (
         <ColorPicker {...picker} en={en}
           change={(color) => { chosenColor.current = color }}

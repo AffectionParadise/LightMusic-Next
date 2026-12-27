@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent, type RefObject } from '
 import { snapValue } from '../../../core/componentMotion'
 import { rangeStyle, thumbDiameter } from './rangeStyle'
 
-export function rangePosition(e: PointerEvent<HTMLInputElement>, vertical = false) {
+export function rangePosition(
+  e: Pick<PointerEvent<HTMLInputElement>, 'currentTarget' | 'clientX' | 'clientY'>,
+  vertical = false
+) {
   const r = e.currentTarget.getBoundingClientRect()
   const length = vertical ? r.height : r.width
   const position = vertical ? r.bottom - e.clientY : e.clientX - r.left

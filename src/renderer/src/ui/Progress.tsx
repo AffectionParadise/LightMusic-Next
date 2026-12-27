@@ -3,7 +3,7 @@ import { sectionAt, sectionLabel, SongSections } from './SongSections'
 import { useProgressMotion } from './useProgressMotion'
 import { ExactValue } from './ExactValue'
 import { Layer } from './Popups'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { duration, timestamp, type Command, type Prefs, type State } from '../../../shared/model'
 import { currentLine } from '../../../core/lyrics'
 import { rangePosition, rangeStyle } from './Inputs'
@@ -73,6 +73,11 @@ function SeekProgress({
   const dragging = !!position && !pending
   const input = useRef<HTMLInputElement>(null)
   const owner = useRef<number | null>(null)
+  const move = useRef({ frame: 0, clientX: 0, clientY: 0 })
+  function cancelMove() {
+    if (move.current.frame) cancelAnimationFrame(move.current.frame)
+    move.current.frame = 0
+  }
   const [hover, preview] = useState<number | null>(null)
   useProgressMotion(input, session, shown, total, smooth && s.playing && !s.stopping && !position)
   const target = dragging ? shown : hover
@@ -124,11 +129,12 @@ function SeekProgress({
     dragTo({ session, time: next, pendingFrom: time })
     send({ type: 'seek', session, time: next })
   }
-  function at(e: PointerEvent<HTMLInputElement>) {
+  function at(e: Parameters<typeof rangePosition>[0]) {
     if (parts.length) hitWindow.current = 5 * total / Math.max(1, e.currentTarget.clientWidth)
     return rangePosition(e) * total
   }
   function release() {
+    cancelMove()
     const id = owner.current
     owner.current = null
     if (id !== null && input.current?.hasPointerCapture(id)) input.current.releasePointerCapture(id)
@@ -156,6 +162,7 @@ function SeekProgress({
     })
     return () => {
       stop?.()
+      cancelMove()
       window.removeEventListener('resize', cancel)
       document.removeEventListener('visibilitychange', cancel)
       document.removeEventListener('keydown', escape, true)
@@ -216,8 +223,23 @@ function SeekProgress({
             dragTo({ session, time: at(e) })
           }}
           onPointerMove={(e) => {
-            if (owner.current === e.pointerId) dragTo({ session, time: at(e) })
-            else if (owner.current === null) preview(at(e))
+            if (owner.current === e.pointerId) {
+              // A high-rate pointer may cross several cues between paints.
+              // Only the last sample is visible. Release commits its own
+              // exact coordinate and cancels the queued preview.
+              move.current.clientX = e.clientX
+              move.current.clientY = e.clientY
+              if (!move.current.frame) {
+                move.current.frame = requestAnimationFrame(() => {
+                  move.current.frame = 0
+                  const currentTarget = input.current
+                  if (owner.current !== null && currentTarget) {
+                    const { clientX, clientY } = move.current
+                    dragTo({ session, time: at({ currentTarget, clientX, clientY }) })
+                  }
+                })
+              }
+            } else if (owner.current === null) preview(at(e))
           }}
           onPointerLeave={() => preview(null)}
           onChange={(e) => {

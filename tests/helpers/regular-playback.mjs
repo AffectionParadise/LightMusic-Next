@@ -8,6 +8,9 @@ async function observe(w, seconds, together) {
       const list = document.querySelector('.playpage .lyric-scroll')
       const preview = together && document.querySelector('.fx-screen .lyric-scroll')
       const session = audio.session
+      let covered = 0
+      const viewport = [innerWidth, innerHeight, devicePixelRatio]
+      if (preview && getComputedStyle(preview).visibility !== 'visible') throw Error('Hidden studio')
       if (together && !preview) throw new Error('Live preview is missing')
       const start = performance.now()
       const startTime = +audio.clock
@@ -19,6 +22,7 @@ async function observe(w, seconds, together) {
       let rows = 0,
         aligned = 0,
         pairs = 0,
+        unpaired = 0,
         wrong = 0,
         holds = 0,
         stale = 0,
@@ -73,7 +77,10 @@ async function observe(w, seconds, together) {
           signals++
           signalAt = t + 0.25
         }
-        const row = list.querySelector('.line[aria-current]')
+        const behind = list.hasAttribute('data-covered')
+        if (behind) covered++
+        const shown = behind && preview ? preview : list
+        const row = shown.querySelector('.line[aria-current]')
         const id = row?.dataset.index
         if (id !== last) {
           rows++
@@ -102,16 +109,20 @@ async function observe(w, seconds, together) {
           }
         }
         if (word !== current || progress !== value) changeAt = now
-        if (preview && id) {
-          const other = preview.querySelector('.line[aria-current]')
+        if (preview) {
+          const other = (shown === preview ? list : preview).querySelector('.line[aria-current]')
           if (other?.dataset.index !== id) wrong++
-          else {
+          else if (other) {
             aligned++
             const b = other.querySelector('[data-voice=lead] .word[data-front]')
             if (current && b && current.textContent === b.textContent) {
               pairs++
               if (Math.abs(parseFloat(value) - parseFloat(b.style.getPropertyValue('--progress'))) > 0.01)
                 wrong++
+            } else if (current || b) {
+              // Different widths can split a long word at different places.
+              unpaired++
+              if (!current || !b) wrong++
             }
           }
         }
@@ -134,10 +145,13 @@ async function observe(w, seconds, together) {
         wall: Math.round((performance.now() - start) / 1000),
         signals,
         samples: frames.length,
+        covered,
+        viewport,
         rows,
         holds,
         aligned,
         pairs,
+        unpaired,
         wrong,
         stale,
         frames: stats(frames),
@@ -154,7 +168,12 @@ async function observe(w, seconds, together) {
   )
 }
 
-export async function wholeSong({ ids, w, play, send, seek, open, state }) {
+export async function wholeSong({ ids, w, app, play, send, seek, open, state }) {
+  if (process.argv.includes('--wide')) {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(1920, 1080)
+    })
+  }
   w.on('console', (msg) => {
     if (msg.text().startsWith('lyrics checkpoint ')) console.log(msg.text())
   })
@@ -169,6 +188,7 @@ export async function wholeSong({ ids, w, play, send, seek, open, state }) {
   console.log('start', s.duration, together)
   await send({ type: 'toggle' })
   const r = await observe(w, s.duration, together)
+  if (process.argv.includes('--wide')) assert.equal(r.covered, 0)
   console.log('whole', JSON.stringify(r))
   assert.ok(
     r.startTime < 1 && r.max > s.duration - 0.6 && r.wall >= s.duration - 1 && r.signals > s.duration
@@ -176,7 +196,58 @@ export async function wholeSong({ ids, w, play, send, seek, open, state }) {
   assert.ok(!r.wrong && (!together || r.pairs > 0))
 }
 
-export async function scenarios({ ids, w, state, play, send, seek, open, measure, click }) {
+// Trace only short interactions. Never persist traces (they can include
+// file names and text). Keep just numeric timing and our own phase names.
+export async function traceActions(runner) {
+  const cdp = await runner.w.context().newCDPSession(runner.w)
+  const keys = new Map([
+    ['RasterDecoderImpl::DoEndRasterCHROMIUM::Flush', 'raster'],
+    ['EventDispatch', 'input'],
+    ['UpdateLayoutTree', 'style'],
+    ['Layout', 'layout']
+  ])
+  const phases = [], work = []
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const { name, ts, dur } of value) {
+      if (name.startsWith('lm-probe:')) phases.push([ts, name.slice(9)])
+      const key = keys.get(name)
+      if (key && dur > 0) work.push([ts, key, dur])
+    }
+  })
+  try {
+    await cdp.send('Tracing.start', {
+      categories: 'devtools.timeline,blink.user_timing,gpu,cc',
+      transferMode: 'ReportEvents'
+    })
+    try {
+      await scenarios(runner)
+    } finally {
+      const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve))
+      await cdp.send('Tracing.end')
+      await complete
+    }
+    let start
+    for (const [end, label] of phases.sort((a, b) => a[0] - b[0])) {
+      if (label === 'start') {
+        start = end
+        continue
+      }
+      if (start == null) continue
+      const worst = {}
+      for (const [at, kind, dur] of work) {
+        if (at >= start && at < end)
+          worst[kind] = Math.max(worst[kind] ?? 0, Math.round(dur / 100) / 10)
+      }
+      console.log('trace max ms', label, JSON.stringify(worst))
+      start = undefined
+    }
+    assert.ok(phases.length && work.length, 'Missing Chromium interaction trace')
+  } finally {
+    await cdp.detach()
+  }
+}
+
+export async function scenarios({ ids, w, app, state, play, send, seek, open, measure, click }) {
   const { target } = await play(ids[0])
   assert.ok(target && ids.length >= 2)
   const near = target.startTime + 0.08
@@ -203,6 +274,7 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
     })
   const begin = async () =>
     w.evaluate(() => {
+      performance.mark('lm-probe:start')
       const frames = []
       let prev = performance.now()
       let id
@@ -213,7 +285,8 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
         id = requestAnimationFrame(tick)
       }
       id = requestAnimationFrame(tick)
-      window.endProbe = () => {
+      window.endProbe = (label) => {
+        performance.mark('lm-probe:' + label)
         cancelAnimationFrame(id)
         delete window.endProbe
         return {
@@ -227,7 +300,7 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
     console.log(
       label,
       JSON.stringify(await front()),
-      JSON.stringify(await w.evaluate(() => window.endProbe()))
+      JSON.stringify(await w.evaluate(name => window.endProbe(name), label))
     )
   const rail = w.locator('.seek-rail input:visible').first()
   const drag = async (fraction) => {
@@ -238,6 +311,9 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
     await begin()
     await w.mouse.down()
     await w.mouse.move(rect.x + rect.width * fraction, y, { steps: 24 })
+    // Sample the last painted pointer position; the release is verified
+    // independently against the decoder clock below.
+    await w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     const value = Number(await rail.inputValue())
     const shown = await front()
     await w.mouse.up()
@@ -257,6 +333,23 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
   await send({ type: 'toggle' })
   await w.waitForTimeout(450)
   await drag(0.68)
+  // Cancel a rapid reversal before release. No queued frame may resurrect
+  // a stale scrub after the escape or after the next track takes ownership.
+  const rect = await rail.boundingBox()
+  const point = (fraction) => w.mouse.move(rect.x + rect.width * fraction, rect.y + rect.height / 2)
+  const previous = await front()
+  await point(0.8)
+  await w.mouse.down()
+  await point(0.12)
+  await point(0.42)
+  await w.keyboard.press('Escape')
+  await w.mouse.up()
+  await w.waitForTimeout(180)
+  const restored = await front()
+  assert.deepEqual(restored.row, previous.row)
+  assert.ok(Math.abs(restored.time - previous.time) < 0.05)
+  assert.equal(await w.locator('.playpage [data-scrubbing]').count(), 0)
+  console.log('PASS cancelled scrub, no stale seek')
   await send({ type: 'toggle' })
   await open()
   await seek(near)
@@ -296,6 +389,19 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
   await report('rapid')
   const after = await front()
   assert.ok(Math.abs(after.time - near) < 1.5 && !after.seeking)
+  await w.evaluate(() => {
+    let demo = false
+    const label = document.querySelector('.fx-sample > span')
+    const observer = new MutationObserver(() => {
+      if (['示例歌词', 'Sample lyrics'].includes(label.textContent)) demo = true
+    })
+    observer.observe(label, { subtree: true, characterData: true, childList: true })
+    window.finishPreviewCheck = () => {
+      observer.disconnect()
+      delete window.finishPreviewCheck
+      return demo
+    }
+  })
   for (const id of [ids[1], ids[0]]) {
     await begin()
     const session = (await state()).session
@@ -309,10 +415,57 @@ export async function scenarios({ ids, w, state, play, send, seek, open, measure
     console.log('switch sync', JSON.stringify(score))
     assert.equal(score.overlap, 100)
   }
+  assert.equal(await w.evaluate(() => window.finishPreviewCheck()), false, 'Sample lyrics flashed during switch')
+  // During a track change the session can precede the sidecar. A subsequent
+  // seek must still mark and release both of the newly mounted readers.
+  await w.evaluate(() => {
+    const lists = ['.playpage', '.fx-screen'].map(root => document.querySelector(root + ' .lyric-scroll'))
+    const marked = new Set()
+    const observer = new MutationObserver(records => {
+      for (const record of records) marked.add(record.target)
+    })
+    for (const el of lists) observer.observe(el, { attributeFilter: ['data-seeking'] })
+    window.finishSeekCheck = () => {
+      observer.disconnect()
+      delete window.finishSeekCheck
+      return lists.every(el => el.isConnected && marked.has(el) && !el.hasAttribute('data-seeking'))
+    }
+  })
+  await seek(near)
+  await w.waitForFunction(t => Math.abs(+document.querySelector('#audio-system').dataset.clock - t) < 1, near)
+  await w.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)))))
+  assert.ok(await w.evaluate(() => window.finishSeekCheck()), 'Missing seek marker on new reader')
+  console.log('PASS forward seek on both replacement readers')
+  assert.equal(await w.locator('.fx-screen .stamp').count(), 0)
+  assert.ok(await w.locator('.playpage .stamp').count())
   assert.deepEqual(frozen.row, frozen.draft)
   assert.deepEqual(frozen.row, paused.row)
   assert.deepEqual(frozen.draft, paused.draft)
   assert.deepEqual(pending.row, pending.draft)
   assert.deepEqual(resumed.row, resumed.draft)
   assert.deepEqual(after.row, after.draft)
+  const layout = async (width, height, covered) => {
+    await app.evaluate(({ BrowserWindow }, [width, height]) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main'))
+        .setContentSize(width, height)
+    }, [width, height])
+    await w.waitForFunction(covered => {
+      const list = document.querySelector('.playpage .lyric-scroll')
+      const studio = document.querySelector('.fx-screen .lyric-scroll')
+      return list && studio && list.hasAttribute('data-covered') === covered &&
+        getComputedStyle(list).visibility === (covered ? 'hidden' : 'visible') &&
+        getComputedStyle(studio).visibility === 'visible'
+    }, covered)
+    const sample = await measure(800)
+    assert.equal(sample.overlap, 100)
+    console.log('PASS reader visibility', width, height, covered)
+  }
+  await layout(1056, 680, true)
+  await layout(1920, 1080, false)
+  await layout(1056, 680, true)
+  await w.locator('.fx-close').click()
+  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
+  assert.ok(await w.locator('.playpage .lyric-scroll').isVisible())
+  assert.equal(await w.locator('.playpage [data-covered]').count(), 0)
 }

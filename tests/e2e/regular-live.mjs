@@ -1,6 +1,6 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
-import { scenarios, wholeSong } from '../helpers/regular-playback.mjs'
+import { scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { regularDefaults } from '../../src/shared/regularAppearance.ts'
 import assert from 'node:assert/strict'
@@ -389,9 +389,12 @@ try {
   await w.waitForTimeout(500)
   await click('打开播放页')
   assert.ok(ids.every(Boolean))
-  const runner = { ids, w, state, play, send, seek, open, measure, click }
+  const runner = { ids, w, app, state, play, send, seek, open, measure, click }
   if (process.argv.includes('--whole')) await wholeSong(runner)
-  else if (process.argv.includes('--actions')) await scenarios(runner)
+  else if (process.argv.includes('--actions')) {
+    if (process.argv.includes('--trace')) await traceActions(runner)
+    else await scenarios(runner)
+  }
   else await sampleTracks(ids)
 } finally {
   await app.close()

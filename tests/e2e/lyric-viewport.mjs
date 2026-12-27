@@ -130,6 +130,52 @@ export async function testLyricViewport({ w, list, settings, seek, settle, send,
     })
     assert.deepEqual(front, { visible: true, moving: 1 })
     await snap('lyric-front-' + reduce)
+    // Follow wrapped fragments before release, while the line ID stays
+    // unchanged. Exercise both directions with and without motion.
+    const rail = w.locator('footer .seek-rail input:visible').first()
+    const [x, y, scale] = await rail.evaluate(input => {
+      const rect = input.getBoundingClientRect()
+      const knob = parseFloat(getComputedStyle(input).getPropertyValue('--knob'))
+      return [rect.left + knob / 2, rect.top + rect.height / 2, (rect.width - knob) / +input.max]
+    })
+    // At some zoom levels the whole cue fits even in the narrow window.
+    // Simulate a two-line column and verify overflow before testing scroll.
+    const original = await list.evaluate(el => {
+      const body = el.querySelector('.singing > div')
+      const line = parseFloat(getComputedStyle(body).lineHeight)
+      const initial = { height: el.clientHeight, text: body.offsetHeight, max: el.style.maxHeight }
+      el.style.maxHeight = 2 * line + 'px'
+      return initial
+    })
+    console.log('Wrapped cue geometry', original)
+    await list.locator('.line.now[data-overflow-cue]').waitFor()
+    const drag = time => w.mouse.move(x + time * scale, y)
+    await drag(43.5)
+    await w.mouse.down()
+    try {
+      const positions = []
+      for (const time of [45.55, 41.45, 45.55]) {
+        await drag(time)
+        await w.waitForFunction(target => {
+          const input = document.querySelector('footer .seek-rail input')
+          return Math.abs(+input.value - target) < 0.4 && document.querySelector('[data-scrubbing]')
+        }, time)
+        const result = await list.evaluate(async el => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          const clip = el.getBoundingClientRect()
+          const word = el.querySelector('.singing > div .word[data-front]').getBoundingClientRect()
+          return { top: word.top - clip.top, bottom: clip.bottom - word.bottom, scroll: el.scrollTop }
+        })
+        assert.ok(result.top >= 0 && result.bottom >= 0, 'Scrubbed fragment clipped ' + JSON.stringify(result))
+        positions.push(result.scroll)
+      }
+      assert.ok(positions[1] < positions[0] && positions[1] < positions[2], 'Reader did not follow the word ' + positions)
+      console.log('PASS wrapped cue drag', { reduce, positions })
+    } finally {
+      await w.keyboard.press('Escape')
+      await w.mouse.up()
+      await list.evaluate((el, max) => { el.style.maxHeight = max }, original.max)
+    }
   }
 }
 

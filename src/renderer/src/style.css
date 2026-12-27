@@ -970,6 +970,15 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   --sung: var(--lyric-ink, var(--fg));
   --shine: color-mix(in srgb, var(--sung) 72%, var(--lyric));
 }
+.lyric-scroll[data-covered] {
+  visibility: hidden;
+}
+/* Isolate the opening vocal while the new track and artwork mount.
+   Re-promoting the singing row on every handoff causes raster stalls. */
+.words[data-regular-reader] .lyric-scroll:not([data-covered], [data-scrubbing], .low-motion, .reading)
+  .line:first-child.now:not([data-wait]) .line-body.singing {
+  will-change: transform;
+}
 .lyric-scroll.untimed {
   padding-block: 14cqh;
 }
@@ -1210,6 +1219,9 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   );
   background-clip: text;
   color: transparent;
+}
+/* Only the moving edge and its release need a pair of blurred shadows. */
+.line :is(.word, .lyric-glyph)[data-lit] {
   text-shadow:
     0 0 0.15em color-mix(in srgb, var(--shine) calc(18% * var(--glow)), transparent),
     0 0 0.48em color-mix(in srgb, var(--sung) calc(46% * var(--glow)), transparent);
@@ -1342,6 +1354,12 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll.low-motion .line-body,
 .lyric-scroll.low-motion .line-body p {
   transition: none;
+}
+/* Follow the exact syllable during a drag, without generating a blurred
+   surface for every line crossed between pointer down and release. */
+.lyric-scroll[data-scrubbing] .line .line-body,
+.lyric-scroll[data-scrubbing] .line.now .word {
+  filter: none;
 }
 .lyric-scroll.low-motion .line-body {
   transform: none;
