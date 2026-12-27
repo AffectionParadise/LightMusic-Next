@@ -38,11 +38,16 @@ export function DetailNavigation({ children }: { children: ReactNode }) {
       // late metadata), keep the first visible row anchored below the bar.
       if (top > 0 && top !== next && view.scrollTop >= top - 1) view.scrollTop += next - top
       top = next
-      view.style.setProperty('--detail-nav-height', node.offsetHeight + 'px')
+      // Unpin if there isn't room for a result row and its focus ring.
+      const height = node.offsetHeight
+      const inline = view.clientHeight - height < 80
+      node.toggleAttribute('data-inline', inline)
+      view.style.setProperty('--detail-nav-height', (inline ? 0 : height) + 'px')
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
+    observer.observe(view)
     if (card) observer.observe(card)
     return () => {
       observer.disconnect()

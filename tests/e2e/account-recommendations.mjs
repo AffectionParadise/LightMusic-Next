@@ -40,7 +40,7 @@ try {
         const items = Array.from({ length: 8 }, (_, i) => ({
           key: q.feed + '-' + i,
           kind: 'playlist',
-          title: i === 0 ? '一路向海' : '记忆里很长很长的夏天'.repeat(i),
+          title: i === 0 ? '一路向海 · ' + 'MountainAndSea'.repeat(6) : '记忆里很长很长的夏天'.repeat(i),
           cover:
             i === 0
               ? 'data:image/svg+xml,' +
@@ -53,7 +53,7 @@ try {
           trackCount: !i ? 52 : undefined,
           plays: !i ? 1012971 : undefined,
           subtitle: !i ? '演示作者' : undefined,
-          description: !i ? '沿海公路' : undefined
+          description: !i ? '沿海公路，夜色里的灯火与城市的回声。'.repeat(8) : undefined
         }))
         return { accounts, page: { items, more: false } }
       }
@@ -257,6 +257,21 @@ try {
   await w.keyboard.press('Escape')
   await panel.locator('.account-session').waitFor({ state: 'detached' })
   assert.ok(await panel.getByRole('button', { name: 'Sign-in status' }).evaluate((el) => el === document.activeElement))
+  await main.evaluate((win) => win.webContents.setZoomFactor(2))
+  await w.waitForFunction(() => innerWidth < 360)
+  await open.press('Enter')
+  const header = panel.locator('.account-collection-head')
+  await header.waitFor()
+  assert.ok(await header.evaluate((el) => {
+    const image = el.querySelector('.account-folder')
+    const title = el.querySelector('h2')
+    const bio = el.querySelector('.account-description')
+    return image.clientWidth > 0 && Math.abs(image.clientHeight - image.clientWidth) <= 1 &&
+      [el, title, bio].every(n => n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1)
+  }))
+  await w.keyboard.press('Escape')
+  await open.waitFor()
+  assert.ok(await open.evaluate((el) => el === document.activeElement))
   assert.equal(
     await app.evaluate(() => globalThis.requests.filter((q) => q.feed === 'radar' && q.page === 2).length),
     4

@@ -42,6 +42,18 @@ try {
       ipcMain.removeHandler(type + '-info')
       ipcMain.handle(type + '-info', (_, source, id) => {
         globalThis.hits++
+        if (globalThis.compactHeader && source === 'NC' && type === 'playlist') return {
+          item: { source, id, kind: type, name: '长标题 · ' + 'MountainAndSea'.repeat(5), by: 'Studio'.repeat(9) },
+          ownerId: '123',
+          tracks: 1234,
+          plays: 123456789012345,
+          saves: 1234567,
+          comments: 9895,
+          likes: 456789,
+          tags: ['现场', 'NoBreak'.repeat(7)],
+          description: '第一段简介 · Music of the summer\n第二段简介 · Live recording\n'.repeat(5),
+          partial: true
+        }
         return {
           item: { source, id, kind: type, name: source + ' ' + type, by: '' },
           tags: [],
@@ -433,6 +445,59 @@ try {
     }
     await back()
   }
+  step = 'compact header, actions and disclosure focus'
+  await app.evaluate(() => { globalThis.compactHeader = true })
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', reduce: true } }))
+  await open('NC playlist')
+  await resize(690, 490)
+  const win = await app.browserWindow(w)
+  await w.waitForTimeout(330) // resize reapplies the saved zoom first
+  for (const zoom of [1.25, 1.5, 1.75, 2]) {
+    await win.evaluate((b, z) => b.webContents.setZoomFactor(z), zoom)
+    await w.waitForFunction((ratio) => Math.abs(devicePixelRatio - ratio) < 0.02, Number(scale) * zoom)
+    await w.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const issues = await card.evaluate((el) => {
+      const rect = (selector) => el.querySelector(selector).getBoundingClientRect()
+      const cover = rect('.playlist-cover')
+      const title = rect('h2')
+      const meta = rect('.playlist-meta')
+      const view = el.closest('.catalogue-scroll')
+      const nav = view.querySelector('.detail-navigation')
+      const issues = []
+      const heading = el.closest('.content').querySelector('.entity-detail > strong')
+      if (heading.scrollWidth > heading.clientWidth + 1) issues.push('toolbar title')
+      if (el.scrollWidth > el.clientWidth + 1 || view.scrollWidth > view.clientWidth + 1) issues.push('width')
+      if (el.clientWidth <= 520 && (meta.top < cover.bottom || meta.width < el.clientWidth - 28))
+        issues.push('stats')
+      if (el.clientWidth <= 340 ? title.top < cover.bottom : title.left < cover.right)
+        issues.push('title position')
+      for (const n of el.querySelectorAll('h2, .playlist-meta > *, .playlist-tags span, button')) {
+        if (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)
+          issues.push(n.className || n.tagName)
+      }
+      if (view.clientHeight - nav.offsetHeight < 70 && getComputedStyle(nav).position === 'sticky')
+        issues.push('covered rows')
+      return issues
+    })
+    assert.deepEqual(issues, [], 'zoom ' + zoom + ' ' + issues)
+  }
+  for (const action of await card.locator('.playlist-actions button, .playlist-retry').all())
+    await action.click({ trial: true })
+  const toggle = card.locator('.playlist-description button')
+  await toggle.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await toggle.focus()
+  for (const expanded of [true, false]) {
+    await w.keyboard.press('Enter')
+    await card.locator('button[aria-expanded=' + expanded + ']').waitFor()
+    assert.ok(await toggle.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const text = el.parentElement.querySelector('p')
+      return el === document.activeElement &&
+        el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) &&
+        (text.scrollHeight <= text.clientHeight + 1) === (el.getAttribute('aria-expanded') === 'true')
+    }))
+  }
+  await back()
   assert.deepEqual(errors, [])
   console.log(
     'PASS',

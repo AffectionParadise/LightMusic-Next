@@ -725,6 +725,16 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     flex-basis: 0;
     flex-grow: 1;
   }
+  /* Give the title its natural width before the spacer takes the rest.
+     Keep it beside Back and let the commands wrap as a group of controls. */
+  .discoveryTitle.entity-detail > strong {
+    flex: 0 1 auto;
+    max-width: 75%;
+  }
+  .entity-detail:has(> .reveal-inline > .pill) > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .discoveryTitle:has(.failed-sources):has(.page-filter.open) .query-label {
     display: none;
   }

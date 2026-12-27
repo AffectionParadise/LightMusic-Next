@@ -167,6 +167,8 @@
 }
 .playlist-controls {
   grid-area: 1 / 3;
+  max-width: 100%;
+  min-width: 0;
   min-height: 32px;
   display: grid;
   align-items: center;
@@ -180,11 +182,14 @@
 .playlist-actions {
   flex-wrap: wrap;
   gap: 7px;
+  min-width: 0;
 }
 .playlist-actions button {
   justify-content: center;
   min-width: 32px;
-  height: 32px;
+  min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 10px;
   font-size: 13px;
   color: var(--entity-subtle);
@@ -195,11 +200,12 @@
   background: var(--hover);
 }
 .playlist-actions button :is(svg, .control-icon) {
+  flex: none;
   width: 16px;
   height: 16px;
 }
 .playlist-actions :is(.playlist-save, .artist-related) {
-  padding: 0 13px;
+  padding: 4px 13px;
   border-radius: 18px;
   font-weight: 550;
   background: var(--hover);
@@ -225,6 +231,8 @@
 }
 .playlist-owner button {
   display: inline;
+  max-width: 100%;
+  text-align: start;
   font-weight: 550;
   color: var(--fg);
   overflow-wrap: anywhere;
@@ -238,6 +246,8 @@
 }
 .playlist-retry {
   min-height: 28px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding-inline: 6px;
   border-radius: 7px;
   grid-area: 4 / 2 / 5 / -1;
@@ -262,7 +272,8 @@
 .playlist-description {
   grid-area: 6 / 2 / 7 / -1;
   display: flex;
-  align-items: flex-end;
+  /* Keep the focused toggle at the start as the text grows or collapses. */
+  align-items: flex-start;
   gap: 12px;
   margin-top: 10px;
   font-size: 13px;
@@ -316,7 +327,6 @@
   }
   .playlist-cover {
     grid-row: 1 / 4;
-    align-self: center;
   }
   .playlist-controls {
     grid-area: 4 / 1 / 5 / -1;
@@ -346,17 +356,26 @@
   .playlist-caption {
     gap: 4px 8px;
   }
+  .playlist-cover {
+    grid-row: 1 / 3;
+  }
   .playlist-name h2 {
     font-size: 19px;
   }
   .playlist-data .playlist-meta {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    column-gap: 14px;
     font-size: 12px;
   }
-  .playlist-meta > * {
-    padding-right: 7px;
-  }
+  /* A wrapped line must not start with a separator or an extra indent. */
+  .playlist-meta > *,
   .playlist-meta > * + * {
-    padding-left: 7px;
+    padding-inline: 0;
+    background: none;
+  }
+  .playlist-meta .play-count.exact {
+    white-space: normal;
   }
   .playlist-description {
     gap: 6px;
@@ -368,29 +387,29 @@
     padding-inline: 10px;
   }
 }
-@container entity (max-width: 360px) {
-  .playlist-cover {
-    grid-row: 1 / 3;
-  }
-  .playlist-data .playlist-meta {
-    grid-column: 1 / -1;
-    margin-top: 8px;
-  }
-  .playlist-meta .play-count.exact {
-    white-space: normal;
-  }
-}
-@container entity (width < 260px) {
+/* Keep about eleven full-width title characters beside the cover. */
+@container entity (max-width: 340px) {
   .playlist-data {
-    --art-size: 34cqi;
+    --art-size: min(34cqi, 88px);
   }
   .playlist-cover {
     grid-row: 1;
+    align-self: center;
   }
   .playlist-name {
     grid-column: 1 / -1;
     margin-top: 12px;
     padding-block: 0;
+  }
+}
+@container entity (width < 280px) {
+  .playlist-description {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .playlist-description button {
+    margin-inline-start: 0;
+    align-self: flex-start;
   }
 }
 @media (prefers-reduced-motion: reduce) {
