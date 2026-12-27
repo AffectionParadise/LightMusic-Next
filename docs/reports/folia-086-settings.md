@@ -1,6 +1,6 @@
 # Folia 0.8.6 设置与分享码对照
 
-[总评与复现结果](folia-086-audit.md) · [功能与设计明细](folia-086-details.md) · <a name="分享码字段"></a>[分享码字段](folia-086-settings-system.md#分享码字段)
+[总评与复现结果](folia-086-audit.md) · [功能与设计明细](folia-086-details.md) · <a name="分享码字段"></a>[分享码字段](folia-086-settings-system.md#detail-分享码字段)
 
 从[页面登记表](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/index.ts#L28)回溯 17 个页面及其分组，对每处 `option()` 取唯一 ID、中文名和位置。共 235 个登记项，包含条件显示、子项及跳转按钮。编号用于定位，不代表显示顺序。控件内部的枚举值、变体和运行时动态项不单独计数。状态指用户操作的对应程度，功能可用性、视觉一致性和字段能否导入分开判断。轻音位置指向设置、模型或相近行为。
 
@@ -12,19 +12,19 @@
 | [AI 服务](#ai-服务) | 12 | 1 | 3 |
 | [播放页](#播放页) | 34 | 9 | 2 |
 | [首页](#首页) | 29 | 12 | 2 |
-| <a name="播放"></a>[播放](folia-086-settings-playback.md#播放) | 25 | 5 | 5 |
-| <a name="歌词"></a>[歌词](folia-086-settings-playback.md#歌词) | 8 | 0 | 2 |
-| <a name="本地曲库"></a>[本地曲库](folia-086-settings-playback.md#本地曲库) | 11 | 0 | 5 |
-| <a name="音源"></a>[音源](folia-086-settings-playback.md#音源) | 6 | 0 | 3 |
-| <a name="常规"></a>[常规](folia-086-settings-playback.md#常规) | 9 | 0 | 3 |
-| <a name="交互"></a>[交互](folia-086-settings-playback.md#交互) | 5 | 0 | 0 |
-| <a name="集成"></a>[集成](folia-086-settings-playback.md#集成) | 19 | 1 | 7 |
-| <a name="存储"></a>[存储](folia-086-settings-playback.md#存储) | 15 | 1 | 3 |
-| <a name="桌面"></a>[桌面](folia-086-settings-system.md#桌面) | 14 | 0 | 3 |
-| <a name="遥控与导出"></a>[遥控与导出](folia-086-settings-system.md#遥控与导出) | 13 | 0 | 1 |
-| <a name="图形"></a>[图形](folia-086-settings-system.md#图形) | 18 | 0 | 1 |
-| <a name="模组"></a>[模组](folia-086-settings-system.md#模组) | 3 | 0 | 0 |
-| <a name="开发者"></a>[开发者](folia-086-settings-system.md#开发者) | 4 | 0 | 0 |
+| <a name="播放"></a>[播放](folia-086-settings-playback.md#detail-播放) | 25 | 5 | 5 |
+| <a name="歌词"></a>[歌词](folia-086-settings-playback.md#detail-歌词) | 8 | 0 | 2 |
+| <a name="本地曲库"></a>[本地曲库](folia-086-settings-playback.md#detail-本地曲库) | 11 | 0 | 5 |
+| <a name="音源"></a>[音源](folia-086-settings-playback.md#detail-音源) | 6 | 0 | 3 |
+| <a name="常规"></a>[常规](folia-086-settings-playback.md#detail-常规) | 9 | 0 | 3 |
+| <a name="交互"></a>[交互](folia-086-settings-playback.md#detail-交互) | 5 | 0 | 0 |
+| <a name="集成"></a>[集成](folia-086-settings-playback.md#detail-集成) | 19 | 1 | 7 |
+| <a name="存储"></a>[存储](folia-086-settings-playback.md#detail-存储) | 15 | 1 | 3 |
+| <a name="桌面"></a>[桌面](folia-086-settings-system.md#detail-桌面) | 14 | 0 | 3 |
+| <a name="遥控与导出"></a>[遥控与导出](folia-086-settings-system.md#detail-遥控与导出) | 13 | 0 | 1 |
+| <a name="图形"></a>[图形](folia-086-settings-system.md#detail-图形) | 18 | 0 | 1 |
+| <a name="模组"></a>[模组](folia-086-settings-system.md#detail-模组) | 3 | 0 | 0 |
+| <a name="开发者"></a>[开发者](folia-086-settings-system.md#detail-开发者) | 4 | 0 | 0 |
 | 合计 | 235 | 30 | 44 |
 
 | 范围 | 替代 | 已覆盖 | 待核验 | 边界 |

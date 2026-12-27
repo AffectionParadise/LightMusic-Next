@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F001 开始，核对歌词文件往返、扩展能力、内置样式与背景。 下列判断沿用总表的核对时间和优先级。
 
-## 歌词编辑、舞台和扩展
+## <a name="detail-歌词编辑舞台和扩展"></a>歌词编辑、舞台和扩展
 
 - **F001** 歌词文件 · **FIA 作为完整歌词导入** （缺口 P1）
   - 上游与轻音 [LyricFileDialog.tsx:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/panelTab/LyricFileDialog.tsx#L16) · [lyricFiles.ts:2](../../src/shared/lyricFiles.ts#L2)
@@ -173,7 +173,7 @@
   - 具体差异 上游支持列举、读取及授权切换场景，并合并同一任务的变更通知。轻音的调谐场景限样式内部使用，未见跨模组统一场景服务。
   - 建议验收 同一任务连续切换场景，核对事件合并、权限拒绝和原场景回退。
 
-## 内置样式与背景
+## <a name="detail-内置样式与背景"></a>内置样式与背景
 
 - **F043** 视觉版本 · **心象 cadenza** （部分 P2）
   - 上游与轻音 [VisualizerCadenza.tsx:450](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/cadenza/VisualizerCadenza.tsx#L450) · [Inspector.jsx:153](../../src/folia/Inspector.jsx#L153)

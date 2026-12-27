@@ -237,15 +237,15 @@ transition 输出统一的 `{opacity, x, y, scale, blur, clip}` 包络帧（ente
 
 | 检查目标 | 对应规则 |
 | --- | --- |
-| 切行时新旧画面如何衔接 | <a name="转场transition行与行之间那段交接"></a>[切行转场](transitions-and-borders.md#转场transition行与行之间那段交接) |
-| 区分文字与边线的颜色 | <a name="色轴填色与边线各一条"></a>[两条色轴](transitions-and-borders.md#色轴填色与边线各一条) |
-| 调整内外边界 | <a name="边线范围内侧--双侧"></a>[边线范围](transitions-and-borders.md#边线范围内侧--双侧) |
-| 避免外伸时漏光 | <a name="边线节点横向外伸屏幕左右两侧不许有光"></a>[横向外伸](transitions-and-borders.md#边线节点横向外伸屏幕左右两侧不许有光) |
-| 确定内沿的绘制位置 | <a name="双带的内沿必须画在带盒外面与四边同构"></a>[双带内沿](transitions-and-borders.md#双带的内沿必须画在带盒外面与四边同构) |
-| 检查带厚与半径 | <a name="边线各层的半径必须小于一个带厚"></a>[各层半径](transitions-and-borders.md#边线各层的半径必须小于一个带厚) |
-| 避免字形被遮挡 | <a name="字形与边线不许落进同一个纵向区间双带"></a>[纵向区间](transitions-and-borders.md#字形与边线不许落进同一个纵向区间双带) |
-| 分离边灯与移动带 | <a name="边线那道灯不许沿带子走marqueeedgedrift-缺省-0"></a>[灯光位置](transitions-and-borders.md#边线那道灯不许沿带子走marqueeedgedrift-缺省-0) |
-| 复查亮芯、外晕及跑马灯带 | <a name="辉光是双向的"></a>[双向辉光](transitions-and-borders.md#辉光是双向的) |
+| 切行时新旧画面如何衔接 | <a name="转场transition行与行之间那段交接"></a>[切行转场](transitions-and-borders.md#detail-转场transition行与行之间那段交接) |
+| 区分文字与边线的颜色 | <a name="色轴填色与边线各一条"></a>[两条色轴](transitions-and-borders.md#detail-色轴填色与边线各一条) |
+| 调整内外边界 | <a name="边线范围内侧--双侧"></a>[边线范围](transitions-and-borders.md#detail-边线范围内侧--双侧) |
+| 避免外伸时漏光 | <a name="边线节点横向外伸屏幕左右两侧不许有光"></a>[横向外伸](transitions-and-borders.md#detail-边线节点横向外伸屏幕左右两侧不许有光) |
+| 确定内沿的绘制位置 | <a name="双带的内沿必须画在带盒外面与四边同构"></a>[双带内沿](transitions-and-borders.md#detail-双带的内沿必须画在带盒外面与四边同构) |
+| 检查带厚与半径 | <a name="边线各层的半径必须小于一个带厚"></a>[各层半径](transitions-and-borders.md#detail-边线各层的半径必须小于一个带厚) |
+| 避免字形被遮挡 | <a name="字形与边线不许落进同一个纵向区间双带"></a>[纵向区间](transitions-and-borders.md#detail-字形与边线不许落进同一个纵向区间双带) |
+| 分离边灯与移动带 | <a name="边线那道灯不许沿带子走marqueeedgedrift-缺省-0"></a>[灯光位置](transitions-and-borders.md#detail-边线那道灯不许沿带子走marqueeedgedrift-缺省-0) |
+| 复查亮芯、外晕及跑马灯带 | <a name="辉光是双向的"></a>[双向辉光](transitions-and-borders.md#detail-辉光是双向的) |
 
 ## 选项
 

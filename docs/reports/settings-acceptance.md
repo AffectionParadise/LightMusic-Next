@@ -18,15 +18,15 @@
 | [第十三轮实测](#第十三轮音悦台取址与逐源授权复测) | 音悦台取址与逐源授权 |
 | [第十二轮实测](#第十二轮原生样本与失效地址复核) | 原生样本与失效地址 |
 | [第十一轮实测](#第十一轮原站样本与目录复核) | 原站样本与目录 |
-| [第十轮实测](settings-acceptance-online.md#第十轮逐源原生媒体复核) | 逐源原生媒体 |
-| [第九轮实测](settings-acceptance-online.md#第九轮原生授权与参考测试) | 原生授权与参考测试 |
-| [第八轮实测](settings-acceptance-online.md#第八轮公网样本与并行验收) | 公网样本与并行验收 |
-| [第七轮实测](settings-acceptance-online.md#第七轮公开检索与本机样本验收) | 公开检索与本机样本 |
-| [第六轮实测](settings-acceptance-online.md#第六轮联网与下载验收) | 联网与下载 |
-| [第五轮实测](settings-acceptance-runtime.md#第五轮真实环境验收) | 真实环境 |
-| [第四轮结论](settings-acceptance-runtime.md#第四轮逐项生效验收) | 设置逐项生效 |
-| [第三轮结论](settings-acceptance-runtime.md#第三轮生效与重启验收) | 设置生效与重启 |
-| [第二轮结论](settings-acceptance-runtime.md#第二轮界面与重启验收) | 界面与重启 |
+| [第十轮实测](settings-acceptance-online.md#detail-第十轮逐源原生媒体复核) | 逐源原生媒体 |
+| [第九轮实测](settings-acceptance-online.md#detail-第九轮原生授权与参考测试) | 原生授权与参考测试 |
+| [第八轮实测](settings-acceptance-online.md#detail-第八轮公网样本与并行验收) | 公网样本与并行验收 |
+| [第七轮实测](settings-acceptance-online.md#detail-第七轮公开检索与本机样本验收) | 公开检索与本机样本 |
+| [第六轮实测](settings-acceptance-online.md#detail-第六轮联网与下载验收) | 联网与下载 |
+| [第五轮实测](settings-acceptance-runtime.md#detail-第五轮真实环境验收) | 真实环境 |
+| [第四轮结论](settings-acceptance-runtime.md#detail-第四轮逐项生效验收) | 设置逐项生效 |
+| [第三轮结论](settings-acceptance-runtime.md#detail-第三轮生效与重启验收) | 设置生效与重启 |
+| [第二轮结论](settings-acceptance-runtime.md#detail-第二轮界面与重启验收) | 界面与重启 |
 
 </details>
 
@@ -202,11 +202,11 @@
 
 | 章节 | 快速定位 |
 | --- | --- |
-| <a name="第十轮逐源原生媒体复核"></a>[第十轮逐源原生媒体复核](settings-acceptance-online.md#第十轮逐源原生媒体复核) | <a name="本轮证据范围"></a>[本轮证据范围](settings-acceptance-online.md#本轮证据范围)<br><a name="其余八个来源与检索限制"></a>[其余八个来源与检索限制](settings-acceptance-online.md#其余八个来源与检索限制)<br><a name="修复与复现"></a>[修复与复现](settings-acceptance-online.md#修复与复现) |
-| <a name="第九轮原生授权与参考测试"></a>[第九轮原生授权与参考测试](settings-acceptance-online.md#第九轮原生授权与参考测试) | <a name="跳过原因与逐项复核"></a>[跳过原因与逐项复核](settings-acceptance-online.md#跳过原因与逐项复核)<br><a name="公开检索与恢复路径"></a>[公开检索与恢复路径](settings-acceptance-online.md#公开检索与恢复路径)<br><a name="设置重启与真实副作用"></a>[设置、重启与真实副作用](settings-acceptance-online.md#设置重启与真实副作用)<br><a name="逐源原生样本"></a>[逐源原生样本](settings-acceptance-online.md#逐源原生样本)<br><a name="第九轮复现"></a>[第九轮复现](settings-acceptance-online.md#第九轮复现) |
-| <a name="第八轮公网样本与并行验收"></a>[第八轮公网样本与并行验收](settings-acceptance-online.md#第八轮公网样本与并行验收) | <a name="公开搜索实测"></a>[公开搜索实测](settings-acceptance-online.md#公开搜索实测)<br><a name="两类并行超时"></a>[两类并行超时](settings-acceptance-online.md#两类并行超时)<br><a name="设置和文件验收"></a>[设置和文件验收](settings-acceptance-online.md#设置和文件验收)<br><a name="公网样本和逐源结果"></a>[公网样本和逐源结果](settings-acceptance-online.md#公网样本和逐源结果)<br><a name="第八轮复现"></a>[第八轮复现](settings-acceptance-online.md#第八轮复现) |
-| <a name="第七轮公开检索与本机样本验收"></a>[第七轮公开检索与本机样本验收](settings-acceptance-online.md#第七轮公开检索与本机样本验收) | <a name="检索故障修复及复测"></a>[检索故障、修复及复测](settings-acceptance-online.md#检索故障修复及复测)<br><a name="设置逐项验证"></a>[设置逐项验证](settings-acceptance-online.md#设置逐项验证)<br><a name="样本来源完整性及复现"></a>[样本来源、完整性及复现](settings-acceptance-online.md#样本来源完整性及复现) |
-| <a name="第六轮联网与下载验收"></a>[第六轮联网与下载验收](settings-acceptance-online.md#第六轮联网与下载验收) | <a name="设置逐项结果"></a>[设置逐项结果](settings-acceptance-online.md#设置逐项结果)<br><a name="第三方解析故障与替代入口"></a>[第三方解析故障与替代入口](settings-acceptance-online.md#第三方解析故障与替代入口)<br><a name="19-个来源的公网结果和本机样本"></a>[19 个来源的公网结果和本机样本](settings-acceptance-online.md#19-个来源的公网结果和本机样本)<br><a name="第六轮复测方法和限制"></a>[第六轮复测方法和限制](settings-acceptance-online.md#第六轮复测方法和限制) |
+| <a name="第十轮逐源原生媒体复核"></a>[第十轮逐源原生媒体复核](settings-acceptance-online.md#detail-第十轮逐源原生媒体复核) | <a name="本轮证据范围"></a>[本轮证据范围](settings-acceptance-online.md#detail-本轮证据范围)<br><a name="其余八个来源与检索限制"></a>[其余八个来源与检索限制](settings-acceptance-online.md#detail-其余八个来源与检索限制)<br><a name="修复与复现"></a>[修复与复现](settings-acceptance-online.md#detail-修复与复现) |
+| <a name="第九轮原生授权与参考测试"></a>[第九轮原生授权与参考测试](settings-acceptance-online.md#detail-第九轮原生授权与参考测试) | <a name="跳过原因与逐项复核"></a>[跳过原因与逐项复核](settings-acceptance-online.md#detail-跳过原因与逐项复核)<br><a name="公开检索与恢复路径"></a>[公开检索与恢复路径](settings-acceptance-online.md#detail-公开检索与恢复路径)<br><a name="设置重启与真实副作用"></a>[设置、重启与真实副作用](settings-acceptance-online.md#detail-设置重启与真实副作用)<br><a name="逐源原生样本"></a>[逐源原生样本](settings-acceptance-online.md#detail-逐源原生样本)<br><a name="第九轮复现"></a>[第九轮复现](settings-acceptance-online.md#detail-第九轮复现) |
+| <a name="第八轮公网样本与并行验收"></a>[第八轮公网样本与并行验收](settings-acceptance-online.md#detail-第八轮公网样本与并行验收) | <a name="公开搜索实测"></a>[公开搜索实测](settings-acceptance-online.md#detail-公开搜索实测)<br><a name="两类并行超时"></a>[两类并行超时](settings-acceptance-online.md#detail-两类并行超时)<br><a name="设置和文件验收"></a>[设置和文件验收](settings-acceptance-online.md#detail-设置和文件验收)<br><a name="公网样本和逐源结果"></a>[公网样本和逐源结果](settings-acceptance-online.md#detail-公网样本和逐源结果)<br><a name="第八轮复现"></a>[第八轮复现](settings-acceptance-online.md#detail-第八轮复现) |
+| <a name="第七轮公开检索与本机样本验收"></a>[第七轮公开检索与本机样本验收](settings-acceptance-online.md#detail-第七轮公开检索与本机样本验收) | <a name="检索故障修复及复测"></a>[检索故障、修复及复测](settings-acceptance-online.md#detail-检索故障修复及复测)<br><a name="设置逐项验证"></a>[设置逐项验证](settings-acceptance-online.md#detail-设置逐项验证)<br><a name="样本来源完整性及复现"></a>[样本来源、完整性及复现](settings-acceptance-online.md#detail-样本来源完整性及复现) |
+| <a name="第六轮联网与下载验收"></a>[第六轮联网与下载验收](settings-acceptance-online.md#detail-第六轮联网与下载验收) | <a name="设置逐项结果"></a>[设置逐项结果](settings-acceptance-online.md#detail-设置逐项结果)<br><a name="第三方解析故障与替代入口"></a>[第三方解析故障与替代入口](settings-acceptance-online.md#detail-第三方解析故障与替代入口)<br><a name="19-个来源的公网结果和本机样本"></a>[19 个来源的公网结果和本机样本](settings-acceptance-online.md#detail-19-个来源的公网结果和本机样本)<br><a name="第六轮复测方法和限制"></a>[第六轮复测方法和限制](settings-acceptance-online.md#detail-第六轮复测方法和限制) |
 
 ### [设置验收 · 第二轮至第五轮](settings-acceptance-runtime.md)
 
@@ -214,10 +214,10 @@
 
 | 章节 | 快速定位 |
 | --- | --- |
-| <a name="第五轮真实环境验收"></a>[第五轮真实环境验收](settings-acceptance-runtime.md#第五轮真实环境验收) | <a name="预加载为什么会偶发超时"></a>[预加载为什么会偶发超时](settings-acceptance-runtime.md#预加载为什么会偶发超时)<br><a name="实测记录"></a>[实测记录](settings-acceptance-runtime.md#实测记录)<br><a name="复测条件和仍待验证的项目"></a>[复测条件和仍待验证的项目](settings-acceptance-runtime.md#复测条件和仍待验证的项目) |
-| <a name="第四轮逐项生效验收"></a>[第四轮逐项生效验收](settings-acceptance-runtime.md#第四轮逐项生效验收) | <a name="已修复与复查"></a>[已修复与复查](settings-acceptance-runtime.md#已修复与复查)<br><a name="逐项结果"></a>[逐项结果](settings-acceptance-runtime.md#逐项结果)<br><a name="复核方法与边界"></a>[复核方法与边界](settings-acceptance-runtime.md#复核方法与边界) |
-| <a name="第三轮生效与重启验收"></a>[第三轮生效与重启验收](settings-acceptance-runtime.md#第三轮生效与重启验收) | <a name="用户可见的修复"></a>[用户可见的修复](settings-acceptance-runtime.md#用户可见的修复)<br><a name="生效证据和复跑入口"></a>[生效证据和复跑入口](settings-acceptance-runtime.md#生效证据和复跑入口) |
-| <a name="第二轮界面与重启验收"></a>[第二轮界面与重启验收](settings-acceptance-runtime.md#第二轮界面与重启验收) | <a name="运行时观察"></a>[运行时观察](settings-acceptance-runtime.md#运行时观察)<br><a name="问题修复与使用说明"></a>[问题修复与使用说明](settings-acceptance-runtime.md#问题修复与使用说明) |
+| <a name="第五轮真实环境验收"></a>[第五轮真实环境验收](settings-acceptance-runtime.md#detail-第五轮真实环境验收) | <a name="预加载为什么会偶发超时"></a>[预加载为什么会偶发超时](settings-acceptance-runtime.md#detail-预加载为什么会偶发超时)<br><a name="实测记录"></a>[实测记录](settings-acceptance-runtime.md#detail-实测记录)<br><a name="复测条件和仍待验证的项目"></a>[复测条件和仍待验证的项目](settings-acceptance-runtime.md#detail-复测条件和仍待验证的项目) |
+| <a name="第四轮逐项生效验收"></a>[第四轮逐项生效验收](settings-acceptance-runtime.md#detail-第四轮逐项生效验收) | <a name="已修复与复查"></a>[已修复与复查](settings-acceptance-runtime.md#detail-已修复与复查)<br><a name="逐项结果"></a>[逐项结果](settings-acceptance-runtime.md#detail-逐项结果)<br><a name="复核方法与边界"></a>[复核方法与边界](settings-acceptance-runtime.md#detail-复核方法与边界) |
+| <a name="第三轮生效与重启验收"></a>[第三轮生效与重启验收](settings-acceptance-runtime.md#detail-第三轮生效与重启验收) | <a name="用户可见的修复"></a>[用户可见的修复](settings-acceptance-runtime.md#detail-用户可见的修复)<br><a name="生效证据和复跑入口"></a>[生效证据和复跑入口](settings-acceptance-runtime.md#detail-生效证据和复跑入口) |
+| <a name="第二轮界面与重启验收"></a>[第二轮界面与重启验收](settings-acceptance-runtime.md#detail-第二轮界面与重启验收) | <a name="运行时观察"></a>[运行时观察](settings-acceptance-runtime.md#detail-运行时观察)<br><a name="问题修复与使用说明"></a>[问题修复与使用说明](settings-acceptance-runtime.md#detail-问题修复与使用说明) |
 
 ## 验收结论
 
@@ -255,7 +255,7 @@
 
 ## 设置页外的实际操作
 
-下表保留第一轮的专项结果。第二轮的逐项改值和重启检查见[运行时观察](settings-acceptance-runtime.md#运行时观察)。
+下表保留第一轮的专项结果。第二轮的逐项改值和重启检查见[运行时观察](settings-acceptance-runtime.md#detail-运行时观察)。
 
 | 入口 | 已观察到的结果 |
 | --- | --- |
@@ -288,7 +288,7 @@
 
 ## 连接选项清单
 
-按[独立连接配置](../../src/shared/connections.ts)列出。第一轮在内存中检查修改、非法值和重置。第二轮通过 `connections` 分组操作界面并重启。服务联调范围见[运行时观察](settings-acceptance-runtime.md#运行时观察)。
+按[独立连接配置](../../src/shared/connections.ts)列出。第一轮在内存中检查修改、非法值和重置。第二轮通过 `connections` 分组操作界面并重启。服务联调范围见[运行时观察](settings-acceptance-runtime.md#detail-运行时观察)。
 
 | 设置 | 字段 |
 | --- | --- |

@@ -412,7 +412,7 @@
   - 目标或限制 与 currSong 一起恢复。未定位或时间无效时为 0
 
 ### 资源记录 · 78 项
-打开[资源记录字段表](java-next-fields-resources.md#资源记录--78-项)，按 Java 键名查找曲库字段的去向和导入限制。
+打开[资源记录字段表](java-next-fields-resources.md#detail-资源记录--78-项)，按 Java 键名查找曲库字段的去向和导入限制。
 
 ### 分类搜索历史 · 7 项
 

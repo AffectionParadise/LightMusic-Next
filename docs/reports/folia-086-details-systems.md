@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F204 开始，核对家庭服务器、文件交换、直播和桌面诊断。 下列判断沿用总表的核对时间和优先级。
 
-## 家庭服务器与同步
+## <a name="detail-家庭服务器与同步"></a>家庭服务器与同步
 
 - **F204** Navidrome · **服务能力发现与连接摘要** （部分 P2）
   - 上游与轻音 [navidromeService.ts:305](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/navidromeService.ts#L305) · [homeServer.ts:186](../../src/services/library/homeServer.ts#L186)
@@ -93,7 +93,7 @@
   - 具体差异 上游另行发行支持 Node 与 SQLite 或 Workers 与 D1 的同步服务，提供状态和主题清单等接口。轻音已是兼容部分协议的客户端，未同包发行该服务。
   - 建议验收 用独立测试服务核对连接、状态读取及不支持的能力提示，分开评估客户端兼容与部署维护成本。
 
-## 文件交换、直播与兼容性
+## <a name="detail-文件交换直播与兼容性"></a>文件交换、直播与兼容性
 
 - **F226** 歌单交换 · **混合来源的便携歌单** （缺口 P1）
   - 上游与轻音 [folia-playlist-file.md:37](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/docs/folia-playlist-file.md#L37) · [index.ts:3359](../../src/main/index.ts#L3359)
@@ -232,7 +232,7 @@
   - 具体差异 轻音用字、字体和字重请求笔画。上游将字体栈、规范化字重与模型版本纳入缓存规则，且可跨多样式使用。
   - 建议验收 同一字更换字体栈、字重、模型，检查旧字形失效和普通文本回退。
 
-## 桌面、诊断与部署
+## <a name="detail-桌面诊断与部署"></a>桌面、诊断与部署
 
 - **F260** 桌面窗口 · **主窗口点击穿透与局部解锁** （缺口 P2）
   - 上游与轻音 [AppShell.tsx:243](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/app/AppShell.tsx#L243) · [preferenceEffects.ts:11](../../src/main/windows/preferenceEffects.ts#L11)

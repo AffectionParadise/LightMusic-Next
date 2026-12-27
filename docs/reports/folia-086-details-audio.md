@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F139 开始，核对音源能力、个人数据、播放分析和输出。 下列判断沿用总表的核对时间和优先级。
 
-## 音源与个人功能
+## <a name="detail-音源与个人功能"></a>音源与个人功能
 
 - **F139** 音源发行 · **网易云的发布和维护方式** （替代）
   - 上游与轻音 [README.md:155](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/README.md#L155) · [index.ts:14](../../src/services/sources/nc/index.ts#L14)
@@ -105,7 +105,7 @@
   - 具体差异 轻音已有酷狗喜欢、取消喜欢和收藏同步，未见 member、subscribe 能力。上游另有自建歌单增删曲目及歌单、专辑收藏动作。
   - 建议验收 用模拟账号区分红心、本人普通歌单、他人歌单和专辑，逐一核对权限、操作结果及失败回退。
 
-## 播放、分析与输出
+## <a name="detail-播放分析与输出"></a>播放、分析与输出
 
 - **F164** 原生输出 · **按曲切换 mpv 与 Web 引擎** （缺口 P2）
   - 上游与轻音 [hifiEligibility.ts:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEligibility.ts#L33) · [audio.ts:595](../../src/renderer/src/audio/audio.ts#L595)

@@ -2,7 +2,7 @@
 
 [返回轻音 · 六个音源的登录、账号功能与媒体授权验收方案](source-account-integration.md)。本页是 2026-12-22 方案的第 5 节。按平台核查登录、读写范围和验收条件。已实现的行为另见[账号实测](../reports/source-account-verification.md)。
 
-### 5.1 网易云音乐 NC
+### <a name="detail-51-网易云音乐-nc"></a>5.1 网易云音乐 NC
 
 [轻音取流实现](../../src/services/sources/nc/playback.ts) · [既有接口排查](../reports/netease-api-audit.md) · [匿名验证边界](../reports/netease-api-verification.md)
 
@@ -17,7 +17,7 @@
 
 **先做的对照**　历史匿名报告记录下载专用接口出现业务码 `301`。复测时分别记录会话重验、播放地址、下载地址及限权响应。不能把某个接口的 `301` 统一解释为整个平台登录失效。准备本人已喜欢和明确未喜欢的歌曲各一首，核对列表分页、切换状态、官方客户端回读与撤销。私人 FM 的下一批不能因网络重试产生额外的“不喜欢”。
 
-### 5.2 酷狗音乐 KG
+### <a name="detail-52-酷狗音乐-kg"></a>5.2 酷狗音乐 KG
 
 **实施记录 · 2026-12-22**　[账号适配器](../../src/services/sources/kg/account.ts) 已接入「设置 → 音源 → 音源账号」。[分项结果](../reports/source-account-verification.md#酷狗媒体与汽水扫码复测) 区分真实账号、空列表、离线契约和被拒请求。下方上游清单还列出了待实施的能力。
 
@@ -56,7 +56,7 @@
 
 **先做的对照**　既有报告的 `32155307` 在匿名请求下被拒绝，可作为候选负例，先确认今天仍指向同一资源。另选一首确定获权的歌曲与对应 MV 对照。旧报告仅取得部分 HTTP 206 首段，仍需实际连续解码和单独下载。会话刷新后检查原歌单所有者与成员 ID，避免把取消收藏误写为删除自建歌单。
 
-### 5.3 QQ 音乐 QQ
+### <a name="detail-53-qq-音乐-qq"></a>5.3 QQ 音乐 QQ
 
 **实施记录 · 2026-12-22**　[账号适配器](../../src/services/sources/qq/account.ts) 拆分推荐、收藏和我的栏目。[实测报告](../reports/source-account-verification.md#qq-音乐与酷狗登录复测) 记录各接口、样本、原状态和恢复结果。
 
@@ -90,7 +90,7 @@
 4. **评论。** `get_hot_comments / get_new_comments` 复用现有阅读。用 `add_comment / delete_comment` 先验证一条本人歌曲评论的发出、回读、删除。逐类确认父评论、点赞与视频资源的参数，未证实的动作保持关闭。
 5. **取址。** 将 `get_song_urls` 与 `CgiGetVkey` 的每项结果对齐到原曲及真实文件档位。`get_mv_urls / GetMvUrls` 核验 `vid` 和清晰度。历史《晴天》样本出现 `104003`，另外覆盖 `104004`、`104013`、地址为空、带地址但明确拒绝、试听与媒体错配。业务拒绝优先于地址。若无独立下载授权依据，只报告播放结果。
 
-### 5.4 汽水音乐 QS
+### <a name="detail-54-汽水音乐-qs"></a>5.4 汽水音乐 QS
 
 **实施跟踪 · 2026-12-22**　[汽水适配器](../../src/services/sources/qs/account.ts) 对照[上游扫码配置](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/config/qishui-auth.js) 补齐二维码创建与检查参数，兼容秒、毫秒时间戳和相对秒数，单独处理 2156。只接受本次独立会话中由平台设置的登录状态，不读取本机其他应用的数据。明确确认后还需通过本人查询，未通过时不开放个人栏目。
 
@@ -121,7 +121,7 @@
   - 拟接入方式 以 `/luna/pc/comments` 为列表入口。以下子路径分别对应楼层、发送、删除和互动。<br>`/{comment_id}/replies` · `/create` · `/delete` · `/action`
   - 验收重点 先保留轻音现有歌曲评论。逐个证明父评论、主体、操作状态及可回读性，再开放写操作。不得仅凭文档路径宣称可用
 
-### 5.5 酷我音乐 KW
+### <a name="detail-55-酷我音乐-kw"></a>5.5 酷我音乐 KW
 
 - **请求从哪里发出**　对照[上游路由](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/router.ts)与[请求服务](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/BaseService.ts)。
 - **资源如何返回**　分别看[歌曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts)、[MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts)和[评论](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts)。
@@ -131,7 +131,7 @@
 - **缺口**　指定路由未构成“登录 → 当前用户 → 私有列表 → 续期或退出”。公共请求所需的站点会话不代表本人授权。设置只显示可用范围及说明，账号状态不伪装为“登录失败”。
 - **后续接入条件**　取得平台允许的授权通道与本人查询后，先用已知私有歌单确认读权限。分别以 `rid` 复核歌曲与 MV 的用户绑定、档位及下载许可。自建歌单成员、喜欢、评论写入需另找明确接口和配套回读。确认前只跑游客及离线拒绝用例。
 
-### 5.6 咪咕音乐 MG
+### <a name="detail-56-咪咕音乐-mg"></a>5.6 咪咕音乐 MG
 
 - **请求从哪里发出**　对照[上游入口](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/index.ts)与[请求封装](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/util/request.ts)。
 - **公共目录**　分别看[歌曲路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/song.ts)、[歌单路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/playlist.ts)和[推荐路由](https://github.com/jsososo/MiguMusicApi/blob/2b269488bdf8f7f1c511b02ba9cf7002995410e8/routes/recommend.ts)。

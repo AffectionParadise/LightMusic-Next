@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 设置与分享码对照](folia-086-settings.md)。核对桌面、遥控与导出、图形、模组、开发者选项和分享码字段。
 
-## 桌面
+## <a name="detail-桌面"></a>桌面
 
 - **S022** 界面缩放 · [`uiZoom`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DesktopPage.tsx#L20)
   - 对应 已覆盖
@@ -61,7 +61,7 @@
   - 轻音入口 [desktop.ts:3](../../src/shared/desktop.ts#L3)
   - 差异说明 Windows 原生 SMTC 和封面尺寸均有入口。
 
-## 遥控与导出
+## <a name="detail-遥控与导出"></a>遥控与导出
 
 - **S150** 打开妙控窗 · [`remoteControlOpen`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/RemotePage.tsx#L20)
   - 对应 替代
@@ -116,7 +116,7 @@
   - 轻音入口 [movieExport.ts:115](../../src/main/playback/movieExport.ts#L115)
   - 差异说明 有透明 MOV，缺上游的多容器导出选择。
 
-## 图形
+## <a name="detail-图形"></a>图形
 
 - **S048** 性能检测 · [`perfCheck`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GraphicsPage.tsx#L42)
   - 对应 替代
@@ -191,7 +191,7 @@
   - 轻音入口 [graphics.ts:41](../../src/shared/graphics.ts#L41)
   - 差异说明 使用过渡、集合、背景、反馈与设置滚动的分区运动策略。
 
-## 模组
+## <a name="detail-模组"></a>模组
 
 | 编号 | 原选项与定义 |
 | --- | --- |
@@ -199,7 +199,7 @@
 | S097 | 社区模组 · [`enableCommunityMods`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/ModsPage.tsx#L19)<br>**对应**　边界<br>**轻音入口**　[visualizers.mjs:23](../../third-party/folia/visualizers.mjs#L23)<br>**差异说明**　随包审核和构建，未开放运行时下载、安装、切换或授权市场。 |
 | S098 | 模组市场 · [`modMarket`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/ModsPage.tsx#L20)<br>**对应**　边界<br>**轻音入口**　[visualizers.mjs:23](../../third-party/folia/visualizers.mjs#L23)<br>**差异说明**　随包审核和构建，未开放运行时下载、安装、切换或授权市场。 |
 
-## 开发者
+## <a name="detail-开发者"></a>开发者
 
 - **S034** 运行日志 · [`consoleLogCapture`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/DeveloperPage.tsx#L25)
   - 对应 已覆盖
@@ -218,7 +218,7 @@
   - 轻音入口 [Options.tsx:2313](../../src/renderer/src/features/settings/Options.tsx#L2313)
   - 差异说明 CPU 与内存监控可设间隔，按轻音进程分类。
 
-## 分享码字段
+## <a name="detail-分享码字段"></a>分享码字段
 
 按 [compressConfig](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/utils/appearanceCodec.ts#L600) 写入的顶层键逐个比对[轻音解码表](../../src/main/preferences/foliaPreferences.ts#L9)。75 个键中识别 10 个，另外 65 个按未知字段处理。该范围仅指 `folia-theme://`，独立的设置文件、同步库和单曲主题有各自导入路径。识别后还需通过[取值校验](../../src/main/preferences/foliaPreferences.ts#L66)。未映射并不意味着轻音没有该功能，尤其要保留模组、字体与网址的导入限制。
 

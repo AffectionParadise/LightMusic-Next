@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 设置与分享码对照](folia-086-settings.md)。按设置页次序核对播放、歌词、本地曲库、音源、常规、交互和集成。
 
-## 播放
+## <a name="detail-播放"></a>播放
 
 - **S099** 过渡 · [`transitionEnable`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlaybackPage.tsx#L28)
   - 对应 已覆盖
@@ -105,7 +105,7 @@
   - 轻音入口 [wasapi.ts:38](../../src/services/media/wasapi.ts#L38)
   - 差异说明 未见上游独立软件音量旁路或 DoP 输出档。
 
-## 歌词
+## <a name="detail-歌词"></a>歌词
 
 - **S088** 自动使用最佳歌词 · [`autoUseBestLyric`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/LyricsPage.tsx#L32)
   - 对应 已覆盖
@@ -140,7 +140,7 @@
   - 轻音入口 [playerChoices.ts:5](../../src/shared/playerChoices.ts#L5)
   - 差异说明 有八种伴随格式顺序，缺上游独立 FIA 文档优先路径。
 
-## 本地曲库
+## <a name="detail-本地曲库"></a>本地曲库
 
 - **S207** 歌词 · [`localLibraryAutoMatchLyrics`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/localLibrary/options.ts#L15)
   - 对应 部分
@@ -187,7 +187,7 @@
   - 轻音入口 [LocalLibrarySettings.tsx:152](../../src/renderer/src/features/settings/LocalLibrarySettings.tsx#L152)
   - 差异说明 提供应用内忽略规则。
 
-## 音源
+## <a name="detail-音源"></a>音源
 
 | 编号 | 原选项与定义 |
 | --- | --- |
@@ -198,7 +198,7 @@
 | S165 | Navidrome · [`sourceNavidrome`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/SourcesPage.tsx#L41)<br>**对应**　替代<br>**轻音入口**　[Connections.tsx:1150](../../src/renderer/src/features/settings/Connections.tsx#L1150)<br>**差异说明**　在家庭媒体库及独立连接下提供 Navidrome。 |
 | S218 | 匿名歌词与信息保底 · [`lyricFallbackEnabled`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/sources/LyricFallbackGroup.tsx#L23)<br>**对应**　部分<br>**轻音入口**　[playerChoices.ts:12](../../src/shared/playerChoices.ts#L12)<br>**差异说明**　有跨源补词，未将信息补全与歌词统一成同一来源状态。 |
 
-## 常规
+## <a name="detail-常规"></a>常规
 
 - **S038** 界面语言 · [`appLanguage`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GeneralPage.tsx#L26)
   - 对应 部分
@@ -237,7 +237,7 @@
   - 轻音入口 [playerChoices.ts:55](../../src/shared/playerChoices.ts#L55)
   - 差异说明 存在分区提示和触摸入口，缺 Ponder 的演示片段与章节。
 
-## 交互
+## <a name="detail-交互"></a>交互
 
 - **S047** 全局快捷键 · [`globalShortcutSlots`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/GlobalShortcutsGroup.tsx#L41)
   - 对应 替代
@@ -260,7 +260,7 @@
   - 轻音入口 [CoverBrowser.tsx:412](../../src/renderer/src/features/player/CoverBrowser.tsx#L412)
   - 差异说明 支持墙内滑动目标、命令或检索和快捷键。
 
-## 集成
+## <a name="detail-集成"></a>集成
 
 - **S188** 连接Navidrome (实验性) · [`navidrome`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/integration/options.ts#L14)
   - 对应 已覆盖
@@ -339,7 +339,7 @@
   - 轻音入口 [connections.ts:25](../../src/shared/connections.ts#L25)
   - 差异说明 可选播放器、时间基准和清空时保留歌词。
 
-## 存储
+## <a name="detail-存储"></a>存储
 
 | 编号 | 原选项与定义 |
 | --- | --- |

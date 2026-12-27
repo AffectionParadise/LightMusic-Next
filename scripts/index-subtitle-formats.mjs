@@ -100,13 +100,16 @@ for (const [group, title] of titles.entries()) {
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id.localeCompare(b.id, 'en'))
   const heading = title + '（' + rows.length + '）'
   const page = group === 0 ? out : supplement
+  // Use distinct fragments. GitHub's file navigation keeps the previous scroll position for identical hashes.
+  const anchor = group === 0 ? '' : 'detail-' + title + rows.length
   if (group !== 0) {
     const suffixes = [...new Set(rows.flatMap((row) => row.exts.map((ext) => ext.toLowerCase())))]
-    const link = 'subtitle-format-index-special.md#' + title + rows.length
+    const link = 'subtitle-format-index-special.md#' + anchor
     out.push('## ' + heading, '', '[查看' + title + '](' + link + ')。', '')
     if (suffixes.length) out.push('后缀包括 ' + suffixes.sort().join('、') + '。', '')
   }
-  page.push('## ' + heading, '')
+  const destination = anchor ? '<a name="' + anchor + '"></a>' : ''
+  page.push('## ' + destination + heading, '')
   for (const { name, id, exts, configured } of rows) {
     const label = name.replace(/[\\[\]|<>]/g, '\\$&')
     const suffixes = exts.map((ext, i) => '`' + ext + '`' + (i === 0 && configured ? '＊' : '')).join('、')

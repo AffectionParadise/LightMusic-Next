@@ -8,15 +8,15 @@
 
 | 想核查什么 | 对照章节 |
 | --- | --- |
-| 歌词如何编辑和展示 | <a name="歌词编辑舞台和扩展"></a>[歌词编辑、舞台和扩展](folia-086-details-lyrics.md#歌词编辑舞台和扩展) |
-| 样式和背景能否复用 | <a name="内置样式与背景"></a>[内置样式与背景](folia-086-details-lyrics.md#内置样式与背景) |
-| 页面入口与窗口操作有何差异 | <a name="页面窗口与交互"></a>[页面、窗口与交互](folia-086-details-library.md#页面窗口与交互) |
-| 如何找歌和查看收听记录 | <a name="曲库搜索与历史"></a>[曲库、搜索与历史](folia-086-details-library.md#曲库搜索与历史) |
-| 登录后有哪些内容 | <a name="音源与个人功能"></a>[音源与个人功能](folia-086-details-audio.md#音源与个人功能) |
-| 音频如何分析与播放 | <a name="播放分析与输出"></a>[播放、分析与输出](folia-086-details-audio.md#播放分析与输出) |
-| 哪些数据能跨设备使用 | <a name="家庭服务器与同步"></a>[家庭服务器与同步](folia-086-details-systems.md#家庭服务器与同步) |
-| 文件和外部工具如何接入 | <a name="文件交换直播与兼容性"></a>[文件交换、直播与兼容性](folia-086-details-systems.md#文件交换直播与兼容性) |
-| 如何部署与排查桌面问题 | <a name="桌面诊断与部署"></a>[桌面、诊断与部署](folia-086-details-systems.md#桌面诊断与部署) |
+| 歌词如何编辑和展示 | <a name="歌词编辑舞台和扩展"></a>[歌词编辑、舞台和扩展](folia-086-details-lyrics.md#detail-歌词编辑舞台和扩展) |
+| 样式和背景能否复用 | <a name="内置样式与背景"></a>[内置样式与背景](folia-086-details-lyrics.md#detail-内置样式与背景) |
+| 页面入口与窗口操作有何差异 | <a name="页面窗口与交互"></a>[页面、窗口与交互](folia-086-details-library.md#detail-页面窗口与交互) |
+| 如何找歌和查看收听记录 | <a name="曲库搜索与历史"></a>[曲库、搜索与历史](folia-086-details-library.md#detail-曲库搜索与历史) |
+| 登录后有哪些内容 | <a name="音源与个人功能"></a>[音源与个人功能](folia-086-details-audio.md#detail-音源与个人功能) |
+| 音频如何分析与播放 | <a name="播放分析与输出"></a>[播放、分析与输出](folia-086-details-audio.md#detail-播放分析与输出) |
+| 哪些数据能跨设备使用 | <a name="家庭服务器与同步"></a>[家庭服务器与同步](folia-086-details-systems.md#detail-家庭服务器与同步) |
+| 文件和外部工具如何接入 | <a name="文件交换直播与兼容性"></a>[文件交换、直播与兼容性](folia-086-details-systems.md#detail-文件交换直播与兼容性) |
+| 如何部署与排查桌面问题 | <a name="桌面诊断与部署"></a>[桌面、诊断与部署](folia-086-details-systems.md#detail-桌面诊断与部署) |
 
 | 范围 | 记录 | 缺口 | 部分 |
 | --- | ---: | ---: | ---: |

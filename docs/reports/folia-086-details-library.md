@@ -2,7 +2,7 @@
 
 [返回Folia 0.8.6 功能与设计逐项对照](folia-086-details.md)。从 F069 开始，核对窗口行为、查找歌曲与历史记录。 下列判断沿用总表的核对时间和优先级。
 
-## 页面、窗口与交互
+## <a name="detail-页面窗口与交互"></a>页面、窗口与交互
 
 - **F069** 首页 · **曲库呈现套件** （缺口 P2）
   - 上游与轻音 [HomePage.tsx:114](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/HomePage.tsx#L114) · [CoverBrowser.tsx:159](../../src/renderer/src/features/player/CoverBrowser.tsx#L159)
@@ -189,7 +189,7 @@
   - 具体差异 上游贡献者页把 Escape 与 Tab 留给上层面板，屏蔽播放器快捷键。轻音用统一弹层边界和关闭后焦点归还机制，无需为单页再实现一套。
   - 建议验收 打开两层弹窗，按 Tab、播放键、Esc，逐层检查焦点与播放状态。
 
-## 曲库、搜索与历史
+## <a name="detail-曲库搜索与历史"></a>曲库、搜索与历史
 
 - **F115** 本地扫描 · **持续写入时的最长等待** （部分 P2）
   - 上游与轻音 [localLibraryAutoScan.ts:26](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/localLibraryAutoScan.ts#L26) · [localLibrary.ts:110](../../src/main/library/localLibrary.ts#L110)

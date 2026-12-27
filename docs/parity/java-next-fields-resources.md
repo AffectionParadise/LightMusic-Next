@@ -2,7 +2,7 @@
 
 [返回Java 3.1 配置和曲库字段迁移清单](java-next-fields.md)。按原字段名查歌曲、歌单和目录数据的迁移路径。目标字段和限制沿用主清单的判定方式。
 
-### 资源记录 · 78 项
+### <a name="detail-资源记录--78-项"></a>资源记录 · 78 项
 
 [ResourceKeys](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/config/keys/ResourceKeys.java)
 

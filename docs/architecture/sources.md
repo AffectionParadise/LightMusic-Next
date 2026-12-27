@@ -524,15 +524,15 @@
 
 | 版本 | 验收范围 |
 | --- | --- |
-| <a name="electron-0140-分站验收"></a>[0.14.0](sources-0.5-0.14.md#electron-0140-分站验收) | <a name="电台与节目"></a>[电台与节目](sources-0.5-0.14.md#电台与节目)<br><a name="搜索和原版对照"></a>[搜索和原版对照](sources-0.5-0.14.md#搜索和原版对照) |
-| <a name="electron-0130-分站验收"></a>[0.13.0](sources-0.5-0.14.md#electron-0130-分站验收) | <a name="歌手专辑和推荐"></a>[歌手、专辑和推荐](sources-0.5-0.14.md#歌手专辑和推荐)<br><a name="搜索顺序与实播"></a>[搜索顺序与实播](sources-0.5-0.14.md#搜索顺序与实播) |
-| <a name="electron-0120-分站验收"></a>[0.12.0](sources-0.5-0.14.md#electron-0120-分站验收) | <a name="同一关键词与-java-的对照"></a>[同一关键词与 Java 的对照](sources-0.5-0.14.md#同一关键词与-java-的对照)<br><a name="歌单专辑与播放"></a>[歌单、专辑与播放](sources-0.5-0.14.md#歌单专辑与播放) |
-| <a name="electron-0110-分站验收"></a>[0.11.0](sources-0.5-0.14.md#electron-0110-分站验收) | 逐站能力验证 |
-| <a name="electron-0100-分站验收"></a>[0.10.0](sources-0.5-0.14.md#electron-0100-分站验收) | 逐站能力验证 |
-| <a name="electron-090-qq-音乐歌曲搜索复测"></a>[0.9.0 · QQ](sources-0.5-0.14.md#electron-090-qq-音乐歌曲搜索复测) | 歌曲搜索复测 |
-| <a name="electron-090-分站验收"></a>[0.9.0](sources-0.5-0.14.md#electron-090-分站验收) | <a name="分类分页和音质"></a>[分类、分页和音质](sources-0.5-0.14.md#分类分页和音质)<br><a name="如何复核"></a>[如何复核](sources-0.5-0.14.md#如何复核) |
-| <a name="electron-070-播放与下载复测"></a>[0.7.0](sources-0.5-0.14.md#electron-070-播放与下载复测) | 播放与下载复测 |
-| <a name="electron-060-播放与下载抽样"></a>[0.6.0](sources-0.5-0.14.md#electron-060-播放与下载抽样) | 播放与下载抽样 |
-| <a name="electron-050-歌手与用户页"></a>[0.5.0 · 详情](sources-0.5-0.14.md#electron-050-歌手与用户页) | 歌手与用户页 |
-| <a name="分类翻页与评论"></a>[0.5.0 · 分类](sources-0.5-0.14.md#分类翻页与评论) | 分类、翻页与评论 |
-| <a name="electron-050-逐来源实测"></a>[0.5.0 · 分站](sources-0.5-0.14.md#electron-050-逐来源实测) | 逐来源实测 |
+| <a name="electron-0140-分站验收"></a>[0.14.0](sources-0.5-0.14.md#detail-electron-0140-分站验收) | <a name="电台与节目"></a>[电台与节目](sources-0.5-0.14.md#detail-电台与节目)<br><a name="搜索和原版对照"></a>[搜索和原版对照](sources-0.5-0.14.md#detail-搜索和原版对照) |
+| <a name="electron-0130-分站验收"></a>[0.13.0](sources-0.5-0.14.md#detail-electron-0130-分站验收) | <a name="歌手专辑和推荐"></a>[歌手、专辑和推荐](sources-0.5-0.14.md#detail-歌手专辑和推荐)<br><a name="搜索顺序与实播"></a>[搜索顺序与实播](sources-0.5-0.14.md#detail-搜索顺序与实播) |
+| <a name="electron-0120-分站验收"></a>[0.12.0](sources-0.5-0.14.md#detail-electron-0120-分站验收) | <a name="同一关键词与-java-的对照"></a>[同一关键词与 Java 的对照](sources-0.5-0.14.md#detail-同一关键词与-java-的对照)<br><a name="歌单专辑与播放"></a>[歌单、专辑与播放](sources-0.5-0.14.md#detail-歌单专辑与播放) |
+| <a name="electron-0110-分站验收"></a>[0.11.0](sources-0.5-0.14.md#detail-electron-0110-分站验收) | 逐站能力验证 |
+| <a name="electron-0100-分站验收"></a>[0.10.0](sources-0.5-0.14.md#detail-electron-0100-分站验收) | 逐站能力验证 |
+| <a name="electron-090-qq-音乐歌曲搜索复测"></a>[0.9.0 · QQ](sources-0.5-0.14.md#detail-electron-090-qq-音乐歌曲搜索复测) | 歌曲搜索复测 |
+| <a name="electron-090-分站验收"></a>[0.9.0](sources-0.5-0.14.md#detail-electron-090-分站验收) | <a name="分类分页和音质"></a>[分类、分页和音质](sources-0.5-0.14.md#detail-分类分页和音质)<br><a name="如何复核"></a>[如何复核](sources-0.5-0.14.md#detail-如何复核) |
+| <a name="electron-070-播放与下载复测"></a>[0.7.0](sources-0.5-0.14.md#detail-electron-070-播放与下载复测) | 播放与下载复测 |
+| <a name="electron-060-播放与下载抽样"></a>[0.6.0](sources-0.5-0.14.md#detail-electron-060-播放与下载抽样) | 播放与下载抽样 |
+| <a name="electron-050-歌手与用户页"></a>[0.5.0 · 详情](sources-0.5-0.14.md#detail-electron-050-歌手与用户页) | 歌手与用户页 |
+| <a name="分类翻页与评论"></a>[0.5.0 · 分类](sources-0.5-0.14.md#detail-分类翻页与评论) | 分类、翻页与评论 |
+| <a name="electron-050-逐来源实测"></a>[0.5.0 · 分站](sources-0.5-0.14.md#detail-electron-050-逐来源实测) | 逐来源实测 |

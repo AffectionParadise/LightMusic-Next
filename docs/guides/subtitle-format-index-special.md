@@ -2,7 +2,7 @@
 
 返回[通用格式和版本说明](subtitle-format-index.md)。同一后缀可能有多条解析规则，点击格式名可查看固定版本的实现。
 
-## 二进制格式注册表（28）
+## <a name="detail-二进制格式注册表28"></a>二进制格式注册表（28）
 
 - `.stl` [Avid STL](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/AvidStl.cs) `AvidStl`
 - `.aya` [Ayato](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Ayato.cs) `Ayato`
@@ -33,7 +33,7 @@
 - `.dat` [Video CD DAT](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/VideoCdDat.cs) `VideoCdDat`
 - `.w32` [Wincaps W32](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/WinCaps32.cs) `WinCaps32`
 
-## 其他导入与图像交换条目（21）
+## <a name="detail-其他导入与图像交换条目21"></a>其他导入与图像交换条目（21）
 
 - `.xml` [BDN Xml](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/BdnXml.cs) `BdnXml`
 - `.clqtt` [CLQTT JSON](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/ClqttJson.cs) `ClqttJson`
@@ -57,7 +57,7 @@
 - `.vid` [Vid Icelandic](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/VidIcelandic.cs) `VidIcelandic`
 - `.WSB` [WSB](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/Wsb.cs) `Wsb`
 
-## 未定名或仅有样本编号的解析规则（113）
+## <a name="detail-未定名或仅有样本编号的解析规则113"></a>未定名或仅有样本编号的解析规则（113）
 
 - `.json` [JSON Type Only load 1](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad1.cs) `JsonTypeOnlyLoad1`
 - `.json` [JSON Type Only load 2](https://github.com/SubtitleEdit/subtitleedit/blob/06c822583f58ab61fc92a565b898a72301be4d02/src/libse/SubtitleFormats/JsonTypeOnlyLoad2.cs) `JsonTypeOnlyLoad2`

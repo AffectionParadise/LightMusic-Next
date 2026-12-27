@@ -260,18 +260,18 @@
 
 ## 二进制格式注册表（28）
 
-[查看二进制格式注册表](subtitle-format-index-special.md#二进制格式注册表28)。
+[查看二进制格式注册表](subtitle-format-index-special.md#detail-二进制格式注册表28)。
 
 后缀包括 .890、.aya、.cap、.chk、.cin、.cmft、.dat、.dvbttx、.elr、.ezt、.fpc、.ismt、.mvt、.pac、.pns、.sdb、.spt、.sptx、.stl、.sub、.tmm、.uld、.ult、.w32。
 
 ## 其他导入与图像交换条目（21）
 
-[查看其他导入与图像交换条目](subtitle-format-index-special.md#其他导入与图像交换条目21)。
+[查看其他导入与图像交换条目](subtitle-format-index-special.md#detail-其他导入与图像交换条目21)。
 
 后缀包括 .asc、.atpj、.clqtt、.dost、.fte、.htm、.html、.json、.ted、.txt、.vid、.wsb、.xml。
 
 ## 未定名或仅有样本编号的解析规则（113）
 
-[查看未定名或仅有样本编号的解析规则](subtitle-format-index-special.md#未定名或仅有样本编号的解析规则113)。
+[查看未定名或仅有样本编号的解析规则](subtitle-format-index-special.md#detail-未定名或仅有样本编号的解析规则113)。
 
 后缀包括 .asc、.c、.cip、.ctm、.html、.json、.pst、.rtf、.sub、.titl、.txt、.vid、.xml。

@@ -245,12 +245,12 @@ type ViewerContext = {
 
 | 音源 | 优先核对 |
 | --- | --- |
-| <a name="51-网易云音乐-nc"></a>[网易云音乐 NC](source-account-integration-platforms.md#51-网易云音乐-nc) | 扫码后能否确认本人身份，续期和退出是否生效 |
-| <a name="52-酷狗音乐-kg"></a>[酷狗音乐 KG](source-account-integration-platforms.md#52-酷狗音乐-kg) | 区分喜欢列表与自建歌单，保留成员标识 |
-| <a name="53-qq-音乐-qq"></a>[QQ 音乐 QQ](source-account-integration-platforms.md#53-qq-音乐-qq) | 确认扫码方式与歌曲、MV 请求使用同一身份 |
-| <a name="54-汽水音乐-qs"></a>[汽水音乐 QS](source-account-integration-platforms.md#54-汽水音乐-qs) | 核对歌曲与个人歌单的访问范围 |
-| <a name="55-酷我音乐-kw"></a>[酷我音乐 KW](source-account-integration-platforms.md#55-酷我音乐-kw) | 区分公共推荐和个人日推 |
-| <a name="56-咪咕音乐-mg"></a>[咪咕音乐 MG](source-account-integration-platforms.md#56-咪咕音乐-mg) | 区分公共取址与需要账号授权的操作 |
+| <a name="51-网易云音乐-nc"></a>[网易云音乐 NC](source-account-integration-platforms.md#detail-51-网易云音乐-nc) | 扫码后能否确认本人身份，续期和退出是否生效 |
+| <a name="52-酷狗音乐-kg"></a>[酷狗音乐 KG](source-account-integration-platforms.md#detail-52-酷狗音乐-kg) | 区分喜欢列表与自建歌单，保留成员标识 |
+| <a name="53-qq-音乐-qq"></a>[QQ 音乐 QQ](source-account-integration-platforms.md#detail-53-qq-音乐-qq) | 确认扫码方式与歌曲、MV 请求使用同一身份 |
+| <a name="54-汽水音乐-qs"></a>[汽水音乐 QS](source-account-integration-platforms.md#detail-54-汽水音乐-qs) | 核对歌曲与个人歌单的访问范围 |
+| <a name="55-酷我音乐-kw"></a>[酷我音乐 KW](source-account-integration-platforms.md#detail-55-酷我音乐-kw) | 区分公共推荐和个人日推 |
+| <a name="56-咪咕音乐-mg"></a>[咪咕音乐 MG](source-account-integration-platforms.md#detail-56-咪咕音乐-mg) | 区分公共取址与需要账号授权的操作 |
 
 本节的“接入”均为待实施项。先验证一次登录到身份确认，再逐个开放读取和写入。对每个候选操作保存脱敏契约样本，记录必需输入、返回身份、成功业务码、游标、限制与撤销方式。只读结果为空时先核对账号与分页，不自动切到其他非等价接口。
 ## 6. 账号功能的数据与交互闭环
