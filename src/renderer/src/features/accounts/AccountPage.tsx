@@ -80,7 +80,13 @@ const mixLabels:Record<string,string>={'3006':'VIP picks','3001':'Made for you',
 function variantName(item:{id:string;name:string}|undefined,source:string,en:boolean){
   return item&&source==='KG'&&en?mixLabels[item.id]??item.name:item?.name
 }
-type Page = { feed: PersonalFeed; page: number; list?: string;variant?:string }
+type Page = {
+  feed: PersonalFeed
+  page: number
+  list?: string
+  variant?: string
+  variants?: Loaded['variants']
+}
 type Pending = 'foreground' | 'append' | false
 type Snapshot = {
   route: Page
@@ -130,6 +136,8 @@ export function AccountPage({
   const [data, set] = useState<Loaded>(),
     [route, move] = useState<Page>(),
     [plan, preview] = useState<SyncPreview>()
+  const variants = data ? data.variants : route?.variants
+  const selectedVariant = data ? data.selectedVariant : route?.variant
   const short = useShortAccount()
   const [sessionOpen, showSession] = useState(false)
   const sessionTrigger = useRef<HTMLButtonElement>(null)
@@ -358,7 +366,8 @@ export function AccountPage({
       set(undefined)
       markCloud(new Map())
       checkRow(undefined)
-      move(q)
+      // Keep the selector available while replacing the rows, including after a failed switch.
+      move({ ...q, variants: route?.feed === q.feed ? variants : undefined })
       preview(undefined)
       if (q.feed !== 'playlist') {
         changeSection(sectionOf(q.feed), q.feed)
@@ -1050,7 +1059,10 @@ export function AccountPage({
     </>
   )
   const retry = () =>
-    route && void run({ ...base, op: 'feed', feed: route.feed, page: 1, list: route.list }, !!adding)
+    route && void run({
+      ...base, op: 'feed', feed: route.feed, page: 1, list: route.list,
+      ...(route.variant && { variant: route.variant })
+    }, !!adding)
   const page = (
     <>
       {top}
@@ -1141,7 +1153,7 @@ export function AccountPage({
                     {!plan && !adding && !detail && source === 'QQ' && route && ['fm', 'daily', 'radar'].includes(route.feed) && (
                       <QQPreferences key={revision} revision={revision} en={en} disabled={busy || writing} />
                     )}
-                    {!plan && route && data?.variants?.length ? (
+                    {!plan && route && variants?.length ? (
                       <MenuButton
                         cls="pill account-variant"
                         title={route.feed==='recommended'?cn('推荐类型','Mix category'):
@@ -1149,12 +1161,12 @@ export function AccountPage({
                         disabled={busy || writing}
                         content={[{ id: '', name: route.feed==='recommended'?cn('风格推荐','Style mix'):
                           route.feed === 'fm' ? cn('默认', 'Default') : cn('全部日期', 'All dates') },
-                          ...data.variants].map(v => (
-                          <Choice key={v.id} icon={accountFeedIcons(source)[route.feed]} active={(data.selectedVariant ?? '') === v.id}
+                          ...variants].map(v => (
+                          <Choice key={v.id} icon={accountFeedIcons(source)[route.feed]} active={(selectedVariant ?? '') === v.id}
                             click={() => void run({ ...base, op: 'feed', feed: route.feed, page: 1,
                               variant: v.id || undefined })}>{variantName(v,source,en)}</Choice>
                         ))}>
-                        {variantName(data.variants.find(v => v.id === data.selectedVariant),source,en) ??
+                        {variantName(variants.find(v => v.id === selectedVariant),source,en) ??
                           (route.feed==='recommended'?cn('风格推荐','Style mix'):
                             route.feed === 'fm' ? cn('听歌模式', 'Radio mode') : cn('选择日期', 'Choose date'))}
                       </MenuButton>

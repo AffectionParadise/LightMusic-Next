@@ -24,6 +24,7 @@ try{
     const song=key=>({key,identity:key,title:'Sample '+key,subtitle:'Studio',duration:30,kind:'song'})
     ipcMain.handle('source-account',(_,q)=>{
       if(q.op==='feed'){
+        if(q.variant && globalThis.failVariants?.delete(q.variant))return {accounts,error:'network'}
         if(q.feed==='dailyHistory')return {accounts,page:{
           items:[song(q.variant||'latest')],group:q.variant||'Recent',more:false,
           selectedVariant:q.variant,variants:['2026-04-09','2026-01-07'].map(id=>({id,name:id}))}}
@@ -39,6 +40,7 @@ try{
     })
   },codes)
   for(const en of [false,true]){
+    await app.evaluate(()=>{globalThis.failVariants=new Set(['3006','2026-04-09'])})
     await win.evaluate((win,en)=>win.setContentSize(...(en?[815,580]:[1366,768])),en)
     await w.evaluate(en=>window.light.send({type:'settings',patch:{languageSystem:false,language:en?'en':'zh',
       reduce:en,appearanceMode:en?'light':'dark'}}),en)
@@ -51,11 +53,23 @@ try{
       const menu=w.locator('.popup-menu').last()
       const name=en?['VIP picks','Made for you','Hidden gems','Similar listeners','Concept picks','Trending now'][i]:'分类 '+code
       await menu.getByText(name,{exact:true}).click()
+      if(!i){
+        const retry=panel.locator('.account-recovery button').last()
+        await retry.waitFor()
+        assert.equal(await trigger.count(),1)
+        assert.equal(await trigger.textContent(),name)
+        assert.equal(await panel.locator('[data-item]').count(),0)
+        await retry.click()
+      }
       await panel.getByText('Sample '+code,{exact:true}).waitFor()
       assert.ok(await trigger.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
     await choose(en?'Past daily mixes':'历史日推')
     const dates=panel.getByRole('button',{name:en?'Choose date':'选择日期'})
+    await dates.click()
+    await w.locator('.popup-menu').getByText('2026-04-09',{exact:true}).click()
+    await panel.locator('.account-recovery button').last().waitFor()
+    assert.equal(await dates.textContent(),'2026-04-09')
     await dates.click()
     await w.locator('.popup-menu').getByText('2026-01-07',{exact:true}).click()
     await panel.getByText('Sample 2026-01-07',{exact:true}).waitFor()
@@ -65,6 +79,7 @@ try{
     await panel.getByText('Sample latest',{exact:true}).waitFor()
     await choose(en?'Personal radio':'私人 FM')
     await panel.getByText('Sample radio',{exact:true}).waitFor()
+    assert.equal(await dates.count(),0)
     for(const confirm of [false,true]){
       await panel.getByRole('button',{name:en?'More actions':'更多操作',exact:true}).last().click()
       await w.locator('.popup-menu').getByText(en?'Not interested':'不感兴趣',{exact:true}).click()
