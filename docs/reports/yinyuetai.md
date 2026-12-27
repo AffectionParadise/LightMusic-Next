@@ -75,7 +75,7 @@
 
 ### 账号与搜索替代入口
 
-- 对照[主站](https://www.yinyuetai.com/profile)、[备用站](https://index.yinyuetai.com/profile)、[裸域名](https://yinyuetai.com/profile)与[官网搜索页](https://www.yinyuetai.com/search/?keyword=aespa)。网页入口可达，但都依赖相同的本人和搜索服务。已支持不带 www 的公开 MV 和悦单链接。旧[搜索入口记录](https://github.com/hoothin/SearchJumper/discussions/64)涉及的 `so.yinyuetai.com` 也返回 NXDOMAIN。
+- 对照[主站](https://www.yinyuetai.com/profile)、[备用站](https://index.yinyuetai.com/profile)、[裸域名](https://yinyuetai.com/profile)与[官网搜索页](https://www.yinyuetai.com/search/?keyword=aespa)（本次未返回匹配结果）。网页入口可达，但都依赖相同的本人和搜索服务。已支持不带 www 的公开 MV 和悦单链接。旧[搜索入口记录](https://github.com/hoothin/SearchJumper/discussions/64)涉及的 `so.yinyuetai.com` 也返回 NXDOMAIN。
 - 当时会员站 `https://member.yinyuetai.com/` 能解析，但 Electron 返回 ERR_HTTP2_PROTOCOL_ERROR，Node 请求也未取得有效页面。会员 API 与登录、本人、互动、搜索域名均未解析。手机分享页可读公开目录，未找到替代本人接口。第三方[链接解析说明](https://daoyouapi.com/doc/272)要求已有作品链接，未接入或传送个人数据。
 - 复测用 `node tests/live/yinyuetai.mjs --compare-dns` 核对域名、匿名协议码和目录检索。CATALOGUE 表示公开目录命中。构建后运行 `node tests/live/yinyuetai-desktop.mjs` 检查官网频道、关键词搜索和本地收藏。真实账号、云端读写、原生移动客户端及音视频播放均未验证。
 
@@ -126,7 +126,7 @@
 
 ### 上游与复现
 
-[官方产品介绍](https://www.yinyuetai.com/about/Production.html)、[App Store](https://apps.apple.com/cn/app/id1615339036)与[手机分享入口](https://share.yinyuetai.com/)用于核对产品和网页入口。GitHub 上的 [YinYueTai 旧版接口表](https://github.com/yangxiufeng666/YinYueTai/blob/master/app/src/main/java/com/github/yinyuetai/util/URLProviderUtil.java)依赖旧移动域名。[Yinyuetai-app](https://github.com/YuemT/Yinyuetai-app) 和 [videodl 的音悦台适配](https://github.com/CharlesPikachu/videodl/blob/master/videodl/modules/sources/yinyuetai.py)未提供本轮可独立验证的账号接口。另见[此前三站排查](community-accounts.md)。
+[官方产品介绍](https://www.yinyuetai.com/about/Production.html)、[App Store](https://apps.apple.com/cn/app/id1615339036)与分享首页（`share.yinyuetai.com`）用于核对产品和网页入口。GitHub 上的 [YinYueTai 旧版接口表](https://github.com/yangxiufeng666/YinYueTai/blob/master/app/src/main/java/com/github/yinyuetai/util/URLProviderUtil.java)依赖旧移动域名。[Yinyuetai-app](https://github.com/YuemT/Yinyuetai-app) 和 [videodl 的音悦台适配](https://github.com/CharlesPikachu/videodl/blob/master/videodl/modules/sources/yinyuetai.py)未提供本轮可独立验证的账号接口。另见[此前三站排查](community-accounts.md)。
 
 1. `npm test -- tests/unit/yinyuetai.test.ts tests/unit/recommendation-matrix.test.ts` 检查长编号、来源校验、空结果、错误分类、访问限制、取消和分页。
 2. `node tests/live/yinyuetai.mjs` 检查系统解析、关键词搜索、匿名接口业务码、目录及顺序。加上 `--compare-dns` 可另向阿里公共 DNS 与 DNSPod 查询上述公开域名，不改变应用的解析方式。BLOCKED 表示该入口不可验证，RECHECK 提示重新检查已恢复的接口。官网访客页面为本轮另行抽样。

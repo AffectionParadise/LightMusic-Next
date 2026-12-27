@@ -41,7 +41,7 @@
 
 ## 喜马拉雅实测
 
-参考 [xmlydownloader 的扫码与本人查询](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/core.go)及[响应字段](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/types.go)，另核对 [Ximalaya-Downloader](https://github.com/sld272/Ximalaya-Downloader/blob/11451fb48995514ba449e55eb442d6eb97d00b29/main.py) 和[官网订阅页](https://www.ximalaya.com/my/subscribed)。[接入实现](../../src/services/sources/xm/account.ts)只在主进程使用平台会话。二维码检查返回 32000 时等待，32001 时过期，0 时还须请求本人接口。若确认响应提供用户编号，须与本人编号一致。
+参考 [xmlydownloader 的扫码与本人查询](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/core.go)及[响应字段](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/types.go)，另核对 [Ximalaya-Downloader](https://github.com/sld272/Ximalaya-Downloader/blob/11451fb48995514ba449e55eb442d6eb97d00b29/main.py) 和[官网订阅页](https://www.ximalaya.com/my/subscribed)（桌面端需登录，手机网页可能返回首页）。[接入实现](../../src/services/sources/xm/account.ts)只在主进程使用平台会话。二维码检查返回 32000 时等待，32001 时过期，0 时还须请求本人接口。若确认响应提供用户编号，须与本人编号一致。
 
 **环节 · 实际观察**
 

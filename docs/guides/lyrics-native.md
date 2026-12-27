@@ -6,13 +6,33 @@
 
 ## 参考来源
 
-公开讨论 [amll-dev #593](https://github.com/amll-dev/applemusic-like-lyrics/issues/593) 的三个附件均已取回并按视频时间戳解码。原视频仅用于本地分析。以下均为用户发布的原生客户端录屏，系统与应用的确切构建号未知。两个 iPhone 附件显示不同曲目，分别用于逐字和整行测量。
+三份录屏来自 [amll-dev 的公开讨论 #593](https://github.com/amll-dev/applemusic-like-lyrics/issues/593)。原测按视频时间戳逐帧分析。录屏没有标明系统和应用的确切构建号，两份 iPhone 录屏展示的曲目也不同。
 
-| 来源 | 解码 | 用途 |
-| --- | --- | --- |
-| [iPhone 逐字录屏](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5326541084) · [原附件](https://github.com/user-attachments/assets/cde9f157-0df2-4c3b-8896-100118e8d9a4) | 1290 × 2796，448 帧，HEVC | 主参考。0.908–4.193 秒长音，4.210–5.002 秒交叠交接，5.935–6.818 秒正常换行。剔除结尾的系统覆盖层。 |
-| [iPhone 行同步录屏](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956438) · [原附件](https://github.com/user-attachments/assets/57128634-f97a-4d7e-b22e-eed59046187e) | 1290 × 2796，900 帧，AVC | 8.750 秒与 9.933 秒同一位置的阅读态、自动跟随态，用于估计失焦半径。带译文，未拿它推断逐字速度。 |
-| [Android 中文对唱录屏](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956364) · [原附件](https://github.com/user-attachments/assets/71e67d2b-1b06-4ce8-8f1c-55dfbba900e9) | 1080 × 2280，763 帧，AVC | 辅助观察中文字形收尾、歌手分侧和叠唱。在 4.9–10.9 秒附近，前一句保持明亮，接唱时画面基本不动。 |
+### iPhone 逐字
+
+1290 × 2796，448 帧，HEVC，7.629 秒 · [打开录屏](https://github.com/user-attachments/assets/cde9f157-0df2-4c3b-8896-100118e8d9a4) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5326541084)
+
+主参考。0.908–4.193 秒长音，4.210–5.002 秒交叠交接，5.935–6.818 秒正常换行。剔除结尾的系统覆盖层。
+
+### iPhone 行同步
+
+1290 × 2796，900 帧，AVC，15 秒 · [打开录屏](https://github.com/user-attachments/assets/57128634-f97a-4d7e-b22e-eed59046187e) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956438)
+
+8.750 秒与 9.933 秒同一位置的阅读态、自动跟随态，用于估计失焦半径。带译文，未拿它推断逐字速度。
+
+### Android 中文对唱
+
+1080 × 2280，763 帧，AVC，12.934 秒 · [打开录屏](https://github.com/user-attachments/assets/71e67d2b-1b06-4ce8-8f1c-55dfbba900e9) · [查看原评论](https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-5323956364)
+
+辅助观察中文字形收尾、歌手分侧和叠唱。在 4.9–10.9 秒附近，前一句保持明亮，接唱时画面基本不动。
+
+### 录屏打不开时
+
+先打开原评论，核对附件对应的客户端和编码。若能看到播放器却没有画面，可先试两份 AVC 录屏，或直接查看本页开头的逐帧测量表。逐字录屏使用 HEVC，需要浏览器和系统具备相应的解码能力。
+
+2026-12-27 在 Windows 上复查，三个附件都能按范围读取，返回 HTTP 206。对跳转后的临时地址只发 `HEAD` 请求会得到 403，不能据此判定附件失效。文档保留 GitHub 原始地址，临时地址会过期。
+
+每个样本仅取首个独立视频帧，用浏览器的原生视频组件复测。Edge 159 三份均能解码，Firefox 162 只解出了两份 AVC 样本。Windows 上的 Playwright WebKit 27.2 未能解出这三份样本。本轮只核对容器索引与首帧，未读取音轨或连续播放。结果仅适用于上述环境。
 
 ## 逐项差异和复测
 

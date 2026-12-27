@@ -148,7 +148,7 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | USF、XSub、OGM 文本 | USF/XML、DivX 位图、Ogg/OGM 轨<br>**关键差异**　XML 样式文本、图形与容器内事件需要不同解码路径 |
 | 平台转录和直播 | TED、Captionate、Audacity Labels、带时间的 CSV / TSV / JSON<br>**关键差异**　平台可能保存说话人、置信度和增量修正。直播临时结果需要按事件标识更新 |
 
-- **文件格式**　核对[美国国会图书馆 SubRip 资料](https://www.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml)与 [WebVTT](https://www.w3.org/TR/webvtt/)。
+- **文件格式**　核对[美国国会图书馆 SubRip 资料](https://wwws.loc.gov/preservation/digital/formats/fdd/fdd000569.shtml)与 [WebVTT](https://www.w3.org/TR/webvtt/)。
 - **渲染与解复用**　参考 [libass](https://github.com/libass/libass) 和 [FFmpeg 格式手册](https://ffmpeg.org/ffmpeg-formats.html)。
 - **平台交付**　[YouTube 接收格式](https://support.google.com/youtube/answer/2734698?hl=en-GB)说明允许上传的文件种类。播放端实际返回什么格式，需要另查原始响应。
 
@@ -177,7 +177,7 @@ NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同
 | 定时文本 | [TTML2](https://www.w3.org/TR/ttml2/) 与 [IMSC 1.2](https://www.w3.org/TR/ttml-imsc1.2/) |
 | 广播与电视 | [EBU-TT-D](https://tech.ebu.ch/docs/tech/tech3360.pdf) 与 [ATSC A/343](https://www.atsc.org/wp-content/uploads/2025/08/A343-2025-07-Captions-and-Subtitles.pdf) |
 | 广播字幕 | [ETSI EN 300 743](https://www.etsi.org/deliver/etsi_EN/300700_300799/300743/01.06.01_60/en_300743v010601p.pdf) 与 [ARIB STD-B24](https://www.arib.or.jp/english/html/overview/doc/6-STD-B24v5_1-1p3-E2.pdf) |
-| 影院发行 | [数字影院分发包](https://www.loc.gov/preservation/digital/formats/fdd/fdd000200.shtml) |
+| 影院发行 | [数字影院分发包](https://wwws.loc.gov/preservation/digital/formats/fdd/fdd000200.shtml) |
 
 ## 五、光盘、图形字幕与后期制作
 

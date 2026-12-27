@@ -2,24 +2,26 @@
 
 ## 23010 复查与完整播放下载
 
+> 2026-12-27 网页复查。下方保留原测试编号，便于重现接口结果。历史歌曲、历史专辑和张盈盈的艺人页未显示对应资料。两个 MV 在桌面端显示没有相关信息，移动端返回 HTTP 500。可在下方的公开 MV 目录按作品名复核。
+
 2026-12-20 · Windows · Node.js 26.15 · 轻音 0.23.0 工作区 · 千千匿名访问
 
 **两个 MV 可恢复目录资料。原故障歌曲、专辑和 MV 都没有取得可验证的完整媒体。** 两个官网域名上的详情请求均为 HTTP 200，业务码为 `23010`，分别提示歌曲、专辑、视频未找到。现有证据无法判定具体原因或登录后结果。
 
 ### 故障编号逐项检查
 
-- **[历史歌曲](https://music.taihe.com/song/T10045899897) `268275324 → T10045899897`**
+- **历史歌曲 `268275324 → T10045899897`**
   - 可核对的目录信息 转换成功，`song/info` 未找到
   - 播放 `song/tracklink` 128、320 均为 `23001`，提示未找到歌曲
   - 下载 两档均为 `23001`，无文件
-- **[历史专辑](https://music.taihe.com/album/P10002161940) `268275533 → P10002161940`**
+- **历史专辑 `268275533 → P10002161940`**
   - 可核对的目录信息 转换成功，`album/info` 未找到，未取得曲目表
   - 播放 无法确定要播放的曲目 · 下载 无法按曲目创建下载
-- **[李泓伸《跳房子》](https://music.taihe.com/mv/V10000010756) `V10000010756`**
+- **李泓伸《跳房子》 `V10000010756`**
   - 可核对的目录信息 列表可见，时长 0，无画质。关联 `T10065461623`
   - 播放 `video/info` 返回 `23010`，无分段
   - 下载 `23010`，无文件
-- **[张盈盈《模糊的记忆》](https://music.taihe.com/mv/V10000009971) `V10000009971`**
+- **张盈盈《模糊的记忆》 `V10000009971`**
   - 可核对的目录信息 列表可见，时长 0，无画质。关联 `T10065354016`、`T10065362635`
   - 播放 `video/info` 返回 `23010`，无分段
   - 下载 `23010`，无文件
@@ -30,7 +32,7 @@
 
 - 两个[历史链接样本](https://github.com/MoePlayer/APlayer-Typecho)只证实各自的编号映射，没有证据证明歌曲属于该专辑。直接将旧数字传给当今的详情接口得到 `23001`。按旧编号和转换后的编号查综合搜索、歌曲、专辑及联想，均未找到可核对的记录。新碟接口忽略专辑编号过滤，抽查首尾页只覆盖近期发行，不能据此推断全部历史曲库。
 - 将失效和正常编号一起传给详情接口，歌曲、视频只返回正常记录，专辑返回正常专辑对象。不能按下标配对。对照[官网歌曲](https://static1-qianqian.91q.com/client/e15aaa9.js)、[专辑](https://static1-qianqian.91q.com/client/686dfbf.js)与[视频详情](https://static1-qianqian.91q.com/client/2ab95f0.js)调用，未发现同编号可用的另一条完整媒体路径。
-- 复查[公开 MV 目录](https://music.taihe.com/mv)共 16 页、1,552 行、1,551 个不同编号。两条零时长记录都在前 100 行。《跳房子》按编号、关联录音或 UPC `6937451236846` 核对只有这一条。[李泓伸](https://music.taihe.com/artist/A12277005)的 15 首歌曲、11 张专辑及按作品名搜索的结果未找到相同版本。[张盈盈](https://music.taihe.com/artist/A12316763)的歌曲和专辑列表均为空，搜《模糊的记忆》有 6 首歌曲和 4 张专辑，歌手编号均不符。
+- 复查[公开 MV 目录](https://music.taihe.com/mv)共 16 页、1,552 行、1,551 个不同编号。两条零时长记录都在前 100 行。《跳房子》按编号、关联录音或 UPC `6937451236846` 核对只有这一条。[李泓伸](https://music.taihe.com/artist/A12277005)的 15 首歌曲、11 张专辑及按作品名搜索的结果未找到相同版本。张盈盈（`A12316763`）的歌曲和专辑列表均为空，搜《模糊的记忆》有 6 首歌曲和 4 张专辑，歌手编号均不符。
 
 ### 轻音内的恢复范围
 
@@ -132,7 +134,7 @@ node tests/live/qi-ui.mjs
 
 | 官网入口 | 当时加载的脚本 |
 | --- | --- |
-| [首页](https://music.taihe.com/)和[随机电台](https://music.taihe.com/radio/random) | [首页](https://static1-qianqian.91q.com/client/ca181cb.js) · [电台](https://static1-qianqian.91q.com/client/fade92a.js)<br>**能核对的调用**　`index`、`banner/list`、`tracklist/category`、`tracklist/list`、`artist/list`、`video/recommend`、`radio/random` |
+| [首页](https://music.taihe.com/)和[随机电台](https://music.taihe.com/radio/random)（桌面网页） | [首页](https://static1-qianqian.91q.com/client/ca181cb.js) · [电台](https://static1-qianqian.91q.com/client/fade92a.js)<br>**能核对的调用**　`index`、`banner/list`、`tracklist/category`、`tracklist/list`、`artist/list`、`video/recommend`、`radio/random` |
 | [搜索](https://music.taihe.com/search?word=赵雷)和[单曲](https://music.taihe.com/song/T10064322160) | 查找歌曲<br>[路由与联想](https://static1-qianqian.91q.com/client/916a45f.js)、[搜索页](https://static1-qianqian.91q.com/client/5b984a7.js)<br>打开与播放<br>[单曲页](https://static1-qianqian.91q.com/client/e15aaa9.js)、[播放器](https://static1-qianqian.91q.com/client/bdad668.js)<br>**能核对的调用**　`search/sug`、`search`、旧歌曲转换、`song/info` 逗号分隔批量请求、`song/tracklink` |
 | [歌单](https://music.taihe.com/songlist)与[歌单详情](https://music.taihe.com/songlist/309519) | [列表](https://static1-qianqian.91q.com/client/5a89438.js) · [详情](https://static1-qianqian.91q.com/client/d5fd851.js)<br>**能核对的调用**　`subCateId` 分类、`tracklist/info` |
 | [歌手](https://music.taihe.com/artist)与[赵雷](https://music.taihe.com/artist/A10135332) | [歌手库](https://static1-qianqian.91q.com/client/835e7e4.js) · [歌手页](https://static1-qianqian.91q.com/client/206ee64.js)<br>**能核对的调用**　旧歌手转换、`artist/list`、`artist/info`、`artist/song`、`artist/album` |
