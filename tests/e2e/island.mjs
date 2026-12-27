@@ -380,6 +380,16 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   await card.locator('[data-action="like"][aria-pressed=true]').waitFor()
   await send({ type: 'seek', session, time: 52 })
   await strip.waitForFunction(() => parseFloat(document.querySelector('.desk-text').style.translate) < 0)
+  // The island loads independently of the desktop lyrics window. A wrapped
+  // line can look shorter than its viewport and never start following time.
+  for (const surface of [strip, card]) {
+    await surface.waitForFunction(() => {
+      const text = document.querySelector('.island-current .desk-text')
+      const box = text?.parentElement
+      return box && text.offsetWidth > box.clientWidth && text.getClientRects().length === 1 &&
+        parseFloat(text.style.translate) < 0 && getComputedStyle(box).overflowX === 'hidden'
+    })
+  }
   await send({ type: 'seek', session, time: 9.4 })
   await card.locator('.island-current .word').first().waitFor()
   // Sample the first paint at each new size. Waiting only for the final

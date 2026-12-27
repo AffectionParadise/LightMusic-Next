@@ -3,6 +3,7 @@ import type { Line } from '../../../../core/lyrics'
 import { lyricOffset, linePosition } from '../../../../core/componentMotion'
 import { rubyText } from './RubyText'
 import { TextLine } from './lyrics'
+import './deskLine.css'
 
 export function DeskLine({
   line,
