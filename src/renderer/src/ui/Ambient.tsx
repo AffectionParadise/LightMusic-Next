@@ -6,7 +6,7 @@ import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
 import { engine } from '../audio/dsp'
-import { prepareStill } from '../lib/stillArtwork'
+import { artworkFrames, prepareStill } from '../lib/stillArtwork'
 import {
   loadArtwork,
   surface,
@@ -67,6 +67,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const playing = s.playing || preview
+  const lyricPlayer = scene === 'player' && s.prefs.style === 'normal' && !preview && !track?.video
   const key = JSON.stringify(p)
   useEffect(() => {
     asleep.current = suspended
@@ -118,16 +119,22 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       mask: CanvasRenderingContext2D
     let previous: HTMLCanvasElement | undefined
     let preparing: AbortController | undefined
+    let frames: ReturnType<typeof artworkFrames>
+    let ready: ImageData | undefined
     let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
     function queue() {
-      if (!disposed && !preparing && !asleep.current && visible && !document.hidden && art && !id)
+      if (!disposed && !preparing && !frames?.busy && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
     }
     function visibility() {
       cancelAnimationFrame(id)
       id = last = 0
+      if (ready) {
+        ready = undefined
+        dirty = true
+      }
       queue()
     }
     function resize() {
@@ -167,12 +174,16 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       preparing?.abort()
       preparing = undefined
       prepared = false
+      frames?.close()
+      ready = undefined
+      const surfaceJob = {
+        width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
+        colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
+      }
+      frames = animateTexture && lyricPlayer ? artworkFrames(surfaceJob) : undefined
       if (!animateTexture && !preview) {
         const controller = new AbortController()
-        const job = prepareStill({
-          width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
-          colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
-        }, controller.signal)
+        const job = prepareStill(surfaceJob, controller.signal)
         if (job) {
           preparing = controller
           void job.then(image => {
@@ -199,7 +210,19 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     }
     function draw(now: number) {
       id = 0
-      if (!art || !raw || preparing) return
+      if (!art || !raw || preparing || asleep.current || !visible || document.hidden) return
+      // Commit alongside the lyric sweep, never from a worker message.
+      // Even if Chromium stops issuing frames, there is at most one result
+      // waiting and no second job until that result reaches this canvas.
+      const completed = ready
+      if (completed) {
+        out.putImageData(completed, 0, 0)
+        ready = undefined
+        if (!present(now, true)) {
+          last = 0
+          return
+        }
+      }
       if (last && now - last < interval - 0.5) {
         queue()
         return
@@ -229,18 +252,35 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
         textureTime += (step * settings.strength) / 100
         phase.current = { time: elapsed, texture: textureTime }
       }
-      const { width: w, height: h } = raw.canvas
-      if (dirty || (animateTexture && step > 0)) {
-        if (!prepared) {
-          render(raw, art, settings, animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0)
-          filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
+      const refresh = dirty || (animateTexture && step > 0)
+      if (refresh && !prepared) {
+        const t = animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0
+        if (frames) {
+          // Keep the previous complete canvas until the next texture is ready.
+          // A resize or a different song closes the worker and drops its reply.
+          frames.paint(t, image => {
+            if (!image) frames = undefined
+            if (!image || asleep.current || !visible || document.hidden) dirty = true
+            else ready = image
+            queue()
+          })
+          return
         }
+        render(raw, art, settings, t)
+        filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
+      }
+      if (completed || present(now, refresh)) queue()
+      else last = 0
+    }
+    function present(now: number, refresh: boolean) {
+      const { width: w, height: h } = out.canvas
+      if (refresh) {
         // Resizing clears the visible canvas. Commit its size and pixels in the
         // same frame, even if several ResizeObserver notifications preceded it.
         if (el.width !== w) el.width = w
         if (el.height !== h) el.height = h
         dirty = false
-        el.dataset.art = identity
+        if (el.dataset.art !== identity) el.dataset.art = identity
       }
       let zoom = settings.zoom / 100,
         dx = 0,
@@ -283,9 +323,8 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       const moving = responsive
         ? Math.abs(tx - x) + Math.abs(ty - y) > 0.0001
-        : targetSpeed > 0 || speed > 0.002
-      if (previous || (dynamic && moving)) queue()
-      else last = 0
+        : current.current.playing || idle || speed > 0.002
+      return !!previous || (dynamic && moving)
     }
     async function prepare() {
       const artKey = JSON.stringify([source, fallback, base, fg, accent, imagePosition])
@@ -314,6 +353,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     return () => {
       disposed = true
       preparing?.abort()
+      frames?.close()
       cancelAnimationFrame(id)
       observer.disconnect()
       view.disconnect()
@@ -321,7 +361,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview, lyricPlayer])
   return (
     <canvas
       className="ambient"

@@ -14,33 +14,76 @@ export type Still = {
   dialog: boolean
 }
 
-// Only procedural stills are independent of the source bitmap. A consumer
-// owns at most one job. Never send a URL, image or canvas to the worker.
-export function prepareStill(job: Still, signal: AbortSignal): Promise<ImageData | undefined> | undefined {
-  if (!['fluid', 'fbm', 'cloud'].includes(job.settings.texture) || signal.aborted ||
+// Only these procedural textures are independent of the source bitmap. Pass
+// the palette once, then just the animation time. Never queue stale frames.
+export function artworkFrames(job: Still) {
+  if (!['fluid', 'fbm', 'cloud'].includes(job.settings.texture) ||
       typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./stillArtwork.worker.ts', import.meta.url), { type: 'module' })
+  } catch {
+    return
+  }
+  type Receive = (image?: ImageData) => void
+  let receive: Receive | undefined
+  let timer: number | undefined
+  let first = true
+  let closed = false
+  function close() {
+    if (closed) return
+    closed = true
+    clearTimeout(timer)
+    receive = undefined
+    worker.terminate()
+  }
+  function fail() {
+    const fallback = receive
+    close()
+    fallback?.()
+  }
+  worker.onerror = event => {
+    event.preventDefault()
+    fail()
+  }
+  worker.onmessageerror = fail
+  worker.onmessage = ({ data }) => {
+    if (!(data instanceof ImageData) || data.width !== job.width || data.height !== job.height) return fail()
+    clearTimeout(timer)
+    const next = receive
+    receive = undefined
+    next?.(data)
+  }
+  return {
+    close,
+    get busy() { return !!receive },
+    paint(time: number, accept: Receive) {
+      if (closed) return accept()
+      if (receive) return
+      receive = accept
+      timer = window.setTimeout(fail, 3000)
+      try {
+        worker.postMessage(first ? { ...job, settings: { ...job.settings, image: undefined }, time } : time)
+        first = false
+      } catch {
+        fail()
+      }
+    }
+  }
+}
+
+export function prepareStill(job: Still, signal: AbortSignal): Promise<ImageData | undefined> | undefined {
+  if (signal.aborted) return
+  const frames = artworkFrames(job)
+  if (!frames) return
   return new Promise<ImageData | undefined>(resolve => {
-    let worker: Worker | undefined
     const cancel = () => finish()
-    const timer = setTimeout(cancel, 3000)
     function finish(result?: ImageData) {
-      clearTimeout(timer)
       signal.removeEventListener('abort', cancel)
-      worker?.terminate()
+      frames?.close()
       resolve(result)
     }
     signal.addEventListener('abort', cancel, { once: true })
-    try {
-      worker = new Worker(new URL('./stillArtwork.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = ({ data }) => finish(data ?? undefined)
-      worker.onerror = event => {
-        event.preventDefault()
-        cancel()
-      }
-      worker.onmessageerror = cancel
-      worker.postMessage(job)
-    } catch {
-      cancel()
-    }
+    frames.paint(0, finish)
   })
 }

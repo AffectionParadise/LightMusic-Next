@@ -153,7 +153,8 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   const landscape = await list.evaluate(el => {
     const row = el.querySelector('.line.now')
     const waves = [row.previousElementSibling, row, row.nextElementSibling].map(node =>
-      node.getAnimations().find(a => a.effect.getKeyframes().length === 109))
+      node.getAnimations().find(a => a.effect.getTiming().duration === 820 &&
+        a.effect.getKeyframes().some(key => key.translate)))
     const body = row.querySelector('.line-body')
     const tracks = [waves[1], ...body.getAnimations()]
     const data = [0, 160, 480, 900].map(ms => {

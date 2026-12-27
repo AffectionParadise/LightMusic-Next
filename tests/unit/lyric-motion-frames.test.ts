@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { missedEntrance, readerClock } from '../../src/renderer/src/features/lyrics/readerClock'
 import {
   duetRowCurve, duetRowDuration, duetHold, duetLift,
   lyricFrame, rowDuration, rowSpring, rowDelay, handoffSpring, sustainedGlyph,
@@ -104,6 +105,16 @@ it('raises a sustained standalone character gradually instead of clipping its at
   expect(glyph(1)).toEqual({ offset: -0.058, scale: 1, glow: 0 })
 })
 
+it('catches up a late scroll in real milliseconds without aging a normal decoder block', () => {
+  for (const rate of [0.5, 1, 1.25, 2]) {
+    expect(missedEntrance(8, 9, rate)).toBe(0)
+    expect(missedEntrance(8 + 0.04 * rate, 8, rate)).toBe(0)
+    for (const gap of [100, 240, 1600])
+      expect(missedEntrance(8 + gap * rate / 1000, 8, rate)).toBeCloseTo(gap)
+  }
+  expect(missedEntrance(9, 8, 0)).toBe(0)
+})
+
 it('does not roll back when a media frame crosses the lookahead limit', () => {
   const snapshot = 2.597923
   const accepted = lyricFrame(snapshot, 2.620907, snapshot, 1)
@@ -118,6 +129,30 @@ it('does not roll back when a media frame crosses the lookahead limit', () => {
     // The seeking event clears the held sample even for a tiny backward seek.
     expect(lyricFrame(3, 3, 0, rate)).toBe(3)
   }
+})
+
+it('shares one accepted word time without notifying on a duplicate or a rejected sample', () => {
+  const clock = readerClock()
+  const first: number[] = [], second: number[] = []
+  const leave = clock.subscribe(() => first.push(clock.read(10)))
+  const close = clock.subscribe(() => second.push(clock.read(10)))
+  clock.sample(10, 10.032, 1)
+  clock.sample(10, 10.032, 1)
+  clock.sample(10, 10.061, 1)
+  expect(first).toEqual([10.032])
+  expect(second).toEqual(first)
+  // A new output snapshot wins immediately, even before another video frame.
+  expect(clock.read(11)).toBe(11)
+  expect(clock.read(8)).toBe(8)
+  leave()
+  clock.reset()
+  clock.reset()
+  clock.sample(10, 10.08, 2)
+  expect(second).toEqual([10.032, 10, 10.08])
+  close()
+  clock.sample(10, 10.1, 2)
+  expect(first).toHaveLength(1)
+  expect(second).toHaveLength(3)
 })
 
 it('checks both spring paths against the archived native presentation timestamps', () => {

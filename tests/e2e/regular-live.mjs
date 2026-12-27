@@ -1,6 +1,6 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
-import { checkWordStyles, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
+import { checkWordStyles, probeSong, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { regularDefaults } from '../../src/shared/regularAppearance.ts'
@@ -11,6 +11,12 @@ import { tmpdir } from 'node:os'
 
 const paths = process.env.LIGHTMUSIC_TEST_TRACKS?.split(delimiter).filter(Boolean) ?? []
 assert.ok(paths.length, 'Set LIGHTMUSIC_TEST_TRACKS to a list of local tracks with same-name lyrics')
+const probe = process.argv.find(arg => arg.startsWith('--probe='))
+const trigger = process.argv.find(arg => arg.startsWith('--trigger='))
+if (trigger) {
+  const threshold = Number(trigger.slice(10))
+  assert.ok(probe && Number.isSafeInteger(threshold) && threshold >= 50, 'Use --probe=seconds --trigger=ms (at least 50)')
+}
 if (process.argv.includes('--idle')) await waitForIdle()
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-regular-live-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -397,10 +403,16 @@ try {
       BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(1920, 1080)
     })
   }
-  if (process.argv.includes('--whole')) await withPlaybackLoad(() => wholeSong(runner))
-  else if (process.argv.includes('--jumps')) {
-    await withPlaybackLoad(() => repeatedSeeks(runner))
-    if (process.argv.includes('--trace')) await checkWordStyles(w)
+  const whole = process.argv.includes('--whole')
+  const jumps = process.argv.includes('--jumps')
+  if (probe) await withPlaybackLoad(() => probeSong(runner, Number(probe.slice(8))))
+  else if (whole || jumps) {
+    await withPlaybackLoad(async () => {
+      if (whole) await wholeSong(runner)
+      if (whole && jumps && !process.argv.includes('--solo')) await close()
+      if (jumps) await repeatedSeeks(runner)
+    })
+    if (jumps && process.argv.includes('--trace')) await checkWordStyles(w)
   } else if (process.argv.includes('--actions')) {
     await withPlaybackLoad(() => process.argv.includes('--trace') ? traceActions(runner) : scenarios(runner))
   } else await sampleTracks(ids)

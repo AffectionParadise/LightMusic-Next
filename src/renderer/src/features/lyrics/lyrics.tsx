@@ -8,9 +8,11 @@ import {
   useContext,
   useState,
   useEffect,
+  useEffectEvent,
   useRef,
   useLayoutEffect,
   useMemo,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent
 } from 'react'
@@ -29,7 +31,6 @@ import { active, timestamp, type State } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
 import { api, media } from '../../audio/audio'
 import {
-  lyricFrame,
   wordMotion,
   wordFocus,
   rowSpring,
@@ -47,17 +48,40 @@ import {
 } from '../../../../core/motion'
 import { rubyText } from './RubyText'
 import { Choice, PopupMenu } from '../../ui/Popups'
-import { useVocalFrame, useMotion } from './useVocalFrame'
-import type { VocalFrame } from '../../../../core/vocals'
+import { useMotion } from './useVocalFrame'
+import { missedEntrance, readerClock } from './readerClock'
+import { vocalTimeline, type VocalFrame } from '../../../../core/vocals'
 import { useLyricFont } from './useLyricFont'
 import type { Shared } from '../../App'
 
 // One media sample per frame, shared by leads, backing vocals and the cue.
-const LyricClock = createContext(0)
+const LyricClock = createContext<ReturnType<typeof usePlaybackClock>>({
+  read: () => 0,
+  subscribe: () => () => {}
+})
+
+function useWordTime() {
+  const clock = useContext(LyricClock)
+  return useSyncExternalStore(clock.subscribe, clock.read)
+}
+
+function ClockedGraphic({ revision, session }: { revision: number; session: number }) {
+  const time = useWordTime()
+  return <GraphicLyrics revision={revision} session={session} time={time} />
+}
+
 const Appearance = createContext(regularDefaults)
 type VoiceMetrics = { font: string; tracking: string; width: number }
 const ReaderMetrics = createContext<Map<string, VoiceMetrics> | null>(null)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+// Samples describe the remaining distance. A linear() stop at each original
+// time preserves the small overshoot as well as the travel between samples.
+const displacement = (curve: number[]) => 'linear(' + curve.map(value => 1 - value).join(',') + ')'
+const scrollEase = {
+  duet: displacement(duetRowCurve), wide: displacement(wideRowCurve),
+  handoff: displacement(handoffSpring), regular: displacement(rowSpring)
+}
 
 // Canvas text measurement is synchronous. Reuse the same backing store for
 // simultaneous voices without retaining any lyrics or stale font settings.
@@ -94,27 +118,26 @@ function readFrame(at: number) {
   if (readers.size) nextFrame = requestAnimationFrame(readFrame)
 }
 
-function usePlaybackClock(time: number, playing: boolean, session: number) {
-  const [frame, setFrame] = useState(0)
+function usePlaybackClock(time: number, playing: boolean, session: number, offset: number) {
+  const clock = useMemo(readerClock, [session, playing])
   const snapshot = useRef(time)
   useLayoutEffect(() => {
     snapshot.current = time
   }, [time])
   useLayoutEffect(() => {
-    setFrame(0)
     if (!playing) return
     const player = media
     const sample = (position: number, rate: number) => {
-      const now = snapshot.current
-      setFrame(previous => lyricFrame(now, position, previous, rate))
+      clock.sample(snapshot.current, position, rate)
     }
     const reset = () => {
       lastSample = -1
-      setFrame(0)
+      clock.reset()
     }
     if (!readers.size) nextFrame = requestAnimationFrame(readFrame)
     readers.add(sample)
     player.addEventListener('seeking', reset)
+    player.addEventListener('pause', reset)
     document.addEventListener('visibilitychange', reset)
     return () => {
       readers.delete(sample)
@@ -123,12 +146,14 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
         lastSample = -1
       }
       player.removeEventListener('seeking', reset)
+      player.removeEventListener('pause', reset)
       document.removeEventListener('visibilitychange', reset)
     }
-  }, [playing, session])
-  return playing && !media.paused && !media.seeking
-    ? lyricFrame(time, frame, time, media.playbackRate)
-    : time
+  }, [playing, clock])
+  return useMemo(() => ({
+    subscribe: clock.subscribe,
+    read: () => clock.read(time) + offset
+  }), [clock, time, offset])
 }
 
 function settleFocus(list: HTMLDivElement) {
@@ -146,7 +171,7 @@ type TextLineProps = { line: ReadingLine; reduce: boolean; typeface?: string } &
 )
 
 export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, voiceStyle }: TextLineProps) {
-  const now = useContext(LyricClock)
+  const now = useWordTime()
   const look = useContext(Appearance)
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
@@ -174,9 +199,9 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
       setMetrics(prev => prev.font === next.font && prev.tracking === next.tracking && prev.width === next.width
         ? prev : next)
     }
-    // While scrubbing the next frame often replaces this line. Measure
-    // after normal layout, instead of forcing two synchronous passes.
-    if (!span.closest('[data-scrubbing]')) measure()
+    // Cached roles can use their last measurement for this commit. The
+    // initial ResizeObserver delivery corrects it after normal layout.
+    if ((!voiceStyle || !metrics?.has(voiceStyle)) && !span.closest('[data-scrubbing]')) measure()
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
@@ -464,7 +489,7 @@ function WaitingDots({
   reduce: boolean
   en: boolean
 }) {
-  const time = useContext(LyricClock)
+  const time = useWordTime()
   const elapsed = Math.max(0, time - start),
     remaining = Math.max(0, end - time)
   const fill = 3 * Math.min(1, elapsed / Math.max(0.1, end - start - 0.38))
@@ -732,8 +757,12 @@ export function Lyrics({
   // One interruptible transition for the whole document, independent of clock ticks.
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
-  const now = usePlaybackClock(time, playing && !preview, s.session) + s.prefs.offset
-  const frame = useVocalFrame(s.lines, now)
+  const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset)
+  // A word sweep should only update its active voices. The list, menu and
+  // scroll effects need a new frame only when a vocal boundary is crossed.
+  const timeline = useMemo(() => vocalTimeline(s.lines), [s.lines])
+  const position = useSyncExternalStore(clock.subscribe, () => timeline.position(clock.read()))
+  const frame = useMemo(() => timeline.frame(position), [timeline, position])
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
@@ -742,7 +771,7 @@ export function Lyrics({
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
   const tailIndex = anticipate ? lastLead + 1 : lastLead
   const answerDelay = look.duet && look.duetDuration ? duetDelay(s.lines, index, look.hold, look.duetDuration) : 0
-  const track = active(s)
+  const track = !studio && (!lines.length || menu) ? active(s) : undefined
   const selected = menu?.session === s.session ? menu.voice : undefined
   const cn = (zh: string, english: string) => (en ? english : zh)
   function read() {
@@ -833,8 +862,10 @@ export function Lyrics({
   // weight and width. Cache only layout roles, never text or nodes.
   const metrics = useMemo(() => new Map<string, VoiceMetrics>(),
     [s.session, typeface, s.prefs.fontSize, look.secondary, look.weight, look.tracking, look.column])
-  const previousList = useRef<{ element: HTMLDivElement; session: number }>(undefined)
+  const previousList = useRef<{ element: HTMLDivElement; session: number; anchor: number; offset: number }>(undefined)
   const previousLeads = useRef<number[]>([])
+  const entranceAge = useEffectEvent(() => frame.leads[0] === index
+    ? missedEntrance(clock.read(), s.lines[index].time, media.playbackRate) : 0)
   useLayoutEffect(() => {
     const el = ref.current
     const running = springs.current
@@ -842,14 +873,15 @@ export function Lyrics({
       for (const a of running) a.cancel()
       running.clear()
     }
-    const fresh = previousList.current?.element !== el
-    const changed = fresh || previousList.current?.session !== s.session
+    const prior = previousList.current
+    const fresh = prior?.element !== el
+    const changed = fresh || prior?.session !== s.session
     const previousLead = previousLeads.current[0]
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     // A new track may render an empty shell before the sidecar arrives.
     // Anchor the first real cue directly, even if the session is already known.
-    previousList.current = el && synced ? { element: el, session: s.session } : undefined
+    previousList.current = el && synced ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset } : undefined
     if (!el || reading || menu || !synced) {
       stop()
       if (el && changed) el.scrollTop = 0
@@ -893,13 +925,12 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      const curve = duet ? duetRowCurve : look.smooth ? wideRowCurve : handoff ? handoffSpring : rowSpring
-      const keys = curve.map((f) => ({
-        translate: '0 ' + delta * f + 'px'
-      }))
-      // Parse the sampled curve once per handoff. Each row still owns its
-      // interruption, additive displacement and stagger on the document clock.
-      const template = new KeyframeEffect(null, keys, { duration, composite: 'add', fill: 'backwards' })
+      // Send only the two endpoints to each moving layer. All rows in the
+      // wave share the sampled easing, with their own additive delay.
+      const easing = duet ? scrollEase.duet : look.smooth ? scrollEase.wide :
+        handoff ? scrollEase.handoff : scrollEase.regular
+      const template = new KeyframeEffect(null, { translate: ['0 ' + delta + 'px', '0 0px'] },
+        { duration, easing, composite: 'add', fill: 'backwards' })
       // Measure the union of both viewports before starting any animations.
       // Keep one extra row on either side for overlapping springs and glow.
       const top = Math.min(previous, el.scrollTop)
@@ -909,16 +940,23 @@ export function Lyrics({
       while (first > 0 && (el.children[first] as HTMLElement).offsetTop > top) first--
       while (end < el.children.length - 1 && (el.children[end] as HTMLElement).offsetTop < bottom) end++
       first = Math.max(0, first - 1)
+      // Date the whole cascade once. play() would put every row on a
+      // pending start until the compositor acknowledges the next commit.
+      const live = regular && s.playing && !preview && !media.paused
+      const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
+        ? entranceAge() : 0
+      const start = live ? (age ? performance.now() - age : document.timeline.currentTime) : null
       for (let i = first; i <= end; i++) {
         const rank = (i - target) * Math.sign(delta) + 1
+        const delay = duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
+          (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
+        if (age >= duration + delay) continue
         const effect = new KeyframeEffect(template)
         effect.target = el.children[i]
-        effect.updateTiming({
-          delay: duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
-            (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
-        })
+        effect.updateTiming({ delay })
         const animation = new Animation(effect, document.timeline)
-        animation.play()
+        if (start == null) animation.play()
+        else animation.startTime = start
         running.add(animation)
         animation.onfinish = () => running.delete(animation)
       }
@@ -965,11 +1003,15 @@ export function Lyrics({
     s.prefs.translation,
     s.prefs.lyricReadingFirst,
     s.prefs.lyricHideOriginal,
+    s.prefs.offset,
+    regular,
     s.lines,
     s.session
   ])
   if (s.lyricGraphic)
-    return <GraphicLyrics key={s.lyricGraphic} revision={s.lyricGraphic} time={now} session={s.session} />
+    return <LyricClock.Provider value={clock}>
+      <ClockedGraphic key={s.lyricGraphic} revision={s.lyricGraphic} session={s.session} />
+    </LyricClock.Provider>
   if (!s.lines.length)
     return (
       <div className="no-lyrics">
@@ -1097,7 +1139,7 @@ export function Lyrics({
           }
         }}
       >
-        <LyricClock.Provider value={now}>
+        <LyricClock.Provider value={clock}>
           <Appearance.Provider value={look}>
             <ReaderMetrics.Provider value={metrics}>
               <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />

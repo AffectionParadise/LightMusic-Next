@@ -1,11 +1,38 @@
 import assert from 'node:assert/strict'
 
 // Aggregate performance data only. No media, lyric text or source URLs leave the page.
-async function observe(w, seconds, together) {
+async function observe(w, seconds, together, until = 0) {
+  if (!process.argv.includes('--pulse')) return sampleFrames(w, seconds, together, until, false)
+  // Compare independent renderer and host timers without IPC on each tick.
+  // A late timer is evidence of scheduling delay, not a cause by itself.
+  const host = []
+  let last = Date.now()
+  const pulse = setInterval(() => {
+    const now = Date.now()
+    if (now - last > 32) host.push([last, now])
+    last = now
+  }, 16)
+  try {
+    const result = await sampleFrames(w, seconds, together, until, true)
+    const { spans, page } = result.pulse
+    const overlap = (events, from, to) => events.reduce((max, [a, b]) =>
+      Math.max(max, Math.min(b, to) - Math.max(a, from)), 0)
+    result.pulse = spans.sort((a, b) => (b[2] - b[1]) - (a[2] - a[1])).slice(0, 12)
+      .map(([at, from, to]) => ({
+        at, ms: to - from, page: overlap(page, from, to), host: overlap(host, from, to)
+      }))
+    return result
+  } finally {
+    clearInterval(pulse)
+  }
+}
+
+async function sampleFrames(w, seconds, together, until, monitor) {
   const watch = process.argv.find(arg => arg.startsWith('--watch='))?.slice(8).split(',').map(Number) ?? []
+  const trigger = Number(process.argv.find(arg => arg.startsWith('--trigger='))?.slice(10) ?? 0)
   assert.ok(watch.every(t => Number.isFinite(t) && t >= 0 && t < seconds))
   return w.evaluate(
-    async ({ seconds, together, watch }) => {
+    async ({ seconds, together, watch, until, monitor, trigger }) => {
       const windows = watch.map(at => ({ at, count: 0, peak: 0, over33: 0 }))
       const audio = document.querySelector('#audio-system').dataset
       const list = document.querySelector('.playpage .lyric-scroll')
@@ -16,7 +43,17 @@ async function observe(w, seconds, together) {
       if (preview && getComputedStyle(preview).visibility !== 'visible') throw Error('Hidden studio')
       if (together && !preview) throw new Error('Live preview is missing')
       const start = performance.now()
+      let hit = false
       const startTime = +audio.clock
+      const spans = [], page = [], clockGaps = []
+      let lastPulse = Date.now(), lastClock = startTime, clockAt = start, seen = startTime, advances = 0
+      const pulse = monitor && setInterval(() => {
+        const now = Date.now()
+        if (seen !== +audio.clock) advances++
+        seen = +audio.clock
+        if (now - lastPulse > 32) page.push([lastPulse, now])
+        lastPulse = now
+      }, 16)
       const frames = [],
         gaps = [],
         stalls = [],
@@ -31,7 +68,7 @@ async function observe(w, seconds, together) {
         stale = 0,
         signals = 0
       let checkpoint = 45
-      let before = 0,
+      let before = 0, previousTick = 0,
         last = '',
         word,
         progress,
@@ -49,16 +86,25 @@ async function observe(w, seconds, together) {
               s.invokerType,
               Math.round(s.duration),
               Math.round(s.forcedStyleAndLayoutDuration)
-            ])
+            ]),
+            Math.round(e.blockingDuration),
+            Math.round(e.renderStart ? e.renderStart - e.startTime : 0)
           ])
         }
       })
       obs.observe({ type: 'long-animation-frame' })
       while (audio.session === session && performance.now() - start < (seconds + 15) * 1000) {
-        await new Promise(requestAnimationFrame)
+        const tick = await new Promise(requestAnimationFrame)
         const now = performance.now()
         if (audio.session !== session) break
         const t = +audio.clock
+        if (lastClock !== t) {
+          if (now - clockAt >= 100) clockGaps.push([+t.toFixed(2), Math.round(now - clockAt),
+            Math.round((t - lastClock) * 1000), monitor ? advances : null])
+          advances = 0
+          clockAt = now
+          lastClock = t
+        }
         if (max > 5 && t < max - 2) break
         max = Math.max(t, max)
         if (t >= checkpoint) {
@@ -104,13 +150,22 @@ async function observe(w, seconds, together) {
             window.peak = Math.max(window.peak, Math.round(ms * 10) / 10)
             if (ms > 33.33) window.over33++
           }
-          if (ms > 33.33)
+          if (ms > 33.33) {
+            if (monitor) {
+              const end = Date.now()
+              spans.push([+t.toFixed(2), end - Math.round(ms), end])
+            }
+            if (until) performance.mark('lm-gap:' + Math.round(ms * 1000))
+            if (trigger && ms >= trigger && now - start > 1500 && pairs) hit = true
             slow.push([
               +t.toFixed(2),
               Math.round(ms),
               id !== last ? 'change' : now - switched < 1000 ? 'wave' : 'steady',
-              !!held
+              !!held,
+              Math.round(tick - previousTick),
+              Math.round(now - tick)
             ])
+          }
         }
         if (current === word && current && parseFloat(progress) > 0 && parseFloat(progress) < 100) {
           if (progress === value) stale++
@@ -141,9 +196,14 @@ async function observe(w, seconds, together) {
         progress = value
         last = id
         before = now
+        previousTick = tick
+        if (until && (hit || t >= until || (!trigger && now - start >= 20000))) break
         if (max > seconds - 0.3 && now - changeAt > 2000 && !list.classList.contains('playing')) break
       }
+      if (until) performance.mark('lm-stop:' + Math.round((performance.now() - start) * 1000))
+      if (hit) await new Promise(resolve => setTimeout(resolve, 40))
       obs.disconnect()
+      if (pulse) clearInterval(pulse)
       const stats = (values) => {
         values.sort((a, b) => a - b)
         return [0.95, 0.99, 0.999, 1].map(
@@ -152,6 +212,7 @@ async function observe(w, seconds, together) {
       }
       return {
         startTime,
+        hit: trigger ? hit : undefined,
         max,
         wall: Math.round((performance.now() - start) / 1000),
         signals,
@@ -168,8 +229,11 @@ async function observe(w, seconds, together) {
         stale,
         frames: stats(frames),
         gaps: stats(gaps),
+        clockGaps: clockGaps.sort((a, b) => b[1] - a[1]).slice(0, 10),
+        pulse: monitor ? { spans, page } : undefined,
         over33: slow.length,
         over50: frames.filter((ms) => ms >= 50).length,
+        over100: frames.filter((ms) => ms >= 100).length,
         byEvent: ['change', 'wave', 'steady'].map((key) => slow.filter((s) => s[2] === key).length),
         periods: Array.from({ length: Math.ceil(seconds / 45) }, (_, i) =>
           slow.filter(([at]) => at >= i * 45 && at < (i + 1) * 45).length
@@ -177,10 +241,10 @@ async function observe(w, seconds, together) {
         longFrames: long.length,
         slow: slow.sort((a, b) => b[1] - a[1]).slice(0, 15),
         stalls: stalls.slice(0, 10),
-        long: long.slice(0, 10)
+        long: long.sort((a, b) => b[1] - a[1]).slice(0, 10)
       }
     },
-    { seconds, together, watch }
+    { seconds, together, watch, until, monitor, trigger }
   )
 }
 
@@ -206,6 +270,27 @@ export async function wholeSong({ ids, w, play, send, seek, open, state }) {
   )
   assert.ok(!r.wrong && (!together || r.pairs > 0))
   for (const sample of r.windows) assert.ok(sample.count > 0, 'No frames near ' + sample.at)
+}
+
+// Keep tracing out of whole-song timings. The same observer records a short
+// interval and marks the end of each slow callback on Chromium's own clock.
+export async function probeSong(runner, at) {
+  const { ids, w, play, send, seek, open } = runner
+  const { s } = await play(ids[0])
+  assert.ok(Number.isFinite(at) && at >= 0 && at + 18 < s.duration)
+  await send({ type: 'toggle' })
+  await seek(at)
+  await open()
+  await w.waitForTimeout(400)
+  const rolling = process.argv.some(arg => arg.startsWith('--trigger='))
+  await traceActions(runner, async () => {
+    await send({ type: 'toggle' })
+    const until = rolling ? s.duration - 0.2 : at + 18
+    const r = await observe(w, s.duration, true, until)
+    console.log('probe', JSON.stringify(r))
+    assert.ok((r.max >= until || r.hit) && r.startTime < at + 1 && r.signals && r.pairs && !r.wrong)
+    if (process.argv.includes('--wide')) assert.equal(r.covered, 0)
+  }, rolling)
 }
 
 // Exercise the same seek path as the controls without fetching application
@@ -322,34 +407,89 @@ export async function checkWordStyles(w) {
 
 // Trace only short interactions. Never persist traces (they can include
 // file names and text). Keep just numeric timing and our own phase names.
-export async function traceActions(runner) {
+export async function traceActions(runner, run = scenarios, rolling = false) {
   const cdp = await runner.w.context().newCDPSession(runner.w)
   const keys = new Map([
     ['LayerTreeHost::WaitForCommitCompletion', 'commitWait'],
     ['RasterDecoderImpl::DoEndRasterCHROMIUM::Flush', 'raster'],
+    ['RasterTask', 'tile'],
+    ['Paint', 'paint'],
+    ['Layerize', 'layers'],
+    ['PrePaint', 'prePaint'],
+    ['FunctionCall', 'script'],
+    ['Commit', 'commit'],
+    ['DrawFrame', 'draw'],
+    ['Display::DrawAndSwap', 'swap'],
+    ['LayerTreeHostImpl::DrawLayers', 'drawLayers'],
+    ['ProxyImpl::ScheduledActionCommit', 'apply'],
+    ['MajorGC', 'gc'],
+    ['FireAnimationFrame', 'callback'],
     ['EventDispatch', 'input'],
     ['UpdateLayoutTree', 'style'],
     ['Layout', 'layout']
   ])
-  const phases = [], work = []
+  const phases = [], work = [], gaps = []
+  const cadence = []
+  const frameStages = new Map([
+    ['Scheduler::BeginImplFrame', 'impl'],
+    ['ProxyMain::BeginMainFrame', 'main'],
+    ['ProxyImpl::ScheduledActionSendBeginMainFrame', 'send'],
+    ['LayerTreeHostImpl::DrawLayers', 'draw'],
+    ['Display::DrawAndSwap', 'swap']
+  ])
+  let renderer
+  let first = Infinity
+  let thread
   cdp.on('Tracing.dataCollected', ({ value }) => {
-    for (const { name, ts, dur } of value) {
-      if (name.startsWith('lm-probe:')) phases.push([ts, name.slice(9)])
+    for (const { name, ts, dur, tid, pid } of value) {
+      if (rolling && ts > 0 && dur > 0) first = Math.min(first, ts)
+      if (name.startsWith('lm-stop:')) {
+        thread = tid
+        renderer = pid
+        phases.push([ts - Number(name.slice(8)), 'start'], [ts, 'song'])
+      } else if (name.startsWith('lm-probe:')) {
+        thread = tid
+        phases.push([ts, name.slice(9)])
+      }
+      if (name.startsWith('lm-gap:')) gaps.push([ts, Number(name.slice(7))])
+      const stage = frameStages.get(name)
+      if (stage) cadence.push([ts, stage, pid])
       const key = keys.get(name)
-      if (key && dur > 0) work.push([ts, key, dur])
+      if (key && dur > 0) work.push([ts, key, dur, tid])
     }
   })
   try {
     await cdp.send('Tracing.start', {
-      categories: 'devtools.timeline,blink.user_timing,gpu,cc',
+      categories: '-*,devtools.timeline,blink.user_timing,gpu,cc' + (rolling ? ',viz' : ''),
+      options: rolling ? 'record-continuously' : 'record-until-full',
       transferMode: 'ReportEvents'
     })
     try {
-      await scenarios(runner)
+      await run(runner)
     } finally {
       const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve))
       await cdp.send('Tracing.end')
       await complete
+    }
+    // Renderer work must belong to the measured page. Raster threads are
+    // shared, so their activity only establishes temporal overlap.
+    const shared = new Set(['tile', 'raster', 'draw', 'drawLayers', 'swap', 'apply'])
+    const events = work.filter(([, kind, , tid]) => tid === thread || shared.has(kind))
+    function maxima(start, end) {
+      const worst = {}
+      for (const [at, kind, dur] of events) {
+        const overlap = Math.min(at + dur, end) - Math.max(start, at)
+        if (overlap > 0) worst[kind] = Math.max(worst[kind] ?? 0, Math.round(overlap / 100) / 10)
+      }
+      return worst
+    }
+    function stages(start, end) {
+      const counts = {}
+      for (const [at, stage, pid] of cadence) {
+        if (at < start || at >= end || (pid !== renderer && stage !== 'swap')) continue
+        counts[stage] = (counts[stage] ?? 0) + 1
+      }
+      return counts
     }
     let start
     for (const [end, label] of phases.sort((a, b) => a[0] - b[0])) {
@@ -358,15 +498,30 @@ export async function traceActions(runner) {
         continue
       }
       if (start == null) continue
-      const worst = {}
-      for (const [at, kind, dur] of work) {
-        if (at >= start && at < end)
-          worst[kind] = Math.max(worst[kind] ?? 0, Math.round(dur / 100) / 10)
+      if (rolling) console.log('trace retained seconds', +((end - Math.max(first, start)) / 1e6).toFixed(2))
+      console.log('trace max ms', label, JSON.stringify(maxima(start, end)))
+      if (label === 'song') {
+        console.log('trace stages', JSON.stringify(stages(start, end)))
+        for (const kind of ['callback', 'commitWait']) {
+          const durations = events
+            .filter(([at, key, us]) => key === kind && at < end && at + us > start)
+            .map(([at, , us]) => Math.min(end, at + us) - Math.max(start, at))
+            .sort((a, b) => a - b)
+          console.log('trace', kind, JSON.stringify({
+            count: durations.length, over8: durations.filter(us => us >= 8000).length,
+            p99: Math.round((durations[Math.ceil(durations.length * 0.99) - 1] ?? 0) / 10) / 100,
+            totalMs: Math.round(durations.reduce((sum, us) => sum + us, 0) / 1000)
+          }))
+        }
+        for (const [at, us] of gaps.sort((a, b) => b[1] - a[1]).slice(0, 10))
+          console.log('trace gap', JSON.stringify({
+            second: +((at - start) / 1e6).toFixed(2), ms: Math.round(us / 1000), ...maxima(at - us, at),
+            stages: stages(at - us, at)
+          }))
       }
-      console.log('trace max ms', label, JSON.stringify(worst))
       start = undefined
     }
-    assert.ok(phases.length && work.length, 'Missing Chromium interaction trace')
+    assert.ok(phases.length && events.length && start == null, 'Missing Chromium interaction trace')
   } finally {
     await cdp.detach()
   }

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { rowSpring } from '../../src/core/motion.ts'
 import { testLyricViewport, testLyricLayout } from './lyric-viewport.mjs'
 import { measureWave, testMotionFrames } from './lyric-motion-frames.mjs'
 
@@ -295,20 +296,51 @@ export async function testVocalParts({ w, app, send, read, snap }) {
   console.log('PASS timed translation on both surfaces, desktop harmony, duet and release')
   await seek(21.55)
   await settle()
+  // Inspect the very first mutation, before Chromium can resolve a pending
+  // play() on a later compositor commit.
+  await list.evaluate(el => {
+    const observer = new MutationObserver(() => {
+      const wave = [...el.children].flatMap(row => row.getAnimations())
+        .filter(a => a.effect.getTiming().duration === 820)
+      if (!wave.length) return
+      observer.disconnect()
+      window.lyricStart = wave.map(a => [a.startTime, a.pending])
+    })
+    observer.observe(el, { subtree: true, attributeFilter: ['aria-current'] })
+  })
   await send({ type: 'toggle' })
   await w.waitForFunction(() => document.querySelector('.line.now')?.textContent.includes('我在这里等'))
+  const starts = await w.evaluate(() => {
+    const result = window.lyricStart
+    delete window.lyricStart
+    return result
+  })
+  assert.ok(starts?.length > 4 && starts.every(([at, pending]) =>
+    Number.isFinite(at) && at === starts[0][0] && !pending), JSON.stringify(starts))
   const wave = await list.evaluate((el) =>
     [...el.children].flatMap((row) =>
       row
         .getAnimations()
         .filter((a) => a.effect.getTiming().duration === 820)
-        .map((a) => [a.effect.getTiming().delay, a.effect.getKeyframes().length])
+        .map((a) => {
+          const timing = a.effect.getTiming()
+          const keys = a.effect.getKeyframes()
+          const stops = timing.easing.slice('linear('.length, -1).split(',').map(s => 1 - parseFloat(s))
+          return [timing.delay, keys.map(key => key.translate), stops]
+        })
     )
   )
   await measureWave(list, 'advance')
   await send({ type: 'toggle' })
   assert(wave.length > 4, JSON.stringify(wave))
-  assert(wave.every((x) => x[1] === 109))
+  assert.equal(rowSpring.length, 109)
+  for (const [, keys, stops] of wave) {
+    assert.equal(keys.length, 2)
+    assert.ok(keys.every(Boolean))
+    assert.equal(stops.length, rowSpring.length)
+    for (const [i, value] of stops.entries())
+      assert.ok(Math.abs(value - rowSpring[i]) < 0.00001, 'Changed spring displacement at ' + i)
+  }
   assert.deepEqual([...new Set(wave.map((x) => x[0]))], [0, 48, 96, 144, 192])
   await seek(4.3)
   await settle()

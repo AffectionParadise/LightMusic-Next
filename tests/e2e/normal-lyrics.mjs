@@ -185,6 +185,94 @@ async function player() {
   await set({ regularLook: regularDefaults })
   await reader.waitFor({ state: 'detached' })
   console.log('PASS spacious and classic layouts in the player')
+  await checkPlayerBackground()
+}
+
+async function checkPlayerBackground() {
+  const change = (texture, color, motion = 'flow') => w.evaluate(value => window.light.send({
+    type: 'picture', key: 'player', value
+  }), { texture, color, motion, source: 'solid', blur: 14, shade: 18, hue: 0, brightness: 100,
+    saturation: 100, adaptive: true, fade: 0 })
+  const shown = color => w.waitForFunction(c =>
+    document.querySelector('main > canvas.ambient[data-scene=player]')?.dataset.art?.includes(c), color)
+  await change('solid', '#355779', 'still')
+  await shown('#355779')
+  await w.evaluate(() => {
+    const Original = window.Worker
+    const drawing = CanvasRenderingContext2D.prototype
+    const stats = window.framesProbe = {
+      Original, draw: drawing.drawImage, live: 0, peak: 0, replies: 0, fail: false, failed: 0,
+      waiting: false, painted: 0, early: 0
+    }
+    drawing.drawImage = function (...args) {
+      if (this.canvas.matches('main > canvas.ambient[data-scene=player]')) {
+        stats.painted++
+        if (stats.waiting) stats.early++
+      }
+      return stats.draw.apply(this, args)
+    }
+    window.Worker = class extends Original {
+      constructor(url, options) {
+        super(url, options)
+        if (!String(url).includes('stillArtwork')) return
+        stats.live++
+        let pending = 0
+        this.postMessage = data => {
+          stats.peak = Math.max(stats.peak, ++pending)
+          if (stats.fail) {
+            stats.failed++
+            queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')))
+          } else super.postMessage(data)
+        }
+        this.addEventListener('message', e => {
+          if (e.data instanceof ImageData) {
+            stats.replies++
+            stats.waiting = true
+            requestAnimationFrame(() => { stats.waiting = false })
+          }
+          pending--
+        })
+        this.terminate = () => {
+          stats.live--
+          super.terminate()
+        }
+      }
+    }
+  })
+  try {
+    for (const [texture, color, motion] of [
+      ['fluid', '#305070', 'tide'], ['fbm', '#704030', 'flow'], ['cloud', '#407030', 'audio']
+    ]) {
+      await change(texture, color, motion)
+      await shown(color)
+      const n = await w.evaluate(() => window.framesProbe.replies)
+      await w.waitForFunction(before => window.framesProbe.replies >= before + 3, n)
+      assert.equal(await w.evaluate(() => window.framesProbe.live), 1)
+    }
+    const [painted, early] = await w.evaluate(() => [window.framesProbe.painted, window.framesProbe.early])
+    assert.ok(painted >= 9)
+    assert.equal(early, 0, 'Worker replies must wait for the next animation frame')
+    await w.evaluate(() => { window.framesProbe.fail = true })
+    await change('fluid', '#643285')
+    await shown('#643285')
+    const [live, peak, failed] = await w.evaluate(() => {
+      const { live, peak, failed } = window.framesProbe
+      return [live, peak, failed]
+    })
+    assert.equal(live, 0)
+    assert.equal(peak, 1)
+    assert.ok(failed > 0)
+    const canvas = w.locator('main > canvas.ambient')
+    const before = await canvas.evaluate(el => el.toDataURL())
+    await w.waitForFunction(prev => document.querySelector('main > canvas.ambient').toDataURL() !== prev, before)
+    console.log('PASS moving player textures, one outstanding frame, disposal and animated fallback')
+  } finally {
+    await w.evaluate(() => {
+      window.Worker = window.framesProbe.Original
+      CanvasRenderingContext2D.prototype.drawImage = window.framesProbe.draw
+      delete window.framesProbe
+    })
+  }
 }
 
 try {
