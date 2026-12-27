@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createServer } from 'vite'
 import { setTimeout as delay } from 'node:timers/promises'
+import { observeBuilds } from '../helpers/observe-builds.mjs'
 
 const runs = Number(process.argv[3] || 20)
+const guarded = process.argv[5] === '--guarded'
 assert.ok(Number.isInteger(runs) && runs > 0 && runs <= 100)
 async function compile(root) {
   const dev = await createServer({
@@ -39,6 +41,7 @@ const events = Array.from({ length: 50000 }, (_, i) => {
   }
 })
 const dirs = []
+let observer
 try {
   const cases = Object.entries(versions).map(([name, Library]) => {
     const dir = mkdtempDisposableSync(join(tmpdir(), 'lm-write-cost-'))
@@ -61,10 +64,19 @@ try {
     assert.deepEqual(a.data, b.data)
     assert.deepEqual(a.lists, b.lists)
   }
-  for (let i = 0; i <= runs; ++i) {
+  let attempt = 0
+  for (let i = 0; i <= runs;) {
+    if (guarded && i) {
+      observer ??= observeBuilds()
+      await observer.quiet()
+    }
+    const rows = []
+    const began = Date.now()
+    ++attempt
     for (const { name, lib, file } of i % 2 ? cases : cases.slice().reverse()) {
       const previous = readFileSync(file)
-      lib.s.searches = ['run' + i]
+      const marker = 'run' + i + (guarded ? '-' + attempt : '')
+      lib.s.searches = [marker]
       let start, last, longest = 0
       const sample = () => {
         const now = performance.now()
@@ -76,6 +88,7 @@ try {
         sample()
         done.resolve([ok, last - start])
       }
+      const startMs = Date.now()
       const requested = performance.now()
       const original = globalThis.setTimeout
       // Observe entry into the real debounce callback, preserving the 400 ms wait.
@@ -88,21 +101,35 @@ try {
       const timeout = original(() => done.reject(new Error('save timed out')), 30000)
       let result
       try { result = await done.promise } finally { clearInterval(tick); clearTimeout(timeout) }
+      const endMs = Date.now()
       assert.equal(result[0], true)
       assert.deepEqual(readFileSync(file + '.bak'), previous)
       const next = JSON.parse(readFileSync(file, 'utf8'))
-      assert.deepEqual(next.searches, ['run' + i])
+      assert.deepEqual(next.searches, [marker])
       assert.equal(next.historyLog.length, events.length)
       assert.deepEqual(next.historyLog, JSON.parse(previous).historyLog)
       assert.equal(Object.keys(next.data).length, 10)
       const round = n => +n.toFixed(2)
-      if (i) console.log(JSON.stringify({
-        i, name, debounceMs: round(start - requested), writeMs: round(result[1]),
+      const row = {
+        i, name, ...(guarded && { startMs, endMs }), debounceMs: round(start - requested), writeMs: round(result[1]),
         maxGapMs: round(longest), bytes: statSync(file).size
-      }))
+      }
+      if (observer) rows.push(row)
+      else if (i) console.log(JSON.stringify(row))
       await delay(20)
     }
+    if (observer) {
+      const guard = await observer.review(began, Date.now())
+      console.log(JSON.stringify({ kind: 'save', index: i, attempt, rows, guard }))
+      if (!guard.ok) {
+        if (process.env.LIGHTMUSIC_PERF_NO_RETRY === '1') throw Error('Concurrent build or monitoring gap')
+        continue
+      }
+    }
+    attempt = 0
+    i++
   }
 } finally {
+  observer?.close()
   for (const dir of dirs) dir.remove()
 }

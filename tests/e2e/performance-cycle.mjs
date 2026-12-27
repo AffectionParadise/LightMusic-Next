@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { guideWave } from '../helpers/guide-wave.mjs'
+import { nativeCycle } from '../helpers/native-cycle.mjs'
 
 const temp = mkdtempDisposableSync(join(tmpdir(), 'lm-perf-cycle-'))
-let app
 try {
   const ids = ['a'.repeat(64), 'b'.repeat(64)]
   const data = Object.fromEntries(ids.map((id, i) => {
@@ -25,7 +25,25 @@ try {
   }))
   const env = { ...process.env, LIGHTMUSIC_PROFILE: temp.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
   delete env.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  const native = process.argv.includes('--native')
+  const diagnostic = process.argv.includes('--network-diagnostic')
+  const repeat = process.argv.includes('--repeat-playback')
+  const clockGated = process.argv.includes('--clock-gated')
+  const heapProbe = process.argv.includes('--heap-diagnostic')
+  assert.ok(!(diagnostic || repeat || clockGated || heapProbe) || native, 'Use --native for process memory measurements')
+  assert.ok(!heapProbe || repeat, 'Run the heap probe after the second natural pause')
+  assert.ok(!native || !process.argv.includes('--gc'), 'Forced collection needs the Playwright diagnostic')
+  assert.ok(!diagnostic || (!repeat && !clockGated), 'Keep CDP and natural memory measurements separate')
+  if (native) nativeCycle(ids, env, { diagnostic, repeat, clockGated, heapProbe })
+  else {
+    const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+    try { await checkWindows(app, ids) } finally { await app.close() }
+  }
+} finally {
+  temp.remove()
+}
+
+async function checkWindows(app, ids) {
   const page = await app.firstWindow()
   const errors = []
   const observe = w => w.on('pageerror', e => errors.push(e.name))
@@ -113,7 +131,4 @@ try {
   await rest('end')
   assert.deepEqual(errors, [])
   console.log('PASS 30 browse cycles, 30 mini cycles and %d muted playback sessions', sessions)
-} finally {
-  await app?.close()
-  temp.remove()
 }

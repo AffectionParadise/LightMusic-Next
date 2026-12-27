@@ -21,7 +21,7 @@ async function sample(app, count, stage) {
   console.log(JSON.stringify({ count, stage, rows }))
 }
 
-for (const count of [10000, 50000, 100000]) {
+for (const count of process.argv.includes('--large') ? [100000] : [10000, 50000, 100000]) {
   const temp = mkdtempDisposableSync(join(tmpdir(), 'lm-scale-'))
   const profile = temp.path
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
