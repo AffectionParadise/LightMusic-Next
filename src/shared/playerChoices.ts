@@ -44,6 +44,22 @@ export const playerChoices = {
   foliaAiAutoTheme: false,
   foliaAiDailyLimit: 0,
   wallFollow: true,
+  wallSuite: 'grid',
+  wallRadioHide: true,
+  wallLook: 'solid',
+  wallWindows: 3,
+  wallStack: false,
+  wallWide: false,
+  wallTilt: false,
+  wallDirection: 'auto',
+  wallClear: false,
+  wallStyle: 'paper',
+  wallLyrics: false,
+  wallBlur: false,
+  wallBadge: false,
+  wallVignette: false,
+  wallTint: 'accent',
+  wallTintAmount: 24,
   wallBleed: false,
   wallSquare: false,
   wallMinSize: 100,
@@ -148,6 +164,20 @@ export function validPlayerChoice(key: string, value: unknown) {
       return ['off', 'new', 'always'].includes(String(value))
     case 'wallGesture':
       return ['off', 'search', 'commands'].includes(String(value))
+    case 'wallSuite':
+      return ['grid', 'bravais', 'poster', 'radio'].includes(String(value))
+    case 'wallLook':
+      return ['solid', 'partial', 'clear'].includes(String(value))
+    case 'wallDirection':
+      return ['auto', 'auto-reverse', 'horizontal', 'vertical'].includes(String(value))
+    case 'wallStyle':
+      return ['paper', 'white', 'black', 'frost', 'dots', 'hatch', 'contour', 'check'].includes(String(value))
+    case 'wallTint':
+      return ['accent', 'base', 'none'].includes(String(value))
+    case 'wallWindows':
+      return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6
+    case 'wallTintAmount':
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100
     case 'wallAction':
       return ['search', 'commands'].includes(String(value))
     case 'wallShortcutKey':

@@ -1,0 +1,217 @@
+.wall-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 4px;
+}
+.wall-tools .btn, .wall-index .btn {
+  inline-size: auto;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.wall-tools .segments, .wall-index .segments, .guide-wall .segments {
+  max-inline-size: 100%;
+}
+.wall-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  container: wall / size;
+}
+.wall-stage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.cover-browser .wall-stage .cover-wall {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+@media (max-height: 620px) {
+  .cover-browser .wall-body { min-block-size: 190px; }
+}
+.wall-stage .browse-hero {
+  min-width: 0;
+  overflow: auto;
+  align-items: safe center;
+  justify-content: safe center;
+}
+.cover-browser[data-suite="bravais"] {
+  --strip: 46%;
+}
+.cover-browser[data-suite="bravais"][data-wide="true"] { --strip: 57%; }
+.cover-browser[data-suite="bravais"][data-fold="1"] { --strip: 44px; }
+.cover-browser[data-suite="bravais"][data-fold="2"] { --strip: 0px; }
+[data-suite="bravais"] .browse-hero {
+  position: relative;
+  block-size: var(--strip);
+  min-height: 0;
+  border-radius: 14px;
+  padding: 0;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  transition: block-size var(--disclosure-time) var(--ease-out), inline-size var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade) ease-out;
+}
+[data-suite="bravais"] .browse-hero[inert] { opacity: 0; overflow: clip; }
+[data-suite="bravais"] .browse-art { height: 84%; }
+[data-suite="bravais"] .browse-text { padding: 10px; }
+[data-suite="bravais"] .browse-tools { margin-inline-start: 0; }
+[data-suite="bravais"] [data-material="clear"] { background: transparent; }
+[data-suite="bravais"] [data-material="frost"] { backdrop-filter: blur(18px); background: color-mix(in srgb,var(--panel) 60%,transparent); }
+[data-suite="bravais"] [data-material="white"] { background: white; color: #242426; color-scheme: light; }
+[data-suite="bravais"] [data-material="black"] { background: #18181a; color: white; color-scheme: dark; }
+[data-suite="bravais"] [data-material] {
+  --ink: color-mix(in srgb, currentColor 9%, transparent);
+}
+[data-suite="bravais"] [data-material="dots"] { background-image: radial-gradient(var(--ink) 1px,transparent 1px); background-size: 9px 9px; }
+[data-suite="bravais"] [data-material="hatch"] { background-image: repeating-linear-gradient(135deg, var(--ink) 0 1px,transparent 1px 8px); }
+[data-suite="bravais"] [data-material="contour"] { background-image: repeating-radial-gradient(ellipse at 35% 60%,var(--ink) 0 1px,transparent 1px 14px); }
+[data-suite="bravais"] [data-material="check"] {
+  background-image: linear-gradient(var(--ink) 1px,transparent 1px),linear-gradient(90deg,var(--ink) 1px,transparent 1px);
+  background-size: 18px 18px;
+}
+.wall-spine {
+  position: absolute;
+  z-index: 3;
+  inset: 3px 9% auto;
+  text-align: center;
+}
+.wall-spine button {
+  border-radius: 14px;
+  padding: 7px 12px;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+[data-fold="2"] .wall-spine { inset: 0 auto auto 0; }
+.wall-spine button:hover, .wall-entry:hover { background-color: var(--hover); }
+.wall-backdrop, [data-vignette="true"]:is([data-suite="poster"],[data-suite="radio"]) .wall-body::after {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+}
+.wall-backdrop {
+  inset: var(--strip) 0 0;
+  transition: inset var(--disclosure-time) var(--ease-out), opacity var(--disclosure-fade) ease-out;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  overflow: clip;
+  font-size: clamp(24px, 8cqw, 110px);
+  font-weight: 720;
+  color: color-mix(in srgb, var(--accent) 55%, var(--fg));
+  opacity: .42;
+  overflow-wrap: anywhere;
+}
+.wall-backdrop span { transition: filter var(--disclosure-time) var(--ease-out); }
+.wall-backdrop [data-blur="true"] { filter: blur(5px); }
+[data-suite="bravais"][data-look="clear"] .wall-tile:not(:hover, [aria-selected="true"], [data-cursor="true"]) img,
+[data-suite="bravais"][data-look="clear"] .wall-tile:not(:hover, [aria-selected="true"], [data-cursor="true"]) .cover-monogram { opacity: .48; }
+[data-vignette="true"]:is([data-suite="poster"],[data-suite="radio"]) .wall-body::after {
+  content: "";
+  background: radial-gradient(ellipse at center, transparent 50%, rgb(0 0 0 / .4));
+}
+.wall-poster {
+  position: absolute;
+  inset: 0;
+  padding: 8px;
+  background: linear-gradient(transparent 40%,rgb(0 0 0 / .78)),var(--wall-tint);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.wall-poster b { padding: 2px 7px; border-radius: 20px; background: rgb(0 0 0 / .58); }
+.wall-poster span { margin-block-start: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-suite="radio"] .wall-tile:not([style*="border-radius"]) { border-radius: 50%; }
+[data-suite="radio"] .wall-poster { padding: 12% 17%; text-align: center; align-items: center; }
+.wall-drawer {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 0 auto;
+  width: min(350px,100%);
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 30px #0002;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* The expanded strip already shows the song. Keep every cover and drop target reachable. */
+main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bounds .song-card {
+  opacity: 0;
+  pointer-events: none;
+  interactivity: inert;
+}
+.wall-index {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.wall-index > * { flex: none; }
+.wall-index .clear-field, .wall-index .clear-field input { width: 100%; max-width: 100%; min-width: 0; }
+.wall-index .wall-entries { min-height: 66px; flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.wall-entry {
+  position: absolute;
+  height: 36px;
+  left: 2px;
+  width: calc(100% - 4px);
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+  padding-inline: 6px;
+  border-radius: 7px;
+}
+.wall-entry span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-entry[aria-current="true"], .wall-entry[aria-pressed="true"] { font-weight: bold; background: var(--hover); color: var(--accent); }
+.wall-entry[data-landing="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.wall-entry[draggable="true"] { cursor: grab; }
+
+@container wall (aspect-ratio > 10/11) {
+  [data-direction="auto"] .wall-backdrop { inset: 0 0 0 var(--strip); }
+  [data-direction="auto"][data-suite="bravais"] .wall-stage { --wall-vertical: row; --wall-h: 100%; --wall-w: var(--strip); --hero-direction: column; --spine-text: vertical-rl; --spine-inset: 8% auto 8% 3px; }
+}
+@container wall (aspect-ratio <= 10/11) {
+  [data-direction="auto-reverse"] .wall-backdrop { inset: 0 0 0 var(--strip); }
+  [data-direction="auto-reverse"][data-suite="bravais"] .wall-stage { --wall-vertical: row; --wall-h: 100%; --wall-w: var(--strip); --hero-direction: column; --spine-text: vertical-rl; --spine-inset: 8% auto 8% 3px; }
+}
+[data-direction="vertical"][data-suite="bravais"] .wall-stage { --wall-vertical: row; --wall-h: 100%; --wall-w: var(--strip); --hero-direction: column; --spine-text: vertical-rl; --spine-inset: 8% auto 8% 3px; }
+[data-direction="vertical"] .wall-backdrop { inset: 0 0 0 var(--strip); }
+[data-suite="bravais"] .wall-stage { flex-direction: var(--wall-vertical,column); }
+[data-suite="bravais"] .browse-hero {
+  block-size: var(--wall-h,var(--strip));
+  inline-size: var(--wall-w,100%);
+  flex-direction: var(--hero-direction,row);
+  gap: min(2cqw,2cqh);
+}
+[data-suite="bravais"] .browse-art { max-width: min(36cqw,38cqh); height: min(36cqw,38cqh); flex: none; }
+[data-suite="bravais"] .browse-text { width: min(100%, max(300px,40cqw)); flex-shrink: 1; }
+[data-suite="bravais"][data-fold="1"] .wall-spine { inset: var(--spine-inset, 3px 9% auto); writing-mode: var(--spine-text,horizontal-tb); }
+@container wall (width < 620px) {
+  [data-suite="bravais"] .browse-hero { display: flex; }
+  [data-suite="bravais"] .browse-text { display: block; }
+  .wall-stage .browse-hero { gap: 5px; padding-inline: 4px; }
+  .wall-stage .browse-art { max-width: 20cqw; max-height: 20cqw; }
+  .wall-stage .browse-tools { flex-wrap: wrap; gap: 4px; }
+  .wall-stage .wall-search { min-width: min(114px,100%); }
+  .wall-stage .wall-collection { max-width: 85%; }
+}
+.reduce .wall-stage *, .still-lists .wall-stage * { transition-duration: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .wall-stage *, .cover-browser .reveal-overlay { transition-duration: 0s; }
+}
+@media (forced-colors: active) {
+  .wall-entry[aria-pressed="true"], .wall-entry[aria-current="true"], .wall-spine button { outline: 2px solid Highlight; outline-offset: -2px; }
+}

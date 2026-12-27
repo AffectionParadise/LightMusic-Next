@@ -27,6 +27,7 @@ const alternate: Partial<Prefs> = {
   foliaAiProvider: 'gemini',
   foliaAiDailyLimit: 1000,
   excludedLyrics:'MG,KG',wallAction:'search',wallShortcutKey:'F',
+  wallSuite:'bravais',wallDirection:'vertical',wallLook:'partial',wallStyle:'frost',wallTint:'base',
   downloadAfter:'notify',
   soundScene: 'cinema',
   seatMode: 'headphones',

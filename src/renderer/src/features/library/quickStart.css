@@ -1,4 +1,11 @@
 /* Keep the first operation inside Local music, clear of the floating bar. */
+.guide-wall {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 12px;
+}
 .library .content > .qs-empty {
   overflow-y: auto;
   justify-content: safe center;

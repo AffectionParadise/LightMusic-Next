@@ -7,6 +7,8 @@ import { candidate, firstCandidate, guideMedia } from '../../../../core/quickSta
 import { Icon } from '../../ui/Controls'
 import type { Guide } from './useQuickStart'
 import './quickStart.css'
+import { WallChoice } from '../player/WallIndex'
+import type { Shared } from '../../App'
 
 type Props = { s: State; en: boolean; guide: Guide }
 const translate = (en: boolean) => (zh: string, english: string) => (en ? english : zh)
@@ -100,7 +102,7 @@ function feedback(guide: Guide, en: boolean) {
   }
 }
 
-export function StartCard({ s, guide, en, open }: Props & { open?: () => void }) {
+export function StartCard({ s, guide, en, open, send }: Props & Pick<Shared,'send'> & { open?: () => void }) {
   const cn = translate(en)
   const inline = !!open
   const description = useId()
@@ -300,6 +302,11 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
           </button>
         </div>
       )}
+      {blank && <div className="guide-wall">
+        <strong>{cn('封面墙布局','Cover layout')}</strong>
+        <WallChoice en={en} value={s.prefs.wallSuite}
+          change={wallSuite => send({type:'settings',patch:{wallSuite}})} />
+      </div>}
       {!inline && <Shortcuts s={s} en={en} guide={guide} />}
     </div>
   )

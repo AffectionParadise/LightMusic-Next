@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
 import './sectionTips.css'
+import { PlaybackLesson } from './PlaybackLesson'
 const tips: Record<string, string[]> = {
   general: [
     '启动后展开播放页与自动续播分别设置。只想看封面和歌词时，可以保持自动续播关闭。',
@@ -129,7 +130,10 @@ export function SectionTips({
       >
         {open ? (en ? 'Close guide' : '收起说明') : en ? 'How to use this page' : '本页使用提示'}
       </button>
-      <Reveal>{open && <p>{tips[page][Number(en)]}</p>}</Reveal>
+      <Reveal>{open && <div>
+        <p>{tips[page][Number(en)]}</p>
+        {(page === 'appearance' || page === 'playback') && <PlaybackLesson en={en} open={open} />}
+      </div>}</Reveal>
     </div>
   )
 }

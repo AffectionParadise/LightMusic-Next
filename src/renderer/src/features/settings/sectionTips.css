@@ -21,3 +21,35 @@
   background: var(--card-well);
   border-radius: 0 var(--field-radius) var(--field-radius) 0;
 }
+.playback-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--card-well);
+  border-radius: var(--field-radius);
+  color: var(--fg);
+}
+.lesson-sample, .lesson-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.playback-lesson .segments { max-width: 100%; flex-wrap: wrap; }
+.lesson-sample button {
+  transition: opacity var(--disclosure-fade) var(--ease-out), box-shadow var(--disclosure-time) var(--ease-out);
+}
+.lesson-sample button:enabled {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.lesson-sample button[data-filtered] { text-decoration: line-through; }
+.lesson-sample button[data-actor] { text-decoration: underline; }
+.reduce .lesson-sample button { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lesson-sample button { transition: none; }
+}
+@media (forced-colors: active) {
+  .lesson-sample button:enabled { outline: 2px solid Highlight; }
+}

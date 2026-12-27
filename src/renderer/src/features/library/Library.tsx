@@ -1793,7 +1793,7 @@ export function Library({
                     <button className="pill" onClick={()=>{music.activate(undefined);music.setConditions({});music.pick(undefined);music.switchView('songs');find('');musicProps.reset()}}><Icon name="clearFilters" size={15} />{cn('清除筛选','Clear filters')}</button></div>
                   ) : invite ? (
                     <div className="empty qs-empty">
-                      <StartCard s={s} en={en} guide={guide} open={() => open('guide')} />
+                      <StartCard s={s} en={en} send={send} guide={guide} open={() => open('guide')} />
                     </div>
                   ) : (
                     <div className="empty">

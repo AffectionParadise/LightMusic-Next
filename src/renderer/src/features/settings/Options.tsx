@@ -452,7 +452,7 @@ export function Options({
               value={lyricSource || cn('暂无歌词', 'No lyrics available')}
             />
           )}
-          {kind === 'guide' && guidedStart && <StartCard s={s} en={en} guide={guide} />}
+          {kind === 'guide' && guidedStart && <StartCard s={s} en={en} send={send} guide={guide} />}
           {kind === 'guide' && !guidedStart && (
             <QuickStart
               s={s}
@@ -1011,6 +1011,26 @@ export function Options({
                     keywords:'封面墙 边缘 淡化 铺满 方形 手势 滑动 跟随 cover grid',
                     body:<>
                       {check('wallFollow',cn('切歌时跟随封面','Follow the playing cover'))}
+                      {selectOne('wallSuite',cn('封面墙布局','Cover layout'),[['grid',cn('网格','Grid')],['bravais',cn('布拉维','Bravais')],['poster',cn('海报','Poster')],['radio',cn('电台','Radio')]])}
+                      <Reveal>{p.wallSuite==='radio'&&check('wallRadioHide',cn('隐藏待播曲目','Hide upcoming tracks'))}</Reveal>
+                      <Reveal>{p.wallSuite==='bravais'&&<>
+                      {selectOne('wallLook',cn('墙体构图','Wall composition'),[['solid',cn('实墙','Solid')],['partial',cn('留窗','Windows')],['clear',cn('通透','Clear')]])}
+                      {range('wallWindows',cn('每 12 格留窗数','Windows per 12 tiles'),1,6)}
+                      {check('wallStack',cn('堆叠边缘','Stack edges'))}
+                      {check('wallWide',cn('加宽信息缝','Wide strip'))}
+                      {check('wallTilt',cn('倾斜集合','Tilt collections'))}
+                      {selectOne('wallDirection',cn('信息缝方向','Strip direction'),[['auto',cn('自动','Auto')],['auto-reverse',cn('自动反向','Reverse auto')],['horizontal',cn('横向','Horizontal')],['vertical',cn('纵向','Vertical')]])}
+                      {check('wallClear',cn('透明信息缝','Transparent strip'))}
+                      {selectOne('wallStyle',cn('信息缝材质','Strip material'),[['paper',cn('纸张','Paper')],['white',cn('白纸','White')],['black',cn('黑纸','Black')],['frost',cn('磨砂','Frost')],['dots',cn('点阵','Dots')],['hatch',cn('斜线','Hatch')],['contour',cn('等高线','Contour')],['check',cn('方格','Check')]])}
+                      {check('wallLyrics',cn('歌词底景','Lyric backdrop'))}
+                      {check('wallBlur',cn('模糊歌词底景','Blur lyric backdrop'))}
+                      </>}</Reveal>
+                      <Reveal>{(p.wallSuite==='poster'||p.wallSuite==='radio')&&<>
+                      {check('wallBadge',cn('仅当前曲显示徽标','Badge on current song only'))}
+                      {check('wallVignette',cn('墙体暗角','Wall vignette'))}
+                      {selectOne('wallTint',cn('海报着色','Poster tint'),[['accent',cn('主题色','Accent')],['base',cn('背景色','Surface')],['none',cn('原图','Original')]])}
+                      {range('wallTintAmount',cn('着色强度 %','Tint strength %'),0,100)}
+                      </>}</Reveal>
                       {check('wallBleed',cn('紧密铺满','Full bleed'))}
                       {check('wallSquare',cn('直角封面','Square corners'))}
                       {range('wallMinSize',cn('边缘尺寸 %','Edge size %'),65,100)}
