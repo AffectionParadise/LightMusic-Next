@@ -216,12 +216,17 @@
   cursor: none;
   .video-chrome {
     opacity: 0;
-  }
-  .video-chrome * {
-    pointer-events: none;
+    --video-controls-asleep: 1;
   }
   .subtitle {
     bottom: 6%;
+  }
+}
+/* Keep the universal hit-test rule out of :has() invalidation. Otherwise
+   unrelated DOM changes (including a single lyric word) restyle all of main. */
+@container style(--video-controls-asleep: 1) {
+  .video.sleep .video-chrome * {
+    pointer-events: none;
   }
 }
 .video-wait {

@@ -724,8 +724,14 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 .playback-bar[data-custom] .right .bar-tools::before {display:none}
 .bar-divider {display:none}
 @media (hover:hover){
-  .playback-bar[data-custom]:not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .bar-divider ~ * {
-    opacity:0;pointer-events:none;translate:0 4px;
+  .playback-bar[data-custom]:not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
+    --bar-actions-hidden: 1;
+  }
+  /* A :has() rule ending in ~ * also invalidates the lyric readers. */
+  @container style(--bar-actions-hidden: 1) {
+    .playback-bar[data-custom] .bar-divider ~ * {
+      opacity:0;pointer-events:none;translate:0 4px;
+    }
   }
   main:not(.reduce) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
     transition:opacity 150ms ease, translate 190ms cubic-bezier(.22,.8,.25,1);

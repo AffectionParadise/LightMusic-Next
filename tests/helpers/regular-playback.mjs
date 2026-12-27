@@ -171,6 +171,10 @@ async function observe(w, seconds, together) {
         over33: slow.length,
         over50: frames.filter((ms) => ms >= 50).length,
         byEvent: ['change', 'wave', 'steady'].map((key) => slow.filter((s) => s[2] === key).length),
+        periods: Array.from({ length: Math.ceil(seconds / 45) }, (_, i) =>
+          slow.filter(([at]) => at >= i * 45 && at < (i + 1) * 45).length
+        ),
+        longFrames: long.length,
         slow: slow.sort((a, b) => b[1] - a[1]).slice(0, 15),
         stalls: stalls.slice(0, 10),
         long: long.slice(0, 10)
@@ -180,12 +184,7 @@ async function observe(w, seconds, together) {
   )
 }
 
-export async function wholeSong({ ids, w, app, play, send, seek, open, state }) {
-  if (process.argv.includes('--wide')) {
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(1920, 1080)
-    })
-  }
+export async function wholeSong({ ids, w, play, send, seek, open, state }) {
   w.on('console', (msg) => {
     if (msg.text().startsWith('lyrics checkpoint ')) console.log(msg.text())
   })
@@ -209,11 +208,124 @@ export async function wholeSong({ ids, w, app, play, send, seek, open, state }) 
   for (const sample of r.windows) assert.ok(sample.count > 0, 'No frames near ' + sample.at)
 }
 
+// Exercise the same seek path as the controls without fetching application
+// snapshots in the hot loop. Both readers must follow the decoder on every jump.
+export async function repeatedSeeks({ ids, w, play, seek, open, state }) {
+  const { target, s, anchor } = await play(ids[0])
+  assert.ok(target && target.startTime > 21 && target.startTime + 12 < s.duration)
+  const near = target.startTime + 0.08
+  await open()
+  await seek(near - 18)
+  await w.waitForTimeout(550)
+  const session = (await state()).session
+  const result = await w.evaluate(async ({ session, near }) => {
+    const roots = ['.playpage', '.fx-screen'].map(parent => document.querySelector(parent + ' .lyric-scroll'))
+    const audio = document.querySelector('#audio-system').dataset
+    const times = Array.from({ length: 6 }, () => [near - 20, near + 10, near - 20, near]).flat()
+    const accepted = [], gaps = [], arrived = new Set()
+    const off = window.light.onSeek(event => accepted.push(event.time))
+    const progress = el => el.querySelector('[data-voice=lead] .word[data-front]')?.style.getPropertyValue('--progress')
+    let prev, frame, current = -1, pairs = 0, wrong = 0, row
+    function tick() {
+      const now = performance.now()
+      if (prev) gaps.push(now - prev)
+      prev = now
+      const [left, right] = roots.map(root => root.querySelector('.line[aria-current]'))
+      if (Math.abs(+audio.clock - times[current]) < 1) arrived.add(current)
+      if (Boolean(left) !== Boolean(right)) wrong++
+      if (left && right) {
+        row = left.dataset.index
+        if (row !== right.dataset.index || progress(left) !== progress(right)) wrong++
+        pairs++
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    try {
+      tick()
+      for (const [index, time] of times.entries()) {
+        current = index
+        await window.light.send({ type: 'seek', time, session })
+        await new Promise(resolve => setTimeout(resolve, 90))
+      }
+      await new Promise(resolve => setTimeout(resolve, 350))
+      gaps.sort((a, b) => a - b)
+      const percentile = p => +gaps[Math.ceil(gaps.length * p) - 1].toFixed(1)
+      return {
+        times, accepted, total: times.length, arrived: arrived.size, pairs, wrong, row,
+        settled: roots.every(el => el.isConnected && !el.dataset.seeking) && Math.abs(+audio.clock - near) < 1,
+        frames: gaps.length, p95: percentile(0.95), max: percentile(1),
+        over33: gaps.filter(ms => ms > 33).length, over50: gaps.filter(ms => ms > 50).length
+      }
+    } finally {
+      cancelAnimationFrame(frame)
+      off()
+    }
+  }, { session, near })
+  const { times, accepted, ...stats } = result
+  console.log('jumps', JSON.stringify(stats))
+  assert.deepEqual(accepted, times)
+  assert.equal(stats.arrived, times.length)
+  assert.ok(stats.settled && stats.pairs > 0)
+  assert.equal(stats.row, String(anchor))
+  assert.equal(stats.wrong, 0)
+}
+
+// A single child-list edit used to invalidate almost all of main through
+// unrelated :has() selectors. Check affected nodes independently of CPU speed.
+export async function checkWordStyles(w) {
+  const cdp = await w.context().newCDPSession(w)
+  const marks = [], updates = []
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const { name, ts, args } of value) {
+      if (name.startsWith('lm-word-')) marks.push(ts)
+      if (name === 'UpdateLayoutTree') updates.push([ts, args.elementCount])
+    }
+  })
+  try {
+    await cdp.send('Tracing.start', {
+      categories: 'devtools.timeline,blink.user_timing',
+      transferMode: 'ReportEvents'
+    })
+    let size
+    try {
+      size = await w.evaluate(() => {
+        for (const parent of ['.playpage', '.fx-screen']) {
+          const word = document.querySelector(parent + ' .lyric-scroll .line.now .word')
+          const child = document.createElement('span')
+          void word.offsetWidth
+          performance.mark('lm-word-start')
+          word.append(child)
+          void word.offsetWidth
+          child.remove()
+          void word.offsetWidth
+          performance.mark('lm-word-end')
+        }
+        return document.querySelectorAll('main *').length
+      })
+    } finally {
+      const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve))
+      await cdp.send('Tracing.end')
+      await complete
+    }
+    marks.sort((a, b) => a - b)
+    assert.equal(marks.length, 4)
+    const counts = [0, 2].map(i => updates.filter(([t]) => t >= marks[i] && t < marks[i + 1]).map(x => x[1]))
+    console.log('word style', JSON.stringify({ size, counts }))
+    for (const group of counts) {
+      assert.ok(group.length >= 2 && group.some(n => n > 0))
+      assert.ok(Math.max(...group) < size / 2, 'Changing one word restyled most of the application')
+    }
+  } finally {
+    await cdp.detach()
+  }
+}
+
 // Trace only short interactions. Never persist traces (they can include
 // file names and text). Keep just numeric timing and our own phase names.
 export async function traceActions(runner) {
   const cdp = await runner.w.context().newCDPSession(runner.w)
   const keys = new Map([
+    ['LayerTreeHost::WaitForCommitCompletion', 'commitWait'],
     ['RasterDecoderImpl::DoEndRasterCHROMIUM::Flush', 'raster'],
     ['EventDispatch', 'input'],
     ['UpdateLayoutTree', 'style'],

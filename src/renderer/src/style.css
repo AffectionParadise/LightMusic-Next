@@ -1129,10 +1129,10 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll.untimed .line-body {
   opacity: 0.78;
 }
-.line:is(:hover, :where([data-list-keys]) :has(:focus-visible)):has(.stamp) {
+.line:is(:hover, :where([data-list-keys]) :focus-within):has(.stamp) {
   background-color: var(--hover);
 }
-.lyric-scroll .line:is(.now, :hover, :where([data-list-keys]) :has(:focus-visible)) .line-body {
+.lyric-scroll .line:is(.now, :hover, :where([data-list-keys]) :focus-within) .line-body {
   filter: none;
   opacity: 1;
   transform: none;
@@ -1162,7 +1162,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   pointer-events: none;
 }
 .line:hover .stamp,
-:where(html[data-list-keys]) .line:has(:focus-visible) .stamp {
+:where(html[data-list-keys]) .line:focus-within .stamp {
   opacity: 1;
 }
 .line[data-wait] {

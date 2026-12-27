@@ -1,6 +1,7 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
-import { scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
+import { checkWordStyles, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
+import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { regularDefaults } from '../../src/shared/regularAppearance.ts'
 import assert from 'node:assert/strict'
@@ -10,6 +11,7 @@ import { tmpdir } from 'node:os'
 
 const paths = process.env.LIGHTMUSIC_TEST_TRACKS?.split(delimiter).filter(Boolean) ?? []
 assert.ok(paths.length, 'Set LIGHTMUSIC_TEST_TRACKS to a list of local tracks with same-name lyrics')
+if (process.argv.includes('--idle')) await waitForIdle()
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-regular-live-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -390,12 +392,18 @@ try {
   await click('打开播放页')
   assert.ok(ids.every(Boolean))
   const runner = { ids, w, app, state, play, send, seek, open, measure, click }
-  if (process.argv.includes('--whole')) await wholeSong(runner)
-  else if (process.argv.includes('--actions')) {
-    if (process.argv.includes('--trace')) await traceActions(runner)
-    else await scenarios(runner)
+  if (process.argv.includes('--wide')) {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(1920, 1080)
+    })
   }
-  else await sampleTracks(ids)
+  if (process.argv.includes('--whole')) await withPlaybackLoad(() => wholeSong(runner))
+  else if (process.argv.includes('--jumps')) {
+    await withPlaybackLoad(() => repeatedSeeks(runner))
+    if (process.argv.includes('--trace')) await checkWordStyles(w)
+  } else if (process.argv.includes('--actions')) {
+    await withPlaybackLoad(() => process.argv.includes('--trace') ? traceActions(runner) : scenarios(runner))
+  } else await sampleTracks(ids)
 } finally {
   await app.close()
   profile.remove()

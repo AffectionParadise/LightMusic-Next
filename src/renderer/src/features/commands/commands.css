@@ -274,7 +274,7 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   border-radius: 11px;
 }
 /* The previous keyboard row can still be easing in when the pointer takes over. */
-main .command-list:has(> .picker-highlight) [role='option'][aria-selected] {
+main .command-list:has(> .picker-highlight) [data-command][aria-selected] {
   background: transparent;
   transition: none;
 }

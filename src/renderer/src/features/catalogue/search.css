@@ -270,7 +270,7 @@ main .lookup-more.search-type select:not([multiple]) {
   background-color: var(--selected);
   border-radius: 9px;
 }
-.popup-layer .lookup-tips:has(> .picker-highlight) button[role='option'] {
+.popup-layer .lookup-tips:has(> .picker-highlight) button[aria-selected] {
   background: transparent;
 }
 .lookup-tips .category-icon {

@@ -118,7 +118,7 @@ main.pip-player {
   translate: 0;
   transition-delay: 75ms;
 }
-.pip-heading:has(.pip-metrics.visible) > :not(.pip-metrics) {
+.pip-heading > :has(~ .pip-metrics.visible) {
   opacity: 0;
   translate: 0 -4px;
   transition: opacity 70ms ease, translate 100ms ease;

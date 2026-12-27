@@ -4,14 +4,17 @@
 .catalogue-scroll:has(.detail-navigation) {
   padding-top: 0;
   overflow-anchor: none;
+  --detail-nav-height: 0px;
 }
 /* The sticky buttons are already visible. Padding the whole scrollport would
    scroll the card back into view when focusing one of those buttons. */
-.catalogue-scroll:has(.detail-navigation)
-  :is(.tile, .resource-song, .gallery, .lazy-tail, .detail-feedback, .catalogue-scroll > .kg-extras)
-  :is(button, a, input, select, [tabindex]),
-.catalogue-scroll:has(.detail-navigation) :is(.resource-song, .lazy-tail) {
-  scroll-margin-top: calc(var(--detail-nav-height, 0px) + 8px);
+@container style(--detail-nav-height) {
+  .catalogue-scroll
+    :is(.tile, .resource-song, .gallery, .lazy-tail, .detail-feedback, .catalogue-scroll > .kg-extras)
+    :is(button, a, input, select, [tabindex]),
+  .catalogue-scroll :is(.resource-song, .lazy-tail) {
+    scroll-margin-top: calc(var(--detail-nav-height) + 8px);
+  }
 }
 .catalogue-scroll[data-switched] .detail-origin::after {
   content: '';
