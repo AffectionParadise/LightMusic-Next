@@ -11,7 +11,8 @@ export type FoliaFeatures = {
 }
 export type FoliaScan = {
   session: number
-  status: 'waiting' | 'analyzing' | 'ready' | 'missing' | 'unsupported' | 'failed' | 'partial'
+  status: 'waiting' | 'checking' | 'uncached' | 'analyzing' | 'ready' | 'missing' | 'unsupported' | 'failed' | 'partial'
+  cached?: boolean
   data?: FoliaFeatures
   job?: string
   device?: 'webgpu' | 'mnn' | 'fallback'

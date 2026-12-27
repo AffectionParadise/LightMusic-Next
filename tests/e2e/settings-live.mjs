@@ -456,7 +456,11 @@ async function appearance() {
 initialValues.rules = { crossLyrics: 'best' }
 async function rules() {
   await settings('lyrics')
-  await toggle('foliaAnalysis')
+  for (const [name, value] of [['实时分析', true], ['关闭', false], ['只读缓存', 'cached']]) {
+    const analysis = row('foliaAnalysis')
+    await change('foliaAnalysis', () => click(name, analysis), value)
+    await analysis.getByRole('button', { name, exact: true, pressed: true }).waitFor()
+  }
   await reorder('lyricPreference')
   await change('excludedLyrics', () =>
     w

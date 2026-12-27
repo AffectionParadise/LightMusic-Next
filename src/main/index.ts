@@ -826,7 +826,7 @@ async function refreshMixFiles() {
 }
 function syncAutoMix() {
   const local = replacement ?? lib.data[active(s)?.id ?? '']
-  if (!exiting && !stemSource.active(s, local)) foliaScan.sync(s, local)
+  if (!exiting && (!stemSource.active(s, local) || s.prefs.foliaAnalysis !== true)) foliaScan.sync(s, local)
   if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
   const fade = s.prefs.transition === 'crossfade' && isSingleRepeat(s)
   if (!exiting && (fade || autoMix.preparingFade || s.repeatFade || s.prefs.transition === 'automix' || s.autoMix || s.mixDevices)) {
@@ -4609,7 +4609,7 @@ function connect() {
   })
   ipcMain.handle('folia-window', (e, job, index, summary) =>
     trusted(e, true) && typeof job === 'string' && job.length === 36 && Number.isSafeInteger(index) && index >= 0 &&
-      index <= 162 && s.prefs.foliaAnalysis && !s.prefs.mixSuspend && s.prefs.transition !== 'automix' &&
+      index <= 162 && s.prefs.foliaAnalysis === true && !s.prefs.mixSuspend && s.prefs.transition !== 'automix' &&
       s.foliaScan?.session === s.session && !privateMode(s) && !s.privateTrack
       ? foliaScan.window(job, index, summary) : undefined
   )

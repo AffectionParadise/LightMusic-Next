@@ -208,7 +208,7 @@ export const defaults = {
   foliaDisplay: foliaDisplayDefaults,
   foliaAutoHide: false,
   foliaBeatPulse: false,
-  foliaAnalysis: false,
+  foliaAnalysis: false as boolean | 'cached',
   offset: 0,
   ...spectrumDefaults,
   powerSave: false,

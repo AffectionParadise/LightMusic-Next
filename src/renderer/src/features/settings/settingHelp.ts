@@ -1577,8 +1577,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'When idle during playback, hide the bar, upper-left lyric status and lower-right playback options. You can keep the transport buttons visible separately. Move the pointer, press a key or pause to restore the controls.'
   ],
   foliaAnalysis: [
-    '在本机分析 12 秒至 8 分钟的本地歌曲或允许分析的完整播放缓存，不额外下载或上传音频。复用拍点、人声及分轨模型，智能混音优先。内存最多保留 4 首本地歌曲的结果，关闭此项、进入隐私模式或退出时清除。在线歌曲仅用于本次播放。',
-    'Analyze local files or eligible full playback buffers lasting 12 seconds to 8 minutes. No extra audio downloads or uploads. AutoMix takes priority. Results for up to four local tracks stay in memory until you disable analysis, enter private mode or quit. Online results last only for this playback session.'
+    '实时分析会在本机处理 12 秒至 8 分钟的本地歌曲或允许分析的完整播放缓存，不额外下载或上传音频。智能混音优先。只读缓存会停止整曲分析，仅复用最近 4 首本地歌曲的分析结果，不启动模型。关闭此项、进入隐私模式或退出时清空。在线歌曲仅用于本次播放。',
+    'Analyze eligible local files or complete playback buffers from 12 seconds to 8 minutes. No extra downloads or uploads. AutoMix takes priority. Cached only stops full-track processing and reuses up to four local results without starting models. Off, private mode and exit clear them. Online results last only for the current playback.'
   ],
   foliaBeatPulse: [
     '复用当前歌曲的智能混音拍点增强 Folia 动效，不额外分析音频。有独立的 Folia 分析结果时优先使用该结果。无拍点或减少动效时保留原效果。',

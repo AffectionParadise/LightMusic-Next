@@ -19,9 +19,10 @@ type CacheReader = {
 }
 
 export function scanEligibility(s: State, t?: Local, cacheKey = ''): FoliaScan['status'] | undefined {
-  if (!s.prefs.foliaAnalysis) return
+  if (s.prefs.foliaAnalysis !== true && s.prefs.foliaAnalysis !== 'cached') return
   if (!t || t.video || t.missing || t.restricted || t.noDownload || t.duration < 12 ||
       !Number.isFinite(t.duration) || t.duration > 480 || privateMode(s) || s.privateTrack) return 'unsupported'
+  if (s.prefs.foliaAnalysis === 'cached') return !t.source && t.path ? 'checking' : 'unsupported'
   if (t.source ? (!cacheKey || t.path || s.mePlayback || s.lxPlayback?.used ||
       t.format?.toUpperCase() === 'M3U8' || isXmLive(t)) : !t.path) return 'unsupported'
   if (s.prefs.mixSuspend || s.prefs.transition === 'automix') return 'waiting'
@@ -36,7 +37,7 @@ export class FoliaScanController {
   private controller?: AbortController
   private next?: (id: string, index: number, result?: StemSummary | null) => Promise<StemInput | undefined>
   // Bounded in-memory summaries for local files only. No audio, weights or remote results.
-  private recent = new Map<string, { stamp: string; data: FoliaFeatures; device?: FoliaScan['device'] }>()
+  private recent = new Map<string, { stamp: string; models: string; data: FoliaFeatures; device?: FoliaScan['device'] }>()
   constructor(private root: string, private cache: string, private dir: () => string, private notify: () => void,
     private reader?: CacheReader) {}
 
@@ -50,23 +51,31 @@ export class FoliaScanController {
   }
   sync(s: State, t?: Local) {
     if (!s.prefs.foliaAnalysis || privateMode(s) || s.privateTrack) this.recent.clear()
-    const cacheKey = t?.source ? this.reader?.key(t) ?? '' : ''
+    const cacheKey = t?.source && s.prefs.foliaAnalysis === true ? this.reader?.key(t) ?? '' : ''
     const status = scanEligibility(s, t, cacheKey)
-    const identity = JSON.stringify([t?.id, t?.path, t?.duration, this.dir(), s.mixFiles])
-    const key = status ? JSON.stringify([s.session, identity, cacheKey, status]) : ''
+    const identity = JSON.stringify([t?.id, t?.path, t?.duration])
+    const models = status === 'analyzing' ? JSON.stringify([this.dir(), s.mixFiles]) : ''
+    const key = status ? JSON.stringify([s.session, identity, cacheKey, status, models]) : ''
+    if (!status) delete s.foliaScan
     if (this.key === key) return
     this.stop()
     this.key = key
-    if (!status) { delete s.foliaScan; return }
+    if (!status) return
     const scan: FoliaScan = { session: s.session, status }
     s.foliaScan = scan
-    if (status !== 'analyzing' || !t) return
+    if (!t || (status !== 'analyzing' && status !== 'checking')) return
+    const readOnly = status === 'checking'
+    const stored = cacheKey ? undefined : this.recent.get(identity)
+    const cached = readOnly || stored?.models === models ? stored : undefined
+    if (readOnly && !cached) {
+      scan.status = 'uncached'
+      return
+    }
     const ctl = this.controller = new AbortController()
     const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(300000)])
     const live = () => this.controller === ctl && s.foliaScan === scan && s.session === scan.session
-    const allowed = () => live() && scanEligibility(s, t, cacheKey) === 'analyzing' &&
+    const allowed = () => live() && scanEligibility(s, t, cacheKey) === status &&
       (!cacheKey || this.reader?.key(t) === cacheKey)
-    const cached = !cacheKey && this.recent.get(identity)
     const publish = (data?: FoliaFeatures) => {
       scan.data = data
       scan.status = !data ? 'failed' : data.beatTimes.length && data.drums && data.vocals ? 'ready' : 'partial'
@@ -92,9 +101,12 @@ export class FoliaScanController {
         this.recent.delete(identity)
         this.recent.set(identity, cached)
         scan.device = cached.device
+        scan.cached = true
         publish(cached.data)
         return
       }
+      if (cached) this.recent.delete(identity)
+      if (readOnly) { scan.status = 'uncached'; return }
       const dir = this.dir()
       const has = (i: number) => s.mixFiles?.[i] === files[i][1]
       const beat = has(0) && has(3)
@@ -140,13 +152,16 @@ export class FoliaScanController {
       }
       if (before !== await stamp() || !allowed()) throw Error('Track changed')
       if (!cacheKey && data && !signal.aborted && scan.device !== 'fallback') {
-        this.recent.set(identity, { stamp: before, data, device: scan.device })
+        this.recent.set(identity, { stamp: before, models, data, device: scan.device })
         if (this.recent.size > 4) this.recent.delete(this.recent.keys().next().value!)
       }
       publish(data)
     }
     const timer = setTimeout(() => {
-      void run().catch(() => { scan.status = 'failed' }).finally(() => {
+      void run().catch(() => {
+        if (readOnly && live()) this.recent.delete(identity)
+        scan.status = readOnly ? 'uncached' : 'failed'
+      }).finally(() => {
         if (live()) { delete scan.job; this.next = undefined; this.notify() }
       })
     }, cached ? 0 : 2500)

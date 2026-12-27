@@ -1121,13 +1121,27 @@ export function Options({
                         </SettingExplanation>
                         {check('foliaAutoHide', cn('自动隐藏 Folia 播放栏', 'Auto-hide the Folia player bar'))}
                         {check('foliaBeatPulse', cn('跟随智能混音拍点', 'Follow AutoMix beats'))}
-                        {check('foliaAnalysis', cn('本地歌曲整曲分析', 'Analyze entire local tracks'))}
+                        {explain('foliaAnalysis', cn('整曲分析', 'Full-track analysis'),
+                          <SegmentSetting
+                            title={cn('整曲分析', 'Full-track analysis')}
+                            value={p.foliaAnalysis === true ? 'on' : p.foliaAnalysis || 'off'}
+                            options={[
+                              ['off', cn('关闭', 'Off')],
+                              ['cached', cn('只读缓存', 'Cached only')],
+                              ['on', cn('实时分析', 'Analyze')]
+                            ]}
+                            change={value => set({ foliaAnalysis: value === 'cached' ? value : value === 'on' })}
+                          />
+                        )}
                         <Reveal>{p.foliaAnalysis && <p className="folia-panel-guide" role="status">
                           {s.foliaScan?.status === 'missing' ? cn('请先在智能混音中安装拍点、人声或分轨模型。', 'Install beat, vocal or stem models in AutoMix.') :
+                            s.foliaScan?.status === 'checking' ? cn('正在核对本地分析结果。', 'Checking saved results.') :
+                            s.foliaScan?.status === 'uncached' ? cn('没有可用的本地分析结果，不会重新分析。', 'No cached results. Analysis will not start.') :
                             s.foliaScan?.status === 'waiting' ? cn('模型已暂停或智能混音优先，暂不补算。', 'Models suspended or AutoMix has priority.') :
-                            s.foliaScan?.status === 'analyzing' ? cn('正在本机分析，切歌将取消。', 'Analyzing locally. Changing tracks cancels this task.') :
+                            s.foliaScan?.status === 'analyzing' ? cn('正在等候完整音频或在本机分析，切歌将取消。', 'Waiting for complete audio or analyzing locally. Changing tracks cancels this task.') :
                             s.foliaScan?.status === 'failed' ? cn('分析失败，已保留原动效。', 'Analysis failed. Original effects retained.') :
                             s.foliaScan?.data ? [
+                              s.foliaScan.cached && cn('已复用本地分析', 'Using cached results'),
                               (s.foliaScan.device === 'mnn' || s.foliaScan.data.provider === 'MNN') && 'MNN · CPU',
                               s.foliaScan.device === 'fallback' && cn('分轨不可用，已回退', 'Stem model unavailable, using fallback'),
                               s.foliaScan.data.beatTimes.length > 0 && cn(`拍点 ${s.foliaScan.data.beatTimes.length}`, `${s.foliaScan.data.beatTimes.length} beats`),
@@ -1135,7 +1149,9 @@ export function Options({
                               s.foliaScan.data.drums && cn(`鼓点 ${s.foliaScan.data.drums.length}`, `${s.foliaScan.data.drums.length} drum hits`),
                               s.foliaScan.data.vocals && cn('人声包络', 'Vocal envelope')
                             ].filter(Boolean).join(' · ') :
-                            cn('适用于 12 秒至 8 分钟的本地歌曲和允许分析的完整播放缓存。', 'Available for local files and eligible, fully cached tracks from 12 seconds to 8 minutes.')}
+                            p.foliaAnalysis === 'cached'
+                              ? cn('只读取本次运行中已分析的本地歌曲。', 'Only local tracks analyzed during this session can be reused.')
+                              : cn('适用于 12 秒至 8 分钟的本地歌曲和允许分析的完整播放缓存。', 'Available for local files and eligible, fully cached tracks from 12 seconds to 8 minutes.')}
                         </p>}</Reveal>
                       </>
                     )

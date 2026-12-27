@@ -111,6 +111,12 @@ export function update(prefs: Prefs, data: unknown) {
   applyCommandKeys(prefs, data)
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
+    if (k === 'foliaAnalysis') {
+      // Keep the original boolean values for off/on. Unknown values must
+      // never grant permission to start an inference task.
+      if (typeof raw === 'boolean' || raw === 'cached') prefs.foliaAnalysis = raw
+      continue
+    }
     if (k === 'foliaDisplay') {
       if (validFoliaDisplay(raw)) prefs.foliaDisplay = { ...raw, pool: [...raw.pool] }
       continue
