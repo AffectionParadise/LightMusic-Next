@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>录屏验证 · LightMusic</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      :root {
+        --paper: #f6f6f9;
+        --card: #fff;
+        --ink: #22232c;
+        --sub: #62636f;
+        --line: #e2e3e9;
+        --rose: #b32250;
+        --wash: #fcebf0;
+        --ok: #166855;
+        --danger: #ad4217;
+        --radius: 18px;
+        font:
+          15px/1.55 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #111217;
+          --card: #1b1c22;
+          --ink: #f3f3f6;
+          --sub: #b7b8c4;
+          --line: #393b46;
+          --rose: #ff97b4;
+          --wash: #402432;
+          --ok: #86e1bf;
+          --danger: #ffb891;
+        }
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      body {
+        color: var(--ink);
+        background: var(--paper);
+        overflow-wrap: anywhere;
+      }
+      main {
+        width: min(100% - 36px, 1050px);
+        margin: auto;
+        padding: 18px 0 max(28px, env(safe-area-inset-bottom));
+      }
+      header,
+      .row,
+      nav,
+      .bar,
+      .times,
+      .logo,
+      .action,
+      button,
+      .link {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      header,
+      .row,
+      .times {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .logo {
+        font-size: 17px;
+        font-weight: 750;
+        letter-spacing: -0.4px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .logo svg {
+        background: linear-gradient(130deg, #fd5270, #b4235c);
+        color: white;
+        width: 30px;
+        height: 30px;
+        padding: 4px;
+        border-radius: 9px;
+      }
+      .logo small {
+        padding-left: 12px;
+        margin-left: 4px;
+        border-left: 1px solid var(--line);
+        font-weight: 500;
+      }
+      small,
+      .hint,
+      .times,
+      footer {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      a,
+      a:visited {
+        color: var(--rose);
+        text-underline-offset: 3px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      .link {
+        border: 1px solid var(--line);
+        background: var(--card);
+        padding: 8px 14px;
+        min-height: 42px;
+        font-weight: 600;
+        border-radius: 11px;
+        cursor: pointer;
+        justify-content: center;
+        text-decoration: none;
+        transition:
+          background 0.18s,
+          border-color 0.18s,
+          transform 0.18s;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+      :focus-visible {
+        outline: 3px solid #668bff;
+        outline-offset: 3px;
+      }
+      @media (hover: hover) {
+        button:not(:disabled):hover,
+        .link:hover {
+          background: var(--wash);
+          border-color: var(--rose);
+        }
+      }
+      nav {
+        padding: 17px 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      nav button {
+        padding: 10px 6px;
+        border-radius: 12px;
+        gap: 7px;
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--rose);
+        background: var(--wash);
+        border-color: var(--rose);
+      }
+      .index {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+        align-items: start;
+        gap: 22px;
+      }
+      .player {
+        background: #121319;
+        color: #fff;
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1px solid #2d2e37;
+      }
+      .stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: clamp(330px, 58vh, 628px);
+        height: clamp(330px, 58dvh, 628px);
+        background: radial-gradient(ellipse at 20% 15%, #392537, #191922 68%);
+      }
+      .stage video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        position: absolute;
+        inset: 0;
+      }
+      #coverPlay {
+        position: absolute;
+        border-radius: 999px;
+        background: rgba(20, 19, 30, 0.86);
+        border-color: #ffffff52;
+        color: white;
+        padding: 13px 20px;
+        box-shadow: 0 3px 16px #0003;
+      }
+      #coverPlay:hover {
+        background: #403345;
+      }
+      #empty {
+        position: relative;
+        width: min(86%, 320px);
+        padding: 18px;
+        text-align: center;
+        line-height: 1.8;
+        color: #f4e2e9;
+      }
+      .controls {
+        padding: 8px 18px 14px;
+      }
+      .times {
+        font-variant-numeric: tabular-nums;
+        color: #dfdfe7;
+        font-size: 12px;
+        line-height: 1.3;
+      }
+      .times span {
+        color: #ff91b2;
+      }
+      #seek {
+        display: block;
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        cursor: pointer;
+        appearance: none;
+        background: transparent;
+        touch-action: none;
+        --progress: 0%;
+      }
+      #seek::-webkit-slider-runnable-track {
+        background: linear-gradient(90deg, #ff739a var(--progress), #50515e var(--progress));
+        height: 5px;
+        border-radius: 8px;
+      }
+      #seek::-moz-range-track {
+        background: linear-gradient(90deg, #ff739a var(--progress), #50515e var(--progress));
+        height: 5px;
+        border-radius: 8px;
+      }
+      #seek::-webkit-slider-thumb {
+        appearance: none;
+        width: 17px;
+        height: 17px;
+        border: 0;
+        background: white;
+        border-radius: 50%;
+        margin-top: -6px;
+      }
+      #seek::-moz-range-thumb {
+        width: 17px;
+        height: 17px;
+        border: 0;
+        background: white;
+        border-radius: 50%;
+      }
+      .bar {
+        justify-content: center;
+        margin-top: 8px;
+      }
+      .bar button {
+        background: #272832;
+        border-color: transparent;
+        color: #f7f7fc;
+        min-width: 44px;
+        font-size: 14px;
+        padding: 7px 10px;
+      }
+      .bar #play {
+        background: #e8e8ef;
+        color: #16161b;
+        padding: 7px 15px;
+        min-width: 86px;
+      }
+      @media (hover: hover) {
+        .bar button:not(:disabled):hover {
+          background: #454651;
+        }
+      }
+      .stack {
+        display: grid;
+        gap: 14px;
+      }
+      .card {
+        padding: 18px 20px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+      }
+      h1 {
+        font-size: clamp(22px, 2.3vw, 30px);
+        line-height: 1.32;
+        letter-spacing: -0.025em;
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .kicker {
+        color: var(--rose);
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
+      p + p,
+      h1 + p,
+      h2 + p,
+      .hint + .row {
+        margin-top: 8px;
+      }
+      .action {
+        flex-wrap: wrap;
+        margin-top: 13px;
+      }
+      .primary {
+        background: #b52251;
+        color: white;
+        border-color: #b52251;
+      }
+      @media (hover: hover) {
+        button.primary:not(:disabled):hover {
+          background: #98193f;
+        }
+      }
+      #status {
+        font-size: 13px;
+        margin: 12px 0 0;
+        padding: 10px 12px;
+        background: var(--paper);
+        border-radius: 10px;
+      }
+      [data-result='ok'] {
+        color: var(--ok);
+      }
+      [data-result='bad'] {
+        color: var(--danger);
+      }
+      dl {
+        margin: 8px 0 0;
+      }
+      dl div,
+      .field {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 9px 0;
+        gap: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      dt {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      dd {
+        margin: 0;
+        text-align: right;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .field select {
+        max-width: 60%;
+        padding: 9px 12px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+        padding: 3px 0;
+      }
+      details[open] summary {
+        margin-bottom: 10px;
+      }
+      #original {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 10px 0 5px;
+        font-weight: 600;
+      }
+      #original svg {
+        width: 16px;
+        height: 16px;
+      }
+      footer {
+        padding: 14px 2px;
+      }
+      button[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        main {
+          width: min(100% - 24px, 540px);
+          padding-top: 12px;
+        }
+        header {
+          padding-bottom: 10px;
+        }
+        nav {
+          padding: 10px 0;
+          gap: 6px;
+        }
+        nav button {
+          padding: 6px 2px;
+          font-size: 14px;
+        }
+        .index {
+          display: none;
+        }
+        .columns {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .stage {
+          height: 44vh;
+          height: 44dvh;
+          min-height: 210px;
+        }
+        .stack {
+          gap: 11px;
+        }
+        .card {
+          padding: 14px;
+        }
+        .controls {
+          padding: 5px 12px 10px;
+        }
+        .bar {
+          gap: 6px;
+        }
+        .bar button {
+          padding: 5px 7px;
+        }
+        .logo small {
+          display: none;
+        }
+        .action {
+          gap: 7px;
+        }
+        .action button,
+        header button {
+          padding: 7px 10px;
+          font-size: 14px;
+        }
+        .field select {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 355px) {
+        nav button {
+          font-size: 12px;
+        }
+        .bar button {
+          padding: 5px;
+          font-size: 12px;
+        }
+        .bar #play {
+          min-width: 67px;
+          padding: 5px 7px;
+        }
+        .logo {
+          font-size: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="logo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10v4m4-9v14m4-12v10m4-14v18m4-11v4" /></svg
+          >LightMusic<small>录屏验证</small>
+        </div>
+        <button id="export">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          >导出记录
+        </button>
+      </header>
+      <nav aria-label="录屏与校准样片">
+        <button aria-pressed="true"><span class="index">01</span>行同步</button>
+        <button aria-pressed="false"><span class="index">02</span>中文对唱</button>
+        <button aria-pressed="false"><span class="index">03</span>逐字动画</button>
+        <button aria-pressed="false"><span class="index">04</span>声画校准</button>
+      </nav>
+      <div class="columns">
+        <div class="player">
+          <div class="stage" id="stage">
+            <p id="empty" hidden></p>
+            <button id="coverPlay">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4L20 12L7 20Z" fill="currentColor" /></svg
+              >播放样片
+            </button>
+          </div>
+          <div class="controls">
+            <input
+              id="seek"
+              type="range"
+              aria-label="播放位置"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              disabled
+            />
+            <div class="times">
+              <output id="time">0.000</output><span id="seeking"></span><output id="duration">—</output>
+            </div>
+            <div class="bar">
+              <button id="prev" aria-label="后退一秒" disabled>−1 秒</button>
+              <button id="play" disabled>播放</button>
+              <button id="next" aria-label="前进一秒" disabled>+1 秒</button>
+              <button id="sound" hidden>开声</button>
+            </div>
+          </div>
+        </div>
+        <div class="stack">
+          <section class="card">
+            <p id="source" class="kicker"></p>
+            <h1 id="title"></h1>
+            <p id="description" class="hint"></p>
+            <div class="action">
+              <button id="test" class="primary" disabled>完整播放与定位</button>
+              <button id="open">选择本地文件</button
+              ><input id="file" type="file" accept="video/*,.mov,.mp4" hidden />
+              <button id="reset" hidden>恢复样片</button>
+            </div>
+            <p id="status" role="status" aria-live="polite"></p>
+            <dl>
+              <div>
+                <dt>媒体信息</dt>
+                <dd id="dims">—</dd>
+              </div>
+              <div>
+                <dt>播放至片尾</dt>
+                <dd id="end">未测试</dd>
+              </div>
+              <div>
+                <dt>最后一次定位</dt>
+                <dd id="last">未测试</dd>
+              </div>
+            </dl>
+            <p class="hint" id="note">
+              拖动时先预览时间，松手后定位。自检会从头播到片尾，再检查 50%、10% 和 90% 三个落点。
+            </p>
+          </section>
+          <section class="card" id="manual">
+            <h2 id="manualTitle">在 GitHub 原评论上复核</h2>
+            <p class="hint" id="calibrationNote" hidden>
+              请在舒适音量下打开声音。观察第 1 至 5 秒的绿色切换与短音起点，再拖动到第 2
+              秒附近重新播放。请用同一输出设备对比。
+            </p>
+            <p class="hint" id="githubNote">
+              打开评论并展开附件，播放到结尾，连续拖到一半、开头附近和末尾附近。开启声音，对比拖动前后的歌词与人声。回来后手动记录观察结果。
+            </p>
+            <a id="original" rel="noreferrer noopener" target="_blank"
+              >打开原评论<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11" /></svg
+            ></a>
+            <div id="fields"></div>
+            <p class="hint">此处只记录人工观察，与本页自检分开。没有声音或基准不明确时，请选“无法判断”。</p>
+          </section>
+          <details class="card">
+            <summary>真机使用说明</summary>
+            <p>
+              在手机浏览器打开电脑预览服务显示的临时地址，保持页面在前台。也可以选择本机已有的视频，文件仅在当前页面读取。
+            </p>
+            <p>
+              样片目录使用 line.mp4、duet.mp4、words.mp4 和
+              sync.mp4。若选择文件后无法解码，可通过本机预览服务读取 H.264 的 MP4 兼容副本。
+            </p>
+            <p>
+              导出内容包括浏览器信息、自检结果、每栏最近 64
+              次手动定位与人工记录，不含媒体、文件名或临时地址。刷新前请先导出。
+            </p>
+          </details>
+        </div>
+      </div>
+      <footer>前三份兼容样片只用于画面核对。声画校准片使用合成测试信号，不能代表原录屏的同步精度。</footer>
+    </main>
+    <script>
+      'use strict'
+      const $ = (id) => document.getElementById(id)
+      const samples = [
+        ['line', 'iPhone 行同步', '观察 8.75 秒附近的阅读位置和恢复跟随时的变化。', '5323956438'],
+        ['duet', 'Android 中文对唱', '观察 4.9 到 10.9 秒之间接唱、换行和两侧歌词的位置。', '5323956364'],
+        [
+          'words',
+          'iPhone 逐字动画',
+          '观察 0.91 到 4.19 秒的长音上浮。原片采用 HEVC，兼容副本采用 H.264。',
+          '5326541084'
+        ],
+        [
+          'sync',
+          '声画校准',
+          '点击“开声”后播放。每秒切入绿色时应听到一个轻短音。只用来观察设备延迟，不计入原评论结果。'
+        ]
+      ]
+      const records = samples.map(([id]) => ({ id, runs: [], positions: [], observations: {} }))
+      const tabs = [...document.querySelectorAll('nav button')]
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const time = (n) => (Number.isFinite(n) ? n.toFixed(3) : '—')
+      const slider = $('seek')
+      let current
+      const label = (id, text, result = '') => {
+        $(id).textContent = text
+        $(id).dataset.result = result
+      }
+      function status(text, result) {
+        label('status', text, result)
+      }
+      function valid(s) {
+        return s === current && !s.failed
+      }
+      function showTime(s, t) {
+        if (!valid(s)) return
+        const ratio = Math.min(1, Math.max(0, t / s.video.duration || 0))
+        slider.value = Math.round(ratio * 1000)
+        slider.style.setProperty('--progress', ratio * 100 + '%')
+        slider.setAttribute('aria-valuetext', time(t) + ' 秒')
+        $('time').textContent = time(t)
+      }
+      function refresh(s) {
+        if (!valid(s)) return
+        const v = s.video
+        if (!s.dragging && !s.goal && !s.busy) showTime(s, v.ended ? v.duration : v.currentTime)
+        $('play').textContent = s.resume || (!v.paused && !v.ended) ? '暂停' : '播放'
+        $('sound').textContent = v.muted ? '开声' : '静音'
+        $('test').textContent = s.run ? '停止自检' : '完整播放与定位'
+      }
+      function enable(on) {
+        for (const id of ['play', 'seek', 'prev', 'next', 'test', 'sound']) $(id).disabled = !on
+      }
+      function stopTest(s, note = '已中断') {
+        if (!s.run) return
+        if ($('end').textContent === '播放中') label('end', '已中断')
+        s.goal?.resolve(null)
+        s.goal = null
+        label('seeking', '')
+        s.run.result = note
+        s.run = null
+        s.resume = false
+        s.video.pause()
+        refresh(s)
+      }
+      function manual(i, local) {
+        const parent = $('fields')
+        parent.replaceChildren()
+        const calibration = i === 3
+        $('manual').hidden = calibration && local
+        label('manualTitle', calibration ? '记录设备上的声画表现' : '在 GitHub 原评论上复核')
+        $('githubNote').hidden = calibration
+        $('original').hidden = calibration
+        $('calibrationNote').hidden = !calibration
+        if (!calibration)
+          $('original').href =
+            'https://github.com/amll-dev/applemusic-like-lyrics/issues/593#issuecomment-' + samples[i][3]
+        const questions = calibration
+          ? [
+              ['before', '连续播放'],
+              ['after', '拖动后播放']
+            ]
+          : [
+              ['complete', '播放至片尾'],
+              ['seek', '连续拖动'],
+              ['sync', '音画同步']
+            ]
+        const options = calibration
+          ? ['未验证', '基本同步', '声音先到', '画面先到', '无法判断']
+          : ['未验证', '通过', '异常', '无法判断']
+        for (const [id, name] of questions) {
+          const row = document.createElement('label')
+          row.className = 'field'
+          row.append(name)
+          const select = document.createElement('select')
+          for (const value of options) select.add(new Option(value))
+          select.value = records[i].observations[id] || '未验证'
+          select.onchange = () => {
+            records[i].observations[id] = select.value
+          }
+          row.append(select)
+          parent.append(row)
+        }
+      }
+      function loadClip(i, file) {
+        if (current) {
+          const old = current
+          stopTest(old, '已切换视频')
+          old.goal?.resolve(null)
+          current = null
+          old.video.pause()
+          old.video.removeAttribute('src')
+          old.video.load()
+          old.video.remove()
+          if (old.url) URL.revokeObjectURL(old.url)
+        }
+        const [id, title, text] = samples[i]
+        const v = document.createElement('video')
+        const s = (current = {
+          i,
+          video: v,
+          record: records[i],
+          url: file && URL.createObjectURL(file),
+          goal: null,
+          run: null,
+          busy: false,
+          dragging: false,
+          resume: false,
+          failed: false,
+          replies: 0
+        })
+        enable(false)
+        // iOS may defer loading metadata until a direct play gesture.
+        $('play').disabled = false
+        tabs.forEach((el, j) => el.setAttribute('aria-pressed', String(i === j)))
+        label('title', title)
+        label('description', text)
+        label('source', file ? '本地文件 · 未上传' : i === 3 ? '测试信号 · 默认静音' : '兼容副本 · 仅画面')
+        manual(i, !!file)
+        $('reset').hidden = !file
+        $('sound').hidden = !file && i !== 3
+        $('empty').hidden = true
+        $('coverPlay').hidden = false
+        $('coverPlay').lastChild.textContent = file ? '播放文件' : '播放样片'
+        label('duration', '—')
+        label('dims', '—')
+        label('seeking', '')
+        label('last', '未测试')
+        label('end', '未测试')
+        status('正在读取媒体。若浏览器限制预加载，请点播放。')
+        v.muted = true
+        v.defaultMuted = true
+        v.playsInline = true
+        v.setAttribute('playsinline', '')
+        v.preload = 'auto'
+        v.setAttribute('aria-label', title)
+        v.addEventListener('error', () => {
+          if (!valid(s)) return
+          const msg =
+            v.error?.code === 3
+              ? '解码器无法播放此文件。请改用 H.264 的 MP4。'
+              : file
+                ? '无法载入所选文件。可改用 H.264 副本或本机 HTTP 预览。'
+                : '未能载入样片。请先解压兼容包，或选择本地视频。'
+          stopTest(s, msg)
+          s.goal?.resolve(null)
+          s.failed = true
+          enable(false)
+          $('empty').hidden = false
+          $('coverPlay').hidden = true
+          label('empty', msg)
+          status(
+            '媒体错误 ' +
+              (v.error?.code || '未知') +
+              (i === 3 ? ' · 请检查校准样片。' : ' · 可打开下方原评论或更换文件。'),
+            'bad'
+          )
+          s.record.runs.push({ result: '加载失败', error: v.error?.code, local: !!file })
+        })
+        v.addEventListener('loadedmetadata', () => {
+          if (!valid(s) || !Number.isFinite(v.duration) || !v.duration) return
+          label('duration', time(v.duration))
+          label('dims', v.videoWidth + ' × ' + v.videoHeight + ' · ' + time(v.duration) + ' s')
+          if (!s.run) status('已就绪。可以播放、拖动或开始自检。')
+          enable(true)
+        })
+        // WebKit may not paint the first frame until playback or a seek.
+        for (const key of ['playing', 'seeked'])
+          v.addEventListener(key, () => {
+            if (valid(s)) $('coverPlay').hidden = true
+          })
+        // Some backends report ended before they switch to paused.
+        // A seek away from the end must not start playback on its own.
+        v.addEventListener('ended', () => {
+          if (valid(s) && v.ended && !v.paused) v.pause()
+        })
+        for (const key of ['play', 'pause', 'timeupdate', 'ended'])
+          v.addEventListener(key, () => refresh(s))
+        v.addEventListener('seeked', () => {
+          s.replies++
+        })
+        $('stage').prepend(v)
+        v.src = s.url || 'clips/' + id + '.mp4'
+        showTime(s, 0)
+        refresh(s)
+      }
+      async function play(s) {
+        try {
+          await s.video.play()
+          return valid(s)
+        } catch {
+          if (valid(s) && !s.dragging && !s.goal) status('未能开始播放，请保持页面在前台并点播放。', 'bad')
+          return false
+        }
+      }
+      // A delayed seeked event may describe an older request. Compare the media
+      // clock with the requested target before allowing it to update the thumb.
+      async function settle(s, job) {
+        const v = s.video
+        const tolerance = Math.min(0.09, v.duration * 0.015)
+        const near = () => !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime - job.to) <= tolerance
+        for (let n = 0; n < 3 && valid(s) && s.goal === job; n++) {
+          if (n || !near() || Math.abs(v.currentTime - job.to) > 0.001) {
+            job.writes++
+            v.currentTime = job.to
+          }
+          let since = 0
+          const start = performance.now()
+          while (performance.now() - start < 1800 && valid(s) && s.goal === job) {
+            await wait(36)
+            if (!valid(s) || s.goal !== job) return false
+            if (!v.paused) v.pause()
+            if (near()) {
+              since ||= performance.now()
+              if (performance.now() - since >= 140) return true
+            } else {
+              since = 0
+              if (!v.seeking && performance.now() - start > 580 && s.replies > job.before) break
+            }
+          }
+        }
+        return false
+      }
+      async function pump(s) {
+        if (s.busy) return
+        s.busy = true
+        while (valid(s) && s.goal && !s.dragging) {
+          const job = s.goal
+          // Coalesce successive releases, including keyboard repeats.
+          await wait(90)
+          if (!valid(s) || s.goal !== job) continue
+          const v = s.video
+          let ok = false
+          try {
+            ok = await settle(s, job)
+          } catch {}
+          if (!valid(s) || s.goal !== job) continue
+          const actual = v.currentTime
+          const outcome = {
+            target: job.to,
+            actual,
+            writes: job.writes,
+            replies: s.replies - job.before,
+            ok
+          }
+          if (!s.run) {
+            const positions = s.record.positions
+            positions.push({ ...outcome, local: !!s.url, duration: v.duration })
+            if (positions.length > 64) positions.shift()
+          }
+          s.goal = null
+          label('seeking', '')
+          label('last', time(job.to) + ' → ' + time(actual) + ' s', ok ? 'ok' : 'bad')
+          if (!ok) {
+            s.resume = false
+            status('定位未稳定。请暂停后重试或改用兼容副本。', 'bad')
+          } else if (!s.run) status('定位已完成。', 'ok')
+          job.resolve(outcome)
+        }
+        s.busy = false
+        if (!valid(s) || s.dragging || s.goal) return
+        if (s.resume) {
+          s.resume = false
+          if (s.video.currentTime < s.video.duration) await play(s)
+        }
+        refresh(s)
+      }
+      function locate(s, t, resume = !s.video.paused && !s.video.ended) {
+        if (!valid(s)) return Promise.resolve(null)
+        const v = s.video
+        s.resume ||= resume
+        v.pause()
+        s.goal?.resolve(null)
+        const to = Math.min(v.duration, Math.max(0, t))
+        const done = new Promise((resolve) => {
+          s.goal = { to, resolve, writes: 0, before: s.replies }
+        })
+        label('seeking', '定位中')
+        showTime(s, to)
+        pump(s)
+        return done
+      }
+      function release(s) {
+        if (!s.dragging || !valid(s)) return
+        s.dragging = false
+        locate(s, (s.video.duration * Number(slider.value)) / 1000, false)
+      }
+      slider.onpointerdown = (event) => {
+        if (!event.isPrimary || event.button !== 0 || slider.disabled) return
+        event.preventDefault()
+        slider.focus({ preventScroll: true })
+        const s = current
+        if (s.run) stopTest(s)
+        s.resume ||= !s.video.paused && !s.video.ended
+        s.video.pause()
+        s.goal?.resolve(null)
+        s.goal = null
+        s.dragging = true
+        s.pointer = event.pointerId
+        slider.setPointerCapture(event.pointerId)
+        point(event)
+        label('seeking', '松手定位')
+      }
+      // Capturing the pointer can stop WebKit's built-in range thumb from moving.
+      // Use the same 17 px thumb geometry for down, move and final release.
+      function point(event) {
+        if (!current.dragging || event.pointerId !== current.pointer) return
+        const rect = slider.getBoundingClientRect()
+        const value = (event.clientX - rect.left - 8.5) / Math.max(1, rect.width - 17)
+        showTime(current, current.video.duration * Math.min(1, Math.max(0, value)))
+      }
+      slider.onpointermove = point
+      slider.oninput = () => {
+        const s = current
+        const t = (s.video.duration * Number(slider.value)) / 1000
+        if (s.dragging) showTime(s, t)
+        else {
+          stopTest(s)
+          locate(s, t)
+        }
+      }
+      slider.onpointerup = (event) => {
+        if (current.pointer !== event.pointerId) return
+        point(event)
+        release(current)
+      }
+      slider.onlostpointercapture = (event) => {
+        if (current.pointer === event.pointerId) release(current)
+      }
+      slider.onpointercancel = (event) => {
+        const s = current
+        if (!s.dragging || s.pointer !== event.pointerId) return
+        s.dragging = false
+        label('seeking', '')
+        if (s.resume) {
+          s.resume = false
+          play(s)
+        }
+        refresh(s)
+      }
+      for (const [id, step] of [
+        ['prev', -1],
+        ['next', 1]
+      ])
+        $(id).onclick = () => {
+          const s = current
+          stopTest(s)
+          locate(s, (s.goal?.to ?? s.video.currentTime) + step)
+        }
+      $('coverPlay').onclick = () => $('play').click()
+      $('play').onclick = () => {
+        const s = current
+        if (s.run) {
+          stopTest(s)
+          label('end', '已中断')
+          status('已停止自检。')
+          return
+        }
+        if (s.busy || s.dragging || s.goal) {
+          s.resume = !s.resume
+          refresh(s)
+          return
+        }
+        if (s.video.paused || s.video.ended) play(s)
+        else s.video.pause()
+      }
+      $('sound').onclick = () => {
+        current.video.muted = !current.video.muted
+        refresh(current)
+      }
+      $('test').onclick = async () => {
+        const s = current,
+          v = s.video
+        if (s.run) {
+          stopTest(s)
+          status('已停止自检。')
+          return
+        }
+        if (s.dragging || s.goal || s.busy) {
+          status('请等待定位完成后再开始自检。')
+          return
+        }
+        const run = {
+          local: !!s.url,
+          started: new Date().toISOString(),
+          duration: v.duration,
+          seeks: [],
+          result: '进行中'
+        }
+        const active = () => valid(s) && s.run === run
+        s.record.runs.push(run)
+        s.run = run
+        v.pause()
+        if (v.currentTime > 0 || v.ended) v.load()
+        refresh(s)
+        label('end', '播放中')
+        label('last', '等待片尾')
+        status('请保持页面在前台，正在从头播放。')
+        const start = performance.now()
+        let ended = false
+        const finish = () => {
+          ended = true
+        }
+        v.addEventListener('ended', finish, { once: true })
+        const started = await Promise.race([play(s), wait(10000).then(() => false)])
+        while (started && active() && !ended && performance.now() - start < run.duration * 1500 + 6500)
+          await wait(80)
+        v.removeEventListener('ended', finish)
+        if (!active()) return
+        run.end = v.currentTime
+        run.ended = ended && Math.abs(run.end - run.duration) <= 0.12
+        run.elapsed = (performance.now() - start) / 1000
+        if (!run.ended) {
+          label('end', '未确认', 'bad')
+          stopTest(s, '未确认片尾')
+          status('没有确认播放至片尾，请检查加载和解码情况。', 'bad')
+          return
+        }
+        label('end', time(run.end) + ' s', 'ok')
+        for (const pct of [0.5, 0.1, 0.9]) {
+          if (!active()) return
+          status('正在检查连续定位 · ' + Math.round(pct * 100) + '%')
+          locate(s, v.duration * (1 - pct / 2))
+          await wait(24)
+          if (!active()) return
+          const result = await locate(s, v.duration * pct)
+          if (!active() || !result) return
+          run.seeks.push(result)
+        }
+        const passed = run.seeks.every((x) => x.ok)
+        run.result = passed ? '片尾与三次定位通过' : '存在定位偏差'
+        s.run = null
+        refresh(s)
+        status(run.result + '。仅检查媒体时钟，画面与声音请另行观察。', passed ? 'ok' : 'bad')
+      }
+      tabs.forEach(
+        (tab, i) =>
+          (tab.onclick = () => {
+            if (current.i !== i) loadClip(i)
+          })
+      )
+      $('open').onclick = () => $('file').click()
+      $('file').onchange = (e) => {
+        const file = e.target.files[0]
+        if (file) loadClip(current.i, file)
+        e.target.value = ''
+      }
+      $('reset').onclick = () => loadClip(current.i)
+      $('export').onclick = () => {
+        const doc = {
+          at: new Date().toISOString(),
+          agent: navigator.userAgent,
+          viewport: [innerWidth, innerHeight],
+          records
+        }
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }))
+        a.download = 'LightMusic-clip-check.json'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+      }
+      loadClip(0)
+    </script>
+  </body>
+</html>

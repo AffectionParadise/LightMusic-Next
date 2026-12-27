@@ -263,6 +263,7 @@ const entries = [
   'docs/reports/account-media-verification.md',
   'docs/parity/caption-compatibility.md',
   'docs/parity/lyrics-parity.md',
+  'docs/guides/lyrics-preview.html',
   'docs/guides/lyrics-native.md',
   'docs/reports/data/lyrics-native-frames.csv',
   'docs/reports/apple-music-lyrics-review.md',
