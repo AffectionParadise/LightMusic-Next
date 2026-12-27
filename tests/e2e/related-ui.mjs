@@ -73,7 +73,7 @@ try {
             ]
           })
         if (u.host === 'music.163.com' && u.pathname.endsWith('/cloudvideo/playurl'))
-          return json({ urls: [{ id: 'VID42', url: 'https://vod.126.net/scene.mp4', needPay: false }] })
+          return json({ urls: [{ id: 'VID42', url: 'https://vod.126.net/scene.mp4', needPay: false, canDownload: true }] })
         if (u.host === 'vod.126.net' && u.pathname === '/scene.mp4') {
           const bytes = Buffer.from(encoded, 'base64')
           return new Response(bytes, {
