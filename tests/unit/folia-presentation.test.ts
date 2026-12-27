@@ -9,6 +9,17 @@ import { foliaDisplayDefaults as initial, stagePresentation, validFoliaDisplay, 
 
 const code = (data: unknown) => 'folia-theme://' + Buffer.from(JSON.stringify(data)).toString('base64')
 const plan = (data: unknown) => transferPlan(decodeDisplay(code(data)), empty().prefs)
+it('maps the resolved cover theme and render quality to independently selectable groups', () => {
+  const value = plan({ stas:false, stag:true, tgs:'cover', lrq:{scale:1.5,antialias:'on'}, sphs:'line' })
+  expect(value.preview.skipped).toBe(0)
+  expect(value.after).toMatchObject({songThemeMode:'auto',lyricRenderScale:1.5,lyricAntialias:'on',scratchHandle:'slim'})
+  const restored = empty().prefs
+  update(restored,selectedPatch(value,value.preview.token,['appearance'],restored))
+  expect(restored).toMatchObject({songThemeMode:'auto',lyricRenderScale:1,scratchHandle:'slim'})
+  expect(plan({stas:true,stag:true,tgs:'ai'}).after.songThemeMode).toBe('manual')
+  expect(plan({stas:true,stag:false,sphs:'shapes'}).after.scratchHandle).toBe('shapes')
+  expect(plan({stas:true,lrq:{scale:999,antialias:'unknown'}}).preview.skipped).toBe(1)
+})
 it('cycles every Nebbia preset and keeps custom combinations until the user clicks', () => {
   for (const key of ['appear', 'fade'] as const) {
     const start = nebbiaPreset(key, ['custom'], true)

@@ -1,6 +1,7 @@
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { validPlayerChoice } from '../../shared/playerChoices'
+import { validGraphics } from '../../shared/graphics'
 import { effectProfile } from '../../shared/effectProfiles'
 import { stageModes, validFoliaDisplay, validStageRows, visualValue, type FoliaDisplay } from '../../shared/foliaPresentation'
 import { appearanceTunings, nebbiaChoice, tuningCodes } from './foliaTuningCodes'
@@ -12,6 +13,11 @@ const shortFields = {
   vm: 'visualizerMode',
   vo: 'visualizerOpacity',
   lfn: 'lyricsFontScale',
+  lrq: 'lyricRenderQuality',
+  stas: 'songThemeAutoSwitchEnabled',
+  stag: 'songThemeAutoGenerateEnabled',
+  tgs: 'themeGenerationSource',
+  sphs: 'scratchpadHandleStyle',
   sst: 'showSubtitleTranslation',
   rvms: 'randomVisualizerModePerSong',
   rvm: 'randomVisualizerModes',
@@ -101,6 +107,33 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
   if (!object(view)) throw Error('Invalid Folia appearance')
   const settings: Partial<Prefs> = {}
   let skipped = Object.keys(view).length
+  const quality = view.lyricRenderQuality
+  if (object(quality)) {
+    const { scale, antialias } = quality
+    if (typeof scale === 'number' && validGraphics('lyricRenderScale', scale)) settings.lyricRenderScale = scale
+    if (typeof antialias === 'string' && validGraphics('lyricAntialias', antialias)) settings.lyricAntialias = antialias
+    if (settings.lyricRenderScale !== undefined || settings.lyricAntialias !== undefined) skipped--
+  }
+  const handle = view.scratchpadHandleStyle
+  if (handle === 'dot' || handle === 'line' || handle === 'shapes') {
+    settings.scratchHandle = handle === 'line' ? 'slim' : handle
+    skipped--
+  }
+  // Resolve switching before generation as in Folia. A theme code alone
+  // cannot start an AI service. Only an explicit cover source selects Auto.
+  const switching = view.songThemeAutoSwitchEnabled
+  const generating = view.songThemeAutoGenerateEnabled
+  if (typeof switching === 'boolean') {
+    settings.songThemeMode = switching ? (prefs.songThemeMode === 'off' ? 'manual' : prefs.songThemeMode) : 'off'
+    skipped--
+  }
+  if (generating === false) {
+    settings.songThemeMode = (settings.songThemeMode ?? prefs.songThemeMode) === 'off' ? 'off' : 'manual'
+    skipped--
+  } else if (generating === true && view.themeGenerationSource === 'cover') {
+    settings.songThemeMode = 'auto'
+    skipped -= 2
+  }
   const display = (patch: Partial<FoliaDisplay>) => {
     const next = { ...(settings.foliaDisplay ?? prefs.foliaDisplay), ...patch }
     if (validFoliaDisplay(next)) {
