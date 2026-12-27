@@ -1,3 +1,20 @@
+.progress-action:empty {
+  display: none;
+}
+.progress .progress-action > span {
+  display: flex;
+}
+.progress .progress-action .btn {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+}
+main[data-immersive] .sidecontrols .progress-action {
+  grid-area: 2 / 1 / 3 / -1;
+  justify-self: center;
+  align-self: center;
+}
+
 /* Bands share the native track's height and thumb travel. The input still
    paints its buffer and fill beneath the bands, and its thumb above them. */
 .seek-rail {

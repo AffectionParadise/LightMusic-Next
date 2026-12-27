@@ -100,6 +100,20 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
     await rail.locator('.tip[data-section="climax"]').waitFor()
     return at
   }
+  const jump = w.locator('footer .section-seek')
+  const choose = async (name) => {
+    await jump.press('ArrowDown')
+    const menu = w.getByRole('menu', { name })
+    await menu.waitFor()
+    assert.equal(await menu.getByRole('menuitem').count(), 3)
+    await w.keyboard.press('Escape')
+    await menu.waitFor({ state: 'detached' })
+    assert.ok(await jump.evaluate(el => el === document.activeElement))
+    await jump.click()
+    await menu.getByRole('menuitem', { name: /00:14/ }).click()
+    await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 14) < 0.1)
+  }
+  await choose('跳转到歌曲段落')
   const at = await inspect(w, 'sections')
   await w.mouse.move(...at(15))
   await w.mouse.down()
@@ -149,9 +163,11 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   await search.waitFor({ state: 'hidden' })
   await set({ showSongSections: false })
   await parts.waitFor({ state: 'detached' })
+  await jump.waitFor({ state: 'detached' })
   assert.equal((await read()).session, before.session)
   await set({ showSongSections: true, language: 'en', appearanceMode: 'light' })
   await w.locator('main.light').waitFor()
+  await choose('Jump to section')
   await inspect(w, 'sections-en')
   assert.match(await seek.getAttribute('aria-description'), /Chorus 00:14/)
   assert.doesNotMatch(await seek.getAttribute('aria-description'), /preview/i)

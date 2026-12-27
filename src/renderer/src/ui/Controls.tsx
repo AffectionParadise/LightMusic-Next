@@ -670,6 +670,7 @@ import shuffleRound from '../../../../resources/icon/action/shuffleRound.svg?inl
 import signalPath from '../../../../resources/icon/action/signalPath.svg?inline'
 import skipFailed from '../../../../resources/icon/action/skipFailed.svg?inline'
 import smoothPause from '../../../../resources/icon/action/smoothPause.svg?inline'
+import sectionSeek from '../../../../resources/icon/action/sectionSeek.svg?inline'
 import songSections from '../../../../resources/icon/action/songSections.svg?inline'
 import toggleFullscreen from '../../../../resources/icon/action/toggleFullscreen.svg?inline'
 import trackPitch from '../../../../resources/icon/action/trackPitch.svg?inline'
@@ -970,6 +971,7 @@ const art = {
   skipFailed,
   smoothPause,
   songSections,
+  sectionSeek,
   toggleFullscreen,
   trackPitch,
   transitionNormal,

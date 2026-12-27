@@ -1,5 +1,6 @@
 import { songSections } from '../../../shared/songSections'
-import { sectionAt, sectionLabel, SongSections } from './SongSections'
+import { sectionAt, sectionLabel } from './SongSections'
+import { useProgressViews } from './ProgressSections'
 import { useProgressMotion } from './useProgressMotion'
 import { ExactValue } from './ExactValue'
 import { Layer } from './Popups'
@@ -122,13 +123,16 @@ function SeekProgress({
     '--preview-fraction': ratio(target ?? 0)
   } as CSSProperties
   function seek(v: number) {
-    if (!total || readOnly) return
+    if (!total || readOnly || !Number.isFinite(v)) return
     const next = Math.max(0, Math.min(total, v))
     // Keep the lyric preview and the slider at the same target until the
     // decoder acknowledges it. Releasing the pointer must not replay the old clock.
     dragTo({ session, time: next, pendingFrom: time })
     send({ type: 'seek', session, time: next })
   }
+  const slots = useProgressViews(input, role === 'main' && !video, session, {
+    en, time: shown, total, parts, focus, seek, disabled: readOnly || !total || dragging
+  })
   function at(e: Parameters<typeof rangePosition>[0]) {
     if (parts.length) hitWindow.current = 5 * total / Math.max(1, e.currentTarget.clientWidth)
     return rangePosition(e) * total
@@ -187,6 +191,7 @@ function SeekProgress({
   const lyric = target === null ? '' : s.lines[currentLine(s.lines, target + p.offset)]?.text
   return (
     <div className="progress">
+      {slots.leading}
       <small>
         <ExactValue
           key={session}
@@ -202,7 +207,7 @@ function SeekProgress({
         />
       </small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !dragging && hover !== null) || undefined}>
-        <SongSections parts={parts} total={total} focus={focus} />
+        {slots.layers}
         <input
           ref={input}
           type="range"
@@ -305,6 +310,7 @@ function SeekProgress({
       >
         {remaining && total > 0 ? '−' + timestamp(Math.max(0, total - shown)) : duration(total)}
       </button>
+      {slots.trailing}
     </div>
   )
 }
