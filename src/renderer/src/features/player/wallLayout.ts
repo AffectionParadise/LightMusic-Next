@@ -1,3 +1,15 @@
+type WallEntry = { id: string; key: string }
+export type WallPosition = { cursor: WallEntry; top: WallEntry; fraction: number }
+
+// Queue keys identify individual occurrences. Collection keys are indices,
+// so only use a changed position if the recording itself is unambiguous.
+export function wallIndexOf(items: readonly WallEntry[], entry: WallEntry, collection: string) {
+  const exact = items.findIndex(t => t.key === entry.key && t.id === entry.id)
+  if (exact >= 0 || !collection) return exact
+  const found = items.findIndex(t => t.id === entry.id)
+  return found >= 0 && !items.some((t, i) => i !== found && t.id === entry.id) ? found : -1
+}
+
 // Twelve slots per block, as in the Bravais controls. Empty slots must never
 // consume a recording or introduce a focusable placeholder in the virtual wall.
 export function wallLayout(windows: number, columns: number) {

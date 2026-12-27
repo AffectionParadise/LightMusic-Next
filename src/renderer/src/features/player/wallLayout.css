@@ -124,6 +124,37 @@
   content: "";
   background: radial-gradient(ellipse at center, transparent 50%, rgb(0 0 0 / .4));
 }
+.cover-browser[data-suite="grid"] .wall-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 0em;
+  padding: 0;
+  gap: 0;
+  transition: grid-template-rows var(--disclosure-time) var(--ease-out),
+    padding var(--disclosure-time) var(--ease-out), gap var(--disclosure-time) var(--ease-out);
+}
+.cover-browser[data-card="true"] .wall-tile {
+  grid-template-rows: minmax(0, 1fr) 1.45em;
+  padding: calc(var(--tile-width) * .05);
+  gap: .2em;
+  color: var(--fg);
+  background: var(--base);
+}
+.cover-browser[data-suite="grid"] .wall-tile :is(img, .cover-monogram) {
+  min-height: 0;
+  overflow: hidden;
+}
+.cover-browser[data-card="true"] .wall-current { bottom: auto; top: 7px; }
+.cover-browser[data-suite="grid"] .wall-play { inset: 0; margin: auto; }
+.cover-browser[data-card="true"] .wall-play { bottom: 1.65em; }
+.wall-caption {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.45;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .wall-poster {
   position: absolute;
   inset: 0;
@@ -136,6 +167,7 @@
 }
 .wall-poster b { padding: 2px 7px; border-radius: 20px; background: rgb(0 0 0 / .58); }
 .wall-poster span { margin-block-start: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-suite="poster"] .wall-tile[aria-selected="true"] .wall-poster span { max-width: calc(100% - 32px); }
 [data-suite="radio"] .wall-tile:not([style*="border-radius"]) { border-radius: 50%; }
 [data-suite="radio"] .wall-poster { padding: 12% 17%; text-align: center; align-items: center; }
 .wall-drawer {

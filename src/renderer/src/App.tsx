@@ -51,6 +51,7 @@ import { FoliaNotice } from './features/lyrics/FoliaNotice'
 import { rangeStyle } from './ui/Inputs'
 import { Progress } from './ui/Progress'
 import { CoverBrowser } from './features/player/CoverBrowser'
+import type { WallPosition } from './features/player/wallLayout'
 import { QuickQuality } from './features/tracks/QuickQuality'
 import { SongCard } from './features/player/SongCard'
 import { Fragment } from 'react'
@@ -275,6 +276,8 @@ export function App() {
     <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
   )
   const picking = full && browse && !t?.video
+  const rememberWall = p.wallRemember && !privateMode(s) && !s.privateTrack
+  const wallPositions = useMemo(() => rememberWall ? new Map<string, WallPosition>() : undefined, [rememberWall])
   const animated = full && !picking && !s.lyricGraphic && !t?.video && supportsFolia(p.style)
   const content = useMemo(() => animated ? foliaContent(s.lines) : undefined, [animated, s.lines])
   useEffect(() => {
@@ -1343,7 +1346,7 @@ export function App() {
           preview={suspended || !!drag}
         />
       )}
-      {picking && <CoverBrowser {...shared} credits={credits} time={pos} actions={trackActions} />}
+      {picking && <CoverBrowser {...shared} positions={wallPositions} credits={credits} time={pos} actions={trackActions} />}
       {full && !animated && !picking && (
         <section
           className={

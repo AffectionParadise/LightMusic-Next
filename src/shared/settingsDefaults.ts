@@ -22,8 +22,8 @@ export const pageGroups = {
   appearance: [
     group('稍后再听浮签', 'Listen later handle', 'scratchHandle', 'scratchPosition'),
     group('歌曲信息卡','Track card','cardMode','cardSeconds','cardX','cardY','cardOnHome','cardInPlayer','cardInObs'),
-    group('封面选歌','Cover browser','wallFollow','wallBleed','wallSquare','wallMinSize','wallMinOpacity','wallShortcut','wallShortcutKey','wallAction','wallGesture'),
-    group('墙体与信息缝','Wall and strip','wallSuite','wallRadioHide','wallLook','wallWindows','wallStack','wallWide','wallTilt','wallDirection','wallClear','wallStyle','wallLyrics','wallBlur','wallBadge','wallVignette','wallTint','wallTintAmount'),
+    group('封面选歌','Cover browser','wallFollow','wallRemember','wallCard','wallBleed','wallSquare','wallMinSize','wallMinOpacity','wallShortcut','wallShortcutKey','wallAction','wallGesture'),
+    group('墙体与信息缝','Wall and strip','wallSuite','wallRadioHide','wallLook','wallWindows','wallStack','wallWide','wallTilt','wallDirection','wallClear','wallStyle','wallLyrics','wallBlur','wallBadge','wallVignette','wallTint','wallColor','wallTintAmount'),
     group('播放栏布局与指针','Bar layout and cursor','barLayout','barLift','hideAudioProgress','hideAudioTools','persistentTransport','persistentBack','cursorMode'),
     group('界面与歌词字体', 'Interface and lyric fonts', 'uiFont', 'lyricFont'),
     group('窗口与列表', 'Window and lists', 'windowSize', 'rememberWindow', 'showSongPlays',

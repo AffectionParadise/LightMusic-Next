@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { wallLayout } from '../../src/renderer/src/features/player/wallLayout'
+import { wallIndexOf, wallLayout } from '../../src/renderer/src/features/player/wallLayout'
 import { validPlayerChoice } from '../../src/shared/playerChoices'
 
 it.each([0, 1, 2, 3, 4, 5, 6])('keeps every occurrence with %i gaps per 12 slots', gaps => {
@@ -20,9 +20,18 @@ it.each([0, 1, 2, 3, 4, 5, 6])('keeps every occurrence with %i gaps per 12 slots
   }
 })
 
+it('restores the same occurrence and never guesses a missing queue key or ambiguous list position', () => {
+  const song = { id: 'duplicate', key: 'a' }, other = { ...song, key: 'b' }
+  expect(wallIndexOf([other, song], song, '')).toBe(1)
+  expect(wallIndexOf([other], song, '')).toBe(-1)
+  expect(wallIndexOf([other], song, 'local')).toBe(0)
+  expect(wallIndexOf([other, { ...other, key: 'c' }], song, 'local')).toBe(-1)
+})
+
 it('rejects invalid look, window counts, styles and directions', () => {
   for(const [key,value] of [['wallLook','none'],['wallSuite','__proto__'],['wallStyle','url(x)'],
     ['wallDirection','north'],['wallWindows',0],['wallWindows',7],['wallWindows',1.5],
+    ['wallRemember',1],['wallCard','true'],['wallColor','url(x)'],['wallColor','#12345678'],
     ['wallTint','--fg'],['wallTintAmount',101],['wallRadioHide','false']] as const)
     expect(validPlayerChoice(key,value)).toBe(false)
 })

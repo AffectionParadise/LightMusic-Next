@@ -73,7 +73,8 @@ try {
       lists: [
         { id: 'local', kind: 'local', title: '本地音乐', ids },
         { id: 'liked', title: '我的收藏', kind: 'collection', ids: [] },
-        { id: 'test-list', kind: 'playlist', title: '验证歌单', ids: all }
+        { id: 'test-list', kind: 'playlist', title: '验证歌单', ids: all },
+        { id: 'wall-scroll', kind: 'playlist', title: '浏览定位', ids: Array.from({ length: 120 }, (_, i) => ids[i%ids.length]) }
       ],
       queue: ids.map((id, i) => ({ id, key: 'song' + i })),
       current: 'song0',
@@ -314,6 +315,64 @@ try {
   assert.equal(await w.locator('.wall-search input').inputValue(),'f')
   await w.locator('.wall-search input').fill('')
   console.log('PASS second occurrence, both queue scopes, cover grid and commands')
+  const scope = browser.locator('.wall-collection select')
+  const grid = browser.locator('.cover-wall')
+  const cursor = n => browser.locator('#cover-choice-'+n+'[data-cursor=true]').waitFor()
+  const activeKey = (await read()).current
+  await set({ wallCard: true, wallRemember: true })
+  await w.waitForFunction(() => {
+    const caption = document.querySelector('.wall-caption')
+    return caption && caption.clientHeight > 0 && caption.clientHeight >= caption.scrollHeight
+  })
+  await grid.press('Home')
+  await cursor(0)
+  await scope.selectOption('wall-scroll')
+  await browser.locator('[aria-setsize="120"]').first().waitFor()
+  await grid.press('End')
+  await cursor(119)
+  await grid.press('ArrowLeft')
+  await cursor(118)
+  const remembered = await grid.evaluate(el=>el.scrollTop)
+  assert(remembered > 100)
+  assert(await browser.locator('#cover-choice-118').evaluate(el => {
+    const play = el.querySelector('.wall-play').getBoundingClientRect()
+    const art = el.querySelector('img,.cover-monogram').getBoundingClientRect()
+    return Math.abs((play.left+play.right)-(art.left+art.right)) < 3 &&
+      play.bottom <= el.querySelector('.wall-caption').getBoundingClientRect().top
+  }))
+  await shot('wall-cards',browser)
+  await scope.selectOption('')
+  await cursor(0)
+  await scope.selectOption('wall-scroll')
+  await cursor(118)
+  assert(Math.abs(remembered-await grid.evaluate(el=>el.scrollTop)) < 2)
+  assert.equal((await read()).current,activeKey)
+  await scope.selectOption('')
+  await set({ wallRemember: false, wallCard: false })
+  await pref('wallRemember', false)
+  await scope.selectOption('wall-scroll')
+  await cursor(0)
+  await scope.selectOption('')
+  await cursor(2)
+  await set({wallRemember:true})
+  await pref('wallRemember',true)
+  await grid.press('Home')
+  await cursor(0)
+  await scope.selectOption('wall-scroll')
+  await cursor(0)
+  await set({historyPrivate:true})
+  await pref('historyPrivate',true)
+  await grid.press('End')
+  await cursor(119)
+  await scope.selectOption('')
+  await cursor(2)
+  await set({historyPrivate:false})
+  await pref('historyPrivate',false)
+  await scope.selectOption('wall-scroll')
+  await cursor(0)
+  await scope.selectOption('')
+  await cursor(2)
+  console.log('PASS independent queue and collection cursors, 120-card scroll restore, opt-out and playback unchanged')
   const layout = async (name, key) => {
     await button(name, browser.locator('.wall-choice')).click()
     await pref('wallSuite', key)
@@ -402,6 +461,12 @@ try {
   await browser.locator('[data-entry] .wall-poster').first().waitFor()
   await browser.locator('.wall-poster b').first().waitFor({state:'detached'})
   assert.equal(await browser.locator('.wall-poster').count(),4)
+  await set({wallTint:'custom',wallColor:'#b72563',wallTintAmount:70})
+  await w.waitForFunction(()=>getComputedStyle(document.querySelector('.wall-poster'))
+    .getPropertyValue('--wall-tint').includes('#b72563 70%'))
+  assert.equal(await browser.locator('.wall-current').count(),1)
+  assert.notEqual(await browser.locator('.wall-body').evaluate(el=>getComputedStyle(el,'::after').backgroundImage),'none')
+  await shot('wall-custom', browser)
   await layout('电台','radio')
   assert.deepEqual(await keys(),before.slice(0,3))
   await set({wallRadioHide:false})
@@ -448,6 +513,8 @@ try {
   await launch()
   const saved = await read()
   assert.equal(saved.prefs.startupPlayer, true)
+  assert.equal(saved.prefs.wallColor, '#b72563')
+  assert.equal(saved.prefs.wallTint, 'custom')
   await w.locator('.playpage').waitFor()
   assert.equal(saved.playing, false)
   assert.equal(saved.prefs.offset, 0.124)

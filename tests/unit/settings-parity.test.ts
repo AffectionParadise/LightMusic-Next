@@ -28,6 +28,7 @@ const alternate: Partial<Prefs> = {
   foliaAiDailyLimit: 1000,
   excludedLyrics:'MG,KG',wallAction:'search',wallShortcutKey:'F',
   wallSuite:'bravais',wallDirection:'vertical',wallLook:'partial',wallStyle:'frost',wallTint:'base',
+  wallColor:'#732a5c',
   downloadAfter:'notify',
   soundScene: 'cinema',
   seatMode: 'headphones',

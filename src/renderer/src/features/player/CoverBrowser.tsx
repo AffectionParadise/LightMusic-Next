@@ -29,7 +29,7 @@ import './coverBrowser.css'
 import './wallLayout.css'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
-import { wallLayout } from './wallLayout'
+import { wallIndexOf, wallLayout, type WallPosition } from './wallLayout'
 
 type CoverAction = { x: number; y: number; origin?: HTMLElement; track: Track; entry?: string; play: () => void }
 function CoverMenu({
@@ -112,6 +112,7 @@ function CoverMenu({
 }
 
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
+  positions?: Map<string, WallPosition>
   time: number
   credits: ReactNode
   actions: ReactNode
@@ -144,6 +145,7 @@ type WallControls = { hasCurrent: boolean; first: (play: boolean) => void }
 
 const Wall = memo(function Wall({
   locate,
+  positions,
   controls,
   s,
   en,
@@ -153,6 +155,7 @@ const Wall = memo(function Wall({
   context
 }: Pick<Shared, 's' | 'en' | 'send'> & {
   locate: number
+  positions?: Map<string, WallPosition>
   controls: RefObject<WallControls | null>
   collection: string
   query: string
@@ -236,6 +239,36 @@ const Wall = memo(function Wall({
     locate,
     s.prefs.wallFollow
   )
+  // Restore after the first measured layout, before painting. Keep the
+  // keyboard cursor separate from the first visible row and from playback.
+  const initialized = useRef(false)
+  useLayoutEffect(() => {
+    if (!width || initialized.current) return
+    initialized.current = true
+    const saved = !query && positions?.get(collection)
+    const el = viewport.current
+    if (!el || !saved) return
+    const selected = wallIndexOf(items, saved.cursor, collection)
+    if (selected < 0) return
+    const first = wallIndexOf(items, saved.top, collection)
+    focus(selected)
+    el.scrollTop = first < 0 ? layout.row(selected)*stride : (layout.row(first)+saved.fraction)*stride
+  }, [width, positions, query, collection, items, layout, stride])
+  const snapshot = useRef<(() => void) | undefined>(undefined)
+  useLayoutEffect(() => {
+    const el = viewport.current
+    snapshot.current = undefined
+    if (!positions || !el || !width || query || !items[cursor]) return
+    snapshot.current = () => {
+      const offset = Math.max(0, el.scrollTop / stride)
+      const top = items[layout.before(Math.floor(offset) * columns)] ?? items[cursor]
+      const identify = ({ id, key }: { id: string; key: string }) => ({ id, key })
+      positions.delete(collection)
+      positions.set(collection, { cursor: identify(items[cursor]), top: identify(top), fraction: offset % 1 })
+      if (positions.size > 32) positions.delete(positions.keys().next().value!)
+    }
+  }, [positions, width, query, collection, cursor, items, layout, columns, stride])
+  useLayoutEffect(() => () => snapshot.current?.(), [])
   function choose(i: number) {
     if (!items[i]) return
     if (i === now) {
@@ -393,6 +426,7 @@ const Wall = memo(function Wall({
                     }}
                   >
                     <AlbumArt track={track} />
+                    {p.wallSuite === 'grid' && <span aria-hidden className="wall-caption">{track.title}</span>}
                     {lattice && <span aria-hidden className="wall-poster">
                       {!p.wallBadge && i !== now && <b>{i+1}</b>}
                       <span>{track.title}</span>
@@ -419,7 +453,7 @@ const Wall = memo(function Wall({
   )
 })
 
-export function CoverBrowser({ s, en, send, open, time, actions, credits }: Props) {
+export function CoverBrowser({ s, en, send, open, time, actions, credits, positions }: Props) {
   const t = active(s)
   const [menu, context] = useState<CoverAction>()
   const hero = useCoverFlight(s.current, t?.id, useMotion(s.prefs).collections)
@@ -523,10 +557,10 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
   return (
     <section className="cover-browser" data-suite={p.wallSuite} data-fold={folded}
       data-direction={p.wallDirection} data-wide={p.wallWide} data-look={p.wallLook}
-      data-vignette={p.wallVignette}
+      data-vignette={p.wallVignette} data-card={p.wallSuite === 'grid' && p.wallCard}
       style={{touchAction:p.wallGesture==='off'?undefined:'pan-y pinch-zoom',
         '--wall-tint': p.wallTint === 'none' ? 'transparent' :
-          'color-mix(in srgb, var(--'+p.wallTint+') '+p.wallTintAmount+'%, transparent)'} as CSSProperties}
+          'color-mix(in srgb, '+(p.wallTint==='custom' ? p.wallColor : 'var(--'+p.wallTint+')')+' '+p.wallTintAmount+'%, transparent)'} as CSSProperties}
       aria-label={en ? 'Cover browser' : '封面选歌'}
       onPointerDown={e=>{
         swipe.current=undefined
@@ -686,6 +720,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
           {folded===1 ? (t?.title || label) : (en ? 'Open' : '展开')}
         </button>}</Reveal>
       <Wall
+        positions={positions}
         controls={controls}
         locate={locate}
         key={list?.id || ''}

@@ -1011,6 +1011,8 @@ export function Options({
                     keywords:'封面墙 边缘 淡化 铺满 方形 手势 滑动 跟随 cover grid',
                     body:<>
                       {check('wallFollow',cn('切歌时跟随封面','Follow the playing cover'))}
+                      {check('wallRemember',cn('记住浏览位置','Remember browsing position'))}
+                      <Reveal>{p.wallSuite==='grid'&&check('wallCard',cn('显示歌名卡片','Show title cards'))}</Reveal>
                       {selectOne('wallSuite',cn('封面墙布局','Cover layout'),[['grid',cn('网格','Grid')],['bravais',cn('布拉维','Bravais')],['poster',cn('海报','Poster')],['radio',cn('电台','Radio')]])}
                       <Reveal>{p.wallSuite==='radio'&&check('wallRadioHide',cn('隐藏待播曲目','Hide upcoming tracks'))}</Reveal>
                       <Reveal>{p.wallSuite==='bravais'&&<>
@@ -1028,7 +1030,9 @@ export function Options({
                       <Reveal>{(p.wallSuite==='poster'||p.wallSuite==='radio')&&<>
                       {check('wallBadge',cn('仅当前曲显示徽标','Badge on current song only'))}
                       {check('wallVignette',cn('墙体暗角','Wall vignette'))}
-                      {selectOne('wallTint',cn('海报着色','Poster tint'),[['accent',cn('主题色','Accent')],['base',cn('背景色','Surface')],['none',cn('原图','Original')]])}
+                      {selectOne('wallTint',cn('海报着色','Poster tint'),[['accent',cn('主题色','Accent')],['base',cn('背景色','Surface')],['custom',cn('自选颜色','Custom')],['none',cn('原图','Original')]])}
+                      <Reveal>{p.wallTint==='custom'&&<ColorSetting pref="wallColor" title={cn('海报颜色','Poster color')}
+                        en={en} value={p.wallColor} change={wallColor => set({ wallColor })} />}</Reveal>
                       {range('wallTintAmount',cn('着色强度 %','Tint strength %'),0,100)}
                       </>}</Reveal>
                       {check('wallBleed',cn('紧密铺满','Full bleed'))}

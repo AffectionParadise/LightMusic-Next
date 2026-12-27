@@ -44,6 +44,8 @@ export const playerChoices = {
   foliaAiAutoTheme: false,
   foliaAiDailyLimit: 0,
   wallFollow: true,
+  wallRemember: true,
+  wallCard: false,
   wallSuite: 'grid',
   wallRadioHide: true,
   wallLook: 'solid',
@@ -59,6 +61,7 @@ export const playerChoices = {
   wallBadge: false,
   wallVignette: false,
   wallTint: 'accent',
+  wallColor: '#161419',
   wallTintAmount: 24,
   wallBleed: false,
   wallSquare: false,
@@ -173,7 +176,9 @@ export function validPlayerChoice(key: string, value: unknown) {
     case 'wallStyle':
       return ['paper', 'white', 'black', 'frost', 'dots', 'hatch', 'contour', 'check'].includes(String(value))
     case 'wallTint':
-      return ['accent', 'base', 'none'].includes(String(value))
+      return ['accent', 'base', 'none', 'custom'].includes(String(value))
+    case 'wallColor':
+      return /^#[\da-f]{6}$/i.test(String(value))
     case 'wallWindows':
       return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6
     case 'wallTintAmount':
