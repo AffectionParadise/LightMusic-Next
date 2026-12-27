@@ -73,6 +73,7 @@ if (browser)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.name))
     // Export through the real button, with local copies standing in for the public images.
+    let attempts = 0
     await page.route('https://raw.githubusercontent.com/**', (route) => {
       const name = names.find((n) =>
         route
@@ -81,6 +82,12 @@ if (browser)
           .endsWith('/clips/' + n + '.webp')
       )
       if (!name) return route.abort()
+      if (name === 'words' && ++attempts === 1)
+        return route.fulfill({
+          status: 503,
+          body: 'retry',
+          headers: { 'Access-Control-Allow-Origin': '*' }
+        })
       return route.fulfill({
         path: fileURLToPath(clip(name, 'webp')),
         headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'image/webp' }
@@ -98,6 +105,7 @@ if (browser)
       await rmdir(dir)
     })
     await file.saveAs(path)
+    assert.equal(attempts, 2, 'share pending load, retry 503 once')
     await page.unrouteAll()
     await page.context().setOffline(true)
     await page.goto(url.href)

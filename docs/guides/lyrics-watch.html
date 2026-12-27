@@ -379,20 +379,74 @@
       function decode64(data) {
         return Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
       }
+      function progress(name, text) {
+        if (current && videos[current.i][0] === name && !current.frames) $('state').textContent = text
+      }
+      async function download(name, root) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const controller = new AbortController()
+          let timeout,
+            permanent = false
+          const reset = () => {
+            clearTimeout(timeout)
+            timeout = setTimeout(() => controller.abort(), 15000)
+          }
+          try {
+            reset()
+            const response = await fetch(root + name + '.webp', {
+              credentials: 'omit',
+              referrerPolicy: 'no-referrer',
+              signal: controller.signal,
+              cache: attempt ? 'reload' : 'default'
+            })
+            if (!response.ok) {
+              permanent = response.status < 500 && response.status !== 408
+              throw Error('resource')
+            }
+            if (!response.body?.getReader) return new Uint8Array(await response.arrayBuffer())
+            const reader = response.body.getReader()
+            const size = Number(response.headers.get('content-length'))
+            const parts = []
+            let total = 0
+            for (;;) {
+              const { done, value } = await reader.read()
+              if (done) break
+              reset()
+              parts.push(value)
+              total += value.byteLength
+              if (total > 3000000) {
+                controller.abort()
+                permanent = true
+                throw Error('size')
+              }
+              progress(
+                name,
+                '正在载入画面 · ' +
+                  (size
+                    ? Math.min(100, Math.round((100 * total) / size)) + '%'
+                    : Math.round(total / 1024) + ' KiB')
+              )
+            }
+            const data = new Uint8Array(await new Blob(parts).arrayBuffer())
+            if (data.length < 12 || new DataView(data.buffer).getUint32(4, true) + 8 !== data.length)
+              throw Error('incomplete')
+            return data
+          } catch (error) {
+            if (attempt || permanent) throw error
+            progress(name, '连接中断，正在重新载入…')
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          } finally {
+            clearTimeout(timeout)
+          }
+        }
+      }
       function bytes(name) {
         if (!cached.has(name)) {
           const root =
             location.protocol === 'file:'
               ? 'https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/'
               : './clips/'
-          const pending = bundle[name]
-            ? Promise.resolve(decode64(bundle[name]))
-            : fetch(root + name + '.webp', { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(
-                async (response) => {
-                  if (!response.ok) throw Error('media')
-                  return new Uint8Array(await response.arrayBuffer())
-                }
-              )
+          const pending = bundle[name] ? Promise.resolve(decode64(bundle[name])) : download(name, root)
           cached.set(
             name,
             pending.catch((error) => {
@@ -603,6 +657,7 @@
         try {
           const all = {}
           for (const [name] of videos) {
+            save.textContent = '正在保存 ' + (Object.keys(all).length + 1) + '/3'
             const buf = await bytes(name)
             indexFrames(buf)
             let chars = ''
