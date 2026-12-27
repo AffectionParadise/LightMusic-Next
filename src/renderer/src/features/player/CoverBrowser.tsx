@@ -1,4 +1,4 @@
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, useSearchHint } from '../../ui/Inputs'
 import { imageAction } from '../../ui/ResourceTools'
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { rubyText } from '../lyrics/RubyText'
@@ -469,6 +469,8 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
   const swipe=useRef<{x:number;y:number;pointer:number}|undefined>(undefined)
   const consumedSwipe=useRef(false)
   const input = useRef<HTMLInputElement>(null)
+  const hint = useSearchHint(input, en ? 'Song, artist or album' : '搜索歌曲、歌手、专辑',
+    en ? 'Search songs' : '搜索歌曲', en ? 'Search' : '搜索')
   const controls = useRef<WallControls>(null)
   const [fold, setFold] = useState(0)
   const [indexOpen, setIndexOpen] = useState(false)
@@ -478,7 +480,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
   const focusSearch = useCallback(() => {
     input.current?.focus({ preventScroll: true })
     input.current?.select()
-    input.current?.closest('.browse-tools')?.scrollIntoView({ block: 'nearest' })
+    input.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   const pending = useRef(false)
   const revealSearch = useCallback(() => {
@@ -658,8 +660,8 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, positi
               <Search size={15} aria-hidden />
               <input
                 ref={input}
-                aria-label={en ? 'Search songs' : '搜索歌曲'}
-                placeholder={en ? 'Song, artist or album' : '搜索歌曲、歌手、专辑'}
+                {...hint}
+                data-tip={!query ? hint['aria-description'] : undefined}
                 value={query}
                 onChange={(e) => search(e.target.value)}
                 onKeyDown={(e) => {

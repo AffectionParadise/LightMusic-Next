@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ComponentPropsWithRef,
+  type RefObject,
   type InputHTMLAttributes
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
@@ -322,6 +323,39 @@ export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInput
       }}
     />
   )
+}
+
+// A provider-specific example may not fit beside the picker and clear action.
+// Measure the input's content box without changing its value or replacing it.
+export function useSearchHint(
+  ref: RefObject<HTMLInputElement | null>,
+  example: string,
+  label: string,
+  short: string
+) {
+  const [placeholder, setPlaceholder] = useState(example)
+  useLayoutEffect(() => {
+    const field = ref.current
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!field || !ctx) return
+    const fit = () => {
+      const css = getComputedStyle(field)
+      const font = getComputedStyle(field, '::placeholder')
+      const room = field.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+      ctx.font = font.fontWeight + ' ' + font.fontSize + ' ' + font.fontFamily
+      const fits = (text: string) => ctx.measureText(text).width <= room - 1
+      setPlaceholder(fits(example) ? example : fits(label) ? label : short)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(field)
+    return () => observer.disconnect()
+  }, [ref, example, label, short])
+  return {
+    placeholder,
+    'aria-label': label,
+    'aria-description': placeholder === example ? undefined : example
+  }
 }
 
 // Keep the slot mounted so the input width and caret do not jump on the first

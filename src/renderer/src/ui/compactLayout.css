@@ -14,41 +14,90 @@
     gap: 7px;
   }
 }
+@media (max-width: 810px) {
+  /* Keep the centred return target clear of the controls on its right. */
+  main.full > header:not([data-controls='left']) {
+    padding-inline-end: 8px;
+    gap: 2px;
+  }
+  main.full > header > .divider {
+    margin-inline: 3px;
+  }
+}
+@media (640px < width <= 700px) {
+  /* The extra stop action can reach the middle of the title bar. */
+  main.full:not([data-immersive]) > header[data-controls='right']:has([data-icon='fmRecordStop']) .collapse {
+    position: static;
+    transform: none;
+  }
+}
 @media (max-width: 550px) {
-  main > header {
+  main > header:not([data-controls='native']) {
     padding-inline: 7px;
     gap: 2px;
   }
   main > header .brand b {
     display: none;
   }
-  main > header .window-controls {
+  main > header[data-controls] .window-controls {
     gap: 1px;
+    margin-inline-end: 0;
   }
   main > header .btn:not(.collapse) {
     width: 32px;
   }
 }
+@media (max-width: 475px) {
+  main.full > header .art-switch {
+    width: 28px;
+    padding-inline: 0;
+  }
+  main.full > header .art-switch > span:not(.control-icon) {
+    display: none;
+  }
+}
 @media (max-width: 435px) {
+  main.full > header[data-controls] {
+    gap: 1px;
+    padding-inline-end: 6px;
+  }
   main > header .brand,
   main > header > .divider {
     display: none;
   }
   main > header .btn:not(.collapse) {
-    width: 30px;
+    width: 28px;
+    padding-inline: 0;
   }
   main > header .title-drag {
     min-width: 18px;
   }
 }
+@media (max-width: 370px) {
+  main.full > header:has([data-icon='fmRecordStop']) .btn:not(.collapse) {
+    width: 26px;
+  }
+}
 @media (max-width: 640px) {
-  main.full:not([data-immersive]) > header .collapse {
+  main.full > header {
+    reading-flow: flex-visual;
+  }
+  main.full > header[data-controls='left'] .window-controls {
+    order: -2;
+  }
+  main.full > header .art-switch {
+    margin: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+  main.full > header[data-controls] .collapse {
     position: relative;
     left: auto;
     top: auto;
     transform: none;
     flex: none;
-    padding-inline: 7px;
+    order: -1;
+    padding: 7px;
   }
   main .library {
     padding-inline: 5px;
@@ -64,6 +113,56 @@
     flex-wrap: wrap;
     gap: 5px;
     padding-inline: 0;
+  }
+}
+/* Artwork extends under the title bar. Reserve the space below it for
+   the spectrum, metadata and all three rows of playback controls. */
+@media (max-height: 360px) {
+  main.full[data-immersive] {
+    --side-pad: clamp(1px, (100vh - var(--header-height) - 200px) / 5, 7px);
+    --side-gap: min(3px, var(--side-pad));
+    /* Progress, transport and tools use 44, 42 and 34px respectively. */
+    --side-height: calc(120px + 2 * (var(--side-pad) + var(--side-gap)));
+  }
+  main.full[data-immersive] .album {
+    padding-block: var(--header-height) clamp(4px, var(--side-pad), 6px);
+  }
+  main.full[data-immersive] .album .bars {
+    margin-bottom: calc(var(--side-pad) + 1px);
+  }
+  main.full[data-immersive] .album-meta {
+    margin-bottom: calc(var(--side-pad) - 1px);
+  }
+  /* Only the requested lift may shrink. The observed slot includes the
+     remaining lift, but the actual buttons end above that empty space. */
+  main.full[data-immersive] .album .bar-slot {
+    margin-bottom: 0;
+    flex: 0 1 calc(var(--side-height) + var(--bar-lift, 0px));
+    min-height: var(--side-height);
+  }
+  main.full[data-immersive] .sidecontrols {
+    max-height: var(--side-height);
+    gap: var(--side-gap);
+    padding-block: var(--side-pad);
+  }
+}
+/* Use the spare space in a wrapped heading for the filter, including
+   its trailing clear action. Keep the playlist title inside the row. */
+@media (max-width: 960px) {
+  .library .content > .heading:has(> .filter) {
+    flex-wrap: wrap;
+  }
+  .library .content > .heading > h1 {
+    max-width: 100%;
+  }
+  .library .content > .heading > .filter {
+    min-width: min(100%, 194px);
+    max-width: 100%;
+  }
+}
+@media (max-width: 530px) {
+  .library .content > .heading > .filter {
+    flex: 1 0 100%;
   }
 }
 @media (max-height: 460px) {

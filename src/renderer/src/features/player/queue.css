@@ -431,6 +431,12 @@
     min-width: 0;
     width: 100%;
   }
+  .queue-board .qb-find-actions {
+    flex-basis: auto;
+  }
+  .queue-board .filter input {
+    min-width: 0;
+  }
 }
 @container queue-shell (max-height: 235px) {
   .qb-content > .queue-board {

@@ -39,6 +39,12 @@
      browser scrolls between the search controls and the focused row. */
   .cover-browser:not([data-suite="bravais"]) .wall-body { min-block-size: calc(144px + min(100%, 144px)); }
 }
+.wall-stage .browse-tools {
+  flex-wrap: wrap;
+}
+.wall-stage .wall-search {
+  min-width: min(100%, 155px);
+}
 .wall-stage .browse-hero {
   min-width: 0;
   overflow: auto;
@@ -240,8 +246,7 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   .wall-stage .browse-hero { gap: 5px; padding-inline: 4px; }
   .wall-stage .browse-art { max-width: 20cqw; max-height: 20cqw; }
   .wall-stage .browse-tools { flex-wrap: wrap; gap: 4px; }
-  .wall-stage .wall-search { min-width: min(114px,100%); }
-  .wall-stage .wall-collection { max-width: 85%; }
+  .wall-stage .wall-collection { max-width: 100%; }
 }
 .reduce .wall-stage *, .still-lists .wall-stage * { transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {

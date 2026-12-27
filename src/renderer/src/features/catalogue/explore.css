@@ -770,7 +770,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 
-@container (max-width: 350px) {
+/* Allow a source picker to move as a whole when the page filter expands. */
+@container (max-width: 570px) {
   .discover-page .explore-heading {
     flex-wrap: wrap;
     gap: 5px;

@@ -4,7 +4,7 @@ import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { useResultSelection } from '../../lib/Interactions'
 import { Reveal } from '../../ui/Disclosure'
-import { FieldClear } from '../../ui/Inputs'
+import { FieldClear, useSearchHint } from '../../ui/Inputs'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
@@ -568,6 +568,7 @@ export function SearchPanel({
         : music
           ? cn('歌曲、歌手或分享链接', 'Song, artist or shared link')
           : text
+  const hint = useSearchHint(input, textHint, text, byId ? cn('编号或链接', 'ID or link') : cn('搜索', 'Search'))
   return (
     <>
       <div className="lookup-chrome">
@@ -660,8 +661,8 @@ export function SearchPanel({
             autoComplete="off"
             maxLength={2000}
             ref={input}
-            placeholder={textHint}
-            aria-label={text}
+            {...hint}
+            data-tip={!q ? hint['aria-description'] : undefined}
             value={q}
             role="combobox"
             aria-invalid={!!problem}

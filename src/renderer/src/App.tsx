@@ -1200,9 +1200,10 @@ export function App() {
         {controlsLeft && controls}
         {t && content && content !== 'timed' && <FoliaStatus {...shared} content={content} />}
         {switchable && (
-          <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}>
+          <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}
+            {...iconHint(showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics'))}>
             <Icon name={showLyrics ? 'coverView' : 'lyricsView'} />
-            {showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}
+            <span>{showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}</span>
           </button>
         )}
         {!full && (

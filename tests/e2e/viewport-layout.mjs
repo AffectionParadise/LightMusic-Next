@@ -145,6 +145,8 @@ async function run(dpi, sizes, dock = false) {
         const { checkFlyouts } = await import('../helpers/viewport-flyouts.mjs')
         await checkDock(w, nav, frame, rows.length, label, zoom === 1)
         await checkFlyouts({ w, win, nav, frame, open, label, language, resize: zoom === 1 })
+        const { checkToolbars } = await import('../helpers/viewport-toolbars.mjs')
+        await checkToolbars({ app, w, nav, frame, label })
         continue
       }
       let i = 0,
