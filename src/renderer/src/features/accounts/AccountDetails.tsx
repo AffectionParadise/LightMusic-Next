@@ -17,6 +17,7 @@ import { PlayCount } from '../tracks/PlayCount'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { TrackNumber, TrackTitle } from '../tracks/TrackRow'
+import { ArtistCredits } from '../tracks/TrackLinks'
 import { mediaTitle } from '../tracks/mediaTitle'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { UserAvatar } from '../../ui/UserAvatar'
@@ -192,12 +193,23 @@ export function PersonalTrack({
       </TrackTitle>
       <span className="track-credits artists">
         {item.artists?.length ? (
-          item.artists.map(({ name, linked }, artistIndex) => (
-            <Fragment key={artistIndex}>
-              {artistIndex > 0 && <span aria-hidden> / </span>}
-              {credit(name, 'artist', linked, artistIndex)}
-            </Fragment>
-          ))
+          <ArtistCredits
+            artists={item.artists}
+            title={title}
+            en={en}
+            disabled={busy}
+            render={({ name, linked }, artistIndex, menu) =>
+              menu ? (
+                <Choice
+                  icon={MicVocal}
+                  disabled={!linked || busy}
+                  click={() => link('artist', artistIndex)}
+                >
+                  {name}
+                </Choice>
+              ) : credit(name, 'artist', linked, artistIndex)
+            }
+          />
         ) : (
           credit(item.subtitle, 'artist', !!item.artistLink && item.subtitle === item.artistLink)
         )}

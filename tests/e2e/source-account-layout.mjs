@@ -161,8 +161,12 @@ try {
               subtitle: singer,
               album,
               duration: 261 - i * 8,
-              artistLink: i === 3 ? undefined : singer,
-              artists: i === 3 ? [{ name: '岸边', linked: true }, { name: '海面', linked: false }] : undefined,
+              artistLink: i === 3 || i === 4 ? undefined : singer,
+              artists: i === 3
+                ? [{ name: '岸边', linked: true }, { name: '海面', linked: false }]
+                : i === 4
+                  ? Array.from({ length: 16 }, (_, j) => ({ name: '合唱成员 ' + j, linked: j !== 7 }))
+                  : undefined,
               albumLink: true,
               comments: true,
               download: true,
@@ -341,6 +345,18 @@ try {
             throw error
           })
           await check(key + '@' + zoom)
+          if (key === 'NC-daily-0') {
+            const credits = row('NC-daily-4').locator('.track-credits.artists')
+            assert.equal(await credits.locator('.credit').count(), 1)
+            assert.equal(await credits.locator('.more-credits').textContent(), '+15')
+            assert.ok(await credits.evaluate((el) => {
+              const edge = el.getBoundingClientRect().right
+              return [...el.querySelectorAll('button')].every((button) => {
+                const rect = button.getBoundingClientRect()
+                return rect.width >= 24 && rect.right <= edge + 1 && button.scrollHeight <= button.clientHeight + 1
+              })
+            }), 'Multi-artist links must fit at zoom ' + zoom)
+          }
           assert.equal(await panel.locator('.account-items [data-leader]').count(), 0, key)
           assert.equal(await panel.locator('.account-toolbar').count(), 1, key)
           await checkBack(key + '@' + zoom)
@@ -492,6 +508,20 @@ try {
   await wait('NC-daily-0')
   const first = row('NC-daily-0')
   const middle = row('NC-daily-3')
+  const allArtists = row('NC-daily-4').locator('.more-credits')
+  await allArtists.press('ArrowDown')
+  const names = w.locator('.popup-menu').getByRole('menuitem')
+  await names.first().waitFor()
+  assert.equal(await names.count(), 16)
+  assert.ok(await names.nth(7).isDisabled())
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.matches('.more-credits'))
+  await allArtists.click()
+  await names.last().click()
+  const lastLink = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'link').at(-1))
+  assert.deepEqual([lastLink.key, lastLink.target, lastLink.artistIndex], ['NC-daily-4', 'artist', 15])
+  await button(w.locator('.player-credit-page'), '返回').click()
+  await wait('NC-daily-0')
   assert.equal(await middle.locator('.track-credits.artists .credit').count(), 1)
   await middle.locator('.track-credits.artists .credit').click()
   const artistLink = await app.evaluate(() => globalThis.uiActions.filter((q) => q.op === 'link').at(-1))

@@ -1,5 +1,5 @@
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { MicVocal, UserRound } from 'lucide-react'
 import { currentEntity, type DetailPage } from '../../../../shared/profiles'
 import { creditHint, creditLinks, type CreditTrack, type CreditTarget, type VisitCredit } from '../../../../shared/trackCredits'
@@ -32,6 +32,45 @@ export function CreditChoices({ track, en, navigate }: {
           {album.type === 'radio' ? (en ? 'Radio' : '查看电台') : (en ? 'Album' : '查看专辑')}
         </Choice>
       )}
+    </>
+  )
+}
+
+export function ArtistCredits<T>({
+  artists,
+  title,
+  en,
+  disabled,
+  compact = true,
+  render
+}: {
+  artists: readonly T[]
+  title: string
+  en: boolean
+  disabled?: boolean
+  compact?: boolean
+  render: (artist: T, index: number, menu: boolean) => ReactNode
+}) {
+  if (!compact || artists.length <= 2)
+    return artists.map((artist, i) => (
+      <Fragment key={i}>
+        {i > 0 && <span className="credit-divider"> / </span>}
+        {render(artist, i, false)}
+      </Fragment>
+    ))
+  return (
+    <>
+      {render(artists[0], 0, false)}
+      <MenuButton
+        title={(en ? 'All artists' : '全部歌手') + ' · ' + title}
+        cls="more-credits"
+        disabled={disabled}
+        content={artists.map((artist, i) => (
+          <Fragment key={i}>{render(artist, i, true)}</Fragment>
+        ))}
+      >
+        +{artists.length - 1}
+      </MenuButton>
     </>
   )
 }
@@ -77,32 +116,21 @@ export function TrackLinks({
       </button>
     )
   }
-  const names = only === 'album' ? [] : artists.map((artist, i) => (
-    <Fragment key={i}>
-      {i > 0 && <span className="credit-divider"> / </span>}
-      {link(artist, i)}
-    </Fragment>
-  ))
+  const by = only !== 'album' && artists.length > 0 && (
+    <ArtistCredits
+      artists={artists}
+      title={t.title}
+      en={en}
+      compact={!!(columns || compact)}
+      render={link}
+    />
+  )
   const album = only !== 'artists' && release ? link(release, -1) : null
-  const by = (columns || compact) && names.length > 2 ? (
-    <>
-      {names[0]}
-      <MenuButton
-        title={(en ? 'All artists' : '全部歌手') + ' · ' + t.title}
-        cls="more-credits"
-        content={artists.map((artist, i) => (
-          <Fragment key={i}>{link(artist, i, true)}</Fragment>
-        ))}
-      >
-        +{names.length - 1}
-      </MenuButton>
-    </>
-  ) : names
   if (columns)
     return (
       <>
         <span className="track-credits artists">
-          {names.length ? by : '—'}
+          {by || '—'}
         </span>
         <span className="track-credits">{album || '—'}</span>
       </>
@@ -110,7 +138,7 @@ export function TrackLinks({
   return (
     <>
       {by}
-      {album && names.length > 0 && ' · '}
+      {album && by && ' · '}
       {album}
     </>
   )
