@@ -16,6 +16,8 @@ import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
+import { scaleTarget } from './scaleTarget'
+import { stageSelections } from './stageSelections'
 import { setEmbeddedRate } from './embeddedFrames'
 import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
@@ -130,7 +132,15 @@ const modAudio = { audioPower, audioBands }
 const silentAudio = {}
 
 // Expose the committed renderer, not a requested mode still loading in Suspense.
-function ActiveMode({ mode }) {
+function ActiveMode({ mode, scale }) {
+  React.useLayoutEffect(() => {
+    // Keep the outgoing surface intact while the next lazy renderer loads.
+    if (scale === undefined) return
+    const root = document.getElementById('stage')
+    if (scale !== 1 && scaleTarget(mode) === 'stage')
+      root.style.setProperty('--lm-stage-zoom', String(scale))
+    else root.style.removeProperty('--lm-stage-zoom')
+  }, [mode, scale])
   React.useLayoutEffect(() => {
     const root = document.getElementById('stage')
     root.dataset.mode = mode
@@ -247,6 +257,7 @@ function Stage({ port }) {
       still = false,
       lastIndex = -1,
       currentMode,
+      selection = 0,
       renderedMode,
       rawBass = 0,
       rawPower = 0,
@@ -284,7 +295,7 @@ function Stage({ port }) {
       if (!still && elapsed < predictionLimit && advancing) frame = requestAnimationFrame(tick)
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
-    port.onmessage = ({ data }) => {
+    const receive = (data) => {
       if (data.sampleProbe) {
         const { ssaa = 'off', msaa = 'off' } = document.documentElement.dataset
         const visible = [...document.querySelectorAll('canvas')].filter(c => c.clientWidth && c.clientHeight)
@@ -327,12 +338,16 @@ function Stage({ port }) {
         const requested = props.mode
         if (requested !== currentMode) {
           currentMode = requested
+          selection++
           port.postMessage({ stageStatus: 'loading', mode: requested })
           renderedMode = stageMode(requested)
         }
         // Keep the preference and its profile intact, including during
         // parameter edits. Recheck when returning to the selected style.
         props.requested = requested
+        // A → B → A can interrupt Suspense before B ever mounts. The old A
+        // canvas stays valid but the new selection still needs its own ack.
+        props.selection = selection
         const mode = props.mode = renderedMode
         if (props.subtitleTheme) {
           const { fontStyle, fontWeight, fontFamily, fontFamilyStack } = props.subtitleTheme
@@ -395,8 +410,10 @@ function Stage({ port }) {
           rawPower = (rawBass + data.bands.lowMid) / 2
         }
         if (data.previewDuration) {
-          if (clock?.previewDuration === data.previewDuration && clock.paused === data.paused) return
-          position = clock?.previewDuration ? previewTime() : data.time
+          const samePreview = clock?.previewDuration === data.previewDuration &&
+            clock.session === data.session && clock.time === data.time
+          if (samePreview && clock.paused === data.paused) return
+          position = samePreview ? previewTime() : data.time
           anchor = performance.now()
           advancing = !data.paused
         } else advancing = canPredict(clock, data)
@@ -406,7 +423,13 @@ function Stage({ port }) {
       clearTimeout(staticTimer)
       tick()
     }
+    const selections = stageSelections(config => receive({ config }))
+    port.onmessage = ({ data }) => {
+      if (data.config) selections.select(data.config)
+      else receive(data)
+    }
     return () => {
+      selections.cancel()
       for (const event of events) window.removeEventListener(event, wake, true)
       cancelAnimationFrame(frame)
       clearTimeout(staticTimer)
@@ -421,13 +444,13 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, mixSession, samplingKey, ...visualProps } = settings
+  const { quality, requested, selection, mixSession, samplingKey, ...visualProps } = settings
   for (const key of ['sceneHost','cinema','calmScene','lowScene','frameLimit']) delete visualProps[key]
   const Visualizer = stages.get(settings.mode) || Renderer
   const marker = (mode) => mode === settings.mode ? (
     <>
-      <ActiveMode mode={mode} />
-      <StageReady port={port} mode={requested} rendered={mode} />
+      <ActiveMode mode={mode} scale={settings.lyricsFontScale} />
+      <StageReady key={selection} port={port} mode={requested} rendered={mode} />
     </>
   ) : <ActiveMode mode={mode} />
   return (

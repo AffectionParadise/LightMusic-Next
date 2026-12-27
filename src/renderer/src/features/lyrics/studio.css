@@ -210,12 +210,47 @@
 .fx-sample[data-running='true'] small::before {
   background: var(--accent);
 }
+.fx-finder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 12px 2px;
+}
+.fx-finder .clear-field {
+  min-width: 0;
+  flex: 1;
+}
+.fx-finder .clear-field input {
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+.fx-finder > button {
+  height: 32px;
+  min-width: 58px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fx-finder > button:enabled {
+  color: var(--fg);
+  background: var(--hover);
+}
+.fx-finder > button:enabled:hover {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 .fx-parameters {
+  display: flex;
+  flex-direction: column;
   position: relative;
   min-height: 0;
   min-width: 0;
 }
 .fx-parameters iframe {
+  flex: 1;
+  min-height: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -232,22 +267,108 @@
   place-items: center;
   pointer-events: none;
 }
+.style .style-item {
+  align-items: center;
+  min-height: 44px;
+  padding-inline-end: 4px;
+  gap: 2px;
+  overflow: visible;
+  border-radius: var(--field-radius);
+  background: var(--card-fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.style .style-item.selected {
+  color: color-mix(in srgb, var(--accent) 70%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 12%, var(--card-fill));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.style .style-item button:first-child {
+  align-self: stretch;
+  justify-content: flex-start;
+  padding: 8px 6px 8px 13px;
+  text-align: start;
+  border-radius: inherit;
+  gap: 6px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.style .style-item button:first-child span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.style .style-item button:first-child svg {
+  flex: none;
+}
+.style .style-item button:focus-visible {
+  outline-offset: -2px;
+}
 .style .style-item button.style-edit,
 .style .style-item .style-star {
   padding: 6px;
-  width: 30px;
+  width: 34px;
+  height: 34px;
+  border-radius: calc(var(--field-radius) * .8);
   display: grid;
   place-items: center;
   flex: none;
 }
-.style .style-edit {
-  color: var(--muted);
+.style .style-edit,
+.style .style-star:not([aria-pressed='true']) {
+  color: color-mix(in srgb, var(--fg) 76%, transparent);
+}
+.style .style-edit[data-custom='true']::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  position: absolute;
+  inset: 4px 3px auto auto;
+  border-radius: 50%;
+  background: currentColor;
 }
 .style .style-edit[data-custom='true'] {
+  position: relative;
   color: var(--accent);
 }
 .style .style-tools {
   flex-wrap: wrap;
+  gap: 8px;
+}
+.style .style-tune-current {
+  margin: 0;
+  max-width: 100%;
+  gap: 7px;
+}
+.style .style-tune-current span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: start;
+}
+.style .style-tune-current svg {
+  flex: none;
+}
+.style .styles {
+  scroll-margin-block-start: 60px;
+}
+.style .style-item {
+  scroll-margin-block-start: 60px;
+}
+@media (max-width: 920px) {
+  .style .style-tools {
+    position: relative;
+  }
+  .style .style-tools .segments {
+    order: 1;
+    width: 100%;
+  }
+  .style .style-tools .segments button {
+    font-size: 12px;
+    padding-inline: 2px;
+    min-width: 0;
+    white-space: normal;
+  }
+  .style .style-item {
+    scroll-margin-block-start: 6px;
+  }
 }
 .style .explained-setting[data-pref='foliaRandom'] {
   margin: 6px 0 10px;
@@ -286,7 +407,7 @@
     padding-block: 10px;
   }
 }
-@media (max-width: 440px) {
+@media (max-width: 510px) {
   .style .styles {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -294,13 +415,13 @@
 @media (max-width: 670px) {
   /* Keep a complete preview and a usable control viewport at high zoom.
      Let the dialog body scroll when its toolbar and actions also wrap. */
-  .style-adjust .dialog > .body:has(.fx-workspace[data-mode="normal"]) {
+  .style-adjust .dialog > .body:has(.fx-workspace) {
     overflow-y: auto;
   }
-  .fx-workspace[data-mode="normal"] {
+  .fx-workspace {
     min-block-size: min-content;
   }
-  .fx-workspace[data-mode="normal"] .fx-columns {
+  .fx-workspace .fx-columns {
     min-block-size: 22rem;
   }
   .fx-workspace[data-mode="normal"] .fx-screen .lyric-scroll {

@@ -14,6 +14,7 @@ import { Folia } from './Folia'
 import { Lyrics } from './lyrics'
 import { readRegularDraft, regularSettings } from '../../../../shared/regularLyrics'
 import { handwriting } from './handwriting'
+import { ClearField } from '../../ui/Inputs'
 import { ColorPicker } from '../../ui/ColorPicker'
 import { useLayerClosing } from '../../ui/Popups'
 import { watchReaderCover } from './readerCover'
@@ -118,7 +119,12 @@ function Preview({
   const regular = mode === 'normal'
   const pending = regular && !!song && !real && s.loadingLyrics
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
-  const [start] = useState(real ? time : regular ? samplePeriod + 8 : 0)
+  // Keep the studio surface and the user's pause choice through queue changes.
+  // Restart only its clock, including when real timing replaces sample lyrics.
+  const initial = { session: s.session, real, start: real ? time : regular ? samplePeriod + 8 : 0 }
+  const [origin, remember] = useState(initial)
+  if (origin.session !== s.session || origin.real !== real) remember(initial)
+  const start = origin.start
   const followPlayer = regular && real && enabled && (s.playing || !audition)
   const running = !pending && enabled && (!followPlayer || s.playing)
   function togglePreview() {
@@ -247,6 +253,9 @@ export function EffectStudio(props: Props) {
   }))
   const [revision, reset] = useState(0)
   const [ready, setReady] = useState(false)
+  const [query, find] = useState('')
+  const [hit, locate] = useState({ index: 0, count: 0 })
+  const finder = () => workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
   const [error, fail] = useState(false)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
   const saving = saveState === 'saving'
@@ -344,6 +353,9 @@ export function EffectStudio(props: Props) {
       if (mode === 'tune' && typeof data?.keywords === 'string' && data.keywords.length <= 192)
         setKeywords(data.keywords)
       if (data?.ready) setReady(true)
+      if (data?.focusFinder) finder()?.select()
+      if (Number.isSafeInteger(data?.matchIndex) && Number.isSafeInteger(data?.matchCount))
+        locate({ index: data.matchIndex, count: data.matchCount })
       if (data?.failed) fail(true)
       if (data?.close) backRef.current()
       if (typeof data?.opacity === 'number' && data.opacity >= 0.1 && data.opacity <= 1)
@@ -389,22 +401,24 @@ export function EffectStudio(props: Props) {
     const { port1, port2 } = new MessageChannel()
     let timer: number | undefined
     try {
-      const snapshot = await new Promise<unknown>((resolve, reject) => {
+      // Save the keyword text in the same transaction as the slider draft.
+      // The preview channel may still have an unprocessed input message.
+      const snapshot = await new Promise<{ profile: unknown; keywords?: string }>((resolve, reject) => {
         // A software-rendered preview can delay the inspector's message.
         timer = window.setTimeout(() => reject(Error('Inspector unavailable')), 8000)
         port1.onmessage = ({ data }) => resolve(data)
         inspector.postMessage({ readProfile: true }, [port2])
       })
       if (channel.current !== inspector) return
-      const latest = mode === 'normal' ? readRegularDraft(snapshot)
-        : effectProfile(mode, JSON.parse(JSON.stringify(snapshot)))
+      const latest = mode === 'normal' ? readRegularDraft(snapshot.profile)
+        : effectProfile(mode, JSON.parse(JSON.stringify(snapshot.profile)))
       if (!latest) throw Error('Invalid effect profile')
       const result = mode === 'normal'
         ? await window.light.send({ type: 'settings', patch: { ...latest.tuning, ...(use ? { style: mode } : {}) } })
         : await window.light.send({
             type: 'effectProfile',
             mode,
-            ...(mode === 'tune' ? { keywords } : {}),
+            ...(mode === 'tune' ? { keywords: snapshot.keywords } : {}),
             payload: JSON.stringify(latest)
           })
       if (result) throw Error(result)
@@ -426,7 +440,12 @@ export function EffectStudio(props: Props) {
     }
   }
   return (
-    <div className="fx-workspace" ref={workspace} data-mode={mode}>
+    <div className="fx-workspace" ref={workspace} data-mode={mode} onKeyDown={(event) => {
+      if (mode !== 'normal' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        finder()?.select()
+      }
+    }}>
       {picker && (
         <ColorPicker {...picker} en={en}
           change={(color) => { chosenColor.current = color }}
@@ -452,6 +471,7 @@ export function EffectStudio(props: Props) {
           disabled={saving || (!ready && !error)}
           onClick={() => {
             setSaveState('idle')
+            find('')
             const resetProfile = mode === 'normal' ? { tuning: regularSettings(defaults) } : mode === 'tune'
               ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
               : {}
@@ -481,8 +501,31 @@ export function EffectStudio(props: Props) {
         </button>
       </div>
       <div className="fx-columns">
-        <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady} key={s.session} />
+        <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady}
+          key={mode === 'normal' ? s.session : mode} />
         <div className="fx-parameters">
+          {mode !== 'normal' && (
+            <div className="fx-finder">
+              <ClearField searchIcon="search" disabled={!ready || error}
+                aria-label={cn('查找参数', 'Find a control')} placeholder={cn('查找参数', 'Find a control')}
+                clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
+                change={text => {
+                  find(text)
+                  channel.current?.postMessage({ findParameter: text })
+                }}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
+                  event.preventDefault()
+                  channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
+                }} />
+              <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
+                aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
+                data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
+                onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
+                {query.trim() ? hit.index + ' / ' + hit.count : 'Ctrl F'}
+              </button>
+            </div>
+          )}
           <iframe
             ref={parameters}
             data-ready={ready || undefined}

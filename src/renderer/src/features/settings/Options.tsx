@@ -104,7 +104,9 @@ export function Options({
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
-  const [selectedStyle, editStyle] = useState('')
+  // Snapshot the mode when entering from the player. A shuffle during editing
+  // must never move a draft to the next track's effect.
+  const [selectedStyle, editStyle] = useState(() => panel === 'style:current' ? p.style : '')
   const fromSearch = kind === 'style' && id === 'normal'
   const editMode = fromSearch ? 'normal' : selectedStyle
   const regularCustom = kind === 'style' && (!sameAppearance(p.regularLook, defaults.regularLook) ||
@@ -119,22 +121,34 @@ export function Options({
     editStyle(mode)
   }
   function backToStyles() {
+    if (!styleOrigin.current && id === 'current') styleOrigin.current = { top: 0, selector: '.style-tune-current' }
     editStyle('')
     if (fromSearch) open('style')
   }
-  const [styleScope, styleTab] = useState(() => Number(choice('tab', 'styles.scope', ['0','1','2'], '0'))),
+  const [styleScope, styleTab] = useState(() => Number(choice('tab', 'styles.scope', ['0','1','2','3'], '0'))),
     [styleFilter, filterStyle] = useText('styles.filter')
   useRecord('tab', 'styles.scope', String(styleScope), kind === 'style')
-  const styleRows = (
-    styleScope === 0
+  const customStyle = (mode: string) => {
+    if (mode === 'normal') return regularCustom
+    if (mode !== 'tune') return !!p.foliaProfiles?.[mode]
+    // Tune also stores these four settings outside the per-effect profile.
+    return p.tuneCharacter !== defaults.tuneCharacter || p.tuneScene !== defaults.tuneScene ||
+      p.tuneKeywordColors !== defaults.tuneKeywordColors || p.tuneKeywords !== defaults.tuneKeywords ||
+      Object.keys(p.foliaProfiles?.tune ?? {}).some(key => key !== 'tuning')
+  }
+  const currentStyle = kind === 'style' && catalog.styles.find(item => item.id === p.style)
+  const styleRows = kind !== 'style' || editing ? [] : (
+    styleScope === 0 || styleScope === 3
       ? catalog.styles
       : (styleScope === 1 ? s.styleStars : s.styleRecent).flatMap((id) =>
           catalog.styles.filter((v) => v.id === id)
         )
   ).filter((v) => {
+    if (styleScope === 3 && !customStyle(v.id)) return false
     const extra = v.id === 'nebbia' ? ' AI 笔顺 handwriting stroke full6 own2'
       : v.id === 'normal' ? ' ' + Object.values(regularSearch).flat().join(' ') : ''
-    return (v.zh + ' ' + v.en + ' ' + v.id + extra).toLowerCase().includes(styleFilter.trim().toLowerCase())
+    const family = v.id === 'normal' ? 'LightMusic' : v.id.startsWith('mod:') ? 'Folium' : 'Folia'
+    return (v.zh + ' ' + v.en + ' ' + v.id + ' ' + family + extra).toLowerCase().includes(styleFilter.trim().toLowerCase())
   })
   const [scope, sortThemes] = useState(0)
   const [themeKind, setThemeKind] = useState<ThemeBrowseKind>('all')
@@ -264,7 +278,9 @@ export function Options({
     body.scrollTop = origin.top
     const target = body.querySelector<HTMLElement>(origin.selector) ?? body.querySelector<HTMLElement>('.style-tools input')
     target?.focus({ preventScroll: true })
-  }, [editing])
+    if (target && id === 'current' && origin.top === 0)
+      target.scrollIntoView({ block: 'nearest' })
+  }, [editing, id])
   const settingsSession = useRef<string | undefined>(undefined)
   const connections = useConnections(kind === 'settings' && tab === 'connections')
   const storage = useStorage(kind === 'settings' && tab === 'storage', p)
@@ -413,6 +429,10 @@ export function Options({
     <div
       className={'backdrop ' + (editing ? 'style-adjust' : kind)}
       onKeyDown={(e) => {
+        if (kind === 'style' && !editing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+          e.preventDefault()
+          stylePane.current?.querySelector<HTMLInputElement>('.style-tools input')?.select()
+        }
         if (editing && e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault()
           backToStyles()
@@ -797,18 +817,21 @@ export function Options({
               <FoliaPool prefs={p} en={en} set={set} song={privateSong || t?.video ? undefined : t}
                 tempo={s.styleTempo} send={send} session={s.session} expanded={id === 'director'} />
               <div className="row style-tools">
-                <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
-                  <Icon name="styleControls" size={15} />
-                  {cn('调整当前效果', 'Tune current')}
+                <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}
+                  aria-label={cn('调整当前效果', 'Tune current')} data-tip={cn('调整当前效果', 'Tune current')}>
+                  <Icon name="styleControls" size={16} />
+                  <span>{currentStyle ? cn(currentStyle.zh, currentStyle.en) : p.style}</span>
                 </button>
                 <Segments
                   label={cn('样式分类', 'Style category')}
                   value={styleScope}
                   change={styleTab}
-                  items={en ? ['All', 'Saved', 'Recent'] : ['全部', '收藏', '最近使用']}
+                  items={en ? ['All', 'Saved', 'Recent', 'Tuned'] : ['全部', '收藏', '最近使用', '已调整']}
                 />
                 <ClearField
                   className="pattern"
+                  searchIcon="search"
+                  aria-label={cn('查找样式', 'Find style')}
                   placeholder={cn('查找样式', 'Find style')}
                   value={styleFilter}
                   change={filterStyle}
@@ -820,18 +843,21 @@ export function Options({
                   <div key={l.id} className={'style-item ' + (p.style === l.id ? 'selected' : '')}>
                     <button
                       data-style={l.id}
+                      aria-label={cn(l.zh, l.en)}
+                      aria-pressed={p.style === l.id}
                       data-tip={en ? l.en : l.zh}
                       onClick={() => {
                         set({ style: l.id })
                         close()
                       }}
                     >
-                      {en ? l.en : l.zh}
+                      <span>{cn(l.zh, l.en)}</span>
+                      {p.style === l.id && <Check size={14} aria-hidden />}
                     </button>
                     <button
                       className="style-edit"
                       data-edit={l.id}
-                      data-custom={l.id === 'normal' ? regularCustom : !!p.foliaProfiles?.[l.id]}
+                      data-custom={customStyle(l.id)}
                       data-tip={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                       aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                       onClick={() => tuneStyle(l.id)}
@@ -841,9 +867,9 @@ export function Options({
                     <button
                       className="style-star"
                       aria-pressed={s.styleStars.includes(l.id)}
-                      {...iconHint(s.styleStars.includes(l.id)
-                          ? cn('取消收藏样式', 'Unsave style')
-                          : cn('收藏样式', 'Save style'))}
+                      {...iconHint((s.styleStars.includes(l.id)
+                          ? cn('取消收藏样式 ', 'Unsave style ')
+                          : cn('收藏样式 ', 'Save style ')) + cn(l.zh, l.en))}
                       onClick={() => send({ type: 'starStyle', id: l.id })}
                     >
                       <Icon size={15} name={s.styleStars.includes(l.id) ? 'starredStyle' : 'starStyle'} />

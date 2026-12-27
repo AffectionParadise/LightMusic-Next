@@ -1529,7 +1529,7 @@ export function App() {
       </Layer>
       <Layer fullscreen>
         {panel === 'foliaTools' ? (
-          <FoliaTools title={toolsTitle} en={en} open={open}
+          <FoliaTools mode={p.style} title={toolsTitle} en={en} open={open}
             song={dockCard} audio={<>{volume}{quality}</>}
             playback={<>{modesBtn}{speeds}{effects}{queue}</>}
             lyrics={<>{lyricOptions}{browseCovers}{p.style === 'nebbia' && <NebbiaControls en={en} send={send} profile={p.foliaProfiles.nebbia} />}</>}

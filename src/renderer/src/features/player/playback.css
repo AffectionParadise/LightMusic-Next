@@ -1408,6 +1408,51 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   gap: 0 8px;
   margin-block: 5px 2px;
 }
+.folia-current {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--field-radius);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-fill));
+  margin-bottom: 6px;
+}
+.folia-tools .folia-current .btn {
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  padding: 7px 10px;
+  gap: 9px;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: start;
+}
+.folia-current .btn:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.folia-current .btn:last-child {
+  flex: none;
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+}
+.folia-current .btn:first-child > span:not(.control-icon) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.folia-current small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-current + .folia-actions > .btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.folia-current strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.folia-current .btn:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
 .folia-tools .folia-tools-heading h4 { margin-block: 0; }
 .folia-tools .folia-tools-heading .link {
   flex: none;
@@ -1446,16 +1491,32 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
     padding-top: 7px;
   }
 }
-@media (max-height: 580px) and (min-width: 610px) {
+@media (max-height: 600px) and (min-width: 530px) {
   .folia-tools > .dialog {
-    width: min(650px, 100%);
+    width: min(720px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    column-gap: 16px;
+    align-items: center;
   }
-  .folia-actions {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .folia-tools .dialog > * {
+    grid-column: 1;
+    min-width: 0;
   }
-  .folia-actions .btn {
+  .folia-tools .folia-tools-heading { grid-area: 1 / 2; }
+  .folia-tools .folia-current { grid-area: 2 / 2; }
+  .folia-tools .folia-current + .folia-actions { grid-area: 3 / 2 / 5; }
+  .folia-tools .dialog > label { grid-area: 5 / 2; }
+  .folia-tools > .dialog > label {
+    margin-top: 4px;
+    padding-top: 2px;
+    min-height: 32px;
+  }
+  .folia-tools h4 { margin-block: 4px; }
+  .folia-tools .folia-current .btn { padding-block: 4px; }
+  .folia-tools .folia-actions .btn {
     min-height: 34px;
-    padding: 6px;
+    padding: 4px 6px;
     gap: 5px;
     overflow-wrap: anywhere;
   }

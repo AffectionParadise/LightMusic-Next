@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import catalog from '../../../../shared/catalog.json'
 import { StemMixer } from './StemMixer'
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Controls'
@@ -6,6 +7,7 @@ import { useDialogFocus } from '../../ui/Popups'
 import { settingHelp } from '../settings/settingHelp'
 
 type Props = {
+  mode: string
   title: string
   en: boolean
   open: (panel: string) => void
@@ -21,7 +23,9 @@ type Props = {
 
 // A dialog lets the volume editor and the existing popup menus retain their own
 // keyboard behavior. Opening another panel replaces this one in the same layer.
-export function FoliaTools({ title, en, open, song, audio, playback, lyrics, segmentation, theme, autoHide, change }: Props) {
+export function FoliaTools({ mode, title, en, open, song, audio, playback, lyrics, segmentation, theme, autoHide, change }: Props) {
+  const current = catalog.styles.find(style => style.id === mode)
+  const name = (en ? current?.en : current?.zh) || mode
   const dialog = useDialogFocus<HTMLElement>('foliaTools', '.folia-launch')
   return (
     <div className="backdrop folia-tools" onMouseDown={(e) => {
@@ -39,10 +43,18 @@ export function FoliaTools({ title, en, open, song, audio, playback, lyrics, seg
             {en ? 'Folia effects' : 'Folia 动效'}<ChevronRight size={15} aria-hidden />
           </button>
         </div>
-        <div className="folia-actions">
-          <button className="btn" onClick={() => open('style')}>
-            <Icon name="style" /><span>{en ? 'Lyric style' : '歌词样式'}</span>
+        <div className="folia-current">
+          <button className="btn" onClick={() => open('style')} aria-label={en ? 'Lyric style' : '歌词样式'}
+            data-tip={en ? 'Choose lyric style' : '选择歌词样式'}>
+            <Icon name="style" size={18} />
+            <span><small>{en ? 'Lyric style' : '歌词样式'}</small><strong>{name}</strong></span>
           </button>
+          <button className="btn" onClick={() => open('style:current')}
+            aria-label={(en ? 'Tune ' : '调整 ') + name} data-tip={en ? 'Tune current style' : '调整当前效果'}>
+            <Icon name="styleControls" size={16} /><span>{en ? 'Tune' : '调整'}</span>
+          </button>
+        </div>
+        <div className="folia-actions">
           <button className="btn" onClick={() => open('background:visual')}>
             <Icon name="background" /><span>{en ? 'Background' : '背景'}</span>
           </button>

@@ -101,6 +101,12 @@
   row-gap: 8px;
   column-gap: 12px;
 }
+.lm-inspector [data-found] {
+  outline: 2px solid var(--st-accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--st-accent) 11%, transparent);
+  border-radius: 10px;
+}
 .lm-inspector .st-row[data-sub] {
   padding-left: 40px;
 }

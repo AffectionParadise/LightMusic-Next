@@ -19,6 +19,7 @@ import { ColorChannel } from './InspectorControls'
 import { BeatControls } from './BeatControls'
 import { StrokeControl } from './StrokeControl'
 import { StorageControl } from './StorageControl'
+import { scaleTarget } from './scaleTarget'
 import { handwritingModes } from '../shared/foliaPresentation'
 import { RegularControls } from './RegularControls'
 import './inspector.css'
@@ -52,6 +53,11 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
   const [words, editWords] = useState(keywords ?? '')
+  const wordDraft = useRef(words)
+  const target = scaleTarget(mode)
+  const scaleLabel = target === 'stage' ? (en ? 'Stage zoom' : '舞台缩放')
+    : target === 'subtitles' ? (en ? 'Subtitle scale' : '字幕缩放')
+    : (en ? 'Lyric scale' : '歌词缩放')
   const read = (source) => mode === 'normal' ? source : ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
   const [value, show] = useState(() => read(profile))
   const draft = useRef(value)
@@ -88,7 +94,33 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         section: state.byScope['section:' + mode] || {}
       })
     })
+    const search = (text, step) => {
+      // Match the current rows, including conditional controls just revealed by a
+      // switch. Never unmount a panel or replace a pending numeric editor.
+      const root = viewport.current
+      const previous = root.querySelector('[data-found]')
+      previous?.removeAttribute('data-found')
+      const needle = text.trim().toLowerCase()
+      const rows = needle ? [...root.querySelectorAll('.st-row, [data-folium-kind] > .grid > label, .lm-tune-words')]
+        .filter(row => {
+          if (!row.clientHeight || row.closest('[inert]')) return false
+          const title = row.querySelector('span[id$="_label"], .truncate, span')
+          return (title?.textContent || row.innerText.split('\n')[0]).toLowerCase().includes(needle)
+        }) : []
+      const from = rows.indexOf(previous)
+      const index = !rows.length ? -1 : !step || from < 0 ? 0 : (from + step + rows.length) % rows.length
+      if (index >= 0) {
+        const target = rows[index]
+        target.dataset.found = ''
+        target.scrollIntoView({ block: 'center', behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
+      }
+      port.postMessage({ matchIndex: index + 1, matchCount: rows.length })
+    }
     const reset = async ({ data, ports }) => {
+      if (mode !== 'normal' && typeof data?.findParameter === 'string') {
+        search(data.findParameter, data.step)
+        return
+      }
       if (mode === 'normal' && typeof data?.focusSetting === 'string') {
         const label = viewport.current?.querySelector('[data-regular="' + CSS.escape(data.focusSetting) + '"]')
         const row = label?.closest('.st-row')
@@ -109,13 +141,17 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         // same draft, even if the parent hasn't rendered the new value yet.
         await pendingBlur.current
         numericDraft.current?.(false)
-        ports[0].postMessage(persisted.current)
+        ports[0].postMessage({
+          profile: persisted.current,
+          ...(mode === 'tune' ? { keywords: wordDraft.current } : {})
+        })
         ports[0].close()
         return
       }
       if (!data?.resetProfile) return
       numericDraft.current?.(true)
       await pendingBlur.current
+      viewport.current.querySelector('[data-found]')?.removeAttribute('data-found')
       holdDisclosurePosition(viewport.current)
       resetting = true
       try {
@@ -123,7 +159,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         persisted.current = data.resetProfile
         draft.current = read(data.resetProfile)
         show(draft.current)
-        editWords(data.keywords ?? '')
+        wordDraft.current = data.keywords ?? ''
+        editWords(wordDraft.current)
         port.postMessage({ resetDone: true })
       } catch {
         port.postMessage({ failed: true })
@@ -132,6 +169,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       }
     }
     const escape = (event) => {
+      if (mode !== 'normal' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        port.postMessage({ focusFinder: true })
+      }
       if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing &&
           !document.querySelector('select:open, dialog:modal, [role="listbox"]')) port.postMessage({ close: true })
     }
@@ -235,7 +276,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
                 onChange={(v) => change({ opacity: v / 100 })}
               />
             </Row>
-            <Row label={en ? 'Lyric scale' : '歌词缩放'}>
+            <Row label={scaleLabel}
+              note={target === 'stage'
+                ? (en ? 'This style scales as a whole. Zooming in can crop the edges.' : '此样式按整幅画面缩放，放大时边缘可能超出画面。')
+                : target === 'subtitles'
+                  ? (en ? 'Affects the lower subtitles when enabled.' : '仅影响已开启的底部字幕。')
+                  : undefined}>
               <Slider
                 stacked
                 min={50}
@@ -287,7 +333,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
                 maxLength={192}
                 aria-label={en ? 'Highlighted words' : '着色词语'}
                 onChange={(e) => {
-                  editWords(e.target.value)
+                  wordDraft.current = e.target.value
+                  editWords(wordDraft.current)
                   port.postMessage({ keywords: e.target.value })
                 }}
               />

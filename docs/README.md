@@ -88,7 +88,7 @@
 | [字幕格式](guides/lyrics-subtitle-formats.md) | 按用途选格式，已知后缀时可查[格式索引](guides/subtitle-format-index.md) |
 | [主题、字体与背景](guides/appearance.md) | 为不同窗口选素材、模糊和遮罩，调整[播放底栏](guides/appearance.md#播放底栏背景) |
 | [Folia 样式](../third-party/folia/README.md#歌词样式一览) | 查看内置场景和作者，按效果[调整参数](../third-party/folia/README.md#按效果调节) |
-| [播放页选项与 Folia 动效](guides/appearance.md#播放与歌词) | 按节拍切换样式、设置影厅与字幕、检查舞台画质或隐藏播放栏 |
+| [播放页选项与 Folia 动效](guides/appearance.md#播放与歌词) | 查找动效和独立参数、按节拍切换样式、设置影厅与字幕、检查舞台画质或隐藏播放栏 |
 | [桌面歌词](guides/widgets.md#桌面歌词) | 跟唱、锁定与解锁 |
 | [迷你播放器](guides/widgets.md#迷你播放器) | 调整停靠、收起和队列高度 |
 | [音乐岛](guides/widgets.md#音乐岛) | 展开悬浮卡片，查看专注模式或[跟随 Windows 播放器](guides/widgets.md#跟随-windows-播放器) |
