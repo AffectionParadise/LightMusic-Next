@@ -4,7 +4,7 @@ Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复�
 种构图排成一张文字海报，逐字按真实时间涌入，镜头在句与句之间推拉、倾斜、变焦，再叠上热浪、色散、LUT 调色、胶片颗粒与虚焦。字体跟随
 Folia 当前主题。
 
-![字潮](preview.jpg)
+![字潮歌词的分词布局与文字动效示例](https://raw.githubusercontent.com/furry-maimai-fork/zichao/28499acdc87a01b0306c9a6e72820967fa11ce9c/preview.jpg)
 
 - 模组 id：`zichao`
 - 版本：1.5.0

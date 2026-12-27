@@ -3,7 +3,7 @@
 Folia / Folium 的「房间」歌词样式：薄荷绿纵深隧道。背景是一条透视长毯、从灭点飞来的流星与漂浮光点，歌词按词散落在前方的一个竖直平面上，镜头只在
 z 方向推近/后退，换句时轻微滚转，再叠一点手持晃动。
 
-![房间](preview.jpg)
+![房间歌词，薄荷绿色的纵深隧道与散落的文字](https://raw.githubusercontent.com/furry-maimai-fork/room/fa94a5f86b9adff3ba9c0921c8a614fef1aef50e/preview.jpg)
 
 - 模组 id：`room`
 - 版本：1.0.0

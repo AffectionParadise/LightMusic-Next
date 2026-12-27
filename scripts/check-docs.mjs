@@ -7,13 +7,23 @@ import { sourceFiles } from './source.mjs'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => readFileSync(file, 'utf8')
 const { scripts } = JSON.parse(read(join(root, 'package.json')))
+function markdownFiles(directory) {
+  return readdirSync(join(root, directory), { recursive: true })
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => join(directory, name))
+}
+// Use the bundled modules only. Local staging folders can contain uninstalled previews.
+const community = join('third-party', 'folia', 'mods', 'community')
+const modules = JSON.parse(read(join(root, community, 'sources.json')))
 const docs = [
   'README.md',
   'README.en.md',
   'AGENTS.md',
-  ...readdirSync(join(root, 'docs'), { recursive: true })
-    .filter((name) => name.endsWith('.md'))
-    .map((name) => join('docs', name))
+  'resources/fonts/README.md',
+  'resources/legal/NOTICE.md',
+  'third-party/folia/README.md',
+  ...Object.keys(modules).flatMap((name) => markdownFiles(join(community, name))),
+  ...markdownFiles('docs')
 ]
 const packaged = new Set(sourceFiles())
 const covered = (file) => {
@@ -91,8 +101,11 @@ for (const file of docs) {
       columns = 0
       continue
     }
-    // Historical evidence records the commands available in the tested release.
-    if (!file.split(sep).some((part) => ['planning', 'parity', 'reports'].includes(part))) {
+    // Historical reports and upstream module guides describe their own command sets.
+    if (
+      !file.startsWith(community + sep) &&
+      !file.split(sep).some((part) => ['planning', 'parity', 'reports'].includes(part))
+    ) {
       for (const [, command] of line.matchAll(/\bnpm run ([a-z][\w:-]*)/g)) {
         if (!Object.hasOwn(scripts, command)) issue('Unknown script ' + command)
       }

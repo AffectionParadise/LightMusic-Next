@@ -7,7 +7,7 @@ Folia / Folium 的「文闪」歌词样式：整句链式排版、逐字入场�
 Tempera 的 `glyphsOnly` 管线），模组只负责把 Folia 的歌词、主题、封面颜色和设置面板的值喂进去。
 默认参数下，画面与 Zilux2 的文闪一致；Zilux2 文闪设置面板里的参数也搬了过来。
 
-![文闪](preview.jpg)
+![文闪歌词，文字入场与画面排版示例](https://raw.githubusercontent.com/furry-maimai-fork/wenflash/f68d6160ea9b9b4368e0732e81279d2a1999a5ec/preview.jpg)
 
 - 模组 id：`wenflash`
 - 版本：2.0.1

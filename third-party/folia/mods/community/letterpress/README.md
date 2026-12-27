@@ -3,7 +3,7 @@
 Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisualizer 提取成独立模组。舞台是一面金属铅字字盘，A/B
 双纸页交叉换页，当前句逐字上墨，巨物关键词压在纸面上。
 
-![活字](preview.jpg)
+![活字印刷歌词的字形与排版效果](https://raw.githubusercontent.com/furry-maimai-fork/letterpress/603d41e30f8cfe8c6dd460907d33c2dc60733a98/preview.jpg)
 
 - 模组 id：`letterpress`
 - 版本：1.1.8
