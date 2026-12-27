@@ -108,7 +108,7 @@ function player() {
     showInactive: () => {
       visible = true
     },
-    webContents: { invalidate: vi.fn() }
+    webContents: { invalidate: vi.fn(), send: vi.fn() }
   })
   const controller = watchMainWindow(win as unknown as BrowserWindow, {
     normal: () => !minimized,
@@ -158,6 +158,32 @@ it('retains a negative-coordinate preference through fallback unless the user mo
     win.emit('closed')
   }
 })
+it('interrupts editing once and waits for both unlock and a usable display before reflow', () => {
+  vi.useFakeTimers()
+  const { win } = player()
+  const { send } = win.webContents
+  try {
+    powerMonitor.emit('suspend')
+    powerMonitor.emit('lock-screen')
+    powerMonitor.emit('resume')
+    vi.advanceTimersByTime(1500)
+    displays = []
+    powerMonitor.emit('unlock-screen')
+    vi.advanceTimersByTime(1500)
+    expect(send.mock.calls).toEqual([['desktop-paused'], ['desktop-changing']])
+    displays = [right]
+    screen.emit('display-added')
+    vi.advanceTimersByTime(200)
+    expect(send.mock.calls).toEqual([
+      ['desktop-paused'], ['desktop-changing'], ['desktop-changing'], ['desktop-recovered']
+    ])
+    vi.advanceTimersByTime(900)
+    expect(send).toHaveBeenCalledTimes(5)
+    expect(send).toHaveBeenLastCalledWith('desktop-recovered')
+  } finally {
+    win.emit('closed')
+  }
+})
 it('leaves a minimized main window alone and corrects only on explicit restore', () => {
   vi.useFakeTimers()
   const { win, save, minimize, initial } = player()
@@ -169,10 +195,12 @@ it('leaves a minimized main window alone and corrects only on explicit restore',
     powerMonitor.emit('unlock-screen')
     vi.advanceTimersByTime(1600)
     expect(win.getNormalBounds()).toEqual(initial)
+    expect(win.webContents.send).not.toHaveBeenCalledWith('desktop-recovered')
     minimize(false)
     win.emit('restore')
     vi.advanceTimersByTime(10)
     expect(win.getNormalBounds().x).toBe(0)
+    expect(win.webContents.send).toHaveBeenCalledWith('desktop-recovered')
     expect(save).not.toHaveBeenCalled()
   } finally {
     win.emit('closed')
@@ -188,6 +216,7 @@ it('does not resurrect a window explicitly sent to the tray during recovery', ()
     controller.hide()
     vi.advanceTimersByTime(1400)
     expect(win.isVisible()).toBe(false)
+    expect(win.webContents.send).not.toHaveBeenCalledWith('desktop-recovered')
   } finally {
     win.emit('closed')
   }

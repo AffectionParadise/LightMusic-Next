@@ -3,6 +3,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { checkTextareaDesktop } from '../helpers/textarea-desktop.mjs'
 
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'lm-textarea-'))
 const prefs = { autoCheckUpdates: false, hotSearch: false, suggest: false, onlineLyrics: false }
@@ -108,6 +109,25 @@ try {
   await check()
   const cdp = await page.context().newCDPSession(page)
   const [width, height] = await page.evaluate(() => [innerWidth, innerHeight])
+  // A density change must not re-center the field under a held pointer.
+  await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await frames()
+  const held = await grab()
+  await held(-90)
+  await frames()
+  const baseline = await check(true)
+  for (const dpr of [1, 1.25, 1.5, 1.75, 2, 1]) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false })
+    await frames()
+    const actual = await check(true)
+    assert.ok(Math.abs(actual.size[2] - dpr) < 0.0001)
+    for (const key of ['y', 'scroll', 'inner']) assert.ok(Math.abs(actual[key] - baseline[key]) < 2, key)
+  }
+  await held(0)
+  await page.mouse.up()
+  await frames()
+  await check()
+  console.log('PASS simulated density changes during native resize')
   // Simulate a preceding block reflowing at a monitor boundary without a
   // window resize. This would hide the handle if only resize were observed.
   const reflow = await page.addStyleTag({
@@ -125,6 +145,9 @@ try {
   await cdp.detach()
   await frames()
   console.log('PASS simulated density changes with a fixed CSS viewport')
+  if (process.platform === 'win32' || process.argv.includes('--require-cross-screen')) {
+    await checkTextareaDesktop({ app, page, win, field, check, grab, frames, resize, sample })
+  }
   await field.evaluate(el => { el.scrollTop = el.scrollHeight })
   const before = await check()
   await page.mouse.move(before.x - 30, before.y - 25)

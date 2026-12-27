@@ -85,9 +85,10 @@ export function watchMainWindow(win: BrowserWindow, options: Options) {
       }
     }
     if (desktopPaused()) {
+      win.webContents.send('desktop-paused')
       options.interrupt()
       reveal = options.active() && win.isVisible() && !win.isMinimized()
-    }
+    } else win.webContents.send('desktop-changing')
     pending = true
   }
   function restore(final: boolean) {
@@ -119,7 +120,11 @@ export function watchMainWindow(win: BrowserWindow, options: Options) {
     if (win.isAlwaysOnTop()) win.setAlwaysOnTop(false)
     if (reveal && options.active() && !win.isVisible()) present(win, 'inactive')
     if (final) reveal = false
-    if (win.isVisible()) win.webContents.invalidate()
+    if (win.isVisible()) {
+      // A resumed desktop or a new work area need not change the CSS viewport.
+      win.webContents.send('desktop-recovered')
+      win.webContents.invalidate()
+    }
   }
   const recovery = watchWindowDisplays(win, hold, restore)
   function manual() {

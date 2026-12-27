@@ -7,6 +7,9 @@ import { maxArt } from '../shared/tags'
 ipcRenderer.on('hint-regions', (_, value: string) => {
   document.documentElement?.setAttribute('data-hint-regions', value)
 })
+for (const event of ['desktop-paused', 'desktop-changing', 'desktop-recovered']) {
+  ipcRenderer.on(event, () => window.dispatchEvent(new Event(event)))
+}
 
 // This listener stays in the isolated preload. No codec or file capability
 // is exposed to the page. Main checks the encoded header and the returned PNG.
