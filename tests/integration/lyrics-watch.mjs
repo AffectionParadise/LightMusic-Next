@@ -622,3 +622,110 @@ if (browser)
     assert.equal(hits.length, 3)
     assert.deepEqual(errors, [])
   })
+
+if (browser)
+  test('slow hosted video splits without overlap, reload skips received parts and bad ranges fall back', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    t.after(() => app.close())
+    const page = await app.newPage({
+      viewport: { width: 390, height: 820 },
+      hasTouch: true,
+      serviceWorkers: 'block'
+    })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.setDefaultTimeout(15000)
+    const site = 'https://affectionparadise.github.io/LightMusic-Next/'
+    const headers = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Range',
+      'Cache-Control': 'no-store'
+    }
+    const observed = new Map()
+    let paused = true,
+      release,
+      releasePreview
+    const hold = new Promise((r) => {
+        release = r
+      }),
+      preview = new Promise((r) => {
+        releasePreview = r
+      })
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+    )
+    await page.route('**/*', async (route) => {
+      const req = route.request(),
+        u = new URL(req.url())
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+      if (req.resourceType() === 'document')
+        return route.fulfill({ path: fileURLToPath(viewer), contentType: 'text/html; charset=utf-8' })
+      const leaf = u.pathname.split('/').pop()
+      if (leaf.endsWith('.webp')) {
+        await preview
+        return route
+          .fulfill({
+            body: readFileSync(new URL('clips/' + leaf, viewer)),
+            headers,
+            contentType: 'image/webp'
+          })
+          .catch(() => {})
+      }
+      if (!leaf.endsWith('.mp4')) return route.abort()
+      const file = leaf.split('.')[0]
+      const raw = readFileSync(clip(file, 'mp4'))
+      const list = observed.get(file) || []
+      observed.set(file, list)
+      const range = req.headers().range
+      if (!range) {
+        list.push({ full: true })
+        return route.fulfill({ body: raw, headers, contentType: 'video/mp4' })
+      }
+      const [lo, hi] = range.slice(6).split('-').map(Number)
+      if (paused && lo === 0) {
+        await hold
+        return route.abort().catch(() => {})
+      }
+      const body = raw.subarray(lo, hi + 1)
+      const h = { ...headers }
+      if (u.hostname !== 'raw.githubusercontent.com')
+        h['Content-Range'] = 'bytes ' + lo + '-' + hi + '/' + raw.length
+      if (file === 'words' && lo === 0) body[123] ^= 1
+      if (file === 'duet' && u.hostname === 'raw.githubusercontent.com')
+        return route.fulfill({ status: 503, headers })
+      list.push({ lo, hi, server: u.hostname })
+      return route.fulfill({ status: 206, headers: h, body, contentType: 'video/mp4' }).catch(() => {})
+    })
+    await page.goto(site + '#line')
+    await page.locator('#video').tap()
+    await page.waitForFunction(
+      () => parseInt(document.querySelector('#saving').textContent.match(/(\d+)%/)?.[1] || 0) >= 90
+    )
+    await page.locator('#cancel').tap()
+    await page.locator('#saving').filter({ hasText: '已取消' }).waitFor()
+    paused = false
+    release()
+    await page.reload()
+    for (const id of ['line', 'duet', 'words']) {
+      await page.locator('nav button').nth(names.indexOf(id)).tap()
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#video').tap()])
+      const original = readFileSync(clip(id, 'mp4'))
+      assert.ok(readFileSync(await file.path()).equals(original), id)
+      await file.delete()
+      const list = observed.get(id)
+      const spans = list.filter((p) => !p.full).sort((a, b) => a.lo - b.lo)
+      assert.ok(spans.length >= 2, id)
+      let next = 0
+      for (const { lo, hi } of spans) {
+        assert.equal(lo, next, id + ' overlap or gap')
+        next = hi + 1
+      }
+      assert.equal(next, original.length)
+      assert.equal(list.length - spans.length, id === 'words' ? 1 : 0)
+      if (id === 'line') assert.equal(new Set(spans.map((r) => r.server)).size, 2)
+    }
+    releasePreview()
+    assert.deepEqual(errors, [])
+  })
