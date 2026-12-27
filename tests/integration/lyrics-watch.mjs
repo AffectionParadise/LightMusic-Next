@@ -43,6 +43,24 @@ for (const name of names)
     const header = findBox(moov, 'mvhd')
     assert.equal(header[0], 0)
     const length = (header.readUInt32BE(16) * 1000) / header.readUInt32BE(12)
+
+    const compact = readFileSync(clip(name + '-lite', 'mp4'))
+    assert.ok(compact.length < mp4.length / 4, 'compact video must save at least 75%')
+    const smallTop = boxes(compact).map(([type]) => type)
+    assert.ok(smallTop.includes('mdat') && smallTop.indexOf('moov') < smallTop.indexOf('mdat'))
+    const small = findBox(compact, 'moov')
+    assert.equal(boxes(small).filter(([tag]) => tag === 'trak').length, 1)
+    const track = findBox(findBox(small, 'trak'), 'mdia')
+    assert.equal(findBox(track, 'hdlr').toString('ascii', 8, 12), 'vide')
+    const table = findBox(findBox(track, 'minf'), 'stbl')
+    const desc = findBox(table, 'stsd')
+    assert.equal(desc.toString('ascii', 12, 16), 'avc1')
+    assert.equal(desc.readUInt16BE(40), 360)
+    const mvhd = findBox(small, 'mvhd')
+    assert.equal(mvhd[0], 0)
+    const ms = (mvhd.readUInt32BE(16) * 1000) / mvhd.readUInt32BE(12)
+    assert.ok(Math.abs(ms - length) <= 1000 / 30, 'duration within one 30 fps frame')
+    assert.equal(findBox(table, 'stsz').readUInt32BE(8), Math.round((ms * 30) / 1000))
     for (const [suffix, fps] of [
       ['', 15],
       ['-lite', 10]
@@ -76,6 +94,7 @@ test('viewer pins the length and SHA-256 of each distributed clip', () => {
   for (const id of names)
     for (const [suffix, ext] of [
       ['', 'mp4'],
+      ['-lite', 'mp4'],
       ['', 'webp'],
       ['-lite', 'webp']
     ]) {
@@ -89,7 +108,7 @@ test('viewer pins the length and SHA-256 of each distributed clip', () => {
     }
 })
 
-test('Pages output contains only the viewer, its worker and the nine verified assets', async (t) => {
+test('Pages output contains only the viewer, its worker and the twelve verified assets', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'lyrics-pages-'))
   const out = join(dir, 'site')
   const files = createLyricsPages(out)
@@ -99,7 +118,9 @@ test('Pages output contains only the viewer, its worker and the nine verified as
     await rmdir(out)
     await rmdir(dir)
   })
-  const assets = names.flatMap((n) => ['.webp', '-lite.webp', '.mp4'].map((ext) => 'clips/' + n + ext))
+  const assets = names.flatMap((n) =>
+    ['.webp', '-lite.webp', '.mp4', '-lite.mp4'].map((ext) => 'clips/' + n + ext)
+  )
   assert.deepEqual(files, [...assets, 'index.html', 'lyrics-watch-sw.js', '.nojekyll'])
   assert.throws(() => createLyricsPages(out), { code: 'EEXIST' })
   const page = readFileSync(join(out, 'index.html'), 'utf8')

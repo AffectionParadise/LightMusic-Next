@@ -24,7 +24,7 @@ export function createLyricsPages(out) {
   const published = new Map()
   const posters = {}
   for (const name of clips) {
-    for (const ext of ['.webp', '-lite.webp', '.mp4']) {
+    for (const ext of ['.webp', '-lite.webp', '.mp4', '-lite.mp4']) {
       const file = name + ext,
         buf = read('clips/' + file)
       const hash = createHash('sha256').update(buf).digest('hex')
