@@ -12,200 +12,200 @@
 
 ### LRC、语言轨与编码
 
-| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |
-| --- | --- | --- | --- | --- | --- |
-| 普通 LRC | `lrc` | 逐行 | 通过 | 通过 | 通过 |
-| 重复行首 | `lrc` | 逐行 | 通过 | 通过 | 通过 |
-| 增强 LRC 词首 | `elrc` | 逐字 | 通过 | 通过 | 通过 |
-| 词尾角标 | `lrc` | 逐字 | 通过 | 通过 | 通过 |
-| EsLyric 方括号 | `eslrc` | 逐字 | 通过 | 通过 | 通过 |
-| LRC A2 | `alrc` | 逐字 | 通过 | 通过 | 通过 |
-| Salt Player | `spl` | 逐字 | 通过 | 通过 | 通过 |
-| 带小时的行首 | `lrc` | 逐行 | 行首 | 行首 | 行首 |
-| 分钟超过 59 | `lrc` | 逐行 | 通过 | 通过 | — |
-| 逗号小数 | `lrc` | 逐行 | 行首 | 行首 | — |
-| 冒号小数 | `lrc` | 逐行 | 通过 | 通过 | — |
-| 文件头偏移 | `lrc` | 逐行 | 通过 | 通过 | — |
-| 文件尾全局偏移 | `lrc` | 逐行 | 行首 | 行首 | — |
-| 同刻双行，按独立译轨核对 | `lrc` | 逐行+译 | 正文、行首、译 | 正文、行首、译 | — |
-| AirLyrics 斜线译文 | `lrc` | 逐行+译 | 正文、译 | 正文、译 | — |
-| LyricsX 译文附件 | `lrcx` | 逐行+译 | 正文、行首、译 | 正文、行首、译 | 正文、行首、译 |
-| LyricsX 时标附件 | `lrcx` | 逐字 | 正文、行首、逐字 | 正文、行首、逐字 | 正文、行首、逐字 |
-| LyricsX 注音附件 | `lrcx` | 逐行+注音 | 正文、行首、注音 | 正文、行首、注音 | — |
-| LyricsX 罗马音附件 | `lrcx` | 逐行+音 | 正文、行首、音 | 正文、行首、音 | — |
-| wshowlyrics 行首加方括号词首 | `lrcx` | 逐行 | 正文、行首 | 正文、行首 | 正文、行首 |
-| wshowlyrics 花括号注音 | `lrc` | 逐行+注音 | 正文、注音 | 正文、注音 | — |
-| 同一歌词重复再唱 | `lrc` | 逐字 | 通过 | 通过 | — |
-| 波斯文与零宽不连字 | `lrc` | 逐行 | 通过 | 通过 | — |
-| 空格分隔 offset | `lrc` | 逐行 | 行首 | 行首 | — |
-| 小时数的增强词时标 | `elrc` | 逐字 | 通过 | 通过 | — |
-| 遗留 LML | `lml` | 逐行 | 无入口 | 通过 | — |
-| UTF-16LE 有 BOM | `lrc` | 逐行 | 通过 | 通过 | — |
-| UTF-16BE 有 BOM | `lrc` | 逐行 | 通过 | 通过 | — |
-| UTF-16LE 无 BOM | `lrc` | 逐行 | 拒读 | 未命中 | — |
-| UTF-32LE 有 BOM | `lrc` | 逐行 | 拒读 | 未命中 | — |
-| GB18030 | `lrc` | 逐行 | 通过 | 通过 | — |
-| Big5 | `lrc` | 逐行 | 正文 | 正文 | — |
-| Shift_JIS | `lrc` | 逐行 | 正文 | 正文 | — |
-| EUC-KR | `lrc` | 逐行 | 正文 | 正文 | — |
-| Windows-1252 | `lrc` | 逐行 | 正文 | 正文 | — |
-| Windows-1251 | `lrc` | 逐行 | 正文 | 正文 | — |
-| 伴随 .trans.lrc | `lrc` | 逐行+译 | — | 通过 | — |
-| 伴随 .translation.lrc | `lrc` | 逐行+译 | — | 通过 | — |
-| 伴随 .t.lrc | `lrc` | 逐行+译 | — | 通过 | — |
-| 伴随 .roma.lrc | `lrc` | 逐行+音 | — | 通过 | — |
-| 伴随 .romaji.lrc | `lrc` | 逐行+音 | — | 通过 | — |
-| 伴随 .kana.lrc | `lrc` | 逐行+假名 | — | 通过 | — |
-| 伴随 .furigana.lrc | `lrc` | 逐行+假名 | — | 通过 | — |
-| 伴随 .en.lrc | `lrc` | 逐行+译 | — | 译 | — |
-| 伴随 .zh-Hans.lrc | `lrc` | 逐行+译 | — | 译 | — |
-| 伴随 .tlyric.lrc | `lrc` | 逐行+译 | — | 译 | — |
-| 伴随 .trans.txt | `lrc` | 逐行+译 | — | 通过 | — |
-| 伴随 .romalrc.lrc | `lrc` | 逐行+音 | — | 音 | — |
-| 伴随 .trans.ttml | `lrc` | 逐行+译 | — | 通过 | — |
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| 普通 LRC<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 重复行首<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 增强 LRC 词首<br>`elrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 词尾角标<br>`lrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| EsLyric 方括号<br>`eslrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| LRC A2<br>`alrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Salt Player<br>`spl` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 带小时的行首<br>`lrc` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 行首 |
+| 分钟超过 59<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 逗号小数<br>`lrc` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 — |
+| 冒号小数<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 文件头偏移<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 文件尾全局偏移<br>`lrc` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 — |
+| 同刻双行，按独立译轨核对<br>`lrc` | 逐行+译<br>手动 正文、行首、译 · 同名 正文、行首、译 · 无后缀 — |
+| AirLyrics 斜线译文<br>`lrc` | 逐行+译<br>手动 正文、译 · 同名 正文、译 · 无后缀 — |
+| LyricsX 译文附件<br>`lrcx` | 逐行+译<br>手动 正文、行首、译 · 同名 正文、行首、译 · 无后缀 正文、行首、译 |
+| LyricsX 时标附件<br>`lrcx` | 逐字<br>手动 正文、行首、逐字 · 同名 正文、行首、逐字 · 无后缀 正文、行首、逐字 |
+| LyricsX 注音附件<br>`lrcx` | 逐行+注音<br>手动 正文、行首、注音 · 同名 正文、行首、注音 · 无后缀 — |
+| LyricsX 罗马音附件<br>`lrcx` | 逐行+音<br>手动 正文、行首、音 · 同名 正文、行首、音 · 无后缀 — |
+| wshowlyrics 行首加方括号词首<br>`lrcx` | 逐行<br>手动 正文、行首 · 同名 正文、行首 · 无后缀 正文、行首 |
+| wshowlyrics 花括号注音<br>`lrc` | 逐行+注音<br>手动 正文、注音 · 同名 正文、注音 · 无后缀 — |
+| 同一歌词重复再唱<br>`lrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 波斯文与零宽不连字<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 空格分隔 offset<br>`lrc` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 — |
+| 小时数的增强词时标<br>`elrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 遗留 LML<br>`lml` | 逐行<br>手动 无入口 · 同名 通过 · 无后缀 — |
+| UTF-16LE 有 BOM<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| UTF-16BE 有 BOM<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| UTF-16LE 无 BOM<br>`lrc` | 逐行<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| UTF-32LE 有 BOM<br>`lrc` | 逐行<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| GB18030<br>`lrc` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| Big5<br>`lrc` | 逐行<br>手动 正文 · 同名 正文 · 无后缀 — |
+| Shift_JIS<br>`lrc` | 逐行<br>手动 正文 · 同名 正文 · 无后缀 — |
+| EUC-KR<br>`lrc` | 逐行<br>手动 正文 · 同名 正文 · 无后缀 — |
+| Windows-1252<br>`lrc` | 逐行<br>手动 正文 · 同名 正文 · 无后缀 — |
+| Windows-1251<br>`lrc` | 逐行<br>手动 正文 · 同名 正文 · 无后缀 — |
+| 伴随 .trans.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .translation.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .t.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .roma.lrc<br>`lrc` | 逐行+音<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .romaji.lrc<br>`lrc` | 逐行+音<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .kana.lrc<br>`lrc` | 逐行+假名<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .furigana.lrc<br>`lrc` | 逐行+假名<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .en.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 译 · 无后缀 — |
+| 伴随 .zh-Hans.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 译 · 无后缀 — |
+| 伴随 .tlyric.lrc<br>`lrc` | 逐行+译<br>手动 — · 同名 译 · 无后缀 — |
+| 伴随 .trans.txt<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
+| 伴随 .romalrc.lrc<br>`lrc` | 逐行+音<br>手动 — · 同名 音 · 无后缀 — |
+| 伴随 .trans.ttml<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
 
 ### 逐字歌词与平台封装
 
-| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |
-| --- | --- | --- | --- | --- | --- |
-| 网易云 YRC | `yrc` | 逐字 | 通过 | 通过 | 通过 |
-| QQ QRC 明文 | `qrc` | 逐字 | 通过 | 通过 | 通过 |
-| 酷狗 KRC 明文 | `krc` | 逐字 | 通过 | 通过 | 通过 |
-| 酷我 LRCX | `lrcx` | 逐字 | 通过 | 通过 | 通过 |
-| 咪咕 MRC 明文 | `mrc` | 逐字 | 通过 | 通过 | 通过 |
-| 整句长于末音节 | `qrc` | 逐字及行尾 | 行尾 | 行尾 | — |
-| 整句长于末音节 | `krc` | 逐字及行尾 | 行尾 | 行尾 | — |
-| 整句长于末音节 | `yrc` | 逐字及行尾 | 行尾 | 行尾 | — |
-| 整句长于末音节 | `mrc` | 逐字及行尾 | 行尾 | 行尾 | — |
-| TRC | `trc` | 逐字 | 通过 | 通过 | 正文、逐字 |
-| KSC | `ksc` | 逐字 | 通过 | 通过 | 正文、行首、逐字 |
-| KSC 组合字符 | `ksc` | 逐字 | 逐字 | 逐字 | — |
-| Lyricify Syllable | `lys` | 逐字 | 通过 | 通过 | 通过 |
-| Lyricify Lines | `lyl` | 区间 | 通过 | 通过 | 通过 |
-| Lyricify Quick Export | `lqe` | 逐字 | 通过 | 通过 | 通过 |
-| QRC 多个 LyricContent | `qrc` | 逐字+译 | 译 | 译 | 译 |
-| 带 language 的 KRC | `krc` | 逐字+译 | 通过 | 通过 | 通过 |
-| 带 language 的 KRC | `lrc` | 逐字+译 | 译 | 译 | 通过 |
-| 网易云原词与译音 | `json` | 逐字+译+音 | 通过 | 通过 | 通过 |
-| LX 常规与逐字并存 | `json` | 逐字+译 | 通过 | 通过 | 通过 |
-| 酷我 lrclist | `json` | 逐行 | 通过 | 通过 | 通过 |
-| 李志 lines | `json` | 逐行 | 通过 | 通过 | 通过 |
-| LRCLIB 同步及纯文本 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| LRCLIB 仅纯文本 | `json` | 文本 | 通过 | 通过 | 通过 |
-| Lyricsfile 1.0 草案 | `lyricsfile.yaml` | 逐字 | 无入口 | 未命中 | 正文、行首、逐字 |
-| LRCLIB 含 Lyricsfile | `json` | 逐字 | 逐字 | 逐字 | 逐字 |
-| 歌词字符串数组 | `json` | 文本 | 通过 | 通过 | 通过 |
-| 网易云嵌套 data | `json` | 逐字 | 通过 | 通过 | 通过 |
-| 逐字为空时保留普通歌词 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| Spotify Color Lyrics 外层 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| Spotify lines 内层 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| Spotify 无同步正文 | `json` | 文本 | 通过 | 通过 | 通过 |
-| Musixmatch 歌词体 | `json` | 文本 | 通过 | 通过 | 通过 |
-| Musixmatch 字幕体 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| Musixmatch RichSync 数组 | `json` | 逐字 | 拒读 | 未命中 | 正文、行首、逐字 |
-| Musixmatch RichSync 字符串 | `json` | 逐字 | 拒读 | 未命中 | 拒读 |
-| QQ Base64 歌词字段 | `json` | 逐行 | 正文、行首 | 正文、行首 | 正文、行首 |
-| QQ 三轨 Base64 | `json` | 逐行+译+音 | 正文、行首、译、音 | 正文、行首、译、音 | 正文、行首、译、音 |
-| 酷狗 content 外层 | `json` | 逐字 | 拒读 | 未命中 | 拒读 |
-| 汽水 Web 歌词外层 | `json` | 逐字+译 | 拒读 | 未命中 | 拒读 |
-| QRC 单层 XML | `qrc` | 逐字 | 通过 | 通过 | 通过 |
-| 对象内嵌 TTML | `json` | 逐行 | 正文、行首 | 正文、行首 | 行首 |
-| 嵌套 data.lyric | `json` | 逐行 | 通过 | 通过 | 通过 |
-| subtitles 与纯词并存 | `json` | 逐行 | 行首 | 行首 | 行首 |
-| Musixmatch 接口消息外层 | `json` | 逐行 | 通过 | 通过 | 通过 |
-| 无歌词的状态对象 | `json` | 应拒绝 | 通过 | 通过 | 通过 |
-| 秒区间数组 | `json` | 区间 | 通过 | 通过 | 正文、行首、行尾 |
-| 毫秒区间数组 | `json` | 区间 | 通过 | 通过 | 正文、行首、行尾 |
-| JSON Lines 单条 | `jsonl` | 区间 | 通过 | 通过 | 拒读 |
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| 网易云 YRC<br>`yrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| QQ QRC 明文<br>`qrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 酷狗 KRC 明文<br>`krc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 酷我 LRCX<br>`lrcx` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 咪咕 MRC 明文<br>`mrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 整句长于末音节<br>`qrc` | 逐字及行尾<br>手动 行尾 · 同名 行尾 · 无后缀 — |
+| 整句长于末音节<br>`krc` | 逐字及行尾<br>手动 行尾 · 同名 行尾 · 无后缀 — |
+| 整句长于末音节<br>`yrc` | 逐字及行尾<br>手动 行尾 · 同名 行尾 · 无后缀 — |
+| 整句长于末音节<br>`mrc` | 逐字及行尾<br>手动 行尾 · 同名 行尾 · 无后缀 — |
+| TRC<br>`trc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 正文、逐字 |
+| KSC<br>`ksc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 正文、行首、逐字 |
+| KSC 组合字符<br>`ksc` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 — |
+| Lyricify Syllable<br>`lys` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Lyricify Lines<br>`lyl` | 区间<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Lyricify Quick Export<br>`lqe` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| QRC 多个 LyricContent<br>`qrc` | 逐字+译<br>手动 译 · 同名 译 · 无后缀 译 |
+| 带 language 的 KRC<br>`krc` | 逐字+译<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 带 language 的 KRC<br>`lrc` | 逐字+译<br>手动 译 · 同名 译 · 无后缀 通过 |
+| 网易云原词与译音<br>`json` | 逐字+译+音<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| LX 常规与逐字并存<br>`json` | 逐字+译<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 酷我 lrclist<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 李志 lines<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| LRCLIB 同步及纯文本<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| LRCLIB 仅纯文本<br>`json` | 文本<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Lyricsfile 1.0 草案<br>`lyricsfile.yaml` | 逐字<br>手动 无入口 · 同名 未命中 · 无后缀 正文、行首、逐字 |
+| LRCLIB 含 Lyricsfile<br>`json` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 逐字 |
+| 歌词字符串数组<br>`json` | 文本<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 网易云嵌套 data<br>`json` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 逐字为空时保留普通歌词<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Spotify Color Lyrics 外层<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Spotify lines 内层<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Spotify 无同步正文<br>`json` | 文本<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Musixmatch 歌词体<br>`json` | 文本<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Musixmatch 字幕体<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Musixmatch RichSync 数组<br>`json` | 逐字<br>手动 拒读 · 同名 未命中 · 无后缀 正文、行首、逐字 |
+| Musixmatch RichSync 字符串<br>`json` | 逐字<br>手动 拒读 · 同名 未命中 · 无后缀 拒读 |
+| QQ Base64 歌词字段<br>`json` | 逐行<br>手动 正文、行首 · 同名 正文、行首 · 无后缀 正文、行首 |
+| QQ 三轨 Base64<br>`json` | 逐行+译+音<br>手动 正文、行首、译、音 · 同名 正文、行首、译、音 · 无后缀 正文、行首、译、音 |
+| 酷狗 content 外层<br>`json` | 逐字<br>手动 拒读 · 同名 未命中 · 无后缀 拒读 |
+| 汽水 Web 歌词外层<br>`json` | 逐字+译<br>手动 拒读 · 同名 未命中 · 无后缀 拒读 |
+| QRC 单层 XML<br>`qrc` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 对象内嵌 TTML<br>`json` | 逐行<br>手动 正文、行首 · 同名 正文、行首 · 无后缀 行首 |
+| 嵌套 data.lyric<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| subtitles 与纯词并存<br>`json` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 行首 |
+| Musixmatch 接口消息外层<br>`json` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 无歌词的状态对象<br>`json` | 应拒绝<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 秒区间数组<br>`json` | 区间<br>手动 通过 · 同名 通过 · 无后缀 正文、行首、行尾 |
+| 毫秒区间数组<br>`json` | 区间<br>手动 通过 · 同名 通过 · 无后缀 正文、行首、行尾 |
+| JSON Lines 单条<br>`jsonl` | 区间<br>手动 通过 · 同名 通过 · 无后缀 拒读 |
 
 ### AMLL、TTML 与定时副轨
 
-| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |
-| --- | --- | --- | --- | --- | --- |
-| AMLL 数组 | `amll` | 逐字+译+音 | 通过 | 通过 | 通过 |
-| AMLL 双后缀 | `amll.json` | 逐字+译+音 | 通过 | 通过 | 通过 |
-| AMLL data.lines | `json` | 逐字+译+音 | 通过 | 通过 | 通过 |
-| AMLL 双人及和声 | `json` | 逐字+译+音+声部+和声 | 通过 | 通过 | 通过 |
-| TTML 基本区间 | `ttml` | 区间 | 通过 | 通过 | 通过 |
-| TTML 基本区间 | `amll` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `amll.ttml` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `xml` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `dfxp` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `itt` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `tt` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `ismt` | 区间 | 通过 | 通过 | — |
-| TTML 基本区间 | `lrc` | 区间 | 通过 | 通过 | — |
-| 任意合法 XML 前缀 | `ttml` | 区间 | 通过 | 通过 | 正文、行首、行尾 |
-| TTML 帧时钟 | `ttml` | 区间 | 通过 | 通过 | — |
-| TTML tick 时钟 | `ttml` | 区间 | 通过 | 通过 | — |
-| 父容器相对时钟 | `ttml` | 区间 | 行首、行尾 | 行首、行尾 | 行首、行尾 |
-| 顺序容器 seq | `ttml` | 逐行 | 行首 | 行首 | — |
-| TTML 相对音节 | `ttml` | 逐字 | 逐字 | 逐字 | — |
-| 音乐 TTML 绝对音节 | `ttml` | 逐字 | 通过 | 通过 | 通过 |
-| AMLL 内联多轨 | `ttml` | 逐行+译+音+和声 | 通过 | 通过 | — |
-| 同句两种翻译，期望保留中文 | `ttml` | 逐行+译 | 译 | 译 | — |
-| 日语 ruby | `ttml` | 逐行+注音 | 通过 | 通过 | — |
-| 拼音 ruby | `ttml` | 逐行+注音 | 注音 | 注音 | — |
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| AMLL 数组<br>`amll` | 逐字+译+音<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| AMLL 双后缀<br>`amll.json` | 逐字+译+音<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| AMLL data.lines<br>`json` | 逐字+译+音<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| AMLL 双人及和声<br>`json` | 逐字+译+音+声部+和声<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| TTML 基本区间<br>`ttml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| TTML 基本区间<br>`amll` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`amll.ttml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`xml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`dfxp` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`itt` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`tt` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`ismt` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML 基本区间<br>`lrc` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 任意合法 XML 前缀<br>`ttml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 正文、行首、行尾 |
+| TTML 帧时钟<br>`ttml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| TTML tick 时钟<br>`ttml` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 父容器相对时钟<br>`ttml` | 区间<br>手动 行首、行尾 · 同名 行首、行尾 · 无后缀 行首、行尾 |
+| 顺序容器 seq<br>`ttml` | 逐行<br>手动 行首 · 同名 行首 · 无后缀 — |
+| TTML 相对音节<br>`ttml` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 — |
+| 音乐 TTML 绝对音节<br>`ttml` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| AMLL 内联多轨<br>`ttml` | 逐行+译+音+和声<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 同句两种翻译，期望保留中文<br>`ttml` | 逐行+译<br>手动 译 · 同名 译 · 无后缀 — |
+| 日语 ruby<br>`ttml` | 逐行+注音<br>手动 通过 · 同名 通过 · 无后缀 — |
+| 拼音 ruby<br>`ttml` | 逐行+注音<br>手动 注音 · 同名 注音 · 无后缀 — |
 
 ### 字幕与转写中的歌词
 
-| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |
-| --- | --- | --- | --- | --- | --- |
-| SRT 双行译文 | `srt` | 区间+译 | 通过 | 通过 | 通过 |
-| WebVTT 行内时标 | `vtt` | 逐字 | 通过 | 通过 | 通过 |
-| WebVTT 长后缀 | `webvtt` | 区间 | 通过 | 通过 | 通过 |
-| SBV 逗号区间 | `sbv` | 区间 | 通过 | 通过 | 通过 |
-| SSA Marked 字段 | `ssa` | 区间 | 通过 | 通过 | 通过 |
-| SAMI 长后缀 | `sami` | 区间 | 通过 | 通过 | — |
-| SRT 同语跨行不作译文 | `srt` | 区间 | 正文 | 正文 | — |
-| Podcast 字幕分段 | `json` | 区间 | 通过 | 通过 | 拒读 |
-| WebVTT ruby | `vtt` | 逐行+注音 | 正文、注音 | 正文、注音 | — |
-| ASS k 与 kf | `ass` | 逐字 | 通过 | 通过 | 通过 |
-| ASS 绝对 kt | `ass` | 逐字 | 逐字 | 逐字 | — |
-| SAMI 多语言 | `smi` | 区间+译 | 通过 | 通过 | 正文、行首、行尾、译 |
-| YouTube SRV3 的分段偏移 | `srv3` | 逐字 | 逐字 | 逐字 | 正文、行首、逐字 |
-| YouTube JSON3 的分段偏移 | `json3` | 逐字 | 逐字 | 逐字 | 逐字 |
-| B 站 BCC | `bcc` | 区间 | 通过 | 通过 | 拒读 |
-| Whisper 句内词级区间 | `json` | 逐字 | 逐字 | 逐字 | 逐字 |
-| WhisperX word_segments | `json` | 区间 | 拒读 | 未命中 | 拒读 |
-| 纯文本带换行 | `txt` | 文本 | 通过 | 通过 | 通过 |
-| 无歌词错误页 | `lrc` | 应拒绝 | 通过 | 通过 | 通过 |
-| 无正文时间戳 | `lrc` | 应拒绝 | 通过 | 通过 | 通过 |
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| SRT 双行译文<br>`srt` | 区间+译<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| WebVTT 行内时标<br>`vtt` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| WebVTT 长后缀<br>`webvtt` | 区间<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| SBV 逗号区间<br>`sbv` | 区间<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| SSA Marked 字段<br>`ssa` | 区间<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| SAMI 长后缀<br>`sami` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| SRT 同语跨行不作译文<br>`srt` | 区间<br>手动 正文 · 同名 正文 · 无后缀 — |
+| Podcast 字幕分段<br>`json` | 区间<br>手动 通过 · 同名 通过 · 无后缀 拒读 |
+| WebVTT ruby<br>`vtt` | 逐行+注音<br>手动 正文、注音 · 同名 正文、注音 · 无后缀 — |
+| ASS k 与 kf<br>`ass` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| ASS 绝对 kt<br>`ass` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 — |
+| SAMI 多语言<br>`smi` | 区间+译<br>手动 通过 · 同名 通过 · 无后缀 正文、行首、行尾、译 |
+| YouTube SRV3 的分段偏移<br>`srv3` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 正文、行首、逐字 |
+| YouTube JSON3 的分段偏移<br>`json3` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 逐字 |
+| B 站 BCC<br>`bcc` | 区间<br>手动 通过 · 同名 通过 · 无后缀 拒读 |
+| Whisper 句内词级区间<br>`json` | 逐字<br>手动 逐字 · 同名 逐字 · 无后缀 逐字 |
+| WhisperX word_segments<br>`json` | 区间<br>手动 拒读 · 同名 未命中 · 无后缀 拒读 |
+| 纯文本带换行<br>`txt` | 文本<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 无歌词错误页<br>`lrc` | 应拒绝<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| 无正文时间戳<br>`lrc` | 应拒绝<br>手动 通过 · 同名 通过 · 无后缀 通过 |
 
 ### 歌唱游戏、曲谱与和弦
 
-| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |
-| --- | --- | --- | --- | --- | --- |
-| UltraStar TXT | `txt` | 逐字 | 通过 | 通过 | — |
-| UltraStar 对唱 P2 | `txt` | 逐字+声部 | 通过 | 通过 | — |
-| UltraStar 仅金色说唱 G | `txt` | 逐字 | 通过 | 通过 | — |
-| SingStar XML | `xml` | 逐行 | 拒读 | 未命中 | — |
-| Happy Lyrics 明文记法 | `hrc` | 逐字 | 无入口 | 未命中 | — |
-| ChordPro | `cho` | 文本 | 通过 | 通过 | — |
-| ChordPro | `chopro` | 文本 | 通过 | 通过 | — |
-| ChordPro | `chordpro` | 文本 | 通过 | 通过 | — |
-| ChordPro | `crd` | 文本 | 无入口 | 未命中 | — |
-| ChordPro | `chord` | 文本 | 无入口 | 未命中 | — |
-| ChordPro | `pro` | 文本 | 无入口 | 未命中 | — |
-| ChordPro | `txt` | 文本 | 正文、行首 | 正文、行首 | — |
-| LilyPond | `ly` | 文本 | 通过 | 通过 | — |
-| ABC | `abc` | 文本 | 通过 | 通过 | — |
-| MEI | `mei` | 文本 | 通过 | 通过 | — |
-| MusicXML partwise | `musicxml` | 逐字 | 通过 | 通过 | — |
-| MusicXML timewise | `musicxml` | 逐字 | 拒读 | 未命中 | — |
-| MusicXML 第二段也保留 | `musicxml` | 逐行 | 正文、行首 | 正文、行首 | — |
-| MXL 单谱 | `mxl` | 逐字 | 通过 | 通过 | — |
-| MXL 主谱与额外 XML | `mxl` | 逐字 | 拒读 | 未命中 | — |
-| OpenLyrics XML | `xml` | 文本 | 通过 | 通过 | — |
-| OpenSong XML | `xml` | 文本 | 通过 | 通过 | — |
-| CD+G 指令识别 | `cdg` | 图形 | 通过 | 通过 | — |
-| ZIP 单 CDG | `zip` | 图形 | 通过 | 通过 | — |
-| ZIP 多 CDG 主动拒绝 | `zip` | 应拒绝 | 通过 | 通过 | — |
-| SMF 0 Lyric 事件 | `mid` | 逐行 | 通过 | 通过 | — |
-| KAR Text 事件 | `kar` | 逐行 | 通过 | 通过 | — |
-| SMF 1 Lyric 事件 | `midi` | 逐行 | 通过 | 通过 | — |
-| SMF 2 独立序列 | `midi` | 逐行 | 拒读 | 未命中 | — |
-| RIFF RMID | `rmi` | 逐行 | 无入口 | 未命中 | — |
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| UltraStar TXT<br>`txt` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| UltraStar 对唱 P2<br>`txt` | 逐字+声部<br>手动 通过 · 同名 通过 · 无后缀 — |
+| UltraStar 仅金色说唱 G<br>`txt` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| SingStar XML<br>`xml` | 逐行<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| Happy Lyrics 明文记法<br>`hrc` | 逐字<br>手动 无入口 · 同名 未命中 · 无后缀 — |
+| ChordPro<br>`cho` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ChordPro<br>`chopro` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ChordPro<br>`chordpro` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ChordPro<br>`crd` | 文本<br>手动 无入口 · 同名 未命中 · 无后缀 — |
+| ChordPro<br>`chord` | 文本<br>手动 无入口 · 同名 未命中 · 无后缀 — |
+| ChordPro<br>`pro` | 文本<br>手动 无入口 · 同名 未命中 · 无后缀 — |
+| ChordPro<br>`txt` | 文本<br>手动 正文、行首 · 同名 正文、行首 · 无后缀 — |
+| LilyPond<br>`ly` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ABC<br>`abc` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| MEI<br>`mei` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| MusicXML partwise<br>`musicxml` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| MusicXML timewise<br>`musicxml` | 逐字<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| MusicXML 第二段也保留<br>`musicxml` | 逐行<br>手动 正文、行首 · 同名 正文、行首 · 无后缀 — |
+| MXL 单谱<br>`mxl` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 — |
+| MXL 主谱与额外 XML<br>`mxl` | 逐字<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| OpenLyrics XML<br>`xml` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| OpenSong XML<br>`xml` | 文本<br>手动 通过 · 同名 通过 · 无后缀 — |
+| CD+G 指令识别<br>`cdg` | 图形<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ZIP 单 CDG<br>`zip` | 图形<br>手动 通过 · 同名 通过 · 无后缀 — |
+| ZIP 多 CDG 主动拒绝<br>`zip` | 应拒绝<br>手动 通过 · 同名 通过 · 无后缀 — |
+| SMF 0 Lyric 事件<br>`mid` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| KAR Text 事件<br>`kar` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| SMF 1 Lyric 事件<br>`midi` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
+| SMF 2 独立序列<br>`midi` | 逐行<br>手动 拒读 · 同名 未命中 · 无后缀 — |
+| RIFF RMID<br>`rmi` | 逐行<br>手动 无入口 · 同名 未命中 · 无后缀 — |
 
 手动共 159 项，通过 99，字段差异 42，无入口 7，拒读 11。
 
@@ -215,33 +215,33 @@
 
 ## 音频标签
 
-使用最小媒体样本，通过 music-metadata、embeddedLyrics 和关闭联网的 resolveLyrics。标签列为 common.lyrics 条目数。
+使用最小媒体样本，通过 music-metadata、embeddedLyrics 和关闭联网的 resolveLyrics。样本名下的标签数为 common.lyrics 条目数。
 
-| 样本 | 标签 | 核对目标 | 结果 |
-| --- | ---: | --- | --- |
-| ID3 USLT | 1 | 逐行 | 通过 |
-| ID3 ULT | 0 | 逐行 | 未命中 |
-| ID3 SYLT | 1 | 逐行 | 通过 |
-| ID3 SLT | 0 | 逐行 | 未命中 |
-| ID3 SYLT 每音节无空白 | 1 | 逐行 | 正文、行首 |
-| ID3 TXXX LYRICS | 0 | 逐行 | 未命中 |
-| Lyrics3 v1 | 0 | 文本 | 未命中 |
-| Lyrics3 v2 | 0 | 逐行 | 未命中 |
-| FLAC LYRICS | 1 | 逐行 | 通过 |
-| FLAC UNSYNCEDLYRICS | 1 | 逐行 | 通过 |
-| FLAC SYNCEDLYRICS | 0 | 逐行 | 未命中 |
-| FLAC LYRICS-eng | 0 | 逐行 | 未命中 |
-| FLAC LYRICS:eng | 0 | 逐行 | 未命中 |
-| FLAC LYRICS 全局偏移 | 1 | 逐行 | 行首 |
-| FLAC LYRICS 增强逐字 | 1 | 逐字 | 通过 |
-| FLAC LYRICS 多重行首 | 1 | 逐行 | 通过 |
-| FLAC LYRICS TTML | 1 | 区间 | 通过 |
-| FLAC LYRICS YRC | 1 | 逐字 | 通过 |
-| FLAC LYRICS TRC | 1 | 逐字 | 正文、逐字 |
-| ID3 SYLT MPEG 帧 | 1 | 逐行 | 通过 |
-| ID3 SYLT 同步换行 | 1 | 逐行 | 通过 |
-| M4A ©lyr | 1 | 逐行 | 通过 |
-| WAV ID3 USLT | 1 | 逐行 | 通过 |
+| 样本与标签数 | 核对目标与结果 |
+| --- | --- |
+| ID3 USLT<br>1 | 逐行<br>结果 通过 |
+| ID3 ULT<br>0 | 逐行<br>结果 未命中 |
+| ID3 SYLT<br>1 | 逐行<br>结果 通过 |
+| ID3 SLT<br>0 | 逐行<br>结果 未命中 |
+| ID3 SYLT 每音节无空白<br>1 | 逐行<br>结果 正文、行首 |
+| ID3 TXXX LYRICS<br>0 | 逐行<br>结果 未命中 |
+| Lyrics3 v1<br>0 | 文本<br>结果 未命中 |
+| Lyrics3 v2<br>0 | 逐行<br>结果 未命中 |
+| FLAC LYRICS<br>1 | 逐行<br>结果 通过 |
+| FLAC UNSYNCEDLYRICS<br>1 | 逐行<br>结果 通过 |
+| FLAC SYNCEDLYRICS<br>0 | 逐行<br>结果 未命中 |
+| FLAC LYRICS-eng<br>0 | 逐行<br>结果 未命中 |
+| FLAC LYRICS:eng<br>0 | 逐行<br>结果 未命中 |
+| FLAC LYRICS 全局偏移<br>1 | 逐行<br>结果 行首 |
+| FLAC LYRICS 增强逐字<br>1 | 逐字<br>结果 通过 |
+| FLAC LYRICS 多重行首<br>1 | 逐行<br>结果 通过 |
+| FLAC LYRICS TTML<br>1 | 区间<br>结果 通过 |
+| FLAC LYRICS YRC<br>1 | 逐字<br>结果 通过 |
+| FLAC LYRICS TRC<br>1 | 逐字<br>结果 正文、逐字 |
+| ID3 SYLT MPEG 帧<br>1 | 逐行<br>结果 通过 |
+| ID3 SYLT 同步换行<br>1 | 逐行<br>结果 通过 |
+| M4A ©lyr<br>1 | 逐行<br>结果 通过 |
+| WAV ID3 USLT<br>1 | 逐行<br>结果 通过 |
 
 标签共 23 项，通过 12，未命中 8，字段差异 3。
 

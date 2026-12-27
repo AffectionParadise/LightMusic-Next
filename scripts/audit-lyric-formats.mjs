@@ -263,12 +263,7 @@ try {
     for (const { family, name, ext, body, expected, aux, detect } of cases) {
       if (family !== group) {
         group = family
-        emit(
-          '### ' + group,
-          '',
-          '| 样本 | 后缀 | 核对目标 | 手动 | 同名 | 无后缀 |',
-          '| --- | --- | --- | --- | --- | --- |'
-        )
+        emit('### ' + group, '', '| 样本与后缀 | 核对目标与结果 |', '| --- | --- |')
       }
       const base = join(temp.path, 'sample' + ++number)
       const file = base + '.' + ext
@@ -286,7 +281,9 @@ try {
       result.forEach((v, i) => {
         if (v !== dash) totals[i].push(v)
       })
-      emit('| ' + [name, tick(ext), goal(expected), ...result].join(' | ') + ' |')
+      emit(
+        `| ${name}<br>${tick(ext)} | ${goal(expected)}<br>手动 ${direct} · 同名 ${auto} · 无后缀 ${sniff} |`
+      )
       if (cases[number]?.family !== group) emit('')
     }
     const untested = lyricFormats.filter(
@@ -298,10 +295,10 @@ try {
     emit(
       '## 音频标签',
       '',
-      '使用最小媒体样本，通过 music-metadata、扫描器 fileLyrics 和关闭联网的 resolveLyrics。标签列为 common.lyrics 条目数。',
+      '使用最小媒体样本，通过 music-metadata、扫描器 fileLyrics 和关闭联网的 resolveLyrics。样本名下的标签数为 common.lyrics 条目数。',
       '',
-      '| 样本 | 标签 | 核对目标 | 结果 |',
-      '| --- | ---: | --- | --- |'
+      '| 样本与标签数 | 核对目标与结果 |',
+      '| --- | --- |'
     )
     const embedded = []
     for (const { name, ext, body, expected } of tags) {
@@ -315,7 +312,7 @@ try {
         expected
       )
       embedded.push(result)
-      emit('| ' + [name, common.lyrics?.length ?? 0, goal(expected), result].join(' | ') + ' |')
+      emit(`| ${name}<br>${common.lyrics?.length ?? 0} | ${goal(expected)}<br>结果 ${result} |`)
     }
     if (checkResults && [...totals.flat(), ...embedded].some((v) => v !== ok)) process.exitCode = 1
     emit('', '标签共 ' + embedded.length + ' 项，' + count(embedded) + '。', '')
