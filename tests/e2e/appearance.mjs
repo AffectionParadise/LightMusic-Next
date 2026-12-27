@@ -1,6 +1,7 @@
 import { answerPrompt } from '../helpers/decision.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
 import { _electron as electron } from 'playwright'
+import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { renameSync, readdirSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -93,6 +94,7 @@ const paths = [track + '.wav', second + '.wav']
 const immersive = process.argv.includes('--immersive')
 const island = process.argv.includes('--island')
 const smtc = island && process.platform === 'win32' && process.argv.includes('--smtc')
+  ? 'LightMusic-SMTC-' + randomUUID() : undefined
 if (immersive) {
   writeFileSync(
     second + '.lrc',
@@ -155,7 +157,10 @@ assert.ok((await parseFile(track + '.wav')).common.picture?.length)
 const matrix = process.argv.includes('--overlay-matrix')
 const overlayTest = process.argv.some(arg => arg.startsWith('--overlay-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
-if (smtc) env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
+if (smtc) {
+  env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
+  env.LIGHTMUSIC_TEST_SMTC = smtc
+}
 delete env.ELECTRON_RUN_AS_NODE
 const scale =
   sectionTest ||
@@ -265,7 +270,7 @@ try {
   } else if (immersive) {
     await testImmersiveCover({ app, w, click, snap, shots, send, read })
   } else if (island) {
-    await testIsland({ app, w, click, read, send, snap, errors })
+    await testIsland({ app, w, click, read, send, snap, errors, smtc })
   } else if (process.argv.includes('--sleep-timer-hidden')) {
     await testHiddenTimerExit({ app, w, read, send })
   } else if (timerTest) {

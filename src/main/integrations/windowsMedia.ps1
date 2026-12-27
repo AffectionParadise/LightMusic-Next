@@ -55,6 +55,8 @@ $revision = 0
 $ids = @{}
 $last = $null
 $lastPin = 0
+$isolated = $env:LIGHTMUSIC_TEST_WINDOWS -eq 'hidden'
+$fixture = $env:LIGHTMUSIC_TEST_SMTC
 while ($null -ne ($line = [Console]::ReadLine())) {
     if ($line -notmatch '^(poll|select|toggle|next|previous|seek) (\d+) (\d+) (\d+)$') { break }
     $action = $Matches[1]
@@ -76,8 +78,15 @@ while ($null -ne ($line = [Console]::ReadLine())) {
         $seen = @{}
         foreach ($item in $manager.GetSessions()) {
             $name = $item.SourceAppUserModelId
-            # Isolated hidden desktop tests can only see their synthetic player.
-            if ($env:LIGHTMUSIC_TEST_WINDOWS -eq 'hidden' -and $name -ne 'powershell.exe') { continue }
+            # A packaged terminal can lend its app ID to PowerShell. Restrict
+            # hidden tests to their own marked session, even across test runs.
+            if ($isolated) {
+                if (!$fixture) { continue }
+                try {
+                    $properties = Wait-MediaResult ($item.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                } catch { continue }
+                if ($properties.AlbumArtist -cne $fixture) { continue }
+            }
             if (!$name -or $name -match 'org\.lightmusic\.desktop\.electron|(^|[\\/!])(?:lightmusic(?:-next)?|electron)(?:\.exe)?$') { continue }
             $seen[$name] = 1 + [int]$seen[$name]
             $key = $name + ':' + $seen[$name]
@@ -89,6 +98,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             $rank = 2 * [int]($info.PlaybackStatus -eq 'Playing') + [int]($item -eq $current)
             if (($pin -and $pin -eq $id) -or (!$pin -and $rank -gt $best)) {
                 $selected = $item
+                if ($isolated) { $meta = $properties }
                 $player = $id
                 $best = $rank
                 $playback = $info
@@ -112,7 +122,9 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                 $artDirty.Reset()
                 $coverAttempts = 0
             }
-            $meta = Wait-MediaResult ($selected.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+            if (!$isolated) {
+                $meta = Wait-MediaResult ($selected.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+            }
             try { $timeline = $selected.GetTimelineProperties() } catch { $timeline = $null }
             $title = Limit-Field $meta.Title
             $artist = Limit-Field $meta.Artist
@@ -122,7 +134,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             if ($identity -cne $last) {
                 $revision++
                 $previousCover = if ($last) { $sentCover } else { $null }
-                $sentCover = $null
+                $sentCover = $candidate = $null
                 $last = $identity
                 $coverAttempts = 0
             }
@@ -165,7 +177,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                 }
             } elseif (!$meta.Thumbnail) {
                 if ($sentCover) { $reply.cover = $null }
-                $sentCover = $null
+                $sentCover = $candidate = $null
                 $coverAttempts = 0
             } else {
                 if ($watchFailed -and [DateTime]::UtcNow -ge $retryAt) { $coverAttempts = 0 }
@@ -178,16 +190,22 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                         # Give the player one update to supply a replacement.
                         if ($previousCover -and [string]::Equals($image, $previousCover)) {
                             $previousCover = $null
+                        } elseif ($sentCover -and ![string]::Equals($image, $sentCover) -and
+                                  ![string]::Equals($image, $candidate)) {
+                            # PotPlayer can publish the next thumbnail before
+                            # its title. Confirm a picture-only change once.
+                            $candidate = $image
+                            $coverAttempts = 1
                         } else {
                             if (![string]::Equals($image, $sentCover)) { $reply.cover = $image }
                             $sentCover = $image
-                            $previousCover = $null
+                            $previousCover = $candidate = $null
                             $coverAttempts = 3
                         }
                     } catch { }
                 }
             }
-        } else { $last = $sentCover = $previousCover = $null }
+        } else { $last = $sentCover = $previousCover = $candidate = $null }
         [Console]::WriteLine((ConvertTo-Json -InputObject $reply -Depth 4 -Compress))
     } catch {
         [Console]::WriteLine((ConvertTo-Json @{ failed = $true } -Compress))

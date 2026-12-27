@@ -11,7 +11,7 @@ export type LyricsLookup = (
   online: boolean,
   preferred: string,
   signal: AbortSignal
-) => Promise<LyricsData | undefined>
+) => Promise<(LyricsData & { localCover?: string }) | undefined>
 
 export function provider(name: string) {
   if (/cloudmusic|netease.*music|网易云音乐/i.test(name)) return 'NC'
@@ -34,22 +34,50 @@ function playerLabel({ id, name }: IslandPlayer): IslandPlayer {
 function mediaLabels(track: MediaTrack, player: IslandPlayer) {
   const raw = track.artist.replace(/\\+u(002f|003b|3001|ff0f|ff1b|ff06)/gi, (_, hex) =>
     String.fromCharCode(parseInt(hex, 16)))
+  // Validate before splitting and whitespace cleanup. Only the punctuation
+  // escapes we display are allowed in an otherwise path-free search term.
+  const unsafe = [track.title, raw].some(field =>
+    /[\\:\r\n]|^\s*\/|(?:^|\s)\.\.?\//.test(field.replace(/\\+u(?:002[267f]|003[ce]|00a0)/gi, ' ')))
   const names = artistNames(raw).flatMap(part => part
     .split(/[;；／]|(?<=\p{Script=Han})\s*[&＆,，]|[&＆,，]\s*(?=\p{Script=Han})/u)
     .map(name => name.trim()).filter(Boolean)).slice(0, 30)
   const site = provider(player.name)
+  const title = displayText(track.title)
   return {
-    title: displayText(track.title) || player.name,
+    unsafe: unsafe || !title,
+    title: title || player.name,
     album: displayText(track.album),
     artist: names.join(' / '),
     credits: names.map(name => ({ name })),
     source: site === 'auto' ? undefined : site
   }
 }
+// SMTC can turn embedded artwork into a Windows bitmap. Accept only complete,
+// bounded RGB/bitfield thumbnails here, without changing the network allowlist.
+function bitmap(bytes: Buffer) {
+  if (bytes.length < 54 || bytes.readUInt16LE(0) !== 0x4d42) return false
+  const header = bytes.readUInt32LE(14), offset = bytes.readUInt32LE(10)
+  const width = bytes.readInt32LE(18), height = Math.abs(bytes.readInt32LE(22))
+  const depth = bytes.readUInt16LE(28), compression = bytes.readUInt32LE(30)
+  if (![40, 108, 124].includes(header) || bytes.readUInt16LE(26) !== 1 ||
+      ![24, 32].includes(depth) || !(compression === 0 || (compression === 3 && depth === 32)) ||
+      width < 1 || !height || width > 4096 || height > 4096) return false
+  const masks = compression === 3 && header === 40 ? 12 : 0
+  if (offset < 14 + header + masks || offset + Math.ceil(width * depth / 32) * 4 * height !== bytes.length)
+    return false
+  // PotPlayer omits the 40-byte DIB header from bfSize. Correct just that
+  // variant, only after checking every row is present in the actual stream.
+  const size = bytes.readUInt32LE(2)
+  if (size === bytes.length) return true
+  if (header !== 40 || offset !== 54 || size !== bytes.length - header) return false
+  bytes.writeUInt32LE(bytes.length, 2)
+  return true
+}
 function artwork(text: string) {
   const bytes = Buffer.from(text, 'base64')
-  const mime = rasterMime(bytes)
-  if (mime && bytes.length <= 2097152) return 'data:' + mime + ';base64,' + bytes.toString('base64')
+  if (bytes.length > 2097152) return
+  const mime = rasterMime(bytes) || (bitmap(bytes) && 'image/bmp')
+  if (mime) return 'data:' + mime + ';base64,' + bytes.toString('base64')
 }
 
 type Anchor = { at: number; position: number; rate: number; duration: number }
@@ -82,6 +110,7 @@ export function islandMedia(
   connect = windowsMedia
 ) {
   let session = --sequence
+  let pickerSession: number | undefined
   const media: IslandMedia = {
     pin: 0,
     players: [],
@@ -92,9 +121,12 @@ export function islandMedia(
     seek: false
   }
   let track: MediaTrack | undefined, anchor: Anchor | undefined, cover: string | undefined
+  let localCover: string | undefined
   let labels: ReturnType<typeof mediaLabels> | undefined
   let visit = 0
-  let waitingForTimeline = false
+  // Keep each live player's raw sample and effective clock together. Pinning
+  // another player must not undo a seek or count time spent paused.
+  const samples = new Map<number, { track: MediaTrack; waiting: boolean; anchor: Anchor }>()
   let lines: Line[] = []
   let job: AbortController | undefined
   let ticker: NodeJS.Timeout | undefined, notice: NodeJS.Timeout | undefined
@@ -103,12 +135,15 @@ export function islandMedia(
     return anchor ? position(anchor, Date.now()) : 0
   }
   function clearTrack() {
+    // A source selection can be sent from the connecting card just as its
+    // first track arrives. Only the picker may use that trackless session.
+    pickerSession = track ? undefined : session
     job?.abort()
     job = undefined
     clearInterval(ticker)
     clearTimeout(notice)
     ticker = undefined
-    track = anchor = cover = undefined
+    track = anchor = cover = localCover = undefined
     labels = undefined
     visit++
     lines = []
@@ -119,15 +154,17 @@ export function islandMedia(
     job?.abort()
     job = undefined
     lines = []
-    if (!track?.title || !track.artist || !anchor?.duration || !media.player) return
-    const song = track,
+    if (!track || !labels?.artist || labels.unsafe || !anchor?.duration || !media.player) return
+    const song = { ...track, title: labels.title, artist: labels.artist, album: labels.album },
       preferred = provider(media.player.name)
     const request = (job = new AbortController())
     const { signal } = request
     const timer = setTimeout(() => {
       void lookup(song, media.online, preferred, signal)
         .then((data) => {
-          if (!signal.aborted && data?.lyric) {
+          if (signal.aborted) return
+          localCover = data?.localCover
+          if (data?.lyric) {
             const parsed = parseLyric(data.lyric, data.translation, data.roman, data.voices, data.kana)
             if (parsed.length) lines = parsed
           }
@@ -146,6 +183,9 @@ export function islandMedia(
     const next = report?.track
     const before = JSON.stringify(media)
     media.players = report?.players.map(playerLabel) || []
+    for (const id of samples.keys()) {
+      if (!media.players.some(p => p.id === id)) samples.delete(id)
+    }
     const selected = media.players.find((p) => p.id === (media.pin || next?.id))
     const status = media.status
     if (!next || !selected || selected.id !== next.id) {
@@ -156,17 +196,19 @@ export function islandMedia(
       if (reset || JSON.stringify(media) !== before) changed()
       return
     }
-    const changedSong = track?.title !== next.title || track?.artist !== next.artist
+    const sample = samples.get(next.id), prior = sample?.track
+    const sameSong = !!prior && prior.title === next.title && prior.artist === next.artist &&
+      (!prior.album || !next.album || prior.album === next.album)
     const fresh = !track || track.id !== next.id || track.revision !== next.revision ||
-      changedSong || track.album !== next.album || media.player?.name !== selected.name
+      !sameSong || track.album !== next.album || media.player?.name !== selected.name
     // Title, artwork and timeline are independent SMTC updates. Never reuse the
     // prior song's running clock while the new position is still outstanding.
-    waitingForTimeline =
-      track?.id === next.id &&
-      (waitingForTimeline || changedSong) &&
-      track.updated === next.updated &&
-      track.position === next.position &&
-      track.duration === next.duration
+    const unchanged = !!prior && prior.updated === next.updated &&
+      prior.position === next.position && prior.duration === next.duration
+    const waitingForTimeline = unchanged && (sample?.waiting || !sameSong)
+    // Windows Media Player can accept a paused seek without publishing the
+    // new timestamp until Play. A fresh sample always wins over our target.
+    const seek = !next.playing && !waitingForTimeline ? report.acceptedSeek : undefined
     const duration =
       !waitingForTimeline && next.duration > 0 && next.duration <= 86400 && next.updated > 0
         ? next.duration
@@ -197,7 +239,10 @@ export function islandMedia(
     media.next = next.next
     media.seek = next.seek && duration > 0
     const oldTime = time()
-    anchor = timeline({ ...next, duration }, Date.now(), anchor)
+    const previous = seek === undefined && sameSong && (unchanged || next.updated < prior.updated)
+      ? sample?.anchor : undefined
+    anchor = timeline({ ...next, duration, position: seek ?? next.position }, Date.now(), previous)
+    samples.set(next.id, { track: next, waiting: waitingForTimeline, anchor })
     track = next
     if (report.cover !== undefined) cover = report.cover ? artwork(report.cover) : undefined
     if (reload) load()
@@ -216,6 +261,10 @@ export function islandMedia(
 
   const connection = connect(receive)
   return {
+    accepts(action: IslandAction, token: unknown) {
+      return !closed && (token === session ||
+        (action === 'source' && pickerSession !== undefined && token === pickerSession))
+    },
     get session() {
       return session
     },
@@ -240,7 +289,7 @@ export function islandMedia(
           album: labels.album,
           by: creditLabels(labels),
           video: false,
-          cover
+          cover: cover || localCover
         },
         available: !!track?.toggle,
         liked: false,
@@ -303,6 +352,7 @@ export function islandMedia(
     },
     close() {
       closed = true
+      samples.clear()
       clearTrack()
       connection.close()
     }

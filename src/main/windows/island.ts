@@ -754,7 +754,7 @@ export function musicIsland(source: Source) {
           if (windows && !backgroundTest && (role === 'island' || stale || (fromStrip && !strip.isFocused())))
             recover()
           else present(w, role === 'island' ? 'inactive' : 'focus')
-        } else if (ready.has(w) && session === (external?.session ?? source.state().session)) {
+        } else if (ready.has(w) && (external ? external.accepts(action, session) : session === source.state().session)) {
           if (manager.move && ['expand', 'portrait', 'focus', 'dock', 'quieter', 'louder'].includes(action))
             return
           void act(action, time)?.catch(() => {

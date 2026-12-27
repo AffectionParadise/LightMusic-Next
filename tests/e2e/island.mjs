@@ -7,9 +7,10 @@ import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 
 const action = (page, name) => page.locator('[data-action="' + name + '"]')
-async function testWindowsPlayer(card, strip, read, snap) {
+async function testWindowsPlayer(card, strip, read, snap, smtc) {
   const script = readFileSync(new URL('./island-player.ps1', import.meta.url), 'utf8')
   const player = spawn('powershell.exe', ['-Mta', '-NoProfile', '-NonInteractive', '-Command', script], {
+    env: { ...process.env, LIGHTMUSIC_TEST_SMTC: smtc },
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'inherit']
   })
@@ -37,7 +38,12 @@ async function testWindowsPlayer(card, strip, read, snap) {
     await card.locator('[data-action="online"][aria-pressed=true]').waitFor()
     await action(card, 'online').click()
     await card.locator('[data-action="online"][aria-pressed=false]').waitFor()
-    await card.getByRole('button', { name: /^powershell$/i }).click()
+    const fixture = card.locator('[data-player]:not([data-player="-1"]):not([data-player="0"])')
+    assert.equal(await fixture.count(), 1)
+    const name = (await fixture.innerText()).trim()
+    assert.ok(name)
+    assert.equal(await action(card, 'source').getAttribute('aria-label'), '选择播放器 · ' + name)
+    await card.getByRole('button', { name, exact: true }).click()
     await card.getByText('固定', { exact: true }).waitFor()
     await strip.getByText('星光沿着指尖流动', { exact: true }).waitFor()
     await card.waitForFunction(() =>
@@ -182,7 +188,7 @@ export async function testEmptyIsland({ app, w, click, read }) {
   assert.equal((await read()).mini, false)
 }
 
-export async function testIsland({ app, w, click, send, read, snap, errors }) {
+export async function testIsland({ app, w, click, send, read, snap, errors, smtc }) {
   const set = (patch) => send({ type: 'settings', patch })
   await set({ translation: true, wordByWord: true, reduce: true, mode: 103, volume: 0.5 })
   await click('设置')
@@ -228,8 +234,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await strip.mouse.move(0, 0)
   await snap('island-strip', strip)
   await snap('island-card', card)
-  if (process.platform === 'win32' && process.argv.includes('--smtc'))
-    await testWindowsPlayer(card, strip, read, snap)
+  if (smtc) await testWindowsPlayer(card, strip, read, snap, smtc)
   await strip.mouse.move(100, 24)
   await strip.mouse.wheel(0, 100)
   await strip.getByRole('status').filter({ hasText: '音量 45%' }).waitFor()

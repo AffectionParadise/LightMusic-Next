@@ -139,6 +139,24 @@ it('rejects stale artist clicks during a track change, repeated player selection
   expect(open).not.toHaveBeenCalled()
 })
 
+it('accepts only picker actions from the connecting frame when a player becomes ready', () => {
+  const { channel, publish } = fixture()
+  publish({ players, track: song })
+  const previous = channel.session
+  channel.select(2)
+  const connecting = channel.session
+  publish({ players, track: { ...song, id: 2, revision: 2 } })
+  expect(channel.accepts('source', previous)).toBe(false)
+  expect(channel.accepts('source', undefined)).toBe(false)
+  expect(channel.accepts('source', connecting)).toBe(true)
+  expect(channel.accepts('credit', connecting)).toBe(false)
+  expect(channel.accepts('next', connecting)).toBe(false)
+  expect(channel.accepts('next', channel.session)).toBe(true)
+  publish({ players: [] })
+  expect(channel.accepts('source', connecting)).toBe(false)
+  channel.close()
+})
+
 it('pins a player, guards transport capabilities and clears state on disconnect', () => {
   const { channel, publish, view, request, close, tick } = fixture()
   expect(provider('NetEase.CloudMusic_123!App')).toBe('NC')
@@ -236,6 +254,153 @@ it('drops late lyrics, keeps the current artwork across polls and never uses an 
   expect(view().lines[1]).toMatchObject({ text: '第二句', time: 12, sub: 'Translation' })
   publish({ players, track: { ...next, updated: 0 } })
   expect(view()).toMatchObject({ lines: [], duration: 0, media: { seek: false } })
+  channel.close()
+})
+
+it('uses the visible credits for timed lyrics without turning paths into lookups', async () => {
+  const lookup = vi.fn<LyricsLookup>().mockResolvedValue({ lyric })
+  const { channel, publish, view } = fixture(lookup)
+  const track = { ...song, title: '夜航 &amp; 归途', artist: '林屿\\u0026苏禾', album: 'A&amp;B' }
+  publish({ players, track })
+  await vi.advanceTimersByTimeAsync(301)
+  expect(lookup).toHaveBeenCalledWith({
+    ...track, title: '夜航 & 归途', artist: '林屿 / 苏禾', album: 'A&B'
+  }, false, 'NC', expect.any(AbortSignal))
+  expect(view().lines[1].time).toBe(12)
+  channel.act('online')
+  for (const artist of ['C:\\Private\\song', '/home/音乐', '..\\music', '林屿\n地址', '\\u002f音乐']) {
+    publish({ players, track: { ...song, artist, updated: Date.now() } })
+    await vi.advanceTimersByTimeAsync(301)
+    expect(view().lines).toEqual([])
+  }
+  expect(lookup).toHaveBeenCalledOnce()
+  channel.close()
+})
+
+it('renders PotPlayer and Windows Media Player bitmaps and rejects incomplete or oversized pixels', () => {
+  const { channel, publish, view } = fixture()
+  const bmp = (header: number) => {
+    const offset = header + 14
+    const bytes = Buffer.alloc(offset + 4)
+    bytes.write('BM')
+    bytes.writeUInt32LE(bytes.length - (header === 40 ? 40 : 0), 2)
+    bytes.writeUInt32LE(offset, 10)
+    bytes.writeUInt32LE(header, 14)
+    bytes.writeUInt32LE(1, 18)
+    bytes.writeInt32LE(-1, 22)
+    bytes.writeUInt16LE(1, 26)
+    bytes.writeUInt16LE(32, 28)
+    if (header === 124) bytes.writeUInt32LE(3, 30)
+    return bytes
+  }
+  const show = (bytes: Buffer) => {
+    publish({ players, track: song, cover: bytes.toString('base64') })
+    return view().track?.cover
+  }
+  for (const header of [40, 124]) {
+    const image = bmp(header)
+    const cover = show(image)
+    image.writeUInt32LE(image.length, 2)
+    expect(cover).toBe('data:image/bmp;base64,' + image.toString('base64'))
+    expect(show(image.subarray(0, -1))).toBeUndefined()
+    for (const [at, value] of [[18, 9000], [22, 0], [10, 14], [30, 4], [2, 1]]) {
+      const broken = Buffer.from(image)
+      broken.writeUInt32LE(value, at)
+      expect(show(broken)).toBeUndefined()
+    }
+  }
+  expect(show(Buffer.from('BM'))).toBeUndefined()
+  channel.close()
+})
+
+it('keeps a stale paused timestamp out of a new track across reselecting the player', () => {
+  const { channel, publish, view } = fixture()
+  publish({ players, track: song })
+  const next = { ...song, revision: 2, title: '新曲目' }
+  publish({ players, track: next })
+  channel.select(2)
+  publish({ players, track: { ...song, id: 2, revision: 3 } })
+  expect(view().time).toBe(12)
+  channel.select(1)
+  publish({ players, track: { ...next, revision: 4 } })
+  expect(view()).toMatchObject({ time: 0, duration: 0, lines: [], media: { seek: false } })
+  publish({ players, track: { ...next, revision: 4, updated: Date.now(), position: 0, playing: true } })
+  vi.advanceTimersByTime(1100)
+  expect(view().time).toBeCloseTo(1.1)
+  expect(view().media?.seek).toBe(true)
+  publish({ players: [] })
+  publish({ players, track: { ...song, revision: 5 } })
+  expect(view().time).toBe(12)
+  channel.close()
+})
+
+it('does not count paused time when the same clock returns via another player', () => {
+  const { channel, publish, view } = fixture()
+  const first = { ...song, updated: Date.now() }
+  const other = { ...first, id: 2, revision: 2, position: 9 }
+  publish({ players, track: first })
+  channel.act('seek', 34)
+  publish({ players, track: first, accepted: true, acceptedSeek: 34 })
+  vi.advanceTimersByTime(5000)
+  channel.select(2)
+  publish({ players, track: other })
+  channel.select(1)
+  // Some providers update transport state before sending a new timestamp.
+  publish({ players, track: { ...first, playing: true, revision: 3 } })
+  expect(view().time).toBe(34)
+  channel.select(2)
+  publish({ players, track: { ...other, revision: 4 } })
+  vi.advanceTimersByTime(1500)
+  expect(view().time).toBe(9)
+  channel.select(1)
+  publish({ players, track: { ...first, playing: true, revision: 5 } })
+  expect(view().time).toBeCloseTo(35.5)
+  publish({ players, track: { ...first, album: '现场版', revision: 6 } })
+  expect(view()).toMatchObject({ time: 0, duration: 0, media: { seek: false } })
+  channel.close()
+})
+
+it('retains an accepted paused seek until an actual position sample replaces it', () => {
+  const { channel, publish, view } = fixture()
+  publish({ players, track: song })
+  channel.act('seek', 54)
+  publish({ players, track: song, accepted: true, acceptedSeek: 54 })
+  vi.advanceTimersByTime(5000)
+  publish({ players, track: song })
+  expect(view().time).toBe(54)
+  channel.select(2)
+  publish({ players, track: { ...song, id: 2, revision: 2 } })
+  expect(view().time).toBe(song.position)
+  channel.select(1)
+  publish({ players, track: { ...song, revision: 3 } })
+  expect(view().time).toBe(54)
+  publish({ players, track: { ...song, revision: 3, position: 39 } })
+  expect(view().time).toBe(39)
+  publish({ players, track: { ...song, revision: 3, position: 40, playing: true, updated: Date.now() } })
+  vi.advanceTimersByTime(1000)
+  expect(view().time).toBe(41)
+  channel.close()
+})
+
+it('uses only an unambiguous cached local cover and lets Windows artwork take precedence', async () => {
+  const signal = new AbortController().signal
+  const providers = { search: vi.fn(), lyrics: vi.fn() }
+  const localCover = 'light://cover/' + 'a'.repeat(64) + '.png'
+  const item = { ...song, id: 't', path: 'track.flac', format: 'flac', cover: localCover }
+  const lookup = (library: Record<string, typeof item>) =>
+    mediaLyrics({ ...song, album: '' }, library, false, 'auto', signal, providers)
+  expect(await lookup({ item })).toMatchObject({ localCover })
+  expect(await lookup({ item, other: { ...item, id: 'other', album: '另一版' } })).toBeUndefined()
+  expect(await lookup({ item: { ...item, cover: 'https://example.org/cover.png' } })).toBeUndefined()
+  expect(providers.search).not.toHaveBeenCalled()
+  const { channel, publish, view } = fixture(async () => ({ lyric, localCover }))
+  publish({ players, track: song })
+  await vi.advanceTimersByTimeAsync(301)
+  expect(view().track?.cover).toBe(localCover)
+  publish({ players, track: song, cover: '/9j/' })
+  expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
+  publish({ players, track: { ...song, title: '下一首', revision: 2 } })
+  expect(view().track?.cover).toBeUndefined()
   channel.close()
 })
 

@@ -32,6 +32,8 @@ $up = $controls.DisplayUpdater
 $up.Type = [Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime]::Music
 $up.MusicProperties.Title = '晚风来信'
 $up.MusicProperties.Artist = '林屿'
+# Unique to this test run. The actual artist stays in Artist.
+$up.MusicProperties.AlbumArtist = $env:LIGHTMUSIC_TEST_SMTC
 $up.MusicProperties.AlbumTitle = '山海之间'
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and

@@ -1,6 +1,6 @@
 import { lyricProviders, playerChoices, type LookupReport } from '../../shared/playerChoices'
 import type { Local } from '../../shared/model'
-import { rankSources } from '../../core/match'
+import { rankSources, sameRecording } from '../../core/match'
 import { decodeLyrics, sidecar, lyricQuality } from './localLyrics'
 import { textFormat } from './sourceLyrics'
 import type { LyricsData } from './lyricFormats'
@@ -225,18 +225,25 @@ export async function mediaLyrics(
   const local = Object.values(library).filter(
     (t) => t.path && !t.missing && !t.video && (!t.duration || Math.abs(t.duration - ref.duration) <= 3)
   )
-  const hit = rankSources({ ...ref, source: 'SMTC' }, local)[0]
+  const [hit, second] = rankSources({ ...ref, source: 'SMTC' }, local)
+  // Some Windows sessions lose the thumbnail on rapid skips. Reuse only an
+  // unambiguous local recording's cached file, never a player URL or path.
+  const cover = hit?.t.cover
+  const localCover = cover && /^light:\/\/cover\/[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(cover) &&
+    (!second || second.score < hit.score) &&
+    sameRecording({ ...ref, album: ref.album || hit.t.album }, hit.t) ? cover : undefined
+  const result = (data?: LyricsData) => localCover ? { lyric: '', ...data, localCover } : data
   let plain: LyricsData | undefined
   if (hit && hit.score >= 6) {
     const data = await resolveLyrics(hit.t, false, signal, providers).catch(() => undefined)
     signal.throwIfAborted()
     if (data && !data.graphic) {
       const quality = lyricQuality(data)
-      if (quality >= 2) return data
+      if (quality >= 2) return result(data)
       if (quality) plain = data
     }
   }
-  if (!online) return plain
+  if (!online) return result(plain)
   const remote = await lookupLyrics(ref, signal, providers, preferred)
-  return remote && lyricQuality(remote) >= 2 ? remote : (plain ?? remote)
+  return result(remote && lyricQuality(remote) >= 2 ? remote : (plain ?? remote))
 }

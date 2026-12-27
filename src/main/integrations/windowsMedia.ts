@@ -27,7 +27,7 @@ const reply = z.object({
   cover: z.string().max(2796204).nullish(),
   accepted: z.boolean().optional()
 })
-export type MediaReport = z.infer<typeof reply>
+export type MediaReport = z.infer<typeof reply> & { acceptedSeek?: number }
 export type MediaTrack = z.infer<typeof track>
 export type MediaRequest = {
   action: 'poll' | 'toggle' | 'previous' | 'next' | 'seek'
@@ -58,11 +58,13 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
   let generation = 0
   let selecting = false
   let verify: MediaRequest | undefined
+  let skipping: { id: number; revision: number; until: number } | undefined
   let closed = false,
     failures = 0,
     pin = 0
   let buffer = ''
   const queue: MediaRequest[] = []
+  const skip = (request: MediaRequest) => request.action === 'next' || request.action === 'previous'
   function close() {
     if (closed) return
     closed = true
@@ -79,7 +81,7 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
   function write() {
     if (closed || pending) return
     clearTimeout(poll)
-    const request = queue.shift() || verify || { action: 'poll', pin, revision: 0 }
+    const request = (!skipping && (queue.shift() || verify)) || { action: 'poll', pin, revision: 0 }
     if (request === verify) verify = undefined
     pending = { ...request, generation }
     const { action, revision, time } = pending
@@ -112,12 +114,38 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
     // A → B → A can finish while the first A poll is still reading artwork.
     if (!sent || sent.generation !== generation) return write()
     if (report) {
-      receive(report)
+      const current = report.track
+      if (sent.action === 'seek' && report.accepted && current?.revision === sent.revision)
+        report.acceptedSeek = sent.time
+      // The command reply describes the song BEFORE the skip. PotPlayer may
+      // still publish those same credits on the first successful follow-up.
+      if (skip(sent) && report.accepted && current?.revision === sent.revision) {
+        skipping = { id: current.id, revision: current.revision, until: Date.now() + 2000 }
+        verify = undefined
+      } else if (skipping) {
+        const { id, revision, until } = skipping
+        if (!current || current.id !== id || Date.now() >= until) {
+          queue.length = 0
+          skipping = undefined
+        } else if (current.revision !== revision) {
+          // Only relative skips can follow a confirmed transition on the same
+          // player. Seeks, toggles and artist clicks belong to one revision.
+          for (let i = queue.length - 1; i >= 0; i--) {
+            const request = queue[i]
+            if (skip(request) && request.revision === revision) request.revision = current.revision
+            else queue.splice(i, 1)
+          }
+          skipping = undefined
+        }
+      }
+      // A zero-duration reset or new art can precede the title by one poll.
+      if (!skipping) receive(report)
       if (!closed && sent.generation === generation && report.track?.revision === sent.revision)
         sent.verified?.()
     }
     if (closed || pending) return
-    if (queue.length || verify || selecting) write()
+    if (skipping) poll = setTimeout(write, 90)
+    else if (queue.length || verify || selecting) write()
     else poll = setTimeout(write, sent.action === 'poll' ? (report?.track?.playing ? 550 : 950) : 90)
   })
   write()
@@ -126,15 +154,16 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
     request(command: MediaRequest) {
       if (closed) return
       if (command.action === 'poll' && command.verified) {
-        if (command.pin !== pin) return
+        if (command.pin !== pin || skipping) return
         verify = command
       } else if (command.action === 'poll') {
         generation++
         selecting = true
         verify = undefined
+        skipping = undefined
         pin = command.pin
         queue.length = 0
-      } else if (command.pin === pin && queue.length < 5) queue.push(command)
+      } else if (command.pin === pin && queue.length < 5) queue.push({ ...command })
       write()
     }
   }
