@@ -98,6 +98,8 @@ export async function inspectMedia(
 export function coverFiles(data: Record<string, Local>) {
   const files = new Set<string>()
   for (const item of Object.values(data)) {
+    const manual=item.displayFields?.cover
+    if (manual?.startsWith('light://cover/')) files.add(manual.slice('light://cover/'.length))
     if (item.cover?.startsWith('light://cover/')) files.add(item.cover.slice('light://cover/'.length))
   }
   return files

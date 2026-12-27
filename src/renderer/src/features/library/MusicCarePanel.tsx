@@ -236,7 +236,8 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
     folder: tr('目录封面', 'Folder'),
     file: tr('同名图片', 'Same name'),
     embedded: tr('内嵌', 'Embedded'),
-    online: tr('在线', 'Online')
+    online: tr('在线', 'Online'),
+    manual: tr('手动指定','Manual')
   }
   const issues = {
     missing: tr('路径不存在', 'Not found'),

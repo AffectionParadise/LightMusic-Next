@@ -27,6 +27,18 @@ export const tagFields = [
 ] as const
 export type TagField = (typeof tagFields)[number][0]
 export const numericTags: Partial<Record<TagField, number>> = { rating: 255, bpm: 65535, year: 9999, track:65535, trackCount:65535, disc:65535, discCount:65535 }
+export type DisplayFields = Partial<Record<'title'|'artist'|'album'|'cover',string>>
+export function readDisplayFields(value:unknown):DisplayFields|undefined {
+  if(!value || typeof value!=='object')return
+  const fields:DisplayFields={}
+  for(const key of ['title','artist','album','cover'] as const) {
+    const text=(value as DisplayFields)[key]
+    if(typeof text!=='string'||!text.trim()||text.includes('\0')||text.length>512)continue
+    if(key==='cover'&&!/^light:\/\/cover\/[a-f0-9]{64}\.(jpeg|png)$/.test(text))continue
+    fields[key]=text.trim()
+  }
+  return Object.keys(fields).length?fields:undefined
+}
 export const maxArt = 5 * 1024 * 1024
 export const tagLength = (key: TagField) => (key === 'lyrics' ? 1000000 : key === 'comment' ? 65536 : 512)
 export function validNumber(key: TagField, value: string) {

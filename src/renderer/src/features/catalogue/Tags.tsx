@@ -1,4 +1,6 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { ClearField } from '../../ui/Inputs'
+import type { DisplayFields } from '../../../../shared/tags'
 import { tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
 import { SlidingMark } from '../../ui/SlidingMark'
@@ -33,12 +35,22 @@ export function Tags({
   const [tab, setTab] = useState(0)
   const [info, loaded] = useState<TagDetails>()
   const [error, report] = useState('')
+  const [saving,setSaving]=useState(false)
   const dialog = useDialogFocus<HTMLElement>('tags')
   const picker = useRef<HTMLInputElement>(null)
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const t = tracks[0]
   const one = tracks.length === 1
-  const cover = patch.cover ?? (one ? t.cover : '')
+  const display=tab===4
+  const canDisplay=one&&!t.video&&!t.source&&!t.missing&&t.modified!==undefined
+  const [fields,edit]=useState<DisplayFields>(()=>({
+    title:t.displayFields?.title,artist:t.displayFields?.artist,album:t.displayFields?.album
+  }))
+  const dirty=fields.cover!==undefined||(['title','artist','album'] as const).some(
+    key=>(fields[key]??'').trim()!==(t.displayFields?.[key]??''))
+  const blocked=display?!!Object.keys(patch).length:tab!==3&&dirty
+  const fileCover=t.displayBase?t.displayBase.cover:t.cover
+  const cover=display?fields.cover===''?fileCover:fields.cover??t.cover:patch.cover??(one?fileCover:'')
   const invalid = tagFields.find(([key]) => !validNumber(key, patch[key] || ''))
   useEffect(() => {
     let alive = true
@@ -83,6 +95,16 @@ export function Tags({
     if (mode === 'album') change('album', parts[1].trim())
     change('title', parts.at(-1)!.trim())
   }
+  async function saveDisplay() {
+    if(saving)return
+    setSaving(true)
+    const message=await api.send({type:'localDisplay',id:t.id,revision:t.displayRevision,
+      modified:t.modified!,fields}).catch(()=>cn('保存失败，请重试。','Unable to save. Try again.'))
+    if(!message)return close()
+    setSaving(false)
+    report(message)
+    requestAnimationFrame(()=>dialog.current?.querySelector('[role=alert]')?.scrollIntoView({block:'nearest'}))
+  }
   function image(file?: File) {
     if (!file) return
     const warning = cn('请选择 5 MB 以内的 JPG 或 PNG 图片', 'Choose a JPG or PNG up to 5 MB')
@@ -90,7 +112,8 @@ export function Tags({
     const reader = new FileReader()
     reader.onload = () => {
       report('')
-      change('cover', String(reader.result))
+      if(display)edit(old=>({...old,cover:String(reader.result)}))
+      else change('cover', String(reader.result))
     }
     reader.onerror = () => report(warning)
     reader.readAsDataURL(file)
@@ -99,7 +122,7 @@ export function Tags({
     <div
       className="backdrop"
       onClick={(e) => {
-        if (e.currentTarget === e.target) close()
+        if (!saving && e.currentTarget === e.target) close()
       }}
     >
       <section
@@ -111,7 +134,7 @@ export function Tags({
         className="dialog tag-editor"
         onKeyDown={(e) => {
           if (
-            e.key === 'Escape' &&
+            !saving && e.key === 'Escape' &&
             !e.defaultPrevented &&
             !e.nativeEvent.isComposing &&
             !e.currentTarget.querySelector('select:open')
@@ -127,6 +150,7 @@ export function Tags({
         </div>
         <div
           className="page-tabs tag-tabs"
+          inert={saving}
           role="tablist"
           aria-labelledby="tag-title"
           onKeyDown={(e) => {
@@ -148,7 +172,8 @@ export function Tags({
             cn('基本信息', 'Basic'),
             cn('详细信息', 'Details'),
             cn('歌词与注释', 'Lyrics & notes'),
-            cn('文件信息', 'Files')
+            cn('文件信息', 'Files'),
+            ...(canDisplay?[cn('曲库显示','Library display')]:[])
           ].map((name, i) => (
             <button
               key={name}
@@ -163,7 +188,7 @@ export function Tags({
             </button>
           ))}
         </div>
-        <div className="body" role="tabpanel" id="tag-panel" aria-labelledby={'tag-tab-' + tab} key={tab}>
+        <div className="body" role="tabpanel" inert={saving} id="tag-panel" aria-labelledby={'tag-tab-' + tab} key={tab}>
           {tab === 3 ? (
             <div className="tag-files">
               {tracks.slice(0, 100).map((track, i) => (
@@ -196,13 +221,18 @@ export function Tags({
               ))}
               {tracks.length > 100 && <p>{cn('仅预览前 100 个文件', 'Showing the first 100 files')}</p>}
             </div>
-          ) : !info ? (
+          ) : blocked ? (
+            <p role="status">{display?cn('请先保存或还原文件标签的修改。','Save or reset the file tag edits first.'):
+              cn('请先保存或还原曲库显示的修改。','Save or reset the library display edits first.')}</p>
+          ) : !info && !display ? (
             <p role="status"><BusyIcon />{cn('正在读取标签…', 'Reading tags…')}</p>
-          ) : !info.read ? (
+          ) : !info?.read && !display ? (
             <p role="alert">{cn('无法读取所选文件的标签', 'Unable to read tags')}</p>
           ) : (
             <>
-              {tab === 0 && (
+              {display&&<p className="tag-display-tip">{cn('只影响本机曲库，不修改音频文件。留空时优先显示文件标签，再使用在线补全或文件名。',
+                'Only this library changes. Leave a field blank to use file tags, then matched details or the filename.')}</p>}
+              {(tab === 0||display) && (
                 <div className="row tag-cover">
                   {cover ? (
                     <img alt={cn('封面', 'Cover')} src={tileCover(cover)} />
@@ -228,14 +258,15 @@ export function Tags({
                   </button>
                   <button
                     className="pill"
-                    disabled={one && !cover}
-                    onClick={() => change('cover', one && !t.cover ? undefined : '')}
+                    disabled={display?!fields.cover&&!t.displayFields?.cover||fields.cover==='':one && !cover}
+                    onClick={() => display?edit(old=>({...old,cover:t.displayFields?.cover?'':undefined})):
+                      change('cover', one && !fileCover ? undefined : '')}
                   >
                     <ImageMinus size={16} aria-hidden />
-                    {cn('移除封面', 'Remove cover')}
+                    {display?cn('清除指定封面','Clear override'):cn('移除封面', 'Remove cover')}
                   </button>
-                  {patch.cover !== undefined && (
-                    <button className="pill" onClick={() => restore('cover')}>
+                  {(display?fields.cover:patch.cover) !== undefined && (
+                    <button className="pill" onClick={() => display?edit(old=>({...old,cover:undefined})):restore('cover')}>
                       <Icon name="coverRestore" size={16} />
                       {cn('还原', 'Reset')}
                     </button>
@@ -273,12 +304,27 @@ export function Tags({
                 </div>
               )}
               <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
+              {display&&<div className="tag-grid long tag-display">
+                {(['title','artist','album'] as const).map((key,i)=>{
+                  const name=cn(tagFields[i][1],tagFields[i][2])
+                  const base=(t.displayBase??t)[key]
+                  const source=t.matchedFields?.includes(key)&&!(key==='title'?t.tagTitle:info?.values[key])
+                    ?cn('在线补全','Matched'):key==='title'&&!t.tagTitle?cn('文件名','Filename'):cn('文件','File')
+                  return <div className="tag-field" key={key}>
+                    <label htmlFor={'display-'+key}>{name}</label>
+                    <ClearField id={'display-'+key} maxLength={512} value={fields[key]??''}
+                      clearLabel={cn('清除指定','Clear ')+name} placeholder={base}
+                      change={v=>edit(old=>({...old,[key]:v}))}/>
+                    <small>{base?source+' · '+base:cn('尚无其他信息','No fallback value')}</small>
+                  </div>
+                })}
+              </div>}
               <div className={'tag-grid ' + (tab === 2 ? 'long' : '')}>
                 {tagFields
                   .filter(([key, , , group]) => group === tab && (one || key !== 'title'))
                   .map(([key, zh, eng]) => {
-                    const value = patch[key] ?? info.values[key] ?? ''
-                    const mixed = info.values[key] === undefined
+                    const value = patch[key] ?? info?.values[key] ?? ''
+                    const mixed = info?.values[key] === undefined
                     const max = numericTags[key]
                     const props = {
                       id: 'tag-input-' + key,
@@ -336,7 +382,7 @@ export function Tags({
         </div>
         <div className="end">
           <small>
-            {invalid ? (
+            {display ? cn('仅保存到曲库','Library only') : invalid ? (
               <button
                 className="tag-issue-link"
                 onClick={() => {
@@ -363,20 +409,21 @@ export function Tags({
               )
             )}
           </small>
-          <button className="pill" onClick={close}>
+          <button className="pill" disabled={saving} onClick={close}>
             <Icon name="cancelEdit" size={15} cls="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
           <button
             className="pill primary"
-            disabled={!info?.read || !!invalid || !Object.keys(patch).length}
+            disabled={saving || blocked || (display?!dirty:!info?.read || !!invalid || !Object.keys(patch).length)}
             onClick={() => {
+              if(display)return void saveDisplay()
               send({ type: 'tags', ids: tracks.map((x) => x.id), patch })
               close()
             }}
           >
             <Icon name="tagSave" size={16} />
-            {cn('保存标签', 'Save')}
+            {display?cn('保存显示','Save display'):cn('保存标签', 'Save')}
           </button>
         </div>
       </section>

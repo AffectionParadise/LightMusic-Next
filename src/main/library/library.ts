@@ -33,6 +33,7 @@ import { sourceManifest } from '../../shared/sources'
 import { sourceFields } from '../../core/searchHit'
 import { catalogueLabels } from '../../shared/trackCredits'
 import { videoPart } from '../../shared/related'
+import { readDisplayFields } from '../../shared/tags'
 import { boundMv } from '../../services/media/mvBinding'
 
 // Old libraries and playlist imports may still carry audition time ranges.
@@ -105,13 +106,18 @@ const localTags = [
 export function publicInfo(t: Local): Track {
   const { id, duration, format, missing, video, source } = t
   const matched = t.path && !video ? t.localMatch : undefined
-  const title = (!t.tagTitle && matched?.title) || t.title
-  const artist = t.artist || matched?.artist || ''
-  const album = t.album || matched?.album || ''
-  const cover = t.cover || (matched?.cover ? 'light://art/local-' + id : undefined)
+  const manual=t.path&&!video&&!source&&!t.remote?t.displayFields:undefined
+  const baseTitle=(!t.tagTitle && matched?.title) || t.title
+  const baseArtist=t.artist || matched?.artist || ''
+  const baseAlbum=t.album || matched?.album || ''
+  const baseCover=t.cover || (matched?.cover ? 'light://art/local-' + id : undefined)
+  const title = manual?.title || baseTitle
+  const artist = manual?.artist || baseArtist
+  const album = manual?.album || baseAlbum
+  const cover = manual?.cover || baseCover
   const restricted = playbackRestricted(t)
   const dir = t.path && (!t.folder || !t.folderId) ? directoryOf(t.path) : undefined
-  if (t.path && !source && !t.remote && !matched && !t.playbackNotes && !restricted && !missing) {
+  if (t.path && !source && !t.remote && !matched && !t.playbackNotes && !restricted && !missing && !manual) {
     const local: Track = {
       id, title, artist, album, duration, format,
       folder: t.folder || dir?.name, folderId: t.folderId || dir?.id,
@@ -124,6 +130,7 @@ export function publicInfo(t: Local): Track {
     if (cover && t.coverSource !== undefined) local.coverSource = t.coverSource
     if (t.chapters) local.chapterCount = t.chapters.length
     if (t.musicalKey) local.musicalKey = t.musicalKey
+    if (t.displayRevision) local.displayRevision=t.displayRevision
     return local
   }
   const info: Track = {
@@ -131,10 +138,12 @@ export function publicInfo(t: Local): Track {
     title,
     filename: t.filename,
     ...(t.path ? {
-      albumArtist:t.albumArtist,artists:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,libraryGroup:t.libraryGroup,
+      albumArtist:t.albumArtist,artists:manual?.artist?[artist]:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,libraryGroup:t.libraryGroup,
+      displayFields:manual,displayRevision:t.displayRevision,
+      displayBase:manual?{title:baseTitle,artist:baseArtist,album:baseAlbum,cover:baseCover}:undefined,
       discNo:t.discNo,discTotal:t.discTotal,composer:t.composer,rating:t.rating,addedAt:t.addedAt,
       folder:t.folder||dir?.name,folderId:t.folderId||dir?.id,folderRoot:t.folderRoot,
-      coverSource:t.cover?t.coverSource:matched?.cover?'online' as const:undefined
+      coverSource:manual?.cover?'manual' as const:t.cover?t.coverSource:matched?.cover?'online' as const:undefined
     }:{}),
     year: t.year,
     version: t.version,
@@ -276,6 +285,10 @@ export class Library {
         for (const song of songs) {
           if (song) {
             cleanSongSections(song)
+            if (song.displayFields!==undefined) song.displayFields=song.path&&!song.source&&!song.video&&!song.remote
+              ? readDisplayFields(song.displayFields):undefined
+            if(song.displayRevision!==undefined && (typeof song.displayRevision!=='string'||
+              !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(song.displayRevision)))delete song.displayRevision
             repairTags(song)
           }
           if (song?.source === 'XM' && !song.video && !song.path && song.restricted && song.remote)
@@ -423,6 +436,8 @@ export class Library {
             ? old.fingerprint.sample === t.fingerprint.sample
             : old.bytes === t.bytes && old.modified === t.modified)) {
             if (old.libraryGroup) t.libraryGroup ??= old.libraryGroup
+            if (old.displayFields) t.displayFields=old.displayFields
+            if (old.displayRevision) t.displayRevision=old.displayRevision
             if (old.localLyricChoice && !t.localLyricChoice) {
               t.localLyricChoice = old.localLyricChoice
               if (old.localLyricChoice === 'online') t.localLyricMatchId = old.localLyricMatchId

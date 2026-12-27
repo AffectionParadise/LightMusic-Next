@@ -153,6 +153,7 @@ import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
 import { importCopies } from './library/importCopies'
 import { PlaylistSync } from './library/playlistSync'
+import { setLocalDisplay } from './library/localDisplay'
 import { exchangePlaylist } from './library/playlistFile'
 import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
@@ -2824,6 +2825,14 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   }
   if (c.type === 'recycle') {
     const message = await recycle(lib, c.ids)
+    refresh()
+    return message
+  }
+  if (c.type === 'localDisplay') {
+    const message=await setLocalDisplay(lib,c,cache,bytes=>{
+      const {width,height}=nativeImage.createFromBuffer(bytes).getSize()
+      return width>0&&height>0&&width*height<=32000000
+    })
     refresh()
     return message
   }

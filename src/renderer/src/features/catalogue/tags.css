@@ -35,10 +35,58 @@
 .tag-editor .tag-tabs {
   margin: 12px 0 6px;
   flex-wrap: wrap;
+  height: auto;
+  gap: 4px;
+}
+.tag-editor .tag-display-tip {
+  margin: 0 0 14px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.tag-editor .tag-display .tag-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.tag-editor .tag-display .clear-field {
+  width: 100%;
+  min-width: 0;
+}
+.tag-editor .tag-display input {
+  padding-inline-end: 36px;
+}
+.tag-editor .tag-cover {
+  flex-wrap: wrap;
+}
+@media (max-height: 460px) {
+  .dialog.tag-editor {
+    height: 96vh;
+    max-height: 96vh;
+    padding-block: 10px;
+    gap: 4px;
+  }
+  .tag-editor .tag-tabs {
+    margin-block: 0;
+  }
 }
 .tag-cover {
   gap: 12px;
   margin-bottom: 12px;
+}
+@media (max-height: 405px) {
+  .dialog.tag-editor {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .dialog.tag-editor .body {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+  .dialog.tag-editor > * {
+    flex-shrink: 0;
+  }
 }
 .tag-cover img,
 .tag-cover > div {

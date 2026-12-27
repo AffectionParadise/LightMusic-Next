@@ -365,6 +365,16 @@ export const commandSchema = z.union([
       .optional()
   }),
   z.object({
+    type:z.literal('localDisplay'), id, modified:z.number(), revision:z.string().uuid().optional(),
+    fields:z.object({
+      title:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
+      artist:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
+      album:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
+      cover:z.string().max(Math.ceil(maxArt/3)*4+24)
+        .refine(v=>!v || /^data:image\/(jpeg|png);base64,[a-z0-9+/]+=*$/i.test(v)).optional()
+    }).strict()
+  }).strict(),
+  z.object({
     type: z.literal('tags'),
     ids: z.array(id).min(1).max(5000),
     patch: z

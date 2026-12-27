@@ -51,7 +51,10 @@ export type Track = {
   discTotal?: number
   composer?: string
   rating?: number
-  coverSource?: 'embedded'|'folder'|'file'|'online'
+  coverSource?: 'embedded'|'folder'|'file'|'online'|'manual'
+  displayFields?: import('./tags').DisplayFields
+  displayRevision?: string
+  displayBase?: import('./tags').DisplayFields
   albumArtist?: string
   version?: string
   year?: number
@@ -718,6 +721,7 @@ export type Command =
   | { type: 'refreshTracks'; items: string[] }
   | { type: 'picture'; key: Scene; value?: Picture; name?: string }
   | { type: 'deleteTheme'; id: string }
+  | { type:'localDisplay'; id:string; modified:number; revision?:string; fields:import('./tags').DisplayFields }
   | { type: 'tags'; ids: string[]; patch: TagPatch }
   | {
       type: 'copyTheme'
