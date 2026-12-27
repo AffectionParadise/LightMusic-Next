@@ -166,7 +166,7 @@ export function useAccounts(refresh = true) {
 // The dialog, settings and comments share one challenge and poller per source.
 export function useSignedInAccounts() {
   const list = useAccounts()
-  const pending = list?.some((a) => a.phase === 'pending')
+  const pending = list?.some((a) => a.phase === 'pending' && !a.restoreBlocked)
   const restoring = list?.some((a) => a.restoring && !a.retryAt)
   useEffect(() => {
     if (!restoring) return
@@ -178,8 +178,8 @@ export function useSignedInAccounts() {
     if (!pending) return
     const checking = new Set<string>()
     function check(online = false) {
-      for (const { phase, source, revision, restoring, retryAt, issuingQr } of accounts ?? []) {
-        if (phase !== 'pending' || issuingQr || checking.has(source)) continue
+      for (const { phase, source, revision, restoring, retryAt, restoreBlocked, issuingQr } of accounts ?? []) {
+        if (phase !== 'pending' || restoreBlocked || issuingQr || checking.has(source)) continue
         if (online && !restoring) continue
         if (restoring && (!retryAt || (!online && Date.now() < retryAt))) continue
         checking.add(source)

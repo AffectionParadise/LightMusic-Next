@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import * as records from '../../src/services/sources/kg/records'
 import { remoteTrack } from '../../src/services/media/remote'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
+import { AccountCheckDenied } from '../../src/services/integrations/sourceAccount'
 import { account as kg } from '../../src/services/sources/kg/account'
 import { members } from '../../src/services/sources/kg/likes'
 import { account as qs } from '../../src/services/sources/qs/account'
@@ -35,6 +36,14 @@ function numericPlaylist(reply: unknown) {
 }
 afterEach(() => vi.unstubAllGlobals())
 describe('Kugou account', () => {
+  it.each([20018, '20018'])('distinguishes an identity refusal (%s) from transport and catalogue errors', async (code) => {
+    const refused = { status: 0, error_code: code }
+    const { client } = fixture(refused, { status: 0, error_code: 500 }, refused)
+    await expect(kg.self(client)).rejects.toBeInstanceOf(AccountCheckDenied)
+    await expect(kg.self(client)).rejects.not.toBeInstanceOf(AccountCheckDenied)
+    await expect(kg.feed(client, user, 'playlists', 1)).rejects.not.toBeInstanceOf(AccountCheckDenied)
+  })
+
   it('only opens saved videos with a valid MV hash', async () => {
     const { client } = fixture(
       ok({ info: [{ mvhash: hash, videoname: 'Release', duration: 123000, play_count: 789 }, { video_name: 'Unavailable' }] })

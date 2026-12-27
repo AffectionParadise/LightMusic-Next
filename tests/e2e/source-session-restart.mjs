@@ -67,6 +67,8 @@ function platforms(app, root, mqtt) {
     ses.protocol.handle(
       'https',
       async (request) => {
+        if (!website && initial && new URL(request.url).hostname === 'music.migu.cn')
+          await ses.cookies.set({ url: 'https://music.migu.cn/', name: 'complete', value: '1', secure: true })
         if (!website && initial && new URL(request.url).hostname === 'www.kuwo.cn') {
           for (const [name, value] of [['userid', '7'], ['websid', 'fixture-secret-KW']])
             await ses.cookies.set({ url: 'https://www.kuwo.cn/', name, value, secure: true })
@@ -324,7 +326,14 @@ try {
     if (stage === 'login') {
       for (const source of sources) {
         await act('login', source)
-        await act('check', source)
+        if (source === 'MG') {
+          // Close immediately after website sign-in, before the periodic check.
+          await app.windows().find((page) => page !== w).close()
+          await w.waitForFunction(async () => {
+            const { accounts } = await window.light.sourceAccount({ op: 'status' })
+            return accounts.some((a) => a.source === 'MG' && a.phase === 'active' && a.temporary === false)
+          })
+        } else await act('check', source)
         const row = (await status()).find((a) => a.source === source)
         assert.equal(row.phase, 'active', source)
         assert.equal(row.temporary, false, source)

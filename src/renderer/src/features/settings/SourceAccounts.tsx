@@ -210,6 +210,8 @@ function LoginRow({ account: a, en, settings, visible }: {
     active: a.name || cn('已登录', 'Signed in'),
     pending: a.confirmedQr
       ? cn('手机已确认，等待读取账号。', 'Confirmed on your phone. Waiting for account details.')
+      : a.restoreBlocked
+      ? cn('平台未通过验证，请检查登录或退出后重新登录。', 'Verification failed. Check sign-in or sign out and sign in again.')
       : a.restoring
       ? a.retryAt
         ? cn('暂时无法恢复，将自动重试', 'Could not restore sign-in. Will retry automatically.')

@@ -94,7 +94,14 @@ export function useCommentActions(
       if (id === signInRequest.current) wait(false)
     }
   }
-  if (viewer.restoring) return { login: <small role="status">{cn('正在恢复登录…', 'Restoring sign-in…')}</small> }
+  if (viewer.restoring) {
+    const message = viewer.restoreBlocked
+      ? cn('请在音源设置中检查登录。', 'Check sign-in in source settings.')
+      : viewer.retryAt
+        ? cn('暂时无法恢复，将自动重试', 'Could not restore sign-in. Will retry automatically.')
+        : cn('正在恢复登录…', 'Restoring sign-in…')
+    return { login: <small role="status">{message}</small> }
+  }
   if (viewer.phase !== 'active')
     return {
       login: (

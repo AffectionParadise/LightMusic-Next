@@ -22,7 +22,7 @@ import {
   type SyncPreview
 } from '../../shared/sourceAccounts'
 import type { LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
-import { publishListener } from '../../services/integrations/sourceAccount'
+import { AccountCheckDenied, publishListener } from '../../services/integrations/sourceAccount'
 import { accountTargets } from './accountTargets'
 import { continueQueue, queueRows, type AccountRow, type QueueWriter } from './accountQueue'
 import { canQueueDirectorySong } from '../playback/directoryPlay'
@@ -151,7 +151,7 @@ type Preview = {
 }
 type Entry = {
   window: PlatformWindow
-  restoring?: { owner?: string; retryAt?: number; ready?: Promise<void> }
+  restoring?: { owner?: string; retryAt?: number; denials?: number; ready?: Promise<void> }
   temporary?: boolean
   user?: Self
   portrait?: { key: string; src: string }
@@ -163,6 +163,7 @@ type Entry = {
   preview?: Preview
   working?: boolean
   issuingQr?: boolean
+  checkAfterClose?: boolean
   confirmedQr?: boolean
   official?: boolean
   lastPoll?: { time: number; scanned: boolean }
@@ -176,7 +177,7 @@ type Options = {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
-  open: (source: AccountSource, onCancel: () => void, mode?: LoginMode) => PlatformWindow
+  open: (source: AccountSource, onCancel: (reason?: 'verify') => void, mode?: LoginMode) => PlatformWindow
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
@@ -281,6 +282,7 @@ export class SourceAccounts {
           ? 'pending'
           : source === 'NC' && this.ncVerification && !entry ? 'offered' : undefined,
         retryAt: entry?.restoring?.retryAt,
+        ...((entry?.restoring?.denials ?? 0) >= 2 && { restoreBlocked: true }),
         temporary: entry?.temporary,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
         checked: entry?.checked,
@@ -318,6 +320,16 @@ export class SourceAccounts {
     for (const win of this.sites.values()) win.dispose()
     this.sites.clear()
   }
+  private checkClosedWindow(source: AccountSource, entry: Entry) {
+    if (entry.user || this.sessions.get(source) !== entry) return
+    // A poll dispatched before the final cookie change may still be in flight.
+    entry.checkAfterClose = entry.working
+    if (entry.working) return
+    void this.handle({ op: 'check', source, revision: this.revision(source) }).then(() => {
+      if (this.sessions.get(source) === entry && !entry.user) this.close(source, 'shutdown')
+    })
+  }
+
   private async run(
     q: Exclude<AccountRequest, { op: 'status' }>
   ): Promise<Omit<AccountResult, 'accounts'>> {
@@ -358,8 +370,11 @@ export class SourceAccounts {
       }
       const window = this.options.open(
         source,
-        () => {
-          if (this.sessions.get(source)?.window === window) this.close(source, 'shutdown')
+        (reason) => {
+          const current = this.sessions.get(source)
+          if (current?.window !== window) return
+          if (reason === 'verify') this.checkClosedWindow(source, current)
+          else this.close(source, 'shutdown')
         },
         official ? 'official' : undefined
       )
@@ -927,6 +942,13 @@ export class SourceAccounts {
         ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrNotCompleted', 'qrInterrupted', 'qrVerification'].includes(message)
       )
         this.close(source)
+      // Never publish an unverified session. Recheck one refusal, then let
+      // the user retry or disconnect without erasing the encrypted record.
+      if (entry.restoring && error instanceof AccountCheckDenied) {
+        entry.restoring.denials = (entry.restoring.denials ?? 0) + 1
+        entry.restoring.retryAt = Date.now() + 60000
+        return { error: 'unavailable' }
+      }
       if (entry.restoring && message !== 'expired') entry.restoring.retryAt = Date.now() + 60000
       if (message === 'expired') {
         if (!entry.user && !entry.restoring && (!api.challenge || entry.official))
@@ -943,6 +965,7 @@ export class SourceAccounts {
       throw error
     } finally {
       entry.working = false
+      if (entry.checkAfterClose) this.checkClosedWindow(source, entry)
     }
   }
   async handle(raw: unknown): Promise<AccountResult> {

@@ -72,7 +72,7 @@ import { DownloadAll } from '../tracks/DownloadAll'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import type { Send } from '../../App'
 import { accountError, requestAccount, currentSession } from './session'
-import { feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
+import { emptyFeedMessage, feeds, feedName as nameOf, sectionsOf, sectionOf, countLabels, type Section } from './sections'
 
 type Page = { feed: PersonalFeed; page: number; list?: string }
 type Pending = 'foreground' | 'append' | false
@@ -1232,12 +1232,11 @@ export function AccountPage({
             {!data.items.length && !data.missing && !data.more && !data.stopped && (
               <AccountMessage
                 en={en}
-                empty={route.feed === 'playlists' ? 'playlist' : section === 3 ? 'info' : 'song'}
-                message={
-                  feedName(route.feed) +
-                  cn('中还没有内容，可切换其他分类。', ' is empty. Try another category.')
-                }
-              />
+                empty={route.feed === 'playlists' || source === 'XM' ? 'playlist' : section === 3 ? 'info' : 'song'}
+                message={emptyFeedMessage(a, route.feed, en)}
+              >
+                {button(cn('重新加载', 'Reload'), retry)}
+              </AccountMessage>
             )}
             <div
               key={route.feed + route.list}

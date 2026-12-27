@@ -2,6 +2,10 @@ import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import { playCount } from '../../shared/playCount'
 import type { AccountSource, PersonalFeed, AccountRequest, DirectoryFacts } from '../../shared/sourceAccounts'
+// An explicit refusal of a current-user request is not proof that the
+// saved identity changed. The restore flow can defer or repeat this check.
+export class AccountCheckDenied extends Error {}
+
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
 export type AccountClient = {
   fetch: AccountFetch

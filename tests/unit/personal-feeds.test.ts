@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { accountTargets } from '../../src/main/integrations/accountTargets'
+import { AccountCheckDenied } from '../../src/services/integrations/sourceAccount'
 import { account as mg } from '../../src/services/sources/mg/account'
 import { account as nc } from '../../src/services/sources/nc/account'
 import { account as qq } from '../../src/services/sources/qq/account'
@@ -28,7 +29,9 @@ it('accepts only authenticated Migu profiles and never exposes private contact f
     success({ recommendData: { data: [song, {}] } }),
     { code: '200205', data: { recommendData: { data: [] } } }
   )
-  await expect(mg.self(client)).rejects.toThrow('expired')
+  const refusal = mg.self(client)
+  await expect(refusal).rejects.toThrow('expired')
+  await expect(refusal).rejects.toBeInstanceOf(AccountCheckDenied)
   await expect(mg.self(client)).rejects.toThrow('invalid')
   expect(await mg.self(client)).toEqual(user)
   expect(await mg.feed(client, user, 'daily', 1)).toMatchObject({

@@ -116,6 +116,31 @@ export function sectionsOf(a: SourceAccount) {
       (id === 1 && a.sync)
   )
 }
+export function emptyFeedMessage(account: SourceAccount, feed: PersonalFeed, en: boolean) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  if (account.source === 'KW') {
+    if (feed === 'likes')
+      return cn('酷我未返回公开的喜欢列表。私密歌单仅在酷我内可见。', 'Kuwo returned no public liked songs. Check private playlists in Kuwo.')
+    if (feed === 'playlists')
+      return cn('酷我仅提供公开歌单。更改歌单可见性后，可在此刷新。', 'Only public playlists appear here. Refresh after changing visibility in Kuwo.')
+  }
+  if (account.source === 'XM') {
+    if (feed === 'radios')
+      return cn('喜马拉雅未返回订阅专辑。请核对登录账号，订阅后刷新。', 'No subscriptions returned. Check your Ximalaya account and refresh after subscribing.')
+    if (feed === 'purchasedAlbums')
+      return cn('喜马拉雅未返回已购专辑。请核对购买时使用的账号。', 'No albums returned. Check the Ximalaya account used for your purchases.')
+    if (feed === 'suggestedRadios')
+      return cn('喜马拉雅暂未提供推荐专辑，可稍后刷新或查看订阅。', 'No recommendations from Ximalaya yet. Refresh later or check your subscriptions.')
+  }
+  if (account.source === 'LZ') {
+    if (feed === 'likes')
+      return cn('官网未返回收藏歌曲。请核对登录账号，收藏后刷新。', 'No saved songs returned. Check the account used on the website and refresh.')
+    if (feed === 'playlists')
+      return cn('官网未返回歌单。请核对登录账号，创建歌单后刷新。', 'No playlists returned. Check your account and refresh after creating a playlist on the website.')
+  }
+  return feedName(account, feed, en) + cn('中还没有内容，可切换其他分类。', ' is empty. Try another category.')
+}
+
 export function feedName(a: SourceAccount, feed: PersonalFeed, en: boolean) {
   const cn = (a: string, b: string) => (en ? b : a)
   if (a.source === 'BI' && feed === 'playlists') return cn('我的收藏夹', 'Favorites folders')

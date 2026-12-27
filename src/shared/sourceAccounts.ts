@@ -85,6 +85,7 @@ export type SourceAccount = {
   source: AccountSource
   phase: 'public' | 'guest' | 'pending' | 'active' | 'expired'
   restoring?: boolean
+  restoreBlocked?: boolean
   retryAt?: number
   temporary?: boolean
   revision: number

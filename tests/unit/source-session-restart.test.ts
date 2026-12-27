@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { SourceAccounts } from '../../src/main/integrations/sourceAccounts'
 import { SourceSessions } from '../../src/main/integrations/sourceSessions'
 import { bindKugou } from '../../src/services/integrations/kgSession'
-import { listener, type ProviderAccount } from '../../src/services/integrations/sourceAccount'
+import { AccountCheckDenied, listener, type ProviderAccount } from '../../src/services/integrations/sourceAccount'
 
 vi.mock('electron', () => ({
   safeStorage: {
@@ -43,7 +43,7 @@ function fixture() {
     restore: vi.fn(async () => '7'),
     forget: vi.fn(() => {})
   }
-  const open = vi.fn(() => {
+  const open = vi.fn((_source: string, _onClose: (reason?: 'verify') => void) => {
     const abort = new AbortController()
     return {
       client: { signal: abort.signal, fetch: vi.fn(), csrf: async () => '' },
@@ -69,6 +69,40 @@ function fixture() {
   }
   return { manager, self, vault, open, send, status, start }
 }
+
+it('checks an official sign-in once after the window closes during a pending poll', async () => {
+  const { open, send, self, status, vault } = fixture()
+  const first = deferred<undefined>()
+  self.mockReturnValueOnce(first.promise)
+  await send('login', 0)
+  const poll = send('check', 1)
+  open.mock.calls[0][1]('verify')
+  expect(self).toHaveBeenCalledTimes(1)
+  first.resolve(undefined)
+  await poll
+  await vi.waitFor(async () => expect((await status()).phase).toBe('active'))
+  expect(self).toHaveBeenCalledTimes(2)
+  expect(vault.save).toHaveBeenCalledTimes(1)
+})
+
+it('disposes an unverified website and ignores late checks on explicit cancellation', async () => {
+  const { open, send, self, status, vault } = fixture()
+  self.mockRejectedValueOnce(Error('expired'))
+  await send('login', 0)
+  open.mock.calls[0][1]('verify')
+  await vi.waitFor(async () => expect((await status()).phase).toBe('guest'))
+  const second = deferred<{ id: string; name: string }>()
+  self.mockReturnValueOnce(second.promise)
+  await send('login', (await status()).revision)
+  const close = open.mock.calls[1][1]
+  close('verify')
+  close()
+  second.resolve({ id: '7', name: 'Late' })
+  await Promise.resolve()
+  expect((await status()).phase).toBe('guest')
+  expect(vault.save).not.toHaveBeenCalled()
+  expect(listener('NC')).toBeUndefined()
+})
 
 it('checks saved identity before publishing it and leaves other sources independent', async () => {
   const { manager, open, self, vault, start, status } = fixture()
@@ -115,6 +149,23 @@ it.each(['expired', 'guest', 'different'])('discards a saved identity on %s', as
   expect(listener('NC')).toBeUndefined()
 })
 
+it.each(['unavailable', 'expired'])('pauses repeated verification refusals (%s) without publishing or losing the saved session', async (code) => {
+  const { status, start, self, send, vault } = fixture()
+  self.mockRejectedValueOnce(new AccountCheckDenied(code)).mockRejectedValueOnce(new AccountCheckDenied(code))
+  await start()
+  expect((await status()).retryAt).toBeGreaterThan(Date.now())
+  expect((await status()).restoreBlocked).toBeUndefined()
+  await send('check', 1)
+  expect(await status()).toMatchObject({ phase: 'pending', restoring: true, restoreBlocked: true })
+  expect(listener('NC')).toBeUndefined()
+  expect(vault.forget).not.toHaveBeenCalled()
+  expect(vault.save).not.toHaveBeenCalled()
+  await send('check', 1)
+  expect(await status()).toMatchObject({ phase: 'active', restoring: false })
+  expect((await status()).restoreBlocked).toBeUndefined()
+  expect(listener('NC')?.user.id).toBe('7')
+})
+
 it('cancels an in-flight restore on sign-out and ignores the late result', async () => {
   const { status, self, vault, start, send } = fixture()
   const pending = deferred<string>()
@@ -157,7 +208,7 @@ it('keeps a locked record private and allows the user to remove it without decry
 
 it('does not recreate the record when encryption finishes after disconnect', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lm-session-save-'))
-  const session = fixture().open()
+  const session = fixture().open('NC', () => {})
   const vault = new SourceSessions(dir)
   const encrypt = deferred<Buffer>()
   const started = deferred<void>()

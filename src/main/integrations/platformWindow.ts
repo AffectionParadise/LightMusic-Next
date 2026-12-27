@@ -125,7 +125,7 @@ export type LoginMode = 'restore' | 'official' | 'website'
 export function platformWindow(
   source: AccountSource,
   parent: BrowserWindow,
-  onCancel: () => void,
+  onCancel: (reason?: 'verify') => void,
   mode?: LoginMode
 ): PlatformWindow {
   const config = sites[source]
@@ -197,10 +197,14 @@ export function platformWindow(
     if (source !== 'YY') void ses.closeAllConnections().catch(() => {})
   }
   win?.once('closed', () => {
-    if (pending) onCancel()
+    // The sign-in may have finished between two checks. Keep only this
+    // partition alive for one last identity check, never after parent exit.
+    if (pending && !parent.isDestroyed())
+      onCancel(!website && jar.dirty ? 'verify' : undefined)
   })
-  parent.once('closed', onCancel)
-  lifetime.signal.addEventListener('abort', () => parent.removeListener('closed', onCancel), { once: true })
+  const cancel = () => onCancel()
+  parent.once('closed', cancel)
+  lifetime.signal.addEventListener('abort', () => parent.removeListener('closed', cancel), { once: true })
   // A login page can finish its DOM before the first compositor frame arrives.
   // Present it once, without stealing focus again when the second event fires.
   let presented = false

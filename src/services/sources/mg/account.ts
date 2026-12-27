@@ -1,6 +1,7 @@
 import { accountCard, cardText } from '../../integrations/accountCards'
 import {
   accountAvatar,
+  AccountCheckDenied,
   identity,
   type AccountClient,
   type ProviderAccount
@@ -36,7 +37,7 @@ async function read(client: AccountClient, path: string) {
   })
   const data = obj(json((await responseBytes(response)).toString('utf8')))
   client.signal.throwIfAborted()
-  if (String(data.code) === '290001' && path === profile) throw Error('expired')
+  if (String(data.code) === '290001' && path === profile) throw new AccountCheckDenied('expired')
   if (!['000000', '200'].includes(String(data.code))) throw Error('unavailable')
   return obj(data.data ?? data.userInfo ?? data.user)
 }

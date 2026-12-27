@@ -2,7 +2,7 @@ import { constants, publicEncrypt } from 'node:crypto'
 import { kugouSession } from '../../integrations/kgSession'
 import { KugouMemberError, kugouMemberCooldownMs, type MemberRestriction } from '../../../shared/sourceAccounts'
 import { signKg } from '../../catalogue/kgCatalogue'
-import type { AccountClient } from '../../integrations/sourceAccount'
+import { AccountCheckDenied, type AccountClient } from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
 
 // MakcRe/KuGouMusicApi 4fa0ab27, user_detail and login_qr_*.
@@ -61,6 +61,10 @@ export async function request(
   const result = obj(json((await responseBytes(res)).toString('utf8')))
   client.signal.throwIfAborted()
   const errors = [result.error_code, result.err_code, result.errcode]
+  // Scope this to the identity check. Other endpoints have separate error codes.
+  if (path === '/v3/get_my_info' && result.status === 0 &&
+    errors.some((code) => code === 20018 || code === '20018'))
+    throw new AccountCheckDenied('unavailable')
   if (memberRequest) {
     for (const value of errors) {
       const code = value === '20028' ? 20028 : value === '34139' ? 34139 : value
