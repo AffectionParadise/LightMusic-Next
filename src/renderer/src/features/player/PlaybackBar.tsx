@@ -40,7 +40,20 @@ export function PlaybackBar({
   const canExpand = mode === 'compact' && !!expandedTools
   const [preview,previewLift] = useState<number>()
   const drag = useRef<{y:number; lift:number; id:number; value?:number} | null>(null)
-  const visibleLift = preview ?? lift
+  const [pending,commit] = useState<number>()
+  const visibleLift = preview ?? pending ?? lift
+  function requestLift(to:number) {
+    commit(to)
+    move(to)
+  }
+  useLayoutEffect(()=>{
+    if(pending===undefined)return
+    if(lift===pending){commit(undefined);return}
+    // Hold the final point until the settings acknowledgement. A refused
+    // write must still return to the previous position.
+    const rollback=window.setTimeout(()=>commit(undefined),600)
+    return ()=>window.clearTimeout(rollback)
+  },[lift,pending])
   const clamp = (n:number) => Math.round(Math.min(2048,window.innerHeight/2,Math.max(0,n)))
   function cancel() {
     drag.current = null
@@ -275,6 +288,8 @@ export function PlaybackBar({
     }
   }, [mode, reduce, visibleLift, layout, hideTools])
   return (
+    <>
+    <div aria-hidden="true" className="playback-zone" data-visible={preview!==undefined || undefined} />
     <footer className="playback-bar" ref={ref} data-positioning={preview!==undefined || undefined}
       onKeyDown={e=>{
         if (e.key==='Escape' && expanded && !e.defaultPrevented && !document.querySelector('.popup-menu')) {
@@ -299,12 +314,12 @@ export function PlaybackBar({
           if (!['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return
           e.preventDefault()
           e.stopPropagation()
-          move(clamp(e.key==='Home'?0:e.key==='End'?2048:clamp(lift)+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1)))
+          requestLift(clamp(e.key==='Home'?0:e.key==='End'?2048:clamp(visibleLift)+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1)))
         }}
         onPointerDown={e=>{
           if (e.button!==0 || !e.isPrimary) return
           e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current={id:e.pointerId,y:e.clientY,lift:clamp(lift)}
+          drag.current={id:e.pointerId,y:e.clientY,lift:clamp(visibleLift)}
         }}
         onPointerMove={e=>{
           const d = drag.current
@@ -316,7 +331,9 @@ export function PlaybackBar({
           const d = drag.current
           if (d?.id!==e.pointerId) return
           cancel()
-          if (d.value!==undefined) move(d.value)
+          if (d.value!==undefined) {
+            if (d.value!==d.lift) requestLift(d.value)
+          }
           else if (canExpand) expand(v=>!v)
         }}
         onClick={e=>{ if (!e.detail && canExpand) expand(v=>!v) }}
@@ -327,5 +344,6 @@ export function PlaybackBar({
         {canExpand && expanded && <div role="group" aria-label={en?'Additional controls':'更多播放控制'}>{expandedTools}</div>}
       </Reveal>
     </footer>
+    </>
   )
 }

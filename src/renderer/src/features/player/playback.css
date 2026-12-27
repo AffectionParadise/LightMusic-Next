@@ -760,14 +760,19 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
   border-radius:inherit;
 }
 .playback-grip:is(:hover,:focus-visible,:active,[aria-expanded=true])::before { opacity:1 }
-.playback-bar[data-positioning]::after {
-  content:'';
+.playback-zone {
   position:fixed;
+  z-index:3;
   pointer-events:none;
   inset:50% 12px 12px;
   border:2px dashed var(--accent);
   border-radius:var(--field-radius);
+  opacity:0;
+  transition:opacity var(--disclosure-fade) var(--ease-out);
 }
+.playback-zone[data-visible] { opacity:1 }
+.reduce .playback-zone { transition:none }
+@media (prefers-reduced-motion:reduce) { .playback-zone { transition:none } }
 .playback-bar > .compact-tools {
   position:absolute;
   inset:auto 0 calc(100% + 6px);
