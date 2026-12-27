@@ -1,5 +1,6 @@
 // Modified for LightMusic on 2026-12-08. See README.md and the retained Folia license.
 import {clients, notices, adaptVisualizer, liziPath} from './visualizers.mjs';
+import {adaptLiziBridge, adaptLiziStage} from './lizi-adapter.mjs';
 // 上游实现变化时让构建报错，以免丢失与播放器的适配
 function replaceRendererSource(code, target, replacement) {
     if (!code.includes(target)) throw new Error(`Folia renderer changed around ${target}`);
@@ -90,7 +91,20 @@ export default function visualizerPlugin() {
         transform(code, id) {
             const path = id.replaceAll('\\', '/');
             if (path.includes('/folia/mods/community/') && path.endsWith('.mjs')) return adaptVisualizer(path, code);
+            if (path === liziPath + 'shared/bridge.mjs') return adaptLiziBridge(code, replaceRendererSource);
+            if (path.startsWith(liziPath) && path.endsWith('/stage.mjs') && code.startsWith('// LIZI ') && code.includes('原版形态 HTML'))
+                return adaptLiziStage(path.slice(liziPath.length).split('/')[0], code, replaceRendererSource);
             if (path.startsWith(liziPath) && path.endsWith('/client.mjs')) {
+                // 新版 LIZI 各包的桥接文件完全相同，只打包一个副本。
+                if (code.includes('import { registerLiziStage }')) {
+                    // Black ink and negative-space layouts rely on the scene's
+                    // own paper. Keep the transparency switch available.
+                    if (/\/lizi-(514|668|672|696|716)-/.test(path))
+                        code = replaceRendererSource(code.replaceAll('\r\n', '\n'),
+                            '"key": "transparentBg",\n    "type": "boolean",\n    "defaultValue": true',
+                            '"key": "transparentBg",\n    "type": "boolean",\n    "defaultValue": false');
+                    return replaceRendererSource(code, "from './bridge.mjs'", "from '../shared/bridge.mjs'");
+                }
                 // 等内嵌文档装好消息监听器再送首批歌词，避免加载较慢时丢掉 init。
                 let client = replaceRendererSource(code.replaceAll('\r\n', '\n'), `    frame.srcdoc = html;
     root.appendChild(frame);

@@ -1,7 +1,7 @@
 // Folium 模组只从随包清单加载。离线适配和修改过的入口见 README.md。
 import {readFile, readdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {checkModInventory, legacyLizi} from './inventory.mjs';
+import {checkModInventory, isLiziStage, legacyLizi} from './inventory.mjs';
 import {fileURLToPath} from 'node:url';
 
 const mods = fileURLToPath(new URL('./mods/', import.meta.url));
@@ -21,14 +21,14 @@ async function register(root, id, stage, license, version) {
 }
 
 // 社区模组按来源清单加载，不扫描无关目录。
-const {sources, additions, legacy, market} = checkModInventory();
+const {sources, additions, legacy, market, reviewLizi} = checkModInventory();
 notices.set('folium/sources.json', sources);
 notices.set('folium/market.json', additions);
 notices.set('folium/MARKET-NOTICE.md', await readFile(join(mods, 'MARKET-NOTICE.md')));
 for (const [id, source] of [...Object.entries(legacy), ...Object.entries(market)]) {
     if (!/^[a-z0-9-]+$/.test(id) || !/^[a-z0-9-]+$/.test(source.stage))
         throw Error('Invalid visualizer id: ' + id);
-    if (source.source === 'LightMusic') continue;
+    if (source.source === 'LightMusic' || isLiziStage(id)) continue;
     const root = join(community, id);
     for (const file of await readdir(root, {recursive: true})) {
         if (/(?:LICENSE|NOTICE|OFL)/i.test(file))
@@ -49,6 +49,10 @@ notices.set('lizi-mods.txt', await readFile(join(lizi, 'LICENSE')));
 notices.set('lizi-three.txt', await readFile(join(lizi, 'THREE-LICENSE.txt')));
 for (const id of legacyLizi)
     await register(join(lizi, id), id, 'stage', 'lizi-mods.txt');
+for (const id of reviewLizi)
+    await register(join(lizi, id), id, 'stage', 'lizi-mods.txt', market[id].version);
+for (const file of ['lizi-514-heavy-type/CANNON-LICENSE.txt', 'lizi-664-deep-specimen/assets/664-credits.json'])
+    notices.set('folium/' + file, await readFile(join(lizi, file)));
 
 notices.set('lightmusic.txt', await readFile(new URL('../../LICENSE', import.meta.url)));
 for (const stage of ['flow', 'poster']) {

@@ -1,0 +1,11 @@
+{
+  "folium": 1,
+  "id": "lizi-663-spring-verse",
+  "name": "LIZI 663 弹簧诗行",
+  "version": "1.0.0",
+  "author": "furry-maimai-fork",
+  "description": "LIZI 663「弹簧诗行」的完整 Folium 搬运版：11 项舞台参数，透明背景，跟随 Folia 字体与主题和 wordColors 关键词着色，五种语言设置标签。",
+  "client": "client.mjs",
+  "preview": "preview.jpg",
+  "folia": ">=0.8.0"
+}

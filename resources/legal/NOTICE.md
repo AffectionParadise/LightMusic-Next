@@ -69,7 +69,7 @@ license in
 `out/folia/licenses/iron-time.txt` inside the application archive.
 [IronTime upstream source](https://github.com/voidkio/iron-time/tree/9e9fa6c57e9c)
 
-This build includes 21 LIZI visualizers supplied from `lizi-mods`. The Folium bridge by furry-maimai-fork is distributed
+This local review build includes the 21 previous and 43 additional LIZI visualizers supplied from `lizi-mods`. The Folium bridge by furry-maimai-fork is distributed
 under AGPL-3.0. The original LIZI stages are by woshi32s. The mod authors describe permission for Folia mods
 on GitHub and the Folia market. The scope for redistribution with other applications needs clarification.
 See the [distribution review](https://github.com/AffectionParadise/LightMusic-Next/blob/main/docs/reports/folium-market.md).
@@ -93,4 +93,5 @@ in [third-party/folia](https://github.com/AffectionParadise/LightMusic-Next/tree
 On 2026-12-27 LightMusic adapted additional community stages and added its own Flow Type and Motion Poster.
 The renderer archive includes their authors, versions, sources and licenses under `out/folia/licenses/folium/` in
 `market.json`, `MARKET-NOTICE.md` and the respective module directories. The matching source release includes
-the build scripts, corresponding sources and modifications. No additional LIZI stages are included in this update.
+the build scripts, corresponding sources and modifications. Redistribution with LightMusic remains unconfirmed for the additional LIZI scenes and Signal Channel artwork.
+Their code licenses and asset credits are recorded separately in the renderer notices.

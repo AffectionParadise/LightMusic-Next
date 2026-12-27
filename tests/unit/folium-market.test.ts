@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempDisposableSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
@@ -27,12 +27,15 @@ const additions = Object.entries(market).map(([id, source]) => ({
 const modes = additions.map(({ mode }) => mode)
 const local = ['lightmusic-flow', 'lightmusic-poster']
 
-it('keeps all 14 reviewed stages distinct from installed styles and preserves their source records', () => {
-  expect(additions).toHaveLength(14)
-  expect(additions.some(({ id }) => id.startsWith('lizi-') || id === 'signal-channel')).toBe(false)
-  expect([...clients.values()].filter(client => client.license === 'lizi-mods.txt')).toHaveLength(21)
+it('separates the 14 reviewed stages from the 44 local additions and preserves their source records', () => {
+  const reviewed = additions.filter(({ source }) => !('distribution' in source))
+  expect(reviewed).toHaveLength(14)
+  expect(reviewed.some(({ id }) => id.startsWith('lizi-') || id === 'signal-channel')).toBe(false)
+  expect(additions).toHaveLength(58)
+  expect(additions.filter(({ id }) => id.startsWith('lizi-'))).toHaveLength(43)
+  expect([...clients.values()].filter(client => client.license === 'lizi-mods.txt')).toHaveLength(21 + 43)
   expect(clients.get('lizi-imessage-504')?.license).toBe('folium/lizi-imessage-504/LICENSE')
-  expect(clients.has('signal-channel')).toBe(false)
+  expect(clients.get('signal-channel')?.license).toBe('folium/signal-channel/LICENSE')
   expect(additions.filter(({ source }) => source.source === 'LightMusic').map(({ id }) => id).sort()).toEqual(local)
   expect(new Set(stageModes).size).toBe(stageModes.length)
   expect(JSON.parse(String(notices.get('folium/market.json')))).toEqual(market)
@@ -65,12 +68,20 @@ it.each(additions)('ships $id under its own bilingual menu item, version and lic
   }
   expect(source.source).toMatch(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/)
   expect(source).toMatchObject({ sha256: expect.stringMatching(/^[a-f0-9]{64}$/) })
-  const folder = resolve('third-party/folia/mods/community', id)
+  const lizi = id.startsWith('lizi-')
+  const folder = resolve('third-party/folia/mods', lizi ? 'lizi' : 'community', id)
   const manifest = JSON.parse(readFileSync(resolve(folder, 'mod.json'), 'utf8'))
   expect(manifest).toMatchObject({ id, author: source.author, version: source.version, client: 'client.mjs' })
   if (manifest.repository) expect(manifest.repository).toBe(source.source)
   expect(client.entry).toBe(resolve(folder, manifest.client))
-  expect(client.license).toBe(`folium/${id}/LICENSE`)
+  if (lizi || id === 'signal-channel') {
+    expect(source).toMatchObject({ distribution: 'unconfirmed', licenseScope: lizi ? 'bridge' : 'engine' })
+  }
+  if (lizi) {
+    expect(source.source).toBe('https://github.com/furry-maimai-fork/lizi-mods')
+    expect(statSync(resolve(folder, 'stage.mjs')).size).toBeGreaterThan(0)
+  }
+  expect(client.license).toBe(lizi ? 'lizi-mods.txt' : `folium/${id}/LICENSE`)
   const text = String(notices.get(client.license))
   if (source.license === 'MIT') {
     expect(text).toContain('Permission is hereby granted')
@@ -84,16 +95,23 @@ it.each(additions)('ships $id under its own bilingual menu item, version and lic
 it('rejects an extra LIZI folder before renderer registration or recursive source packaging', async () => {
   const { checkModInventory } = await import(new URL('./inventory.mjs', registry).href)
   using temp = mkdtempDisposableSync(resolve(tmpdir(), 'folium-inventory-'))
+  mkdirSync(resolve(temp.path, 'community'))
+  for (const file of ['market.json', 'community/sources.json'])
+    copyFileSync(resolve('third-party/folia/mods', file), resolve(temp.path, file))
   mkdirSync(resolve(temp.path, 'lizi/lizi-999-unreviewed'), { recursive: true })
   expect(() => checkModInventory(temp.path)).toThrow('Unregistered Folium item: lizi/lizi-999-unreviewed')
 })
 
 it('packages integration credits and the licenses for bundled libraries', () => {
   const credits = String(notices.get('folium/MARKET-NOTICE.md'))
+  expect(credits).toContain('woshi32s')
+  expect(JSON.parse(String(notices.get('folium/lizi-664-deep-specimen/assets/664-credits.json'))).items).toHaveLength(6)
   for (const author of ['KaFuuChino2006', 'nya-owo', 'furry-maimai-fork', 'Yekong', 'baixiao'])
     expect(credits).toContain(author)
   for (const [file, author] of [
     ['zhaixing/vendor/LICENSE-THREE.txt', '2010-2026 three.js authors'],
+    ['lizi-514-heavy-type/CANNON-LICENSE.txt', '2015 cannon.js Authors'],
+    ['signal-channel/vendor/LICENSE-THREE.txt', '2010-2025 three.js authors'],
     ['candy-flight/vendor/LICENSE-THREE.txt', '2010-2025 three.js authors'],
     ['visualizer-motionlab/LICENSE-yura.txt', '2026 Yura.js contributors']
   ]) {
@@ -105,6 +123,7 @@ it('packages integration credits and the licenses for bundled libraries', () => 
 
 // Exercise real stage controls, including explicit false, zero and select values.
 function parameters(id: string) {
+  if (id.startsWith('lizi-')) return { transparentBg: false, opacity: 0.75 }
   switch (id) {
     case 'cocteau-dreams': return { preset: 'soft' }
     case 'stellar-stub': return { intensity: 'still' }

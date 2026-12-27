@@ -1,5 +1,5 @@
-// Keep the existing scenes fixed until the upstream redistribution scope is clear.
-// Both the renderer and the recursive source archive must check this boundary.
+// Keep the original scenes separate from the local review set. Only explicitly
+// listed directories may enter the renderer or the recursive source archive.
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,6 +13,8 @@ export const legacyLizi = [
     'lizi-631-startrack'
 ];
 
+export const isLiziStage = id => /^lizi-\d+-/.test(id);
+
 export function checkModInventory(root = fileURLToPath(new URL('./mods/', import.meta.url))) {
     function check(directory, allowed) {
         const pending = new Set(allowed);
@@ -23,12 +25,19 @@ export function checkModInventory(root = fileURLToPath(new URL('./mods/', import
         if (pending.size) throw Error('Missing Folium item: ' + [...pending].join(', '));
     }
 
-    check('lizi', ['LICENSE', 'THREE-LICENSE.txt', ...legacyLizi]);
     const sources = readFileSync(join(root, 'community/sources.json'));
     const additions = readFileSync(join(root, 'market.json'));
     const legacy = JSON.parse(sources);
     const market = JSON.parse(additions);
-    const external = Object.keys(market).filter(id => market[id].source !== 'LightMusic');
+    const reviewLizi = Object.keys(market).filter(isLiziStage);
+    for (const id of [...reviewLizi, 'signal-channel']) {
+        const entry = market[id];
+        if (entry?.distribution !== 'unconfirmed' || entry.licenseScope !== (isLiziStage(id) ? 'bridge' : 'engine'))
+            throw Error('Missing local review status: ' + id);
+    }
+    check('lizi', ['LICENSE', 'THREE-LICENSE.txt', 'shared', ...legacyLizi, ...reviewLizi]);
+    check('lizi/shared', ['bridge.mjs']);
+    const external = Object.keys(market).filter(id => !isLiziStage(id) && market[id].source !== 'LightMusic');
     check('community', ['sources.json', ...Object.keys(legacy), ...external]);
-    return {sources, additions, legacy, market};
+    return {sources, additions, legacy, market, reviewLizi};
 }

@@ -1,6 +1,23 @@
 // These renderers lose the current line without WebGL2. Other GPU styles
 // already draw readable lyrics through their own Canvas or DOM paths.
 export const needsWebGL2 = new Set([
+  'mod:lizi-558-tape-memory:stage',
+  'mod:lizi-564-darkroom:stage',
+  'mod:lizi-568-chainsaw-sparks:stage',
+  'mod:lizi-570-bloodmoon-crows:stage',
+  'mod:lizi-581-spatial-glass:stage',
+  'mod:lizi-584-architectural-blueprint:stage',
+  'mod:lizi-618-last-metro:stage',
+  'mod:lizi-620-fireworks:stage',
+  'mod:lizi-664-deep-specimen:stage',
+  'mod:lizi-665-color-gazette:stage',
+  'mod:lizi-666-perler-beads:stage',
+  'mod:lizi-671-four-seasons:stage',
+  'mod:lizi-674-neon-alley:stage',
+  'mod:lizi-675-flipbook-theater:stage',
+  'mod:lizi-678-kinetic-mobile:stage',
+  'mod:lizi-702-pixel-odyssey:stage',
+  'mod:signal-channel:signal-channel',
   'diorama',
   'mod:visualizer52hz:rings',
   'mod:zichao:zichao',

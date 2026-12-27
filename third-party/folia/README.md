@@ -44,7 +44,7 @@ The stage uses Folia's bass-onset fallback for beat animation. The local bitmap 
 
 - **独立社区模组** · [mods/community/](mods/community/)<br>按 [sources.json](mods/community/sources.json) 和 [market.json](mods/market.json) 固定版本、舞台和来源，许可随模组保存
 - **IronTime** · [mods/iron-time/](mods/iron-time/)<br>独立入口与 MIT 许可
-- **LIZI 模组** · [mods/lizi/](mods/lizi/)<br>保留原有 21 个舞台，每个子目录有自己的清单和入口，来源见 [LIZI](#lizi)
+- **LIZI 模组** · [mods/lizi/](mods/lizi/)<br>保留原有 21 个舞台，另接入 43 个本地复核舞台，每个子目录有自己的清单和入口，来源见 [LIZI](#lizi)
 - **轻音原创动效** · [流动排版与动感海报](../../src/folia/motion/)<br>按播放器时钟逐词排版，直接使用轻音的歌词和主题
 - **52Hz 和内置动画** · [Folia 快照](folia-v0.8.6.tar.gz)<br>官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)
 
@@ -174,7 +174,7 @@ Folia 构建会将各模组作为独立模块打入 `app.asar`，选中时才加
 构建时会等内嵌页面加载后再发送歌词，在画布有可用尺寸后再采样字形。粒子歌词在跳转播放位置时会按目标时间重建粒子和镜头。
 源码保留 furry-maimai-fork 的桥接代码版权与 woshi32s 的 LIZI 场景来源。桥接代码的 AGPL-3.0 许可与场景中 three.js r160 的
 MIT 许可分别随包保存在
-`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。本次未新增 LIZI 原场景，详见[分发核查与待确认范围](../../docs/reports/folium-market.md#lizi-原场景)。
+`out/folia/licenses/lizi-mods.txt` 和 `out/folia/licenses/lizi-three.txt`。本地复核分支另含 43 个 LIZI 场景与「失真频道」，在市场清单中以 `distribution: unconfirmed` 标记。详见[分发核查与待确认范围](../../docs/reports/folium-market.md#lizi-原场景)。
 [提取的模组文件](mods/lizi/) · [模组源码与上游授权说明](https://github.com/furry-maimai-fork/lizi-mods#许可) · [LIZI 原项目](https://github.com/woshi32s/liziair)
 
 ## 笔顺与原生推理源码

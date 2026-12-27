@@ -10,6 +10,15 @@ import { checkControls } from '../helpers/browser-ui.mjs'
 import { monitor } from '../helpers/folia-gpu.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { scenePicture } from '../../src/shared/appearance.ts'
+// These stages lay out lyric glyphs directly. A background, metadata panel
+// or hidden screen-reader copy alone must not satisfy the preview check.
+const domLyrics = new Map([
+  ['mod:lizi-305-cobalt-grid:stage', '#lnCur .ch'],
+  ['mod:lizi-672-bobo-pop:stage', '#beatRig .ch'],
+  ['mod:lizi-681-kinetic-type:stage', '#shot-layer .kinetic-text'],
+  ['mod:lizi-685-swiss-collage:stage', '#pv-grid .pv-hero-word'],
+  ['mod:lizi-690-dada-collage:stage', '#stage .clip .word']
+])
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-'))
 process.once('exit', () => profile.remove())
 const shots = resolve('.scratch/runs/controls')
@@ -136,7 +145,10 @@ try {
       const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
       const child = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
       await child.waitForLoadState('load')
-      if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
+      const glyph = domLyrics.get(id)
+      if (glyph) {
+        await child.locator(glyph + ':visible').filter({ hasText: /\S/ }).first().waitFor()
+      } else if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
         await child.waitForFunction(() => {
           const canvas = document.querySelector('canvas')
           return canvas && canvas.width > 0 && canvas.height > 0

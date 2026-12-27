@@ -185,7 +185,15 @@ try {
         })
         assert.deepEqual(composing, { accepted: true, value: '输入法测试' })
       }
-      if (expectedGL.has(mode)) await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
+      // Stage registration may precede shader linking or the initial srcdoc paint.
+      const nested = /^mod:lizi-\d+-/.test(mode)
+      const child = nested
+        ? host.childFrames().find(f => f.url() === 'about:srcdoc') ??
+          await page.waitForEvent('framenavigated', f => f.parentFrame() === host && f.url() === 'about:srcdoc')
+        : host
+      await child.waitForLoadState('load')
+      if (expectedGL.has(mode)) await child.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
+      if (mode === 'mod:lizi-701-daw-lens:stage') await child.waitForFunction(() => window.__foliaDraws?.gl1 > 0)
       // Crop away title, notification countdown, playback controls and their moving shadows.
       const bounds = await iframe.boundingBox()
       const clip = {
@@ -206,6 +214,12 @@ try {
         )
         result.times.push(+time.toFixed(2))
         assert.equal(await rendered(), mode)
+        if (/^mod:lizi-(564|568|618|660|663|664)-/.test(mode)) {
+          const current = await child.evaluate(() => window.__stage())
+          assert.ok(!current.err && current.frames > 0, current.err || 'No frame')
+          assert.equal(current.idx, target / 4, 'Scene is showing a stale line')
+          if (current.text) assert.equal(current.text, labels[target / 4])
+        }
         const frame = await readFrame(win, clip, false)
         if (shots)
           writeFileSync(
