@@ -1,6 +1,7 @@
 import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
+import { stableHintWindow } from './tooltip-displays.mjs'
 
 async function checkNumberHint(page, input, message) {
   const tip = page.locator('.control-hint[data-kind="validation"]:popover-open')
@@ -210,17 +211,23 @@ async function testPickerPreview(w, picker, shot) {
     assert.deepEqual(await rows.nth(2).boundingBox(), box)
     assert.deepEqual(await rows.nth(4).boundingBox(), far)
     await shot('source-slide')
-    await w.mouse.move(x, box.y + box.height / 2)
-    const start = await marker.evaluate((el) => {
-      const slide = el.getAnimations().find((a) => a.transitionProperty === 'transform')
-      // Chromium serializes transition keyframes in device pixels. Compare
-      // actual rectangles in CSS pixels at both ends of the interruption.
-      const time = slide.currentTime
-      slide.currentTime = 0
-      const y = el.getBoundingClientRect().top
-      slide.currentTime = time
-      return y
+    // Capture the real reverse transition in the renderer. A round trip to
+    // the runner after pointermove can outlast the shortened animation.
+    await marker.evaluate(el => {
+      el.addEventListener('transitionrun', function capture(event) {
+        if (event.propertyName !== 'transform') return
+        el.removeEventListener('transitionrun', capture)
+        const slide = el.getAnimations().find(a => a.transitionProperty === 'transform')
+        if (!slide) return
+        const time = slide.currentTime
+        slide.currentTime = 0
+        el.dataset.reversalStart = String(el.getBoundingClientRect().top)
+        slide.currentTime = time
+      })
     })
+    await w.mouse.move(x, box.y + box.height / 2)
+    await picker.locator('.picker-highlight[data-reversal-start]').waitFor({ state: 'attached' })
+    const start = Number(await marker.getAttribute('data-reversal-start'))
     assert.ok(Math.abs(start - mid.y) < 1, 'reversal must be continuous')
     await alignedPicker(picker, 2)
   }
@@ -571,6 +578,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await send({ type: 'mini' })
   const mini = await opened
   mini.setDefaultTimeout(6500)
+  await mini.locator('.control-hint').waitFor({ state: 'attached' })
+  await stableHintWindow(mini)
   await mini.getByRole('button', { name: '音量', exact: true }).click()
   await mini.getByLabel('迷你播放器音量').fill('0.38')
   await w.waitForFunction(async () => (await window.light.initial()).prefs.volume === 0.38)
