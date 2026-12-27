@@ -10,21 +10,33 @@
 
 ## 最值得先做的修复
 
-| 入口 | 实测缺口 | 可用的修复方式 |
-| --- | --- | --- |
-| TOP500 与新歌 | [目录映射](../../src/services/sources/kg/browse.ts)中，榜单 `8888` 和默认新歌首页各 30 首，两页都有专辑 ID，均缺专辑名 | [`/krm/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/krm_audio.js) 每页批量查一次，两页各补回 30 个专辑名。每条的发行条目 ID、专辑 ID 和主哈希均匹配，时长差均小于 1 秒 |
-| 歌词搜歌 | 用“原谅我这一生不羁放纵爱自由”搜出 30 首，30 首有歌词命中，均无专辑名和 `qualityType`。其中 29 首有专辑 ID，29 首有 HQ 哈希 | 同一批量接口有 29 首通过上述核对且有专辑名。余下 1 首保留空值。音质可直接从已有 `HQ/SQ/Res` 的 `Hash/FileSize` 归一到[音质判断](../../src/services/catalogue/catalogueQuality.ts)，无需额外请求 |
-| 高解析音质 | TOP500 中 18 首有非零 `hash_high` 和正数 `filesize_high`，轻音已将这 18 首标为最高目录档，但 `hrHash` 整页为空 | 现有映射只读 `res_hash/resHash`。增加 `hash_high` 并校验格式，18 个值与批量详情一致。`hash_super` 单独处理，不混入此档。目录档位不能证明有播放或下载权限 |
-| 榜单尾页 | `v3/rank/song` 报 `total=500`，每页 30 首，第 17 页返回 20 首。[discover](../../src/services/catalogue/discover.ts) 的 `total` 和 `more` 都未赋值 | 现有 `pull` 已读到总数，可对 `rankId/rising/new` 复用 [playlistPage](../../src/services/catalogue/catalogue.ts)。验收时第 17 页应停止翻页，缺少总数时按原始行数判断 |
-| 合唱署名 | 郁可唯 `6539` 热门前 30 首中，轻音有 27 首带歌手 ID。《知否知否》《纸船》《情人咒》只有组合显示名 | [`/artist/audios/new`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_audios_new.js) 的 `songs[].authors[].base` 提供有序署名，30 首与旧页逐项同 ID。仅补查这 3 首时 `/krm/audio` 也全部匹配原哈希并返回双人署名 |
+- **TOP500 与新歌**
+  - 实测缺口 [目录映射](../../src/services/sources/kg/browse.ts)中，榜单 `8888` 和默认新歌首页各 30 首，两页都有专辑 ID，均缺专辑名
+  - 可用的修复方式 [`/krm/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/krm_audio.js) 每页批量查一次，两页各补回 30 个专辑名。每条的发行条目 ID、专辑 ID 和主哈希均匹配，时长差均小于 1 秒
+- **歌词搜歌**
+  - 实测缺口 用“原谅我这一生不羁放纵爱自由”搜出 30 首，30 首有歌词命中，均无专辑名和 `qualityType`。其中 29 首有专辑 ID，29 首有 HQ 哈希
+  - 可用的修复方式 同一批量接口有 29 首通过上述核对且有专辑名。余下 1 首保留空值。音质可直接从已有 `HQ/SQ/Res` 的 `Hash/FileSize` 归一到[音质判断](../../src/services/catalogue/catalogueQuality.ts)，无需额外请求
+- **高解析音质**
+  - 实测缺口 TOP500 中 18 首有非零 `hash_high` 和正数 `filesize_high`，轻音已将这 18 首标为最高目录档，但 `hrHash` 整页为空
+  - 可用的修复方式 现有映射只读 `res_hash/resHash`。增加 `hash_high` 并校验格式，18 个值与批量详情一致。`hash_super` 单独处理，不混入此档。目录档位不能证明有播放或下载权限
+- **榜单尾页**
+  - 实测缺口 `v3/rank/song` 报 `total=500`，每页 30 首，第 17 页返回 20 首。[discover](../../src/services/catalogue/discover.ts) 的 `total` 和 `more` 都未赋值
+  - 可用的修复方式 现有 `pull` 已读到总数，可对 `rankId/rising/new` 复用 [playlistPage](../../src/services/catalogue/catalogue.ts)。验收时第 17 页应停止翻页，缺少总数时按原始行数判断
+- **合唱署名**
+  - 实测缺口 郁可唯 `6539` 热门前 30 首中，轻音有 27 首带歌手 ID。《知否知否》《纸船》《情人咒》只有组合显示名
+  - 可用的修复方式 [`/artist/audios/new`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_audios_new.js) 的 `songs[].authors[].base` 提供有序署名，30 首与旧页逐项同 ID。仅补查这 3 首时 `/krm/audio` 也全部匹配原哈希并返回双人署名
 
 ### 按已有标识选择接口
 
-| 手里已有的数据 | 上游与实际路径 | 能补什么 |
-| --- | --- | --- |
-| 发行条目 `album_audio_id` 或 `MixSongID` | [`/krm/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/docs/README.md#L2350-L2364) → `POST /kmr/v2/audio`。注意路由拼写顺序不同 | `data` 为 `{entity_id}` 数组，`fields=base,album_info,authors.base,audio_info`，另可选 `tags,tagmap,extra`。读 `base.album_audio_id`、`album_info.album_name/cover`、`authors[].base`、`audio_info.hash/timelength`。批量结果经轻音封装后在 `list`，按 ID 回填，检查每项 `__status` |
-| 只有音频哈希 | [`/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/audio.js) → `POST /v1/audio/audio` | 通过现有 HTTPS 网关查 3 个哈希，均返回原哈希、`audio_id`、文件标题、毫秒时长和分档信息，未返回专辑或发行条目 ID。可补录音资料，无法据此确定发行版本 |
-| 只有专辑 ID | [`/album`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/album.js) → `POST /v1/album` | 通过 HTTPS 网关一次查 `973001,983378`，返回《乐与怒》《海阔天空》、发行公司、语言、封面和日期。可合并 [playlistAlbums](../../src/services/sources/kg/browse.ts) 目前按专辑逐个发出的请求，沿用缓存及取消机制 |
+- 手里已有的数据 **发行条目 `album_audio_id` 或 `MixSongID`**
+  - 上游与实际路径 [`/krm/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/docs/README.md#L2350-L2364) → `POST /kmr/v2/audio`。注意路由拼写顺序不同
+  - 能补什么 `data` 为 `{entity_id}` 数组，`fields=base,album_info,authors.base,audio_info`，另可选 `tags,tagmap,extra`。读 `base.album_audio_id`、`album_info.album_name/cover`、`authors[].base`、`audio_info.hash/timelength`。批量结果经轻音封装后在 `list`，按 ID 回填，检查每项 `__status`
+- 手里已有的数据 **只有音频哈希**
+  - 上游与实际路径 [`/audio`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/audio.js) → `POST /v1/audio/audio`
+  - 能补什么 通过现有 HTTPS 网关查 3 个哈希，均返回原哈希、`audio_id`、文件标题、毫秒时长和分档信息，未返回专辑或发行条目 ID。可补录音资料，无法据此确定发行版本
+- 手里已有的数据 **只有专辑 ID**
+  - 上游与实际路径 [`/album`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/album.js) → `POST /v1/album`
+  - 能补什么 通过 HTTPS 网关一次查 `973001,983378`，返回《乐与怒》《海阔天空》、发行公司、语言、封面和日期。可合并 [playlistAlbums](../../src/services/sources/kg/browse.ts) 目前按专辑逐个发出的请求，沿用缓存及取消机制
 
 **身份校验**　BEYOND《海阔天空》的 `ID=MixSongID=32155307`，`audio_id=3261014`，`album_id=973001`。现有榜单、歌单和[分类推荐](../../src/services/catalogue/taggedKugou.ts)在字段缺失时可能用 `audio_id` 或哈希作 `remote.id`。仅凭它是数字无法确定能查发行详情。应在读取原始行时保留 ID 来源，避免把回退 ID 传给发行详情或评论。只接受安全整数范围内可无损转换的数字 ID。
 
@@ -34,10 +46,16 @@
 
 [歌单资料](../../src/services/catalogue/playlistInfo.ts)和[曲目页](../../src/services/sources/kg/browse.ts)分别读取歌单。曲目页对非数字全局 ID 先查 `v5/special/info_v2`，若无法转数字，再尝试旧 `v2/get_other_list_file`。对照[上游给出的两个公开样本](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/docs/README.md#L1978-L2027)，两张歌单的现有曲目入口均报 `restricted`。第一张的资料请求为 `status=0, errcode=1001`，项目报 `schema`。
 
-| 全局 ID | [`/playlist/detail`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/playlist_detail.js) 批量结果 | [`/playlist/track/all`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/playlist_track_all.js) 结果 | 当前数字 ID 入口 |
-| --- | --- | --- | --- |
-| `collection_3_1863870844_4_0` | `specialid=6353754`，`list_ver=217`，47 个位置，公开 | 偏移 0 和 30 返回 30、17 行，其中 26、15 行带曲名、哈希和 `mixsongid`。其余 6 行只有 `fileid` 和 `shield=1` | `v3/special/info` 回显同一全局 ID，报 41 首，曲目页为 30 + 11 |
-| `collection_3_2093906551_8_0` | `specialid=6601530`，`list_ver=184`，98 个位置，公开 | 仅查首页，30 行都有曲名、哈希、署名和专辑名 | 资料接口回显同一全局 ID，报 98 首，未核对全单 |
+**全局 ID · [`/playlist/detail`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/playlist_detail.js) 批量结果 · [`/playlist/track/all`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/playlist_track_all.js) 结果 · 当前数字 ID 入口**
+
+- **`collection_3_1863870844_4_0`**
+  - `/playlist/detail` 批量结果 `specialid=6353754`，`list_ver=217`，47 个位置，公开
+  - `/playlist/track/all` 结果 偏移 0 和 30 返回 30、17 行，其中 26、15 行带曲名、哈希和 `mixsongid`。其余 6 行只有 `fileid` 和 `shield=1`
+  - 当前数字 ID 入口 `v3/special/info` 回显同一全局 ID，报 41 首，曲目页为 30 + 11
+- **`collection_3_2093906551_8_0`**
+  - `/playlist/detail` 批量结果 `specialid=6601530`，`list_ver=184`，98 个位置，公开
+  - `/playlist/track/all` 结果 仅查首页，30 行都有曲名、哈希、署名和专辑名
+  - 当前数字 ID 入口 资料接口回显同一全局 ID，报 98 首，未核对全单
 
 1. **先验证归属。** 全局 ID 优先按类型查 `POST /v3/get_list_info`，按 `global_collection_id` 匹配并检查公开、发布与删除状态。若需转数字，核对 `global_specialid` 回显。离线模拟映射接口只返回 `specialid`，当前代码会继续读该数字歌单，只有全局 ID 明确冲突时才拒绝。明确拒绝访问时应停止，不能把所有错误当成空单。
 2. **同一歌单全程用同一套分页。** `GET /pubsongs/v2/get_other_list_file_nofilt` 按 `begin_idx=(page-1)×pagesize` 读 `songs`，首屏带 `list_info`，第二页样本缺少全局 ID 和版本回显。按原始行数推进，保留受限位置提示。第一张只能确认 41 首可识别，不能声称恢复 47 首。41 行的 `name` 均含“歌手 - 曲名”，仅在前缀与署名一致时剥离。17 行缺专辑名且没有有效专辑 ID，补查也未取得专辑名。
@@ -46,13 +64,21 @@
 
 ## 专辑、搜索与歌手页
 
-| 用途 | 已核对的接口和结果 | 接入时要注意 |
-| --- | --- | --- |
-| 专辑详情和曲目合并 | [`/album/audios`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/album_audios.js) → `GET /openapi/v1/union/album/audios`。`973001` 返回 `album_info` 和 `song_data.song_list`。12 首 ID、顺序和主哈希与旧页一致，每页 5 首时实测 5 + 5 + 2 | 现有 [withAlbum](../../src/services/catalogue/collectionInfo.ts) 已补齐首屏专辑名，但 12 首均缺歌手 ID。新接口 12 首带署名、11 首带 MV、8 首带高解析哈希，还可补滚石唱片、粤语、`album_tags[].desc` 和 `extend.disc/sort`。显式传 `pagesize=30`，上游默认 50。若合并为一个请求，避免重复触发 `albumFields` |
-| 单曲搜索 | [`/search?type=song`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/search.js) → `/v2/search/song`。搜“海阔天空”前两页各 30 首，均可由现有 `decode` 解析，两页 ID 无交集。首页 30 首带歌手 ID，18 首带高解析哈希 | [现有入口](../../src/services/sources/kg/search.ts)的 Web 主请求本次也返回 30 首。单独测移动端 `v3/search/song` 有 30 首，缺歌手 ID 和 `res_hash`。主请求首页正常返回空结果或发生短暂故障时，可评估优先用新版补查。保留限流、取消、权限拒绝与分页边界，本轮未复现线上空页 |
-| 搜索卡片 | 已接 `/v1/search/` 下的 `album`、`author`、`special`。搜“海阔天空”各返回 30 行，首行分别带 `songcount`、`AudioCount`、`song_count`。歌单还有 `gid` 和 `specialid` | 当前只向 [tiles](../../src/services/catalogue/catalogue.ts) 映射主标识、名称、副标题和图。可利用第五项 `trackCount`，并保留歌单的全局 ID 和数字 ID。专辑 `sorttype=1,searchsong=1` 有结果，排序准确性待验 |
-| 歌手详情 | [`/artist/info`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_info.js) → `/mobiles/api/v3/singer/info`。`6539` 携带 `with_listener_index=1,with_long_intro=1` 返回月、年听众和长简介。`/artist/audios/new` 实际为 `/openapi/kmr/v2/audio_group/author`，`sort=1` 取热门，`2` 取最新 | [现有资料](../../src/services/catalogue/artistInfo.ts)主用 `/kmr/v3/author`，有粉丝及作品数。听众与粉丝分开，富文本清理后再展示。`authors[].base` 需要先展开，现有 `kugouAuthors` 只读扁平对象 |
-| MV 搜索和分类 | [`/search?type=mv`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/search.js) → `/v1/search/mv`。搜“海阔天空”返回 30 行，都有 `MixSongID`、`MvHash` 和 `Pic`，其中 3 行指向 `32155307`，7 行标官方，4 行标 UGC。当前 MV 搜索映射的 30 行均无歌手 ID | 借助 `Singers[].id` 补署名，用 `MixSongID` 筛关联候选。多个视频不能直接绑定首项。已有[歌手视频](../../src/services/profiles/profiles.ts)可传 [`tag_idx`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_videos.js)，`6539` 的官方分类 `18` 报 128 条，取到 5 条。现场、饭制和歌手发布分类待验 |
+- 用途 **专辑详情和曲目合并**
+  - 已核对的接口和结果 [`/album/audios`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/album_audios.js) → `GET /openapi/v1/union/album/audios`。`973001` 返回 `album_info` 和 `song_data.song_list`。12 首 ID、顺序和主哈希与旧页一致，每页 5 首时实测 5 + 5 + 2
+  - 接入时要注意 现有 [withAlbum](../../src/services/catalogue/collectionInfo.ts) 已补齐首屏专辑名，但 12 首均缺歌手 ID。新接口 12 首带署名、11 首带 MV、8 首带高解析哈希，还可补滚石唱片、粤语、`album_tags[].desc` 和 `extend.disc/sort`。显式传 `pagesize=30`，上游默认 50。若合并为一个请求，避免重复触发 `albumFields`
+- 用途 **单曲搜索**
+  - 已核对的接口和结果 [`/search?type=song`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/search.js) → `/v2/search/song`。搜“海阔天空”前两页各 30 首，均可由现有 `decode` 解析，两页 ID 无交集。首页 30 首带歌手 ID，18 首带高解析哈希
+  - 接入时要注意 [现有入口](../../src/services/sources/kg/search.ts)的 Web 主请求本次也返回 30 首。单独测移动端 `v3/search/song` 有 30 首，缺歌手 ID 和 `res_hash`。主请求首页正常返回空结果或发生短暂故障时，可评估优先用新版补查。保留限流、取消、权限拒绝与分页边界，本轮未复现线上空页
+- 用途 **搜索卡片**
+  - 已核对的接口和结果 已接 `/v1/search/` 下的 `album`、`author`、`special`。搜“海阔天空”各返回 30 行，首行分别带 `songcount`、`AudioCount`、`song_count`。歌单还有 `gid` 和 `specialid`
+  - 接入时要注意 当前只向 [tiles](../../src/services/catalogue/catalogue.ts) 映射主标识、名称、副标题和图。可利用第五项 `trackCount`，并保留歌单的全局 ID 和数字 ID。专辑 `sorttype=1,searchsong=1` 有结果，排序准确性待验
+- 用途 **歌手详情**
+  - 已核对的接口和结果 [`/artist/info`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_info.js) → `/mobiles/api/v3/singer/info`。`6539` 携带 `with_listener_index=1,with_long_intro=1` 返回月、年听众和长简介。`/artist/audios/new` 实际为 `/openapi/kmr/v2/audio_group/author`，`sort=1` 取热门，`2` 取最新
+  - 接入时要注意 [现有资料](../../src/services/catalogue/artistInfo.ts)主用 `/kmr/v3/author`，有粉丝及作品数。听众与粉丝分开，富文本清理后再展示。`authors[].base` 需要先展开，现有 `kugouAuthors` 只读扁平对象
+- 用途 **MV 搜索和分类**
+  - 已核对的接口和结果 [`/search?type=mv`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/search.js) → `/v1/search/mv`。搜“海阔天空”返回 30 行，都有 `MixSongID`、`MvHash` 和 `Pic`，其中 3 行指向 `32155307`，7 行标官方，4 行标 UGC。当前 MV 搜索映射的 30 行均无歌手 ID
+  - 接入时要注意 借助 `Singers[].id` 补署名，用 `MixSongID` 筛关联候选。多个视频不能直接绑定首项。已有[歌手视频](../../src/services/profiles/profiles.ts)可传 [`tag_idx`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/artist_videos.js)，`6539` 的官方分类 `18` 报 128 条，取到 5 条。现场、饭制和歌手发布分类待验
 
 ## 歌词、评论和其他可用数据
 
@@ -80,13 +106,13 @@
 
 **离线复现**　给 `media` 构造 240 秒的目录曲目，普通档、同主哈希、`status=1`、`priv_status=1`、`timeLength=240` 和单元素的合法主机占位地址数组，每次只改以下一项。只观察解析器是否返回地址，未请求音频。
 
-| 单项变化 | 播放 / 下载解析结果 | 建议 |
-| --- | --- | --- |
-| `is_trial=1` 或 `timeLength=30` | 两者均拒绝 | 保留显式限制和时长检查 |
-| `can_download=0` | 播放返回地址，下载拒绝 | 保留分流 |
-| `status=0`，仍有地址数组 | 两者均返回地址 | 数组和字符串分支统一校验成功状态 |
-| `trialInfo` 或 `freeTrialInfo` 为非空试听对象 | 两者均返回地址 | 在选地址前检查试听对象。[录音确认](../../src/services/online.ts)只控制是否记录录音身份，不会阻止返回地址 |
-| 普通档返回陌生哈希 | 两者均返回地址 | 核验请求档与响应版本。高档转码可能使用独立哈希，不能将所有档位强制等同于主哈希 |
+| 单项变化 | 播放 / 下载解析结果 |
+| --- | --- |
+| `is_trial=1` 或 `timeLength=30` | 两者均拒绝<br>**建议**　保留显式限制和时长检查 |
+| `can_download=0` | 播放返回地址，下载拒绝<br>**建议**　保留分流 |
+| `status=0`，仍有地址数组 | 两者均返回地址<br>**建议**　数组和字符串分支统一校验成功状态 |
+| `trialInfo` 或 `freeTrialInfo` 为非空试听对象 | 两者均返回地址<br>**建议**　在选地址前检查试听对象。[录音确认](../../src/services/online.ts)只控制是否记录录音身份，不会阻止返回地址 |
+| 普通档返回陌生哈希 | 两者均返回地址<br>**建议**　核验请求档与响应版本。高档转码可能使用独立哈希，不能将所有档位强制等同于主哈希 |
 
 [`/privilege/lite`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/privilege_lite.js) 的 `relate_goods` 可用于核对各档提示，封装中有本地推断和输入回显，不能据此认定允许下载或已匹配录音。[新版及授权取址](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/docs/README.md#L1655-L1684) 涉及登录、设备验证、试听或加密媒体，未验证。MV 可另评估 [`/video/privilege`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/video_privilege.js)、[`/video/detail`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/video_detail.js) 和 [`/video/url`](https://github.com/MakcRe/KuGouMusicApi/blob/0837216da2e6ebeddd181455bf208becea77ecfa/module/video_url.js)，须分清视频 ID、MV 哈希和实际清晰度文件哈希。继续遵守[媒体策略](../../src/services/media/mediaPolicy.ts)，收到可验证的完整媒体后才能报告成功。
 

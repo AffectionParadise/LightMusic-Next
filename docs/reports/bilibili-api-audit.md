@@ -52,12 +52,19 @@
 
 [播放请求](../../src/services/sources/bi/playback.ts)和[播放统计](../../src/renderer/src/features/video/Video.tsx)区分设置上限、请求档位、返回档位、片源尺寸和浏览器解码尺寸。只有已被主播放器接受的响应才附带对应信息，换片或切换画质后按会话隔离。档位与编码方式见[播放接口说明](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/video/videostream_url.md)。
 
-| 样本 | 画质上限 | 请求 QN → 返回 QN | 稿件标注尺寸 | 主播放器实际尺寸 |
-| --- | --- | --- | --- | --- |
-| `BV17x411w7KC` 整稿和首 P | 720p | 64 → 64 | 512 × 288 | 512 × 288 |
-| `BV1MU411S7iJ` 首次播放 | 720p | 64 → 64 | 1364 × 768 | 1279 × 720 |
-| 同一视频切换档位 | 480p | 32 → 16 | 1364 × 768 | 639 × 360 |
-| 同一视频再次切换 | 1080p | 80 → 64 | 1364 × 768 | 1279 × 720 |
+| 样本 | 画质上限 | 请求 QN → 返回 QN |
+| --- | --- | --- |
+| `BV17x411w7KC` 整稿和首 P | 720p | 64 → 64 |
+| `BV1MU411S7iJ` 首次播放 | 720p | 64 → 64 |
+| 同一视频切换档位 | 480p | 32 → 16 |
+| 同一视频再次切换 | 1080p | 80 → 64 |
+
+| 样本 | 稿件标注尺寸 | 主播放器实际尺寸 |
+| --- | --- | --- |
+| `BV17x411w7KC` 整稿和首 P | 512 × 288 | 512 × 288 |
+| `BV1MU411S7iJ` 首次播放 | 1364 × 768 | 1279 × 720 |
+| 同一视频切换档位 | 1364 × 768 | 639 × 360 |
+| 同一视频再次切换 | 1364 × 768 | 1279 × 720 |
 
 高清样本的单文件 MP4 仅列出 360p、720p 两档。两次切换均从原位置继续，逐次验证时钟推进、画面帧数、音频峰值及统计面板。另查 DASH 的可用轨道与单文件档位不同，当前播放器未接入分轨合成。没有将接口返回的档位当作实际尺寸。
 
@@ -112,32 +119,50 @@ node tests/e2e/bilibili.mjs
 
 ### 用户搜索与作品列表
 
-| 入口 | 当前结果 | 建议与验收 |
-| --- | --- | --- |
-| 用户搜索 | [搜索请求](../../src/services/search/searchApi.ts)对用户仍选 `/x/web-interface/search/type`。项目入口搜“音乐”第 1 页返回 HTTP 412。相同关键词和页码经现有请求函数访问 `/x/web-interface/wbi/search/type`，`search_type=bili_user` 返回 `code=0`，20 条均有 `mid` | 用户和视频统一用[现行分类搜索](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/search_request.md#L582-L632)，保留两套字段映射。用 `mid` 去重，核对第 2 页、关键词无结果和受限响应。一次成功不能证明所有请求都能恢复 |
-| 视频搜索和热门 | [浏览映射](../../src/services/sources/bi/browse.ts)只给用户分支传搜索页数。视频搜索独立抽样 20 项中有 18 个带 BV 号，项目另一次请求得到 19 条视频。热门 `/x/web-interface/popular` 返回 20 项、`no_more=false` | 视频读取 `page/numPages/numResults/pagesize`，热门读取[`no_more`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/popular.md#L27-L32)。离线传入 `no_more=true` 仍得到 `more=undefined`。过滤后不足 20 条不能当末页，总数只表示来源检索量 |
-| UP 主音频 | [当前实现](../../src/services/media/biliAudio.ts)用 `/audio/music-service/web/song/upper`。同一用户 `8047632`、`order=2`、`pn=1`、`ps=30`，`uid` 返回 2 首，`mid` 成功但为 0 首。[文档参数表和示例](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L4178-L4264)不一致 | 保留 `uid`，继续核对每行作者。`order=3` 同样返回 2 首，可加“最多收藏”，排序正确性仍需更多样本。音频为空不能据此判断视频投稿数 |
-| UP 主视频 | [作品列表](../../src/services/profiles/extendedProfile.ts)对 `/x/space/wbi/arc/search` 直接 GET。`mid=8047632` 按发布时间取第 1 页，直接请求 HTTP 412，按[文档](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L2554-L2581)用现有 WBI 请求方式则 HTTP 200、`code=-352` | 统一请求入口可以减少差异，未证明能恢复此列表。保留“访问受限”、资料卡与独立的音频页，不清空作品缓存。不能把受限解释为没有作品 |
+- **用户搜索**
+  - 当前结果 [搜索请求](../../src/services/search/searchApi.ts)对用户仍选 `/x/web-interface/search/type`。项目入口搜“音乐”第 1 页返回 HTTP 412。相同关键词和页码经现有请求函数访问 `/x/web-interface/wbi/search/type`，`search_type=bili_user` 返回 `code=0`，20 条均有 `mid`
+  - 建议与验收 用户和视频统一用[现行分类搜索](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/search_request.md#L582-L632)，保留两套字段映射。用 `mid` 去重，核对第 2 页、关键词无结果和受限响应。一次成功不能证明所有请求都能恢复
+- **视频搜索和热门**
+  - 当前结果 [浏览映射](../../src/services/sources/bi/browse.ts)只给用户分支传搜索页数。视频搜索独立抽样 20 项中有 18 个带 BV 号，项目另一次请求得到 19 条视频。热门 `/x/web-interface/popular` 返回 20 项、`no_more=false`
+  - 建议与验收 视频读取 `page/numPages/numResults/pagesize`，热门读取[`no_more`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/popular.md#L27-L32)。离线传入 `no_more=true` 仍得到 `more=undefined`。过滤后不足 20 条不能当末页，总数只表示来源检索量
+- **UP 主音频**
+  - 当前结果 [当前实现](../../src/services/media/biliAudio.ts)用 `/audio/music-service/web/song/upper`。同一用户 `8047632`、`order=2`、`pn=1`、`ps=30`，`uid` 返回 2 首，`mid` 成功但为 0 首。[文档参数表和示例](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L4178-L4264)不一致
+  - 建议与验收 保留 `uid`，继续核对每行作者。`order=3` 同样返回 2 首，可加“最多收藏”，排序正确性仍需更多样本。音频为空不能据此判断视频投稿数
+- **UP 主视频**
+  - 当前结果 [作品列表](../../src/services/profiles/extendedProfile.ts)对 `/x/space/wbi/arc/search` 直接 GET。`mid=8047632` 按发布时间取第 1 页，直接请求 HTTP 412，按[文档](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L2554-L2581)用现有 WBI 请求方式则 HTTP 200、`code=-352`
+  - 建议与验收 统一请求入口可以减少差异，未证明能恢复此列表。保留“访问受限”、资料卡与独立的音频页，不清空作品缓存。不能把受限解释为没有作品
 
 ### 试听与多 P 播放
 
-| 位置 | 复现证据 | 修复条件 |
-| --- | --- | --- |
-| [音频地址解析](../../src/services/sources/bi/playback.ts) | [音频流文档](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/musicstream_url.md#L18-L55)把 `type=-1` 标为试听。离线构造同 SID、`code=0`、`type=-1`、`size=0` 且含一个合法主机的占位地址。现有 `media` 对播放返回地址，对下载拒绝。通用[限制判断](../../src/shared/access.ts)没有此来源专用标志 | 在选择地址前检查业务码、显式试听和 SID 冲突，继续检查付费、地区、下载资格与完整性。覆盖数字和字符串形式的 `-1`。本次仅确认地址解析行为 |
-| [视频时长校验](../../src/services/media/mediaPolicy.ts) | 实测 `BV17x411w7KC`（`av170001`）共 10 P，整稿 2412 秒，默认 `cid=279786` 只有 199 秒。[稿件详情](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L43-L76)与[分 P 字段](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L165-L174)口径不同。离线 `checkLength` 用 2412 秒核验 199 秒会拒绝，用 199 秒核验通过 | 当列表提供整稿时长而播放选择单 P 时，按核对过的 `bvid + cid` 取该 P 的时长。显式选 P 仍需匹配页码。保留整稿时长用于展示，保留完整性阈值。覆盖换序、失效 CID、真正的短片段及旧库父条目 |
-| 分 P 资料 | [分 P 列表](../../src/services/sources/bi/browse.ts)只查 `/x/player/pagelist`，作者传空且无封面。实测同一 BV 的 `/x/web-interface/view` 已含 `owner`、`pic` 和全部 10 项 `pages` | 优先复用稿件详情，用每 P 的 `part/duration` 和父稿件封面、UP 主。详情缺页时再补 `pagelist`。沿用 [BV、页码和 CID 组合身份](../../src/shared/related.ts)，评论与相关推荐仍归父稿，父稿播放数不累加给每一 P |
-| 画质与格式 | [当前分支](../../src/services/sources/bi/playback.ts)走旧 `/x/player/playurl`，只收单条 `durl`。720 和 1080 分别请求 `74/116`，按[画质表](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/videostream_url.md#L15-L24)属于高帧率档 | 待验 [`/x/player/wbi/playurl`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/videostream_url.md#L78-L98)。普通档对照 `64/80`，以实际返回画质和授权为准。区分单文件和分离音视频，不能把 DASH 视频轨单独视作有声 MV。音频[请求档位](../../src/shared/quality.ts)与真实码率也需分开核验 |
+- 位置 **[音频地址解析](../../src/services/sources/bi/playback.ts)**
+  - 复现证据 [音频流文档](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/musicstream_url.md#L18-L55)把 `type=-1` 标为试听。离线构造同 SID、`code=0`、`type=-1`、`size=0` 且含一个合法主机的占位地址。现有 `media` 对播放返回地址，对下载拒绝。通用[限制判断](../../src/shared/access.ts)没有此来源专用标志
+  - 修复条件 在选择地址前检查业务码、显式试听和 SID 冲突，继续检查付费、地区、下载资格与完整性。覆盖数字和字符串形式的 `-1`。本次仅确认地址解析行为
+- 位置 **[视频时长校验](../../src/services/media/mediaPolicy.ts)**
+  - 复现证据 实测 `BV17x411w7KC`（`av170001`）共 10 P，整稿 2412 秒，默认 `cid=279786` 只有 199 秒。[稿件详情](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L43-L76)与[分 P 字段](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L165-L174)口径不同。离线 `checkLength` 用 2412 秒核验 199 秒会拒绝，用 199 秒核验通过
+  - 修复条件 当列表提供整稿时长而播放选择单 P 时，按核对过的 `bvid + cid` 取该 P 的时长。显式选 P 仍需匹配页码。保留整稿时长用于展示，保留完整性阈值。覆盖换序、失效 CID、真正的短片段及旧库父条目
+- 位置 **分 P 资料**
+  - 复现证据 [分 P 列表](../../src/services/sources/bi/browse.ts)只查 `/x/player/pagelist`，作者传空且无封面。实测同一 BV 的 `/x/web-interface/view` 已含 `owner`、`pic` 和全部 10 项 `pages`
+  - 修复条件 优先复用稿件详情，用每 P 的 `part/duration` 和父稿件封面、UP 主。详情缺页时再补 `pagelist`。沿用 [BV、页码和 CID 组合身份](../../src/shared/related.ts)，评论与相关推荐仍归父稿，父稿播放数不累加给每一 P
+- 位置 **画质与格式**
+  - 复现证据 [当前分支](../../src/services/sources/bi/playback.ts)走旧 `/x/player/playurl`，只收单条 `durl`。720 和 1080 分别请求 `74/116`，按[画质表](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/videostream_url.md#L15-L24)属于高帧率档
+  - 修复条件 待验 [`/x/player/wbi/playurl`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/videostream_url.md#L78-L98)。普通档对照 `64/80`，以实际返回画质和授权为准。区分单文件和分离音视频，不能把 DASH 视频轨单独视作有声 MV。音频[请求档位](../../src/shared/quality.ts)与真实码率也需分开核验
 
 ## 歌单缺曲与收藏夹
 
 项目的[歌单链接解析](../../src/shared/playlist.ts)识别 `am`，[歌单资料](../../src/services/catalogue/playlistInfo.ts)与[曲目获取](../../src/services/media/biliAudio.ts)走不同请求。以下路径相对 `www.bilibili.com/audio/music-service-c/web/`。参考快照的[音频歌单章节](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/music_list.md)收录了 `menu/hit` 和 `menu/rank`，在快照的 Markdown 中未找到 `menu/info`、`home/list-rank` 和 `song/of-menu` 的接口说明。
 
-| 样本 | 实测结果 | 可以据此判断什么 |
-| --- | --- | --- |
-| `am10624` | `menu/rank` 内嵌 3 项 `audios`，`menu/info` 的 `snum=0`、`collectionId=0`，`song/of-menu` 第 1 页 HTTP 404 | 榜单可展示摘录。现有逻辑只在首页 404 后查榜单第 1 页，最多补查 3 首。保留摘录标记，不能推断全单只有 3 首 |
-| `am10629` | `home/list-rank` 报 17 首，`menu/info` 报 0 首、`collectionId=0`，曲目页 HTTP 404。公开网页初始 HTML 中未见可直接读取的曲目列表 | 记录“曲目暂不可用”，保留已知的列表计数及其来源。不能用空结果覆盖旧歌单，也不能根据不同榜单的同名项替换 |
-| `ml1052622027` | [`/x/v3/fav/resource/list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/list.md#L5-L42) 用完整 `media_id`、`platform=web`、`ps=5`、`pn=1`，返回 5 条视频，收藏夹计数 28，`has_more=true` | 可独立支持公开收藏夹。按[资源类型](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/list.md#L96-L108)区分视频 2、音频 12、合集 21，保留顺序与失效项。该样本未验证音频混排 |
-| 批量补资料 | [`/x/v3/fav/resource/infos`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/info.md#L397-L416) 用 `13598:12,170001:2` 抽查收到 HTTP 412 | 仅列为候选。按类型和资源 ID 匹配回填，不能依赖返回位置，失败时保留原记录 |
+- **`am10624`**
+  - 实测结果 `menu/rank` 内嵌 3 项 `audios`，`menu/info` 的 `snum=0`、`collectionId=0`，`song/of-menu` 第 1 页 HTTP 404
+  - 可以据此判断什么 榜单可展示摘录。现有逻辑只在首页 404 后查榜单第 1 页，最多补查 3 首。保留摘录标记，不能推断全单只有 3 首
+- **`am10629`**
+  - 实测结果 `home/list-rank` 报 17 首，`menu/info` 报 0 首、`collectionId=0`，曲目页 HTTP 404。公开网页初始 HTML 中未见可直接读取的曲目列表
+  - 可以据此判断什么 记录“曲目暂不可用”，保留已知的列表计数及其来源。不能用空结果覆盖旧歌单，也不能根据不同榜单的同名项替换
+- **`ml1052622027`**
+  - 实测结果 [`/x/v3/fav/resource/list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/list.md#L5-L42) 用完整 `media_id`、`platform=web`、`ps=5`、`pn=1`，返回 5 条视频，收藏夹计数 28，`has_more=true`
+  - 可以据此判断什么 可独立支持公开收藏夹。按[资源类型](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/list.md#L96-L108)区分视频 2、音频 12、合集 21，保留顺序与失效项。该样本未验证音频混排
+- **批量补资料**
+  - 实测结果 [`/x/v3/fav/resource/infos`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/fav/info.md#L397-L416) 用 `13598:12,170001:2` 抽查收到 HTTP 412
+  - 可以据此判断什么 仅列为候选。按类型和资源 ID 匹配回填，不能依赖返回位置，失败时保留原记录
 
 **旧歌单恢复边界**　`am` 是音频歌单，`ml` 是收藏夹。仅当存在可核对的关联、创建者与权限一致时才能使用收藏夹曲目。[`collections/list` 和 `collections/info`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/music_list.md#L3-L65)有账户范围限制，前者可提供 `menuId/id/sids`，后者针对默认收藏夹。两张 404 样本均未取得可信映射，本轮没有验证出通用的全单恢复方案。
 
@@ -145,17 +170,33 @@ node tests/e2e/bilibili.mjs
 
 下表中 `web/` 仍指音频服务目录，`/x/` 开头的接口位于 `api.bilibili.com`。
 
-| 资料 | 接口和样本 | 在轻音里的用法 |
-| --- | --- | --- |
-| 音频详情和关联视频 | [`web/song/info`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L5-L64) 查 `au13598`，返回歌词引用、UP 主、统计及 `BV1us411S7E6`、`cid=3990196`。再查 `view` 能在分 P 中匹配同一 CID | 现有 `song/info` 只在榜单摘录中调用。打开单曲时可补简介、封面、时间、时长和“关联视频”。[现有 MV 绑定](../../src/services/media/mvBinding.ts)未覆盖 BI，应区分关联稿件和正式 MV |
-| 署名 | [`web/member/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L246-L299) 查 `au815861`，返回歌手、作词、作曲、编曲、混音和 UP 主 6 组，本样本未取到有效成员 `mid` | 以角色和姓名展示，`uid/uname` 保留给投稿者。没有可靠账号标识的成员只显示文本，不把所有署名都链接到 UP 主 |
-| 标签与计数 | [`web/tag/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L148-L188) 查 `au15664` 得到 6 个含 `info` 的对象。[`web/stat/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/status_number.md#L5-L35) 查 `au13598` 返回播放、收藏、评论、分享 | [通用计数](../../src/shared/playCount.ts)已识别 `statistic.play` 和 `stat.view`。有详情时复用，只在缺失或单独刷新时请求统计。离线传入相同的 `statistic.play=108`，普通列表保留 108，榜单摘录丢失。摘录直接调用 `song`，建议复用[字段提取](../../src/services/catalogue/songFields.ts)，保留摘录标记 |
-| 音频歌词 | [`web/song/lyric`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L382-L406) 查 `au15664` 返回 1602 个字符的歌词文本。[当前歌词入口](../../src/services/sources/bi/lyrics.ts)只收文本 | 保留当前主路径。`song/info.lyric` 为外部引用，待验来源域名、响应体上限和歌词格式后才能补取。不能把地址当歌词保存 |
-| 稿件详情 | [`/x/web-interface/view/detail`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L832-L875) 查 `BV17x411w7KC`，有 `View/Card`、6 项 `Tags`、40 条 `Related` 和 1 条 `Reply.replies`。独立[标签接口](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/tags.md)返回 5 项，[相关推荐](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/recommend.md)返回 40 条 | 打开详情时一次补资料，已有[相关推荐](../../src/services/catalogue/related.ts)可继续独立加载。不要假定两套标签完全相同。优先读 `View.stat`，[已标失效的统计接口](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/status_number.md#L93-L107) `/x/web-interface/archive/stat` 实测 HTTP 404 |
-| 背景音乐、章节、字幕 | [`/x/player/v2` 与 `/x/player/wbi/v2`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/player.md#L7-L127) 中，本次仅抽查前者。`BV1MU411S7iJ`、`cid=1625992822` 返回 `bgm_info.music_title` 和 MA 号。此例和 `BV17x411w7KC` 首 P 的 `view_points`、`subtitle.subtitles` 均为空 | 背景音乐用于识曲提示。章节与字幕仍待非空样本，按 CID 隔离缓存，尊重 `need_login_subtitle`。字幕单列，不能自动替换歌曲 LRC |
-| 合集和系列 | 同一 `BV1MU411S7iJ` 的 `ugc_season.id=3541247`。用 `mid=645769214` 查 [`/x/polymer/web-space/seasons_archives_list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L11-L31)，返回 6 个稿件，与内嵌清单一致 | 合集按 BV 打开，分 P 按 CID 播放。UP 主主页还可评估 [`seasons_series_list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L914-L928) 和 [`/x/series/archives`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L1177-L1191)，分别处理合集和系列的分页 |
-| UP 主卡片 | 已接[`/x/web-interface/card`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/info.md#L520)，样本 `8047632` 返回 `archive_count=382`。另查 [`/x/relation/stat`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/status_number.md#L4) 有关注和粉丝数，`/x/space/navnum` 返回 HTTP 412 | [资料映射](../../src/services/catalogue/userInfo.ts)应把视频投稿数和音频作品数分别标注。`navnum` 仅作候选。关注与粉丝的数量无需依赖[受限名单](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/relation.md#L244-L261) |
-| 搜索建议 | [`s.search.bilibili.com/main/suggest`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/suggest.md#L5-L56) 用 `term=music` 得到 10 个 `result.tag` 项 | 可作为输入联想。接受建议后再执行正式检索，不把提示词放进可播放队列。当前 [BI 搜索](../../src/services/sources/bi/search.ts)实际返回视频，参考快照未提供经验证的全站 AU 关键词搜索 |
+- 资料 **音频详情和关联视频**
+  - 接口和样本 [`web/song/info`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L5-L64) 查 `au13598`，返回歌词引用、UP 主、统计及 `BV1us411S7E6`、`cid=3990196`。再查 `view` 能在分 P 中匹配同一 CID
+  - 在轻音里的用法 现有 `song/info` 只在榜单摘录中调用。打开单曲时可补简介、封面、时间、时长和“关联视频”。[现有 MV 绑定](../../src/services/media/mvBinding.ts)未覆盖 BI，应区分关联稿件和正式 MV
+- 资料 **署名**
+  - 接口和样本 [`web/member/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L246-L299) 查 `au815861`，返回歌手、作词、作曲、编曲、混音和 UP 主 6 组，本样本未取到有效成员 `mid`
+  - 在轻音里的用法 以角色和姓名展示，`uid/uname` 保留给投稿者。没有可靠账号标识的成员只显示文本，不把所有署名都链接到 UP 主
+- 资料 **标签与计数**
+  - 接口和样本 [`web/tag/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L148-L188) 查 `au15664` 得到 6 个含 `info` 的对象。[`web/stat/song`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/status_number.md#L5-L35) 查 `au13598` 返回播放、收藏、评论、分享
+  - 在轻音里的用法 [通用计数](../../src/shared/playCount.ts)已识别 `statistic.play` 和 `stat.view`。有详情时复用，只在缺失或单独刷新时请求统计。离线传入相同的 `statistic.play=108`，普通列表保留 108，榜单摘录丢失。摘录直接调用 `song`，建议复用[字段提取](../../src/services/catalogue/songFields.ts)，保留摘录标记
+- 资料 **音频歌词**
+  - 接口和样本 [`web/song/lyric`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/info.md#L382-L406) 查 `au15664` 返回 1602 个字符的歌词文本。[当前歌词入口](../../src/services/sources/bi/lyrics.ts)只收文本
+  - 在轻音里的用法 保留当前主路径。`song/info.lyric` 为外部引用，待验来源域名、响应体上限和歌词格式后才能补取。不能把地址当歌词保存
+- 资料 **稿件详情**
+  - 接口和样本 [`/x/web-interface/view/detail`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L832-L875) 查 `BV17x411w7KC`，有 `View/Card`、6 项 `Tags`、40 条 `Related` 和 1 条 `Reply.replies`。独立[标签接口](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/tags.md)返回 5 项，[相关推荐](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/recommend.md)返回 40 条
+  - 在轻音里的用法 打开详情时一次补资料，已有[相关推荐](../../src/services/catalogue/related.ts)可继续独立加载。不要假定两套标签完全相同。优先读 `View.stat`，[已标失效的统计接口](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/status_number.md#L93-L107) `/x/web-interface/archive/stat` 实测 HTTP 404
+- 资料 **背景音乐、章节、字幕**
+  - 接口和样本 [`/x/player/v2` 与 `/x/player/wbi/v2`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/player.md#L7-L127) 中，本次仅抽查前者。`BV1MU411S7iJ`、`cid=1625992822` 返回 `bgm_info.music_title` 和 MA 号。此例和 `BV17x411w7KC` 首 P 的 `view_points`、`subtitle.subtitles` 均为空
+  - 在轻音里的用法 背景音乐用于识曲提示。章节与字幕仍待非空样本，按 CID 隔离缓存，尊重 `need_login_subtitle`。字幕单列，不能自动替换歌曲 LRC
+- 资料 **合集和系列**
+  - 接口和样本 同一 `BV1MU411S7iJ` 的 `ugc_season.id=3541247`。用 `mid=645769214` 查 [`/x/polymer/web-space/seasons_archives_list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L11-L31)，返回 6 个稿件，与内嵌清单一致
+  - 在轻音里的用法 合集按 BV 打开，分 P 按 CID 播放。UP 主主页还可评估 [`seasons_series_list`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L914-L928) 和 [`/x/series/archives`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/collection.md#L1177-L1191)，分别处理合集和系列的分页
+- 资料 **UP 主卡片**
+  - 接口和样本 已接[`/x/web-interface/card`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/info.md#L520)，样本 `8047632` 返回 `archive_count=382`。另查 [`/x/relation/stat`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/status_number.md#L4) 有关注和粉丝数，`/x/space/navnum` 返回 HTTP 412
+  - 在轻音里的用法 [资料映射](../../src/services/catalogue/userInfo.ts)应把视频投稿数和音频作品数分别标注。`navnum` 仅作候选。关注与粉丝的数量无需依赖[受限名单](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/relation.md#L244-L261)
+- 资料 **搜索建议**
+  - 接口和样本 [`s.search.bilibili.com/main/suggest`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/suggest.md#L5-L56) 用 `term=music` 得到 10 个 `result.tag` 项
+  - 在轻音里的用法 可作为输入联想。接受建议后再执行正式检索，不把提示词放进可播放队列。当前 [BI 搜索](../../src/services/sources/bi/search.ts)实际返回视频，参考快照未提供经验证的全站 AU 关键词搜索
 
 ## 音乐发现与分区
 
@@ -163,10 +204,14 @@ node tests/e2e/bilibili.mjs
 
 [音乐榜文档](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/rank.md)记载的 `/x/copyright-music-publicity/toplist/` 与音频区 `menu/rank` 用途不同。先查 `all_period`，按年份展开 `data.list` 并以 `publish_time` 选期。使用大写 `ID` 作为 `list_id` 查询 `detail` 和 `music_list`。字段 `priod` 表示期数。
 
-| 榜单 | `list_type` | 返回期数 | 本轮 `list_id` | MA 曲目 | 有 `mv_bvid` | 有 `creation_bvid` |
-| --- | --- | --- | --- | --- | --- | --- |
-| 热榜 | 1 | 236 | 459 | 20 | 10 | 20 |
-| 原创榜 | 2 | 156 | 342 | 20 | 0 | 17 |
+| 榜单 | 热榜 | 原创榜 |
+| --- | --- | --- |
+| `list_type` | 1 | 2 |
+| 返回期数 | 236 | 156 |
+| 本轮 `list_id` | 459 | 342 |
+| MA 曲目 | 20 | 20 |
+| 有 `mv_bvid` | 10 | 0 |
+| 有 `creation_bvid` | 20 | 17 |
 
 - 以 `music_id` 保存榜单条目的身份，展示 `music_title/singer/album/rank/heat`。MA 号不兼容现有数字 AU 号。正式 MV 与相关创作分开显示，`can_listen` 不能单独证明轻音已获完整媒体或下载资格。
 - [榜单详情](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/audio/rank.md#L349-L358)里的 `all_fid/listen_fid` 是原始编号。按文档用原始编号的十进制文本拼接 `fav_mid` 末两位，再校验返回的完整编号和创建者。热榜 459 直接传原始编号也返回成功，但创建者不符。使用完整编号后，创建者匹配，计数 29，首屏 20 个视频。不能按榜单 20 首批量覆盖为 29 个视频。
@@ -175,13 +220,21 @@ node tests/e2e/bilibili.mjs
 
 [音乐分区预设](../../src/shared/recommendationPresets.json)使用 `rid=3`。[当前加载逻辑](../../src/services/catalogue/taggedMusic.ts)把排行与最新投稿[交错合并](../../src/services/catalogue/tagResults.ts)，任一请求成功就能显示内容。因此页面有结果仍可能缺少最新投稿。
 
-| 请求 | 匿名抽样 | 决策 |
-| --- | --- | --- |
-| [`/x/web-interface/ranking/v2`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/ranking.md) | `type=all&rid=3` 返回 97 项 | 保留排行及本地分页。按实际列表长度判断结束 |
-| [`/x/web-interface/dynamic/region`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L3-L24) | `rid=3&pn=1&ps=30` 返回 HTTP 200、`code=-404` | 单独标记最新投稿不可用。不要把排行标成最新 |
-| [`/x/web-interface/newlist`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L388-L407) | `rid=3` 每页 30 条，第 1、2 页页码正确但 BV 集合完全相同，`page.count=0`。翻唱 `rid=31` 第 1 页为空 | 可评估首屏内容，不能直接接成连续分页。跨页按 BV 去重，整页无新增就停 |
-| [`/x/web-interface/newlist_rank`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L413-L433) | `cate_id=3` 按播放量查 2026-12-12 至 2026-12-19，成功码但无结果 | 属于按时间段排序的候选，尚不能替代最新投稿 |
-| [每周必看](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/popular.md#L221) | 已接 `popular/series/list` 和 `popular/series/one`，期数列表实测 403 项 | 保留原有入口。这里的 403 是条数，和 HTTP 状态无关 |
+- 请求 [`/x/web-interface/ranking/v2`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/ranking.md)
+  - 匿名抽样 `type=all&rid=3` 返回 97 项
+  - 决策 保留排行及本地分页。按实际列表长度判断结束
+- 请求 [`/x/web-interface/dynamic/region`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L3-L24)
+  - 匿名抽样 `rid=3&pn=1&ps=30` 返回 HTTP 200、`code=-404`
+  - 决策 单独标记最新投稿不可用。不要把排行标成最新
+- 请求 [`/x/web-interface/newlist`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L388-L407)
+  - 匿名抽样 `rid=3` 每页 30 条，第 1、2 页页码正确但 BV 集合完全相同，`page.count=0`。翻唱 `rid=31` 第 1 页为空
+  - 决策 可评估首屏内容，不能直接接成连续分页。跨页按 BV 去重，整页无新增就停
+- 请求 [`/x/web-interface/newlist_rank`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/dynamic.md#L413-L433)
+  - 匿名抽样 `cate_id=3` 按播放量查 2026-12-12 至 2026-12-19，成功码但无结果
+  - 决策 属于按时间段排序的候选，尚不能替代最新投稿
+- 请求 [每周必看](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video_ranking/popular.md#L221)
+  - 匿名抽样 已接 `popular/series/list` 和 `popular/series/one`，期数列表实测 403 项
+  - 决策 保留原有入口。这里的 403 是条数，和 HTTP 状态无关
 
 ## 评论与账户数据
 
@@ -193,12 +246,18 @@ node tests/e2e/bilibili.mjs
 
 ## 其他待验入口
 
-| 场景 | 文档接口 | 使用条件 |
-| --- | --- | --- |
-| 缺失的视频简介 | [`/x/web-interface/archive/desc`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L4589-L4598) | 优先使用详情中的 `desc/desc_v2`。只在稿件身份已核实、简介缺失时单独查询 |
-| 视频进度条预览 | [`/x/player/videoshot`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/snapshot.md#L9-L21) | 按当前 BV 和 CID 取快照索引。没有快照时保留时间提示，拖动事件不逐帧请求 |
-| UP 主精选 | [`/x/space/top/arc`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L11) 和 [`/x/space/masterpiece`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L249) | 置顶和代表作单列，不据此推算投稿总数或替代完整作品页 |
-| 热搜和默认推荐词 | [`/x/web-interface/wbi/search/square` 与 `default`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/hot.md#L5-L79) | 区分平台推荐、输入联想与个人历史。只读文本，不直接打开外部返回的跳转地址 |
+- **缺失的视频简介**
+  - 文档接口 [`/x/web-interface/archive/desc`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/info.md#L4589-L4598)
+  - 使用条件 优先使用详情中的 `desc/desc_v2`。只在稿件身份已核实、简介缺失时单独查询
+- **视频进度条预览**
+  - 文档接口 [`/x/player/videoshot`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/video/snapshot.md#L9-L21)
+  - 使用条件 按当前 BV 和 CID 取快照索引。没有快照时保留时间提示，拖动事件不逐帧请求
+- **UP 主精选**
+  - 文档接口 [`/x/space/top/arc`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L11) 和 [`/x/space/masterpiece`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/user/space.md#L249)
+  - 使用条件 置顶和代表作单列，不据此推算投稿总数或替代完整作品页
+- **热搜和默认推荐词**
+  - 文档接口 [`/x/web-interface/wbi/search/square` 与 `default`](https://github.com/bilibili-plugins/bilibili-api-collect/blob/cfc5fddcc8a94b74d91970bb5b4eaeb349addc47/docs/search/hot.md#L5-L79)
+  - 使用条件 区分平台推荐、输入联想与个人历史。只读文本，不直接打开外部返回的跳转地址
 
 ## 复测顺序
 

@@ -17,45 +17,45 @@
 
 ## 当前音源
 
-| 仓库目录与版本 | 管理 | 网易云 | QQ 音乐 | 酷狗 | 酷我 | 咪咕 |
-| --- | --- | --- | --- | --- | --- | --- |
-| [changqing · 1.3.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/changqing/latest.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [feichangdao · 5](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/feichangdao/latest.js) | 通过 | **通过** | 400 | 400 | **通过** | 404 |
-| [fish · 1.9.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/fish/latest.js) | 通过 | **通过** | 失败 | **通过** | 失败 | 失败 |
-| [flower · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/flower/latest.js) | 通过 | **通过** | **通过** | 400 | **通过** | **通过** |
-| [grass · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/grass/latest.js) | 通过 | — | — | — | **通过** | — |
-| [helloworld · 260925](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/helloworld/latest.js) | 通过 | **通过** | 502 | 502 | **通过** | 失败 |
-| [huanyin · 3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/huanyin/latest.js) | 通过 | 失败 | 失败 | — | 失败 | 失败 |
-| [huibq · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/huibq/latest.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [hyw · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/hyw/latest.js) | 通过 | 502 | 502 | 502 | 502 | 502 |
-| [jiexiang · 2.3.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/jiexiang/latest.js) | 通过 | **通过** | 失败 | 429 | 404 | 404 |
-| [juhe · 3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/juhe/latest.js) | 初始化 429 | — | — | — | — | — |
-| [qdy · 9.3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/qdy/latest.js) | 通过 | **通过** | 400 | 400 | **通过** | 400 |
-| [qingliang · 2.1.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/qingliang/latest.js) | 通过 | **通过** | **通过** | 410 | 410 | — |
-| [suyin · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/suyin/latest.js) | 通过 | 失败 | 404 | — | **通过** | 失败 |
-| [xinghai · 3.2.23](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/latest.js) | 通过 | **通过** | 失败 | 失败 | **通过** | 失败 |
-| [xinglan · 4.0.2](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinglan/latest.js) | 通过 | 404 | 502 | 404 | 410 | 502 |
-| [yuningxi · 1.2.5](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/yuningxi/latest.js) | 通过 | 410 | 403 | 失败 | **通过** | 失败 |
+| 仓库目录与版本 | 管理 |
+| --- | --- |
+| [changqing · 1.3.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/changqing/latest.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [feichangdao · 5](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/feichangdao/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　400<br>**酷狗**　400<br>**酷我**　**通过**<br>**咪咕**　404 |
+| [fish · 1.9.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/fish/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　失败<br>**酷狗**　**通过**<br>**酷我**　失败<br>**咪咕**　失败 |
+| [flower · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/flower/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　**通过**<br>**酷狗**　400<br>**酷我**　**通过**<br>**咪咕**　**通过** |
+| [grass · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/grass/latest.js) | 通过<br>**网易云**　—<br>**QQ 音乐**　—<br>**酷狗**　—<br>**酷我**　**通过**<br>**咪咕**　— |
+| [helloworld · 260925](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/helloworld/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　502<br>**酷狗**　502<br>**酷我**　**通过**<br>**咪咕**　失败 |
+| [huanyin · 3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/huanyin/latest.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　—<br>**酷我**　失败<br>**咪咕**　失败 |
+| [huibq · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/huibq/latest.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [hyw · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/hyw/latest.js) | 通过<br>**网易云**　502<br>**QQ 音乐**　502<br>**酷狗**　502<br>**酷我**　502<br>**咪咕**　502 |
+| [jiexiang · 2.3.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/jiexiang/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　失败<br>**酷狗**　429<br>**酷我**　404<br>**咪咕**　404 |
+| [juhe · 3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/juhe/latest.js) | 初始化 429<br>**网易云**　—<br>**QQ 音乐**　—<br>**酷狗**　—<br>**酷我**　—<br>**咪咕**　— |
+| [qdy · 9.3](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/qdy/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　400<br>**酷狗**　400<br>**酷我**　**通过**<br>**咪咕**　400 |
+| [qingliang · 2.1.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/qingliang/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　**通过**<br>**酷狗**　410<br>**酷我**　410<br>**咪咕**　— |
+| [suyin · 1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/suyin/latest.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　404<br>**酷狗**　—<br>**酷我**　**通过**<br>**咪咕**　失败 |
+| [xinghai · 3.2.23](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/latest.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　**通过**<br>**咪咕**　失败 |
+| [xinglan · 4.0.2](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinglan/latest.js) | 通过<br>**网易云**　404<br>**QQ 音乐**　502<br>**酷狗**　404<br>**酷我**　410<br>**咪咕**　502 |
+| [yuningxi · 1.2.5](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/yuningxi/latest.js) | 通过<br>**网易云**　410<br>**QQ 音乐**　403<br>**酷狗**　失败<br>**酷我**　**通过**<br>**咪咕**　失败 |
 
 ## 归档音源
 
-| 仓库目录与版本 | 管理 | 网易云 | QQ 音乐 | 酷狗 | 酷我 | 咪咕 |
-| --- | --- | --- | --- | --- | --- | --- |
-| [archive/ikun · 22](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/ikun/latest.js) | 通过 | 失败 | — | — | 失败 | — |
-| [archive/sixyin · 1.2.1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/sixyin/latest.js) | 初始化地址受限 | — | — | — | — | — |
+| 仓库目录与版本 | 管理 |
+| --- | --- |
+| [archive/ikun · 22](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/ikun/latest.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　—<br>**酷狗**　—<br>**酷我**　失败<br>**咪咕**　— |
+| [archive/sixyin · 1.2.1](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/sixyin/latest.js) | 初始化地址受限<br>**网易云**　—<br>**QQ 音乐**　—<br>**酷狗**　—<br>**酷我**　—<br>**咪咕**　— |
 
 ## 其他历史版本
 
-| 仓库目录与版本 | 管理 | 网易云 | QQ 音乐 | 酷狗 | 酷我 | 咪咕 |
-| --- | --- | --- | --- | --- | --- | --- |
-| [archive/ikun · 6](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/ikun/6.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [archive/sixyin · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/sixyin/1.2.0.js) | 初始化地址受限 | — | — | — | — | — |
-| [xinghai · 2.3.15](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/2.3.15.js) | 通过 | **通过** | 失败 | 失败 | 失败 | 失败 |
-| [xinghai · 3.2.17](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.17.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [xinghai · 3.2.18](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.18.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [xinghai · 3.2.20](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.20.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [xinghai · 3.2.22](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.22.js) | 通过 | 失败 | 失败 | 失败 | 失败 | 失败 |
-| [yuningxi · 1.2.2](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/yuningxi/1.2.2.js) | 通过 | **通过** | 403 | 404 | **通过** | 失败 |
+| 仓库目录与版本 | 管理 |
+| --- | --- |
+| [archive/ikun · 6](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/ikun/6.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [archive/sixyin · 1.2.0](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/archive/sixyin/1.2.0.js) | 初始化地址受限<br>**网易云**　—<br>**QQ 音乐**　—<br>**酷狗**　—<br>**酷我**　—<br>**咪咕**　— |
+| [xinghai · 2.3.15](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/2.3.15.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [xinghai · 3.2.17](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.17.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [xinghai · 3.2.18](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.18.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [xinghai · 3.2.20](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.20.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [xinghai · 3.2.22](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/xinghai/3.2.22.js) | 通过<br>**网易云**　失败<br>**QQ 音乐**　失败<br>**酷狗**　失败<br>**酷我**　失败<br>**咪咕**　失败 |
+| [yuningxi · 1.2.2](https://github.com/pdone/lx-music-source/blob/2792bff97ef92fbc8239e1a46d782f71a646ed2e/yuningxi/1.2.2.js) | 通过<br>**网易云**　**通过**<br>**QQ 音乐**　403<br>**酷狗**　404<br>**酷我**　**通过**<br>**咪咕**　失败 |
 
 ## 复测方法
 

@@ -43,12 +43,12 @@
 
 参考 [xmlydownloader 的扫码与本人查询](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/core.go)及[响应字段](https://github.com/jing332/xmlydownloader/blob/e06fefae2d7f766fbc78aac12b3f61937fd36cc6/types.go)，另核对 [Ximalaya-Downloader](https://github.com/sld272/Ximalaya-Downloader/blob/11451fb48995514ba449e55eb442d6eb97d00b29/main.py) 和[官网订阅页](https://www.ximalaya.com/my/subscribed)。[接入实现](../../src/services/sources/xm/account.ts)只在主进程使用平台会话。二维码检查返回 32000 时等待，32001 时过期，0 时还须请求本人接口。若确认响应提供用户编号，须与本人编号一致。
 
-| 环节 | 实际观察 |
-| --- | --- |
-| 匿名请求 | main/getCurrentUser、my/getCurrentUserInfo、推荐、订阅、已购均返回需登录。取码、检查等待、换码、旧请求失效和取消通过 |
-| 官网 | 最初直达订阅页时未能完成登录。备用入口改为首页，只验证了模拟窗口流程，未验证官网真人登录 |
-| 真实扫码 | 本人使用手机确认，客户端进入已验证状态。my/getRecommendAlbum、my/getSubscriptionBySubAt、my/getHasBroughtAlbums 均成功返回 0 项，缺项均为 0。测试结束断开连接，临时资料清除 |
-| 非空与恢复 | [单测](../../tests/unit/ximalaya-account.test.ts)覆盖身份错配、非法页、取消、重复条目和详情编号。[独立桌面测试](../../tests/e2e/source-session-restart.mjs)用模拟响应验证保存、重启、三个栏目显示、订阅条目指向 radioId 及退出清理。未用真实账号验证非空列表与重启 |
+**环节 · 实际观察**
+
+- **匿名请求** main/getCurrentUser、my/getCurrentUserInfo、推荐、订阅、已购均返回需登录。取码、检查等待、换码、旧请求失效和取消通过
+- **官网** 最初直达订阅页时未能完成登录。备用入口改为首页，只验证了模拟窗口流程，未验证官网真人登录
+- **真实扫码** 本人使用手机确认，客户端进入已验证状态。my/getRecommendAlbum、my/getSubscriptionBySubAt、my/getHasBroughtAlbums 均成功返回 0 项，缺项均为 0。测试结束断开连接，临时资料清除
+- **非空与恢复** [单测](../../tests/unit/ximalaya-account.test.ts)覆盖身份错配、非法页、取消、重复条目和详情编号。[独立桌面测试](../../tests/e2e/source-session-restart.mjs)用模拟响应验证保存、重启、三个栏目显示、订阅条目指向 radioId 及退出清理。未用真实账号验证非空列表与重启
 
 ## 逐源比对
 

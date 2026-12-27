@@ -28,97 +28,360 @@
 
 ## 联网样例
 
-| 栏目 | 音源 | 请求模块及参数形式 | 样例标签 | 结果数 |
-| --- | --- | --- | --- | ---: |
-| 推荐歌单 | 网易云 | `STYLE_PLAYLIST_NC` | 流行 | 30 |
-| 推荐歌单 | 酷狗 | `RECOMMEND_CAT_PLAYLIST_KG` | 精选 | 40 |
-| 推荐歌单 | QQ 音乐 | `NEW_PLAYLIST_QQ` | 官方歌单 | 30 |
-| 推荐歌单 | 猫耳 | `NEW_PLAYLIST_ME` | 热血 | 30 |
-| 推荐歌单 | 5sing | `NEW_PLAYLIST_FS` | 流行 | 16 |
-| 精选歌单 | 网易云 | `HIGH_QUALITY_PLAYLIST_NC` | 华语 | 30 |
-| 精选歌单 | 网易云 | `PICKED_PLAYLIST_NC` | 华语 | 30 |
-| 精选歌单 | 酷狗 | `TOP_PLAYLIST_KG` | 精选 | 44 |
-| 精选歌单 | 酷狗 | `IP_PLAYLIST_KG` | 网络 | 30 |
-| 精选歌单 | QQ 音乐 | `CAT_PLAYLIST_QQ` | 官方歌单 | 30 |
-| 精选歌单 | 酷我 | `CAT_PLAYLIST_KW special` | 经典老歌专区 | 22 |
-| 精选歌单 | 酷我 | `CAT_PLAYLIST_KW category` | 短视频 | 29 |
-| 精选歌单 | 咪咕 | `CAT_PLAYLIST_MG` | 网络热歌 | 30 |
-| 精选歌单 | 猫耳 | `CAT_PLAYLIST_ME` | 热血 | 10 |
-| 精选歌单 | 猫耳 | `EXP_PLAYLIST_ME` | 热血 | 5 |
-| 精选歌单 | 千千音乐 | `CAT_PLAYLIST_QI` | 华语 | 30 |
-| 精选歌单 | 5sing | `HOT_PLAYLIST_FS` | 流行 | 16 |
-| 热门歌曲 | 网易云 | `STYLE_HOT_SONG_NC` | 流行 | 30 |
-| 热门歌曲 | 酷狗 | `CARD_SONG_KG` | 精选好歌随心听 | 30 |
-| 热门歌曲 | 酷狗 | `THEME_SONG_KG` | 国语流行佳作 | 30 |
-| 热门歌曲 | 酷狗 | `FM_SONG_KG` | 散步 | 5 |
-| 热门歌曲 | 酷狗 | `IP_SONG_KG` | 经典老歌 | 30 |
-| 热门歌曲 | 咕咕音乐 | `HOT_MUSIC_GG` | 热门 | 20 |
-| 热门歌曲 | HiFiTi | `HOT_MUSIC_HF` | 周下载榜 | 35 |
-| 热门歌曲 | 5sing | `DIRECTORY_FS` | 原唱 - 推广 | 50 |
-| 新歌 | 网易云 | `FAST_NEW_SONG_NC` | 华语 | 30 |
-| 新歌 | 网易云 | `STYLE_NEW_SONG_NC` | 流行 | 30 |
-| 新歌 | 酷狗 | `RECOMMEND_NEW_SONG_KG` | 华语 | 30 |
-| 新歌 | 酷狗 | `STYLE_SONG_KG` | 华语流行 | 30 |
-| 新歌 | 酷狗 | `THEME_PLAYLIST_SONG_KG` | 一起去兜风 | 30 |
-| 新歌 | QQ 音乐 | `RECOMMEND_NEW_SONG_QQ` | 华语 | 30 |
-| 新歌 | 咕咕音乐 | `RECOMMEND_NEW_SONG_GG` | 华语 | 20 |
-| 新歌 | 5sing | `DIRECTORY_FS` | 原唱 - 最新上传 | 20 |
-| 新歌 | 5sing | `RECOMMEND_NEW_SONG_FS language` | 华语 | 117 |
-| 新歌 | 5sing | `RECOMMEND_NEW_SONG_FS style` | 古风 | 117 |
-| 新碟 | 网易云 | `NEW_ALBUM_NC` | 华语 | 40 |
-| 新碟 | 网易云 | `LANG_DI_ALBUM_NC` | 华语 | 30 |
-| 新碟 | 网易云 | `STYLE_ALBUM_NC` | 流行 | 30 |
-| 新碟 | 酷狗 | `NEW_ALBUM_KG` | 华语 | 3 |
-| 新碟 | 酷狗 | `IP_ALBUM_KG` | 欧美 | 30 |
-| 新碟 | QQ 音乐 | `NEW_ALBUM_QQ` | 内地 | 30 |
-| 新碟 | 豆瓣 | `CAT_ALBUM_DB` | OST | 20 |
-| 新碟 | 堆糖 | `CAT_ALBUM_DT` | 家居生活 | 10 |
-| 热门歌手 | 网易云 | `CAT_ARTIST_NC category` | 男 | 30 |
-| 热门歌手 | 网易云 | `ARTIST_RANK_LIST_NC` | 华语 | 30 |
-| 热门歌手 | 网易云 | `STYLE_ARTIST_NC` | 流行 | 30 |
-| 热门歌手 | 网易云 | `CAT_ARTIST_NC index` | A | 30 |
-| 热门歌手 | 酷狗 | `HOT_ARTIST_LIST_KG` | 男 | 57 |
-| 热门歌手 | 酷狗 | `IP_ARTIST_KG` | 欧美 | 30 |
-| 热门歌手 | QQ 音乐 | `ARTIST_RANK_QQ category` | 男 | 80 |
-| 热门歌手 | QQ 音乐 | `ARTIST_RANK_QQ genre` | 流行 | 80 |
-| 热门歌手 | QQ 音乐 | `ARTIST_RANK_QQ index` | A | 80 |
-| 热门歌手 | 酷我 | `ARTIST_LIST_KW` | 组合 | 30 |
-| 热门歌手 | 酷我 | `ALL_ARTIST_KW category` | 华语男 | 30 |
-| 热门歌手 | 酷我 | `ALL_ARTIST_KW index` | A | 30 |
-| 热门歌手 | 咪咕 | `CAT_ARTIST_MG` | 华语男 | 30 |
-| 热门歌手 | 猫耳 | `CAT_CV_ME` | A | 32 |
-| 热门歌手 | 千千音乐 | `CAT_ARTIST_QI category` | 男 | 30 |
-| 热门歌手 | 千千音乐 | `CAT_ARTIST_QI index` | A | 30 |
-| 热门电台 | 网易云 | `CAT_HOT_RADIO_NC` | 情感 | 31 |
-| 热门电台 | 网易云 | `CAT_REC_RADIO_NC` | 情感 | 10 |
-| 热门电台 | 咪咕 | `CAT_RADIO_MG` | 热门 | 7 |
-| 热门电台 | 猫耳 | `CAT_RADIO_ME 0` | 全一期 | 30 |
-| 热门电台 | 猫耳 | `CAT_RADIO_ME 1` | 言情 | 30 |
-| 热门电台 | 猫耳 | `CAT_RADIO_ME 2` | 现代 | 30 |
-| 热门电台 | 猫耳 | `CAT_RADIO_ME 3` | 甜 | 30 |
-| 热门电台 | 豆瓣 | `CAT_RADIO_DB` | 剧情 | 30 |
-| 热门电台 | 豆瓣 | `CAT_GAME_RADIO_DB genre` | 动作 | 20 |
-| 热门电台 | 豆瓣 | `CAT_GAME_RADIO_DB platform` | PC | 20 |
-| 热门电台 | 喜马拉雅 | `CHANNEL_RADIO_XM` | 小说 | 30 |
-| 热门电台 | 喜马拉雅 | `CAT_RADIO_XM` | 儿童 | 30 |
-| 热门电台 | 喜马拉雅 | `RANK_RADIO_XM` | 新品榜 - 有声书 | 30 |
-| 节目 | 猫耳 | `EXP_PROGRAM_ME` | M站经典 | 20 |
-| 节目 | 猫耳 | `INDEX_CAT_PROGRAM_ME` | 有声漫画 | 40 |
-| 新 MV | 网易云 | `MV_RANK_NC` | 内地 | 60 |
-| 新 MV | 网易云 | `ALL_MV_NC` | 内地 | 90 |
-| 新 MV | 酷狗 | `RECOMMEND_MV_KG all` | 全部频道 | 30 |
-| 新 MV | 酷狗 | `RECOMMEND_MV_KG channel` | MV | 30 |
-| 新 MV | 酷狗 | `IP_MV_KG` | 儿童 | 30 |
-| 新 MV | QQ 音乐 | `NEW_MV_QQ` | 精选 | 30 |
-| 新 MV | QQ 音乐 | `RECOMMEND_MV_QQ region` | 内地 | 30 |
-| 新 MV | QQ 音乐 | `RECOMMEND_MV_QQ version` | MV | 30 |
-| 新 MV | 酷我 | `RECOMMEND_MV_KW` | 欧美 | 29 |
-| 新 MV | 哔哩哔哩 | `CAT_RANK_VIDEO_BI` | 影视 | 访问受限 |
-| 新 MV | 哔哩哔哩 | `POP_SERIES_VIDEO_BI` | 哈利波特烦恼 | 访问受限 |
-| 新 MV | 李志 | `VIDEO_LZ` | B哥夜话 | 2 |
-| 新 MV | 发姐 | `VIDEO_FA video` | Vlog | 5 |
-| 新 MV | 发姐 | `VIDEO_FA live` | 花絮和片段 | 88 |
-| 新 MV | 好看视频 | `RECOMMEND_VIDEO_HK` | 影视 | 28 |
+- 栏目 **推荐歌单**
+  - 音源 网易云
+  - 请求模块及参数形式 `STYLE_PLAYLIST_NC`
+  - 样例标签 流行 · 结果数 30
+- 栏目 **推荐歌单**
+  - 音源 酷狗
+  - 请求模块及参数形式 `RECOMMEND_CAT_PLAYLIST_KG`
+  - 样例标签 精选 · 结果数 40
+- 栏目 **推荐歌单**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `NEW_PLAYLIST_QQ`
+  - 样例标签 官方歌单 · 结果数 30
+- 栏目 **推荐歌单**
+  - 音源 猫耳
+  - 请求模块及参数形式 `NEW_PLAYLIST_ME`
+  - 样例标签 热血 · 结果数 30
+- 栏目 **推荐歌单**
+  - 音源 5sing
+  - 请求模块及参数形式 `NEW_PLAYLIST_FS`
+  - 样例标签 流行 · 结果数 16
+- 栏目 **精选歌单**
+  - 音源 网易云
+  - 请求模块及参数形式 `HIGH_QUALITY_PLAYLIST_NC`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 网易云
+  - 请求模块及参数形式 `PICKED_PLAYLIST_NC`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 酷狗
+  - 请求模块及参数形式 `TOP_PLAYLIST_KG`
+  - 样例标签 精选 · 结果数 44
+- 栏目 **精选歌单**
+  - 音源 酷狗
+  - 请求模块及参数形式 `IP_PLAYLIST_KG`
+  - 样例标签 网络 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `CAT_PLAYLIST_QQ`
+  - 样例标签 官方歌单 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 酷我
+  - 请求模块及参数形式 `CAT_PLAYLIST_KW special`
+  - 样例标签 经典老歌专区 · 结果数 22
+- 栏目 **精选歌单**
+  - 音源 酷我
+  - 请求模块及参数形式 `CAT_PLAYLIST_KW category`
+  - 样例标签 短视频 · 结果数 29
+- 栏目 **精选歌单**
+  - 音源 咪咕
+  - 请求模块及参数形式 `CAT_PLAYLIST_MG`
+  - 样例标签 网络热歌 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_PLAYLIST_ME`
+  - 样例标签 热血 · 结果数 10
+- 栏目 **精选歌单**
+  - 音源 猫耳
+  - 请求模块及参数形式 `EXP_PLAYLIST_ME`
+  - 样例标签 热血 · 结果数 5
+- 栏目 **精选歌单**
+  - 音源 千千音乐
+  - 请求模块及参数形式 `CAT_PLAYLIST_QI`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **精选歌单**
+  - 音源 5sing
+  - 请求模块及参数形式 `HOT_PLAYLIST_FS`
+  - 样例标签 流行 · 结果数 16
+- 栏目 **热门歌曲**
+  - 音源 网易云
+  - 请求模块及参数形式 `STYLE_HOT_SONG_NC`
+  - 样例标签 流行 · 结果数 30
+- 栏目 **热门歌曲**
+  - 音源 酷狗
+  - 请求模块及参数形式 `CARD_SONG_KG`
+  - 样例标签 精选好歌随心听 · 结果数 30
+- 栏目 **热门歌曲**
+  - 音源 酷狗
+  - 请求模块及参数形式 `THEME_SONG_KG`
+  - 样例标签 国语流行佳作 · 结果数 30
+- 栏目 **热门歌曲**
+  - 音源 酷狗
+  - 请求模块及参数形式 `FM_SONG_KG`
+  - 样例标签 散步 · 结果数 5
+- 栏目 **热门歌曲**
+  - 音源 酷狗
+  - 请求模块及参数形式 `IP_SONG_KG`
+  - 样例标签 经典老歌 · 结果数 30
+- 栏目 **热门歌曲**
+  - 音源 咕咕音乐
+  - 请求模块及参数形式 `HOT_MUSIC_GG`
+  - 样例标签 热门 · 结果数 20
+- 栏目 **热门歌曲**
+  - 音源 HiFiTi
+  - 请求模块及参数形式 `HOT_MUSIC_HF`
+  - 样例标签 周下载榜 · 结果数 35
+- 栏目 **热门歌曲**
+  - 音源 5sing
+  - 请求模块及参数形式 `DIRECTORY_FS`
+  - 样例标签 原唱 - 推广 · 结果数 50
+- 栏目 **新歌**
+  - 音源 网易云
+  - 请求模块及参数形式 `FAST_NEW_SONG_NC`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **新歌**
+  - 音源 网易云
+  - 请求模块及参数形式 `STYLE_NEW_SONG_NC`
+  - 样例标签 流行 · 结果数 30
+- 栏目 **新歌**
+  - 音源 酷狗
+  - 请求模块及参数形式 `RECOMMEND_NEW_SONG_KG`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **新歌**
+  - 音源 酷狗
+  - 请求模块及参数形式 `STYLE_SONG_KG`
+  - 样例标签 华语流行 · 结果数 30
+- 栏目 **新歌**
+  - 音源 酷狗
+  - 请求模块及参数形式 `THEME_PLAYLIST_SONG_KG`
+  - 样例标签 一起去兜风 · 结果数 30
+- 栏目 **新歌**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `RECOMMEND_NEW_SONG_QQ`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **新歌**
+  - 音源 咕咕音乐
+  - 请求模块及参数形式 `RECOMMEND_NEW_SONG_GG`
+  - 样例标签 华语 · 结果数 20
+- 栏目 **新歌**
+  - 音源 5sing
+  - 请求模块及参数形式 `DIRECTORY_FS`
+  - 样例标签 原唱 - 最新上传 · 结果数 20
+- 栏目 **新歌**
+  - 音源 5sing
+  - 请求模块及参数形式 `RECOMMEND_NEW_SONG_FS language`
+  - 样例标签 华语 · 结果数 117
+- 栏目 **新歌**
+  - 音源 5sing
+  - 请求模块及参数形式 `RECOMMEND_NEW_SONG_FS style`
+  - 样例标签 古风 · 结果数 117
+- 栏目 **新碟**
+  - 音源 网易云
+  - 请求模块及参数形式 `NEW_ALBUM_NC`
+  - 样例标签 华语 · 结果数 40
+- 栏目 **新碟**
+  - 音源 网易云
+  - 请求模块及参数形式 `LANG_DI_ALBUM_NC`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **新碟**
+  - 音源 网易云
+  - 请求模块及参数形式 `STYLE_ALBUM_NC`
+  - 样例标签 流行 · 结果数 30
+- 栏目 **新碟**
+  - 音源 酷狗
+  - 请求模块及参数形式 `NEW_ALBUM_KG`
+  - 样例标签 华语 · 结果数 3
+- 栏目 **新碟**
+  - 音源 酷狗
+  - 请求模块及参数形式 `IP_ALBUM_KG`
+  - 样例标签 欧美 · 结果数 30
+- 栏目 **新碟**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `NEW_ALBUM_QQ`
+  - 样例标签 内地 · 结果数 30
+- 栏目 **新碟**
+  - 音源 豆瓣
+  - 请求模块及参数形式 `CAT_ALBUM_DB`
+  - 样例标签 OST · 结果数 20
+- 栏目 **新碟**
+  - 音源 堆糖
+  - 请求模块及参数形式 `CAT_ALBUM_DT`
+  - 样例标签 家居生活 · 结果数 10
+- 栏目 **热门歌手**
+  - 音源 网易云
+  - 请求模块及参数形式 `CAT_ARTIST_NC category`
+  - 样例标签 男 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 网易云
+  - 请求模块及参数形式 `ARTIST_RANK_LIST_NC`
+  - 样例标签 华语 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 网易云
+  - 请求模块及参数形式 `STYLE_ARTIST_NC`
+  - 样例标签 流行 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 网易云
+  - 请求模块及参数形式 `CAT_ARTIST_NC index`
+  - 样例标签 A · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 酷狗
+  - 请求模块及参数形式 `HOT_ARTIST_LIST_KG`
+  - 样例标签 男 · 结果数 57
+- 栏目 **热门歌手**
+  - 音源 酷狗
+  - 请求模块及参数形式 `IP_ARTIST_KG`
+  - 样例标签 欧美 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `ARTIST_RANK_QQ category`
+  - 样例标签 男 · 结果数 80
+- 栏目 **热门歌手**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `ARTIST_RANK_QQ genre`
+  - 样例标签 流行 · 结果数 80
+- 栏目 **热门歌手**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `ARTIST_RANK_QQ index`
+  - 样例标签 A · 结果数 80
+- 栏目 **热门歌手**
+  - 音源 酷我
+  - 请求模块及参数形式 `ARTIST_LIST_KW`
+  - 样例标签 组合 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 酷我
+  - 请求模块及参数形式 `ALL_ARTIST_KW category`
+  - 样例标签 华语男 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 酷我
+  - 请求模块及参数形式 `ALL_ARTIST_KW index`
+  - 样例标签 A · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 咪咕
+  - 请求模块及参数形式 `CAT_ARTIST_MG`
+  - 样例标签 华语男 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_CV_ME`
+  - 样例标签 A · 结果数 32
+- 栏目 **热门歌手**
+  - 音源 千千音乐
+  - 请求模块及参数形式 `CAT_ARTIST_QI category`
+  - 样例标签 男 · 结果数 30
+- 栏目 **热门歌手**
+  - 音源 千千音乐
+  - 请求模块及参数形式 `CAT_ARTIST_QI index`
+  - 样例标签 A · 结果数 30
+- 栏目 **热门电台**
+  - 音源 网易云
+  - 请求模块及参数形式 `CAT_HOT_RADIO_NC`
+  - 样例标签 情感 · 结果数 31
+- 栏目 **热门电台**
+  - 音源 网易云
+  - 请求模块及参数形式 `CAT_REC_RADIO_NC`
+  - 样例标签 情感 · 结果数 10
+- 栏目 **热门电台**
+  - 音源 咪咕
+  - 请求模块及参数形式 `CAT_RADIO_MG`
+  - 样例标签 热门 · 结果数 7
+- 栏目 **热门电台**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_RADIO_ME 0`
+  - 样例标签 全一期 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_RADIO_ME 1`
+  - 样例标签 言情 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_RADIO_ME 2`
+  - 样例标签 现代 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 猫耳
+  - 请求模块及参数形式 `CAT_RADIO_ME 3`
+  - 样例标签 甜 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 豆瓣
+  - 请求模块及参数形式 `CAT_RADIO_DB`
+  - 样例标签 剧情 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 豆瓣
+  - 请求模块及参数形式 `CAT_GAME_RADIO_DB genre`
+  - 样例标签 动作 · 结果数 20
+- 栏目 **热门电台**
+  - 音源 豆瓣
+  - 请求模块及参数形式 `CAT_GAME_RADIO_DB platform`
+  - 样例标签 PC · 结果数 20
+- 栏目 **热门电台**
+  - 音源 喜马拉雅
+  - 请求模块及参数形式 `CHANNEL_RADIO_XM`
+  - 样例标签 小说 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 喜马拉雅
+  - 请求模块及参数形式 `CAT_RADIO_XM`
+  - 样例标签 儿童 · 结果数 30
+- 栏目 **热门电台**
+  - 音源 喜马拉雅
+  - 请求模块及参数形式 `RANK_RADIO_XM`
+  - 样例标签 新品榜 - 有声书 · 结果数 30
+- 栏目 **节目**
+  - 音源 猫耳
+  - 请求模块及参数形式 `EXP_PROGRAM_ME`
+  - 样例标签 M站经典 · 结果数 20
+- 栏目 **节目**
+  - 音源 猫耳
+  - 请求模块及参数形式 `INDEX_CAT_PROGRAM_ME`
+  - 样例标签 有声漫画 · 结果数 40
+- 栏目 **新 MV**
+  - 音源 网易云
+  - 请求模块及参数形式 `MV_RANK_NC`
+  - 样例标签 内地 · 结果数 60
+- 栏目 **新 MV**
+  - 音源 网易云
+  - 请求模块及参数形式 `ALL_MV_NC`
+  - 样例标签 内地 · 结果数 90
+- 栏目 **新 MV**
+  - 音源 酷狗
+  - 请求模块及参数形式 `RECOMMEND_MV_KG all`
+  - 样例标签 全部频道 · 结果数 30
+- 栏目 **新 MV**
+  - 音源 酷狗
+  - 请求模块及参数形式 `RECOMMEND_MV_KG channel`
+  - 样例标签 MV · 结果数 30
+- 栏目 **新 MV**
+  - 音源 酷狗 · 请求模块及参数形式 `IP_MV_KG`
+  - 样例标签 儿童 · 结果数 30
+- 栏目 **新 MV**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `NEW_MV_QQ`
+  - 样例标签 精选 · 结果数 30
+- 栏目 **新 MV**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `RECOMMEND_MV_QQ region`
+  - 样例标签 内地 · 结果数 30
+- 栏目 **新 MV**
+  - 音源 QQ 音乐
+  - 请求模块及参数形式 `RECOMMEND_MV_QQ version`
+  - 样例标签 MV · 结果数 30
+- 栏目 **新 MV**
+  - 音源 酷我
+  - 请求模块及参数形式 `RECOMMEND_MV_KW`
+  - 样例标签 欧美 · 结果数 29
+- 栏目 **新 MV**
+  - 音源 哔哩哔哩
+  - 请求模块及参数形式 `CAT_RANK_VIDEO_BI`
+  - 样例标签 影视 · 结果数 访问受限
+- 栏目 **新 MV**
+  - 音源 哔哩哔哩
+  - 请求模块及参数形式 `POP_SERIES_VIDEO_BI`
+  - 样例标签 哈利波特烦恼 · 结果数 访问受限
+- 栏目 **新 MV**
+  - 音源 李志 · 请求模块及参数形式 `VIDEO_LZ`
+  - 样例标签 B哥夜话 · 结果数 2
+- 栏目 **新 MV**
+  - 音源 发姐
+  - 请求模块及参数形式 `VIDEO_FA video`
+  - 样例标签 Vlog · 结果数 5
+- 栏目 **新 MV**
+  - 音源 发姐
+  - 请求模块及参数形式 `VIDEO_FA live`
+  - 样例标签 花絮和片段 · 结果数 88
+- 栏目 **新 MV**
+  - 音源 好看视频
+  - 请求模块及参数形式 `RECOMMEND_VIDEO_HK`
+  - 样例标签 影视 · 结果数 28
 
 ## Electron 窗口实测
 

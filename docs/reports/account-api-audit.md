@@ -31,14 +31,24 @@
 
 ## 适配依据与差异
 
-| 来源 | 参考的上游实现 | 轻音的处理 |
-| --- | --- | --- |
-| 哔哩哔哩 | 登录<br>[扫码](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/login/login_action/QR.md)<br>个人内容<br>[收藏夹](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/fav/info.md)、[历史](https://github.com/huang3292/bilibili-API-collect-save/blob/master/docs/historytoview/history.md)<br>参考实现<br>[music-lib](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/bilibili/login.go) | [适配器](../../src/services/sources/bi/account.ts)兼容实测的新版扫码页和旧版路径，核对官方域名、参数和本次取码标识。通过本人接口后才加载个人栏目。收藏夹校验所属用户，历史仅续载时间向前的有效视频游标，失效或不支持的条目计入缺项 |
-| 咪咕音乐 | [MiguGo 网页接口](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/services/api/migu_music_api.dart) · [账号目录模型](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/models/account_library.dart) | [适配器](../../src/services/sources/mg/account.ts)以本人接口识别登录。游客资料返回 290001，日推返回 200205。只取显示所需的公开字段。喜欢列表须唯一匹配，明确为零时显示空状态，其他情况需有效编号。歌单明细只请求固定的官方接口 |
-| 网易云音乐 | [api-enhanced](https://github.com/laoshuikaixue/api-enhanced/tree/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module) 中的 personalized_djprogram、user_playlist_collect 和 digitalAlbum_purchased | [适配器](../../src/services/sources/nc/account.ts)区分推荐节目和推荐电台，分列收藏歌单与原有歌单，分别处理已购专辑和单曲。节目按原有节目规则解析 |
-| QQ 音乐 | [QQMusicApi 用户模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py) · [登录模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/login.py) | [偏好和会员](../../src/services/sources/qq/account.ts)检查业务码和对应数组。实测 GetDislikeList 空页返回 Page=0，改为按歌曲、歌手、风格分别记录末项编号。更新[取码参数](../../src/services/sources/qq/qr.ts)，保留手动官网入口。匿名换码曾出现连接中断，重试通过 |
-| 酷狗音乐 | [KuGouMusicApi 听歌排行](https://github.com/MakcRe/KuGouMusicApi/blob/ea838d367cd13650920448e4777c52fabbbc72f3/module/user_listen.js) | [排行和最近播放](../../src/services/sources/kg/feeds.ts)分别读取周榜、总榜，核对账号，分页解析歌曲，保留有依据的播放次数。最近播放遇到曾出现的游标停止续载 |
-| 汽水音乐 | [SodaMusic-Download 推荐](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/recommend-song-tab.js) · [lxserver 模式参数](https://github.com/XCQ0607/lxserver/blob/7d41097cadb86afb20a52a6867531067d8423085/src/server/discover/qishuiClient.ts) | [推荐与目录](../../src/services/sources/qs/accountTracks.ts)区分 fresh 与 familiar。后者来自兼容实现，PC 账号实测仍待完成。自建歌单与混合收藏需要明确的后续页标记和新游标。嵌套业务错误优先于空列表 |
+- **哔哩哔哩**
+  - 参考的上游实现 登录<br>[扫码](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/login/login_action/QR.md)<br>个人内容<br>[收藏夹](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/fav/info.md)、[历史](https://github.com/huang3292/bilibili-API-collect-save/blob/master/docs/historytoview/history.md)<br>参考实现<br>[music-lib](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/bilibili/login.go)
+  - 轻音的处理 [适配器](../../src/services/sources/bi/account.ts)兼容实测的新版扫码页和旧版路径，核对官方域名、参数和本次取码标识。通过本人接口后才加载个人栏目。收藏夹校验所属用户，历史仅续载时间向前的有效视频游标，失效或不支持的条目计入缺项
+- **咪咕音乐**
+  - 参考的上游实现 [MiguGo 网页接口](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/services/api/migu_music_api.dart) · [账号目录模型](https://github.com/ChenL-eon/MiguGo/blob/793e11e5160ce010433c1bbe71dafc26e96f6eed/lib/models/account_library.dart)
+  - 轻音的处理 [适配器](../../src/services/sources/mg/account.ts)以本人接口识别登录。游客资料返回 290001，日推返回 200205。只取显示所需的公开字段。喜欢列表须唯一匹配，明确为零时显示空状态，其他情况需有效编号。歌单明细只请求固定的官方接口
+- **网易云音乐**
+  - 参考的上游实现 [api-enhanced](https://github.com/laoshuikaixue/api-enhanced/tree/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module) 中的 personalized_djprogram、user_playlist_collect 和 digitalAlbum_purchased
+  - 轻音的处理 [适配器](../../src/services/sources/nc/account.ts)区分推荐节目和推荐电台，分列收藏歌单与原有歌单，分别处理已购专辑和单曲。节目按原有节目规则解析
+- **QQ 音乐**
+  - 参考的上游实现 [QQMusicApi 用户模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/user.py) · [登录模块](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/login.py)
+  - 轻音的处理 [偏好和会员](../../src/services/sources/qq/account.ts)检查业务码和对应数组。实测 GetDislikeList 空页返回 Page=0，改为按歌曲、歌手、风格分别记录末项编号。更新[取码参数](../../src/services/sources/qq/qr.ts)，保留手动官网入口。匿名换码曾出现连接中断，重试通过
+- **酷狗音乐**
+  - 参考的上游实现 [KuGouMusicApi 听歌排行](https://github.com/MakcRe/KuGouMusicApi/blob/ea838d367cd13650920448e4777c52fabbbc72f3/module/user_listen.js)
+  - 轻音的处理 [排行和最近播放](../../src/services/sources/kg/feeds.ts)分别读取周榜、总榜，核对账号，分页解析歌曲，保留有依据的播放次数。最近播放遇到曾出现的游标停止续载
+- **汽水音乐**
+  - 参考的上游实现 [SodaMusic-Download 推荐](https://github.com/XL1126/SodaMusic-Download/blob/6cbe03fb68c16473a4f773f6850bbe3b205c18fc/server/apis/recommend-song-tab.js) · [lxserver 模式参数](https://github.com/XCQ0607/lxserver/blob/7d41097cadb86afb20a52a6867531067d8423085/src/server/discover/qishuiClient.ts)
+  - 轻音的处理 [推荐与目录](../../src/services/sources/qs/accountTracks.ts)区分 fresh 与 familiar。后者来自兼容实现，PC 账号实测仍待完成。自建歌单与混合收藏需要明确的后续页标记和新游标。嵌套业务错误优先于空列表
 
 [酷我上游](https://github.com/qyhqiu/kuwoMusicApi/tree/e8e720b90b4d7e3052078a3380906f2b3349e388)和跨平台项目中的[酷我](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/kuwo/user_playlist.go)、[千千](https://github.com/guohuiyuan/music-lib/blob/20bd7ae341d764ae8771ea56f795ce377eed51fa/qianqian/user_playlist.go)未提供本次能验证的完整本人登录与私有歌单读取流程。另查阅了 [5sing](https://github.com/i5sing/5sing-mobile-api)、[喜马拉雅](https://github.com/sld272/Ximalaya-Downloader) 等候选项目。当前未接入这些来源的新个人栏目。后续接入应分别验证用户主动登录、本人识别、实际业务读取和退出。仅有公开目录、下载工具或需要导入他处登录凭据的实现不足以完成这组验证。
 

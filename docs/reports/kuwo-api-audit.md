@@ -12,29 +12,51 @@
 
 ### 榜单逐页结果
 
-| 联网范围 | 曲目位置 | 同页同 ID | 新增曲目封面 | 新增副歌 | 原有音质标记保留 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 41 榜首页 | 1,222 | 1,222 | 1,222 | 739 | 1,175 / 1,175 |
-| 其中 10 个新增榜首页 | 300 | 300 | 300 | 128 | 290 / 290 |
-| 热歌、新歌、飙升各前两页 | 180 | 180 | 180 | 90 | 174 / 174 |
+| 联网范围 | 曲目位置 | 同页同 ID |
+| --- | ---: | ---: |
+| 41 榜首页 | 1,222 | 1,222 |
+| 其中 10 个新增榜首页 | 300 | 300 |
+| 热歌、新歌、飙升各前两页 | 180 | 180 |
+
+| 联网范围 | 新增曲目封面 | 新增副歌 | 原有音质标记保留 |
+| --- | ---: | ---: | ---: |
+| 41 榜首页 | 1,222 | 739 | 1,175 / 1,175 |
+| 其中 10 个新增榜首页 | 300 | 128 | 290 / 290 |
+| 热歌、新歌、飙升各前两页 | 180 | 90 | 174 / 174 |
 
 三行有重叠，不能相加。榜 340 首页实际只有 22 条，其余各 30 条。下表是同轮 10 个新增榜和 3 个快捷入口的明细。每行均保留原 ID、顺序、标题、署名、时长、音质、关联 MV 和原始曲目元数据，除缺失的封面与副歌外，对映射结果逐字段做深比较。
 
-| 榜单 | ID | 页 | 封面 / 位置 | 副歌 | 保留音质标记 |
-| --- | ---: | --- | ---: | ---: | ---: |
-| 热歌 | 16 | 1、2 | 60 / 60 | 43 | 58 |
-| 新歌 | 17 | 1、2 | 60 / 60 | 0 | 57 |
-| 飙升 | 93 | 1、2 | 60 / 60 | 47 | 59 |
-| 会员飙升榜 | 336 | 1 | 30 / 30 | 24 | 29 |
-| 会员爱听排行榜 | 331 | 1 | 30 / 30 | 6 | 29 |
-| 会员新歌榜 | 330 | 1 | 30 / 30 | 0 | 29 |
-| 酷我综艺榜 | 154 | 1 | 30 / 30 | 22 | 29 |
-| 酷我说唱榜 | 329 | 1 | 30 / 30 | 1 | 29 |
-| 爆笑相声榜 | 291 | 1 | 30 / 30 | 2 | 30 |
-| 车载歌曲榜 | 328 | 1 | 30 / 30 | 20 | 29 |
-| 跑步健身榜 | 297 | 1 | 30 / 30 | 28 | 30 |
-| KTV 点唱榜 | 255 | 1 | 30 / 30 | 25 | 29 |
-| Space Shower | 293 | 1 | 30 / 30 | 0 | 27 |
+| 榜单 | ID | 页 |
+| --- | ---: | --- |
+| 热歌 | 16 | 1、2 |
+| 新歌 | 17 | 1、2 |
+| 飙升 | 93 | 1、2 |
+| 会员飙升榜 | 336 | 1 |
+| 会员爱听排行榜 | 331 | 1 |
+| 会员新歌榜 | 330 | 1 |
+| 酷我综艺榜 | 154 | 1 |
+| 酷我说唱榜 | 329 | 1 |
+| 爆笑相声榜 | 291 | 1 |
+| 车载歌曲榜 | 328 | 1 |
+| 跑步健身榜 | 297 | 1 |
+| KTV 点唱榜 | 255 | 1 |
+| Space Shower | 293 | 1 |
+
+| 榜单 | 封面 / 位置 | 副歌 | 保留音质标记 |
+| --- | ---: | ---: | ---: |
+| 热歌 | 60 / 60 | 43 | 58 |
+| 新歌 | 60 / 60 | 0 | 57 |
+| 飙升 | 60 / 60 | 47 | 59 |
+| 会员飙升榜 | 30 / 30 | 24 | 29 |
+| 会员爱听排行榜 | 30 / 30 | 6 | 29 |
+| 会员新歌榜 | 30 / 30 | 0 | 29 |
+| 酷我综艺榜 | 30 / 30 | 22 | 29 |
+| 酷我说唱榜 | 30 / 30 | 1 | 29 |
+| 爆笑相声榜 | 30 / 30 | 2 | 30 |
+| 车载歌曲榜 | 30 / 30 | 20 | 29 |
+| 跑步健身榜 | 30 / 30 | 28 | 30 |
+| KTV 点唱榜 | 30 / 30 | 25 | 29 |
+| Space Shower | 30 / 30 | 0 | 27 |
 
 - **命中率会变化。** 另一次新歌榜首页 30 条中仅 24 条同页同 ID，只有 4 条同位置。只补了那 24 条。首次进入酷我单榜时先发布主接口原行，每页最多补一次同页请求，预算 2.5 秒。失败、超时或缺字段时保留原行。切榜、刷新取消旧请求，完整结果才进入页面缓存。
 - [合并逻辑](../../src/services/sources/kw/charts.ts)排除重复、冲突、离线、时长缺失或相差超过 3 秒的记录。两个非零专辑 ID 冲突时不补图。补图只接受通过图片校验的酷我专辑图片。副歌按原曲时长校验毫秒区间，保留已有区间，不从付费或试听字段推算。网页音质布尔值不参与码率推断。
@@ -74,79 +96,149 @@
 
 每行只有在主备条数、逐项顺序、真实元数据、音质、累计唯一 ID 和结束标记全部核准后才登记。网页响应列只计该页新增的成功响应，复用的批次不重复计。排序重试计应用返回冲突后由脚本再次请求同页的次数，429 单独计数。
 
-| 轻音页 | 位置 | 各路条数 | 累计唯一 ID | 网页响应 | 详情请求 | 排序重试 | 429 |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1–30 | 30 | 30 | 2 | 0 | 0 | 0 |
-| 2 | 31–60 | 30 | 60 | 1 | 0 | 0 | 0 |
-| 3 | 61–90 | 30 | 90 | 2 | 0 | 0 | 0 |
-| 4 | 91–120 | 30 | 120 | 2 | 0 | 0 | 0 |
-| 5 | 121–150 | 30 | 150 | 3 | 0 | 0 | 1 |
-| 6 | 151–180 | 30 | 180 | 1 | 0 | 0 | 0 |
-| 7 | 181–210 | 30 | 210 | 3 | 0 | 0 | 0 |
-| 8 | 211–240 | 30 | 240 | 1 | 0 | 0 | 0 |
-| 9 | 241–270 | 30 | 270 | 3 | 0 | 0 | 0 |
-| 10 | 271–300 | 30 | 300 | 1 | 0 | 0 | 0 |
-| 11 | 301–330 | 30 | 330 | 2 | 0 | 0 | 0 |
-| 12 | 331–360 | 30 | 360 | 1 | 0 | 0 | 0 |
-| 13 | 361–390 | 30 | 390 | 3 | 0 | 0 | 0 |
-| 14 | 391–420 | 30 | 420 | 1 | 0 | 0 | 0 |
-| 15 | 421–450 | 30 | 450 | 4 | 0 | 0 | 0 |
-| 16 | 451–480 | 30 | 480 | 2 | 0 | 0 | 0 |
-| 17 | 481–510 | 30 | 510 | 2 | 0 | 0 | 0 |
-| 18 | 511–540 | 30 | 540 | 1 | 0 | 0 | 0 |
-| 19 | 541–570 | 30 | 570 | 5 | 0 | 1 | 1 |
-| 20 | 571–600 | 30 | 600 | 1 | 0 | 0 | 1 |
-| 21 | 601–630 | 30 | 630 | 2 | 0 | 0 | 0 |
-| 22 | 631–660 | 30 | 660 | 1 | 0 | 0 | 0 |
-| 23 | 661–690 | 30 | 690 | 2 | 0 | 0 | 0 |
-| 24 | 691–720 | 30 | 720 | 3 | 0 | 1 | 0 |
-| 25 | 721–750 | 30 | 750 | 3 | 0 | 0 | 0 |
-| 26 | 751–780 | 30 | 780 | 1 | 0 | 0 | 0 |
-| 27 | 781–810 | 30 | 810 | 4 | 0 | 1 | 0 |
-| 28 | 811–840 | 30 | 840 | 2 | 0 | 0 | 1 |
-| 29 | 841–870 | 30 | 870 | 3 | 0 | 0 | 0 |
-| 30 | 871–900 | 30 | 900 | 1 | 0 | 0 | 0 |
-| 31 | 901–930 | 30 | 930 | 2 | 0 | 0 | 0 |
-| 32 | 931–960 | 30 | 960 | 4 | 0 | 1 | 2 |
-| 33 | 961–990 | 30 | 990 | 2 | 0 | 0 | 0 |
-| 34 | 991–1020 | 30 | 1020 | 1 | 0 | 0 | 0 |
-| 35 | 1021–1050 | 30 | 1050 | 2 | 0 | 0 | 0 |
-| 36 | 1051–1080 | 30 | 1080 | 1 | 0 | 0 | 0 |
-| 37 | 1081–1110 | 30 | 1110 | 3 | 0 | 0 | 0 |
-| 38 | 1111–1140 | 30 | 1140 | 1 | 0 | 0 | 0 |
-| 39 | 1141–1170 | 30 | 1170 | 4 | 0 | 1 | 0 |
-| 40 | 1171–1200 | 30 | 1200 | 1 | 0 | 0 | 0 |
-| 41 | 1201–1230 | 30 | 1230 | 2 | 0 | 0 | 0 |
-| 42 | 1231–1260 | 30 | 1260 | 1 | 0 | 0 | 0 |
-| 43 | 1261–1290 | 30 | 1290 | 2 | 0 | 0 | 1 |
-| 44 | 1291–1320 | 30 | 1320 | 1 | 0 | 0 | 0 |
-| 45 | 1321–1350 | 30 | 1350 | 5 | 0 | 1 | 0 |
-| 46 | 1351–1380 | 30 | 1380 | 1 | 0 | 0 | 0 |
-| 47 | 1381–1410 | 30 | 1410 | 2 | 0 | 0 | 0 |
-| 48 | 1411–1440 | 30 | 1440 | 1 | 0 | 0 | 0 |
-| 49 | 1441–1470 | 30 | 1470 | 7 | 0 | 2 | 0 |
-| 50 | 1471–1500 | 30 | 1500 | 1 | 0 | 0 | 0 |
-| 51 | 1501–1530 | 30 | 1530 | 2 | 0 | 0 | 0 |
-| 52 | 1531–1560 | 30 | 1560 | 1 | 0 | 0 | 0 |
-| 53 | 1561–1590 | 30 | 1590 | 2 | 0 | 0 | 0 |
-| 54 | 1591–1620 | 30 | 1620 | 2 | 0 | 0 | 0 |
-| 55 | 1621–1650 | 30 | 1650 | 3 | 0 | 0 | 0 |
-| 56 | 1651–1680 | 30 | 1680 | 1 | 0 | 0 | 0 |
-| 57 | 1681–1705 | 25 | 1705 | 2 | 0 | 0 | 0 |
-| 合计 | 1–1705 | 1705 | 1705 | 120 | 0 | 8 | 7 |
+| 轻音页 | 位置 | 各路条数 | 累计唯一 ID |
+| ---: | --- | ---: | ---: |
+| 1 | 1–30 | 30 | 30 |
+| 2 | 31–60 | 30 | 60 |
+| 3 | 61–90 | 30 | 90 |
+| 4 | 91–120 | 30 | 120 |
+| 5 | 121–150 | 30 | 150 |
+| 6 | 151–180 | 30 | 180 |
+| 7 | 181–210 | 30 | 210 |
+| 8 | 211–240 | 30 | 240 |
+| 9 | 241–270 | 30 | 270 |
+| 10 | 271–300 | 30 | 300 |
+| 11 | 301–330 | 30 | 330 |
+| 12 | 331–360 | 30 | 360 |
+| 13 | 361–390 | 30 | 390 |
+| 14 | 391–420 | 30 | 420 |
+| 15 | 421–450 | 30 | 450 |
+| 16 | 451–480 | 30 | 480 |
+| 17 | 481–510 | 30 | 510 |
+| 18 | 511–540 | 30 | 540 |
+| 19 | 541–570 | 30 | 570 |
+| 20 | 571–600 | 30 | 600 |
+| 21 | 601–630 | 30 | 630 |
+| 22 | 631–660 | 30 | 660 |
+| 23 | 661–690 | 30 | 690 |
+| 24 | 691–720 | 30 | 720 |
+| 25 | 721–750 | 30 | 750 |
+| 26 | 751–780 | 30 | 780 |
+| 27 | 781–810 | 30 | 810 |
+| 28 | 811–840 | 30 | 840 |
+| 29 | 841–870 | 30 | 870 |
+| 30 | 871–900 | 30 | 900 |
+| 31 | 901–930 | 30 | 930 |
+| 32 | 931–960 | 30 | 960 |
+| 33 | 961–990 | 30 | 990 |
+| 34 | 991–1020 | 30 | 1020 |
+| 35 | 1021–1050 | 30 | 1050 |
+| 36 | 1051–1080 | 30 | 1080 |
+| 37 | 1081–1110 | 30 | 1110 |
+| 38 | 1111–1140 | 30 | 1140 |
+| 39 | 1141–1170 | 30 | 1170 |
+| 40 | 1171–1200 | 30 | 1200 |
+| 41 | 1201–1230 | 30 | 1230 |
+| 42 | 1231–1260 | 30 | 1260 |
+| 43 | 1261–1290 | 30 | 1290 |
+| 44 | 1291–1320 | 30 | 1320 |
+| 45 | 1321–1350 | 30 | 1350 |
+| 46 | 1351–1380 | 30 | 1380 |
+| 47 | 1381–1410 | 30 | 1410 |
+| 48 | 1411–1440 | 30 | 1440 |
+| 49 | 1441–1470 | 30 | 1470 |
+| 50 | 1471–1500 | 30 | 1500 |
+| 51 | 1501–1530 | 30 | 1530 |
+| 52 | 1531–1560 | 30 | 1560 |
+| 53 | 1561–1590 | 30 | 1590 |
+| 54 | 1591–1620 | 30 | 1620 |
+| 55 | 1621–1650 | 30 | 1650 |
+| 56 | 1651–1680 | 30 | 1680 |
+| 57 | 1681–1705 | 25 | 1705 |
+| 合计 | 1–1705 | 1705 | 1705 |
+
+| 轻音页 | 网页响应 | 详情请求 | 排序重试 | 429 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 2 | 0 | 0 | 0 |
+| 2 | 1 | 0 | 0 | 0 |
+| 3 | 2 | 0 | 0 | 0 |
+| 4 | 2 | 0 | 0 | 0 |
+| 5 | 3 | 0 | 0 | 1 |
+| 6 | 1 | 0 | 0 | 0 |
+| 7 | 3 | 0 | 0 | 0 |
+| 8 | 1 | 0 | 0 | 0 |
+| 9 | 3 | 0 | 0 | 0 |
+| 10 | 1 | 0 | 0 | 0 |
+| 11 | 2 | 0 | 0 | 0 |
+| 12 | 1 | 0 | 0 | 0 |
+| 13 | 3 | 0 | 0 | 0 |
+| 14 | 1 | 0 | 0 | 0 |
+| 15 | 4 | 0 | 0 | 0 |
+| 16 | 2 | 0 | 0 | 0 |
+| 17 | 2 | 0 | 0 | 0 |
+| 18 | 1 | 0 | 0 | 0 |
+| 19 | 5 | 0 | 1 | 1 |
+| 20 | 1 | 0 | 0 | 1 |
+| 21 | 2 | 0 | 0 | 0 |
+| 22 | 1 | 0 | 0 | 0 |
+| 23 | 2 | 0 | 0 | 0 |
+| 24 | 3 | 0 | 1 | 0 |
+| 25 | 3 | 0 | 0 | 0 |
+| 26 | 1 | 0 | 0 | 0 |
+| 27 | 4 | 0 | 1 | 0 |
+| 28 | 2 | 0 | 0 | 1 |
+| 29 | 3 | 0 | 0 | 0 |
+| 30 | 1 | 0 | 0 | 0 |
+| 31 | 2 | 0 | 0 | 0 |
+| 32 | 4 | 0 | 1 | 2 |
+| 33 | 2 | 0 | 0 | 0 |
+| 34 | 1 | 0 | 0 | 0 |
+| 35 | 2 | 0 | 0 | 0 |
+| 36 | 1 | 0 | 0 | 0 |
+| 37 | 3 | 0 | 0 | 0 |
+| 38 | 1 | 0 | 0 | 0 |
+| 39 | 4 | 0 | 1 | 0 |
+| 40 | 1 | 0 | 0 | 0 |
+| 41 | 2 | 0 | 0 | 0 |
+| 42 | 1 | 0 | 0 | 0 |
+| 43 | 2 | 0 | 0 | 1 |
+| 44 | 1 | 0 | 0 | 0 |
+| 45 | 5 | 0 | 1 | 0 |
+| 46 | 1 | 0 | 0 | 0 |
+| 47 | 2 | 0 | 0 | 0 |
+| 48 | 1 | 0 | 0 | 0 |
+| 49 | 7 | 0 | 2 | 0 |
+| 50 | 1 | 0 | 0 | 0 |
+| 51 | 2 | 0 | 0 | 0 |
+| 52 | 1 | 0 | 0 | 0 |
+| 53 | 2 | 0 | 0 | 0 |
+| 54 | 2 | 0 | 0 | 0 |
+| 55 | 3 | 0 | 0 | 0 |
+| 56 | 1 | 0 | 0 | 0 |
+| 57 | 2 | 0 | 0 | 0 |
+| 合计 | 120 | 0 | 8 | 7 |
 
 </details>
 
 #### 主接口逐人记录
 
-| 歌手 ID | 首数与不同 ID 数 | 页数 | 尾页 | 已有音质逐项一致 | 原本无标记 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 336 周杰伦 | 1,705 | 57 | 25 | 1,700 | 5 |
-| 228 谢娜 | 370 | 13 | 10 | 367 | 3 |
-| 209 曾宝仪 | 106 | 4 | 16 | 106 | 0 |
-| 9 刘芮伊 | 17 | 1 | 17 | 17 | 0 |
-| 1873 Delta Goodrem | 360 | 12 | 30 | 360 | 0 |
-| 22 Kenny Rogers | 1,403 | 47 | 23 | 1,403 | 0 |
+| 歌手 ID | 首数与不同 ID 数 | 页数 |
+| --- | ---: | ---: |
+| 336 周杰伦 | 1,705 | 57 |
+| 228 谢娜 | 370 | 13 |
+| 209 曾宝仪 | 106 | 4 |
+| 9 刘芮伊 | 17 | 1 |
+| 1873 Delta Goodrem | 360 | 12 |
+| 22 Kenny Rogers | 1,403 | 47 |
+
+| 歌手 ID | 尾页 | 已有音质逐项一致 | 原本无标记 |
+| --- | ---: | ---: | ---: |
+| 336 周杰伦 | 25 | 1,700 | 5 |
+| 228 谢娜 | 10 | 367 | 3 |
+| 209 曾宝仪 | 16 | 106 | 0 |
+| 9 刘芮伊 | 17 | 17 | 0 |
+| 1873 Delta Goodrem | 30 | 360 | 0 |
+| 22 Kenny Rogers | 23 | 1,403 | 0 |
 
 各人分别从第 1 页翻到末页。逐页核对总数、返回条数、`more`、录音 ID、顺序、标题、署名、时长、封面和原有音质。第 57 页必须覆盖 1,681 至 1,705 位，`more=false`。表格按各自成功轮次登记，不合并同一人的重复请求。音质取本次响应的原始枚举，值 0 也是有效音质。不同轮次可能有变化，未标记的歌曲不凭网页布尔字段补造等级。
 
@@ -168,10 +260,14 @@
 
 2026-12-20，Windows，Node.js 26.15.0，歌手 336。**剩余两项通过**。从轻音的酷我歌手详情进入「单曲」，加载首页后继续翻页。实测走 `discover`，先取一次真实的 `artist2music` 作为比较依据，再仅对主请求模拟 HTTP 503。网页列表和缺失单曲详情均实时联网，未使用登录态。主服务故障为模拟条件。下表为 12:38 最终代码复测。
 
-| 轻音页面 | 实际请求的网页页码 | 原网页与主列表同位置 | 实时详情补缺 | 修复后与主列表同位置 | 音质标记一致 | 结果 |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| 第 1 页，位置 1 至 30 | 1、2 | 7 / 30 | 0 | 30 / 30 | 30 / 30 | 通过 |
-| 第 2 页，位置 31 至 60 | 3，复用第 2 页 | 22 / 30 | 1 | 30 / 30 | 30 / 30 | 通过 |
+| 轻音页面 | 第 1 页，位置 1 至 30 | 第 2 页，位置 31 至 60 |
+| --- | --- | --- |
+| 实际请求的网页页码 | 1、2 | 3，复用第 2 页 |
+| 原网页与主列表同位置 | 7 / 30 | 22 / 30 |
+| 实时详情补缺 | 0 | 1 |
+| 修复后与主列表同位置 | 30 / 30 | 30 / 30 |
+| 音质标记一致 | 30 / 30 | 30 / 30 |
+| 结果 | 通过 | 通过 |
 
 两路均报告 1,705 首。连续两页实际交付 60 个不同录音 ID，逐个与主列表对照，漏曲、重复、错位均为 0。每首的标题、署名、时长及封面字段还与本次网页列表或详情独立核对，音质按录音 ID 对照主接口。网页第 1 至 3 页各取一次，每次 20 条。表中详情数按当前页所用的两批网页数据统计。
 
@@ -245,11 +341,17 @@ node tests/live/kuwo-cover.mjs
 
 每轮抽查热歌入口 16、新歌 17、飙升 93，各前两页，每页 30 个位置。分别运行现有 `browse` 与候选列表的 [`tracks` 和 `kwSong`](../../src/services/catalogue/catalogue.ts) 映射。表中按列表位置计数，跨榜可能重复。匹配范围限定在同一榜、同一页。
 
-| 轮次 | 同页同 ID | 同位置同 ID | 同 ID 标题有差异 | 可补封面字段 | 可补副歌区间 | 整行替换会丢失的音质标记 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 首次对照 | 180/180 | 180/180 | 27 | 180 | 85 | 175 |
-| 复测 | 133/180 | 40/180 | 18 | 133 | 58 | 128 |
-| 最终脚本 | 164/180 | 125/180 | 22 | 164 | 82 | 158 |
+| 轮次 | 同页同 ID | 同位置同 ID |
+| --- | ---: | ---: |
+| 首次对照 | 180/180 | 180/180 |
+| 复测 | 133/180 | 40/180 |
+| 最终脚本 | 164/180 | 125/180 |
+
+| 轮次 | 同 ID 标题有差异 | 可补封面字段 | 可补副歌区间 | 整行替换会丢失的音质标记 |
+| --- | ---: | ---: | ---: | ---: |
+| 首次对照 | 27 | 180 | 85 | 175 |
+| 复测 | 18 | 133 | 58 | 128 |
+| 最终脚本 | 22 | 164 | 82 | 158 |
 
 - 首轮统计可通过图片校验的地址。后两轮进一步限定为 `/star/albumcover/` 路径，匹配行里没有歌手头像。首轮从三张榜首页各取前两张候选图，6 次读取均为 HTTP 200，文件头均为 JPEG。未逐张核对图像内容。副歌数据通过了项目的区间解析，未逐首听测。
 - 复测时飙升榜第二页有 11 条同 ID，**同位置命中为 0**。最终脚本该页又回到 30 条同位置命中。两条线路的更新时间和缓存关系未知。三轮同 ID 样本中，时长差超过 3 秒的记录均为 0。
@@ -287,34 +389,40 @@ node tests/live/kuwo-cover.mjs
 
 ## 歌单、专辑与歌手分页
 
-| 资源 | 实测对照 | 可用于修复的内容 |
-| --- | --- | --- |
-| [歌单](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/musicList.ts) `playlist/playListInfo` | `pid=3701313176`，总数 118。与现有 `nplserver` 前两页各 30 条同序同 ID。网页首屏有 1 条 `online=0` | 可补 `img700/500/300`、`tag`、`desc/info`、`listencnt`。用 `data.id` 验证归属。`uPic` 是用户头像，保留[现有资料](../../src/services/catalogue/playlistInfo.ts)中的创建者 ID。保留不可用行及原位置，不据目录判定可播 |
-| [专辑](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/albumInfo.ts) `album/albumInfo` | `albumId=1293`，11 首全部与现有结果同序。网页有 `playCnt`、`releaseDate`、`lang`、`albuminfo`、`pic` | 先校验 `albumid`。专辑播放数仅给专辑。保留现有 `albuminfo` 查询提供的唱片公司，经 [`withAlbum`](../../src/services/catalogue/collectionInfo.ts) 处理空值和发行日期 |
-| [歌手单曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/singer.ts) `artist/artistMusic` | `artistid=336&rn=30`，`pn=1,2` **各返回 20 条**，顺序对应现有 `artist2music` 的第 1 至 40 条，总数同为 1705 | 主路径保留现有 30 条分页。切换到候选时按实际 20 条分页换算。若要第 31 至 60 条，需取网页第 2、3 页再去掉最前 10 条，先核对连续性。按单页直接拼会重复或漏曲 |
-| 歌手专辑、MV | [项目已接入](../../src/services/profiles/profiles.ts) `artistAlbum` 和 `artistMv`。同一歌手请求 30 条均返回 30 条。MV 总数在不同请求中出现 456 和 437 | 不要给所有歌手接口统一套用 20 条上限。列表各自维护总数。保留合作作品与下线过滤，资料卡数量不强制覆盖详情页 |
+- 资源 [歌单](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/musicList.ts) `playlist/playListInfo`
+  - 实测对照 `pid=3701313176`，总数 118。与现有 `nplserver` 前两页各 30 条同序同 ID。网页首屏有 1 条 `online=0`
+  - 可用于修复的内容 可补 `img700/500/300`、`tag`、`desc/info`、`listencnt`。用 `data.id` 验证归属。`uPic` 是用户头像，保留[现有资料](../../src/services/catalogue/playlistInfo.ts)中的创建者 ID。保留不可用行及原位置，不据目录判定可播
+- 资源 [专辑](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/albumInfo.ts) `album/albumInfo`
+  - 实测对照 `albumId=1293`，11 首全部与现有结果同序。网页有 `playCnt`、`releaseDate`、`lang`、`albuminfo`、`pic`
+  - 可用于修复的内容 先校验 `albumid`。专辑播放数仅给专辑。保留现有 `albuminfo` 查询提供的唱片公司，经 [`withAlbum`](../../src/services/catalogue/collectionInfo.ts) 处理空值和发行日期
+- 资源 [歌手单曲](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/singer.ts) `artist/artistMusic`
+  - 实测对照 `artistid=336&rn=30`，`pn=1,2` **各返回 20 条**，顺序对应现有 `artist2music` 的第 1 至 40 条，总数同为 1705
+  - 可用于修复的内容 主路径保留现有 30 条分页。切换到候选时按实际 20 条分页换算。若要第 31 至 60 条，需取网页第 2、3 页再去掉最前 10 条，先核对连续性。按单页直接拼会重复或漏曲
+- 资源 **歌手专辑、MV**
+  - 实测对照 [项目已接入](../../src/services/profiles/profiles.ts) `artistAlbum` 和 `artistMv`。同一歌手请求 30 条均返回 30 条。MV 总数在不同请求中出现 456 和 437
+  - 可用于修复的内容 不要给所有歌手接口统一套用 20 条上限。列表各自维护总数。保留合作作品与下线过滤，资料卡数量不强制覆盖详情页
 
 ## 27 条参考路由对照
 
 [参考路由表](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/router.ts)中的 `/kuwo/` 是第三方服务前缀。下表省去该前缀。参考服务多用旧 `www.kuwo.cn` HTTP 路径。实测按轻音现有 HTTPS 访问方式，候选短路径相对 `https://wapi.kuwo.cn/api/www/`，除非行内另有说明。两者并非同一部署。未运行参考项目或使用其请求凭据。
 
-| 参考路由 | 对照结果与建议 |
-| --- | --- |
-| `rank`、`rank/musicList`、`rank/rec_bangList` | [榜单服务](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/rank.ts)的 `bang/bang/bangMenu` 补目录，`bang/bang/musicList` 补字段，`bang/index/bangList` 做预览。详见上表 |
-| `musicInfo`、`musicList`、`albumInfo` | `music/musicInfo` 已部分使用。`playlist/playListInfo`、`album/albumInfo` 可作为详情补充，不能默认替换曲目 |
-| `singer`、`rec_singer` | [歌手](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/singer.ts)与[推荐歌手](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/recSinger.ts)共用 `artist/artistInfo`，是列表。轻音[分类](../../src/services/catalogue/taggedOther.ts)已有 `category/prefix`。`category=0&prefix=Z` 返回 401 条总数，可用 `artistFans` 等补卡片。[人物简介](../../src/services/catalogue/artistInfo.ts)继续用 `stype=artistinfo` |
-| `singer/music`、`singer/album`、`singer/mv` | 依次对应 `artist/artistMusic`、`artist/artistAlbum`、`artist/artistMv`。前者分页不同，后两者已用 |
-| `rec_gedan` | [`rcm/index/playlist`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/recGedan.ts) 可补独立推荐流。现有 `recommended` 按 `order=new` 获取。`id=rec&rn=3` 实测先后返回 9、10 条，另一次第 2 页也有 10 条。不要当固定分页或用内嵌 `musicList` 判定歌单为空 |
-| `playList`、`getTagList`、`playList/getTagPlayList` | [旧实现](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playList.ts) 的 `order` 拼接缺等号。项目已正确使用 `order=new/hot`。`classify/playlist/getRcmPlayList`、`playlist/getTagList` 和 `classify/playlist/getTagPlayList` 可作 PC 分类回退，实测标签 7 组、标签 2189 返回 3 条。保留[特殊分类](../../src/services/catalogue/playlistTags.ts)分支 |
-| `search/searchKey` | [项目](../../src/services/sources/kw/hints.ts)已有热词和联想。`search/searchKey` 查「晴天」返回 10 项，现有联想解析也有 10 项 |
-| `search/searchMusicBykeyWord` | [旧网页搜索](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/search.ts)用「晴天」请求 3 和 30 条均为 `code=200` 但无可用 `data`。保留当前 `search.kuwo.cn/r.s?ft=music`，禁止将无数据体标为有效零命中 |
-| `search/searchPlayListBykeyWord` | `search/searchPlayListBykeyWord` 返回 `data.list`，总数 149，样本有 `id/name/uname/img/total/listencnt`。当前 PC 歌单搜索已有结果。作为故障备用时单独映射，不能套用 `abslist` |
-| `search/searchArtistBykeyWord`、`search/searchAlbumBykeyWord`、`search/searchMvBykeyWord` | [项目已有三条](../../src/services/sources/kw/browse.ts)。歌手结果同时含 `list` 和 `artistList`，可按 ID 合并国家、粉丝与作品数。专辑有 `lang/releaseDate/albuminfo`。MV 需核对 `online`。`mvPlayCnt` 已由[共享播放数](../../src/shared/playCount.ts)处理 |
-| `radio` | [`radio/index/radioList`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/radio.ts) 返回 `data.albumList` 7 项，含 `rid/album/artist/pic/listencnt`，没有曲目列表。可研究栏目入口，先验证 `rid` 资源类型和后续列表，不直接作为歌曲 ID |
-| `banner` | [`banner/index/bannerList`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/banner.ts) 返回 6 项，含图片、标题和跳转地址。属于低优先级运营入口。只允许映射已知站内资源，未知跳转丢弃 |
-| `comment` | [旧评论路径](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts) `www.kuwo.cn/comment` 实测 HTTP 404。[现有实现](../../src/services/catalogue/comments.ts) `comment.kuwo.cn/com.s` 以 `sid=228908&digest=15&type=get_comment&rows=2` 拿到 2 条。歌曲 15、榜单 2、歌单 8、MV 7 均已覆盖 |
-| `lrc` | [参考实现](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/lrc.ts)先用 `newlyric.kuwo.cn`，H5 为回退。轻音[现有歌词](../../src/services/sources/kw/lyrics.ts)能为 228908 获取带时间歌词。单独请求 `m.kuwo.cn/newh5/singles/songinfoandlrc` 返回 HTTP 200，但带 `httpsStatus=1` 时业务 `status=301` 且无数据。新歌词路径仅作待验候选 |
-| `url`、`mv_url` | [播放](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts)与 [MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts) 的用途在[项目](../../src/services/sources/kw/playback.ts)已有覆盖。旧路径未做取流测试。继续分别判断身份、区域、付费、试听、播放和下载资格，不能从地址存在推断授权 |
+**参考路由 · 对照结果与建议**
+
+- **`rank`、`rank/musicList`、`rank/rec_bangList`** [榜单服务](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/rank.ts)的 `bang/bang/bangMenu` 补目录，`bang/bang/musicList` 补字段，`bang/index/bangList` 做预览。详见上表
+- **`musicInfo`、`musicList`、`albumInfo`** `music/musicInfo` 已部分使用。`playlist/playListInfo`、`album/albumInfo` 可作为详情补充，不能默认替换曲目
+- **`singer`、`rec_singer`** [歌手](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/singer.ts)与[推荐歌手](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/recSinger.ts)共用 `artist/artistInfo`，是列表。轻音[分类](../../src/services/catalogue/taggedOther.ts)已有 `category/prefix`。`category=0&prefix=Z` 返回 401 条总数，可用 `artistFans` 等补卡片。[人物简介](../../src/services/catalogue/artistInfo.ts)继续用 `stype=artistinfo`
+- **`singer/music`、`singer/album`、`singer/mv`** 依次对应 `artist/artistMusic`、`artist/artistAlbum`、`artist/artistMv`。前者分页不同，后两者已用
+- **`rec_gedan`** [`rcm/index/playlist`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/recGedan.ts) 可补独立推荐流。现有 `recommended` 按 `order=new` 获取。`id=rec&rn=3` 实测先后返回 9、10 条，另一次第 2 页也有 10 条。不要当固定分页或用内嵌 `musicList` 判定歌单为空
+- **`playList`、`getTagList`、`playList/getTagPlayList`** [旧实现](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playList.ts) 的 `order` 拼接缺等号。项目已正确使用 `order=new/hot`。`classify/playlist/getRcmPlayList`、`playlist/getTagList` 和 `classify/playlist/getTagPlayList` 可作 PC 分类回退，实测标签 7 组、标签 2189 返回 3 条。保留[特殊分类](../../src/services/catalogue/playlistTags.ts)分支
+- **`search/searchKey`** [项目](../../src/services/sources/kw/hints.ts)已有热词和联想。`search/searchKey` 查「晴天」返回 10 项，现有联想解析也有 10 项
+- **`search/searchMusicBykeyWord`** [旧网页搜索](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/search.ts)用「晴天」请求 3 和 30 条均为 `code=200` 但无可用 `data`。保留当前 `search.kuwo.cn/r.s?ft=music`，禁止将无数据体标为有效零命中
+- **`search/searchPlayListBykeyWord`** `search/searchPlayListBykeyWord` 返回 `data.list`，总数 149，样本有 `id/name/uname/img/total/listencnt`。当前 PC 歌单搜索已有结果。作为故障备用时单独映射，不能套用 `abslist`
+- **`search/searchArtistBykeyWord`、`search/searchAlbumBykeyWord`、`search/searchMvBykeyWord`** [项目已有三条](../../src/services/sources/kw/browse.ts)。歌手结果同时含 `list` 和 `artistList`，可按 ID 合并国家、粉丝与作品数。专辑有 `lang/releaseDate/albuminfo`。MV 需核对 `online`。`mvPlayCnt` 已由[共享播放数](../../src/shared/playCount.ts)处理
+- **`radio`** [`radio/index/radioList`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/radio.ts) 返回 `data.albumList` 7 项，含 `rid/album/artist/pic/listencnt`，没有曲目列表。可研究栏目入口，先验证 `rid` 资源类型和后续列表，不直接作为歌曲 ID
+- **`banner`** [`banner/index/bannerList`](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/banner.ts) 返回 6 项，含图片、标题和跳转地址。属于低优先级运营入口。只允许映射已知站内资源，未知跳转丢弃
+- **`comment`** [旧评论路径](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/comment.ts) `www.kuwo.cn/comment` 实测 HTTP 404。[现有实现](../../src/services/catalogue/comments.ts) `comment.kuwo.cn/com.s` 以 `sid=228908&digest=15&type=get_comment&rows=2` 拿到 2 条。歌曲 15、榜单 2、歌单 8、MV 7 均已覆盖
+- **`lrc`** [参考实现](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/lrc.ts)先用 `newlyric.kuwo.cn`，H5 为回退。轻音[现有歌词](../../src/services/sources/kw/lyrics.ts)能为 228908 获取带时间歌词。单独请求 `m.kuwo.cn/newh5/singles/songinfoandlrc` 返回 HTTP 200，但带 `httpsStatus=1` 时业务 `status=301` 且无数据。新歌词路径仅作待验候选
+- **`url`、`mv_url`** [播放](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/playUrl.ts)与 [MV](https://github.com/qyhqiu/kuwoMusicApi/blob/e8e720b90b4d7e3052078a3380906f2b3349e388/app/service/mv.ts) 的用途在[项目](../../src/services/sources/kw/playback.ts)已有覆盖。旧路径未做取流测试。继续分别判断身份、区域、付费、试听、播放和下载资格，不能从地址存在推断授权
 
 ## 复测与限制
 

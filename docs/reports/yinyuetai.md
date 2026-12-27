@@ -10,10 +10,14 @@
 
 [官网的下载配置](https://webcdn.yinyuetai.com/_nuxt/default.3b1097cc.js)指向 `apkcdn.yinyuetai.com` 的 1.0.7。该域名本轮解析链进入 `offline.specialcdnstatus.com`，落到链路本地地址，未连接该地址。改用两个不同版本的公开镜像。用 Android 清单核对包名 `com.yinyuetai.newyyt.android` 和版本，文件 MD5 与公开记录一致，再用 Google Android apksig 8.7.3 验证两份安装包的 v2、v3 签名。
 
-| 版本及公开记录 | 版本号 | 文件 SHA-256 | 验证方式 |
-| --- | --- | --- | --- |
-| [1.0.7](https://www.j9p.com/azrj/583683.html) | 10007 | `bbc93932334a1b3762ee900337c66d01968ef2e2ba685dbe362adcdddbc74571` | 只核对包、签名和公开声明 |
-| [1.0.14](https://www.baobeiy.com/azsoft/4152.html) · [摘要对照](https://www.downkuai.com/android/68561.html) | 10014 | `57640733106a4752f38638896ef4f06f1378d0add7a16c866f246b1e83d8b052` | 另在新建实例中进行访客操作 |
+- 版本及公开记录 **[1.0.7](https://www.j9p.com/azrj/583683.html)**
+  - 版本号 10007
+  - 文件 SHA-256 `bbc93932334a1b3762ee900337c66d01968ef2e2ba685dbe362adcdddbc74571`
+  - 验证方式 只核对包、签名和公开声明
+- 版本及公开记录 [1.0.14](https://www.baobeiy.com/azsoft/4152.html) · [摘要对照](https://www.downkuai.com/android/68561.html)
+  - 版本号 10014
+  - 文件 SHA-256 `57640733106a4752f38638896ef4f06f1378d0add7a16c866f246b1e83d8b052`
+  - 验证方式 另在新建实例中进行访客操作
 
 两份签名证书的 SHA-256 都是 `d86ead0f2e594c857b55390899bc679bbad247ffdad74711930e0383b0478a24`。这能验证签名一致性，无法独立证明镜像与官网原件完全相同。未运行 1.0.7，未验证实体手机或 iOS。
 
@@ -35,11 +39,11 @@
 
 以下是对官网已声明服务的独立解析和匿名接口检查。Android 用系统解析，桌面由 Node 复测。没有在 Android 上观察到 1102 业务响应。
 
-| 目标 | 结果 |
-| --- | --- |
-| `www`、`share`、`video-api` | 两端均能解析。轻音匿名读取频道、艺人作品和公开悦单成功 |
-| `account-api`、`search-api`、`person-api`、`interaction-api`、`member-api` | 两端均解析失败。表中各名称的后缀均为 `.yinyuetai.com` |
-| 桌面直连 `video-api` 的 `/video/list?tab=recommends`、`playlist/listByUser`、`listByUser`、`playlist/listByScene`、`explore/channels`、`explore/channelPlaylists`、`listByPlaylist` | 七项均为 HTTP 200、业务码 1102。未向其提交账号信息。未用公开悦单代替本人列表 |
+**结果**
+
+- **`www`、`share`、`video-api`** 两端均能解析。轻音匿名读取频道、艺人作品和公开悦单成功
+- **`account-api`、`search-api`、`person-api`、`interaction-api`、`member-api`** 两端均解析失败。表中各名称的后缀均为 `.yinyuetai.com`
+- 桌面直连 `video-api` 的 `/video/list?tab=recommends`、`playlist/listByUser`、`listByUser`、`playlist/listByScene`、`explore/channels`、`explore/channelPlaylists`、`listByPlaylist` 七项均为 HTTP 200、业务码 1102。未向其提交账号信息。未用公开悦单代替本人列表
 
 ### 轻音回归
 
@@ -88,13 +92,21 @@
 
 ### DNS 与协议对照
 
-| 检查项 | 本轮结果 | 影响 |
-| --- | --- | --- |
-| 主站、备用站、移动分享页、视频 API | `www`、`index`、`share`、`video-api` 可达 | 个人页框架可打开，公开视频和悦单可读 |
-| 账号、本人资料、互动、会员与搜索 | `account-api`、`person-api`、`interaction-api`、`member-api`、`search-api` 返回 ENOTFOUND | 登录、本人核验、收藏列表和关键词搜索不可用 |
-| 旧移动入口 | `m`、`h5`、`mapi` 解析失败 | 旧客户端接口不可替代当前服务 |
-| 直接请求视频服务 | `list`、`playlist/listByScene`、`playlist/listByUser`、`listByUser`、`listByPlaylist`、`explore/channels`、`explore/channelPlaylists` 均为 HTTP 200，业务码 1102，提示「缺少协议信息」 | 服务已应答，不能据此判定无收藏或无作品 |
-| 访客正常打开官网 | 官网请求 `explore/channels` 返回两个频道，`explore/channelPlaylists` 读到 8 和 12 张卡片，`listByPlaylist` 可取预览。场景悦单与新歌列表业务码为 0，样本为空 | 有官网请求上下文时部分接口可用，未证明个人服务可用 |
+- **主站、备用站、移动分享页、视频 API**
+  - 本轮结果 `www`、`index`、`share`、`video-api` 可达
+  - 影响 个人页框架可打开，公开视频和悦单可读
+- **账号、本人资料、互动、会员与搜索**
+  - 本轮结果 `account-api`、`person-api`、`interaction-api`、`member-api`、`search-api` 返回 ENOTFOUND
+  - 影响 登录、本人核验、收藏列表和关键词搜索不可用
+- **旧移动入口**
+  - 本轮结果 `m`、`h5`、`mapi` 解析失败
+  - 影响 旧客户端接口不可替代当前服务
+- **直接请求视频服务**
+  - 本轮结果 `list`、`playlist/listByScene`、`playlist/listByUser`、`listByUser`、`listByPlaylist`、`explore/channels`、`explore/channelPlaylists` 均为 HTTP 200，业务码 1102，提示「缺少协议信息」
+  - 影响 服务已应答，不能据此判定无收藏或无作品
+- **访客正常打开官网**
+  - 本轮结果 官网请求 `explore/channels` 返回两个频道，`explore/channelPlaylists` 读到 8 和 12 张卡片，`listByPlaylist` 可取预览。场景悦单与新歌列表业务码为 0，样本为空
+  - 影响 有官网请求上下文时部分接口可用，未证明个人服务可用
 
 表内域名均以 `.yinyuetai.com` 结尾，视频路径均在 `video-api.yinyuetai.com/video/` 下。对五个服务域名交叉检查系统解析、A、AAAA、CNAME，以及 223.5.5.5 和 119.29.29.29 的 A 查询。阿里公共 DNS 的 HTTPS 查询返回状态 3（NXDOMAIN）和区域 SOA，同批主站与视频服务返回状态 0。Google 与 Cloudflare 的查询超时或连接中断，未计为否定证据。多路解析结果一致，未改动系统 DNS 或 hosts。域名状态会变化，恢复后应先核验本人接口，再测个人栏目。
 
@@ -102,13 +114,13 @@
 
 ### 联网逐项结果
 
-| 路径或操作 | 实测 |
-| --- | --- |
-| `explore/channelVideos` | 热门、韩语各读两页 40 条，音悦人 19 条。各栏目内编号无重复 |
-| `get`、`listByArtist` | 桌面和手机链接均定位到同一条 MV。样本作为本地收藏后返回 13 条同艺人作品，排除原视频，与相关推荐一致 |
-| `playlist/get` 卡片 | 5 页共 20 个不同编号，均有标题和封面地址 |
-| `playlist/get` 详情 | [样本一](https://www.yinyuetai.com/playlist/7098204220213551104)共 94 条、4 页，[样本二](https://www.yinyuetai.com/playlist/7063457841679544320)共 13 条、1 页。逐页拼接编号与单次读取的顺序一致 |
-| 隔离桌面回归 | 实际点击推荐页分类、从搜索框提交两种手机链接，滚动加载并核对全部 94 张 MV 卡片。通过应用接口验证无收藏、收藏 MV 和悦单、重启恢复、取消收藏及再次查询，无旧结果残留 |
+**路径或操作 · 实测**
+
+- **`explore/channelVideos`** 热门、韩语各读两页 40 条，音悦人 19 条。各栏目内编号无重复
+- **`get`、`listByArtist`** 桌面和手机链接均定位到同一条 MV。样本作为本地收藏后返回 13 条同艺人作品，排除原视频，与相关推荐一致
+- **`playlist/get` 卡片** 5 页共 20 个不同编号，均有标题和封面地址
+- **`playlist/get` 详情** [样本一](https://www.yinyuetai.com/playlist/7098204220213551104)共 94 条、4 页，[样本二](https://www.yinyuetai.com/playlist/7063457841679544320)共 13 条、1 页。逐页拼接编号与单次读取的顺序一致
+- **隔离桌面回归** 实际点击推荐页分类、从搜索框提交两种手机链接，滚动加载并核对全部 94 张 MV 卡片。通过应用接口验证无收藏、收藏 MV 和悦单、重启恢复、取消收藏及再次查询，无旧结果残留
 
 悦单接口按请求数量从头返回。轻音按每页 30 条顺序切分，额外读一条判断下一页，最多读取前 500 条。详情摘要在来源未给出总数且样本读满时保留未知状态。未验证超长悦单、真人账号、云端写入、媒体播放或下载资格。
 

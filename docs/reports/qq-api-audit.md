@@ -12,11 +12,15 @@
 
 从歌曲打开相关内容，[related](../../src/services/catalogue/related.ts) 先用 [qqSongDetail](../../src/services/media/songVideos.ts) 将 MID 转为数字 `songid`，再分别请求 `get_simsongs` 和 `get_related_gedan`。两个旧接口都能成功返回空数组。对同一首歌分别请求 [TrackRelationServer](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L387-L437) 的两个方法，得到下表。
 
-| 歌曲 ID | 现有相似歌曲 | GetSimilarSongs | 现有相关歌单 | GetRelatedPlaylist |
-| --- | ---: | ---: | ---: | ---: |
-| 97773《晴天》 | 0 | 12 | 0 | 3 |
-| 764256《一眼万年》 | 5 | 17 | 0 | 3 |
-| 101834242《LOVE OPTIONS》 | 5 | 20 | 0 | 1 |
+- 歌曲 ID **97773《晴天》**
+  - 现有相似歌曲 0 · GetSimilarSongs 12
+  - 现有相关歌单 0 · GetRelatedPlaylist 3
+- 歌曲 ID **764256《一眼万年》**
+  - 现有相似歌曲 5 · GetSimilarSongs 17
+  - 现有相关歌单 0 · GetRelatedPlaylist 3
+- 歌曲 ID **101834242《LOVE OPTIONS》**
+  - 现有相似歌曲 5 · GetSimilarSongs 20
+  - 现有相关歌单 0 · GetRelatedPlaylist 1
 
 - `music.recommend.TrackRelationServer.GetSimilarSongs` 传 `{songid}`，读取 `vecSong[].track`。实测《晴天》直接把外层交给 [qqSong](../../src/services/catalogue/catalogue.ts) 得到 0 首，先取 `track` 得到 12 首。三组样本的 MID 各自唯一，均排除了原曲。
 - `GetRelatedPlaylist` 首次传 `{songid, vecPlaylist: []}`，读取 `vecPlaylist[].tid/title/creator/cover/songNum`。沿用旧字段 `dissname/imgurl` 得到 0 张，按新字段得到 3 张。`hasMore=1` 时回传上批的 `tid` 数组，《晴天》下一批 3 张与首批没有重复。
@@ -24,12 +28,18 @@
 
 ## 批量补全与身份校验
 
-| 输入与现象 | 实测结果 | 修复位置与条件 |
-| --- | --- | --- |
-| 只剩数字歌曲 ID 或缺少媒体 MID | [CgiGetTrackInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L248-L293) 按 3 个数字 ID 和另一组 3 个 MID 查询，分别返回 3 项 `tracks`。《晴天》的 `id=97773`、`mid=0039MnYb0qxYhV`、`file.media_mid=003Qui1q2u1Zho` 各有用途 | 用歌曲 MID 打开曲目，数字 ID 关联评论和推荐，媒体 MID 仅给对应录音的文件解析。可补时长、歌手、专辑、MV 和目录音质。保留本地条目 ID、队列顺序、重复项与用户标签 |
-| 单首详情 | [get_song_detail_yqq](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L365-L385) 传 `song_id: 97773` 或正确的 `song_mid` 返回同一首，传 `song_mid: "97773"` 返回业务码 404 | 共用详情校验，核对请求所用 ID 和已知的另一标识。当前[歌词](../../src/services/sources/qq/lyrics.ts)、[媒体 MID](../../src/services/media/mediaRequests.ts)、[片段](../../src/services/sources/qq/index.ts)和[关联视频](../../src/services/media/songVideos.ts)分别取详情，可在同一会话内合并相同请求 |
-| 数字专辑 ID | [专辑输入](../../src/shared/album.ts)接受 `8220`，缺 MID 的 [songFields](../../src/services/catalogue/songFields.ts) 也可写入数字 `releaseId`。实测 [browse 和 albumFields](../../src/services/sources/qq/browse.ts) 都报 `schema 104400`。用 [GetAlbumDetail 与 GetAlbumSongList](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/album.py#L22-L77) 传 `albumId: 8220`，得到《叶惠美》、`albumMid=000MkMni19ClKG`、`totalNum=11` | 仅对已确认的正安全整数走 `albumId`。核对 `basicInfo.albumID` 和 `albumMid` 后统一两路请求与 [withAlbum](../../src/services/catalogue/collectionInfo.ts) 的身份，保留不匹配拒绝。详情的 `albumMid` 与上游拼写 `albumMId` 本次均成功 |
-| 歌单创建者无法点击 | 歌单 `7707261125` 的 `dirinfo.creator.encrypt_uin` 带尾部星号。[用户校验](../../src/shared/user.ts)接受，[collectionInfo](../../src/services/catalogue/collectionInfo.ts) 丢弃 `ownerId`，[标题栏](../../src/renderer/src/features/catalogue/PlaylistHeader.tsx) 因而仅显示文字。离线 `abc*`、`abc**` 可复现 | 仅 QQ 歌单创建者复用 `validUserId`，保留字符原样。三颗星、全零、其他平台和专辑歌手仍按各自规则拒绝非法值。恢复跳转后，主页能否取数需独立判断 |
+- 输入与现象 **只剩数字歌曲 ID 或缺少媒体 MID**
+  - 实测结果 [CgiGetTrackInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L248-L293) 按 3 个数字 ID 和另一组 3 个 MID 查询，分别返回 3 项 `tracks`。《晴天》的 `id=97773`、`mid=0039MnYb0qxYhV`、`file.media_mid=003Qui1q2u1Zho` 各有用途
+  - 修复位置与条件 用歌曲 MID 打开曲目，数字 ID 关联评论和推荐，媒体 MID 仅给对应录音的文件解析。可补时长、歌手、专辑、MV 和目录音质。保留本地条目 ID、队列顺序、重复项与用户标签
+- 输入与现象 **单首详情**
+  - 实测结果 [get_song_detail_yqq](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L365-L385) 传 `song_id: 97773` 或正确的 `song_mid` 返回同一首，传 `song_mid: "97773"` 返回业务码 404
+  - 修复位置与条件 共用详情校验，核对请求所用 ID 和已知的另一标识。当前[歌词](../../src/services/sources/qq/lyrics.ts)、[媒体 MID](../../src/services/media/mediaRequests.ts)、[片段](../../src/services/sources/qq/index.ts)和[关联视频](../../src/services/media/songVideos.ts)分别取详情，可在同一会话内合并相同请求
+- 输入与现象 **数字专辑 ID**
+  - 实测结果 [专辑输入](../../src/shared/album.ts)接受 `8220`，缺 MID 的 [songFields](../../src/services/catalogue/songFields.ts) 也可写入数字 `releaseId`。实测 [browse 和 albumFields](../../src/services/sources/qq/browse.ts) 都报 `schema 104400`。用 [GetAlbumDetail 与 GetAlbumSongList](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/album.py#L22-L77) 传 `albumId: 8220`，得到《叶惠美》、`albumMid=000MkMni19ClKG`、`totalNum=11`
+  - 修复位置与条件 仅对已确认的正安全整数走 `albumId`。核对 `basicInfo.albumID` 和 `albumMid` 后统一两路请求与 [withAlbum](../../src/services/catalogue/collectionInfo.ts) 的身份，保留不匹配拒绝。详情的 `albumMid` 与上游拼写 `albumMId` 本次均成功
+- 输入与现象 **歌单创建者无法点击**
+  - 实测结果 歌单 `7707261125` 的 `dirinfo.creator.encrypt_uin` 带尾部星号。[用户校验](../../src/shared/user.ts)接受，[collectionInfo](../../src/services/catalogue/collectionInfo.ts) 丢弃 `ownerId`，[标题栏](../../src/renderer/src/features/catalogue/PlaylistHeader.tsx) 因而仅显示文字。离线 `abc*`、`abc**` 可复现
+  - 修复位置与条件 仅 QQ 歌单创建者复用 `validUserId`，保留字符原样。三颗星、全零、其他平台和专辑歌手仍按各自规则拒绝非法值。恢复跳转后，主页能否取数需独立判断
 
 **批量查询的最小复现**。向 `music.trackInfo.UniformRuleCtrl.CgiGetTrackInfo` 传下列参数。有效 ID 之间插入 `0` 后只返回两行。将数组改为 `[97773,764256,97773]` 后返回三行，含重复项。不要用返回下标配对。
 
@@ -47,13 +57,21 @@ MID 查询将 `ids` 换成 `mids`，按标识类型分批，保留对应歌曲�
 
 ## 歌手、MV 与榜单
 
-| 入口 | 样本和可用字段 | 建议 |
-| --- | --- | --- |
-| [歌手 MV](../../src/services/profiles/profiles.ts) | 歌手 `0025NhlN2yWrP4` 首批 30 条 `GetSingerMvList` 全部有 `pubdate`，解析后 0 条有歌手名。向 [get_video_info_batch](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/mv.py#L13-L54) 传前 5 个 VID，5 条均返回同 VID 与 `singers` | 扩展现有 [qqMvInfo](../../src/services/media/mvDetails.ts) 支持小批量 `vidlist`，按 VID 回填 `singers[].mid/name` 和发布时间。保留合唱者顺序，不能直接把页面所属歌手填入每一条。列表已有 `total` 可交给分页逻辑 |
-| MV 反查歌曲 | 现有 `required` 未请求 `related_songs`。加入该字段后，`w0026q7f01a` 返回 7 个数字 ID，批查 7 首均有 MID 和标题，只有 6 首的 `mv.vid` 指回原视频。另一条 `n0016orz0e6` 有 3 个关联 ID | 可新增“相关歌曲”，严格区分关联、明确绑定和默认版本。《晴天》的 `GetSongRelatedMv` 仍为空，应保留[官方 MV 回退](../../src/services/media/songVideos.ts)。上游的 [lastmvid](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L439-L461) 翻页待验 |
-| [歌手资料](../../src/services/catalogue/artistInfo.ts)与[专辑列表](../../src/services/profiles/profiles.ts) | [GetSingerDetail](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/singer.py#L354-L407) 开启 `photos` 后有 38 项，含 `ex_info.area/genre/birthday` 等资料。当前专辑接口有 `total=43`。新 `GetAlbumList` 同样报 43，`types:[0]` 报 18。旧相似歌手接口有 10 项，`GetSimilarSingerList` 有 5 项 | 按需补照片、地区、风格、列表总数。新接口适合增加录音室、现场、EP 分类。`GetSingerMvTag` 有 8 项，可配合 `GetSingerMvList.tagid`。保留旧相似歌手入口 |
-| [歌手分页参数](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/singer.py#L409-L478) | 同一歌手，`GetSingerSongList` 传 `num:3` 得 3 首，按上游传 `number:3` 得 30 首。新专辑接口 `number:5` 也返回 30 张，另一次 `num:5, types:[0]` 返回 5 张 | 现有网关继续用 `num`。切换平台或筛选时单独核验返回条数与第二页起点 |
-| [榜单](../../src/services/sources/qq/browse.ts) | 热歌榜 26 的当前 `musicToplist.ToplistInfoServer.GetDetail` 和[上游版本](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/top.py#L24-L64) 均报 `data.totalNum=300`，首条 ID 均为 764256。现有实现仅读 `songInfoList` | 直接读 `data.topId/totalNum/period`，按 `data.song[].songId` 对齐 `rank/rankType/rankValue`。跨期重新取首页，勿把榜单热度当歌曲累计播放量 |
+- **[歌手 MV](../../src/services/profiles/profiles.ts)**
+  - 样本和可用字段 歌手 `0025NhlN2yWrP4` 首批 30 条 `GetSingerMvList` 全部有 `pubdate`，解析后 0 条有歌手名。向 [get_video_info_batch](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/mv.py#L13-L54) 传前 5 个 VID，5 条均返回同 VID 与 `singers`
+  - 建议 扩展现有 [qqMvInfo](../../src/services/media/mvDetails.ts) 支持小批量 `vidlist`，按 VID 回填 `singers[].mid/name` 和发布时间。保留合唱者顺序，不能直接把页面所属歌手填入每一条。列表已有 `total` 可交给分页逻辑
+- **MV 反查歌曲**
+  - 样本和可用字段 现有 `required` 未请求 `related_songs`。加入该字段后，`w0026q7f01a` 返回 7 个数字 ID，批查 7 首均有 MID 和标题，只有 6 首的 `mv.vid` 指回原视频。另一条 `n0016orz0e6` 有 3 个关联 ID
+  - 建议 可新增“相关歌曲”，严格区分关联、明确绑定和默认版本。《晴天》的 `GetSongRelatedMv` 仍为空，应保留[官方 MV 回退](../../src/services/media/songVideos.ts)。上游的 [lastmvid](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L439-L461) 翻页待验
+- [歌手资料](../../src/services/catalogue/artistInfo.ts)与[专辑列表](../../src/services/profiles/profiles.ts)
+  - 样本和可用字段 [GetSingerDetail](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/singer.py#L354-L407) 开启 `photos` 后有 38 项，含 `ex_info.area/genre/birthday` 等资料。当前专辑接口有 `total=43`。新 `GetAlbumList` 同样报 43，`types:[0]` 报 18。旧相似歌手接口有 10 项，`GetSimilarSingerList` 有 5 项
+  - 建议 按需补照片、地区、风格、列表总数。新接口适合增加录音室、现场、EP 分类。`GetSingerMvTag` 有 8 项，可配合 `GetSingerMvList.tagid`。保留旧相似歌手入口
+- [歌手分页参数](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/singer.py#L409-L478)
+  - 样本和可用字段 同一歌手，`GetSingerSongList` 传 `num:3` 得 3 首，按上游传 `number:3` 得 30 首。新专辑接口 `number:5` 也返回 30 张，另一次 `num:5, types:[0]` 返回 5 张
+  - 建议 现有网关继续用 `num`。切换平台或筛选时单独核验返回条数与第二页起点
+- **[榜单](../../src/services/sources/qq/browse.ts)**
+  - 样本和可用字段 热歌榜 26 的当前 `musicToplist.ToplistInfoServer.GetDetail` 和[上游版本](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/top.py#L24-L64) 均报 `data.totalNum=300`，首条 ID 均为 764256。现有实现仅读 `songInfoList`
+  - 建议 直接读 `data.topId/totalNum/period`，按 `data.song[].songId` 对齐 `rank/rankType/rankValue`。跨期重新取首页，勿把榜单热度当歌曲累计播放量
 
 ## 搜索与节目
 
@@ -72,13 +90,21 @@ MID 查询将 `ids` 换成 `mids`，按标识类型分批，保留对应歌曲�
 
 ## 署名、曲谱和歌词
 
-| 现有缺口 | 《晴天》实测 | 接入条件 |
-| --- | --- | --- |
-| 版本与标签 | [GetOtherVersionSongs](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L463-L480) 传 `songmid` 得 10 项 `versionList`，均非原 MID。[GetSongLabels](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L401-L412) 传 `songid` 得 10 项 `labels` | 做成可选版本和标签。不能自动替换原录音、歌词、收藏或下载目标 |
-| 制作名单与发行资料 | [SongProducer](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L482-L499) 传 MID 或 ID 均得 10 组 `Lst[].Title/Producers`，有作词、作曲、编曲、混音等。歌曲详情有 `info.company/genre/lan/pub_time`，`time_public=2003-07-31`，`index_album=3`，`bpm=0` | 按角色取 `Name/SingerMid`，与表演歌手分开。BPM 为 0 视为未知。采信来源资料前核对录音，保留本地标签和已有测量 |
-| 曲谱 | [HasSheetMusic 与 GetMoreSheetMusic](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L501-L570) 传 `songMid`，列表另传 `begin=0,end=100,scoreType=-1,ttype=0`。21 项均匹配 `songMID` 且含 `scoreMID/scoreName/picURLs` | 现有[开关](../../src/shared/sheets.ts)和[预览服务](../../src/services/catalogue/sheets.ts)仅支持网易云。先接目录，分来源校验曲谱归属、可预览范围和图片主机。未打开谱图 |
-| 收藏量 | [GetSongFansNumberById](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L571-L585) 同时查两个数字 ID，`m_numbers` 和 `m_show` 分别为数值和格式化文本 | 独立展示收藏人数，不能填入[播放量](../../src/shared/playCount.ts)或本地听歌历史 |
-| 逐字与辅助歌词 | [GetPlayLyricInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/lyric.py#L20-L65) 的 `songMID`、`songMid`、`songId` 三组普通请求均返回 `songID=97773` 且有时间标记。上游逐字请求返回 `qrc=1, crypt=1`，[当前普通歌词分支](../../src/services/sources/qq/lyrics.ts)的文本检查无法识别 | 保留原有逐字请求和普通歌词回退，先按格式分流。[GetSingingAnnotationsInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/lyric.py#L66-L137) 表示有助唱标注，`IsAIDictExists` 为假。多风格翻译仅确认有响应字段，未验证有效内容 |
+- 现有缺口 **版本与标签**
+  - 《晴天》实测 [GetOtherVersionSongs](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L463-L480) 传 `songmid` 得 10 项 `versionList`，均非原 MID。[GetSongLabels](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L401-L412) 传 `songid` 得 10 项 `labels`
+  - 接入条件 做成可选版本和标签。不能自动替换原录音、歌词、收藏或下载目标
+- 现有缺口 **制作名单与发行资料**
+  - 《晴天》实测 [SongProducer](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L482-L499) 传 MID 或 ID 均得 10 组 `Lst[].Title/Producers`，有作词、作曲、编曲、混音等。歌曲详情有 `info.company/genre/lan/pub_time`，`time_public=2003-07-31`，`index_album=3`，`bpm=0`
+  - 接入条件 按角色取 `Name/SingerMid`，与表演歌手分开。BPM 为 0 视为未知。采信来源资料前核对录音，保留本地标签和已有测量
+- 现有缺口 **曲谱**
+  - 《晴天》实测 [HasSheetMusic 与 GetMoreSheetMusic](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L501-L570) 传 `songMid`，列表另传 `begin=0,end=100,scoreType=-1,ttype=0`。21 项均匹配 `songMID` 且含 `scoreMID/scoreName/picURLs`
+  - 接入条件 现有[开关](../../src/shared/sheets.ts)和[预览服务](../../src/services/catalogue/sheets.ts)仅支持网易云。先接目录，分来源校验曲谱归属、可预览范围和图片主机。未打开谱图
+- 现有缺口 **收藏量**
+  - 《晴天》实测 [GetSongFansNumberById](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/song.py#L571-L585) 同时查两个数字 ID，`m_numbers` 和 `m_show` 分别为数值和格式化文本
+  - 接入条件 独立展示收藏人数，不能填入[播放量](../../src/shared/playCount.ts)或本地听歌历史
+- 现有缺口 **逐字与辅助歌词**
+  - 《晴天》实测 [GetPlayLyricInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/lyric.py#L20-L65) 的 `songMID`、`songMid`、`songId` 三组普通请求均返回 `songID=97773` 且有时间标记。上游逐字请求返回 `qrc=1, crypt=1`，[当前普通歌词分支](../../src/services/sources/qq/lyrics.ts)的文本检查无法识别
+  - 接入条件 保留原有逐字请求和普通歌词回退，先按格式分流。[GetSingingAnnotationsInfo](https://github.com/L-1124/QQMusicApi/blob/06692aa1e68e0b5c3fadab75b04fab2b42a84314/qqmusic_api/modules/lyric.py#L66-L137) 表示有助唱标注，`IsAIDictExists` 为假。多风格翻译仅确认有响应字段，未验证有效内容
 
 ## 评论和播放边界
 

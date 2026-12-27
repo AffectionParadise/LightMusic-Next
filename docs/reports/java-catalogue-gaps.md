@@ -10,34 +10,130 @@
 
 [逐项脚本](../../tests/live/java-feeds.mjs) 从[分类登记](../../src/shared/recommendations.ts)查找入口，调用 [discover](../../src/services/catalogue/discover.ts) 再进入详情。23 个分类、2 个缺字段的猫耳单集和 1 个独立声音全部通过目录检查。猫耳打赏榜的三个周期共用一条路径，单集反查单列。单页入口另查第二页应为空，固定榜单翻到末页，持续更新的分类抽取前两页。下表记录每页实际条数，均按资源编号检查重复。
 
-| 来源与栏目 | 分类或输入 | 实际请求 | 页数与详情核对 | 播放 / 下载抽样 |
-| --- | --- | --- | --- | --- |
-| 网易云 · 新歌 | 推荐新歌 | `personalized/newsong` | 30，内层歌曲编号回查一致 | MPEG / MPEG |
-| 网易云 · 新碟 | 最新专辑 | `discovery/newAlbum` | 12，首张 16 首 | MPEG / MPEG |
-| 网易云 · 新碟 | 数字新碟 | `vipmall/albumproduct/list` | 30 × 6 + 20，首张 2 首，用专辑编号打开 | 不可用 / 下载受限 |
-| 网易云 · 节目 | 推荐节目 | `personalized/djprogram` | 6，单集、音轨、电台编号相符 | MPEG / MPEG |
-| 网易云 · 节目 | 24 小时节目榜 | `djprogram/toplist/hours` | 30 × 3 + 10，首集回查一致 | MPEG / MPEG |
-| 网易云 · 节目 | 节目榜 | `program/toplist/v1` | 30 × 4 + 11，首集回查一致 | MPEG / MPEG |
-| 网易云 · 新 MV | 推荐 MV | `personalized/mv` | 2，首条详情有时长 | MP4 / MP4 |
-| 网易云 · 新 MV | 独家 MV | `mv/exclusive/rcmd` | 30 + 29，59 条均补出时长 | MP4 / MP4 |
-| 网易云 · 热门电台 | 热门电台 | `djradio/hot/v1` | 29 + 26，首台第一页 30 集 | MPEG / MPEG |
-| 网易云 · 热门电台 | 推荐电台 | `djradio/recommend/v1` | 10，首台第一页 30 集 | MPEG / MPEG |
-| 网易云 · 热门电台 | 付费电台榜 | `djradio/toplist/pay` | 30 × 3 + 10，首台第一页 30 集 | 未购买，均拦截 |
-| 网易云 · 热门电台 | 礼赠电台 | `djradio/home/paygift/list` | 30 + 30，首台 14 集 | 未购买，均拦截 |
-| 千千 · 新碟 | 首页专辑 | `index` 的 `album` 模块 | 8，首张 1 首 | MPEG / MPEG |
-| 千千 · 新碟 | 秀动发行 | `album/xdpublish` | 30 + 30，首张 5 首 | MPEG / MPEG |
-| 猫耳 · 热门电台 | 打赏周榜 | `reward/drama-reward-rank` 周期 1 | 30 + 20，首剧第一页 30 集 | 均受保护 |
-| 猫耳 · 热门电台 | 打赏月榜 | 同上，周期 2 | 30 + 20，首剧第一页 30 集 | 均受保护 |
-| 猫耳 · 热门电台 | 打赏总榜 | 同上，周期 3 | 30 + 20，首剧第一页 30 集 | 均受保护 |
-| 猫耳 · 热门电台 | 夏季专题 | `dramaapi/summerdrama` | 22，保留分组，首剧 14 集 | 均受保护 |
-| 猫耳 · 节目搜索 | `id:984899` | `dramaapi/getdramabysound` | 补剧名和编号，返回剧集 27826 第 3 行 | 均受保护 |
-| 猫耳 · 节目搜索 | `id:8259033` | 同上 | 补剧名，保留编号 61608，定位第 26 行 | 均受单集权限限制 |
-| 猫耳 · 节目搜索 | `id:1893398` | 同上 | 独立声音，剧名和剧集编号仍为空 | 受保护 / 下载受限 |
-| 酷狗 · 新歌 | 首页发现 | `homediscoverrec/v1/client/home_discover_rec` | 30，录音编号回查一致 | 均不可用 |
-| 酷狗 · 推荐歌单 | 音效歌单 | `pubsongs/v1/get_sound_effect_list` | 30 + 30，首个全局歌单编号可打开，曲目可翻页 | 均不可用 |
-| 咪咕 · 推荐歌单 | 歌单广场 | `pc/bmw/page-data/playlist-square-recommend/v1.0` | 30 × 4 + 3，首单第一页 30 首 | MPEG / MPEG |
-| 哔哩哔哩 · 新 MV | 入站必刷 | `x/web-interface/popular/precious` | 30 × 3 + 8，首条分 P 归属同一 BV 号 | MP4 / 下载受限 |
-| 好看视频 · 新 MV | 猜你喜欢 | `videoui/api/Getvideolandfeed` | 12，首条详情编号和时长一致 | MP4 / MP4 |
+- 来源与栏目 **网易云 · 新歌**
+  - 分类或输入 推荐新歌
+  - 实际请求 `personalized/newsong`
+  - 页数与详情核对 30，内层歌曲编号回查一致
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 新碟**
+  - 分类或输入 最新专辑
+  - 实际请求 `discovery/newAlbum`
+  - 页数与详情核对 12，首张 16 首
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 新碟**
+  - 分类或输入 数字新碟
+  - 实际请求 `vipmall/albumproduct/list`
+  - 页数与详情核对 30 × 6 + 20，首张 2 首，用专辑编号打开
+  - 播放 / 下载抽样 不可用 / 下载受限
+- 来源与栏目 **网易云 · 节目**
+  - 分类或输入 推荐节目
+  - 实际请求 `personalized/djprogram`
+  - 页数与详情核对 6，单集、音轨、电台编号相符
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 节目**
+  - 分类或输入 24 小时节目榜
+  - 实际请求 `djprogram/toplist/hours`
+  - 页数与详情核对 30 × 3 + 10，首集回查一致
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 节目**
+  - 分类或输入 节目榜
+  - 实际请求 `program/toplist/v1`
+  - 页数与详情核对 30 × 4 + 11，首集回查一致
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 新 MV**
+  - 分类或输入 推荐 MV
+  - 实际请求 `personalized/mv`
+  - 页数与详情核对 2，首条详情有时长 · 播放 / 下载抽样 MP4 / MP4
+- 来源与栏目 **网易云 · 新 MV**
+  - 分类或输入 独家 MV
+  - 实际请求 `mv/exclusive/rcmd`
+  - 页数与详情核对 30 + 29，59 条均补出时长
+  - 播放 / 下载抽样 MP4 / MP4
+- 来源与栏目 **网易云 · 热门电台**
+  - 分类或输入 热门电台
+  - 实际请求 `djradio/hot/v1`
+  - 页数与详情核对 29 + 26，首台第一页 30 集
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 热门电台**
+  - 分类或输入 推荐电台
+  - 实际请求 `djradio/recommend/v1`
+  - 页数与详情核对 10，首台第一页 30 集
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **网易云 · 热门电台**
+  - 分类或输入 付费电台榜
+  - 实际请求 `djradio/toplist/pay`
+  - 页数与详情核对 30 × 3 + 10，首台第一页 30 集
+  - 播放 / 下载抽样 未购买，均拦截
+- 来源与栏目 **网易云 · 热门电台**
+  - 分类或输入 礼赠电台
+  - 实际请求 `djradio/home/paygift/list`
+  - 页数与详情核对 30 + 30，首台 14 集
+  - 播放 / 下载抽样 未购买，均拦截
+- 来源与栏目 **千千 · 新碟**
+  - 分类或输入 首页专辑
+  - 实际请求 `index` 的 `album` 模块
+  - 页数与详情核对 8，首张 1 首
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **千千 · 新碟**
+  - 分类或输入 秀动发行
+  - 实际请求 `album/xdpublish`
+  - 页数与详情核对 30 + 30，首张 5 首
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **猫耳 · 热门电台**
+  - 分类或输入 打赏周榜
+  - 实际请求 `reward/drama-reward-rank` 周期 1
+  - 页数与详情核对 30 + 20，首剧第一页 30 集
+  - 播放 / 下载抽样 均受保护
+- 来源与栏目 **猫耳 · 热门电台**
+  - 分类或输入 打赏月榜 · 实际请求 同上，周期 2
+  - 页数与详情核对 30 + 20，首剧第一页 30 集
+  - 播放 / 下载抽样 均受保护
+- 来源与栏目 **猫耳 · 热门电台**
+  - 分类或输入 打赏总榜 · 实际请求 同上，周期 3
+  - 页数与详情核对 30 + 20，首剧第一页 30 集
+  - 播放 / 下载抽样 均受保护
+- 来源与栏目 **猫耳 · 热门电台**
+  - 分类或输入 夏季专题
+  - 实际请求 `dramaapi/summerdrama`
+  - 页数与详情核对 22，保留分组，首剧 14 集
+  - 播放 / 下载抽样 均受保护
+- 来源与栏目 **猫耳 · 节目搜索**
+  - 分类或输入 `id:984899`
+  - 实际请求 `dramaapi/getdramabysound`
+  - 页数与详情核对 补剧名和编号，返回剧集 27826 第 3 行
+  - 播放 / 下载抽样 均受保护
+- 来源与栏目 **猫耳 · 节目搜索**
+  - 分类或输入 `id:8259033` · 实际请求 同上
+  - 页数与详情核对 补剧名，保留编号 61608，定位第 26 行
+  - 播放 / 下载抽样 均受单集权限限制
+- 来源与栏目 **猫耳 · 节目搜索**
+  - 分类或输入 `id:1893398` · 实际请求 同上
+  - 页数与详情核对 独立声音，剧名和剧集编号仍为空
+  - 播放 / 下载抽样 受保护 / 下载受限
+- 来源与栏目 **酷狗 · 新歌**
+  - 分类或输入 首页发现
+  - 实际请求 `homediscoverrec/v1/client/home_discover_rec`
+  - 页数与详情核对 30，录音编号回查一致 · 播放 / 下载抽样 均不可用
+- 来源与栏目 **酷狗 · 推荐歌单**
+  - 分类或输入 音效歌单
+  - 实际请求 `pubsongs/v1/get_sound_effect_list`
+  - 页数与详情核对 30 + 30，首个全局歌单编号可打开，曲目可翻页
+  - 播放 / 下载抽样 均不可用
+- 来源与栏目 **咪咕 · 推荐歌单**
+  - 分类或输入 歌单广场
+  - 实际请求 `pc/bmw/page-data/playlist-square-recommend/v1.0`
+  - 页数与详情核对 30 × 4 + 3，首单第一页 30 首
+  - 播放 / 下载抽样 MPEG / MPEG
+- 来源与栏目 **哔哩哔哩 · 新 MV**
+  - 分类或输入 入站必刷
+  - 实际请求 `x/web-interface/popular/precious`
+  - 页数与详情核对 30 × 3 + 8，首条分 P 归属同一 BV 号
+  - 播放 / 下载抽样 MP4 / 下载受限
+- 来源与栏目 **好看视频 · 新 MV**
+  - 分类或输入 猜你喜欢
+  - 实际请求 `videoui/api/Getvideolandfeed`
+  - 页数与详情核对 12，首条详情编号和时长一致
+  - 播放 / 下载抽样 MP4 / MP4
 
 **如何读媒体结果**　对每个分类的第一条记录或首个容器内的第一首、第一集，以及三条猫耳声音，用原站适配器分别发起播放和下载请求。音频用 128 kbps，视频用 480p，范围请求为前 8 KiB。播放方向 14 项、下载方向 13 项读到可识别文件头。其余记录保留拒绝、受保护或未取得地址的结果。未做整曲解码、完整下载、登录后验证、收藏重启或真实设备播放。目录检查和媒体抽样分别计数，不能把首条结果推广到整个栏目。
 
@@ -77,10 +173,10 @@ node tests/live/java-feeds.mjs --media
 
 [Java MeMusicInfoReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/info/impl/musicinfo/MeMusicInfoReq.java#L67) 对同一单集分别取声音详情和 `dramaapi/getdramabysound?sound_id=…`。[Next 单集直达](../../src/services/sources/me/search.ts) 仅消费 `sound/getsound` 返回的 `drama_id`、`drama_name`。从剧集进入单集时已有[分组读取](../../src/services/catalogue/stations.ts)，从单集反查剧集仍有缺口。
 
-| 直接打开声音 | 本次 Next 实际结果 | Java 补查路径 | 身份核验 |
-| --- | --- | --- | --- |
-| `984899` | 缺剧名和剧集编号 | `info.drama.id = 27826`，有剧名 | 该剧集分集表中有同一 `sound_id`，行内 `drama_id` 一致 |
-| `8259033` | 有 `61608`，缺剧名 | 同为 `61608`，有剧名 | 分集表双编号相符 |
+| 直接打开声音 | 本次 Next 实际结果 |
+| --- | --- |
+| `984899` | 缺剧名和剧集编号<br>**Java 补查路径**　`info.drama.id = 27826`，有剧名<br>**身份核验**　该剧集分集表中有同一 `sound_id`，行内 `drama_id` 一致 |
+| `8259033` | 有 `61608`，缺剧名<br>**Java 补查路径**　同为 `61608`，有剧名<br>**身份核验**　分集表双编号相符 |
 
 先在单集直达或打开资料且字段缺失时补一次。核验 `info.drama` 和 `episodes.episode / ft / music`，只填空值。遇到文字响应、已有编号冲突、跨季同名、超时或取消时保留原记录。验收时从上述单集进入剧集并定位原集，另测独立声音不产生虚假剧集。无需在整页搜索时逐首请求。
 
@@ -88,11 +184,15 @@ node tests/live/java-feeds.mjs --media
 
 [Java 调度](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/RecommendProgramReq.java#L31) 合并四路，[Next 节目页](../../src/services/sources/nc/browse.ts) 默认读取 `program/recommend/v1`。已有的节目搜索和按电台取分集逻辑继续使用。下表路径相对网易云 `/api/`，复测用公开 GET，Java 中部分请求使用不同主机或请求方式。
 
-| 新增用途 | 路径 | 本次返回及字段 |
-| --- | --- | --- |
-| 节目推荐补充 | `personalized/djprogram` | `result[].program` 共 6 条 |
-| 24 小时节目榜 | `djprogram/toplist/hours` | `data.list[].program` 首批 10 条 |
-| 节目榜 | `program/toplist/v1` | `toplist[].program` 首批 10 条 |
+- 新增用途 **节目推荐补充**
+  - 路径 `personalized/djprogram`
+  - 本次返回及字段 `result[].program` 共 6 条
+- 新增用途 **24 小时节目榜**
+  - 路径 `djprogram/toplist/hours`
+  - 本次返回及字段 `data.list[].program` 首批 10 条
+- 新增用途 **节目榜**
+  - 路径 `program/toplist/v1`
+  - 本次返回及字段 `toplist[].program` 首批 10 条
 
 三组每条都具备 `program.id`、`mainSong.id`、`radio.id`。前者用于节目去重和评论，第二个用于音频，第三个用于返回电台。建议在节目页按榜切换，保留各榜顺序。单一接口失败不影响其他榜，跨榜综合结果按节目编号去重。若提取电台卡片，另按 `radio.id` 去重。测试中不合并计算三组的全局唯一数。
 
@@ -100,10 +200,12 @@ node tests/live/java-feeds.mjs --media
 
 [Java NewAlbumReq](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/album/rcmd/NewAlbumReq.java#L49) 的千千分支同时读取三路。[Next](../../src/services/sources/qi/browse.ts) 已有 `album/list` 和首页请求，可复用 [qiCards 与 qiPage](../../src/services/catalogue/qiCards.ts)。
 
-| 路径 | 样本 | 可迁移内容 |
-| --- | --- | --- |
-| `index` 的 `type=album` 模块 | 8 张，与同批 `album/list` 首 12 张交集为 0 | 复用已取回的模块，按模块类型选取，不能依赖固定下标 |
-| `album/xdpublish` | `type=showstart`，`module_name=秀动发行`，`moreApi=v1/album/xdpublish`。返回总数 1,757，前两页各 12 张，合计 24 个不同编号。第一页与普通新碟的 12 张重合 10 张 | 增加独立分类。首条专辑按 `albumAssetCode` 打开，编号一致，含 5 首曲目。合并展示时按编号去重，保留各自页码 |
+- **`index` 的 `type=album` 模块**
+  - 样本 8 张，与同批 `album/list` 首 12 张交集为 0
+  - 可迁移内容 复用已取回的模块，按模块类型选取，不能依赖固定下标
+- **`album/xdpublish`**
+  - 样本 `type=showstart`，`module_name=秀动发行`，`moreApi=v1/album/xdpublish`。返回总数 1,757，前两页各 12 张，合计 24 个不同编号。第一页与普通新碟的 12 张重合 10 张
+  - 可迁移内容 增加独立分类。首条专辑按 `albumAssetCode` 打开，编号一致，含 5 首曲目。合并展示时按编号去重，保留各自页码
 
 [Java 的发行列表](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/album/rcmd/impl/QiNewAlbumReq.java#L36) 常量含双斜杠，本次通过项目现有 `qiDirectory` 用单斜杠路径取得数据。它能扩大新碟覆盖，仍无证据表明能恢复[返回 23010 的历史专辑](qi-api-audit.md#23010-复查与完整播放下载)。
 
@@ -113,27 +215,51 @@ node tests/live/java-feeds.mjs --media
 
 以下 9 条与上方 3 条节目路径合计 12 条。现有新歌速递、新碟、曲风、MV 分区和电台榜都可以继续保留，建议采取独立分类或单页补充。
 
-| Java 入口 | 路径及实测 | Next 的差异与处理 |
-| --- | --- | --- |
-| [新歌](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/impl/newmusic/NcNewMusicReq.java#L47) | `personalized/newsong` 返回 10 条 `result[].song` | 现用 `discovery/new/songs` 和曲风标签。按内层歌曲编号映射，匿名结果不能标作账号专属 |
-| [新碟](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/album/rcmd/impl/NcNewAlbumReq.java#L204) | `discovery/newAlbum` 返回 12 张 `albums` | [现有地区与当月新碟](../../src/services/catalogue/taggedMusic.ts) 之外的最新专辑模块。首屏按专辑编号合并 |
-| 数字专辑 | `vipmall/albumproduct/list` 返回 10 条 `products` | 现有 `vipmall/appalbum/album/style` 为语种风格馆。读取 `albumId/albumName`，商品编号不可用于专辑详情 |
-| [推荐 MV](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/NcRecommendMvReq.java#L194) | `personalized/mv` 的 `result` 返回 2 条 | 保留单页。不可当成 `mv/first` 最新列表继续翻页 |
-| 独家 MV | `mv/exclusive/rcmd` 的 `data` 返回 10 条 | 独家与排行分开。已使用远端 `offset` 时避免照搬 Java 再次按当前页切片的做法 |
-| [热门电台](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/hotradio/NcHotRadioReq.java#L123) | `djradio/hot/v1`、`djradio/recommend/v1` 分别有 9、10 个 `djRadios` | 当前有 `djradio/toplist` 和按分类的 `hot/recommend`。全站推荐与分类列表分别处理，热门与新电台页可共用请求 |
-| [付费和礼赠电台](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/newradio/NcNewRadioReq.java#L189) | `djradio/toplist/pay`、`djradio/home/paygift/list` 的 `data.list` 各有 10 条 | 仅列为资料入口，显示付费条件。未取得授权时停止取流和下载，优先级低于免费目录 |
+- Java 入口 [新歌](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/impl/newmusic/NcNewMusicReq.java#L47)
+  - 路径及实测 `personalized/newsong` 返回 10 条 `result[].song`
+  - Next 的差异与处理 现用 `discovery/new/songs` 和曲风标签。按内层歌曲编号映射，匿名结果不能标作账号专属
+- Java 入口 [新碟](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/album/rcmd/impl/NcNewAlbumReq.java#L204)
+  - 路径及实测 `discovery/newAlbum` 返回 12 张 `albums`
+  - Next 的差异与处理 [现有地区与当月新碟](../../src/services/catalogue/taggedMusic.ts) 之外的最新专辑模块。首屏按专辑编号合并
+- Java 入口 **数字专辑**
+  - 路径及实测 `vipmall/albumproduct/list` 返回 10 条 `products`
+  - Next 的差异与处理 现有 `vipmall/appalbum/album/style` 为语种风格馆。读取 `albumId/albumName`，商品编号不可用于专辑详情
+- Java 入口 [推荐 MV](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/NcRecommendMvReq.java#L194)
+  - 路径及实测 `personalized/mv` 的 `result` 返回 2 条
+  - Next 的差异与处理 保留单页。不可当成 `mv/first` 最新列表继续翻页
+- Java 入口 **独家 MV**
+  - 路径及实测 `mv/exclusive/rcmd` 的 `data` 返回 10 条
+  - Next 的差异与处理 独家与排行分开。已使用远端 `offset` 时避免照搬 Java 再次按当前页切片的做法
+- Java 入口 [热门电台](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/hotradio/NcHotRadioReq.java#L123)
+  - 路径及实测 `djradio/hot/v1`、`djradio/recommend/v1` 分别有 9、10 个 `djRadios`
+  - Next 的差异与处理 当前有 `djradio/toplist` 和按分类的 `hot/recommend`。全站推荐与分类列表分别处理，热门与新电台页可共用请求
+- Java 入口 [付费和礼赠电台](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/newradio/NcNewRadioReq.java#L189)
+  - 路径及实测 `djradio/toplist/pay`、`djradio/home/paygift/list` 的 `data.list` 各有 10 条
+  - Next 的差异与处理 仅列为资料入口，显示付费条件。未取得授权时停止取流和下载，优先级低于免费目录
 
 ### 其他来源
 
-| 优先级与来源 | Java 路径与实际响应 | Next 现状、接入位置与验收 |
-| --- | --- | --- |
-| 高 · [酷狗音效歌单](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/KgRecommendPlaylistReq.java#L242) | `/pubsongs/v1/get_sound_effect_list`，首批 10 条有 `global_collection_id` 和名称 | [酷狗歌单](../../src/services/sources/kg/browse.ts) 已支持全局编号。保留该编号，和数字 `specialid` 分开。打开、翻页、收藏后重进应是同一歌单 |
-| 高 · [酷狗首页发现](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/impl/newmusic/KgNewMusicReq.java#L108) | `/homediscoverrec/v1/client/home_discover_rec`，10 条 `song_info_list` 有 `hash_128`、`album_audio_id`、歌名 | 复用 [kgCatalogue](../../src/services/catalogue/kgCatalogue.ts)。发现流和按类别新歌分开，不把录音 ID 当文件哈希。验证重复加载、临时错误与缺少档位 |
-| 高 · [咪咕歌单广场](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/MgRecommendPlaylistReq.java#L51) | `pc/bmw/page-data/playlist-square-recommend/v1.0`，`templateVersion=2`。展开后 130 行，125 行有 `resType=2021`、数字 `resId` 与标题，两次整组复测均为 123 个不同编号 | [当前推荐](../../src/services/sources/mg/browse.ts) 取音乐首页，另有热门、最新和标签。广场应跳过标题与非歌单项，保留栏目名，按 `resId` 去重。栏目可能刷新，不能写死行数 |
-| 高 · [哔哩哔哩入站必刷](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/BiRecommendMvReq.java#L154) | `x/web-interface/popular/precious` 返回 98 条，均有标题、`aid`、`bvid`、`cid` | [已有热门和分区](../../src/services/sources/bi/browse.ts)，[每周必看](../../src/services/catalogue/taggedMusic.ts) 另有实现。新增独立有限列表，按本地页切分，保留分 P、原站权限和上级视频编号 |
-| 中 · [猫耳剧集打赏榜](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/hotradio/MeHotRadioReq.java#L46) | `reward/drama-reward-rank` 的 `period=1/2/3` 分别对应周、月、总榜，`info.ranks.Datas` 各 10 条 | [当前电台](../../src/services/sources/me/browse.ts) 用 `dramaapi/filter` 排序。单独展示打赏榜，按剧集 ID 进入，不混入播放量排名 |
-| 中 · [猫耳夏季专题](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/newradio/MeNewRadioReq.java#L77) | `dramaapi/summerdrama` 返回二维 `info`，展开后 22 条 | 作为专题候选，保留原分组，空结果隐藏。未核实运营期，不能标为当季最新 |
-| 中 · [好看视频推荐](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/HkRecommendMvReq.java#L49) | `videoui/api/Getvideolandfeed` 返回 12 条 `data.apiData`，均有 `id/title` | [当前实现](../../src/services/sources/hk/browse.ts) 有热榜和频道流。单独映射 `id`、`time_length`、封面与作者，不能直接按热榜 `vid` 解析。无可靠页码时不自动续页 |
+- 优先级与来源 高 · [酷狗音效歌单](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/KgRecommendPlaylistReq.java#L242)
+  - Java 路径与实际响应 `/pubsongs/v1/get_sound_effect_list`，首批 10 条有 `global_collection_id` 和名称
+  - Next 现状、接入位置与验收 [酷狗歌单](../../src/services/sources/kg/browse.ts) 已支持全局编号。保留该编号，和数字 `specialid` 分开。打开、翻页、收藏后重进应是同一歌单
+- 优先级与来源 高 · [酷狗首页发现](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/rcmd/impl/newmusic/KgNewMusicReq.java#L108)
+  - Java 路径与实际响应 `/homediscoverrec/v1/client/home_discover_rec`，10 条 `song_info_list` 有 `hash_128`、`album_audio_id`、歌名
+  - Next 现状、接入位置与验收 复用 [kgCatalogue](../../src/services/catalogue/kgCatalogue.ts)。发现流和按类别新歌分开，不把录音 ID 当文件哈希。验证重复加载、临时错误与缺少档位
+- 优先级与来源 高 · [咪咕歌单广场](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/MgRecommendPlaylistReq.java#L51)
+  - Java 路径与实际响应 `pc/bmw/page-data/playlist-square-recommend/v1.0`，`templateVersion=2`。展开后 130 行，125 行有 `resType=2021`、数字 `resId` 与标题，两次整组复测均为 123 个不同编号
+  - Next 现状、接入位置与验收 [当前推荐](../../src/services/sources/mg/browse.ts) 取音乐首页，另有热门、最新和标签。广场应跳过标题与非歌单项，保留栏目名，按 `resId` 去重。栏目可能刷新，不能写死行数
+- 优先级与来源 高 · [哔哩哔哩入站必刷](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/BiRecommendMvReq.java#L154)
+  - Java 路径与实际响应 `x/web-interface/popular/precious` 返回 98 条，均有标题、`aid`、`bvid`、`cid`
+  - Next 现状、接入位置与验收 [已有热门和分区](../../src/services/sources/bi/browse.ts)，[每周必看](../../src/services/catalogue/taggedMusic.ts) 另有实现。新增独立有限列表，按本地页切分，保留分 P、原站权限和上级视频编号
+- 优先级与来源 中 · [猫耳剧集打赏榜](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/hotradio/MeHotRadioReq.java#L46)
+  - Java 路径与实际响应 `reward/drama-reward-rank` 的 `period=1/2/3` 分别对应周、月、总榜，`info.ranks.Datas` 各 10 条
+  - Next 现状、接入位置与验收 [当前电台](../../src/services/sources/me/browse.ts) 用 `dramaapi/filter` 排序。单独展示打赏榜，按剧集 ID 进入，不混入播放量排名
+- 优先级与来源 中 · [猫耳夏季专题](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/radio/rcmd/impl/newradio/MeNewRadioReq.java#L77)
+  - Java 路径与实际响应 `dramaapi/summerdrama` 返回二维 `info`，展开后 22 条
+  - Next 现状、接入位置与验收 作为专题候选，保留原分组，空结果隐藏。未核实运营期，不能标为当季最新
+- 优先级与来源 中 · [好看视频推荐](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/HkRecommendMvReq.java#L49)
+  - Java 路径与实际响应 `videoui/api/Getvideolandfeed` 返回 12 条 `data.apiData`，均有 `id/title`
+  - Next 现状、接入位置与验收 [当前实现](../../src/services/sources/hk/browse.ts) 有热榜和频道流。单独映射 `id`、`time_length`、封面与作者，不能直接按热榜 `vid` 解析。无可靠页码时不自动续页
 
 ## 现有接口可复用
 
@@ -146,28 +272,56 @@ node tests/live/java-feeds.mjs --media
 
 按用户动作对照源码。这里只列有具体 Java 行为可对照的差异。已有的相近功能一并说明，便于判断是否值得恢复。
 
-| 优先级 | Java 行为 | Next 已有能力与可补部分 | 建议验收 |
-| --- | --- | --- | --- |
-| 高 | [资源列表指定页、首末页](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/catalog/PageControls.java#L17) | [在线目录](../../src/renderer/src/features/catalogue/Discover.tsx) 以滚动续载为主。可先对总量可靠且按页读取的单一来源提供直接跳页 | 首页、末页、超界、返回与刷新。多源聚合、时间游标和未知总数时不提供虚假末页 |
-| 高 | [歌曲名、艺术家、专辑一键复制](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell/MainFrame.java#L4236) | [曲目菜单](../../src/renderer/src/features/tracks/TrackTools.tsx) 和资料页可查看字段。可加入独立复制动作，保留已有歌词行复制 | 多作者顺序不变，缺专辑时禁用，复制完整未截断文本 |
-| 中 | [资源名称、标签和简介单独复制](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell/MainFrame.java#L5678) | [资源工具](../../src/renderer/src/ui/ResourceTools.tsx) 和资料页已有图片操作与选取正文能力。还可补原字段快捷复制及一言复制 | 复制原文和换行，不混入按钮、链接令牌或占位文字 |
-| 中 | [图集输入序号直接跳图](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/dialog/ImageViewDialog.java#L90) | [图库](../../src/renderer/src/features/catalogue/Gallery.tsx) 已有方向键、Home/End、旋转和缩放。缺按指定序号跳转 | 支持输入第 37 张，超界不切换，跳图后重置缩放，关闭后归还焦点 |
-| 中 | [主题编辑器最近三色](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/theme/editor/CustomThemeDialog.java#L249) | [颜色选择器](../../src/renderer/src/ui/ColorPicker.tsx) 有常用色和色值输入。可补会话内跨字段复用最近选色 | 确认后去重置顶，取消不写，第四种颜色淘汰最旧项 |
-| 中 | [视频详情复制摘要](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/video/VideoDetailsDialog.java#L28) | [视频统计](../../src/renderer/src/features/video/Video.tsx) 已有尺寸、帧率、缓冲与丢帧。可补一次复制完整快照 | 复制同一时刻的统计，未知值明确标注，排除文件路径和媒体地址 |
-| 低 | [旧主窗口位置和最大化](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/config/BehaviorConfig.java#L81) | [行为映射](../../src/core/behavior.ts) 保留记忆开关，Next 会记本机窗口，旧 `screen/centerX/centerY/maximized` 未原样套用。可选恢复相对位置和最大化 | 屏幕失联、不同 DPI、旧值无效时回到可见工作区，不覆盖用户现有布局 |
-| 可选 | [独立视频窗](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/video/VideoDialog.java#L55) | [Next 播放器](../../src/renderer/src/features/video/Video.tsx) 已支持内嵌、全屏、画中画和专注模式。若需要在副屏保留完整控件及队列，可评估独立窗口 | 只保留一个播放会话，关窗后恢复原曲，字幕、音量、焦点和快捷键不串窗 |
+- 优先级 **高**
+  - Java 行为 [资源列表指定页、首末页](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/catalog/PageControls.java#L17)
+  - Next 已有能力与可补部分 [在线目录](../../src/renderer/src/features/catalogue/Discover.tsx) 以滚动续载为主。可先对总量可靠且按页读取的单一来源提供直接跳页
+  - 建议验收 首页、末页、超界、返回与刷新。多源聚合、时间游标和未知总数时不提供虚假末页
+- 优先级 **高**
+  - Java 行为 [歌曲名、艺术家、专辑一键复制](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell/MainFrame.java#L4236)
+  - Next 已有能力与可补部分 [曲目菜单](../../src/renderer/src/features/tracks/TrackTools.tsx) 和资料页可查看字段。可加入独立复制动作，保留已有歌词行复制
+  - 建议验收 多作者顺序不变，缺专辑时禁用，复制完整未截断文本
+- 优先级 **中**
+  - Java 行为 [资源名称、标签和简介单独复制](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/shell/MainFrame.java#L5678)
+  - Next 已有能力与可补部分 [资源工具](../../src/renderer/src/ui/ResourceTools.tsx) 和资料页已有图片操作与选取正文能力。还可补原字段快捷复制及一言复制
+  - 建议验收 复制原文和换行，不混入按钮、链接令牌或占位文字
+- 优先级 **中**
+  - Java 行为 [图集输入序号直接跳图](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/widget/dialog/ImageViewDialog.java#L90)
+  - Next 已有能力与可补部分 [图库](../../src/renderer/src/features/catalogue/Gallery.tsx) 已有方向键、Home/End、旋转和缩放。缺按指定序号跳转
+  - 建议验收 支持输入第 37 张，超界不切换，跳图后重置缩放，关闭后归还焦点
+- 优先级 **中**
+  - Java 行为 [主题编辑器最近三色](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/theme/editor/CustomThemeDialog.java#L249)
+  - Next 已有能力与可补部分 [颜色选择器](../../src/renderer/src/ui/ColorPicker.tsx) 有常用色和色值输入。可补会话内跨字段复用最近选色
+  - 建议验收 确认后去重置顶，取消不写，第四种颜色淘汰最旧项
+- 优先级 **中**
+  - Java 行为 [视频详情复制摘要](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/video/VideoDetailsDialog.java#L28)
+  - Next 已有能力与可补部分 [视频统计](../../src/renderer/src/features/video/Video.tsx) 已有尺寸、帧率、缓冲与丢帧。可补一次复制完整快照
+  - 建议验收 复制同一时刻的统计，未知值明确标注，排除文件路径和媒体地址
+- 优先级 **低**
+  - Java 行为 [旧主窗口位置和最大化](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/config/BehaviorConfig.java#L81)
+  - Next 已有能力与可补部分 [行为映射](../../src/core/behavior.ts) 保留记忆开关，Next 会记本机窗口，旧 `screen/centerX/centerY/maximized` 未原样套用。可选恢复相对位置和最大化
+  - 建议验收 屏幕失联、不同 DPI、旧值无效时回到可见工作区，不覆盖用户现有布局
+- 优先级 **可选**
+  - Java 行为 [独立视频窗](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/playback/video/VideoDialog.java#L55)
+  - Next 已有能力与可补部分 [Next 播放器](../../src/renderer/src/features/video/Video.tsx) 已支持内嵌、全屏、画中画和专注模式。若需要在副屏保留完整控件及队列，可评估独立窗口
+  - 建议验收 只保留一个播放会话，关窗后恢复原曲，字幕、音量、焦点和快捷键不串窗
 
 ## 暂缓和排除
 
 **空结果或失败。** 下列 7 组均未计入 21 条候选。它们只代表本次访问条件，不能直接认定接口永久失效。
 
-| 来源与 Java 分支 | 本次结果 | 建议 |
-| --- | --- | --- |
-| 网易云 `djradio/home/today/perfered` | 业务码 200，`data` 为空 | 等待匿名有效样本，保留现有热门入口 |
-| 猫耳 `drama/site/recommend` | HTTP 500 | 保留现有筛选和新剧入口 |
-| 酷狗 `/everyday_song_recommend` | 用现有目录客户端返回 `200103` | 客户端请求形式与 Java 不完全相同。暂缓每日推荐，和可用的首页发现分开处理 |
-| 咪咕 `MIGUM3.0/resource-dataloader/recommend-playlist/v1.0` | `playLists` 为空 | 优先使用已验证的歌单广场 |
-| 咪咕 `MIGUM2.0/v1.0/content/querycontentbyId.do` | 新碟榜 `23218151`、歌手榜 `22425062` 和 `22425072` 三组均为 `302001` | 继续使用现有新碟栏目和歌手分类。不能将这三次失败计作三个可接入 API |
+- 来源与 Java 分支 **网易云 `djradio/home/today/perfered`**
+  - 本次结果 业务码 200，`data` 为空
+  - 建议 等待匿名有效样本，保留现有热门入口
+- 来源与 Java 分支 **猫耳 `drama/site/recommend`**
+  - 本次结果 HTTP 500 · 建议 保留现有筛选和新剧入口
+- 来源与 Java 分支 **酷狗 `/everyday_song_recommend`**
+  - 本次结果 用现有目录客户端返回 `200103`
+  - 建议 客户端请求形式与 Java 不完全相同。暂缓每日推荐，和可用的首页发现分开处理
+- 来源与 Java 分支 **咪咕 `MIGUM3.0/resource-dataloader/recommend-playlist/v1.0`**
+  - 本次结果 `playLists` 为空 · 建议 优先使用已验证的歌单广场
+- 来源与 Java 分支 **咪咕 `MIGUM2.0/v1.0/content/querycontentbyId.do`**
+  - 本次结果 新碟榜 `23218151`、歌手榜 `22425062` 和 `22425072` 三组均为 `302001`
+  - 建议 继续使用现有新碟栏目和歌手分类。不能将这三次失败计作三个可接入 API
 
 **只看到 Java 调用，缺少可用性证据。** 另有 [B 站首页推荐](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/mv/rcmd/impl/BiRecommendMvReq.java#L56) `x/web-interface/wbi/index/top/feed/rcmd`，Java 读取 Cookie，本次未使用旧凭据。酷狗 [默认推荐词](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/music/search/impl/hotsearch/KgHotSearchReq.java#L67) `searchnofocus/v1/search_no_focus_word` 取 `ads`，不能直接并入自然热搜。[酷狗旧热门歌单](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/highqualityplaylist/KgHighQualityPlaylistReq.java#L259) `v5/special/recommend` 有固定旧客户端参数。网易云 [发现歌单网页](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/sdk/service/playlist/rcmd/impl/recommendplaylist/NcRecommendPlaylistReq.java#L53) `discover/playlist` 有页面解析成本，已有 `playlist/list` 可用。这几处先确认独有内容与维护成本。
 
