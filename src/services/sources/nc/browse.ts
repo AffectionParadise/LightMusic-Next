@@ -1,4 +1,5 @@
-import { entityPlays, providerPlays, playCount } from '../../../shared/playCount'
+import { entityPlays } from '../../../shared/playCount'
+import { displayText } from '../../media/displayText'
 import { ncWeapi } from '../../integrations/neteaseApi'
 import { listener } from '../../integrations/sourceAccount'
 import { episode } from './program'
@@ -7,17 +8,17 @@ import { premium } from '../../catalogue/taggedMusic'
 import { budget, ncRead, optional, canRetry } from '../../integrations/neteaseRead'
 import { ncSearch } from '../../search/searchApi'
 import { withAlbum } from '../../catalogue/collectionInfo'
-import { body, credits, json, responseBytes } from '../../media/remote'
+import { body, names, json, responseBytes } from '../../media/remote'
 import { combineTagged } from '../../catalogue/tagResults'
 import { presetTags, recommendationParam } from '../../../shared/recommendations'
 import { ncFeed } from './feeds'
 import { type SubPage } from '../../../shared/profiles'
 import { z } from 'zod'
-import { remoteTrack, field, rowsOf, obj, clean } from '../../providers'
+import { field, rowsOf, obj, clean } from '../../providers'
 import { decode, enrich, playlistTracks } from './search'
 import type { Entity } from '../../../shared/model'
 import { type BrowseKind as Kind, cataloguePageSize } from '../../../shared/catalogue'
-import { resultCount, playlistPage, metadata, type Results as Result } from '../../catalogue/catalogue'
+import { resultCount, playlistPage, ncVideo, type Results as Result } from '../../catalogue/catalogue'
 import { lyricHit } from '../../lyrics/lyricSearch'
 import type { Context } from '../../catalogue/catalogue'
 import { artwork, joinedHints } from '../../search/sourceSearch'
@@ -44,17 +45,17 @@ type NetEaseKind = Exclude<
 function tile(raw: Record<string, unknown>, kind: Entity['kind']): Entity {
   const creator = dict.safeParse(raw.creator || raw.artist || raw.dj).data
   const preview = kind === 'rank' && Array.isArray(raw.preview)
-    ? raw.preview.map(clean).filter(Boolean).slice(0, 3)
+    ? raw.preview.map(displayText).filter(Boolean).slice(0, 3)
     : undefined
   return {
     source: 'NC',
     kind,
     id: id.parse(raw.id ?? raw.userId),
-    name: String(raw.name || raw.nickname || ''),
+    name: displayText(raw.name || raw.nickname),
     by:
       kind === 'user'
-        ? clean(raw.signature)
-        : String(creator?.name || creator?.nickname || raw.updateFrequency || ''),
+        ? displayText(raw.signature)
+        : (kind === 'album' && names(raw.artists)) || displayText(creator?.name || creator?.nickname || raw.updateFrequency),
     ...(kind === 'playlist'
       ? { creatorId: clean(creator?.userId) || undefined, trackCount: resultCount(raw.trackCount) }
       : {}),
@@ -149,26 +150,7 @@ async function netEase(
   })
   const videos = (rows: unknown) => ({
     items: [],
-    songs: rowsOf(rows).flatMap((t) =>
-      metadata(
-        remoteTrack(
-          'NC',
-          t.id,
-          t.name,
-          t.artistName || obj(rowsOf(t.artists)[0]).name,
-          'MV',
-          Number(t.duration) / 1000,
-          true
-        ),
-        t.cover || t.imgurl || t.picUrl,
-        {
-          playCount: providerPlays(t, true) ?? playCount(t.playTime),
-          credits: credits(t.artists),
-          videoType: t.type,
-          mlogId: t.mlogId
-        }
-      )
-    )
+    songs: rowsOf(rows).flatMap(ncVideo)
   })
   if (kind === 'lyricSearch') {
     const data = await ncSearch(term, 1006, page, signal)
@@ -404,7 +386,7 @@ async function netEase(
     const response = withAlbum({ ...result, total: tracks.length, more: offset + 30 < tracks.length }, 'NC', term, {
       id: album.id,
       name: album.name,
-      by: album.artists || artist.name,
+      by: names(album.artists) ? album.artists : artist.name,
       owner: artist.id,
       published: album.publishTime,
       company: album.company,

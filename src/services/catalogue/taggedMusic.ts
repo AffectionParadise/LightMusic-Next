@@ -2,6 +2,7 @@ import {
   asRows,
   get,
   metadata,
+  ncVideo,
   qqRequest,
   qqPlaylistTile,
   tiles,
@@ -10,7 +11,8 @@ import {
   type Context,
   type Results
 } from './catalogue'
-import { field, rowsOf, obj, remoteTrack, credits, clean } from '../media/remote'
+import { field, rowsOf, obj, remoteTrack, clean } from '../media/remote'
+import { qqVideoRow } from './qqArtist'
 import { decodeSongs } from '../online'
 import { localPage, pageRows, combineTagged } from './tagResults'
 import type { TagParams } from '../../shared/recommendations'
@@ -177,13 +179,7 @@ export async function ncTag(ctx: Context, key: string, p: string, params: TagPar
     const video = async (path: string, local = false) => {
       const r = await read(path),
         list = asRows(r.data)
-      const result = tracks(local ? pageRows(list, page) : list, (t) =>
-        metadata(
-          remoteTrack('NC', t.id, t.name, t.artistName || t.artists, 'MV', Number(t.duration) / 1000, true),
-          t.cover || t.imgurl || t.picUrl,
-          { credits: credits(t.artists) }
-        )
-      )
+      const result = tracks(local ? pageRows(list, page) : list, ncVideo)
       return local ? localPage(result, list.length, page) : result
     }
     if (key === 'MV_RANK_NC')
@@ -209,12 +205,7 @@ export async function qqTag({ page, signal }: Context, key: string, p: string, p
       { area_id: Number(p), version_id: Number(params.RECOMMEND_MV_QQ_2), start, size: 30, order: 1 },
       signal
     )
-    return tracks(r.list, (t) =>
-      metadata(
-        remoteTrack('QQ', t.vid, t.title || t.mvtitle, t.singers || t.singer_name, 'MV', t.duration, true),
-        t.picurl
-      )
-    )
+    return tracks(r.list, (t) => qqVideoRow(t))
   }
   if (key === 'ARTIST_RANK_QQ') {
     const [sex, genre, index, area] = p.split(' ').map(Number)

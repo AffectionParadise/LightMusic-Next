@@ -1,6 +1,6 @@
 import { recommendationParam } from '../../../shared/recommendations'
 import { body, clean, obj } from '../../media/remote'
-import { asRows, tiles, type Context, type Results } from '../../catalogue/catalogue'
+import { asRows, kwArtists, tiles, type Context, type Results } from '../../catalogue/catalogue'
 import { artistCards, kwId, kwVideos, pc, playlistCards, recover, web } from '../../catalogue/kuwo'
 import { chartMenu, chartPage } from './charts'
 import { collectionPage } from './collections'
@@ -82,7 +82,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         ? tiles('KW', 'album', d.albumList, (t) => [
             kwId(t.albumid),
             t.album || t.name,
-            [clean(t.artist), clean(t.releaseDate).match(/^\d{4}/)?.[0], clean(t.lang)]
+            [kwArtists(t).artist, clean(t.releaseDate).match(/^\d{4}/)?.[0], clean(t.lang)]
               .filter(Boolean)
               .join(' · '),
             t.pic

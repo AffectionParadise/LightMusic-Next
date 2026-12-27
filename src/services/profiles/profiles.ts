@@ -8,6 +8,8 @@ import { kwVideos } from '../catalogue/kuwo'
 import { sodaArtist } from '../catalogue/sodaArtist'
 import {
   tiles,
+  kwArtists,
+  ncVideo,
   tracks,
   asRows,
   resultCount,
@@ -58,13 +60,7 @@ export async function profile(
     const data = await pull('https://music.163.com/api/' + route)
     if (data.code !== 200) throw Error('restricted')
     if (albums) return tiles(source, 'album', data.hotAlbums, (t) => [t.id, t.name, t.artists, t.picUrl])
-    return video(data.mvs, (t) => [
-      t.id,
-      t.name,
-      t.artistName || t.artists,
-      Number(t.duration) / 1000,
-      t.imgurl || t.cover
-    ])
+    return tracks(data.mvs, ncVideo)
   }
   if (source === 'QQ') {
     if (albums) return artistAlbums(id, page, signal)
@@ -124,7 +120,7 @@ export async function profile(
     if (data.pn != null && Number(data.pn) !== page) throw Error('schema page')
     const entries = asRows(albums ? data.albumList : data.mvlist)
     const result = albums
-      ? tiles(source, 'album', entries, (t) => [t.albumid, t.album, t.artist, t.pic])
+      ? tiles(source, 'album', entries, (t) => [t.albumid, t.album, kwArtists(t).artist, t.pic])
       : kwVideos(entries)
     return playlistPage(result, page, data.total, entries.length)
   }

@@ -5,7 +5,8 @@ import { AvatarViewer, type Avatar } from './Gallery'
 import type { CommentAuthor } from '../../../../shared/comments'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { PlayCount } from '../tracks/PlayCount'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { TrackLinks } from '../tracks/TrackLinks'
+import { type ComponentProps, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { ExternalLink, ChevronDown, LoaderCircle } from 'lucide-react'
 import { DisclosureLabel } from '../../ui/Disclosure'
 import { entityKey, type Entity } from '../../../../shared/model'
@@ -66,6 +67,7 @@ type Props = Pick<Shared, 's' | 'send' | 'en'> & {
   commentAvatar?: string
   related?: () => void
   owner?: (id: string, name: string, author?: CommentAuthor) => void
+  navigate?: ComponentProps<typeof TrackLinks>['navigate']
 }
 function ProfileAvatar({
   artKey,
@@ -210,6 +212,7 @@ export function CollectionHeader({
   commentAvatar,
   related,
   owner,
+  navigate,
   info,
   loading,
   refresh
@@ -311,7 +314,13 @@ export function CollectionHeader({
                     ? cn('原著', 'Author')
                     : cn('主播', 'Host')
                   : cn('创建者', 'By')}{' '}
-              {owner && ownerId && (publicOwner || supports(source, album ? 'artistId' : 'userId')) ? (
+              {album && info?.artists?.length && navigate ? (
+                <TrackLinks
+                  track={{ source, title: item?.name || name, artist: author, album: '', credits: info.artists }}
+                  en={en}
+                  navigate={navigate}
+                />
+              ) : owner && ownerId && (publicOwner || supports(source, album ? 'artistId' : 'userId')) ? (
                 <button
                   data-tip={
                     album

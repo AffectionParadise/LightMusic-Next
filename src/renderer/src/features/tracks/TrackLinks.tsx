@@ -15,7 +15,7 @@ export function TrackLinks({
   page,
   navigate
 }: {
-  track: Track
+  track: Pick<Track, 'title' | 'artist' | 'album' | 'credits' | 'source' | 'programId' | 'video' | 'commentId' | 'resourceId' | 'releaseId'>
   en: boolean
   columns?: boolean
   page?: DetailPage
@@ -59,7 +59,7 @@ export function TrackLinks({
   }
   const artists: NonNullable<Track['credits']> = t.credits?.length
     ? t.credits
-    : (program ? [t.artist] : (t.artist || '').split(/\s+\/\s+|、/))
+    : (program || author ? [t.artist] : (t.artist || '').split(/\s+\/\s+|、/))
         .filter(Boolean)
         .map((name) => ({ name }))
   const artistType = program || author ? 'user' : 'artist'

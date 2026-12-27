@@ -4,6 +4,7 @@ import { sectionFields } from '../catalogue/songSections'
 import { songFields } from '../catalogue/songFields'
 import { metadata } from '../catalogue/catalogue'
 import { createHash } from 'node:crypto'
+import { displayText } from '../media/displayText'
 import { type Local, type Track } from '../../shared/model'
 import { body, json, obj, remoteTrack, rowsOf } from '../media/remote'
 import { z } from 'zod'
@@ -41,15 +42,18 @@ export function make(
   row?: Record<string, unknown>
 ): Local {
   const sections = row && sectionFields(source, row, s.duration)
+  const name = displayText(s.name)
+  const artist = displayText(s.artist)
+  const albumName = displayText(s.albumName)
   return {
     id: source + '-' + createHash('sha256').update(s.id).digest('hex'),
-    title: s.name,
-    artist: s.artist,
-    album: s.albumName,
+    title: name,
+    artist,
+    album: albumName,
     duration: s.duration,
     format: source,
     source,
-    remote: { ...s, source: sourceIndex(source), ...(sections?.length ? { songSections: sections } : {}) }
+    remote: { ...s, name, artist, albumName, source: sourceIndex(source), ...(sections?.length ? { songSections: sections } : {}) }
   }
 }
 export async function request(url: string, signal: AbortSignal) {

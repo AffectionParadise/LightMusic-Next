@@ -8,6 +8,11 @@ import { clean, obj, kugouAuthors, remoteTrack, rowsOf } from '../../media/remot
 import { mvBinding } from '../../media/mvBinding'
 import { enrich, fileHash, numeric, recording } from './records'
 
+function albumByline(album: Row) {
+  const singers = kugouAuthors(album.authors)
+  return singers.length ? singers : album.author_name
+}
+
 function collectionSong(t: Row): Local[] {
   if ((t.shield != null && Number(t.shield) !== 0) || Number(t.is_publish) === 0) return []
   const hash = fileHash(t.hash),
@@ -149,7 +154,7 @@ export async function liteAlbum(id: string, page: number, signal: AbortSignal) {
   return withAlbum(result, 'KG', id, {
     id,
     name: a.album_name,
-    by: a.author_name,
+    by: albumByline(a),
     image: a.sizable_cover || a.cover,
     language: a.language,
     text: a.intro,
@@ -244,7 +249,7 @@ export async function albumPage(id: string, page: number, signal: AbortSignal) {
   return withAlbum(result, 'KG', id, {
     id,
     name: a.album_name,
-    by: a.author_name,
+    by: albumByline(a),
     owner: rowsOf(a.authors)[0]?.author_id,
     company: a.publish_company,
     language: a.language,

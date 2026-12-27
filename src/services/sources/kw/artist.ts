@@ -1,5 +1,5 @@
 import { setImmediate as yieldTurn, setTimeout as delay } from 'node:timers/promises'
-import { asRows, kwSong, tracks, playlistPage, type Row, type Results } from '../../catalogue/catalogue'
+import { asRows, kwArtists, kwSong, tracks, playlistPage, type Row, type Results } from '../../catalogue/catalogue'
 import { current, kwId, musicInfo, pc, recording, recover, web } from '../../catalogue/kuwo'
 import { qualityType } from '../../../shared/quality'
 import { clean, obj } from '../../media/remote'
@@ -206,18 +206,12 @@ function credited(rows: Row[], id: string) {
   const names = new Set(
     rows
       .filter((t) => kwId(t.artistid) === id)
-      .map((t) =>
-        clean(t.artist)
-          .split(/[&、＆]/)[0]
-          .trim()
-      )
+      .map((t) => kwArtists(t).credits[0]?.name)
       .filter(Boolean)
   )
   return (t: Row) =>
     kwId(t.artistid) === id ||
-    clean(t.artist)
-      .split(/[&、＆]/)
-      .some((n) => names.has(n.trim()))
+    kwArtists(t).credits.some((credit) => names.has(credit.name))
 }
 
 // Without a PC ranking there is no way to infer a missing ID from a

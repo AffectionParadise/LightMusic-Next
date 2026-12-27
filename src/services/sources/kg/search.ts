@@ -3,6 +3,7 @@ import { providerPlays } from '../../../shared/playCount'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { type Local } from '../../../shared/model'
 import { obj, credits, rowsOf, clean } from '../../media/remote'
+import { artistNames, displayText } from '../../media/displayText'
 import { mvBinding } from '../../media/mvBinding'
 import { z } from 'zod'
 import { kgCatalogue } from '../../catalogue/kgCatalogue'
@@ -31,8 +32,9 @@ function kugouCredits(t: z.infer<typeof kg>) {
   if (singers.length) return singers
   const ids = Array.isArray(t.SingerId) ? t.SingerId : [t.SingerId]
   // A slash may be part of a single artist's name, e.g. AC/DC.
-  const names = t.SingerName.split(ids.length > 1 ? /[、/]/ : /\s+\/\s+|、/)
-  return names.map((name, i) => ({ name: name.trim(), id: String(ids[i] || '') }))
+  const names = artistNames(t.SingerName)
+  const parts = names.length === 1 && ids.length > 1 ? displayText(t.SingerName).split('/') : names
+  return parts.map((name, i) => ({ name: name.trim(), id: String(ids[i] || '') }))
 }
 export function decode(raw: unknown): Local[] {
   return z
@@ -53,10 +55,7 @@ export function decode(raw: unknown): Local[] {
           hrHash: t.ResFileHash || '',
           albumThumbUrl: t.Image || '',
           name: t.SongName,
-          artist:
-            singers.length > 1 && t.SingerName.includes('/')
-              ? singers.map((c) => c.name).join(' / ')
-              : t.SingerName,
+          artist: singers.map(c => c.name).join(' / ') || t.SingerName,
           credits: singers,
           releaseId: t.AlbumID || undefined,
           duration: t.Duration || 0,

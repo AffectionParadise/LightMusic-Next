@@ -7,7 +7,8 @@ import {
   NotAvailable,
   type Purpose
 } from '../../media/mediaPolicy'
-import { clean, credits, json, obj, remoteTrack, responseBytes, rowsOf } from '../../media/remote'
+import { clean, json, obj, remoteTrack, responseBytes, rowsOf } from '../../media/remote'
+import { miguCredits } from './songs'
 import { playCount } from '../../../shared/playCount'
 import { deniesDownload } from '../../../shared/access'
 import type { Local } from '../../../shared/model'
@@ -20,16 +21,17 @@ export function miguVideos(group: Row, page: number) {
   const seen = new Set<string>()
   const songs = rows.flatMap((t) => {
     const album = rowsOf(t.albums)[0]
+    const artists = miguCredits(t.singers)
     return rowsOf(t.mvList).flatMap((v) => {
       if (v.resourceType !== 'D' || !valid(v.id) || !copyright(v.copyrightId) || seen.has(v.id)) return []
       seen.add(v.id)
       return metadata(
-        remoteTrack('MG', v.id, t.name, t.singers, album?.name || 'MV', seconds(t.mvDuration), true),
+        remoteTrack('MG', v.id, t.name, artists.length ? artists : t.singers, album?.name || 'MV', seconds(t.mvDuration), true),
         miguCover(v.mvPicUrl),
         {
           copyrightId: v.copyrightId,
           releaseId: clean(album?.id) || undefined,
-          credits: credits(t.singers),
+          credits: artists,
           playCount: playCount(v.playNum),
           noDownload: deniesDownload(v) || deniesDownload(t)
         }
@@ -80,14 +82,14 @@ async function detail(video: Local, purpose: Purpose, signal: AbortSignal) {
       (!video.duration || Math.abs(video.duration - duration) <= Math.max(3, duration * 0.02))
   )
   const ids = clean(t.singerId).split('|')
-  const artists = clean(t.singer)
+  const artists = miguCredits(clean(t.singer)
     .split('|')
-    .map((name, i) => ({ id: ids[i], name }))
+    .map((name, i) => ({ id: ids[i], name })))
   const [item] = metadata(
     remoteTrack('MG', id, t.songName, artists, 'MV', duration, true),
     miguCover(t.imgs),
     {
-      credits: credits(artists),
+      credits: artists,
       copyrightId: t.copyrightId,
       playCount: playCount(obj(t.opNumItem).playNum),
       aspectRatio: clean(t.aspectRatio),

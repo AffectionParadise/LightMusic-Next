@@ -1,9 +1,11 @@
 import { releaseDate } from '../../shared/albumDate'
 export { releaseDate } from '../../shared/albumDate'
 import { validUserId } from '../../shared/user'
+import { validArtistId } from '../../shared/artist'
 import { playCount } from '../../shared/playCount'
 import { load } from 'cheerio'
-import { clean, obj, names } from '../media/remote'
+import { artistNames, displayText } from '../media/displayText'
+import { clean, credits, obj, names } from '../media/remote'
 import { picture, avatarPicture, coverUrl } from '../../shared/picture'
 import type { PlaylistInfo } from '../../shared/playlist'
 import type { Results } from './catalogue'
@@ -45,7 +47,7 @@ function labels(value: unknown) {
     ...new Set(
       list
         .map((t) =>
-          typeof t === 'string' ? clean(t) : clean(obj(t).name || obj(t).tagname || obj(t).tagName)
+          typeof t === 'string' ? displayText(t) : displayText(obj(t).name || obj(t).tagname || obj(t).tagName)
         )
         .filter((t) => t && t.length < 60)
     )
@@ -58,13 +60,13 @@ export function collectionInfo(
   kind: 'album' | 'playlist' | 'artist' | 'radio' | 'user' = 'playlist'
 ): PlaylistInfo {
   if (d.id != null && String(d.id) !== id) throw Error('schema id')
-  const name = clean(d.name)
+  const name = displayText(d.name)
   if (!name) throw Error('schema')
   const ownerId = clean(d.owner)
   const plays = playCount(d.plays)
   return {
     item: {
-      kind, source, id, name, by: clean(d.by), plays,
+      kind, source, id, name, by: displayText(d.by), plays,
       image: kind === 'user' ? avatarPicture(d.image) : picture(coverUrl(source, d.image))
     },
     ownerId: (source === 'QQ' && kind === 'playlist'
@@ -82,12 +84,24 @@ export interface AlbumFields extends CollectionFields {
   company?: unknown
   language?: unknown
 }
+function albumArtists(source: string, data: AlbumFields) {
+  const field = source === 'QQ' ? 'mid' : source === 'QI' ? 'artistCode' : 'id'
+  const structured = credits(data.by, field)
+  const labels = artistNames(names(data.by))
+  const ids = clean(data.owner).split('|')
+  const artists = structured.length ? structured : labels.map((name, i) => ({
+    name, id: labels.length === ids.length ? ids[i] : ''
+  }))
+  return artists.map(({ name, id }) => ({
+    name, id: id && id !== '0' && validArtistId(source, id) ? id : undefined
+  }))
+}
 // Metadata is optional. Never replace the requested album with a different
 // release from a provider's recommendations or an unrelated search result.
 export function withAlbum(result: Results, source: string, id: string, data: AlbumFields): Results {
   if (data.id != null && clean(data.id) !== id) throw Error('schema id')
   const first = result.songs[0]
-  const name = clean(data.name) || first?.album
+  const name = displayText(data.name) || first?.album
   if (!name) return result
   // Album metadata can lag behind its track endpoint, especially for
   // brand new singles. Never display fewer tracks than are already listed.
@@ -109,9 +123,15 @@ export function withAlbum(result: Results, source: string, id: string, data: Alb
     },
     'album'
   )
+  // A track credit is not evidence of album ownership, especially on compilations.
+  const artists = albumArtists(source, data)
+  if (artists.length) {
+    album.artists = artists
+    if (artists.length > 1) album.ownerId = undefined
+  }
   album.published = releaseDate(data.published)
-  album.company = clean(data.company) || undefined
-  album.language = clean(data.language) || undefined
+  album.company = displayText(data.company) || undefined
+  album.language = displayText(data.language) || undefined
   for (const song of result.songs) {
     if (!song.remote) continue
     song.album ||= name

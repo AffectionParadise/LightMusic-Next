@@ -1,6 +1,7 @@
 import { albumByline, releaseDate } from '../../shared/albumDate'
+import { displayText } from '../media/displayText'
 import { songFields } from './songFields'
-import { entityPlays, providerPlays } from '../../shared/playCount'
+import { entityPlays, playCount, providerPlays } from '../../shared/playCount'
 import { catalogueQuality } from './catalogueQuality'
 import { mvBinding } from '../media/mvBinding'
 import { body, json, clean, names, credits, obj, field, remoteTrack, rowsOf } from '../media/remote'
@@ -57,7 +58,7 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
   for (const t of asRows(data)) {
     const [key, title, by, art, details] = map(t)
     const id = clean(key),
-      name = clean(title)
+      name = displayText(title)
     const valid = kind === 'user' && source === 'QQ' ? validUserId(source, id) : /^[\w-]{1,120}$/.test(id)
     if (!valid || !name || unique.has(id)) continue
     unique.add(id)
@@ -200,12 +201,26 @@ export function qqSong(t: Row) {
     }
   )
 }
-// Kuwo can leave one or more literal backslashes before the artist separator
-// after JSON parsing. Decode only that separator, never arbitrary escapes.
+export function ncVideoArtists(t: Row) {
+  const artists = credits(t.artists)
+  return artists.length ? artists : credits([t.artist])
+}
+export function ncVideo(t: Row) {
+  const artists = ncVideoArtists(t)
+  return metadata(
+    remoteTrack('NC', t.id, t.name, artists.length ? artists : t.artistName, 'MV', Number(t.duration) / 1000, true),
+    t.cover || t.imgurl || t.picUrl,
+    {
+      playCount: providerPlays(t, true) ?? playCount(t.playTime),
+      credits: artists,
+      videoType: t.type,
+      mlogId: t.mlogId
+    }
+  )
+}
 export function kwArtists(t: Row) {
-  const text = (value: unknown) => clean(value).replace(/\\+u0026/gi, '&')
-  const ids = text(t.allartistid || t.ALLARTISTID || t.ARTISTID || t.artistid).split(/[,;&|]/)
-  const credits = text(t.ARTIST || t.artist)
+  const ids = clean(t.allartistid || t.ALLARTISTID || t.ARTISTID || t.artistid).split(/\\+u0026|[,;&|]/i)
+  const credits = displayText(t.ARTIST || t.artist)
     .split(/\s*[&＆、]\s*/)
     .map((name, i) => ({ id: ids[i]?.trim() || '', name }))
     .filter(({ name }) => name)

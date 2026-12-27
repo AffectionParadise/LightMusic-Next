@@ -1,7 +1,7 @@
 import type { Local } from '../../../shared/model'
 import { entityPlays } from '../../../shared/playCount'
 import { collectionInfo, withAlbum } from '../../catalogue/collectionInfo'
-import { asRows, kwSong, tracks, playlistPage, type Row } from '../../catalogue/catalogue'
+import { asRows, kwArtists, kwSong, tracks, playlistPage, type Row } from '../../catalogue/catalogue'
 import { kwId, optional, pc, playlistArt, recording, recover, web } from '../../catalogue/kuwo'
 import { supplement } from '../../catalogue/songFields'
 import { clean, obj } from '../../media/remote'
@@ -86,11 +86,12 @@ export async function collectionPage(id: string, album: boolean, page: number, s
   if (!album) return result
   const art = clean(main?.pic || main?.img)
   const url = art && !/^https?:|^\/\//.test(art) ? 'https://img4.kuwo.cn/star/albumcover/' + art : art
+  const singers = kwArtists(main?.artist ? main : detail || {})
   return withAlbum(result, 'KW', id, {
     id,
     name: main?.name || main?.album || main?.title || detail?.album,
-    by: main?.artist || detail?.artist,
-    owner: main?.artistid || detail?.artistid,
+    by: singers.credits,
+    owner: singers.credits.length === 1 ? singers.credits[0].id : undefined,
     text: main?.info || detail?.albuminfo,
     company: main?.company,
     language: main?.lang || detail?.lang,

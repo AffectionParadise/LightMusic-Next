@@ -1,5 +1,6 @@
 import { qqMvBatch, videoDate } from '../media/mvDetails'
 import { clean, credits, names, obj, remoteTrack, rowsOf } from '../media/remote'
+import { artistNames } from '../media/displayText'
 import {
   asRows,
   metadata,
@@ -42,8 +43,13 @@ export async function artistAlbums(id: string, page: number, signal: AbortSignal
 }
 
 export function qqVideoRow(t: Row, extra: Row = {}) {
-  const singers = names(t.singers) ? t.singers : names(t.singer_list) ? t.singer_list : extra.singers
-  const by = names(singers) || t.singer_name || t.singername
+  // Some search rows reuse a placeholder singerMID across unrelated videos.
+  // Trust only IDs paired with a name in the structured singer list.
+  const singers = [t.singers, t.singer_list, extra.singers]
+    .map(list => credits(list, 'mid'))
+    .find(list => list.length)
+  const by = singers ?? artistNames(names(t.singers) || names(t.singer_list) || t.singer_name || t.singername)
+    .map(name => ({ name, id: '' }))
   return metadata(
     remoteTrack(
       'QQ',
@@ -56,7 +62,7 @@ export function qqVideoRow(t: Row, extra: Row = {}) {
     ),
     t.picurl || t.mv_pic_url || extra.cover_pic,
     {
-      credits: credits(singers, 'mid'),
+      credits: by,
       pubTime: videoDate(t.pubdate || t.publish_date || extra.pubdate),
       playCount: resultCount(t.playcnt ?? t.play_count ?? extra.playcnt)
     }

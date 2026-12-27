@@ -1,4 +1,4 @@
-import { asRows, tiles, type Row } from '../../catalogue/catalogue'
+import { asRows, kwArtists, tiles, type Row } from '../../catalogue/catalogue'
 import { classified, kwId, musicInfo, optional, playlistCards, web } from '../../catalogue/kuwo'
 import { obj, clean } from '../../media/remote'
 import { albumCover } from './charts'
@@ -80,7 +80,7 @@ export async function radio(page: number, signal: AbortSignal) {
   signal.throwIfAborted()
   if (rows.length && !albums.length) throw Error('schema')
   return {
-    ...tiles('KW', 'album', albums.filter(Boolean), (t) => [t.albumid, t.album, t.artist, t.pic]),
+    ...tiles('KW', 'album', albums.filter(Boolean), (t) => [t.albumid, t.album, kwArtists(t).artist, t.pic]),
     more: false
   }
 }

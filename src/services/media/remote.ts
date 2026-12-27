@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { sourceIndex } from '../../shared/sources'
+import { displayText } from './displayText'
 import type { Local } from '../../shared/model'
 type Data = Record<string, unknown>
 export function obj(d: unknown): Data {
@@ -30,25 +31,25 @@ export const clean = (v: unknown) =>
     .replace(/&nbsp;/g, ' ')
     .trim()
     .slice(0, 512)
-export const names = (v: unknown) =>
-  Array.isArray(v)
-    ? v
-        .map((item) => clean(obj(item).name || obj(item).artistName || obj(item).singerName))
-        .filter(Boolean)
-        .join(' / ')
-    : clean(v)
+export function names(v: unknown) {
+  if (!Array.isArray(v)) return displayText(v)
+  return v.map(item => {
+    const row = obj(item)
+    return displayText(typeof item === 'string' ? item : row.name || row.artistName || row.singerName)
+  }).filter(Boolean).join(' / ')
+}
 // Preserve artist order. A missing ID leaves that credit as text.
 export function credits(artists: unknown, field = 'id') {
   return rowsOf(artists)
     .slice(0, 30)
-    .map((a) => ({ id: clean(a[field]), name: clean(a.name || a.singerName || a.artistName) }))
+    .map((a) => ({ id: clean(a[field]), name: displayText(a.name || a.singerName || a.artistName) }))
     .filter((a) => a.name)
 }
 export function kugouAuthors(value: unknown) {
   return rowsOf(value)
     .slice(0, 30)
     .map((a) => ({
-      name: clean(a.author_name || a.singername || a.name || a.Name),
+      name: displayText(a.author_name || a.singername || a.name || a.Name),
       id: clean(a.author_id || a.singerid || a.id || a.ID)
     }))
     .filter((a) => a.name)
@@ -63,14 +64,14 @@ export function remoteTrack(
   video = false
 ): Local[] {
   const key = clean(id),
-    name = clean(title)
+    name = displayText(title)
   if (!key || !name || key.length > 120 || sourceIndex(source) < 0) return []
   const sec = Number(duration)
   const remote = {
     id: key,
     name,
     artist: names(artist),
-    albumName: clean(album),
+    albumName: displayText(album),
     duration: sec > 0 && Number.isFinite(sec) ? sec : 0,
     source: sourceIndex(source)
   }

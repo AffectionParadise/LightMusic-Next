@@ -5,7 +5,8 @@ import { qqBatch, qqNumber, verifyDiss, enrich } from '../../catalogue/qqTracks'
 import type { AlbumFields } from '../../catalogue/collectionInfo'
 import { qqSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
-import { clean, obj, field, rowsOf } from '../../media/remote'
+import { clean, names, obj, field, rowsOf } from '../../media/remote'
+import { artistNames } from '../../media/displayText'
 import {
   playlistPage,
   resultCount,
@@ -339,7 +340,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       tiles('QQ', 'album', list, (t) => [
         t.albumMID || t.album_mid,
         t.albumName || t.album_name,
-        t.singerName || t.singer_list,
+        names(t.singer_list) || artistNames(t.singerName).join(' / '),
         t.albumPic || qqCover(t.albumMID || t.album_mid),
         { trackCount: resultCount(t.song_count) }
       ])

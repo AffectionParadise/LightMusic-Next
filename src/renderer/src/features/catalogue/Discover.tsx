@@ -1749,6 +1749,7 @@ function Station({
             count={galleryDetail && !cardCount?.photos ? undefined : cardCount}
             loading={loading && !result.detailCard}
             owner={(id, name) => void load('artistId', id, 1, name, true, result.source)}
+            navigate={(target) => void load(target.kind, target.term, 1, target.name, true, target.source)}
             refresh={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}
           />
         )}

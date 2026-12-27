@@ -3,7 +3,8 @@ import { sourceAdapter } from '../sources/registry'
 import { kugouVideoPlays, playCount } from '../../shared/playCount'
 import { deniesDownload } from '../../shared/access'
 import type { Local } from '../../shared/model'
-import { get, kwArtists, picture, qqRequest, type Row } from '../catalogue/catalogue'
+import { get, kwArtists, ncVideoArtists, picture, qqRequest, type Row } from '../catalogue/catalogue'
+import { displayText } from './displayText'
 import { checkVideoAccess, NotAvailable, type Purpose } from './mediaSources'
 import { clean, credits, kugouAuthors, names, obj } from './remote'
 import { ncRead, canRetry, budget } from '../integrations/neteaseRead'
@@ -82,13 +83,13 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
     published: unknown,
     plays: unknown,
     duration: number
-  let authors: unknown
+  let authors: ReturnType<typeof credits>
   switch (video.source) {
     case 'NC': {
       data = await ncMvInfo(id, signal)
       title = data.name
-      artist = data.artistName || data.artists
-      authors = credits(data.artists)
+      authors = ncVideoArtists(data)
+      artist = authors.length ? authors : data.artistName
       cover = data.cover
       duration = Number(data.duration) / 1000
       published = data.publishTime
@@ -119,7 +120,7 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
       const by = parts.length > 1 ? parts.shift() : ''
       title = data.videoname || parts.join(' - ')
       authors = kugouAuthors(data.authors)
-      artist = data.singername || by || authors
+      artist = authors.length ? authors : data.singername || by
       cover = clean(data.imgurl).replace('/{size}', '')
       duration = Number(data.mv_timelength) / 1000
       published = data.update
@@ -161,7 +162,7 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
   checkVideoAccess(data, purpose)
   // A video opened for playback can later be downloaded from the queue.
   if (deniesDownload(data)) video.remote.noDownload = true
-  video.title = clean(title).slice(0, 512) || video.title
+  video.title = displayText(title) || video.title
   video.artist = names(artist).slice(0, 512) || video.artist
   if (duration > 0 && Number.isFinite(duration)) video.duration = duration
   if (Array.isArray(authors) && authors.length) video.remote.credits = authors

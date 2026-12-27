@@ -1,8 +1,9 @@
-import type { Entity } from './model'
+import type { Entity, Track } from './model'
 
 export interface PlaylistInfo {
   item: Entity
   ownerId?: string
+  artists?: Track['credits']
   publicOwner?: import('./comments').CommentAuthor
   tracks?: number
   albums?: number

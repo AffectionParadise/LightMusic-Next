@@ -139,9 +139,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       const published = clean(t.publish).replace(' ', 'T')
       if (!/^[a-f0-9]{32}$/.test(hash) || seen.has(hash)) return []
       if (published && Date.parse(published + '+08:00') > now) return []
-      const singers = rowsOf(t.authors)
-        .map((a) => ({ name: clean(a.singername), id: clean(a.singerid) }))
-        .filter((a) => a.name)
+      const singers = kugouAuthors(t.authors)
       const artist = singers.length ? singers : t.singername
       const rows = remoteTrack('KG', hash, t.videoname, artist, 'MV', Number(t.duration) / 1000, true)
       if (rows.length) seen.add(hash)
@@ -367,9 +365,9 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     const prefix = parts.length > 1 ? parts.shift() : ''
     const artist = authors.length ? authors : t.singername || t.singer_name || prefix
     const title = t.videoname || t.songname || t.song_name || parts.join(' - ')
-    const artistId =
-      t.singerid ||
-      (kind === 'artistId' && typeof artist === 'string' && !/[、&]|\s\/\s/.test(artist) ? term : undefined)
+    const artistId = typeof artist === 'string' && !/[、&]|\s\/\s/.test(artist)
+      ? t.singerid || (kind === 'artistId' ? term : undefined)
+      : undefined
     const id = mv ? hash : t.album_audio_id || t.audio_id || hash
     return metadata(
       remoteTrack('KG', id, title, artist, mv ? 'MV' : t.album_name || t.albumname, t.duration, mv),
