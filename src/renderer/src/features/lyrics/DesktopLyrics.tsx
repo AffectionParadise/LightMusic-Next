@@ -1,3 +1,4 @@
+import { usePreviewExit } from '../../lib/Interactions'
 import { Hints, iconHint } from '../../ui/Tooltip'
 import { useReadingLine } from './useReadingLine'
 import { settingHelp } from '../settings/settingHelp'
@@ -286,6 +287,9 @@ export function DesktopLyrics({
   const reader = useReadingLine(s.lines, s.session, en, p.lock)
   const editing = shown && !p.lock && s.desktop
   const options = editing && expanded
+  // Activation can move directly to a different native window before the
+  // pointer leaves this shaped region. Preserve the usual exit animation.
+  usePreviewExit(s.desktop && !p.lock, leave)
   function dismiss() {
     clearTimeout(hover.current)
     expand(false)
@@ -333,7 +337,7 @@ export function DesktopLyrics({
     // On a direct exit, React receives pointerout before the document's
     // pointerleave clears keyboard mode. Check again after the grace period.
     hover.current = window.setTimeout(() => {
-      if (!root.current?.matches('[data-list-keys] :has(:focus-visible)')) dismiss()
+      if (!document.hasFocus() || !root.current?.matches('[data-list-keys] :has(:focus-visible)')) dismiss()
     }, 340)
   }
   return (
@@ -351,6 +355,7 @@ export function DesktopLyrics({
         .join(' ')}
       style={{ ...style, '--reading-height': deskHeight(p) + 'px' } as CSSProperties}
       onPointerEnter={enter}
+      onPointerMove={editing && !dragging ? () => clearTimeout(hover.current) : undefined}
       onPointerLeave={leave}
       onKeyDownCapture={reveal}
       onFocusCapture={reveal}

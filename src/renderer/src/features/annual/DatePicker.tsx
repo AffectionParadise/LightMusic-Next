@@ -1,3 +1,4 @@
+import { usePreviewExit } from '../../lib/Interactions'
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { Icon } from '../../ui/Controls'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
@@ -121,6 +122,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   const [to, setTo] = useState(isoDay(range.end))
   const [edge, setEdge] = useState<'start' | 'end'>('start')
   const [hover, point] = useState<number>()
+  usePreviewExit(hover !== undefined, () => point(undefined))
   const [typed, edit] = useState<string>()
   const typedDay = typed === undefined ? undefined : parseDay(q.kind === 'month' ? typed + '-01' : typed)
   const canType = q.kind === 'day' || q.kind === 'week' || q.kind === 'month'

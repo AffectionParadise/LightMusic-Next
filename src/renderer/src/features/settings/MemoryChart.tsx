@@ -1,3 +1,4 @@
+import { usePreviewExit } from '../../lib/Interactions'
 import { Icon } from '../../ui/Controls'
 import { useId, useState } from 'react'
 import type { Point, ProcessReading } from '../../../../shared/developer'
@@ -27,6 +28,7 @@ export function MemoryChart({ points, processes, en, clear }: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const [metric, pick] = useState<Key>('working')
   const [cursor, highlight] = useState<number>()
+  usePreviewExit(cursor !== undefined, () => highlight(undefined))
   const gradient = useId()
   const latest = points.at(-1)
   if (!latest)

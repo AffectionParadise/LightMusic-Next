@@ -90,7 +90,7 @@ async function keyboardTakeover(target, part, key, next = 'Tab') {
   assert.equal(await prop(part, key), idle, String(target) + ' pointer exit')
   assert.equal(after, idle, String(target) + ' keyboard takeover')
 }
-async function blurAndRestore(page) {
+async function blurAndRestore(page, whileBlurred) {
   // Exercise activation in the isolated WebView without focusing an OS window.
   const win = await app.browserWindow(page)
   const session = await page.context().newCDPSession(page)
@@ -103,6 +103,7 @@ async function blurAndRestore(page) {
     await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
     await win.evaluate((b) => b.blurWebView())
     await page.waitForFunction(() => !document.hasFocus())
+    await whileBlurred?.()
     await win.evaluate((b) => b.focusOnWebView())
     await session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await page.waitForFunction(() => document.hasFocus())
@@ -221,6 +222,16 @@ async function desktop() {
   const menu = page.locator('[data-tip="显示选项"],[data-tip="Display options"]')
   await page.locator('.desktop.editing').waitFor()
   await check('desktop reset', () => keyboardTakeover(reset, reset.locator('span'), 'textDecorationLine'))
+  await check('desktop interruption without pointerleave', async () => {
+    await reset.hover()
+    await page.locator('.desktop.editing').waitFor()
+    await blurAndRestore(page, () =>
+      page.waitForFunction(() => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0')
+    )
+    await exit(page)
+    await page.mouse.move(150, 80)
+    await page.locator('.desktop.editing').waitFor()
+  })
   await check('desktop options', async () => {
     await page.mouse.move(160, 78)
     for (let i = 0; i < 3; i++) {

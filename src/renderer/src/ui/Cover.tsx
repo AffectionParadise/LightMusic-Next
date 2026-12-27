@@ -1,3 +1,4 @@
+import { usePreviewExit } from '../lib/Interactions'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { coverSpring } from '../../../core/motion'
 import fallback from '../../../../resources/icon/brand/cover.svg'
@@ -59,6 +60,7 @@ export function Cover({
   const ref = useRef<HTMLImageElement>(null)
   const scale = paused && !reduce ? 0.8 : 1
   const last = useRef(scale)
+  usePreviewExit(tilt && !reduce, () => ref.current?.style.removeProperty('transform'))
   useLayoutEffect(() => {
     const el = ref.current!
     if (!el.closest('.album')) return

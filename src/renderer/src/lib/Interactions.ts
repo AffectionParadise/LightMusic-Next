@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type SetStateAction } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState, type SetStateAction } from 'react'
 import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
 import { createPickerHighlight } from '../ui/pickerHighlight'
 import { watchTextareaResize } from '../ui/textareaMotion'
@@ -68,6 +68,25 @@ export function useInputModality(host: Window = window) {
   }, [host])
 }
 
+// Transient previews also need an exit when capture is cancelled or a
+// different window takes over without a final pointerleave. Never blur the
+// actual control or reset its keyboard selection.
+export function usePreviewExit(enabled: boolean, clear: () => void) {
+  const reset = useEffectEvent(clear)
+  useEffect(() => {
+    if (!enabled) return
+    const controller = new AbortController()
+    const { signal } = controller
+    window.addEventListener('blur', reset, { signal })
+    window.addEventListener('pointercancel', reset, { signal, capture: true })
+    document.documentElement.addEventListener('pointerleave', reset, { signal })
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) reset()
+    }, { signal })
+    return () => controller.abort()
+  }, [enabled])
+}
+
 // A partly clipped result is already under the pointer. Scrolling it into
 // view on hover moves the list underneath the cursor, especially on reversal.
 export function useResultSelection(initial = 0) {
@@ -77,17 +96,7 @@ export function useResultSelection(initial = 0) {
   const [preview, setPreview] = useState<number | null>(null)
   const hovered = preview !== null
   const clearPreview = useCallback(() => setPreview(null), [])
-  useEffect(() => {
-    if (!hovered) return
-    window.addEventListener('blur', clearPreview)
-    window.addEventListener('pointercancel', clearPreview, true)
-    document.documentElement.addEventListener('pointerleave', clearPreview)
-    return () => {
-      window.removeEventListener('blur', clearPreview)
-      window.removeEventListener('pointercancel', clearPreview, true)
-      document.documentElement.removeEventListener('pointerleave', clearPreview)
-    }
-  }, [hovered, clearPreview])
+  usePreviewExit(hovered, clearPreview)
   function select(next: SetStateAction<number>) {
     setCursor((before) => ({ index: typeof next === 'function' ? next(preview ?? before.index) : next }))
     clearPreview()

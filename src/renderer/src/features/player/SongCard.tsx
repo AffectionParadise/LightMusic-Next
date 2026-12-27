@@ -1,3 +1,4 @@
+import { usePreviewExit } from '../../lib/Interactions'
 import { useEffect, useRef, useState } from 'react'
 import { active } from '../../../../shared/model'
 import type { Shared } from '../../App'
@@ -15,6 +16,7 @@ export function SongCard({
     p = s.prefs
   const [drag, move] = useState<{ x: number; y: number }>()
   const [hover, enter] = useState(false)
+  usePreviewExit(hover, () => enter(false))
   const [focused, focus] = useState(false)
   const [expired, expire] = useState(false)
   const start = useRef({ x: 0, y: 0 })
@@ -75,6 +77,7 @@ export function SongCard({
         }}
         onPointerMove={(e) => {
           const el = e.currentTarget
+          if (!hover && e.pointerType !== 'touch' && !e.buttons) enter(true)
           if (!el.hasPointerCapture(e.pointerId)) return
           const area = el.parentElement!.getBoundingClientRect()
           move({
