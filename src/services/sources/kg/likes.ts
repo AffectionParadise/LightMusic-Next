@@ -146,8 +146,33 @@ export async function heartList(client: AccountClient, user: Self) {
   if (count > 10000) throw Error('limit')
   return { list, count }
 }
-async function snapshot(client: AccountClient, user: Self, forWrite = false) {
-  const { list, count } = await heartList(client, user)
+// Ordinary playlists share the member transport with hearts but not the
+// target selection. Default, saved, album and unclassified rows stay read-only.
+export function ordinary(row: Record<string, unknown>, user: Self) {
+  return owned(row, user) && countOf(row.is_def) === 0 && !!numeric(row.listid) &&
+    !numeric(row.musiclib_id) && !numeric(row.album_id) && Number.isSafeInteger(fileCount(row)) &&
+    fileCount(row) <= 10000
+}
+async function personalList(client: AccountClient, user: Self, list: string) {
+  if (!numeric(list)) throw Error('changed')
+  let count: number | undefined
+  for (let page = 1; ; page++) {
+    const { rows, more } = await library(client, user, page)
+    for (const row of rows) {
+      if (numeric(row.listid) !== list) continue
+      if (!ordinary(row, user) || count !== undefined) throw Error('changed')
+      count = fileCount(row)
+    }
+    if (!more) break
+    if (page >= 20) throw Error('limit')
+  }
+  if (count === undefined) throw Error('changed')
+  return { list, count }
+}
+async function snapshot(client: AccountClient, user: Self, forWrite = false, target?: string) {
+  const { list, count } = target === undefined
+    ? await heartList(client, user)
+    : await personalList(client, user, target)
   const files = new Map<string, string>()
   // A fresh, owner-verified zero is authoritative for display and preview only.
   // A mutation still needs the full member response, even for an empty list.
@@ -179,20 +204,23 @@ export async function resolve(client: AccountClient, ids: string[]) {
   const map = new Map(tracks.map((t) => [t.remote?.id, t]))
   return valid.flatMap((id) => map.get(id) ?? [])
 }
-export const like: NonNullable<ProviderAccount['like']> = async (client, id, value, user) => {
+async function mutate(client: AccountClient, id: string, value: boolean, user: Self, target?: string) {
   if (!numeric(id)) throw Error('invalid')
-  const song = value ? (await resolve(client, [id]))[0]?.remote : undefined
-  const { list, files } = await snapshot(client, user, true)
+  const { list, files } = await snapshot(client, user, true, target)
   if (files.has(id) === value) return
+  client.signal.throwIfAborted()
   const base = { ...credentials(client, user), listid: Number(list), list_ver: 0, type: 0 }
   if (!value) {
     const fileid = files.get(id)
     if (!fileid || [...files.values()].filter((x) => x === fileid).length !== 1) throw Error('changed')
     await gateway(client, '/v4/delete_songs', cloud, { ...base, data: [{ fileid: Number(fileid) }] })
-    return
+    files.delete(id)
+    return files
   }
+  const song = (await resolve(client, [id]))[0]?.remote
   if (!song || song.id !== id || !fileHash(song.hash) || !numeric(song.releaseId))
     throw Error('unavailable')
+  client.signal.throwIfAborted()
   const data = [
     {
       number: 1,
@@ -213,4 +241,17 @@ export const like: NonNullable<ProviderAccount['like']> = async (client, id, val
     { ...base, slow_upload: 1, scene: 'false;null', data },
     { last_time: String(Math.floor(Date.now() / 1000)), last_area: 'gztx' }
   )
+  files.set(id, '')
+  return files
+}
+export const like: NonNullable<ProviderAccount['like']> = async (client, id, value, user) => {
+  await mutate(client, id, value, user)
+}
+export const member: NonNullable<ProviderAccount['member']> = async (client, user, list, id, add) => {
+  if (!numeric(list)) throw Error('unsupported')
+  const expected = await mutate(client, id, add, user, list)
+  if (!expected) return
+  const after = await snapshot(client, user, true, list)
+  if (after.files.size !== expected.size || [...expected.keys()].some(key => !after.files.has(key)))
+    throw Error('uncertain')
 }

@@ -4,7 +4,7 @@ import { authorized, parameters, request, seal, seconds } from './api'
 import { register } from './cloud'
 import { comment } from '../../integrations/kgComments'
 import { feed, feeds, fmFeedback } from './feeds'
-import { likes, like, resolve } from './likes'
+import { likes, like, member, resolve } from './likes'
 import { signKg } from '../../catalogue/kgCatalogue'
 import {
   accountAvatar,
@@ -141,6 +141,7 @@ export const account: ProviderAccount = {
   renew,
   feeds,
   fmFeedback,
+  member,
   likes,
   like,
   resolve,

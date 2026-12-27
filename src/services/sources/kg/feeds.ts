@@ -13,7 +13,7 @@ import { kgParamKey } from '../../catalogue/kgCatalogue'
 import { metadata, type Row } from '../../catalogue/catalogue'
 import { obj, rowsOf, remoteTrack, kugouAuthors } from '../../media/remote'
 import { authorized, gateway, seal, seconds, request } from './api'
-import { heartList, library, credentials, resolve, members, playlistMembers } from './likes'
+import { heartList, library, credentials, resolve, members, playlistMembers, ordinary } from './likes'
 import { fileHash, numeric, tiers, videoDetails } from './records'
 import { cloud } from './cloud'
 import { decode } from './search'
@@ -264,11 +264,17 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
   }
   if (feed === 'playlists') {
     const { rows, more } = await library(client, user, page)
+    const counts = new Map<string, number>()
+    for (const row of rows) {
+      const id = numeric(row.listid)
+      counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
     const items = rows.flatMap((r) =>
       typeof r.name === 'string' && r.name && Number(r.is_del) === 0
         ? [
             {
               title: r.name,
+              ...(ordinary(r, user) && counts.get(numeric(r.listid)) === 1 && { editable: true }),
               playlist: numeric(r.listid) || undefined,
               ...accountCard(r, { tracks: r.count ?? r.songcount })
             }
