@@ -155,7 +155,7 @@ const Wall = memo(function Wall({
   context: (m: CoverAction) => void
 }) {
   const viewport = useRef<HTMLDivElement>(null)
-  const [width, resize] = useState(0)
+  const [{ width, height }, resize] = useState({ width: 0, height: 0 })
   const all = useMemo(() => {
     const list = s.lists.find((x) => x.id === collection)
     const entries = list ? list.ids.map((id, i) => ({ id, key: String(i) })) : s.queue
@@ -175,15 +175,17 @@ const Wall = memo(function Wall({
   const [cursor, focus] = useState(Math.max(now, 0))
   useLayoutEffect(() => {
     const el = viewport.current!
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth) resize(el.clientWidth)
-    })
+    const measure = () => {
+      if (el.clientWidth) resize({ width: el.clientWidth, height: el.clientHeight })
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(el)
-    resize(el.clientWidth)
+    measure()
     return () => observer.disconnect()
   }, [])
   const gap = s.prefs.wallBleed ? 2 : width < 820 ? 10 : 14
-  const columns = Math.max(3, Math.round((width - gap) / Math.min(160, Math.max(102, width / 10.9))))
+  const cell = Math.min(160, Math.max(102, width / 10.9), Math.max(72, height - gap))
+  const columns = Math.max(3, Math.round((width - gap) / cell))
   const stride = Math.max(gap + 1, Math.floor((width - gap) / (columns + 0.5)))
   const size = stride - gap
   const rows = Math.ceil(items.length / columns)
@@ -199,6 +201,9 @@ const Wall = memo(function Wall({
   useLayoutEffect(() => {
     focus(Math.max(now, 0))
   }, [now, query, items.length, locate])
+  useLayoutEffect(() => {
+    if (locate) viewport.current?.scrollIntoView({ block: 'nearest' })
+  }, [locate])
   const reduce = useMotion(s.prefs).collections
   const interrupt = useCoverFollow(
     viewport,
@@ -231,6 +236,7 @@ const Wall = memo(function Wall({
       if (!items.length) return
       interrupt()
       viewport.current?.focus({ preventScroll: true })
+      viewport.current?.scrollIntoView({ block: 'nearest' })
       focus(0)
       grid.scrollToIndex(0, { align: 'start' })
       if (play) choose(0)
@@ -283,6 +289,7 @@ const Wall = memo(function Wall({
           interrupt()
           const i = Math.max(0, Math.min(items.length - 1, keys[e.key]))
           focus(i)
+          e.currentTarget.scrollIntoView({ block: 'nearest' })
           grid.scrollToIndex(Math.floor(i / columns), { align: 'auto' })
         } else return
         e.preventDefault()
@@ -423,6 +430,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         input.current?.select()
+        input.current?.closest('.browse-tools')?.scrollIntoView({ block: 'nearest' })
       } else if (e.key === 'Escape' && query) {
         e.preventDefault()
         search('')

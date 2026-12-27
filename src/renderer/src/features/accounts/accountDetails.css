@@ -398,11 +398,7 @@
 .account-stack {
   display: contents;
 }
-/* The short version owns its header and list in one scroll area. Never
-   put this scroller inside the extended virtual-library viewport. */
-main .library:has(> .account-content:not([hidden])) {
-  min-height: 0;
-}
+/* The short version owns its header and list in one scroll area. */
 .account-viewport {
   overflow-anchor: none;
   scrollbar-gutter: stable;
@@ -417,15 +413,13 @@ main .library:has(> .account-content:not([hidden])) {
 .account-viewport .account-results {
   scrollbar-gutter: auto;
 }
-@media (max-height: 445px) {
-  .account-top .account-session-scroll {
-    max-height: none;
-    overflow: visible;
-    padding-top: 4px;
-  }
-  .account-top .account-session {
-    padding: 8px;
-  }
+.account-viewport .account-top .account-session-scroll {
+  max-height: none;
+  overflow: visible;
+  padding-top: 4px;
+}
+.account-viewport .account-top .account-session {
+  padding: 8px;
 }
 .account-items.tiles > :not(.tile) {
   grid-column: 1/-1;

@@ -1,5 +1,5 @@
 import type { LibraryControls, ListControls } from '../../ui/listControls'
-import { listRows, useBrowsePosition } from '../../ui/useBrowsePosition'
+import { listRows, useBrowsePosition, useListViewport } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
 import { launchPage, listMemoryKey, viewId } from '../../../../core/browseMemory'
 import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
@@ -193,8 +193,8 @@ export function Library({
       })
   }, [selectedPage, favoriteTab, section, s.prefs.rememberLibraryPage, s.prefs.rememberTabs])
   const sidebar = useRef<HTMLElement>(null)
-  const scroll = useRef<HTMLDivElement>(null),
-    newSearch = useRef(false),
+  const { scroll, bind: bindList, bottom } = useListViewport()
+  const newSearch = useRef(false),
     returnTo = useRef<{ y: number; index: number; id: string; credit: number; compact: boolean } | null>(null),
     input = useRef<HTMLInputElement>(null),
     request = useRef(0),
@@ -524,6 +524,10 @@ export function Library({
   const local = page==='local'
   const music = useMusic(s,local,filter,liked)
   const content = useRef<HTMLElement>(null)
+  // Routes share the outer section. Only the inner lists restore saved rows.
+  useLayoutEffect(() => {
+    content.current?.scrollTo(0, 0)
+  }, [page])
   const motion = useMotion(p)
   const covers = useArtworkMotion(motion.collections)
   useLayoutEffect(() => covers.cancel, [covers, page, music.view])
@@ -614,7 +618,7 @@ export function Library({
   const height=local&&density!=='auto'?(density==='roomy'?76:trackHeight(density==='tight')):trackHeight(p.compact)
   const v = useVirtualizer({
     count: tracks.length,
-    scrollPaddingEnd: 135,
+    scrollPaddingEnd: bottom,
     getScrollElement: () => scroll.current,
     estimateSize: () => height,
     overscan: 8
@@ -641,6 +645,7 @@ export function Library({
     if (row) {
       pendingRow.current = null
       row.focus({ preventScroll: true })
+      list.scrollIntoView({ block: 'nearest' })
     }
   }
   useLayoutEffect(focusPendingRow)
@@ -759,6 +764,7 @@ export function Library({
       const row = node.querySelector<HTMLElement>('[data-row="' + index + '"]')
       const target = row?.querySelectorAll<HTMLElement>('.credit')[saved.credit] ?? row
       target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'nearest' })
     })
     return () => cancelAnimationFrame(frame)
   }, [online, catalogue])
@@ -772,7 +778,7 @@ export function Library({
       const primary = listPrimary(e)
       const focusSearch = primary && e.key.toLowerCase() === 'f'
       // Scrolling can collapse the heading while its own query still has focus.
-      const inQuery = focusSearch && online && e.target === input.current
+      const inQuery = focusSearch && e.target === input.current
       if (e.key !== 'Escape' && (blockedShortcut(e) || (!inQuery && editingShortcut(e)))) return
       if (
         queue ||
@@ -789,7 +795,8 @@ export function Library({
         input.current.focus()
         input.current.select()
         // Focusing an already active field won't scroll it back from the results.
-        if (online) input.current.form?.scrollIntoView({ block: 'nearest' })
+        const field = online ? input.current.form : input.current.closest('.filter')
+        field?.scrollIntoView({ block: 'nearest' })
         return
       }
       if (download || catalogSearch || music.browsing) return
@@ -1830,7 +1837,7 @@ export function Library({
                 ) : (
                   <>
                     <TrackHeading en={en} showPlays={showPlays} extra columns={local?{first:labelOf(a,en),second:labelOf(b,en)}:undefined}/>
-                    <div className="scroll" ref={scroll}>
+                    <div className="scroll" ref={bindList}>
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
                           const i = item.index,

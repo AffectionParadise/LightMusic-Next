@@ -1,7 +1,7 @@
 import { sourceName } from '../../../../shared/catalogue'
 import { useJob, useJobs } from './downloadProgress'
 import { useAccounts } from '../accounts/session'
-import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowsePosition'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { downloadCredits, type VisitCredit } from '../../../../shared/trackCredits'
 import { TrackLinks } from '../tracks/TrackLinks'
@@ -772,7 +772,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   }
   const compact = s.prefs.downloadCompact
   const anchor = useRef('')
-  const scroll = useRef<HTMLDivElement>(null)
+  const { scroll, bind: bindJobs, top, bottom } = useListViewport()
   usePaneMotion(scroll, scope, useMotion(s.prefs).lists)
   const terms = en
     ? ['All', 'Queue', 'Attention', 'Complete', 'Other']
@@ -847,6 +847,8 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   }, [jobs, folded, order, scope])
   const rows = useVirtualizer({
     count: visible.length,
+    scrollPaddingStart: top,
+    scrollPaddingEnd: bottom,
     getScrollElement: () => scroll.current,
     estimateSize: () => (compact ? 56 : 76),
     overscan: 6,
@@ -868,6 +870,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     if (row) {
       pending.current = null
       row.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'nearest' })
     }
   }
   useLayoutEffect(focusRow)
@@ -1159,7 +1162,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
       )}
       <div
         className="jobs"
-        ref={scroll}
+        ref={bindJobs}
         tabIndex={-1}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0 || pointer.current) return

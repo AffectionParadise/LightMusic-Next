@@ -269,12 +269,14 @@ export function HistoryList({
   function scrollTo(index: number, center = false) {
     const el = scroll.current
     if (!el) return
+    el.scrollIntoView({ block: 'end' })
     const bottom = parseFloat(getComputedStyle(el).paddingBottom) || 0
     const height = el.clientHeight - bottom
+    const header = timeline ? headingHeight : 0
     const start = layout.offsets[index],
       end = layout.offsets[index + 1]
-    if (center) el.scrollTop = (start + end - height - headingHeight) / 2
-    else if (start < el.scrollTop + headingHeight) el.scrollTop = start - headingHeight
+    if (center) el.scrollTop = (start + end - height - header) / 2
+    else if (start < el.scrollTop + header) el.scrollTop = start - header
     else if (end > el.scrollTop + height) el.scrollTop = end - height
   }
   // Unfold only the matching day/session before focusing the virtual row.

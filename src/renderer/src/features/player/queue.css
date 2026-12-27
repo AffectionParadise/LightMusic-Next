@@ -433,6 +433,13 @@
   }
 }
 @container queue-shell (max-height: 235px) {
+  .qb-content > .queue-board {
+    overflow-y: auto;
+  }
+  .qb-content > .queue-board .queue-list {
+    flex: 1 0 min(100%, 96px);
+    overscroll-behavior: auto;
+  }
   .queue-board .queue-bar {
     gap: 3px;
     padding-block: 1px;
@@ -444,6 +451,16 @@
 }
 
 @media (max-height: 360px) {
+  .library > .content.qb-content:not([hidden]) {
+    padding-block: 0;
+  }
+  .qb-content .queue-board .queue-foot {
+    padding-block: 0;
+    min-height: 30px;
+  }
+  .qb-content .queue-board .queue-foot :is(.btn, .pill) {
+    height: 30px;
+  }
   .queue-panel.queue-shell {
     padding-block: 2px;
   }

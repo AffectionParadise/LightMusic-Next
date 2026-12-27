@@ -25,6 +25,14 @@
   width: 100%;
   min-width: 0;
 }
+.folia-presentation > .pill {
+  --disclosure-label-wrap: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
 .folia-presentation-fields label {
   justify-content: space-between;
   padding-block: 0.45rem;

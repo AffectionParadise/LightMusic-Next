@@ -28,9 +28,9 @@ const panels = [
   'podcast',
   'commands'
 ]
-async function run(dpi, sizes) {
+async function run(dpi, sizes, dock = false) {
   using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-layout-'))
-  const rows = Array.from({ length: 12 }, (_, i) => ({
+  const rows = Array.from({ length: dock ? 55 : 12 }, (_, i) => ({
     id: 'NC-' + (8100 + i),
     title: '晚风 · A long track title with no break ' + '云上来信'.repeat(9) + i,
     artist: 'LightMusic Studio',
@@ -61,8 +61,14 @@ async function run(dpi, sizes) {
       prefs,
       lists: [
         { id: 'local', kind: 'local', title: '本地音乐', ids: rows.map((t) => t.id) },
-        { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+        { id: 'liked', kind: 'collection', title: '我喜欢', ids: dock ? rows.map(t => t.id) : [] },
+        ...(dock ? [{ id: 'test', kind: 'user', title: 'Playlist · 日落', ids: rows.map(t => t.id) }] : [])
       ],
+      history: dock ? rows.map(t => t.id) : [],
+      jobs: dock ? rows.map((t, i) => ({
+        id: (i + 1).toString(16).padStart(64, '0'), state: '已完成', kind: 'music',
+        title: t.title, actualSource: t.source, bytes: 9000, total: 9000, fileName: i + '.mp3'
+      })) : [],
       queue: rows.map(({ id }, i) => ({ id, key: 'k' + i })),
       current: 'k0',
       data: Object.fromEntries(rows.map((t) => [t.id, t]))
@@ -94,18 +100,19 @@ async function run(dpi, sizes) {
       assert.deepEqual(errors, [])
       return
     }
-    for (const [width, height, zoom, language] of sizes) {
+    for (const [width, height, zoom, language, barLift = 0] of sizes) {
       await win.evaluate((b, size) => b.setContentSize(...size), [width, height])
       await w.evaluate(
-        (language) =>
+        ([language, barLift]) =>
           window.light.send({
             type: 'settings',
             patch: {
               language,
+              barLift,
               appearanceMode: language === 'en' ? 'light' : 'dark'
             }
           }),
-        language
+        [language, barLift]
       )
       await w.locator(language === 'en' ? 'main.light' : 'main.dark').waitFor()
       // Let the native resize handler finish applying the user's zoom policy
@@ -128,6 +135,11 @@ async function run(dpi, sizes) {
         Math.abs(x * zoom - width) < 4 && Math.abs(y * zoom - height) < 4,
         'unexpected native size ' + label
       )
+      if (dock) {
+        const { checkDock } = await import('../helpers/viewport-dock.mjs')
+        await checkDock(w, nav, frame, rows.length, label, zoom === 1)
+        continue
+      }
       let i = 0,
         checkedHistory = false
       for (const el of await nav.all()) {
@@ -252,3 +264,11 @@ await run(1.25, [[1536, 864, 1, 'en']])
 await run(1.5, [[1280, 720, 1.25, 'zh']])
 await run(1.75, [[690, 490, 1, 'en']])
 await run(2, [[1280, 720, 1, 'zh']])
+if (!interrupt) await run(1.25, [
+  [690, 490, 1, 'zh', 96],
+  [690, 490, 1.25, 'en', 32],
+  [690, 490, 1.5, 'zh'],
+  [690, 490, 1.75, 'en', 96],
+  [690, 490, 2, 'zh'],
+  [690, 490, 2, 'en', 96]
+], true)

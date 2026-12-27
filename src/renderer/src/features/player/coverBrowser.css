@@ -369,4 +369,39 @@
   .browse-tools {
     margin-bottom: 3px;
   }
+  .cover-browser {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .cover-browser .cover-wall {
+    flex: 1 0 min(100%, 144px);
+    overscroll-behavior: auto;
+  }
+}
+@media (max-width: 600px) {
+  .browse-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    height: auto;
+    min-height: 0;
+    gap: 2px 12px;
+    padding: 6px 12px;
+  }
+  .browse-text {
+    display: contents;
+  }
+  .browse-tools {
+    grid-area: 1 / 1 / 2 / -1;
+    gap: 6px;
+    margin: 0 0 4px;
+  }
+  .browse-art {
+    grid-area: 2 / 1 / 4 / 2;
+    height: 52px;
+  }
+  .browse-lyric {
+    grid-column: 1 / -1;
+  }
 }

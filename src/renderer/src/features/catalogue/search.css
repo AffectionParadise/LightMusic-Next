@@ -1069,10 +1069,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     scrollbar-gutter: stable;
     scroll-padding-block: 4px;
   }
-  /* Let the header scroll away before reducing the list below two song rows. */
-  .search-page > .scroll {
-    flex: 1 0 min(100%, 128px);
-  }
   .search-page > .search-start {
     flex: none;
     overflow: visible;

@@ -212,14 +212,31 @@ export function PlaybackBar({
       if (motions.length) motions[0].onfinish = cancel
       else cancel()
     }
-    const resize = new ResizeObserver(position)
+    // A resize can move a focused row behind the dock without changing focus.
+    // Let virtual lists remeasure first, then reveal the same keyboard target.
+    let frame = 0
+    const resize = new ResizeObserver(() => {
+      position()
+      cancelAnimationFrame(frame)
+      const active = document.activeElement
+      if (mode !== 'full' || !active?.matches(':focus-visible') || !active.closest('.library, .cover-browser')) return
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== active) return
+        const target = active.ariaActiveDescendantElement ?? active
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      })
+    })
     resize.observe(root)
     if (slot) {
       resize.observe(slot)
       resize.observe(slot.parentElement!)
       resize.observe(slot.closest('.album')!)
     } else resize.observe(bar)
-    return () => { resize.disconnect(); root.style.removeProperty('--bar-lift') }
+    return () => {
+      resize.disconnect()
+      cancelAnimationFrame(frame)
+      root.style.removeProperty('--bar-lift')
+    }
   }, [mode, reduce, lift, layout, hideTools])
   return (
     <footer className="playback-bar" ref={ref} data-custom={layout?'':undefined} data-persist={persist?'':undefined}>

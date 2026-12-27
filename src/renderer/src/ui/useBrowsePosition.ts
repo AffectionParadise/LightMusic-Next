@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { viewId } from '../../../core/browseMemory'
 import { recall, remember } from './browseMemory'
 
@@ -36,6 +36,33 @@ export function restoredBatches(key: string, count: number, size: number) {
 
 export function listRows(count: number, id: Rows['id'], height: number): Rows {
   return { count, id, index: (y) => Math.floor(y / height), top: (i) => i * height }
+}
+
+// Virtual jumps need the same bounds as native Tab scrolling. The dock may
+// be inside the scroll padding or already outside the list in a short window.
+export function useListViewport() {
+  const scroll = useRef<HTMLDivElement>(null)
+  const [bounds, setBounds] = useState({ width: 0, top: 0, bottom: 0 })
+  const bind = useCallback((el: HTMLDivElement | null) => {
+    scroll.current = el
+    if (!el) return
+    function measure() {
+      if (!el?.clientWidth) return
+      const style = getComputedStyle(el)
+      const top = parseFloat(style.scrollPaddingTop) || 0
+      const bottom = parseFloat(style.scrollPaddingBottom) || 0
+      const width = el.clientWidth
+      setBounds(old => old.width === width && old.top === top && old.bottom === bottom ? old : { width, top, bottom })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    measure()
+    return () => {
+      observer.disconnect()
+      scroll.current = null
+    }
+  }, [])
+  return { scroll, bind, ...bounds }
 }
 
 // Native scrolling may outlive a React render. Keep the listener attached to

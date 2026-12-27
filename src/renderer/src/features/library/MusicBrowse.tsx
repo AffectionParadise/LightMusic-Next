@@ -1,4 +1,4 @@
-import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowsePosition'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarPlus, Disc3, Folder, MicVocal, Music2 } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -160,22 +160,8 @@ export function MusicNavigation(props: BrowseProps) {
 }
 export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps) {
   const menu = useItemMenu()
-  const ref = useRef<HTMLDivElement>(null)
+  const { scroll: ref, bind, width, bottom } = useListViewport()
   usePaneMotion(ref, m.view, useMotion(s.prefs).collections)
-  const [{ width, bottom }, resize] = useState({ width: 0, bottom: 0 })
-  useLayoutEffect(() => {
-    const el = ref.current!
-    function measureGrid() {
-      // The player can grow to a second row. Use the same inset as native Tab scrolling.
-      const bottom = parseFloat(getComputedStyle(el).scrollPaddingBottom) || 0
-      const width = el.clientWidth
-      resize((prev) => (prev.width === width && prev.bottom === bottom ? prev : { width, bottom }))
-    }
-    const observer = new ResizeObserver(measureGrid)
-    observer.observe(el)
-    measureGrid()
-    return () => observer.disconnect()
-  }, [])
   const columns = Math.max(2, Math.floor(width / 160))
   const height = Math.ceil((width - 12) / columns) + 58
   const virtual = useVirtualizer({
@@ -225,7 +211,7 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
     return () => cancelAnimationFrame(frame)
   }, [width, columns, height, bottom, virtual, m.groups, m.restoreGroup, m.groupOffset, covers])
   return (
-    <div className="scroll music-grid" ref={ref}>
+    <div className="scroll music-grid" ref={bind}>
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map(({ index: start, start: y }) => (
           <div

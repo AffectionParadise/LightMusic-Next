@@ -42,6 +42,14 @@
   }
 }
 @media (max-width: 640px) {
+  main.full:not([data-immersive]) > header .collapse {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    flex: none;
+    padding-inline: 7px;
+  }
   main .library {
     padding-inline: 5px;
   }
@@ -62,51 +70,72 @@
   main:not(.full) {
     --header-height: 40px;
   }
-  /* Allow the headers to scroll away before the last row reaches the dock.
-     Keep the list's own viewport for virtualisation and keyboard navigation. */
-  main .library-wrap:not([hidden]) {
-    overflow: auto;
-    scroll-padding-bottom: var(--bar-space);
-    overscroll-behavior: contain;
-  }
   main .library {
-    min-height: calc(365px + var(--bar-space));
     padding-top: 3px;
   }
 }
-@media (max-height: 460px), (max-width: 640px) and (max-height: 610px) {
-  /* The search header and the virtualised list must both scroll above the
-     dock. Reserve its measured footprint once, outside the two scroll areas.
-     Allow lift only while both rows of search controls still fit. */
-  main:not(.full):has(.search-page:not([hidden])) {
-    --dock-footprint: calc(var(--bar-space) - var(--bar-lift, 0px));
-    --compact-lift: clamp(0px, 100vh - var(--header-height) - var(--dock-footprint) - 96px, var(--bar-lift, 0px));
-    --search-room: calc(100vh - var(--header-height) - var(--dock-footprint) - var(--compact-lift));
-
-    & > .library-wrap:not([hidden]) {
-      margin-bottom: calc(var(--dock-footprint) + var(--compact-lift));
-      scroll-padding-bottom: 0;
-    }
-    & .library {
-      min-height: 0;
-    }
-    & .library > aside,
-    & .search-page > .scroll {
-      mask-image: none;
-      padding-bottom: 4px;
-      scroll-padding-bottom: 4px;
-    }
-    @media (forced-colors: active) {
-      & :is(.search-page, .playback-bar) .control-icon {
-        forced-color-adjust: none;
-        color: ButtonText;
-      }
+/* The three-row transport below 844px takes more vertical space. In short
+   windows reserve the measured dock once, outside both scrolling panes.
+   Leave room for two lines of controls even at maximum lift. */
+@media (max-height: 610px), (max-width: 843px) and (max-height: 720px) {
+  main {
+    --dock-footprint: calc(var(--bar-space) - var(--bar-lift, 0px) - var(--dock-trim, 0px));
+    --compact-lift: clamp(0px, 100vh - var(--header-height) - var(--dock-footprint) - 102px, var(--bar-lift, 0px));
+    --dock-inset: calc(var(--dock-footprint) + var(--compact-lift));
+  }
+  main > :is(.library-wrap, .cover-browser, .playpage.stack) {
+    margin-bottom: var(--dock-inset);
+  }
+  main > .library-wrap {
+    --bar-space: 0px;
+  }
+  main .library :is(aside, .content > .scroll, .account-stack > .scroll, .download-center > .jobs) {
+    mask-image: none;
+    padding-bottom: 4px;
+    scroll-padding-bottom: 4px;
+  }
+  /* Headers can scroll out of the way. Lists keep a real viewport for
+     virtualisation, sticky controls and keyboard navigation. */
+  main .library > .content:not(.annual-content, .history-content, .account-content, .qb-content) {
+    overflow-y: auto;
+    scroll-padding-block: 4px;
+  }
+  main .library > .content > :is(.scroll, .fav-empty):not(.search-start, .account-viewport) {
+    flex: 1 0 min(100%, 128px);
+  }
+  main .library .content > .empty {
+    flex: 1 0 auto;
+    justify-content: safe center;
+    padding-block: 8px;
+  }
+  main .library .download-center {
+    flex: 1 0 auto;
+  }
+  main .library .download-center > .jobs {
+    flex: 1 0 128px;
+  }
+  @media (forced-colors: active) {
+    main :is(.library, .playback-bar, .cover-browser) .control-icon {
+      forced-color-adjust: none;
+      color: ButtonText;
     }
   }
 }
-/* Use the same condensed transport for the two short-window layouts. */
+@media (max-height: 460px), (max-width: 640px) and (max-height: 610px) {
+  main .library {
+    --search-room: calc(100vh - var(--header-height) - var(--dock-inset));
+  }
+  main .library > .content:not(.history-content, .annual-content, .account-content) {
+    padding-top: 4px;
+  }
+  main .library .content > .heading {
+    padding-bottom: 6px;
+  }
+}
 @media (max-height: 445px) {
-  main:not(.full):has(:is(.account-content, .search-page):not([hidden])) {
+  main:has(> .playback-bar[data-mode='full']) {
+    /* The compact dock sits 5px from the bottom, with 5px above it. */
+    --dock-trim: 5px;
     & .playback-bar[data-mode='full']:not(.sidecontrols) {
       inset-inline: 6px;
       bottom: calc(5px + var(--compact-lift, 0px));

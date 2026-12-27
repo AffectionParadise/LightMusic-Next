@@ -12,5 +12,7 @@ function breakpoint(query: string) {
   }
 }
 export const useCompactLibrary = breakpoint('(max-width: 640px)')
-export const useShortAccount = breakpoint('(max-height: 445px)')
+// Match the reserved dock in compactLayout.css. A session panel, two rows
+// of tabs and the results must scroll as one when the dock takes this space.
+export const useShortAccount = breakpoint('(max-height: 610px), (max-width: 843px) and (max-height: 720px)')
 export const useNarrowAccount = breakpoint('(max-width: 760px)')

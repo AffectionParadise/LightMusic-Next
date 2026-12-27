@@ -156,7 +156,7 @@ async function exercise(dpi, variants) {
       const point = await row.elementHandle()
       const session = await w.context().newCDPSession(w)
       try {
-        for (const height of [490, 461, 446, 445, 420, 445, 446, 461, 490]) {
+        for (const height of [490, 720, 721, 720, 610, 490, 461, 446, 445, 420, 445, 446, 461, 490]) {
           await session.send('Emulation.setDeviceMetricsOverride', {
             width: 690,
             height,

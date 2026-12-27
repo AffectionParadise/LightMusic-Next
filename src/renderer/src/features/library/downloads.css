@@ -981,6 +981,31 @@
     gap: 2px;
   }
 }
+/* At high zoom the title, status and action columns no longer fit side by
+   side. Keep both sort buttons and let the measured row grow for progress. */
+@container downloads (width < 360px) {
+  .download-center .dl-labels {
+    grid-template-columns: max-content 1fr 1fr auto;
+    column-gap: 3px;
+  }
+  .download-center .job.dl-grid {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    row-gap: 2px;
+    min-height: var(--job-height);
+    height: auto;
+    padding-block: 4px;
+  }
+  .job > :is(.dl-check, .dl-controls) {
+    grid-row: 1 / 3;
+  }
+  .job > .dl-controls {
+    grid-column: 3;
+  }
+  .job > .job-status {
+    grid-column: 2;
+    margin-inline-start: 35px;
+  }
+}
 @media (max-height: 640px) {
   .dl-summary {
     padding: 0 4px;

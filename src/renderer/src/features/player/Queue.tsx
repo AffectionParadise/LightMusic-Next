@@ -340,6 +340,7 @@ export function QueueBoard({
     const i = keys.indexOf(key)
     if (i < 0) return
     point(key)
+    if (full) list.current?.scrollIntoView({ block: 'nearest' })
     v.scrollToIndex(i, { align: center ? 'center' : 'auto' })
   }
   const go = (step: number) => {
@@ -397,6 +398,7 @@ export function QueueBoard({
   const focusSearch = () => {
     search.current?.focus()
     search.current?.select()
+    if (full) search.current?.closest('.filter')?.scrollIntoView({ block: 'nearest' })
   }
   useLayoutEffect(() => {
     list.current?.focus({ preventScroll: true })
