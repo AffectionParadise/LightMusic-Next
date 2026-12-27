@@ -229,26 +229,20 @@ const sources = Array.from(
   read(pkg + 'catalog/source/NetResourceSource.java').matchAll(/int (\w+) = (\d+);/g),
   ([, key, i]) => [key, i]
 )
-fs.mkdirSync('docs/architecture', { recursive: true })
-fs.writeFileSync(
-  'docs/architecture/sources.md',
-  '# 原版来源与能力索引\n\n来自 SourceSupported 与 NetResourceSource。此表只表示 Java 版声明的能力，Electron 接入和实测状态见 progress.md。\n\n| ID | 来源 | 原版能力 |\n|---|---|---|\n' +
-    sources
-      .map(
-        ([k, i]) =>
-          '| ' +
-          i +
-          ' | ' +
-          k +
-          ' ' +
-          (cn['source.' + k] || '全部') +
-          ' | ' +
-          groups
-            .filter(([, g]) => g.includes(k))
-            .map(([name]) => name)
-            .join('、') +
-          ' |'
-      )
-      .join('\n')
-)
+// Only the ID list belongs to the importer. The version index and its anchors are edited by hand.
+const sourceIndex = 'docs/architecture/sources.md'
+const page = fs.readFileSync(sourceIndex, 'utf8').replaceAll('\r', '')
+const begin = '<!-- java-sources:start -->'
+const end = '<!-- java-sources:end -->'
+const before = page.indexOf(begin)
+const after = page.indexOf(end)
+if (before < 0 || after <= before || page.lastIndexOf(begin) !== before || page.lastIndexOf(end) !== after)
+  throw Error('Invalid Java source index markers')
+if (!sources.length || !groups.length) throw Error('Empty Java source capabilities')
+const capabilities = sources.map(([key, id]) => {
+  const names = groups.filter(([, group]) => group.includes(key)).map(([name]) => name)
+  return '- ID **' + id + '**\n  - 来源 ' + key + ' ' + (cn['source.' + key] || '全部') +
+    '\n  - 原版能力 ' + names.join('、')
+})
+fs.writeFileSync(sourceIndex, page.slice(0, before) + begin + '\n\n' + capabilities.join('\n') + '\n\n' + page.slice(after))
 console.log(files.length, styles.length, themes.length, sources.length)
