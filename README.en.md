@@ -51,7 +51,7 @@ Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without
 
 ## Screenshot
 
-![Album art and playback controls on the left, with synchronized Japanese lyrics, romanization and translation on the right](docs/screenshots/bad-apple.png)
+![Bad Apple!! with album art, spectrum and playback controls on the left, and synchronized Japanese lyrics, romanization and Chinese translation on the right](docs/screenshots/bad-apple.png)
 
 <details>
 <summary>Library and listening report screenshots</summary>

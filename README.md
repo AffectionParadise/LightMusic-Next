@@ -53,7 +53,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ## 软件截图
 
-![播放页左侧显示封面与播放控制，右侧同时显示日文歌词、罗马音和中文翻译](docs/screenshots/bad-apple.png)
+![《Bad Apple!!》播放页，左侧显示专辑封面、频谱与播放控制，右侧同步显示日文歌词、罗马音和中文翻译](docs/screenshots/bad-apple.png)
 
 <details>
 <summary>整理曲库与查看听歌报告</summary>
