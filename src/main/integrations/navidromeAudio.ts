@@ -10,6 +10,7 @@ type Login = { address: string; username: string; secret: string }
 export class NavidromeAudio {
   private readonly handles = new Map<string, string>()
   private lifetime = new AbortController()
+  song(handle: string) { return this.handles.get(handle) }
 
   reset() {
     this.lifetime.abort()

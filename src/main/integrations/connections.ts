@@ -24,6 +24,7 @@ const errorCodes = new Set([
   'address',
   'vault',
   'badData',
+  'uncertain',
   'style',
   'auth',
   'invalid',
@@ -43,7 +44,7 @@ export class Connections {
   private stream: Broadcast
   constructor(
     profile: string,
-    state: () => State,
+    private state: () => State,
     apply: (patch: Partial<Prefs>) => void,
     add: (path: string, item: ImportedSong) => Promise<void>,
     private syncThrottling: () => void,
@@ -87,6 +88,7 @@ export class Connections {
     return this.options.keepMotion && this.stream.count > 0
   }
   sample(bins: number[]) {
+    this.accounts.tick(this.state())
     this.stream.sample(bins)
   }
   private apply(next: ConnectionOptions, rotate?: 'obs' | 'stage') {

@@ -2,6 +2,7 @@ import type {
   ImportedSong, LibraryEntry, LibraryPage, LibraryQuery, RemoteSong, ServerInfo
 } from '../../shared/connections'
 import { responseBytes } from '../../services/media/remote'
+import { retainEntry, serverEdits, versionOf } from './serverEdits'
 
 type Row = Record<string, unknown>
 type Request = (resource: string, params: Record<string, string>, signal: AbortSignal) => Promise<Response>
@@ -27,6 +28,10 @@ export function navidrome(request: Request, signal: AbortSignal) {
   const extra = (method: string, params?: Record<string, string>) =>
     optional(get(method, params), signal)
   return {
+    edits: (username: string) => serverEdits(get, username),
+    async scrobble(id: string, submission: boolean) {
+      await get('scrobble', { id, submission: String(submission) })
+    },
     async profile(username: string): Promise<ServerInfo> {
       const [ping, extensions, who, dirs] = await Promise.all([
         extra('ping'), extra('getOpenSubsonicExtensions'), extra('getUser', { username }), extra('getMusicFolders')
@@ -42,7 +47,7 @@ export function navidrome(request: Request, signal: AbortSignal) {
         stream: same && typeof user.streamRole === 'boolean' ? user.streamRole : undefined
       }
     },
-    async browse(query: LibraryQuery): Promise<{ items: RemoteSong[]; library: LibraryPage }> {
+    async browse(query: LibraryQuery, username?: string): Promise<{ items: RemoteSong[]; library: LibraryPage }> {
       const { page, value, view } = query
       const position = page * size
       const library: LibraryPage = { ...query, entries: [], more: false }
@@ -68,6 +73,8 @@ export function navidrome(request: Request, signal: AbortSignal) {
         const endpoint = { album: 'getAlbum', artist: 'getArtist', playlist: 'getPlaylist' }[view]
         const result = object((await get(endpoint, { id: value }))[view])
         if (result.id !== undefined && key(result.id) !== value) throw Error('badData')
+        if (view === 'playlist' && username && result.owner === username && result.id === value)
+          library.revision = versionOf(result)
         source = list(result[view === 'artist' ? 'album' : view === 'album' ? 'song' : 'entry'])
         if (view === 'artist') kind = 'album'
         library.title = text(result.name) || text(result.title)
@@ -84,13 +91,13 @@ export function navidrome(request: Request, signal: AbortSignal) {
       library.more = view !== 'random' && source.length > start + size
       const items: RemoteSong[] = []
       const seen = new Set<string>()
-      for (const row of source.slice(start, start + size)) {
+      for (const [i, row] of source.slice(start, start + size).entries()) {
         const id = key(row.id), title = text(row.title) || text(row.name), artist = text(row.artist)
-        if (!id || !title || seen.has(id) || row.isVideo === true) continue
+        if (!id || !title || (view !== 'playlist' && seen.has(id)) || row.isVideo === true) continue
         seen.add(id)
         if (kind) library.entries.push({ id, title, artist, view: kind })
-        else items.push({ id, title, artist, album: text(row.album),
-          duration: typeof row.duration === 'number' && row.duration > 0 ? row.duration : 0 })
+        else items.push(retainEntry(library, { id, title, artist, album: text(row.album),
+          duration: typeof row.duration === 'number' && row.duration > 0 ? row.duration : 0 }, row, start + i))
       }
       return { items, library }
     },

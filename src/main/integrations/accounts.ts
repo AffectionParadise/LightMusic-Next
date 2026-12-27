@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { Account, AccountState, ConnectionAction, ImportedSong } from '../../shared/connections'
 import { navidrome } from './navidrome'
 import { NavidromeAudio } from './navidromeAudio'
+import { ServerPlayback } from './serverPlayback'
 import { FoliaMirror } from './foliaMirror'
 import { FoliaStartup } from './foliaStartup'
 import type { Prefs } from '../../shared/model'
@@ -145,6 +146,12 @@ export class Accounts {
   private startup: FoliaStartup
   private started = false
   private mirror = new FoliaMirror()
+  private reporter?: ServerPlayback
+  tick(state: import('../../shared/model').State) { this.reporter?.tick(state) }
+  stopReporting() {
+    this.reporter?.clear()
+    this.reporter = undefined
+  }
   private trail: Pick<AccountState, 'items' | 'library'>[] = []
   private tasks: Partial<Record<Account, AbortController>> = {}
   private auth: Partial<Record<Account, Auth>> = {}
@@ -202,6 +209,8 @@ export class Accounts {
     }
   }
   stop() {
+    this.stopReporting()
+    this.audio.reset()
     for (const controller of Object.values(this.tasks)) controller?.abort()
     this.auth = {}
     this.mirror = new FoliaMirror()
@@ -248,7 +257,8 @@ export class Accounts {
   }
   async run(c: ConnectionAction, startup = false) {
     const k =
-      c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import' || c.type === 'listen'
+      c.type === 'browse' || c.type === 'library' || c.type === 'libraryBack' || c.type === 'import' ||
+        c.type === 'listen' || c.type.startsWith('server')
         ? 'navidrome'
         : c.type === 'push' || c.type === 'pull'
           ? 'sync'
@@ -280,6 +290,7 @@ export class Accounts {
         if (k === 'sync') await this.startup.revoke()
         if (c.type === 'forget' && this.view[k].saved) await unlink(this.file(k))
         delete this.auth[k]
+        if (k === 'navidrome') this.stopReporting()
         if (k === 'navidrome') this.audio.reset()
         if (k === 'navidrome') this.trail = []
         else this.mirror = new FoliaMirror()
@@ -310,6 +321,7 @@ export class Accounts {
         if (c.type === 'connect' && c.remember) await this.save(k, a)
         signal.throwIfAborted()
         this.auth[k] = a
+        if (k === 'navidrome') this.stopReporting()
         if (k === 'navidrome') this.audio.reset()
         if (k === 'navidrome') this.trail = []
         else this.mirror = new FoliaMirror()
@@ -318,6 +330,38 @@ export class Accounts {
       }
       const a = this.auth[k]
       if (!a) throw Error('auth')
+      if (c.type === 'serverReports') {
+        this.stopReporting()
+        this.view.navidrome.reporting = c.enabled
+        this.view.navidrome.reportFailed = false
+        if (c.enabled) this.reporter = new ServerPlayback(handle => this.audio.song(handle),
+          (id, submission, cancel) => library(a, cancel).scrobble(id, submission),
+          () => { this.view.navidrome.reportFailed = true })
+        return
+      }
+      if (c.type === 'serverTargets' || c.type === 'serverStar' || c.type === 'serverCreate' ||
+          c.type === 'serverAdd' || c.type === 'serverRemove' || c.type === 'serverDelete' || c.type === 'serverRename') {
+        const client = library(a, signal)
+        const edits = client.edits(a.username)
+        const current = this.view.navidrome
+        if (c.type === 'serverTargets') {
+          current.owned = await edits.targets()
+          return
+        }
+        if (!await edits.edit(c, current, this.prefs().language === 'en', signal)) return
+        this.trail = []
+        current.canGoBack = false
+        if (c.type !== 'serverStar') {
+          current.owned = undefined
+          const old = current.library!
+          const view = c.type === 'serverDelete' || c.type === 'serverCreate'
+            ? { view: 'playlists' as const, value: '', page: 0 }
+            : { view: old.view, value: old.value, page: old.page }
+          if (c.type !== 'serverAdd' || old.view === 'playlist' && old.value === c.playlist)
+            Object.assign(current, await client.browse(view, a.username).catch(() => { throw Error('uncertain') }))
+        }
+        return 'serverUpdated'
+      }
       if (c.type === 'libraryBack') {
         const previous = this.trail.pop()
         if (!previous) throw Error('invalid')
@@ -331,7 +375,7 @@ export class Accounts {
           if (!previous || !(previous.view === view && previous.value === value) &&
               !previous.entries.some(row => row.view === view && row.id === value)) throw Error('invalid')
         }
-        const result = await library(a, signal).browse({ value, view, page })
+        const result = await library(a, signal).browse({ value, view, page }, a.username)
         signal.throwIfAborted()
         const previous = this.view[k].library
         if (view !== 'artist' && view !== 'album' && view !== 'playlist') this.trail = []

@@ -1,10 +1,15 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { MenuButton, Choice } from '../../ui/Popups'
 import { Icon as ControlIcon, Segments, type IconName } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
 import { ClearField, SpinnerField } from '../../ui/Inputs'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   AudioLines,
+  Star,
+  StarOff,
+  ListMinus,
+  ListPlus,
   Cable,
   Cast,
   Check,
@@ -44,6 +49,8 @@ import './connections.css'
 type Group = 'obs' | 'lyrics' | 'stage' | 'discord' | Account
 type Tr = (zh: string, en: string) => string
 const messages: Record<string, [string, string]> = {
+  uncertain: ['服务器变更未能核对，请刷新后再操作。', 'Could not confirm the change. Refresh before trying again.'],
+  serverUpdated: ['已核对服务器上的变更', 'Change verified on the server'],
   auth: ['账号或授权无效，请检查用户名、密码或令牌。', 'Verify your account, password or token.'],
   vault: [
     '系统密钥库不可用，请取消记住连接后重试。',
@@ -361,6 +368,8 @@ function ServerLibrary({ account, tr, working, run }: {
   const { library, server, items } = account
   const [query, search] = useState(library?.value ?? '')
   const [kind, choose] = useState<LibraryView>('songs')
+  const [playlistName, rename] = useState('')
+  useEffect(() => rename(''), [library?.value, library?.view, account.host])
   const searchKinds: [LibraryView, string][] = [
     ['songs', tr('歌曲', 'Songs')], ['albums', tr('专辑', 'Albums')],
     ['artists', tr('歌手', 'Artists')], ['playlists', tr('歌单', 'Playlists')]
@@ -385,6 +394,23 @@ function ServerLibrary({ account, tr, working, run }: {
         <button key={id} className="pill" disabled={working} aria-pressed={library?.view === id}
           onClick={() => void browse(id)}>{label}</button>)}
     </div>
+    <div className="cx-actions">
+      <label>
+        <input type="checkbox" checked={!!account.reporting} disabled={working}
+          onChange={e => void run({ type: 'serverReports', enabled: e.target.checked })} />
+        {tr('本次连接上报正在播放和收听记录', 'Report playback and listens for this connection')}
+      </label>
+      <button className="pill" disabled={working} onClick={() => void run({ type: 'serverTargets' })}>
+        {tr('载入我创建的歌单', 'Load my playlists')}
+      </button>
+      <Reveal>{account.owned && <small>
+        {account.owned.length ? tr('从歌曲的更多菜单添加到歌单。', 'Add tracks from their More menu.') :
+          tr('未找到本人创建的歌单。', 'No playlists owned by you.')}
+      </small>}</Reveal>
+      <Reveal>{account.reportFailed && <small role="status">
+        {tr('上报失败，播放不受影响。', 'Reporting failed. Playback continues.')}
+      </small>}</Reveal>
+    </div>
     <Choices label={tr('搜索类别', 'Search category')} items={searchKinds} value={kind}
       select={next => choose(next as LibraryView)} />
     <form className="cx-find" onSubmit={e => { e.preventDefault(); if (!working) void browse(kind, query) }}>
@@ -401,6 +427,25 @@ function ServerLibrary({ account, tr, working, run }: {
       <Reveal>{library?.cover && <img alt="" width={48} height={48} src={library.cover} />}</Reveal>
       <b>{name}</b>
     </div>
+    <Reveal>{library && (library.view === 'playlists' || library.revision) &&
+      <form className="cx-find" onSubmit={e => {
+        e.preventDefault()
+        if (working || !playlistName.trim()) return
+        void run(library.revision
+          ? { type: 'serverRename', playlist: library.value, name: playlistName.trim() }
+          : { type: 'serverCreate', name: playlistName.trim() })
+      }}>
+        <ClearField value={playlistName} maxLength={180} change={rename}
+          aria-label={tr('服务器歌单名', 'Server playlist name')} placeholder={tr('新歌单名', 'New playlist name')}
+          clearLabel={tr('清空歌单名', 'Clear playlist name')} />
+        <button className="pill" disabled={working || !playlistName.trim()}>
+          {library.revision ? tr('重命名', 'Rename') : tr('新建歌单', 'Create playlist')}
+        </button>
+        <Reveal>{library.revision && <button type="button" className="pill" disabled={working}
+          onClick={() => void run({ type: 'serverDelete', playlist: library.value })}>
+          {tr('删除歌单', 'Delete playlist')}
+        </button>}</Reveal>
+      </form>}</Reveal>
     <div className="cx-songs scroll" key={JSON.stringify([library?.view, library?.value, library?.page])}>
       {library?.entries.map(row => <div key={row.id}>
         <div><b data-tip={row.title}>{row.title}</b><small data-tip={row.artist}>{row.artist}</small></div>
@@ -408,7 +453,7 @@ function ServerLibrary({ account, tr, working, run }: {
           {tr('查看', 'Open')}
         </button>
       </div>)}
-      {items?.map(song => <div key={song.id}>
+      {items?.map(song => <div key={JSON.stringify([song.id, song.index])}>
         <div>
           <b data-tip={song.title}>{song.title}</b>
           <small data-tip={[song.artist, song.album].filter(Boolean).join(' · ')}>
@@ -419,6 +464,20 @@ function ServerLibrary({ account, tr, working, run }: {
           click={() => run({ type: 'listen', value: song.id })}>{tr('播放', 'Play')}</Button>
         <Button icon="remoteImport" disabled={working || server?.download === false}
           click={() => run({ type: 'import', value: song.id })}>{tr('导入', 'Import')}</Button>
+        <MenuButton title={tr('更多', 'More') + ' · ' + song.title} disabled={working} content={<>
+          <Choice icon={song.starred ? StarOff : Star}
+            click={() => void run({ type: 'serverStar', song: song.id, index: song.index, value: !song.starred })}>
+            {song.starred ? tr('取消服务器星标', 'Unstar on server') : tr('在服务器上星标', 'Star on server')}
+          </Choice>
+          {account.owned?.map(target => <Choice key={target.id} icon={ListPlus}
+            click={() => void run({ type: 'serverAdd', playlist: target.id, song: song.id, index: song.index })}>
+            {tr('添加到 ', 'Add to ') + target.name}
+          </Choice>)}
+          {library?.revision && song.index !== undefined && <Choice icon={ListMinus} danger
+            click={() => void run({ type: 'serverRemove', playlist: library.value, song: song.id, index: song.index! })}>
+            {tr('移出服务器歌单', 'Remove from server playlist')}
+          </Choice>}
+        </>}><ControlIcon name="more" size={16} /></MenuButton>
       </div>)}
       <Reveal>{!items?.length && !library?.entries.length &&
         <small>{tr('当前没有结果，试试其他关键词。', 'No results. Try a different query.')}</small>}</Reveal>

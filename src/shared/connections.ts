@@ -40,7 +40,9 @@ export const libraryViews = [
 export type LibraryView = (typeof libraryViews)[number]
 export type LibraryQuery = { view: LibraryView; value: string; page: number }
 export type LibraryEntry = { id: string; title: string; artist: string; view: 'album' | 'artist' | 'playlist' }
-export type LibraryPage = LibraryQuery & { more: boolean; title?: string; entries: LibraryEntry[]; cover?: string }
+export type LibraryPage = LibraryQuery & {
+  more: boolean; title?: string; entries: LibraryEntry[]; cover?: string; revision?: string
+}
 export type ServerInfo = {
   version: string
   server: string
@@ -49,7 +51,18 @@ export type ServerInfo = {
   download?: boolean
   stream?: boolean
 }
+type ServerSelection = { song: string; index?: number }
+export type ServerEdit =
+  | ({ type: 'serverStar'; value: boolean } & ServerSelection)
+  | ({ type: 'serverAdd'; playlist: string } & ServerSelection)
+  | { type: 'serverRemove'; playlist: string; song: string; index: number }
+  | { type: 'serverCreate'; name: string }
+  | { type: 'serverRename'; playlist: string; name: string }
+  | { type: 'serverDelete'; playlist: string }
 export type ConnectionAction =
+  | ServerEdit
+  | { type: 'serverTargets' }
+  | { type: 'serverReports'; enabled: boolean }
   | { type: 'status' | 'copyStageAddress' | 'preview' | 'clear' | 'retryDiscord' }
   | { type: 'configure'; patch: Partial<ConnectionOptions> }
   | { type: 'copy' | 'retry'; target: Endpoint }
@@ -69,9 +82,14 @@ export type ConnectionAction =
   | { type: 'pull' | 'push' }
   | { type: 'startupThemes'; target: 'sync'; enabled: boolean }
 export type ServiceState = 'off' | 'starting' | 'active' | 'busy' | 'failed' | 'denied' | 'occupied'
-export type RemoteSong = { id: string; title: string; artist: string; album: string; duration: number }
+export type RemoteSong = {
+  id: string; title: string; artist: string; album: string; duration: number; index?: number; starred?: boolean
+}
 export type ImportedSong = RemoteSong & { lyric?: string; translation?: string }
 export type AccountState = {
+  owned?: { id: string; name: string }[]
+  reporting?: boolean
+  reportFailed?: boolean
   host?: string
   saved: boolean
   busy: boolean
@@ -131,7 +149,21 @@ export function validConnectionAction(value: unknown): value is ConnectionAction
   const v = value as Record<string, unknown>
   const account = v.target === 'navidrome' || v.target === 'sync'
   const text = (s: unknown, max: number) => typeof s === 'string' && s.length <= max && !s.includes('\0')
+  const ref = (id: unknown) => typeof id === 'string' && !!id && text(id, 255) && !/[\p{Cc}]/u.test(id)
+  const name = (n: unknown) => typeof n === 'string' && ref(n) && !!n.trim() && n.length <= 180
+  const index = Number.isInteger(v.index) && Number(v.index) >= 0 && Number(v.index) < 24000
+  const fields = (...keys: string[]) => Object.keys(v).every(k => k === 'type' || keys.includes(k))
   switch (v.type) {
+    case 'serverTargets': return fields()
+    case 'serverReports': return fields('enabled') && typeof v.enabled === 'boolean'
+    case 'serverStar': return fields('song', 'index', 'value') && ref(v.song) &&
+      (v.index === undefined || index) && typeof v.value === 'boolean'
+    case 'serverAdd':
+    case 'serverRemove': return fields('song', 'index', 'playlist') && ref(v.song) && ref(v.playlist) &&
+      (index || v.type === 'serverAdd' && v.index === undefined)
+    case 'serverCreate': return fields('name') && name(v.name)
+    case 'serverRename': return fields('playlist', 'name') && ref(v.playlist) && name(v.name)
+    case 'serverDelete': return fields('playlist') && ref(v.playlist)
     case 'status':
     case 'copyStageAddress':
     case 'preview':

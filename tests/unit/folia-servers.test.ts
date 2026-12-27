@@ -38,6 +38,101 @@ async function loopback(handler: RequestListener, run: (base: string, profile: s
 
 const song = { title: 'Demo', id: 's1', artist: 'Host', duration: 2, album: 'Demo album' }
 
+it('checks all server writes, duplicate positions, ownership and stale confirmations against a loopback service', async () => {
+  const list = { id: 'mine', name: 'Original', owner: 'demo', entry: [song, { ...song, id: 's2' }, song] }
+  const other = { ...list, id: 'other', owner: 'stranger' }
+  const lists = [list, other]
+  const writes: string[] = []
+  let star = false
+  await loopback((req, res) => {
+    const { pathname, searchParams: p } = new URL(req.url!, 'http://localhost')
+    const method = pathname.slice(6, -5)
+    if (method === 'star' || method === 'unstar') star = method === 'star'
+    else if (method === 'createPlaylist') lists.push({ ...list, id: 'new', name: p.get('name')!, entry: [] })
+    else if (method === 'deletePlaylist' && p.get('id') === 'mine') lists.shift()
+    else if (method === 'updatePlaylist' && p.get('playlistId') === 'mine') {
+      if (p.get('name')) list.name = p.get('name')!
+      if (p.get('songIdToAdd') === song.id) list.entry.push(song)
+      if (p.has('songIndexToRemove')) list.entry.splice(Number(p.get('songIndexToRemove')), 1)
+    }
+    if (['star', 'unstar', 'createPlaylist', 'deletePlaylist', 'updatePlaylist'].includes(method)) writes.push(method)
+    const body = { searchResult3: { song: [song] }, playlists: { playlist: lists },
+      playlist: lists.find(l => l.id === p.get('id')), starred2: { song: star ? [song] : [] } }
+    res.end(JSON.stringify({ 'subsonic-response': { status: 'ok', ...body } }))
+  }, async (address, profile) => {
+    const account = new Accounts(profile, () => empty().prefs, vi.fn(), vi.fn())
+    await account.run({ type: 'connect', target: 'navidrome', username: 'demo', secret: 'fixture', address, remember: false })
+    const view = account.view.navidrome
+    const browse = (view: LibraryView, value = '') => account.run({ type: 'library', view, value, page: 0 })
+    await expect(account.run({ type: 'serverStar', song: 'unknown', value: true })).rejects.toThrow('badData')
+    for (const value of [true, true, false]) {
+      await account.run({ type: 'serverStar', song: song.id, value })
+      expect(view.items?.[0].starred).toBe(value)
+    }
+    expect(writes).toEqual(['star', 'unstar'])
+    await account.run({ type: 'serverTargets' })
+    expect(view.owned).toEqual([{ id: 'mine', name: 'Original' }])
+    await expect(account.run({ type: 'serverAdd', playlist: 'other', song: song.id })).rejects.toThrow()
+    await account.run({ type: 'serverAdd', playlist: 'mine', song: song.id })
+    expect(list.entry).toHaveLength(4)
+    await account.run({ type: 'serverCreate', name: 'Second' })
+    expect(view.library?.entries.some(t => t.title === 'Second')).toBe(true)
+    await browse('playlist', 'mine')
+    expect(view.items?.map(t => t.index)).toEqual([0, 1, 2, 3])
+    await account.run({ type: 'serverRename', playlist: 'mine', name: 'Renamed' })
+    expect(view.library?.title).toBe('Renamed')
+    const remove = { type: 'serverRemove' as const, playlist: 'mine', song: song.id, index: 2 }
+    expect(validConnectionAction(remove)).toBe(true)
+    expect(validConnectionAction({ ...remove, index: -1 })).toBe(false)
+    expect(validConnectionAction({ ...remove, url: 'other' })).toBe(false)
+    await account.run(remove)
+    expect(list.entry).toHaveLength(4)
+    vi.mocked(ask).mockResolvedValueOnce('confirm')
+    await account.run(remove)
+    expect(list.entry.map(t => t.id)).toEqual(['s1', 's2', 's1'])
+    vi.mocked(ask).mockImplementationOnce(async () => {
+      list.entry.reverse()
+      list.name = 'Concurrent update'
+      return 'confirm'
+    })
+    await expect(account.run(remove)).rejects.toThrow('busy')
+    await browse('playlist', 'mine')
+    vi.mocked(ask).mockResolvedValueOnce('confirm')
+    await account.run({ type: 'serverDelete', playlist: 'mine' })
+    expect(lists.map(t => t.id)).toEqual(['other', 'new'])
+    expect(writes).toEqual(['star', 'unstar', 'updatePlaylist', 'createPlaylist', 'updatePlaylist',
+      'updatePlaylist', 'deletePlaylist'])
+  })
+})
+
+it('reports actual advances once per session and excludes pauses, seeks and private playback', async () => {
+  const { ServerPlayback } = await import('../../src/main/integrations/serverPlayback')
+  const send = vi.fn(async () => {})
+  const state = empty()
+  const report = new ServerPlayback(key => key === 'nav' ? 'song' : undefined, send, vi.fn())
+  state.current = 'first'
+  state.queue = [{ id: 'nav', key: 'first' }]
+  state.duration = 30
+  state.playing = true
+  const clock = (now: number, t: number) => { state.time = t; report.tick(state, now * 1000) }
+  clock(0, 0)
+  clock(1, 1)
+  clock(2, 26)
+  state.playing = false
+  clock(3, 26)
+  state.playing = true
+  clock(30, 0)
+  expect(send).toHaveBeenCalledTimes(1)
+  for (let i = 1; i < 22; i++) clock(30 + i, i)
+  expect(send).toHaveBeenNthCalledWith(1, 'song', false, expect.any(AbortSignal))
+  expect(send).toHaveBeenNthCalledWith(2, 'song', true, expect.any(AbortSignal))
+  state.session++
+  state.privateSession = true
+  clock(60, 0)
+  clock(61, 1)
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
 it('serves approved rows through the current server without a download or a transferable stream URL', async () => {
   let mode = 'audio'
   let allowed = true
@@ -198,10 +293,10 @@ it('reads all Navidrome pages on loopback, validates detail targets and observes
     }
     await browse('playlists', 'demo')
     await browse('playlist', 'l')
-    expect(view.items).toEqual([song])
+    expect(view.items).toEqual([{ ...song, index: 0 }])
     for (const v of ['starred', 'random'] as const) {
       await browse(v)
-      expect(view.items).toEqual([song])
+      expect(view.items).toEqual([v === 'starred' ? { ...song, starred: true } : song])
     }
     await expect(accounts.run({ type: 'import', value: 's1' })).rejects.toThrow('auth')
     expect(calls).not.toContain('download')
