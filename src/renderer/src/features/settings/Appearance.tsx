@@ -1,6 +1,7 @@
 import { UpdateStatus } from '../../ui/UpdateStatus'
 import { UpdateOptions } from './UpdateOptions'
 import { DonationDialog } from './DonationDialog'
+import { Contributors } from './Contributors'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
@@ -608,6 +609,7 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
 }
 export function About({ s, send, set, en }: Part) {
   const [donating, setDonating] = useState(false)
+  const motion=useMotion(s.prefs)
   const tr = (zh: string, english: string) => (en ? english : zh)
   const busy = s.updateFeedback?.kind === 'loading' || s.updateFeedback?.kind === 'prompt'
   const links = [
@@ -665,6 +667,7 @@ export function About({ s, send, set, en }: Part) {
           </button>
         ))}
       </div>
+      <Contributors en={en} reduce={motion.reduce || motion.feedback} />
       <div className="about-credits">
         <strong>LightMusic contributors · AGPL-3.0-only</strong>
         <p>

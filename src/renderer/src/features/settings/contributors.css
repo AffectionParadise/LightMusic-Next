@@ -1,0 +1,48 @@
+.credit-wall, .credit-body { min-width:0; }
+.credit-wall > button {
+  max-width:100%;
+  height:auto;
+  min-height:32px;
+  --disclosure-label-wrap:normal;
+}
+.credit-body { padding-block:12px; }
+.credit-body p { overflow-wrap:anywhere; }
+.credit-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.credit-actions .clear-field { flex:1 1 11rem; min-width:min(100%,9rem); }
+.credit-actions input { min-width:0; width:100%; }
+.credit-grid {
+  display:grid;
+  gap:8px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  padding:4px;
+}
+.credit-grid button {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  text-align:start;
+  padding:10px;
+  border-radius:var(--field-radius);
+  border:1px solid var(--line);
+  scroll-margin-block:12px;
+  transition:background-color var(--disclosure-fade) var(--ease-out),border-color var(--disclosure-fade) var(--ease-out);
+}
+.credit-grid button:where(:hover,:focus-visible,[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  border-color:var(--accent);
+}
+.credit-grid button[aria-pressed=true] small { text-decoration:underline; }
+.credit-grid button > span:first-child {
+  display:grid;
+  flex:0 0 32px;
+  height:32px;
+  place-items:center;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--accent) 16%,transparent);
+  font-weight:600;
+}
+.credit-grid button > span:last-child { overflow-wrap:anywhere; min-width:0; }
+.credit-grid small { display:block; color:var(--text-secondary); }
+.reduce .credit-grid button { transition:none; }
+@media (prefers-reduced-motion:reduce) { .credit-grid button { transition:none; } }
+@media (forced-colors:active) { .credit-grid button[aria-pressed=true] {border-color:Highlight;} }
