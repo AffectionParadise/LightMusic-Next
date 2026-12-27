@@ -198,7 +198,18 @@ it('pauses repeated failures and lets the user cancel during the pause', async (
   try {
     await vi.waitFor(() => expect(fill.progress.resumeAt).toBeGreaterThan(Date.now()), { timeout: 3000 })
     expect(fill.progress.failed).toBe(3)
-    expect(fill.progress.rate).toBeGreaterThan(0)
+    expect(fill.progress.rate).toBeUndefined()
+    // The settings view polls even when the transfer is backing off. Keep
+    // the real pause above and advance only the sampling clock here.
+    const afterWarmup = performance.now() + 10_000
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(afterWarmup)
+    try {
+      expect(fill.overview().matching.rate).toBeGreaterThan(0)
+      clock.mockReturnValue(afterWarmup + 60_000)
+      expect(fill.overview().matching.rate).toBe(0)
+    } finally {
+      clock.mockRestore()
+    }
     expect(search).toHaveBeenCalledTimes(6)
   } finally {
     fill.stop()

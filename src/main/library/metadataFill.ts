@@ -13,6 +13,7 @@ import { matchFields, type LocalMatch, type MatchProgress } from '../../shared/l
 import type { Local, Prefs } from '../../shared/model'
 import { ask } from '../decision'
 import { publicInfo, type Library } from './library'
+import { MatchRate } from './matchRate'
 
 type Search = (query: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
 type Fields = Pick<Prefs, (typeof matchFields)[number]>
@@ -91,6 +92,7 @@ export function additions(track: Local, hit: Local, p: Fields) {
 }
 
 export class MetadataFill {
+  private rate?: MatchRate
   progress: MatchProgress = { state: 'idle', total: 0, done: 0, updated: 0, failed: 0 }
   private task?: AbortController
   private confirming = false
@@ -142,6 +144,7 @@ export class MetadataFill {
       }
     }
     const { tracks, eligible, filled } = this.totals!
+    if (this.progress.state === 'running') this.progress.rate = this.rate?.read(performance.now())
     return { tracks, eligible, filled, matching: this.progress }
   }
   invalidate() {
@@ -388,6 +391,7 @@ export class MetadataFill {
     const progress: MatchProgress = { state: 'running', total: rows.length, done: 0, updated: 0, failed: 0 }
     this.progress = progress
     const started = performance.now()
+    const rate = (this.rate = new MatchRate(started))
     let published = started,
       publishedCount = 0,
       failures = 0
@@ -444,7 +448,7 @@ export class MetadataFill {
       if (signal.aborted) return
       progress.done++
       const now = performance.now()
-      if (now - started >= 1000) progress.rate = Math.round((progress.done * 600000) / (now - started)) / 10
+      progress.rate = rate.finish(now)
       if (progress.updated !== publishedCount && now - published > 2000) {
         this.refresh()
         published = now
