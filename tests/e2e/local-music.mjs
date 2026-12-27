@@ -145,10 +145,13 @@ try {
     const items = menu.getByRole('menuitem')
     assert.deepEqual(
       await items.evaluateAll((nodes) => nodes.map((el) => el.querySelector('[data-icon]')?.dataset.icon)),
-      ['download', 'saveOrder', 'reverse', 'deduplicate', 'reloadTags', 'missingFile', 'playlistEmpty']
+      ['download', 'playlistFileImport', 'playlistFileExport', 'saveOrder', 'reverse',
+        'deduplicate', 'reloadTags', 'missingFile', 'playlistEmpty']
     )
     assert.deepEqual(await items.evaluateAll((nodes) => nodes.map((el) => el.disabled)), [
       true, // The fixture contains only local files, so Download all is disabled.
+      false,
+      false, // File actions apply to the entire non-empty list even while filtered.
       true,
       filtered,
       filtered,
@@ -166,9 +169,9 @@ try {
     )
     if (!filtered) await shot(en ? 'actions-en' : 'actions')
     await w.keyboard.press('Home')
-    assert.ok(await items.nth(filtered ? 4 : 2).evaluate((el) => el === document.activeElement))
+    assert.ok(await items.nth(1).evaluate((el) => el === document.activeElement))
     await w.keyboard.press('End')
-    assert.ok(await items.nth(filtered ? 4 : 6).evaluate((el) => el === document.activeElement))
+    assert.ok(await items.nth(filtered ? 6 : 8).evaluate((el) => el === document.activeElement))
     await w.keyboard.press('Escape')
     await menu.waitFor({ state: 'detached' })
     assert.ok(await trigger.evaluate((el) => el === document.activeElement))

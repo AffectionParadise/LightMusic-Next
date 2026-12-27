@@ -486,7 +486,8 @@ try {
   await album.focus()
   const scrollY = await list.evaluate((el) => el.scrollTop)
   assert.ok(scrollY > 0)
-  await album.dispatchEvent('dblclick')
+  // Exercise both clicks on the same row, clear of the inline playback controls.
+  await album.dblclick({ position: { x: 4, y: 24 } })
   await w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
   await w.locator('.result-back:visible').click()
   await album.waitFor()
