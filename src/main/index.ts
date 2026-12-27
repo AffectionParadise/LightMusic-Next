@@ -333,7 +333,7 @@ import { deleteArchivedTheme } from './preferences/deleteTheme'
 import {HomeLibrary} from './library/homeLibrary'
 import {expireEpisodes} from '../services/library/episodeRetention'
 import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
-import { gpuStartup } from './preferences/graphics'
+import { adapterReader, gpuStartup } from './preferences/graphics'
 import { defaultProfile } from './preferences/profile'
 import catalog from '../shared/catalog.json'
 import { nextFoliaStyle } from '../shared/folia'
@@ -370,6 +370,10 @@ if (
 }
 if (process.env.LIGHTMUSIC_PROFILE) profile = process.env.LIGHTMUSIC_PROFILE
 const renderGpu = gpuStartup(profile,app.commandLine)
+const graphicsAdapter = adapterReader(() => app.getGPUInfo('complete'))
+app.on('child-process-gone', (_event, details) => {
+  if (details.type === 'GPU') graphicsAdapter.invalidate()
+})
 const mediaStartup = systemMediaStartup(profile, app.commandLine)
 let nativeMedia: ReturnType<typeof registerSystemMedia> | undefined
 const location = cacheLocation(profile)
@@ -3512,6 +3516,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'foliaSync':
         return syncThemeLibrary(main,s,lib.data,c.action,connections,refresh)
+      case 'graphicsAdapter':
+        return process.platform === 'win32' ? graphicsAdapter.get() : ''
       case 'transferPrefs':
         return transferPreferences(main,s.prefs,c,patch=>command({type:'settings',patch}))
       case 'exportDisplay':
@@ -5530,6 +5536,7 @@ else {
       s.appVersion = app.getVersion()
       localLibrary = new LocalLibrary(lib, cache, refresh, search)
       s.startupGpu = renderGpu.active
+      s.startupGpuOverride = renderGpu.override
       s.startupSmtc = mediaStartup.active
       s.mediaBackend = mediaStartup.active && s.prefs.nativeSmtc ? 'starting' : 'chromium'
       recorder.observe(s)

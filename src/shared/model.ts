@@ -507,6 +507,7 @@ export type State = {
   voiceStatus?: 'waiting' | 'paused' | 'unavailable'
   displayAwake?: boolean
   startupGpu?: string
+  startupGpuOverride?: boolean
   gpuSaveFailed?: boolean
   softwareGraphics?: boolean
   lyricFormat?: string
@@ -670,6 +671,7 @@ export type LxCommand =
 export type Command =
   | {type:'foliaSync';action:'read'|'write'|'download'|'upload'|'downloadAll'|'writeMerged'|'restoreServer'}
   | import('./portable').TransferCommand
+  | { type: 'graphicsAdapter' }
   | { type: 'islandPosition'; action: import('./island').IslandSetting }
   | import('../core/queueEdits').QueueCommand
   | { type:'clearMemoryRecords';kind:'source';source:string }

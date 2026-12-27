@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { empty } from '../../src/shared/model'
 import { graphicsDefaults, motionPlan, renderRates, pixelScales } from '../../src/shared/graphics'
 import { update } from '../../src/main/preferences/preferences'
-import { gpuStartup } from '../../src/main/preferences/graphics'
+import { activeAdapter, adapterReader, gpuStartup } from '../../src/main/preferences/graphics'
 
 it('loads old preferences without erasing settings and rejects malformed graphics flags', () => {
   const prefs = empty().prefs
@@ -52,6 +52,27 @@ it('keeps manual surface choices through system, global and energy overrides', (
   update(prefs, { reduce: true, visualizerFps: 24 })
   expect(motionPlan(prefs, false)).toMatchObject({ reduce: true, settings: true, lyrics: true, fps: 24 })
 })
+it('reports only the marked active adapter, with a bounded PCI fallback', () => {
+  const other = { active:false, deviceString:'Not in use' }
+  expect(activeAdapter({ gpuDevice:[other,{active:true, deviceString:'Adapter B'}] })).toBe('Adapter B')
+  expect(activeAdapter({ gpuDevice:[other,{active:true,vendorId:1,deviceId:16}] })).toBe('0x0001 · 0x0010')
+  for(const invalid of [null,{}, { gpuDevice:[other] }, { gpuDevice:[{active:true,deviceString:'file:///local'}] },
+    { gpuDevice:[{active:1,deviceString:'invalid'}] }]) expect(activeAdapter(invalid)).toBe('')
+})
+it('queries the GPU on request, coalesces reads, retries failure and forgets an exited process', async () => {
+  let n = 0
+  const reader = adapterReader(async () => {
+    if (++n === 1) throw Error('Unavailable')
+    return { gpuDevice:[{active:true,deviceString:'Adapter '+n}] }
+  })
+  expect(n).toBe(0)
+  expect(await Promise.all([reader.get(),reader.get()])).toEqual(['',''])
+  expect(await reader.get()).toBe('Adapter 2')
+  expect(await reader.get()).toBe('Adapter 2')
+  reader.invalidate()
+  expect(await reader.get()).toBe('Adapter 3')
+})
+
 it('applies only supported Windows adapter switches on the next launch and respects explicit overrides', () => {
   const dir = mkdtempSync(join(tmpdir(), 'lm-graphics-'))
   try {
@@ -68,8 +89,10 @@ it('applies only supported Windows adapter switches on the next launch and respe
     expect(gpuStartup(dir, cli, 'linux').active).toBe('auto')
     expect(used).toEqual([])
     const next = gpuStartup(dir, cli, 'win32')
+    expect(next.override).toBe(false)
     expect(used).toEqual(['force_high_performance_gpu'])
     next.sync('low-power')
+    expect(gpuStartup(dir, cli, 'win32').override).toBe(true)
     expect(gpuStartup(dir, cli, 'win32').active).toBe('high-performance')
     used.length = 0
     const last = gpuStartup(dir, cli, 'win32')

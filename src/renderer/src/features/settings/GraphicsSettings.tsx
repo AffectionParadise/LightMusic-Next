@@ -333,8 +333,9 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
               ['low-power', cn('节能优先', 'Power saving')],
               ['high-performance', cn('高性能优先', 'High performance')]
             ])}
+          {windows && <AdapterStatus en={en} request={s.startupGpu} override={s.startupGpuOverride} />}
           <Reveal>
-            {windows && (s.gpuSaveFailed || p.gpuPreference !== s.startupGpu) && (
+            {windows && (s.gpuSaveFailed || (!s.startupGpuOverride && p.gpuPreference !== s.startupGpu)) && (
               <p className="graphics-caption" role="status">
                 {s.gpuSaveFailed
                   ? cn(
@@ -353,6 +354,33 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
     }
   ]
 }
+function AdapterStatus({ en, request, override }: { en: boolean; request?: string; override?: boolean }) {
+  const [adapter, setAdapter] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const tr = (zh: string, english: string) => en ? english : zh
+  const name = request === 'high-performance' ? tr('高性能优先', 'High performance')
+    : request === 'low-power' ? tr('节能优先', 'Power saving') : tr('系统默认', 'System default')
+  return <div className="graphics-adapter">
+    <div className="graphics-actions">
+      <div>
+        <strong>{tr('本次启动请求', 'Startup request')} · {name}</strong>
+        <p>{override ? tr('命令行已覆盖保存的偏好。', 'A command-line option overrides your preference.')
+          : tr('系统可能分配其他显卡。首次读取时画面可能短暂停顿。', 'Windows may select another adapter. The first check may briefly pause rendering.')}</p>
+      </div>
+      <button className="pill" disabled={busy} onClick={async () => {
+        setBusy(true)
+        const value = await window.light.send({ type:'graphicsAdapter' }).catch(() => '')
+        setAdapter(value)
+        setBusy(false)
+      }}>{busy ? tr('正在读取', 'Reading') : tr('查看活动显卡', 'Check active GPU')}</button>
+    </div>
+    <Reveal>{adapter !== undefined && <p className="graphics-caption" role="status">
+      {adapter ? tr('活动显卡', 'Active GPU') + ' · ' + adapter
+        : tr('系统未报告活动显卡，可稍后重试。', 'No active adapter reported. Try again later.')}
+    </p>}</Reveal>
+  </div>
+}
+
 function MotionNote({ p, en }: { p: Prefs; en: boolean }) {
   const m = useMotion(p)
   return (

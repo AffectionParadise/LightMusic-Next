@@ -73,6 +73,22 @@ for (const restart of [false, true]) {
     await click('设置')
     await click('动画与性能')
     await row('visualizerFps').waitFor()
+    if (process.platform === 'win32') {
+      const adapter = w.locator('.graphics-adapter')
+      await adapter.getByRole('button', { name:'查看活动显卡' }).click()
+      const status = adapter.getByRole('status')
+      await status.waitFor()
+      const device = await app.evaluate(async ({app}) => {
+        const info = await app.getGPUInfo('complete')
+        const d = info.gpuDevice?.find(entry => entry.active === true)
+        if (!d) return ''
+        return d.deviceString?.trim() || [d.vendorId,d.deviceId].map(x=>'0x'+x.toString(16).padStart(4,'0')).join(' · ')
+      })
+      assert.equal(await status.textContent(), device ? '活动显卡 · '+device : '系统未报告活动显卡，可稍后重试。')
+      assert.match(await adapter.locator('strong').innerText(), restart ? /节能优先/ : /系统默认/)
+      assert.equal(await w.evaluate(()=>window.light.send({type:'graphicsAdapter', extra:'ignored'})), '参数不正确')
+      console.log('PASS adapter read compared with Electron', device?'active':'unavailable',restart?'restart':'first launch')
+    }
     if (restart) {
       const saved = await state()
       assert.equal(saved.prefs.visualizerFps, 30)
