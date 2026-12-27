@@ -750,3 +750,172 @@ if (browser)
     releasePreview()
     assert.deepEqual(errors, [])
   })
+
+if (browser)
+  test('hosted video reclaims stalled ranges, reopens a failed origin and shares a download across tabs', async (t) => {
+    const { chromium, webkit, firefox } = await import('playwright')
+    const engine = { edge: chromium, chromium, webkit, firefox }[browser]
+    const app = await engine.launch({ headless: true, ...(browser === 'edge' && { channel: 'msedge' }) })
+    const stress = process.argv.includes('--stress')
+    const input = readFileSync(clip('line', 'mp4'))
+    const spans = [],
+      attempts = [],
+      errors = [],
+      servers = []
+    let html,
+      start = 0,
+      inFlight = 0,
+      peak = 0
+    t.after(async () => {
+      await app.close()
+      for (const server of servers) {
+        server.close()
+        server.closeAllConnections()
+      }
+    })
+
+    // A real HTTP body that stops after a non-aligned prefix reproduces WebKit's
+    // stalled read. Keep the rate cap per origin even when a spare slot moves over.
+    async function origin(backup) {
+      let transfers = 0
+      const server = createServer((req, res) => {
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        res.setHeader('Access-Control-Allow-Headers', 'Range')
+        res.setHeader('Access-Control-Expose-Headers', 'Retry-After')
+        res.setHeader('Cache-Control', 'no-store')
+        if (req.method === 'OPTIONS') return res.writeHead(204).end()
+        if (req.url === '/')
+          return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+        if (/^\/clips\/(line|duet|words)(-lite)?\.webp$/.test(req.url))
+          return res
+            .writeHead(200, { 'Content-Type': 'image/webp' })
+            .end(readFileSync(new URL(req.url.slice(1), viewer)))
+        if (req.url !== '/clips/line.mp4') return res.writeHead(404).end()
+        if (!req.headers.range) {
+          errors.push('unexpected full response')
+          return res.writeHead(200).end(input)
+        }
+        const [begin, last] = req.headers.range.slice(6).split('-').map(Number)
+        const now = Date.now()
+        start ||= now
+        if (backup) attempts.push(now - start)
+        if (backup && attempts.length === 2 && !stress)
+          return res.writeHead(503, { 'Retry-After': '2' }).end()
+        if (backup && attempts.length > 1 && stress && now - start < 25000) return
+        const span = { begin, end: begin, backup }
+        spans.push(span)
+        res.writeHead(206, {
+          'Content-Type': 'video/mp4',
+          'Content-Length': last + 1 - begin,
+          'Content-Range': 'bytes ' + begin + '-' + last + '/' + input.length
+        })
+        if (backup && attempts.length === 1) {
+          span.end += 39565
+          res.write(input.subarray(begin, span.end))
+          if (!stress) setTimeout(() => res.destroy(), 180)
+          return
+        }
+        transfers++
+        peak = Math.max(peak, ++inFlight)
+        let prev = now,
+          budget = 0
+        const timer = setInterval(
+          () => {
+            const at = Date.now()
+            budget += ((at - prev) * (stress ? 18 : 640) * 1024) / (transfers * 1000)
+            prev = at
+            const next = Math.min(last + 1, begin + Math.floor(budget))
+            if (next > span.end) res.write(input.subarray(span.end, next))
+            span.end = next
+            if (span.end === last + 1) res.end()
+          },
+          stress ? 65 : 25
+        )
+        res.once('close', () => {
+          transfers--
+          inFlight--
+          clearInterval(timer)
+        })
+      })
+      servers.push(server)
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+      return 'http://127.0.0.1:' + server.address().port + '/'
+    }
+    const site = await origin(false)
+    const mirror = await origin(true)
+    html = readFileSync(viewer, 'utf8')
+      .replace('https://affectionparadise.github.io/LightMusic-Next/', site)
+      .replace(
+        /https:\/\/raw\.githubusercontent\.com\/AffectionParadise\/LightMusic-Next\/\w+\/docs\/guides\//,
+        mirror
+      )
+    assert.ok(html.includes(site) && html.includes(mirror))
+    const context = await app.newContext({
+      viewport: { width: 390, height: 860 },
+      hasTouch: true,
+      serviceWorkers: 'block'
+    })
+    await context.addInitScript(() =>
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+    )
+    const [first, other] = await Promise.all([context.newPage(), context.newPage()])
+    for (const page of [first, other]) {
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(site + '#line')
+    }
+    // Restoring a sparse pre-upgrade checkpoint must not mistake later bytes for a prefix.
+    assert.ok(
+      await first.evaluate(() => {
+        const old = 384 * 1024
+        const parts = [new Uint8Array(39565), new Uint8Array(old).fill(7), new Uint8Array(9)]
+        const job = { used: 0, buf: new Uint8Array(2 * old + 10) }
+        return (
+          restoreParts(job, parts) &&
+          job.used === old + 39574 &&
+          job.buf[old] === 7 &&
+          job.parts.reduce((a, b) => a + b, 0) === job.used &&
+          job.parts.at(-1) === 9
+        )
+      })
+    )
+    const timeout = stress ? 167000 : 15000
+    const download = async (page) => {
+      const [file] = await Promise.all([
+        page.waitForEvent('download', { timeout }),
+        page.locator('#video').tap()
+      ])
+      assert.ok(readFileSync(await file.path()).equals(input))
+      await file.delete()
+    }
+    const run = download(first)
+    const joined = async () => {
+      if (await other.evaluate(() => !!navigator.locks?.request)) {
+        await first.locator('#saving').filter({ hasText: '%' }).waitFor()
+        await other.locator('#video').tap()
+        await other.locator('#saving').filter({ hasText: '等待其他页面' }).waitFor()
+        await other.locator('#cancel').tap()
+        await other.locator('#saving').filter({ hasText: '已取消' }).waitFor()
+        await download(other)
+      }
+    }
+    await Promise.all([run, joined()])
+    const duration = Date.now() - start
+    assert.ok(peak <= 2)
+    assert.ok(attempts.length >= 3)
+    if (stress) {
+      assert.ok(attempts.some((ms) => ms >= 25000))
+      assert.ok(duration <= 167000)
+      t.diagnostic(browser + ' recovered in ' + duration + ' ms, ' + spans.length + ' payload responses')
+    } else {
+      assert.ok(attempts[1] - attempts[0] >= 550)
+      assert.ok(attempts[2] - attempts[1] >= 1950, 'must respect Retry-After')
+    }
+    assert.ok(spans.filter((s) => s.backup && s.end > s.begin).length >= 2)
+    let next = 0
+    for (const { begin, end } of spans.sort((a, b) => a.begin - b.begin)) {
+      assert.equal(begin, next, 'range overlap or missing bytes')
+      next = end
+    }
+    assert.equal(next, input.length)
+    assert.deepEqual(errors, [])
+  })
