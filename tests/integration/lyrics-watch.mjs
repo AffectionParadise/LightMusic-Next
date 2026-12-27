@@ -644,6 +644,12 @@ if (browser)
       'Cache-Control': 'no-store'
     }
     const observed = new Map()
+    let outageAt = 0,
+      recoveredAt = 0
+    let resume
+    const recovered = new Promise((resolve) => {
+      resume = resolve
+    })
     let paused = true,
       release,
       releasePreview
@@ -693,8 +699,18 @@ if (browser)
       if (u.hostname !== 'raw.githubusercontent.com')
         h['Content-Range'] = 'bytes ' + lo + '-' + hi + '/' + raw.length
       if (file === 'words' && lo === 0) body[123] ^= 1
-      if (file === 'duet' && u.hostname === 'raw.githubusercontent.com')
-        return route.fulfill({ status: 503, headers })
+      if (file === 'duet') {
+        if (u.hostname === 'raw.githubusercontent.com') {
+          if (!outageAt) {
+            outageAt = Date.now()
+            return route.fulfill({ status: 503, headers })
+          }
+          if (!recoveredAt) {
+            recoveredAt = Date.now()
+            resume()
+          }
+        } else if (lo === 0) await recovered
+      }
       list.push({ lo, hi, server: u.hostname })
       return route.fulfill({ status: 206, headers: h, body, contentType: 'video/mp4' }).catch(() => {})
     })
@@ -724,7 +740,12 @@ if (browser)
       }
       assert.equal(next, original.length)
       assert.equal(list.length - spans.length, id === 'words' ? 1 : 0)
-      if (id === 'line') assert.equal(new Set(spans.map((r) => r.server)).size, 2)
+      if (id !== 'words') assert.equal(new Set(spans.map((r) => r.server)).size, 2)
+      if (id === 'duet')
+        assert.ok(
+          outageAt > 0 && recoveredAt - outageAt >= 550,
+          'wait before readmitting the failed origin'
+        )
     }
     releasePreview()
     assert.deepEqual(errors, [])
