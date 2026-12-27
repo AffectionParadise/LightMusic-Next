@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkTextarea } from '../helpers/browser-ui.mjs'
 import { createServer } from 'node:http'
-import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
@@ -83,6 +83,32 @@ try {
   const tools = w.getByRole('dialog', { name: '播放选项' })
   await tools.getByRole('button', { name: '调整分词', exact: true }).click()
   const segmentation = w.getByRole('dialog', { name: 'Folia 歌词分词' })
+  const editor = segmentation.locator('.fia-work')
+  await editor.getByRole('button',{name:'载入当前歌词'}).click()
+  await editor.locator('input[type=file]').setInputFiles(wav)
+  const waveform = editor.locator('.fia-wave canvas[data-ready=true]')
+  await waveform.waitFor()
+  assert.equal(await waveform.evaluate(el=>el.getContext('2d').getImageData(20,el.height/2,1,1).data[3]>0),true)
+  const strip = editor.locator('.fia-strip')
+  const lane = editor.locator('.fia-lane').first()
+  await waveform.click({position:{x:150,y:20}})
+  await w.waitForFunction(()=>Math.abs(document.querySelector('.fia-work audio').currentTime-1.5)<0.02)
+  await waveform.press('ArrowRight')
+  await w.waitForFunction(()=>Math.abs(document.querySelector('.fia-work audio').currentTime-1.6)<0.02)
+  await strip.evaluate(el=>{el.scrollLeft=115})
+  const pointer = (await strip.boundingBox()).x+204
+  const before = (pointer-(await lane.boundingBox()).x)/100
+  await strip.dispatchEvent('wheel',{clientX:pointer,deltaY:-100,ctrlKey:true})
+  await editor.getByText('150%',{exact:true}).waitFor()
+  assert.ok(Math.abs((pointer-(await lane.boundingBox()).x)/150-before)<0.01)
+  await strip.dispatchEvent('wheel',{clientX:pointer,deltaY:100,ctrlKey:true})
+  await editor.getByText('100%',{exact:true}).waitFor()
+  assert.ok(Math.abs((pointer-(await lane.boundingBox()).x)/100-before)<0.01)
+  await editor.locator('input[type=file]').setInputFiles({name:'wrong.wav',mimeType:'audio/wav',buffer:Buffer.from('invalid')})
+  await editor.getByText(/无法绘制波形/).waitFor()
+  await editor.getByRole('button',{name:'关闭工程'}).click()
+  await strip.waitFor({state:'detached'})
+  console.log('PASS three-line reference waveform, seek, cursor zoom round trip, failed decode and close')
   const ai = segmentation.locator('.folia-ai-connection')
   await ai.locator('.folia-ai-heading').click()
   const preset = ai.getByLabel('服务商预设')
@@ -169,4 +195,5 @@ try {
 } finally {
   await app.close()
   await new Promise((resolveClose) => server.close(resolveClose))
+  rmSync(dir,{recursive:true,force:true,maxRetries:4})
 }

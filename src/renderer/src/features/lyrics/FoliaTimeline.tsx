@@ -10,6 +10,7 @@ import { ValidatedForm } from '../../ui/ValidatedForm'
 import { Reveal } from '../../ui/Disclosure'
 import { decode } from './foliaAiFeedback'
 import { FoliaOfflineLyrics } from './FoliaOfflineLyrics'
+import { ReferenceWave } from './ReferenceWave'
 
 type Props = {
   en: boolean
@@ -127,7 +128,7 @@ function Editor({ en, project: { history, duration, title }, update, notify }: E
   const player = useRef<HTMLAudioElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
-  const anchor = useRef<number>(0)
+  const anchor = useRef<{ seconds: number; pixel: number } | null>(null)
   const [drag, setDrag] = useState<{ target: CalibrationTarget; x: number; delta: number }>()
   const start = Math.max(0, Math.min(lines.length - 4, target.index - 1))
   const visible = lines.slice(start, start + 4)
@@ -174,15 +175,31 @@ function Editor({ en, project: { history, duration, title }, update, notify }: E
     const el = strip.current
     if (!el) return
     const x = (draft.start / 1000 - origin) * scale
-    if (anchor.current || x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) {
-      el.scrollLeft = x - (anchor.current || 36)
-      anchor.current = 0
-    }
-  }, [origin, scale, draft.start])
-  function resize(delta: number) {
-    anchor.current = Math.max(1, (draft.start / 1000 - origin) * scale - (strip.current?.scrollLeft ?? 0))
-    setZoom(value => value + delta)
+    const fixed = anchor.current
+    anchor.current = null
+    if (fixed) el.scrollLeft = (fixed.seconds-origin)*scale-fixed.pixel
+    else if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = x - 36
+  }, [origin, scale, draft.start, zoom])
+  function resize(delta: number, clientX?: number) {
+    const el = strip.current
+    if (!el || drag || (delta < 0 ? zoom<=50 : zoom>=400)) return
+    const left = el.firstElementChild?.getBoundingClientRect().left ?? 0
+    const seconds = clientX===undefined ? draft.start/1000 : origin+(clientX-left)/scale
+    anchor.current = { seconds, pixel: (seconds-origin)*scale-el.scrollLeft }
+    setZoom(value => Math.min(400,Math.max(50,value + delta)))
   }
+  useEffect(() => {
+    const el = strip.current
+    if (!el) return
+    function wheel(e: WheelEvent) {
+      if ((!e.ctrlKey && !e.metaKey) || !e.deltaY) return
+      e.preventDefault()
+      e.stopPropagation()
+      resize(e.deltaY<0 ? 50 : -50,e.clientX)
+    }
+    el.addEventListener('wheel',wheel,{passive:false})
+    return () => el.removeEventListener('wheel',wheel)
+  })
   function apply(value: CalibrationDraft, chosen = target) {
     try {
       update(revise(history, calibrate({ lines, target: chosen }, value, duration)))
@@ -271,6 +288,7 @@ function Editor({ en, project: { history, duration, title }, update, notify }: E
       </div>
       <div className="fia-strip" ref={strip}>
         <div style={{ width, position: 'relative' }}>
+          <ReferenceWave file={audio} audio={player} viewport={strip} origin={origin} scale={scale} en={en} />
           {visible.map((line, i) => {
             const index = start + i
             const end = calibrationEnd(lines, index, duration)
@@ -282,7 +300,7 @@ function Editor({ en, project: { history, duration, title }, update, notify }: E
           <div hidden={!audio} className="fia-cursor" ref={marker} />
         </div>
       </div>
-      <p>{cn('拖动行或词可平移时间。无逐词时间的行仅在修改词后写入临时时间。', 'Drag a line or word to move it. Estimated times are saved only after editing a word.')}</p>
+      <p>{cn('拖动行或词可平移时间，Ctrl 或 ⌘ 加滚轮围绕指针缩放。无逐词时间的行仅在修改词后写入临时时间。', 'Drag a line or word to move it. Ctrl or ⌘ + wheel zooms around the pointer. Estimated times are saved only after editing a word.')}</p>
       <TimingFields key={JSON.stringify([target, draft])} en={en} draft={draft} submit={apply} />
     </div>
   )
