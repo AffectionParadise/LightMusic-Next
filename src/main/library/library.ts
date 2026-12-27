@@ -21,7 +21,7 @@ import { localTrackId } from '../../core/fileInfo'
 import { join, basename, dirname, isAbsolute } from 'node:path'
 import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { dialog } from 'electron'
-import { type Local, type Track, empty } from '../../shared/model'
+import { type Local, type Track, type TagPatch, empty } from '../../shared/model'
 import { repairTags } from '../../services/media/tagText'
 import { backup, decode, resourceFavorites } from '../../core/legacy'
 import { favoriteKeys, readMeta, readViews } from '../../core/favorites'
@@ -397,18 +397,23 @@ export class Library {
         s.catalogSearches[key] = s.catalogSearches[key].slice(0, s.prefs.searchLimit)
   }
   tracksRevision = 0
-  add(tracks: Local[]) {
+  add(tracks: Local[], edit?: { originals: ReadonlyMap<string, Local>; patch: TagPatch }) {
     this.tracksRevision++
     for (const t of tracks) {
       cleanSongSections(t)
       const old = this.data[t.id]
+      // A verified tag edit replaces the file, including its size and sampled
+      // fingerprint. Only carry over choices from this exact library record.
+      const edited = edit && t.path && old?.path === t.path && edit.originals.get(t.id) === old &&
+        !t.missing && !old.missing && !old.video && !t.video && t.format === old.format &&
+        old.duration > 0 && Math.abs(old.duration - t.duration) < 0.1
       if (t.path) {
         if(old?.path===t.path){
           // User grouping is independent of file metadata, but must not follow
           // an unrelated recording that replaced the file at the same path.
-          if (old.fingerprint?.sample && t.fingerprint?.sample
+          if (edited || (old.fingerprint?.sample && t.fingerprint?.sample
             ? old.fingerprint.sample === t.fingerprint.sample
-            : old.bytes === t.bytes && old.modified === t.modified) {
+            : old.bytes === t.bytes && old.modified === t.modified)) {
             if (old.libraryGroup) t.libraryGroup ??= old.libraryGroup
             if (old.localLyricChoice && !t.localLyricChoice) {
               t.localLyricChoice = old.localLyricChoice
@@ -424,7 +429,13 @@ export class Library {
       }
       if (t.source === 'BI') retainBiliMetadata(t, old)
       t.playbackNotes ??= old?.playbackNotes
-      if (t.path && old?.localMatch && old.path === t.path && t.modified === old.modified &&
+      if (edited && old.localMatch) {
+        const retained = { ...old.localMatch }
+        for (const key of ['title', 'artist', 'album', 'cover'] as const) {
+          if (Object.hasOwn(edit.patch, key) || (key === 'title' ? t.tagTitle : t[key])) delete retained[key]
+        }
+        if (Object.keys(retained).length) t.localMatch = retained
+      } else if (t.path && old?.localMatch && old.path === t.path && t.modified === old.modified &&
           t.bytes === old.bytes && t.title === old.title && t.artist === old.artist && t.album === old.album)
         t.localMatch ??= old.localMatch
       t.chapters ??= old?.chapters

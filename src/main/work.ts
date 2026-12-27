@@ -7,7 +7,7 @@ import { app, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { scan } from './playback/media'
 import type { Library } from './library/library'
-import type { TagPatch, State } from '../shared/model'
+import type { Local, TagPatch, State } from '../shared/model'
 import { parseLyric, type Line } from '../core/lyrics'
 function tagFiles(lib: Library, ids: string[]) {
   return [...new Set(ids)].flatMap((id) => {
@@ -39,6 +39,15 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
   }
   busy = true
   try {
+    const selection = new Map(ids.map(id => [id, lib.data[id]]))
+    const originals = new Map<string, Local>()
+    const expected = new Map<string, { bytes: number; modified: number }>()
+    for (const [id, song] of selection) {
+      if (song?.path && song.bytes !== undefined && song.modified !== undefined) {
+        originals.set(id, song)
+        expected.set(song.path, { bytes: song.bytes, modified: song.modified })
+      }
+    }
     const answer = await ask({
       kind: 'edit',
       title: en ? 'Change tags in ' + files.length + ' files?' : '修改 ' + files.length + ' 个原始音乐文件的标签？',
@@ -47,16 +56,18 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
       confirm: en ? 'Back up and save' : '备份并写入'
     })
     if (answer !== 'confirm') return ''
-    const written = await metadataTask<string[]>({ files, patch })
-    if (written.length) lib.add(await scan(written, { ...lib.s.prefs, minimum: 0 }, cache))
+    if (ids.some(id => selection.get(id) !== lib.data[id]))
+      return en ? 'Selection changed. Open the tag editor again.' : '曲目已变化，请重新打开标签编辑器。'
+    const written = await metadataTask<string[]>({ files, patch, expected })
+    if (written.length) lib.add(await scan(written, { ...lib.s.prefs, minimum: 0 }, cache), { originals, patch })
     if (written.length !== files.length) {
       const saved = new Set(written),
         failed = files.filter((path) => !saved.has(path))
       await ask({
         kind: 'warning',
         title: en ? 'Skipped ' + failed.length + ' files' : '有 ' + failed.length + ' 个文件未写入',
-        description: en ? 'Check file access, format and tag support. Original files are kept.'
-          : '请检查文件权限、格式及字段兼容性。未写入的原始文件已保留。',
+        description: en ? 'Rescan files that have changed. Check file access, format and tag support. Original files are kept.'
+          : '文件有变化时请重新扫描。请检查文件权限、格式及字段兼容性。未写入的原始文件已保留。',
         items: failed.map((title) => ({ title }))
       })
     }

@@ -54,8 +54,9 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   for (const k of ['title', 'album', 'artist'] as const)
     if (patch[k] !== undefined && (common[k] || '') !== patch[k]) throw Error('Mismatch: ' + k)
 }
-const { files, patch, download } = workerData as {
+const { files, patch, download, expected } = workerData as {
   files: string[]
+  expected?: Map<string, { bytes: number; modified: number }>
   patch?: TagPatch
   download?: boolean
 }
@@ -69,6 +70,8 @@ for (const path of files) {
         !(download && patch && /\.part\.mp4$/i.test(path))) throw Error()
     const before = await lstat(path)
     if (!before.isFile()) throw Error()
+    const known = expected?.get(path)
+    if (known && (known.bytes !== before.size || known.modified !== before.mtimeMs)) throw Error()
     if (!patch) {
       const { tagPath, mime } = await tagFormat(path)
       const file = File.createFromPath(path, mime)
