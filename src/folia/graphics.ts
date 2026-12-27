@@ -50,7 +50,38 @@ export function prepareScene(renderer: StageRenderer, mode: 'machi' | 'diorama')
   renderer.capabilities.getMaxAnisotropy()
 }
 
+type LinkedProgram = { program: WebGLProgram; getUniforms(): unknown }
+const prepared = new WeakSet<LinkedProgram>()
+
+// Three ordinarily reads three driver logs synchronously on first use.
+// Check each linked program once, even if many materials share it. Keep
+// Three's full diagnostics for failures and every draw after this lookup.
+export function prepareUniforms(
+  renderer: Pick<StageRenderer, 'getContext'> & { debug: { checkShaderErrors: boolean } },
+  program: LinkedProgram
+) {
+  if (prepared.has(program)) return
+  const gl = renderer.getContext()
+  if (gl.isContextLost()) return
+  const debug = renderer.debug
+  const enabled = debug.checkShaderErrors
+  try {
+    if (enabled && gl.getProgramParameter(program.program, gl.LINK_STATUS)) debug.checkShaderErrors = false
+    program.getUniforms()
+    prepared.add(program)
+  } finally {
+    debug.checkShaderErrors = enabled
+  }
+}
+
+let changedAt = -Infinity
+let browsingUntil = -Infinity
+export const browsingScenes = () => performance.now() < browsingUntil
+
 export function stageMode(mode: string) {
+  const now = performance.now()
+  browsingUntil = now - changedAt < 2000 ? now + 2000 : -Infinity
+  changedAt = now
   if (!needsWebGL2.has(mode)) return mode
   if (performance.now() < validUntil) return mode
   const canvas = document.createElement('canvas')

@@ -85,13 +85,24 @@ export function cachedSegments<T extends { fullText?: string; wordSegments?: unk
 // On a virtual GPU Machi's cold MSAA render and post-processing can
 // outlast the whole transition. Use its existing adaptive ladder only
 // while starting playback. Never change saved settings or preview quality.
-export function virtualMachiStart(gl: WebGL2RenderingContext, options: {
+type MachiStart = {
   previewMode?: boolean
   staticMode?: boolean
   paused?: boolean
   tuning: { quality: { adaptive: boolean } }
-}) {
-  if (options.previewMode || options.staticMode || options.paused || !options.tuning.quality.adaptive) return false
+}
+function adaptive(options: MachiStart) {
+  return !options.previewMode && !options.staticMode && !options.paused && options.tuning.quality.adaptive
+}
+
+// Keep the original resolution and post AA while browsing effects. Avoid
+// allocating a short-lived multisampled HDR target on every rapid visit.
+export function deferMultisampling(options: MachiStart, samples: number, browsing: boolean) {
+  return browsing && samples > 0 && adaptive(options)
+}
+
+export function virtualMachiStart(gl: WebGL2RenderingContext, options: MachiStart) {
+  if (!adaptive(options)) return false
   const ext = gl.getExtension('WEBGL_debug_renderer_info')
   if (!ext) return false
   const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)

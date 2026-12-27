@@ -159,6 +159,21 @@ ${marker}
             }
             return 'import { huajianResources, cachedSegments } from ' + module + ';\n' + code
           }
+          if (id.endsWith('/machi/engine/fx/post.ts')) {
+            // A time-of-day change can turn glow on later, but only when
+            // quality allows it. Don't queue disabled bloom / streak shaders.
+            const passes = '(pass !== this.fxaa && pass !== this.smaa) || pass.enabled'
+            if (code.split(passes).length !== 2) throw Error('Machi post passes changed')
+            return code.replace(passes, `
+            (pass !== this.bloom || this.bloomAllowed) &&
+            (pass !== this.streaks || this.streaksAllowed) &&
+            (${passes})`)
+          }
+          if (id.endsWith('/machi/engine/programWarmup.ts')) {
+            const walk = 'root.traverse(object => { if (only(object)) visit(object); })'
+            if (code.split(walk).length !== 2) throw Error('Machi scene traversal changed')
+            return code.replace(walk, walk.replace('root.traverse(', 'root.traverseVisible('))
+          }
           if (id.endsWith('/diorama/dioramaTextRaster.ts')) {
             // Each glyph, glow and neighbour line owns a separate canvas.
             // Texture.dispose frees the GL upload only. Discard its backing
@@ -172,7 +187,7 @@ ${marker}
             const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
             code = code.replaceAll('\r\n', '\n')
             const graphics = JSON.stringify(join(entry, 'graphics.ts').replaceAll('\\', '/'))
-            const prepare = 'import { prepareScene } from ' + graphics + ';\n'
+            const prepare = 'import { prepareScene, prepareUniforms, browsingScenes } from ' + graphics + ';\n'
             const patched = id.endsWith('/VisualizerDiorama.tsx')
               ? code.replace('<Canvas\n', `<Canvas
                     onCreated={({ gl }) => {
@@ -182,6 +197,12 @@ ${marker}
 `)
               : code.replace('this.renderer.forceContextLoss();', 'retireContext(this.renderer.getContext());')
             if (patched === code) throw Error('Folia Three disposal changed: ' + id)
+            if (id.endsWith('/VisualizerDiorama.tsx')) {
+              const read = 'currentProgram?.getUniforms();'
+              if (patched.split(read).length !== 2) throw Error('Diorama program warmup changed')
+              const prime = 'if (currentProgram) prepareUniforms(gl, currentProgram);'
+              return prepare + 'import { retireContext } from ' + module + ';\n' + patched.replace(read, prime)
+            }
             if (id.endsWith('/createMachiRuntime.ts')) {
               const render = 'this.renderFrame(now);'
               const abort = 'this.lifetime.abort();'
@@ -195,14 +216,19 @@ ${marker}
               const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, 'private readonly frame =']
               if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
-              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality } from ' + module + ';\n' + patched
+              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling } from ' + module + ';\n' + patched
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
                 .replace(initial, '')
                 .replace(ratio, `
         prepareScene(this.renderer, 'machi');
         if (virtualMachiStart(this.renderer.getContext(), options)) this.degrade = 7;
         ${initial}
-        this.renderQuality = initialMachiQuality(this.renderQuality, this.degrade);
+        if (!this.degrade && deferMultisampling(options, this.renderQuality.samples, browsingScenes())) {
+            this.degrade = 1;
+            this.renderQuality = { ...this.renderQuality, samples: 0 };
+        } else {
+            this.renderQuality = initialMachiQuality(this.renderQuality, this.degrade);
+        }
         ${ratio}`)
                 .replace(start, `
         this.pacer.submitted(this.renderer.getContext(), performance.now());
@@ -228,8 +254,7 @@ ${marker}
         this.pacer.submitted(gl, performance.now());`)
                 .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
             }
-            const imports = id.endsWith('/VisualizerDiorama.tsx') ? prepare : ''
-            return imports + 'import { retireContext } from ' + module + ';\n' + patched
+            return 'import { retireContext } from ' + module + ';\n' + patched
           }
           if (id.endsWith('/nebbia/nebbiaGl.ts')) {
             const retire = JSON.stringify(join(entry, 'retireStage.ts').replaceAll('\\', '/'))
