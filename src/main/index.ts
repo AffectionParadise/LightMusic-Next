@@ -497,7 +497,8 @@ const connections = new Connections(
   async song => {
     lib.add([song])
     await command({ type: 'play', ids: [song.id], index: 0 })
-  }
+  },
+  id => art.get(id)
 )
 function syncThrottling() {
   const main = windows.get('main')?.webContents

@@ -48,7 +48,8 @@ export class Connections {
     apply: (patch: Partial<Prefs>) => void,
     add: (path: string, item: ImportedSong) => Promise<void>,
     private syncThrottling: () => void,
-    listen?: (song: import('../../shared/model').Local) => Promise<void>
+    listen?: (song: import('../../shared/model').Local) => Promise<void>,
+    cover?: (id: string) => string | undefined
   ) {
     this.file = join(profile, 'connections.json')
     this.stream = new Broadcast(
@@ -58,7 +59,7 @@ export class Connections {
       syncThrottling
     )
     this.accounts = new Accounts(profile, () => state().prefs, apply, add, listen)
-    this.presence = new Presence(state, () => this.options)
+    this.presence = new Presence(state, () => this.options, cover)
   }
   start() {
     void this.accounts.start()
@@ -109,7 +110,7 @@ export class Connections {
     this.stream.refresh()
     this.syncThrottling()
     if (
-      (['discord', 'appId', 'shareArtist', 'shareAlbum', 'showTime'] as const).some(
+      (['discord', 'appId', 'shareArtist', 'shareAlbum', 'sharePaused', 'shareCover', 'showTime'] as const).some(
         (k) => next[k] !== old[k]
       )
     )

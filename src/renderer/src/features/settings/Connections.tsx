@@ -1132,8 +1132,8 @@ function Discord({ m }: { m: Model }) {
       }}
       icon={MessagesSquare}
       detail={tr(
-        '在 Discord 桌面端分享正在收听的歌曲。暂停时清除动态。',
-        'Share your current song with the Discord desktop app. Clears when paused.'
+        '在 Discord 桌面端分享歌曲，默认暂停时清除动态。隐私模式下停止分享。',
+        'Share your song with the Discord desktop app. Clears by default on pause and always in private mode.'
       )}
     >
       <form
@@ -1177,6 +1177,16 @@ function Discord({ m }: { m: Model }) {
         'shareAlbum',
         tr('分享专辑', 'Share album'),
         tr('在歌手旁显示专辑名称。', 'Include the album title.')
+      )}
+      {toggle(
+        'sharePaused',
+        tr('暂停时保留动态', 'Keep activity on pause'),
+        tr('暂停后显示暂停标记并隐藏计时。', 'Show a paused label without a timer.')
+      )}
+      {toggle(
+        'shareCover',
+        tr('分享公开封面', 'Share public artwork'),
+        tr('仅向 Discord 发送可识别的 QQ 音乐和网易云音乐公开专辑图地址。', 'Send only recognized public QQ Music and NetEase album image URLs to Discord.')
       )}
       {toggle(
         'showTime',

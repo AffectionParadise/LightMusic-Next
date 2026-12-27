@@ -131,7 +131,7 @@ const integrations: Group<ConnectionOptions>[] = [
     'keepMotion', 'layout', 'alignment', 'secondary', 'size', 'color', 'delay'] },
   { zh: '歌词服务与舞台', en: 'Lyric service and stage', keys: ['lyrics', 'lyricsPort', 'translations', 'words',
     'stage', 'stagePort', 'stagePlayerRead', 'source', 'capPort', 'nowPort', 'player', 'basis', 'sticky'] },
-  { zh: 'Discord 动态', en: 'Discord presence', keys: ['discord', 'appId', 'shareArtist', 'shareAlbum', 'showTime'] }
+  { zh: 'Discord 动态', en: 'Discord presence', keys: ['discord', 'appId', 'shareArtist', 'shareAlbum', 'sharePaused', 'shareCover', 'showTime'] }
 ]
 
 function changes<T extends object>(groups: Group<T>[], current: T, original: T) {

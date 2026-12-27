@@ -30,6 +30,8 @@ export const connectionDefaults = {
   appId: '',
   shareArtist: true,
   shareAlbum: false,
+  sharePaused: false,
+  shareCover: false,
   showTime: true
 }
 export type ConnectionOptions = typeof connectionDefaults

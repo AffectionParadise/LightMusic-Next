@@ -790,6 +790,8 @@ async function connections() {
     changes.discord = true
     await check('shareArtist', '分享歌手')
     await check('shareAlbum', '分享专辑')
+    await check('sharePaused', '暂停时保留动态')
+    await check('shareCover', '分享公开封面')
     await check('showTime', '显示已播放时间')
     const before = await config()
     assert.deepEqual(changes, before)

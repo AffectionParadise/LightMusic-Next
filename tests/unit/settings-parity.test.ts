@@ -212,7 +212,7 @@ const connectionValues: ConnectionOptions = {
   layout: 'pair', alignment: 'left', secondary: 'roman', size: 30, color: '#223344', delay: -120,
   lyrics: true, lyricsPort: 34568, translations: false, words: false, stage: true, stagePort: 34569,
   source: 'cap', capPort: 9876, nowPort: 9877, player: 'example', basis: 'timestamp', sticky: true,
-  discord: true, appId: '123456789012345678', shareArtist: false, shareAlbum: true, showTime: false
+  discord: true, appId: '123456789012345678', shareArtist: false, shareAlbum: true, sharePaused:true, shareCover:true, showTime: false
 }
 it.each(Object.keys(connectionDefaults) as (keyof ConnectionOptions)[])('validates and resets connection %s', (key) => {
   const patch = key === 'discord'

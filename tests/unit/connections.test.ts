@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createConnection } from 'node:net'
-import { Presence } from '../../src/main/integrations/presence'
+import { Presence, presenceCover } from '../../src/main/integrations/presence'
 import { empty } from '../../src/shared/model'
 import { connectionDefaults, optionsWith, validConnectionAction } from '../../src/shared/connections'
 
@@ -69,10 +69,13 @@ test('Discord sends only chosen metadata to the desktop client and clears it on 
     duration: 90
   }
   state.playing = true
+  const image = 'https://y.gtimg.cn/music/photo_new/T002R500x500M000abc.jpg'
+  Object.assign(state.tracks.track,{source:'QQ',cover:'light://art/track'})
   const config = { ...connectionDefaults, appId: '123456789012345678', showTime: false }
   const rpc = new Presence(
     () => state,
-    () => config
+    () => config,
+    id => id === 'track' ? image : undefined
   )
   rpc.start()
   expect(createConnection).not.toHaveBeenCalled()
@@ -96,6 +99,22 @@ test('Discord sends only chosen metadata to the desktop client and clears it on 
   state.playing = true
   vi.advanceTimersByTime(1500)
   expect(packet(3).args.activity.details).toBe('Track')
+  Object.assign(config, {sharePaused:true, shareCover:true, showTime:true})
+  state.playing = false
+  vi.advanceTimersByTime(1500)
+  expect(packet(4).args.activity).toEqual({type:2, details:'Track',state:'Paused · Artist',assets:{large_image:image}})
+  state.playing = true
+  vi.advanceTimersByTime(1500)
+  expect(packet(5).args.activity.timestamps.start).toBeTypeOf('number')
+  state.privateSession = true
+  vi.advanceTimersByTime(1500)
+  expect(packet(6).args.activity).toBeNull()
+  state.playing = false
+  state.privateSession = false
+  vi.advanceTimersByTime(1500)
+  expect(socket.write).toHaveBeenCalledTimes(7)
+  for (const url of [undefined,'file:///song.jpg','light://art/abc',image+'?key=x',image+'#id',image.replace('y.', 'user@y.'),'https://127.0.0.1/cover.jpg'])
+    expect(presenceCover(url)).toBeUndefined()
   rpc.stop()
   expect(socket.destroy).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
