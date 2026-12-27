@@ -6,7 +6,7 @@
 
 ## 参考来源
 
-**展开下方任一录屏即可观看完整画面。** 三段均为无声循环预览，在本页播放，无需安装软件或启动服务。想暂停、逐帧查看或保存到本地，请看[兼容播放与真机复测](#兼容播放与真机复测)。
+[**打开在线逐帧查看器**](https://affectionparadise.github.io/LightMusic-Next/)，无需下载 HTML 或启动服务。三段均为无声画面。点 **播放** 看完整片段，暂停后可以逐帧比较。网络较慢时选 **轻量**，想在本页快速浏览也可展开下方预览。
 
 三份录屏来自 [amll-dev 的公开讨论 #593](https://github.com/amll-dev/applemusic-like-lyrics/issues/593)。原测按视频时间戳逐帧分析。录屏没有标明系统和应用的确切构建号，两份 iPhone 录屏展示的曲目也不同。
 
@@ -17,7 +17,7 @@
 
 <img src="clips/words-lite.webp" width="212" alt="逐字动画中主唱长音逐渐点亮并上浮">
 
-[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/words.mp4)
+[逐帧查看长音上浮](https://affectionparadise.github.io/LightMusic-Next/#words) · [备用 MP4 直链](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/words.mp4)
 
 </details>
 
@@ -32,7 +32,7 @@
 
 <img src="clips/line-lite.webp" width="212" alt="行同步歌词从阅读位置回到当前播放行">
 
-[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/line.mp4)
+[逐帧查看逐行跟随](https://affectionparadise.github.io/LightMusic-Next/#line) · [备用 MP4 直链](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/line.mp4)
 
 </details>
 
@@ -47,7 +47,7 @@
 
 <img src="clips/duet-lite.webp" width="212" alt="中文对唱时左右两侧歌词交替点亮">
 
-[下载 H.264 无声 MP4](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/duet.mp4)
+[逐帧查看对唱交接](https://affectionparadise.github.io/LightMusic-Next/#duet) · [备用 MP4 直链](https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/guides/clips/duet.mp4)
 
 </details>
 
@@ -57,7 +57,7 @@
 
 ### 录屏打不开时
 
-如果浏览器无法解码 HEVC，请展开上方的无声预览。需要原声时请打开原评论。若 GitHub 播放器拖动后退回旧位置，先暂停，直接点目标位置，等画面稳定后再播放。需要反复前后对照时，改用[逐帧查看器](lyrics-watch.html)。
+如果浏览器无法解码 HEVC，请展开上方的无声预览。需要原声时请打开原评论。若 GitHub 播放器拖动后退回旧位置，先暂停，直接点目标位置，等画面稳定后再播放。需要反复前后对照时，改用[在线逐帧查看器](https://affectionparadise.github.io/LightMusic-Next/)。
 
 先打开对应的原评论，展开附件。如果播放器空白，先用 **iPhone 行同步** 或 **Android 中文对唱** 确认 AVC 能否播放。只有逐字录屏失败时，可用支持 HEVC 的浏览器打开同一评论。本轮 Windows 测试中，Edge 能解码三份视频。无法播放时仍可查看[逐帧测量表](../reports/data/lyrics-native-frames.csv)。
 
@@ -89,15 +89,29 @@ Windows 上分别播放到片尾，再依次拖到全长的 50%、10% 和 90%。
 
 ### 兼容播放与真机复测
 
-**只看效果**时，展开[参考来源](#参考来源)中的任一录屏。正文使用每秒 10 帧的轻量 WebP 动画，保留完整时段。需要更流畅的画面时，在对应折叠区下载 H.264 MP4，用本机播放器打开。三段兼容画面均来自上方的原评论，仅保留视频，未修改原附件。精确的帧时间以原片为准。
+**直接观看**　打开[在线逐帧查看器](https://affectionparadise.github.io/LightMusic-Next/)，选中一段录屏。第一张画面随网页出现。进度条下方的按钮亮起后，整段已就绪，播放和拖动都不再依赖网络。用左右方向键或 **上一帧**、**下一帧** 对照细节。三段画面取自上方的原评论，保留完整时段，精确计时请以原片为准。
 
-**反复拖动或离线观看**
+**选择画质**　自动模式优先复用已缓存的画面。首次打开时，如果网络较慢，会选用每秒 10 帧的轻量版。要逐帧比对，选每秒 15 帧的标准版。手动切换画质会暂停播放并保留接近的时间位置。
 
-1. 打开[逐帧查看器](lyrics-watch.html)的 GitHub 文件页。宽屏点击文件工具栏的下载按钮，窄屏点击文件内容上方 **Code** 和 **Blame** 所在行右侧的 **…**，选择 **Download**。
-2. 用浏览器打开下载的 `lyrics-watch.html`。首次观看时，查看器从本仓库读取每秒 15 帧的预览。连接中断或服务暂时不可用时会自动再试一次。
-3. 如需断网观看，点 **保存离线版**。生成的 `LightMusic-Lyrics.html` 包含三段预览和全部控件，可直接打开。
+**保存到本地**
 
-查看器按预览帧定位。快速来回拖动时只绘制最后选中的帧，旧画面解码完成后不会覆盖新的落点。可以按左右方向键逐帧查看，切换录屏时停止上一段。
+- **下载 MP4** 保存当前一段的 H.264 无声视频。可取消后在本页重新下载，服务器支持时从中断处继续。
+- **保存离线版** 将三段标准画面和控件打包为 `LightMusic-Lyrics.html`，可在断网后用浏览器打开。仅在线查看时无需保存文件。
+
+**加载或下载中断时**
+
+1. 查看器会自动重试临时故障，每个文件最多重试三次。若仍未成功，点击 **重新加载** 或再次点下载按钮。尽量保留当前页面，刷新会丢失未完成的部分。
+2. 已校验的录屏保存在浏览器本地，可用 **清除录屏缓存** 移除。浏览器限制存储或主动回收空间时，下次访问可能需要重新加载。离线长期保留请使用保存功能。
+3. 如果 GitHub 正文的动画空白，直接打开在线查看器。若网页本身无法打开，可在[参考来源](#参考来源)展开相应片段，使用备用 MP4 直链。直链由浏览器处理，不经过查看器的续传逻辑。
+
+<details>
+<summary>维护者 · 查看器源码、发布与校验</summary>
+
+[单页源码](lyrics-watch.html)与[网页缓存脚本](lyrics-watch-sw.js)独立于桌面应用。用 `node scripts/lyrics-pages.mjs 新目录` 生成站点，目录必须尚未创建。脚本校验三个片段的文件大小和 SHA-256，将首帧嵌入首页。产物仅含首页、缓存脚本、`.nojekyll` 与九个画面文件。
+
+项目站点由 GitHub Pages 从 `gh-pages` 分支根目录部署。维护时在独立工作目录核对产物和差异，仅同步上述文件并快进该分支。主分支文档与网页分别更新。发布后用三个片段链接检查首帧、切换、拖动、回访和视频下载。
+
+</details>
 
 | 验证页栏目 | 文件名 | 画面对照点 |
 | --- | --- | --- |

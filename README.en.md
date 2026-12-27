@@ -180,7 +180,7 @@ Use **Open lyrics file** for supported singing projects, scores, songbooks, PK2 
 
 **Read and seek.** Scroll, drag or use `Page Up` and `Page Down`. Double-click a line or click its timestamp to seek. Press `Home` to follow the current line again. The default return delay is five seconds. Open **Lyric options → Lyric style** and use the sliders next to **Normal** to choose Classic or Spacious and tune typography, scrolling, sustained notes, duets and the follow delay. Adjust the offset for a consistent timing error. Word highlighting, translation, romanization and furigana have separate controls.
 
-[Watch three silent reference clips](docs/guides/lyrics-native.md#参考来源) to compare sustained notes, line scrolling and duet handoffs.
+[Open the frame viewer](https://affectionparadise.github.io/LightMusic-Next/) to compare sustained notes, line scrolling and duet handoffs. Choose a lower bandwidth preview, download a silent MP4 or save all three clips for offline viewing. See [sources and measurements](docs/guides/lyrics-native.md#参考来源).
 
 #### Timer and player views
 

@@ -265,6 +265,7 @@ const entries = [
   'docs/parity/lyrics-parity.md',
   'docs/guides/lyrics-preview.html',
   'docs/guides/lyrics-watch.html',
+  'docs/guides/lyrics-watch-sw.js',
   'docs/guides/clips/words.webp',
   'docs/guides/clips/words-lite.webp',
   'docs/guides/clips/words.mp4',

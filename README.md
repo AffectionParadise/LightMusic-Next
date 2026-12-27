@@ -183,7 +183,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 普通歌词支持滚轮、拖动和 `Page Up` / `Page Down`。双击歌词或点时间戳跳转，按 `Home` 恢复跟随。默认停止浏览 5 秒后恢复。在 **歌词选项 → 歌词样式** 中点击「普通」旁的调节图标，可选经典或舒展，调整[排版、换行、逐字长音、对唱和恢复跟随时间](docs/guides/lyrics-and-sources.md#在普通播放页跟唱和阅读)。歌词与人声整体错开时，在歌词菜单调整偏移。逐字、翻译、罗马音和假名分别控制。
 
-[观看三段歌词参考录屏](docs/guides/lyrics-native.md#参考来源)，对照长音上浮、逐行跟随和中文对唱。
+[在线逐帧观看三段录屏](https://affectionparadise.github.io/LightMusic-Next/)，对照长音上浮、逐行跟随和中文对唱。网页可切换画质、下载无声 MP4 或保存离线版。详见[录屏来源与校准方法](docs/guides/lyrics-native.md#参考来源)。
 
 #### 切换样式和窗口
 
