@@ -33,7 +33,11 @@
 
 ### 大文件复查顺序
 
-按改动时最容易漏掉的状态转换安排复查。行数由检查脚本现场统计。
+按改动时最容易漏掉的状态转换安排复查。行数由检查脚本现场统计。[逐项复查及冷启动实测](reports/architecture-large-files.md)记录本轮入口和回归条件。
+
+- [目录请求](../src/main/library/catalogueQueries.ts)管理缓存和失效时机，[目录消息](../src/main/ipc/catalogue.ts)负责窗口校验和结果发布，[展示数据](../src/main/library/catalogueView.ts)维护卡片和图片引用。[目录分页读取](../src/main/downloads/directoryReader.ts)为播放和下载提供同一快照内的有序曲目。
+- [设置会话](../src/main/preferences/settingsSession.ts)核对重置与回退的原始快照。设置界面从 [Options](../src/renderer/src/features/settings/Options.tsx) 进入对应分区。渲染端通用操作类型归 [appContract](../src/renderer/src/lib/appContract.ts)，控件不依赖页面入口。
+- [曲目选区](../src/renderer/src/features/tracks/trackSelection.ts)由曲库和目录复用。账号请求、身份和行投影分别见 [accountRequest](../src/main/integrations/accountRequest.ts)、[accountRows](../src/main/integrations/accountRows.ts)、[accountFeed](../src/main/integrations/accountFeed.ts)。
 
 | 模块 | 优先核对的边界 | 验证方式 |
 | --- | --- | --- |

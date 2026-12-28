@@ -29,6 +29,7 @@ const entries = [
   'AGENTS.md',
   '.github/workflows/download-center.yml',
   '.github/workflows/player-ui.yml',
+  'docs/reports/architecture-large-files.md',
   'docs/reports/control-states.md',
   'docs/reports/directory-download-live.md',
   'docs/reports/directory-play-live.md',

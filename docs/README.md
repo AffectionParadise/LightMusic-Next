@@ -119,6 +119,7 @@
 | --- | --- | --- |
 | 找到功能所属模块 | [目录与依赖](project-layout.md) · [分层检查](project-layout.md#分层与大文件检查) | [调用路径](architecture/architecture.md) |
 | 编写注释和整理目录 | [中文注释](../AGENTS.md#中文注释) | [文件归属与依赖方向](../AGENTS.md#文件归属与依赖方向) |
+| 查阅大文件拆分和冷启动数据 | [职责复查与实测](reports/architecture-large-files.md) | [并发回归](../tests/integration/gstreamer-startup.mjs) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |
 | 新增音源或修复接口 | [音源接入](architecture/source-modules.md) | [历次实现](architecture/sources.md) |
