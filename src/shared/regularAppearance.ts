@@ -38,13 +38,13 @@ export const regularSwitches = {
   centered: ['跟随按钮居中', 'Center return button']
 } as const
 
-export type RegularAppearance = Record<keyof typeof regularFields, number> &
-  Record<keyof typeof regularSwitches, boolean>
+type RegularValues = Record<keyof typeof regularFields, number> & Record<keyof typeof regularSwitches, boolean>
+export type RegularAppearance = RegularValues & { manualContrast?: true }
 
-export const regularDefaults = {
+export const regularDefaults: RegularAppearance = {
   ...Object.fromEntries(Object.entries(regularFields).map(([key, field]) => [key, field[4]])),
   ...Object.fromEntries(Object.keys(regularSwitches).map(key => [key, false]))
-} as RegularAppearance
+} as RegularValues
 
 export const spaciousDefaults: RegularAppearance = {
   ...regularDefaults,
@@ -53,13 +53,25 @@ export const spaciousDefaults: RegularAppearance = {
   duration: 365, stagger: 15, contrast: 48, feather: 48
 }
 
+// 旧预设仍保存各自的基准值。手动使用相同数字也能生效，重新选预设才恢复自适应。
+export function automaticContrast(look: RegularAppearance) {
+  return !look.manualContrast && look.contrast === (look.spacious ? spaciousDefaults : regularDefaults).contrast
+}
+
+export function unsungOpacity(look: RegularAppearance, light: boolean) {
+  return automaticContrast(look) ? light ? 70 : 60 : look.contrast
+}
+
 export function sameAppearance(a: RegularAppearance, b: RegularAppearance) {
+  if (automaticContrast(a) !== automaticContrast(b)) return false
   return (Object.keys(regularDefaults) as (keyof RegularAppearance)[]).every(key => a[key] === b[key])
 }
 
 export function validRegularAppearance(input: unknown): input is RegularAppearance {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false
-  if (Object.keys(input).length !== Object.keys(regularDefaults).length) return false
+  const fixed = Object.hasOwn(input, 'manualContrast')
+  if (fixed && Reflect.get(input, 'manualContrast') !== true) return false
+  if (Object.keys(input).length !== Object.keys(regularDefaults).length + Number(fixed)) return false
   return Object.entries(regularFields).every(([key, [, , min, max]]) => {
     const n = Reflect.get(input, key)
     return Object.hasOwn(input, key) && Number.isInteger(n) && n >= min && n <= max

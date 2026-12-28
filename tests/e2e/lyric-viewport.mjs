@@ -8,7 +8,7 @@ export async function checkLyricSweep(target) {
     const probe = document.createElement('span')
     probe.hidden = true
     probe.style.color = light ? 'var(--lyric-ink, var(--fg))' : 'var(--lyric-ink, #fff)'
-    probe.style.backgroundColor = 'color-mix(in srgb, var(--fg) 38%, transparent)'
+    probe.style.backgroundColor = 'color-mix(in srgb, var(--fg) ' + (light ? 70 : 60) + '%, transparent)'
     glyph.append(probe)
     const { color: sung, backgroundColor: unsung } = getComputedStyle(probe)
     probe.remove()
@@ -226,7 +226,9 @@ export async function testLyricLayout({ w, app, list, resize, settings, seek, se
   await next.click()
   await w.mouse.move(12, 12)
   await w.waitForTimeout(6000)
-  assert.equal(await next.evaluate(el => getComputedStyle(el).opacity), '0.36')
+  assert.deepEqual(await next.evaluate(el => [
+    el.parentElement.hasAttribute('data-ahead'), getComputedStyle(el).opacity, getComputedStyle(el).filter
+  ]), [true, '0.56', 'none'])
   assert.equal(await w.evaluate(() => Number(document.querySelector('#audio-system').dataset.clock)), 10)
   assert.equal(await next.evaluate(el => getComputedStyle(el.parentElement.querySelector('.stamp')).opacity), '0')
   await snap('lyric-layout-click')

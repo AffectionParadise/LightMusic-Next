@@ -14,7 +14,7 @@ export type Still = {
   dialog: boolean
 }
 
-// 只有这些程序纹理不依赖原图。调色板只传一次，随后只传动画时间，不积压过期帧。
+// 只有这些程序纹理不依赖原图。仅首帧和换色期间传调色板，其余帧只传动画时间，不积压过期帧。
 export function artworkFrames(job: Still) {
   if (!['fluid', 'fbm', 'cloud'].includes(job.settings.texture) ||
       typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return
@@ -56,13 +56,14 @@ export function artworkFrames(job: Still) {
   return {
     close,
     get busy() { return !!receive },
-    paint(time: number, accept: Receive) {
+    paint(time: number, accept: Receive, palette?: Artwork['colors']) {
       if (closed) return accept()
       if (receive) return
       receive = accept
       timer = window.setTimeout(fail, 3000)
       try {
-        worker.postMessage(first ? { ...job, settings: { ...job.settings, image: undefined }, time } : time)
+        worker.postMessage(first ? { ...job, settings: { ...job.settings, image: undefined }, time, palette }
+          : palette ? { time, palette } : time)
         first = false
       } catch {
         fail()

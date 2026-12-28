@@ -1,5 +1,8 @@
 import { regularDefaults } from '../../../../shared/regularAppearance'
 import { regularStyle } from './regularAppearance'
+import { nextPhrase, phraseTiming } from '../../../../core/lyricFocus'
+import './readingDepth.css'
+import { invalidateLyricArea } from '../../lib/lyricBackdrop'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import {
@@ -217,6 +220,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     return words.map((w) => {
       // 保持连写片段、换行片段与空白原样。
       if (
+        line.furigana?.length ||
         w.segments ||
         w.fragment ||
         (w.endTime - w.startTime) * 1000 < look.sustain ||
@@ -239,7 +243,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
         return { text, from, share: widths[i] / total }
       })
     })
-  }, [words, desktop, font, tracking, timed, look.sustain])
+  }, [words, desktop, font, tracking, timed, look.sustain, line.furigana])
   const groups = useMemo(() => {
     const result: number[][] = []
     for (const [i, word] of words.entries()) {
@@ -316,7 +320,10 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     const effect = motion[i]
     const { progress } = effect
     const front = letters && !reduce && !look.soft ? sustainedSweep(progress) : progress
-    const glow = motion[i].glow * (desktop ? 1 : envelope)
+    // 长音先显出字形，随后再逐渐增加辉光。模拟时标保持较弱的轮廓。
+    const emphasis = timed && w.endTime - w.startTime >= look.sustain / 1000
+      ? 0.78 + 0.22 * Math.min(1, progress * 2) : timed ? 1 : 0.42
+    const glow = motion[i].glow * (desktop ? 1 : envelope * emphasis)
     const duration = w.endTime - w.startTime
     const lift =
       reduce || desktop
@@ -335,7 +342,8 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
             rests[i + 1] ? undefined : motion[i + 1]
           )
     const gentle = look.soft && timed && !desktop
-    const shift = (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
+    const articulation = desktop ? 1 : line.furigana ? 0.8 : timed && duration < 0.18 ? 0.6 : 1
+    const shift = articulation * (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
       : Math.min(offset, lift)) * look.lift / 100
     return (
       <WordPaint
@@ -525,6 +533,7 @@ function voiceAt(row: HTMLElement, line: Line, target: EventTarget | null) {
 const LyricRows = memo(function LyricRows({
   s,
   frame,
+  upcoming,
   total,
   en,
   studio,
@@ -533,6 +542,7 @@ const LyricRows = memo(function LyricRows({
 }: {
   s: State
   frame: VocalFrame
+  upcoming?: ReturnType<typeof nextPhrase>
   studio: boolean
   total: number
   en: boolean
@@ -559,6 +569,8 @@ const LyricRows = memo(function LyricRows({
       setReading={setReading}
       studio={studio}
       voices={frame.groups.has(i) ? frame.active : undefined}
+      ahead={!!upcoming && i >= upcoming.start && i < upcoming.end && !s.lines[i].kind}
+      past={i < frame.anchor && depths[i] === 1 && !s.lines[i].kind}
       current={i === frame.anchor}
       answering={i + 1 === frame.anchor && frame.groups.has(frame.anchor)}
       distance={timed ? depths[i] : undefined}
@@ -567,7 +579,7 @@ const LyricRows = memo(function LyricRows({
 })
 
 const LyricRow = memo(function LyricRow({
-  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance
+  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance, ahead, past
 }: Pick<State, 'lines' | 'prefs' | 'session'> & {
   i: number
   total: number
@@ -579,6 +591,8 @@ const LyricRow = memo(function LyricRow({
   voices?: VocalFrame['active']
   current: boolean
   answering: boolean
+  ahead: boolean
+  past: boolean
   distance?: number
 }) {
   const l: ReadingLine = lines[i]
@@ -682,6 +696,8 @@ const LyricRow = memo(function LyricRow({
       aria-current={current || undefined}
       className={voices ? 'line now' : 'line'}
       data-distance={distance}
+      data-ahead={ahead || undefined}
+      data-past={p.style === 'normal' && past && !voices || undefined}
       data-paired={paired || undefined}
       aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
       onDoubleClick={() => locate(l)}
@@ -753,10 +769,19 @@ export function Lyrics({
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
   // 叠加主唱开始前预留空间。
+  const phrase = useMemo(() => nextPhrase(s.lines, timeline.timeAt(position)), [s.lines, timeline, position])
+  const wait = s.lines[index]?.kind === 'instrumental'
+  const readyToRead = useSyncExternalStore(clock.subscribe, () => !wait || phrase.time - clock.read() <= 1.2)
   const next = s.lines[lastLead + 1]
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
   const tailIndex = anticipate ? lastLead + 1 : lastLead
+  const scrollTarget = lyricScrollTarget(s.lines, index, tailIndex)
+  // 紧贴主句的声部标签与主句只滚动一次，不能把标签的几毫秒当成整次换行的预算。
+  const nextScroll = scrollTarget > index ? nextPhrase(s.lines, s.lines[scrollTarget].time).time : phrase.time
+  const gap = nextScroll - timeline.timeAt(position)
   const answerDelay = look.duet && look.duetDuration ? duetDelay(s.lines, index, look.hold, look.duetDuration) : 0
+  const timing = phraseTiming((s.lines[index] as ReadingLine | undefined)?.singer ? look.duetDuration : look.duration,
+    regular && !wait ? gap : Infinity, s.prefs.speed, look.stagger, answerDelay)
   const track = !studio && (!lines.length || menu) ? active(s) : undefined
   const selected = menu?.session === s.session ? menu.voice : undefined
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -848,6 +873,11 @@ export function Lyrics({
     [s.session, typeface, s.prefs.fontSize, look.secondary, look.weight, look.tracking, look.column])
   const previousList = useRef<{ element: HTMLDivElement; session: number; anchor: number; offset: number }>(undefined)
   const previousLeads = useRef<number[]>([])
+  useLayoutEffect(() => {
+    if (!regular || studio) return
+    invalidateLyricArea()
+    return invalidateLyricArea
+  }, [regular, studio, reading, readyToRead, frame, synced, s.prefs.theme])
   const entranceAge = useEffectEvent(() => frame.leads[0] === index
     ? missedEntrance(clock.read(), s.lines[index].time, media.playbackRate) : 0)
   useLayoutEffect(() => {
@@ -870,16 +900,19 @@ export function Lyrics({
       if (el && changed) el.scrollTop = 0
       return
     }
-    const target = Math.max(0, lyricScrollTarget(s.lines, index, tailIndex))
+    const target = Math.max(0, scrollTarget)
     const row = el.children[target] as HTMLElement
     if (!row) {
       stop()
       return
     }
     const last = (el.children[Math.max(target, tailIndex)] as HTMLElement | undefined) ?? row
-    const center = () => positionLyrics(el, row, last, look)
+    const center = () => {
+      positionLyrics(el, row, last, look)
+      if (regular && !studio) invalidateLyricArea()
+    }
     const duet = row.hasAttribute('data-singer')
-    const duration = duet ? look.duetDuration : look.duration
+    const duration = timing.duration, stagger = timing.stagger, hold = timing.hold
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
     // 媒体跳转可能早于 React 收到新快照结束。该次提交也禁用过渡，新挂载列表没有可过渡的旧状态。
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
@@ -919,15 +952,28 @@ export function Lyrics({
       first = Math.max(0, first - 1)
       // 整段级联共用起始时刻，逐行调用 play() 会使所有行等待合成器确认下次提交。
       const live = regular && s.playing && !preview && !media.paused
-      const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
+      // 短句连续交接时继承各行屏幕上的剩余位移，终止旧弹簧，避免多个合成动画相加。
+      const interrupted = new Map<Element, number>()
+      if (running.size) {
+        for (const animation of running) {
+          const node = (animation.effect as KeyframeEffect | null)?.target
+          if (!node || animation.playState === 'finished') continue
+          const dy = parseFloat(getComputedStyle(node).translate.split(' ')[1])
+          if (Number.isFinite(dy)) interrupted.set(node, dy)
+        }
+        stop()
+      }
+      const age = !interrupted.size && live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
         ? entranceAge() : 0
       const start = live ? (age ? performance.now() - age : document.timeline.currentTime) : null
       for (let i = first; i <= end; i++) {
         const rank = (i - target) * Math.sign(delta) + 1
-        const delay = duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
-          (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
+        const carry = interrupted.get(el.children[i])
+        const delay = carry !== undefined ? 0 : duet ? (previousLead === index - 1 ? hold : 0) : handoff ? 0 :
+          (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * stagger
         if (age >= duration + delay) continue
         const effect = new KeyframeEffect(template)
+        if (carry) effect.setKeyframes({ translate: ['0 ' + (delta + carry) + 'px', '0 0px'] })
         effect.target = el.children[i]
         effect.updateTiming({ delay })
         const animation = new Animation(effect, document.timeline)
@@ -963,12 +1009,18 @@ export function Lyrics({
     index,
     lastLead,
     tailIndex,
+    scrollTarget,
+    phrase.time,
+    wait,
+    s.prefs.speed,
     s.playing,
     reduce,
     preview,
     typeface,
     studio,
-    answerDelay,
+    timing.duration,
+    timing.stagger,
+    timing.hold,
     look,
     reading,
     menu,
@@ -1035,7 +1087,7 @@ export function Lyrics({
           (playing ? ' playing' : '')
         }
         style={{ textAlign: s.prefs.lyricAlign, '--align': s.prefs.lyricAlign,
-          '--duet-hold': answerDelay + 'ms' } as CSSProperties}
+          '--duet-hold': timing.hold + 'ms' } as CSSProperties}
         onWheel={(e) => {
           if (!e.currentTarget.contains(document.activeElement))
             e.currentTarget.focus({ preventScroll: true })
@@ -1130,7 +1182,7 @@ export function Lyrics({
         <LyricClock.Provider value={clock}>
           <Appearance.Provider value={look}>
             <ReaderMetrics.Provider value={metrics}>
-              <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
+              <LyricRows s={s} frame={frame} upcoming={regular && synced && readyToRead ? phrase : undefined} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
             </ReaderMetrics.Provider>
           </Appearance.Provider>
         </LyricClock.Provider>

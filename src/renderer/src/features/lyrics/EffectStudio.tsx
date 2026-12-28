@@ -3,7 +3,7 @@ import { handwritingModes } from '../../../../shared/foliaPresentation'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Info, RotateCcw, Save, Check } from 'lucide-react'
+import { Info, RotateCcw, Save, Check, Columns2 } from 'lucide-react'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { effectProfile, tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
 import { parseLyric } from '../../../../core/lyrics'
@@ -114,6 +114,7 @@ function Preview({
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
   const real = !!(song && timed && s.duration > 0)
   const regular = mode === 'normal'
+  const [compare, setCompare] = useState(false)
   const pending = regular && !!song && !real && s.loadingLyrics
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
   // 切换队列时保留工作室和用户暂停选择，仅重启时钟，真实时间轴替换示例歌词时同样处理。
@@ -184,6 +185,7 @@ function Preview({
       {/* 编辑数值时预览可能挂载嵌套帧。 */}
       <div
         className="fx-screen"
+        data-original-depth={regular && compare || undefined}
         style={!regular && s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
         inert
       >
@@ -214,6 +216,13 @@ function Preview({
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
         <span data-tip={title}>{title}</span>
+        {regular && <button type="button" className="fx-compare"
+          aria-pressed={compare}
+          aria-label={en ? 'Compare original lyric contrast' : '对照原歌词明暗'}
+          data-tip={compare ? (en ? 'Show reading ahead' : '恢复预读效果') : (en ? 'Show original contrast' : '查看原歌词明暗')}
+          onClick={() => setCompare(value => !value)}>
+          <Columns2 size={16} aria-hidden />
+        </button>}
         <small>{pending ? (en ? 'Loading lyrics…' : '正在加载歌词…') : followPlayer && running ? (en ? 'In sync' : '跟随播放') :
           running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>

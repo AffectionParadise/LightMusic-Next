@@ -59,7 +59,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
   assert.equal(await list.locator('[tabindex="0"]').count(), 0)
   assert.deepEqual(await next.evaluate(el => [
     document.activeElement === el,
-    Number(getComputedStyle(el).opacity) < 0.5,
+    el.parentElement.hasAttribute('data-ahead') && getComputedStyle(el).opacity === '0.56' && getComputedStyle(el).filter === 'none',
     getComputedStyle(el.closest('.line').querySelector('.stamp')).opacity
   ]), [true, true, '0'])
   await list.focus()

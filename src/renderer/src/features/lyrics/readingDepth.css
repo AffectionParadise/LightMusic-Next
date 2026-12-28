@@ -1,0 +1,87 @@
+/* 预读只改变普通阅读器。未唱底色与填色边缘分开，以免削弱逐字进度。 */
+.words[data-regular-reader] {
+  --lr-rest: var(--lr-dark-rest);
+  --next-translation: color-mix(in srgb, var(--fg) 30%, white);
+  --next-alpha: var(--lr-next-dark);
+}
+.light .words[data-regular-reader] {
+  --lr-rest: var(--lr-light-rest);
+  --next-translation: color-mix(in srgb, var(--fg) 30%, black);
+  --next-alpha: 0.68;
+}
+.words[data-regular-reader] .lyric-scroll {
+  --unsung: color-mix(in srgb, var(--fg) var(--lr-rest, var(--lr-contrast)), transparent);
+}
+.fx-screen[data-original-depth] .words[data-regular-reader] .lyric-scroll {
+  --unsung: color-mix(in srgb, var(--fg) var(--lr-contrast), transparent);
+}
+.fx-sample .fx-compare {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.fx-sample .fx-compare[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+@media (forced-colors: none) {
+  .words[data-regular-reader]:not([data-original-depth] *) .lyric-scroll:not(.reading, .untimed)
+    .line[data-ahead]:not(:hover, :has(:focus-visible)) > [data-voice='lead']:not(.singing) {
+    opacity: min(1, var(--next-alpha) * var(--lr-opacity));
+    filter: none;
+  }
+  .words[data-regular-reader]:not([data-original-depth] *) .lyric-scroll:not(.reading)
+    .line[data-ahead]:not(:hover, :has(:focus-visible)) > [data-voice='lead'] p {
+    color: var(--next-translation);
+    opacity: 1;
+  }
+  .words[data-regular-reader]:not([data-original-depth] *) .lyric-scroll:not(.reading, .low-motion, [data-scrubbing])
+    .line[data-past]:not(:hover, :focus-within) [data-voice='lead'] {
+    opacity: min(1, 0.34 * var(--lr-opacity));
+    filter: blur(calc(min(0.06em, 1.6px) * var(--lr-blur)));
+  }
+  .words[data-regular-reader] .lyric-scroll:not(.reading, .untimed)
+    .line.now:not(:hover, :focus-within) .backing-lyric:not(.singing) {
+    opacity: 0.38;
+  }
+  .words[data-regular-reader] .lyric-scroll:not(.reading) .line.now .backing-lyric.singing {
+    transform: translateY(calc(-0.6 * var(--lr-shift)));
+  }
+  .light .words[data-regular-reader] .line :is(.word, .lyric-glyph)[data-lit] {
+    text-shadow: 0 0 0.22em color-mix(in srgb, var(--sung) calc(21% * var(--glow)), transparent);
+  }
+  .words[data-regular-reader] .lyric-scroll:is(.reading, .untimed) .line-body:not(:hover, :focus-visible, .singing) {
+    opacity: 0.88;
+    filter: none;
+  }
+  .words[data-regular-reader] .lyric-scroll:is(.reading, .untimed) p {
+    opacity: 0.94;
+  }
+  .words[data-regular-reader] .lyric-scroll.reading:has(.line-body:focus-visible) {
+    mask-image: none;
+  }
+  .words[data-regular-reader] .lyric-scroll:not(.reading, .untimed, .low-motion, [data-scrubbing], [data-seeking])
+    .line[data-ahead] .line-body:not(.singing) {
+    transition-duration: 180ms, 210ms, var(--lr-focus);
+  }
+  :is(.system-material .playpage, .playpage.cinema) .words[data-regular-reader]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse closest-side at 50% var(--lr-anchor), color-mix(in srgb, var(--base) 62%, transparent), transparent);
+  }
+}
+.words[data-regular-reader] .lyric-scroll[data-tight]:not(.reading, .untimed) {
+  mask-image: linear-gradient(transparent, #000 min(var(--lr-fade-top), var(--safe-top)),
+    #000 calc(100% - min(var(--lr-fade-bottom), var(--safe-bottom))), transparent);
+}
+@media (forced-colors: active) {
+  .words[data-regular-reader] .lyric-scroll:is([data-tight], .reading, .untimed) { mask-image: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .words[data-regular-reader] .lyric-scroll .line .line-body { transition: none; }
+}
+.words[data-regular-reader] .lyric-scroll.low-motion .line.now .backing-lyric.singing {
+  transform: none;
+}

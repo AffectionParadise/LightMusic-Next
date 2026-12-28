@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { RegularAppearance } from '../../../../shared/regularAppearance'
+import { unsungOpacity, type RegularAppearance } from '../../../../shared/regularAppearance'
 
 // 预览和普通播放器共用这些单位。Folia 只读浮层与桌面窗口各自排版。
 export function regularStyle(p: RegularAppearance, size: number) {
@@ -21,6 +21,9 @@ export function regularStyle(p: RegularAppearance, size: number) {
     '--lr-shift': p.shift / 1000 + 'em',
     '--lr-focus': p.focus + 'ms',
     '--lr-contrast': p.contrast + '%',
+    '--lr-dark-rest': unsungOpacity(p, false) + '%',
+    '--lr-light-rest': unsungOpacity(p, true) + '%',
+    '--lr-next-dark': p.spacious ? 0.60 : 0.56,
     '--lr-feather': p.feather / 100 + 'em',
     '--lr-duet-spacing': p.duetSpacing / 100 + 'em'
   } as CSSProperties

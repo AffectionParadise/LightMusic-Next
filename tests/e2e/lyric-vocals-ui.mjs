@@ -96,9 +96,13 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     })
   )
   for (const [i, [alpha, blur]] of depths.entries()) {
-    close(alpha, [0.36, 0.33, 0.3, 0.28][i])
-    close(blur, [2.016, 2.6208, 3.0912, 3.528][i])
+    close(alpha, [0.34, 0.33, 0.3, 0.28][i])
+    close(blur, [1.6, 2.6208, 3.0912, 3.528][i])
   }
+  assert.deepEqual(await list.locator('.line[data-ahead] > [data-voice=lead]').evaluate(node => {
+    const css = getComputedStyle(node)
+    return [css.opacity, css.filter, node.classList.contains('singing')]
+  }), ['0.56', 'none', false])
   console.log(
     'PASS 10.700 lead + backing, two glow radii, per-word lift/scale/blur, four distance levels',
     depths

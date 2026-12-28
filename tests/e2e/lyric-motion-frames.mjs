@@ -55,7 +55,9 @@ export async function measureWave(list, section) {
   assert(frames.every(f => Number.isFinite(f.displacement)))
   assert(mean < 0.003 && errors.at(-1) < 0.008)
   if (section === 'advance') {
-    assert(frames[0].blur > 0 && frames.at(-1).blur === 0)
+    // 进入前已是清晰的预读行。54 个采样里不应先变糊再聚焦。
+    assert(frames.every(f => f.blur === 0))
+    assert(frames[0].opacity >= 0.56 && frames.at(-1).opacity === 1)
     assert(frames.every((f,i) => !i || (f.blur <= frames[i-1].blur && f.opacity >= frames[i-1].opacity)))
   } else assert(frames.every(f => f.blur === 0 && f.opacity === 1))
 }
@@ -172,7 +174,8 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   assert.deepEqual(landscape.timing, [[0, 820], [48, 820], [96, 820]])
   const [start, during, focused, end] = landscape.data
   assert(start[0] > during[0] && during[0] > focused[0] && focused[0] > end[0])
-  assert(start[1] > during[1] && during[1] > focused[1] && !focused[1])
+  assert.deepEqual(landscape.data.map(sample => sample[1]), [0, 0, 0, 0])
+  assert.equal(start[2], 0.56)
   assert(start[2] < during[2] && focused[2] === 1)
   assert(Math.abs((during[0] - end[0]) / (start[0] - end[0]) - 0.63) < 0.01)
   await seek(3.1)

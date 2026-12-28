@@ -1,4 +1,6 @@
 import { useMotion } from '../lib/useMotion'
+import { blendPalette } from '../../../core/lyricColor'
+import { lyricProtection } from '../lib/lyricBackdrop'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
 import { useEffect, useRef } from 'react'
 import type { Scene } from '../../../shared/appearance'
@@ -48,6 +50,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const current = useRef({ playing: false, at: 0, levels: still })
   const asleep = useRef(suspended)
   const wake = useRef<() => void>(() => {})
+  const shown = useRef<Artwork['colors'] | undefined>(undefined)
   const phase = useRef({ time: 0, texture: 0 })
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
   const track = active(s)
@@ -69,6 +72,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const playing = s.playing || preview
   const lyricPlayer = scene === 'player' && s.prefs.style === 'normal' && !preview && !track?.video
   const key = JSON.stringify(p)
+  const song = lyricPlayer ? track?.id : undefined
+  useEffect(() => {
+    current.current.levels = still
+    current.current.at = 0
+  }, [song])
   useEffect(() => {
     asleep.current = suspended
     current.current.playing = playing
@@ -82,8 +90,10 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   }, [bins, p.motion, reduce])
   useEffect(() => {
     const el = canvas.current!
-    const g = el.getContext('2d')!
     const settings: Settings = JSON.parse(key)
+    // 小尺寸流体画布要定期缩采样，避免每次都等待 GPU 回读。大图仍使用浏览器的默认路径。
+    const sampleFluid = lyricPlayer && settings.adaptive && settings.texture === 'fluid'
+    const g = el.getContext('2d', sampleFluid ? { willReadFrequently: true } : undefined)!
     const { texture, motion } = settings
     const baseRGB = rgb(base),
       textRGB = rgb(fg)
@@ -124,6 +134,12 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
+    const soft = lyricPlayer && texture === 'fluid'
+    const prior = soft && animateTexture && fade && el.dataset.art ? shown.current : undefined
+    let changing = !!prior
+    let pendingColors: Artwork['colors'] | undefined
+    const protection = lyricPlayer && settings.adaptive
+      ? lyricProtection(el, baseRGB, textRGB, dynamic, queue) : undefined
     function queue() {
       if (!disposed && !preparing && !frames?.busy && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
@@ -139,6 +155,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     }
     function resize() {
       if (!art || !el.clientWidth || !el.clientHeight) return
+      protection?.invalidate()
       const w = el.clientWidth,
         h = el.clientHeight
       const limit =
@@ -159,7 +176,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       const width = Math.max(1, Math.round(w * scale)),
         height = Math.max(1, Math.round(h * scale))
       if (raw && width === raw.canvas.width && height === raw.canvas.height) return
-      if (fade && el.dataset.art && !raw) {
+      if (!prior && fade && el.dataset.art && !raw) {
         const old = surface(el.width, el.height)
         old.drawImage(el, 0, 0)
         previous = old.canvas
@@ -243,16 +260,22 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       const step =
         ((dt * speed * settings.speed) / 100) *
-        amplitude[scene] *
+        amplitude[scene] * (soft && raw.canvas.width < raw.canvas.height * 1.25 ? 0.72 : 1) *
         (motion === 'audio' ? 0.55 + music.low : 1)
       if (dynamic) {
         elapsed += step
         textureTime += (step * settings.strength) / 100
         phase.current = { time: elapsed, texture: textureTime }
       }
-      const refresh = dirty || (animateTexture && step > 0)
+      const refresh = dirty || changing || (animateTexture && step > 0)
       if (refresh && !prepared) {
         const t = animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0
+        if (prior && changing) {
+          started ||= now
+          const f = (now - started) / fade
+          pendingColors = blendPalette(prior, art.colors, f)
+          changing = f < 1
+        } else pendingColors = art.colors
         if (frames) {
           // 新纹理就绪前保留上一张完整画布。尺寸或歌曲变化时关闭工作线程并丢弃旧响应。
           frames.paint(t, image => {
@@ -260,10 +283,10 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
             if (!image || asleep.current || !visible || document.hidden) dirty = true
             else ready = image
             queue()
-          })
+          }, pendingColors === art.colors ? undefined : pendingColors)
           return
         }
-        render(raw, art, settings, t)
+        render(raw, pendingColors === art.colors ? art : { ...art, colors: pendingColors }, settings, t)
         filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
       }
       if (completed || present(now, refresh)) queue()
@@ -277,6 +300,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
         if (el.height !== h) el.height = h
         dirty = false
         if (el.dataset.art !== identity) el.dataset.art = identity
+        shown.current = soft ? pendingColors ?? art?.colors : undefined
       }
       let zoom = settings.zoom / 100,
         dx = 0,
@@ -308,10 +332,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       g.restore()
       g.globalAlpha = 1
       if (motion === 'audio' && dynamic) {
-        const amount = intensity * (0.5 + 0.5 * music.level)
+        const amount = intensity * (0.5 + 0.5 * music.level) * (protection ? 0.65 : 1)
         g.fillStyle = 'rgba(255,255,255,' + 0.09 * music.mid * amount + ')'
         g.fillRect(0, 0, w, h)
-        const glow = g.createRadialGradient(0.4 * w, 0.45 * h, 0, 0.4 * w, 0.45 * h, 0.6 * Math.max(w, h))
+        const cx = (protection ? 0.12 : 0.4) * w, cy = (protection ? 0.16 : 0.45) * h
+        const glow = g.createRadialGradient(cx, cy, 0, cx, cy, 0.6 * Math.max(w, h))
         glow.addColorStop(0, 'rgba(255,255,255,' + (0.24 * pulse + 0.1 * music.high) * amount + ')')
         glow.addColorStop(1, 'rgba(255,255,255,0)')
         g.fillStyle = glow
@@ -320,7 +345,8 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       const moving = responsive
         ? Math.abs(tx - x) + Math.abs(ty - y) > 0.0001
         : current.current.playing || idle || speed > 0.002
-      return !!previous || (dynamic && moving)
+      const settling = protection?.paint(g, now, soft ? shown.current : undefined, dynamic ? textureTime : 0)
+      return !!previous || changing || !!settling || (dynamic && moving)
     }
     async function prepare() {
       const artKey = JSON.stringify([source, fallback, base, fg, accent, imagePosition])
@@ -348,6 +374,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     void prepare()
     return () => {
       disposed = true
+      protection?.close()
       preparing?.abort()
       frames?.close()
       cancelAnimationFrame(id)
@@ -357,7 +384,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview, lyricPlayer])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview, lyricPlayer, song])
   return (
     <canvas
       className="ambient"

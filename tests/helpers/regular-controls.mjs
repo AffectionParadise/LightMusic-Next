@@ -19,6 +19,10 @@ export async function adjustRegular(w, panel) {
       visited.add(key)
       if (regularFields[key]) {
         const control = row(key).locator('input[type=range]')
+        if (key === 'contrast') {
+          const light = await w.locator('main').first().evaluate(el => el.classList.contains('light'))
+          expected.contrast = light ? 70 : 60
+        }
         assert.equal(await control.inputValue(), String(expected[key]), key)
         const direction = expected[key] === regularFields[key][3] ? -1 : 1
         expected[key] += direction * (key === 'weight' ? 50 : 1)
@@ -35,5 +39,5 @@ export async function adjustRegular(w, panel) {
     await button.click()
   }
   assert.deepEqual([...visited].sort(), Object.keys(expected).sort())
-  return expected
+  return { ...expected, manualContrast: true }
 }
