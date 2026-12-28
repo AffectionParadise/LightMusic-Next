@@ -1,1 +1,1 @@
-export function guideWave(seconds?: number): Buffer
+export function guideWave(seconds?: number): Buffer<ArrayBuffer>

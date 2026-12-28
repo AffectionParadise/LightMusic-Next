@@ -7,7 +7,7 @@ import { artistNames, displayText } from '../../../shared/displayText'
 import { mvBinding } from '../../media/mvBinding'
 import { z } from 'zod'
 import { kgCatalogue } from '../../catalogue/kgCatalogue'
-import { numeric, temporary } from './records'
+import { fileHash, numeric, temporary, tiers } from './records'
 
 const kg = z
   .object({
@@ -36,37 +36,80 @@ function kugouCredits(t: z.infer<typeof kg>) {
   const parts = names.length === 1 && ids.length > 1 ? displayText(t.SingerName).split('/') : names
   return parts.map((name, i) => ({ name: name.trim(), id: String(ids[i] || '') }))
 }
-export function decode(raw: unknown): Local[] {
-  return z
-    .object({ data: z.object({ lists: searchRows(kg) }) })
-    .parse(raw)
-    .data.lists.map((t) => {
-      const singers = kugouCredits(t)
-      const track = make(
-        'KG',
-        {
-          id: t.ID,
-          playCount: providerPlays(t),
-          mvId: mvBinding('KG', t),
-          qualityType: catalogueQuality('KG', t),
-          hash: t.FileHash,
-          hqHash: t.HQFileHash || '',
-          sqHash: t.SQFileHash || '',
-          hrHash: t.ResFileHash || '',
-          albumThumbUrl: t.Image || '',
-          name: t.SongName,
-          artist: singers.map(c => c.name).join(' / ') || t.SingerName,
-          credits: singers,
-          releaseId: t.AlbumID || undefined,
-          duration: t.Duration || 0,
-          albumName: t.AlbumName || ''
-        },
-        t
+// 同一页的不同入口可能将标准、HQ 或 SQ 哈希放在主字段。仅按唯一匹配的录音补档，
+// 不替换原 ID、播放哈希或权限，也不让推导出的哈希参与下一次匹配。
+function renditionIndex(rows: z.infer<typeof kg>[]) {
+  const index = new Map<string, { hash: string; seconds: number } | null>()
+  const versions = rows.map((row) => {
+    const alternate = tiers(row)
+    const hqHash = fileHash(row.HQFileHash) || alternate.hqHash
+    const sqHash = fileHash(row.SQFileHash) || alternate.sqHash
+    const hrHash =
+      row.ResFileSize == null || Number(row.ResFileSize) > 0
+        ? fileHash(row.ResFileHash) || alternate.hrHash
+        : ''
+    const seconds = Number(row.Duration)
+    if (hrHash && seconds > 0) {
+      for (const key of [fileHash(row.FileHash), hqHash, sqHash]) {
+        if (!key) continue
+        const normalized = key.toLowerCase()
+        const prior = index.get(normalized)
+        if (prior === undefined) index.set(normalized, { hash: hrHash, seconds })
+        else if (
+          prior &&
+          (prior.hash.toLowerCase() !== hrHash.toLowerCase() || Math.abs(prior.seconds - seconds) > 2)
+        )
+          index.set(normalized, null)
+      }
+    }
+    return { hqHash, sqHash, hrHash }
+  })
+  return rows.map((row, i) => {
+    const hashes = versions[i]
+    if (hashes.hrHash || !row.Duration || row.Duration <= 0) return hashes
+    let match = ''
+    for (const key of [fileHash(row.FileHash), hashes.hqHash, hashes.sqHash]) {
+      const candidate = index.get(key.toLowerCase())
+      if (candidate === undefined) continue
+      if (
+        !candidate ||
+        Math.abs(candidate.seconds - row.Duration) > 2 ||
+        (match && match.toLowerCase() !== candidate.hash.toLowerCase())
       )
-      const mix = numeric(t.MixSongID ?? t.ID)
-      if (mix && mix === t.ID) track.remote!.kgMixId = mix
-      return track
-    })
+        return hashes
+      match = candidate.hash
+    }
+    return { ...hashes, hrHash: match }
+  })
+}
+export function decode(raw: unknown): Local[] {
+  const { lists } = z.object({ data: z.object({ lists: searchRows(kg) }) }).parse(raw).data
+  const versions = renditionIndex(lists)
+  return lists.map((t, i) => {
+    const singers = kugouCredits(t)
+    const track = make(
+      'KG',
+      {
+        id: t.ID,
+        playCount: providerPlays(t),
+        mvId: mvBinding('KG', t),
+        qualityType: catalogueQuality('KG', { ...t, ...versions[i] }),
+        hash: t.FileHash,
+        ...versions[i],
+        albumThumbUrl: t.Image || '',
+        name: t.SongName,
+        artist: singers.map((c) => c.name).join(' / ') || t.SingerName,
+        credits: singers,
+        releaseId: t.AlbumID || undefined,
+        duration: t.Duration || 0,
+        albumName: t.AlbumName || ''
+      },
+      t
+    )
+    const mix = numeric(t.MixSongID ?? t.ID)
+    if (mix && mix === t.ID) track.remote!.kgMixId = mix
+    return track
+  })
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
   const s = encodeURIComponent(q)
@@ -145,6 +188,7 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
           FileHash: hash,
           HQFileHash: clean(row['320hash']),
           SQFileHash: clean(row.sqhash),
+          ResFileHash: tiers(row).hrHash,
           Duration: Number(row.duration) || 0,
           Image: clean(obj(row.trans_param).union_cover),
           MvHash: clean(row.mvhash)

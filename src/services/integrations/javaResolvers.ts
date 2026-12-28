@@ -3,15 +3,10 @@ import { createDecipheriv, createHmac } from 'node:crypto'
 import { clearTimeout, setTimeout } from 'node:timers'
 import type { Local } from '../../shared/model'
 import { netEaseLevel, type MediaQuality } from '../../shared/quality'
-import {
-  deniesDownload,
-  explicitDownload,
-  hasPlaybackBlock,
-  onFlag,
-  playbackRestricted
-} from '../../shared/access'
+import { explicitDownload, playbackRestricted } from '../../shared/access'
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { json, obj, responseBytes, mediaItem, mediaRows } from '../media/remote'
+import { blockedAudio, matchesQQ, qqMids, vkeysLevel } from './guestAudio'
 
 // 可选服务只接收公开录音 ID 或哈希，禁止发送搜索词、账号 Cookie、本地文件名、凭据或播放区间。
 async function read(url: string, signal: AbortSignal, init: RequestInit = {}) {
@@ -24,18 +19,28 @@ async function songV1(
   level: string,
   signal: AbortSignal
 ) {
-  const r = await read('https://' + host + '/Song_V1', signal, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Referer: 'https://' + host + '/' },
-    body: JSON.stringify({ url: id, level, type: 'json' })
+  const referer = 'https://' + host + '/'
+  const args = { url: id, level, type: 'json' }
+  const post = (form: boolean) =>
+    read(referer + 'Song_V1', signal, {
+      method: 'POST',
+      headers: {
+        'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json',
+        Referer: referer
+      },
+      body: form ? new URLSearchParams(args) : JSON.stringify(args)
+    })
+  const r = await post(false).catch((error) => {
+    signal.throwIfAborted()
+    // 仅在明确不支持 JSON 时改用表单，沿用本次超时预算，不重试权限拒绝或限流。
+    if (host === 'dm.jfjt.cc' && error instanceof Error && error.message === 'HTTP 415') return post(true)
+    throw error
   })
-  if (Number(r.status) !== 200) return
+  if (Number(r.status) !== 200 || blockedAudio(r)) return
   // 两项服务均出现过对象和数组响应，存在多个版本时不得改选其他录音。
   const item = mediaItem(r.data, id)
   if (!item) return
-  // 条目缺少限制字段时仍保留外层响应的限制。
-  if (r.trialInfo || r.freeTrialInfo || hasPlaybackBlock(r)) return
-  return permitsFile(r) ? item : { ...item, noDownload: true }
+  return { ...item, canDownload: explicitDownload(r, item) }
 }
 async function znnu(id: string, level: string, signal: AbortSignal) {
   const domain = 'music.znnu.com',
@@ -76,21 +81,6 @@ async function znnu(id: string, level: string, signal: AbortSignal) {
   aes.setAuthTag(bytes('tag'))
   return obj(json(Buffer.concat([aes.update(bytes('ciphertext')), aes.final()]).toString('utf8')))
 }
-// 仅适用于本次解析响应及返回的文件，搜索命中项不适用。
-function permitsFile(meta: Record<string, unknown>) {
-  return (
-    !deniesDownload(meta) &&
-    [meta.canDownload, meta.can_download, meta.download, meta.allowDownload, meta.isDownload].every(
-      (value) => value == null || onFlag(value)
-    ) &&
-    !hasPlaybackBlock(meta) &&
-    !meta.trialInfo &&
-    !meta.freeTrialInfo &&
-    !Number(meta.is_pay) &&
-    !Number(meta.payType) &&
-    !Number(meta.payPlay)
-  )
-}
 
 export function netEaseFileId(t: Local) {
   const m = t.remote
@@ -114,25 +104,22 @@ export function netEaseFileId(t: Local) {
 }
 
 export type JavaResolverReport = { vkeysCode?: number; netEaseFileId?: string }
-async function vkeys(id: string, quality: MediaQuality, signal: AbortSignal, report: JavaResolverReport) {
-  const level =
-    typeof quality === 'string'
-      ? { hires: 11, atmosphere: 13, master: 14 }[quality]
-      : quality >= 999000
-        ? 10
-        : quality >= 192000
-          ? 8
-          : 4
+async function vkeys(
+  id: string,
+  quality: MediaQuality,
+  signal: AbortSignal,
+  report: JavaResolverReport,
+  seconds: number
+) {
   const r = await read(
-    'https://api.vkeys.cn/music/tencent/song/link?mid=' + id + '&quality=' + level,
+    'https://api.vkeys.cn/music/tencent/song/link?mid=' + id + '&quality=' + vkeysLevel(quality),
     signal
   )
   const code = Number(r.code)
   if (code === 0) {
-    const list = mediaRows(r.data)
-    return (
-      list.find((item) => (item.mid ?? item.songmid) === id) ?? (list.length === 1 ? list[0] : undefined)
-    )
+    const item = mediaRows(r.data).find((row) => qqMids(row).includes(id))
+    if (!item || !matchesQQ(id, r, item, seconds)) return
+    return { ...item, canDownload: explicitDownload(r, item) }
   }
   if (Number.isSafeInteger(code)) report.vkeysCode = code
 }
@@ -222,17 +209,14 @@ export async function* javaLinks(
     jobs.push({ host: 'music.znnu.com', run: (s) => znnu(id, level, s) })
   }
   if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id))
-    jobs.push({ host: 'api.vkeys.cn', run: (s) => vkeys(id, quality, s, report) })
+    jobs.push({ host: 'api.vkeys.cn', run: (s) => vkeys(id, quality, s, report, t.duration) })
   const available = jobs.filter(({ host }) => resolverReady(host))
   for await (const info of resolverResults(available, signal, timeout)) {
     let url: string
     delete report.netEaseFileId
     try {
       signal.throwIfAborted()
-      if (!info?.url || info.freeTrialInfo || info.trialInfo || Number(info.fee) || Number(info.is_pay))
-        continue
-      if ([info.canPlay, info.playable].some((v) => v === false || v === 'false' || v === 0 || v === '0'))
-        continue
+      if (!info?.url || blockedAudio(info)) continue
       if (t.source === 'NC' && info.id != null && String(info.id) !== id) continue
       if (fileId) {
         const length = Number(info.duration ?? info.time)
@@ -240,12 +224,10 @@ export async function* javaLinks(
         const full = Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - t.duration) <= 3
         const exact = full && String(info.id) === id
         if (!exact) continue
-        if (permitsFile(info)) report.netEaseFileId = fileId
+        // ID 和整曲时长只证明录音匹配，必须另有下载许可才能将缓存交给保存任务。
+        if (explicitDownload(info)) report.netEaseFileId = fileId
         if (purpose === 'download' && !report.netEaseFileId) continue
       }
-      if (t.source === 'QQ' && [info.mid, info.songmid].some((v) => v != null && v !== id)) continue
-      if (t.source === 'QQ' && (Number(info.quality) === 0 || (info.mid == null && info.songmid !== id)))
-        continue
       if (purpose === 'download' && !fileId && !explicitDownload(info)) continue
       checkAccess(info, purpose)
       url = validatedUrl(info.url)

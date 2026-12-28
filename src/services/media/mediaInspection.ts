@@ -205,7 +205,7 @@ export async function detectMedia(
   }
   try {
     // 少量首读数据可能已能识别 MP3，及时交给写入器，使下次读取失败时仍可保存断点。
-    const first = !sniff && !video && !track ? await bufferPrefix(3) : undefined
+    const first = !sniff && !video && (!track || track.duration > 0) ? await bufferPrefix(3) : undefined
     const start = await bufferPrefix(first?.toString('ascii') === 'ID3' ? Math.min(12, bytes) : 12)
     const mime = container(start, video)
     // 部分 CDN 以音视频 MIME 返回登录页面，播放器交接当前曲目前先检查起始字节。
@@ -230,7 +230,8 @@ export async function detectMedia(
       if (!streamInfo || streamInfo.length < 42 || (size && size <= 42)) throw new NotAvailable()
       const rate = streamInfo.readUIntBE(18, 3) >>> 4
       const samples = streamInfo.readUIntBE(21, 5) % 2 ** 36
-      if (!rate) throw new NotAvailable()
+      const depth = ((streamInfo.readUInt32BE(18) >>> 4) & 31) + 1
+      if (!rate || depth < 4) throw new NotAvailable()
       if (track && samples) {
         const duration = samples / rate
         checkLength(track, duration)

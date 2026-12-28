@@ -1,59 +1,61 @@
 import { resolverReady, resolverFailed } from './resolverBackoff'
 import { createHash } from 'node:crypto'
 import type { Local } from '../../shared/model'
-import { hasPlaybackBlock, playbackRestricted, explicitDownload } from '../../shared/access'
+import { playbackRestricted, explicitDownload } from '../../shared/access'
+import { blockedAudio, blockedQQ, matchesDuration, matchesQQ, vkeysLevel } from './guestAudio'
 import { netEaseLevel, type MediaQuality } from '../../shared/quality'
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { body, json, obj, responseBytes } from '../media/remote'
 
-// 按 docs/musicdl.md 中基于 ID 的协议分别适配 HTTP，禁止向解析器发送搜索词、文件路径、浏览器会话或媒体区间。
+// 按 docs/guides/musicdl.md 中基于 ID 的协议分别适配 HTTP，禁止向解析器发送搜索词、文件路径、浏览器会话或媒体区间。
 type Info = Record<string, unknown>
 type Request = {
   url: string
-  mode?: 'text' | 'redirect'
+  mode?: 'text' | 'redirect' | 'vkeys'
   form?: URLSearchParams
   afterMediaFailure?: boolean
 }
-type Recording = { source: 'NC' | 'KG' | 'KW' | 'QQ' | 'FS'; id: string }
+type Recording = { source: 'NC' | 'KG' | 'KW' | 'QQ' | 'FS'; id: string; rendition?: boolean }
+const vkeysV2 = 'api.vkeys.cn/v2/music/tencent'
 
-function blocked(info: Info) {
-  return (
-    hasPlaybackBlock(info) ||
-    !!(
-      info.freeTrialInfo ||
-      info.trialInfo ||
-      info.trial_url ||
-      info.playAuth ||
-      [
-        info.fee,
-        info.privilege,
-        info.is_pay,
-        info.isvip,
-        info.ispay,
-        info.isFreePart,
-        info.pay,
-        info.isPayPlay,
-        info.pay_type,
-        info.payType,
-        info.is_free_part,
-        info.isPaid,
-        info.preview,
-        info.trial,
-        info.vipType
-      ].some((v) => v === 'true' || Number(v) > 0)
-    )
-  )
-}
-
-function recording(t: Local, external: boolean): Recording | undefined {
+function recording(t: Local, external: boolean, quality: MediaQuality): Recording | undefined {
   const meta = t.remote
-  if (!meta || t.video || t.path || playbackRestricted(t) || meta.suggestion || meta.programId) return
+  if (
+    !meta ||
+    t.video ||
+    t.path ||
+    playbackRestricted(t) ||
+    t.suggestion ||
+    meta.suggestion ||
+    t.programId ||
+    meta.programId
+  )
+    return
   const source = t.source
   if (source !== 'KG' && source !== 'FS' && !external) return
   const id = String(meta.id || '')
   if (source === 'KG') {
     const hash = String(meta.hash || id)
-    if (/^[a-f0-9]{32}$/i.test(hash)) return { source, id: hash }
+    const valid = (value: unknown): value is string =>
+      typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value) && !/^0+$/.test(value)
+    if (!valid(hash)) return
+    // 旧版跟踪服务不接收音质参数。只提交该录音已关联的版本哈希，并由平台重新判断本次用途。
+    const tier =
+      quality === 'hires' && valid(meta.hrHash)
+        ? meta.hrHash
+        : typeof quality === 'string' || quality >= 999000
+          ? meta.sqHash
+          : quality >= 192000
+            ? meta.hqHash
+            : undefined
+    if (
+      valid(tier) &&
+      tier.toLowerCase() !== hash.toLowerCase() &&
+      Number.isFinite(t.duration) &&
+      t.duration > 0
+    )
+      return { source, id: tier, rendition: true }
+    return { source, id: hash }
   }
   if (source === 'FS' && /^(?:yc|fc|bz)_\d{1,22}$/.test(id)) return { source, id }
   if (source === 'QQ' && /^[A-Za-z0-9]{1,64}$/.test(id)) return { source, id }
@@ -100,8 +102,17 @@ function requests({ source, id }: Recording, quality: MediaQuality, purpose: Pur
         },
         { url: 'https://api.byfuns.top/1/?id=' + id + '&level=' + level, mode: 'text' }
       ]
-    case 'QQ':
-      return [{ url: 'https://api.xunhuisi.store/API/QQMusic/Song.php?mid=' + id + '&type=json' }]
+    case 'QQ': {
+      const options: Request[] = []
+      // 落月支持按歌曲 MID 单独查询。无损档先尝试同一录音，不发送歌名或按搜索结果猜测版本。
+      if (rate === 999 && !/^\d+$/.test(id))
+        options.push({
+          url: 'https://' + vkeysV2 + '?mid=' + id + '&quality=' + vkeysLevel(quality),
+          mode: 'vkeys'
+        })
+      options.push({ url: 'https://api.xunhuisi.store/API/QQMusic/Song.php?mid=' + id + '&type=json' })
+      return options
+    }
     case 'KW': {
       const tier = rate === 999 ? 'lossless' : level
       return [
@@ -164,38 +175,22 @@ async function read(request: Request, signal: AbortSignal): Promise<Info> {
 }
 
 function matches({ source, id }: Recording, info: Info, t: Local, purpose: Purpose) {
-  if (Number(info.payPlay) > 0 || blocked(info) || info.success === false || info.success === 'false')
-    return false
+  if (blockedAudio(info)) return false
   checkAccess(info, purpose)
   const mobileSuccess = source === 'FS' && Number(info.code) === 1000 && info.success === true
   if (info.code != null && !mobileSuccess && ![0, 200].includes(Number(info.code))) return false
   if (info.status != null && ![0, 1, 200].includes(Number(info.status))) return false
-  if (source !== 'QQ' && !sameRecording(source, id, info)) return false
+  if (source === 'QQ') return true
+  if (!sameRecording(source, id, info)) return false
+  if (source === 'KG')
+    return [info.duration, info.timeLength, info.time_length, info.song_play_time].every(
+      (value) => matchesDuration(value, t.duration)
+    )
   const duration = String(info.duration ?? info.timeLength ?? info.song_play_time ?? '')
   const clock = /^(\d+)(?:分|:)(\d+)秒?$/.exec(duration)
   const length = clock ? Number(clock[1]) * 60 + Number(clock[2]) : Number(duration)
   const seconds = length >= 10000 ? length / 1000 : length
   return !(t.duration > 0 && seconds > 0 && Math.abs(t.duration - seconds) > Math.max(4, t.duration * 0.03))
-}
-
-// 不存在的 MID 也可能返回 HTTP 200 和候选地址，须同时核对外层响应和选中项身份。
-function matchesQQ(id: string, reply: Info, data: Info) {
-  let found = false
-  for (const row of reply === data ? [reply] : [reply, data]) {
-    for (const mid of [row.mid, row.songmid, row.song_mid, row.songMid]) {
-      if (mid == null) continue
-      if (mid !== id) return false
-      found = true
-    }
-    if (row.link == null || row.link === '') continue
-    const u = typeof row.link === 'string' && URL.parse(row.link)
-    if (!u || u.origin !== 'https://y.qq.com' || u.username || u.password) return false
-    const detail = /^\/n\/ryqq\/songDetail\/([a-z0-9]+)\/?$/i.exec(u.pathname)
-      ?? /^\/n\/yqq\/song\/([a-z0-9]+)\.html$/i.exec(u.pathname)
-    if (detail?.[1] !== id) return false
-    found = true
-  }
-  return found
 }
 
 function sameRecording(source: Exclude<Recording['source'], 'QQ'>, id: string, info: Info) {
@@ -249,7 +244,7 @@ export function musicdlMedia(source: string, u: URL) {
     mediaHost(source, u) &&
     u.pathname !== '/' &&
     !u.hash &&
-    !/\/(?:L(?:400|500)|trial|preview|audition|trylisten|clip)|\/n2\/73\/84\/3759149332\.mp3|\/song\/media\/outer\/url|\.(?:m3u8|mgg|qmc\w*|kgm|html?)$/i.test(
+    !/\/(?:L(?:400|500)|trial|preview|audition|trylisten|clip)|\/n2\/73\/84\/3759149332\.mp3|\/song\/media\/outer\/url|\.(?:m3u8|mgg\w*|mflac\w*|qmc\w*|kgm|html?)$/i.test(
       u.pathname
     )
   )
@@ -267,9 +262,8 @@ export async function* musicdlLinks(
   report?: { fileChecksum?: string }
 ) {
   signal.throwIfAborted()
-  const r = recording(track, external)
-  if (!r) return
-  // QQ 只有一个回退源，成功也可能耗时数秒，仍以播放器和下载管理器的时限为准。
+  const r = recording(track, external, quality)
+  if (!r || (purpose === 'download' && track.noDownload)) return
   const seen = new Set<string>()
   let count = 0
   if (purpose === 'download' && r.source === 'FS') {
@@ -290,11 +284,18 @@ export async function* musicdlLinks(
   for (let i = 0; i < options.length; i++) {
     const index = (start + i) % options.length
     const request = options[index]
+    const v2 = request.mode === 'vkeys'
+    if (v2 && (!(track.duration > 0) || !Number.isFinite(track.duration) || Number(track.remote?.songType)))
+      continue
     signal.throwIfAborted()
     // 匹配结果短时有效，下次点击无法续用，仅在共享时限允许时尝试剩余地址。
     if (budget.aborted || (!matched && count >= 3)) return
     const host = new URL(request.url).host
-    if (!resolverReady(host) || (request.afterMediaFailure && host !== failedHost))
+    if (
+      !resolverReady(host) ||
+      (v2 && !resolverReady(vkeysV2)) ||
+      (request.afterMediaFailure && host !== failedHost)
+    )
       continue
     count++
     cursor.set(track, (index + 1) % options.length)
@@ -304,13 +305,13 @@ export async function* musicdlLinks(
         request,
         AbortSignal.any([
           budget,
-          AbortSignal.timeout(r.source === 'QQ' ? 8000 : request.mode === 'text' ? 3000 : 2200)
+          AbortSignal.timeout(v2 ? 2200 : r.source === 'QQ' ? 8000 : request.mode === 'text' ? 3000 : 2200)
         ])
       )
     } catch (error) {
       signal.throwIfAborted()
       if (!budget.aborted) resolverFailed(host, error)
-      // QQ 单一查询独享 8 秒，共享计时先到期也算超时，调用者取消除外。
+      // QQ 各查询共享 8 秒。共享计时先到期也算超时，调用者取消除外。
       else if (r.source === 'QQ' && budget.reason?.name === 'TimeoutError')
         resolverFailed(host, budget.reason)
       continue
@@ -318,19 +319,42 @@ export async function* musicdlLinks(
     signal.throwIfAborted()
     if (budget.aborted) return
     const data = reply.data != null ? obj(reply.data) : reply
+    // 指定档位时不能接受缺少哈希或整曲时长的另一份文件，校验值也以本次跟踪响应为准。
+    if (
+      r.rendition &&
+      (typeof data.hash !== 'string' ||
+        data.hash.toLowerCase() !== r.id.toLowerCase() ||
+        !(Number(data.timeLength ?? data.time_length ?? data.duration) > 0))
+    )
+      continue
+    if (v2) {
+      // 落月也会用 HTTP 200 包装服务故障。只暂停出错的版本，不连带停用仍然可用的 V3。
+      if ([500, 502, 503, 504].includes(Number(reply.code))) {
+        resolverFailed(vkeysV2, Error('HTTP ' + Number(reply.code)))
+        continue
+      }
+      if (
+        Number(reply.code) !== 200 ||
+        data.mid !== r.id ||
+        data.interval == null ||
+        (data.type != null && Number(data.type) !== 0)
+      )
+        continue
+      if (blockedQQ(reply) || blockedQQ(data)) return
+      if (data.pay == null) continue
+    }
     if (!matches(r, reply, track, purpose) || (data !== reply && !matches(r, data, track, purpose)))
       continue
-    if (r.source === 'QQ' && !matchesQQ(r.id, reply, data)) continue
+    if (r.source === 'QQ' && !matchesQQ(r.id, reply, data, track.duration)) continue
     // 酷狗明确请求下载模式，通用播放解析器须在自己的响应中确认下载资格。
     if (
       purpose === 'download' &&
       r.source !== 'KG' &&
       r.source !== 'FS' &&
-      !explicitDownload(reply) &&
-      !explicitDownload(data)
+      !explicitDownload(reply, data)
     )
       continue
-    for (const raw of candidates(r.source, data, quality)) {
+    for (const raw of v2 ? [data.url] : candidates(r.source, data, quality)) {
       if (typeof raw !== 'string' || !raw || raw.length > 8192) continue
       let url: string
       try {

@@ -31,7 +31,7 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
     calls.push(url.hostname)
     if (url.pathname === '/Song_V1') {
       bodies.push([JSON.parse(String(init.body)), init.credentials, init.redirect])
-      const data = { id: 42, duration: 180, url: 'https://a.music.126.net/public.mp3' }
+      const data = { id: 42, duration: 180, canDownload: true, url: 'https://a.music.126.net/public.mp3' }
       return Response.json({
         status: 200,
         data:
@@ -106,7 +106,7 @@ it('verifies NetEase catalogue results against full recordings in both Song_V1 e
   const song = track('NC', id)
   song.duration = 171.666
   song.remote!.fee = 1
-  const valid = { id, duration: 171666, url: 'http://m801.music.126.net/full.mp3' }
+  const valid = { id, duration: 171666, canDownload: true, url: 'http://m801.music.126.net/full.mp3' }
   let data: unknown = valid
   const fetch = vi.fn(async (input: string) =>
     Response.json(new URL(input).hostname === 'dm.jfjt.cc' ? { status: 200, data } : { code: 0 })
@@ -134,7 +134,13 @@ it('verifies NetEase catalogue results against full recordings in both Song_V1 e
     expect((await next()).done).toBe(true)
     expect((await download()).done).toBe(true)
   }
-  for (const refusal of [{ canDownload: false }, { download: 0 }, { payDown: 1 }, { isDrm: true }]) {
+  for (const refusal of [
+    { canDownload: undefined },
+    { canDownload: false },
+    { download: 0 },
+    { payDown: 1 },
+    { isDrm: true }
+  ]) {
     data = { ...valid, ...refusal }
     expect((await download()).done).toBe(true)
   }
@@ -154,7 +160,7 @@ it.each([1, 8])('reuses only verified NetEase audio of the requested level (fee 
       levels.push(level)
       return Response.json({
         status: 200,
-        data: [{ id: 123, duration: 180000, url: 'https://a.music.126.net/' + levels.length + '.mp3' }]
+        data: [{ id: 123, duration: 180000, canDownload: 1, url: 'https://a.music.126.net/' + levels.length + '.mp3' }]
       })
     }
     if (url.hostname !== 'a.music.126.net') throw Error('unexpected')
@@ -191,7 +197,7 @@ it('keys verified NetEase files by resolver settings, ignoring stale catalogue r
     if (url.pathname === '/Song_V1')
       return Response.json({
         status: 200,
-        data: { id: 41, duration: 160, url: 'https://a.music.126.net/song.mp3' }
+        data: { id: 41, duration: 160, canDownload: 1, url: 'https://a.music.126.net/song.mp3' }
       })
     if (url.hostname === 'a.music.126.net') return file()
     return Response.json({ data: [{ id: 41, code: -110, url: null }] })

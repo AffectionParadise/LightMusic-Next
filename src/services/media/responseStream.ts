@@ -56,7 +56,9 @@ export async function openMedia(
       if (link.via) resolvedSources.set(delivered, link.via)
       if (!download && link.biliDelivery) biliDeliveries.set(delivered, link.biliDelivery)
       if (download && link.fileChecksum) renditionChecksums.set(delivered, link.fileChecksum)
-      if (download && (link.netEaseFileId || link.recording))
+      // QQ 的备用解析没有整文件校验值，需对落盘文件再验时长。酷狗续传沿用平台的版本哈希校验。
+      const verifyGuestFile = link.musicdl && provider === 'QQ' && t.duration > 0
+      if (download && (link.netEaseFileId || link.recording || verifyGuestFile))
         verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
       if (download && response.status === 206)
         continuations.set(response, (range) =>
@@ -95,7 +97,9 @@ async function fetchMedia(
     const u = new URL(url)
     const direct = i === 0 && !!t.video && directVideoHost(provider, u)
     if (!direct && !mediaHost(provider, u)) break
-    if (musicdl && !musicdlMedia(provider, u)) throw new NotAvailable()
+    // 二跳仍可能落到试听或加密资源，初始链接通过校验不能代替对最终文件的检查。
+    if ((musicdl || (!t.video && provider === 'QQ')) && !musicdlMedia(provider, u))
+      throw new NotAvailable()
     const headers: Record<string, string> = range ? { Range: range } : {}
     if (download && range && ifRange) headers['If-Range'] = ifRange
     // 咪咕可能向播放器标示完整大小却对普通 GET 限长，显式从字节零请求。
@@ -171,7 +175,8 @@ async function fetchMedia(
           res,
           !!t.video,
           direct || binary || !!musicdl || !!post || !!netEaseFileId || !!recording,
-          download || t.video ? undefined : t,
+          // 下载也要核对 FLAC 的采样时长，但不能由一次下载探测改写曲库时长。
+          t.video || (download && !(t.duration > 0)) ? undefined : t,
           (range) =>
             fetch(u, {
               signal: AbortSignal.any([signal, AbortSignal.timeout(2400)]),

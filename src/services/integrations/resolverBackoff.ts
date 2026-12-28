@@ -1,4 +1,4 @@
-// 进程缓存仅记录固定解析主机名，排除曲目 ID、响应体、媒体地址和账号数据。
+// 进程缓存只使用固定解析主机或接口路径，排除查询参数、曲目 ID、响应体、媒体地址和账号数据。
 const retryAt = new Map<string, number>()
 
 export function resolverReady(host: string) {

@@ -19,7 +19,7 @@ it.each(['better', 'same', 'denial'] as const)(
       if (u.pathname === '/Song_V1')
         return Response.json({
           status: 200,
-          data: [{ id: 41, duration: 4, url: 'https://a.music.126.net/java.flac' }]
+          data: [{ id: 41, duration: 4, canDownload: 1, url: 'https://a.music.126.net/java.flac' }]
         })
       if (u.pathname === '/java.flac')
         return new Response(low, {
