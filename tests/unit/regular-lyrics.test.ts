@@ -23,6 +23,14 @@ describe('ordinary lyrics inspector', () => {
     }
   })
 
+  it('keeps saved spacing and brightness when reading a draft with the retired contrast flag', () => {
+    const look = { ...spaciousDefaults, contrast: 53, leading: 146, manualContrast: true }
+    const read = (regularLook: unknown) => readRegularDraft({ tuning: { ...base, regularLook } })
+    expect(read(look)?.tuning.regularLook).toMatchObject({ contrast: 53, leading: 146 })
+    expect(read({ ...look, manualContrast: 1 })).toBeUndefined()
+    expect(read({ ...look, extra: true })).toBeUndefined()
+  })
+
   it('rejects incomplete, mistyped and out-of-range drafts', () => {
     for (const raw of [null, {}, { tuning: null }, { tuning: [] }, { tuning: { follow: 0 } }])
       expect(readRegularDraft(raw)).toBeUndefined()

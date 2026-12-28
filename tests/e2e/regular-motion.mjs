@@ -82,25 +82,6 @@ try {
   const paused = await preview()
   await w.waitForTimeout(440)
   assert.equal(await preview(), paused)
-  const compare = w.locator('.fx-compare')
-  const ahead = words.locator('.line[data-ahead] [data-voice=lead]').first()
-  const depth = () => ahead.evaluate(el => {
-    const style = getComputedStyle(el)
-    return [Number(style.opacity), style.filter]
-  })
-  const next = await depth()
-  assert.equal(next[1], 'none')
-  assert.ok(next[0] >= 0.56)
-  await compare.click()
-  await w.waitForFunction(() => {
-    const node = document.querySelector('.fx-screen [data-ahead] [data-voice=lead]')
-    return node && getComputedStyle(node).opacity === '0.36' && getComputedStyle(node).filter !== 'none'
-  })
-  await compare.press('Space')
-  await w.waitForFunction(() => getComputedStyle(
-    document.querySelector('.fx-screen [data-ahead] [data-voice=lead]')).filter === 'none')
-  assert.equal(await compare.getAttribute('aria-pressed'), 'false')
-  assert.equal(await preview(), paused)
   await click('继续预览')
   await w.waitForTimeout(400)
   assert.notEqual(await preview(), paused)

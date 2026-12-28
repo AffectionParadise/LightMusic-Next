@@ -68,5 +68,5 @@ export function vocalTimeline(lines: Line[]) {
     const anchor = leads[0] ?? groups.values().next().value ?? currentLine(lines, t)
     return { anchor, active, leads, groups }
   }
-  return { position, frame, timeAt: (position: number) => times[position] ?? -Infinity }
+  return { position, frame }
 }

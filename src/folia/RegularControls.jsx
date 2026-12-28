@@ -1,8 +1,7 @@
-import React, { useContext } from 'react'
-import { SettingsKitThemeContext } from '@/components/modal/settings/kit/kitTheme'
+import React from 'react'
 import { FoldedGroup, Group, Row, Segmented, Slider, Toggle } from '@/components/modal/settings/kit'
 import { regularSearch } from '../shared/regularLyrics'
-import { regularFields, regularDefaults, sameAppearance, spaciousDefaults, automaticContrast, unsungOpacity } from '../shared/regularAppearance'
+import { regularFields, regularDefaults, sameAppearance, spaciousDefaults } from '../shared/regularAppearance'
 
 const groups = [
   ['type', '文字细节', 'Typography', ['weight', 'tracking', 'leading', 'secondary', 'secondaryGap']],
@@ -25,13 +24,9 @@ export function RegularControls({ en, tracks, value, change }) {
   const label = key => <span data-regular={key}>{regularSearch[key][Number(en)]}</span>
   const set = patch => change({ tuning: { ...value, ...patch } })
   const look = value.regularLook
-  const { isDaylight } = useContext(SettingsKitThemeContext)
   const preset = sameAppearance(look, regularDefaults) ? 'classic'
     : sameAppearance(look, spaciousDefaults) ? 'spacious' : ''
   const notes = {
-    contrast: automaticContrast(look)
-      ? cn('当前随主题调整。拖动后将固定在选择的亮度。', 'Follows the theme. Move the slider to keep a fixed opacity.')
-      : cn('已固定亮度。重新选择排版预设可恢复随主题调整。', 'Fixed opacity. Reapply a style preset to follow the theme.'),
     spacious: cn('在左右分栏播放页增大封面与歌词的间距。窄窗仍使用单栏。', 'Adds space between cover and lyrics in the two-column player.'),
     anchor: cn('从顶部计算。长句或重叠声部会自动让出空间。', 'Measured from the top. Long lines and overlapping voices adjust to fit.'),
     centered: cn('在播放页手动滚动后，回到当前行的按钮显示在底部中央。', 'Centers the return button after scrolling in the player.'),
@@ -43,20 +38,12 @@ export function RegularControls({ en, tracks, value, change }) {
   }
   function field(key) {
     const range = regularFields[key]
-    const write = v => {
-      const next = { ...look, [key]: v }
-      if (key === 'contrast') next.manualContrast = true
-      if (key === 'spacious') {
-        if (automaticContrast(look)) next.contrast = (v ? spaciousDefaults : regularDefaults).contrast
-        else next.manualContrast = true
-      }
-      set({ regularLook: next })
-    }
+    const write = v => set({ regularLook: { ...look, [key]: v } })
     return (
       <Row key={key} label={label(key)} note={notes[key]}>
         {range ? (
           <Slider stacked min={range[2]} max={range[3]} step={key === 'weight' ? 50 : 1}
-            value={key === 'contrast' ? unsungOpacity(look, isDaylight) : look[key]} format={n => format(n, range[5], en)} onChange={write} />
+            value={look[key]} format={n => format(n, range[5], en)} onChange={write} />
         ) : <Toggle checked={look[key]} onChange={write} />}
       </Row>
     )
@@ -110,7 +97,7 @@ export function RegularControls({ en, tracks, value, change }) {
         <span>{preset ? preset === 'classic' ? cn('经典', 'Classic') : cn('舒展', 'Spacious') : cn('自定义', 'Custom')}</span>
       </div>
       {groups.map(([id, zh, english, keys]) => {
-        const changed = keys.filter(key => key === 'contrast' ? !automaticContrast(look) : look[key] !== regularDefaults[key]).length
+        const changed = keys.filter(key => look[key] !== regularDefaults[key]).length
         return (
           <FoldedGroup key={id} def={{ id: 'regular-' + id, titleKey: cn(zh, english) }}
             summary={changed ? cn(changed + ' 项调整', changed + ' changed') : cn('默认', 'Default')}>

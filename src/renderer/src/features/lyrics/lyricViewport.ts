@@ -1,4 +1,3 @@
-import { fadeLimits } from '../../../../core/lyricFocus'
 import { regularDefaults } from '../../../../shared/regularAppearance'
 import { lyricPosition, type Band } from '../../../../core/lyricReading'
 
@@ -29,26 +28,17 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   const end = last === row ? start : last.querySelector<HTMLElement>('[data-voice="lead"] > div')!
   let first = band(start, list)
   let tail = start === end ? first : band(end, list)
-  // 预留注音、上浮及亚像素舍入空间。先保护正在唱的组，再考虑即将进入的对唱。
-  const regular = list.parentElement?.hasAttribute('data-regular-reader')
-  const guard = Math.max(6, Math.ceil(parseFloat(getComputedStyle(start).fontSize) *
-    (0.1 * look.lift / 100 + look.shift / 1000 + 0.02)))
-  const startGroup = band(start.parentElement!, list)
-  const endGroup = start === end ? startGroup : band(end.parentElement!, list)
-  if (regular && upcoming && endGroup.bottom - startGroup.top > height - 2 * guard) tail = first
   if (tail.bottom - first.top > height - 16) {
     first = currentBand(start, list, first)
     tail = start === end ? first : currentBand(end, list, tail)
   } else {
     row.removeAttribute('data-overflow-cue')
     last.removeAttribute('data-overflow-cue')
-    // 上下边界独立计算。保留已排版的伴唱区域，避免声部进出时反复改锚点。
-    const group = tail === first ? startGroup : endGroup
-    const bottom = Math.max(group.bottom, tail.bottom)
-    const backing = (last === row || tail === first ? row : last).querySelectorAll<HTMLElement>('[data-backing]')
-    const whole = backing.length ? band(backing[backing.length - 1], list).bottom : bottom
-    if ((regular || (start === end && height <= 220 && start.nextElementSibling)) && bottom - first.top <= height - 4)
-      tail = { top: tail.top, bottom: whole - first.top <= height - 2 * guard ? whole : bottom }
+    // 能容纳翻译时保护整句，避免被渐隐遮住。
+    if (start === end && height <= 220 && start.nextElementSibling) {
+      const group = band(start.parentElement!, list)
+      if (group.bottom - group.top <= height - 4) tail = group
+    }
   }
   // 下一段合唱即使去掉渐隐也放不下时，先保留当前乐句，新声部唱起后再优先展示。
   if (upcoming && tail.bottom - first.top > height) tail = first
@@ -57,22 +47,11 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   const preferred = row.offsetTop + row.offsetHeight / 2 - height * anchor
   // 即使处于极端位置也为当前句留足空间。
   const margin = Math.min(0.23, anchor, 1 - anchor, look.spacious ? 0.19 : 1)
-  const position = lyricPosition(height, preferred, first, tail, margin)
-  // 保持原锚点，先回收边距。只有整组无法留在视口内时才挪动歌词。
-  const fits = first.top - preferred >= guard && tail.bottom - preferred <= height - guard
-  const scroll = regular && fits ? preferred : position.scroll
-  const limits = fadeLimits(height, first.top - scroll, tail.bottom - scroll, regular ? guard : 0)
+  const { scroll, fade } = lyricPosition(height, preferred, first, tail, margin)
   const tight = tail.bottom - first.top > height * 0.5 ||
-    limits.top < height * look.fadeTop / 100 || limits.bottom < height * look.fadeBottom / 100
+    first.top - scroll < height * look.fadeTop / 100 || tail.bottom - scroll > height * (1 - look.fadeBottom / 100)
   list.toggleAttribute('data-tight', tight)
-  if (tight && regular) {
-    list.style.setProperty('--safe-top', limits.top + 'px')
-    list.style.setProperty('--safe-bottom', limits.bottom + 'px')
-  } else {
-    list.style.removeProperty('--safe-top')
-    list.style.removeProperty('--safe-bottom')
-  }
-  if (tight && !regular) list.style.setProperty('--lyric-fade', position.fade + 'px')
+  if (tight) list.style.setProperty('--lyric-fade', fade + 'px')
   else list.style.removeProperty('--lyric-fade')
   list.scrollTop = scroll
 }

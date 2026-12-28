@@ -73,8 +73,6 @@ try {
         autoResume: false,
         output: 'browser',
         effectsOn: true,
-        style: 'normal',
-        followSystemMotion: false,
         followOS: false,
         theme: 'default'
       }
@@ -116,16 +114,12 @@ try {
   await w.keyboard.press('Escape')
   await w.locator('.studio').waitFor({ state: 'hidden' })
   console.log('PASS seat map, keyboard focus and monitor selection')
-  const reader = w.locator('.playpage .words[data-regular-reader]')
-  const veil = () => reader.evaluate(node => getComputedStyle(node, '::before').backgroundImage)
   assert.equal(await w.evaluate(() => window.light.chooseVideoBackdrop(false)), 'ok')
   await click('打开播放页')
   await w.waitForFunction(() => {
     const v = document.querySelector('video.video-backdrop')
     return v?.muted && v.volume === 0 && v.readyState >= 2 && v.videoWidth === 320 && v.paused
   })
-  assert.match(await veil(), /^radial-gradient\(/)
-  assert.equal(await reader.evaluate(node => getComputedStyle(node, '::before').pointerEvents), 'none')
   await w.evaluate(async () =>
     window.light.send({ type: 'seek', session: (await window.light.initial()).session, time: 0.75 })
   )
@@ -134,7 +128,6 @@ try {
   )
   assert.equal(await w.evaluate(() => window.light.chooseVideoBackdrop(true)), 'ok')
   await w.locator('video.video-backdrop').waitFor({ state: 'detached' })
-  assert.equal(await veil(), 'none')
   await w.keyboard.press('Escape')
   await w.locator('header .collapse').waitFor({ state: 'detached' })
   console.log('PASS muted local video, paused seek and removal')

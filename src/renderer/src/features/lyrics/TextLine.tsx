@@ -80,7 +80,6 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     return words.map((w) => {
       // 保持连写片段、换行片段与空白原样。
       if (
-        line.furigana?.length ||
         w.segments ||
         w.fragment ||
         (w.endTime - w.startTime) * 1000 < look.sustain ||
@@ -103,7 +102,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
         return { text, from, share: widths[i] / total }
       })
     })
-  }, [words, desktop, font, tracking, timed, look.sustain, line.furigana])
+  }, [words, desktop, font, tracking, timed, look.sustain])
   const groups = useMemo(() => {
     const result: number[][] = []
     for (const [i, word] of words.entries()) {
@@ -180,10 +179,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     const effect = motion[i]
     const { progress } = effect
     const front = letters && !reduce && !look.soft ? sustainedSweep(progress) : progress
-    // 长音先显出字形，随后再逐渐增加辉光。模拟时标保持较弱的轮廓。
-    const emphasis = timed && w.endTime - w.startTime >= look.sustain / 1000
-      ? 0.78 + 0.22 * Math.min(1, progress * 2) : timed ? 1 : 0.42
-    const glow = motion[i].glow * (desktop ? 1 : envelope * emphasis)
+    const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
     const lift =
       reduce || desktop
@@ -202,8 +198,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
             rests[i + 1] ? undefined : motion[i + 1]
           )
     const gentle = look.soft && timed && !desktop
-    const articulation = desktop ? 1 : line.furigana ? 0.8 : timed && duration < 0.18 ? 0.6 : 1
-    const shift = articulation * (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
+    const shift = (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
       : Math.min(offset, lift)) * look.lift / 100
     return (
       <WordPaint
