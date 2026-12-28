@@ -1,7 +1,9 @@
 // 联网只读核验巴赫《哥德堡变奏曲》。固定公开的 CC0 录音，页面或文件被替换时停止。
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { createServer as createHttpServer } from 'node:http'
+import { once } from 'node:events'
 import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { basename, join, resolve } from 'node:path'
@@ -28,9 +30,161 @@ mkdirSync(root, { recursive: true })
 const profile = mkdtempSync(join(root, 'cc0-live-'))
 let path
 const played = join(profile, 'played.flac')
-const signal = AbortSignal.timeout(240000)
+const stopRanges = new AbortController()
+const signal = AbortSignal.any([AbortSignal.timeout(240000), stopRanges.signal])
 let server, app
 const request = globalThis.fetch
+const started = performance.now()
+const online = process.argv.includes('--online')
+const downloadOnly = process.argv.includes('--download-only')
+const ranges = process.argv.includes('--ranges')
+const isolatedOutput = process.argv.includes('--isolated-output')
+assert.ok([online, downloadOnly, ranges].filter(Boolean).length <= 1)
+async function player() {
+  const entry = join(profile, 'player.cjs')
+  writeFileSync(
+    entry,
+    [
+      "const { app, BrowserWindow } = require('electron')",
+      'let win',
+      'app.whenReady().then(() => {',
+      '  win = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } })',
+      "  win.loadFile(require('node:path').join(__dirname, 'test.html'))",
+      '})'
+    ].join('\n')
+  )
+  // 静音仍可能打开系统输出设备。单独复测取流时隔离硬件，仍须经过原速播放和自然结束断言。
+  const args = [entry, '--mute-audio', '--user-data-dir=' + profile]
+  if (isolatedOutput) args.push('--disable-audio-output')
+  console.log('Electron 输出', isolatedOutput ? '隔离设备' : '静音')
+  app = await electron.launch({
+    args,
+    env: { ...process.env, LIGHTMUSIC_PROFILE: profile }
+  })
+  const window = await app.firstWindow()
+  await window.locator('audio').waitFor({ state: 'attached' })
+  return window
+}
+
+// 同一个真实响应一边送给 Electron，一边记录供完整性核对。回环服务只提供本次随机路径，无文件访问能力。
+async function listen(response, seconds) {
+  const token = '/' + randomUUID()
+  const stop = new AbortController()
+  const active = AbortSignal.any([signal, stop.signal])
+  // 解码器可能关闭连接后从已收到的区间重读。缓冲上限取自固定样本，尚未接收的字节绝不交付。
+  const received = Buffer.alloc(size)
+  let count = 0,
+    requests = 0
+  let ready = Promise.withResolvers()
+  async function capture() {
+    let nextLog = 0
+    for await (const part of response.body) {
+      active.throwIfAborted()
+      assert.ok(count + part.byteLength <= size)
+      received.set(part, count)
+      count += part.byteLength
+      ready.resolve()
+      ready = Promise.withResolvers()
+      if (count >= nextLog) {
+        console.log('取流进度', count, Math.round(performance.now() - started), 'ms')
+        nextLog = count + 4 * 1024 * 1024
+      }
+    }
+    assert.equal(count, size)
+    assert.equal(createHash('sha1').update(received).digest('hex'), sha1)
+    console.log('播放流已收齐，摘要一致', count, Math.round(performance.now() - started), 'ms')
+    writeFileSync(played, received)
+  }
+  async function* bytes(offset, end) {
+    while (offset <= end) {
+      active.throwIfAborted()
+      if (offset >= count) {
+        await ready.promise
+        continue
+      }
+      const next = Math.min(count, end + 1, offset + 65536)
+      yield received.subarray(offset, next)
+      offset = next
+    }
+  }
+  const relay = createHttpServer((req, res) => {
+    if (req.method !== 'GET' || req.url !== token) {
+      res.writeHead(404).end()
+      return
+    }
+    const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
+    const from = Number(range?.[1] ?? 0)
+    const to = Math.min(size - 1, Number(range?.[2] || size - 1))
+    if ((req.headers.range && !range) || from > to || ++requests > 24) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end()
+      return
+    }
+    console.log('播放器请求', from, to, '已接收', count)
+    res.writeHead(range ? 206 : 200, {
+      ...(range ? { 'Content-Range': 'bytes ' + from + '-' + to + '/' + size } : {}),
+      'Accept-Ranges': 'bytes',
+      'Content-Type': 'audio/flac',
+      'Content-Length': to - from + 1,
+      'Cache-Control': 'no-store'
+    })
+    pipeline(bytes(from, to), res, { signal: active }).catch(() => res.destroy())
+  })
+  try {
+    relay.listen(0, '127.0.0.1')
+    await once(relay, 'listening')
+    writeFileSync(join(profile, 'test.html'), '<audio preload="none"></audio>')
+    const window = await player()
+    const address = 'http://127.0.0.1:' + relay.address().port + token
+    const play = window.evaluate(
+      async ({ address, remaining }) => {
+        const element = document.querySelector('audio')
+        const start = performance.now()
+        let began,
+          stalls = 0
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('在线播放超时')), remaining)
+          element.onplaying = () => {
+            began ??= performance.now() - start
+          }
+          element.onwaiting = () => {
+            if (began != null) stalls++
+          }
+          element.onerror = () => {
+            const reason = element.error?.message.match(/\b[A-Z][A-Z0-9_]{4,}\b/)?.[0] || ''
+            reject(Error('播放器错误 ' + element.error?.code + ' ' + reason + '，位置 ' + element.currentTime))
+          }
+          element.onended = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+          element.src = address
+          element.play().catch(reject)
+        })
+        return {
+          ended: element.ended,
+          position: element.currentTime,
+          firstMs: began,
+          stalls,
+          elapsed: (performance.now() - start) / 1000
+        }
+      },
+      { address, remaining: Math.max(1, 240000 - (performance.now() - started)) }
+    )
+    const [result] = await Promise.all([play, capture()])
+    console.log('Electron 在线播放', result)
+    assert.ok(
+      requests &&
+        result.ended &&
+        Math.abs(result.position - seconds) < 0.25 &&
+        result.elapsed >= seconds - 0.5
+    )
+  } finally {
+    stop.abort()
+    ready.resolve()
+    relay.close()
+    relay.closeAllConnections()
+  }
+}
 try {
   globalThis.fetch = async (input, init) => {
     const u = new URL(input)
@@ -107,12 +261,21 @@ try {
       }
     }
   }
-  const playback = async (start, end) => {
+  const playback = async (start, end, progressive = false) => {
     const range = start == null ? null : 'bytes=' + start + '-' + end
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await stream(track, range, signal, 'hires', 'play', false, false)
+        const response = await stream(
+          track,
+          progressive ? 'bytes=0-' : range,
+          signal,
+          'hires',
+          'play',
+          false,
+          false
+        )
         const delivered = qualityLabel(track, response)
+        if (progressive) return { response, delivered }
         if (range) {
           assert.equal(response.status, 206)
           assert.equal(response.headers.get('content-range'), 'bytes ' + start + '-' + end + '/' + size)
@@ -129,16 +292,31 @@ try {
     }
   }
   // 分段模式单独复测播放，不把两条播放请求算作一次下载。两种模式都要与发布者的完整摘要比对。
-  const ranges = process.argv.includes('--ranges')
   let quality
-  if (ranges) {
-    const middle = Math.floor(size / 2)
-    const [first, last] = await Promise.allSettled([playback(0, middle - 1), playback(middle, size - 1)])
-    if (first.status === 'rejected') throw first.reason
-    if (last.status === 'rejected') throw last.reason
+  if (online) {
     path = played
-    writeFileSync(played, Buffer.concat([first.value.part, last.value.part]))
-    quality = first.value.delivered
+    const { response, delivered } = await playback(null, null, true)
+    assert.equal(response.status, 206)
+    assert.equal(response.headers.get('content-range'), 'bytes 0-' + (size - 1) + '/' + size)
+    quality = delivered
+    await listen(response, track.duration)
+  } else if (downloadOnly) {
+    await download()
+    assert.equal(job.bytes, size)
+    quality = job.actualQuality
+    console.log('实际下载耗时', (performance.now() - started) / 1000)
+  } else if (ranges) {
+    const middle = Math.floor(size / 2)
+    // 任一区间用尽原有重试次数后无法再拼出原件，取消另一区间，保留首次失败。
+    const [first, last] = await Promise.all([playback(0, middle - 1), playback(middle, size - 1)]).catch(
+      (error) => {
+        stopRanges.abort()
+        throw error
+      }
+    )
+    path = played
+    writeFileSync(played, Buffer.concat([first.part, last.part]))
+    quality = first.delivered
   } else {
     const [saved, streamed] = await Promise.allSettled([download(), playback()])
     if (saved.status === 'rejected') throw saved.reason
@@ -155,7 +333,7 @@ try {
   assert.equal(format.container, 'FLAC')
   assert.ok(Math.abs(format.duration - track.duration) < 0.1)
   console.log(
-    ranges ? '分段播放' : '下载',
+    online ? '在线播放' : ranges ? '分段播放' : '下载',
     quality,
     original.length,
     format.bitsPerSample,
@@ -194,45 +372,33 @@ try {
   assert.equal(pcm.length, (samples * format.numberOfChannels * format.bitsPerSample) / 8)
   assert.equal(createHash('md5').update(pcm).digest('hex'), original.subarray(26, 42).toString('hex'))
   console.log('解码 PCM 与 STREAMINFO 一致', samples)
-  if (!ranges) {
+  if (!ranges && !online && !downloadOnly) {
     assert.ok(readFileSync(played).equals(original))
     console.log('独立播放请求与下载逐字节一致')
   }
-  writeFileSync(join(profile, 'test.html'), '<audio src="./played.flac" preload="metadata"></audio>')
-  const entry = join(profile, 'player.cjs')
-  writeFileSync(
-    entry,
-    [
-      "const { app, BrowserWindow } = require('electron')",
-      'let win',
-      'app.whenReady().then(() => {',
-      '  win = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } })',
-      "  win.loadFile(require('node:path').join(__dirname, 'test.html'))",
-      '})'
-    ].join('\n')
-  )
-  app = await electron.launch({
-    args: [entry, '--mute-audio', '--user-data-dir=' + profile],
-    env: { ...process.env, LIGHTMUSIC_PROFILE: profile }
-  })
-  const window = await app.firstWindow()
-  await window.locator('audio').waitFor({ state: 'attached' })
-  const end = await window.evaluate(async (seconds) => {
-    const audio = document.querySelector('audio')
-    const start = performance.now()
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(Error('未播放至结束')), (seconds + 15) * 1000)
-      audio.onended = () => {
-        clearTimeout(timer)
-        resolve()
-      }
-      audio.onerror = () => reject(Error('音频解码失败'))
-      audio.play().catch(reject)
-    })
-    return [audio.ended, audio.currentTime, (performance.now() - start) / 1000]
-  }, format.duration)
-  assert.ok(end[0] && Math.abs(end[1] - format.duration) < 0.25 && end[2] >= format.duration - 0.5)
-  console.log('Electron ended', ...end)
+  if (!online && !downloadOnly) {
+    writeFileSync(join(profile, 'test.html'), '<audio src="./played.flac" preload="metadata"></audio>')
+    const window = await player()
+    const end = await window.evaluate(async (seconds) => {
+      const audio = document.querySelector('audio')
+      const start = performance.now()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('未播放至结束')), (seconds + 15) * 1000)
+        audio.onended = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        audio.onerror = () => {
+          const reason = audio.error?.message.match(/\b[A-Z][A-Z0-9_]{4,}\b/)?.[0] || ''
+          reject(Error('播放器错误 ' + audio.error?.code + ' ' + reason + '，位置 ' + audio.currentTime))
+        }
+        audio.play().catch(reject)
+      })
+      return [audio.ended, audio.currentTime, (performance.now() - start) / 1000]
+    }, format.duration)
+    assert.ok(end[0] && Math.abs(end[1] - format.duration) < 0.25 && end[2] >= format.duration - 0.5)
+    console.log('Electron ended', ...end)
+  }
 } finally {
   globalThis.fetch = request
   await app?.close()

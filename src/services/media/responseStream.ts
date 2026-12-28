@@ -6,6 +6,7 @@ import { rememberDelivery, detectMedia } from './mediaInspection'
 import { obj } from '../providers'
 import { NotAvailable, directVideoHost, mediaHost, checkMediaPath } from './mediaPolicy'
 import { musicdlMedia } from '../integrations/musicdl'
+import { commonsMedia } from './commonsTransport'
 
 const resolvedSources = new WeakMap<Response, string>()
 const biliDeliveries = new WeakMap<Response, NonNullable<Link['biliDelivery']>>()
@@ -105,17 +106,19 @@ async function fetchMedia(
     // 咪咕可能向播放器标示完整大小却对普通 GET 限长，显式从字节零请求。
     if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'
     if (provider === 'BI') headers.Referer = 'https://www.bilibili.com/'
-    if (provider === 'WM') headers['User-Agent'] = 'LightMusic-Next (https://github.com/AffectionParadise/LightMusic-Next)'
     if (provider === 'LZ' && u.hostname === 'media.tinglizhi.com') {
       headers.Referer = 'https://www.lizhinb.com/'
       headers.Origin = 'https://www.lizhinb.com'
     }
-    const res = await fetch(u, {
-      signal,
-      redirect: direct ? 'error' : 'manual',
-      credentials: 'omit',
-      headers
-    })
+    const res =
+      provider === 'WM'
+        ? await commonsMedia(u, new Headers(headers), signal, Number(t.remote?.fileSize))
+        : await fetch(u, {
+            signal,
+            redirect: direct ? 'error' : 'manual',
+            credentials: 'omit',
+            headers
+          })
     if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
       await res.body?.cancel()
       // 共享资源的许可只对应查询到的原文件，不能接受重定向到另一录音。

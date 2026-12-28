@@ -2,9 +2,9 @@ import type { SourceAdapter } from '../contract'
 import { displayText } from '../../../shared/displayText'
 import { field, json, obj, remoteTrack, responseBytes, rowsOf } from '../../media/remote'
 import { mediaHost, NotAvailable } from '../../media/mediaPolicy'
+import { commonsCatalogue } from '../../media/commonsTransport'
 
 const site = 'https://commons.wikimedia.org'
-const userAgent = 'LightMusic-Next (https://github.com/AffectionParadise/LightMusic-Next)'
 const batch = 30
 const identity = /^([1-9]\d{0,14})_([a-f0-9]{40})$/
 
@@ -18,12 +18,7 @@ async function files(params: Record<string, string>, signal: AbortSignal) {
     iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|ObjectName',
     ...params
   })
-  const response = await fetch(site + '/w/api.php?' + query, {
-    signal,
-    credentials: 'omit',
-    redirect: 'error',
-    headers: { 'User-Agent': userAgent }
-  })
+  const response = await commonsCatalogue(site + '/w/api.php?' + query, signal)
   const root = obj(json((await responseBytes(response, 2 * 1024 * 1024)).toString('utf8')))
   signal.throwIfAborted()
   const error = field(root, 'error', 'code')
