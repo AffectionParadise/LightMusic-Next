@@ -444,6 +444,58 @@ try {
     }
     await back()
   }
+  step = 'cover round trips'
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  // 再按键盘逐个往返，覆盖横向榜单、圆形头像、不同音源与滚动后的目标。
+  const box = locator => locator.evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return [x, y, width, height]
+  })
+  const flight = async (key, from, selector) => {
+    const result = await w.evaluate(async ({ key, from, selector }) => {
+      const animation = document.getAnimations().find(a => a.id === 'entity-cover')
+      const dest = document.querySelector(selector)
+      if (!animation || !dest) return 'missing flight or destination'
+      const visual = animation.effect.target
+      const rect = el => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return [x, y, width, height]
+      }
+      const matches = target => rect(visual).every((value, i) => Math.abs(value - target[i]) < 2)
+      const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      animation.pause()
+      animation.currentTime = 0
+      if (!matches(from)) return 'wrong origin'
+      animation.currentTime = animation.effect.getTiming().duration / 2
+      await paint()
+      if (document.querySelectorAll('[data-cover-flight]').length !== 1 || !visual.inert ||
+          visual.dataset.coverFlight !== key || getComputedStyle(dest).opacity !== '0' ||
+          !visual.naturalWidth || visual.closest('.tile-art, .catalogue-scroll'))
+        return 'missing, duplicate or clipped frame'
+      animation.currentTime = animation.effect.getTiming().duration
+      if (!matches(rect(dest))) return 'wrong destination'
+      animation.finish()
+      await paint()
+      return visual.isConnected || dest.style.opacity ? 'stale frame' : 'ok'
+    }, { key, from, selector })
+    assert.equal(result, 'ok', key + ' → ' + selector + ' ' + result)
+  }
+  for (const entry of entries) {
+    const row = scroll.locator('.tile').filter({ has: w.getByText(entry.name, { exact: true }) })
+    const img = row.locator('img[data-entity-key]')
+    await img.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await img.evaluate(el => el.decode())
+    const key = await img.getAttribute('data-entity-key')
+    const start = await box(img)
+    await row.locator('button').first().press('Enter')
+    await card.waitFor()
+    await flight(key, start, '.playlist-cover')
+    await ready()
+    const end = await box(card.locator('.playlist-cover'))
+    await back()
+    await flight(key, end, '.tile img[data-entity-key="' + key + '"]')
+  }
+  console.log('PASS', entries.length, 'cover round trips at scale', scale)
   step = 'compact header, actions and disclosure focus'
   await app.evaluate(() => { globalThis.compactHeader = true })
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', reduce: true } }))
@@ -487,7 +539,7 @@ try {
   await toggle.focus()
   for (const expanded of [true, false]) {
     await w.keyboard.press('Enter')
-    await card.locator('button[aria-expanded=' + expanded + ']').waitFor()
+    await toggle.and(card.locator('[aria-expanded=' + expanded + ']')).waitFor()
     assert.ok(await toggle.evaluate((el) => {
       const box = el.getBoundingClientRect()
       const text = el.parentElement.querySelector('p')

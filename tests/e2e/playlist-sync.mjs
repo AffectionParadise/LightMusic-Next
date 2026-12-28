@@ -60,6 +60,14 @@ try{
     const trigger=btn(en?'Copy or refresh playlist':'转存或刷新歌单')
     for(const size of modes) {
       await zoom(size)
+      await trigger.waitFor()
+      const adjacent=await trigger.evaluate(button=>{
+        const related=button.previousElementSibling
+        if(!related?.matches('.artist-related'))return false
+        const a=related.getBoundingClientRect(),b=button.getBoundingClientRect()
+        return b.left>=a.right && Math.abs(a.top+a.height/2-b.top-b.height/2)<1 && b.right<=innerWidth+1
+      })
+      assert.ok(adjacent,'Copy must stay to the right of similar playlists at '+size)
       await trigger.click()
       const first=action(en?/Keep original source/:/按原音源转存/)
       await first.waitFor()

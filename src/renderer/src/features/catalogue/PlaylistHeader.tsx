@@ -230,6 +230,7 @@ export function CollectionHeader({
   const key = entityKey({ source, kind, id })
   const saved = s.favorites.some((t) => entityKey(t) === key)
   const item = info?.item
+  const copy = kind === 'playlist' && item && <PlaylistSourceButton item={item} s={s} en={en} send={send} />
   const gallery = (source === 'DB' && (artist || radio)) || (source === 'DT' && album)
   const author = user || artist || rank || gallery ? undefined : item?.by
   const tracks = gallery ? undefined : info?.tracks ?? item?.trackCount
@@ -440,17 +441,19 @@ export function CollectionHeader({
                   {saved ? cn('取消收藏'+noun, 'Unsave '+noun) : cn('收藏' + noun, 'Save ' + noun)}
                 </button>
               )}
-              {kind==='playlist' && item && <PlaylistSourceButton item={item} s={s} en={en} send={send} />}
-              {related && (
-                <button className="artist-related" onClick={related}>
-                  <Icon name="relatedItems" />
-                  {radio
-                    ? cn('相似广播剧', 'Related dramas')
-                    : artist
-                      ? cn('相似歌手', 'Similar artists')
-                      : cn('相似歌单', 'Similar playlists')}
-                </button>
-              )}
+              {related ? (
+                <span className="playlist-related-actions">
+                  <button className="artist-related" onClick={related}>
+                    <Icon name="relatedItems" />
+                    {radio
+                      ? cn('相似广播剧', 'Related dramas')
+                      : artist
+                        ? cn('相似歌手', 'Similar artists')
+                        : cn('相似歌单', 'Similar playlists')}
+                  </button>
+                  {copy}
+                </span>
+              ) : copy}
               {item && canOpen && (
                 <button
                   {...iconHint(cn('打开' + noun + '原页', 'Open original ' + noun))}

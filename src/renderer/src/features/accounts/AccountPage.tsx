@@ -1,7 +1,7 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey, type Entity, type Track } from '../../../../shared/model'
-import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
+import type { ArtworkMotion } from '../../lib/entityMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { Choice, Layer, MenuButton } from '../../ui/Popups'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -169,7 +169,7 @@ export function AccountPage({
   const [recording, inspect] = useState<PersonalItem>()
   const [discussion, discuss] = useState<Track>()
   const recordOrigin = useRef<{ top: number; focus: string } | undefined>(undefined)
-  const publicOrigin = useRef<{ top: number; focus?: string; part?: HTMLElement } | undefined>(undefined)
+  const publicOrigin = useRef<{ top: number; focus?: string; part?: HTMLElement; hasArt?: boolean } | undefined>(undefined)
   const [recheck, requireCheck] = useState(false)
   const anchor = useRef<{ top: number; focus?: string }>(undefined)
   const previewTop = useRef(0)
@@ -250,25 +250,30 @@ export function AccountPage({
     const target = origin.part?.isConnected && !origin.part.matches(':disabled') && el?.contains(origin.part)
       ? origin.part : el?.matches('.tile') ? el.querySelector('button') : el
     ;(target ?? fallback)?.focus({ preventScroll: true })
-  }, [covered])
+    const art = origin.hasArt && accountArt(el)
+    if (el && art) covers.arrive(el, { target: art })
+    else covers.cancel()
+  }, [covered, covers])
+  function accountArt(card?: HTMLElement | null) {
+    const art = card?.querySelector<HTMLElement>('.tile-art')
+    return art?.querySelector<HTMLElement>('[data-entity-key]') ?? art
+  }
   function goTo(page: Omit<CatalogueRequest, 'id'>, focus?: string) {
     const active = document.activeElement === document.body ? returnTo.current : document.activeElement
     publicOrigin.current = { top: view.current?.scrollTop ?? 0, focus,
       part: active instanceof HTMLElement ? active : undefined }
-    const art =
-      !page.coverOrigin &&
-      focus &&
-      view.current?.querySelector<HTMLElement>('[data-item="' + CSS.escape(focus) + '"] .tile-art')
-    const kind =
-      page.kind === 'artistId'
-        ? 'artist'
-        : page.kind === 'albumId'
-          ? 'album'
-          : page.kind === 'userId'
-            ? 'user'
-            : 'radio'
-    const key = entityKey({ kind, source, id: page.term })
-    discover(art ? { ...page, coverOrigin: coverPosition(art, key) } : page)
+    const kind = (['artist', 'album', 'user', 'playlist', 'rank', 'radio'] as const)
+      .find(kind => page.kind === kind + 'Id')
+    if (kind && focus && !page.coverOrigin) {
+      const card = view.current?.querySelector<HTMLElement>('[data-item="' + CSS.escape(focus) + '"]')
+      const art = accountArt(card)
+      if (art) {
+        // 公开详情使用目录标识，返回时仍按账号卡片的原始标识定位。
+        publicOrigin.current.hasArt = true
+        covers.capture(art, entityKey({ kind, source: page.source, id: page.term }))
+      }
+    }
+    discover(page)
   }
   function save(focus: string) {
     if (data && route)

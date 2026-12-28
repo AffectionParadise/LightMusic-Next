@@ -133,15 +133,38 @@ try {
   assert.equal(await scroll.locator('.resource-song').count(), 32)
   await btn('相似歌手').click()
   await see('微风合唱团')
-  const moving = (selector) =>
-    w.waitForFunction(
-      (sel) =>
-        document
-          .querySelector(sel)
-          ?.getAnimations()
-          .some((a) => a.effect.getKeyframes().some((k) => k.translate && k.scale)),
-      selector
-    )
+  const moving = async (selector) => {
+    const key = 'artist-456'
+    await w.waitForFunction((key) => document.getAnimations().some(
+      a => a.id === 'entity-cover' && a.effect.target.dataset.coverFlight === key
+    ), key)
+    const frames = await w.evaluate(async ({ selector, key }) => {
+      const dest = document.querySelector(selector)
+      const a = document.getAnimations().find(a => a.id === 'entity-cover')
+      const visual = a.effect.target
+      if (dest.dataset.entityKey !== key || getComputedStyle(dest).opacity !== '0' ||
+          !visual.inert || visual.parentElement !== document.body || !visual.naturalWidth)
+        throw Error('Missing or clipped portrait overlay')
+      const rect = el => {
+        const { left, top, width, height } = el.getBoundingClientRect()
+        return [left, top, width, height]
+      }
+      a.pause()
+      const samples = [0, 0.18, 0.5, 1].map(t => {
+        a.currentTime = t * a.effect.getTiming().duration
+        return rect(visual)
+      })
+      const end = rect(dest)
+      a.finish()
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      if (visual.isConnected || dest.style.opacity) throw Error('Portrait overlay survived completion')
+      return { samples, end }
+    }, { selector, key })
+    const [start, first, middle, last] = frames.samples
+    assert.ok(last.every((value, i) => Math.abs(value - frames.end[i]) < 1))
+    const distance = box => Math.hypot(...box.map((v, i) => v - last[i]))
+    assert.ok(distance(start) > distance(first) && distance(first) > distance(middle) && distance(middle) > 0)
+  }
   await w.locator('.tile').filter({ hasText: '微风合唱团' }).locator('button').first().click()
   await moving('.playlist-cover')
   for (let i = 0; i < 30 && (await calls()).profiles < 3; i++) await w.waitForTimeout(20)

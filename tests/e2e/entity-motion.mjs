@@ -232,15 +232,53 @@ try {
   console.log('PASS collection, list and system reduced motion')
   await w.locator('aside .nav').filter({ hasText: '我的收藏' }).first().click()
   await w.getByPlaceholder('搜索全部收藏').fill('本地样本')
-  const favorite = w.locator('.fav-open').filter({ hasText: '本地样本歌单' })
+  const favorite = w.locator('.fav-open').getByRole('button', { name: '本地样本歌单', exact: true })
   await favorite.click()
-  await moving('.player-credit-page .playlist-cover')
+  await moving('[data-cover-flight="playlist-101"]')
+  assert.equal(await w.locator('.player-credit-page .playlist-cover[data-entity-key="playlist-101"]')
+    .evaluate(el => getComputedStyle(el).opacity), '0')
   await settled()
   await w.keyboard.press('Alt+ArrowLeft')
   await moving('.fav-open img,[data-cover-flight]')
   await settled()
   assert.ok(await favorite.evaluate((el) => el === document.activeElement))
   console.log('PASS mixed favorite result, detail and keyboard return')
+  // 账号列表使用不透明的行标识，详情页使用公开的目录标识。
+  await app.evaluate(({ ipcMain }) => {
+    const accounts = [{ source: 'NC', name: '样本账号', revision: 2, phase: 'active', feeds: ['daily', 'playlists'] }]
+    ipcMain.removeHandler('source-account')
+    ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'feed') {
+        const items = q.feed === 'playlists'
+          ? [{ key: 'opaque', kind: 'playlist', title: '公开歌单', entity: 'playlistId' }]
+          : []
+        return { accounts, page: { items, more: false } }
+      }
+      if (q.op === 'link' && q.key === 'opaque') return {
+        accounts, destination: { kind: 'playlistId', name: '公开歌单', term: '88' }
+      }
+      return { accounts }
+    })
+    ipcMain.removeHandler('playlist-info')
+    ipcMain.handle('playlist-info', (_, source, id) => ({
+      item: { source, id, kind: 'playlist', name: '公开歌单' }, tags: []
+    }))
+  })
+  await w.reload()
+  await w.locator('.account-nav[data-source="NC"]').first().click()
+  const panel = w.locator('.account-content')
+  await panel.getByRole('button', { name: '收藏', exact: true }).first().click()
+  const item = panel.locator('[data-item="opaque"]')
+  const visit = item.locator('button').first()
+  await visit.press('Enter')
+  await moving('[data-cover-flight="playlist-88"]')
+  await settled()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await moving('[data-cover-flight="playlist-88"]')
+  assert.equal(await item.locator('[data-entity-key="opaque"]').evaluate(el => getComputedStyle(el).opacity), '0')
+  await settled()
+  assert.ok(await visit.evaluate(el => el === document.activeElement))
+  console.log('PASS account item key to public playlist and back to original card')
   assert.deepEqual(errors, [])
 } finally {
   await app.close()

@@ -112,6 +112,7 @@ function restoreResultFocus(node: HTMLDivElement, r: Result) {
 
 type Result = {
   pendingView?: boolean
+  fromCover?: boolean
   // 当前实体持有此状态，同级响应只描述其列表。
   detailCard?: {
     info?: PlaylistInfo
@@ -425,7 +426,7 @@ function Station({
       void window.light.openBiliDetails(id, title.slice(0, 240))
       return
     }
-    void load(kind, id, 1, title, true, site)
+    void load(kind, id, 1, title, 'cover', site)
   })
   const returning = useRef<Result | null>(null)
   // 测量目标前恢复滚动和焦点，避免快速重开时延迟回调移动其他结果。
@@ -449,9 +450,12 @@ function Station({
   const portions = batchWindow(s.prefs.pageSize, result?.batches ?? 1, itemCount)
   const batched =
     !!result && !result.xm?.latestByAlbum && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
-  useBrowsePosition(view, scrollKey, rootView && batched ? { visible: Math.min(itemCount, portions.limit) } : undefined)
+  // 主动打开卡片从页头开始，返回时沿用本次访问的精确位置。两者仍记录后续滚动，供重启恢复。
+  const resumeScroll = !result?.fromCover && restoring.current !== result
+  useBrowsePosition(view, scrollKey, rootView && batched ? { visible: Math.min(itemCount, portions.limit) } : undefined,
+    undefined, resumeScroll)
   useLayoutEffect(() => {
-    if (result) covers.arrive(view.current)
+    if (result) covers.arrive(view.current, { pending: result.pendingView })
   }, [result, covers])
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
   const liked = s.lists.find((l) => l.id === 'liked')
@@ -751,13 +755,15 @@ function Station({
     term: string = sectionTerm(source, kind),
     page = 1,
     name = kinds[kind],
-    push: boolean | 'replace' = false,
+    intent: boolean | 'replace' | 'cover' = false,
     target = source,
     force = false,
     programCategory = '',
     author?: CommentAuthor,
     originalOrder=result?.originalOrder??false
   ) {
+    const fromCover = intent === 'cover'
+    const push = fromCover ? true : intent
     if (!force && page === 1 && !msg && !request && !saved &&
         kind === tab.current && result?.kind === kind && result.source === target && result.term === term &&
         !history.current.length && push !== true) return
@@ -822,7 +828,7 @@ function Station({
         if (key !== token.current) return
         previewed=true
         filterBy('')
-        show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
+        show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,fromCover,y:0,more:false})
       }):undefined
       if (data && previewed && key !== token.current) return settlePreview(key, data)
       const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, bili, kg, xm } =
@@ -906,6 +912,7 @@ function Station({
         toggleFilter(!!text)
       }
       const next:Result={
+        fromCover,
         batches: atRoot && !text
           ? restoredBatches(positionKey(kind, term, text), Math.max(items.length, songs.length), s.prefs.pageSize)
           : undefined,
@@ -1114,7 +1121,7 @@ function Station({
     if ((station === 'DB' && /^(?:book|game)_/.test(t.id)) || !supports(station, kind))
       return send({ type: 'sourcePage', id: entityKey(t) })
     captureCover(card.querySelector<HTMLImageElement>('img'))
-    void load(kind, t.id, 1, t.name, true, station)
+    void load(kind, t.id, 1, t.name, 'cover', station)
   }
   function rowMenu(index: number, at: NonNullable<typeof context>['anchor']) {
     if (!selected.includes(index)) {
@@ -1409,7 +1416,7 @@ function Station({
             onAuthor={(a, origin)=>{
               captureCover(origin)
               setComments(undefined)
-              void load('userId', a.id, 1, a.name, true, a.source, false, '', a)
+              void load('userId', a.id, 1, a.name, origin ? 'cover' : true, a.source, false, '', a)
             }}
             close={() => setComments(undefined)}
             en={en}

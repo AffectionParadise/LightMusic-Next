@@ -73,7 +73,9 @@ export function useListViewport() {
 }
 
 // 原生滚动可能持续到 React 渲染结束后。监听器绑定实际节点，避免延迟滚动其他页面。
-export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: string, layout?: Rows | Paged, selector?: string) {
+export function useBrowsePosition(
+  ref: RefObject<HTMLElement | null>, key: string, layout?: Rows | Paged, selector?: string, restore = true
+) {
   const current = useRef<Tracking | undefined>(undefined)
   useLayoutEffect(() => {
     const host = ref.current
@@ -97,7 +99,7 @@ export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: strin
     current.current = undefined
     if (!node || !key) return
     const rows = layout && 'count' in layout ? layout : undefined
-    const mark = read(key)
+    const mark = restore ? read(key) : undefined
     if (mark) {
       let y = mark.y
       if (rows?.count && mark.at != null && mark.id) {
@@ -109,7 +111,7 @@ export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: strin
         y = rows.top(i) + (mark.delta ?? 0)
       }
       node.scrollTop = Math.max(0, y)
-    } else if (previous?.node === node && previous.key !== key) node.scrollTop = 0
+    } else if (restore && previous?.node === node && previous.key !== key) node.scrollTop = 0
     let lastY = node.scrollTop
     function capture() {
       const state = current.current

@@ -184,6 +184,15 @@
   gap: 7px;
   min-width: 0;
 }
+.playlist-related-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  max-width: 100%;
+}
+.playlist-related-actions .btn {
+  flex: none;
+}
 .playlist-actions button {
   justify-content: center;
   min-width: 32px;

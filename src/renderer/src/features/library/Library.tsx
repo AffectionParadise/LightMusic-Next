@@ -1410,7 +1410,7 @@ export function Library({
             en={en}
             playingPage={playingPage}
             request={creditPage}
-            entryMotion={fav.on && fav.mixed ? covers : undefined}
+            entryMotion={account || (fav.on && fav.mixed) ? covers : undefined}
             back={() => showCredit(undefined)}
           />
         </section>

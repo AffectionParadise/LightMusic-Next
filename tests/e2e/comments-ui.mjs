@@ -483,7 +483,8 @@ try {
     await click(name, panel)
     if (name === '晚风吹过海面')
       await w.waitForFunction(() => document.getAnimations().some((a) =>
-        a.id === 'entity-cover' && a.effect.target.matches('.playlist-cover')
+        a.id === 'entity-cover' && a.effect.target.dataset.coverFlight &&
+          a.effect.target.dataset.coverFlight === document.querySelector('.playlist-cover')?.dataset.entityKey
       ))
     await panel.waitFor({ state: 'detached' })
     await w.locator('.entity-detail').waitFor()
