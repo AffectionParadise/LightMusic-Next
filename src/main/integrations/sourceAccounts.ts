@@ -208,8 +208,6 @@ function privateDirectory(item: { title: string; directory?: { private?: boolean
 }
 
 export class SourceAccounts {
-  // 仅真实扫码挑战可提供此选项。窗口取消后保留选项，禁止持久化或在恢复时自动打开网站。
-  private ncVerification = false
   private qrRetry = new Map<AccountSource, number>()
   private sessions = new Map<AccountSource, Entry>()
   private sites = new Map<AccountSource, PlatformWindow>()
@@ -293,9 +291,7 @@ export class SourceAccounts {
         restoring: !!entry?.restoring,
         issuingQr: entry?.issuingQr,
         ...(entry?.confirmedQr && !entry.user && { confirmedQr: true }),
-        officialLogin: entry?.official && !entry.user
-          ? 'pending'
-          : source === 'NC' && this.ncVerification && !entry ? 'offered' : undefined,
+        officialLogin: entry?.official && !entry.user ? 'pending' : undefined,
         retryAt: entry?.restoring?.retryAt,
         ...((entry?.restoring?.denials ?? 0) >= 2 && { restoreBlocked: true }),
         temporary: entry?.temporary,
@@ -374,8 +370,8 @@ export class SourceAccounts {
     }
     if (q.op === 'login' || q.op === 'refreshQr') {
       if (q.op === 'login' && entry) throw Error('busy')
-      const official = q.op === 'login' && q.official
-      if (official && source === 'NC' && !this.ncVerification) throw Error('unsupported')
+      // 网易云由官网处理验证。旧入口未传 official 时也不能再签发本地二维码。
+      const official = q.op === 'login' && (source === 'NC' || q.official)
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       if (q.op === 'refreshQr') {
         // 生成新二维码前取消旧轮询并停用整个旧 Cookie 分区，迟到的刷新不得断开已登录或正在恢复的账号。
@@ -392,7 +388,6 @@ export class SourceAccounts {
         },
         official ? 'official' : undefined
       )
-      if (source === 'NC' && !official) this.ncVerification = false
       this.revisions.set(source, q.revision + 1)
       this.expired.delete(source)
       const expires = setTimeout(() => {
@@ -467,7 +462,6 @@ export class SourceAccounts {
       const first = !entry.user
       if (first) {
         if (q.op !== 'check') throw Error('changed')
-        if (source === 'NC') this.ncVerification = false
         entry.restoring = undefined
         clearTimeout(entry.expires)
         entry.window.finish()
@@ -986,7 +980,7 @@ export class SourceAccounts {
       }
       if (
         entry.poll &&
-        ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrNotCompleted', 'qrInterrupted', 'qrVerification'].includes(message)
+        ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrNotCompleted', 'qrInterrupted'].includes(message)
       )
         this.close(source)
       // 禁止发布未验证的会话。拒绝后复核一次，再让用户重试或断开，不抹除加密记录。
@@ -1023,8 +1017,6 @@ export class SourceAccounts {
       return { ...result, accounts: this.views() }
     } catch (e) {
       const error = e instanceof Error ? e.message : 'network'
-      if (error === 'qrVerification' && q.op !== 'status' && q.source === 'NC' && !this.sessions.has('NC'))
-        this.ncVerification = true
       if (
         error === 'qrLimited' &&
         (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') &&
@@ -1049,7 +1041,6 @@ export class SourceAccounts {
         'qrLimited',
         'qrInterrupted',
         'qrRejected',
-        'qrVerification',
         'qrFailed',
         'qrNotCompleted',
         'qrUnconfirmed',

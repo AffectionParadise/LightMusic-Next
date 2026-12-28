@@ -1,4 +1,4 @@
-import { showAccountQr } from './account-qr.mjs'
+import { showAccountQr, showWebsiteLogin } from './account-qr.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { parseFile } from 'music-metadata'
@@ -115,9 +115,12 @@ try {
   assert.equal(view?.phase, 'guest')
   if (login) {
     console.log(
-      'Scan the QR code in LightMusic with the matching mobile app. No favorites, comments or recommendations will be modified.'
+      source === 'NC'
+        ? 'Finish signing in on the NetEase website and wait for the account check.'
+        : 'Scan the QR code in LightMusic with the matching mobile app. No favorites, comments or recommendations will be modified.'
     )
-    await showAccountQr(app, w, source)
+    if (source === 'NC') await showWebsiteLogin(w, source)
+    else await showAccountQr(app, w, source)
     await act({ op: 'status' })
     console.log('login', view.phase)
     let started = Date.now(),

@@ -47,7 +47,7 @@ try {
   await send({ type: 'settings', patch: { language: 'en' } })
   await w.getByRole('button', { name: 'Settings', exact: true }).first().click()
   await w.locator('.pref-side nav button[data-page="sources"]').click()
-  await list.locator('[data-account="NC"]').getByRole('button', { name: 'Sign in' }).waitFor()
+  await list.locator('[data-account="NC"]').getByRole('button', { name: 'Sign in on website', exact: true }).waitFor()
   await list
     .locator('[data-account="KG"]')
     .getByRole('button', { name: 'Register device and sign in', exact: true })
@@ -164,7 +164,7 @@ try {
     await w.locator('.pref-side nav button[data-page="sources"]').click()
     const row = list.locator('[data-account="' + source + '"]')
     if (login) {
-      await row.getByRole('button', { name: '登录', exact: true }).click()
+      await row.getByRole('button', { name: source === 'NC' ? '在官网登录' : '登录', exact: true }).click()
       await row.getByRole('button', { name: '检查登录', exact: true }).waitFor()
       assert.equal(await nav(source).count(), 0)
     } else {

@@ -99,7 +99,7 @@ export type SourceAccount = {
   /** 来源已确认本次验证，当前用户身份仍未知。 */
   confirmedQr?: boolean
   /** 显式网页登录，用于网易云验证或在独立窗口等待完成。 */
-  officialLogin?: 'offered' | 'pending'
+  officialLogin?: 'pending'
   feeds: PersonalFeed[]
   likes: boolean
   sync: boolean
@@ -214,7 +214,6 @@ export type AccountResult = {
     | 'renewDenied'
     | 'renewUnchanged'
     | 'qrRejected'
-    | 'qrVerification'
     | 'qrFailed'
     | 'qrNotCompleted'
     | 'qrUnconfirmed'

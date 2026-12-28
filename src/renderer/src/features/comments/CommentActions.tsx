@@ -9,6 +9,7 @@ import { CommentComposer } from './CommentComposer'
 import { askUser } from '../../ui/DecisionDialog'
 import { accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
 import { AccountQr } from '../accounts/AccountQr'
+import { accountAppName } from '../accounts/loginView'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
@@ -72,13 +73,13 @@ export function useCommentActions(
   }, [song, kind, viewer?.source, viewer?.phase, viewer?.revision, viewer?.sync])
   if (!song || !viewer || viewer.source !== platform) return {}
   const { source, revision } = viewer
-  const official = viewer.officialLogin === 'offered'
+  const official = source === 'NC'
   async function connect(refreshCode = false) {
     const id = ++signInRequest.current
     wait(true)
     try {
       const result = await requestAccount(
-        official
+        official && viewer?.phase !== 'pending'
           ? { op: 'login', source, revision, official: true }
           : {
               op: refreshCode ? 'refreshQr' : viewer?.phase === 'pending' ? 'disconnect' : 'login',
@@ -111,14 +112,7 @@ export function useCommentActions(
               ? cn('在官网登录', 'Sign in on website')
               : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
                 ? cn('刷新二维码', 'Refresh QR code')
-                : cn(
-                    source === 'KG'
-                      ? '登录酷狗音乐后评论'
-                      : source === 'QQ'
-                        ? '登录 QQ 音乐后评论'
-                        : '登录网易云后评论',
-                    'Sign in to comment'
-                  )}
+                  : cn('登录' + accountAppName(source, false) + '后评论', 'Sign in to comment')}
         </button>
       ),
       editor:

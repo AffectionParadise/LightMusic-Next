@@ -100,9 +100,6 @@ function platforms(app, root, mqtt) {
           } })
         if (pathname.endsWith('/poll')) return json({ code: 0, data: { code: 0 } })
       }
-      if (initial && pathname.endsWith('/login/qrcode/unikey'))
-        return json({ code: 200, unikey: 'local-netease' })
-      if (initial && pathname.endsWith('/login/qrcode/client/login')) return json({ code: 803 })
       if (hostname === 'u.y.qq.com') {
         const { req } = JSON.parse(init.body)
         const rpc = (data) => json({ code: 0, req: { code: 0, data } })
@@ -270,12 +267,12 @@ function platforms(app, root, mqtt) {
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-signin-restart-'))
 const launcher = join(profile.path, 'launch.mjs')
 const loginSites = {
-  MG: 'music.migu.cn', XM: 'www.ximalaya.com', FS: '5sing.kugou.com', ME: 'www.missevan.com',
+  NC: 'music.163.com', MG: 'music.migu.cn', XM: 'www.ximalaya.com', FS: '5sing.kugou.com', ME: 'www.missevan.com',
   DT: 'www.duitang.com', DB: 'accounts.douban.com', LZ: 'www.lizhinb.com', QI: 'music.91q.com',
   KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', GG: 'www.gggmusic.com',
   HF: 'www.hifiti.net', FA: 'www.chatcyf.com'
 }
-const sources = ['NC', 'QQ', 'KG', 'QS', 'BI', ...Object.keys(loginSites)]
+const sources = ['QQ', 'KG', 'QS', 'BI', ...Object.keys(loginSites)]
 const websites = {
   KW: 'www.kuwo.cn', HK: 'haokan.baidu.com', HF: 'www.hifiti.net', GG: 'www.gggmusic.com',
   YY: 'www.yinyuetai.com', FA: 'www.chatcyf.com'

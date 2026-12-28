@@ -1,4 +1,4 @@
-import { showAccountQr } from './account-qr.mjs'
+import { showAccountQr, showWebsiteLogin } from './account-qr.mjs'
 import { checkAccountControls } from './account-controls.mjs'
 import { officialAccountSources } from '../../src/shared/sourceAccounts.ts'
 import assert from 'node:assert/strict'
@@ -39,15 +39,15 @@ function reportFields(feed, page, items) {
 if (!source) {
   console.log(
     'Use NC, QQ, KG, QS, BI, XM, ' + officialAccountSources.join(', ') +
-    ' with --login. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts, --lists to check playlists only or --controls for NC and QQ keyboard checks.'
+    ' with --login. NC uses website sign-in. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts, --lists to check playlists only or --controls for NC and QQ keyboard checks.'
   )
   process.exit(0)
 }
 assert.ok(
-  (!extra.length || coverage || controls) && (officialAccountSources.includes(source)
+  (!extra.length || coverage || controls) && (source === 'NC' || officialAccountSources.includes(source)
     ? flag === '--login'
     : (['QQ', 'XM'].includes(source) && flag === '--website') ||
-      (['NC', 'QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
+      (['QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
 )
 const root = realpathSync(tmpdir())
 const profile = mkdtempSync(join(root, 'lm-account-read-'))
@@ -76,19 +76,15 @@ try {
   app.on('window', () => {
     extraWindow = true
   })
-  if (officialAccountSources.includes(source) || flag === '--website') {
-    await w.getByRole('button', { name: '设置', exact: true }).first().click()
-    await w.locator('.pref-side nav button[data-page="sources"]').click()
-    const row = w.locator('.source-accounts [data-account="' + source + '"]')
-    await row.getByRole('button', { name: '在官网登录', exact: true }).click()
-    await row.getByRole('button', { name: '取消', exact: true }).waitFor()
-  } else if (interactive) await showAccountQr(app, w, source)
+  if (source === 'NC' || officialAccountSources.includes(source) || flag === '--website')
+    await showWebsiteLogin(w, source)
+  else if (interactive) await showAccountQr(app, w, source)
   const result = interactive ? await act({ op: 'status' }) : await act({ op: 'login' })
   console.log(source, view.phase, result.error || 'ok')
   assert.equal(view.phase, 'pending')
   if (flag === '--cancel') {
     const valid = (image) =>
-      image?.startsWith(['NC', 'BI'].includes(source) ? 'data:image/svg+xml;base64,' : 'data:image/png;base64,')
+      image?.startsWith(source === 'BI' ? 'data:image/svg+xml;base64,' : 'data:image/png;base64,')
     assert.ok(valid(result.qr))
     const previous = view.revision
     const state = await act({ op: 'check' })
@@ -111,7 +107,7 @@ try {
   } else {
     const started = Date.now()
     let last
-    while ((view.phase === 'pending' || view.officialLogin === 'offered') && Date.now() - started < 295000) {
+    while (view.phase === 'pending' && Date.now() - started < 295000) {
       await w.waitForTimeout(5000)
       const r = await act({ op: 'status' })
       const state = view.officialLogin ?? r.error ?? view.phase
@@ -124,10 +120,10 @@ try {
       const row = w.locator('.source-account[data-account="' + source + '"]').first()
       const reason = await row.getAttribute('data-login-error')
       const known = [
-        'qrFailed', 'qrLimited', 'qrInterrupted', 'qrVerification', 'qrRejected',
+        'qrFailed', 'qrLimited', 'qrInterrupted', 'qrRejected',
         'qrNotCompleted', 'qrUnconfirmed', 'expired', 'network'
       ]
-      console.log('qr', known.includes(reason) ? reason : 'unavailable')
+      console.log('sign-in', known.includes(reason) ? reason : 'unavailable')
     }
     assert.equal(view.phase, 'active')
     let limited = false

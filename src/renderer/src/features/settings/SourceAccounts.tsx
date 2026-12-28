@@ -184,7 +184,6 @@ function LoginRow({ account: a, en, settings, visible }: {
   const returnTo = useRef<HTMLElement | null>(null)
   const active = a.phase === 'active',
     pending = a.phase === 'pending'
-  const offered = a.officialLogin === 'offered'
   const progress = loginProgress(a, operation === 'check')
   const labels: Record<LoginStep, string> = {
     scan: cn('扫码', 'Scan QR'),
@@ -194,15 +193,15 @@ function LoginRow({ account: a, en, settings, visible }: {
     check: cn('核验身份', 'Verify identity')
   }
   useLayoutEffect(() => {
-    if (!offered && (!pending || !qr)) return
+    if (!pending || !qr) return
     const row = heading.current?.parentElement
     if (!row) return
     const body = row.closest('.source-login-dialog .body')
     const target = body && row.clientHeight > body.clientHeight
-      ? offered ? heading.current : row.querySelector('.account-qr img')
+      ? row.querySelector('.account-qr img')
       : row
     target?.scrollIntoView({ block: 'nearest' })
-  }, [pending, qr, offered])
+  }, [pending, qr])
   const { source, revision } = a,
     base = { source, revision }
   const status = {
@@ -337,23 +336,14 @@ function LoginRow({ account: a, en, settings, visible }: {
           )}
         {(source === 'QQ' || source === 'XM') && (a.phase === 'guest' || a.phase === 'expired') &&
           button(cn('在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'login', official: true }))}
-        {offered ? (
-          <>
-            {button(cn('重新扫码', 'Scan again'), () => void run({ ...base, op: 'login' }))}
-            {button(
-              cn('在官网登录', 'Sign in on website'),
-              () => void run({ ...base, op: 'login', official: true }),
-              true
-            )}
-          </>
-        ) : (a.phase === 'guest' || a.phase === 'expired') &&
+        {(a.phase === 'guest' || a.phase === 'expired') &&
           button(
-            expired || error === 'qrInterrupted'
-              ? cn('刷新二维码', 'Refresh QR code')
-              : officialAccountSources.some((s) => s === source)
-                ? cn('在官网登录', 'Sign in on website')
+            source === 'NC' || officialAccountSources.some((s) => s === source)
+              ? cn('在官网登录', 'Sign in on website')
+              : expired || error === 'qrInterrupted'
+                ? cn('刷新二维码', 'Refresh QR code')
                 : cn('登录', 'Sign in'),
-            () => void run({ ...base, op: 'login' }),
+            () => void run({ ...base, op: 'login', ...(source === 'NC' && { official: true }) }),
             true
           )}
       </div>

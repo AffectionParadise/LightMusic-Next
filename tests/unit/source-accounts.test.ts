@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
-function fixture(overrides: Partial<ProviderAccount> = {}) {
+function fixture(overrides: Partial<ProviderAccount> = {}, platform: 'NC' | 'QQ' = 'NC') {
   const local = [song('42')]
   const remote = new Set(['11'])
   const like = vi.fn(async (_client: AccountClient, id: string, add: boolean) => {
@@ -63,14 +63,14 @@ function fixture(overrides: Partial<ProviderAccount> = {}) {
     dispatch,
     describe: (t) => ({ ...t, resourceId: String(t.remote?.id) }),
     artwork: () => 'light://art/gallery-example',
-    installed: (s) => s !== 'MG',
-    provider: (s) => (s === 'NC' ? api : undefined),
+    installed: (s) => platform === 'QQ' ? s === platform : s !== 'MG',
+    provider: (s) => (s === platform ? api : undefined),
     local: () => local,
     accept,
     open
   })
   services.push(manager)
-  const act = (q: Record<string, unknown>) => manager.handle({ source: 'NC', revision: 2, ...q })
+  const act = (q: Record<string, unknown>) => manager.handle({ source: platform, revision: 2, ...q })
   async function login() {
     expect((await act({ op: 'login', revision: 0 })).accounts[0].phase).toBe('pending')
     const result = await act({ op: 'check', revision: 1 })
@@ -230,8 +230,9 @@ describe('account boundaries', () => {
     expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
     expect(await act({ op: 'check', revision: 1 })).toMatchObject({ error: 'changed' })
   })
+  const qrFixture = (api: Partial<ProviderAccount>) => fixture(api, 'QQ')
   it('keeps a QR image out of account snapshots and checks the current user after approval', async () => {
-    const { act, self, manager } = fixture({
+    const { act, self, manager } = qrFixture({
       challenge: async () => ({
         image: 'one-time',
         check: vi.fn().mockResolvedValueOnce('scanned').mockResolvedValue('confirmed')
@@ -246,11 +247,11 @@ describe('account boundaries', () => {
   it('keeps a consumed QR pending without offering a refresh until a provider identity arrives', async () => {
     const poll = vi.fn().mockResolvedValue('confirmed')
     const self = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue({ id: '7', name: '' })
-    const { act, manager } = fixture({ challenge: async () => ({ image: 'one-time', check: poll }), self })
+    const { act, manager } = qrFixture({ challenge: async () => ({ image: 'one-time', check: poll }), self })
     await act({ op: 'login', revision: 0 })
     const pending = await act({ op: 'check', revision: 1 })
     expect(pending.accounts[0]).toMatchObject({ phase: 'pending', revision: 1, confirmedQr: true })
-    expect(listener('NC')).toBeUndefined()
+    expect(listener('QQ')).toBeUndefined()
     expect(JSON.stringify(await manager.handle({ op: 'status' }))).not.toContain('one-time')
     expect((await act({ op: 'refreshQr', revision: 1 })).error).toBe('changed')
     const verified = (await act({ op: 'check', revision: 1 })).accounts[0]
@@ -263,7 +264,7 @@ describe('account boundaries', () => {
     let approve!: () => void
     const waiting = new Promise<'confirmed'>((resolve) => { approve = () => resolve('confirmed') })
     const refresh = vi.fn(async () => ({ image: 'second', check: async () => 'confirmed' as const }))
-    const { act, self, open } = fixture({
+    const { act, self, open } = qrFixture({
       challenge: async () => ({ image: 'first', refresh, check: () => waiting })
     })
     const first = await act({ op: 'login', revision: 0 })
@@ -287,7 +288,7 @@ describe('account boundaries', () => {
   it('keeps the cooldown after a rate-limited refresh and never registers a device on refresh', async () => {
     const challenge = vi.fn().mockResolvedValueOnce({ image: 'first', check: vi.fn() })
       .mockRejectedValueOnce(Error('qrLimited'))
-    const { act, open } = fixture({ challenge })
+    const { act, open } = qrFixture({ challenge })
     await act({ op: 'login', revision: 0 })
     await expect(act({ op: 'refreshQr', revision: 1, registerDevice: true })).rejects.toThrow('Invalid')
     const next = await act({ op: 'refreshQr', revision: 1 })
@@ -304,7 +305,7 @@ describe('account boundaries', () => {
         await gate
         return { image: 'late', check: vi.fn() }
       })
-    const { act, manager, open } = fixture({ challenge })
+    const { act, manager, open } = qrFixture({ challenge })
     await act({ op: 'login', revision: 0 })
     const next = act({ op: 'refreshQr', revision: 1 })
     const { accounts: [row] } = await manager.handle({ op: 'status' })
@@ -395,39 +396,26 @@ function client(...results: unknown[]) {
   return { signal: AbortSignal.timeout(3000), fetch, csrf: async () => '' }
 }
 describe('in-app sign-in', () => {
-  it('stops at NetEase verification, then checks the new website session before signing in', async () => {
-    const scan = client({ code: 200, unikey: 'test-netease' }, { code: 802 }, { code: 8821, message: 'private' })
-    const challenge = vi.fn(() => nc.challenge!(scan))
+  it('opens NetEase on its official site immediately, even for an older client', async () => {
+    const challenge = vi.fn()
     const self = vi.fn<ProviderAccount['self']>().mockRejectedValueOnce(Error('expired'))
       .mockResolvedValueOnce(undefined).mockResolvedValueOnce({ id: '7', name: 'test' })
     const { act, open, manager } = fixture({ challenge, self })
-    expect((await act({ op: 'login', official: true, revision: 0 })).error).toBe('unsupported')
-    expect(open).not.toHaveBeenCalled()
-    await act({ op: 'login', revision: 0 })
-    expect(await act({ op: 'check', revision: 1 })).toMatchObject({ scanned: true, error: 'pending' })
-    const blocked = await act({ op: 'check', revision: 1 })
-    expect(blocked.error).toBe('qrVerification')
-    expect(blocked.accounts[0]).toMatchObject({ phase: 'guest', officialLogin: 'offered', revision: 2 })
-    expect(JSON.stringify(blocked)).not.toContain('private')
-    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
-    expect(open).toHaveBeenCalledTimes(1)
-    expect((await act({ op: 'check', revision: 1 })).error).toBe('changed')
-    expect(scan.fetch).toHaveBeenCalledTimes(3)
-    expect(self).not.toHaveBeenCalled()
-    const website = await act({ op: 'login', official: true })
-    expect(website.accounts[0]).toMatchObject({ phase: 'pending', officialLogin: 'pending' })
+    const website = await act({ op: 'login', revision: 0 })
+    expect(website.accounts[0]).toMatchObject({ phase: 'pending', revision: 1, officialLogin: 'pending' })
     expect(website.qr).toBeUndefined()
-    expect(open).toHaveBeenLastCalledWith('NC', expect.any(Function), 'official')
-    expect(challenge).toHaveBeenCalledTimes(1)
-    expect((await act({ op: 'refreshQr', revision: 3 })).error).toBe('changed')
+    expect(open).toHaveBeenCalledWith('NC', expect.any(Function), 'official')
+    expect(challenge).not.toHaveBeenCalled()
+    expect(self).not.toHaveBeenCalled()
+    expect((await act({ op: 'refreshQr', revision: 1 })).error).toBe('changed')
     for (let i = 0; i < 2; i++) {
-      expect((await act({ op: 'check', revision: 3 })).error).toBe('pending')
+      expect((await act({ op: 'check', revision: 1 })).error).toBe('pending')
       expect(listener('NC')).toBeUndefined()
     }
-    const verified = await act({ op: 'check', revision: 3 })
-    expect(verified.accounts[0]).toMatchObject({ phase: 'active', revision: 4 })
+    const verified = await act({ op: 'check', revision: 1 })
+    expect(verified.accounts[0]).toMatchObject({ phase: 'active', revision: 2 })
     expect((await manager.handle({ op: 'status' })).accounts[0].officialLogin).toBeUndefined()
-    expect(open.mock.results[1].value.finish).toHaveBeenCalledTimes(1)
+    expect(open.mock.results[0].value.finish).toHaveBeenCalledTimes(1)
   })
   it('isolates QQ website verification from a cancelled QR and never reuses the old poll', async () => {
     const check = vi.fn()
@@ -460,35 +448,31 @@ describe('in-app sign-in', () => {
     expect(check).not.toHaveBeenCalled()
     expect((await act('disconnect', 4)).accounts[0].phase).toBe('guest')
   })
-  it('limits optional official sign-in to NetEase and QQ and drops the NetEase offer on a new QR', async () => {
+  it('isolates a cancelled NetEase session and rejects caller-provided website URLs', async () => {
     const login = { op: 'login', official: true, revision: 0 }
     expect(accountSchema.safeParse({ ...login, source: 'QQ' }).success).toBe(true)
     expect(accountSchema.safeParse({ ...login, source: 'QQ', url: 'https://example.org' }).success).toBe(false)
     for (const source of ['KG', 'KW', 'QS', 'BI', 'MG'])
       expect(accountSchema.safeParse({ ...login, source }).success).toBe(false)
     expect(accountSchema.safeParse({ ...login, source: 'NC', url: 'https://example.org' }).success).toBe(false)
-    const scan = client({ code: '8821' }, { code: 200, unikey: 'test-netease' }, { code: 801 })
-    const { act } = fixture({ challenge: () => nc.challenge!(scan) })
-    expect((await act({ op: 'login', revision: 0 })).error).toBe('qrVerification')
-    await act({ op: 'login', revision: 2, official: true })
-    const cancel = await act({ op: 'disconnect', revision: 3 })
-    expect(cancel.accounts[0].officialLogin).toBe('offered')
-    const retry = await act({ op: 'login', revision: 4 })
-    expect(retry.accounts[0].officialLogin).toBeUndefined()
-    expect(retry.qr).toBeTruthy()
-    expect((await act({ op: 'check', revision: 5 })).error).toBe('pending')
-    await expect(nc.self(client({ code: 8821 }))).rejects.toThrow('schema 8821')
+    const { act, open } = fixture()
+    await act(login)
+    const cancel = await act({ op: 'disconnect', revision: 1 })
+    expect(cancel.accounts[0].officialLogin).toBeUndefined()
+    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+    const retry = await act({ op: 'login', revision: 2 })
+    expect(retry.accounts[0].officialLogin).toBe('pending')
+    expect(retry.qr).toBeUndefined()
+    expect((await act({ op: 'check', revision: 1 })).error).toBe('changed')
+    expect(open).toHaveBeenCalledTimes(2)
   })
-  it('renders the NetEase URL locally and accepts only recognized scan states', async () => {
-    const code = 'one_time-key'
-    const c = client({ code: 200, data: { unikey: code } }, ...[801, 802, 803, 800, 200].map((code) => ({ code })))
-    const qr = await nc.challenge!(c)
-    expect(qr.image).toMatch(/^data:image\/svg\+xml;base64,/)
-    expect(Buffer.from(qr.image.split(',')[1], 'base64').toString()).not.toContain(code)
-    for (const state of ['pending', 'scanned', 'confirmed', 'expired']) expect(await qr.check()).toBe(state)
-    await expect(qr.check()).rejects.toThrow()
-    await expect(nc.challenge!(client({ code: 200, unikey: 'https://example.com' }))).rejects.toThrow()
-    expect(c.fetch).toHaveBeenCalledTimes(6)
+  it('accepts only verified NetEase owner profiles without a QR challenge', async () => {
+    expect(nc.challenge).toBeUndefined()
+    await expect(nc.self(client({ code: 8821 }))).rejects.toThrow('schema 8821')
+    const profile = { userId: 7, nickname: 'test' }
+    await expect(nc.self(client({ code: 200, profile }))).resolves.toBeUndefined()
+    await expect(nc.self(client({ code: 200, account: { id: 9 }, profile }))).resolves.toBeUndefined()
+    await expect(nc.self(client({ code: 200, account: { id: 7 }, profile }))).resolves.toMatchObject({ id: '7' })
   })
   it('rejects malformed QQ images and topic wildcards before opening a socket', async () => {
     const data = { qrcodeID: 'local-example', qrcode: 'data:image/png;base64,iVBORw0KGgoAAA=' }

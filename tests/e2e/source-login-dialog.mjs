@@ -54,6 +54,11 @@ try {
           }
           row.phase = 'pending'
           row.revision++
+          if (q.source === 'NC') {
+            if (!q.official) throw Error('Expected website sign-in')
+            row.officialLogin = 'pending'
+            return { accounts }
+          }
           if (q.source === 'QQ' && q.op === 'refreshQr') {
             row.issuingQr = true
             return new Promise((resolve) => {
@@ -78,6 +83,7 @@ try {
           if (globalThis.acceptScan) {
             Object.assign(row, {
               phase: 'active',
+              officialLogin: undefined,
               revision: row.revision + 1,
               name: row.source === 'NC' ? '听风' : '秋日' + '音乐'.repeat(40),
               avatar: row.source === 'NC' ? image : undefined,
@@ -197,17 +203,17 @@ try {
   await w.locator('dialog:modal').waitFor()
   await w.keyboard.press('Escape')
   await w.locator('dialog:modal').waitFor({ state: 'hidden' })
-  await action('NC', '登录').click()
+  await action('NC', '在官网登录').click()
   await row('NC').getByText('无法验证平台响应，请稍后重试').waitFor()
   assert.equal(await nav('NC').count(), 0)
-  await action('NC', '登录').click()
-  await row('NC').locator('.account-qr img').waitFor()
-  const code = row('NC').locator('.account-qr img')
+  await action('BI', '登录').click()
+  await row('BI').locator('.account-qr img').waitFor()
+  const code = row('BI').locator('.account-qr img')
   const original = await code.getAttribute('src')
   const search = dialog.getByRole('searchbox', { name: '搜索音源或账号名' })
-  await row('NC').locator('.login-steps [aria-current="step"]').filter({ hasText: '扫码' }).waitFor()
+  await row('BI').locator('.login-steps [aria-current="step"]').filter({ hasText: '扫码' }).waitFor()
   await search.fill(' ＱＱ Music ')
-  await row('NC').waitFor({ state: 'detached' })
+  await row('BI').waitFor({ state: 'detached' })
   assert.ok(await row('QQ').isVisible())
   await search.fill('无匹配的昵称')
   await dialog.getByText('没有匹配的音源或账号').waitFor()
@@ -216,13 +222,13 @@ try {
   assert.equal(await code.getAttribute('src'), original)
   assert.equal(await search.inputValue(), '')
   assert.ok(await search.evaluate((input) => input === document.activeElement))
-  await action('NC', '刷新二维码').focus()
+  await action('BI', '刷新二维码').focus()
   await w.keyboard.press('Enter')
-  await row('NC').locator('.account-qr img[src$="#3"]').waitFor()
+  await row('BI').locator('.account-qr img[src$="#3"]').waitFor()
   await code.evaluate((image) => image.decode())
   assert.ok((await code.getAttribute('src')) !== original)
   assert.equal(await app.evaluate(() => globalThis.refreshCount), 1)
-  assert.ok(await action('NC', '刷新二维码').evaluate((e) => e === document.activeElement))
+  assert.ok(await action('BI', '刷新二维码').evaluate((e) => e === document.activeElement))
   await checkDialog()
   await shot('pending')
   await action('QQ', '登录').click()
@@ -249,9 +255,9 @@ try {
   await escape()
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await openSettings()
-  await row('NC').locator('.account-qr img').waitFor()
-  await action('NC', '刷新二维码').click()
-  await row('NC').locator('.account-qr img[src$="#4"]').waitFor()
+  await row('BI').locator('.account-qr img').waitFor()
+  await action('BI', '刷新二维码').click()
+  await row('BI').locator('.account-qr img[src$="#4"]').waitFor()
   assert.equal(await app.evaluate(() => globalThis.refreshCount), 3)
   await row('QS')
     .getByText(/操作频繁/)
@@ -263,6 +269,10 @@ try {
   assert.ok(await action('QS', '登录').isEnabled())
   assert.equal(await nav('QS').count(), 0)
   console.log('PASS shared QR cooldown across the sidebar and settings, no automatic sign-in')
+  await action('BI', '取消').click()
+  await action('NC', '在官网登录').click()
+  await row('NC').locator('.login-steps [aria-current="step"]').filter({ hasText: '网页登录' }).waitFor()
+  assert.equal(await row('NC').locator('.account-qr').count(), 0)
   await app.evaluate(() => {
     globalThis.acceptScan = true
   })
@@ -431,7 +441,7 @@ try {
   await tabs.locator('[aria-label="History"][aria-pressed="true"]').waitFor()
   await trigger.click()
   await action('NC', 'Sign out').click()
-  await action('NC', 'Sign in').waitFor()
+  await action('NC', 'Sign in on website').waitFor()
   await escape()
   assert.equal(await nav('NC').count(), 0)
   assert.equal(await heading.count(), 0)

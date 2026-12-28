@@ -19,19 +19,14 @@ try {
     globalThis.officialTest = state
     app.on('session-created', (ses) => {
       if (ses.isPersistent()) return
-      const index = ++state.sessions
+      state.sessions++
       ses.protocol.handle('https', () => new Response('<p>Offline login</p>', {
         headers: { 'content-type': 'text/html' }
       }))
       ses.fetch = async (url) => {
         const { pathname } = new URL(url)
-        if (index === 1 && pathname.endsWith('/login/qrcode/unikey'))
-          return Response.json({ code: 200, unikey: 'local-test-only' })
-        if (index === 1 && pathname.endsWith('/login/qrcode/client/login')) {
-          state.scans++
-          return Response.json({ code: 8821, message: 'do-not-render', url: 'https://example.invalid/' })
-        }
-        if (index > 1 && pathname.endsWith('/w/nuser/account/get')) {
+        if (pathname.includes('/login/qrcode/')) state.scans++
+        if (pathname.endsWith('/w/nuser/account/get')) {
           state.checks++
           return Response.json(state.verified
             ? { code: 200, account: { id: 7 }, profile: { userId: 7, nickname: 'Offline' } }
@@ -46,13 +41,10 @@ try {
   const trigger = w.locator('.account-login-trigger')
   const state = () => app.evaluate(() => globalThis.officialTest)
   await trigger.click()
-  await action('登录').click()
-  await row.locator('.account-qr img').waitFor()
-  await action('检查登录').click()
   await action('在官网登录').waitFor()
-  assert.match(await row.innerText(), /8821/)
-  assert.doesNotMatch(await row.innerText(), /无法验证平台响应|do-not-render|等待扫码/)
+  assert.equal(await action('登录').count(), 0)
   assert.equal(await row.locator('.account-qr').count(), 0)
+  assert.equal((await state()).sessions, 0)
   assert.equal(app.windows().length, 1)
   await w.keyboard.press('Escape')
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
@@ -66,12 +58,12 @@ try {
   await action('检查登录').click()
   await row.getByText('请在网易云窗口完成登录').waitFor()
   assert.ok((await state()).checks > 0)
-  assert.equal((await state()).scans, 1)
+  assert.equal((await state()).scans, 0)
   assert.equal(await action('退出账号').count(), 0)
   await web.close()
   await action('在官网登录').waitFor()
   assert.equal(app.windows().length, 1)
-  console.log('PASS 8821 stops polling, shares recovery across views and waits for explicit website sign-in')
+  console.log('PASS explicit website sign-in without issuing or polling a QR, no preload or unverified account')
 
   await w.keyboard.press('Escape')
   await w.locator('.source-accounts').waitFor({ state: 'detached' })
@@ -81,7 +73,8 @@ try {
     type: 'settings', patch: { language: 'en', appearanceMode: 'light', showTabText: false }
   }))
   await trigger.click()
-  await action('Scan again').waitFor()
+  await action('Sign in on website').waitFor()
+  assert.equal(await action('Scan again').count(), 0)
   assert.ok(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   const reopened = app.waitForEvent('window')
   await action('Sign in on website').click()
@@ -90,8 +83,8 @@ try {
   await action('Check sign-in').click()
   await action('Sign out').waitFor()
   assert.equal(app.windows().length, 1)
-  assert.equal((await state()).sessions, 3)
-  assert.equal((await state()).scans, 1)
+  assert.equal((await state()).sessions, 2)
+  assert.equal((await state()).scans, 0)
   assert.doesNotMatch(await row.innerText(), /8821/)
   console.log('PASS cancel, retry in a fresh partition, narrow English layout, verified identity and automatic close')
 } finally {

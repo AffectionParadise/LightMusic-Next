@@ -62,7 +62,7 @@ try {
   await row('NC').waitFor()
   const count = async () => await section.locator('.account-avatar').count()
   assert.equal(await count(), 0)
-  await action('NC', '登录').click()
+  await action('NC', '在官网登录').click()
   await action('NC', '检查登录').waitFor()
   assert.equal(await count(), 0)
   await action('NC', '检查登录').click()
@@ -126,7 +126,7 @@ try {
     }
   }
   await action('NC', 'Sign out').click()
-  await action('NC', 'Sign in').waitFor()
+  await action('NC', 'Sign in on website').waitFor()
   assert.equal(await row('NC').locator('.account-avatar').count(), 0)
   assert.equal(await row('NC').getByText(/听风/).count(), 0)
   assert.equal(await count(), 2)

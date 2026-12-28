@@ -10,7 +10,7 @@
 在主界面侧栏点 **登录音源**，也可从 **设置 → 音源 → 音源账号** 进入。两个入口共享登录进度。核验成功后，从侧栏 **已登录音源** 选择账号，进入该音源提供的 **推荐、收藏、记录、我的**。设置页只管理登录。
 
 - 哔哩哔哩使用哔哩哔哩客户端扫码。二维码过期可手动刷新。旧码的确认结果不能激活新会话。
-- 咪咕音乐选择 **在官网登录**。QQ 音乐可直接选该按钮，若已在扫码，请先点 **取消**。网易云出现 8821 后可以转到官网。在独立窗口中完成官方验证，等待轻音核验本人并自动关闭窗口。提前关闭会取消此次登录。
+- 网易云音乐和咪咕音乐选择 **在官网登录**。QQ 音乐可直接选该按钮，若已在扫码，请先点 **取消**。在独立窗口中完成官方验证，等待轻音核验本人并自动关闭窗口。提前关闭会取消此次登录。
 - 汽水音乐提示 1049 时已停止轮询。请先核对手机提示。若平台要求等待，应遵守该时间。这个返回码本身不足以判定限频、拒绝或账号异常。
 - 在 **登录状态** 或设置中点 **退出账号**，清除轻音保存的对应登录。已导入的本地内容会保留。旧版咪咕网站分区未迁入新账号，首次使用需在新窗口登录。酷我仍只提供 **管理官网会话**。
 
@@ -62,7 +62,7 @@
 
 - 运行 `npm run typecheck`、`npm run lint`、`npm test -- --maxWorkers=4`、`npm run test:source-modules` 和 `npm run build`。按[个人栏目用例](../../tests/unit/personal-feeds.test.ts)、[哔哩哔哩用例](../../tests/unit/bilibili-account.test.ts)、[汽水用例](../../tests/unit/qishui-account.test.ts)核查身份不符、合法空页、坏数据和游标重复。
 - 构建完成后依次运行 `node tests/e2e/source-session-restart.mjs`、`node tests/e2e/source-login-dialog.mjs`、`node tests/e2e/source-account-avatars.mjs`、`node tests/e2e/source-accounts.mjs`、`node tests/e2e/source-account-layout.mjs`、`node tests/e2e/netease-login.mjs` 和 `node tests/e2e/comment-actions.mjs`。这些桌面用例使用独立资料与模拟响应，验证重启恢复、退出清理、焦点归还、中英文、头像回退和多档缩放。评论用例不会发送真实评论。
-- 如需联网复测，先征得账号本人同意。[只读脚本](../../tests/live/source-account-read.mjs)用 `node tests/live/source-account-read.mjs BI --cancel` 检查匿名取码和刷新，将 BI 替换为 NC、QQ、KG 或 QS 可检查其他扫码来源。使用 `--login` 时请在独立窗口亲自完成登录。咪咕运行 `node tests/live/source-account-read.mjs MG --login`，QQ 官网运行 `node tests/live/source-account-read.mjs QQ --website`。验证后断开测试会话，测试资料与日常使用的轻音资料分开。
+- 如需联网复测，先征得账号本人同意。[只读脚本](../../tests/live/source-account-read.mjs)用 `node tests/live/source-account-read.mjs BI --cancel` 检查匿名取码和刷新，将 BI 替换为 QQ、KG 或 QS 可检查其他扫码来源。网易云使用 `node tests/live/source-account-read.mjs NC --login` 进入官网。使用 `--login` 时请在独立窗口亲自完成登录。咪咕运行 `node tests/live/source-account-read.mjs MG --login`，QQ 官网运行 `node tests/live/source-account-read.mjs QQ --website`。验证后断开测试会话，测试资料与日常使用的轻音资料分开。
 
 ## 账号实体与播放队列复测
 
