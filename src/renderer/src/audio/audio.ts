@@ -3,6 +3,7 @@ import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
 import { blocksTransition, secondsToEnd, sleepFade } from '../../../core/sleepClock'
 import { playbackBridge } from './playbackBridge'
+import { bufferedAhead, seekBuffer } from './seekBuffer'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
@@ -152,6 +153,8 @@ export function attachAudio(notify: (c: Clock) => void) {
   }
   fade.connect(ctx.destination)
   const samples = new Uint8Array(512)
+  let queuedSeek = false
+  let seekDeadline = 0
   let session = -1,
     pcmSession = -1,
     id = '',
@@ -207,7 +210,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const token = session
     engine.record('retry')
     engine.attempt = ++retry
-    desired = live ? 0 : media.currentTime || desired
+    if (!queuedSeek) desired = live ? 0 : media.currentTime || desired
     clearTimeout(stall)
     reconnect = window.setTimeout(() => {
       reconnect = 0
@@ -217,7 +220,10 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (loader) {
         loader.stopLoad()
         loader.startLoad(live ? -1 : desired)
-      } else media.load()
+      } else {
+        media.load()
+        seekBuffer.bind(session, media)
+      }
       monitor(true)
       void play()
     }, retry * 600)
@@ -308,17 +314,11 @@ export function attachAudio(notify: (c: Clock) => void) {
       advanceTimer = window.setTimeout(scheduleBoundary, 6)
   }
   function tick() {
-    if (!id || excerpt || media.readyState < 1) return
+    if (!id || excerpt || media.readyState < 1 || queuedSeek) return
     if(wrapLoop())return
     system.clock()
     updateTimerGain()
-    engine.buffered = 0
-    for (let i = 0; i < media.buffered.length; i++) {
-      if (media.buffered.start(i) <= media.currentTime && media.buffered.end(i) > media.currentTime) {
-        engine.buffered = media.buffered.end(i) - media.currentTime
-        break
-      }
-    }
+    engine.buffered = seekBuffer.sample(media)
     if (advance) scheduleBoundary()
     if (fadeDuration > 0 && Number.isFinite(media.duration))
       fade.gain.setTargetAtTime(
@@ -350,8 +350,17 @@ export function attachAudio(notify: (c: Clock) => void) {
     notify(c)
     api.clock(c)
   }
+  function applyQueuedSeek() {
+    if (!media.readyState || media.error) return
+    queuedSeek = false
+    media.currentTime = desired
+  }
   const timer = setInterval(() => {
-    if (!media.paused || performance.now() - last < 450) tick()
+    // 旧请求卡住时不能一直等它的 seeked，沿用现有时钟提交最后一次定位。
+    if (queuedSeek && performance.now() >= seekDeadline) applyQueuedSeek()
+    if (!queuedSeek && (!media.paused || performance.now() - last < 450)) tick()
+    // 暂停或连续跳转时不推进播放时钟，但仍显示刚到达的目标区间。
+    else if (network && media.seeking && media.readyState >= 1) seekBuffer.sample(media)
   }, 40)
   const pcm = pcmStartup(convert, jobs)
   function rejectExcerpt() {
@@ -428,10 +437,12 @@ export function attachAudio(notify: (c: Clock) => void) {
       }
     }
     media.onseeked = () => {
+      if (queuedSeek && !media.seeking) return applyQueuedSeek()
       last = performance.now()
       tick()
     }
     media.onloadedmetadata = () => {
+      queuedSeek = false
       if (rejectExcerpt()) return
       if (desired > 0 && Number.isFinite(media.duration))
         media.currentTime = Math.min(desired, media.duration)
@@ -628,6 +639,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         bindPlayback()
       } else media.pause()
       session = token
+      queuedSeek = false
       id = s.deferred ? '' : active(s)?.id || ''
       started = false
       pcm.reset()
@@ -672,6 +684,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         media.removeAttribute('src')
         media.load()
       }
+      seekBuffer.bind(session, id ? media : undefined)
     }
     const reopen = !changed && start && retryManifest
     if (reopen) {
@@ -732,6 +745,7 @@ export function attachAudio(notify: (c: Clock) => void) {
           media.src = address.href
         }
         media.load()
+        seekBuffer.bind(session, media)
       }
       monitor(true)
     }
@@ -785,11 +799,24 @@ export function attachAudio(notify: (c: Clock) => void) {
       clockFloor = 0
       mixer.reset()
       desired = c.time
-      if (media.readyState >= 1) media.currentTime = c.time
+      // Chromium 并发取消未到达的 Range 请求时可能继续读取旧位置。
+      // 未完成的网络定位只保留最后一个目标，已缓存的位置仍即时响应。
+      queuedSeek = network && !live && media.seeking && media.readyState >= 1 &&
+        !streamInfo(media) && !pcm.busy() && !bufferedAhead(media.buffered, desired)
+      if (queuedSeek) seekDeadline = performance.now() + 500
+      else if (media.readyState >= 1) media.currentTime = desired
+      if (network && !live && (queuedSeek || media.paused || !media.readyState)) {
+        // 只预览最新位置，不把尚未解码的时长上报为实际播放。
+        notify({
+          session, time: desired, duration: Number.isFinite(media.duration) ? media.duration : 0,
+          buffering: queuedSeek || media.readyState < 2, bins: [], peak: 0
+        })
+      }
     }
   })
   return () => {
     window.removeEventListener('online', resumeLive)
+    seekBuffer.bind(-1)
     endStream(media)
     off()
     offClock()

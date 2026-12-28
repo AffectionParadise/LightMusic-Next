@@ -6,8 +6,8 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-function fixture() {
-  const wav = Buffer.alloc(44 + 24 * 16000)
+function fixture(duration) {
+  const wav = Buffer.alloc(44 + duration * 16000)
   wav.write('RIFF')
   wav.writeUInt32LE(wav.length - 8, 4)
   wav.write('WAVEfmt ', 8)
@@ -27,7 +27,7 @@ function fixture() {
       const rid = u.searchParams.get('rid')
       return Response.json({
         code: 200,
-        data: { rid, duration: 24, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
+        data: { rid, duration, url: 'https://cdn.kuwo.cn/' + rid + '.wav' }
       })
     }
     if (u.host !== 'cdn.kuwo.cn') return new Response(null, { status: 404 })
@@ -44,11 +44,64 @@ function fixture() {
       globalThis.reads.push([u.pathname, from, to])
       if (globalThis.offline) return new Response(null, { status: 503 })
     }
+    if (duration > 24 && to > 1023) {
+      // 只交付每次请求的前 16 秒，让反向定位真的需要新的 Range。
+      if (from > 0 || u.pathname === '/721.wav') await globalThis.hold
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(wav.subarray(from, Math.min(from + 256000, to + 1)))
+          if (to < from + 256000) controller.close()
+        }
+      })
+      return new Response(stream, { status: match ? 206 : 200, headers })
+    }
     return new Response(wav.subarray(from, to + 1), { status: match ? 206 : 200, headers })
   }
 }
 
-for (const mode of ['resume', 'retry', 'automatic', 'live', 'video']) {
+async function checkSeeks(app, w, session) {
+  const bar = w.locator('footer .seek-rail')
+  const input = bar.locator('input')
+  const segments = bar.locator('.seek-buffer > i')
+  const hold = () => app.evaluate(() => {
+    globalThis.hold = new Promise((done) => { globalThis.resumeRange = done })
+  })
+  const release = () => app.evaluate(() => globalThis.resumeRange())
+  await segments.first().waitFor()
+  await hold()
+  for (const time of [432, 72, 378, 156]) {
+    await w.evaluate((cmd) => window.light.send(cmd), { type: 'seek', session, time })
+    await w.waitForTimeout(60)
+  }
+  // 即使定位耗时超过拖动预览期，也不能显示首次跳转的位置。
+  await w.waitForTimeout(1200)
+  assert.equal(Number(await input.inputValue()), 156)
+  assert.equal(await segments.count(), 1)
+  const requests = await app.evaluate(() => globalThis.reads)
+  const requested = (seconds) => requests.some(([, from]) => {
+    const offset = 44 + seconds * 16000 - from
+    return offset >= 0 && offset < 256000
+  })
+  assert.ok(requested(432) && requested(156), JSON.stringify(requests))
+  assert.ok(!requested(72) && !requested(378), JSON.stringify(requests))
+  await release()
+  await w.waitForFunction(() => [...document.querySelectorAll('footer .seek-buffer > i')].some((el) => {
+    const left = parseFloat(el.style.left)
+    return left <= 26 && left + parseFloat(el.style.width) > 26
+  }))
+  assert.equal(Number(await input.inputValue()), 156)
+  assert.ok(!(await w.evaluate(() => window.light.initial())).playing)
+  await hold()
+  await w.evaluate(() => window.light.send({ type: 'play', ids: ['KW-720', 'KW-721'], index: 1 }))
+  await segments.first().waitFor({ state: 'detached' })
+  await release()
+  await segments.first().waitFor()
+  assert.equal(await segments.count(), 1)
+  assert.equal(await segments.first().evaluate((el) => parseFloat(el.style.left)), 0)
+}
+
+for (const mode of ['resume', 'retry', 'automatic', 'live', 'video', 'seek']) {
+  const duration = mode === 'seek' ? 600 : 24
   const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-resume-'))
   const dir = profile.path
   const track = (id) => ({
@@ -59,7 +112,7 @@ for (const mode of ['resume', 'retry', 'automatic', 'live', 'video']) {
     title: 'Test ' + id,
     artist: 'Demo',
     album: 'Fixture',
-    duration: 24
+    duration
   })
   const first = track('720')
   if (mode === 'live')
@@ -111,7 +164,7 @@ for (const mode of ['resume', 'retry', 'automatic', 'live', 'video']) {
       (mode === 'retry') +
       ';\n(' +
       fixture.toString() +
-      ')()\n'
+      ')(' + duration + ')\n'
   )
   writeFileSync(
     entry,
@@ -153,6 +206,11 @@ for (const mode of ['resume', 'retry', 'automatic', 'live', 'video']) {
       assert.ok(!idle.error && !idle.playing && idle.startedSession !== session)
       assert.equal(idle.history.length, 0)
       assert.ok(Math.abs(idle.time - 6.5) < 0.05, String(idle.time))
+      if (mode === 'seek') {
+        await checkSeeks(app, w, session)
+        console.log('PASS pending seeks and buffer reset on track change')
+        continue
+      }
       await app.evaluate(() => {
         globalThis.offline = false
       })

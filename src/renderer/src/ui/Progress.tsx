@@ -4,12 +4,13 @@ import { useProgressViews } from './ProgressSections'
 import { useProgressMotion } from './useProgressMotion'
 import { ExactValue } from './ExactValue'
 import { Layer } from './Popups'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { duration, timestamp, type Command, type Prefs, type State } from '../../../shared/model'
 import { currentLine } from '../../../core/lyrics'
 import { rangePosition } from './Inputs'
 import { rangeStyle, snapToDevicePixel } from './rangeStyle'
-import { media, role } from '../audio/audio'
+import { role } from '../audio/audio'
+import { seekBuffer } from '../audio/seekBuffer'
 
 type Drag = { session: number; time: number; pendingFrom?: number } | null
 type Props = {
@@ -52,6 +53,22 @@ function LiveProgress({ en, s, time }: Props) {
     </div>
   )
 }
+
+const SeekBuffer = memo(function SeekBuffer({ session, total }: { session: number; total: number }) {
+  const source = useSyncExternalStore(seekBuffer.subscribe, seekBuffer.read)
+  const buffered = []
+  if (source?.session === session && total > 0) {
+    const { ranges } = source
+    for (let i = 0; i < ranges.length; i++) {
+      const start = Math.max(0, ranges.start(i) / total)
+      const end = Math.min(1, ranges.end(i) / total)
+      if (end > start) {
+        buffered.push(<i key={i} style={{ left: start * 100 + '%', width: (end - start) * 100 + '%' }} />)
+      }
+    }
+  }
+  return <span className="seek-buffer" aria-hidden="true">{buffered}</span>
+})
 
 function SeekProgress({
   s,
@@ -98,17 +115,6 @@ function SeekProgress({
   const ratio = (v: number) => Math.min(1, Math.max(0, v / (total || 1)))
   const step = video ? p.videoSeek : p.seekStep
   const remaining = video ? p.videoRemaining : p.remaining
-  const buffered = []
-  if (role === 'main' && total > 0) {
-    const ranges = media.buffered
-    for (let i = 0; i < ranges.length; i++) {
-      const start = ratio(ranges.start(i))
-      const end = ratio(ranges.end(i))
-      if (end > start) {
-        buffered.push(<i key={i} style={{ left: start * 100 + '%', width: (end - start) * 100 + '%' }} />)
-      }
-    }
-  }
   const bar = {
     ...rangeStyle(ratio(shown)),
     '--preview-width': snapToDevicePixel(2) + 'px',
@@ -198,7 +204,7 @@ function SeekProgress({
         />
       </small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !dragging && hover !== null) || undefined}>
-        <span className="seek-buffer" aria-hidden="true">{buffered}</span>
+        <SeekBuffer session={session} total={total} />
         {slots.layers}
         <input
           ref={input}

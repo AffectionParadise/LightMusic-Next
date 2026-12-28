@@ -276,26 +276,39 @@ async function testPickerPreview(w, picker, shot) {
 }
 
 // 用分离的缓冲区间检查圆角和间隙。夹具只覆盖当前渲染文档，离开时恢复浏览器的 TimeRanges。
-async function checkSeekRail(w, input) {
+async function checkSeekRail(w, input, seek) {
   const restore = await input.evaluateHandle((el) => {
     const media = HTMLMediaElement.prototype
     const original = Object.getOwnPropertyDescriptor(media, 'buffered')
     const total = Number(el.max)
-    const spans = [[0, 0.4], [0.52, 0.65], [0.76, 1.1]]
+    let progress
+    let spans = [[0, 0.4], [0.52, 0.65], [0.76, 1.1]]
     Object.defineProperty(media, 'buffered', {
       configurable: true,
-      get: () => ({
-        length: spans.length,
-        start: (i) => spans[i][0] * total,
-        end: (i) => spans[i][1] * total
-      })
+      get() {
+        progress = () => {
+          if (!this.paused) throw Error('Expected a paused decoder')
+          this.dispatchEvent(new Event('progress'))
+        }
+        const ranges = spans
+        return {
+          length: ranges.length,
+          start: (i) => ranges[i][0] * total,
+          end: (i) => ranges[i][1] * total
+        }
+      }
     })
-    return () => Object.defineProperty(media, 'buffered', original)
+    return (ranges) => {
+      if (ranges) spans = ranges
+      else Object.defineProperty(media, 'buffered', original)
+      progress?.()
+    }
   })
   try {
     const box = await input.boundingBox()
     const rail = input.locator('..')
     const segments = rail.locator('.seek-buffer > i')
+    await seek(26)
     for (const fraction of [0.18, 0.68, 0.683, 0.69, 0.18]) {
       const x = box.x + box.width * fraction
       await w.mouse.move(x, box.y + box.height / 2)
@@ -321,9 +334,19 @@ async function checkSeekRail(w, input) {
       ]
     }))
     assert.deepEqual(regions, [[0, 40, true], [52, 65, true], [76, 100, true]])
+    // 暂停时不移动指针，等待最后一个播放时钟结束后，仅通过 progress 更新区间。
+    await w.mouse.move(4, 4)
+    await w.waitForTimeout(600)
+    await restore.evaluate((update) => update([[0.12, 0.67]]))
+    await segments.nth(1).waitFor({ state: 'detached' })
+    assert.deepEqual(await segments.first().evaluate((el) =>
+      [parseFloat(el.style.left), Math.round(parseFloat(el.style.width))]), [12, 55])
+    await restore.evaluate((update) => update([]))
+    await segments.first().waitFor({ state: 'detached' })
   } finally {
     await restore.evaluate((reset) => { reset() })
     await restore.dispose()
+    await seek(25)
     await w.mouse.move(4, 4)
   }
 }
@@ -456,7 +479,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await shot('player')
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
-  await checkSeekRail(w, $('.seek-rail input:visible').first())
+  await checkSeekRail(w, $('.seek-rail input:visible').first(), async (time) =>
+    send({ type: 'seek', time, session: (await read()).session }))
   await checkPlaybackThumb(w, $('.seek-rail input:visible').first())
   await checkPlaybackThumb(w, $('.volume input[type="range"]:visible').first())
   await $('.volume').first().hover()
